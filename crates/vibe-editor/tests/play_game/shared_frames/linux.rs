@@ -1,0 +1,102 @@
+//! Linux shared frames through the normal editor session, including failures and resize.
+
+use super::*;
+
+fn assert_path(session: &EditorSession) {
+    let shared = session.game_frames_shared();
+    eprintln!(
+        "REQ-EDITOR-291: {}",
+        if shared {
+            "shared Vulkan path"
+        } else {
+            "fallback only"
+        }
+    );
+    if std::env::var_os("VIBE_REQUIRE_SHARED_VULKAN").is_some() {
+        assert!(shared, "shared Vulkan memory required");
+    }
+}
+
+fn start_session(dir: &TempDir, device: &wgpu::Device) -> EditorSession {
+    let mut session = session_playing_with(dir, Some("shared_frames::program_engine_game"));
+    session.set_game_gpu(FrameGpu::of(device));
+    assert!(session.play());
+    wait_until(&mut session, |s, _| s.game_in_viewport());
+    session.set_game_view([96, 64], 2.0);
+    session
+}
+
+fn resize(session: &mut EditorSession, gpu: (&wgpu::Device, &wgpu::Queue)) -> wgpu::Texture {
+    session.set_game_view([48, 40], 2.0);
+    let start = Instant::now();
+    loop {
+        assert!(start.elapsed() < PATIENCE, "no frame of the new size");
+        let frame = show_frames(session, gpu, 1);
+        if frame.width() == 48 {
+            return frame;
+        }
+    }
+}
+
+#[test]
+fn req_editor_291_the_viewport_shows_shared_frames_and_resizes() {
+    let dir = TempDir::new().expect("temp dir");
+    let (_, _, device, queue) = crate::support::viewport::gpu();
+    let mut session = start_session(&dir, &device);
+    let texture = show_frames(&mut session, (&device, &queue), 10);
+    assert_path(&session);
+    assert_eq!((texture.width(), texture.height()), (96, 64));
+    assert_eq!(middle_pixel(&device, &queue, &texture)[3], 255);
+    let resized = resize(&mut session, (&device, &queue));
+    assert_path(&session);
+    assert_eq!(resized.height(), 40);
+    assert_eq!(middle_pixel(&device, &queue, &resized)[3], 255);
+    session.stop();
+    wait_until(&mut session, |s, _| !s.game_running());
+}
+
+#[test]
+fn req_editor_291_failed_show_falls_back_and_keeps_receiving_after_resize() {
+    let dir = TempDir::new().expect("temp dir");
+    let (_, _, device, queue) = crate::support::viewport::gpu();
+    let mut session = start_session(&dir, &device);
+    let old = show_frames(&mut session, (&device, &queue), 2);
+    assert_path(&session);
+    if session.game_frames_shared() {
+        // Force a failure after successful opening and acquisition of the next frame. The old
+        // frame remains displayed and must stay readable until a replacement is shown.
+        let mut failed = false;
+        let start = Instant::now();
+        while !failed {
+            assert!(start.elapsed() < PATIENCE);
+            session.update_game();
+            session.show_game_frame(|receiver, slot| {
+                let _ = receiver.show(&device, &queue, slot)?;
+                failed = true;
+                Err::<wgpu::Texture, _>("injected failure to show".into())
+            });
+            queue.submit([]);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            middle_pixel(&device, &queue, &old)[3],
+            255,
+            "the displayed shared frame remains readable"
+        );
+        let _ = show_frames(&mut session, (&device, &queue), 3);
+        assert!(!session.game_frames_shared(), "shared store refused");
+    }
+    let _ = resize(&mut session, (&device, &queue));
+    assert!(
+        !session.game_frames_shared(),
+        "fallback stays latched after resize"
+    );
+    session.set_game_view([64, 32], 1.0);
+    let _ = show_frames(&mut session, (&device, &queue), 5);
+    assert!(!session.game_frames_shared());
+    session.stop();
+}
+
+mod cargo_play;
+
+mod failures;

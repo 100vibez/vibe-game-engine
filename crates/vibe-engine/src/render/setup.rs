@@ -265,8 +265,11 @@ fn editor_frame(world: &mut World) -> Result<Option<(u32, wgpu::Texture)>, Strin
     }
     world.resource_scope(|world, mut play: Mut<PlayInEditor>| {
         let state = world.get_resource::<RenderState>().ok_or("no renderer")?;
-        play.target(&state.context.device, state.dimensions())
-            .map(Some)
+        play.target(
+            (&state.context.device, &state.context.queue),
+            state.dimensions(),
+        )
+        .map(Some)
     })
 }
 

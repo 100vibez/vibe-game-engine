@@ -146,6 +146,10 @@ pub struct GameListener {
     /// The service that receives IOSurfaces of the game, once they were offered.
     #[cfg(target_os = "macos")]
     pub(super) surfaces: Option<super::surface_frames::SurfaceService>,
+    #[cfg(target_os = "linux")]
+    pub(super) vulkan: Option<super::vulkan_frames::Service>,
+    #[cfg(target_os = "linux")]
+    pub(super) expected_pid: Option<u32>,
 }
 
 impl GameListener {
@@ -163,7 +167,29 @@ impl GameListener {
             key,
             #[cfg(target_os = "macos")]
             surfaces: None,
+            #[cfg(target_os = "linux")]
+            vulkan: None,
+            #[cfg(target_os = "linux")]
+            expected_pid: None,
         })
+    }
+
+    /// Identifies the directly spawned game whose Unix peer credentials must match.
+    pub fn expect_process(&mut self, pid: u32) {
+        #[cfg(target_os = "linux")]
+        {
+            self.expected_pid = Some(pid);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = pid;
+    }
+
+    /// Closes the per-Play descriptor listener, including pending unannounced transfers.
+    pub fn close_shared(&mut self) {
+        #[cfg(target_os = "linux")]
+        {
+            self.vulkan = None;
+        }
     }
 
     /// The value of [`EDITOR_CHANNEL`] for the game.
