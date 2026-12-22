@@ -60,19 +60,13 @@ impl Block {
     fn blocks(&self, from: Vec3, to: Vec3) -> bool {
         let back = self.turn.inverse();
         let (start, way) = (back * (from - self.centre), back * (to - from));
-        let mut part = (1e-4_f32, 0.9995_f32);
-        for axis in 0..3 {
-            if way[axis].abs() < 1e-7 {
-                if start[axis].abs() >= self.half[axis] {
-                    return false;
-                }
-                continue;
-            }
-            let a = (-self.half[axis] - start[axis]) / way[axis];
-            let b = (self.half[axis] - start[axis]) / way[axis];
-            part = (part.0.max(a.min(b)), part.1.min(a.max(b)));
-        }
-        part.0 < part.1
+        // A way along a side of the box is taken as very slightly turned.
+        let is_along = way.abs().cmplt(Vec3::splat(1e-7));
+        let way = Vec3::select(is_along, Vec3::splat(1e-7), way);
+        let (a, b) = ((-self.half - start) / way, (self.half - start) / way);
+        let enters = a.min(b).max_element().max(1e-4);
+        let leaves = a.max(b).min_element().min(0.9995);
+        enters < leaves
     }
 
     /// The corners of the box along the axes of the world, if it is not turned.
@@ -201,23 +195,16 @@ fn seen_twice(blocks: &[Block], eyes: &[Vec3]) -> Vec<String> {
     };
     let mut found = Vec::new();
     for (i, face) in faces.iter().enumerate() {
-        let same =
-            |other: &&Face| !std::ptr::eq(face.block, other.block) && face.is_in_plane_of(other);
-        for other in faces[i + 1..].iter().filter(same) {
-            let points = face
-                .shared(other)
-                .into_iter()
-                .map(|p| p + face.normal * IN_FRONT);
-            if let Some(at) = points
-                .into_iter()
-                .find(|point| is_seen(*point, face.normal))
-            {
-                found.push(format!(
-                    "{} and {} at {at:.2}",
-                    face.block.name, other.block.name
-                ));
-            }
-        }
+        let others = faces[i + 1..]
+            .iter()
+            .filter(|other| !std::ptr::eq(face.block, other.block) && face.is_in_plane_of(other));
+        found.extend(others.filter_map(|other| {
+            let points = face.shared(other).into_iter();
+            let mut points = points.map(|point| point + face.normal * IN_FRONT);
+            let at = points.find(|point| is_seen(*point, face.normal))?;
+            let (one, two) = (&face.block.name, &other.block.name);
+            Some(format!("{one} and {two} at {at:.2}"))
+        }));
     }
     found
 }
