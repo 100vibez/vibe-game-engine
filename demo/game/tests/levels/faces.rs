@@ -164,15 +164,17 @@ fn eyes(file: &str) -> Vec<Vec3> {
     match file {
         "Content/Scenes/Courtyard.vscene" => eyes_over([-7.5, 7.5, -15.5, 5.5], 0.0)
             .chain(eyes_over([-7.0, -3.0, -7.5, -4.5], 0.7))
-            .chain(eyes_over([-1.2, 1.2, -23.4, -16.0], 0.0))
+            .chain(eyes_over([-3.7, 3.7, -23.4, -16.0], 0.0))
             .collect(),
         "Content/Scenes/Archive.vscene" => room
-            .chain(eyes_over([-4.6, 4.6, -39.5, -6.0], 0.0))
+            .chain(eyes_over([-4.6, 4.6, -39.5, -4.6], 0.0))
             .collect(),
         "Content/Scenes/Room.vscene" => room.collect(),
         "Content/Scenes/Tower.vscene" => {
-            let lift =
-                (0..=12).map(|i| Vec3::new(0.0, 2.5 + EYES + i as f32, -10.0 - i as f32 / 3.0));
+            let lift = (0..=12).flat_map(|i| {
+                let up = i as f32;
+                [-1.3, 0.0, 1.3].map(|x| Vec3::new(x, 2.5 + EYES + up, -10.0 - up / 3.0))
+            });
             eyes_over([-5.6, 5.6, -0.6, 5.6], 0.0)
                 .chain(eyes_over([-5.6, 5.6, -8.2, -1.2], 2.48))
                 .chain(lift)
@@ -191,7 +193,7 @@ fn seen_twice(blocks: &[Block], eyes: &[Vec3]) -> Vec<String> {
             (*eye - point).dot(normal) > 0.02
                 && !blocks.iter().any(|b| !b.moves && b.blocks(point, *eye))
         };
-        !blocks.iter().any(|b| b.holds(point)) && eyes.iter().any(clear)
+        !blocks.iter().any(|b| !b.moves && b.holds(point)) && eyes.iter().any(clear)
     };
     let mut found = Vec::new();
     for (i, face) in faces.iter().enumerate() {
@@ -216,7 +218,7 @@ fn joined_by_an_edge(blocks: &[Block]) -> Vec<String> {
         .iter()
         .filter_map(|b| Some((b, b.corners()?)))
         .collect();
-    let is_filled = |point: Vec3| blocks.iter().any(|b| b.holds(point));
+    let is_filled = |point: Vec3| blocks.iter().any(|b| !b.moves && b.holds(point));
     let mut found = Vec::new();
     for (i, (a, (a0, a1))) in straight.iter().enumerate() {
         for (b, (b0, b1)) in &straight[i + 1..] {

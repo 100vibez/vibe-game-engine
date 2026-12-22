@@ -11,7 +11,7 @@
 
 ## Requirement
 
-Each level of the demo SHALL group its entities under the parents `Walls`, `Floor`, `Lighting`, `Props` and `Gameplay`, SHALL give the pieces of its puzzles colliders of primitive shapes, and SHALL place each fetched material that it maps by the box at the size of its pictures in metres, and SHALL join its boxes so that no surface flickers and no light comes through.
+Each level of the demo SHALL group its entities under the parents `Walls`, `Floor`, `Lighting`, `Props` and `Gameplay`, SHALL give the pieces of its puzzles colliders of primitive shapes, and SHALL place each fetched material that it maps by the box at the size of its pictures in metres, and SHALL join its boxes so that no two of their faces flicker and no two of them meet only at an edge.
 
 ## Rationale
 
@@ -41,4 +41,4 @@ Tests in `demo/game/tests/levels.rs`, which read the scenes and the manifest and
 
 The sizes come from the pages of the materials on Poly Haven. A material may tint its pictures (`base_color`) for variation; the size stays.
 
-The tests of criteria 4 and 5 know the boxes only, not the models. They look from places that they list for each level, one eye each metre, and take doors that open and things that are carried as away.
+The tests of criteria 4 and 5 know the boxes only, not the models, and find no slit between boxes that are apart. They look from places that they list for each level, one eye each metre, and take doors that open and things that are carried as away.
