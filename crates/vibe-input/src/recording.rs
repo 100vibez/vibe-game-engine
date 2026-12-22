@@ -143,7 +143,9 @@ impl InputRecording {
     }
 
     /// Writes the recording into a file, in the form of [`Self::to_json`].
+    /// Rejects an incomplete recording before creating or replacing the file.
     pub fn write_file(&self, path: impl AsRef<Path>) -> Result<(), RecordingError> {
+        self.validate().map_err(RecordingError::Invalid)?;
         fs::write(path, self.to_json()).map_err(RecordingError::Io)
     }
 }

@@ -28,8 +28,8 @@ pub(crate) fn validate(waits: &[Wait], count: u64) -> Result<(), String> {
         }
         if wait.step >= count || previous.is_some_and(|step| step >= wait.step) {
             return Err(format!(
-                "out of order or no following step at {}",
-                wait.step
+                "out of order or no following step at {} ({})",
+                wait.step, wait.destination
             ));
         }
         previous = Some(wait.step);
