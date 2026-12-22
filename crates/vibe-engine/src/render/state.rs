@@ -16,7 +16,7 @@ use vibe_assets::AssetId;
 use vibe_renderer::{
     create_material_texture_bind_group_layout,
     graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
-    local_shadows::{assign_local_shadows, MAX_LOCAL_SHADOW_LAYERS},
+    local_shadows::MAX_LOCAL_SHADOW_LAYERS,
     objects::ObjectTable,
     pass::{FrameSettings, PassResources},
     texture_utils::DefaultTextures,
@@ -386,14 +386,10 @@ impl RenderState {
         let mut lighting = scene_data.lighting.clone();
         lighting.expose(scene_data.exposure);
         if self.settings.config.lamp_shadows != LampShadows::None {
-            pass_resources.local_shadow_matrices = assign_local_shadows(
+            scene_data.lights.prepare_shadow_layers(
+                &mut pass_resources,
                 &mut lighting.lamps,
-                &scene_data.lights.point,
-                &scene_data.lights.spot,
-                scene_data.camera.position,
-                // The view of an orthographic camera, whose rays are parallel.
-                (scene_data.camera.projection.w_axis.w != 0.0)
-                    .then(|| scene_data.camera.view.row(2).truncate()),
+                &scene_data.camera,
             );
         }
 

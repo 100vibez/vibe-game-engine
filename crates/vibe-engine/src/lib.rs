@@ -178,6 +178,7 @@ pub mod prelude {
     pub use crate::renderer::{AntiAliasingMode, FixedView, RenderConfig, Smoothing, Tonemapping};
 
     // ===== LIGHTING =====
+    pub use crate::render::ExcludeFromLampShadow;
     pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 
     // ===== INPUT =====
