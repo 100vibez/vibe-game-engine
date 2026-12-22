@@ -33,7 +33,7 @@ use super::common::gate::Gated;
 use super::common::{Act, Run};
 use super::route::{check_pages, expected};
 use super::whole_game::{play, recording, Reads};
-use vibe_demo::replay::{replaying_within, ReplayOutcome, REPLAY_LIMIT};
+use vibe_demo::replay::{replaying_within, Replay, ReplayOutcome, REPLAY_LIMIT};
 use vibe_demo::{game, project_folder, Mode, PROJECT_FOLDER};
 use vibe_engine::assets::project::Project;
 use vibe_engine::assets::AssetReader;
@@ -50,11 +50,21 @@ fn req_demo_018_a_replay_ends_failed_at_its_limit_of_time() {
     let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
     let limit = Duration::from_secs(2);
     let held = gate.clone();
-    let game = replaying_within(game(project), recording(), limit)
+    // Let the recording reach the held read before the two-second limit can end it.
+    let game = replaying_within(game(project), recording(), Duration::MAX)
         .resource(AssetReader::new(move |path| held.read(path)));
     let start = Instant::now();
     let mut run = Run::of(game);
     run.loads = false;
+    while gate.reads_of("Tower.vscene").is_empty() {
+        assert!(!run.app.world().resource::<EndRequest>().is_asked());
+        assert!(
+            start.elapsed() < Duration::from_secs(120),
+            "the replay never asks for Tower"
+        );
+        run.frame_alone(&[]);
+    }
+    run.app.world_mut().resource_mut::<Replay>().limit = limit;
     while !run.app.world().resource::<EndRequest>().is_asked() {
         assert!(
             start.elapsed() < Duration::from_secs(120),
