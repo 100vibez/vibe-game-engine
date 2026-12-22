@@ -20,5 +20,9 @@ not (package(=vibe-editor) & binary(=editor) & (
   | test(=new_scene::req_editor_095_a_new_scene_settles_while_the_probes_measured)
   | test(=play_game::viewport::req_editor_250_the_viewport_shows_the_frames_of_the_game)
   | test(=play_game::shared_frames::req_editor_256_the_viewport_shows_the_frames_of_an_engine_game_in_place)
+  | test(=play_game::shared_frames::linux::req_editor_291_the_viewport_shows_shared_frames_and_resizes)
+  | test(=play_game::shared_frames::linux::req_editor_291_failed_show_falls_back_and_keeps_receiving_after_resize)
+  | test(=play_game::shared_frames::linux::failures::req_editor_291_unopened_shared_set_is_refused_and_file_shown)
+  | test(=play_game::shared_frames::linux::failures::req_editor_291_descriptors_close_after_stop_crash_and_refusal)
 ))
 '''
