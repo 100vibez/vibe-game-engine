@@ -1,5 +1,5 @@
 //! Short rays through the temporary lid pattern. A point disappears as its ray clears stone.
-use crate::{bowl::Bowl, projection::Receiver, shadow::Shadow};
+use crate::{projection::Receiver, shadow::Shadow};
 use vibe_engine::prelude::*;
 
 pub(super) struct Stars {
@@ -30,10 +30,16 @@ impl Stars {
         }
         Self { surfaces, dots }
     }
-    pub(super) fn draw(&self, world: &mut World, bowl: &Bowl, plane: Receiver, shadow: &Shadow) {
-        let at = bowl.position();
+    pub(super) fn draw(
+        &self,
+        world: &mut World,
+        at: Vec3,
+        aperture: f32,
+        plane: Receiver,
+        shadow: &Shadow,
+    ) {
         for &(dir, e) in &self.dots {
-            let distance = if bowl.aperture() < 0.5 {
+            let distance = if aperture < 0.5 {
                 self.hit_distance(at, dir, plane, shadow)
             } else {
                 5.0

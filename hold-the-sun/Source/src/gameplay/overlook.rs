@@ -48,12 +48,33 @@ pub(super) struct GreatBowl {
     state: Glow,
     lamp: Entity,
     inside: Option<(Entity, f32)>,
+    inlays: [Option<Entity>; 4],
+    hand_travel: Vec3,
+    hand_phase: f32,
 }
 impl GreatBowl {
-    pub(super) fn new(world: &mut World, inside: Option<Entity>) -> Self {
-        let t = Transform::from_xyz(52.0, 1.70, -14.0);
+    pub(super) fn new(
+        world: &mut World,
+        names: &std::collections::HashMap<String, Entity>,
+    ) -> Self {
+        let t = names
+            .get("Great bowl emitter")
+            .and_then(|e| world.get::<Transform>(*e))
+            .copied()
+            .unwrap_or_else(|| Transform::from_xyz(50.208, 3.258, -12.656));
+        let right = names
+            .get("Reveal ledge")
+            .and_then(|e| world.get::<Transform>(*e))
+            .map(|ledge| {
+                (t.position - ledge.position)
+                    .cross(Vec3::Y)
+                    .normalize_or_zero()
+            })
+            .unwrap_or(Vec3::Z);
+        let inlays = ["Wheel edge", "Ring 2 edge", "Ring 3 edge", "Ring 4 edge"]
+            .map(|name| names.get(name).copied());
         let lamp = world.spawn((Name::new("Great bowl glow"), t, GlobalTransform::from(t)));
-        let inside = inside.and_then(|e| {
+        let inside = names.get("Great bowl interior").copied().and_then(|e| {
             let mut material = world.get_mut::<Material>(e)?;
             let maximum = material.emissive_intensity;
             material.emissive_intensity = 0.0;
@@ -63,12 +84,21 @@ impl GreatBowl {
             state: Glow::default(),
             lamp,
             inside,
+            inlays,
+            hand_travel: right * 0.10 - Vec3::Y * 0.15,
+            hand_phase: 0.0,
         }
     }
 
     pub(super) fn advance(&mut self, world: &mut World, here: bool, open: bool, dt: f32) {
+        let direction = if here && open { 1.0 } else { -1.0 };
+        self.hand_phase = (self.hand_phase + direction * dt * 0.5).clamp(0.0, 1.0);
         let old = self.state.output();
+        let front = self.state.front();
         self.state.advance(here, open, dt);
+        if front != self.state.front() {
+            self.draw_wave(world);
+        }
         let level = self.state.output();
         if old == level {
             return;
@@ -97,14 +127,110 @@ impl GreatBowl {
         }
     }
 
+    /// The bearing comes from the machine and ledge, so a head turn does not move the lamp.
+    pub(super) fn hand_offset(&self) -> Vec3 {
+        let t = self.hand_phase;
+        self.hand_travel * (t * t * (3.0 - 2.0 * t))
+    }
+
+    fn draw_wave(&self, world: &mut World) {
+        for (index, entity) in self.inlays.iter().enumerate() {
+            let Some(mut material) = entity.and_then(|e| world.get_mut::<Material>(e)) else {
+                continue;
+            };
+            material.emissive = Vec3::new(1.0, 0.38, 0.09);
+            material.emissive_intensity = inlay_light(self.state.front(), index);
+        }
+    }
+
     pub(super) fn front(&self) -> Option<f32> {
         self.state.front()
     }
 }
 
+fn inlay_light(front: Option<f32>, index: usize) -> f32 {
+    let Some(front) = front else { return 0.0 };
+    let distance = (front * 4.0 - (index as f32 + 0.5)).abs();
+    let envelope = (1.0 - distance / 0.65).clamp(0.0, 1.0);
+    envelope * envelope * (3.0 - 2.0 * envelope)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn inlays_light_in_order_and_go_dark_after_the_wave() {
+        for index in 0..4 {
+            let centre = Some((index as f32 + 0.5) / 4.0);
+            for edge in 0..4 {
+                assert_eq!(inlay_light(centre, edge), u8::from(index == edge) as f32);
+                assert_eq!(inlay_light(None, edge), 0.0);
+            }
+        }
+    }
+    fn machine(world: &mut World) -> std::collections::HashMap<String, Entity> {
+        let edges = ["Wheel edge", "Ring 2 edge", "Ring 3 edge", "Ring 4 edge"];
+        let mut names: std::collections::HashMap<_, _> = edges
+            .into_iter()
+            .map(|name| (name.to_owned(), world.spawn((Material::default(),))))
+            .collect();
+        let interior = Material {
+            emissive_intensity: 2.0,
+            ..Default::default()
+        };
+        names.insert("Great bowl interior".into(), world.spawn((interior,)));
+        names
+    }
+
+    #[test]
+    fn the_authored_inlays_and_interior_answer_the_lamp() {
+        let mut world = World::new();
+        let mut names = machine(&mut world);
+        let location = Transform::from_xyz(3.0, 4.0, 5.0);
+        names.insert("Great bowl emitter".into(), world.spawn((location,)));
+        let mut bowl = GreatBowl::new(&mut world, &names);
+        assert_eq!(
+            world
+                .get::<Transform>(bowl.lamp)
+                .expect("lamp anchor")
+                .position,
+            location.position
+        );
+        let emission = |world: &World, name: &str| {
+            world
+                .get::<Material>(names[name])
+                .expect("inlay")
+                .emissive_intensity
+        };
+        bowl.advance(&mut world, true, true, 0.25);
+        assert_eq!(emission(&world, "Wheel edge"), 1.0);
+        assert_eq!(emission(&world, "Ring 2 edge"), 0.0);
+        assert!(world.get::<PointLight>(bowl.lamp).is_none());
+        bowl.advance(&mut world, true, false, 0.05);
+        assert_eq!(emission(&world, "Wheel edge"), 0.0);
+        bowl.advance(&mut world, true, true, 3.0);
+        let cd = world
+            .get::<PointLight>(bowl.lamp)
+            .expect("awake lamp")
+            .intensity;
+        assert!((emission(&world, "Great bowl interior") - cd / 3000.0).abs() < 1e-5);
+        bowl.advance(&mut world, true, false, 3.0);
+        assert_eq!(emission(&world, "Great bowl interior"), 0.0);
+        assert!(world.get::<PointLight>(bowl.lamp).is_none());
+    }
+    #[test]
+    fn leaving_mid_wave_returns_the_hand_continuously() {
+        let mut world = World::new();
+        let names = machine(&mut world);
+        let mut bowl = GreatBowl::new(&mut world, &names);
+        bowl.advance(&mut world, true, true, 1.0);
+        let halfway = bowl.hand_offset();
+        assert!((halfway - (Vec3::Z * 0.05 - Vec3::Y * 0.075)).length() < 1e-5);
+        bowl.advance(&mut world, false, true, 1.0 / 60.0);
+        assert!(bowl.hand_offset().distance(halfway) < 0.0025);
+        bowl.advance(&mut world, false, true, 1.0);
+        assert_eq!(bowl.hand_offset(), Vec3::ZERO);
+    }
     #[test]
     fn the_wave_precedes_the_light_and_leaving_the_ledge_ends_both() {
         let mut glow = Glow::default();
