@@ -193,7 +193,7 @@ pub(crate) fn act_on_buttons(
             (Mode::Paused, RESTART) => {
                 changes.restart(&mut scenes, &mut mode);
             }
-            (Mode::Paused | Mode::Failed, MAIN_MENU) => {
+            (Mode::Paused | Mode::Failed | Mode::Ending, MAIN_MENU) => {
                 let menu = Destination::title(project);
                 changes.request(menu, &mut scenes, &mut mode);
             }

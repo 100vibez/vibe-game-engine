@@ -12,7 +12,7 @@
 //!
 //! | Phase | Systems |
 //! |---|---|
-//! | `Update` | New players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a fixed view, if there is one, holds the eye in the world and the player still; a player in an exit changes the scene; the Tower restarts after a fall or changes to End after the final switch (leave_tower) |
+//! | `Update` | The End is entered and its credits turned; new players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a fixed view, if there is one, holds the eye in the world and the player still; a player in an exit changes the scene; the Tower restarts after a fall or changes to End after the final switch (leave_tower) |
 //! | `FixedStep`, before physics | Lamps light, the player uses a lever or picks up, drops and throws; carrying; doors and platforms move |
 //! | `FixedStep`, after physics | The plates find whether something is on them |
 
@@ -28,6 +28,7 @@ pub mod bindings;
 pub mod carry;
 pub mod change;
 pub mod components;
+pub mod credits;
 mod exit;
 mod loads;
 pub mod menus;
@@ -119,6 +120,8 @@ pub fn game(project: Project) -> Game {
         .describe_component(lamp_type())
         .register_component::<LastSwitch>("LastSwitch")
         .describe_component(ComponentType::of::<LastSwitch>("LastSwitch"))
+        .register_component::<credits::Credits>("Credits")
+        .describe_component(ComponentType::of::<credits::Credits>("Credits"))
         .register_component::<MovingPlatform>("MovingPlatform")
         .describe_component(
             ComponentType::of::<MovingPlatform>("MovingPlatform").field("stops", FieldKind::Entity),
@@ -207,6 +210,7 @@ impl Plugin for DemoPlugin {
         app.insert_resource(Mode::default());
         app.insert_resource(loads::DeclaredLoad::default());
         app.insert_resource(scroll::ScrollGuard::default());
+        app.insert_resource(credits::CreditPages::default());
         if !app.world().contains_resource::<SceneChanges>() {
             app.insert_resource(SceneChanges::default());
         }
@@ -214,7 +218,9 @@ impl Plugin for DemoPlugin {
         app.add_system(
             (
                 change::follow_changes,
+                credits::enter_ending,
                 menus::act_on_buttons,
+                credits::turn_pages,
                 menus::open_pause,
                 player::set_up_players,
                 player::set_up_pickups,

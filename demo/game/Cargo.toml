@@ -10,6 +10,7 @@ description = "The demo game of the engine: it runs the project in demo/project"
 vibe-engine = { path = "../../crates/vibe-engine" }
 env_logger = "0.11"
 log = "0.4"
+serde_json.workspace = true
 
 [lints]
 workspace = true
