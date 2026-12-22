@@ -174,8 +174,18 @@ All scenes, with real content.
   `target/demo-pictures/`. For an intended change, set `VIBE_UPDATE_DEMO_PICTURE` to the view
   name (for example, `room`) for one run to replace only that picture. Run the comparison
   again with the variable unset.
+- **The end and the whole game, issue #913.** `Scenes/End.vscene` thanks the player and shows
+  the credits a page at a time, read from `scripts/fetch_demo_content.json` as
+  `demo/project/CREDITS.md` is; Main menu returns to the title (REQ-DEMO-017,
+  `demo/game/tests/ending.rs`). `tests/recordings/whole_game.json` plays the title, the
+  Courtyard, the Archive, the Tower and the End back to the title; the game's own trace of
+  checkpoints is compared with the route in `demo/game/tests/playthrough/whole_game.rs`
+  (REQ-DEMO-018). The program plays the same recording with
+  `vibe-demo --replay <recording> [--no-window]`, also from a build. The pictures now include
+  the title (`menu`) and the End (`end`) with their menus (REQ-DEMO-019).
 - **Check:** the whole game is played from the main menu to the end by recorded input in CI,
-  and each level has a picture compared with a stored one.
+  and each level has a picture compared with a stored one. Both parts run since #913. M3 is
+  not done until the sounds of #910 and their listening check are.
 
 ### M4: Measured
 
