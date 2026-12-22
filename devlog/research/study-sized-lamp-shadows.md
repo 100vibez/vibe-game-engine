@@ -213,4 +213,51 @@ The first streamed-model run added 1,000 distinct in-memory model assets, one pe
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | Stream, direct removal | 1,001 | 5.116/5.487/9.101 | 10.773/13.471/16.706 | 3.906/6.650/9.020 | 4.000/6.757/9.119 | 5.016/7.596/10.185 | 1 | 540/705/1995 |
 
-The failed stream added exactly 1,000 BLAS builds, retained 1,002 mesh entries and grew the persistent arenas from 69,636 to 233,476 bytes. Its one-minute load was 1.22 before and 1.16 after. The original run is not a cache reclamation pass or a full-scene timing claim.
+The failed stream added exactly 1,000 BLAS builds, retained 1,002 mesh entries and grew the persistent arenas from 69,636 to 233,476 bytes. Its one-minute load was 1.22 before and 1.16 after. The original run is not a cache reclamation pass or a full-scene timing claim. Its one elapsed-frame tail was frame 719, 16.706 ms elapsed, 5.916 ms CPU, 10.171 ms graph GPU.
+
+
+#### Interleaved ray-on and ray-off repeats
+
+At head `cce646dc`, develop `c16a9cea` had been merged. All 28 renderer and 16 engine focused tests passed with synchronization validation enabled. The unfiltered output contained 170 renderer and 431 engine occurrences of the known `VUID-StandaloneSpirv-None-10684` only ([wgpu issue #7696](https://github.com/gfx-rs/wgpu/issues/7696)), with zero synchronization hazards or other validation IDs. The renderer was measured with the same 1080p fixture and 60 Hz pacing, including the ordinary lamp shadow maps when ray shadows were off. Three complete static/churn pairs with rays on alternated with three complete static/churn pairs with rays off. All 12 blocks retained 120 measured frames after 30 warm-up frames. No block needed a load-related repeat. The ray-off cases have no ray or motion measurement for the optional effect. The graphic clock was 1650 MHz throughout all six ray-off blocks and the first and third ray-on pairs. The second ray-on pair again had faster samples, with median clocks of 1845 and 1950 MHz. Faster clock changes directly affect GPU timing columns. CPU submit is measured independently.
+
+| Block | n | CPU submit median/p95/worst ms | Elapsed ms | Ray GPU ms | Ray + motion ms | Graph GPU ms | >16.67ms | GPU clock min/med/max MHz | GPU utilization med | Load start / end | Indexer CPU s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
+| r2-1-on-static | 120 | 2.710/3.036/13.760 | 5.454/5.831/16.713 | 1.731/1.737/1.751 | 1.794/1.799/1.813 | 2.318/2.327/2.349 | 1 | 1650/1650/1650 | 17% | 1.71/1.78/2.22 / 1.71/1.78/2.22 | 0 |
+| r2-1-on-churn | 120 | 3.049/3.306/8.317 | 5.814/6.096/11.204 | 1.741/1.747/1.759 | 1.805/1.812/1.821 | 2.333/2.345/2.370 | 0 | 1650/1650/1650 | 16% | 1.71/1.78/2.22 / 1.58/1.75/2.21 | 0 |
+| r2-1-off-static | 120 | 1.920/2.240/2.958 | 2.996/3.323/3.436 | NA | NA | 0.553/0.559/0.579 | 0 | 1650/1650/1650 | 5% | 1.58/1.75/2.21 / 1.58/1.75/2.21 | 0 |
+| r2-1-off-churn | 120 | 2.214/2.666/2.867 | 3.294/3.745/3.871 | NA | NA | 0.551/0.559/0.581 | 0 | 1650/1650/1650 | 4% | 1.58/1.75/2.21 / 1.61/1.75/2.21 | 0 |
+| r2-2-on-static | 120 | 2.758/3.107/3.309 | 5.319/5.917/6.100 | 1.586/1.747/1.764 | 1.649/1.809/1.828 | 2.134/2.342/2.357 | 0 | 1650/1845/1845 | 14% | 1.61/1.75/2.21 / 1.48/1.72/2.19 | 0 |
+| r2-2-on-churn | 120 | 3.287/3.562/14.643 | 5.786/6.336/17.641 | 1.518/1.749/1.759 | 1.581/1.812/1.821 | 2.046/2.341/2.356 | 1 | 1650/1950/1950 | 12% | 1.48/1.72/2.19 / 1.48/1.72/2.19 | 0 |
+| r2-2-off-static | 120 | 1.938/2.095/2.249 | 3.024/3.200/3.375 | NA | NA | 0.554/0.561/0.583 | 0 | 1650/1650/1650 | 3% | 1.48/1.72/2.19 / 1.36/1.70/2.18 | 0 |
+| r2-2-off-churn | 120 | 2.207/2.397/4.084 | 3.288/3.520/4.090 | NA | NA | 0.548/0.555/0.565 | 0 | 1650/1650/1650 | 3% | 1.36/1.70/2.18 / 1.25/1.67/2.17 | 0 |
+| r2-3-on-static | 120 | 2.761/3.046/14.014 | 5.676/5.969/17.130 | 1.734/1.742/1.752 | 1.796/1.806/1.814 | 2.323/2.335/2.355 | 1 | 1650/1650/1650 | 14% | 1.25/1.67/2.17 / 1.25/1.67/2.17 | 0 |
+| r2-3-on-churn | 120 | 3.160/3.394/10.561 | 5.904/6.176/14.887 | 1.733/1.740/1.751 | 1.796/1.805/1.815 | 2.321/2.333/2.357 | 0 | 1650/1650/1650 | 14% | 1.25/1.67/2.17 / 1.15/1.64/2.16 | 0 |
+| r2-3-off-static | 120 | 1.904/2.101/2.413 | 2.988/3.203/3.336 | NA | NA | 0.554/0.562/0.580 | 0 | 1650/1650/1650 | 4% | 1.15/1.64/2.16 / 1.15/1.64/2.16 | 0 |
+| r2-3-off-churn | 120 | 2.224/2.404/7.444 | 3.310/3.506/7.452 | NA | NA | 0.548/0.555/0.575 | 0 | 1650/1650/1650 | 4% | 1.15/1.64/2.16 / 1.06/1.61/2.15 | 0 |
+
+
+| Pair | Whole CPU increment with rays ms | Ordinary-map CPU increment ms | Difference of increments ms |
+|---|---:|---:|---:|
+| 1 | .339 | .294 | .045 |
+| 2 | .530 | .269 | .260 |
+| 3 | .400 | .320 | .079 |
+
+The whole CPU median increment is 0.34–0.53 ms, above the 0.3 ms target in all three repeat pairs. The ordinary path accounts for 0.27–0.32 ms of the increment, including the ECS and raster table work. The difference of the two measured increments estimates the additional ray scene CPU work at 0.05–0.26 ms, within 0.3 ms. This result was accepted for the ray cache. The existing ordinary object-list cost is recorded in #1289. The ray GPU p95 stays around 1.74–1.75 ms throughout. Three of the 1,440 repeat-block elapsed frames exceeded 16.67 ms. Two were static frames: pair 1 ray-on static frame 181 (16.713 ms elapsed, 13.760 ms CPU, 2.339 ms graph GPU) and pair 3 ray-on static frame 181 (17.130 ms elapsed, 14.014 ms CPU, 2.341 ms graph GPU). The other was pair 2 ray-on churn frame 181 (17.641 ms elapsed, 14.643 ms CPU, 2.356 ms graph GPU). The cause of these CPU-time tails remains unestablished. No clock or power setting changed, and the indexer accumulated zero CPU seconds during the blocks.
+
+#### Corrected 1,000-arrival stream
+
+The repeat used the normal `AssetUses::remove_unused` lifecycle with a zero removal wait, and an ordinary 2 ms budget for accepting raster asset copies. The graph drew one new distinct triangle model per paced frame beside the carried lid and removed each previous asset once it had joined the rays. The model assets had different source vertices. All 1,000 new BLAS builds completed. All raster rows arrived one frame after spawn. For 998 meshes ray admission occurred in the same frame as raster publication and for two it occurred one frame later. A pending piece appears in raster during that interval and throws no shadow from an established traced lamp. During the initial eight-frame transition, ordinary maps can still contribute its shadow. A cache-limit refusal leaves its ray shadow absent until room is freed and admission succeeds. A mesh that is invalid or too large by itself remains omitted until replaced. Each refusal logs the entity and piece.
+
+The renderer retained one model at the start, three at most during the stream and one after removing the last streamed model. The ray cache contained two meshes (992 triangles) initially, four meshes (994 triangles) at its peak and two meshes after the final removal. Persistent GPU storage stayed at 69,636 bytes throughout the 1,000 different arrivals. There were 1,000 additional BLAS builds, 156,000 bytes of new geometry copies and no coverage repacks. The retained-asset problem in the initial raw-removal diagnostic was eliminated by using the existing removal system. The separate public API finding remains #1286.
+
+| Block | n | CPU submit median/p95/worst ms | Elapsed ms | Ray GPU ms | Ray + motion ms | Graph GPU ms | >16.67ms | GPU clock min/med/max MHz | GPU utilization med | Load start / end | Indexer CPU s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
+| stream-corrected | 1001 | 4.690/4.932/14.576 | 10.133/12.709/17.595 | 3.810/5.992/8.077 | 3.911/6.098/8.173 | 4.913/7.170/9.159 | 1 | 525/750/1905 | 29% | 1.06/1.61/2.15 / 0.89/1.54/2.11 | 0 |
+
+
+The corrected stream completed all 1,001 timed frames. GPU clock varied from 525 to 1905 MHz with median 750 MHz. These are elapsed and GPU measurements at the observed low clocks, rather than a nominal ray-cost estimate. The graph GPU sum does not include the separate asynchronous BLAS/copy submissions. Elapsed frame measurement includes waiting for the frame's queued GPU work. One elapsed frame exceeded 16.67 ms: frame 180, 17.595 ms elapsed, 14.576 ms CPU and 2.357 ms graph GPU. All original and repeated samples and clock observations are retained. The next step investigates the M5 shadow cost, whose proposed 1080p budget is still missed.
+
+The graph executor’s existing handling of a refused GPU submission is tracked independently in #1290, including the risk of CPU bookkeeping marking an unexecuted TLAS build complete. A failed cache upload submission discards the cache.
+
+
+Review added capacity-refusal recovery, entity/piece warning messages, and the initial map/ray transition clarification. The final focused run passed 31 renderer and 17 engine tests, with 194 and 444 occurrences respectively of the known shader-layout validation ID only, zero synchronization hazards or other IDs. The measurements above identify the heads on which they were collected; the review fixes change the capacity-failure path and its tests, without tuning the measured workload.
