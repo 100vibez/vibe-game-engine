@@ -18,50 +18,9 @@
 
 mod common;
 
-use common::{look_down, look_up, turn_left, turn_right, Act, Run};
+use common::{Act, Run};
 use vibe_engine::input::InputRecording;
 use vibe_engine::prelude::*;
-
-/// From the start to the ledge, and onto it: nine metres ahead, a quarter turn to the left,
-/// and a jump while walking on to the box.
-fn to_the_box() -> Vec<Act> {
-    vec![
-        Act::Hold(KeyCode::W, 135),
-        turn_left(90.0),
-        Act::WalkAndJump {
-            walk: KeyCode::W,
-            frames: 68,
-            at: 8,
-        },
-    ]
-}
-
-/// Picks up the box, which is ahead of the player and below its eye.
-fn pick_up() -> Vec<Act> {
-    vec![look_down(38.0), Act::Tap(KeyCode::E), Act::Wait(10)]
-}
-
-/// Back, off the ledge and to the plate, with the box in front.
-fn to_the_plate() -> Vec<Act> {
-    vec![
-        look_up(38.0),
-        turn_right(180.0),
-        Act::Hold(KeyCode::W, 113),
-        turn_left(90.0),
-        Act::Hold(KeyCode::W, 51),
-        Act::Wait(20),
-    ]
-}
-
-/// Drops the box onto the plate, and waits while the gate opens.
-fn drop_and_wait() -> Vec<Act> {
-    vec![Act::Tap(KeyCode::E), Act::Wait(120)]
-}
-
-/// To the middle of the gate, and turned to it.
-fn to_the_gate() -> Vec<Act> {
-    vec![turn_left(90.0), Act::Hold(KeyCode::W, 45), turn_right(90.0)]
-}
 
 /// Through the gate and into the exit. The Archive loads about 30 frames before the walk ends,
 /// so that a run a little slower still reaches the exit; the player walks about two metres
@@ -72,15 +31,7 @@ fn to_the_exit() -> Vec<Act> {
 
 /// All the acts, from the start to the exit.
 fn script() -> Vec<Act> {
-    [
-        to_the_box(),
-        pick_up(),
-        to_the_plate(),
-        drop_and_wait(),
-        to_the_gate(),
-        to_the_exit(),
-    ]
-    .concat()
+    [common::acts::courtyard_to_the_gate(), to_the_exit()].concat()
 }
 
 /// The file of the recording, in this crate.
@@ -185,3 +136,6 @@ fn the_courtyard_is_played_from_the_recording_to_the_exit() {
 fn the_recording_ends_the_same_each_time() {
     assert_eq!(play_the_recording(), play_the_recording());
 }
+
+#[path = "playthrough/whole_game.rs"]
+mod whole_game;

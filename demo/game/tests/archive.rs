@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{look_down, look_up, turn_left, turn_right, Act, Run};
+use common::{Act, Run};
 use std::sync::Mutex;
 use vibe_demo::{Door, Lever, PoweredLight, PressurePlate};
 use vibe_engine::ecs::EventReader;
@@ -16,39 +16,9 @@ const SWITCH: u64 = 854;
 const EXIT: u64 = 1134;
 
 fn script() -> Vec<Act> {
-    use Act::{Hold, Tap, Wait};
-    use KeyCode::{A, D, E, S, W};
-    let mut acts = vec![Wait(30), Hold(W, 141), Hold(A, 27)];
-    for side in 0..2 {
-        if side == 1 {
-            acts.extend([Hold(S, 47), Hold(D, 54)]);
-        }
-        acts.extend([
-            look_down(42.),
-            Tap(E),
-            Wait(12),
-            look_up(42.),
-            Wait(10),
-            Hold(W, 47),
-            look_down(56.),
-            Wait(20),
-            Tap(E),
-            look_up(56.),
-            Wait(90),
-        ]);
-    }
-    acts.extend([
-        Hold(A, 27),
-        Hold(W, 143),
-        turn_left(26.56),
-        look_down(5.5),
-        Tap(E),
-        look_up(5.5),
-        turn_right(26.56),
-        Hold(W, 277),
-        // One step in the Tower: a load of a recording resumes at a step (REQ-INPUT-020).
-        Wait(1),
-    ]);
+    let mut acts = common::acts::archive();
+    // One step in the Tower: a load of a recording resumes at a step (REQ-INPUT-020).
+    acts.push(Act::Wait(1));
     acts
 }
 

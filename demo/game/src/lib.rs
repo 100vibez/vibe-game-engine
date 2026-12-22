@@ -14,6 +14,7 @@
 //! |---|---|
 //! | `Update` | The End is entered and its credits turned; new players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a fixed view, if there is one, holds the eye in the world and the player still; a player in an exit changes the scene; the Tower restarts after a fall or changes to End after the final switch (leave_tower) |
 //! | `FixedStep`, before physics | Lamps light, the player uses a lever or picks up, drops and throws; carrying; doors and platforms move |
+//! | `Update`, last | The checkpoints of the run are noted ([`replay::Trace`]) |
 //! | `FixedStep`, after physics | The plates find whether something is on them |
 
 use std::ffi::OsString;
@@ -39,6 +40,7 @@ pub use platform::{MovingPlatform, PlatformDeparted};
 pub mod player;
 mod power;
 mod puzzle;
+pub mod replay;
 pub mod title;
 pub mod view;
 
@@ -211,6 +213,9 @@ impl Plugin for DemoPlugin {
         app.insert_resource(loads::DeclaredLoad::default());
         app.insert_resource(scroll::ScrollGuard::default());
         app.insert_resource(credits::CreditPages::default());
+        if !app.world().contains_resource::<replay::Trace>() {
+            app.insert_resource(replay::Trace::default());
+        }
         if !app.world().contains_resource::<SceneChanges>() {
             app.insert_resource(SceneChanges::default());
         }
@@ -237,6 +242,11 @@ impl Plugin for DemoPlugin {
                 loads::declare_loads,
             )
                 .chain(),
+        );
+        app.add_system(
+            (replay::trace_levels, replay::trace_scenes)
+                .chain()
+                .after(loads::declare_loads),
         );
         add_fixed_step_systems(app);
     }

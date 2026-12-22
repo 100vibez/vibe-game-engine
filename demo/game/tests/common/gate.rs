@@ -42,6 +42,10 @@ pub struct Gate {
     pub failing: Option<&'static str>,
     /// Each read: its path and the name of its thread.
     pub reads: Vec<(String, String)>,
+    /// How long each read of a scene takes.
+    pub delay: Option<Duration>,
+    /// The bytes given for the file of this name instead of its own.
+    pub swap: Option<(&'static str, Vec<u8>)>,
 }
 
 #[derive(Clone, Default)]
@@ -68,7 +72,16 @@ impl Gated {
                 "taken away by the test",
             ));
         }
+        let swap = gate.swap.as_ref().filter(|(name, _)| shown.contains(name));
+        let swap = swap.map(|(_, bytes)| bytes.clone());
+        let delay = gate.delay.filter(|_| shown.ends_with(".vscene"));
         drop(gate);
+        if let Some(delay) = delay {
+            std::thread::sleep(delay);
+        }
+        if let Some(bytes) = swap {
+            return Ok(bytes);
+        }
         if shown.contains(HELD_PICTURE) {
             return Ok(PNG.to_vec());
         }
