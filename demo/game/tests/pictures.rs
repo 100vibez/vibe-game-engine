@@ -30,6 +30,8 @@
 
 #[path = "pictures/archive.rs"]
 mod archive;
+#[path = "pictures/screens.rs"]
+mod screens;
 #[path = "pictures/shadows.rs"]
 mod shadows;
 
@@ -233,7 +235,7 @@ fn compare(drawn: &Picture, kept: &Picture) -> (f32, f32) {
 fn each_level_looks_as_its_kept_picture() {
     // A separate ignored writer could run alongside the comparison under `--ignored`.
     if let Some(name) = std::env::var_os("VIBE_UPDATE_DEMO_PICTURE") {
-        if archive::update(&name) {
+        if archive::update(&name) || screens::update(&name) {
             return;
         }
         let view = VIEWS
@@ -244,19 +246,120 @@ fn each_level_looks_as_its_kept_picture() {
         return;
     }
 
+    let mut drawn: Vec<String> = Vec::new();
     for view in &VIEWS {
         check(view.name, &draw(view));
+        drawn.push(view.name.to_owned());
     }
-    archive::check_views();
+    drawn.extend(archive::check_views());
+    drawn.extend(screens::check_views().into_iter().map(str::to_owned));
+    assert_eq!(drawn, EXPECTED, "each view is drawn once, in order");
+}
+
+/// Every view that the demo keeps a picture of (REQ-DEMO-019, criterion 1).
+const EXPECTED: [&str; 10] = [
+    "tower_start",
+    "tower_top",
+    "courtyard",
+    "room",
+    "archive_rooms_before",
+    "archive_rooms_after",
+    "archive_lever_before",
+    "archive_lever_after",
+    "menu",
+    "end",
+];
+
+/// Whether a picture drawn is close enough to the kept one, by both limits.
+fn within_limits(drawn: &Picture, kept: &Picture) -> bool {
+    let (mean, differing) = compare(drawn, kept);
+    mean < MEAN_LIMIT && differing < DIFFERING_LIMIT
 }
 
 fn check(name: &str, drawn: &Picture) {
     let bytes = std::fs::read(kept(name)).unwrap_or_else(|err| panic!("cannot read {name}: {err}"));
-    let (mean, differing) = compare(drawn, &Picture::read_ppm(&bytes));
+    let kept = Picture::read_ppm(&bytes);
+    let (mean, differing) = compare(drawn, &kept);
     assert!(
-        mean < MEAN_LIMIT && differing < DIFFERING_LIMIT,
+        within_limits(drawn, &kept),
         "{name}: the colours differ by {mean:.3} on average, and {:.1}% of the pixels \
          differ; the picture drawn is in target/demo-pictures/",
         differing * 100.0
     );
+}
+
+/// A picture of the small size, of one grey.
+fn grey(level: u8) -> Picture {
+    let (width, height) = (DRAWN.0 / BLOCK, DRAWN.1 / BLOCK);
+    Picture {
+        width,
+        height,
+        rgb: vec![level; (width * height * 3) as usize],
+    }
+}
+
+/// The grey picture with this many pixels changed by `by`.
+fn with_pixels(level: u8, count: usize, by: u8) -> Picture {
+    let mut picture = grey(level);
+    for pixel in picture.rgb.chunks_mut(3).take(count) {
+        pixel[0] = level + by;
+    }
+    picture
+}
+
+/// REQ-DEMO-019, criterion 3: each limit, on each side, without a GPU.
+#[test]
+fn req_demo_019_the_limits_hold_on_both_sides() {
+    let kept = grey(128);
+    // 7/255 = 0.027 and 8/255 = 0.031 against a mean limit of 0.03.
+    assert!(within_limits(&grey(135), &kept));
+    assert!(!within_limits(&grey(136), &kept));
+    let pixels = (kept.width * kept.height) as usize;
+    let under = pixels * 19 / 1000;
+    let over = pixels * 21 / 1000;
+    // 40/255 = 0.16 is more than 0.1 in one channel; the mean stays far under its limit.
+    assert!(within_limits(&with_pixels(128, under, 40), &kept));
+    assert!(!within_limits(&with_pixels(128, over, 40), &kept));
+    // 25/255 = 0.098 is not more than 0.1, so no pixel differs.
+    assert!(within_limits(&with_pixels(128, over, 25), &kept));
+}
+
+/// REQ-DEMO-019, criteria 1 and 4: a picture is kept for each view and for no other.
+#[test]
+fn req_demo_019_every_view_has_its_kept_picture() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pictures");
+    let mut files: Vec<String> = std::fs::read_dir(folder)
+        .expect("the kept pictures")
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|path| path.extension().is_some_and(|ending| ending == "ppm"))
+        .map(|path| {
+            path.file_stem()
+                .expect("a name")
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    files.sort();
+    let mut expected = EXPECTED.map(str::to_owned).to_vec();
+    expected.sort();
+    assert_eq!(files, expected);
+}
+
+/// REQ-DEMO-019, criterion 4: a view without its kept picture fails, it is not made.
+#[test]
+#[should_panic(expected = "cannot read no_such_view")]
+fn req_demo_019_a_missing_picture_fails() {
+    check("no_such_view", &grey(0));
+}
+
+/// REQ-DEMO-019, criterion 2: the End without its credits is a wrong state and fails.
+#[test]
+#[should_panic(expected = "the first page")]
+fn req_demo_019_the_end_without_its_credits_fails() {
+    let scene = SceneDocument::load(Path::new(PROJECT_FOLDER).join("Content/Scenes/End.vscene"))
+        .expect("the End");
+    let menu = screens::end_menu(&scene);
+    let mut state = vibe_engine::prelude::MenuState::default();
+    state.focus(menu.button_index(vibe_demo::credits::NEXT).expect("Next"));
+    screens::assert_end(&menu, &state);
 }

@@ -53,14 +53,18 @@ vibe_engine::component!(LoadingView);
 pub struct FailureView;
 vibe_engine::component!(FailureView);
 
-/// Puts the menus into the world, each hidden until its mode.
-pub(crate) fn spawn_menus(mut commands: Commands) {
-    let title = Menu::new()
+/// The menu of the title, shown: its name with Start and Quit.
+#[must_use]
+pub fn title_menu() -> Menu {
+    Menu::new()
         .label(TITLE)
         .button(START, "Start")
         .button(QUIT, "Quit")
-        .with_visible(false);
-    commands.spawn((ShownIn(Mode::Title), title));
+}
+
+/// Puts the menus into the world, each hidden until its mode.
+pub(crate) fn spawn_menus(mut commands: Commands) {
+    commands.spawn((ShownIn(Mode::Title), title_menu().with_visible(false)));
     let pause = Menu::new()
         .label("Paused")
         .button(RESUME, "Resume")

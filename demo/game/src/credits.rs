@@ -211,7 +211,7 @@ pub fn shown(menu: &Menu) -> Option<&str> {
 }
 
 /// Puts the page into the last label of the menu.
-fn show(menu: &mut Menu, page: &str) {
+pub fn show(menu: &mut Menu, page: &str) {
     let label = menu.items.iter_mut().rev().find_map(|item| match item {
         MenuItem::Label { text } => Some(text),
         MenuItem::Button { .. } => None,

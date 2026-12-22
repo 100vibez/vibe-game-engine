@@ -38,7 +38,7 @@ vibe_engine::component!(TitleTravel);
 pub const TITLE_VIEW: &str = "TitleView";
 
 /// The exposure of the title view, as the camera of the player has it.
-const TITLE_EV100: f32 = 13.0;
+pub const TITLE_EV100: f32 = 13.0;
 
 /// An entity of a scene that the title leaves out: a player or an exit, turned off. The
 /// scene keeps it; a level entered from the title is loaded again from its file.
