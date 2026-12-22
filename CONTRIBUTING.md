@@ -463,7 +463,7 @@ A pull request waits a few minutes, not for every test.
 - **A change to a scene or content file** (`*.vscene` and the other files under `demo/project/` or `assets/`) can break any test that reads it: run the command of section 7.1 before you push. The pull request runs it too: these folders select the Rust checks.
 - A new test program runs in pull requests without being listed. One is left out only by the filter of the `pr` profile in `.config/nextest.toml`, with its time and the reason here. `Full tests` runs these two:
   - `vibe-audio --test impacts`: one test takes about 27 s on CI, close to the limit of 30 s.
-  - `vibe-demo --test playthrough`: about 70 s of tests, and one of them depends on the speed of the build (#1248).
+  - `vibe-demo --test playthrough`: about 70 s of tests, too long for a pull request.
 - A test of a pull request that takes 30 seconds is stopped and fails (`.config/nextest.toml`).
 - When `Full tests` fails, it opens the issue "Full tests: tests fail on develop", or comments on it. That issue comes before other work.
 - To run every test on a branch, start the workflow by hand: `gh workflow run full-tests.yml --ref <branch>`.
