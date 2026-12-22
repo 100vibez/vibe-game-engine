@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted on 2026-12-15: the pull request that added this record (#916) was merged, which this record named as the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#916) was merged, which this record named as the maintainer's acceptance. [Amendment for objects that hardly move](#amendment-of-2026-12-22-an-object-that-hardly-moves-stays): proposed with #1259 |
 | Date | 2026-12-15 |
 | Serves | REQ-RND-071, REQ-RND-020. Issue #892, found in #854 (pull request #891) |
 
@@ -59,3 +59,38 @@ Option 1:
 
 - Majercik, Marrs, Spjut, McGuire 2021, "Scaling Probe-Based Real-Time Dynamic Global Illumination for Production", JCGT 10(2): section 5, relocation, at most five iterations.
 - Roberts 2018, "The Unreasonable Effectiveness of Quasirandom Sequences": additive recurrences with irrational steps.
+
+## Amendment of 2026-12-22: an object that hardly moves stays
+
+| Field | Value |
+|---|---|
+| Status | Proposed with #1259 |
+| Serves | REQ-RND-020 and REQ-RND-071, whose criteria do not change. Issue #1259 |
+
+### Why
+
+An object that moved at all left the scene of the rays, and came back when it had been still for 30 frames. Both are changes of the scene, so all probes began anew. In the demo's levels one to five boxes fall or sink by up to a centimetre when the physics begins. About a second into the level the light of all probes was measured again, and the picture showed it. In the Courtyard a second cause came to it: the mesh of the crate reached the GPU after the crate had begun to move, so the crate was left out and added 30 frames later.
+
+Mean difference from the settled picture, the largest from frame 45 after the change of level on (RTX 2080S, 640 × 360, one run each):
+
+| Change to | Before | With this amendment |
+|---|---|---|
+| Courtyard | 10.4 % | 1.5 % |
+| Tower | 18.6 % | 1.5 % (18.5 % with a limit of 1 cm) |
+| Archive | 7.9 % | 4.3 %, light that is still settling from the change of level |
+
+### Decision
+
+- The table of objects keeps, for each object, its place in the scene of the rays. The object leaves that scene when a corner of the box around its mesh is more than 2 cm from where it is there. The corners cover a move, a turn and another scale with one rule.
+- The limit is 2 cm because probes are at least 25 cm apart and their rays meet a simplified mesh, so they do not resolve it, and because 1 cm is not enough: the Tower's boxes are placed 1 cm above the floor, and with the tilt of landing their farthest corner moves 1.03 cm.
+- The distance is taken from the place in the scene of the rays, never from the place in the frame before, so small moves add up. The place is kept when the table is made again.
+- An object that has left comes back at its new place when it has been still for 30 frames, as before.
+- An object whose mesh arrives late is met where it is, also while it moves. It leaves again if it goes farther than the limit. An object that has left stays out when it gets another mesh.
+- A change of the objects builds the scene of the rays again only when a mesh, a place or a light in it is another one. A change that the rays cannot see, such as another roughness or a pane of glass, no longer makes the probes begin anew.
+- Only the rays of the probes use these places (`ObjectTable::trace_objects`). Shadow maps, reflection probes and the exact scene for hardware rays (ADR-0170) go on using the true places.
+
+### Consequences
+
+- The light may come from a surface up to 2 cm from the drawn one. A thin thing such as a door that opens by less than 2 cm lets no light through for the probes. The other way round, a lid that is placed open by less than 2 cm and falls shut keeps its gap for them until it moves farther.
+- An object that trembles within 2 cm of its place stays in the scene of the rays, if it has not left it. Before, it was left out for as long as it trembled.
+- An object that moves farther still makes the probes begin anew twice: when it leaves and when it rests.

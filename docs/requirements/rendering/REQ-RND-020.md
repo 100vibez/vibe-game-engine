@@ -43,7 +43,7 @@ Built in #156. Picture tests are in `crates/vibe-engine/tests/render_features/in
 
 ## Notes
 
-Objects that move receive indirect light. They do not block or reflect it.
+Objects that move receive indirect light. They do not block or reflect it. An object that stays within 2 cm of where it was at rest goes on blocking and reflecting it from there ([amendment of ADR-0138](../../decisions/ADR-0138-probes-begin-anew-when-the-scene-changes.md#amendment-of-2026-12-22-an-object-that-hardly-moves-stays)).
 
 The mean difference of the Sponza scene is still 16%. The next technique was compared in `devlog/research/study-rays-and-indirect-light.md`. The limits that REQ-RND-028 proposed for it were withdrawn on 2026-12-05 (pull request #202); the lower limit is open until the second round of the study (#201).
 

@@ -143,7 +143,8 @@ impl State {
     /// Brings the scene of the rays up to date. Returns whether it changed.
     ///
     /// The first time, the frame waits for it. Later, it is prepared in the background, and
-    /// the rays use the old one until then. Objects that move are not part of it.
+    /// the rays use the old one until then. Objects that move are not part of it, but for
+    /// those that are still within 2 cm of their place there.
     ///
     /// While `held`, a scene that has been prepared waits.
     fn update_scene(
@@ -153,9 +154,7 @@ impl State {
         view: ViewLine,
         held: bool,
     ) -> bool {
-        self.outdated |= !table.still_changes().is_empty()
-            || !table.settled().is_empty()
-            || table.surfaces_changed();
+        self.outdated |= table.trace_changed();
         let mut ready = take_prepared(&mut self.coming, held, &mut self.outdated);
         if !self.built || (self.outdated && self.coming.is_none()) {
             let triangles = scene_triangles(table.trace_objects());

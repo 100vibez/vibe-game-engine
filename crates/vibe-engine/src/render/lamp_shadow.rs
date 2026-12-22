@@ -2,13 +2,13 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use glam::Vec3;
+use super::extraction::CollectedLights;
 use serde::{Deserialize, Serialize};
 use vibe_core::{
     ecs::{Active, Entity, World, WorldQuery},
     Children,
 };
-use vibe_renderer::{AmbientLight, DirectionalLight, LampUniform, PointLight, SpotLight};
+use vibe_renderer::{LampUniform, PointLight, SpotLight};
 use vibe_scene::{ComponentRegistry, ComponentType, EntityRef, FieldKind};
 
 /// This entity and its descendants do not cast a raster shadow from the named lamp.
@@ -25,17 +25,6 @@ impl ExcludeFromLampShadow {
         registry.register::<Self>(name);
         registry.describe(ComponentType::of::<Self>(name).field("lamp", FieldKind::Entity));
     }
-}
-
-/// Light data collected from the world, with positions and directions in world
-/// space.
-pub(crate) struct CollectedLights {
-    pub ambient: Option<AmbientLight>,
-    pub directional: Vec<DirectionalLight>,
-    pub point: Vec<(Vec3, PointLight)>,
-    pub spot: Vec<(Vec3, SpotLight)>,
-    pub exclusions: HashMap<Entity, Arc<HashSet<Entity>>>,
-    pub lamp_entities: Vec<(Entity, bool)>,
 }
 
 /// Gather current subtrees once, before the views assign their layers to lamps.
@@ -89,27 +78,8 @@ fn casts_shadows(world: &World, lamp: Entity) -> bool {
 }
 
 impl CollectedLights {
-    pub(super) fn prepare_shadow_layers(
-        &self,
-        resources: &mut vibe_renderer::pass::PassResources,
-        lamps: &mut [LampUniform],
-        camera: &super::extraction::CameraData,
-    ) {
-        // Orthographic lamps are ranked by distance from the line of sight.
-        let parallel = (camera.projection.w_axis.w != 0.0).then(|| camera.view.row(2).truncate());
-        resources.local_shadow_matrices = vibe_renderer::local_shadows::assign_local_shadows(
-            lamps,
-            &self.point,
-            &self.spot,
-            camera.position,
-            parallel,
-        );
-        resources.local_shadow_exclusions =
-            self.excluded_by_layer(lamps, resources.local_shadow_matrices.len());
-    }
-
     /// Map stable lamp handles to this view's assigned shadow layers.
-    fn excluded_by_layer(
+    pub(in crate::render) fn excluded_by_layer(
         &self,
         lamps: &[LampUniform],
         layers: usize,

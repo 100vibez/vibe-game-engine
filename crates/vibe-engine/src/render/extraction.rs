@@ -11,15 +11,11 @@ use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Quat, Vec3};
 use vibe_assets::{AssetId, AssetNames, AssetRoot};
 use vibe_core::ecs::Tick;
-use vibe_core::ecs::{Active, Component, DetectChanges, Entity, Mut, Ref, With, World};
+use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
-use vibe_renderer::{
-    fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
-    Lighting, Material, Mesh, MeshSource, PointLight, Skybox, SpotLight,
-};
+use vibe_renderer::{fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, Skybox};
 
 use super::asset_paths::{self, TextureIds};
-use super::lamp_shadow::CollectedLights;
 use super::overlay::ExtractedOverlay;
 use crate::asset_loading::Named;
 use crate::open_worlds::SceneHandovers;
@@ -27,6 +23,7 @@ use crate::open_worlds::SceneHandovers;
 mod active_camera;
 mod between_steps;
 mod buffers;
+mod lights;
 mod parallax;
 mod pixel_art;
 mod reflection_probes;
@@ -38,6 +35,9 @@ mod unusable_view;
 pub(crate) use active_camera::active_camera;
 use between_steps::DrawnPlaces;
 pub(crate) use buffers::{FrameBuffers, FrameData};
+pub(crate) use lights::{
+    build_lighting, collect_lights, find_shadow_casting_light, CollectedLights,
+};
 pub(crate) use parallax::Followed;
 pub(crate) use pixel_art::{drawn_view, ArtGrid};
 pub(crate) use sprites::{collect_sprites, ExtractedSprites, SpriteToDraw};
@@ -94,112 +94,6 @@ fn world_rotation(world: &World, entity: Entity) -> Quat {
     world_transform(world, entity)
         .to_scale_rotation_translation()
         .1
-}
-
-/// Moving a lamp between active and inactive tables can reorder the other rows.
-/// Keep the packed records, cluster indices and shadow tie breaks in entity order.
-/// The table filter excludes inactive lamps before any per-lamp work.
-fn local_lamps<L: Component + Clone>(
-    world: &mut World,
-    orient: impl Fn(&World, Entity, &mut L),
-) -> (Vec<(Vec3, L)>, Vec<Entity>) {
-    let mut query = world.query_filtered::<(Entity, &L), (With<Transform>, Active)>();
-    let mut active: Vec<_> = query.iter(world).collect();
-    active.sort_unstable_by_key(|(entity, _)| *entity);
-    active
-        .into_iter()
-        .map(|(entity, light)| {
-            let position = world_transform(world, entity).w_axis.truncate();
-            let mut light = light.clone();
-            orient(world, entity, &mut light);
-            ((position, light), entity)
-        })
-        .unzip()
-}
-
-/// Collects the active lights, in the order that the renderer uses.
-pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
-    let ambient = world.get_resource::<AmbientLight>().cloned();
-    let mut query = world.query_filtered::<(Entity, &DirectionalLight), Active>();
-    let mut suns: Vec<_> = query.iter(world).collect();
-    suns.sort_unstable_by_key(|(entity, _)| *entity);
-    let directional = suns
-        .into_iter()
-        .map(|(entity, light)| {
-            let mut light = light.clone();
-            light.direction = world_rotation(world, entity) * light.direction;
-            light
-        })
-        .collect();
-    let (point, points) = local_lamps(world, |_, _, _: &mut PointLight| {});
-    let (spot, spots) = local_lamps(world, |world, entity, light: &mut SpotLight| {
-        light.direction = world_rotation(world, entity) * light.direction;
-    });
-    CollectedLights {
-        ambient,
-        directional,
-        point,
-        spot,
-        exclusions: super::lamp_shadow::collect(world),
-        lamp_entities: points
-            .into_iter()
-            .map(|entity| (entity, false))
-            .chain(spots.into_iter().map(|entity| (entity, true)))
-            .collect(),
-    }
-}
-
-/// Finds the first directional light that casts shadows.
-pub(crate) fn find_shadow_casting_light(lights: &CollectedLights) -> Option<&DirectionalLight> {
-    lights.directional.iter().find(|light| light.cast_shadows)
-}
-
-/// Describes the collected lights for the GPU.
-pub(crate) fn build_lighting(lights: &CollectedLights) -> Lighting {
-    let mut uniform = Lighting::new();
-
-    // Set ambient light
-    if let Some(ref ambient) = lights.ambient {
-        uniform.set_ambient(ambient.color, ambient.intensity);
-    } else {
-        // Default ambient if none specified
-        uniform.set_ambient(Vec3::new(0.1, 0.1, 0.1), 1.0);
-    }
-
-    // Add directional lights. The shader applies the shadow map to the first
-    // one, so the light that casts it has to come first.
-    let caster = find_shadow_casting_light(lights);
-    let others = lights
-        .directional
-        .iter()
-        .filter(|light| !caster.is_some_and(|caster| std::ptr::eq(caster, *light)));
-    for light in caster.into_iter().chain(others) {
-        let light_uniform = DirectionalLightUniform::from_component(light);
-        uniform.add_directional_light(light_uniform);
-    }
-
-    // Point lights first, as `assign_local_shadows` expects.
-    for (position, light) in &lights.point {
-        uniform.add_lamp(LampUniform::from_point(light, *position));
-    }
-    for (position, light) in &lights.spot {
-        uniform.add_lamp(LampUniform::from_spot(light, *position));
-    }
-
-    // If no lights in scene, add a default directional light
-    if lights.directional.is_empty() && lights.point.is_empty() && lights.spot.is_empty() {
-        // A sun that gives a white surface facing it the luminance 1, which the picture
-        // shows as it is without a `CameraExposure` (ADR-0040). The sky follows it.
-        let default_light = DirectionalLightUniform::from_components(
-            Vec3::new(-0.3, -1.0, -0.5).normalize(),
-            Vec3::ONE,
-            std::f32::consts::PI,
-        );
-        uniform.add_directional_light(default_light);
-        log::debug!("No lights in scene, using default directional light");
-    }
-
-    uniform
 }
 
 /// Camera data extracted from the ECS world.
