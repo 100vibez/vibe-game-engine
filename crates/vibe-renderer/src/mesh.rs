@@ -423,11 +423,11 @@ impl GpuMesh {
     #[must_use]
     pub fn from_mesh_data(device: &wgpu::Device, data: &MeshData) -> Self {
         use std::sync::Arc;
-
+        let ray_usage = crate::rays::raster_mesh_usage(device);
         let vertex_buffer = Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Vertex Buffer"),
             contents: bytemuck::cast_slice(&data.vertices),
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE | ray_usage,
         }));
 
         let mut indices = data.indices.clone();
@@ -435,7 +435,7 @@ impl GpuMesh {
         let index_buffer = Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Index Buffer"),
             contents: bytemuck::cast_slice(&indices),
-            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE,
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE | ray_usage,
         }));
 
         Self {

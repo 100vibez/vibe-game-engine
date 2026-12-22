@@ -35,6 +35,7 @@ struct Delivered {
     cascades: Option<Arc<Buffer>>,
     lamp_maps: Option<Arc<TextureView>>,
     lamp_matrices: Option<Arc<Buffer>>,
+    ray_shadows: Option<Arc<Buffer>>,
     occlusion: Option<Arc<TextureView>>,
     volume_light: Option<Arc<Buffer>>,
     probes: Option<ProbeResources>,
@@ -78,6 +79,7 @@ impl Delivered {
             cascades: outputs.cascades.clone(),
             lamp_maps: outputs.lamp_shadow_maps.clone(),
             lamp_matrices: outputs.lamp_shadows.clone(),
+            ray_shadows: outputs.ray_shadows.clone(),
             occlusion: occlusion(resources, shader.occlusion)?,
             volume_light: outputs.volume_light.clone(),
             probes: outputs.probes.clone(),
@@ -118,6 +120,19 @@ pub(crate) fn surface_groups(
             .map(|(maps, cascades)| (maps, samplers.shadow, cascades)),
     };
 
+    let effects = frame_effects(shader, &made, &scene.fog, samplers)?;
+    Ok([
+        shadow_bind_group(groups, layouts.shadows, &shadows, "Surface Shadows"),
+        fog_bind_group(groups, layouts.effects, &effects, "Surface Effects"),
+    ])
+}
+
+fn frame_effects<'a>(
+    shader: SurfaceShader,
+    made: &'a Delivered,
+    fog: &'a Buffer,
+    samplers: &'a SurfaceSamplers<'a>,
+) -> Result<FrameEffects<'a>, NodeError> {
     let lamp_maps = chosen(
         shader.lamp_shadows,
         made.lamp_maps.as_deref(),
@@ -128,16 +143,21 @@ pub(crate) fn surface_groups(
         made.lamp_matrices.as_deref(),
         "lamp shadow matrices",
     )?;
-    let effects = FrameEffects {
-        fog: &scene.fog,
+    Ok(FrameEffects {
+        fog,
         occlusion: chosen(shader.occlusion, made.occlusion.as_deref(), "occlusion")?,
         lamp_shadows: lamp_maps
             .zip(matrices)
             .map(|(maps, matrices)| (maps, matrices, samplers.shadow)),
+        ray_shadows: chosen(
+            shader.ray_shadows,
+            made.ray_shadows.as_deref(),
+            "ray lamp shadows",
+        )?,
         probes: chosen(shader.probes, made.probes.as_ref(), "probes")?
             .map(|probes| (probes, samplers.probes)),
         probe_volumes: shader.probe_volumes && !shader.volume_light,
-        volume_light: volume_light(shader, &made)?,
+        volume_light: volume_light(shader, made)?,
         air: chosen(shader.air, made.air.as_ref(), "air volume")?
             .map(|(volume, sampler)| (&**volume, &**sampler)),
         reflections: chosen(
@@ -145,9 +165,5 @@ pub(crate) fn surface_groups(
             made.reflections.as_ref(),
             "reflection probes",
         )?,
-    };
-    Ok([
-        shadow_bind_group(groups, layouts.shadows, &shadows, "Surface Shadows"),
-        fog_bind_group(groups, layouts.effects, &effects, "Surface Effects"),
-    ])
+    })
 }

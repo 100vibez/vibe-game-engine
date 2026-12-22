@@ -42,7 +42,7 @@ const MAX_LAMPS_PER_RAY: u32 = 64u;
 @group(0) @binding(5) var<storage, read> probe_volumes: array<ProbeVolume>;
 @group(1) @binding(0) var<storage, read> nodes: array<Node>;
 @group(1) @binding(1) var<storage, read> triangles: array<Triangle>;
-// Light that arrives (rgb) and distance (a). The distance is negative for a back.
+// Light that arrives, as the probes store it (rgb), and distance (a). The distance is negative for a back.
 @group(1) @binding(2) var<storage, read_write> rays: array<vec4<f32>>;
 @group(1) @binding(3) var<uniform> lighting: LightingUniform;
 @group(1) @binding(4) var sky: texture_cube<f32>;
@@ -151,8 +151,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let direction = ray_direction(ray, ray_turn(measured));
     let hit = trace(origin, direction, FAR, false);
+    // The probes keep their light without the exposure of the camera (ADR-0140).
+    let stored = 1.0 / (PROBE_LIGHT_UNIT * probe_grids.exposure);
     if hit.distance >= FAR {
-        rays[slot] = vec4<f32>(textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb, FAR);
+        rays[slot] = vec4<f32>(textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb * stored, FAR);
         return;
     }
     if hit.is_back {
@@ -171,5 +173,5 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let bounced = light_from_probes(position, normal, -direction, normal, normal);
     let light = t.emissive * lighting.exposure + albedo * (direct / PI + bounced.first);
     // Not more than the probes can store.
-    rays[slot] = vec4<f32>(min(light, vec3<f32>(65504.0)), hit.distance);
+    rays[slot] = vec4<f32>(min(light * stored, vec3<f32>(65504.0)), hit.distance);
 }

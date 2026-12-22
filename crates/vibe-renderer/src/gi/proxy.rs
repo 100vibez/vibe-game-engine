@@ -25,6 +25,7 @@ const FIRST_CELLS: f32 = 512.0;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ProxyMesh {
     levels: Vec<Vec<[Vec3; 3]>>,
+    bounds: Bounds,
 }
 
 impl ProxyMesh {
@@ -33,13 +34,14 @@ impl ProxyMesh {
     pub fn new(vertices: &[Vertex], indices: &[u32]) -> Self {
         let position = |index: &u32| Vec3::from(vertices[*index as usize].position);
         let triangles = indices.as_chunks::<3>().0;
+        let bounds = Bounds::around(indices.iter().map(position));
         if triangles.len() <= LEVEL_TRIANGLES[LEVEL_TRIANGLES.len() - 1] {
             let corners = triangles.iter().map(|t| t.each_ref().map(position));
             return Self {
                 levels: vec![corners.collect()],
+                bounds,
             };
         }
-        let bounds = Bounds::around(indices.iter().map(position));
         let mut cell = 2.0 * bounds.radius / FIRST_CELLS;
         let mut levels = Vec::new();
         for limit in LEVEL_TRIANGLES {
@@ -59,7 +61,13 @@ impl ProxyMesh {
                 cell *= too_many.sqrt().clamp(1.05, 4.0);
             }
         }
-        Self { levels }
+        Self { levels, bounds }
+    }
+
+    /// The place of the mesh, before any transform.
+    #[must_use]
+    pub fn bounds(&self) -> &Bounds {
+        &self.bounds
     }
 
     /// The triangles with the most detail.

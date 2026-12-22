@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Date | 2026-12-04 |
 | Serves | REQ-RND-020, REQ-RND-027, REQ-RND-028 |
 
@@ -10,7 +10,7 @@
 
 Indirect light is measured by a grid of probes, with rays that compute shaders cast through a simplified copy of the scene. The picture of Sponza differs from the path tracer by 16.3%, which is the largest difference of the renderer. Small shadows of indirect light are missing, and objects that move neither block nor reflect it. ADR-0006 lists the technique as chosen without a comparison, and ADR-0007 puts its study first.
 
-The [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-rays-and-indirect-light.md) has the sources, the candidates and the measurements. Nothing of it is built.
+The [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-rays-and-indirect-light.md) has the sources, the candidates and the measurements. The ray foundation was built in ADR-0170 and accepted with PR #1265; gathering and denoising remain in the study.
 
 ## Options considered
 
@@ -37,7 +37,7 @@ The [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/res
 
 ## Decision
 
-Proposed: option 3 for the rays, option 3 for the gathering with option 1 kept, and option 4 for the noise.
+The maintainer accepted option 3 for rays with PR #1265. The study proposed option 3 for gathering with option 1 kept, and option 4 for noise. Those two decisions remain open as recorded below.
 
 **Open again since 2026-12-05** for the gathering and the noise: the maintainer rejected the pictures, and a second round of the study runs (its section 9). The part about rays is not affected.
 

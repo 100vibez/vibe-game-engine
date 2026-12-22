@@ -15,14 +15,14 @@ Only the sun and a marked bronze caster SHALL create a walkable shadow on a rece
 
 ## Rationale
 
-The player sees an incomplete shadow and can discover how to make it reach the far bank.
+The outline shows whether the footprint reaches a landing. Its firmness tells the player when it will hold.
 
 ## Acceptance criteria
 
-1. With the lid open, the footprint is the projection of the complete marked convex body on its scene receiver. A moving light cannot solidify it. Once the light is still for a moment the projected footprint supports the player.
-2. Closing the lid keeps that footprint indefinitely, including while carrying the bowl. Opening it elsewhere releases the old shadow, preserving just the occupied footing until stepped off.
+1. With the lid open, the footprint is the projection of the complete marked convex body on its scene receiver. In the hand the open footprint is a preview and never bears weight. A resting open bowl can support the footprint after settling.
+2. The instant the lid begins closing, the visible footprint becomes solid, even while moving. It holds indefinitely while carried or resting. Opening the lid in the hand releases it immediately, including any footing beneath the player.
 3. For a 1.2 m post and a light 1.5 m high, a light 1 m behind its far top edge reaches 4 m beyond that edge. At 1.5 m it reaches 6 m. Unmarked objects produce no solid path.
 
 ## Verification
 
-The req_demo_021 tests check the crossing lengths, marked-only rule, settling, indefinite retention and occupied footing.
+The req_demo_021 tests check the crossing lengths, marked-only rule, pedestal settling, immediate capture, indefinite retention and release underfoot.

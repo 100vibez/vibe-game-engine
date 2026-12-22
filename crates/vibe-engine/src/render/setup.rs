@@ -64,7 +64,10 @@ fn start_renderer(world: &mut World) -> Result<bool, String> {
         if size.width == 0 || size.height == 0 {
             return Ok(false);
         }
-        let context = pollster::block_on(vibe_renderer::RenderContext::new(window.window()));
+        let context = pollster::block_on(vibe_renderer::RenderContext::new_with_rays(
+            window.window(),
+            config.0.ray_shadows,
+        ));
         match context {
             Err(vibe_renderer::RenderError::WindowHandle(wgpu::rwh::HandleError::Unavailable)) => {
                 return Ok(false);
@@ -78,8 +81,12 @@ fn start_renderer(world: &mut World) -> Result<bool, String> {
         if w == 0 || h == 0 {
             return Ok(false);
         }
-        let mut ctx = pollster::block_on(vibe_renderer::RenderContext::new_headless(w, h))
-            .map_err(|error| error.to_string())?;
+        let mut ctx = pollster::block_on(vibe_renderer::RenderContext::new_headless_with_rays(
+            w,
+            h,
+            config.0.ray_shadows,
+        ))
+        .map_err(|error| error.to_string())?;
         ctx.surface_config.format = FRAME_FORMAT;
         ctx
     } else {

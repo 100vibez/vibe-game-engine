@@ -48,6 +48,15 @@ struct OnGpu {
     bytes: usize,
 }
 
+/// A loaded base-colour view and the sampling settings used by the raster material.
+#[derive(PartialEq, Eq)]
+pub(super) struct RasterColorCoverage {
+    pub view: wgpu::TextureView,
+    pub size: [u32; 2],
+    pub filter: wgpu::FilterMode,
+    pub edges: wgpu::AddressMode,
+}
+
 /// All textures of materials that are loaded.
 pub(super) struct Textures {
     device: wgpu::Device,
@@ -119,6 +128,18 @@ impl Textures {
     pub fn size(&self, id: TextureId, content: TextureContent) -> Option<[u32; 2]> {
         let texture = &self.loaded.get(&(id, content))?.texture;
         Some([texture.width(), texture.height()])
+    }
+
+    /// The actual loaded colour view and sampling parameters for the ray coverage packer.
+    pub fn raster_coverage(&self, id: TextureId) -> Option<RasterColorCoverage> {
+        let texture = self.loaded.get(&(id, TextureContent::Color))?;
+        let (filter, edges) = sampling_modes(*self.samplings.get(&id)?);
+        Some(RasterColorCoverage {
+            view: texture.view.clone(),
+            size: [texture.texture.width(), texture.texture.height()],
+            filter,
+            edges,
+        })
     }
 
     /// Whether the settings of a picture ask to read it pixel by pixel.
@@ -344,7 +365,12 @@ fn does_not_fit(name: &str, texture: &GpuTexture, error: &wgpu::Error) -> String
     )
 }
 
-fn sampler(device: &wgpu::Device, (filter, edges): Sampling) -> wgpu::Sampler {
+fn sampler(device: &wgpu::Device, sampling: Sampling) -> wgpu::Sampler {
+    let (filter, edges) = sampling_modes(sampling);
+    create_material_sampler(device, filter, edges)
+}
+
+fn sampling_modes((filter, edges): Sampling) -> (wgpu::FilterMode, wgpu::AddressMode) {
     let filter = match filter {
         TextureFilter::Linear => wgpu::FilterMode::Linear,
         TextureFilter::Nearest => wgpu::FilterMode::Nearest,
@@ -353,7 +379,7 @@ fn sampler(device: &wgpu::Device, (filter, edges): Sampling) -> wgpu::Sampler {
         TextureEdges::Repeat => wgpu::AddressMode::Repeat,
         TextureEdges::Clamp => wgpu::AddressMode::ClampToEdge,
     };
-    create_material_sampler(device, filter, edges)
+    (filter, edges)
 }
 
 pub(super) fn format(content: TextureContent, is_compressed: bool) -> wgpu::TextureFormat {

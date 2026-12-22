@@ -12,7 +12,12 @@ use vibe_engine::{
     assets::project::Project,
     prelude::*,
 };
+mod banks;
 mod bridge;
+mod hinge;
+mod hints;
+mod lamp;
+mod outline;
 mod stars;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -76,6 +81,7 @@ impl Plugin for FirstMinute {
 struct Scene {
     names: HashMap<String, Entity>,
     receiver: Receiver,
+    banks: banks::Banks,
     caster: Entity,
     wake: Vec3,
     pedestal: Vec3,
@@ -102,11 +108,24 @@ impl Scene {
         let wake = transform("Wake checkpoint")?.position;
         let pedestal = transform("Chasm checkpoint")?.position;
         let overlook = transform("Reveal ledge")?.position;
+        let floors = names
+            .keys()
+            .filter(|n| {
+                n.starts_with("Carved tread")
+                    || matches!(
+                        n.as_str(),
+                        "Near bank" | "Far bank" | "Waking shelf" | "Overlook"
+                    )
+            })
+            .filter_map(|n| transform(n))
+            .collect();
+        let banks = banks::Banks::new(transform("Near bank")?, transform("Far bank")?, floors);
         let caster = world
             .query_filtered::<Entity, With<WalkableShadowCaster>>()
             .iter(world)
             .next()?;
         Some(Self {
+            banks,
             names,
             receiver,
             caster,
@@ -122,6 +141,9 @@ pub struct Play {
     scene: Scene,
     player: Entity,
     bowl: Bowl,
+    hinge: hinge::Hinge,
+    hints: hints::Hints,
+    lamp_shadows: lamp::BowlShadows,
     shadow: Shadow,
     bridge: bridge::Bridge,
     stars: stars::Stars,
@@ -150,7 +172,17 @@ impl Play {
             CharacterMotion::default(),
         ));
         let stars = stars::Stars::new(world);
+        let local = world
+            .get::<Transform>(scene.names["Lid hinge"])
+            .expect("lid hinge")
+            .position;
+        let mut hinge = hinge::Hinge::new(local);
+        let post = world.get::<Transform>(scene.caster).expect("post").position;
+        hinge.aim(scene.wake, position, post);
         Self {
+            hints: hints::Hints::spawn(world),
+            lamp_shadows: lamp::BowlShadows::from_scene(world, scene.names["Sunlight"]),
+            hinge,
             bowl: Bowl::new(scene.wake),
             scene,
             player,
@@ -200,14 +232,14 @@ impl Play {
     fn frame(&mut self, world: &mut World) {
         let dt = world.resource::<Time>().delta_secs();
         let feet = self.feet(world);
-        if feet.y < -3.0 {
+        if feet.y < -0.45 {
             self.recover(world);
             return;
         }
         self.controls(world, feet, dt);
         self.time += dt;
         self.bowl.animate(dt);
-        self.cast(world, feet, dt);
+        self.cast(world, dt);
         self.draw_bowl(world);
         self.stars
             .draw(world, &self.bowl, self.scene.receiver, &self.shadow);
@@ -235,7 +267,8 @@ impl Play {
             .clamp_length_max(1.0);
         let reach = axis(KeyCode::X, KeyCode::Z);
         let interact = keys.just_pressed(KeyCode::E);
-        if lid || keys.just_pressed(KeyCode::F) {
+        let toggle = lid || keys.just_pressed(KeyCode::F);
+        if toggle {
             self.bowl.toggle();
         }
         if click {
@@ -246,17 +279,45 @@ impl Play {
         world
             .get_mut::<CharacterMotion>(self.player)
             .expect("controller")
-            .walk = walk * 2.35;
+            .walk = self.scene.banks.velocity(self, feet, walk * 2.35, dt);
         let mut eye = world
             .get_mut::<Transform>(self.scene.names["Player view"])
             .expect("camera");
         eye.position = feet + Vec3::Y * 1.63;
         eye.rotation = heading * Quat::from_rotation_x(self.pitch);
+        self.handle_bowl(
+            world,
+            feet,
+            dt,
+            (heading * Vec3::NEG_Z, reach),
+            interact,
+            toggle,
+        );
+    }
+    fn handle_bowl(
+        &mut self,
+        world: &mut World,
+        feet: Vec3,
+        dt: f32,
+        motion: (Vec3, f32),
+        interact: bool,
+        toggle: bool,
+    ) {
+        let was_carried = !self.bowl.resting();
         if interact {
             self.interact(feet);
         }
-        self.bowl.reach(dt * reach);
-        self.bowl.follow(feet, heading * Vec3::NEG_Z, dt);
+        self.hints
+            .used(world, toggle, was_carried == self.bowl.resting());
+        self.bowl.reach(dt * motion.1);
+        self.bowl.follow(feet, motion.0, dt);
+        if was_carried || !self.bowl.resting() {
+            let post = world
+                .get::<Transform>(self.scene.caster)
+                .expect("post")
+                .position;
+            self.hinge.aim(self.bowl.position(), feet, post);
+        }
     }
     fn interact(&mut self, feet: Vec3) {
         if self.bowl.resting() {
@@ -271,6 +332,7 @@ impl Play {
         }
     }
     fn recover(&mut self, world: &mut World) {
+        self.bowl.place(self.scene.pedestal);
         let base = self.bowl.recover();
         world
             .get_mut::<Transform>(self.player)
@@ -279,11 +341,16 @@ impl Play {
         if let Some(mut state) = world.get_mut::<CharacterState>(self.player) {
             state.vertical_speed = 0.0;
         }
+        let post = world
+            .get::<Transform>(self.scene.caster)
+            .expect("post")
+            .position;
+        self.hinge.aim(base, self.feet(world), post);
         self.shadow = Shadow::default();
         self.bridge.clear(world);
         self.falls += 1;
     }
-    fn cast(&mut self, world: &mut World, feet: Vec3, dt: f32) {
+    fn cast(&mut self, world: &mut World, dt: f32) {
         let lamp = self.bowl.position();
         let plane = self.scene.receiver;
         let t = world.get::<Transform>(self.scene.caster).expect("post");
@@ -296,26 +363,36 @@ impl Play {
             lamp,
             plane,
         );
-        let foot = ((feet.y - plane.origin.y).abs() < 0.08).then(|| plane.local(feet));
-        self.shadow
-            .update(self.bowl.is_open(), lamp, preview.as_ref(), foot, dt);
+        self.shadow.update(
+            self.bowl.is_open(),
+            self.bowl.resting(),
+            lamp,
+            preview.as_ref(),
+            dt,
+        );
+        let landing = plane
+            .local(Vec3::new(0.0, 0.0, self.scene.banks.far_lip()))
+            .y;
         self.bridge.sync(
             world,
             plane,
             &self.shadow,
             preview.as_ref().filter(|_| self.bowl.is_open()),
+            landing,
+            dt,
         );
     }
-    fn draw_bowl(&self, world: &mut World) {
+    fn draw_bowl(&mut self, world: &mut World) {
         let at = self.bowl.position();
         let aperture = self.bowl.aperture();
+        self.lamp_shadows.update(world, aperture);
         let optics = self.bowl.sun();
         let lift = optics.height * 0.085;
         let mut bowl = world
             .get_mut::<Transform>(self.scene.names["Bowl"])
             .expect("bowl anchor");
         bowl.position = at - Vec3::Y * 0.085;
-        bowl.rotation = Quat::from_rotation_y(1.0);
+        bowl.rotation = self.hinge.rotation();
         let centre = at - Vec3::Y * (0.085 - lift);
         world
             .get_mut::<Transform>(self.scene.names["Sunlight"])
@@ -326,9 +403,11 @@ impl Play {
             .expect("lamp");
         lamp.intensity =
             3.5 + 7000.0 * optics.brightness * (optics.diameter / 0.05).powi(2) * aperture;
-        lamp.intensity *= breath(self.time, self.breathes);
+        // The breath comes last: at the change of the casters the lamp stays at zero.
+        lamp.intensity =
+            lamp::output(aperture, 3.5, lamp.intensity) * breath(self.time, self.breathes);
         lamp.range = 6.0 + 109.0 * aperture;
-        lamp.cast_shadows = aperture > 0.01;
+        lamp.cast_shadows = true;
         let mut sun = world
             .get_mut::<Transform>(self.scene.names["Living sun"])
             .expect("sun");

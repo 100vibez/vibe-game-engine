@@ -87,47 +87,51 @@ fn req_demo_022_cross_from_the_waking_chamber_by_normal_inputs() {
     walkthrough(|_, _| {});
 }
 
-fn walkthrough(mut picture: impl FnMut(&mut Walk, &str)) {
-    let mut w = Walk::new();
-    picture(&mut w, "01-waking-closed");
+fn approach(w: &mut Walk, picture: &mut impl FnMut(&mut Walk, &str)) {
+    picture(w, "01-waking-closed");
     w.press(KeyCode::F);
     w.wait(25);
-    picture(&mut w, "02-waking-open");
+    picture(w, "02-waking-open");
     w.press(KeyCode::E);
     w.walk(-10.0, 1.66);
+    w.walk(-5.3, 1.66);
+    picture(w, "stair");
     w.walk(-1.0, 1.66);
-    w.walk(0.0, 1.78);
+    w.walk(0.0, 2.65);
+    w.aim(0.0, -0.43);
+}
+
+fn enter_bridge(w: &mut Walk) {
+    w.walk(0.85, 2.55);
+    w.walk(0.87, 0.1);
+    // Cross both seams obliquely.
+    w.walk(0.44, -0.8);
+    w.walk(0.32, -3.0);
+}
+
+fn walkthrough(mut picture: impl FnMut(&mut Walk, &str)) {
+    let mut w = Walk::new();
+    approach(&mut w, &mut picture);
+    picture(&mut w, "placement-before");
     w.press(KeyCode::E);
-    w.wait(40);
-    assert!(w.play().supports(Vec3::new(0.0, 0.0, -3.9)));
-    assert!(!w.play().supports(Vec3::new(0.0, 0.0, -4.2)));
+    w.wait(30);
+    assert!(w.play().supports(Vec3::new(0.0, 0.0, -6.2)));
+    picture(&mut w, "placement-after");
     w.walk(1.90, 0.95);
     w.aim(0.88, -0.43);
-    picture(&mut w, "03-shadow-short");
-    w.walk(0.0, 1.78);
+    picture(&mut w, "03-pedestal-reaches");
+    w.walk(0.0, 2.65);
     w.aim(0.0, -0.37);
-    w.press(KeyCode::E);
-    w.key(KeyCode::S, true);
-    w.wait(35);
-    w.key(KeyCode::S, false);
-    w.wait(40);
-    assert!(
-        w.play().supports(Vec3::new(0.0, 0.0, -6.1)),
-        "light {:?}",
-        w.play().light()
-    );
-    picture(&mut w, "04-shadow-across");
     w.press(KeyCode::F);
-    w.walk(0.88, 1.0);
-    w.walk(0.87, 0.0);
-    w.walk(0.64, -0.65);
-    w.walk(0.45, -3.0);
-    w.aim(0.0, -0.3);
+    w.press(KeyCode::E);
+    picture(&mut w, "04-shadow-across");
+    enter_bridge(&mut w);
+    w.aim(0.0, -0.30);
     picture(&mut w, "05-crossing-ahead");
     w.aim(0.0, -1.35);
     picture(&mut w, "06-crossing-feet");
     w.aim(0.0, -0.22);
-    w.walk(0.45, -6.8);
+    w.walk(-0.15, -6.8);
     assert_eq!(w.play().falls(), 0);
     w.walk(0.5, -9.4);
     w.walk(7.0, -9.4);
@@ -140,8 +144,11 @@ fn walkthrough(mut picture: impl FnMut(&mut Walk, &str)) {
     assert!(w.play().revealed());
 }
 
+#[path = "crossing/bridge_inputs.rs"]
+mod bridge_inputs;
+
 #[test]
-#[ignore = "renders eight 1280 by 720 pictures on a GPU"]
+#[ignore = "renders the input walkthrough at 1280 by 720 on a GPU"]
 fn req_demo_022_first_minute_pictures() {
     use vibe_engine::render::HeadlessRenderer;
     let _ = env_logger::try_init();
@@ -157,35 +164,52 @@ fn req_demo_022_first_minute_pictures() {
         720,
     )
     .expect("offscreen renderer");
-    walkthrough(|walk, name| {
+    let mut capture = |walk: &mut Walk, name: &str| {
         sun.set(walk.app.world().resource::<LivingSun>().look());
         // Render the live world, including the actual player camera and procedural footprint.
         std::mem::swap(walk.app.world_mut(), view.world_mut());
-        let world = view.world_mut();
-        let comparison = name.starts_with("04-");
-        if comparison {
-            select_chasm_camera(world, true);
-        }
-        let image = view.render(8).expect("walkthrough frame");
-        if comparison {
-            select_chasm_camera(view.world_mut(), false);
-        }
+        let image = view.render(8).expect("player view");
         assert!(image.pixels().any(|p| p[0] > 25), "{name} is black");
         std::mem::swap(walk.app.world_mut(), view.world_mut());
         image
             .save(folder.join(format!("{name}.png")))
             .expect("write PNG");
-    });
+    };
+    walkthrough(&mut capture);
+    capture(&mut bridge_inputs::short_open(), "short-carried-preview");
 }
 
-/// Keep the same authored view at the pedestal for the short and completed footprint.
-fn select_chasm_camera(world: &mut World, comparison: bool) {
-    for (name, camera) in world.query::<(&Name, &mut Camera)>().iter_mut(world) {
-        let active = match name.as_str() {
-            "03 Chasm" => comparison,
-            "Player view" => !comparison,
-            _ => continue,
-        };
-        camera.into_inner().is_active = active;
+/// Read the authored hinge socket through the actual rendered bowl transform.
+fn hinge_in_world(walk: &mut Walk) -> (Vec3, Vec3, Vec3) {
+    let world = walk.app.world_mut();
+    let mut transforms = world.query::<(&Name, &Transform)>();
+    let mut get = |name| {
+        transforms
+            .iter(world)
+            .find(|(n, _)| n.as_str() == name)
+            .map(|(_, t)| *t)
+            .expect("named transform")
+    };
+    let bowl = get("Bowl");
+    let side = bowl.rotation * get("Lid hinge").position.with_y(0.0).normalize();
+    (bowl.position, side, get("Marked bronze post").position)
+}
+
+#[test]
+fn the_open_lid_stays_beside_the_sun_on_pickup_and_placement() {
+    let mut w = Walk::new();
+    w.press(KeyCode::F);
+    w.wait(25);
+    for _ in 0..2 {
+        w.press(KeyCode::E);
+        let (bowl, side, post) = hinge_in_world(&mut w);
+        let sight = (bowl - w.feet()).with_y(0.0).normalize();
+        assert!(side.dot(sight).abs() < 0.001, "lid crosses the sight line");
+        assert!(side.dot((post - bowl).with_y(0.0).normalize()) < 0.051);
+        w.look(0.8);
+        assert!(side.distance(hinge_in_world(&mut w).1) < 0.001);
     }
+    let resting = hinge_in_world(&mut w).1;
+    w.walk(-10.0, 1.66);
+    assert!(resting.distance(hinge_in_world(&mut w).1) < 0.001);
 }

@@ -3,7 +3,7 @@
 use glam::{Mat4, Vec3};
 
 /// A ball around an object, and the box along the axes with the same middle.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Bounds {
     pub center: Vec3,
     pub radius: f32,
@@ -42,6 +42,15 @@ impl Bounds {
             radius: self.radius * scale,
             half_size: x * self.half_size.x + y * self.half_size.y + z * self.half_size.z,
         }
+    }
+
+    /// The corners of the box.
+    #[must_use]
+    pub fn corners(&self) -> [Vec3; 8] {
+        std::array::from_fn(|corner| {
+            let side = |axis: usize| if corner >> axis & 1 == 0 { -1.0 } else { 1.0 };
+            self.center + self.half_size * Vec3::new(side(0), side(1), side(2))
+        })
     }
 
     #[must_use]

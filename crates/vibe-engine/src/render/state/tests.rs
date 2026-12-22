@@ -1,7 +1,7 @@
 //! The settings that the frame is drawn with.
 
 use super::*;
-use vibe_renderer::AntiAliasingMode;
+use vibe_renderer::{AntiAliasingMode, QualityTier};
 
 #[test]
 fn frame_settings_smooth_edges_as_the_configuration_says() {

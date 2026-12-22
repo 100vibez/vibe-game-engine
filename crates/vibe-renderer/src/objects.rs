@@ -13,8 +13,11 @@ mod bounds;
 mod changes;
 mod corners;
 mod draw;
+mod in_rays;
+mod settling;
+mod trace;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
@@ -27,14 +30,13 @@ use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
 use crate::work::{CountedDevice, CountedQueue};
 use changes::{changed_places, surfaces_differ};
+use in_rays::{row_states, RayObjects};
 
 pub use blended::BlendOrder;
 pub use bounds::Bounds;
 
 /// Lists that fit into the buffer at first. It grows when a frame needs more.
 const FIRST_LISTS: usize = 8;
-/// Frames without moving after which an object counts as still again.
-const SETTLE_FRAMES: u32 = 30;
 
 /// Which passes draw a surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -151,7 +153,7 @@ pub struct ObjectTable {
     /// One object for each batch.
     batch_objects: Vec<u32>,
     /// Simplified copies, for rays.
-    traced: Vec<TraceObject>,
+    traced: RayObjects,
     rows: Vec<ModelUniformPbr>,
     rows_buffer: Buffer,
     visible: Mutex<Visible>,
@@ -184,7 +186,7 @@ impl ObjectTable {
             objects: Vec::new(),
             batches: Vec::new(),
             batch_objects: Vec::new(),
-            traced: Vec::new(),
+            traced: RayObjects::default(),
             rows: Vec::new(),
             rows_buffer,
             visible: Mutex::new(visible),
@@ -213,8 +215,9 @@ impl ObjectTable {
         objects: Vec<DrawObject>,
         traced: Vec<TraceObject>,
     ) {
-        self.surfaces_changed = surfaces_differ(&self.traced, &traced);
-        self.traced = traced;
+        self.surfaces_changed = surfaces_differ(self.traced.all(), traced.iter());
+        let states = row_states(&objects, &rows);
+        self.traced.replace(traced, |row| states[row as usize]);
         self.frame = self.frame.wrapping_add(1);
         let places = changed_places((&self.objects, &self.rows), (&objects, &rows));
         self.changes = places.iter().map(|(place, _)| *place).collect();
@@ -262,6 +265,7 @@ impl ObjectTable {
         self.changes.clear();
         self.still_changes.clear();
         self.settled.clear();
+        self.traced.begin_frame();
         self.surfaces_changed = false;
         let mut written: Vec<u32> = std::mem::take(&mut self.moved);
         for &row in &written {
@@ -270,6 +274,7 @@ impl ObjectTable {
         }
         for (row, objects, transform) in moves {
             self.rows[row as usize].move_to(transform);
+            self.traced.moved(row, &transform);
             for index in objects {
                 let object = &mut self.objects[index];
                 if !object.moving {
@@ -293,25 +298,6 @@ impl ObjectTable {
             let bytes = bytemuck::cast_slice(&self.rows[first..=last]);
             queue.upload_buffer(&self.rows_buffer, offset as u64, bytes);
         }
-    }
-
-    /// Turns objects that have not moved for a while into still ones.
-    fn settle(&mut self) {
-        let Self {
-            moving,
-            objects,
-            settled,
-            frame,
-            ..
-        } = self;
-        moving.retain(|index, last| {
-            let moves = frame.wrapping_sub(*last) < SETTLE_FRAMES;
-            if !moves {
-                objects[*index].moving = false;
-                settled.push(objects[*index].bounds);
-            }
-            moves
-        });
     }
 
     /// Prepares for the lists of a new frame. `lists` is how many it may need.
@@ -423,20 +409,6 @@ impl ObjectTable {
             bytemuck::cast_slice(rows),
         );
         first
-    }
-
-    /// Simplified copies of the objects that do not move, and their places.
-    pub fn trace_objects(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> {
-        let moving: HashSet<u32> = self
-            .moving
-            .keys()
-            .map(|index| self.objects[*index].row)
-            .collect();
-        let still = self.traced.iter().filter(move |t| !moving.contains(&t.row));
-        still.map(|object| {
-            let row = &self.rows[object.row as usize];
-            (object, Mat4::from_cols_array_2d(&row.model))
-        })
     }
 
     /// All objects.

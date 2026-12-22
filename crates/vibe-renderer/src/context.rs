@@ -7,6 +7,7 @@ use wgpu::{
 use winit::window::Window;
 
 use crate::error::{RenderError, SurfaceError};
+use crate::rays::{RayDevice, RayPreference};
 use crate::work::WorkCounter;
 
 mod present_mode;
@@ -31,6 +32,8 @@ pub struct RenderContext {
     pub surface_config: SurfaceConfiguration,
     /// Counts the work of the renderer in every frame.
     pub work: WorkCounter,
+    /// A ray device selected at device creation, if requested.
+    ray_device: Option<RayDevice>,
 }
 vibe_core::resource!(RenderContext);
 
@@ -63,6 +66,14 @@ impl RenderContext {
     }
 
     pub async fn new(window: &Window) -> Result<Self, RenderError> {
+        Self::new_with_rays(window, None).await
+    }
+
+    /// Create a windowed context, optionally selecting the checked ray backend at startup.
+    pub async fn new_with_rays(
+        window: &Window,
+        preference: Option<RayPreference>,
+    ) -> Result<Self, RenderError> {
         // All backends, or those that the variable WGPU_BACKEND names.
         let instance = Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all().with_env(),
@@ -78,17 +89,13 @@ impl RenderContext {
             )?)
         }?;
 
-        // Request an adapter with high performance preference
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                compatible_surface: Some(&surface),
-                force_fallback_adapter: false,
-                apply_limit_buckets: false,
-            })
-            .await?;
-
-        let (device, queue) = Self::request_device(&adapter).await?;
+        let options = wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: Some(&surface),
+            ..Default::default()
+        };
+        let (adapter, device, queue, ray_device) =
+            request_render_device(&instance, &options, preference).await?;
 
         // Get the surface capabilities and choose the best format
         let surface_caps = surface.get_capabilities(&adapter);
@@ -126,6 +133,7 @@ impl RenderContext {
             surface: Some(surface),
             surface_config,
             work: WorkCounter::new(),
+            ray_device,
         })
     }
 
@@ -134,25 +142,35 @@ impl RenderContext {
     /// There is no surface to present to, so [`Self::get_current_texture`]
     /// returns an error. Callers render into their own texture instead.
     pub async fn new_headless(width: u32, height: u32) -> Result<Self, RenderError> {
+        Self::new_headless_with_rays(width, height, None).await
+    }
+
+    /// Create an offscreen context, optionally selecting the checked ray backend at startup.
+    pub async fn new_headless_with_rays(
+        width: u32,
+        height: u32,
+        preference: Option<RayPreference>,
+    ) -> Result<Self, RenderError> {
         let instance = Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all().with_env(),
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                compatible_surface: None,
-                force_fallback_adapter: false,
-                apply_limit_buckets: false,
-            })
-            .await?;
-        let (device, queue) = Self::request_device(&adapter).await?;
+        let options = wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            ..Default::default()
+        };
+        let (adapter, device, queue, ray_device) =
+            request_render_device(&instance, &options, preference).await?;
         let gpu = (instance, adapter, device, queue);
-        Ok(Self::on_device(
-            gpu,
-            TextureFormat::Bgra8UnormSrgb,
-            (width, height),
-        ))
+        let mut context = Self::on_device(gpu, TextureFormat::Bgra8UnormSrgb, (width, height));
+        context.ray_device = ray_device;
+        Ok(context)
+    }
+
+    /// Backend checked at device initialization. An ordinary or externally supplied device
+    /// has no ray token unless it was created by the ray selection API.
+    pub fn ray_device(&self) -> Option<&RayDevice> {
+        self.ray_device.as_ref()
     }
 
     /// Creates a render context without a window, on a device that the caller has already.
@@ -186,6 +204,7 @@ impl RenderContext {
             surface: None,
             surface_config,
             work: WorkCounter::new(),
+            ray_device: None,
         }
     }
 
@@ -330,4 +349,23 @@ impl RenderContext {
             default_queue: Default::default(),
         }
     }
+}
+
+async fn request_render_device(
+    instance: &Instance,
+    options: &wgpu::RequestAdapterOptions<'_, '_>,
+    preference: Option<RayPreference>,
+) -> Result<(Adapter, Device, Queue, Option<RayDevice>), RenderError> {
+    if let Some(preference) = preference {
+        let (adapter, ray_device) = RayDevice::request(instance, options, preference).await?;
+        return Ok((
+            adapter,
+            ray_device.device().clone(),
+            ray_device.queue().clone(),
+            Some(ray_device),
+        ));
+    }
+    let adapter = instance.request_adapter(options).await?;
+    let (device, queue) = RenderContext::request_device(&adapter).await?;
+    Ok((adapter, device, queue, None))
 }

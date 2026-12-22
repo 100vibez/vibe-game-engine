@@ -468,12 +468,14 @@ fn calculate_lamps(
     albedo: vec3<f32>,
     metallic: f32,
     roughness: f32,
-    F0: vec3<f32>
+    F0: vec3<f32>,
+    pixel: vec2<i32>
 ) -> vec3<f32> {
     var result = vec3<f32>(0.0);
     let list = lamps_near(world_pos);
     for (var i = 0u; i < list.y; i = i + 1u) {
-        let lamp = lamps[lamp_lists[list.x + i]];
+        let lamp_index = lamp_lists[list.x + i];
+        let lamp = lamps[lamp_index];
         let light_vec = lamp.position.xyz - world_pos;
         let distance = length(light_vec);
         if distance > lamp.position.w {
@@ -486,7 +488,7 @@ fn calculate_lamps(
         }
         var radiance = lamp.color.rgb * cone * point_light_attenuation(distance, lamp.position.w);
         if dot(N, L) > 0.0 {
-            radiance *= lamp_reaches(lamp, world_pos, N, light_vec);
+            radiance *= lamp_reaches(lamp, lamp_index, pixel, world_pos, N, light_vec);
         }
         result += calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
     }
@@ -552,7 +554,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     // Light from the sun and from lamps
     let sun = sun_reaches(surface.position, flat_normal);
     var light = calculate_directional_lights(surface.position, N, V, albedo, metallic, roughness, F0, sun);
-    light += calculate_lamps(surface.position, N, V, albedo, metallic, roughness, F0);
+    light += calculate_lamps(surface.position, N, V, albedo, metallic, roughness, F0, surface.pixel);
 
     // Occlusion only blocks light from the surroundings.
     let screen = screen_occlusion_at(surface.pixel);
