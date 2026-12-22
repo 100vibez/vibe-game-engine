@@ -57,7 +57,7 @@ reached() {
 
 if [ -n "$step" ]; then
   title="Full tests: a run on develop is cut off"
-  what="was cut off before the limit of its job, in the step \"$step\". Not every test ran"
+  what="was cut off before the limit of its job, in the step \"$step\""
 else
   title="Full tests: tests fail on develop"
   what="failed"
@@ -76,6 +76,12 @@ body=$(
       echo
       echo "$failed"
     fi
+    echo
+    echo "This commit was not fully tested, and the schedule does not run it again. To start a run of develop by hand:"
+    echo
+    echo '```bash'
+    echo "gh workflow run full-tests.yml --ref develop"
+    echo '```'
   else
     echo "${failed:-No test is named in the log: the build or the setup failed.}"
   fi
