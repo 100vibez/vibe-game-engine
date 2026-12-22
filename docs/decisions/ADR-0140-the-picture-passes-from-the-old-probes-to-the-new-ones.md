@@ -484,7 +484,7 @@ A change of the exposure alone still counts as a change of the light: the probes
 
 ### What it leaves
 
-The bounced light of another scene is missing for the first frames and then settles, within 5 % of the settled picture after 75 to 92 frames. Content that arrives after the handover, and settling before a level is shown, are left to a second change for #1259.
+The bounced light of another scene is missing for the first frames and then settles, within 5 % of the settled picture after 76 to 92 frames. Content that arrives after the handover, and settling before a level is shown, are left to a second change for #1259.
 
 ### How the implementation is checked
 
