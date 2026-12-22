@@ -71,7 +71,9 @@ fn cells(p: vec3<f32>, time: f32) -> vec2<f32> {
 // The colour of a heat from 0 to about 1.5: deep orange, gold, white-gold.
 fn fire(heat: f32) -> vec3<f32> {
     let h = max(heat, 0.0);
-    return vec3<f32>(1.45 * h, 0.40 * pow(h, 2.25), 0.085 * pow(h, 5.0));
+    let green = 0.40 * pow(h, 2.25);
+    // Blue stays below green, or the hottest places turn blue-white on the display.
+    return vec3<f32>(1.45 * h, green, min(0.085 * pow(h, 5.0), 0.42 * green));
 }
 
 // The heat of the surface at a direction from the middle. `facing` is 1 where it looks at the
@@ -96,49 +98,59 @@ fn surface(n: vec3<f32>, facing: f32, width: f32) -> f32 {
     return grain * limb;
 }
 
-// The tongues at the edge: thin loops that stand on the ball, so that they turn with it. `side`
-// is the direction from the middle to the pixel across the view, `away` its distance.
+// The tongues at the edge: thin loops that stand on the ball, so that they turn with it. Each
+// of the places below makes one tongue after another, with a pause between them, and every
+// tongue has a direction, a size and a life of its own. Those far from the edge, seen from the
+// camera, are not drawn, so that three or four show at a time. `side` is the direction from
+// the middle to the pixel across the view, `away` its distance.
 fn tongues(side: vec3<f32>, view: vec3<f32>, away: f32) -> f32 {
     var sum = 0.0;
-    for (var i = 0; i < 40; i++) {
+    for (var i = 0; i < 20; i++) {
         let k = f32(i);
-        let h = hash3(vec3<f32>(k, 3.0, 11.0));
-        let up = 1.0 - (2.0 * k + 1.0) / 40.0;
-        let turn = k * 2.39996 + sun.time * 0.035;
+        let own = hash3(vec3<f32>(k, 3.0, 11.0));
+        let period = 5.0 + 5.0 * own.x;
+        let clock = sun.time / period + own.y;
+        let h = hash3(vec3<f32>(k, floor(clock), 29.0));
+        let g = hash3(vec3<f32>(k, floor(clock), 71.0));
+        // From 0 to 1 in the 2 to 6 seconds that it lives.
+        let age = fract(clock) * period / (2.0 + 4.0 * g.x);
+        if age >= 1.0 {
+            continue;
+        }
+        let up = 2.0 * h.x - 1.0;
+        let turn = h.y * 6.283 + sun.time * 0.035;
         let at = vec3<f32>(sqrt(1.0 - up * up) * cos(turn), up, sqrt(1.0 - up * up) * sin(turn));
         let toward = dot(at, view);
-        let seen = 1.0 - smoothstep(0.18, 0.42, abs(toward));
+        let seen = 1.0 - smoothstep(0.16, 0.40, abs(toward));
         if seen <= 0.0 {
             continue;
         }
         let foot = normalize(at - view * toward);
-        let beside = dot(side, foot);
-        if beside < 0.9 {
+        if dot(side, foot) < 0.7 {
             continue;
         }
-        // Each lives, rises and fades in its own time.
-        let age = fract(sun.time * (0.05 + 0.05 * h.x) + h.y);
-        let alive = smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(0.65, 1.0, age));
-        let tall = (0.12 + 0.20 * h.z * h.z) * (0.35 + 0.65 * smoothstep(0.0, 0.7, age));
-        let wide = 0.055 + 0.050 * h.x;
+        // Most are low; one now and then is as high as half the radius.
+        let size = 0.07 + 0.43 * pow(h.z, 4.0);
+        let tall = size * (0.30 + 0.70 * smoothstep(0.0, 0.55, age));
+        let wide = 0.035 + size * (0.22 + 0.30 * g.y);
+        let alive = smoothstep(0.0, 0.18, age) * (1.0 - smoothstep(0.60, 1.0, age));
         let across = dot(cross(foot, side), view);
         let high = away - 1.0;
-        let lean = (h.y - 0.5) * 1.3 * high;
-        // Strands of one tongue, each a loop of its own size that flickers in its own way.
+        // Threads of one tongue, each a loop that leans and drifts in its own way.
         var light = 0.0;
-        for (var j = 0; j < 4; j++) {
+        for (var j = 0; j < 3; j++) {
             let l = f32(j);
-            let wave = vec3<f32>(across * 17.0 + l * 5.0, high * 17.0 - sun.time * 0.8, k + l * 3.7);
-            let curl = (vec2<f32>(noise(wave), noise(wave + 40.0)) - 0.5) * (0.03 + 0.25 * high);
-            let size = 1.0 - 0.17 * l;
-            let loop_at = vec2<f32>((across - lean * size + curl.x) / (wide * size), (high + curl.y) / (tall * size));
-            let off = abs(length(loop_at) - 1.0) * min(wide, tall) * size;
-            let thin = 0.0050 - 0.0006 * l;
-            light += (exp(-off * off / (thin * thin)) + 0.22 * exp(-off / 0.016)) * (1.0 - 0.20 * l);
+            let wave = vec3<f32>(across * 9.0 + l * 5.0, high * 9.0 - sun.time * 0.5, k + l * 3.7);
+            let drift = (vec2<f32>(noise(wave), noise(wave + 40.0)) - 0.5) * (0.02 + 0.45 * high);
+            let part = 1.0 - 0.13 * l;
+            let lean = (g.z - 0.5 + 0.25 * (l - 1.0)) * 1.6 * high;
+            let loop_at = vec2<f32>((across - lean + drift.x) / (wide * part), (high + drift.y) / (tall * part));
+            let off = abs(length(loop_at) - 1.0) * min(wide, tall) * part;
+            let thin = 0.0042 - 0.0006 * l;
+            light += (exp(-off * off / (thin * thin)) + 0.14 * exp(-off / 0.014)) * (1.0 - 0.25 * l);
         }
-        // Hot at the feet, thinning out towards the top.
         let height = high / tall;
-        light *= (0.45 + 1.1 * exp(-height * 2.6)) * (1.0 - smoothstep(0.9, 1.6, height)) * (1.0 - smoothstep(1.3, 2.4, abs(across) / wide));
+        light *= (0.65 + 0.7 * exp(-height * 3.0)) * (1.0 - smoothstep(1.0, 1.6, height)) * (1.0 - smoothstep(1.4, 2.4, abs(across) / wide));
         sum += seen * alive * light;
     }
     return sum;
@@ -161,7 +173,7 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     let along = dot(to_sun, ray);
     let nearest = ray * along - to_sun;
     let away = length(nearest) / sun.radius;
-    if along <= 0.0 || away > 1.6 {
+    if along <= 0.0 || away > 2.0 {
         return behind;
     }
     let width = along * sun.pixel / sun.radius;
@@ -174,7 +186,7 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
         let glow = 0.34 * exp(-high * 24.0) + 0.09 * exp(-high * 7.0);
         let fade = 1.0 - smoothstep(1.25, 1.6, away);
         var light = fire(0.55) * glow * fade;
-        if sun.life > 0.02 && away < 1.45 {
+        if sun.life > 0.02 && away < 1.95 {
             light += fire(0.70) * tongues(side, ray, away) * sun.life * 1.9;
         }
         colour += light * sun.luminance;

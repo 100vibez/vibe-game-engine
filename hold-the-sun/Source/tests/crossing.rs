@@ -1,5 +1,6 @@
 //! Play the scene using window reports, the normal controller and fixed physics steps.
 use hold_the_sun::gameplay::{game, Play};
+use hold_the_sun::living_sun::LivingSun;
 use std::path::Path;
 use vibe_engine::{
     assets::project::Project,
@@ -148,14 +149,16 @@ fn req_demo_022_first_minute_pictures() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/sun-pictures"));
     std::fs::create_dir_all(&folder).expect("picture directory");
+    let sun = LivingSun::default();
     let mut view = HeadlessRenderer::new(
         SceneDocument::new("Walkthrough"),
-        hold_the_sun::gameplay::rendering(),
+        hold_the_sun::gameplay::rendering(&sun),
         1280,
         720,
     )
     .expect("offscreen renderer");
     walkthrough(|walk, name| {
+        sun.set(walk.app.world().resource::<LivingSun>().look());
         // Render the live world, including the actual player camera and procedural footprint.
         std::mem::swap(walk.app.world_mut(), view.world_mut());
         let world = view.world_mut();

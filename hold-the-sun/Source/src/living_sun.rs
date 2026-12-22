@@ -12,6 +12,8 @@ use vibe_engine::renderer::{
     RenderFeature,
 };
 
+use crate::bowl::Sun;
+
 /// What the sun looks like in this frame. The game sets it from the curve of the lamp.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SunLook {
@@ -29,9 +31,55 @@ pub struct SunLook {
     pub time: f32,
 }
 
+/// Diameters in metres between which the quiet ember becomes the living sun.
+const EMBER_TO_SUN: (f32, f32) = (0.016, 0.05);
+
+impl SunLook {
+    /// The look of the sun at a point of the game's one curve, which also sets the lamp.
+    /// `luminance` is that of the open sun, whose brightness on the curve is 1.
+    #[must_use]
+    pub fn of(sun: &Sun, centre: Vec3, luminance: f32, ev100: f32, time: f32) -> Self {
+        let (ember, open) = EMBER_TO_SUN;
+        let grown = ((sun.diameter - ember) / (open - ember)).clamp(0.0, 1.0);
+        Self {
+            centre,
+            radius: sun.diameter * 0.5,
+            luminance: luminance * sun.brightness,
+            ev100,
+            life: grown * grown * (3.0 - 2.0 * grown),
+            time,
+        }
+    }
+}
+
+/// How much the lamp gives at a time, around 1: the light of the walls moves with the surface.
+/// It stays 1 while `on` is false.
+#[must_use]
+pub fn breath(time: f32, on: bool) -> f32 {
+    if !on {
+        return 1.0;
+    }
+    1.0 + 0.02 * (time * 0.9).sin() + 0.012 * (time * 2.3 + 1.0).sin()
+}
+
 /// The handle that the game keeps, to change the look from frame to frame.
 #[derive(Clone)]
 pub struct LivingSun(Arc<Mutex<SunLook>>);
+vibe_engine::resource!(LivingSun);
+
+impl Default for LivingSun {
+    /// No sun yet: its radius is 0.
+    fn default() -> Self {
+        Self::new(SunLook {
+            centre: Vec3::ZERO,
+            radius: 0.0,
+            luminance: 0.0,
+            ev100: 0.0,
+            life: 0.0,
+            time: 0.0,
+        })
+    }
+}
 
 impl LivingSun {
     /// A sun with this look.
@@ -43,6 +91,12 @@ impl LivingSun {
     /// Sets the look of the next frame.
     pub fn set(&self, look: SunLook) {
         *self.0.lock().expect("sun look lock poisoned") = look;
+    }
+
+    /// The look that the next frame has.
+    #[must_use]
+    pub fn look(&self) -> SunLook {
+        *self.0.lock().expect("sun look lock poisoned")
     }
 
     /// The feature for [`vibe_engine::renderer::RenderConfig::added`].

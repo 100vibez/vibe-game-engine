@@ -1,11 +1,12 @@
 //! The scene supplies the architecture, the caster, its receiver, the bowl and the cameras.
 use crate::{
     bowl::Bowl,
+    living_sun::{breath, LivingSun, SunLook},
     projection::{box_vertices, project, Part, Receiver},
     shadow::Shadow,
 };
 use std::collections::HashMap;
-use vibe_engine::renderer::{Exposure, IndirectLight, LampShadows};
+use vibe_engine::renderer::{CameraExposure, Exposure, IndirectLight, LampShadows};
 use vibe_engine::{
     advanced::serde::{Deserialize, Serialize},
     assets::project::Project,
@@ -19,8 +20,11 @@ mod stars;
 struct WalkableShadowCaster {}
 vibe_engine::component!(WalkableShadowCaster);
 
+/// Luminance of the open sun in the picture, in cd/m².
+const SUN_LUMINANCE: f32 = 62_000.0;
+
 /// Black sky and a single local emitter, shared by Play and the offline checks.
-pub fn rendering() -> RenderConfig {
+pub fn rendering(sun: &LivingSun) -> RenderConfig {
     let mut config = RenderConfig {
         exposure: Exposure::Fixed,
         bloom: vibe_engine::renderer::Bloom::Glow(vibe_engine::renderer::BloomSettings {
@@ -38,6 +42,7 @@ pub fn rendering() -> RenderConfig {
         ),
         indirect_light: IndirectLight::SkyOnly,
         lamp_shadows: LampShadows::SharedMaps { resolution: 1024 },
+        added: vec![sun.feature()],
         ..Default::default()
     };
     config.debug.uniform_sky = Some(0.0);
@@ -46,20 +51,22 @@ pub fn rendering() -> RenderConfig {
 
 /// Play the authored project using the same game in the editor and packaged build.
 pub fn game(project: Project) -> Game {
+    let sun = LivingSun::default();
     Game::new()
         .project(project)
-        .render_pipeline_config(rendering())
+        .render_pipeline_config(rendering(&sun))
         .register_component::<WalkableShadowCaster>("WalkableShadowCaster")
-        .plugin(FirstMinute)
+        .plugin(FirstMinute(sun))
 }
 
-struct FirstMinute;
+struct FirstMinute(LivingSun);
 impl Plugin for FirstMinute {
     fn build(&self, app: &mut App) {
         app.insert_resource(AmbientLight {
             color: Vec3::ONE,
             intensity: 0.0,
         });
+        app.insert_resource(self.0.clone());
         app.add_system(update);
     }
 }
@@ -120,6 +127,8 @@ pub struct Play {
     pitch: f32,
     falls: u32,
     revealed: bool,
+    time: f32,
+    breathes: bool,
 }
 vibe_engine::resource!(Play);
 const CENTRE: f32 = 0.92;
@@ -150,6 +159,8 @@ impl Play {
             pitch: -0.22,
             falls: 0,
             revealed: false,
+            time: 0.0,
+            breathes: false,
         }
     }
     /// Ground position of the player.
@@ -167,6 +178,11 @@ impl Play {
     /// The player opened the bowl on the overlook.
     pub fn revealed(&self) -> bool {
         self.revealed
+    }
+    /// Whether the lamp breathes with the surface of the sun. Off at the start: the indirect
+    /// light follows a change slowly.
+    pub fn breathe(&mut self, on: bool) {
+        self.breathes = on;
     }
     /// World position of the bowl.
     pub fn light(&self) -> Vec3 {
@@ -187,6 +203,7 @@ impl Play {
             return;
         }
         self.controls(world, feet, dt);
+        self.time += dt;
         self.bowl.animate(dt);
         self.cast(world, feet, dt);
         self.draw_bowl(world);
@@ -297,31 +314,46 @@ impl Play {
             .expect("bowl anchor");
         bowl.position = at - Vec3::Y * 0.085;
         bowl.rotation = Quat::from_rotation_y(1.0);
+        let centre = at - Vec3::Y * (0.085 - lift);
         world
             .get_mut::<Transform>(self.scene.names["Sunlight"])
             .expect("lamp anchor")
-            .position = at - Vec3::Y * (0.085 - lift);
+            .position = centre;
         let mut lamp = world
             .get_mut::<PointLight>(self.scene.names["Sunlight"])
             .expect("lamp");
         lamp.intensity =
             3.5 + 5200.0 * optics.brightness * (optics.diameter / 0.05).powi(2) * aperture;
+        lamp.intensity *= breath(self.time, self.breathes);
         lamp.range = 6.0 + 109.0 * aperture;
         lamp.cast_shadows = aperture > 0.01;
         let mut sun = world
             .get_mut::<Transform>(self.scene.names["Living sun"])
             .expect("sun");
         sun.position.y = lift;
-        sun.scale = Vec3::splat(optics.diameter);
+        // A dim ball just inside the drawn sun gives it its place in the depth of the picture.
+        sun.scale = Vec3::splat(optics.diameter * 0.97);
         world
             .get_mut::<Material>(self.scene.names["Living sun"])
             .expect("solar emission")
-            .emissive_intensity = 62_000.0 * optics.brightness;
+            .emissive_intensity = 0.02 * SUN_LUMINANCE * optics.brightness;
+        let ev100 = active_exposure(world);
+        let look = SunLook::of(&optics, centre, SUN_LUMINANCE, ev100, self.time);
+        world.resource::<LivingSun>().set(look);
         world
             .get_mut::<Transform>(self.scene.names["Lid hinge"])
             .expect("hinge")
             .rotation = Quat::from_rotation_x(-110.0_f32.to_radians() * aperture);
     }
+}
+
+/// The EV100 of the camera that shows the picture.
+fn active_exposure(world: &mut World) -> f32 {
+    world
+        .query::<(&Camera, &CameraExposure)>()
+        .iter(world)
+        .find(|(camera, _)| camera.is_active)
+        .map_or(0.0, |(_, exposure)| exposure.ev100)
 }
 
 fn update(world: &mut World) {
