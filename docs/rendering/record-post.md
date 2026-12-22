@@ -94,15 +94,18 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 ### Research
 
 - **Technique and its age.** Amortised supersampling: jitter, reprojection and rectification of the
-  history. From the sources the shader names (`shaders/temporal.wgsl:7-9`): Halton(2,3), the
-  `1/(1+L)` weight, front-most motion and a YCoCg clip [Karis 2014](record-sources-e-l.md#karis2014);
+  history. From the sources the shader names (`shaders/temporal.wgsl:7-9`): Halton(2,3), a luminance
+  weight, front-most motion and a YCoCg clip [Karis 2014](record-sources-e-l.md#karis2014), the weight
+  written as `1/(1+luma)` in [Karis 2013](record-sources-e-l.md#karis2013-tone-mapping);
   variance clipping, "We typically use gamma = 1" [Salvi 2016](record-sources-m-z.md#salvi2016); the
   5-tap Catmull-Rom history [Jimenez 2016](record-sources-e-l.md#jimenez2016). The survey notes that
   "avoiding ghosting and flickering are often contradicting goals" [Yang 2020](record-sources-m-z.md#yang2020).
-- **State of the art.** In a grass scene, k-DOP clipping with 32 axes and variance lowered ghosting
-  from 0.0538 to 0.0336 (FLIP) at 0.665 against 0.452 ms on a GTX 1080 Ti, with more shimmer and no new input
+- **State of the art.** In a grass scene, clipping to a 32-DOP (16 axes) with variance lowered ghosting
+  from 0.0538 to 0.0336 (FLIP) against a YCoCg box, at 0.665 against 0.452 ms on a GTX 1080 Ti, with
+  more shimmer and no new input
   [Ikkala 2024](record-sources-e-l.md#ikkala2024). A small convolutional resolve "performs remarkably
-  better than variance clipping TAA"; its model alone took 2.827 ms on an RTX 3060 at 1920×1080
+  better than variance clipping TAA"; its model alone took 2.827 ms on an RTX 3060 at 1920×1080, in
+  TensorFlow with 32-bit floats
   [Herveau 2023](record-sources-e-l.md#herveau2023). A vendor resolve adds a depth disocclusion mask,
   locks for thin features, a reactive mask and sharpening, and needs no separate TAA pass
   [AMD 2026](record-sources.md#amd2026). CAS adapts its sharpening per pixel and was designed to
@@ -119,9 +122,11 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
   1. Harden the resolve: depth test, reactive mask from transparent passes, anti-flicker, optional
      sharpening. No new API feature; every change trades ghosting against flicker, so a flicker
      measure comes first.
-  2. k-DOP clipping: +60 to +200 µs on a GTX 1080 Ti [Ikkala 2024](record-sources-e-l.md#ikkala2024).
+  2. k-DOP clipping: on a GTX 1080 Ti, 60–80 µs more than a YCoCg box with a 16-DOP and about 200 µs
+     more with a 32-DOP [Ikkala 2024](record-sources-e-l.md#ikkala2024).
   3. A neural resolve: WebGPU has no cooperative-matrix feature [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026),
-     wgpu native added cooperative-matrix operations in v29.0.0 and v30.0.0
+     wgpu added cooperative load and store in shaders in v29.0.0 and a mixed-precision
+     cooperative-matrix multiply-add for Metal in v30.0.0
      [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026);
      cost on the engine's GPUs and training data are open.
   4. Shape the inputs (dilated motion, masks, jitter) so that an upscaler can use them (inference).
@@ -137,8 +142,47 @@ will do this better". `output.scale` is 1.0 and must be 1 with a fixed view
 (`pipeline_config.rs:137-140`, `:173-178`, `:380-398`). REQ-RND-064 and ADR-0077 cover the fixed view;
 test `req_rnd_064_a_fixed_view_adds_one_pass_that_shows_it_with_the_nearest_pixel`
 (`pipeline_builder/post.rs:383`). No measurement was found. Sizes are on the
-[frame page](record-frame.md#resources-and-formats), research on upscaling on the
-[architecture page](record-architecture.md#temporal-upscaling-and-frame-generation).
+[frame page](record-frame.md#resources-and-formats), research on temporal upscaling on the
+[architecture page](record-architecture.md#temporal-upscaling-and-frame-generation), and research on
+the fixed view's whole-factor scaling on the [2D page](record-2d-text.md#sprites).
+
+### Research
+
+- **Technique and its age.** Resampling through a reconstruction filter. `fs_main` is "a plain
+  filter between the four nearest pixels" (`shaders/scale.wgsl:3`, `:27`); no origin publication for
+  this filter was read. A 1988 study of reconstruction filters finds that a filter trades one
+  defect for another, among them blurring, ringing and anisotropy, and that "the design of a single
+  filter perfect for all applications is almost certainly impossible". From tests with nine expert
+  observers and over 500 samples, it recommends the cubic with B = C = 1/3; Catmull-Rom is (0, 0.5)
+  in the same family [Mitchell 1988](record-sources-m-z.md#mitchell1988).
+- **State of the art.** Spatial upscalers adapt a filter to the edges and sharpen. FSR 1 is a
+  "directionally and anisotropically adaptive radial Lanczos", released in 2021 under MIT
+  [Hodes 2023](record-sources-e-l.md#hodes2023). Its documentation asks for a well anti-aliased
+  input in [0, 1] in a perceptual space, places it after anti-aliasing and tone mapping, and offers
+  a sharpening pass [AMD 2025, FSR 1](record-sources.md#amd2025-fsr1). NIS uses a 6-tap filter with 4
+  directional filters and adaptive sharpening, after tone mapping; it also takes PQ input, or linear
+  HDR with 1.0 at 80 nits [NVIDIA 2022](record-sources-m-z.md#nvidia2022-nis). SGSR 1 does both in
+  one pass with a 12-tap Lanczos-like filter. From a 1240×576 input to 2340×1080 or 2400×1600 on
+  three Snapdragon chips, it took 0.29 to 0.48 ms, against 0.16 to 0.25 ms for a bilinear scale;
+  the README advises drawing 2D UI at device resolution
+  [Qualcomm 2024](record-sources-m-z.md#qualcomm2024-sgsr). The system scaler on Apple platforms
+  takes perceptual, linear or HDR input [Apple 2026, MetalFX](record-sources.md#apple2026-metalfx).
+- **Gap to 2027–2030.** The pass is a bilinear scale in linear HDR, before exposure, bloom and tone
+  mapping (see the diagram above). The spatial upscalers read add edge-adaptive filtering and
+  sharpening; FSR 1 and NIS are placed after tone mapping. With `output.scale` at 1.0 the gap shows
+  only when a game lowers the render scale (inference).
+- **Directions.**
+  1. Keep the bilinear scale as the fallback and make temporal upscaling the main path (see the
+     architecture page). No new cost; the picture stays soft at a lower render scale (inference).
+  2. A cubic filter in the same pass, such as B = C = 1/3 [Mitchell 1988](record-sources-m-z.md#mitchell1988).
+     More taps; negative lobes can make HDR values negative, so a clamp is needed (inference).
+  3. An edge-adaptive upscaler with sharpening under MIT or BSD terms. It needs `scale` after tone
+     mapping, which moves exposure, bloom and local exposure to render size, or a scaler with an HDR
+     mode (inference).
+  4. The Apple system scaler on native Metal only; it needs Metal handles below `wgpu`, and nothing
+     on the web (inference).
+
+  The maintainer decides.
 
 ## Automatic exposure
 
@@ -200,8 +244,8 @@ The histogram meters light after albedo, so a white wall and a black wall become
   [WebGPU CR 2026](record-sources-m-z.md#webgpu-cr-2026); no source read measured the gain.
 - **Gap to 2027–2030.** Metering that does not darken scenes of bright albedo is missing (inference).
 - **Directions.**
-  1. Meter illuminance, light divided by the G-buffer albedo, with luminance above a threshold
-     [Patry 2021](record-sources-m-z.md#patry2021); forward frames have no albedo, and transparent and
+  1. Meter mainly illuminance, with luminance above a threshold [Patry 2021](record-sources-m-z.md#patry2021),
+     for example light divided by the G-buffer albedo (inference); forward frames have no albedo, and transparent and
      emissive surfaces need a rule (inference).
   2. Keep luminance and add centre or subject weighting; no source was read on weighting.
   3. A subgroup reduction in the count, behind a feature check, measured on the M5 first.
@@ -261,8 +305,10 @@ Halos: "a large bright region is a little brighter along its edges than in its m
 - **State of the art.** A shipped game, as described in [Patry 2021](record-sources-m-z.md#patry2021),
   uses a 64 × 32 × 64 grid at about 250 µs on PS4 at 1080p and blends 40 % bilateral with 60 % of a
   wide Gaussian of radius 13, upsampled with a bicubic B-spline, against ringing and halos. Exposure
-  fusion blends three synthetic exposures in pyramids at ¼ × ¼ resolution, estimated "under 1ms on
-  even previous generation consoles", with tuning per scene and flicker in motion
+  fusion blends synthetic exposures in pyramids, three as "a pretty good starting choice", at ¼ × ¼
+  resolution with guided upsampling; the author believes, without a profile, it is "under 1ms on even
+  previous generation consoles", and notes tuning per scene and flicker in motion with plain bilinear
+  pyramids
   [Wronski 2022](record-sources-m-z.md#wronski2022), after [Mertens 2007](record-sources-m-z.md#mertens2007).
   Halos are "one of the major drawbacks" of local operators [Ou 2020](record-sources-m-z.md#ou2020);
   local Laplacian filters avoid them at 4 s per megapixel on 8 cores [Paris 2011](record-sources-m-z.md#paris2011).
@@ -328,13 +374,14 @@ The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code us
   with an inverse-luma first downsample and a 3 × 3 tent up, is from
   [Jimenez 2014](record-sources-e-l.md#jimenez2014), named at `bloom.rs:5-6`; the `1/(1+luma)` weight is
   from [Karis 2013](record-sources-e-l.md#karis2013-tone-mapping).
-- **State of the art.** The newest primary description reproduces the 2014 method with the same taps
-  and weights, 5 mips, strength near 0.04 and a lens-dirt mask
+- **State of the art.** The newest primary description follows the 2014 method by its own account,
+  with 13 taps down, a 3 × 3 tent up, 5 mips, strength near 0.04 and a lens-dirt mask
   [Christensen 2022](record-sources.md#christensen2022); the Advances courses of 2022–2026 have no
-  bloom talk [Advances course pages](record-sources.md#advances-course-pages). On a tile-based mobile GPU, frames took
-  10.29 ms with a mip-based bloom and 21.59 ms with a compute bloom
-  [Tarigan 2026](record-sources-m-z.md#tarigan2026); a dual filter used 7 % of the bandwidth of a plain
-  blur [Bjørge 2015](record-sources.md#bjorge2015). One compute pass makes "up to 12 MIP levels"
+  bloom talk [Advances course pages](record-sources.md#advances-course-pages). On one tile-based mobile
+  GPU (MediaTek Dimensity 8300, OpenGL ES 3.1), mean frames took 10.29 ms with a mip-based bloom and
+  21.59 ms with a compute bloom
+  [Tarigan 2026](record-sources-m-z.md#tarigan2026); a dual filter needed 7 % of the total bandwidth of
+  a linear-sampling blur filter [Bjørge 2015](record-sources.md#bjorge2015). One compute pass makes "up to 12 mip levels"
   [AMD 2025, SPD](record-sources.md#amd2025-spd). FFT glare with an aperture-derived kernel
   [Ritschel 2009](record-sources-m-z.md#ritschel2009) has no 2022–2026 timings read. Lens-flare ghosts
   cost 0.72 to 22.30 ms for one light on an RTX 3060 at 1920×1080
@@ -346,7 +393,7 @@ The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code us
 - **Directions.**
   1. Keep the pyramid, fix the comment, measure on the M5; a single-pass downsample needs write-only
      `rgba16float` storage, core in WebGPU [WebGPU CR 2026](record-sources-m-z.md#webgpu-cr-2026), but a compute
-     bloom was slower on a tile-based GPU.
+     bloom was slower on one tile-based GPU.
   2. Weight the levels as a sum of Gaussians toward a measured spread function; energy stays if the
      weights sum to 1; no diffraction spikes.
   3. FFT bloom with an aperture kernel for a high tier; no source read measured it at 4K.
@@ -363,4 +410,38 @@ render size and brought to `display_hdr` by `debug_scale` (`pipeline_builder/deb
 exposure 0 and no smoothing unless the view is fixed (`pipeline_builder/features.rs:141-151`).
 REQ-RND-007 (Verified), REQ-RND-082 and REQ-RND-083 (Implemented), ADR-0146. Test
 `only_the_chosen_debug_view_is_in_the_frame` (`pipeline_builder.rs:362`) and
-`crates/vibe-engine/tests/render_features/debug_views.rs`. No measurement and no research.
+`crates/vibe-engine/tests/render_features/debug_views.rs`. Overdraw adds 0.08 per fragment with
+additive blending and a depth test that always passes, so hidden surfaces count too
+(`shaders/overdraw_debug.wgsl:51-54`, `pass/overdraw_debug_pass.rs:50-59`, `:94-95`). No measurement.
+
+### Research
+
+- **Technique and its age.** Showing data from inside the pipeline in place of the picture. A
+  published framework of 2005 stores all graphics state of a run as a relational database,
+  queried with SQL, "linking OpenGL state to primitives to vertices to fragments to pixels", without
+  changing the program [Duca 2005](record-sources.md#duca2005). No origin publication was found for
+  single views such as depth or overdraw; they are practice, documented by tools.
+- **State of the art.** No 2022–2026 paper on renderer debug views was found; tool documentation was
+  read instead. A frame debugger's texture viewer overlays a draw with pass or fail of the depth
+  test, 2×2 quad overdraw per pass or draw, triangle size up to 4×4 pixels, NaN, infinite and
+  negative values, and values beyond the black and white points. It supports Vulkan, D3D11, D3D12,
+  OpenGL and OpenGL ES [Karlsson 2026](record-sources-e-l.md#karlsson2026-renderdoc). A vendor
+  analyser shows the hit count per pixel and the calls that touched a pixel, for DX11 and OpenGL
+  frames [Intel 2025](record-sources-e-l.md#intel2025-gpa). The Metal debugger captures several
+  frames, shows the dependencies between passes, debugs shaders and profiles them per line; AI
+  agents can run its terminal tool `gpudebug` on their own to navigate traces
+  [Apple 2026, Metal debugger](record-sources.md#apple2026-metal-debugger).
+- **Gap to 2027–2030.** The engine draws its views itself, so they need no capture tool; none of
+  the three tools read lists WebGPU or the web (inference). Against their overlays it has no view
+  of NaN or negative values, no quad overdraw, no triangle size, and no view of normals or motion
+  vectors (`pipeline_config.rs:48-65`).
+- **Directions.**
+  1. Add views of NaN and negative values, normals and motion vectors, each a full-screen pass at
+     render size through `debug_scale` (inference). Risk: more passes to keep working.
+  2. Use the frame debuggers per backend, the Metal debugger on the M5. No code in the crates
+     starts a capture (search for `start_graphics_debugger_capture` and "renderdoc", no match);
+     a capture key would be the prerequisite (inference). Risk: no such tool was read for the web.
+  3. Count overdraw per 2×2 quad as well as per fragment, to show shading lost on small triangles
+     (inference).
+
+  The maintainer decides.

@@ -35,11 +35,13 @@ flowchart TD
 
 ### How it works
 
-1. **Volume** fitted to the view: 32 columns × 32 rows × 32 slices, 2 steps per slice (Hillaire 2020,
-   section 5.4; `air_volume.rs:4-31`). Slice middles at `32 km × ((i + 0.5)/n)²`: the first 7.8 m
-   away, the last 31 km (`shaders/air_range.wgsl:4-17`, `air_volume.rs:6-8`).
+1. **Volume** fitted to the view: 32 columns × 32 rows × 32 slices, the size of Hillaire 2020,
+   section 5.4, with 2 steps per slice (`air_volume.rs:4-31`). Slice middles at
+   `32 km × ((i + 0.5)/n)²`: the first 7.8 m away, the last 31 km (`shaders/air_range.wgsl:4-17`, `air_volume.rs:6-8`).
 2. **Filling.** One thread per column marches from the camera, or from the plane of an orthographic
-   one, through the sky's media, phase functions and tables, steps integrated as in section 5.3.
+   one, through the sky's media, phase functions and tables, each step integrated in closed form as
+   in the [sky](record-sky.md#how-it-works) (the code comment names section 5.3 of Hillaire 2020,
+   `shaders/air_volume.wgsl:110`).
    Each slice stores in-scattered light per km (left half) and optical depth per km per channel
    (right half) (`shaders/air_volume.wgsl:1-124`). The air goes on below the ground so readings near
    y = 0 stay right (`:35-48`); the camera's height above y = 0 is its height above ground (`:91-92`).
@@ -100,13 +102,14 @@ the volume from the camera (`ADR-0072:90`).
 - **Technique and its age.** Frustum volumes ("froxels") come from volumetric fog
   ([Wronski 2014](record-sources-m-z.md#wronski2014), [Hillaire 2015](record-sources-e-l.md#hillaire2015)).
   [Hillaire 2020](record-sources-e-l.md#hillaire2020) fills one from the sky's tables: 32×32 over the
-  screen, 32 slices over 32 km, one mean transmittance in alpha, 0.04 ms on a GTX 1080 at 1280×720.
-  The engine
-  keeps optical depth per channel instead.
-- **State of the art.** Shadowed air is ray marched with jitter and temporal smoothing, 32 samples,
-  1.0 ms for sky and air ([Hillaire 2020](record-sources-e-l.md#hillaire2020)). Masks that are blue
-  noise in space and time cut the error of such marches (RMSE 0.16 against 0.25 over 64 frames) for
-  pixels that do not move ([Wolfe 2022](record-sources-m-z.md#wolfe2022)).
+  screen, 32 slices over 32 km, one mean transmittance in alpha (section 5.4), 30 steps, 0.04 ms on
+  an NVIDIA 1080 (Table 2). The engine keeps optical depth per channel instead.
+- **State of the art.** Shadowed air is ray marched with jitter and temporal smoothing; with 32
+  samples sky and air take 1.0 ms ([Hillaire 2020](record-sources-e-l.md#hillaire2020), section 7).
+  Masks that are blue noise in space and time cut the error of a stochastic march through a cloud
+  to RMSE 0.16 from 0.25 for 2D blue-noise masks, averaged over 64 frames
+  ([Wolfe 2022](record-sources-m-z.md#wolfe2022), Figure 1); at one sample per pixel they converge
+  better than white noise only for pixels that do not move (section 1).
 - **Gap to 2027–2030.** Shadowed air for shafts and interiors, and one representation of
   in-scattering and transmittance for air, fog, particles and transparent surfaces
   ([Hillaire 2015](record-sources-e-l.md#hillaire2015), [Mueller 2026](record-sources-m-z.md#mueller2026))
@@ -181,17 +184,20 @@ fogged over the distance to the far plane (`REQ-RND-078:35`).
 
 - **Technique and its age.** Height fog in closed form; the repo cites Wenzel 2006 and Quílez
   (`shaders/fog.wgsl:73`, `ADR-0129:20-21`); Wenzel 2006 was not read for this record. Quílez's form
-  divides by `rd.y` and is singular for level rays ([Quílez n.d.](record-sources-m-z.md#quilez)); the
+  divides by `rd.y` and is singular for level rays ([Quílez 2010](record-sources-m-z.md#quilez)); the
   engine's has a branch for them (`shaders/fog.wgsl:63-69`). Henyey and Greenstein 1941, the phase
   function, is cited by the repo (`:95-96`) and was not read.
 - **State of the art.** Froxel fog, shadowed by the sun's cascades, lit by local lights, integrated
-  front to back and read with one 3D lookup by opaque and transparent surfaces, about 1.1 ms
-  ([Wronski 2014](record-sources-m-z.md#wronski2014)). The physically based version: 64 slices,
-  reprojection with a 5 % blend, energy-conserving slices, 0.83 to 2.95 ms at 900p on a console
-  ([Hillaire 2015](record-sources-e-l.md#hillaire2015)). In 2026 froxel fog is "pretty much standard";
-  new effects are marched per pixel with moment-based volumetric shadows at about 30 % of the cost of
-  regular shadow sampling and joined with order-independent transparency through transmittance
-  functions, in a shipped game, as described in [Mueller 2026](record-sources-m-z.md#mueller2026). Fog
+  front to back and read with one 3D lookup by opaque and transparent surfaces, about 1.1 ms in all
+  ([Wronski 2014](record-sources-m-z.md#wronski2014), PDF p. 47; the platform of that figure is not
+  stated). The physically based version: 64 slices, reprojection with a 5 % blend,
+  energy-conserving slices, 0.83 ms with 16×16-pixel tiles to 2.95 ms with 8×8 at 900p on a PS4
+  ([Hillaire 2015](record-sources-e-l.md#hillaire2015), slides 12, 23, 29, 36). A shipped game of 2026
+  keeps what its talk calls "the pretty much standard froxel grid based approach" for volumetric
+  fog; its new effects are ray marched per pixel, with moment-based volumetric shadows whose
+  sampling costs about 30 % of the regular shadow sampling, and joined with order-independent
+  transparency through transmittance functions, as described in
+  [Mueller 2026](record-sources-m-z.md#mueller2026) (PDF pp. 22, 45, 95). Fog
   droplets scatter as Henyey-Greenstein plus Draine lobes set by droplet size
   ([Jendersie 2023](record-sources-e-l.md#jendersie2023)).
 - **Gap to 2027–2030.** Shadowed, spatially varying fog in a frustum volume with reprojection, local

@@ -1,14 +1,15 @@
 # Sprites and Text
 
 This page belongs to the [Renderer Record](record.md). It covers sprites with the pixel art camera,
-the fixed view and the pixel layer, text in the world, and text on the screen. It was read from
+the fixed view and the pixel layer, text in the world, text on the screen, and the boxes of menus.
+It was read from
 `develop` at commit `6f12e7e` (22 December 2026). Paths are relative to `crates/vibe-renderer/src/`
 unless they start with `crates/`, `docs/` or `devlog/`.
 
 `sprites` and `world_text` run after the [transparent objects](record-transparency.md), in that
 order (`pipeline_builder/features.rs:332-335`); the [frame page](record-frame.md#diagrams) draws
 them in the frame. Each writes `hdr` at render size and reads depth without writing it. Text on the
-screen and the menus of a fixed view are drawn over the output after the graph.
+screen and the [boxes and texts of menus](#menu-boxes) are drawn over the output after the graph.
 
 ## Sprites
 
@@ -145,14 +146,17 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
     reduction in sharpness". Texel-edge filters ([Sassone 2021](record-sources-m-z.md#sassone2021)) take
     the nearest texel inside a texel and blend only at its edges, often with `fwidth`, for sprites
     that move, turn or scale by fractions.
-  - *2D lighting.* DynaPix ([Gandeaga 2022](record-sources-e-l.md#gandeaga2022)) estimates normals for
-    pixel art with a network; "Light the Sprite" ([Nikolov 2025](record-sources-m-z.md#nikolov2025))
-    makes light maps from a sprite and a light vector in 0.0167 s per 128×128 sprite. Radiance
+  - *2D lighting.* DynaPix ([Gandeaga 2022](record-sources-e-l.md#gandeaga2022)) makes pixel art and
+    its normal map from a photograph, with normals estimated by a network; "Light the Sprite"
+    ([Nikolov 2025](record-sources-m-z.md#nikolov2025)) makes light maps from a sprite and a light
+    vector in 0.0167 s per 128×128 sprite (§4; no hardware is named for this time). Radiance
     cascades ([Sannikov 2023](record-sources-m-z.md#sannikov2023)) store near intervals at high spatial
-    and low angular resolution and far ones the other way; in 2D all cascades cost about twice
-    cascade 0 (§2.5), and the proof of concept takes "about 30ms" whatever the scene (§3).
-    Holographic radiance cascades ([Freeman 2025](record-sources-e-l.md#freeman2025)) fix its shadow
-    artefacts at 1.85 ms for 512×512 and 7.67 ms for 1024×1024 on an RTX 3080 Laptop GPU (Table 1).
+    and low angular resolution and far ones the other way. In 2D all cascades take twice the memory
+    of cascade 0 (§2.5.1) and less than twice its cost (§3). The first implementation takes "about
+    30ms" on a "GTX3060", depending on the fidelity and not on the scene (§4.1).
+    Holographic radiance cascades ([Freeman 2025](record-sources-e-l.md#freeman2025)) reformulate them
+    to avoid their shadow artefacts, at 1.85 ms for 512×512 and 7.67 ms for 1024×1024 on an RTX 3080
+    Laptop GPU (Table 1).
 - **Gap to 2027–2030.** Dynamic 2D lights with normal maps as a standard feature (inference:
   2022-2025 work automates normal and light maps for pixel art, which presumes lighting at run
   time); the engine has none. Global light in 2D in a few milliseconds (inference from
@@ -161,14 +165,15 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
   for 50,000 sprites against 0.22 ms on the GPU.
 - **Directions.**
   1. *Sharp bilinear for a fixed view that does not fit a whole factor, and texel-edge filtering in
-     the sprite shader.* No new API feature. Risk: texel-edge filtering needs a linear sampler with
-     premultiplied alpha ([Sassone 2021](record-sources-m-z.md#sassone2021)).
+     the sprite shader.* No new API feature. Risk: texel-edge filtering needs a linear sampler and
+     alpha blending ([Sassone 2021](record-sources-m-z.md#sassone2021)).
   2. *Normal-mapped 2D lights in the sprite pass, as ADR-0078 decides.* A loop over a light list, as
      in the 3D lighting (inference). Assets need normal maps, painted or generated.
   3. *2D global light with radiance cascades or the holographic form.* A compute pass over an image
      of emitters and occluders; compute and read-write storage textures are core WebGPU
-     ([WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026)). Risks: artefacts with very small lights
-     ([Freeman 2025](record-sources-e-l.md#freeman2025) §5), tuning, a fixed cost in an empty scene.
+     ([WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026)). Risks: artefacts with lights smaller
+     than eight times the base probe resolution ([Freeman 2025](record-sources-e-l.md#freeman2025)
+     §5.0.3, §6), tuning, a fixed cost in an empty scene.
   4. *Batching.* Keep eight textures per call for WebGPU, add a binding-array path on native
      backends, and move sorting to the GPU if the CPU cost becomes the limit (inference).
 
@@ -245,21 +250,23 @@ font size (`:59`). There is no `RenderConfig` setting and no quality tier.
   a threshold at 0.5, outlines and glows from the same field. They round corners; Green already
   proposes two channels combined with AND (§4.3). ADR-0021 cites no paper.
 - **State of the art.**
-  - *Multi-channel fields* ([Chlumský 2015](record-sources.md#chlumsky2015)) take a median of three
-    and cut mismatched pixels on average 2.59× to 3.38×, "but do not improve the rendering of
-    curves" (ch. 6). They bring "a new class of difficult-to-avoid artifacts for complex glyphs"
-    ([Lengyel 2017](record-sources-e-l.md#lengyel2017) §1).
+  - *Multi-channel fields* ([Chlumský 2015](record-sources.md#chlumsky2015)) take a median of three.
+    Where a single channel already matches 99 % of the pixels, they cut mismatched pixels on average
+    2.59× (indirect method) and 3.38× (direct method), on the ASCII glyphs of one typeface, "but do
+    not improve the rendering of curves" (§6.2.3). They bring "a new class of difficult-to-avoid
+    artifacts for complex glyphs" ([Lengyel 2017](record-sources-e-l.md#lengyel2017) §1).
   - *Curves in the fragment shader.* [Lengyel 2017](record-sources-e-l.md#lengyel2017) draws one quad
-    per glyph and counts winding against Bézier curves sorted into bands. Two megapixels of text at
-    32 px per em take 1.1 ms (20 curves per glyph) to 13.3 ms (546 curves) on a GTX 1060, where an
-    atlas took 26 µs (Table 2, §5). The 2026 update ([Lengyel 2026](record-sources-e-l.md#lengyel2026))
-    drops band splitting and supersampling, widens the quad by exactly half a pixel, and reports the
-    patent dedicated to the public domain on 17 March 2026, with MIT reference shaders. This page
-    calls it the Lengyel method.
+    per glyph and counts winding against Bézier curves sorted into bands. A two-megapixel area of
+    text at 32 px per em takes 1.1 ms (20 curves per glyph) to 13.3 ms (546 curves) on a GTX 1060
+    (Table 2); for the simplest font, Arial, an atlas took 26 µs (§5). The 2026 update
+    ([Lengyel 2026](record-sources-e-l.md#lengyel2026)) drops band splitting and supersampling, widens
+    the bounding polygon by half a pixel in viewport space, and reports the patent dedicated to the
+    public domain on 17 March 2026, with MIT reference shaders. This page calls it the Lengyel method.
   - *Analytic coverage.* Windfoil ([DesLauriers 2026](record-sources.md#deslauriers2026), a
-    preprint) computes box-filtered coverage of quadratic contours in a WebGPU fragment shader, with
-    a mean error of 1.2×10⁻⁴ against 1.1×10⁻³ for the Lengyel method (§5). It is not exact "under
-    rotation, shear, or perspective" (§6).
+    preprint) computes box-filtered coverage of quadratic contours in a WebGPU fragment shader. Its
+    mean absolute coverage error is 1.2×10⁻⁴, against 1.1×10⁻³ for the authors' own WebGPU
+    implementation of the Lengyel method (§5.1). It is not exact "under rotation, shear, or
+    perspective" (§3.1, §8).
 - **Gap to 2027–2030.** Text sharp at any size and under perspective, with sharp corners and no
   stall for new characters (inference from the curve methods above). With the Lengyel method free
   to implement since March 2026, it is a realistic baseline (inference). The engine's fields round corners and stall ~20 ms for 30 new
@@ -268,7 +275,8 @@ font size (`:59`). There is no `RenderConfig` setting and no quality tier.
   1. *Multi-channel fields.* Sharp corners for one `median()` per sample; no new API feature. Risks:
      artefacts on complex glyphs; the CPU cost per glyph stays.
   2. *Curves in the shader (the Lengyel method).* No field generation, so no first-frame stall
-     (inference). Core WebGPU suffices. Cost grows with curves: 13.3 ms for the most complex font.
+     (inference). Core WebGPU suffices. Cost grows with curves: 13.3 ms for the most complex font of
+     the test (Table 2).
   3. *Analytic box-filtered coverage (Windfoil).* Lower error in its tests. Risks: one preprint, not
      exact under perspective, quadratics only.
 
@@ -322,8 +330,8 @@ Glyphs that do not fit in the atlas are left out and the rest drawn
   not decided (`ADR-0021-text-in-the-world.md:90`).
 - When the atlas starts over, its glyphs are rasterised again (inference from
   `text/atlas.rs:84-97`).
-- There is no vector path for UI shapes, strokes or gradients (inference from the absence of such
-  code in `text/`).
+- Besides the [boxes of menus](#menu-boxes), there is no vector path for UI shapes, strokes or
+  gradients (inference from the absence of such code in `text/` and `boxes/`).
 
 ### Research
 
@@ -333,16 +341,17 @@ Glyphs that do not fit in the atlas are left out and the rest drawn
   ([Lengyel 2017](record-sources-e-l.md#lengyel2017) §1).
 - **State of the art.**
   - The Lengyel method and Windfoil, above, also serve screen text. Windfoil is 5-6× faster than the
-    Lengyel method below ~4 device pixels and 1.2-2.8× slower mid-zoom; on an Apple M2 laptop it
-    stays "within a 60 fps frame budget at every zoom level" for thousands of glyphs
-    ([DesLauriers 2026](record-sources.md#deslauriers2026) §5).
-  - Vello on wgpu now has three renderers. `vello_gpu` ("Sparse Strips") flattens and bins paths on
+    Lengyel method when a shape is below about four device pixels, 1.2-2.6× faster under
+    magnification, and 1.2-2.8× slower mid-zoom. On an Apple M2 laptop "both methods remain within a
+    60 fps frame budget at every zoom level" for workloads such as thousands of glyphs
+    ([DesLauriers 2026](record-sources.md#deslauriers2026) §5.1).
+  - Vello has three renderers. `vello_gpu` ("Sparse Strips") flattens and bins paths on
     the CPU and rasterises "without requiring compute shaders"; it "is intended to become the
     primary renderer for production GPU use cases"
     ([Linebender 2026a](record-sources-e-l.md#linebender2026a),
     [Linebender 2026b](record-sources-e-l.md#linebender2026b)).
-  - GPU stroke expansion in WGSL handles the whole Nehab timing set in under 1.5 ms on every GPU
-    tested but the mobile one ([Levien 2024](record-sources-e-l.md#levien2024) §9). Colour glyphs are
+  - GPU stroke expansion in WGSL handles the whole Nehab timing set in under 1.5 ms on three of the
+    four GPUs tested; the fourth is a phone GPU ([Levien 2024](record-sources-e-l.md#levien2024) §9.2). Colour glyphs are
     drawn as stacked independent glyphs ([Lengyel 2026](record-sources-e-l.md#lengyel2026)).
 - **Gap to 2027–2030.** A GPU vector path for UI shapes, strokes and gradients (inference from
   Vello's move to a raster renderer and from GPU stroke expansion), and colour glyphs. Exact-size
@@ -350,9 +359,135 @@ Glyphs that do not fit in the atlas are left out and the rest drawn
 - **Directions.**
   1. *Keep bitmaps for UI at exact pixel sizes.* No change; scaled UI text stays blurred.
   2. *Curves in the shader for all text*, shared with text in the world: about 40× the cost of an
-     atlas ([Lengyel 2017](record-sources-e-l.md#lengyel2017) §5).
+     atlas in the best case, a simple font ([Lengyel 2017](record-sources-e-l.md#lengyel2017) §5).
   3. *A hybrid 2D vector renderer of the Vello family for UI.* `vello_gpu` needs no compute shaders.
      Risks: a second stack to compose with the frame, and APIs still moving; the README calls Vello
      CPU "currently overall more mature" ([Linebender 2026a](record-sources-e-l.md#linebender2026a)).
+
+  The maintainer decides.
+
+## Menu boxes
+
+### How it works
+
+1. **A pipeline of its own.** `ScreenBoxes` draws the panels and buttons of menus (REQ-UI-005,
+   ADR-0029). A box is one quad with a colour, round corners and a border (`boxes/mod.rs:1-7`,
+   `:25-36`). It is not a pass of the graph. The engine makes it with the first menu
+   (`crates/vibe-engine/src/render/text.rs:41-42`, `crates/vibe-engine/src/render/text/menus.rs:112-125`).
+2. **When.** After the graph, in the render pass of the texts on the screen, over the finished
+   picture at display size. The pass draws the texts of the scene, then the picture of the menus in
+   a fixed view's pixels, then for each menu from the back its boxes and its texts
+   (`menus.rs:1-6`, `:138-152`). It loads the target, has no depth, and is one encoder and one
+   submit (`menus.rs:127-135`, `:227-248`). The debug overlay follows; nothing is drawn over a frame
+   whose graph failed (`crates/vibe-engine/src/render/overlay.rs:100-120`).
+3. **Upload.** `prepare` puts the boxes of all menus into one instance buffer, a part per menu, and
+   writes the target size into a uniform (`boxes/mod.rs:82-108`). The engine calls it only when the
+   texts or menus differ from those of the frame before; otherwise it only draws
+   (`crates/vibe-engine/src/render/text.rs:97-102`, `:212-217`). A change, such as a move of the
+   focus, sends all boxes again (`docs/decisions/ADR-0029-game-ui.md:85`). A box without a size, or
+   with neither a visible colour nor a visible border, is left out (`boxes/mod.rs:147-154`).
+4. **Draw.** Each part is one instanced draw with six vertices per box (`boxes/mod.rs:116-129`).
+   The vertex shader places the quad in pixels and turns it into clip space with the target size
+   (`boxes/boxes.wgsl:30-47`).
+5. **Shape and edge.** The fragment shader takes the signed distance to a rectangle with round
+   corners, whose radius is at most half its shorter side (`boxes.wgsl:49-54`). Coverage is
+   `clamp(0.5 - d, 0, 1)`, a ramp one pixel wide across the edge. The border is the band within its
+   width of the edge, ramped the same way, over the fill with premultiplied alpha
+   (`boxes.wgsl:56-67`). The pipeline blends premultiplied, without depth or multisampling
+   (`boxes/pipeline.rs:130-147`).
+6. **Look.** `box_of` turns a `BoxLook` into a `BoxDraw`. The border width is multiplied by the
+   display scale, rounded to whole pixels and at least 1; the radius is multiplied by the scale
+   (`menus.rs:182-194`). Colours are linear. For a target without an sRGB format the engine encodes
+   them on the CPU (`menus.rs:204-225`, `text.rs:208-211`).
+7. **In a fixed view.** Menus laid out in the view's pixels are drawn by a second `ScreenBoxes` on
+   the [pixel layer](#sprites), which is then shown over the window
+   (`crates/vibe-engine/src/render/text/view_menus.rs:1-3`, `:26-66`).
+
+### Defaults and settings
+
+| `MenuLook` field | Code default | Source |
+|---|---|---|
+| `panel` | colour (0.01, 0.01, 0.015, 0.85), corner 12, no border | `crates/vibe-engine/src/ui/look.rs:54` |
+| `normal` | colour (0.05, 0.05, 0.06, 1), corner 8 | `look.rs:55` |
+| `focused` | colour (0.25, 0.32, 0.6, 1), corner 8, border 2 in (0.9, 0.9, 1, 1) | `look.rs:56-58` |
+| `pressed` | colour (0.12, 0.15, 0.35, 1), corner 8, border 2 in (0.9, 0.9, 1, 1) | `look.rs:59-61` |
+
+Lengths are in the units of the window size, multiplied by the scale of the display
+(`look.rs:8-9`). A `BoxLook::new` has square corners and no border (`look.rs:89-100`). There is
+no `RenderConfig` setting and no quality tier.
+
+### Inputs, outputs and limits
+
+- Writes the window's picture in the surface format (`crates/vibe-engine/src/render/state.rs:176`);
+  reads a uniform of 16 bytes and the instance buffer (`boxes/pipeline.rs:64-101`, `:120-127`).
+- A box takes 56 bytes: rectangle, colour, border colour, border width and radius
+  (`pipeline.rs:10-18`, `:34-39`). The buffer grows to the next power of two of the bytes needed,
+  at least 1 KiB, and does not shrink. The code sets no limit on the number of boxes (inference
+  from `boxes/mod.rs:131-144`).
+- One radius for all four corners and one border. Negative widths and radii count as zero
+  (`pipeline.rs:21-31`). There are no gradients, shadows or pictures (inference from `BoxDraw`,
+  `boxes/mod.rs:25-36`).
+- The box shader is built into the program and is not read again from the sources while a game runs
+  (`docs/requirements/rendering/REQ-RND-074.md:42`).
+
+### Requirements and decisions
+
+- Verified: REQ-UI-005 (menus over the picture, at a cost that follows what changed), REQ-UI-006
+  (the look of a menu) and REQ-UI-008 (menus in the pixels of a fixed view).
+- ADR-0029, accepted on 2026-12-13 (#581): the engine's own menus, one new pipeline for boxes, drawn
+  in the pass of the screen texts (`ADR-0029-game-ui.md:5`, `:61`, `:84-85`). ADR-0131 (menus in a
+  fixed view), accepted on 2026-12-16.
+
+### Tests and measured costs
+
+- Two unit tests in `boxes/tests.rs:16-52`, one in `crates/vibe-engine/src/render/text/menus.rs:270`,
+  and two on the counters of uploads and GPU objects (`crates/vibe-engine/src/render/text/tests.rs:207`,
+  `:265`). Picture tests in `crates/vibe-engine/tests/render_features/menus.rs:109-217`, for example
+  `req_ui_005_a_box_has_its_border_and_its_round_corners` (`:200`), and `view_menus.rs:50-121`.
+- No GPU time has been measured.
+
+### Known limits
+
+- The edge ramp is one pixel of the target wide, not taken from screen-space derivatives. It gives
+  the exact coverage of a box filter only for straight edges along the pixel grid; at corners it is
+  an approximation (inference from `boxes.wgsl:59`).
+- With a target that is not sRGB, colours are encoded before blending, so edges blend in encoded
+  values (inference from `menus.rs:212-215`).
+- A text cannot be in front of a menu; transitions and pictures on buttons are not decided
+  (`ADR-0029-game-ui.md:95`, `:98`, `:108`).
+
+### Research
+
+- **Technique and its age.** A quad per box, whose fragment shader evaluates the signed distance of
+  a rectangle with round corners. The same formula is listed as exact in
+  [Quílez n.d.](record-sources-m-z.md#quileznd); the page gives no date. Turning a distance into
+  coverage with a ramp between two thresholds is in [Green 2007](record-sources-e-l.md#green2007)
+  §4.1, which widens the ramp with screen-space derivatives for proper antialiasing. ADR-0029 cites
+  no paper.
+- **State of the art.**
+  - A GPU interface renderer of 2023 ([Scandurra 2023](record-sources-m-z.md#scandurra2023)) breaks
+    interfaces into "rectangles, shadows, text, icons, and images". It draws many rounded rectangles
+    with one instanced call and the same distance function. It draws all shadows, then rectangles,
+    then glyphs, and uses layers to put a tooltip over a button's text.
+  - Its shadows use a closed-form blur ([Wallace n.d.](record-sources-m-z.md#wallacend)): exact
+    along one axis and sampled along the other, because a rounded rectangle has no closed form.
+    [Levien 2020](record-sources-e-l.md#levien2020) approximates the same blur from the distance
+    field of a rounded rectangle, with a constant "chosen empirically".
+  - An immediate-mode library smooths the edges of tessellated shapes by "feathering", a gradient
+    into transparency of 1.0 physical pixel by default
+    ([epaint docs 2026](record-sources-e-l.md#epaint-docs-2026)).
+  - Coverage of general paths (Vello, Windfoil) is under [Text on screen](#text-on-screen).
+- **Gap to 2027–2030.** Shadows behind panels, gradients, pictures on buttons and transitions are
+  common in interfaces (inference from the renderer of 2023 above, which draws shadows); the engine
+  has none of them. Boxes drawn scaled or in the world would need a ramp from derivatives
+  (inference from [Green 2007](record-sources-e-l.md#green2007) §4.1).
+- **Directions.**
+  1. *Shadows with the closed-form blur.* A shadow per box in the same instanced draw, no new API
+     feature (inference). Risk: for round corners the blur is an approximation
+     ([Wallace n.d.](record-sources-m-z.md#wallacend), [Levien 2020](record-sources-e-l.md#levien2020)).
+  2. *A ramp from screen-space derivatives.* Needed only if boxes are drawn scaled or in perspective;
+     for boxes on the pixel grid it changes nothing (inference).
+  3. *A general 2D vector path for interfaces*, shared with the third direction for text on screen,
+     with its risks.
 
   The maintainer decides.

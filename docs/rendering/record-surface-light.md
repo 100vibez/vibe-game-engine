@@ -192,20 +192,25 @@ is a thousand unshadowed lamps.
 
 - **Technique and its age.** Tiled shading buckets lights into screen tiles
   [Olsson and Assarsson 2011](record-sources-m-z.md#olsson2011). Clusters split depth exponentially "such
-  that the clusters become as cubical as possible"; about 2,400 lights took 17 ms against 26 ms
-  tiled on a GTX 480, and "the crossover point ... is at most around 2k lights"
+  that the clusters become as cubical as possible"; a frame with about 2,400 lights took 17 ms
+  against 26 ms with tiled shading (Fig. 1) on a GTX 480 (§5), and "the crossover point ... is at
+  most around 2k lights"
   [Olsson et al. 2012](record-sources-m-z.md#olsson2012). A 2016 design clustered on the CPU, "1 job per
   depth slice", logarithmic, "16 x 8 x 24" [Sousa and Geffroy 2016](record-sources-m-z.md#sousa2016).
   Both are cited in `light_clusters.rs:4-5`; the engine follows the 2016 design closely (inference).
 - **State of the art.**
-  - A GPU froxel grid in two passes, skipping hidden cells with the pyramid, went "from over 0.6ms
-    to under 0.2ms" [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025).
+  - A GPU froxel grid in two passes, skipping hidden cells with the pyramid, cut the time to build
+    the grid in the authors' demo "from over 0.6ms to under 0.2ms"
+    [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025) (p.53).
   - Tiled lists scale "only linearly with light count per tile". A 2025 method picks lights per
-    tile by reservoir sampling in pixel shaders: 0.51 ms for one sample per pixel on an Adreno 830
-    at 2256×1080 with the sun, 0.02 ms for its big-tile sampling with 500 lights; TAA denoising is
-    open [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025).
-  - With ray tracing, 941 shadowed area lights on screen took 5.51 ms at 1080p on a console
-    [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025). Resampling for "millions of
+    tile by reservoir sampling in pixel shaders. On an Adreno 830 at 2256×1080, in a test scene lit
+    by the sun, its direct lighting with one sample per pixel took 0.51 ms, 0.35 ms more than
+    sun-only lighting (p.56); its big-tile sampling took 0.02 ms in a scene with 500 lights (p.58);
+    denoising with TAA is work in progress (p.44)
+    [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025).
+  - With ray tracing, 941 area lights on screen, all casting shadows, took 5.51 ms for all direct
+    shadowing and shading on PS5 at 1080p with one sample per pixel
+    [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025) (p.66). Resampling for "millions of
     dynamic light sources" is from [Bitterli et al. 2020](record-sources.md#bitterli2020).
     Stochastic light ranges make the cost "sublinear" [Tokuyoshi and Harada 2016](record-sources-m-z.md#tokuyoshi2016).
 - **Gap to 2027–2030.** 2025 work counts shadowed and area lights at a fixed cost per pixel; the

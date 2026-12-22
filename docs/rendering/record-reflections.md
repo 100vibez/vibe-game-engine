@@ -87,8 +87,11 @@ Boxes are axis-aligned; one through a wall shows the next room; far probes get n
 - **Directions.**
   1. Refine the raster probes as above. Core WebGPU. Risk: the authors call the roughness term "a
      coarse approximation".
-  2. Probes relit from a stored G-buffer. Risk: about 1.4 MB a probe (inference); no far sun shadows.
-  3. Trace through the stored capture depth. Risk: cost; its source never shipped it.
+  2. Probes relit from a stored G-buffer. Risk: about 1.4 MB a probe at the 14 bytes a texel of
+     [Leblanc 2025](record-sources-e-l.md#leblanc2025) (inference); no far sun shadows.
+  3. Trace through the stored capture depth [Sobek 2018](record-sources-m-z.md#sobek2018). Risk:
+     cost (cube choice and tracing take 1.15 ms of a 3.3 ms system on a PS4 at 1080p); the source
+     says the technique had not shipped.
   4. Traced reflections with probes on a miss. Needs `EXPERIMENTAL_RAY_QUERY`; no web path.
 
   The maintainer decides.
@@ -221,8 +224,9 @@ not measured; bent normals and specular occlusion are not done
   visibility bitmask, [Therrien 2023](record-sources-m-z.md#therrien2023).
 - **State of the art.** GTAO takes 0.5 ms on a PS4 at 1080p with a half-resolution buffer, and gets
   96 effective directions per pixel from 4×4 pixels and 6 frames
-  [Jimenez 2019](record-sources-e-l.md#jimenez2019). The bitmask costs 0.01–0.02 ms more than GTAO and
-  also gives directional ambient light and a bounce [Therrien 2023](record-sources-m-z.md#therrien2023);
+  [Jimenez 2019](record-sources-e-l.md#jimenez2019). The bitmask costs 0.01–0.02 ms more than GTAO in
+  the sampling pass on an RTX 2080 at 1080p, and also gives directional ambient light and a bounce
+  [Therrien 2023](record-sources-m-z.md#therrien2023);
   an open GTAO leaves the temporal part to TAA [Strugar 2021](record-sources-m-z.md#strugar2021).
   Hidden layers by ray tracing [Brüll 2024](record-sources.md#brull2024); ray-traced AO
   [Barré-Brisebois 2019](record-sources.md#barrebrisebois2019), with occluder reuse
@@ -233,8 +237,8 @@ not measured; bent normals and specular occlusion are not done
 - **Directions.**
   1. Bent normal and cone from the bitmask. Core WebGPU.
   2. Temporal accumulation over rotated slices. Needs motion vectors and a history; risk of trails.
-  3. Indirect light from the same bitmask: 1.07–2.93 ms at 1080p on an RTX 2080
-     [Therrien 2023](record-sources-m-z.md#therrien2023).
+  3. Indirect light from the same bitmask: 1.07–4.33 ms at 1920×1080 (1.07 ms when run at half
+     resolution), on a GPU the table does not name [Therrien 2023](record-sources-m-z.md#therrien2023).
   4. Ray tracing for hidden layers or AO. Needs `EXPERIMENTAL_RAY_QUERY`; no web path.
 
   The maintainer decides.
@@ -312,7 +316,8 @@ the pull request" has no number here (`docs/decisions/ADR-0133-reflections-read-
 - **State of the art.** Hierarchical min-Z tracing, and stochastic GGX rays with neighbour reuse and
   a temporal filter [Stachowiak 2015](record-sources-m-z.md#stachowiak2015). Screen march, then BVH
   rays, probes on a miss: a shipped game, as described in [Leblanc 2025](record-sources-e-l.md#leblanc2025),
-  at 3.22–3.77 ms for specular at 1440p; the same shape in [AMD 2025](record-sources.md#amd2025).
+  at 3.22–3.77 ms for specular traced at half resolution of 1440p on an RTX 4070 and a PlayStation 5
+  Pro; screen-space reflections, then ray tracing, also in [AMD 2025](record-sources.md#amd2025).
   [Barré-Brisebois 2019](record-sources.md#barrebrisebois2019) dropped SSR for rays alone. No
   2022–2026 academic paper on screen-space marching for reflections was found.
 - **Gap to 2027–2030.** Rough reflections fade above 0.5 where the sources sample GGX; the pyramid

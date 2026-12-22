@@ -205,26 +205,26 @@ Pass times do not add up to the cost of the frame
   drawing moving ones is in [Acton 2012](record-sources.md#acton2012), with scrolling, which the
   engine does not do.
 - **State of the art.**
-  - Cascades stay in shipped work, with caching and far maps. A 2021 open-world talk uses 4
-    cascades plus 4 "distant" levels, each 4 times larger, the last over 256 km², refreshed over
+  - Cascades stay in shipped work, with caching and far maps. A 2021 open-world talk uses up to 4
+    cascades and 4 "distant" levels, each 4 times larger, the last over 256 km², refreshed over
     several frames, with culling by a shape stretched towards the light and offline per-mesh
     time-of-day visibility [Dybisz 2021](record-sources.md#dybisz2021). A 2025 talk adds a coarse
-    1k × 1k map over 128 m, updated in 4×4 tiles over 16 frames, for probes and ray hits outside
-    the cascades [Leblanc 2025](record-sources-e-l.md#leblanc2025).
+    1k × 1k map over 128 m ("64 from camera"), updated in 4×4 tiles over 16 frames,
+    for probes and ray hits outside the cascades [Leblanc 2025](record-sources-e-l.md#leblanc2025).
   - Virtual (paged) maps. A 2025 thesis builds sun clipmaps with page tables, one shared physical
-    texture and wrap-around addressing. Cached, its whole system (sun and lamps) costs 0.88 to
-    2.81 ms on an RTX 4070 Ti SUPER, and caching gains a factor of five to ten in complex scenes
-    [Sakmary 2025](record-sources-m-z.md#sakmary2025).
-  - Soft shadows. PCSS adds a blocker search and a penumbra estimate
-    [Fernando 2005](record-sources-e-l.md#fernando2005). A 2016 hybrid blends frustum-traced hard
-    shadows with PCSS by blocker distance, in the first cascade only
-    [Story 2016](record-sources-m-z.md#story2016).
-  - Prefiltered maps. Moment maps allow blurring and cost 1.46 ms against 1.73 ms for PCF on a
-    GTX 780, with leaks over very short ranges [Peters 2015](record-sources-m-z.md#peters2015). No
+    texture and wrap-around addressing. Averaged along a camera path in three scenes, with one
+    sample per light, its whole system (sun and lamps) costs 0.88 to 2.81 ms on an RTX 4070 Ti
+    SUPER (Table 4.3); caching gains a factor of five to ten in complex scenes [Sakmary 2025](record-sources-m-z.md#sakmary2025).
+  - Soft shadows. PCSS adds a blocker search and a penumbra estimate [Fernando 2005](record-sources-e-l.md#fernando2005).
+    A 2016 hybrid blends frustum-traced hard shadows with PCSS by blocker distance, in the first
+    cascade only [Story 2016](record-sources-m-z.md#story2016).
+  - Prefiltered maps. Moment maps allow blurring; a frame of the paper's Fig. 1 takes 1.46 ms
+    against 1.73 ms with PCF (GPU not named there; the timing section uses a GTX 780). Shadows over
+    extremely short ranges can leak slightly [Peters 2015](record-sources-m-z.md#peters2015). No
     2022–2026 source read moves a shipped sun from PCF to moments (inference).
-  - Ray tracing. A 2025 talk keeps shadow maps for the sun, because a far, sharp sun is costly in a
-    BVH [Narkowicz 2025](record-sources-m-z.md#narkowicz2025). Another traces the sun for probes and
-    ray hits only in high modes on PC [Leblanc 2025](record-sources-e-l.md#leblanc2025).
+  - Ray tracing. A 2025 talk can fall back to virtual shadow maps for the sun, as sharp shadows far
+    away "may not be practical with a BVH" [Narkowicz 2025](record-sources-m-z.md#narkowicz2025). Another casts
+    sun rays for reflection hits outside both its maps, on PC in high quality modes [Leblanc 2025](record-sources-e-l.md#leblanc2025).
 - **Gap to 2027–2030.** The engine's maps reach 50 m with a default light and 500 m in the Ultra
   tier; the 2021 talk covers 256 km² (inference). Its caching is per cascade and draws the map
   again after 0.1 of the reach, where the sources cache per page or scroll (inference). It has no
@@ -332,24 +332,24 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
 - **Technique and its age.** A light that casts in all directions "must be sectored into multiple
   views", already in [Williams 1978](record-sources-m-z.md#williams1978); six cube faces follow from
   that. Virtual cube maps for many lights, with a resolution per light from its footprint on the
-  screen, are in [Olsson 2014](record-sources-m-z.md#olsson2014): 256 lights in 23 ms on a GeForce
-  Titan at 1920×1080, whole frames.
+  screen, are in [Olsson 2014](record-sources-m-z.md#olsson2014): a scene with 256 lights in 23 ms on
+  a GeForce Titan at 1920×1080 (Fig. 1, which does not say what the time covers).
 - **State of the art.**
   - Cached atlases with an update budget. A 2025 phone-to-PC talk keeps spot and point maps in one
     16-bit atlas with tiles sized by distance, octahedral tiles for point lights, static maps drawn
-    again only when the light changes, and a priority queue that spreads updates over frames
+    again only when the light moves or its map size changes, and a priority queue spreading updates
     [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025). The 2021 open-world talk limits map
     refreshes per frame and splits maps into static and dynamic slices
     [Dybisz 2021](record-sources.md#dybisz2021).
   - Virtual pages for lamps share the sun's pool in the 2025 thesis. In one scene on an RTX 4070 Ti
-    SUPER, marking lamp pages takes 0.76 ms and drawing them 0.74 ms of 2.61 ms
+    SUPER, the lamps' draw lists take 0.76 ms and drawing their pages 0.74 ms of 2.61 ms (Table 4.3)
     [Sakmary 2025](record-sources-m-z.md#sakmary2025).
   - Choosing lights. ReSTIR ranks the lights, gives the top N full 1024² maps and the rest 32×32
-    imperfect maps: 16.8 ms, against 87.6 and 119 ms for maps for all lights, on an RTX 4090
-    [Zhang 2025](record-sources-m-z.md#zhang2025). Reservoir light sampling is from
-    [Bitterli 2020](record-sources.md#bitterli2020).
-  - Ray tracing. A 2023 talk traces up to 45 shadowed lights in one scene, with static shadows from
-    offline data and a variable rate per 2×2 quad [Jimenez 2023](record-sources-e-l.md#jimenez2023). A 2025
+    imperfect maps. With 10 maps, three scenes take 11.1 to 16.8 ms on an RTX 4090, against 87.6 to
+    119 ms with maps for all lights (Table 1) [Zhang 2025](record-sources-m-z.md#zhang2025). Reservoir
+    light sampling is from [Bitterli 2020](record-sources.md#bitterli2020).
+  - Ray tracing. A 2023 talk shows up to 45 shadowed lights in one scene, most of them ray traced,
+    with static shadows from offline data and a variable rate per 2×2 quad [Jimenez 2023](record-sources-e-l.md#jimenez2023). A 2025
     talk shades 941 shadowed area lights at 1080p in 5.51 ms on a PlayStation 5, with one sample per
     pixel and one denoiser [Narkowicz 2025](record-sources-m-z.md#narkowicz2025).
 - **Gap to 2027–2030.** The sources reach tens to hundreds of shadowed lights; the engine stops at 4
@@ -449,9 +449,9 @@ refuses them in a frame without 3D objects (`docs/requirements/rendering/REQ-RND
 ### Research
 
 - **Technique and its age.** The first publication was not found. The earliest dated statement
-  read: a 2023 talk says that a console game of 2019 was the first to use it for sun light
-  [Aldridge 2023](record-sources.md#aldridge2023), [McAllister 2023](record-sources-m-z.md#mcallister2023).
-  The talk describes it as working "like SSAO", from a depth texture, as a complement to shadow maps.
+  read: a 2023 talk and a blog post say that a console game (of 2019, per the blog) was the first
+  to use it for sun light [Aldridge 2023](record-sources.md#aldridge2023), [McAllister 2023](record-sources-m-z.md#mcallister2023).
+  The talk starts "like SSAO", from a depth texture; the blog calls it a complement to shadow maps.
 - **State of the art.**
   - Wave-aligned screen-space shadows (2023, Apache 2.0). Rays march in 2D towards the light's
     projected position, neighbouring pixels share samples in groupshared memory, nothing is random,

@@ -113,50 +113,63 @@ determined.
   Duff (1984) as cited in [McGuire 2013](record-sources-m-z.md#mcguire2013) §1 (the 1984 paper was not
   read; the repository names no origin). Sorting primitives without splitting them "is itself not
   correct in all cases" (§3.4). ADR-0154's three draws match
-  [McGuire 2016](record-sources-m-z.md#mcguire2016), footnote 1: sorted coloured transmission needs
-  "modulate then add", and one pass works only "for monochrome transmission or on hardware with
-  programmable blending".
+  [McGuire 2016](record-sources-m-z.md#mcguire2016): sorted transparency that first modulates the
+  background by transmission and then adds reflected and emitted light takes two passes (§2), and
+  one pass works only "for monochrome transmission or on hardware with programmable blending"
+  (footnote 1).
 - **State of the art.**
   - *Blended OIT, one geometry pass.* Weighted blended OIT
     ([McGuire 2013](record-sources-m-z.md#mcguire2013)) needs "3 to 5 additional scalars", saturates
     after "about 20 layers close to the camera" in 16-bit float, and is "not translation-invariant
     along the depth axis" (§2, §3.4, §3.4.1). The phenomenological model
     ([McGuire 2016](record-sources-m-z.md#mcguire2016)) adds RGB transmission, diffusion and a
-    refraction offset at 112 bits per pixel, against 256 for a 4-layer k-buffer (§3, §7.1). DFAOIT
+    refraction offset at 112 bits per pixel, against 256 for a 4-layer k-buffer that stores coverage
+    only (§3, §7.1). DFAOIT
     ([Tsopouridis 2024](record-sources-m-z.md#tsopouridis2024)) predicts the colour with a small network
-    in shaders: 1.7 ms against 1.6 ms for weighted blending on an RTX 2080 Super at 1920×1080, depth
-    complexity 24 (Table 2).
+    in shaders: 1.7 ms against 1.6 ms for weighted blending on an RTX 2080 Super at 1920×1080, in
+    one scene of depth complexity 24 (§5, Table 2).
   - *Transmittance functions, two passes.* Moment-based OIT
     ([Münstermann 2018](record-sources-m-z.md#munstermann2018)) is "completely order-independent" but
-    blurs intersections. On a GTX 1080 Ti at 1920×1080 it adds 1.6 / 3.1 ms with 6 moments, against
-    0.10 / 0.16 ms for weighted blending and 2.8 / 5.3 ms for 4-layer multi-layer blending (Table
-    1). Wavelet transparency ([Aizenshtein 2022](record-sources.md#aizenshtein2022)) is
-    "indistinguishable from the A-buffer" for glass, at 1.8 ms against 0.46 ms for weighted blending
-    on an RTX 3090 (Table 1), but not shift-invariant along the view (§5). Adaptive voxel-based OIT
+    blurs intersections. On a GTX 1080 Ti, in two scenes viewed at 1920×1080, it adds 1.6 / 3.1 ms to
+    the frame time of unsorted blending with 6 power moments in 112 bits, against 0.10 / 0.16 ms for
+    weighted blending and 2.8 / 5.3 ms for 4-layer multi-layer blending (§7.3, Table 1). Wavelet
+    transparency ([Aizenshtein 2022](record-sources.md#aizenshtein2022)) is "indistinguishable from
+    the A-buffer" for glass (§4.2). Its visibility and shading steps take 1.8 ms against 0.46 ms for
+    weighted blending, for one view at 1920×1080 on an RTX 3090 (§4.4, Table 1), but it is not
+    shift-invariant along the view (§5). Adaptive voxel-based OIT
     ([Drobot 2025](record-sources.md#drobot2025)) splats extinction into a froxel volume (for
-    example 320×180×128) with 32-bit atomics, integrates it in compute, then draws surfaces in any
-    order; it runs in production on current consoles, as described in that talk. At 4K on PS5 a
-    frame takes 4.4 ms without OIT, 4.967 ms with it and culling, 5.705 ms with moments and 5.908 ms
-    with weighted blending. RGB costs about 1.05× monochrome; the team's earlier 9-layer A-buffer
-    took ~530 to ~754 MB and more than 2.5× the time.
-  - *Older lines.* Stochastic transparency needs "64 samples" as a minimum
-    ([Enderton 2010](record-sources-e-l.md#enderton2010) §6); hashed alpha adds "0.1 to 0.3 ms per
-    frame" on a GTX 1080 ([Wyman 2017](record-sources-m-z.md#wyman2017) §7); per-pixel linked lists are
+    example 320×180×128, p.76) with 32-bit atomics, integrates it in compute, then draws surfaces in
+    any order (pp.48-61). The talk reports its effect on the studio's art and effects teams (p.111).
+    Its performance table compares the transparency passes at 4K on PS5 (p.106): 4.967 ms in total
+    with culling, 5.705 ms with moments and 5.908 ms with weighted blending, against 4.4 ms for
+    "No OIT", the studio's ordered path with manual and CPU sort orders (pp.22, 32). RGB costs about
+    1.05× monochrome on average (p.100). An earlier 9-layer A-buffer, shipped in a game as described
+    in that talk, took ~530 MB (monochrome) to ~754 MB (RGB) at 4K and more than 2.5× the cost
+    without OIT (pp.24-25).
+  - *Older lines.* Basic stochastic transparency needs about 64 samples per pixel ("seems like a
+    minimum"); with alpha correction, 8 samples look "pleasant and undistracting" in detailed scenes
+    ([Enderton 2010](record-sources-e-l.md#enderton2010) §4). Hashed alpha adds "0.1 to 0.3 ms per
+    frame" at 1920×1080 for scenes with typical numbers of alpha-mapped fragments, on a GTX 1080
+    ([Wyman 2017](record-sources-m-z.md#wyman2017) §8, Table 1). Per-pixel linked lists are
     exact but need a node buffer sized in advance ([Yang 2010](record-sources-m-z.md#yang2010) §3).
     k-buffers need raster-ordered views, which neither wgpu nor WebGPU has
     ([wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026), [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026); inference
     from the absence). A visibility buffer still draws transparency "separately"
     ([Burns 2013](record-sources.md#burns2013) §1). Rough refraction
-    ([de Rousiers 2011](record-sources.md#derousiers2011)) runs at ~140 Hz at 512×512 on a GTX 260
-    (§5). No 2022-2026 source on either was found.
-- **Gap to 2027–2030.** OIT near the cost of sorting (4.967 against 4.4 ms) and coloured
-  transmission at about 1.05× ([Drobot 2025](record-sources.md#drobot2025)), where the engine pays
-  three draws. Shadows from transparent casters, which moment OIT (§6), the phenomenological model
+    ([de Rousiers 2011](record-sources.md#derousiers2011)) renders the bunny of Fig. 1 at ~140 Hz;
+    at 512×512 on a GTX 260 five models take 3.5 to 19.8 ms (§5). No 2022-2026 source on either was
+    found.
+- **Gap to 2027–2030.** Voxel OIT within about 0.6 ms of the studio's path without OIT (4.967
+  against 4.4 ms for the transparency passes at 4K on PS5) and coloured transmission at about 1.05×
+  ([Drobot 2025](record-sources.md#drobot2025) pp.100, 106), where the engine pays three draws.
+  Shadows from transparent casters, which moment OIT (§6), the phenomenological model
   (§7.1) and the voxel method treat as the same problem. Approximate refraction and frosting, as in
-  [McGuire 2016](record-sources-m-z.md#mcguire2016) §3; path-traced glass stays out of budget at 15 or
-  more rays per pixel for a wine bottle ([Aizenshtein 2022](record-sources.md#aizenshtein2022)
-  §1.1). Transparent motion weighted by transmittance, for TAA
-  ([Drobot 2025](record-sources.md#drobot2025)). No source read settles whether ray-traced
+  [McGuire 2016](record-sources-m-z.md#mcguire2016) §3. Ray-traced glass was out of budget in 2022:
+  a wine bottle needs at least 15 rays per pixel with shadow and reflection rays, which "quickly
+  consumes the entire frame budget at 1080p 60 Hz"
+  ([Aizenshtein 2022](record-sources.md#aizenshtein2022) §1.1). Motion vectors weighted by the
+  transmittance integral, which the talk proposes as an extension
+  ([Drobot 2025](record-sources.md#drobot2025) p.121). No source read settles whether ray-traced
   transparency is the norm by 2030 (inference).
 - **Directions.**
   1. *Keep sorting; draw coloured glass once with dual-source blending* (`src·1 + dst·src1`), the
@@ -166,7 +179,7 @@ determined.
      support multiple render targets", a conflict for a pass that also writes motion (inference). It
      fixes cost, not order (inference).
   2. *Weighted blended OIT for particles and effects; glass stays sorted.* Two colour targets with a
-     blend each, core WebGPU; 0.10 to 0.46 ms above. Risk: weights tuned to the depth range
+     blend each, core WebGPU; 0.10 to 0.46 ms in the measurements above. Risk: weights tuned to the depth range
      ([McGuire 2013](record-sources-m-z.md#mcguire2013) §3.4.1).
   3. *Two-pass transmittance OIT: moments, wavelets or a froxel volume.* The voxel method's 32-bit
      texture atomics are native only in wgpu, so WebGPU would emulate them with a storage buffer

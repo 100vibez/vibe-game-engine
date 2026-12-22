@@ -44,25 +44,25 @@ textures, unclipped depth and timers, and no other optional feature (`context.rs
 
 ### State of the art
 
-- **Origin.** A visibility buffer stores per sample only the triangle and the instance, "in as few
+- **Origin.** A visibility buffer stores per sample only the triangle and the instance, "as small
   as four bytes", against a 24-byte G-buffer; a later pass reloads the triangle and shades it
-  ([Burns and Hunt 2013](record-sources.md#burns2013)). ADR-0006 lists that paper as read
+  ([Burns and Hunt 2013](record-sources.md#burns2013), p. 58). ADR-0006 lists that paper as read
   (`docs/decisions/ADR-0006-light-and-frame.md:78`).
 - **Why it pays.** Pixel shaders run in 2 × 2 quads, so a 1-pixel triangle costs about 4× and a
   10-pixel triangle about 2×. On an RTX 3070 at 1080p, material and light took 2.47 ms forward,
   1.94 ms deferred and 1.67 ms with a visibility buffer; the overhead is significant with low
-  triangle density, simple materials and weak GPUs ([Hable 2024](record-sources-e-l.md#hable2024)).
-- **Small triangles in compute.** A compute rasterizer for clusters with triangles under about 32
-  pixels was "3x faster than hardware on average", with a 64-bit atomic max per pixel that holds
-  depth and IDs ([Karis et al. 2021](record-sources-e-l.md#karis2021)). A renderer on `wgpu` does the
-  same for clusters under 64 pixels: 0.42 ms on an RTX 3080 at 2240×1260
-  ([JMS55 2024](record-sources-e-l.md#jms552024)).
+  triangle density, simple materials and weak GPUs ([Hable 2024](record-sources-e-l.md#hable2024), slides 27, 146-148, 154).
+- **Small triangles in compute.** A compute rasterizer for clusters with triangles under 32 pixels
+  was "3x faster than hardware on average" than the authors' fastest primitive-shader path, with a
+  64-bit atomic max per pixel holding depth and IDs ([Karis et al. 2021](record-sources-e-l.md#karis2021), slides 81, 84, 88).
+  A `wgpu` renderer does the same under 64 pixels; its first software pass took 0.42 ms for 3,375
+  meshes on an RTX 3080 at 2240×1260 ([JMS55 2024](record-sources-e-l.md#jms552024), results table).
 - **Material passes.** One depth-equal pass per material over a "material depth"
   ([Karis et al. 2021](record-sources-e-l.md#karis2021)); per-material tile lists, chosen on mobile
-  because "bindless is not yet supported on mobile devices" ([Cao 2024](record-sources.md#cao2024));
+  because "bindless is not yet supported on mobile devices" ([Cao 2024](record-sources.md#cao2024), slide 14);
   or compute shading over sorted tiles ([Burns and Hunt 2013](record-sources.md#burns2013)).
-- **Mobile.** No software raster ([Cao 2024](record-sources.md#cao2024)): "no 64 bit atomic support
-  in mobile GPUs" ([Aaltonen 2023](record-sources.md#aaltonen2023)). Transparency stays forward.
+- **Mobile.** No software raster ([Cao 2024](record-sources.md#cao2024), slide 13): "no 64 bit atomic
+  support in mobile GPUs" ([Aaltonen 2023](record-sources.md#aaltonen2023), p. 8). Transparency stays forward.
 
 ### Gap to 2027–2030
 
@@ -77,7 +77,7 @@ derivatives, and bindless textures or per-material passes.
 | Option | Prerequisites | Risks |
 |---|---|---|
 | 1. Keep the G-buffer; first measure triangle density and quad use on the target scenes | the overdraw view; a scene of the target density | a late switch if content grows dense (inference) |
-| 2. Hardware-raster visibility buffer, materials by depth-equal or tile passes | primitive index (`wgpu` since v29, Chrome 142; [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [Beaufort 2026](record-sources.md#beaufort2026)); vertex pulling | one draw per material even when not visible ([Karis et al. 2021](record-sources-e-l.md#karis2021)); texture LOD needs analytic derivatives ([Hable 2024](record-sources-e-l.md#hable2024)) |
+| 2. Hardware-raster visibility buffer, materials by depth-equal or tile passes | primitive index (`wgpu` since v0.15, named `PRIMITIVE_INDEX` in v29; Chrome 142; [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [Beaufort 2026](record-sources.md#beaufort2026)); vertex pulling | a draw for every material, culled by depth and tiles ([Karis et al. 2021](record-sources-e-l.md#karis2021)); texture LOD needs analytic derivatives ([Hable 2024](record-sources-e-l.md#hable2024)) |
 | 3. Option 2 plus a compute rasterizer for small clusters | 64-bit atomic max (see the [table](#api-features-in-wgpu-and-webgpu)) | not on Apple7-class Metal GPUs by the family check ([wgpu-hal 2026](record-sources-m-z.md#wgpu-hal-adapters-2026)); not on mobile ([Aaltonen 2023](record-sources.md#aaltonen2023)) |
 | 4. Compute material shading with bindless textures | binding arrays (native) or WebGPU resource tables | `wgpu` binding arrays are not bounds-checked ([wgpu issues 2026](record-sources-m-z.md#wgpu-issues-2026)) |
 
@@ -108,12 +108,12 @@ The maintainer decides.
 
 - **Origin.** GPU culling of mesh clusters with two-phase occlusion: cull with last frame's depth
   pyramid and draw, rebuild the pyramid, test what was culled again and draw the false negatives
-  ([Haar and Aaltonen 2015](record-sources-e-l.md#haar2015)); one author called it "a de-facto
-  standard nowadays" in 2023 ([Aaltonen 2023](record-sources.md#aaltonen2023)).
+  ([Haar and Aaltonen 2015](record-sources-e-l.md#haar2015), slide 52); one of its authors called it
+  "a de-facto standard nowadays" in 2023 ([Aaltonen 2023](record-sources.md#aaltonen2023), p. 7).
 - **Hierarchies.** Two-pass occlusion against a hierarchical Z-buffer, combined with cluster LOD
-  ([Karis et al. 2021](record-sources-e-l.md#karis2021)); the same on mobile with normal-cone culling
-  ([Cao 2024](record-sources.md#cao2024)); full GPU traversal without readbacks in a 2025 vendor
-  sample, which notes artefacts "on faster motion" ([NVIDIA 2025](record-sources-m-z.md#nvidia2025)).
+  ([Karis et al. 2021](record-sources-e-l.md#karis2021), slides 19, 75); on mobile, HZB instance culling, then occlusion
+  and normal-cone culling of clusters ([Cao 2024](record-sources.md#cao2024), slide 12); GPU traversal without readbacks in
+  a 2025 vendor sample, whose one-pass culling shows artefacts "on faster motion" ([NVIDIA 2025](record-sources-m-z.md#nvidia2025)).
 - **Meshlets and mesh shaders.** Vendor guidance differs: up to 64 vertices and 126 primitives
   ([Kubisch 2018](record-sources-e-l.md#kubisch2018)); 128 vertices and 256 triangles
   ([Oberberger et al. 2024](record-sources-m-z.md#oberberger2024)). Smaller meshlets cull better: about
@@ -122,9 +122,9 @@ The maintainer decides.
   shaders ([Apple 2022](record-sources.md#apple2022)).
 - **Work graphs.** In D3D12 since 2024-03-11, without mesh nodes
   ([Patel and Riddell 2024](record-sources-m-z.md#patel2024)); on an RX 7900 XTX, indirect execution
-  took 1.64× their time in one test ([Chajdas and Hargreaves 2024](record-sources.md#chajdas2024)).
-  The Vulkan extension "should not be used in production applications"
-  ([Khronos 2024a](record-sources-e-l.md#khronos2024a)).
+  took 1.64× the time of a graph with mesh nodes, "super early numbers" on an internal driver
+  ([Chajdas and Hargreaves 2024](record-sources.md#chajdas2024), slide 68). The Vulkan extension
+  "should not be used in production applications" ([Khronos 2024a](record-sources-e-l.md#khronos2024a)).
 
 ### Gap to 2027–2030
 
@@ -137,7 +137,7 @@ The engine culls on the CPU for up to 35 lists a frame, a cost that grows with o
 
 | Option | Prerequisites | Risks |
 |---|---|---|
-| 1. Compute culling into `multi_draw_indirect`, with a count where available | MDI on every native backend, emulated on Metal; count on Vulkan and DX12 only ([wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026)); on WebGPU, one indirect draw over a compacted buffer ([Haar and Aaltonen 2015](record-sources-e-l.md#haar2015)) | worst-case buffer sizes ([Kuth et al. 2024](record-sources-e-l.md#kuth2024)); a farthest-depth pyramid |
+| 1. Compute culling into `multi_draw_indirect`, with a count where available | MDI on every native backend, emulated on Metal below 512 draws; count on Vulkan and DX12 only ([wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026)); on WebGPU, single indirect draws over a compacted buffer (two in [Haar and Aaltonen 2015](record-sources-e-l.md#haar2015), slide 53) | worst-case buffer sizes ([Kuth et al. 2024](record-sources-e-l.md#kuth2024)); a farthest-depth pyramid |
 | 2. Mesh-shader path on native | `EXPERIMENTAL_MESH_SHADER` behind an unsafe token | experimental API; tuning differs by vendor; not in WebGPU |
 | 3. Cluster hierarchy traversal on the GPU | one dispatch per level (portable), or persistent threads | persistent threads rely on scheduling "not defined by D3D or HLSL" ([Karis et al. 2021](record-sources-e-l.md#karis2021)); one queue, so no overlap on an async queue |
 
@@ -162,8 +162,9 @@ The maintainer decides.
   descriptor heaps, Metal argument buffers tier 2, Vulkan descriptor indexing
   ([gpuweb 2026a](record-sources-e-l.md#gpuweb2026a)), and now `VK_EXT_descriptor_heap`
   ([Khronos 2024b](record-sources-e-l.md#khronos2024b)).
-- Mainstream mobile had no bindless in 2023–2024: one draw per material
-  ([Cao 2024](record-sources.md#cao2024), [Aaltonen 2023](record-sources.md#aaltonen2023)).
+- A 2024 mobile talk draws each material separately, as "bindless is not yet supported on mobile
+  devices" ([Cao 2024](record-sources.md#cao2024), slide 14); a 2023 one finds CPU-driven rendering
+  still best for mainstream phones ([Aaltonen 2023](record-sources.md#aaltonen2023), p. 8).
 - `wgpu` binding arrays "have never been bounds checks", and the bindless tracking issue lists GPU
   validation and mutable bind groups as open ([wgpu issues 2026](record-sources-m-z.md#wgpu-issues-2026)).
   WebGPU has drafts only: sized binding arrays ([gpuweb 2024](record-sources-e-l.md#gpuweb2024)) and a
@@ -206,39 +207,40 @@ The maintainer decides.
 
 ### State of the art
 
-- **Resampling (ReSTIR).** Origin: ReSTIR DI, up to 3.4 million emissive triangles in under 50 ms
-  with at most 8 rays per pixel on an RTX 2080 Ti ([Bitterli et al. 2020](record-sources.md#bitterli2020)).
-  Extended to indirect light ([Ouyang et al. 2021](record-sources-m-z.md#ouyang2021)) and to whole
-  paths ([Lin et al. 2022](record-sources-e-l.md#lin2022)); the 2026 revision of ReSTIR PT averages
-  13.04–15.53 ms at 1920×1080 on an RTX 5880 Ada ([Lin et al. 2026](record-sources-e-l.md#lin2026)).
-  One ray per pixel "may only be feasible on the highest-end systems"
-  ([Wyman et al. 2023](record-sources-m-z.md#wyman2023)).
-- **Radiance caches.** Neural, about 2.6 ms at full HD ([Müller et al. 2021](record-sources-m-z.md#muller2021));
+- **Resampling (ReSTIR).** Origin: ReSTIR DI, 3.4 million emissive triangles in 50 ms at 1920×1080
+  with at most 8 rays per pixel on a Titan RTX ([Bitterli et al. 2020](record-sources.md#bitterli2020), Fig. 1, §6).
+  Extended to indirect light ([Ouyang et al. 2021](record-sources-m-z.md#ouyang2021)), to whole paths
+  ([Lin et al. 2022](record-sources-e-l.md#lin2022)) and, as Area ReSTIR, over each pixel's area and the lens, for antialiasing
+  and depth of field ([Zhang et al. 2024](record-sources-m-z.md#zhang2024)). The 2026 revision of ReSTIR PT cuts the mean frame of
+  four scenes from 35.73 to 13.04 ms by its speed-ups, or 15.53 ms with all changes, at 1920×1080 on an RTX 5880 Ada
+  ([Lin et al. 2026](record-sources-e-l.md#lin2026), Table 1). One ray per pixel "may only be feasible on the highest-end systems" ([Wyman et al. 2023](record-sources-m-z.md#wyman2023), p. 2).
+- **Radiance caches.** Neural, updates and queries about 2.6 ms at full HD ([Müller et al. 2021](record-sources-m-z.md#muller2021));
   hashed in world space, with a lock-buffer path where 64-bit atomics are missing
-  ([NVIDIA 2026a](record-sources-m-z.md#nvidia2026a)); two-level, 1.932–3.124 ms on an RX 6900 XT
-  ([Boissé et al. 2023](record-sources.md#boisse2022)). A shipped game updates a hashed world cache
-  in about 1.7–2.1 ms on consoles and PC, as described in [Sousa 2025](record-sources-m-z.md#sousa2025).
+  ([NVIDIA 2026a](record-sources-m-z.md#nvidia2026a)); two-level, 1.932–3.124 ms in all on an RX 6900 XT
+  ([Boissé et al. 2022](record-sources.md#boisse2022), Table 1). In a shipped game the hashed world cache takes 0.109–0.21 ms
+  and all of its GI 1.7–2.11 ms (serial) on consoles and PC, as described in [Sousa 2025](record-sources-m-z.md#sousa2025) (PDF p. 32).
 - **Hardware and software rays.** A shipped game marches screen space first, because on consoles
   "it is faster to raymarch than raytrace", then traces a coarse BVH, as described in
-  [Leblanc and Conte 2025](record-sources-e-l.md#leblanc2025). Sparse distance fields built in compute
+  [Leblanc and Conte 2025](record-sources-e-l.md#leblanc2025) (PDF p. 14). Sparse distance fields built in compute
   are a software alternative that needs its own radiance cache ([AMD 2025, Brixelizer](record-sources.md#amd2025-brixelizer)).
   On Apple family 9, intersection queries disable the hardware reorder stage
   ([Apple n.d.](record-sources.md#applend)).
 - **Denoisers.** Origin: SVGF, 10 ms at 1920×1080 on a TITAN X (Pascal)
-  ([Schied et al. 2017](record-sources-m-z.md#schied2017)). Hand-written denoisers now cost 0.40–3.25 ms
-  on an RTX 4080 at 1440p ([NVIDIA 2026b](record-sources-m-z.md#nvidia2026b)); vendor ML denoisers need
+  ([Schied et al. 2017](record-sources-m-z.md#schied2017), §5). Hand-written denoisers now cost 0.40–3.25 ms
+  (4.80 ms in SH mode) on an RTX 4080 at 1440p ([NVIDIA 2026b](record-sources-m-z.md#nvidia2026b)); vendor ML denoisers need
   albedos, normals, roughness and hit distance ([NVIDIA 2026c](record-sources-m-z.md#nvidia2026c)).
-- **Many lights.** A 2025 production talk keeps the clustered light grid, samples a few lights per
-  pixel from it, traces one shadow ray per sample and denoises once: 5.51 ms for 941 area lights at
-  1080p on a PS5; it rejects per-pixel ReSTIR and per-frame light trees for consoles
-  ([Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025)). A mobile talk samples 1–4 lights
-  per small tile, 0.66 ms on an Adreno 610 ([Lempiäinen 2025](record-sources-e-l.md#lempiainen2025)).
-  Light trees are built offline ([Tokuyoshi et al. 2024](record-sources-m-z.md#tokuyoshi2024-light-sampling)); the
+- **Many lights.** A 2025 talk keeps the clustered light grid, samples a few lights per pixel from
+  it, traces one shadow ray per sample and denoises once: 5.51 ms for 941 area lights on screen in a
+  demo at 1080p, 1 sample per pixel, on a PS5; it finds ReSTIR's reuse and per-frame light trees too
+  costly for consoles ([Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025), slides 7, 9, 66). A mobile talk samples
+  1–4 lights per small tile; its direct light costs 0.66 ms more than sun-only light on an Adreno 610
+  at 745×360 in a test scene, 1.5 ms more with 50 local lights ([Lempiäinen 2025](record-sources-e-l.md#lempiainen2025), notes pp. 56-58).
+  A 2024 paper builds its light tree in preprocessing ([Tokuyoshi et al. 2024](record-sources-m-z.md#tokuyoshi2024-light-sampling), §6); the
   stochastic form of lightcuts is from [Yuksel 2019](record-sources-m-z.md#yuksel2019).
 
 ### Gap to 2027–2030
 
-Shipped work uses about one ray per pixel on consoles ([Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025)).
+On a console "we can do maybe 1 ray per pixel" ([Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025), slide 7).
 The research expects two tiers: hardware rays with a world-space cache and a denoiser, and a non-RT
 tier with software or screen-space tracing and stochastic light lists (inference of the research).
 The engine has no ray query, world radiance cache or denoiser. Its clusters can stay as the source
@@ -249,9 +251,9 @@ of candidates; what would change is sampling per pixel in place of a loop over t
 
 | Option | Prerequisites | Risks |
 |---|---|---|
-| 1. Stochastic sampling from the existing clusters, shadow maps per sample, a denoiser of our own | compute or fragment shaders and storage buffers only; runs on WebGPU ([Lempiäinen 2025](record-sources-e-l.md#lempiainen2025)) | noise that needs TAA or a denoiser; shadow-map memory |
+| 1. Stochastic sampling from the existing clusters, shadow maps per sample, a denoiser of our own | pixel shaders suffice ([Lempiäinen 2025](record-sources-e-l.md#lempiainen2025)), so core WebGPU should do (inference) | noise that needs TAA or a denoiser; shadow-map memory |
 | 2. Hybrid tracing with inline ray queries (screen space, then a simplified BVH) and a hashed world cache | `EXPERIMENTAL_RAY_QUERY` (see the [table](#api-features-in-wgpu-and-webgpu)); bindless for hit shading | an experimental API that "may have major bugs" ([wgpu ray tracing doc 2026](record-sources-m-z.md#wgpu-ray-tracing-docs-2026)); Apple reorder stage off; native only |
-| 3. Software tracing (distance field or voxels) for the non-RT tier | compute and storage buffers | no material data in the field; small gain when combined with hardware rays ([Boissé et al. 2023](record-sources.md#boisse2022)) |
+| 3. Software tracing (distance field or voxels) for the non-RT tier | compute and storage buffers | no material data in the field; small gain when combined with hardware rays ([Boissé et al. 2022](record-sources.md#boisse2022), §4) |
 | 4. Vendor ML denoisers behind one interface, native only | raw handles below `wgpu` ([wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026)); per-vendor licences | none works on WebGPU ([gpuweb 2026f](record-sources-e-l.md#gpuweb2026f)); platform limits |
 
 The maintainer decides.
@@ -271,23 +273,27 @@ The maintainer decides.
 ### State of the art
 
 - **Virtualized geometry.** Clusters of about 128 triangles are grouped and simplified into a DAG;
-  a view-dependent cut keeps the error under about a pixel; only needed clusters are streamed. The
-  published case had 433 million input triangles and rasterized about 25 million per frame
-  ([Karis et al. 2021](record-sources-e-l.md#karis2021)). The idea runs on mobile
-  ([Cao 2024](record-sources.md#cao2024)) and on `wgpu` without streaming
-  ([JMS55 2024](record-sources-e-l.md#jms552024)).
-- **Open tools.** An open cluster-LOD builder renders a 1.64-billion-triangle scene from a 2 GB
-  geometry pool on a GeForce 3050 in 16 ms rasterized ([Kapoulkine 2025](record-sources-e-l.md#kapoulkine2025));
-  the follow-up found the pool too small on a 12 GB GPU, and its author is "still not sure" about
-  clustered LOD in general ([Kapoulkine 2026](record-sources-e-l.md#kapoulkine2026)). Vendor cluster
-  acceleration structures exist since January 2025 ([NVIDIA 2025](record-sources-m-z.md#nvidia2025));
-  `wgpu` reaches them only through raw handles ([wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026)).
+  a view-dependent cut keeps the error under about a pixel; only needed clusters are streamed. One
+  demo had 433 million input triangles; a frame rasterized 25 million, "consistent throughout the
+  demo" ([Karis et al. 2021](record-sources-e-l.md#karis2021), slides 45, 67, 109, 144). The idea runs on mobile
+  ([Cao 2024](record-sources.md#cao2024)) and on `wgpu` without streaming ([JMS55 2024](record-sources-e-l.md#jms552024)).
+- **Open tools.** Data from an open cluster-LOD builder drew a 1.64-billion-triangle scene from an
+  about 2 GB geometry pool on a GeForce 3050 in 16 ms rasterized, in a vendor sample
+  ([Kapoulkine 2025](record-sources-e-l.md#kapoulkine2025)); the follow-up found 2 GB "not quite enough" on a 12 GB GPU, partly
+  from bugs that raised cluster errors, and its author is "still not sure" about clustered LOD in
+  general ([Kapoulkine 2026](record-sources-e-l.md#kapoulkine2026)). Vendor cluster acceleration structures are in drivers since
+  30 January 2025 ([NVIDIA 2025](record-sources-m-z.md#nvidia2025)); `wgpu` reaches them only through raw handles ([wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026)).
 - **Virtual texturing.** A page cache, an indirection texture and GPU feedback that the CPU reads
-  "3 frames later" ([Etienne 2023](record-sources-e-l.md#etienne2023)); a virtual atlas also removes
-  batching by texture ([Haar and Aaltonen 2015](record-sources-e-l.md#haar2015)). The origin the
-  practitioners cite is [Barrett 2008](record-sources.md#barrett2008). Hardware sparse textures are
+  "3 frames later" ([Etienne 2023](record-sources-e-l.md#etienne2023), p. 29); a virtual atlas also removes
+  batching by texture ([Haar and Aaltonen 2015](record-sources-e-l.md#haar2015), slide 41). The origin
+  cited in [Karis et al. 2021](record-sources-e-l.md#karis2021) is [Barrett 2008](record-sources.md#barrett2008). Hardware sparse textures are
   in neither `wgpu` nor WebGPU ([wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026),
   [gpuweb 2026e](record-sources-e-l.md#gpuweb2026e)).
+- **Gaussian splats.** Since 2023 a scene captured in photos can be 1–5 million anisotropic 3D
+  Gaussians, sorted per tile and alpha-blended: 134–197 fps on an A6000 and 270–734 MB (means per data set),
+  with popping and artefacts where views are sparse ([Kerbl et al. 2023](record-sources-e-l.md#kerbl2023),
+  §1, Table 1, §7.4). Light is baked into the colours, with no materials, animation or collision,
+  so in this engine splats could only sit beside meshes (inference, from the representation).
 
 ### Gap to 2027–2030
 
@@ -299,9 +305,9 @@ neither, so the size of a scene is bounded by GPU memory (inference).
 
 | Option | Prerequisites | Risks |
 |---|---|---|
-| 1. Cluster LOD hierarchy with streaming, drawn through indirect draws | GPU-driven culling ([above](#gpu-driven-rendering)); an existing builder ([Kapoulkine 2025](record-sources-e-l.md#kapoulkine2025)); runs on WebGPU | pool sizes and the error metric drive streaming ([Kapoulkine 2026](record-sources-e-l.md#kapoulkine2026)) |
+| 1. Cluster LOD hierarchy with streaming, drawn through indirect draws | GPU-driven culling ([above](#gpu-driven-rendering)); an existing builder ([Kapoulkine 2025](record-sources-e-l.md#kapoulkine2025)); runs on WebGPU (inference) | pool sizes and the error metric drive streaming ([Kapoulkine 2026](record-sources-e-l.md#kapoulkine2026)) |
 | 2. Option 1 with a compute rasterizer or mesh shaders on native | 64-bit atomics or mesh shaders | 64-bit atomics are not on Apple7-class GPUs ([table](#api-features-in-wgpu-and-webgpu)); mesh shaders are an experimental API |
-| 3. Software virtual texturing | indirection texture, page cache, feedback readback; core WebGPU only (inference of the research) | 2–3 frames of latency ([Etienne 2023](record-sources-e-l.md#etienne2023)); filtering across page borders is not covered by the sources read |
+| 3. Software virtual texturing | indirection texture, page cache, feedback readback; core WebGPU only (inference of the research) | feedback read back by the CPU "3 frames later" ([Etienne 2023](record-sources-e-l.md#etienne2023), p. 29); filtering across page borders is not covered by the sources read |
 
 The maintainer decides.
 
@@ -325,19 +331,19 @@ The maintainer decides.
 ### State of the art
 
 - **Origin.** TAA is "temporally-amortized supersampling"; temporal upsampling extends it to "a
-  fraction of a sample per pixel". Hand-written TAA and TAAU cost 0.14–0.52 ms on an RTX 2080 Ti
-  from 1080p to 4K ([Yang et al. 2020](record-sources-m-z.md#yang2020)).
-- **Inputs.** Every vendor upscaler takes jittered colour, depth, motion vectors and exposure
-  ([NVIDIA 2026d](record-sources-m-z.md#nvidia2026d), [AMD 2026b](record-sources.md#amd2026b),
+  fraction of a sample per pixel". In one engine on an RTX 2080 Ti, TAA took 0.14–0.52 ms and TAAU
+  (2× per axis) 0.15–0.50 ms, for outputs of 1080p to 4K ([Yang et al. 2020](record-sources-m-z.md#yang2020), Table 1).
+- **Inputs.** Every vendor upscaler takes jittered colour and motion vectors; depth and exposure are
+  inputs or options, with automatic exposure as the alternative, and each accepts a mask for pixels
+  with unreliable history ([NVIDIA 2026d](record-sources-m-z.md#nvidia2026d), [AMD 2026b](record-sources.md#amd2026b),
   [Intel 2026](record-sources-e-l.md#intel2026-xess-sdk), [Apple 2026a](record-sources.md#apple2026a)). One asks
   for "at least 16 jitter phases (32 or more is preferred)" and a negative LOD bias
-  ([NVIDIA 2026d](record-sources-m-z.md#nvidia2026d)); one takes a responsive mask
-  ([Intel 2026](record-sources-e-l.md#intel2026-xess-sdk)); denoising upscalers add albedos, normals, roughness
+  ([NVIDIA 2026d](record-sources-m-z.md#nvidia2026d)); denoising upscalers add albedos, normals, roughness
   and hit distance ([Apple 2026a](record-sources.md#apple2026a)).
-- **Costs.** In Performance mode, 1.45 ms to 1080p on an RTX 3060
-  ([NVIDIA 2026d](record-sources-m-z.md#nvidia2026d)) and 352 µs on an RX 9070 XT
-  ([AMD 2026b](record-sources.md#amd2026b)). Frame generation at 2× costs 1.35 ms at 1080p on an
-  RTX 4090 and needs an RTX 40 GPU ([NVIDIA 2026e](record-sources-m-z.md#nvidia2026e)).
+- **Costs.** In Performance mode to 1080p: 0.60–3.96 ms on an RTX 3060 by model preset (1.45 ms for
+  presets J and K), timed by a command-line tool without a renderer ([NVIDIA 2026d](record-sources-m-z.md#nvidia2026d), §2.4), and
+  352 µs on an RX 9070 XT ([AMD 2026b](record-sources.md#amd2026b)). Frame generation at 2× costs 1.35 ms at 1080p on an
+  RTX 4090 and needs an RTX 40-series GPU or newer ([NVIDIA 2026e](record-sources-m-z.md#nvidia2026e)).
 - **Licences.** NVIDIA: "non-exclusive, non-transferable ... without the right to sublicense"
   ([NVIDIA 2026f](record-sources-m-z.md#nvidia2026f)). AMD SDK 2.4.0: binary-only by default, with MIT
   files that include the analytic upscaler and frame generation, and no source of the ML upscaler
@@ -352,8 +358,8 @@ The maintainer decides.
 
 ### Gap to 2027–2030
 
-Upscale ratios of 2–3× are the console reality (inference of the research, from
-[Craig 2026](record-sources.md#craig2026)). The engine resolves TAA at render size and has no
+On one console, 2.5× upscales "proved more common than expected", and 3× is "the direction games are moving"
+([Craig 2026](record-sources.md#craig2026)). The engine resolves TAA at render size and has no
 upscaler. Of the shared inputs it has jittered colour, depth and unjittered motion vectors. It
 lacks the preferred number of jitter phases for one vendor (16 against 32), a negative LOD bias, a
 reactive mask, a reset flag, exposure before the resolve, and reversed depth (inference, comparing
@@ -364,7 +370,7 @@ the lists above).
 | Option | Prerequisites | Risks |
 |---|---|---|
 | 1. An analytic TAAU of our own: the portable baseline and the yardstick for vendor upscalers | the inputs above; the study of #275 | quality not measured yet (`devlog/research/study-temporal-upscaling.md:5`) |
-| 2. Vendor upscalers behind one interface, native only | raw device, queue and texture handles below `wgpu` | binary-only licences without modification; some Windows-only; none on WebGPU |
+| 2. Vendor upscalers behind one interface, native only | raw device, queue and texture handles below `wgpu` | binary-only licences without modification, except AMD's analytic upscaler (MIT); some Windows-only; none on WebGPU |
 | 3. A neural upscaler of our own, in compute | cooperative matrix (Metal and Vulkan only, see the [table](#api-features-in-wgpu-and-webgpu)) | a training pipeline and a data set ([Craig 2026](record-sources.md#craig2026)) |
 | 4. Frame generation through vendor SDKs only | option 1 or 2 first (inference of the research) | added latency ([NVIDIA 2026e](record-sources-m-z.md#nvidia2026e)) |
 
@@ -470,14 +476,14 @@ documentation and its code or changelog disagree, both sides are given.
 |---|---|---|---|
 | Multi-draw indirect, fixed count | Available wherever indirect execution is, since v27.0.0 (2025-10-01). Emulated on Metal; from v31.0.0, 512 or more draws use GPU indirect command buffers | Core has single indirect draws only. Chrome 131 has a non-standard experiment behind a flag; the standard proposal is open (last comments 2026-04-16) | [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [Beaufort n.d.](record-sources.md#beaufortnd), [gpuweb 2026e](record-sources-e-l.md#gpuweb2026e) |
 | Indirect draw count | `MULTI_DRAW_INDIRECT_COUNT`: DX12, Vulkan 1.2+; not set by the Metal backend | Not available; issue open since 2021-01-19 | [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [wgpu-hal 2026](record-sources-m-z.md#wgpu-hal-adapters-2026), [gpuweb 2026e](record-sources-e-l.md#gpuweb2026e) |
-| Mesh and task shaders | `EXPERIMENTAL_MESH_SHADER`, unsafe token since v27.0.0. Changelog: Vulkan in v28.0.0 (2025-12-17); Metal "full support ... including in WGSL" and DX12 in v30.0.0 (2026-07-01). **Conflict:** the doc comment in `features.rs` v31.0.1 still says "Naga is only supported on vulkan"; docs.rs lists Vulkan, DX12 and Metal | Not in the spec; issue open since 2022-06-07; an implementer wrote on 2026-06-27 "I wouldn't expect it to arrive anytime soon" | [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026), [gpuweb 2026e](record-sources-e-l.md#gpuweb2026e) |
-| 64-bit atomics | Min/max on Vulkan, DX12 SM 6.6+, Metal MSL 2.4+; on Metal only Apple9, or Apple8 that is also Mac2. All operations: Vulkan and DX12. Texture min/max: Vulkan, DX12, Metal on Apple8 macOS or Apple9+; back on M2 Macs in v31.0.0. **Conflict:** the v22.0.0 changelog says min/max are the only 64-bit atomics on Metal; Apple's tables (2026-10-23) give the full set from Apple9 | `atomic-vec2u-min-max`, storage buffers only, merged 2026-10-30; shipped in Chrome per the post of 2026-12-15 | [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [wgpu-hal 2026](record-sources-m-z.md#wgpu-hal-adapters-2026), [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [Apple 2026b](record-sources.md#apple2026b), [gpuweb 2026c](record-sources-e-l.md#gpuweb2026c), [Beaufort 2026](record-sources.md#beaufort2026) |
+| Mesh and task shaders | `EXPERIMENTAL_MESH_SHADER`, unsafe token since v27.0.0. Changelog: Vulkan in v28.0.0 (2025-12-17); Metal "full support ... including in WGSL" and DX12 in v30.0.0 (2026-07-01). **Conflict:** the `features.rs` doc comment and docs.rs (v31.0.1) list Vulkan, DX12 and Metal but still say "Naga is only supported on vulkan" | Not in the spec; issue open since 2022-06-07; a `wgpu` mesh-shader contributor wrote on 2026-06-27 "I wouldn't expect it to arrive anytime soon" | [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026), [gpuweb 2026e](record-sources-e-l.md#gpuweb2026e) |
+| 64-bit atomics | Min/max on Vulkan, DX12 SM 6.6+, Metal MSL 2.4+; on Metal only Apple9, or Apple8 that is also Mac2. All operations: Vulkan and DX12. Texture min/max: Vulkan, DX12, Metal on Apple8 macOS or Apple9+; back on M2 Macs in v31.0.0. **Conflict:** the v22.0.0 changelog says min/max are the only 64-bit atomics on Metal "as of 3.1"; Apple's tables (2026-10-23) give the full set from Apple9 | `atomic-vec2u-min-max`, storage buffers only, merged 2026-10-30; shipped in Chrome per the post of 2026-12-15 | [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [wgpu-hal 2026](record-sources-m-z.md#wgpu-hal-adapters-2026), [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [Apple 2026b](record-sources.md#apple2026b), [gpuweb 2026c](record-sources-e-l.md#gpuweb2026c), [Beaufort 2026](record-sources.md#beaufort2026) |
 | Subgroups | `SUBGROUP` on Vulkan, DX12, Metal, WebGPU; from v31.0.0 the WebGPU backend reports it when the browser does | In the spec, with size control; Chrome 134 (post of 2025-02-26). Other browsers not checked | [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [gpuweb 2026g](record-sources-e-l.md#gpuweb2026g), [Beaufort 2026](record-sources.md#beaufort2026) |
 | Binding arrays (bindless) | Native only; not bounds-checked (issue of 2025-12-02, open). **Conflicts:** the docs give `BUFFER_BINDING_ARRAY` as Vulkan only, the v30.0.0 changelog added Metal; the docs give `PARTIALLY_BOUND_BINDING_ARRAY` as Vulkan and DX12, the Metal backend also sets it (MSL 3.0, argument buffers tier 2) | Not in the spec. Drafts: sized binding arrays (2024-10-25) and resource tables (last edit 2026-12-17) | [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [wgpu-hal 2026](record-sources-m-z.md#wgpu-hal-adapters-2026), [wgpu issues 2026](record-sources-m-z.md#wgpu-issues-2026), [gpuweb 2024](record-sources-e-l.md#gpuweb2024), [gpuweb 2026a](record-sources-e-l.md#gpuweb2026a) |
-| Ray queries | `EXPERIMENTAL_RAY_QUERY`, experimental, native only. Metal acceleration structures in v29.0.0 (2026-03-18); a guard against invalid ray-query calls on Metal in v30. The v31.0.1 source sets it on DX12 (tier 1.1, SM 6.5) and Metal (macOS 15+, MSL 2.4). **Conflict:** the `features.rs` doc comment and docs.rs still say "Supported platforms: Vulkan". Partial rebuilds are unsupported. Not tried on the engine's machines (`docs/decisions/ADR-0006-light-and-frame.md:40`) | Not in the spec. Issues for acceleration structures and `rayQuery` opened 2026-10-13, with draft proposals for compute and fragment shaders | [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [wgpu-hal 2026](record-sources-m-z.md#wgpu-hal-adapters-2026), [wgpu trunk 2026](record-sources-m-z.md#wgpu-trunk-sources-2026), [wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026), [wgpu ray tracing doc 2026](record-sources-m-z.md#wgpu-ray-tracing-docs-2026), [gpuweb 2026h](record-sources-e-l.md#gpuweb2026h) |
+| Ray queries | `EXPERIMENTAL_RAY_QUERY`, experimental, native only. Metal acceleration structures in v29.0.0 (2026-03-18); a guard against invalid ray-query calls on Metal in v30. The v31.0.1 source sets it on DX12 (tier 1.1, SM 6.5) and Metal (macOS 15+); trunk adds an MSL 2.4 check. **Conflict:** the `features.rs` doc comment and docs.rs still say "Supported platforms: Vulkan". Partial rebuilds are unsupported. Not tried on the engine's machines (`docs/decisions/ADR-0006-light-and-frame.md:40`) | Not in the spec. Issues for acceleration structures and `rayQuery` opened 2026-10-13, with draft proposals for compute and fragment shaders | [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [wgpu-hal 2026](record-sources-m-z.md#wgpu-hal-adapters-2026), [wgpu trunk 2026](record-sources-m-z.md#wgpu-trunk-sources-2026), [wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026), [wgpu ray tracing doc 2026](record-sources-m-z.md#wgpu-ray-tracing-docs-2026), [gpuweb 2026h](record-sources-e-l.md#gpuweb2026h) |
 | Ray tracing pipelines | `EXPERIMENTAL_RAY_TRACING_PIPELINES` since v31.0.0; defined in the Vulkan backend only (inference of the research, from trunk). Invocation reorder "only supported with the SPIR-V backend"; Metal has no vertex return and no reorder | The ray-query draft covers compute and fragment shaders, no pipelines | [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [wgpu trunk 2026](record-sources-m-z.md#wgpu-trunk-sources-2026), [gpuweb 2026h](record-sources-e-l.md#gpuweb2026h) |
 | Cooperative matrix | `EXPERIMENTAL_COOPERATIVE_MATRIX`: Metal (MSL 2.3+, Apple7+ or Mac2+), Vulkan | Not covered by the sources read | [wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026) |
-| Primitive index | `PRIMITIVE_INDEX` since v29 | In the spec; listed for Chrome 142 | [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [gpuweb 2026g](record-sources-e-l.md#gpuweb2026g), [Beaufort 2026](record-sources.md#beaufort2026) |
+| Primitive index | `PRIMITIVE_INDEX` since v29, before that `SHADER_PRIMITIVE_INDEX` (all backends from v0.15) | In the spec; listed for Chrome 142 | [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [gpuweb 2026g](record-sources-e-l.md#gpuweb2026g), [Beaufort 2026](record-sources.md#beaufort2026) |
 | Transient attachments | `TRANSIENT_ATTACHMENT`, Vulkan and Metal since v28.0.0, renamed in v30.0.0 | Proposal merged; listed for Chrome 146 | [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), [gpuweb 2026d](record-sources-e-l.md#gpuweb2026d), [Beaufort 2026](record-sources.md#beaufort2026) |
 | Several queues (async compute) | One queue. RFC opened 2026-01-08, still open; unreleased trunk adds queue families | Not in the spec; issues last updated 2024-04-30 | [wgpu issues 2026](record-sources-m-z.md#wgpu-issues-2026), [wgpu unreleased 2026](record-sources-m-z.md#wgpu-unreleased-2026), [gpuweb 2026e](record-sources-e-l.md#gpuweb2026e) |
 | Sparse or tiled resources | None in `features.rs` v31.0.1 | Not in the spec; investigation open since 2019 | [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026), [gpuweb 2026e](record-sources-e-l.md#gpuweb2026e) |

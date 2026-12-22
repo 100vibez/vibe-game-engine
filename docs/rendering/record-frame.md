@@ -40,9 +40,35 @@ flowchart LR
    (`graph/executor.rs:186-202`). Each pass begins its own GPU render or compute passes; the graph
    does not. Barriers are left to `wgpu`'s own resource tracking: there is no barrier code in
    `graph/` (inference from its absence).
-7. **After the graph.** The engine draws on-screen texts and the debug overlay over the output,
-   captures the frame if asked, and presents it
-   (`crates/vibe-engine/src/render/state.rs:543`, `crates/vibe-engine/src/render/setup.rs:240-249`).
+7. **After the graph.** The engine draws on-screen texts, the
+   [boxes and texts of menus](record-2d-text.md#menu-boxes) and the debug overlay over the output,
+   captures the frame if asked, and presents it (`crates/vibe-engine/src/render/state.rs:543`,
+   `crates/vibe-engine/src/render/overlay.rs:100-120`, `crates/vibe-engine/src/render/setup.rs:240-249`).
+
+### Render code beside the graph
+
+These parts of the engine use the GPU or the camera but add no pass to the graph.
+
+- **BC7 on the GPU.** `GpuTextureEncoder` compresses colour textures to BC7 with the shader of the
+  `block_compression` library, run on the engine's own device so that no outside crate takes its
+  `wgpu` types (`crates/vibe-engine/src/render/gpu_encoder/mod.rs:1-12`; ADR-0016). Textures under
+  256×256 and other data are compressed on the processor; one command takes at most 1024×1024
+  pixels (`gpu_encoder/mod.rs:51-71`). It is the encoder of `TextureCompression::BlockCompression`
+  when textures are imported (`crates/vibe-engine/src/render/texture_settings.rs:61-77`; ADR-0008).
+- **A scene into the caller's texture.** `SceneRenderer` spawns and extracts a scene and runs the
+  same render graph as a game, on the caller's device and into the caller's texture, so the editor
+  can show it in its own window (`crates/vibe-engine/src/render/scene_renderer.rs:1-5`, `:59-70`,
+  `:181-183`).
+- **The editor lens.** During Play in the editor, the scene is extracted from the game's camera,
+  then the editor's camera replaces it; the pixel-art grid and the layers that follow the camera
+  are kept, and the lens's picture is not metered into the player's exposure
+  (`crates/vibe-engine/src/render/editor_lens.rs:1-24`, called at
+  `crates/vibe-engine/src/render/extraction.rs:435`, `:390-391`; ADR-0151).
+- **The camera view.** At the start of every frame the engine writes `CameraView`, how the active
+  camera showed the world in the last picture, so a click is found in what the player saw
+  (`crates/vibe-engine/src/render/camera_view.rs:1-23`). `CameraView::ray` turns a point of the
+  picture into a ray and `point_of` a point of the world into one of the picture
+  (`crates/vibe-renderer/src/camera_view.rs:158`, `:180`; REQ-RND-042).
 
 ### What is kept between frames
 
@@ -157,6 +183,9 @@ flowchart LR
 
 **2. Surfaces and their light.** The picture `hdr` passes from pass to pass along the thick arrows.
 The maps of step 1 are read by `opaque` and `transparent`, and the reflection probes also by `ssr`.
+`skybox` and `transparent` test against `depth` without writing it, and so do sprites and world text
+([Sprites and Text](record-2d-text.md)); `opaque` loads and stores it, which the graph counts as a
+write; `ssr` samples it (`pipeline_builder/scene.rs:341-345`, `:366-370`, `:444-447`, `:474-479`).
 
 ```mermaid
 flowchart TD
@@ -177,6 +206,7 @@ flowchart TD
   hiz --> ssr
   maps --> transparent
   transparent ==> sprites["sprites, world_text"]:::optional ==> hdr(["hdr<br/>render size"]):::res
+  depth --> skybox & opaque & ssr & transparent & sprites
 ```
 
 **3. From HDR to the display.**

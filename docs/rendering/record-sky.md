@@ -45,10 +45,12 @@ flowchart TD
    height 8 km. Aerosols scatter 0.06 /km and absorb 0.00666 /km, scale height 1.2 km,
    Cornette-Shanks phase with g = 0.8. Ozone (0.650, 1.881, 0.085)×10⁻³ /km in a tent 30 km wide
    around 25 km. Ground albedo 0.2; viewer 10 m up (`shaders/atmosphere.wgsl:14-54`, `:119-128`).
-3. **More aerosols than Hillaire.** His 3.996×10⁻³ /km is an optical depth of 0.005; the engine's
-   gives about 0.08, a clear day. With the sun at 60 degrees the sky then gives a horizontal surface
-   0.17 of the sun's illuminance, inside the 0.11 to 0.28 of the clear-sky model of the European
-   Solar Radiation Atlas (`shaders/atmosphere.wgsl:19-25`, `ADR-0040:38`).
+3. **More aerosols than Hillaire.** His 3.996×10⁻³ /km with a scale height of 1.2 km
+   ([Hillaire 2020](record-sources-e-l.md#hillaire2020), Table 1 and section 4) is an optical depth
+   of 0.005; the engine's gives about 0.08, a clear day. With the sun at 60 degrees the sky then
+   gives a horizontal surface 0.17 of the sun's illuminance. ADR-0040 compares this with the
+   clear-sky model of the European Solar Radiation Atlas, which was not read for this record
+   (`shaders/atmosphere.wgsl:19-25`, `ADR-0040:38`).
 4. **Tables**, drawn once (`sky/maps/tables.rs:72-99`): transmittance 256×64, 40 steps per texel,
    laid out as in Bruneton's 2017 code (`:15-16`, `shaders/atmosphere.wgsl:72-108`); multiple
    scattering 32×32 by sun angle and height, 64 directions × 20 steps, all orders summed as in
@@ -58,8 +60,11 @@ flowchart TD
    `:264`): about 1.8 degrees of sun height per texel at the horizon and 14 near the zenith
    (inference, by arithmetic). The code comment's "3.2 degrees" (`sky/maps/tables.rs:19-20`) does not fit
    this.
-5. **A direction.** A 40-step march, steps placed by the square of their number, each integrated as
-   in section 5.3; a ray that hits the ground sees albedo 0.2 (`shaders/atmosphere.wgsl:151-212`).
+5. **A direction.** A 40-step march, steps placed by the square of their number, each integrated in
+   closed form over the step, as [Hillaire 2015](record-sources-e-l.md#hillaire2015) proposes (slide
+   29); a ray that hits the ground sees albedo 0.2 (`shaders/atmosphere.wgsl:151-212`). The code
+   comment names section 5.3 of Hillaire 2020 (`:188`), which describes the sky-view table; that
+   paper recommends this integration in section 5.5.
    The result is scaled to the scene's sun, held at least 2 degrees high for the scale (`:214-223`).
 6. **Sky cube.** `fs_sky` draws six faces, 256² for the built-in sky, and `fs_half` fills the full
    mip chain (`sky/maps.rs:29-35`, `:387-390`, `shaders/cube_filter.wgsl:72`). Clamped to 65504; no
@@ -134,23 +139,30 @@ has no air and no sun disc (`crates/vibe-engine/src/render/state/sky.rs:164-178`
   change (inference). The repo says the 2008 paper could not be fetched (`ADR-0072:20`); it was read
   for this record from an archived copy.
 - **State of the art.** [Hillaire 2020](record-sources-e-l.md#hillaire2020) updates its four tables in
-  0.31 ms at 1280×720 on a GTX 1080, against 250 ms for the 2008 tables with their published code.
-  No successor was found in 2022-2026 venues, and the Advances programmes of 2022-2026 hold no
-  sky-atmosphere talk ([Advances course pages](record-sources.md#advances-course-pages)). Mie theory gives the medium's phase
-  functions and coefficients at unchanged run-time cost, so far on the 2008 model
-  ([Schneegans 2024](record-sources-m-z.md#schneegans2024)). A wide-spectrum fitted sky takes 550 MB at
-  ground level, an offline reference (inference) ([Vévoda 2022](record-sources-m-z.md#vevoda2022)).
-  Clouds blended with the atmosphere's colour cost about 2 to 4 ms per frame in a production cloud
-  system ([Schneider 2022](record-sources-m-z.md#schneider2022),
-  [Schneider 2023](record-sources-m-z.md#schneider2023)). Table updates spread over 19 frames cost
-  0.22 ms per frame against 3.50 ms in one, with "a little bit of latency"
-  ([Hillaire 2016](record-sources-e-l.md#hillaire2016)).
+  0.17 ms in all on an NVIDIA 1080 (Table 2); with the on-screen pass of 0.14 ms, sky and air take
+  0.31 ms at 1280×720 (section 7). Updating all tables of the 2008 model with Bruneton's 2017 code
+  costs 250 ms, 99 % of it for multiple scattering (section 7).
+  No successor was found in 2022-2026 venues, and the Advances programmes of 2022-2026 hold cloud
+  talks but no sky-atmosphere talk ([Advances course pages](record-sources.md#advances-course-pages)).
+  Mie theory, computed beforehand, gives the medium's phase functions and coefficients, so far on
+  the 2008 model; the run time is "very similar" to that model's, since the rendering logic does not
+  change, and is not measured ([Schneegans 2024](record-sources-m-z.md#schneegans2024), section 4).
+  A wide-spectrum fitted sky for a viewer on the ground needs 550 MB on disk and twice that in
+  memory ([Vévoda 2022](record-sources-m-z.md#vevoda2022), section 5.2); a 1000×1000 picture of all
+  its 55 channels takes about 600 ms on a 12-core CPU (section 4).
+  A production cloud system blends its clouds with the atmosphere's colour
+  ([Schneider 2022](record-sources-m-z.md#schneider2022), PDF p. 187); its voxel cloud ray marcher
+  costs 2.2 to 4 ms, at 960×540 or below ([Schneider 2023](record-sources-m-z.md#schneider2023),
+  PDF pp. 166-172). Table updates spread over 19 frames cost 0.22 ms per frame against 3.50 ms in
+  one on an Xbox One, with "a little bit of latency"
+  ([Hillaire 2016](record-sources-e-l.md#hillaire2016), section 3.5.1, Table 3).
 - **Gap to 2027–2030.** A moving sun costs about 8.5 ms more per frame on the M5 (`ADR-0074:81`)
-  against 0.31 ms for the published update on a 2016 GPU (inference: methods and machines differ).
+  against 0.17 ms for the four published tables on an NVIDIA 1080 (inference: methods, work and
+  machines differ; the engine's figure also includes the cube and its filtering).
   The viewer is fixed at 10 m where the published models allow any altitude, and the air is not
-  shadowed by terrain or clouds (32 jittered samples, 1.0 ms in
-  [Hillaire 2020](record-sources-e-l.md#hillaire2020)). These matter for flight, mountains and a moving
-  time of day (inference).
+  shadowed by terrain or clouds (32 jittered samples raise sky and air to 1.0 ms in
+  [Hillaire 2020](record-sources-e-l.md#hillaire2020), section 7). These matter for flight,
+  mountains and a moving time of day (inference).
 - **Directions.**
   1. Per-frame tables as published, with a sky view and a small cube made from it. Prerequisite: a
      light update apart from the sky redraw. Risk: a 200×100 sky view must meet REQ-RND-056
@@ -227,7 +239,8 @@ finder can miss a dim second disc below half the peak (`ADR-0144:113-114`).
 ### Research
 
 - **Technique and its age.** Exposures fused into a radiance map known "up to factor of scale",
-  absolute only against a calibration luminaire, stored in Radiance's shared-exponent format
+  made absolute roughly from the film speed and exposures or exactly against a calibration
+  luminaire, stored in Radiance's shared-exponent format
   ([Debevec 1997](record-sources.md#debevec1997), sections 2.2.1, 2.5); such maps light synthetic
   objects ([Debevec 1998](record-sources.md#debevec1998)). RGBE comes from Radiance, begun in 1985:
   about 1 % steps over 76 orders of magnitude ([Ward n.d.](record-sources-m-z.md#wardnd)). The sun is
@@ -237,7 +250,9 @@ finder can miss a dim second disc below half the peak (`ADR-0144:113-114`).
   calibration of [Lagarde 2016](record-sources-e-l.md#lagarde2016) (eq. 5-7), with the sun clipped
   (inference).
 - **State of the art.** A fisheye sky imager with a neutral density filter matches a sky-scanner
-  luminance meter with R² 0.9927, RMSE 7.7 % ([García 2022](record-sources-e-l.md#garcia2022));
+  luminance meter with R² 0.9927, RMSE 7.7 % for luminance from the standard RGB weights, and R²
+  0.9973, RMSE 5.3 % for weights matched to the meter, over 738 points up to 23.6 kcd/m²
+  ([García 2022](record-sources-e-l.md#garcia2022), abstract);
   panoramas calibrated per channel against a chroma meter's illuminance fit with R² 0.985 to 0.989
   ([Bolduc 2023](record-sources.md#bolduc2023), section 3.4). A calibrated sun is about 1.6·10⁹
   cd/m², above the half-float limit of 65504, so it is replaced by a directional light of
@@ -247,10 +262,12 @@ finder can miss a dim second disc below half the peak (`ADR-0144:113-114`).
   ([Dastjerdi 2023](record-sources.md#dastjerdi2023), section 4.2). Learned skies are 128² to 256²
   ([Valença 2023](record-sources-m-z.md#valenca2023), section 3.3;
   [Mirbauer 2024](record-sources-m-z.md#mirbauer2024), section 6); trained on clipped captures they need
-  an added sun (Mirbauer, section 6); a sun estimated from photos is off by 23.7° on average
-  ([Liang 2025](record-sources-e-l.md#liang2025), Table 2). BC6H holds 4×4 half-float RGB texels in 16
+  an added sun (Mirbauer, sections 2 and 6); the sun direction that the best method of
+  [Liang 2025](record-sources-e-l.md#liang2025) estimates from a photo is off by 23.7° on average
+  (median 17.5°) on sunny scenes of a test set, against 44.4° to 52.9° for earlier methods
+  (Table 2). BC6H holds 4×4 half-float RGB texels in 16
   bytes, cubes included ([Microsoft n.d.](record-sources-m-z.md#microsoftnd)); an 8-bit-per-pixel ASTC
-  HDR subset transcodes to it losing "a fraction of a dB PSNR"
+  HDR subset transcodes to it losing "typically a fraction of a dB PSNR"
   ([Binomial 2026](record-sources.md#binomial2026)).
 - **Gap to 2027–2030.** A picture in cd/m² keeps at most 65504 of a sun of about 1.6·10⁹, and the
   picture's sun casts no shadow unless a light is added by hand; the practice above derives that
@@ -262,7 +279,8 @@ finder can miss a dim second disc below half the peak (`ADR-0144:113-114`).
   [Lagarde 2016](record-sources-e-l.md#lagarde2016); prerequisites a rule for `Ambiguous` and the f32
   data; risk a clipped capture understates the sun (inference). (2) Keep pictures relative so the
   peak fits in half floats and apply the calibration as a shader multiplier (Lagarde 2016, section
-  5.8.3). (3) BC6H for picture and cube: `texture-compression-bc` is optional (desktop, Apple9), the
+  5.8.3). (3) BC6H for picture and cube: `texture-compression-bc` is optional (desktops, all Apple9 and
+  some Apple7 and Apple8 devices), the
   web's ASTC formats are LDR only and ASTC HDR is native-only in wgpu
   ([WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026),
   [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026)); needs an offline encoder
@@ -320,14 +338,18 @@ Occlusion maps and SSAO dim this light; shadow maps do not (`docs/rendering/ibl.
   ([Karis 2013](record-sources-e-l.md#karis2013-course-notes)). The repo also cites Křivánek and Colbert 2008
   (`shaders/cube_filter.wgsl:5-8`), not read for this record.
 - **State of the art.** A two-pass filter with precomputed sample tables filters a 128² cube in 0.16
-  to 0.73 ms on a GTX 980 ([Manson 2016](record-sources-m-z.md#manson2016)); no 2022-2026 replacement was
-  found. Nine SH coefficients hold irradiance with average error under 3 %, at most 9 %
-  ([Ramamoorthi 2001](record-sources-m-z.md#ramamoorthi2001)); ZH3 has over 17 % less error than linear
-  SH ([Roughton 2024a](record-sources-m-z.md#roughton2024a)). Cone occlusion from AO applied to the SH
-  stops sky light leaking behind normal-mapped surfaces in a shipped game, as described in
-  [Roughton 2024b](record-sources-m-z.md#roughton2024b). Multiple-scattering energy comes back from the
-  same BRDF table at little cost ([Fdez-Agüera 2019](record-sources-e-l.md#fdezaguera2019)); anisotropic
-  IBL costs about 50 % more ([Cocco 2024](record-sources.md#cocco2024)).
+  to 0.73 ms on a GTX 980, by quality ([Manson 2016](record-sources-m-z.md#manson2016), abstract);
+  no 2022-2026 replacement was
+  found. Nine SH coefficients hold irradiance with average error under 3 %, at most 9 %, for any
+  lighting ([Ramamoorthi 2001](record-sources-m-z.md#ramamoorthi2001), section 3.1). A ZH3
+  coefficient cuts the error of linear SH by 44 % when stored and by over 17 % to over 23 % when
+  guessed from the linear SH, on the authors' test maps
+  ([Roughton 2024a](record-sources-m-z.md#roughton2024a), sections 3.4 and 4). Cone occlusion from AO
+  applied to SH light removes most of its leaking behind normal-mapped surfaces in a shipped game, as
+  described in [Roughton 2024b](record-sources-m-z.md#roughton2024b). Multiple-scattering energy comes
+  back from the same BRDF table with little overhead
+  ([Fdez-Agüera 2019](record-sources-e-l.md#fdezaguera2019)); anisotropic IBL costs about 50 % more
+  than the bent-normal method it replaces ([Cocco 2024](record-sources.md#cocco2024), abstract).
 - **Gap to 2027–2030.** Sky light that follows a moving sun within a few frames; no
   multiple-scattering compensation; no sky occlusion beyond SSAO and occlusion maps (inference).
 - **Directions.**
@@ -339,8 +361,8 @@ Occlusion maps and SSAO dim this light; shadow maps do not (`docs/rendering/ibl.
      rough metals change; the two GPU tests above need new references on purpose.
   3. Sky occlusion: cones from SSAO ([Roughton 2024b](record-sources-m-z.md#roughton2024b)), and
      ray-queried visibility on native back ends. Ray queries are experimental and native-only in
-     wgpu; the changelog records Metal support from v29.0.0, the feature's documentation lists
-     Vulkan only ([wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026),
+     wgpu; the changelog records acceleration structures on Metal from v29.0.0, the feature's
+     documentation lists Vulkan only ([wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026),
      [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026)); WebGPU lists no ray-tracing feature
      ([WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026)). Not tested on the M5.
 
@@ -405,7 +427,8 @@ to the far plane (`REQ-RND-078:35`).
 - **State of the art.** No later sky-view method was found. Sun, moon and stars are drawn into the
   environment cubes so that reflections show them ([Hillaire 2016](record-sources-e-l.md#hillaire2016)).
 - **Gap to 2027–2030.** A per-frame sky view from the camera's height, and views from space, ray
-  marched on screen in 0.33 ms in [Hillaire 2020](record-sources-e-l.md#hillaire2020) (inference: needed
+  marched on screen in 0.33 ms, 0.5 ms in all, in
+  [Hillaire 2020](record-sources-e-l.md#hillaire2020), section 7 (inference: needed
   beyond ground level). The sun disc does not reach reflections (`shaders/sky_maps.wgsl:13-35`).
 - **Directions.** (1) A per-frame sky view from the camera's height; risk: REQ-RND-056 needs the
   current horizon rows (inference). (2) The sun disc in the cube for reflections; risk: a small

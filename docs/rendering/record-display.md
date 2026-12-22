@@ -78,9 +78,9 @@ table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`
 
 - **Technique and its age.** `L/(1+L)` and its extended form [Reinhard 2002](record-sources-m-z.md#reinhard2002);
   the Hable curve with the engine's constants [Hable 2010](record-sources-e-l.md#hable2010); the ACES
-  fit, a luminance-only per-channel fit with "max fit error of 0.0138"
+  fit, a "very simple luminance only fit" applied per channel, with "max fit error: 0.0138"
   [Narkowicz 2016](record-sources-m-z.md#narkowicz2016); AgX [Sobotka 2022](record-sources-m-z.md#sobotka2022).
-  The engine's AgX range spans 16.5 stops, as stated for a widely used AgX variant
+  The engine's AgX range spans 16.5 stops, the exposure range stated for one AgX variant
   [Chow 2022](record-sources.md#chow2022) (inference: same line). The source the code names for the
   AgX polynomial could not be read.
 - **State of the art.** ACES 2.0 (2024-09-05, 2025-04-04) maps tone on J in a colour appearance
@@ -90,13 +90,17 @@ table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`
   [OpenColorIO 2024](record-sources-m-z.md#opencolorio2024). Khronos PBR Neutral keeps base colours, less an
   offset of 0.04, for 0.08 ≤ R,G,B ≤ 0.8 without hue shift and "only supports output to sRGB"
   [Khronos 2026](record-sources-e-l.md#khronos2026), [Lalish 2026](record-sources-e-l.md#lalish2026). A 48³
-  LUT is "intentionally boring" [Stachowiak 2023](record-sources-m-z.md#stachowiak2023-tony-mc-mapface). Curves take the
-  display peak as a parameter [Lottes 2016](record-sources-e-l.md#lottes2016), one for SDR, HDR and EDR
-  without changing dark-to-mid values [Pestaluky 2025](record-sources-m-z.md#pestaluky2025). A shipped
-  game, as described in [Yasutomi 2025](record-sources-m-z.md#yasutomi2025), maps the colour volume in a
-  uniform colour space for peaks from 357 to 5,436 nits and bakes it into a 32-entry LUT indexed by
-  `pow(x, 4)`; with correct exposure the curves compared show "few noticeable differences"; ACES 1.3
-  puts mid-grey at 10 nits and ACES 2.0 at 10–15, against 18 for other operators.
+  LUT is "intentionally boring" [Stachowiak 2023](record-sources-m-z.md#stachowiak2023-tony-mc-mapface). A curve
+  can be solved from an input mid-level, an output mid-level and the brightest input, keeping the
+  display peak for HDR and lowering the mid-level [Lottes 2016](record-sources-e-l.md#lottes2016). One curve
+  serves SDR, HDR and EDR with the display's maximum as input, and "Changes to the output dynamic
+  range have no influence on dark-to-mid values" [Pestaluky 2025](record-sources-m-z.md#pestaluky2025).
+  A shipped game, as described in [Yasutomi 2025](record-sources-m-z.md#yasutomi2025), maps tone in a
+  uniform colour space for display peaks that differ widely (357 nits on some displays, 5,436 on
+  others) and bakes the result into a 3D LUT indexed with `pow(x, 4)`; in a sample without
+  interpolation, a table of 32 with it shows less banding than a linear table of 64. With correct
+  exposure the curves compared show "few noticeable differences". ACES maps mid-grey 0.18 to 10–15 nits by output transform (ACES 1.3: 10
+  nits; ACES 2.0: set by the display peak), other operators to 18 nits on an SDR display.
 - **Gap to 2027–2030.** Per-channel curves, no gamut handling, no peak or paper-white parameter and
   no LUT, while ACES 2.0, AgX, PBR Neutral and the 2025 talk leave plain per-channel curves (inference).
 - **Directions.**
@@ -162,8 +166,8 @@ No measurement was found.
   FXAA preset 2" at 1920×1200 on a GTX 480 [Lottes 2009](record-sources-e-l.md#lottes2009). The FXAA 3.11
   source header could not be read.
 - **State of the art.** No 2022–2026 spatial-only method was found; the newest read is CMAA2 (2018).
-  At 1920×1080 on a GTX 1080, FXAA added 0.11 ms, CMAA2 0.15 ms and SMAA 0.30 ms. Their PSNR,
-  measured at 1920×1080 on a GTX 1070, was 36.75, 36.86 and 36.67 dB against 35.28 without
+  At 1920×1080 on a GTX 1080, FXAA added 0.11 ms, CMAA2 0.15 ms and SMAA 0.30 ms. Their PSNR against
+  a supersampled reference, at 1920×1080 on a GTX 1070, was 36.75, 36.86 and 36.67 dB against 35.28 without
   [Intel 2018](record-sources-e-l.md#intel2018). SMAA adds
   diagonal patterns and temporal modes [Jimenez 2012](record-sources-e-l.md#jimenez2012). Inside TAA, a
   morphological pass can treat pixels with little history [Yang 2020](record-sources-m-z.md#yang2020).
@@ -173,9 +177,10 @@ No measurement was found.
 - **Directions.**
   1. Match the source: edge-end search, perceptual input through a non-sRGB view or an encode in
      the tone map, a measured cost; core WebGPU suffices.
-  2. CMAA2: higher PSNR at similar cost; storage writes to `bgra8unorm` need an optional WebGPU
-     feature [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026), and Intel has discontinued it
-     [Intel 2026](record-sources-e-l.md#intel2026-cmaa2).
+  2. CMAA2: slightly higher PSNR; slightly slower than FXAA at 1080p, as fast or faster at higher
+     resolutions [Intel 2018](record-sources-e-l.md#intel2018); storage writes to `bgra8unorm` need an
+     optional WebGPU feature [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026), and Intel has
+     discontinued it [Intel 2026](record-sources-e-l.md#intel2026-cmaa2).
   3. SMAA 1x as a quality option, about 2–3× the cost of FXAA [Intel 2018](record-sources-e-l.md#intel2018).
   4. MSAA ×4 plus a morphological pass for forward content.
 
@@ -215,8 +220,8 @@ output.
 
 ### Known limits
 
-If a platform offered no `Bgra8UnormSrgb` and listed `Rgba16Float` first, `Auto` would give linear
-scRGB [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026) while the tone map encodes sRGB for a format
+If a platform offered no `Bgra8UnormSrgb` and listed `Rgba16Float` first, `Auto` would give extended
+linear scRGB "where supported" [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026) while the tone map encodes sRGB for a format
 without the suffix (`pass/tonemap_pass.rs:99-103`): too bright (inference; not seen on a device).
 
 ### Research
@@ -226,8 +231,9 @@ without the suffix (`pass/tonemap_pass.rs:99-103`): too bright (inference; not s
   composites (scRGB, EDR). BT.2100-3 gives the PQ constants and puts HDR reference white at
   "203 cd/m2" [ITU 2025](record-sources-e-l.md#itu2025).
 - **State of the art.**
-  - Windows: FP16 scRGB, (1,1,1) = 80 nits, "the only option that works for all types of Advanced
-    Color displays", or 10-bit HDR10; SDR content is scaled by `SdrWhiteLevelInNits / 80`, and
+  - Windows: FP16 scRGB, "the only option that works for all types of Advanced Color displays",
+    where (1,1,1) is 80 nits on an HDR display and the display's reference white on an SDR one; or
+    10-bit HDR10, for HDR displays only. SDR content is scaled by `SdrWhiteLevelInNits / 80`, and
     display changes are handled at run time [Microsoft 2026](record-sources-m-z.md#microsoft2026).
   - Apple: `RGBA16Float` in extended linear sRGB, 1.0 = SDR white, with a headroom
     (`maximumExtendedDynamicRangeColorComponentValue`) read every frame; PQ with `bgr10a2Unorm`
@@ -259,8 +265,8 @@ without the suffix (`pass/tonemap_pass.rs:99-103`): too bright (inference; not s
   2. HDR through wgpu 31: `Rgba16Float` with `ExtendedSrgbLinear`, or `Bt2100Pq` with a 10-bit
      format, chosen from the surface capabilities and fed by `display_hdr_info`. Needs a display
      transform with peak and paper white, the interface at SDR white, FXAA before the encode and HDR
-     captures for tests. Risk: scRGB (1.0 = 80 nits), EDR (1.0 = SDR white) and BT.2100 (203 cd/m²)
-     differ, so one internal convention is needed.
+     captures for tests. Risk: scRGB (1.0 = 80 nits on an HDR display), EDR (1.0 = SDR white) and
+     BT.2100 (203 cd/m²) differ, so one internal convention is needed.
   3. On the web, `ExtendedSrgb` only, and only in Chrome by the browser data above.
 
   The maintainer decides.

@@ -93,19 +93,22 @@ forward rendering and other GPUs are not measured (`:68`).
 - **State of the art.**
   - LTC "remain today's leading approach". Anisotropic GGX needs an 8⁴ table (176 KB against
     112 KB), and fetching and inverting its matrix takes 0.610 ms full screen at 1080p on an
-    RTX 2080, about four times the isotropic cost [KT 2022](record-sources-e-l.md#kt2022). Glints under
-    a rectangle light take about 2.8 ms against 1.7 ms without, at 3840×2160 on an RTX 4090
-    [Kneiphof 2024](record-sources-e-l.md#kneiphof2024).
+    RTX 2080, about four times the isotropic cost (Table 1) [KT 2022](record-sources-e-l.md#kt2022).
+    With glints under a rectangle light, a frame of one full-screen plane takes 2.8 ms against
+    1.7 ms without glints, at 3840×2160 on an RTX 4090 (Table 1) [Kneiphof 2024](record-sources-e-l.md#kneiphof2024).
   - Area-light shadows: an analytic result times a denoised ratio from 1 to 4 rays per light and
-    pixel [Heitz 2018](record-sources-e-l.md#heitz2018); sampling by projected solid angle at 0.74 to
-    1.47 ms (1440², 2 samples, RTX 2080 Ti) [Peters 2021](record-sources-m-z.md#peters2021).
+    pixel [Heitz 2018](record-sources-e-l.md#heitz2018); sampling by projected solid angle, with
+    frames of 0.91 to 1.47 ms against 0.74 ms for solid-angle sampling (1440², 2 samples per pixel,
+    RTX 2080 Ti, Fig. 1) [Peters 2021](record-sources-m-z.md#peters2021).
   - Many lights: reservoir resampling over millions of emissive triangles
     [Bitterli 2020](record-sources.md#bitterli2020). A 2025 talk shades 941 shadowed area lights at
     1080p on a PS5 in 5.51 ms for all direct light
     [Narkowicz 2025](record-sources-m-z.md#narkowicz2025);
-    a tile-based variant with shadow maps adds 0.66 ms on a low-end mobile GPU
-    [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025). Photometric polygonal lights cost 0.41 ms
-    at 1080p on an RTX 2080 Ti [Luksch 2020](record-sources-e-l.md#luksch2020).
+    a tile-based variant with shadow maps adds 0.66 ms of direct light over sun-only lighting on
+    an Adreno 610 in a scene that looks the same, and 1.5 ms with 50 local lights in view (1 sample
+    per pixel) [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025). With photometric polygonal
+    lights a frame takes 0.41 ms at 1080p on an RTX 2080 Ti, diffuse only and without shadows (Table 1)
+    [Luksch 2020](record-sources-e-l.md#luksch2020).
   - Units: `KHR_lights_punctual` uses candela and lux and recommends the falloff
     max(min(1 − (d/range)⁴, 1), 0) / d² [Khronos 2026a](record-sources-e-l.md#khronos2026a). The draft
     `EXT_lights_area` has one-sided rectangles and discs in cd/m²
@@ -118,8 +121,8 @@ forward rendering and other GPUs are not measured (`:68`).
   above). The engine's units match except for area lights, and its falloff window
   (1 − (d/r)²)² differs from glTF's (inference).
 - **Directions.**
-  1. *LTC rectangles and discs*, unshadowed or with the shared maps. Needs two 64×64 tables of
-     about 112 KB [KT 2022](record-sources-e-l.md#kt2022), in core WebGPU, and cluster bounds for a
+  1. *LTC rectangles and discs*, unshadowed or with the shared maps. Needs 64×64 tables, 112 KB in
+     all [KT 2022](record-sources-e-l.md#kt2022), in core WebGPU, and cluster bounds for a
      rectangle. Risk: horizon clipping and numerical stability, which fill most of the 2016 talk.
   2. *LTC with ray-traced shadows* by the ratio estimator [Heitz 2018](record-sources-e-l.md#heitz2018).
      Needs wgpu's experimental ray queries (acceleration structures on Metal since v29.0.0)

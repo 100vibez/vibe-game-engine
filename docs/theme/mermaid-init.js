@@ -30,27 +30,48 @@
     });
   }
 
+  // Each diagram keeps its source, so it can be drawn again when the reader
+  // switches between a light and a dark theme of the book.
+  var diagrams = blocks.map(function (code) {
+    return { source: code.textContent, node: code.parentElement };
+  });
+  var drawnDark = null;
+  var drawCount = 0;
+
   function drawAll() {
+    var dark = darkTheme();
+    if (dark === drawnDark) {
+      return;
+    }
+    drawnDark = dark;
     var mermaid = window.mermaid;
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: "strict",
-      theme: darkTheme() ? "dark" : "default",
+      theme: dark ? "dark" : "default",
     });
-    blocks.forEach(function (code, index) {
-      var pre = code.parentElement;
+    diagrams.forEach(function (diagram, index) {
+      drawCount += 1;
       mermaid
-        .render("book-mermaid-" + index, code.textContent)
+        .render("book-mermaid-" + index + "-" + drawCount, diagram.source)
         .then(function (result) {
           var figure = document.createElement("div");
           figure.className = "mermaid";
           figure.innerHTML = result.svg;
-          pre.replaceWith(figure);
+          diagram.node.replaceWith(figure);
+          diagram.node = figure;
         })
         .catch(function (error) {
-          // The code block stays; the reader still sees the diagram's source.
+          // What is shown stays: the code block, or the diagram drawn before.
           console.warn("Mermaid diagram " + index + " was not drawn:", error);
         });
+    });
+  }
+
+  function watchTheme() {
+    new MutationObserver(drawAll).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
     });
   }
 
@@ -59,6 +80,9 @@
   script.integrity = INTEGRITY;
   script.crossOrigin = "anonymous";
   script.referrerPolicy = "no-referrer";
-  script.onload = drawAll;
+  script.onload = function () {
+    drawAll();
+    watchTheme();
+  };
   document.head.appendChild(script);
 })();

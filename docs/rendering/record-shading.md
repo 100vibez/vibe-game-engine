@@ -188,9 +188,9 @@ sun add up within 0.002 (`reference.rs:37-49`); `ambient_light_brightens_everyth
 - **State of the art.**
   - EON (2025), an energy-preserving Oren-Nayar, passes the white furnace test and comes with GLSL.
     On one CPU thread an evaluation costs 1.4 ns for Lambert, 20.8 ns for approximate EON and
-    141.7 ns for the full Oren-Nayar. OpenPBR chose it
-    [Portsmouth 2025b](record-sources-m-z.md#portsmouth2025b). In its authors' "informal survey" it is
-    the only model rated well for energy, speed and sampling together
+    141.7 ns for the full Oren-Nayar (Table 1). OpenPBR chose it
+    [Portsmouth 2025b](record-sources-m-z.md#portsmouth2025b). In the presenter's "informal survey" of
+    five models it is the only one rated well for energy, speed and sampling together
     [Kutz 2025](record-sources-e-l.md#kutz2025).
   - VMF Diffuse (2024) covers Lambert to porous surfaces with one parameter and is "mainly suited
     for offline rendering" [d'Eon 2024](record-sources.md#deon2024).
@@ -307,8 +307,8 @@ texture, normal scale, emission, cutoff, transparency, `normal_maps_follow_the_g
 - **State of the art.**
   - OpenPBR Surface v1.1.2 (November 2026; specification of 28 October 2026) has 41 parameters in
     the groups base, specular, transmission, subsurface, coat, fuzz, thin film, emission and
-    geometry [ASF 2026](record-sources.md#asf2026). Layers are combined by albedo scaling, and an
-    implementation may approximate them for real time
+    geometry [ASF 2026](record-sources.md#asf2026). Albedo scaling is "a common approach" to its
+    layers, not reciprocal, and an implementation may approximate the layering for real time (§1, §2.1)
     [Portsmouth 2025a](record-sources-m-z.md#portsmouth2025a).
   - Ratified glTF extensions: anisotropy, clearcoat, dispersion, emissive strength, IOR,
     iridescence, retroreflection, sheen, specular, transmission, volume
@@ -323,6 +323,18 @@ texture, normal scale, emission, cutoff, transparency, `normal_maps_follow_the_g
     an RTX 4090 [Zeltner 2024](record-sources-m-z.md#zeltner2024). A 2025 course reports a 2×16 decoder
     at 1.97 ms against 1.26 ms for an untextured grey asset (path traced at 2K), and 5 times less
     memory in a commercial engine's rasteriser [Weidlich 2025](record-sources-m-z.md#weidlich2025).
+  - Texture storage and sampling. Neural texture compression (2023) packs all textures of a
+    material and their mips into features read by a small network per material: 16 times the
+    texels of BC at similar size (Fig. 1: 4096² in 3.8 MB against BC at 1024² in 5.3 MB). A 4K
+    full-screen quad costs 1.15 to 1.92 ms with it, against 0.49 ms with trilinear BC7, on an
+    RTX 4090 (Table 4). Its trilinear filter is 8 times slower than its stochastic one, it always
+    decodes every channel, and anisotropic filtering in software would be "prohibitively expensive"
+    (§7.2) [Vaidyanathan 2023](record-sources-m-z.md#vaidyanathan2023). Stochastic texture filtering
+    (2023) picks one texel by its filter weight and filters after lighting, which is more correct for
+    normal and roughness maps; bicubic and Gaussian filters cost what bilinear does. On hardware
+    formats it brings no speed; on a texture set decoded in the shader it cut a 4K frame from 1.66 to
+    0.57 ms on an RTX 4090. Its noise needs a temporal resolve or more samples, and it can change the
+    look of existing assets [Fajardo 2023](record-sources-e-l.md#fajardo2023).
 - **Gap to 2027–2030.** The engine imports two extensions beyond the core, emissive strength and
   transmission (`crates/vibe-assets/Cargo.toml:12`). Specular, IOR, clear coat, sheen, anisotropy,
   volume and iridescence are likely expected, and a layered model with feature bits per material so
@@ -399,9 +411,8 @@ with them (inference from `brdf_lut/tests.rs:1-134`). **Measured.** No measureme
   [Fdez-Agüera 2019](record-sources-e-l.md#fdezaguera2019) reads A + B of the same table as the
   single-scattering albedo, as the engine does. The roughness axis is √α, the axis of
   [Turquin 2019](record-sources-m-z.md#turquin2019) (inference, as α = roughness²).
-- **State of the art.** Tables of 32×32 are enough for the albedo
-  [Turquin 2019](record-sources-m-z.md#turquin2019); "a 32² table is sufficient. This is 'just' 4Kb if
-  stored as floats" [Kulla 2017](record-sources-e-l.md#kulla2017). Fits replace tables, which their
+- **State of the art.** The albedo is kept in 32×32 tables in [Turquin 2019](record-sources-m-z.md#turquin2019);
+  "a 32² table is sufficient. This is 'just' 4Kb if stored as floats" [Kulla 2017](record-sources-e-l.md#kulla2017). Fits replace tables, which their
   authors call "notoriously cumbersome to use, in particular on GPUs"
   [Sforza 2022](record-sources-m-z.md#sforza2022).
   New lobes bring tables: sheen in one 32×32 three-channel texture
@@ -409,7 +420,7 @@ with them (inference from `brdf_lut/tests.rs:1-134`). **Measured.** No measureme
   [KT 2022](record-sources-e-l.md#kt2022). Sampling GGX for building them got faster: +7.58% and +3.28%
   in two path-traced tests [Dupuy 2023](record-sources.md#dupuy2023), and a bounded form in "only
   five lines of code" [Tokuyoshi 2024](record-sources-m-z.md#tokuyoshi2024-bounded-vndf).
-- **Gap to 2027–2030.** The table has 64 times the entries the sources call enough for the albedo;
+- **Gap to 2027–2030.** The table has 64 times the entries one source calls sufficient for the albedo;
   whether the sky's split sum needs more is not measured (inference). More lobes will need more
   channels or tables (inference).
 - **Directions.**
