@@ -57,11 +57,31 @@ fn report(times: &FrameTimes, name: &str, frames: &BTreeMap<u64, (u128, f64)>) {
     );
 }
 
-fn measure(h: &mut Harness, name: &str, step: impl Fn(&mut Harness, u32)) {
+#[derive(Clone, Copy)]
+enum Measurement {
+    Paced,
+    Split { paced: bool },
+}
+
+impl Measurement {
+    fn block_name(self, name: String) -> String {
+        match self {
+            Self::Paced => name,
+            Self::Split { paced: true } => format!("{name}-Paced"),
+            Self::Split { paced: false } => format!("{name}-Unpaced"),
+        }
+    }
+}
+
+fn measure(h: &mut Harness, name: &str, mode: Measurement, step: impl Fn(&mut Harness, u32)) {
+    if let Measurement::Split { paced } = mode {
+        metal::measure(h, name, paced, step);
+        return;
+    }
     if h.state.context.adapter.get_info().backend == wgpu::Backend::Metal
         || std::env::var_os("VIBE_RAY_SHADOW_PASS_TIMESTAMPS").is_some()
     {
-        metal::measure(h, name, step);
+        metal::measure(h, name, true, step);
         return;
     }
     h.warm();
@@ -104,8 +124,13 @@ fn requested(name: &str) -> bool {
     std::env::var("VIBE_RAY_SHADOW_BLOCK").map_or(true, |block| block == name)
 }
 
-fn paced_area(size: (u32, u32), filter: RayShadowDenoiser, motion: area::Motion) {
-    let name = format!("{}x{}-{filter:?}-{motion:?}", size.0, size.1);
+fn measure_area(
+    size: (u32, u32),
+    filter: RayShadowDenoiser,
+    motion: area::Motion,
+    mode: Measurement,
+) {
+    let name = mode.block_name(format!("{}x{}-{filter:?}-{motion:?}", size.0, size.1));
     if !requested(&name) {
         return;
     }
@@ -114,13 +139,13 @@ fn paced_area(size: (u32, u32), filter: RayShadowDenoiser, motion: area::Motion)
     };
     let area = area::Area::new(&mut h, 10.0);
     area.pose(&mut h, motion, 0);
-    measure(&mut h, &name, |h, frame| {
+    measure(&mut h, &name, mode, |h, frame| {
         area.pose(h, motion, frame);
     });
 }
 
-fn paced_lid(size: (u32, u32), filter: RayShadowDenoiser) {
-    let name = format!("{}x{}-{filter:?}-LidWalk", size.0, size.1);
+fn measure_lid(size: (u32, u32), filter: RayShadowDenoiser, mode: Measurement) {
+    let name = mode.block_name(format!("{}x{}-{filter:?}-LidWalk", size.0, size.1));
     if !requested(&name) {
         return;
     }
@@ -129,7 +154,7 @@ fn paced_lid(size: (u32, u32), filter: RayShadowDenoiser) {
     };
     let (lamp, lid_entity) = lid::stage(&mut h, 3.0);
     lid::carry(&mut h, lamp, lid_entity, 0);
-    measure(&mut h, &name, |h, frame| {
+    measure(&mut h, &name, mode, |h, frame| {
         lid::carry(h, lamp, lid_entity, frame);
     });
 }
@@ -145,9 +170,27 @@ fn measure_req_rnd_027_sized_lamp_paced() {
                 area::Motion::Turn,
                 area::Motion::Walk,
             ] {
-                paced_area(size, filter, motion);
+                measure_area(size, filter, motion, Measurement::Paced);
             }
-            paced_lid(size, filter);
+            measure_lid(size, filter, Measurement::Paced);
+        }
+    }
+}
+
+/// Compare the actual pass durations on Metal and Vulkan. Each block contains 120 measured
+/// frames after 30 warmup frames; without pacing the harness starts the next frame immediately
+/// after reading the timestamps of the completed submission.
+#[test]
+#[ignore = "measures individual ray shadow passes with and without 60 Hz pacing"]
+fn measure_req_rnd_027_sized_lamp_split() {
+    println!("SPLIT,block,frame,epoch_ms,frame_ms,cycle_ms,motion_ms,trace_ms,horizontal_ms,vertical_ms,resolve_ms,ray_span_ms,ray_plus_motion_ms");
+    for size in [(1920, 1080), (2560, 1440)] {
+        for filter in [RayShadowDenoiser::Adaptive, RayShadowDenoiser::AdaptiveFour] {
+            for paced in [true, false] {
+                let mode = Measurement::Split { paced };
+                measure_area(size, filter, area::Motion::Walk, mode);
+                measure_lid(size, filter, mode);
+            }
         }
     }
 }

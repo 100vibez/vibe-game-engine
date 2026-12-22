@@ -10,7 +10,7 @@ thread_local! {
     static OBJECT_DRAWN: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Record one benchmark frame with six timestamp queries. Returns whether the optional
+/// Record one benchmark frame with twelve timestamp queries. Returns whether the optional
 /// object motion pass ran. The caller resolves the queries after the frame completes.
 /// Only the ignored sized-lamp timing test uses this scope.
 #[doc(hidden)]

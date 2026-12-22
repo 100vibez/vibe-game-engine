@@ -152,7 +152,7 @@ impl Pipelines {
         );
         dispatch(
             ctx,
-            [Some(4), None],
+            [Some(4), Some(5)],
             &self.trace,
             &[scene.bind_group(), &trace],
             size,
@@ -179,8 +179,20 @@ impl Pipelines {
                 target.raw.as_entire_binding(),
             ],
         );
-        dispatch(ctx, [None, None], &self.spatial[0], &[&horizontal], size);
-        dispatch(ctx, [None, None], &self.spatial[1], &[&vertical], size);
+        dispatch(
+            ctx,
+            [Some(6), Some(7)],
+            &self.spatial[0],
+            &[&horizontal],
+            size,
+        );
+        dispatch(
+            ctx,
+            [Some(8), Some(9)],
+            &self.spatial[1],
+            &[&vertical],
+            size,
+        );
     }
 
     fn resolve(
@@ -205,7 +217,7 @@ impl Pipelines {
                 BindingResource::TextureView(motion),
             ],
         );
-        dispatch(ctx, [None, Some(5)], &self.resolve, &[&resolve], size);
+        dispatch(ctx, [Some(10), Some(11)], &self.resolve, &[&resolve], size);
     }
 }
 
