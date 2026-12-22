@@ -469,6 +469,7 @@ A pull request waits a few minutes, not for every test.
   - `vibe-demo --test playthrough`: about 70 s of tests, too long for a pull request.
 - A test of a pull request that takes 30 seconds is stopped and fails (`.config/nextest.toml`).
 - When `Full tests` fails, it opens the issue "Full tests: tests fail on develop", or comments on it. That issue comes before other work.
+- When a run of `Full tests` is stopped before the limit of its job and no test failed, it opens "Full tests: a run on develop is cut off", or comments on it. That commit was not fully tested, and the schedule may not run it again: start a run with `gh workflow run full-tests.yml --ref develop`. If runs keep being cut off, the tests take too long.
 - To run every test on a branch, start the workflow by hand: `gh workflow run full-tests.yml --ref <branch>`.
 
 ### 7.8 Ignored Tests
