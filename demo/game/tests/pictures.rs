@@ -34,6 +34,8 @@ mod archive;
 mod screens;
 #[path = "pictures/shadows.rs"]
 mod shadows;
+#[path = "pictures/showcase.rs"]
+mod showcase;
 
 use std::path::{Path, PathBuf};
 
