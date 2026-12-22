@@ -16,7 +16,7 @@ Latch a final error and ask the loop to end through REQ-CORE-024. After the loop
 
 Use the editor's existing version and default features of `rfd` as a direct desktop dependency of `vibe-engine`. This avoids implementing three native interfaces. A dialog drawn by the game needs the failed renderer. Terminal output alone misses people launching a game from the desktop.
 
-Skip the dialog for tests, CI, an editor child, an SSH session, captured stderr, or when `VIBE_NO_ERROR_DIALOG` is set. Linux also requires a display. For this message rfd 0.18 uses Zenity directly. A missing helper leaves the stderr message available. Limit the game's wait for the helper to 30 seconds.
+Skip the dialog for tests, CI, an editor child, an SSH session, captured stderr, or when `VIBE_NO_ERROR_DIALOG` is set. Linux also requires a display. Desktop menus can route stderr to a journal socket, so a socket permits the dialog on Linux. A launcher that reads a pipe suppresses the dialog even when a player started it from a menu. A regular file also counts as captured output. For this message rfd 0.18 uses Zenity directly. A missing helper leaves the stderr message available. The game exits after waiting at most 30 seconds for Zenity. This deadline also applies while a player is still reading the dialog, so they cannot rely on it staying open longer.
 
 ## Scope
 

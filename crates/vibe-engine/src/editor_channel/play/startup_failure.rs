@@ -1,11 +1,14 @@
 //! A window-independent error after the game loop and its resources have been dropped.
 
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+mod dialog_policy;
+
 const MESSAGE: &str = "This game could not start its graphics. Update the driver of your graphics card, or try a computer with a newer one.";
 
 pub(super) fn report(title: &str, standalone: bool) {
     eprintln!("{MESSAGE}");
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-    if standalone && allow_dialog() {
+    if standalone && !cfg!(test) && dialog_policy::allows_dialog() {
         let dialog = rfd::MessageDialog::new()
             .set_title(title)
             .set_description(MESSAGE)
@@ -17,43 +20,6 @@ pub(super) fn report(title: &str, standalone: bool) {
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
     let _ = (title, standalone);
-}
-
-#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-fn allow_dialog() -> bool {
-    if cfg!(test)
-        || ["CI", "SSH_CONNECTION", "VIBE_NO_ERROR_DIALOG"]
-            .iter()
-            .any(|key| std::env::var_os(key).is_some())
-    {
-        return false;
-    }
-    #[cfg(target_os = "linux")]
-    if !["DISPLAY", "WAYLAND_DISPLAY"]
-        .iter()
-        .any(|key| std::env::var_os(key).is_some_and(|v| !v.is_empty()))
-    {
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::FileTypeExt;
-        // A launcher may attach /dev/null. A pipe or file instead signals captured diagnostics.
-        if let Ok(meta) = std::fs::metadata("/dev/fd/2") {
-            let kind = meta.file_type();
-            return !(kind.is_fifo() || kind.is_socket() || kind.is_file());
-        }
-    }
-    #[cfg(windows)]
-    {
-        use std::io::IsTerminal;
-        use std::os::windows::io::AsRawHandle;
-        let stderr = std::io::stderr();
-        // A graphical Windows application can have no standard handles.
-        stderr.as_raw_handle().is_null() || stderr.is_terminal()
-    }
-    #[cfg(unix)]
-    true
 }
 
 #[cfg(target_os = "linux")]
