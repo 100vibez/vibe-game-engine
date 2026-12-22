@@ -185,3 +185,41 @@ fn reference_pixel(point: Vec3, pose: Pose, inverse: Quat, disk: &[Vec2]) -> f32
         .count();
     lit as f32 / disk.len() as f32
 }
+
+#[test]
+fn req_rnd_027_moving_lamp_range_keeps_history() {
+    use vibe_renderer::rays::{RayPreference, RayShadowDenoiser};
+    let run = |vary_range| -> Option<Vec<Vec<f32>>> {
+        let mut h = Harness::new(
+            (128, 128),
+            RayPreference::Hardware,
+            RayShadowDenoiser::AdaptiveFour,
+        )?;
+        let area = Area::new(&mut h, 10.0);
+        area.pose(&mut h, Motion::Sway, 0);
+        h.warm();
+        Some(
+            (1..=8)
+                .map(|frame| {
+                    area.pose(&mut h, Motion::Sway, frame);
+                    if vary_range {
+                        h.world
+                            .get_mut::<PointLight>(area.lamp)
+                            .expect("moving lamp")
+                            .range = 80.0 - frame as f32;
+                    }
+                    h.draw();
+                    h.visibility().expect("moving visibility")
+                })
+                .collect(),
+        )
+    };
+    let Some(fixed) = run(false) else {
+        return;
+    };
+    let varying = run(true).expect("same hardware");
+    assert_eq!(
+        fixed, varying,
+        "range changes beyond all receivers must keep the same ray history"
+    );
+}

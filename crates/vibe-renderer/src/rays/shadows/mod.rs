@@ -148,10 +148,7 @@ impl History {
         lamp: RayLamp,
         geometry: &RasterRaySnapshot,
     ) -> TemporalInput {
-        if self.frame.wrapping_add(1) != resources.frame_index
-            || self.lamp.source != lamp.source
-            || self.lamp.range != lamp.range
-        {
+        if self.frame.wrapping_add(1) != resources.frame_index || self.lamp.source != lamp.source {
             return TemporalInput::default();
         }
         let geometry_changed = !self.geometry.same_geometry(geometry);

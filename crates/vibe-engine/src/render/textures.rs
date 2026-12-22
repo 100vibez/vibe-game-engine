@@ -49,6 +49,7 @@ struct OnGpu {
 }
 
 /// A loaded base-colour view and the sampling settings used by the raster material.
+#[derive(PartialEq, Eq)]
 pub(super) struct RasterColorCoverage {
     pub view: wgpu::TextureView,
     pub size: [u32; 2],

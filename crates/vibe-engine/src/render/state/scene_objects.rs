@@ -185,7 +185,7 @@ impl RenderState {
         self.known.entities = known;
         self.note_left_out(left_out);
         self.rays
-            .replace(&self.context, &self.settings.config, &new.rays, &new.rows);
+            .replace(&self.context, &self.settings.config, new.rays, &new.rows);
         let mut table = self.objects.write().expect("object table lock poisoned");
         table.replace(&self.context.device, new.rows, new.objects, new.traced);
     }
@@ -288,6 +288,7 @@ impl RenderState {
                 .filter(|_| piece.material.base_color_texture.is_some())
                 .and_then(|id| self.textures.raster_coverage(id));
             new.rays.push(RasterPiece {
+                entity: piece.entity,
                 row,
                 mesh: piece.mesh.clone(),
                 material: piece.material.clone(),

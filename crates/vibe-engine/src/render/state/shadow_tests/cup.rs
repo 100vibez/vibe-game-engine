@@ -144,3 +144,44 @@ fn capture_ceiling(
         visibility.iter().filter(|&&value| value > 0.5).count()
     );
 }
+
+#[test]
+fn req_rnd_027_opaque_ember_outside_the_emitter_blocks_the_light() {
+    let Some(mut h) = Harness::new(
+        (96, 96),
+        RayPreference::Hardware,
+        RayShadowDenoiser::AdaptiveFour,
+    ) else {
+        return;
+    };
+    use vibe_renderer::{Material, Mesh, PrimitiveType};
+    h.world.insert_resource(AmbientLight::new(Vec3::ZERO, 0.0));
+    h.world.spawn((
+        Transform::from_xyz(0.0, 0.0, -0.1),
+        Camera::orthographic(1.0, 0.01, 100.0),
+    ));
+    h.cube(Vec3::new(0.0, 0.0, -1.05), Vec3::new(2.0, 2.0, 0.1));
+    let radius = 0.02;
+    h.light(Vec3::ZERO, radius);
+    let ember = h.world.spawn((
+        Transform::default().with_scale(Vec3::splat(1.9 * radius)),
+        Mesh::primitive(PrimitiveType::Sphere { subdivisions: 32 }),
+        Material::default(),
+    ));
+    h.warm();
+    assert!(h
+        .visibility()
+        .expect("inner ember")
+        .iter()
+        .all(|&value| value > 0.99));
+    h.world
+        .get_mut::<Transform>(ember)
+        .expect("ember grows")
+        .scale = Vec3::splat(2.2 * radius);
+    h.warm();
+    assert!(h
+        .visibility()
+        .expect("outer ember")
+        .iter()
+        .all(|&value| value < 0.01));
+}

@@ -183,3 +183,42 @@ fn req_rnd_027_raster_scene_moves_and_publishes_actual_asset_coverage() {
         [false, true, false, false]
     );
 }
+
+#[test]
+fn req_rnd_027_emissive_changes_keep_ray_topology() {
+    let Some(mut state) = state() else {
+        return;
+    };
+    let mut world = World::new();
+    let cube = world.spawn((
+        Transform::from_xyz(0., 0., 2.),
+        Mesh::cube(),
+        Material::default(),
+    ));
+    let rays = [Ray::new(Vec3::new(0.12, 0.13, 0.), Vec3::Z, 0., 5.)];
+    assert!(frame(&mut state, &mut world, &rays)[0].found());
+    let snapshot = |state: &RenderState| {
+        state
+            .rays
+            .frame(&state.objects.read().expect("object table"))
+            .expect("ray topology")
+    };
+    let before = snapshot(&state);
+    for i in 1..=4 {
+        world
+            .get_mut::<Material>(cube)
+            .expect("emissive material")
+            .emissive_intensity = i as f32 + 1.0;
+        assert!(frame(&mut state, &mut world, &rays)[0].found());
+        assert!(
+            snapshot(&state).same_geometry(&before),
+            "emissive change rebuilt the ray scene"
+        );
+    }
+    let mut material = world.get_mut::<Material>(cube).expect("cut-out material");
+    material.alpha_cutoff = Some(0.5);
+    material.base_color.w = 0.0;
+    drop(material);
+    assert!(!frame(&mut state, &mut world, &rays)[0].found());
+    assert!(!snapshot(&state).same_geometry(&before));
+}
