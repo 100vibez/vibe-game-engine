@@ -220,6 +220,28 @@ fn req_scene_028_every_scene_file_of_the_repository_is_the_same_both_ways() {
     }
 }
 
+/// The comparison of the scene files has a writer for every component of the engine, not only
+/// for those that the scene files have now, and no writer for a name the engine does not know.
+#[test]
+fn req_scene_028_the_comparison_writes_every_component_of_the_engine() {
+    let registry = component_registry();
+    let writers = engine_writers();
+    let written: Vec<&str> = writers.iter().map(|(name, _)| *name).collect();
+    let components = registry.registered_names();
+    let mut unwritten: Vec<&str> = components
+        .filter(|name| !registry.is_setting(name) && !written.contains(name))
+        .collect();
+    unwritten.sort_unstable();
+    let unknown: Vec<&str> = written
+        .iter()
+        .copied()
+        .filter(|name| !registry.is_registered(name) || registry.is_setting(name))
+        .collect();
+
+    assert!(unwritten.is_empty(), "no writer for {unwritten:?}");
+    assert!(unknown.is_empty(), "writers of unknown names {unknown:?}");
+}
+
 /// The comparison itself: one changed value in a built scene makes it fail.
 #[test]
 fn req_scene_028_the_comparison_sees_one_changed_value() {

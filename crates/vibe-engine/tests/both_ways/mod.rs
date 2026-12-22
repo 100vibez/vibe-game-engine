@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
+use vibe_engine::audio::{AudioListener, AudioSource, Surface};
 use vibe_engine::core::{Children, ChildrenIds, EntityId, Name, Parent, ParentId, Transform};
 use vibe_engine::ecs::{Component, Entity, World};
 use vibe_engine::physics::{
@@ -18,12 +19,13 @@ use vibe_engine::physics::{
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
     AmbientLight, Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView,
-    PointLight, ProbeVolume, ReflectionProbe, Skybox, SpotLight, Sprite, TextOnScreen,
+    PointLight, ProbeVolume, ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
 };
 use vibe_engine::scene::{
-    read_setting, BuiltScene, ComponentRegistry, RuntimeScene, SceneDocument, SceneHandle,
-    SceneSources, SceneSpawner, SpawnWarning, Tags,
+    read_setting, AlwaysLoaded, BuiltScene, ComponentRegistry, InLayer, RuntimeScene,
+    SceneDocument, SceneHandle, SceneSources, SceneSpawner, SpawnWarning, Tags,
 };
+use vibe_engine::ui::Menu;
 use vibe_engine::{Parallax, SpriteAnimation, TileLayer};
 
 /// Writes the component of one registered name as text; `None` when the entity has none.
@@ -35,15 +37,21 @@ pub fn text<T: Component + Serialize>(world: &World, entity: Entity) -> Option<V
     Some(serde_json::to_value(component).expect("the component is written as text"))
 }
 
-/// The writers of the component types of the engine, by their registered names.
+/// The writers of the component types of the engine, by their registered names: one for
+/// every component of `component_registry` that is not a setting of a scene.
 pub fn engine_writers() -> Vec<(&'static str, Writer)> {
     vec![
+        ("AlwaysLoaded", text::<AlwaysLoaded>),
+        ("AudioListener", text::<AudioListener>),
+        ("AudioSource", text::<AudioSource>),
         ("Camera", text::<Camera>),
         ("CameraExposure", text::<CameraExposure>),
         ("CharacterController", text::<CharacterController>),
         ("Collider", text::<Collider>),
         ("DirectionalLight", text::<DirectionalLight>),
+        ("InLayer", text::<InLayer>),
         ("Material", text::<Material>),
+        ("Menu", text::<Menu>),
         ("Mesh", text::<Mesh>),
         ("Parallax", text::<Parallax>),
         ("PixelArtView", text::<PixelArtView>),
@@ -55,6 +63,8 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("SpotLight", text::<SpotLight>),
         ("Sprite", text::<Sprite>),
         ("SpriteAnimation", text::<SpriteAnimation>),
+        ("Surface", text::<Surface>),
+        ("TextInWorld", text::<TextInWorld>),
         ("TextOnScreen", text::<TextOnScreen>),
         ("TileLayer", text::<TileLayer>),
         // REQ-SCENE-043.
