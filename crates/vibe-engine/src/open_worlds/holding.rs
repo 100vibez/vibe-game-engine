@@ -13,7 +13,7 @@ use vibe_core::ecs::{Entity, OptionalRes, ResMut, World};
 use vibe_core::hold_time;
 use vibe_input::{Keyboard, Mouse, Touches};
 
-use super::Staged;
+use super::{SceneHandovers, Staged};
 use crate::frame_trace::{self, TraceEvent};
 use crate::scene::{SceneHandle, SceneSpawner};
 use crate::scenes::{SceneRequest, Scenes};
@@ -54,6 +54,8 @@ pub(crate) struct HeldScene {
     since: Instant,
     /// When the last copy was there.
     copied: Option<Instant>,
+    /// Whether the renderer drew the scene without some of its assets.
+    was_incomplete: bool,
     /// What the renderer said after its last picture of the scene, if it drew one.
     missing: Option<Missing>,
 }
@@ -67,6 +69,7 @@ impl HeldScene {
             spawn,
             since: Instant::now(),
             copied: None,
+            was_incomplete: false,
             missing: None,
         }
     }
@@ -81,6 +84,7 @@ impl HeldScene {
 
     /// Notes what the renderer still needs, after it drew the scene.
     pub fn note(&mut self, missing: Missing) {
+        self.was_incomplete |= !missing.copies.is_empty();
         self.missing = Some(missing);
     }
 
@@ -106,8 +110,8 @@ impl HeldScene {
     }
 
     fn has_light(&self) -> bool {
-        let rounds = self.missing.as_ref().and_then(|missing| missing.rounds);
-        rounds.is_none_or(|rounds| rounds >= ROUNDS)
+        let missing = self.missing.as_ref();
+        missing.is_some_and(|missing| missing.rounds.is_none_or(|rounds| rounds >= ROUNDS))
     }
 }
 
@@ -170,7 +174,14 @@ fn go_on_at(world: &mut World, now: Instant) {
         return;
     };
     let (request, spawn) = (held.request, held.spawn);
-    let ready = held.is_ready(now);
+    let was_copied = held.copied.is_some();
+    let mut ready = held.is_ready(now);
+    if held.copied.is_some() && !was_copied && held.was_incomplete {
+        // The light that was measured is that of a part of the scene: once, from the start.
+        held.missing = None;
+        ready = false;
+        SceneHandovers::count(world);
+    }
     let scenes = world.get_resource::<Scenes>();
     // The game removed the scene, or changed to another one in one frame.
     let gone = !scenes.is_some_and(|scenes| scenes.is_held(request));

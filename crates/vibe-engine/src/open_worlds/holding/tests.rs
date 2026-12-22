@@ -188,6 +188,37 @@ fn req_scene_045_the_wait_for_copies_and_for_light_ends() {
 }
 
 #[test]
+fn req_scene_045_the_light_is_measured_anew_once_the_last_copy_is_there() {
+    let mut app = game();
+    let two = change(&mut app, "Two");
+    until_held(&mut app, two);
+    let counted = SceneHandovers::of(app.world());
+    say(&mut app, &["crate.glb"], Some(3));
+    app.update();
+    say(&mut app, &[], Some(ROUNDS));
+    app.update();
+    assert_eq!(SceneHandovers::of(app.world()), counted + 1);
+    assert!(
+        !state(&app, two).is_loaded(),
+        "the rounds were of a part of the scene"
+    );
+    say(&mut app, &[], Some(ROUNDS - 1));
+    app.update();
+    assert!(!state(&app, two).is_loaded());
+    say(&mut app, &[], Some(ROUNDS));
+    app.update();
+    assert!(state(&app, two).is_loaded());
+    assert_eq!(SceneHandovers::of(app.world()), counted + 1);
+
+    let three = change(&mut app, "Three");
+    until_held(&mut app, three);
+    say(&mut app, &[], Some(ROUNDS));
+    app.update();
+    assert!(state(&app, three).is_loaded(), "nothing was missing");
+    assert_eq!(SceneHandovers::of(app.world()), counted + 2);
+}
+
+#[test]
 fn req_scene_045_a_scene_without_probes_waits_for_its_copies_only() {
     let mut app = game();
     let two = change(&mut app, "Two");

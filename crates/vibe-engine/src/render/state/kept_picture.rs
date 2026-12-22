@@ -68,6 +68,7 @@ impl RenderState {
     /// Says what the next frame is for.
     pub(crate) fn use_picture(&mut self, usage: PictureUse) {
         self.kept_picture.usage = usage;
+        self.features.draw_unseen(usage == PictureUse::Covered);
         if usage == PictureUse::Shown {
             self.kept_picture.picture = None;
         }

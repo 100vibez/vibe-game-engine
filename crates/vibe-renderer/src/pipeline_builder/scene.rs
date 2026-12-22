@@ -84,6 +84,8 @@ pub(super) struct Probes {
     node: KeptNode<IndirectLightPass>,
     /// The hold of the scenes of the rays, for tests (ADR-0140).
     hold: Arc<AtomicBool>,
+    /// Whether nobody sees the picture, so that the probes measure more in a frame.
+    unseen: Arc<AtomicBool>,
 }
 
 impl Version for Probes {
@@ -119,6 +121,11 @@ impl Probes {
         pass.as_ref().and_then(IndirectLightPass::rounds)
     }
 
+    /// Says whether nobody sees the picture (`FrameFeatures::draw_unseen`).
+    pub fn draw_unseen(&self, on: bool) {
+        self.unseen.store(on, Ordering::Relaxed);
+    }
+
     /// Holds back the scenes of the rays that have been prepared, or lets them in again.
     pub fn hold(&self, on: bool) {
         self.hold.store(on, Ordering::Relaxed);
@@ -134,9 +141,9 @@ impl RenderFeature for Probes {
         let probes = frame.declare_texture("probes");
         let pass = RenderPassBuilder::new("indirect_light").write(probes);
         let node = Arc::clone(&self.node);
-        let hold = Arc::clone(&self.hold);
+        let (hold, unseen) = (Arc::clone(&self.hold), Arc::clone(&self.unseen));
         frame.add_kept(pass, targets, node, move |ctx| {
-            IndirectLightPass::with_hold(ctx.device, Arc::clone(&hold))
+            IndirectLightPass::with_switches(ctx.device, Arc::clone(&hold), Arc::clone(&unseen))
         });
         targets.probes = Some(probes);
     }

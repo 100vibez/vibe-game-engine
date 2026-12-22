@@ -119,6 +119,15 @@ impl FrameFeatures {
         self.indirect_light.as_ref().and_then(Probes::rests)
     }
 
+    /// Says whether nobody sees the pictures from now on, because a scene is prepared behind
+    /// another picture. The probes then measure four times as many in a frame, which costs
+    /// the GPU more and is over sooner. Without probes it does nothing.
+    pub fn draw_unseen(&self, on: bool) {
+        if let Some(probes) = &self.indirect_light {
+            probes.draw_unseen(on);
+        }
+    }
+
     /// How often each probe has measured the scene as it is now: `u32::MAX` once they rest, 0
     /// while a newer scene for their rays is being prepared. `None` without probes.
     #[must_use]

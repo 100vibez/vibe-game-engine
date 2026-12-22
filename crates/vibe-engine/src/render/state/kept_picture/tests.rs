@@ -7,7 +7,8 @@ use vibe_core::ecs::Entity;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
 use vibe_renderer::{
-    Camera, Material, Mesh, RenderConfig, Smoothing, TextLook, TextOnScreen, Tonemapping,
+    Camera, IndirectLight, Material, Mesh, RenderConfig, Smoothing, TextLook, TextOnScreen,
+    Tonemapping,
 };
 
 use super::*;
@@ -29,10 +30,15 @@ struct Stage {
 
 impl Stage {
     fn new() -> Option<Self> {
+        Self::with_light(IndirectLight::SkyOnly)
+    }
+
+    fn with_light(indirect_light: IndirectLight) -> Option<Self> {
         let context = test_gpu::headless(SIZE, SIZE)?;
         let mut config = RenderConfig {
             smoothing: Smoothing::None,
             tonemapping: Tonemapping::None,
+            indirect_light,
             ..Default::default()
         };
         config.debug.uniform_sky = Some(0.0);
@@ -160,6 +166,34 @@ fn req_scene_045_a_resize_keeps_the_picture() {
         kept_corner[0], 0,
         "the wall fills the same part of the window"
     );
+}
+
+/// The frames until each probe has measured 12 times, drawn for `usage`.
+fn frames_of_light(usage: PictureUse) -> Option<u32> {
+    let mut stage = Stage::with_light(IndirectLight::Probes)?;
+    // Large enough for more probes than a frame measures.
+    let floor = Transform::from_scale(Vec3::new(40.0, 1.0, 40.0));
+    stage.world.insert(stage.wall, floor);
+    for frame in 1..2000 {
+        stage.draw(usage);
+        if stage.state.missing(&stage.world).rounds >= Some(12) {
+            return Some(frame);
+        }
+    }
+    panic!("the light is measured");
+}
+
+#[test]
+fn req_scene_045_the_light_of_an_unseen_scene_is_measured_in_fewer_frames() {
+    let Some(seen) = frames_of_light(PictureUse::Shown) else {
+        return;
+    };
+    let unseen = frames_of_light(PictureUse::Covered).expect("a GPU");
+    assert!(
+        seen >= 24,
+        "more probes than a frame measures: {seen} frames"
+    );
+    assert!(unseen * 3 < seen, "{unseen} frames in place of {seen}");
 }
 
 #[test]
