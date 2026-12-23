@@ -429,7 +429,7 @@ impl Play {
         };
         // The bowl swings round the sun, so that the lamp keeps its place.
         let centre = at - Vec3::Y * (0.085 - lift);
-        bowl.rotation = self.hinge.rotation() * Quat::from_rotation_x(sway);
+        bowl.rotation = self.hinge.carried_rotation(sway);
         bowl.position = centre - bowl.rotation * Vec3::Y * lift;
         world
             .get_mut::<Transform>(self.scene.names["Sunlight"])

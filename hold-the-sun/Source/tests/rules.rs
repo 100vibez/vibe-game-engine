@@ -86,6 +86,19 @@ fn req_demo_020_free_look_then_walk_turns_the_carried_bowl_smoothly() {
 }
 
 #[test]
+fn resting_contact_corrections_do_not_turn_the_grip_toward_the_gaze() {
+    let mut bowl = Bowl::new(Vec3::ZERO);
+    bowl.take(Vec3::ZERO);
+    bowl.follow(Vec3::ZERO, Vec3::NEG_Z, 0.35);
+    let offset = bowl.position();
+    for frame in 0..60 {
+        let feet = Vec3::X * (frame % 2) as f32 * 0.0004;
+        bowl.follow(feet, Vec3::X, 1.0 / 60.0);
+        assert!(bowl.position().distance(feet + offset) < 1e-6);
+    }
+}
+
+#[test]
 fn req_demo_020_long_pickup_and_reach_ease_without_a_jump() {
     let start = Vec3::NEG_Z * 1.6;
     let mut bowl = Bowl::new(start);

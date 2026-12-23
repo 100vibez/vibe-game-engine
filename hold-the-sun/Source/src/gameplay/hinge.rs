@@ -31,6 +31,11 @@ impl Hinge {
         self.side = if flip { -right } else { right };
     }
 
+    /// Tilt in the vertical plane through the hinge, keeping its horizontal bearing.
+    pub(super) fn carried_rotation(&self, sway: f32) -> Quat {
+        self.rotation() * Quat::from_axis_angle(self.local.cross(Vec3::Y), sway)
+    }
+
     pub(super) fn rotation(&self) -> Quat {
         let angle = self
             .local
