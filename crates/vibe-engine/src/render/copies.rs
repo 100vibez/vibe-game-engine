@@ -42,6 +42,16 @@ pub(super) enum Made {
     },
 }
 
+impl Made {
+    /// What messages call the asset.
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Textures { name, .. } => name,
+            Self::Model { file, .. } => file,
+        }
+    }
+}
+
 /// How a frame takes the copies that the threads have finished.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum TakeCopies {
@@ -84,6 +94,12 @@ impl Waits {
     /// Whether the table waits for anything.
     pub fn is_waiting(&self) -> bool {
         self.copies || !self.assets.is_empty()
+    }
+
+    /// The assets that the table waits for and that are not there yet.
+    pub fn missing<'a>(&'a self, stores: Stores<'a>) -> impl Iterator<Item = Named> + 'a {
+        let assets = self.assets.iter().copied();
+        assets.filter(move |named| stores.is_waiting(*named))
     }
 
     /// Whether something that the table waits for is there now.
@@ -149,8 +165,8 @@ pub(super) struct Makers {
     finished: SyncSender<Made>,
     /// Copies that were made on the thread of the frame, because no other thread runs.
     made_here: VecDeque<Made>,
-    /// Copies that were asked for and not taken yet.
-    pending: usize,
+    /// The names of the copies that were asked for and not taken yet.
+    pending: Vec<String>,
 }
 
 impl Makers {
@@ -162,13 +178,18 @@ impl Makers {
             made: Mutex::new(made),
             finished,
             made_here: VecDeque::new(),
-            pending: 0,
+            pending: Vec::new(),
         }
     }
 
     /// The number of copies that were asked for and not taken yet.
     pub fn pending(&self) -> usize {
-        self.pending
+        self.pending.len()
+    }
+
+    /// What they are copies of, by name.
+    pub fn pending_names(&self) -> &[String] {
+        &self.pending
     }
 
     /// Gives work to the threads. `lost` is taken in its place if the work panics, so that
@@ -180,7 +201,7 @@ impl Makers {
             work: Box::new(work),
             lost,
         };
-        self.pending += 1;
+        self.pending.push(job.lost.name().to_owned());
         if let Err(mpsc::SendError(job)) = jobs.send(job) {
             self.made_here.push_back(run(job));
         }
@@ -188,7 +209,7 @@ impl Makers {
 
     /// The next finished copy. With `wait`, a copy that is still being made is waited for.
     pub fn take(&mut self, wait: bool) -> Option<Made> {
-        if self.pending == 0 {
+        if self.pending.is_empty() {
             return None;
         }
         let made = self.made_here.pop_front().or_else(|| {
@@ -199,7 +220,9 @@ impl Makers {
                 made.try_recv().ok()
             }
         })?;
-        self.pending -= 1;
+        let name = made.name();
+        let taken = self.pending.iter().position(|pending| pending == name);
+        self.pending.swap_remove(taken.unwrap_or(0));
         Some(made)
     }
 }
@@ -249,10 +272,7 @@ mod tests {
     }
 
     fn name_of(made: Option<Made>) -> Option<String> {
-        match made? {
-            Made::Model { file, .. } => Some(file),
-            Made::Textures { name, .. } => Some(name),
-        }
+        made.map(|made| made.name().to_owned())
     }
 
     /// REQ-ASSET-009: the work is done on other threads, and a frame takes what is finished.
@@ -266,7 +286,7 @@ mod tests {
             failed("made")
         };
         makers.make(work, failed("lost"));
-        assert_eq!(makers.pending(), 1);
+        assert_eq!(makers.pending_names(), ["lost"]);
         assert_eq!(name_of(makers.take(true)).as_deref(), Some("made"));
         assert_eq!(makers.pending(), 0);
     }

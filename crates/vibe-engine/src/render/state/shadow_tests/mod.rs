@@ -156,6 +156,15 @@ impl Harness {
     fn warm(&mut self) {
         for _ in 0..8 {
             self.draw();
+            if self.state.rays.pending() {
+                self.state
+                    .context
+                    .device
+                    .poll(wgpu::PollType::wait_indefinitely())
+                    .expect("test scene BLASes completed");
+                self.draw();
+                assert!(!self.state.rays.pending());
+            }
         }
     }
 }
@@ -273,6 +282,7 @@ mod compare;
 
 mod timing;
 
+mod churn;
 mod cup;
 
 #[test]
@@ -349,3 +359,5 @@ fn req_rnd_027_sized_lamp_recovers_a_previously_nonfinite_occluder() {
     assert!(recovered.iter().all(|value| value.is_finite()));
     assert!(recovered[center] < 0.01);
 }
+
+mod exclusion;

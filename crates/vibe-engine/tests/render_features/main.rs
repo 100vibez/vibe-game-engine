@@ -62,6 +62,7 @@ mod settings;
 mod settling;
 mod shadow_maps;
 mod shadows;
+mod sized_lamp_maps;
 mod sky_table;
 mod sprites;
 mod sun_shadow_reach;

@@ -169,28 +169,9 @@ fn raster_ranges(
     let mut first_index = 0u32;
     let mut ranges = Vec::with_capacity(meshes.len());
     for mesh in meshes {
-        let vertex_bytes = mesh.vertex_buffer.size();
-        let vertices = u32::try_from(vertex_bytes / size_of::<Vertex>() as u64)
-            .map_err(|_| RayError::Limit("raster vertex count".into()))?;
-        let indices = mesh.num_indices;
-        if vertices == 0
-            || vertex_bytes % size_of::<Vertex>() as u64 != 0
-            || indices == 0
-            || indices % 3 != 0
-            || u64::from(indices) * 4 > mesh.index_buffer.size()
-            || !mesh.vertex_buffer.usage().contains(required)
-            || !mesh.index_buffer.usage().contains(required)
-        {
-            return Err(RayError::Scene(
-                "raster mesh lacks valid ray geometry".into(),
-            ));
-        }
-        ranges.push(MeshRange {
-            first_vertex,
-            vertices,
-            first_index,
-            indices,
-        });
+        let range = raster_range(mesh, required, first_vertex, first_index)?;
+        let (vertices, indices) = (range.vertices, range.indices);
+        ranges.push(range);
         first_vertex = first_vertex
             .checked_add(vertices)
             .ok_or_else(|| RayError::Limit("raster vertex count".into()))?;
@@ -199,6 +180,37 @@ fn raster_ranges(
             .ok_or_else(|| RayError::Limit("raster index count".into()))?;
     }
     Ok(ranges)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn raster_range(
+    mesh: &crate::GpuMesh,
+    required: BufferUsages,
+    first_vertex: u32,
+    first_index: u32,
+) -> Result<MeshRange, RayError> {
+    let vertex_bytes = mesh.vertex_buffer.size();
+    let vertices = u32::try_from(vertex_bytes / size_of::<Vertex>() as u64)
+        .map_err(|_| RayError::Limit("raster vertex count".into()))?;
+    let indices = mesh.num_indices;
+    if vertices == 0
+        || !vertex_bytes.is_multiple_of(size_of::<Vertex>() as u64)
+        || indices == 0
+        || !indices.is_multiple_of(3)
+        || u64::from(indices) * 4 > mesh.index_buffer.size()
+        || !mesh.vertex_buffer.usage().contains(required)
+        || !mesh.index_buffer.usage().contains(required)
+    {
+        return Err(RayError::Scene(
+            "raster mesh lacks valid ray geometry".into(),
+        ));
+    }
+    Ok(MeshRange {
+        first_vertex,
+        vertices,
+        first_index,
+        indices,
+    })
 }
 
 fn ranges(meshes: &[MeshData]) -> Result<Vec<MeshRange>, RayError> {

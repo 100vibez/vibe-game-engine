@@ -81,7 +81,7 @@ fn edge(values: &[f32], size: (u32, u32)) -> f32 {
     width as f32
 }
 
-fn residual_flicker(
+pub(super) fn residual_flicker(
     actual: &[f32],
     truth: &[f32],
     previous: &[f32],

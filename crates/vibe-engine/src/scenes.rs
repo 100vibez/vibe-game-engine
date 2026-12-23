@@ -1,6 +1,7 @@
 //! A running game loads, removes and changes scenes (REQ-SCENE-025), and loads a scene or
 //! changes to one in the background (REQ-SCENE-044, REQ-SCENE-045).
 
+mod held;
 mod removal;
 
 use std::collections::HashMap;
@@ -124,8 +125,8 @@ enum Ask {
 ///
 /// [`Scenes::change_to_in_background`] is a change that loads in that way. The scenes
 /// that are loaded stay whole while the new scene is read and its units appear. In the
-/// frame in which its last unit appears, every scene that was asked for before the change
-/// is removed, and the request is [`SceneState::Loaded`]. So no frame has the new scene
+/// frame in which it takes over, every scene that was asked for before the change is
+/// removed. The request is [`SceneState::Loaded`] with its first picture. So no frame has the new scene
 /// whole next to an old one, and none has neither. A scene that is asked for after the
 /// change stays. A change that fails removes nothing.
 ///
@@ -155,6 +156,8 @@ pub struct Scenes {
     entries: HashMap<SceneRequest, AssetPath>,
     /// The pack that scenes with a path are read from. `None` reads their text files.
     pack: Option<Arc<PackedScenes>>,
+    /// The change whose scene is in the world and whose picture is not shown yet.
+    held: Option<SceneRequest>,
 }
 vibe_core::resource!(Scenes);
 
@@ -194,7 +197,12 @@ impl Scenes {
     /// handed over in one step: if an id of it is live in a scene that stays, the request
     /// fails and nothing is removed; otherwise every scene asked for before this request is
     /// removed, loaded or still on its way, and the new scene is turned on. An asset that
-    /// failed does not hold the change.
+    /// failed does not hold the change. In a game that draws, the picture of the old scene
+    /// stays and no time passes until the new one has its copies on the GPU and its light, for
+    /// 12 s at most; the request is [`SceneState::Loaded`] in its first picture. The systems
+    /// of `Update` run meanwhile, with a time of zero, so that a level can set itself up: what
+    /// they spawn is seen and heard unless they give it the mark [`crate::Staged`] of the
+    /// request, or wait for `Loaded`. See [`Scenes::has_taken_over`].
     pub fn change_to_in_background(&mut self, scene: SceneSource) -> SceneRequest {
         self.ask(Ask::ChangeInBackground(scene))
     }
@@ -211,8 +219,10 @@ impl Scenes {
     /// [`SceneState::Removed`].
     #[must_use]
     pub fn state(&self, request: SceneRequest) -> SceneState {
-        let state = self.states.get(&request).cloned();
-        state.unwrap_or(SceneState::Removed)
+        if self.is_held(request) {
+            return SceneState::Loading;
+        }
+        self.in_world(request)
     }
 
     /// The request of the scene that was given to `Game`. `None` for a game without one.
@@ -221,12 +231,11 @@ impl Scenes {
         self.initial
     }
 
-    /// The requests whose scenes are in the world, in the order in which they were made.
+    /// The requests that are [`SceneState::Loaded`], in the order in which they were made.
     #[must_use]
     pub fn loaded(&self) -> Vec<SceneRequest> {
-        let loaded = self.states.iter().filter(|(_, state)| state.is_loaded());
-        let mut loaded: Vec<SceneRequest> = loaded.map(|(request, _)| *request).collect();
-        loaded.sort_unstable();
+        let mut loaded = self.all_in_world();
+        loaded.retain(|request| !self.is_held(*request));
         loaded
     }
 
@@ -276,7 +285,7 @@ impl Scenes {
     }
 
     fn remove_all(&mut self, world: &mut World) {
-        for loaded in self.loaded().into_iter().chain(in_background(world)) {
+        for loaded in self.all_in_world().into_iter().chain(in_background(world)) {
             self.remove_now(world, loaded);
         }
     }

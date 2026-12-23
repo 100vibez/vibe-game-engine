@@ -118,7 +118,11 @@ impl Plugin for UiPlugin {
         app.add_event::<MenuFocusMoved>();
         app.add_event::<MenuCommand>();
         app.insert_resource(MenuWantsCursor::default());
-        let systems = (input::take_menu_input, input::free_cursor_for_menu)
+        let systems = (
+            input::take_menu_input,
+            input::free_cursor_for_menu,
+            crate::open_worlds::withhold_input,
+        )
             .chain()
             .after(WindowInput)
             .after(MenuControls);

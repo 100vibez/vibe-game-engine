@@ -25,6 +25,8 @@ pub struct Touches {
     just_started: Vec<Touch>,
     /// Touches that just ended this frame
     just_ended: Vec<Touch>,
+    /// Whether every touch is taken in this frame.
+    all_taken: bool,
 }
 vibe_core::resource!(Touches);
 
@@ -36,42 +38,56 @@ impl Touches {
             active: HashMap::new(),
             just_started: Vec::new(),
             just_ended: Vec::new(),
+            all_taken: false,
         }
     }
 
     /// Returns an iterator over all active touches.
     pub fn iter(&self) -> impl Iterator<Item = &Touch> {
-        self.active.values()
+        let shown = (!self.all_taken).then_some(&self.active);
+        shown.into_iter().flat_map(HashMap::values)
+    }
+
+    /// Takes every touch for the rest of this frame: the systems that run after read no touch,
+    /// none that started and none that ended. The touches are back in the next frame.
+    pub fn take_all(&mut self) {
+        self.all_taken = true;
     }
 
     /// Gets a specific touch by its ID.
     #[must_use]
     pub fn get(&self, id: u64) -> Option<&Touch> {
-        self.active.get(&id)
+        self.active.get(&id).filter(|_| !self.all_taken)
     }
 
     /// Returns touches that just started this frame.
     #[must_use]
     pub fn just_started(&self) -> &[Touch] {
+        if self.all_taken {
+            return &[];
+        }
         &self.just_started
     }
 
     /// Returns touches that just ended this frame.
     #[must_use]
     pub fn just_ended(&self) -> &[Touch] {
+        if self.all_taken {
+            return &[];
+        }
         &self.just_ended
     }
 
     /// Returns the first active touch, useful for single-touch interactions.
     #[must_use]
     pub fn first(&self) -> Option<&Touch> {
-        self.active.values().next()
+        self.iter().next()
     }
 
     /// Returns true if there are any active touches.
     #[must_use]
     pub fn is_touching(&self) -> bool {
-        !self.active.is_empty()
+        self.iter().next().is_some()
     }
 
     /// Process a touch event, updating internal state.
@@ -118,12 +134,27 @@ impl Touches {
     pub fn clear_frame_state(&mut self) {
         self.just_started.clear();
         self.just_ended.clear();
+        self.all_taken = false;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_taken_touch_is_back_in_the_next_frame() {
+        let mut touches = Touches::new();
+        touches.process_touch(1, (5.0, 5.0), TouchPhase::Started);
+        touches.process_touch(2, (6.0, 6.0), TouchPhase::Started);
+        touches.process_touch(2, (6.0, 6.0), TouchPhase::Ended);
+        touches.take_all();
+        assert!(!touches.is_touching() && touches.first().is_none());
+        assert!(touches.get(1).is_none() && touches.iter().next().is_none());
+        assert!(touches.just_started().is_empty() && touches.just_ended().is_empty());
+        touches.clear_frame_state();
+        assert!(touches.is_touching() && touches.get(1).is_some());
+    }
 
     #[test]
     fn test_touches_new() {

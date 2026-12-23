@@ -48,6 +48,12 @@ pub struct RayLamp {
 }
 
 impl RayLamp {
+    /// Stable entity of the currently traced lamp.
+    #[must_use]
+    pub fn entity(self) -> Entity {
+        self.source.0
+    }
+
     /// Choose the first sized lamp with ordinary maps assigned. All other lamps keep maps.
     /// `sources` follows the lamp order and gives each entity and whether it is a spot light.
     #[must_use]
@@ -122,10 +128,12 @@ impl TemporalInput {
         &mut self,
         ctx: &NodeContext<'_>,
         target: &mut Targets,
-        previous: Option<(&[glam::Mat4], &[glam::Mat4])>,
+        snapshot: &RasterRaySnapshot,
+        previous: Option<&History>,
     ) {
         if let Some(previous) = previous.filter(|_| self.enabled && self.parameters[0] > 0.5) {
-            target.update_previous_models(ctx.device, ctx.queue, previous);
+            let (now, before) = snapshot.previous_transforms(&previous.geometry);
+            target.update_previous_models(ctx.device, ctx.queue, (now, before.as_ref()));
             self.parameters[1] = 1.0;
         }
     }
@@ -136,8 +144,8 @@ struct History {
     lamp: RayLamp,
     geometry: RasterRaySnapshot,
     jitter: [f32; 2],
-    /// Blend from the ordinary maps over eight valid frames. Topology changes are synchronous
-    /// with raster publication, so they do not restart a working effect.
+    /// Blend from ordinary maps over eight valid frames. Pending pieces may contribute
+    /// through the map during this startup ramp. Cache admission never restarts it.
     blend_frames: u32,
 }
 
@@ -152,6 +160,7 @@ impl History {
             return TemporalInput::default();
         }
         let geometry_changed = !self.geometry.same_geometry(geometry);
+        let membership_changed = !self.geometry.same_lamp_membership(geometry);
         let displacement =
             Vec3::from_slice(&lamp.place_radius) - Vec3::from_slice(&self.lamp.place_radius);
         let radius = lamp.place_radius[3];
@@ -166,7 +175,7 @@ impl History {
             lamp_motion: delta.extend(radius_change).to_array(),
             // Projection jitter subtracts its NDC offset; convert previous-current to UV.
             parameters: [
-                f32::from(geometry_changed),
+                f32::from(geometry_changed) + f32::from(membership_changed),
                 0.0,
                 (current[0] - self.jitter[0]) * 0.5,
                 (self.jitter[1] - current[1]) * 0.5,
@@ -278,11 +287,7 @@ impl State {
         let pipelines = self.pipelines.get_or_insert_with(|| {
             Pipelines::new(ctx.device, ctx.queue, &scene, denoiser, sources)
         });
-        let previous = self
-            .history
-            .as_ref()
-            .and_then(|previous| snapshot.previous_transforms(&previous.geometry));
-        history.upload_previous(ctx, target, previous);
+        history.upload_previous(ctx, target, snapshot, self.history.as_ref());
         let frame = Frame::new(resources, lamp, history);
         ctx.queue
             .upload_buffer(&target.frame, 0, bytemuck::bytes_of(&frame));

@@ -158,6 +158,9 @@ fn req_asset_009_a_frame_takes_one_finished_copy_with_a_budget_of_zero() {
     let cubes = update(&mut state, &mut world);
     assert!(cubes > 0);
     assert_eq!(state.pending_copies(), 4);
+    let mut missing = state.missing_copies(&world);
+    missing.sort();
+    assert_eq!(missing, ["a.png", "b.png", "c.png", "now.gltf"]);
     assert!(state.material_bind_group_cache.is_empty());
 
     let mut pending = 4;
@@ -172,6 +175,7 @@ fn req_asset_009_a_frame_takes_one_finished_copy_with_a_budget_of_zero() {
         }
     }
     assert_eq!(pending, 0, "the threads did not finish the copies");
+    assert!(state.missing_copies(&world).is_empty());
     assert!(
         update(&mut state, &mut world) > cubes,
         "the model is not drawn"

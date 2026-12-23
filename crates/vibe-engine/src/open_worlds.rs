@@ -3,6 +3,7 @@
 //! thread and put into the running world within a budget for each frame (REQ-SCENE-039).
 
 mod cells;
+mod holding;
 mod in_background;
 mod layers;
 mod loading;
@@ -26,6 +27,8 @@ use crate::scene::{Cell, SceneError, SceneHandle};
 use crate::scenes::{do_scene_requests, SceneRequest};
 use cells::OpenCell;
 pub use cells::{CellState, LoadPoint, WorldLoadSettings};
+pub(crate) use holding::{quieten, withhold_input};
+pub(crate) use holding::{HeldScene, KeepsPictures, Missing, PictureWanted};
 use in_background::SceneOnItsWay;
 pub(crate) use in_background::{
     drop_from_background, in_background, load_in_background, load_text_in_background,
@@ -389,6 +392,7 @@ fn settings_of(world: &World) -> WorldLoadSettings {
 pub(crate) fn do_scene_and_world_requests(world: &mut World) {
     do_scene_requests(world);
     do_world_requests(world);
+    holding::go_on(world);
 }
 
 fn do_world_requests(world: &mut World) {

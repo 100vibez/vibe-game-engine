@@ -1,7 +1,7 @@
 //! A voice for each source of rain or wind. Keep refused entries until removal.
 use crate::limit::Rank;
 use crate::output::{Holder, Playing};
-use crate::{AudioGroup, AudioOutput, AudioVolumes};
+use crate::{AudioGroup, AudioOutput, AudioVolumes, SoundWaits};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -200,8 +200,8 @@ impl AudioOutput {
 pub(crate) fn update_weather(
     mut output: ResMut<AudioOutput>,
     volumes: Res<AudioVolumes>,
-    rain: Query<(Entity, &RainSound, Option<&Inactive>)>,
-    wind: Query<(Entity, &WindSound, Option<&Inactive>)>,
+    rain: Query<(Entity, &RainSound, Option<&Inactive>, Option<&SoundWaits>)>,
+    wind: Query<(Entity, &WindSound, Option<&Inactive>, Option<&SoundWaits>)>,
     mut dry: RemovedComponents<RainSound>,
     mut calm: RemovedComponents<WindSound>,
 ) {
@@ -219,21 +219,21 @@ pub(crate) fn update_weather(
         level,
         kept: false,
     };
-    for (entity, sound, inactive) in &rain {
+    for (entity, sound, inactive, waits) in &rain {
         output.weather.set(
             (entity, Kind::Rain),
             [sound.drops_per_second, 0.],
             rank(sound.priority),
-            inactive.is_none(),
+            inactive.is_none() && waits.is_none(),
             (level, level),
         );
     }
-    for (entity, sound, inactive) in &wind {
+    for (entity, sound, inactive, waits) in &wind {
         output.weather.set(
             (entity, Kind::Wind),
             [sound.speed, sound.gustiness],
             rank(sound.priority),
-            inactive.is_none(),
+            inactive.is_none() && waits.is_none(),
             (level, level),
         );
     }

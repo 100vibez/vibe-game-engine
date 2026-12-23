@@ -43,7 +43,7 @@ type Sampling = (TextureFilter, TextureEdges);
 /// A texture on the GPU.
 struct OnGpu {
     texture: wgpu::Texture,
-    view: wgpu::TextureView,
+    view: Arc<wgpu::TextureView>,
     /// Memory of the GPU that the texture needs.
     bytes: usize,
 }
@@ -51,7 +51,7 @@ struct OnGpu {
 /// A loaded base-colour view and the sampling settings used by the raster material.
 #[derive(PartialEq, Eq)]
 pub(super) struct RasterColorCoverage {
-    pub view: wgpu::TextureView,
+    pub view: Arc<wgpu::TextureView>,
     pub size: [u32; 2],
     pub filter: wgpu::FilterMode,
     pub edges: wgpu::AddressMode,
@@ -277,7 +277,7 @@ impl Textures {
         let bytes = texture.bytes();
         self.bytes += bytes;
         let on_gpu = OnGpu {
-            view: on_gpu.create_view(&wgpu::TextureViewDescriptor::default()),
+            view: Arc::new(on_gpu.create_view(&wgpu::TextureViewDescriptor::default())),
             texture: on_gpu,
             bytes,
         };

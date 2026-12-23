@@ -106,6 +106,26 @@ fn req_text_004_a_text_of_a_scene_is_laid_out_only_when_it_changes() {
 }
 
 #[test]
+fn req_scene_045_the_texts_of_a_scene_that_is_not_shown_yet_are_not_drawn() {
+    let mut world = World::new();
+    let request = crate::Scenes::default().load(crate::SceneSource::Embedded("{}"));
+    let menu = || Menu::new().button("quit", "Quit");
+    world.spawn(menu());
+    world.spawn(TextOnScreen::new("Loading"));
+    let staged = [world.spawn(menu()), world.spawn(TextOnScreen::new("Two"))];
+    for entity in staged {
+        world.insert(entity, crate::Staged(request));
+    }
+    let texts = collect_texts(&mut world);
+    assert_eq!((texts.texts.len(), texts.menus.len()), (1, 1));
+    for entity in staged {
+        world.remove::<crate::Staged>(entity);
+    }
+    let texts = collect_texts(&mut world);
+    assert_eq!((texts.texts.len(), texts.menus.len()), (2, 2));
+}
+
+#[test]
 fn req_text_005_a_text_waits_for_its_font() {
     let Some(mut target) = target() else { return };
     let look = TextLook::default().with_font("label.ttf");

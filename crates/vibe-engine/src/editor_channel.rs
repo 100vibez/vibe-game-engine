@@ -258,6 +258,8 @@ mod add_remove_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod held_scene_tests;
+#[cfg(test)]
 mod reread_tests;
 #[cfg(test)]
 mod restart_tests;

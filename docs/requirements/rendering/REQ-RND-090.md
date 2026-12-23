@@ -26,8 +26,8 @@ The open bowl holds its own lamp. The rim and pedestal would shadow the paving t
 
 ## Verification
 
-The `req_rnd_090_*` CPU tests in `crates/vibe-engine/src/render/lamp_shadow/tests.rs` check scene references, editor metadata and hierarchy changes. The GPU test in `crates/vibe-engine/tests/render_features/lamp_exclusions.rs` measures light on two identical meshes and their shadows as the mark changes.
+The `req_rnd_090_*` CPU tests in `crates/vibe-engine/src/render/lamp_shadow/tests.rs` check scene references, editor metadata and hierarchy changes. The GPU test in `crates/vibe-engine/tests/render_features/lamp_exclusions.rs` measures light on two identical meshes and their shadows as the mark changes. The query tests in `crates/vibe-renderer/src/rays/tests/exclusion.rs` exercise runtime mask changes on both backends. The sized-lamp test in `crates/vibe-engine/src/render/state/shadow_tests/exclusion.rs` compares map and ray visibility after toggling the bowl exclusion and checks that no new BLAS builds occur.
 
 ## Notes
 
-This requirement covers raster shadow maps. Sized-lamp ray shadows currently ignore the exclusion. Choosing which objects receive a lamp’s light is separate work in issue #1276.
+Sized-lamp ray shadows honour the same exclusion. Without ray hardware the ordinary maps are used. Choosing which objects receive a lamp’s light is separate work in issue #1276.

@@ -1,4 +1,4 @@
-//! Per-lamp membership for raster shadow draws (REQ-RND-090).
+//! Per-lamp membership for shadow casts (REQ-RND-090).
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -11,7 +11,7 @@ use vibe_core::{
 use vibe_renderer::{LampUniform, PointLight, SpotLight};
 use vibe_scene::{ComponentRegistry, ComponentType, EntityRef, FieldKind};
 
-/// This entity and its descendants do not cast a raster shadow from the named lamp.
+/// This entity and its descendants do not cast a shadow from the named lamp.
 #[derive(Clone, Copy, Default, Debug, Serialize, Deserialize)]
 pub struct ExcludeFromLampShadow {
     /// Point or spot lamp to exclude. An empty field leaves all shadows enabled.

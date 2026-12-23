@@ -45,7 +45,14 @@ A spot light uses one shadow map and a point light uses six, one for each direct
 
 Each map is 512 pixels wide on `Low`, 1024 on `Medium` and `High`, and 2048 on `Ultra`.
 
-Every map draws the whole scene again, so point light shadows are expensive. Lamp maps begin five centimetres from the source. Geometry closer to the source can let light through.
+Every map draws the whole scene again, so point light shadows are expensive. A lamp with zero emitting radius keeps its five-centimetre near plane. For a sized lamp, the near distance is the greater of two values (REQ-RND-091).
+
+- The emitting radius plus a margin, capped at five centimetres. The margin is the greater of 0.1% of the radius and four single-precision steps at the lamp’s largest absolute world coordinate. This clips a matching bulb up to the cap, accounting for rounding of its transformed vertices and clip depths.
+- The depth precision bound, `range * 2^-24 * resolution / tan(half map field of view)`. With the forward-Z 32-bit floating-point depth map, the farthest depth step is at most half a texel wide at the far plane. The near plane is kept below the far plane.
+
+For example, at 115 m with a 1024-pixel point map, one texel at the far plane is about 23.4 cm wide. With a 5 cm near plane the far depth step is about 1.6 cm, and with a fixed 1 mm near plane it would be about 78 cm. The precision bound brings the near distance to about 6.7 mm for a very small source at that range. A 0.25 mm radius ember with a 6 m range instead uses a near distance of about 0.35 mm.
+
+A point map clips at the axial depth of each cube face, so blockers between the emitting radius and about √3 times the near distance towards a cube corner can still be missed. A bulb larger than the cap can shadow its own lamp. Use its per-lamp exclusion when appropriate.
 
 ## Sized-lamp ray shadows
 
@@ -62,11 +69,11 @@ let lamp = PointLight::new(Vec3::ONE, 20.0)
     .with_radius(0.05);
 ```
 
-The default adaptive filter uses one ray per covered receiver and up to four rays in moving penumbrae. On a slower machine, set `config.ray_shadow_denoiser = RayShadowDenoiser::Adaptive` for the one-ray filter. Update the lamp's transform or `radius` while the game runs to move the light or change its size. Both values are read in the current frame, as is the lamp range. An opaque visible ember mesh must fit inside the emitting sphere: a closed mesh that encloses the sphere blocks every ray. Shadow maps can hide this problem inside their five-centimetre near plane.
+The default adaptive filter uses one ray per covered receiver and up to four rays in moving penumbrae. On a slower machine, set `config.ray_shadow_denoiser = RayShadowDenoiser::Adaptive` for the one-ray filter. Update the lamp's transform or `radius` while the game runs to move the light or change its size. Both values are read in the current frame, as is the lamp range. An opaque visible ember mesh must fit inside the emitting sphere: a closed mesh that encloses the sphere blocks every ray. Shadow maps clip a matching bulb up to the five-centimetre cap, as described above.
 
 The first sized lamp that receives ordinary shadow maps uses rays for opaque and cut-out deferred surfaces. Other lamps, forward surfaces and transparent surfaces keep their ordinary maps. `Auto` uses ordinary shadow maps if ray queries cannot be selected and logs the reason. When ray shadows are requested with no lamp maps configured, the renderer enables `High` lamp maps for fallback. `RayPreference::Hardware` requires a device whose startup check passes. The ray interval can see blockers much closer to the source than the lamp maps' near plane.
 
-This initial ray-shadow implementation is intended for scenes with stable object lists and rigid movers. A spawn, despawn, new mesh or change to ray material inputs rebuilds the ray scene and waits for GPU completion. Keep the setting off in games that do those things during play until the asynchronous scene cache is available.
+The renderer caches mesh acceleration structures and texture coverage across changes to the object list. A known mesh can be spawned, moved or despawned while the lamp moves. A new mesh appears in the raster picture as soon as its raster asset is ready and joins the ray shadows after its acceleration structure completes asynchronously. During that interval, the new piece throws no shadow from an established traced lamp. During the initial eight-frame transition to rays, the ordinary shadow map can still contribute its shadow. In the 1,000-arrival RTX fixture, each admitted mesh joined the rays in its first raster frame or the next. If a cache limit refuses geometry, its ray shadow stays absent until space becomes available and admission succeeds. An invalid mesh or one that exceeds the limit by itself remains omitted until replaced. The renderer logs a warning identifying the refused entity and piece. The setting stays off by default, and the proposed M5 timing budget remains unmet.
 
 ## Contact shadows
 
@@ -88,4 +95,4 @@ Each mark names one lamp and covers all model pieces of the entity and its curre
 "ExcludeFromLampShadow": { "lamp": "08db91bb-f428-473f-811e-da9cadb24df9" }
 ```
 
-In game code, insert `ExcludeFromLampShadow { lamp: Some(reference) }` on the root, using an `EntityRef` for the lamp. Remove the component to restore casting on the next frame, for example when the lid closes. The sized-lamp ray shadow currently ignores these exclusions.
+In game code, insert `ExcludeFromLampShadow { lamp: Some(reference) }` on the root, using an `EntityRef` for the lamp. Remove the component to restore casting on the next frame, for example when the lid closes. The sized-lamp ray shadow honours the same exclusions, including changes while the game runs.

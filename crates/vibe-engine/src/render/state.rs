@@ -27,6 +27,7 @@ use vibe_renderer::{
 
 pub(super) mod counts;
 mod graph_resources;
+mod kept_picture;
 mod material_textures;
 mod ray_snapshot;
 mod reflection_probes;
@@ -37,6 +38,7 @@ mod targets;
 mod world_text;
 
 use self::graph_resources::{frame_settings, sync_graph_frame_resources};
+pub(super) use self::kept_picture::PictureUse;
 use self::targets::Targets;
 use super::camera_view::view_size;
 
@@ -122,6 +124,8 @@ pub struct RenderState {
     taa_frame_index: u32,
     /// Whether the last frame had shadow-casting lights while shadows were disabled.
     shadow_mismatch: bool,
+    /// The picture of the scene before, during a change.
+    kept_picture: kept_picture::KeptPicture,
 }
 vibe_core::resource!(RenderState);
 
@@ -217,6 +221,7 @@ impl RenderState {
             prev_view_proj: glam::Mat4::IDENTITY,
             taa_frame_index: 0,
             shadow_mismatch: false,
+            kept_picture: Default::default(),
         })
     }
 
@@ -385,21 +390,17 @@ impl RenderState {
 
         let mut lighting = scene_data.lighting.clone();
         lighting.expose(scene_data.exposure);
-        if self.settings.config.lamp_shadows != LampShadows::None {
+        if let LampShadows::SharedMaps { resolution } = self.settings.config.lamp_shadows {
             scene_data.lights.prepare_shadow_layers(
                 &mut pass_resources,
                 &mut lighting.lamps,
                 &scene_data.camera,
+                resolution,
             );
         }
 
-        if self.settings.config.ray_shadows.is_some() {
-            pass_resources.ray_lamp = vibe_renderer::rays::RayLamp::first(
-                &lighting.lamps,
-                &scene_data.lights.lamp_entities,
-            );
-        }
-        // Radius affects only the exact visibility pass. The ordinary and probe lighting
+        self.select_ray_lamp(&mut pass_resources, &lighting.lamps, &scene_data.lights);
+        // Radius is used by shadow setup. The ordinary and probe lighting
         // buffers retain their previous unused word, including the probe light-version hash.
         for lamp in &mut lighting.lamps {
             lamp.direction[3] = 0.0;
@@ -465,7 +466,7 @@ impl RenderState {
             // objects), one for each layer that the other lights can get, and a side of a
             // reflection probe.
             let lists = 3 + 2 * MAX_CASCADES + MAX_LOCAL_SHADOW_LAYERS;
-            pass_resources.ray_snapshot = self.rays.frame(&table);
+            pass_resources.ray_snapshot = self.rays.frame(&self.context, &table);
             table.begin_frame(&self.context.device, lists);
             pass_resources.camera_lists = Arc::new(table.camera_lists(
                 &self.context.queue,
@@ -505,17 +506,6 @@ impl RenderState {
         self.frame_index
     }
 
-    pub(crate) fn render_graph_frame(
-        &mut self,
-        output_view: &wgpu::TextureView,
-        scene_data: &super::extraction::ExtractedSceneData,
-        stores: Stores<'_>,
-        delta_time: f32,
-    ) -> Result<(), GraphExecuteError> {
-        self.run_graph(output_view, (scene_data, stores), delta_time, false)
-            .map(|_| ())
-    }
-
     /// Renders a frame, and measures each pass if that is asked for.
     pub(crate) fn run_graph(
         &mut self,
@@ -536,7 +526,7 @@ impl RenderState {
         let mut textures = HashMap::new();
         textures.insert(
             self.graph_pipeline.resources.output,
-            Arc::new(output_view.clone()),
+            Arc::new(self.scene_target(output_view)),
         );
         textures.insert(
             self.graph_pipeline.resources.hdr,
@@ -554,6 +544,7 @@ impl RenderState {
         let imports = GraphImports::new(&textures, &buffers);
 
         let times = self.run_passes(&imports, measure);
+        self.show_kept_picture(output_view);
         self.draw_over_picture(output_view, (scene_data, stores), times.is_ok());
         times
     }
