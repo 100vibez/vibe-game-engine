@@ -196,6 +196,7 @@ impl Play {
         ));
         footfalls::pictures::install(world);
         sheen::install(world);
+        footfalls::wave::install(world);
         let stars = stars::Stars::new(world);
         let local = world
             .get::<Transform>(scene.names["Lid hinge"])

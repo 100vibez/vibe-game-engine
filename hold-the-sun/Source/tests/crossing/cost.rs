@@ -40,30 +40,32 @@ fn six_moving_rings_and_the_second_shared_lamp() {
     let mut w = on_path();
     let world = w.app.world_mut();
     let original: Vec<_> = world
-        .query::<(Entity, &Name, &Transform, &Sprite)>()
+        .query::<(Entity, &Name, &Transform, &Mesh, &Material)>()
         .iter(world)
-        .filter(|(_, n, _, _)| n.as_str() == "Shadow footfall")
-        .map(|(e, _, t, m)| (e, *t, m.clone()))
+        .filter(|(_, n, _, _, _)| n.as_str() == "Shadow footfall")
+        .map(|(e, _, t, m, s)| (e, *t, m.clone(), s.clone()))
         .collect();
-    let (_, t, mat) = original.first().expect("a real footstep").clone();
-    for (e, _, _) in original {
+    let (_, t, mesh, mat) = original.first().expect("a real footstep").clone();
+    for (e, _, _, _) in original {
         world.despawn(e);
     }
     let mut six = Vec::new();
     for j in 0..6 {
         let mut pose = t;
-        pose.position.x += if j % 2 == 0 { 0.09 } else { -0.09 };
         pose.position.z += 0.18 * (j as f32 - 2.5);
-        six.push(world.spawn((pose, GlobalTransform::from(pose), mat.clone())));
+        six.push(world.spawn((pose, GlobalTransform::from(pose), mat.clone(), mesh.clone())));
     }
     measure(&mut w, "rings", |world, on, i| {
         for (j, &e) in six.iter().enumerate() {
-            let mut sprite = world.get_mut::<Sprite>(e).expect("footfall sprite");
-            sprite.visible = on;
-            if on {
-                let frame = ((i + j * 7) % 54) as u32;
-                sprite.rect = Some(PictureRect::new(frame % 8 * 160, frame / 8 * 160, 160, 160));
+            if on && world.get::<Mesh>(e).is_none() {
+                world.insert(e, mesh.clone());
             }
+            if !on {
+                world.remove::<Mesh>(e);
+                continue;
+            }
+            let radius = 0.025 + 0.57 * ((i + j * 7) % 54) as f32 / 54.0;
+            world.get_mut::<Transform>(e).expect("crest").scale = Vec3::splat(radius);
         }
     });
     walkthrough_at_overlook(|w| {

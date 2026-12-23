@@ -21,7 +21,7 @@ impl Stars {
             let dir = Vec3::new(angle.cos() * r, y, angle.sin() * r);
             let radius = 0.010 + 0.0007 * ((i * 17) % 11) as f32;
             let strength = 4.5 + 0.32 * ((i * 13) % 9) as f32;
-            let sprite = super::footfalls::pictures::sprite(55)
+            let sprite = super::footfalls::pictures::spot()
                 .with_facing(SpriteFacing::Entity)
                 .with_color((Vec3::new(1.0, 0.48, 0.12) * strength).extend(1.0));
             let t = Transform::from_xyz(0.0, -100.0, 0.0).with_scale(Vec3::splat(radius));

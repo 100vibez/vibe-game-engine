@@ -29,10 +29,10 @@ pub(super) fn material(firm: bool) -> Material {
         base_color: Vec3::new(0.008, 0.015, 0.026).extend(1.0),
         metallic: 0.06,
         roughness: if firm { 0.19 } else { 0.24 },
-        normal_scale: 0.11,
+        normal_scale: 0.036,
         normal_texture: Some(GRAIN.into()),
         texture_mapping: TextureMapping::Box,
-        uv_scale: Vec2::splat(1.8),
+        uv_scale: Vec2::new(18.0, 3.8),
         ..Default::default()
     }
 }

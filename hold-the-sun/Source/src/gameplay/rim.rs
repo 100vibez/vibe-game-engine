@@ -23,7 +23,7 @@ impl Rim {
                 continue;
             };
             let direction = (p.position - origin).normalize();
-            let sprite = super::footfalls::pictures::sprite(55).with_color([3.6, 1.5, 0.42, 1.0]);
+            let sprite = super::footfalls::pictures::spot().with_color([3.6, 1.5, 0.42, 1.0]);
             let dot = world.spawn((
                 Name::new(format!("{name} spot")),
                 Transform::default(),

@@ -61,7 +61,7 @@ impl Outline {
             let t = Transform::from_position(plane.world(mid) + Vec3::Y * 0.012)
                 .with_rotation(rot)
                 .with_scale(Vec3::new(0.018, length / steps as f32, 1.0));
-            let stripe = super::footfalls::pictures::sprite(56).with_pixels_per_unit(160.0);
+            let stripe = super::footfalls::pictures::rim().with_pixels_per_unit(160.0);
             let entity = world.spawn((t, GlobalTransform::from(t), stripe));
             let along = ((mid.y - plane.min.y) / (landing - plane.min.y)).clamp(0.0, 1.08);
             self.segments
