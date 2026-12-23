@@ -16,7 +16,7 @@ use crate::gi::{
 };
 use crate::objects::ObjectTable;
 
-use super::node::{Node, NodeContext, NodeError, PassResources};
+use super::node::{LightBuffers, Node, NodeContext, NodeError, PassResources};
 
 struct State {
     probes: Probes,
@@ -61,6 +61,10 @@ enum Fresh {
 /// times, and forgets each time what it measured (`MAX_MOVES`, `probe_update.wgsl`).
 const ROUNDS_TO_USE: u32 = 6;
 
+/// How often a frame that nobody sees measures, with 1024 probes each time: such a frame may
+/// take up to about 30 ms, as only the menus have to answer (issue #1259).
+const UNSEEN_TURNS: u32 = 12;
+
 impl Fresh {
     /// Goes on by a frame that measures `measured` of `probes`. `moved` is whether the grid or
     /// the volumes are others than in the frame before.
@@ -83,19 +87,27 @@ pub struct IndirectLightPass {
     /// While on, a scene of the rays that has been prepared is not taken, so that tests can
     /// let changes overlap (ADR-0140).
     hold: Arc<AtomicBool>,
+    /// While on, nobody sees the picture, and a frame measures [`UNSEEN_TURNS`] times.
+    unseen: Arc<AtomicBool>,
 }
 
 impl IndirectLightPass {
     /// Creates the pass and its probes.
     #[must_use]
     pub fn new(device: &Device) -> Self {
-        Self::with_hold(device, Arc::default())
+        Self::with_switches(device, Arc::default(), Arc::default())
     }
 
-    /// Creates the pass with a hold that its renderer keeps.
-    pub(crate) fn with_hold(device: &Device, hold: Arc<AtomicBool>) -> Self {
+    /// Creates the pass with the switches that its renderer keeps: whether prepared scenes
+    /// are held back, and whether nobody sees the picture.
+    pub(crate) fn with_switches(
+        device: &Device,
+        hold: Arc<AtomicBool>,
+        unseen: Arc<AtomicBool>,
+    ) -> Self {
         Self {
             hold,
+            unseen,
             state: Mutex::new(State {
                 probes: Probes::new(device),
                 grid: None,
@@ -130,6 +142,20 @@ impl IndirectLightPass {
             state.transition.copy().is_some(),
             &state.arrivals,
         )
+    }
+
+    /// How often each probe has measured the scene that the rays have now: `u32::MAX` once
+    /// they rest, 0 while a newer scene is being prepared, and `None` for a scene without
+    /// surfaces, which has no probes.
+    #[must_use]
+    pub fn rounds(&self) -> Option<u32> {
+        let state = self.state.lock().expect("probes lock poisoned");
+        let coming = state.coming.is_some() || state.outdated;
+        let Some(grid) = state.grid.filter(|_| !coming) else {
+            return (coming || state.fresh != Fresh::Done).then_some(0);
+        };
+        let probes = grid.probes() + state.volumes.probes();
+        Some(state.schedule.rounds(probes))
     }
 }
 
@@ -235,6 +261,28 @@ impl State {
         plan(planned, probes, transition, changes);
     }
 
+    /// Measures the next probes in turn, in the light of the frame. `moved` is whether the grid
+    /// or the volumes are others than in the frame before.
+    fn measure_turn(
+        &mut self,
+        ctx: &mut NodeContext<'_>,
+        (grid, moved): (&ProbeGrid, bool),
+        replaced: Option<&ProbeResources>,
+        (light, (sky, sky_sampler), resources): FrameLight<'_>,
+    ) {
+        let frame = self.schedule.next_frame(grid, &self.volumes);
+        let probes = grid.probes() + self.volumes.probes();
+        self.fresh.next_frame(frame.update_count, probes, moved);
+        let sources = LightSources {
+            light,
+            sky,
+            sky_sampler,
+            exposure: resources.reflection_probes.exposure,
+            dark: self.fresh != Fresh::Done,
+        };
+        self.measure(ctx, &frame, replaced, &sources);
+    }
+
     /// Measures the probes of a frame, and keeps what the picture passes from when they
     /// began anew in it (ADR-0140). `replaced` are the buffers of the probes, if they grew
     /// in this frame.
@@ -276,6 +324,22 @@ impl State {
             self.probes.give_no_light(queue);
         }
     }
+}
+
+/// The light of a frame: its buffers, its sky with the sampler, and the resources of its passes.
+type FrameLight<'a> = (
+    &'a LightBuffers,
+    (&'a wgpu::TextureView, &'a wgpu::Sampler),
+    &'a PassResources,
+);
+
+/// Gives the GPU what the frame recorded so far, and goes on in a new encoder.
+fn submit_so_far(ctx: &mut NodeContext<'_>) {
+    let label = Some("Indirect Light Of An Unseen Frame");
+    let next = wgpu::CommandEncoderDescriptor { label };
+    let next = ctx.device.create_command_encoder(&next);
+    let recorded = std::mem::replace(ctx.encoder, next);
+    ctx.queue.submit([recorded.finish()]);
 }
 
 /// What changed in a frame: the scene of the rays, the volumes, the light, and the place of
@@ -402,20 +466,15 @@ impl Node for IndirectLightPass {
             let volumes = volumes_changed || state.fresh == Fresh::Measuring(0);
             state.plan(&grid, (scene_changed, volumes, light_changed, moved));
             let state = &mut *state;
-            let frame = state.schedule.next_frame(&grid, &state.volumes);
-            let probes = grid.probes() + state.volumes.probes();
             let elsewhere = laid != state.grid || volumes_changed;
-            state
-                .fresh
-                .next_frame(frame.update_count, probes, elsewhere);
-            let sources = LightSources {
-                light: &light,
-                sky,
-                sky_sampler,
-                exposure: resources.reflection_probes.exposure,
-                dark: state.fresh != Fresh::Done,
-            };
-            state.measure(ctx, &frame, replaced.as_ref(), &sources);
+            let light: FrameLight<'_> = (&light, (&**sky, &**sky_sampler), resources);
+            state.measure_turn(ctx, (&grid, elsewhere), replaced.as_ref(), light);
+            let more = self.unseen.load(Ordering::Relaxed) && !state.schedule.rests();
+            for _ in 1..if more { UNSEEN_TURNS } else { 1 } {
+                // Each turn writes the same uniforms, so the one before has to be on its way.
+                submit_so_far(ctx);
+                state.measure_turn(ctx, (&grid, false), None, light);
+            }
         } else {
             state.measure_nothing(ctx.queue, scene_changed);
         }

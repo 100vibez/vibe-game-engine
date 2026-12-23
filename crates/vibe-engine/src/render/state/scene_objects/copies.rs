@@ -9,7 +9,8 @@ use crate::render::copies::{Made, TakeCopies};
 use crate::render::extraction::RenderableEntity;
 use crate::render::model::Model;
 use crate::render::textures::{of_files, TextureId};
-use vibe_assets::AssetId;
+use vibe_assets::{AssetId, AssetNames};
+use vibe_core::ecs::World;
 use vibe_renderer::MeshSource;
 
 impl RenderState {
@@ -27,6 +28,19 @@ impl RenderState {
     /// The number of copies that were asked for and that no frame has taken yet.
     pub(crate) fn pending_copies(&self) -> usize {
         self.copies.makers.pending()
+    }
+
+    /// The names of the assets that the last frame drew without, because they or their copies
+    /// were not there yet. One that failed is not among them.
+    pub(in crate::render::state) fn missing_copies(&self, world: &World) -> Vec<String> {
+        let names = world.get_resource::<AssetNames>();
+        let name = |named: Named| {
+            let name = names.and_then(|names| names.name_of(named.id()));
+            name.map_or_else(|| format!("{named:?}"), |name| name.as_str().to_owned())
+        };
+        let assets = self.copies.waits.missing(Stores::of(world)).map(name);
+        let copies = self.copies.makers.pending_names().iter().cloned();
+        copies.chain(assets).collect()
     }
 
     /// Takes finished copies, and brings the table of objects up to date with the entities

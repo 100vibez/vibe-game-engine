@@ -9,7 +9,7 @@ use vibe_core::ecs::{
 };
 use vibe_core::GlobalTransform;
 
-use crate::components::{AudioListener, AudioSource, Request};
+use crate::components::{AudioListener, AudioSource, Request, SoundWaits};
 use crate::ended::SoundEnd;
 use crate::impacts::{heard_at_all, impact_rank, ImpactSound, ImpactVoices};
 use crate::limit::Rank;
@@ -39,18 +39,23 @@ vibe_core::system_group!(AudioSystems);
 pub(crate) fn start_sources(
     mut output: ResMut<AudioOutput>,
     settings: OptionalRes<AudioSettings>,
-    mut sources: Query<(Entity, &mut AudioSource, Option<&Inactive>)>,
+    mut sources: Query<(
+        Entity,
+        &mut AudioSource,
+        Option<&Inactive>,
+        Option<&SoundWaits>,
+    )>,
 ) {
     let settings = settings.get().copied().unwrap_or_default();
     output.ends.next_frame();
-    for (entity, mut source, inactive) in &mut sources {
+    for (entity, mut source, inactive, waits) in &mut sources {
         if source.is_added() {
             output.open(settings);
             output.stop(entity);
             output.ends.forget(entity);
             source.bypass_change_detection().queue_autoplay();
         }
-        if inactive.is_some() {
+        if inactive.is_some() || waits.is_some() {
             if let Some(voice) = output.voices.get(&entity) {
                 voice.controls.hold(true);
             }

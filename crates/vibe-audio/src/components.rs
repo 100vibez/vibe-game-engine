@@ -304,6 +304,13 @@ impl AudioSource {
 pub struct AudioListener {}
 vibe_core::component!(AudioListener);
 
+/// The sounds of an entity wait: its [`AudioSource`], its rain and its wind do not start, as on
+/// an entity that is off. What was asked for is done once the component is gone. The engine
+/// puts it on the entities of a scene that nobody sees yet, and takes it away.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SoundWaits;
+vibe_core::component!(SoundWaits);
+
 #[cfg(test)]
 mod tests {
     use super::*;

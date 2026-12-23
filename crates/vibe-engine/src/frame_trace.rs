@@ -26,8 +26,11 @@ pub enum TraceEvent {
     LastUnitPut(SceneRequest),
     /// No entity of a staged change waits for an asset any more.
     AssetsReady(SceneRequest),
-    /// The change took the place of the scenes before it.
+    /// The change took the place of the scenes before it. The picture may still be the one
+    /// of the scenes before.
     HandedOver(SceneRequest),
+    /// The picture of this frame is the first of the change.
+    Shown(SceneRequest),
 }
 
 /// One frame of the trace. The times are nanoseconds since the trace was made.

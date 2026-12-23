@@ -123,15 +123,30 @@ pub(crate) fn leave_out_gameplay(
     }
 }
 
+/// Whether the title view is to be there: with the title and without a level, from the moment
+/// at which the scene took over, before its first picture, so that the scene is prepared for
+/// the view that the player will see. `None` leaves it as it is, while a change loads or fails.
+fn wants_view(mode: Mode, taken_over: Option<bool>) -> Option<bool> {
+    match mode {
+        Mode::Title => Some(true),
+        Mode::Playing | Mode::Paused => Some(false),
+        Mode::Loading => taken_over,
+        _ => None,
+    }
+}
+
 /// Keeps one travelling camera while the title is shown, and none while a level plays.
-/// It stays while a change from the title loads, and while a change to it fails.
 pub(crate) fn keep_title_view(
     mode: Res<Mode>,
+    (changes, scenes): (Res<SceneChanges>, Res<Scenes>),
     views: Query<Entity, With<TitleTravel>>,
     mut commands: Commands,
 ) {
-    match *mode {
-        Mode::Title if views.is_empty() => {
+    let request = changes.pending_request();
+    let taken_over = request.is_some_and(|request| scenes.has_taken_over(request));
+    let to_title = changes.pending().filter(|_| taken_over);
+    match wants_view(*mode, to_title.map(|to| to.title)) {
+        Some(true) if views.is_empty() => {
             let travel = TitleTravel::default();
             let (position, rotation) = travel.pose(0.0);
             commands.spawn((
@@ -142,11 +157,30 @@ pub(crate) fn keep_title_view(
                 travel,
             ));
         }
-        Mode::Playing | Mode::Paused => {
+        Some(false) => {
             for view in &views {
                 commands.despawn(view);
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn req_demo_005_the_view_of_a_scene_is_there_as_soon_as_the_scene_took_over() {
+        assert_eq!(
+            wants_view(Mode::Loading, None),
+            None,
+            "the scene before is there"
+        );
+        assert_eq!(wants_view(Mode::Loading, Some(true)), Some(true));
+        assert_eq!(wants_view(Mode::Loading, Some(false)), Some(false));
+        assert_eq!(wants_view(Mode::Title, None), Some(true));
+        assert_eq!(wants_view(Mode::Playing, None), Some(false));
+        assert_eq!(wants_view(Mode::Failed, None), None);
     }
 }

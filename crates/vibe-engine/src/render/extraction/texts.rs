@@ -11,6 +11,7 @@ use vibe_renderer::{TextInWorld, TextLook, TextOnScreen};
 use super::super::asset_paths;
 use super::super::DisplayScale;
 use super::{with_names, world_transform};
+use crate::open_worlds::Staged;
 use crate::ui::{Menu, MenuState};
 
 /// A component with a text to draw.
@@ -135,9 +136,17 @@ fn copies_of<T: SceneText>(world: &mut World) -> Vec<(Entity, ExtractedText<T>)>
     texts
 }
 
+/// Those of the texts whose scene is shown: the texts on the screen are drawn over the kept
+/// picture of the scene before while a new one is prepared (ADR-0166).
+fn seen<T>(world: &World, mut texts: Vec<(Entity, T)>) -> Vec<(Entity, T)> {
+    texts.retain(|(entity, _)| world.get::<Staged>(*entity).is_none());
+    texts
+}
+
 /// Collects the visible texts on the screen, in the order in which they are drawn.
 pub(crate) fn collect_texts(world: &mut World) -> ExtractedTexts {
-    let mut texts = copies_of::<TextOnScreen>(world);
+    let texts = copies_of::<TextOnScreen>(world);
+    let mut texts = seen(world, texts);
     texts.sort_unstable_by_key(|(entity, copy)| (copy.text.order, *entity));
     ExtractedTexts {
         texts: texts.into_iter().map(|(_, copy)| copy).collect(),
@@ -166,7 +175,8 @@ pub(crate) struct ExtractedMenu {
 
 /// Collects the visible menus, from the back to the front.
 pub(crate) fn collect_menus(world: &mut World) -> Vec<ExtractedMenu> {
-    let mut menus = copies_of::<Menu>(world);
+    let menus = copies_of::<Menu>(world);
+    let mut menus = seen(world, menus);
     menus.sort_unstable_by_key(|(entity, copy)| (copy.text.order, *entity));
     let state = |entity| world.get::<MenuState>(entity).copied().unwrap_or_default();
     let menus = menus.into_iter().map(|(entity, menu)| ExtractedMenu {

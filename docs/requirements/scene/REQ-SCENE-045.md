@@ -6,7 +6,7 @@
 | Area | Scene |
 | Priority | Medium |
 | Status | Accepted |
-| Source | Issue #695; REQ-SCENE-044 left it open; criteria 3, 4, 8 and 10 amended by ADR-0166 (issue #909) |
+| Source | Issue #695; REQ-SCENE-044 left it open; criteria 3, 4, 8 and 10 amended by ADR-0166 (issue #909), criterion 4 again by its amendment of 2026-12-22 (issue #1259) |
 | Crates | `vibe-engine` |
 
 ## Requirement
@@ -23,8 +23,8 @@ The maintainer chose the rule on 2026-12-14: the new scene loads in the backgrou
 
 1. A system asks for a change to a scene in the background. The request has the states of REQ-SCENE-044: loading, loaded with the spawn, or failed with the error.
 2. The new scene is loaded as REQ-SCENE-044 loads a scene: it is read off the main thread while frames go on, and its units are put into the running world within the budget of each frame.
-3. While the request is loading, every scene that is loaded stays whole and loaded. The units of the new scene that have appeared are in the world next to it, inactive and marked `Staged`, and their ids are not in the `EntityIdMap` of the world. An independent gradual removal continues under REQ-SCENE-054.
-4. Once the last unit of the new scene is in and, from the next frame on, no entity of it has the mark `WaitingForAssets` of REQ-ASSET-007, its roots are turned on (REQ-CORE-028), which takes effect at the next frame boundary. In `Input` of the frame after that, before the systems of the game run, the scenes of criterion 5 are removed, the ids of the new scene enter the `EntityIdMap`, the `Staged` marks are removed, the settings of the new scene become resources, and the request is loaded. An asset that failed does not hold the change. So no system that leaves `Staged` entities alone sees the new scene next to an old one, and none sees a frame that has neither.
+3. Until the handover of criterion 4, every scene that is loaded stays whole and loaded. The units of the new scene that have appeared are in the world next to it, inactive and marked `Staged`, and their ids are not in the `EntityIdMap` of the world. An independent gradual removal continues under REQ-SCENE-054.
+4. Once the last unit of the new scene is in and, from the next frame on, no entity of it has the mark `WaitingForAssets` of REQ-ASSET-007, its roots are turned on (REQ-CORE-028), which takes effect at the next frame boundary. In `Input` of the frame after that, before the systems of the game run, the scenes of criterion 5 are removed, the ids of the new scene enter the `EntityIdMap`, and the settings of the new scene become resources. The request is loaded, and the picture shows the new scene, only when the renderer has the copies of its assets, for at most 10 seconds, and has then measured its indirect light 15 times at each probe, for at most 2 seconds. Until then the picture of the old scene stays, no time passes in the new one, menus are drawn and answer, and no frame waits. The `Staged` marks are removed when the request is loaded. Without a renderer that is the frame of the handover. An asset that failed does not hold the change. So no system that leaves `Staged` entities alone sees the new scene next to an old one, and none sees a frame that has neither.
 5. The scenes that are removed are those that were asked for before the change: a scene that is loaded, and a scene that was asked for in the background. Handover also clears the remaining units of earlier scenes undergoing gradual removal. What the game made in code stays, and an open world stays.
 6. A scene that is asked for after the change stays, also when it is loaded before the change is done. Of two changes that load at once, the one that was asked for last is the scene at the end.
 7. A change that fails removes nothing. It fails as a scene of REQ-SCENE-044 fails (its criterion 9): the units that appeared are removed, and the scenes that were loaded are whole and loaded. Independent removals continue. A background change to the entry being removed fails before starting a read (REQ-SCENE-054).
@@ -61,6 +61,8 @@ Tests named `req_scene_045_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 - Handover removes the remaining units of old scenes in one frame.
 - The limits of REQ-SCENE-044 hold: a unit is not divided, and the scenes come after the cells of open worlds in a frame.
 - No time was measured.
+
+**Between the handover and the first picture** (issue #1259) the new scene is in the world, on and still marked `Staged`. It gets no keyboard, mouse or touch, its sounds wait, and its menus and texts on the screen are neither drawn nor pressed. `Update` runs with a time of zero, and `FixedStep` does not run. `Scenes::remove`, another change and Quit act on it as on a loaded scene; the old scenes are gone, so a removal leaves none. `Scenes::has_taken_over` tells a game that the handover is done. What a system spawns meanwhile is seen and heard unless it has the mark `Staged` of the request. The tests are in `crates/vibe-engine/src/open_worlds/holding/tests.rs`, and those of the picture in `crates/vibe-engine/src/render/state/kept_picture/tests.rs`.
 
 Tests: `crates/vibe-engine/tests/scene_change_in_background.rs`, with the scene and the helpers of `crates/vibe-engine/tests/town_pack/camp.rs`.
 

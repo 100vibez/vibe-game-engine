@@ -54,7 +54,7 @@ pub mod components;
 
 // Re-export public API
 pub use app::{App, PendingResize};
-pub use clock::Clock;
+pub use clock::{hold_time, Clock};
 pub use components::{
     Children, ChildrenIds, EntityId, GlobalTransform, Name, Parent, ParentId, Transform,
 };

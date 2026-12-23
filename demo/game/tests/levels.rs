@@ -13,6 +13,8 @@
 
 #[path = "levels/archive.rs"]
 mod archive;
+#[path = "levels/faces.rs"]
+mod faces;
 
 use std::path::{Path, PathBuf};
 

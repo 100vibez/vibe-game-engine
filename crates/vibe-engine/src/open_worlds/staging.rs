@@ -34,8 +34,8 @@ impl SceneHandovers {
     }
 }
 
-/// An entity of a change of scene that is not handed over yet. It is inactive, and its id is
-/// not in the `EntityIdMap` of the world. A game that runs systems while a change loads
+/// An entity of a change of scene that is not shown yet. Until the handover it is inactive, and
+/// its id is not in the `EntityIdMap` of the world; from then on it is active and drawn unseen. A game that runs systems while a change loads
 /// leaves such entities alone (`Without<Staged>`). The engine adds and removes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Staged(pub SceneRequest);
@@ -111,6 +111,9 @@ impl Staging {
         request: SceneRequest,
         spawn: SceneHandle,
     ) -> Advance {
+        if self.step != Step::Putting {
+            super::holding::want_picture(world);
+        }
         match self.step {
             Step::Putting => Advance::Wait,
             Step::LastUnitPut => {
@@ -160,13 +163,10 @@ impl Staging {
         SceneSpawner::live_clash(world, &self.ids, gone)
     }
 
-    /// The handover, after the old scenes are removed: the ids become live and the marks go.
-    pub fn hand_over(self, world: &mut World, spawn: SceneHandle) -> Result<(), SceneError> {
-        SceneSpawner::adopt_ids(world, self.ids)?;
-        for entity in SceneSpawner::entities(world, spawn).unwrap_or_default() {
-            world.remove::<Staged>(entity);
-        }
-        Ok(())
+    /// The handover, after the old scenes are removed: the ids become live. The marks go when
+    /// the scene is shown (`holding::show`).
+    pub fn hand_over(self, world: &mut World) -> Result<(), SceneError> {
+        SceneSpawner::adopt_ids(world, self.ids)
     }
 }
 
