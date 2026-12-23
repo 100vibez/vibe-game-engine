@@ -9,11 +9,7 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target.frame_index = source.frame_index;
     target.delta_time = source.delta_time;
     target.surface_format = source.surface_format;
-    target.objects.clone_from(&source.objects);
-    target.ray_snapshot.clone_from(&source.ray_snapshot);
-    target.ray_lamp = source.ray_lamp;
-    target.sprites.clone_from(&source.sprites);
-    target.world_text.clone_from(&source.world_text);
+    sync_scene_inputs(target, source);
     target.camera_lists = Arc::clone(&source.camera_lists);
     target.light_version = source.light_version;
     target
@@ -57,6 +53,15 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target.prev_view_proj = source.prev_view_proj;
     target.jitter_offset = source.jitter_offset;
     target.taa_frame_index = source.taa_frame_index;
+}
+
+fn sync_scene_inputs(target: &mut PassResources, source: &PassResources) {
+    target.water = source.water;
+    target.objects.clone_from(&source.objects);
+    target.ray_snapshot.clone_from(&source.ray_snapshot);
+    target.ray_lamp = source.ray_lamp;
+    target.sprites.clone_from(&source.sprites);
+    target.world_text.clone_from(&source.world_text);
 }
 
 /// What the passes draw with: the configuration, the debug view that the environment asks

@@ -5,6 +5,11 @@ use std::sync::Arc;
 use wgpu::{BindGroup, RenderPass, RenderPipeline};
 
 impl ObjectTable {
+    /// Model and material rows for an indexed draw of a water mesh.
+    pub(crate) fn model_buffer(&self) -> &wgpu::Buffer {
+        &self.rows_buffer
+    }
+
     /// Whether light goes through the object channel by channel, as through a thin pane.
     fn is_thin_glass(&self, object: &DrawObject) -> bool {
         self.rows[object.row as usize].emissive_color[3] != 0.

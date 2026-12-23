@@ -330,3 +330,9 @@ the pull request" has no number here (`docs/decisions/ADR-0133-reflections-read-
   4. Keep mirror SSR; improve the hand-over to probes. Risk: no rough reflections of moving objects.
 
   The maintainer decides.
+
+## Level water
+
+Add **LevelWater** to an opaque, horizontal water mesh. Its world-space height places the mirror and its actual triangles define the shoreline. Use a dark base colour and a roughness around 0.05–0.15 for black water. Set `ripples` to zero for still water or one for gentle moving ripples. The component works with `Reflections::SkyOnly`.
+
+The half-size view includes the sky, distant architecture, moving and emissive meshes, cutouts, and shadows within the existing maps. The player can look down at a reflection of an object outside the main picture. The first version supports one level seen from above and excludes transparent objects, world text and sprites from the capture. [ADR-0173](../decisions/ADR-0173-level-water-mirror.md)

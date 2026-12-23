@@ -1,0 +1,77 @@
+# ADR-0173: A reflected camera for level water
+
+| Field | Value |
+|---|---|
+| Status | Proposed |
+| Date | 2026-12-23 |
+| Serves | [REQ-RND-093](../requirements/rendering/REQ-RND-093.md), issue #1323 |
+
+## Context
+
+From 1.6 m above the shore the water reflects the lantern ribs and the arcade around a small moon. Looking down into a 6 m chasm, the arcade can be visible only in the water. A screen search has no source for that image. A box reflection probe represents one capture position ([ADR-0095](ADR-0095-reflection-probes.md)).
+
+## Decision
+
+`LevelWater` marks one opaque, horizontal mesh. Its world bounds give the height of the plane. The renderer uses the first active marked entity in entity order when several are supplied and warns once per world. Looking down at the water from above, the camera is reflected about its height. Reversed winding keeps front faces visible. The capture draws the HDR sky and the opaque and alpha-tested meshes inside this second frustum. It omits the water itself and wholly submerged or blended objects. A fragment clip handles objects crossing the waterline.
+
+The reflected view shares the frame's lights, world-space sun cascades and lamp maps. It has a private camera buffer, half-width and half-height colour and depth attachments. It builds no light maps, temporal history or screen-space depth pyramid. Outside the reach of the main sun cascades the usual shader returns unshadowed sunlight. Transparent geometry, sprites, world text and recursive reflections are outside this first version.
+
+The lookup runs on the water mesh against the main depth buffer. Capture depth estimates the travel distance for the ripple offset. A six-percent guard band leaves room at the picture edges. A lookup outside it leaves the existing water shading in place. The material provides the base colour and roughness. The water Fresnel factor starts at 0.0204 at normal incidence. Ripples use elapsed game time. Views without a game clock accumulate frame deltas across resizes. The lookup uses a read-only less-or-equal depth test with a bias of two depth units towards the eye to tolerate rounding between the geometry and water vertex programs. Ripples change the surface normal without moving the shore or the mesh silhouette.
+
+The capture applies scene fog from the water-plane crossing to the reflected object or sky. The lookup mixes that light with the water material, samples the main camera's aerial-perspective volume at the water point and applies scene fog between water and eye. Each segment receives scene fog once.
+
+## Cost and alternatives
+
+At 2560 × 1440 on an RTX 2080 SUPER the trial's 1280 × 720 reflected view added 2.35–2.54 ms to the median completed frame over the two views, still and moving. A 640 × 360 view saved at most 0.28 ms and softened the lantern ribs. Against a full-size ordinary camera drawing separately inverted geometry, mean absolute error in the four still crops was 0.16–0.68 display levels out of 255 at half size and 0.61–2.40 at quarter. These comparisons share the same water shading and ripple model.
+
+An empty pass in the trial's screen-space reflection graph still cost 1.77–1.79 ms above the mirror-off baseline in two runs. The production graph schedules the planar capture directly and requires no screen reflections or depth pyramid. It writes the image straight into the main HDR attachment, without a scene colour copy.
+
+The CPU tests world-space bounds once per object for the reflected list and batches surviving instances by mesh and material. In the trial, with 640 extra visible instances of one stone, CPU list preparation grew from about 39 to 51 µs. Camera and light bindings took about 11 µs and recording the batched draw commands about 4 µs in either case. Distinct meshes and materials increase the number of draw commands. Vertex and shading costs also depend on visible triangles, covered samples and lights. The ordinary camera range preserves the far skyline. The measured list cost did not justify dropping small bright sources or cutting the distant buildings out of the picture.
+
+### RTX production measurements
+
+The sky and reflected objects share one colour/depth pass. The sky draws at far depth after the geometry. Colour and depth stay available for the water lookup. There are no capture-to-texture or HDR scene copies. Only visible water triangles run the lookup. The water piece indices are found again when the object table or the marked entity changes. On later frames the renderer checks those pieces against the camera frustum before opening a pass or allocating capture textures.
+
+The table records the initial production head e530bc9c, before the water-surface haze and depth changes. It gives cumulative GPU microseconds from the graph profiler. Each column pools two 120-frame blocks in opposite order on the RTX at 1440p. Each control adds the operation in its row. The vertex control transforms the submitted mesh vertices and moves them outside the clip volume. The depth control restores rasterisation with clipping and a constant-colour fragment. Vertex processing alone was within run variation. Fast clears and vertex work can overlap other work. Elapsed whole-frame costs also include CPU recording, queue submission and waiting for GPU completion.
+
+| Capture operations enabled | Shore | Shore + 640 stones |
+|---|---:|---:|
+| Empty node | 0.7 | 0.8 |
+| Cleared attachments | 1.3 | 1.2 |
+| Sky | 18.7 | 17.1 |
+| Vertex control | 16.8 | 16.7 |
+| Raster, depth and clipping | 22.5 | 26.1 |
+| Forward shading and lights | 49.1 | 55.5 |
+| Water lookup | 100.0 | 106.5 |
+
+Recording the entire node took 73 and 84 µs of CPU time respectively. In the 1440p fixture the following completed-frame times are median / p95 milliseconds, paced at 60 Hz. Each night cell contains 360 frames in three blocks, each day cell 240 in two. The moving camera and lamp use the same path in each mode.
+
+| View | Ordinary water | Half-size mirror |
+|---|---:|---:|
+| Shore, still | 2.96 / 3.52 | 3.49 / 4.06 |
+| Shore, moving | 3.23 / 3.89 | 3.77 / 4.24 |
+| Chasm, still | 3.44 / 3.81 | 3.77 / 4.31 |
+| Chasm, moving | 3.65 / 4.00 | 4.13 / 4.64 |
+| Daylight harbour, still, cascaded sun | 3.71 / 3.96 | 3.97 / 4.47 |
+
+### Apple M5 whole-frame measurements
+
+On head `919b5cbf` at 2560 × 1440, each block measured 120 unpaced frames through GPU completion on AC power. The columns follow run order. Each cell gives median / p95 in milliseconds. The last column gives the change in median for each adjacent on/off pair.
+
+| Fixture | Off 1 | On 1 | On 2 | Off 2 | Paired changes (ms) |
+|---|---:|---:|---:|---:|---:|
+| Day, chasm, still | 5.384/6.391 | 6.101/7.089 | 6.109/7.113 | 5.395/6.371 | +0.717, +0.714 |
+| Day, chasm, moving | 5.921/6.836 | 6.626/7.585 | 6.615/7.546 | 5.909/6.922 | +0.705, +0.706 |
+| Day, shore, still | 4.797/5.785 | 5.288/6.260 | 5.290/6.308 | 4.785/5.848 | +0.491, +0.506 |
+| Day, shore, moving | 5.322/6.297 | 5.807/6.799 | 5.824/6.816 | 5.343/5.651 | +0.484, +0.481 |
+| Harbour, 320 stones | 1.917/2.136 | 2.338/2.553 | 2.339/2.532 | 1.905/2.092 | +0.421, +0.434 |
+| Night, chasm, still | 4.374/4.596 | 4.831/5.859 | 4.821/5.803 | 4.363/5.339 | +0.457, +0.457 |
+| Night, chasm, moving | 4.454/4.712 | 4.898/5.920 | 4.900/5.868 | 4.464/5.463 | +0.443, +0.437 |
+| Night, shore, still | 4.096/5.079 | 4.454/5.419 | 4.439/5.402 | 4.096/4.376 | +0.358, +0.343 |
+| Night, shore, moving | 4.207/4.535 | 4.534/5.582 | 4.526/4.738 | 4.210/4.436 | +0.327, +0.316 |
+
+Separate paced Metal timestamps yielded 960 valid samples over eight blocks. Capture and lookup intervals overlap on this GPU. Adding their durations would count shared time twice. The paired whole-frame measurements above give the incremental cost to the player. All ten water cases passed both plain and with Metal API and shader validation. In the daylight fog picture, the water, quay and their reflections meet in the haze at the horizon.
+
+## Limits
+
+Reflected objects receive scene fog on both legs. Aerial perspective covers the viewing leg from the eye to the water. One level and one capture per view. The water is opaque with a constant material base colour and scalar roughness. It does not show the bottom through the surface. Steep waves, intersecting mirrors and underwater views need other rendering techniques.

@@ -133,3 +133,10 @@ fn apply_fog(color: vec3<f32>, world_pos: vec3<f32>, camera_pos: vec3<f32>) -> v
     }
     return through_fog(color, fog_between(world_pos, camera_pos));
 }
+
+/// First point above the water along a ray from the virtual eye. The capture handles fog
+/// from this point to the source; the water surface handles the segment to the real eye.
+fn water_crossing(eye: vec3f, place: vec3f, level: f32) -> vec3f {
+    let fraction = clamp((level - eye.y) / max(place.y - eye.y, 1e-8), 0., 1.);
+    return mix(eye, place, fraction);
+}

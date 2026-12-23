@@ -49,6 +49,7 @@ mod scene;
 mod sprites;
 mod text;
 mod volume_light;
+mod water;
 
 pub use features::FrameFeatures;
 pub use frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
