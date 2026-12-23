@@ -154,7 +154,11 @@ impl RenderState {
         }
         // Before the question: what a thread finishes in between is not made twice.
         let busy = unseen && self.making.is_busy();
-        let unmade = self.graph_pipeline.makers.unmade(resources);
+        let mut unmade = self.graph_pipeline.makers.unmade(resources);
+        if unseen {
+            let format = self.context.surface_format();
+            unmade.extend(self.kept_picture.unmade(format));
+        }
         let new = self.making.note(&unmade);
         if !unseen {
             // Once for each name, for the author of the game.

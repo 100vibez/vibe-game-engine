@@ -5,9 +5,12 @@
 //! next scene is prepared it is drawn as always, so that its copies are made and its light is
 //! measured, and the kept picture covers it before the menus are drawn and the frame is shown.
 
+use std::sync::{Arc, OnceLock};
+
 use vibe_core::ecs::World;
 use vibe_renderer::graph::GraphExecuteError;
-use wgpu::util::{TextureBlitter, TextureBlitterBuilder};
+use vibe_renderer::work::CountedDevice;
+use vibe_renderer::{BlitPipeline, RenderContext, Unmade};
 
 use super::super::extraction::ExtractedSceneData;
 use super::RenderState;
@@ -41,13 +44,15 @@ impl PictureUse {
     }
 }
 
-/// The kept picture. It takes memory only during a change.
+/// The kept picture. Its texture takes memory only during a change.
 #[derive(Default)]
 pub(super) struct KeptPicture {
     usage: PictureUse,
-    picture: Option<(wgpu::TextureView, TextureBlitter)>,
+    picture: Option<wgpu::TextureView>,
     /// The size of the picture.
     size: (u32, u32),
+    /// Copies the picture onto the window. Made once: the format of the window stays.
+    copying: Arc<OnceLock<BlitPipeline>>,
 }
 
 impl KeptPicture {
@@ -56,14 +61,30 @@ impl KeptPicture {
         self.usage == PictureUse::Covered
     }
 
+    /// The pipeline of the copy, if it is not made yet. A thread makes it with the shaders of
+    /// the first scene, so that the first change does not wait for it.
+    pub fn unmade(&self, format: wgpu::TextureFormat) -> Option<Unmade> {
+        if self.copying.get().is_some() {
+            return None;
+        }
+        let copying = Arc::clone(&self.copying);
+        Some(Unmade::new("kept picture", move |gpu| {
+            copying.get_or_init(|| BlitPipeline::for_copies(gpu.device, format));
+        }))
+    }
+
     /// Copies the picture onto `output`, at the size that it has. Without one the output is
     /// black: the window took no picture since the last unit of the change was put.
-    fn show(&self, (device, queue): (&wgpu::Device, &wgpu::Queue), output: &wgpu::TextureView) {
+    fn show(&self, context: &RenderContext, output: &wgpu::TextureView) {
+        let (device, queue) = (&context.device, &context.queue);
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("Kept Picture"),
         });
-        if let Some((picture, blitter)) = &self.picture {
-            blitter.copy(device, &mut encoder, picture, output);
+        if let Some(picture) = &self.picture {
+            let format = context.surface_format();
+            let make = || BlitPipeline::for_copies(device, format);
+            let copying = self.copying.get_or_init(make);
+            copying.draw_over((device, queue), &mut encoder, picture, output);
         } else {
             clear(&mut encoder, output);
         }
@@ -84,8 +105,7 @@ impl RenderState {
     /// The texture of the kept picture.
     #[cfg(test)]
     pub(super) fn kept_texture(&self) -> Option<wgpu::TextureView> {
-        let picture = self.kept_picture.picture.as_ref();
-        picture.map(|(view, _)| view.clone())
+        self.kept_picture.picture.clone()
     }
 
     /// Draws a frame of the game.
@@ -106,14 +126,14 @@ impl RenderState {
             return output.clone();
         }
         let (width, height) = self.dimensions();
-        if let Some((view, _)) = &self.kept_picture.picture {
+        if let Some(view) = &self.kept_picture.picture {
             if self.kept_picture.size == (width, height) {
                 return view.clone();
             }
         }
         self.kept_picture.size = (width, height);
         let (device, format) = (&self.context.device, self.context.surface_format());
-        let picture = device.create_texture(&wgpu::TextureDescriptor {
+        let picture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Kept Picture"),
             size: wgpu::Extent3d {
                 width,
@@ -129,19 +149,14 @@ impl RenderState {
             texture_binding_view_dimension: None,
         });
         let view = picture.create_view(&wgpu::TextureViewDescriptor::default());
-        // Between texels only when the window gets another size while the picture is shown.
-        let blitter = TextureBlitterBuilder::new(device, format)
-            .sample_type(wgpu::FilterMode::Linear)
-            .build();
-        self.kept_picture.picture = Some((view.clone(), blitter));
+        self.kept_picture.picture = Some(view.clone());
         view
     }
 
     /// Puts the kept picture onto the output, unless the passes drew there what is shown.
     pub(super) fn show_kept_picture(&self, output: &wgpu::TextureView) {
         if self.kept_picture.usage != PictureUse::Shown {
-            let gpu = (&self.context.device, &self.context.queue);
-            self.kept_picture.show(gpu, output);
+            self.kept_picture.show(&self.context, output);
         }
     }
 
