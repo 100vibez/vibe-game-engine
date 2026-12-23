@@ -31,6 +31,10 @@ mod water;
 struct WalkableShadowCaster {}
 vibe_engine::component!(WalkableShadowCaster);
 
+// The cave's ambient light gives no visible contact shading here. Recheck with stronger bounce (#1306).
+const FIRST_MINUTE_OCCLUSION: vibe_engine::renderer::Occlusion =
+    vibe_engine::renderer::Occlusion::None;
+
 /// Black sky and a single local emitter, shared by Play and the offline checks.
 pub fn rendering() -> RenderConfig {
     let mut config = RenderConfig {
@@ -45,9 +49,7 @@ pub fn rendering() -> RenderConfig {
             },
         ),
         indirect_light: IndirectLight::SkyOnly,
-        occlusion: vibe_engine::renderer::Occlusion::ScreenSpace(
-            vibe_engine::renderer::QualityTier::High.ssao_settings(),
-        ),
+        occlusion: FIRST_MINUTE_OCCLUSION,
         reflections: vibe_engine::renderer::Reflections::ScreenSpace(
             vibe_engine::renderer::QualityTier::Medium.ssr_settings(),
         ),
