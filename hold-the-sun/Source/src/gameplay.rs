@@ -257,7 +257,8 @@ impl Play {
         }
         self.water.advance(world, dt);
         movement::frame_view(world, self.scene.names["Player view"], self.scene.lens);
-        self.controls(world, feet, dt);
+        let body = self.motion.body(feet);
+        self.controls(world, body, dt);
         self.bowl.animate(dt);
         let here = !self.bowl.resting() && feet.distance(self.scene.overlook) < 1.4;
         self.great_bowl
@@ -335,19 +336,22 @@ impl Play {
         toggle: bool,
     ) {
         let was_carried = !self.bowl.resting();
+        let before = self.bowl.position();
         if interact {
             self.interact(feet);
         }
         self.hints
             .used(world, toggle, was_carried == self.bowl.resting());
         self.bowl.reach(dt * motion.1);
+        let transferring = self.bowl.in_transfer();
         self.bowl.follow(feet, motion.0, dt);
-        if was_carried || self.bowl.in_transfer() || !self.bowl.resting() {
+        let moved = (self.bowl.position() - before).with_y(0.0).length();
+        if !transferring && !self.bowl.resting() && moved > 0.05 * dt {
             let post = world
                 .get::<Transform>(self.scene.caster)
                 .expect("post")
                 .position;
-            self.hinge.aim(self.bowl.position(), feet, post);
+            self.hinge.turn(self.bowl.position(), feet, post, dt);
         }
     }
     fn interact(&mut self, feet: Vec3) {

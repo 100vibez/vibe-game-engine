@@ -116,7 +116,7 @@ fn enter_bridge(w: &mut Walk) {
     w.walk(0.32, -3.0);
 }
 
-fn walkthrough(mut picture: impl FnMut(&mut Walk, &str)) {
+fn arrive_at_overlook(mut picture: impl FnMut(&mut Walk, &str)) -> Walk {
     let mut w = Walk::new();
     approach(&mut w, &mut picture);
     picture(&mut w, "placement-before");
@@ -145,6 +145,11 @@ fn walkthrough(mut picture: impl FnMut(&mut Walk, &str)) {
     w.aim(-1.47, 0.12);
     picture(&mut w, "07-overlook-closed");
     assert!(!w.play().revealed());
+    w
+}
+
+fn walkthrough(mut picture: impl FnMut(&mut Walk, &str)) {
+    let mut w = arrive_at_overlook(&mut picture);
     w.press(KeyCode::F);
     w.wait(25);
     picture(&mut w, "08-overlook-open");
@@ -203,19 +208,23 @@ fn hinge_in_world(walk: &mut Walk) -> (Vec3, Vec3, Vec3) {
 }
 
 #[test]
-fn the_open_lid_stays_beside_the_sun_on_pickup_and_placement() {
+fn taking_and_setting_down_keep_the_bearing_through_the_entire_arc() {
     let mut w = Walk::new();
     w.press(KeyCode::F);
-    w.wait(25);
+    w.wait(110);
     for _ in 0..2 {
+        let before = hinge_in_world(&mut w).1;
         w.press(KeyCode::E);
-        w.wait(26);
-        let (bowl, side, post) = hinge_in_world(&mut w);
-        let sight = (bowl - w.feet()).with_y(0.0).normalize();
-        assert!(side.dot(sight).abs() < 0.001, "lid crosses the sight line");
-        assert!(side.dot((post - bowl).with_y(0.0).normalize()) < 0.051);
+        for _ in 0..26 {
+            let side = hinge_in_world(&mut w).1;
+            assert!(
+                before.distance(side) < 0.001,
+                "bearing changed from {before:?} to {side:?}"
+            );
+            w.wait(1);
+        }
         w.look(0.8);
-        assert!(side.distance(hinge_in_world(&mut w).1) < 0.001);
+        assert!(before.distance(hinge_in_world(&mut w).1) < 0.001);
     }
     let resting = hinge_in_world(&mut w).1;
     w.walk(-10.0, 1.66);
