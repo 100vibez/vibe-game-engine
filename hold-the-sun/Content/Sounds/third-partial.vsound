@@ -1,0 +1,12 @@
+wave = "sine"
+pitch = 294.0
+slide = 0.000
+cutoff = 600.0
+volume = 0.1470
+
+[envelope]
+attack = 1.050
+decay = 0.720
+sustain = 0.560
+hold = 0.520
+release = 1.300

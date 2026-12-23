@@ -9,6 +9,7 @@ use vibe_engine::{
 };
 
 struct Walk {
+    recording: Option<audio::Recording>,
     check_lid: bool,
     lid_samples: usize,
     app: App,
@@ -17,12 +18,21 @@ struct Walk {
 }
 impl Walk {
     fn new() -> Self {
+        Self::with_audio(vibe_engine::audio::AudioOutputKind::Off)
+    }
+    fn with_audio(output: vibe_engine::audio::AudioOutputKind) -> Self {
         let project =
             Project::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("..")).expect("project");
         let mut app = game(project).into_app();
+        app.insert_resource(vibe_engine::audio::AudioSettings {
+            output,
+            ..Default::default()
+        });
         let step = app.world().resource::<FixedTime>().step();
         app.insert_resource(Clock::with_frames_of(step));
         let mut walk = Self {
+            recording: matches!(output, vibe_engine::audio::AudioOutputKind::Offline { .. })
+                .then(audio::Recording::default),
             check_lid: false,
             lid_samples: 0,
             app,
@@ -35,6 +45,9 @@ impl Walk {
     fn wait(&mut self, frames: u32) {
         for _ in 0..frames {
             self.app.update();
+            if let Some(recording) = &mut self.recording {
+                recording.frame(self.app.world_mut());
+            }
             if self.check_lid {
                 visibility::check(self);
             }
@@ -252,3 +265,39 @@ mod grip;
 
 #[path = "crossing/visibility.rs"]
 mod visibility;
+
+#[path = "crossing/audio.rs"]
+mod audio;
+
+#[test]
+fn the_lid_grazes_the_wheel_before_the_great_lamp_wakes() {
+    fn spots(w: &mut Walk) -> usize {
+        let world = w.app.world_mut();
+        let count = world
+            .query::<(&Name, &Sprite)>()
+            .iter(world)
+            .filter(|(n, s)| n.as_str().ends_with("rim hole spot") && s.visible)
+            .count();
+        let lamp = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, n)| n.as_str() == "Great bowl glow")
+            .expect("glow")
+            .0;
+        assert!(world.get::<PointLight>(lamp).is_none());
+        count
+    }
+    let mut w = arrive_at_overlook(|_, _| {});
+    w.walk(2.5, -9.4);
+    w.aim(-std::f32::consts::FRAC_PI_2, 0.0);
+    w.key(KeyCode::W, true);
+    let mut most = 0;
+    for _ in 0..145 {
+        w.wait(1);
+        most = most.max(spots(&mut w));
+    }
+    assert!(
+        most >= 2,
+        "only {most} of the three apertures reached bronze"
+    );
+}

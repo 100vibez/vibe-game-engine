@@ -85,7 +85,7 @@ fn opening_retains_the_occupied_piece_until_stepping_off_even_after_reclosing() 
 }
 
 #[test]
-fn the_two_hints_disappear_independently_on_first_use() {
+fn the_clasp_then_the_grip_offer_one_glyph_within_reach() {
     fn hint(w: &mut Walk) -> String {
         use vibe_engine::renderer::TextOnScreen;
         let world = w.app.world_mut();
@@ -101,11 +101,14 @@ fn the_two_hints_disappear_independently_on_first_use() {
         }
     }
     let mut w = Walk::new();
-    assert_eq!(hint(&mut w), "F  open / close     E  take / set down");
-    w.press(KeyCode::E);
-    assert_eq!(hint(&mut w), "F  open / close");
+    assert_eq!(hint(&mut w), "F");
     w.press(KeyCode::F);
+    assert_eq!(hint(&mut w), "E");
+    let facing = w.yaw;
+    w.look(facing + std::f32::consts::PI);
     assert_eq!(hint(&mut w), "");
+    w.look(facing);
+    assert_eq!(hint(&mut w), "E");
     w.press(KeyCode::E);
     assert_eq!(hint(&mut w), "");
 }
@@ -174,4 +177,44 @@ fn the_open_bowl_left_on_the_pedestal_cannot_wake_the_machine() {
     w.wait(210);
     assert!(!w.play().revealed());
     assert_eq!(w.play().overlook_pulse(), None);
+}
+
+#[test]
+fn the_water_and_carried_bowl_keep_their_permanent_lamp_exclusions() {
+    fn excluded(world: &World, mut entity: Entity, lamp: Entity) -> bool {
+        loop {
+            let mark = world.get::<ExcludeFromLampShadow>(entity);
+            if mark
+                .and_then(|m| m.lamp)
+                .is_some_and(|r| r.entity() == lamp)
+            {
+                return true;
+            }
+            let Some(parent) = world.get::<vibe_engine::core::Parent>(entity) else {
+                return false;
+            };
+            entity = parent.0;
+        }
+    }
+
+    let mut walk = Walk::new();
+    for open in [false, true, false] {
+        walk.wait(120);
+        let world = walk.app.world_mut();
+        let names: std::collections::HashMap<_, _> = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .map(|(e, n)| (n.as_str().to_owned(), e))
+            .collect();
+        let water = names["Still water"];
+        let great = names["Great bowl glow"];
+        let own = names["Sunlight"];
+        assert!(excluded(world, water, own) && excluded(world, water, great));
+        for part in ["Bowl", "Lid hinge", "Living sun"] {
+            assert!(excluded(world, names[part], great));
+            assert_eq!(excluded(world, names[part], own), open);
+        }
+        assert!(!excluded(world, names["Marked bronze post"], great));
+        walk.press(KeyCode::F);
+    }
 }

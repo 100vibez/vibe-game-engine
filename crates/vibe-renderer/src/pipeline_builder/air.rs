@@ -30,7 +30,7 @@ impl RenderFeature for AirVolume {
             pass,
             targets,
             node,
-            move |ctx| AirVolumePass::new(ctx.device, settings),
+            move |gpu| AirVolumePass::new(gpu.device, settings),
             |pass, ctx, resources| pass.run(ctx, resources),
         );
         targets.air = Some(volume);

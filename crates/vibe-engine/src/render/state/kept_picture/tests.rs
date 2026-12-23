@@ -181,7 +181,13 @@ fn frames_of_light(usage: PictureUse) -> Option<u32> {
     // Large enough for more probes than a frame measures.
     let floor = Transform::from_scale(Vec3::new(40.0, 1.0, 40.0));
     stage.world.insert(stage.wall, floor);
-    for frame in 1..2000 {
+    // Unseen frames without light come first, while the shaders are made.
+    stage.draw(usage);
+    while stage.state.waits_for_shaders() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        stage.draw(usage);
+    }
+    for frame in 2..2000 {
         stage.draw(usage);
         if stage.state.missing(&stage.world).rounds >= Some(12) {
             return Some(frame);

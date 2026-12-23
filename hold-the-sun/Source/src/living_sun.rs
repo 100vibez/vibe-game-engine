@@ -5,11 +5,11 @@
 use std::sync::{Arc, Mutex};
 
 use glam::{Mat4, Vec3};
-use vibe_engine::renderer::graph::{RenderPassBuilder, RenderPassExecutionContext};
+use vibe_engine::renderer::graph::RenderPassBuilder;
 use vibe_engine::renderer::work::prelude::*;
 use vibe_engine::renderer::{
-    Added, FrameBuilder, FrameTargets, GameFeature, KeptPass, NodeContext, PassResources, Point,
-    RenderFeature,
+    Added, FrameBuilder, FrameTargets, GameFeature, KeptPass, NodeContext, PassGpu, PassResources,
+    Point, RenderFeature,
 };
 
 use crate::bowl::Sun;
@@ -137,7 +137,7 @@ impl RenderFeature for SunFeature {
             .add_color_attachment(with_sun, None)
             .write(with_sun);
         let node = self.passes.node(frame.plan(), &());
-        let init = move |ctx: &RenderPassExecutionContext<'_>| SunPass::new(ctx.device, format);
+        let init = move |gpu: PassGpu<'_>| SunPass::new(gpu.device, format);
         let look = Arc::clone(&self.look);
         frame.add_pass(pass, targets, node, init, move |pass, ctx, resources| {
             let look = *look.lock().expect("sun look lock poisoned");

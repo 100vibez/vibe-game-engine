@@ -26,7 +26,7 @@ The first space teaches the lid rule with a pedestal that puts the shadow within
 
 5. A short shadow has a dim, open end. When it reaches the far bank its outline closes and a brief bright stroke travels onto the landing. The open outline is thin and trembles slightly. Closing draws it firm in one stroke.
 6. At a short end or exposed side, walking stops on safe footing. Both bank seams admit oblique crossings. Opening the carried bowl on the path leaves the occupied patch. Walking off it causes a fall and returns the player to the near checkpoint within one second. A bowl left open on the pedestal cannot wake the machine.
-7. A quiet line at the bottom shows “F  open / close” and “E  take / set down”. Each hint disappears on first use of that action.
+7. One quiet glyph appears by the part within reach: F by the clasp, then E by the grip. Looking away hides it. Each glyph retires on first use of that action.
 
 ## Verification
 

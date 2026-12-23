@@ -10,15 +10,15 @@ use std::time::{Duration, Instant};
 
 use vibe_audio::{AudioSource, RainSound, SoundWaits, WindSound};
 use vibe_core::ecs::{Commands, Entity, OptionalRes, Query, ResMut, With, Without, World};
-use vibe_core::hold_time;
-use vibe_input::{Keyboard, Mouse, Touches};
+use vibe_core::{hold_time, Clock};
+use vibe_input::{Keyboard, Mouse, StepsWait, Touches};
 
 use super::{SceneHandovers, Staged};
 use crate::frame_trace::{self, TraceEvent};
 use crate::scenes::{SceneRequest, Scenes};
 
-/// How long a change waits at most for the copies of its assets. What is missing then pops in
-/// before the eyes of the player, so this is long.
+/// How long a change waits at most for its shaders and the copies of its assets. What is
+/// missing then pops in before the eyes of the player, so this is long.
 const COPIES_WITHIN: Duration = Duration::from_secs(10);
 /// How long a change waits at most for its light after that.
 const LIGHT_WITHIN: Duration = Duration::from_secs(2);
@@ -42,16 +42,29 @@ vibe_core::resource!(PictureWanted);
 pub(crate) struct Missing {
     /// The assets whose copies are not there, by name, for the log.
     pub copies: Vec<String>,
+    /// What the shaders that are not made yet are for, for the log.
+    pub shaders: Vec<String>,
     /// How often each probe has been measured since the last change of the scene. `None`
     /// without probes.
     pub rounds: Option<u32>,
 }
 
-/// The change whose scene is in the world and is not shown yet.
+impl Missing {
+    /// The names of the assets, and of what the shaders are for.
+    fn names(&self) -> String {
+        let shaders = self.shaders.iter().map(|name| format!("shaders of {name}"));
+        let names: Vec<String> = self.copies.iter().cloned().chain(shaders).collect();
+        names.join(", ")
+    }
+}
+
+/// The change whose scene is in the world and is not shown yet, or what the game starts with.
 pub(crate) struct HeldScene {
-    request: SceneRequest,
+    /// The change. `None` before the first picture of a game, which has no request to wait
+    /// for: its scene was loaded before the systems of the start ran.
+    request: Option<SceneRequest>,
     since: Instant,
-    /// When the last copy was there.
+    /// When the last copy and the last shader were there.
     copied: Option<Instant>,
     /// Whether the renderer drew the scene without some of its assets.
     was_incomplete: bool,
@@ -63,6 +76,10 @@ vibe_core::resource!(HeldScene);
 impl HeldScene {
     /// The change of `request`, held from now on.
     pub fn new(request: SceneRequest) -> Self {
+        Self::of(Some(request))
+    }
+
+    fn of(request: Option<SceneRequest>) -> Self {
         Self {
             request,
             since: Instant::now(),
@@ -70,6 +87,11 @@ impl HeldScene {
             was_incomplete: false,
             missing: None,
         }
+    }
+
+    /// Whether the player has not seen a picture of the game yet.
+    pub fn is_first(&self) -> bool {
+        self.request.is_none()
     }
 
     /// Notes what the renderer still needs, after it drew the scene.
@@ -81,16 +103,16 @@ impl HeldScene {
     /// Whether the wait is over at `now`.
     fn is_ready(&mut self, now: Instant) -> bool {
         let Some(copied) = self.copied else {
-            let copies = self.missing.as_ref().map(|missing| &missing.copies);
-            if copies.is_some_and(Vec::is_empty) {
+            let missing = self.missing.as_ref();
+            if missing.is_some_and(|m| m.copies.is_empty() && m.shaders.is_empty()) {
                 self.copied = Some(now);
                 return self.has_light();
             }
             let over = now.duration_since(self.since) >= COPIES_WITHIN;
             if over {
-                let copies = copies.map_or_else(|| "no picture was drawn".into(), |c| c.join(", "));
+                let missing = missing.map_or_else(|| "no picture was drawn".into(), Missing::names);
                 log::warn!(
-                    "The scene is shown before its assets are on the GPU, after {} s: {copies}",
+                    "The scene is shown before all of it is on the GPU, after {} s: {missing}",
                     COPIES_WITHIN.as_secs()
                 );
             }
@@ -125,6 +147,21 @@ pub(super) fn begin(world: &mut World, request: SceneRequest) {
     }
     hold_time(world, true);
     world.insert_resource(HeldScene::new(request));
+}
+
+/// The renderer was made in this frame, and the game has not been seen: its first picture is
+/// held as that of a change is, behind an empty one with the menus over it. No time passes
+/// from the next frame on.
+pub(crate) fn begin_first(world: &mut World) {
+    // Only a game looks every frame whether the wait is over.
+    if !world.contains_resource::<Scenes>() {
+        return;
+    }
+    if let Some(mut clock) = world.get_resource_mut::<Clock>() {
+        clock.hold(true);
+    }
+    world.insert_resource(StepsWait);
+    world.insert_resource(HeldScene::of(None));
 }
 
 /// Lets the sounds of a scene that nobody sees yet wait, also one that a system gave an entity
@@ -183,7 +220,7 @@ fn go_on_at(world: &mut World, now: Instant) {
     }
     let scenes = world.get_resource::<Scenes>();
     // The game removed the scene, or changed to another one in one frame.
-    let gone = !scenes.is_some_and(|scenes| scenes.is_held(request));
+    let gone = request.is_some_and(|request| !scenes.is_some_and(|s| s.is_held(request)));
     if !(ready || gone) {
         return;
     }
@@ -192,10 +229,29 @@ fn go_on_at(world: &mut World, now: Instant) {
         scenes.hold(None);
     }
     hold_time(world, false);
+    let Some(request) = request else {
+        world.remove_resource::<StepsWait>();
+        release_all(world);
+        return;
+    };
     if gone {
         unmark(world, request);
     } else {
         show(world, request);
+    }
+}
+
+/// Lets go of what the player pressed before the first picture. Only a new press counts, in the
+/// game and in a recording of it.
+fn release_all(world: &mut World) {
+    if let Some(mut keyboard) = world.get_resource_mut::<Keyboard>() {
+        keyboard.release_all();
+    }
+    if let Some(mut mouse) = world.get_resource_mut::<Mouse>() {
+        mouse.release_all();
+    }
+    if let Some(mut touches) = world.get_resource_mut::<Touches>() {
+        touches.release_all();
     }
 }
 

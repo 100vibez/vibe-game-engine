@@ -1,12 +1,12 @@
 //! The scene supplies the architecture, the caster, its receiver, the bowl and the cameras.
 use crate::{
     bowl::Bowl,
-    living_sun::{breath, LivingSun, SunLook},
+    living_sun::{breath, LivingSun},
     projection::Receiver,
     shadow::Shadow,
 };
 use std::collections::HashMap;
-use vibe_engine::renderer::{CameraExposure, Exposure, IndirectLight, LampShadows};
+use vibe_engine::renderer::{Exposure, IndirectLight, LampShadows};
 use vibe_engine::{
     advanced::serde::{Deserialize, Serialize},
     assets::project::Project,
@@ -24,7 +24,12 @@ mod lamp;
 mod movement;
 mod outline;
 mod overlook;
+mod rim;
+mod settle;
+mod sheen;
+mod sound;
 mod stars;
+mod sun;
 mod water;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -32,10 +37,9 @@ mod water;
 struct WalkableShadowCaster {}
 vibe_engine::component!(WalkableShadowCaster);
 
-/// Luminance of the open sun in the picture, in cd/m².
-const SUN_LUMINANCE: f32 = 2_500.0;
-/// The same for its glow and its tongues, which local exposure would flatten if they were as strong.
-const SUN_GLOW: f32 = 120.0;
+// The cave's ambient light gives no visible contact shading here. Recheck with stronger bounce (#1306).
+const FIRST_MINUTE_OCCLUSION: vibe_engine::renderer::Occlusion =
+    vibe_engine::renderer::Occlusion::None;
 
 /// Black sky and a single local emitter, shared by Play and the offline checks.
 pub fn rendering(sun: &LivingSun) -> RenderConfig {
@@ -52,8 +56,9 @@ pub fn rendering(sun: &LivingSun) -> RenderConfig {
             },
         ),
         indirect_light: IndirectLight::SkyOnly,
-        occlusion: vibe_engine::renderer::Occlusion::ScreenSpace(
-            vibe_engine::renderer::QualityTier::High.ssao_settings(),
+        occlusion: FIRST_MINUTE_OCCLUSION,
+        reflections: vibe_engine::renderer::Reflections::ScreenSpace(
+            vibe_engine::renderer::QualityTier::Medium.ssr_settings(),
         ),
         lamp_shadows: LampShadows::SharedMaps { resolution: 1024 },
         added: vec![sun.feature()],
@@ -176,6 +181,9 @@ pub struct Play {
     shadow: Shadow,
     bridge: bridge::Bridge,
     great_bowl: overlook::GreatBowl,
+    rim: rim::Rim,
+    settling: settle::Settle,
+    sounds: sound::Sounds,
     stars: stars::Stars,
     water: water::Drift,
     motion: movement::Motion,
@@ -207,6 +215,8 @@ impl Play {
             vibe_engine::Footsteps::default(),
         ));
         footfalls::pictures::install(world);
+        sheen::install(world);
+        footfalls::wave::install(world);
         let stars = stars::Stars::new(world);
         let local = world
             .get::<Transform>(scene.names["Lid hinge"])
@@ -216,10 +226,13 @@ impl Play {
         hinge.face_right(scene.wake, position);
         Self {
             hints: hints::Hints::spawn(world),
-            lamp_shadows: lamp::BowlShadows::from_scene(world, scene.names["Sunlight"]),
+            lamp_shadows: lamp::BowlShadows::from_scene(world, &scene),
             hinge,
             great_bowl: overlook::GreatBowl::new(world, &scene.names),
             water: water::Drift::new(world, scene.names["Still water"]),
+            rim: rim::Rim::new(world, &scene),
+            settling: settle::Settle::new(world, &scene.names),
+            sounds: sound::Sounds::start(world, &scene),
             bowl: Bowl::new(scene.wake),
             scene,
             player,
@@ -295,9 +308,23 @@ impl Play {
         let here = !self.bowl.resting() && feet.distance(self.scene.overlook) < 1.4;
         self.great_bowl
             .advance(world, here, self.bowl.is_open(), dt);
+        if self
+            .settling
+            .advance(world, here && self.bowl.is_open(), dt)
+        {
+            sound::cue(world, &self.scene, "Last bearing");
+        }
         self.wall = self.wall_offset(world, feet);
         self.cast(world, dt);
         self.draw_bowl(world);
+        self.sound(world);
+        self.draw_hint(world);
+        self.rim.draw(
+            world,
+            self.light(),
+            !self.revealed && self.bowl.aperture() < 0.05,
+            self.player,
+        );
         self.stars.draw(
             world,
             self.light(),
@@ -349,18 +376,10 @@ impl Play {
             .expect("camera");
         eye.position = self.motion.eye(feet, dt, step);
         eye.rotation = heading * Quat::from_rotation_x(self.pitch);
-        self.handle_bowl(
-            world,
-            feet,
-            dt,
-            (heading * Vec3::NEG_Z, reach),
-            interact,
-            toggle,
-        );
+        self.handle_bowl(feet, dt, (heading * Vec3::NEG_Z, reach), interact, toggle);
     }
     fn handle_bowl(
         &mut self,
-        world: &mut World,
         feet: Vec3,
         dt: f32,
         motion: (Vec3, f32),
@@ -372,8 +391,7 @@ impl Play {
         if interact {
             self.interact(feet);
         }
-        self.hints
-            .used(world, toggle, was_carried == self.bowl.resting());
+        self.hints.used(toggle, was_carried == self.bowl.resting());
         self.bowl.reach(dt * motion.1);
         let transferring = self.bowl.in_transfer();
         self.bowl.follow(feet, motion.0, dt);
@@ -450,33 +468,18 @@ impl Play {
         lamp.radius = optics.diameter * 0.5;
         lamp.range = 6.0 + 109.0 * aperture;
         lamp.cast_shadows = true;
-        let mut sun = world
-            .get_mut::<Transform>(self.scene.names["Living sun"])
-            .expect("sun");
-        sun.position.y = lift;
-        // A dim ball just inside the drawn sun gives it its place in the depth of the picture.
-        sun.scale = Vec3::splat(optics.diameter * 0.97);
-        world
-            .get_mut::<Material>(self.scene.names["Living sun"])
-            .expect("solar emission")
-            .emissive_intensity = 0.02 * SUN_GLOW * optics.brightness;
-        let ev100 = active_exposure(world);
-        let look = SunLook::of(&optics, centre, [SUN_LUMINANCE, SUN_GLOW], ev100, self.time);
-        world.resource::<LivingSun>().set(look);
+        sun::draw(
+            world,
+            self.scene.names["Living sun"],
+            &optics,
+            (centre, lift),
+            self.time,
+        );
         world
             .get_mut::<Transform>(self.scene.names["Lid hinge"])
             .expect("hinge")
             .rotation = Quat::from_rotation_x(-110.0_f32.to_radians() * aperture);
     }
-}
-
-/// The EV100 of the camera that shows the picture.
-fn active_exposure(world: &mut World) -> f32 {
-    world
-        .query::<(&Camera, &CameraExposure)>()
-        .iter(world)
-        .find(|(camera, _)| camera.is_active)
-        .map_or(0.0, |(_, exposure)| exposure.ev100)
 }
 
 fn update(world: &mut World) {

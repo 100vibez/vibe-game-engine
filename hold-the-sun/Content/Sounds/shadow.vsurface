@@ -1,0 +1,12 @@
+[steps]
+model = "board"
+fundamental = 154.0
+aspect = 2.7
+modes = 24
+top = 1500.0
+damping = 18.0
+internal_friction = 0.012
+contact = [0.002, 0.003]
+scuff_level = 0.01
+creak = 0.0
+volume = 0.1209

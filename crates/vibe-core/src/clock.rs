@@ -90,6 +90,12 @@ impl Clock {
         self.held
     }
 
+    /// Stops the time from the next frame on, or lets it go on. The frame of the call keeps
+    /// its length; [`hold_time`] takes it back.
+    pub fn hold(&mut self, on: bool) {
+        self.held = on;
+    }
+
     /// The length of the frame that starts now.
     fn next_frame(&mut self) -> Duration {
         let length = match self.set {

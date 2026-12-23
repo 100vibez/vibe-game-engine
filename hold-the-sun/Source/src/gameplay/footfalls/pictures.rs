@@ -1,4 +1,4 @@
-//! The band and the spots share one sheet and the renderer's batched sprite draw.
+//! The lid and the rim share a sheet of soft-edged marks.
 use std::sync::OnceLock;
 use vibe_engine::assets::{AssetNames, Assets, EncodedImage};
 use vibe_engine::prelude::*;
@@ -17,25 +17,20 @@ pub(in crate::gameplay) fn install(world: &mut World) {
         .resource_mut::<Assets<EncodedImage>>()
         .insert_with_id(handle.id(), image.clone());
 }
-pub(in crate::gameplay) fn tile(i: u32) -> PictureRect {
-    let t = ((i as f32 / 60.0 - 0.075) / 0.61).clamp(0.0, 1.0);
-    let extent = if i >= 55 {
-        1.0
-    } else {
-        (0.12 + 0.94 * t * t * (3.0 - 2.0 * t)).clamp(0.16, 1.0)
-    };
-    let pad = ((1.0 - extent) * 0.5 * SIZE as f32) as u32;
-    PictureRect::new(
-        i % 8 * SIZE + pad,
-        i / 8 * SIZE + pad,
-        SIZE - 2 * pad,
-        SIZE - 2 * pad,
-    )
+pub(in crate::gameplay) fn spot() -> Sprite {
+    sprite(0)
 }
-pub(in crate::gameplay) fn sprite(i: u32) -> Sprite {
+pub(in crate::gameplay) fn rim() -> Sprite {
+    sprite(1)
+}
+pub(super) fn edge_contact() -> Sprite {
+    sprite(2)
+}
+
+fn sprite(index: u32) -> Sprite {
     Sprite::new(NAME)
         .with_pixels_per_unit(SIZE as f32 / 2.0)
-        .with_rect(tile(i))
+        .with_rect(PictureRect::new(index * SIZE, 0, SIZE, SIZE))
 }
 
 pub(in crate::gameplay) fn stroke(turn: Vec3) -> Quat {

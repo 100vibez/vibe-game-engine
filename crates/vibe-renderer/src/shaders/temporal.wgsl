@@ -63,7 +63,10 @@ fn from_ycocg(c: vec3<f32>) -> vec3<f32> {
 }
 
 /// Reads the history with a sharp filter (Catmull-Rom). The corners of its 4x4 pixels have
-/// little weight and are left out, so that five samples are enough.
+/// little weight and are left out, so that five samples are enough. The result is squeezed.
+///
+/// The filter goes past the values that it reads beside an edge. Squeezed light just below 1
+/// would become many times brighter by that, so the result is at most the brightest pixel.
 fn read_history(uv: vec2<f32>) -> vec3<f32> {
     let place = uv * params.size;
     let middle = floor(place - 0.5) + 0.5;
@@ -85,27 +88,37 @@ fn read_history(uv: vec2<f32>) -> vec3<f32> {
     );
     var sum = vec3<f32>(0.0);
     var weights = 0.0;
+    var brightest = vec3<f32>(0.0);
     for (var i = 0; i < 5; i = i + 1) {
-        let light = read_between(places[i].xy).rgb;
-        sum += squeeze(max(light, vec3<f32>(0.0))) * places[i].z;
+        let part = read_between(places[i].xy);
+        sum += part.light * places[i].z;
         weights += places[i].z;
+        brightest = max(brightest, part.brightest);
     }
-    return max(sum / weights, vec3<f32>(0.0));
+    return clamp(sum / weights, vec3<f32>(0.0), brightest);
 }
 
-/// Reads the history between pixels, from the four nearest ones. 32-bit floats cannot be
-/// read through a filtering sampler on every device.
-fn read_between(uv: vec2<f32>) -> vec4<f32> {
+/// Squeezed light between four pixels, and the most that one of them has.
+struct Between {
+    light: vec3<f32>,
+    brightest: vec3<f32>,
+}
+
+/// Reads the squeezed history between pixels, from the four nearest ones. They are squeezed
+/// before they are mixed: half of a very bright pixel would still count as almost all of it,
+/// and bright lines would grow in motion. 32-bit floats cannot be read through a filtering
+/// sampler on every device.
+fn read_between(uv: vec2<f32>) -> Between {
     let place = uv * params.size - 0.5;
     let corner = floor(place);
     let f = place - corner;
     let last = vec2<i32>(params.size) - vec2<i32>(1);
     let at = vec2<i32>(corner);
-    let a = textureLoad(history, clamp(at, vec2<i32>(0), last), 0);
-    let b = textureLoad(history, clamp(at + vec2<i32>(1, 0), vec2<i32>(0), last), 0);
-    let c = textureLoad(history, clamp(at + vec2<i32>(0, 1), vec2<i32>(0), last), 0);
-    let d = textureLoad(history, clamp(at + vec2<i32>(1, 1), vec2<i32>(0), last), 0);
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    let a = squeeze(textureLoad(history, clamp(at, vec2<i32>(0), last), 0).rgb);
+    let b = squeeze(textureLoad(history, clamp(at + vec2<i32>(1, 0), vec2<i32>(0), last), 0).rgb);
+    let c = squeeze(textureLoad(history, clamp(at + vec2<i32>(0, 1), vec2<i32>(0), last), 0).rgb);
+    let d = squeeze(textureLoad(history, clamp(at + vec2<i32>(1, 1), vec2<i32>(0), last), 0).rgb);
+    return Between(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), max(max(a, b), max(c, d)));
 }
 
 /// The 16-bit floats that are closest to some light. WebGPU leaves open how a write into them

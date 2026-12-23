@@ -32,6 +32,8 @@ struct State {
     coming: Option<JoinHandle<Bvh>>,
     /// Whether something changed after that had begun.
     outdated: bool,
+    /// The frame of the table of objects that was read last.
+    read: u32,
     /// The corners of the scene of the rays, from which the grid was laid.
     corners: Option<(Vec3, Vec3)>,
     /// How the probes were read in the frame before: their grid and their volumes.
@@ -117,6 +119,7 @@ impl IndirectLightPass {
                 built: false,
                 coming: None,
                 outdated: false,
+                read: 0,
                 corners: None,
                 before: None,
                 transition: Transition::default(),
@@ -180,7 +183,9 @@ impl State {
         view: ViewLine,
         held: bool,
     ) -> bool {
-        self.outdated |= table.trace_changed();
+        // One after the other: both have to happen.
+        let missed = table.missed_since(&mut self.read);
+        self.outdated |= missed || table.trace_changed();
         let mut ready = take_prepared(&mut self.coming, held, &mut self.outdated);
         if !self.built || (self.outdated && self.coming.is_none()) {
             let triangles = scene_triangles(table.trace_objects());

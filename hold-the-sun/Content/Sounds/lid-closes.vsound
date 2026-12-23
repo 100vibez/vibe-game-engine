@@ -1,0 +1,12 @@
+wave = "triangle"
+pitch = 415.0
+slide = -1.240
+cutoff = 1700.0
+volume = 0.3100
+
+[envelope]
+attack = 0.006
+decay = 0.045
+sustain = 0.360
+hold = 0.038
+release = 0.160

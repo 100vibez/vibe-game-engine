@@ -8,11 +8,9 @@ use std::sync::{Arc, Mutex};
 use wgpu::{CommandEncoder, Device, Queue};
 
 use super::frame::KeptNode;
+use super::making::PassGpu;
 use super::FrameTargets;
-use crate::graph::{
-    ComputePassCallback, ComputePassExecutionContext, RenderPassCallback,
-    RenderPassExecutionContext, TextureHandle, TextureResource,
-};
+use crate::graph::{ComputePassCallback, RenderPassCallback, TextureHandle, TextureResource};
 use crate::pass::{KeptBindGroups, NodeContext, NodeError, PassResources, TargetViews};
 use crate::shader_files;
 
@@ -90,17 +88,21 @@ where
     }
 }
 
-pub(super) fn render_callback<N, F, R>(parts: PassParts<N, R>, init: F) -> RenderPassCallback
+pub(super) fn render_callback<N, F, R>(parts: PassParts<N, R>, init: Arc<F>) -> RenderPassCallback
 where
     N: Send + 'static,
-    F: for<'a> Fn(&RenderPassExecutionContext<'a>) -> N + Send + Sync + 'static,
+    F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
     R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
         + Send
         + Sync
         + 'static,
 {
     Box::new(move |ctx| {
-        parts.make(ctx.device, || init(ctx));
+        let gpu = PassGpu {
+            device: ctx.device,
+            queue: ctx.queue,
+        };
+        parts.make(ctx.device, || init(gpu));
         parts.execute(Running {
             device: ctx.device,
             queue: ctx.queue,
@@ -110,17 +112,21 @@ where
     })
 }
 
-pub(super) fn compute_callback<N, F, R>(parts: PassParts<N, R>, init: F) -> ComputePassCallback
+pub(super) fn compute_callback<N, F, R>(parts: PassParts<N, R>, init: Arc<F>) -> ComputePassCallback
 where
     N: Send + 'static,
-    F: for<'a> Fn(&ComputePassExecutionContext<'a>) -> N + Send + Sync + 'static,
+    F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
     R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
         + Send
         + Sync
         + 'static,
 {
     Box::new(move |ctx| {
-        parts.make(ctx.device, || init(ctx));
+        let gpu = PassGpu {
+            device: ctx.device,
+            queue: ctx.queue,
+        };
+        parts.make(ctx.device, || init(gpu));
         parts.execute(Running {
             device: ctx.device,
             queue: ctx.queue,

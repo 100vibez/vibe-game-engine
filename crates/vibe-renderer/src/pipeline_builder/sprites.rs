@@ -29,8 +29,8 @@ impl RenderFeature for SpritesInWorld {
             .read(targets.depth)
             .write_many(written.into_iter().flatten());
         let node = self.0.node(frame.plan(), &settings);
-        frame.add_kept(pass, targets, node, move |ctx| {
-            SpritePass::new(ctx.device, settings)
+        frame.add_kept(pass, targets, node, move |gpu| {
+            SpritePass::new(gpu.device, settings)
         });
     }
 }

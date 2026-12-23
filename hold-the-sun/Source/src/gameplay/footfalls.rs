@@ -4,10 +4,10 @@ use crate::projection::{Path, Receiver};
 use std::time::Duration;
 use vibe_engine::{core::PhysicsSystems, ecs::EventReader, prelude::*, Foot, Footstep};
 pub(super) mod pictures;
+pub(super) mod wave;
 
 const LIMIT: usize = 6;
 const LIFE: Duration = Duration::from_millis(900);
-const COLOUR: Vec3 = Vec3::new(1.0, 0.34, 0.11);
 
 #[derive(Clone, Copy)]
 struct Contact {
@@ -29,6 +29,7 @@ vibe_engine::resource!(Steps);
 struct Ring {
     entity: Entity,
     ground: Entity,
+    limit: f32,
     born: Duration,
     edge: Option<Entity>,
 }
@@ -139,7 +140,7 @@ fn plant(world: &mut World, steps: &mut Steps, event: Footstep) {
         .distance
         .min(play.scene.banks.near_lip() - p.z)
         .min(p.z - play.scene.banks.far_lip())
-        .min(0.86);
+        .min(0.6);
     if limit <= 0.0 {
         return;
     }
@@ -153,6 +154,7 @@ fn plant(world: &mut World, steps: &mut Steps, event: Footstep) {
         entity,
         ground: c.ground,
         born,
+        limit,
         edge,
     });
 }
@@ -160,16 +162,14 @@ fn plant(world: &mut World, steps: &mut Steps, event: Footstep) {
 fn spawn(world: &mut World, position: Vec3, limit: f32, seed: u64) -> Entity {
     let turn = (seed % 197) as f32 * std::f32::consts::TAU / 197.0;
     let transform = Transform::from_position(position)
-        .with_rotation(
-            Quat::from_rotation_y(turn) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
-        )
-        .with_scale(Vec3::splat(limit));
-    let sprite = pictures::sprite(0).with_color((COLOUR * 0.34).extend(1.0));
+        .with_rotation(Quat::from_rotation_y(turn))
+        .with_scale(Vec3::splat(limit.min(0.025)));
     world.spawn((
         Name::new("Shadow footfall"),
         transform,
         GlobalTransform::from(transform),
-        sprite,
+        Mesh::asset(wave::NAME),
+        super::sheen::material(true),
     ))
 }
 
@@ -196,15 +196,19 @@ fn animate(world: &mut World, ring: &Ring, now: Duration) -> bool {
         remove(world, ring);
         return false;
     }
-    let tile = (age.as_secs_f32() * 60.0).round() as u32;
-    world.get_mut::<Sprite>(ring.entity).expect("footfall").rect =
-        Some(pictures::tile(tile.min(54)));
+    let t = (age.as_secs_f32() / LIFE.as_secs_f32()).min(1.0);
+    let radius = ring.limit.min(0.025) + (ring.limit - ring.limit.min(0.025)) * t * (2.0 - t);
+    let mut pose = world
+        .get_mut::<Transform>(ring.entity)
+        .expect("foot ripple");
+    // Height scales the tilt of the crest relative to its radius and levels out at its limit.
+    pose.scale = Vec3::new(radius, radius * (1.0 - t).max(0.01), radius);
     if let Some(edge) = ring.edge {
         let t = age.as_secs_f32();
         let pulse = (1.0 - ((t - 0.69) / 0.17).abs()).clamp(0.0, 1.0);
         let mut sprite = world.get_mut::<Sprite>(edge).expect("edge glow");
         sprite.visible = pulse > 0.0;
-        sprite.color = (COLOUR * 0.93).extend(pulse).to_array();
+        sprite.color = (Vec3::new(0.35, 0.49, 0.63) * 0.7).extend(pulse).to_array();
     }
     true
 }
@@ -212,10 +216,10 @@ fn animate(world: &mut World, ring: &Ring, now: Duration) -> bool {
 fn edge_glow(world: &mut World, contact: &EdgeContact) -> Entity {
     let t = Transform::from_position(contact.at + Vec3::Y * 0.015)
         .with_rotation(pictures::stroke(contact.along))
-        .with_scale(Vec3::new(0.073, 0.30, 1.0));
+        .with_scale(Vec3::new(0.018, 0.30, 1.0));
     let sprite = Sprite {
         visible: false,
-        ..pictures::sprite(57).with_pixels_per_unit(160.0)
+        ..pictures::edge_contact().with_pixels_per_unit(160.0)
     };
     world.spawn((t, GlobalTransform::from(t), sprite))
 }

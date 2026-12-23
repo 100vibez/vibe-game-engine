@@ -1,18 +1,22 @@
 use super::{approach, enter_bridge, KeyCode, Walk};
 use hold_the_sun::living_sun::LivingSun;
 use vibe_engine::prelude::{Entity, PointLight};
-use vibe_engine::prelude::{Name, Sprite, Transform, Vec3};
+use vibe_engine::prelude::{Name, Transform, Vec3};
 
 fn rings(w: &mut Walk) -> Vec<(Vec3, f32, f32)> {
     let world = w.app.world_mut();
     let mut result: Vec<_> = world
-        .query::<(&Name, &Transform, &Sprite)>()
+        .query::<(
+            &Name,
+            &Transform,
+            &vibe_engine::prelude::Mesh,
+            &vibe_engine::prelude::Material,
+        )>()
         .iter(world)
-        .filter(|(n, _, _)| n.as_str() == "Shadow footfall")
-        .map(|(_, t, sprite)| {
-            let frame = sprite.rect.expect("opacity frame");
-            let tick = frame.y / 160 * 8 + frame.x / 160;
-            (t.position, t.scale.x, tick as f32)
+        .filter(|(n, _, _, _)| n.as_str() == "Shadow footfall")
+        .map(|(_, t, _, mat)| {
+            assert_eq!(mat.emissive, Vec3::ZERO);
+            (t.position, t.scale.x, t.scale.y / t.scale.x)
         })
         .collect();
     result.sort_by(|a, b| a.0.z.total_cmp(&b.0.z));
@@ -60,7 +64,7 @@ fn steps_on_shadow_expand_on_their_support_and_fade_in_fixed_time() {
     assert_eq!(later, rings(&mut repeat));
     assert!(later
         .iter()
-        .any(|(p, r, v)| first.iter().any(|(q, s, b)| p == q && r == s && v > b)));
+        .any(|(p, r, v)| first.iter().any(|(q, s, b)| p == q && r > s && v < b)));
     w.wait(55);
     assert!(rings(&mut w).is_empty(), "last foot at {at:?}");
 }
@@ -83,14 +87,14 @@ fn shadow_footfall_frames() {
     for _ in 0..100 {
         if rings(&mut w)
             .iter()
-            .any(|(_, limit, tick)| *tick == 0.0 && *limit < 0.83 && *limit > 0.22)
+            .any(|(_, limit, tick)| *tick == 1.0 && *limit <= 0.0251)
         {
             break;
         }
         w.wait(1);
     }
     assert!(
-        rings(&mut w).iter().any(|(_, _, tick)| *tick == 0.0),
+        rings(&mut w).iter().any(|(_, _, tick)| *tick == 1.0),
         "capture begins at actual foot contact"
     );
     w.app

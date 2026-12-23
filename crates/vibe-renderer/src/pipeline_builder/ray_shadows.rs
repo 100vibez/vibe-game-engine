@@ -1,8 +1,9 @@
 //! The sized-lamp visibility pass, after G-buffer and motion vectors and before lighting.
 use super::frame::{FrameBuilder, KeptPass, Version};
+use super::making::PassGpu;
 use super::FrameTargets;
 use crate::feature::{Reads, RenderFeature};
-use crate::graph::{ComputePassBuilder, ComputePassExecutionContext};
+use crate::graph::ComputePassBuilder;
 use crate::rays::shadows::RayLampShadowPass;
 use crate::rays::RayShadowDenoiser;
 
@@ -41,7 +42,7 @@ impl RenderFeature for RayLampShadows {
             .write(visibility);
         let node = self.passes.node(frame.plan(), &self.settings);
         let denoiser = self.settings;
-        let init = |ctx: &ComputePassExecutionContext<'_>| RayLampShadowPass::new(ctx.device);
+        let init = |gpu: PassGpu<'_>| RayLampShadowPass::new(gpu.device);
         frame.add_compute(pass, targets, node, init, move |pass, ctx, resources| {
             let visibility = pass.draw(ctx, resources, denoiser)?;
             resources.outputs.borrow_mut().ray_shadows = Some(visibility);

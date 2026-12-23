@@ -54,12 +54,17 @@ pub(super) struct GreatBowl {
     ledge_phase: f32,
 }
 impl GreatBowl {
+    pub(super) fn answering(&self) -> bool {
+        self.state.open && self.state.level > 0.0
+    }
+
     pub(super) fn new(
         world: &mut World,
         names: &std::collections::HashMap<String, Entity>,
     ) -> Self {
         let t = names
-            .get("Great bowl emitter")
+            .get("Great bowl glow")
+            .or_else(|| names.get("Great bowl emitter"))
             .and_then(|e| world.get::<Transform>(*e))
             .copied()
             .unwrap_or_else(|| Transform::from_xyz(50.208, 3.258, -12.656));
@@ -74,7 +79,9 @@ impl GreatBowl {
             .unwrap_or(Vec3::Z);
         let inlays = ["Wheel edge", "Ring 2 edge", "Ring 3 edge", "Ring 4 edge"]
             .map(|name| names.get(name).copied());
-        let lamp = world.spawn((Name::new("Great bowl glow"), t, GlobalTransform::from(t)));
+        let lamp = names.get("Great bowl glow").copied().unwrap_or_else(|| {
+            world.spawn((Name::new("Great bowl glow"), t, GlobalTransform::from(t)))
+        });
         let inside = names.get("Great bowl interior").copied().and_then(|e| {
             let mut material = world.get_mut::<Material>(e)?;
             let maximum = material.emissive_intensity;

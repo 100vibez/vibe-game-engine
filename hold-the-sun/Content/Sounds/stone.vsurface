@@ -1,0 +1,11 @@
+[steps]
+model = "grains"
+rate = 1250.0
+grain = 0.0007
+shape = 0.74
+bands = [[630.0, 1.1, 0.65], [1430.0, 1.5, 0.75], [3480.0, 1.4, 0.24]]
+lowpass = 4100.0
+lowpasses = 1
+thud = 152.0
+thud_level = 0.42
+volume = 0.066
