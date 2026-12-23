@@ -1,13 +1,16 @@
 //! The decisions of the pass that need no GPU (ADR-0140).
 
 use super::*;
-use crate::gi::ViewLine;
+use crate::gi::{Bvh, ViewLine};
 
 /// A scene being prepared that is ready, or that fails.
-fn prepared(fails: bool) -> Option<JoinHandle<Bvh>> {
+fn prepared(fails: bool) -> Option<JoinHandle<Traced>> {
     let handle = std::thread::spawn(move || {
         assert!(!fails, "a preparation that fails, for the test");
-        Bvh::new(Vec::new())
+        Traced {
+            bvh: Bvh::default(),
+            owners: Vec::new(),
+        }
     });
     while !handle.is_finished() {
         std::thread::yield_now();

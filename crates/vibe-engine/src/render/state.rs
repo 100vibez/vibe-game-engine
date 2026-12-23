@@ -406,6 +406,7 @@ impl RenderState {
         }
 
         self.select_ray_lamp(&mut pass_resources, &lighting.lamps, &scene_data.lights);
+        pass_resources.lamp_exclusions = scene_data.lights.exclude_in_probes(&mut lighting.lamps);
         // Radius is used by shadow setup. The ordinary and probe lighting
         // buffers retain their previous unused word, including the probe light-version hash.
         for lamp in &mut lighting.lamps {

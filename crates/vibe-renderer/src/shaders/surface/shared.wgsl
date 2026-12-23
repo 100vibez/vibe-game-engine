@@ -54,7 +54,8 @@ struct Lamp {
     direction: vec4<f32>,
     // Light (rgb), and the first layer of its shadow maps plus one (w), or 0
     color: vec4<f32>,
-    // Cosines of the inner and outer angle, and 1 for shadow maps in six directions
+    // Cosines of the inner and outer angle, 1 for shadow maps in six directions, and the
+    // number of the set of objects that it shines through plus one, or 0 for none
     cone: vec4<f32>,
 }
 

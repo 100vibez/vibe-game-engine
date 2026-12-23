@@ -25,6 +25,7 @@ pub(crate) use arrivals::{Arrival, Arrivals};
 pub use bvh::{Bvh, BvhNode, TraceTriangle};
 pub use follow::ViewLine;
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
+pub(crate) use probes::skip_table;
 pub use probes::{LightSources, ProbeResources, Probes};
 pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
 pub(crate) use transition::Transition;

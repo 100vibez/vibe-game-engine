@@ -150,6 +150,9 @@ pub struct PassResources {
     /// Per-layer caster exclusions; empty when all objects cast as usual.
     pub local_shadow_exclusions:
         Vec<Option<Arc<std::collections::HashSet<vibe_core::ecs::Entity>>>>,
+    /// The casters that lamps shine through, for the rays of the probes: `LampUniform::cone`
+    /// has the number of the lamp's set plus one, or 0 for none.
+    pub lamp_exclusions: Vec<Arc<std::collections::HashSet<vibe_core::ecs::Entity>>>,
     /// Camera position in world space.
     pub camera_position: glam::Vec3,
     /// IBL (Image-Based Lighting) bind group for PBR rendering.
@@ -211,6 +214,7 @@ impl Default for PassResources {
             shadow_light_direction: None,
             local_shadow_matrices: Vec::new(),
             local_shadow_exclusions: Vec::new(),
+            lamp_exclusions: Vec::new(),
             shadow_owners: Vec::new(),
             shadow_world: 0,
             shadow_submission: None,

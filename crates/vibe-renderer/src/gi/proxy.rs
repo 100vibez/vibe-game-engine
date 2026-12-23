@@ -83,17 +83,19 @@ impl ProxyMesh {
     }
 }
 
-/// The triangles of all objects. Large objects get as much detail as there is room for.
+/// The triangles of all objects, each with the number of its object in the order of `objects`.
+/// Large objects get as much detail as there is room for.
 #[must_use]
 pub fn scene_triangles<'a>(
     objects: impl Iterator<Item = (&'a TraceObject, Mat4)>,
 ) -> Vec<TraceTriangle> {
     let coarsest = LEVEL_TRIANGLES.len() - 1;
-    let mut objects: Vec<_> = objects
-        .map(|(object, transform)| {
+    let mut objects: Vec<_> = (0..)
+        .zip(objects)
+        .map(|(number, (object, transform))| {
             let scale = transform.x_axis.length().max(transform.y_axis.length());
             let size = object.size * scale.max(transform.z_axis.length());
-            (object, transform, size, coarsest)
+            (object, transform, size, coarsest, number)
         })
         .collect();
     objects.sort_by(|a, b| b.2.total_cmp(&a.2));
@@ -105,7 +107,7 @@ pub fn scene_triangles<'a>(
         total <= SCENE_TRIANGLES
     });
     let mut total: usize = objects.iter().map(|o| count(o.0, coarsest)).sum();
-    for (object, _, _, chosen) in &mut objects {
+    for (object, _, _, chosen, _) in &mut objects {
         let rest = total - count(object, coarsest);
         let fits = |level: &usize| rest + count(object, *level) <= SCENE_TRIANGLES;
         *chosen = (0..coarsest).find(fits).unwrap_or(coarsest);
@@ -113,7 +115,13 @@ pub fn scene_triangles<'a>(
     }
     let triangles = objects.iter();
     triangles
-        .flat_map(|(object, transform, _, level)| object.triangles(*transform, *level))
+        .flat_map(|(object, transform, _, level, number)| {
+            let triangles = object.triangles(*transform, *level);
+            triangles.map(|triangle| TraceTriangle {
+                instance: *number,
+                ..triangle
+            })
+        })
         .collect()
 }
 
@@ -262,5 +270,10 @@ mod tests {
         assert!(triangles.len() <= SCENE_TRIANGLES);
         let is_large = |t: &&TraceTriangle| Vec3::from(t.corner).length() > 10.0;
         assert_eq!(triangles.iter().filter(is_large).count(), one);
+        // Each knows its object, although the large one came first.
+        assert!(triangles
+            .iter()
+            .filter(is_large)
+            .all(|t| t.instance == 2_500));
     }
 }

@@ -10,13 +10,16 @@ use glam::Vec3;
 
 use crate::csm::cascade_center;
 use crate::gi::{
-    scene_triangles, Arrival, Arrivals, Bvh, LightSources, ProbeGrid, ProbeGridUniform,
-    ProbeResources, ProbeVolumeUniform, Probes, Schedule, Transition, ViewLine, VolumeLayout,
-    MAX_VOLUMES,
+    Arrival, Arrivals, LightSources, ProbeGrid, ProbeGridUniform, ProbeResources,
+    ProbeVolumeUniform, Probes, Schedule, Transition, ViewLine, VolumeLayout, MAX_VOLUMES,
 };
 use crate::objects::ObjectTable;
 
 use super::node::{LightBuffers, Node, NodeContext, NodeError, PassResources};
+
+mod traced;
+
+use traced::{take_prepared, Skipped, ToTrace, Traced};
 
 struct State {
     probes: Probes,
@@ -29,7 +32,9 @@ struct State {
     /// Whether the rays have a scene.
     built: bool,
     /// A newer scene that is being prepared.
-    coming: Option<JoinHandle<Bvh>>,
+    coming: Option<JoinHandle<Traced>>,
+    /// The objects that lamps shine through.
+    skipped: Skipped,
     /// Whether something changed after that had begun.
     outdated: bool,
     /// The frame of the table of objects that was read last.
@@ -118,6 +123,7 @@ impl IndirectLightPass {
                 light: 0,
                 built: false,
                 coming: None,
+                skipped: Skipped::default(),
                 outdated: false,
                 read: 0,
                 corners: None,
@@ -188,19 +194,20 @@ impl State {
         self.outdated |= missed || table.trace_changed();
         let mut ready = take_prepared(&mut self.coming, held, &mut self.outdated);
         if !self.built || (self.outdated && self.coming.is_none()) {
-            let triangles = scene_triangles(table.trace_objects());
+            let scene = ToTrace::new(table);
             self.outdated = false;
             if self.built {
-                self.coming = Some(std::thread::spawn(move || Bvh::new(triangles)));
+                self.coming = Some(std::thread::spawn(move || scene.build()));
             } else {
                 self.built = true;
-                ready = Some(Bvh::new(triangles));
+                ready = Some(scene.build());
             }
         }
-        let Some(bvh) = ready else {
+        let Some(Traced { bvh, owners }) = ready else {
             return false;
         };
         self.probes.set_scene(device, &bvh);
+        self.skipped.new_scene(owners);
         // A grid that follows the view keeps its place while the corners stay (ADR-0140).
         let corners = bvh.corners();
         self.grid = grid_for(corners, (self.corners, self.grid), view);
@@ -255,6 +262,15 @@ impl State {
         self.outdated = true;
         self.grid = None;
         self.fresh = Fresh::Measuring(0);
+    }
+
+    /// Whether the lamps, the sky, or the objects that lamps shine through are others than in
+    /// the frame before.
+    fn follow_light(&mut self, device: &Device, resources: &PassResources) -> bool {
+        let sets = &resources.lamp_exclusions;
+        let others = self.skipped.update(device, &mut self.probes, sets);
+        let before = std::mem::replace(&mut self.light, resources.light_version);
+        others || before != self.light
     }
 
     /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
@@ -385,22 +401,6 @@ fn plan(
     }
 }
 
-/// The scene of the rays that has been prepared, unless `held`, when it waits. One that could
-/// not be prepared is prepared again: `outdated` is set (ADR-0140).
-fn take_prepared(
-    coming: &mut Option<JoinHandle<Bvh>>,
-    held: bool,
-    outdated: &mut bool,
-) -> Option<Bvh> {
-    let prepared = coming.take_if(|coming| !held && coming.is_finished())?;
-    let joined = prepared.join();
-    if joined.is_err() {
-        log::error!("The scene for indirect light could not be prepared");
-        *outdated = true;
-    }
-    joined.ok()
-}
-
 /// The corners of a scene of the rays, if it has any surface.
 type Corners = Option<(Vec3, Vec3)>;
 
@@ -462,8 +462,7 @@ impl Node for IndirectLightPass {
         let scene_changed = state.update_scene(ctx.device, &table, view, held);
         let (volumes_changed, replaced) =
             state.update_volumes(ctx.device, ctx.queue, resources, view.from);
-        let light_changed = state.light != resources.light_version;
-        state.light = resources.light_version;
+        let light_changed = state.follow_light(ctx.device, resources);
         if let Some(mut grid) = state.grid {
             let moved = grid.follow(view);
             state.grid = Some(grid);
