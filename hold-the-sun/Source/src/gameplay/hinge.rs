@@ -31,6 +31,15 @@ impl Hinge {
         self.side = if flip { -right } else { right };
     }
 
+    /// The seat keeps the carried bearing. Only a moving carrier turns the hinge again.
+    pub(super) fn turn(&mut self, bowl: Vec3, feet: Vec3, post: Vec3, seconds: f32) {
+        let before = self.side;
+        self.aim(bowl, feet, post);
+        let angle = before.cross(self.side).y.atan2(before.dot(self.side));
+        let limit = 4.0 * seconds;
+        self.side = Quat::from_rotation_y(angle.clamp(-limit, limit)) * before;
+    }
+
     /// Tilt in the vertical plane through the hinge, keeping its horizontal bearing.
     pub(super) fn carried_rotation(&self, sway: f32) -> Quat {
         self.rotation() * Quat::from_axis_angle(self.local.cross(Vec3::Y), sway)

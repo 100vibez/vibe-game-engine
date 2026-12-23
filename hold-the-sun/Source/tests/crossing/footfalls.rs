@@ -241,52 +241,89 @@ fn rapid_steps_keep_only_six_contacts_alive() {
     assert_eq!(peak, 6);
 }
 
+fn lamp_socket(w: &mut Walk) -> Vec3 {
+    let world = w.app.world_mut();
+    let mut poses = world.query::<(&Name, &Transform)>();
+    let mut transform = |name| {
+        *poses
+            .iter(world)
+            .find(|(n, _)| n.as_str() == name)
+            .expect("scene anchor")
+            .1
+    };
+    let bowl = transform("Bowl");
+    let socket = transform("Living sun").position;
+    let lamp = transform("Sunlight").position;
+    assert!(bowl.to_matrix().transform_point3(socket).distance(lamp) < 0.00001);
+    lamp
+}
+
+fn assert_in_view(w: &mut Walk) {
+    use vibe_engine::{
+        prelude::{Camera, Vec2},
+        renderer::CameraView,
+    };
+    let size = Vec2::new(1920.0, 1080.0);
+    let lamp = lamp_socket(w);
+    let world = w.app.world_mut();
+    let (lens, eye) = world
+        .query::<(&Name, &Camera, &Transform)>()
+        .iter(world)
+        .find_map(|(name, lens, eye)| (name.as_str() == "Player view").then_some((lens, eye)))
+        .expect("live camera");
+    let camera = CameraView::new(lens, eye.to_matrix(), size);
+    let centre = camera.point_of(lamp).expect("sun before eye") / size;
+    assert!(
+        (0.66..0.90).contains(&centre.x) && (0.65..0.96).contains(&centre.y),
+        "small sun during the great bowl's awakening: {centre:?}"
+    );
+}
+
 #[test]
 fn the_hand_and_lamp_ease_aside_together_to_reveal_the_great_bowl() {
-    fn anchor(w: &mut Walk) -> Vec3 {
-        let world = w.app.world_mut();
-        let mut poses = world.query::<(&Name, &Transform)>();
-        let mut transform = |name| {
-            *poses
-                .iter(world)
-                .find(|(n, _)| n.as_str() == name)
-                .expect("scene anchor")
-                .1
-        };
-        let bowl = transform("Bowl");
-        let socket = transform("Living sun").position;
-        let lamp = transform("Sunlight").position;
-        assert!(bowl.to_matrix().transform_point3(socket).distance(lamp) < 0.00001);
-        w.play().light()
-    }
-    let mut origin = Vec3::ZERO;
-    super::walkthrough(|w, view| {
-        if view == "07-overlook-closed" {
-            w.wait(12);
-            origin = anchor(w);
-        }
-        if view != "08-overlook-open" {
-            return;
-        }
-        let mut last = anchor(w);
-        for _ in 27..125 {
-            w.wait(1);
-            let now = anchor(w);
-            assert!(now.distance(last) < 0.0025);
-            last = now;
-        }
-        let motion = last - origin;
-        assert!((motion.y + 0.15).abs() < 0.001);
-        assert!(motion.z > 0.099 && (motion.with_y(0.0).length() - 0.10).abs() < 0.001);
-        w.look(0.0);
-        assert!(anchor(w).distance(last) < 0.0001);
+    let run = |turn: bool| {
+        let mut w = super::arrive_at_overlook(|_, _| {});
+        let origin = w.play().light();
         w.press(KeyCode::F);
-        for _ in 0..125 {
+        let mut last = w.play().light();
+        for _ in 2..180 {
             w.wait(1);
-            let now = anchor(w);
+            let now = w.play().light();
             assert!(now.distance(last) < 0.0025);
+            assert_in_view(&mut w);
             last = now;
         }
-        assert!(last.distance(origin) < 0.001);
-    });
+        let settled = lamp_socket(&mut w).to_array().map(f32::to_bits);
+        for _ in 0..40 {
+            w.wait(1);
+            assert_eq!(
+                lamp_socket(&mut w).to_array().map(f32::to_bits),
+                settled,
+                "a resting lamp changed bits over its settled shadow map"
+            );
+        }
+        let before = lamp_socket(&mut w);
+        let feet = w.feet();
+        if turn {
+            w.look(0.0);
+        } else {
+            w.wait(1);
+        }
+        let lamp = lamp_socket(&mut w);
+        let next_feet = w.feet();
+        assert!(
+            lamp.distance(before) < 0.0001,
+            "feet {:?}, lamp {:?}",
+            next_feet - feet,
+            lamp - before
+        );
+        w.press(KeyCode::F);
+        w.wait(125);
+        assert!(w.play().light().distance(origin) < 0.001);
+        (lamp - next_feet, lamp - before, next_feet - feet)
+    };
+    let still = run(false);
+    let turned = run(true);
+    assert!(turned.0.distance(still.0) < 0.0001 && turned.1.distance(still.1) < 0.0001,
+        "grip, lamp motion, feet motion at the same fixed tick: turned {turned:?}, control {still:?}");
 }

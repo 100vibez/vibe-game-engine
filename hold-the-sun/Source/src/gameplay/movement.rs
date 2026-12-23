@@ -7,6 +7,7 @@ use vibe_engine::prelude::{ColliderShape, Quat};
 pub(super) struct Motion {
     velocity: Vec3,
     floor: f32,
+    body_height: f32,
     pub(super) phase: f32,
     step_time: f32,
     bob: bool,
@@ -17,10 +18,19 @@ impl Motion {
         Self {
             velocity: Vec3::ZERO,
             floor,
+            body_height: floor,
             phase: 0.0,
             step_time: 1.0,
             bob,
         }
+    }
+
+    /// Small vertical corrections at a resting contact do not move the eye or hand.
+    pub(super) fn body(&mut self, feet: Vec3) -> Vec3 {
+        if (feet.y - self.body_height).abs() >= 0.0005 {
+            self.body_height = feet.y;
+        }
+        feet.with_y(self.body_height)
     }
 
     pub(super) fn velocity(&mut self, input: Vec3, dt: f32) -> Vec3 {
@@ -122,6 +132,18 @@ fn clear_reach(start: Vec3, reach: Vec3, distance: Option<f32>) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn body_height_holds_submillimetre_corrections_until_the_feet_leave_the_band() {
+        let mut motion = Motion::new(0.0, false);
+        for y in [-0.000_146, 0.0001, 0.00031, 0.00049] {
+            assert_eq!(
+                motion.body(Vec3::new(2.0, y, 3.0)),
+                Vec3::new(2.0, 0.0, 3.0)
+            );
+        }
+        assert_eq!(motion.body(Vec3::Y * 0.00051).y, 0.00051);
+        assert_eq!(motion.body(Vec3::Y * 0.00020).y, 0.00051);
+    }
     #[test]
     fn walking_ramps_to_cruise_and_stops_in_six_ticks() {
         let mut m = Motion::new(0.0, true);

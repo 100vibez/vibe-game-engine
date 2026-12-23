@@ -51,6 +51,7 @@ pub(super) struct GreatBowl {
     inlays: [Option<Entity>; 4],
     hand_travel: Vec3,
     hand_phase: f32,
+    ledge_phase: f32,
 }
 impl GreatBowl {
     pub(super) fn new(
@@ -85,12 +86,15 @@ impl GreatBowl {
             lamp,
             inside,
             inlays,
-            hand_travel: right * 0.10 - Vec3::Y * 0.15,
+            hand_travel: right * 0.025 - Vec3::Y * 0.025,
             hand_phase: 0.0,
+            ledge_phase: 0.0,
         }
     }
 
     pub(super) fn advance(&mut self, world: &mut World, here: bool, open: bool, dt: f32) {
+        let approach = if here { 1.0 } else { -1.0 };
+        self.ledge_phase = (self.ledge_phase + approach * dt * 2.0).clamp(0.0, 1.0);
         let direction = if here && open { 1.0 } else { -1.0 };
         self.hand_phase = (self.hand_phase + direction * dt * 0.5).clamp(0.0, 1.0);
         let old = self.state.output();
@@ -130,7 +134,8 @@ impl GreatBowl {
     /// The bearing comes from the machine and ledge, so a head turn does not move the lamp.
     pub(super) fn hand_offset(&self) -> Vec3 {
         let t = self.hand_phase;
-        self.hand_travel * (t * t * (3.0 - 2.0 * t))
+        let a = self.ledge_phase;
+        Vec3::Y * (0.10 * a * a * (3.0 - 2.0 * a)) + self.hand_travel * (t * t * (3.0 - 2.0 * t))
     }
 
     fn draw_wave(&self, world: &mut World) {
@@ -225,7 +230,7 @@ mod tests {
         let mut bowl = GreatBowl::new(&mut world, &names);
         bowl.advance(&mut world, true, true, 1.0);
         let halfway = bowl.hand_offset();
-        assert!((halfway - (Vec3::Z * 0.05 - Vec3::Y * 0.075)).length() < 1e-5);
+        assert!((halfway - (Vec3::Z * 0.0125 + Vec3::Y * 0.0875)).length() < 1e-5);
         bowl.advance(&mut world, false, true, 1.0 / 60.0);
         assert!(bowl.hand_offset().distance(halfway) < 0.0025);
         bowl.advance(&mut world, false, true, 1.0);
