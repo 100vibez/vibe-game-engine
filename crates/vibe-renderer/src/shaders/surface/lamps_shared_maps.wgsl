@@ -43,14 +43,19 @@ fn sample_local_shadow(layer: u32, world_pos: vec3<f32>, normal: vec3<f32>, ligh
     let ndc = clip.xyz / clip.w;
     let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
 
-    var lit = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let sample_uv = uv + vec2<f32>(f32(x), f32(y)) * texel;
-            lit += textureSampleCompareLevel(local_shadow_maps, lamp_shadow_sampler, sample_uv, layer, ndc.z);
-        }
-    }
-    return lit / 9.0;
+    // Three linear taps per axis give four texels the weights (1-f, 1, 1, f).
+    // Sample each adjacent pair at its weighted centre, then combine the pairs.
+    let grid = uv / texel - 0.5;
+    let f = fract(grid);
+    let centre = (floor(grid) + 0.5) * texel;
+    let left = centre + (1.0 / (2.0 - f) - 1.0) * texel;
+    let right = centre + (1.0 + f / (1.0 + f)) * texel;
+    let weight = (1.0 + f) / 3.0;
+    let a = textureSampleCompareLevel(local_shadow_maps, lamp_shadow_sampler, left, layer, ndc.z);
+    let b = textureSampleCompareLevel(local_shadow_maps, lamp_shadow_sampler, vec2<f32>(right.x, left.y), layer, ndc.z);
+    let c = textureSampleCompareLevel(local_shadow_maps, lamp_shadow_sampler, vec2<f32>(left.x, right.y), layer, ndc.z);
+    let d = textureSampleCompareLevel(local_shadow_maps, lamp_shadow_sampler, right, layer, ndc.z);
+    return mix(mix(a, b, weight.x), mix(c, d, weight.x), weight.y);
 }
 
 /// Returns which of a point light's six layers covers a direction from it.
