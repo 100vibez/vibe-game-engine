@@ -39,7 +39,6 @@ fn req_demo_020_lid_grows_and_shrinks_one_sun() {
     assert!(!bowl.is_open());
     assert_eq!(bowl.sun().diameter, 0.0005);
     bowl.toggle();
-    let mut previous = 0.0;
     for (degrees, diameter, brightness, height) in [
         (8.0, 0.001, 0.50, 0.0),
         (20.0, 0.006, 0.60, 0.08),
@@ -48,15 +47,19 @@ fn req_demo_020_lid_grows_and_shrinks_one_sun() {
         (60.0, 0.05, 1.0, 1.0),
         (110.0, 0.05, 1.0, 1.0),
     ] {
-        bowl.animate((degrees - previous) / 440.0);
-        let sun = bowl.sun();
+        let sun = Bowl::optics(degrees / 110.0);
         assert!((sun.diameter - diameter).abs() < 0.00001);
         assert!((sun.brightness - brightness).abs() < 0.00001);
         assert!((sun.height - height).abs() < 0.00001);
-        previous = degrees;
     }
+    bowl.animate(0.1);
+    assert_eq!(bowl.aperture(), 0.0);
+    bowl.animate(0.7);
+    assert!(bowl.aperture() > 0.1 && bowl.aperture() < 0.8);
+    bowl.animate(0.95);
+    assert!((bowl.aperture() - 1.0).abs() < 0.0001);
     bowl.toggle();
-    bowl.animate(0.25);
+    bowl.animate(0.5);
     assert_eq!(bowl.sun().diameter, 0.0005);
 }
 
@@ -65,6 +68,7 @@ fn req_demo_020_free_look_then_walk_turns_the_carried_bowl_smoothly() {
     let mut bowl = Bowl::new(Vec3::NEG_Z * 0.6);
     let mut feet = Vec3::ZERO;
     bowl.take(feet);
+    bowl.follow(feet, Vec3::NEG_Z, 0.35);
     let at = bowl.position();
     for frame in 0..180 {
         let turn = Quat::from_rotation_y(frame as f32 * std::f32::consts::PI / 180.0);
@@ -78,7 +82,7 @@ fn req_demo_020_free_look_then_walk_turns_the_carried_bowl_smoothly() {
         assert!(bowl.position().distance(before) < 0.065);
         assert_eq!(bowl.position().y, 1.5);
     }
-    assert!(bowl.position().z > feet.z + 0.59);
+    assert!(bowl.position().z > feet.z + 0.419);
 }
 
 #[test]
@@ -86,16 +90,20 @@ fn req_demo_020_long_pickup_and_reach_ease_without_a_jump() {
     let start = Vec3::NEG_Z * 1.6;
     let mut bowl = Bowl::new(start);
     bowl.take(Vec3::ZERO);
-    bowl.reach(-0.2);
     let picked = bowl.position();
-    bowl.follow(Vec3::ZERO, Vec3::X, 0.01);
+    bowl.follow(Vec3::ZERO, Vec3::NEG_Z, 0.01);
     assert!(bowl.position().distance(picked) < 0.017);
-    for _ in 0..100 {
-        bowl.follow(Vec3::ZERO, Vec3::X, 0.01);
-    }
-    assert!((bowl.position().z + 0.8).abs() < 0.001);
+    bowl.follow(Vec3::ZERO, Vec3::NEG_Z, 0.165);
+    assert!((bowl.position().y - 1.56).abs() < 0.001);
+    bowl.follow(Vec3::ZERO, Vec3::NEG_Z, 0.175);
+    assert!((bowl.position() - Vec3::new(0.20, 1.50, -0.42)).length() < 0.001);
+    let carried = bowl.position();
     bowl.place(Vec3::X);
-    bowl.take(Vec3::X);
+    assert_eq!(bowl.position(), carried);
+    bowl.follow(Vec3::ZERO, Vec3::NEG_Z, 0.175);
+    assert!(bowl.position().y > 1.55);
+    bowl.follow(Vec3::ZERO, Vec3::NEG_Z, 0.175);
+    assert_eq!(bowl.position(), Vec3::new(1.0, 1.50, 0.0));
     assert_eq!(bowl.recover(), Vec3::X);
     assert!(bowl.resting());
 }

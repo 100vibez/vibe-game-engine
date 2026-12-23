@@ -1,10 +1,11 @@
 //! Closing captures the visible projection. An open bowl supports it only on a pedestal.
 use crate::projection::Path;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 #[derive(Debug, Default)]
 pub struct Shadow {
     was_open: bool,
+    patch: bool,
     preview: Option<Path>,
     anchor: Option<Vec3>,
     still: f32,
@@ -12,6 +13,34 @@ pub struct Shadow {
 }
 
 impl Shadow {
+    /// Opening while standing on a held path keeps only the occupied piece.
+    pub fn keep_footing(&mut self, open: bool, feet: Vec2, on_bridge: bool) {
+        if self.patch || !open || self.was_open || !on_bridge {
+            return;
+        }
+        if let Some(full) = &self.solid {
+            self.solid = Some(full.underfoot(feet, 0.6));
+            self.preview = None;
+            self.patch = true;
+        }
+    }
+
+    /// The exposed edge of the remnant can be stepped off.
+    pub fn is_patch(&self) -> bool {
+        self.patch
+    }
+
+    /// Remove the remnant once the centre of the feet leaves it.
+    pub fn leave_footing(&mut self, feet: Vec2, landed: bool) {
+        if self.patch && self.solid.as_ref().is_some_and(|p| !p.contains(feet)) {
+            self.solid = None;
+        }
+        if self.patch && self.solid.is_none() && landed {
+            self.patch = false;
+            self.preview = None;
+        }
+    }
+
     /// Capture the current footprint on the closing input, independently of settling time.
     pub fn update(
         &mut self,
@@ -21,6 +50,13 @@ impl Shadow {
         preview: Option<&Path>,
         seconds: f32,
     ) {
+        if self.patch {
+            self.was_open = open;
+            if !resting {
+                return;
+            }
+            *self = Self::default();
+        }
         if !open && self.was_open {
             self.solid = self.preview.take();
         }
