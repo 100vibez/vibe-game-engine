@@ -167,6 +167,27 @@ impl BlitPipeline {
         }
     }
 
+    /// A pipeline that copies pictures of the format `format` as they are.
+    #[must_use]
+    pub fn for_copies(device: &Device, format: TextureFormat) -> Self {
+        let mut pipeline = Self::new(device, format);
+        pipeline.set_apply_tonemap(false);
+        pipeline
+    }
+
+    /// Draws `source` over the whole of `target`, stretched when their sizes differ. For a
+    /// copy outside of the passes of a frame.
+    pub fn draw_over(
+        &self,
+        (device, queue): (&Device, &Queue),
+        encoder: &mut wgpu::CommandEncoder,
+        source: &TextureView,
+        target: &TextureView,
+    ) {
+        let mut groups = KeptBindGroups::new(device);
+        self.blit(encoder, queue, &mut groups, source, target);
+    }
+
     /// Sets the exposure value.
     pub fn set_exposure(&mut self, exposure: f32) {
         self.params.exposure = exposure;

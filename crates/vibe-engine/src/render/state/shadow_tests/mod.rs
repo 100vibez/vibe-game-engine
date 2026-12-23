@@ -154,17 +154,24 @@ impl Harness {
     }
 
     fn warm(&mut self) {
+        // Start geometry uploads without accumulating a frame of shadow history.
+        compute_global_transforms(&mut self.world);
+        let data = extract_scene_data(&mut self.world, self.size);
+        self.state
+            .prepare_resources(&data, Stores::of(&self.world), 1.0 / 60.0);
+        if self.state.rays.pending() {
+            self.state
+                .context
+                .device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .expect("test scene BLASes completed");
+        }
         for _ in 0..8 {
             self.draw();
-            if self.state.rays.pending() {
-                self.state
-                    .context
-                    .device
-                    .poll(wgpu::PollType::wait_indefinitely())
-                    .expect("test scene BLASes completed");
-                self.draw();
-                assert!(!self.state.rays.pending());
-            }
+            assert!(
+                !self.state.rays.pending(),
+                "history needs the complete scene"
+            );
         }
     }
 }

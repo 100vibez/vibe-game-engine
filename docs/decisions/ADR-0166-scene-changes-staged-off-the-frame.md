@@ -97,7 +97,9 @@ picture by 31 to 46 % of its brightness, summed over 576 blocks of the picture.
    is new in the first frame that is seen. (Since
    [ADR-0172](ADR-0172-shaders-of-a-scene-made-before-it-is-shown.md) the passes start when
    other threads have made their shaders.) The kept picture is one texture of the size of the
-   window. It is freed with the first picture of the new scene, and a resize stretches it.
+   window. It is freed with the first picture of the new scene, and a resize stretches it. The
+   pipeline that copies it is made once, with the shaders of the first scene of the game
+   (issue #1311).
 2. **Two limits.** The scene waits at most 10 s for the copies of its assets, since a missing
    one is seen to appear, and then at most 2 s for its light. When the first limit ends the
    wait, the log names what is missing. Both run on the clock of the computer, so a window that
