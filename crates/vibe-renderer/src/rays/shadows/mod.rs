@@ -122,10 +122,12 @@ impl TemporalInput {
         &mut self,
         ctx: &NodeContext<'_>,
         target: &mut Targets,
-        previous: Option<(&[glam::Mat4], &[glam::Mat4])>,
+        snapshot: &RasterRaySnapshot,
+        previous: Option<&History>,
     ) {
         if let Some(previous) = previous.filter(|_| self.enabled && self.parameters[0] > 0.5) {
-            target.update_previous_models(ctx.device, ctx.queue, previous);
+            let (now, before) = snapshot.previous_transforms(&previous.geometry);
+            target.update_previous_models(ctx.device, ctx.queue, (now, before.as_ref()));
             self.parameters[1] = 1.0;
         }
     }
@@ -136,8 +138,8 @@ struct History {
     lamp: RayLamp,
     geometry: RasterRaySnapshot,
     jitter: [f32; 2],
-    /// Blend from the ordinary maps over eight valid frames. Topology changes are synchronous
-    /// with raster publication, so they do not restart a working effect.
+    /// Blend from ordinary maps over eight valid frames. Pending pieces may contribute
+    /// through the map during this startup ramp. Cache admission never restarts it.
     blend_frames: u32,
 }
 
@@ -278,11 +280,7 @@ impl State {
         let pipelines = self.pipelines.get_or_insert_with(|| {
             Pipelines::new(ctx.device, ctx.queue, &scene, denoiser, sources)
         });
-        let previous = self
-            .history
-            .as_ref()
-            .and_then(|previous| snapshot.previous_transforms(&previous.geometry));
-        history.upload_previous(ctx, target, previous);
+        history.upload_previous(ctx, target, snapshot, self.history.as_ref());
         let frame = Frame::new(resources, lamp, history);
         ctx.queue
             .upload_buffer(&target.frame, 0, bytemuck::bytes_of(&frame));

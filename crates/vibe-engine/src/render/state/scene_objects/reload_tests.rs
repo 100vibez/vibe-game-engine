@@ -187,7 +187,7 @@ fn req_asset_029_a_material_shows_the_picture_whose_file_changed() {
 
 /// A glTF file of one square of `size` metres around `x` along the width, facing the
 /// camera, without a material.
-fn square(size: f32, x: f32) -> Vec<u8> {
+pub(super) fn square(size: f32, x: f32) -> Vec<u8> {
     let h = size / 2.0;
     let (l, r) = (x - h, x + h);
     let positions: [[f32; 3]; 4] = [[l, -h, 0.0], [r, -h, 0.0], [r, h, 0.0], [l, h, 0.0]];
