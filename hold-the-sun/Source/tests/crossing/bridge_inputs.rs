@@ -36,7 +36,9 @@ fn the_carried_preview_cannot_bear_weight_but_closing_it_crosses_without_a_pedes
 pub(super) fn short_open() -> Walk {
     let mut w = carried();
     hold(&mut w, KeyCode::X, 65);
-    w.walk(0.0, 2.12);
+    // Pass beside the seat to shorten the deeper round post's footprint.
+    w.walk(-0.53, 2.55);
+    w.walk(-0.53, 1.76);
     w.aim(0.0, -0.43);
     w
 }
@@ -47,6 +49,7 @@ fn a_short_held_path_stops_the_player_at_the_end_and_side() {
     w.press(KeyCode::F);
     assert!(w.play().supports(Vec3::new(0.0, 0.0, -3.0)));
     assert!(!w.play().supports(Vec3::new(0.0, 0.0, -5.7)));
+    w.walk(-0.53, 2.55);
     enter_bridge(&mut w);
     w.aim(0.0, -0.35);
     hold(&mut w, KeyCode::W, 180);
