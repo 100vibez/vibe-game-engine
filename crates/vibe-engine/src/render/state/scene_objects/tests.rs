@@ -247,7 +247,9 @@ fn req_core_028_a_returning_mesh_is_still_and_available_to_indirect_light() {
         update(&mut state, &mut world);
         let data = extract_scene_data(&mut world, (64, 64));
         state.probe_volumes(&data, &mut volumes);
-        let probes = state.reflection_probes(&data);
+        let mut passes = vibe_renderer::pass::PassResources::default();
+        state.prepare_reflections(&data, &mut passes);
+        let probes = passes.reflection_probes;
         assert_eq!(volumes.len(), usize::from(on));
         assert_eq!(probes.places.len(), usize::from(on));
         let table = state.objects.read().expect("objects");

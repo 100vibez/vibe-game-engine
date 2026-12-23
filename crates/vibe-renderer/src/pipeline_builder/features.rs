@@ -58,6 +58,8 @@ pub struct FrameFeatures {
     contact_shadows: Option<ScreenSpaceContactShadows>,
     surface_light: Option<SurfaceLight>,
     reflections: Option<ScreenSpaceReflections>,
+    has_water: bool,
+    water: Option<super::water::WaterMirror>,
     transparent: Option<SortedBlended>,
     /// The sprites, from [`Self::draw_sprites`] on.
     sprites: Option<SpritesInWorld>,
@@ -78,6 +80,11 @@ pub struct FrameFeatures {
 }
 
 impl FrameFeatures {
+    /// Changes whether the graph needs a level-water capture. Returns whether to rebuild it.
+    pub fn set_water(&mut self, present: bool) -> bool {
+        std::mem::replace(&mut self.has_water, present) != present
+    }
+
     /// Puts the pass for sprites into the frames that are put together from now on, and returns
     /// whether it was not there. A game without a sprite does not pay for it.
     pub fn draw_sprites(&mut self) -> bool {
@@ -257,6 +264,8 @@ impl FrameFeatures {
         );
         let shader = self.update_surface_light(config, deferred);
         set(&mut self.reflections, config.ssr_settings());
+        let water = self.has_water && deferred.is_some() && config.debug.mode.is_none();
+        set(&mut self.water, water.then_some(shader));
         let transparent = config.transparent == Transparent::SortedBlended;
         // The occlusion belongs to the surfaces behind transparent objects.
         let blended = SurfaceShader {
@@ -360,6 +369,7 @@ impl FrameFeatures {
         order.extend(
             [
                 chosen(&mut self.reflections),
+                chosen(&mut self.water),
                 chosen(&mut self.transparent),
                 chosen(&mut self.material_views),
                 chosen(&mut self.sprites),

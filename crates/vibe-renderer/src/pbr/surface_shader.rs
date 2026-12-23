@@ -65,6 +65,7 @@ impl SurfaceShader {
     pub fn source(self, entry: SurfaceEntry) -> String {
         let mut parts = vec![
             shader_file!("surface/shared.wgsl"),
+            shader_file!("air_light.wgsl"),
             shader_file!("fog.wgsl"),
             shader_file!("octahedral.wgsl"),
             if self.sun_shadows {
@@ -159,6 +160,7 @@ impl SurfaceShader {
         if self.air {
             parts.extend([
                 shader_file!("surface/air_volume.wgsl"),
+                shader_file!("air_lookup.wgsl"),
                 shader_file!("air_range.wgsl"),
             ]);
         } else {

@@ -282,3 +282,27 @@ fn req_rnd_055_an_orthographic_view_sees_the_air_from_its_plane() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+#[test]
+fn req_rnd_093_water_reads_the_same_air_as_the_ground() {
+    use vibe_engine::renderer::LevelWater;
+    use vibe_engine::scene::ComponentData;
+    // At nadir the mirror reflects only about two percent. At 2 km the added
+    // atmospheric light should be close to that of adjacent black ground.
+    let mut doc = floor_scene(2000., 85., 0.);
+    let ground = require_gpu!(picture(doc.clone(), true));
+    let clear_ground = picture(doc.clone(), false).expect("same GPU");
+    doc.entities.last_mut().expect("floor").components.insert(
+        "LevelWater".into(),
+        ComponentData::from_value(&LevelWater { ripples: 0. }).expect("water"),
+    );
+    let water = picture(doc.clone(), true).expect("same GPU");
+    let clear_water = picture(doc, false).expect("same GPU");
+    let centre = |p: &Rgba32FImage| Vec3::from_slice(&p.get_pixel(WIDTH / 2, HEIGHT / 2).0[..3]);
+    let a = centre(&ground) - centre(&clear_ground);
+    let b = centre(&water) - centre(&clear_water);
+    assert!(
+        a.length() > 1. && a.distance(b) < 0.2 * a.length(),
+        "ground {a}, water {b}"
+    );
+}

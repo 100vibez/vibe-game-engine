@@ -1,0 +1,29 @@
+# REQ-RND-093: Level water reflects the scene above it
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-093 |
+| Area | Rendering |
+| Priority | High |
+| Status | Proposed |
+| Source | Issue #1323 |
+| Crates | `vibe-renderer`, `vibe-engine`, `vibe-scene` |
+
+## Requirement
+
+An opaque horizontal water surface marked in a scene SHALL mirror the sky and the solid scene above its level, including moving objects whose direct image is outside the camera view.
+
+## Rationale
+
+A screen search loses the image of the shore when a player looks down. One view from a fixed reflection probe cannot place the image of both a nearby lamp and a distant building correctly as the player walks.
+
+## Acceptance criteria
+
+1. A game or scene can mark one opaque horizontal water mesh and set the strength of gentle ripples. Zero strength gives a flat mirror.
+2. Reflections follow camera and object motion and the water height. A submerged object does not hide a source above water in its reflected image. A solid surface in front of the water retains its ordinary picture.
+3. The reflection shows a bright source and distant architecture under a night sky, and white walls with the shadows of the sun under a daylight sky. A source may be outside the direct view. The mirror works with screen-space reflections disabled.
+4. A scene without marked water, or with the water wholly outside the viewing frustum, records no reflected draws. The main view retains ownership of its temporal history and shadow maps.
+
+## Verification
+
+Run the `req_rnd_093` cases in the engine's `render_features` tests. Compare shore and chasm images with the full-size mirrored-geometry reference, and report completed-frame cost with the mirror on and off at 1440p. [ADR-0173](../../decisions/ADR-0173-level-water-mirror.md) records the trial and the rendering limits.

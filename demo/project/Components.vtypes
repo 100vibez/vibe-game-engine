@@ -246,6 +246,12 @@
       "default": {}
     },
     {
+      "name": "LevelWater",
+      "default": {
+        "ripples": 1.0
+      }
+    },
+    {
       "name": "Lever",
       "default": {}
     },

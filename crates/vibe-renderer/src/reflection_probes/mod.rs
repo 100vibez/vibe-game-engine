@@ -18,7 +18,7 @@ use glam::{Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 use wgpu::{Buffer, Sampler, TextureView};
 
-pub(crate) use capture::Capture;
+pub(crate) use capture::{begin_capture, Capture};
 pub(crate) use filter::Filter;
 pub(crate) use maps::ProbeMaps;
 pub(crate) use schedule::{Schedule, Work};

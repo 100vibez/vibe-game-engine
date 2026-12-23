@@ -522,24 +522,13 @@ struct Surface {
     pixel: vec2<i32>,
 }
 
-/// What the air between the camera and a place does to the light from there: the part that
-/// it lets through, and the light that it scatters towards the camera on the way. The slot
-/// `air` gives it (`air_between`).
-struct Air {
-    through: vec3<f32>,
-    light: vec3<f32>,
-}
-
-/// The light of a place as the camera receives it through `air`.
-fn through_air(light: vec3<f32>, air: Air) -> vec3<f32> {
-    return light * air.through + air.light;
-}
-
 /// Light that a surface sends to the camera, before tone mapping.
 /// How bright the mirrored surroundings are in the result of `light_of`. The pass for
 /// reflections takes them away where it knows better.
 var<private> mirrored_light: f32;
 
+// Water capture fog starts at the intersection with the reflecting plane.
+override FOG_FROM_WATER: bool = false;
 // Only thin panes in the transparent pass send this share through the surface.
 var<private> transmission: f32;
 var<private> through_pane: vec3<f32>;
@@ -584,7 +573,11 @@ fn light_of(surface: Surface) -> vec3<f32> {
     var foggy = through_air(light + glow, air);
     var without = through_air(light + glow - mirrored, air);
     if is_fog_enabled() {
-        var fogged = fog_between(surface.position, eye);
+        var fog_eye = eye;
+        if FOG_FROM_WATER {
+            fog_eye = water_crossing(eye, surface.position, camera.exposure.y);
+        }
+        var fogged = fog_between(surface.position, fog_eye);
         fogged.light *= 1.0 - through_pane;
         foggy = through_fog(foggy, fogged);
         without = through_fog(without, fogged);

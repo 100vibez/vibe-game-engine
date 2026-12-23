@@ -73,6 +73,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 |---|---|---|---|
 | `measure_req_rnd_092_lamp_map_cost` | `crates/vibe-engine/tests/render_features/lamp_map_cost.rs` | `cargo test -p vibe-engine --test render_features measure_req_rnd_092_lamp_map_cost -- --ignored --nocapture` | #1293 |
 | `measure_req_rnd_092_still_neighbour` | `crates/vibe-engine/tests/render_features/neighbour_lamp_cost.rs` | `cargo test -p vibe-engine --test render_features measure_req_rnd_092_still_neighbour -- --ignored --nocapture` | #1293 |
+| `measure_req_rnd_093_harbour` | `crates/vibe-engine/tests/render_features/level_water.rs` | `VIBE_WATER=off cargo test -p vibe-engine --test render_features measure_req_rnd_093_harbour -- --ignored --nocapture`, then repeat with `VIBE_WATER=on` on a quiet GPU | #1323 |
 
 ### Sized-lamp ray shadow comparisons
 
