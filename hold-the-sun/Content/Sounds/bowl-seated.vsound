@@ -5,7 +5,7 @@ cutoff = 520.0
 volume = 0.3765
 
 [envelope]
-attack = 0.003
+attack = 0.006
 decay = 0.055
 sustain = 0.280
 hold = 0.036

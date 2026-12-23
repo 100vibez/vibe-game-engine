@@ -1,6 +1,6 @@
 //! The chamber has a quiet bed. Mechanical cues belong to the object that made them.
 use super::{Play, Scene};
-use vibe_engine::audio::{AudioSource, DripSound, StreamSound, WindSound};
+use vibe_engine::audio::{AudioSource, DripSound, StreamSound};
 use vibe_engine::prelude::*;
 
 #[derive(Default)]
@@ -29,11 +29,6 @@ impl Sounds {
             GlobalTransform::from(water),
             StreamSound { flow: 0.21 },
         ));
-        world.spawn(WindSound {
-            speed: 6.0,
-            gustiness: 0.12,
-            priority: -2,
-        });
         Self {
             seated: true,
             ..Default::default()

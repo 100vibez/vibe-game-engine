@@ -1,11 +1,11 @@
-wave = "noise"
-pitch = 760.0
-slide = 0.800
+wave = "triangle"
+pitch = 570.0
+slide = 1.300
 cutoff = 1050.0
 volume = 0.3020
 
 [envelope]
-attack = 0.014
+attack = 0.017
 decay = 0.060
 sustain = 0.360
 hold = 0.028

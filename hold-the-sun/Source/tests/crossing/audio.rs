@@ -6,12 +6,13 @@ use std::path::Path;
 use vibe_engine::audio::{AudioOutput, AudioOutputKind, AudioSource};
 use vibe_engine::prelude::{Entity, Name, World};
 
-const RATE: u32 = 24_000;
+const RATE: u32 = 48_000;
 #[derive(Default)]
 pub(super) struct Recording {
     samples: Vec<[f32; 2]>,
     whole: Vec<[f32; 2]>,
     voices: BTreeSet<String>,
+    stone_steps: bool,
     shadow_steps: bool,
 }
 impl Recording {
@@ -28,7 +29,11 @@ impl Recording {
                 .filter(|(e, _)| mixer.is_playing(*e))
                 .map(|(_, n)| n),
         );
-        self.shadow_steps |= mixer.steps().next().is_some();
+        for step in mixer.steps() {
+            use vibe_engine::audio::synth::StepsDescription;
+            self.shadow_steps |= matches!(step.description, StepsDescription::Board(_));
+            self.stone_steps |= matches!(step.description, StepsDescription::Grains(_));
+        }
         if let Some(frames) = mixer.render(RATE as usize / 60) {
             self.whole.extend_from_slice(&frames);
             self.samples.extend(frames);
@@ -146,6 +151,8 @@ fn seat_and_catch(w: &mut Walk) {
     w.walk(-1.0, 1.66);
     w.walk(0.0, 2.65);
     let rec = w.recording.as_mut().expect("record");
+    assert!(rec.stone_steps, "stone sounded on the way down");
+    assert!(!rec.shadow_steps, "stone has its own sound");
     rec.samples.clear();
     rec.voices.clear();
     w.press(KeyCode::E);
