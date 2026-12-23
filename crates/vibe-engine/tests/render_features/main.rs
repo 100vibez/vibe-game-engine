@@ -34,6 +34,7 @@ mod lamp_bodies;
 mod lamp_exclusions;
 mod lamp_map_cost;
 mod lamps;
+mod level_water;
 mod lighting;
 mod lit_fog;
 mod local_exposure;

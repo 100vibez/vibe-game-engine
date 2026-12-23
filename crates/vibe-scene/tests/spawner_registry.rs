@@ -147,6 +147,7 @@ fn assert_built_in_names() {
             "CameraExposure",
             "DirectionalLight",
             "InLayer",
+            "LevelWater",
             "Material",
             "Mesh",
             "PixelArtView",

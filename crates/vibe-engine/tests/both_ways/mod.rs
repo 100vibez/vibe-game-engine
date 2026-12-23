@@ -81,6 +81,10 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
             Writer::text::<vibe_engine::prelude::ExcludeFromLampShadow>(),
         ),
         ("InLayer", Writer::text::<InLayer>()),
+        (
+            "LevelWater",
+            Writer::text::<vibe_engine::renderer::LevelWater>(),
+        ),
         ("Material", Writer::text::<Material>()),
         ("Menu", Writer::text::<Menu>()),
         ("Mesh", Writer::text::<Mesh>()),
