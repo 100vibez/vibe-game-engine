@@ -482,14 +482,16 @@ fn calculate_lamps(
             continue;
         }
         let L = light_vec / max(distance, 1e-5);
+        // A normal map can face the lamp even when the surface faces away.
+        if dot(N, L) <= 0.0 || dot(flat_normal, L) <= 0.0 {
+            continue;
+        }
         let cone = spot_light_falloff(-L, lamp.direction.xyz, lamp.cone.x, lamp.cone.y);
         if cone <= 0.0 {
             continue;
         }
         var radiance = lamp.color.rgb * cone * point_light_attenuation(distance, lamp.position.w);
-        if dot(N, L) > 0.0 {
-            radiance *= lamp_reaches(lamp, lamp_index, pixel, world_pos, N, light_vec);
-        }
+        radiance *= lamp_reaches(lamp, lamp_index, pixel, world_pos, N, light_vec);
         result += calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
     }
     return result;
