@@ -85,7 +85,7 @@ fn opening_retains_the_occupied_piece_until_stepping_off_even_after_reclosing() 
 }
 
 #[test]
-fn the_two_hints_disappear_independently_on_first_use() {
+fn the_clasp_then_the_grip_offer_one_glyph_within_reach() {
     fn hint(w: &mut Walk) -> String {
         use vibe_engine::renderer::TextOnScreen;
         let world = w.app.world_mut();
@@ -101,11 +101,14 @@ fn the_two_hints_disappear_independently_on_first_use() {
         }
     }
     let mut w = Walk::new();
-    assert_eq!(hint(&mut w), "F  open / close     E  take / set down");
-    w.press(KeyCode::E);
-    assert_eq!(hint(&mut w), "F  open / close");
+    assert_eq!(hint(&mut w), "F");
     w.press(KeyCode::F);
+    assert_eq!(hint(&mut w), "E");
+    let facing = w.yaw;
+    w.look(facing + std::f32::consts::PI);
     assert_eq!(hint(&mut w), "");
+    w.look(facing);
+    assert_eq!(hint(&mut w), "E");
     w.press(KeyCode::E);
     assert_eq!(hint(&mut w), "");
 }

@@ -272,6 +272,7 @@ impl Play {
         self.cast(world, dt);
         self.draw_bowl(world);
         self.sound(world);
+        self.draw_hint(world);
         self.stars.draw(
             world,
             self.light(),
@@ -323,18 +324,10 @@ impl Play {
             .expect("camera");
         eye.position = self.motion.eye(feet, dt, step);
         eye.rotation = heading * Quat::from_rotation_x(self.pitch);
-        self.handle_bowl(
-            world,
-            feet,
-            dt,
-            (heading * Vec3::NEG_Z, reach),
-            interact,
-            toggle,
-        );
+        self.handle_bowl(feet, dt, (heading * Vec3::NEG_Z, reach), interact, toggle);
     }
     fn handle_bowl(
         &mut self,
-        world: &mut World,
         feet: Vec3,
         dt: f32,
         motion: (Vec3, f32),
@@ -346,8 +339,7 @@ impl Play {
         if interact {
             self.interact(feet);
         }
-        self.hints
-            .used(world, toggle, was_carried == self.bowl.resting());
+        self.hints.used(toggle, was_carried == self.bowl.resting());
         self.bowl.reach(dt * motion.1);
         let transferring = self.bowl.in_transfer();
         self.bowl.follow(feet, motion.0, dt);
