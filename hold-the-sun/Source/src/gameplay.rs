@@ -1,9 +1,5 @@
 //! The scene supplies the architecture, the caster, its receiver, the bowl and the cameras.
-use crate::{
-    bowl::Bowl,
-    projection::{box_vertices, project, Part, Receiver},
-    shadow::Shadow,
-};
+use crate::{bowl::Bowl, projection::Receiver, shadow::Shadow};
 use std::collections::HashMap;
 use vibe_engine::renderer::{Exposure, IndirectLight, LampShadows};
 use vibe_engine::{
@@ -13,10 +9,13 @@ use vibe_engine::{
 };
 mod banks;
 mod bridge;
+mod casting;
+mod fall;
 mod footfalls;
 mod hinge;
 mod hints;
 mod lamp;
+mod movement;
 mod outline;
 mod overlook;
 mod stars;
@@ -31,11 +30,7 @@ vibe_engine::component!(WalkableShadowCaster);
 pub fn rendering() -> RenderConfig {
     let mut config = RenderConfig {
         exposure: Exposure::Fixed,
-        bloom: vibe_engine::renderer::Bloom::Glow(vibe_engine::renderer::BloomSettings {
-            threshold: 2200.0,
-            intensity: 0.024,
-            ..Default::default()
-        }),
+        bloom: vibe_engine::renderer::Bloom::None,
         tonemapping: Tonemapping::ACES,
         local_exposure: vibe_engine::renderer::LocalExposure::BilateralGrid(
             vibe_engine::renderer::LocalExposureSettings {
@@ -45,6 +40,9 @@ pub fn rendering() -> RenderConfig {
             },
         ),
         indirect_light: IndirectLight::SkyOnly,
+        occlusion: vibe_engine::renderer::Occlusion::ScreenSpace(
+            vibe_engine::renderer::QualityTier::High.ssao_settings(),
+        ),
         lamp_shadows: LampShadows::SharedMaps { resolution: 1024 },
         ..Default::default()
     };
@@ -54,6 +52,7 @@ pub fn rendering() -> RenderConfig {
 
 /// Play the authored project using the same game in the editor and packaged build.
 pub fn game(project: Project) -> Game {
+    let controls = std::fs::read_to_string(project.root().join("Controls.txt")).unwrap_or_default();
     Game::new()
         .project(project)
         .render_pipeline_config(rendering())
@@ -61,15 +60,18 @@ pub fn game(project: Project) -> Game {
         .describe_component(
             vibe_engine::scene::ComponentType::of::<WalkableShadowCaster>("WalkableShadowCaster"),
         )
-        .plugin(FirstMinute)
+        .plugin(FirstMinute(movement::camera_bob(&controls)))
 }
 
-struct FirstMinute;
+struct FirstMinute(bool);
+struct CameraBob(bool);
+vibe_engine::resource!(CameraBob);
 impl Plugin for FirstMinute {
     fn build(&self, app: &mut App) {
+        app.insert_resource(CameraBob(self.0));
         app.insert_resource(AmbientLight {
-            color: Vec3::ONE,
-            intensity: 0.0,
+            color: Vec3::new(0.35, 0.58, 1.0),
+            intensity: 0.03,
         });
         footfalls::install(app);
     }
@@ -80,6 +82,7 @@ struct Scene {
     receiver: Receiver,
     banks: banks::Banks,
     caster: Entity,
+    lens: f32,
     wake: Vec3,
     pedestal: Vec3,
     overlook: Vec3,
@@ -121,11 +124,17 @@ impl Scene {
             .query_filtered::<Entity, With<WalkableShadowCaster>>()
             .iter(world)
             .next()?;
+        let vibe_engine::renderer::Projection::Perspective { fov: lens, .. } =
+            world.get::<Camera>(names["Player view"])?.projection
+        else {
+            return None;
+        };
         Some(Self {
             names,
             receiver,
             banks,
             caster,
+            lens,
             wake,
             pedestal,
             overlook,
@@ -146,6 +155,9 @@ pub struct Play {
     great_bowl: overlook::GreatBowl,
     stars: stars::Stars,
     water: water::Drift,
+    motion: movement::Motion,
+    fall: fall::Fall,
+    wall: Vec3,
     yaw: f32,
     pitch: f32,
     falls: u32,
@@ -190,6 +202,9 @@ impl Play {
             shadow: Shadow::default(),
             bridge: Default::default(),
             stars,
+            motion: movement::Motion::new(position.y, world.resource::<CameraBob>().0),
+            fall: fall::Fall::default(),
+            wall: Vec3::ZERO,
             yaw: -std::f32::consts::FRAC_PI_2,
             pitch: -0.22,
             falls: 0,
@@ -221,7 +236,7 @@ impl Play {
         if self.bowl.resting() {
             return self.bowl.position();
         }
-        self.bowl.position() + self.great_bowl.hand_offset()
+        self.bowl.position() + self.great_bowl.hand_offset() + self.wall
     }
     /// Solid surface under a world-space point.
     pub fn supports(&self, p: Vec3) -> bool {
@@ -233,16 +248,21 @@ impl Play {
     fn frame(&mut self, world: &mut World) {
         let dt = world.resource::<Time>().delta_secs();
         let feet = self.feet(world);
-        if feet.y < -0.45 {
+        if self
+            .fall
+            .advance(world, self.scene.names["Player view"], feet.y < -0.45, dt)
+        {
             self.recover(world);
             return;
         }
         self.water.advance(world, dt);
+        movement::frame_view(world, self.scene.names["Player view"], self.scene.lens);
         self.controls(world, feet, dt);
         self.bowl.animate(dt);
-        let here = feet.distance(self.scene.overlook) < 1.4;
+        let here = !self.bowl.resting() && feet.distance(self.scene.overlook) < 1.4;
         self.great_bowl
             .advance(world, here, self.bowl.is_open(), dt);
+        self.wall = self.wall_offset(world, feet);
         self.cast(world, dt);
         self.draw_bowl(world);
         self.stars.draw(
@@ -285,14 +305,16 @@ impl Play {
             grab.set_release_key(Some(KeyCode::Escape));
             grab.grab();
         }
+        let velocity = self.motion.velocity(walk, dt);
+        let step = footfalls::stepped(world, self.player);
         world
             .get_mut::<CharacterMotion>(self.player)
             .expect("controller")
-            .walk = self.scene.banks.velocity(self, feet, walk * 2.35, dt);
+            .walk = self.scene.banks.velocity(self, feet, velocity, dt);
         let mut eye = world
             .get_mut::<Transform>(self.scene.names["Player view"])
             .expect("camera");
-        eye.position = feet + Vec3::Y * 1.63;
+        eye.position = self.motion.eye(feet, dt, step);
         eye.rotation = heading * Quat::from_rotation_x(self.pitch);
         self.handle_bowl(
             world,
@@ -320,7 +342,7 @@ impl Play {
             .used(world, toggle, was_carried == self.bowl.resting());
         self.bowl.reach(dt * motion.1);
         self.bowl.follow(feet, motion.0, dt);
-        if was_carried || !self.bowl.resting() {
+        if was_carried || self.bowl.in_transfer() || !self.bowl.resting() {
             let post = world
                 .get::<Transform>(self.scene.caster)
                 .expect("post")
@@ -355,41 +377,11 @@ impl Play {
             .expect("post")
             .position;
         self.hinge.aim(base, self.feet(world), post);
+        self.motion.reset(base.y);
+        self.wall = Vec3::ZERO;
         self.shadow = Shadow::default();
         self.bridge.clear(world);
         self.falls += 1;
-    }
-    fn cast(&mut self, world: &mut World, dt: f32) {
-        let lamp = self.light();
-        let plane = self.scene.receiver;
-        let t = world.get::<Transform>(self.scene.caster).expect("post");
-        let preview = project(
-            &Part {
-                marked: true,
-                transform: t.to_matrix(),
-                vertices: &box_vertices(),
-            },
-            lamp,
-            plane,
-        );
-        self.shadow.update(
-            self.bowl.is_open(),
-            self.bowl.resting(),
-            lamp,
-            preview.as_ref(),
-            dt,
-        );
-        let landing = plane
-            .local(Vec3::new(0.0, 0.0, self.scene.banks.far_lip()))
-            .y;
-        self.bridge.sync(
-            world,
-            plane,
-            &self.shadow,
-            preview.as_ref().filter(|_| self.bowl.is_open()),
-            landing,
-            dt,
-        );
     }
     fn draw_bowl(&mut self, world: &mut World) {
         let at = self.light();
@@ -400,8 +392,13 @@ impl Play {
         let mut bowl = world
             .get_mut::<Transform>(self.scene.names["Bowl"])
             .expect("bowl anchor");
-        bowl.position = at - Vec3::Y * 0.085;
-        bowl.rotation = self.hinge.rotation();
+        let sway = if self.bowl.resting() {
+            0.0
+        } else {
+            (0.004 * self.motion.phase.sin() - self.motion.dip()) / 0.17
+        };
+        bowl.rotation = self.hinge.rotation() * Quat::from_rotation_x(sway);
+        bowl.position = at - Vec3::Y * (0.085 - lift) - bowl.rotation * Vec3::Y * lift;
         world
             .get_mut::<Transform>(self.scene.names["Sunlight"])
             .expect("lamp anchor")

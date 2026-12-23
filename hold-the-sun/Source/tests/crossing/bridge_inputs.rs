@@ -61,14 +61,21 @@ fn a_short_held_path_stops_the_player_at_the_end_and_side() {
 }
 
 #[test]
-fn opening_the_carried_bowl_on_the_path_drops_and_recovers_within_a_second() {
+fn opening_retains_the_occupied_piece_until_stepping_off_even_after_reclosing() {
     let mut w = carried();
     w.press(KeyCode::F);
     enter_bridge(&mut w);
     let at = w.feet();
     w.press(KeyCode::F);
-    assert!(!w.play().supports(at));
-    w.wait(55);
+    w.wait(60);
+    assert!(w.play().supports(at));
+    assert!(!w.play().supports(at + Vec3::NEG_Z * 0.65));
+    assert_eq!(w.play().falls(), 0);
+    w.press(KeyCode::F);
+    assert!(w.play().supports(at));
+    assert!(!w.play().supports(at + Vec3::NEG_Z * 0.65));
+    hold(&mut w, KeyCode::W, 42);
+    w.wait(45);
     assert_eq!(w.play().falls(), 1);
     assert!(w.feet().z > 0.0 && w.feet().y.abs() < 0.1);
     assert!(w.play().light().distance(Vec3::new(0.0, 1.5, 1.6)) < 0.001);
@@ -149,4 +156,19 @@ fn the_lamp_excludes_the_bowl_until_its_lid_is_nearly_seated_in_either_direction
             w.wait(1);
         }
     }
+}
+
+#[test]
+fn the_open_bowl_left_on_the_pedestal_cannot_wake_the_machine() {
+    let mut w = Walk::new();
+    approach(&mut w, &mut |_, _| {});
+    w.press(KeyCode::E);
+    w.wait(45);
+    enter_bridge(&mut w);
+    w.walk(-0.15, -6.8);
+    w.walk(0.5, -9.4);
+    w.walk(7.0, -9.4);
+    w.wait(210);
+    assert!(!w.play().revealed());
+    assert_eq!(w.play().overlook_pulse(), None);
 }

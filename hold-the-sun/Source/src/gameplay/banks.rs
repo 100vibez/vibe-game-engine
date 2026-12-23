@@ -46,7 +46,7 @@ impl Banks {
             .any(|dir| play.supports(point + *dir * overlap))
     }
     pub(super) fn velocity(&self, play: &Play, feet: Vec3, velocity: Vec3, dt: f32) -> Vec3 {
-        if velocity == Vec3::ZERO || feet.y < -0.10 {
+        if velocity == Vec3::ZERO || feet.y < -0.10 || play.shadow.is_patch() {
             return velocity;
         }
         // Physics can take multiple fixed steps before the next game update. Look far

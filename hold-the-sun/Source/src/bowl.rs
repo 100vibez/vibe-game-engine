@@ -22,14 +22,32 @@ pub struct Sun {
     pub height: f32,
 }
 
+const TRANSFER_SECONDS: f32 = 0.35;
+const DEFAULT_REACH: f32 = 0.42;
+
+#[derive(Clone, Debug)]
+struct Transfer {
+    from: Vec3,
+    elapsed: f32,
+    choose_heading: bool,
+}
+
+fn eased(t: f32) -> f32 {
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// The pierced bowl starts closed, resting at the waking place.
 #[derive(Clone, Debug)]
 pub struct Bowl {
     on_pedestal: bool,
     position: Vec3,
-    offset: Vec3,
+    transfer: Option<Transfer>,
+    travel: f32,
+    first_open: bool,
+    duration: f32,
     checkpoint: Vec3,
     reach: f32,
+    desired_reach: f32,
     last_feet: Vec3,
     facing: Vec3,
     open: bool,
@@ -43,10 +61,14 @@ impl Bowl {
             on_pedestal: true,
             position: checkpoint + Vec3::Y * LIGHT_HEIGHT,
             checkpoint,
-            reach: 0.6,
+            reach: DEFAULT_REACH,
+            desired_reach: DEFAULT_REACH,
             last_feet: checkpoint,
             facing: Vec3::NEG_Z,
-            offset: Vec3::ZERO,
+            transfer: None,
+            travel: 0.0,
+            first_open: true,
+            duration: 1.75,
             open: false,
             aperture: 0.0,
         }
@@ -55,66 +77,103 @@ impl Bowl {
     /// Take the bowl without moving its light sideways at the instant of pickup.
     pub fn take(&mut self, feet: Vec3) {
         self.on_pedestal = false;
-        self.offset = (self.position - feet).with_y(0.0);
+        self.transfer = Some(Transfer {
+            from: self.position,
+            elapsed: 0.0,
+            choose_heading: true,
+        });
         self.last_feet = feet;
-        self.facing = self.offset.try_normalize().unwrap_or(Vec3::NEG_Z);
-        self.reach = self.offset.length().clamp(0.35, 1.0);
+        self.reach = DEFAULT_REACH;
+        self.desired_reach = DEFAULT_REACH;
     }
 
-    /// Rest on a pedestal and remember where a fall returns the player.
+    /// Move to the pedestal over a short arc and remember the landing.
     pub fn place(&mut self, base: Vec3) {
         self.checkpoint = base;
-        self.position = base + Vec3::Y * LIGHT_HEIGHT;
         self.on_pedestal = true;
+        self.transfer = Some(Transfer {
+            from: self.position,
+            elapsed: 0.0,
+            choose_heading: false,
+        });
     }
 
-    /// Walking updates the desired bearing. A head turn at rest leaves the last bearing alone.
-    /// Offset changes, including an overlong pickup, converge at a bounded speed.
+    /// A pickup establishes a body heading. Only walking can turn it afterwards.
     pub fn follow(&mut self, feet: Vec3, forward: Vec3, seconds: f32) {
-        if self.on_pedestal {
-            return;
-        }
         let seconds = seconds.max(0.0);
-        if (feet - self.last_feet).with_y(0.0).length_squared() > 1e-10 {
-            let target = forward.with_y(0.0).try_normalize().unwrap_or(self.facing);
+        let target = forward.with_y(0.0).try_normalize().unwrap_or(self.facing);
+        if self.transfer.as_ref().is_some_and(|t| t.choose_heading) {
+            self.facing = target;
+            self.transfer.as_mut().expect("pickup arc").choose_heading = false;
+        }
+        if !self.on_pedestal && (feet - self.last_feet).with_y(0.0).length_squared() > 1e-10 {
             let angle = self.facing.cross(target).y.atan2(self.facing.dot(target));
             self.facing = glam::Quat::from_rotation_y(angle.clamp(-4.0 * seconds, 4.0 * seconds))
                 * self.facing;
         }
-        let radius = self.offset.length();
-        self.offset =
-            self.facing * (radius + (self.reach - radius).clamp(-1.6 * seconds, 1.6 * seconds));
-        self.position = feet + self.offset + Vec3::Y * LIGHT_HEIGHT;
         self.last_feet = feet;
+        self.reach += (self.desired_reach - self.reach).clamp(-1.6 * seconds, 1.6 * seconds);
+        let base = if self.on_pedestal {
+            self.checkpoint
+        } else {
+            feet + self.facing * self.reach + self.facing.cross(Vec3::Y) * 0.20
+        };
+        let destination = base + Vec3::Y * LIGHT_HEIGHT;
+        let Some(arc) = self.transfer.as_mut() else {
+            self.position = destination;
+            return;
+        };
+        arc.elapsed = (arc.elapsed + seconds).min(TRANSFER_SECONDS);
+        let t = arc.elapsed / TRANSFER_SECONDS;
+        let progress = eased(t);
+        self.position =
+            arc.from.lerp(destination, progress) + Vec3::Y * (0.24 * progress * (1.0 - progress));
+        if t >= 1.0 {
+            self.transfer = None;
+        }
     }
 
     /// Change the desired horizontal reach. The next updates ease toward it.
     pub fn reach(&mut self, metres: f32) {
         if !self.on_pedestal {
-            self.reach = (self.reach + metres).clamp(0.35, 1.0);
+            self.desired_reach = (self.desired_reach + metres).clamp(0.35, 1.0);
         }
     }
 
     /// Return the bowl to its last pedestal and give the caller the checkpoint.
     pub fn recover(&mut self) -> Vec3 {
+        let first = self.first_open;
         *self = Self::new(self.checkpoint);
+        self.first_open = first;
         self.checkpoint
     }
 
     /// Toggle the lid. Shadow retention responds immediately to this intent.
     pub fn toggle(&mut self) {
         self.open = !self.open;
+        self.duration = if self.open && self.first_open {
+            1.75
+        } else {
+            0.50
+        };
+        self.first_open = false;
     }
 
-    /// Advance the hinge and sun growth together through a quarter-second opening.
+    /// Advance through the clasp, opening and final two-degree hinge settle.
     pub fn animate(&mut self, seconds: f32) {
-        let travel = seconds.max(0.0) * 4.0;
-        self.aperture = (self.aperture + if self.open { travel } else { -travel }).clamp(0.0, 1.0);
+        let step = seconds.max(0.0) / self.duration;
+        self.travel = (self.travel + if self.open { step } else { -step }).clamp(0.0, 1.0);
+        let t = ((self.travel - 0.10) / 0.90).clamp(0.0, 1.0);
+        self.aperture = if t < 0.88 {
+            eased(t / 0.88)
+        } else {
+            1.0 - (2.0 / 110.0) * (std::f32::consts::PI * (t - 0.88) / 0.12).sin().powi(2)
+        };
     }
 
-    /// Sample the measured sizes and brightness at the current hinge angle.
-    pub fn sun(&self) -> Sun {
-        let angle = self.aperture * 110.0;
+    /// Optical measurements at a given fraction of the full hinge angle.
+    pub fn optics(aperture: f32) -> Sun {
+        let angle = aperture.clamp(0.0, 1.0) * 110.0;
         let upper = SUN_CURVE
             .partition_point(|row| row.0 < angle)
             .clamp(1, SUN_CURVE.len() - 1);
@@ -128,6 +187,11 @@ impl Bowl {
         }
     }
 
+    /// Optical measurements at the current hinge angle.
+    pub fn sun(&self) -> Sun {
+        Self::optics(self.aperture)
+    }
+
     /// Fraction of full lid travel for visuals and light output.
     pub fn aperture(&self) -> f32 {
         self.aperture
@@ -139,6 +203,10 @@ impl Bowl {
     /// Whether the bowl rests on a pedestal.
     pub fn resting(&self) -> bool {
         self.on_pedestal
+    }
+    /// Whether the bowl is travelling between its grip and pedestal.
+    pub fn in_transfer(&self) -> bool {
+        self.transfer.is_some()
     }
     /// Centre of the light in world space.
     pub fn position(&self) -> Vec3 {

@@ -1,4 +1,5 @@
 use super::{approach, enter_bridge, KeyCode, Walk};
+use vibe_engine::prelude::{Entity, PointLight};
 use vibe_engine::prelude::{Name, Sprite, Transform, Vec3};
 
 fn rings(w: &mut Walk) -> Vec<(Vec3, f32, f32)> {
@@ -21,7 +22,7 @@ pub(super) fn on_path() -> Walk {
     let mut w = Walk::new();
     approach(&mut w, &mut |w, _| assert!(rings(w).is_empty()));
     w.press(KeyCode::E);
-    w.wait(30);
+    w.wait(45);
     w.press(KeyCode::F);
     w.press(KeyCode::E);
     enter_bridge(&mut w);
@@ -150,12 +151,9 @@ pub(super) fn walkthrough_at_overlook(mut f: impl FnMut(&mut Walk)) {
 }
 
 #[test]
-#[ignore = "offscreen pixel comparison on the current shared map path"]
-fn shared_maps_with_the_physical_radius_match_the_zero_radius_picture() {
-    use vibe_engine::{
-        prelude::{Entity, PointLight, SceneDocument},
-        render::HeadlessRenderer,
-    };
+#[ignore = "offscreen shared lamp map comparison on a GPU"]
+fn shared_maps_shade_the_plate_when_closed_and_keep_the_open_bowl_lit() {
+    use vibe_engine::{prelude::SceneDocument, render::HeadlessRenderer};
     let mut w = Walk::new();
     let mut view = HeadlessRenderer::new(
         SceneDocument::new("Emitter radius"),
@@ -164,11 +162,11 @@ fn shared_maps_with_the_physical_radius_match_the_zero_radius_picture() {
         720,
     )
     .expect("renderer");
-    for ticks in [0, 5, 20] {
-        if ticks == 5 {
+    for open in [false, true] {
+        if open {
             w.press(KeyCode::F);
+            w.wait(110);
         }
-        w.wait(ticks);
         let world = w.app.world_mut();
         let sun = world
             .query::<(Entity, &Name)>()
@@ -176,25 +174,50 @@ fn shared_maps_with_the_physical_radius_match_the_zero_radius_picture() {
             .find(|(_, n)| n.as_str() == "Sunlight")
             .expect("sun")
             .0;
-        let radius = world.get::<PointLight>(sun).expect("lamp").radius;
-        assert!(radius > 0.0);
+        let light = world.get::<PointLight>(sun).expect("lamp").clone();
+        assert!(light.radius > 0.0 && light.intensity > 0.0);
         std::mem::swap(world, view.world_mut());
-        view.run(15).expect("warmup");
-        let physical = view.render(1).expect("measured radius");
-        view.world_mut()
-            .get_mut::<PointLight>(sun)
-            .expect("lamp")
-            .radius = 0.0;
-        let zero = view.render(1).expect("zero radius");
-        let different = physical
-            .pixels()
-            .zip(zero.pixels())
-            .filter(|(a, b)| a != b)
-            .count();
-        println!("RADIUS {radius:.6} m: {different} different pixels");
-        assert_eq!(different, 0);
+        check_plate(&mut view, sun, open);
+        *view.world_mut().get_mut::<PointLight>(sun).expect("lamp") = light;
         std::mem::swap(world, view.world_mut());
     }
+}
+
+fn check_plate(view: &mut vibe_engine::render::HeadlessRenderer, sun: Entity, open: bool) {
+    view.run(32).expect("asset and temporal warmup");
+    let physical = view.render(1).expect("physical radius");
+    view.world_mut()
+        .get_mut::<PointLight>(sun)
+        .expect("lamp")
+        .radius = 0.0;
+    let zero = view.render(24).expect("zero radius control");
+    view.world_mut()
+        .get_mut::<PointLight>(sun)
+        .expect("lamp")
+        .intensity = 0.0;
+    let off = view.render(24).expect("no emitter control");
+    if open {
+        assert!(physical == zero, "open casters leave identical shared maps");
+        return;
+    }
+    // The narrow strip of pedestal top immediately below the dish in the waking view.
+    // Radius zero clips the nearby dish and lights these pixels in the control image.
+    let mut leaked = 0;
+    for y in 449..457 {
+        for x in 400..464 {
+            assert_eq!(
+                physical.get_pixel(x, y),
+                off.get_pixel(x, y),
+                "ember reached the plate at ({x},{y})"
+            );
+            leaked +=
+                usize::from(zero.get_pixel(x, y)[0] > off.get_pixel(x, y)[0].saturating_add(32));
+        }
+    }
+    assert!(
+        leaked > 200,
+        "zero-radius control must illuminate the plate"
+    );
 }
 
 #[test]
@@ -219,47 +242,47 @@ fn rapid_steps_keep_only_six_contacts_alive() {
 
 #[test]
 fn the_hand_and_lamp_ease_aside_together_to_reveal_the_great_bowl() {
-    fn anchors(w: &mut Walk) -> (Vec3, Vec3) {
+    fn anchor(w: &mut Walk) -> Vec3 {
         let world = w.app.world_mut();
         let mut poses = world.query::<(&Name, &Transform)>();
-        let mut at = |name| {
-            poses
+        let mut transform = |name| {
+            *poses
                 .iter(world)
                 .find(|(n, _)| n.as_str() == name)
                 .expect("scene anchor")
                 .1
-                .position
         };
-        (at("Bowl"), at("Sunlight"))
+        let bowl = transform("Bowl");
+        let socket = transform("Living sun").position;
+        let lamp = transform("Sunlight").position;
+        assert!(bowl.to_matrix().transform_point3(socket).distance(lamp) < 0.00001);
+        w.play().light()
     }
     let mut origin = Vec3::ZERO;
     super::walkthrough(|w, view| {
         if view == "07-overlook-closed" {
-            origin = anchors(w).0;
+            w.wait(12);
+            origin = anchor(w);
         }
         if view != "08-overlook-open" {
             return;
         }
-        let (mut last, lamp) = anchors(w);
-        let offset = lamp - last;
+        let mut last = anchor(w);
         for _ in 27..125 {
             w.wait(1);
-            let (now, lamp) = anchors(w);
+            let now = anchor(w);
             assert!(now.distance(last) < 0.0025);
-            assert!((lamp - now).distance(offset) < 0.00001);
             last = now;
         }
         let motion = last - origin;
         assert!((motion.y + 0.15).abs() < 0.001);
         assert!(motion.z > 0.099 && (motion.with_y(0.0).length() - 0.10).abs() < 0.001);
-        let feet = w.feet();
         w.look(0.0);
-        let turned = anchors(w).0;
-        assert!((turned - w.feet()).distance(last - feet) < 0.0001);
+        assert!(anchor(w).distance(last) < 0.0001);
         w.press(KeyCode::F);
         for _ in 0..125 {
             w.wait(1);
-            let now = anchors(w).0;
+            let now = anchor(w);
             assert!(now.distance(last) < 0.0025);
             last = now;
         }

@@ -74,6 +74,14 @@ fn collect(mut events: EventReader<Footstep>, mut steps: ResMut<Steps>) {
     steps.pending.extend(events.read().copied());
 }
 
+pub(super) fn stepped(world: &World, actor: Entity) -> bool {
+    world
+        .resource::<Steps>()
+        .pending
+        .iter()
+        .any(|e| e.character == actor)
+}
+
 struct EdgeContact {
     distance: f32,
     at: Vec3,

@@ -66,13 +66,21 @@ impl Walk {
         let direction = (target - at).with_y(0.0);
         self.look((-direction.x).atan2(-direction.z));
         self.key(KeyCode::W, true);
-        for _ in 0..360 {
-            if (self.feet() - target).with_y(0.0).length() < 0.1 {
+        for _ in 0..480 {
+            let remaining = (target - self.feet()).with_y(0.0);
+            if remaining.length() < 0.105 {
                 break;
             }
-            self.wait(1);
+            let bearing = (-remaining.x).atan2(-remaining.z);
+            let error = (bearing - self.yaw).sin().atan2((bearing - self.yaw).cos());
+            if error.abs() > 0.06 {
+                self.look(self.yaw + error);
+            } else {
+                self.wait(1);
+            }
         }
         self.key(KeyCode::W, false);
+        self.wait(8);
         assert!(
             (self.feet() - target).with_y(0.0).length() < 0.18,
             "walking from {at:?} to {target:?} ended at {:?}",
@@ -89,7 +97,7 @@ fn req_demo_022_cross_from_the_waking_chamber_by_normal_inputs() {
 fn approach(w: &mut Walk, picture: &mut impl FnMut(&mut Walk, &str)) {
     picture(w, "01-waking-closed");
     w.press(KeyCode::F);
-    w.wait(25);
+    w.wait(110);
     picture(w, "02-waking-open");
     w.press(KeyCode::E);
     w.walk(-10.0, 1.66);
@@ -113,7 +121,7 @@ fn walkthrough(mut picture: impl FnMut(&mut Walk, &str)) {
     approach(&mut w, &mut picture);
     picture(&mut w, "placement-before");
     w.press(KeyCode::E);
-    w.wait(30);
+    w.wait(45);
     assert!(w.play().supports(Vec3::new(0.0, 0.0, -6.2)));
     picture(&mut w, "placement-after");
     w.walk(1.90, 0.95);
@@ -188,8 +196,10 @@ fn hinge_in_world(walk: &mut Walk) -> (Vec3, Vec3, Vec3) {
             .expect("named transform")
     };
     let bowl = get("Bowl");
-    let side = bowl.rotation * get("Lid hinge").position.with_y(0.0).normalize();
-    (bowl.position, side, get("Marked bronze post").position)
+    let sun = get("Sunlight").position;
+    let hinge = bowl.to_matrix().transform_point3(get("Lid hinge").position);
+    let side = (hinge - sun).with_y(0.0).normalize();
+    (sun, side, get("Marked bronze post").position)
 }
 
 #[test]
@@ -199,6 +209,7 @@ fn the_open_lid_stays_beside_the_sun_on_pickup_and_placement() {
     w.wait(25);
     for _ in 0..2 {
         w.press(KeyCode::E);
+        w.wait(26);
         let (bowl, side, post) = hinge_in_world(&mut w);
         let sight = (bowl - w.feet()).with_y(0.0).normalize();
         assert!(side.dot(sight).abs() < 0.001, "lid crosses the sight line");
@@ -216,3 +227,6 @@ mod footfalls;
 
 #[path = "crossing/cost.rs"]
 mod cost;
+
+#[path = "crossing/grip.rs"]
+mod grip;

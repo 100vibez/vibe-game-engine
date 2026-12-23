@@ -1,0 +1,6 @@
+Hold the Sun
+Click to capture the mouse. Escape releases it.
+WASD walks. Move the mouse to look.
+F or right-click opens or closes the lid. E takes the bowl or sets it down.
+
+camera_bob = on

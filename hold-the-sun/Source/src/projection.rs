@@ -43,6 +43,18 @@ pub fn box_vertices() -> [Vec3; 8] {
 pub struct Path(pub Vec<Vec2>);
 
 impl Path {
+    /// Keep a stationary, approximately circular part of the footprint beneath the feet.
+    pub fn underfoot(&self, centre: Vec2, radius: f32) -> Self {
+        let mut points = self.0.clone();
+        let sides = 24;
+        let apothem = radius * (std::f32::consts::PI / sides as f32).cos();
+        for index in 0..sides {
+            let normal = Vec2::from_angle(std::f32::consts::TAU * index as f32 / sides as f32);
+            points = cut(&points, normal, normal.dot(centre) + apothem);
+        }
+        Self(points)
+    }
+
     /// The point is inside all oriented polygon edges.
     pub fn contains(&self, p: Vec2) -> bool {
         self.0
