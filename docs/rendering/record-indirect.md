@@ -187,7 +187,8 @@ covering volume, then the next one or the grid (`shaders/probes_volumes.wgsl:5-9
 In deferred frames, `volume_light` reads the probes at every second pixel in each direction, in
 three entry points, each with a cage known to the compiler; one kernel for all three runs a third
 slower (`shaders/volume_light.wgsl:1-16`). `upsample` brings the samples to each pixel with
-weights for plane and normal (`shaders/volume_light.wgsl:253-310`). During a transition three more
+weights for plane and normal; the pixels of a workgroup share the samples that they read, and a
+pixel reads one, two or four of them (`shaders/volume_light.wgsl`, issue #1324). During a transition three more
 pipelines read the copy (`pass/volume_light_pass.rs:27-28`).
 
 ### Defaults and settings
