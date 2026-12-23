@@ -397,7 +397,7 @@ impl Play {
         } else {
             (0.004 * self.motion.phase.sin() - self.motion.dip()) / 0.17
         };
-        bowl.rotation = self.hinge.rotation() * Quat::from_rotation_x(sway);
+        bowl.rotation = self.hinge.carried_rotation(sway);
         bowl.position = at - Vec3::Y * (0.085 - lift) - bowl.rotation * Vec3::Y * lift;
         world
             .get_mut::<Transform>(self.scene.names["Sunlight"])

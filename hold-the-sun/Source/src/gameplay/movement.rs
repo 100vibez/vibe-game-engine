@@ -84,18 +84,32 @@ impl Play {
         let start = feet.with_y(to.y);
         let reach = to - start;
         let filter = QueryFilter::new().excluding(self.player).without_sensors();
-        let hit = physics.shape_cast(
-            &ColliderShape::Cylinder {
-                half_height: 0.145,
-                radius: 0.17,
-            },
-            start + Vec3::Y * 0.025,
-            Quat::IDENTITY,
-            reach,
-            reach.length(),
-            &filter,
-        );
-        clear_reach(start, reach, hit.map(|contact| contact.distance)) - to
+        let shape = ColliderShape::Cylinder {
+            half_height: 0.145,
+            radius: 0.17,
+        };
+        let cast = |origin: Vec3, direction: Vec3| {
+            physics.shape_cast(
+                &shape,
+                origin + Vec3::Y * 0.025,
+                Quat::IDENTITY,
+                direction,
+                direction.length(),
+                &filter,
+            )
+        };
+        let Some(hit) = cast(start, reach) else {
+            return Vec3::ZERO;
+        };
+        let contact = clear_reach(start, reach, Some(hit.distance));
+        let normal = hit.normal.with_y(0.0).normalize_or_zero();
+        let remaining = to - contact;
+        let slide = remaining - normal * remaining.dot(normal);
+        if normal == Vec3::ZERO || slide.length_squared() < 1e-8 {
+            return contact - to;
+        }
+        let limit = cast(contact, slide).map(|h| h.distance);
+        clear_reach(contact, slide, limit) - to
     }
 }
 

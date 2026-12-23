@@ -70,6 +70,10 @@ fn the_housing_pulls_back_from_a_real_wall_and_recovers_its_reach() {
     let limited = walk.play().light();
     assert!(free.x - limited.x > 0.1);
     assert!(limited.x + 0.17 <= wall.position.x - 0.009);
+    assert!(
+        (limited.z - free.z).abs() < 0.002,
+        "the wall preserves the sideways grip"
+    );
     walk.app.world_mut().despawn(entity);
     walk.wait(4);
     assert!(walk.play().light().distance(free) < 0.001);

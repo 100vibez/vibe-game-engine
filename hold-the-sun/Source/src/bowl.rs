@@ -106,7 +106,9 @@ impl Bowl {
             self.facing = target;
             self.transfer.as_mut().expect("pickup arc").choose_heading = false;
         }
-        if !self.on_pedestal && (feet - self.last_feet).with_y(0.0).length_squared() > 1e-10 {
+        // Contact correction while standing still must not turn a head movement into a step.
+        let displacement = (feet - self.last_feet).with_y(0.0);
+        if !self.on_pedestal && displacement.length_squared() > (0.05 * seconds).powi(2) {
             let angle = self.facing.cross(target).y.atan2(self.facing.dot(target));
             self.facing = glam::Quat::from_rotation_y(angle.clamp(-4.0 * seconds, 4.0 * seconds))
                 * self.facing;
