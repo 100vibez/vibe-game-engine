@@ -7,7 +7,7 @@ pub(super) mod pictures;
 
 const LIMIT: usize = 6;
 const LIFE: Duration = Duration::from_millis(900);
-const COLOUR: Vec3 = Vec3::new(1.0, 0.34, 0.11);
+const COLOUR: Vec3 = Vec3::new(0.24, 0.47, 0.68);
 
 #[derive(Clone, Copy)]
 struct Contact {
@@ -212,7 +212,7 @@ fn animate(world: &mut World, ring: &Ring, now: Duration) -> bool {
 fn edge_glow(world: &mut World, contact: &EdgeContact) -> Entity {
     let t = Transform::from_position(contact.at + Vec3::Y * 0.015)
         .with_rotation(pictures::stroke(contact.along))
-        .with_scale(Vec3::new(0.073, 0.30, 1.0));
+        .with_scale(Vec3::new(0.018, 0.30, 1.0));
     let sprite = Sprite {
         visible: false,
         ..pictures::sprite(57).with_pixels_per_unit(160.0)

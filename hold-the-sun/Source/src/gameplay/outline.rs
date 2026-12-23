@@ -12,6 +12,10 @@ pub(super) struct Outline {
 }
 
 impl Outline {
+    pub(super) fn catch(&mut self) {
+        self.elapsed = 0.0;
+    }
+
     pub(super) fn clear(&mut self, world: &mut World) {
         for (entity, _, _) in self.segments.drain(..) {
             world.despawn(entity);
@@ -75,16 +79,19 @@ impl Outline {
         for &(entity, along, brightness) in &self.segments {
             let wave = (self.phase * 18.0 + along * 16.0).sin();
             let stroke = if self.landed || closed {
-                (1.0 - ((self.elapsed * 2.0 - along) / 0.15).abs()).max(0.0)
+                (1.0 - ((self.elapsed / 0.4 - along) / 0.15).abs()).max(0.0)
             } else {
                 0.0
             };
-            let firm = closed && self.elapsed * 4.0 >= along;
+            let firm = closed && self.elapsed / 0.4 >= along;
             let mut t = world.get_mut::<Transform>(entity).expect("edge");
-            t.scale.x = 1.55 * if firm { 0.027 } else { 0.014 + 0.002 * wave };
-            let light = brightness * (if firm { 0.65 } else { 0.48 + 0.08 * wave }) + stroke * 4.0;
+            t.scale.x = if firm { 0.008 } else { 0.0065 + 0.0007 * wave };
+            let fleck = 0.86 + 0.14 * (along * 47.0).sin();
+            let level = brightness * fleck * (1.0 - 0.52 * along.min(1.0));
+            let pale = Vec3::new(0.82, 0.75, 0.65);
+            let hue = Vec3::new(1.0, 0.43, 0.18).lerp(pale, along.min(1.0));
             world.get_mut::<Sprite>(entity).expect("edge").color =
-                (Vec3::new(1.0, 0.34, 0.11) * light).extend(1.0).to_array();
+                (hue * (level + stroke * 3.2)).extend(1.0).to_array();
         }
     }
 }

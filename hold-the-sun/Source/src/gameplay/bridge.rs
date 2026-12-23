@@ -44,7 +44,11 @@ impl Bridge {
             self.outline.animate(world, closed, dt);
             return;
         }
+        let caught = self.support.is_none() && next.iter().any(|(_, firm)| *firm);
         self.clear(world);
+        if caught {
+            self.outline.catch();
+        }
         for (path, firm) in &next {
             if *firm {
                 let ground = spawn_support(world, plane, path);
@@ -65,11 +69,7 @@ impl Bridge {
             .fold((f32::MAX, f32::MIN), |(a, b), y| (a.min(y), b.max(y)));
         let steps = ((hi - lo) / 0.08).ceil().max(1.0) as usize;
         let depth = (hi - lo) / steps as f32;
-        let mat = Material {
-            base_color: Vec3::splat(if firm { 0.018 } else { 0.035 }).extend(1.0),
-            roughness: 0.98,
-            ..Default::default()
-        };
+        let mat = super::sheen::material(firm);
         for i in 0..steps {
             let y = lo + depth * (i as f32 + 0.5);
             let Some((a, b)) = span(path, y) else {

@@ -21,6 +21,7 @@ mod outline;
 mod overlook;
 mod rim;
 mod settle;
+mod sheen;
 mod sound;
 mod stars;
 mod water;
@@ -46,6 +47,9 @@ pub fn rendering() -> RenderConfig {
         indirect_light: IndirectLight::SkyOnly,
         occlusion: vibe_engine::renderer::Occlusion::ScreenSpace(
             vibe_engine::renderer::QualityTier::High.ssao_settings(),
+        ),
+        reflections: vibe_engine::renderer::Reflections::ScreenSpace(
+            vibe_engine::renderer::QualityTier::Medium.ssr_settings(),
         ),
         lamp_shadows: LampShadows::SharedMaps { resolution: 1024 },
         ..Default::default()
@@ -191,6 +195,7 @@ impl Play {
             vibe_engine::Footsteps::default(),
         ));
         footfalls::pictures::install(world);
+        sheen::install(world);
         let stars = stars::Stars::new(world);
         let local = world
             .get::<Transform>(scene.names["Lid hinge"])
