@@ -345,3 +345,5 @@ fn req_scene_045_settings_that_change_while_a_pass_is_made_hold() {
     assert!(expected != picture(-2.0, -2.0), "the exposure is seen");
     assert_eq!(picture(-2.0, 2.0), expected, "the old exposure stayed");
 }
+
+mod lamp_maps;
