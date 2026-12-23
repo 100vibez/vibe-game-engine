@@ -25,7 +25,7 @@ use wgpu::util::{BufferInitDescriptor, DeviceExt, TextureDataOrder};
 pub enum LampMapRedraw {
     /// The layer has no previous depth contents.
     NewLayer,
-    /// The previous recording has no confirmed submission.
+    /// This recording is untracked or its predecessor has no confirmed submission.
     Unconfirmed,
     /// The world or object table changed.
     Scene,

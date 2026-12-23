@@ -104,8 +104,8 @@ impl Node for LocalShadowPass {
         let mut state = self.state.lock().expect("local shadow maps lock poisoned");
         let state = &mut *state;
         let layers = layers_to_keep(matrices.len());
-        let new_array =
-            state.maps.depth_or_array_layers() < layers as u32 || state.kept.pending_writer();
+        let new_array = state.maps.depth_or_array_layers() < layers as u32
+            || state.kept.needs_isolation(resources);
         if new_array {
             (state.maps, state.all_layers) =
                 create_maps(ctx.device, self.resolution, layers.max(1) as u32);

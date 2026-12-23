@@ -23,10 +23,17 @@ struct Layer {
 }
 
 impl Retained {
-    /// A delayed recording can still write its old array. A refused submission
-    /// already consumed its command buffer, so redrawing into that array is safe.
-    pub(super) fn pending_writer(&self) -> bool {
-        !self.layers.is_empty() && self.submission.as_ref().is_none_or(|s| s.pending())
+    /// Untracked callers redraw every used layer on every submission. Their
+    /// writers may share an array until a tracked frame could keep its depth.
+    /// Detach on an empty frame too, before forgetting the last writers.
+    pub(super) fn needs_isolation(&self, next: &PassResources) -> bool {
+        if self.layers.is_empty() {
+            return false;
+        }
+        match &self.submission {
+            Some(writer) => writer.pending(),
+            None => next.shadow_submission.is_some() || next.local_shadow_matrices.is_empty(),
+        }
     }
 
     fn unconfirmed(&self) -> bool {
@@ -46,7 +53,7 @@ impl Retained {
             .expect("the object table is locked");
         let reason = if self.layers.is_empty() {
             Some(R::NewLayer)
-        } else if self.unconfirmed() {
+        } else if self.unconfirmed() || resources.shadow_submission.is_none() {
             Some(R::Unconfirmed)
         } else if new_array {
             Some(R::NewLayer)

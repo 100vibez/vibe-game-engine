@@ -116,3 +116,56 @@ fn advance(objects: &RwLock<ObjectTable>, queue: &wgpu::Queue, skip: bool) {
         table.move_objects(queue, std::iter::empty());
     }
 }
+
+#[test]
+fn req_rnd_092_untracked_frames_redraw_in_place_until_retention_resumes() {
+    let Some(context) = test_context() else {
+        return;
+    };
+    let (device, queue) = (context.device, context.queue);
+    let pass = LocalShadowPass::new(&device, &queue, 32);
+    let objects = Arc::new(RwLock::new(ObjectTable::new(&device)));
+    let mut resources = one_layer(&objects);
+    resources.shadow_world = 1;
+    let mut groups = KeptBindGroups::new(&device);
+    let counts = WorkCounter::new();
+    let mut previous: Option<Arc<TextureView>> = None;
+    // Untracked twice, resume tracking, go untracked twice, empty, resume tracking.
+    let frames = [
+        (false, true, false),
+        (false, true, false),
+        (true, true, true),
+        (false, true, false),
+        (false, true, false),
+        (false, false, true),
+        (true, true, false),
+    ];
+    for (frame, (tracked, used, separate)) in frames.into_iter().enumerate() {
+        advance(&objects, &queue, false);
+        resources.shadow_submission = tracked.then(|| Arc::new(GraphSubmission::default()));
+        resources.local_shadow_matrices = if used {
+            vec![glam::Mat4::IDENTITY]
+        } else {
+            vec![]
+        };
+        let guard = counts.frame();
+        let recording = record(&pass, &device, &queue, &mut groups, &resources, frame);
+        drop(guard);
+        let draws = counts.last_frame().lamp_maps.iter().sum::<u64>();
+        // An untracked frame must redraw even immediately after a confirmed frame.
+        assert_eq!(draws, u64::from(used), "frame {frame}");
+        let view = resources
+            .outputs
+            .borrow()
+            .lamp_shadow_maps
+            .clone()
+            .expect("map");
+        if let Some(old) = previous.replace(view.clone()) {
+            assert_eq!(old.texture() != view.texture(), separate, "frame {frame}");
+        }
+        let accepted = queue.submit([recording]).is_some();
+        if let Some(token) = &resources.shadow_submission {
+            token.finish(accepted);
+        }
+    }
+}

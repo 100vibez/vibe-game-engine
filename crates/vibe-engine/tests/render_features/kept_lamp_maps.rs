@@ -291,3 +291,34 @@ fn req_rnd_092_face_counts_with_one_or_many_movers() {
         }
     }
 }
+
+#[test]
+fn req_rnd_092_stationary_cutout_changes_only_its_cutoff() {
+    let mut actual = require_gpu!(Stage::new());
+    let mut reference = require_gpu!(Stage::new());
+    for stage in [&mut actual, &mut reference] {
+        let mut material = stage
+            .renderer
+            .world_mut()
+            .get_mut::<Material>(stage.cube)
+            .expect("cutout");
+        material.base_color.w = 0.5;
+        material.alpha_cutoff = Some(0.25);
+    }
+    actual.frame(&mut reference, Some(Why::NewLayer));
+    actual.frame(&mut reference, None);
+    let solid = actual.renderer.render(1).expect("solid cast");
+    for stage in [&mut actual, &mut reference] {
+        stage
+            .renderer
+            .world_mut()
+            .get_mut::<Material>(stage.cube)
+            .expect("same cutout")
+            .alpha_cutoff = Some(0.75);
+    }
+    actual.frame(&mut reference, Some(Why::Caster));
+    assert!(
+        solid != actual.renderer.render(1).expect("cut out"),
+        "the changed cutoff must change the picture"
+    );
+}
