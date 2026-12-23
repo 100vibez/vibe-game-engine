@@ -141,6 +141,12 @@ pub struct PassResources {
     pub shadow_light_direction: Option<glam::Vec3>,
     /// View-projection matrix of every point and spot light shadow map layer.
     pub local_shadow_matrices: Vec<glam::Mat4>,
+    /// World identity for retained local maps. Zero disables reuse.
+    pub shadow_world: u64,
+    /// Lamp and face owning each physical layer.
+    pub shadow_owners: Vec<Option<(vibe_core::ecs::Entity, bool, usize)>>,
+    /// Set by the executor only when this recording was submitted.
+    pub shadow_submission: Option<Arc<crate::graph::GraphSubmission>>,
     /// Per-layer caster exclusions; empty when all objects cast as usual.
     pub local_shadow_exclusions:
         Vec<Option<Arc<std::collections::HashSet<vibe_core::ecs::Entity>>>>,
@@ -205,6 +211,9 @@ impl Default for PassResources {
             shadow_light_direction: None,
             local_shadow_matrices: Vec::new(),
             local_shadow_exclusions: Vec::new(),
+            shadow_owners: Vec::new(),
+            shadow_world: 0,
+            shadow_submission: None,
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
             sky_view: None,

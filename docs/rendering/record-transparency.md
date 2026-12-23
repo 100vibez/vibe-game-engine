@@ -102,7 +102,7 @@ determined.
   path. There is no refraction, volume absorption or transmitted shadow
   (`ADR-0154-light-through-thin-glass.md:33-35`; `devlog/roadmap/rendering-backlog.md:228`).
 - No order-independent transparency; the module only suggests it (`transparent_pass.rs:26-29`). TAA
-  does not know how transparent objects moved (`docs/requirements/rendering/REQ-RND-021.md:51`).
+  does not know how transparent objects moved (`docs/requirements/rendering/REQ-RND-021.md:55`).
 - **Code and docs disagree.** The module doc says objects are sorted "by their distance from the
   camera position" (`transparent_pass.rs:9`, `:26`). The code sorts by depth along the view, as
   REQ-RND-040 asks (`REQ-RND-040.md:18`, `objects/blended.rs:57-68`).

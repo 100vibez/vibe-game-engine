@@ -77,7 +77,47 @@ fn casts_shadows(world: &World, lamp: Entity) -> bool {
         || world.get::<SpotLight>(lamp).is_some_and(|s| s.cast_shadows)
 }
 
+struct ShadowWorld(u64);
+vibe_core::resource!(ShadowWorld);
+
+pub(super) fn world_key(world: &mut World) -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    if !world.contains_resource::<ShadowWorld>() {
+        world.insert_resource(ShadowWorld(NEXT.fetch_add(1, Ordering::Relaxed)));
+    }
+    world.resource::<ShadowWorld>().0
+}
+
 impl CollectedLights {
+    fn assigned_layers<'a>(
+        &'a self,
+        lamps: &'a [LampUniform],
+    ) -> impl Iterator<Item = (Entity, bool, std::ops::Range<usize>)> + 'a {
+        self.lamp_entities
+            .iter()
+            .zip(lamps)
+            .filter_map(|(&(entity, spot), uniform)| {
+                // Zero means no allocation; the first assigned layer is stored one-based.
+                let first = (uniform.color[3] as usize).checked_sub(1)?;
+                Some((entity, spot, first..first + if spot { 1 } else { 6 }))
+            })
+    }
+
+    pub(in crate::render) fn owners_by_layer(
+        &self,
+        lamps: &[LampUniform],
+        layers: usize,
+    ) -> Vec<Option<(Entity, bool, usize)>> {
+        let mut owners = vec![None; layers];
+        for (entity, spot, range) in self.assigned_layers(lamps) {
+            for (face, owner) in owners[range].iter_mut().enumerate() {
+                *owner = Some((entity, spot, face));
+            }
+        }
+        owners
+    }
+
     /// Map stable lamp handles to this view's assigned shadow layers.
     pub(in crate::render) fn excluded_by_layer(
         &self,
@@ -88,16 +128,10 @@ impl CollectedLights {
             return Vec::new();
         }
         let mut result = vec![None; layers];
-        for ((entity, spot), uniform) in self.lamp_entities.iter().zip(lamps) {
-            let Some(set) = self.exclusions.get(entity) else {
-                continue;
-            };
-            // Zero means no allocation; the first assigned layer is stored one-based.
-            let Some(first) = (uniform.color[3] as usize).checked_sub(1) else {
-                continue;
-            };
-            let count = if *spot { 1 } else { 6 };
-            result[first..first + count].fill(Some(Arc::clone(set)));
+        for (entity, _, range) in self.assigned_layers(lamps) {
+            if let Some(set) = self.exclusions.get(&entity) {
+                result[range].fill(Some(Arc::clone(set)));
+            }
         }
         result
     }

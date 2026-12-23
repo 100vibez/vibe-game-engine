@@ -547,7 +547,8 @@ impl RenderState {
             Arc::new(self.depth_view.clone()),
         );
         let buffers = HashMap::new();
-        let imports = GraphImports::new(&textures, &buffers);
+        let mut imports = GraphImports::new(&textures, &buffers);
+        imports.submitted = prepared.shadow_submission.as_deref();
 
         let times = if self.passes_can_run(&prepared) {
             self.run_passes(&imports, measure)

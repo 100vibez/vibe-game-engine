@@ -32,24 +32,26 @@ the order of all features. Exposure, local exposure and bloom read `display_hdr`
 ### How it works
 
 - **Pass.** `taa` is a compute pass with 8×8 workgroups that reads `hdr`, `depth` and
-  `motion_vectors` and writes `hdr` (`pipeline_builder/post.rs:53-66`, `shaders/temporal.wgsl:126`).
+  `motion_vectors` and writes `hdr` (`pipeline_builder/post.rs:53-66`, `shaders/temporal.wgsl:139`).
 - **Jitter.** Halton(2,3), 16 phases, offsets in [-0.5, 0.5) pixel, scaled by clip w so that
   orthographic projections work (`taa/jitter.rs:24-53`, `:75-89`,
   `crates/vibe-engine/src/render/state.rs:366-379`). Motion vectors use the unjittered matrices
   (`crates/vibe-engine/src/render/state.rs:468-472`).
 - **Neighbourhood.** The 3×3 pixels are clamped to 65504, squeezed as `light/(1+max channel)`, turned
   into YCoCg and weighted by `exp(-3 d²)` around the sample place; mean and standard deviation make
-  the box. Motion is read at the pixel with the closest depth (`shaders/temporal.wgsl:29`, `:142-166`).
+  the box. Motion is read at the pixel with the closest depth (`shaders/temporal.wgsl:29`, `:155-179`).
 - **History.** None after a pause, a gap in the frame index, or off the screen: the current frame is
-  used alone (`shaders/temporal.wgsl:168-173`, `pass/temporal_pass.rs:190-199`). Otherwise a
+  used alone (`shaders/temporal.wgsl:181-186`, `pass/temporal_pass.rs:190-199`). Otherwise a
   5-tap Catmull-Rom without corners, each tap a bilinear read by hand, because 32-bit floats "cannot
-  be read through a filtering sampler on every device" (`shaders/temporal.wgsl:65-109`).
+  be read through a filtering sampler on every device". The four pixels of a tap are squeezed before
+  they are mixed, and the result is at most the brightest pixel read, so that bright lines do not
+  grow in motion (`shaders/temporal.wgsl:65-122`, #1297).
 - **Clip and blend.** The limit is the spread × 1.5 when still and × 1.0 above 0.05 pixel of motion.
   A colour outside goes to the limit on a line toward the mean, and the frame count drops to
   `32/farthest`. The blend is `1/(frames+1)` with at most 32 frames still and 6 moving, the count in
-  alpha (`shaders/temporal.wgsl:22-24`, `:175-194`).
+  alpha (`shaders/temporal.wgsl:22-24`, `:188-207`).
 - **Output.** Rounded to the nearest 16-bit float and copied back into `hdr`
-  (`shaders/temporal.wgsl:111-124`, `pass/temporal_pass.rs:237-243`).
+  (`shaders/temporal.wgsl:124-137`, `pass/temporal_pass.rs:237-243`).
 
 ### Defaults and settings
 
@@ -73,7 +75,7 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 
 ### Tests and measured costs
 
-- Eight tests in `crates/vibe-engine/tests/render_features/temporal.rs:59-299`, among them
+- Nine tests in `crates/vibe-engine/tests/render_features/temporal.rs:59-361`, among them
   `req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping`;
   `what_is_seen_through_a_moving_hole_does_not_smear` (`…/render_features/changes.rs:210`);
   `req_rnd_021_a_still_picture_is_close_to_16_samples` (`tools/reference/src/still.rs:177`).
@@ -86,7 +88,7 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 ### Known limits
 
 - No depth test for disocclusion, no reactive mask, no sharpening, no upscaling
-  (`shaders/temporal.wgsl:126-195`). Transparent objects have no motion of their own
+  (`shaders/temporal.wgsl:139-208`). Transparent objects have no motion of their own
   (`docs/rendering/post-processing.md:132`). Fine-detail flicker is not measured (REQ-RND-021).
 - `devlog/research/study-temporal-upscaling.md:15` gives an older falloff than the code's 3.0, and
   `docs/rendering/design.md:318` says TAA "can also scale a smaller image up"; it cannot.

@@ -32,22 +32,7 @@ use super::measure::{NoHook, PassHook};
 use crate::timing::PassTimer;
 use crate::work::CountedDevice;
 
-/// Imported resources supplied at execution time.
-#[derive(Debug)]
-pub struct GraphImports<'a> {
-    pub textures: &'a HashMap<TextureHandle, Arc<TextureView>>,
-    pub buffers: &'a HashMap<BufferHandle, Arc<Buffer>>,
-}
-
-impl<'a> GraphImports<'a> {
-    #[must_use]
-    pub fn new(
-        textures: &'a HashMap<TextureHandle, Arc<TextureView>>,
-        buffers: &'a HashMap<BufferHandle, Arc<Buffer>>,
-    ) -> Self {
-        Self { textures, buffers }
-    }
-}
+pub use super::imports::GraphImports;
 
 /// Errors that can occur while executing a compiled graph.
 #[derive(Debug, Error)]
@@ -199,7 +184,7 @@ impl CompiledGraph {
         );
 
         // Submit commands
-        queue.submit(std::iter::once(encoder.finish()));
+        imports.submit(queue, encoder);
         Ok(())
     }
 

@@ -13,6 +13,7 @@ type Contents<'a> = (&'a [DrawObject], &'a [ModelUniformPbr]);
 /// Everything about an object that its shadow depends on. Numbers are compared by their bits.
 #[derive(PartialEq, Eq)]
 struct Look {
+    entity: vibe_core::ecs::Entity,
     mesh_and_material: BatchKey,
     place: [u32; 4],
     transform: [u32; 16],
@@ -42,6 +43,7 @@ fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
     });
     let Bounds { center, radius, .. } = object.bounds;
     Look {
+        entity: object.entity,
         mesh_and_material: object.batch_key(),
         place: center.extend(radius).to_array().map(f32::to_bits),
         transform: bytemuck::cast(row.model),
@@ -64,7 +66,10 @@ pub(super) fn surfaces_differ<'a>(
 ///
 /// An object that only has another number is not a difference. When an entity is removed,
 /// the world puts another one in its place, and the order of the objects changes.
-pub(super) fn changed_places(before: Contents<'_>, after: Contents<'_>) -> Vec<(Bounds, bool)> {
+pub(super) fn changed_places(
+    before: Contents<'_>,
+    after: Contents<'_>,
+) -> Vec<(Bounds, bool, Option<vibe_core::ecs::Entity>)> {
     let is_kept = |index: usize| match (before.0.get(index), after.0.get(index)) {
         (Some(a), Some(b)) => look(a, before.1) == look(b, after.1),
         _ => false,
@@ -94,6 +99,21 @@ pub(super) fn changed_places(before: Contents<'_>, after: Contents<'_>) -> Vec<(
     let come = new().filter(|object| take(look(object, after.1)));
     let changed = gone.into_iter().chain(come);
     changed
-        .map(|object| (object.bounds, object.moving))
+        .map(|object| {
+            (
+                object.bounds,
+                object.moving,
+                (object.kind != SurfaceKind::Transparent).then_some(object.entity),
+            )
+        })
         .collect()
+}
+
+impl super::ObjectTable {
+    pub(crate) fn caster_changes(&self) -> impl Iterator<Item = (vibe_core::ecs::Entity, &Bounds)> {
+        self.changed_entities
+            .iter()
+            .zip(&self.changes)
+            .filter_map(|(entity, bounds)| Some(((*entity)?, bounds)))
+    }
 }

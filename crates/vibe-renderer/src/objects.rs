@@ -161,6 +161,8 @@ pub struct ObjectTable {
     bind_group: Arc<BindGroup>,
     /// Places where something appeared, moved or disappeared in this frame.
     changes: Vec<Bounds>,
+    /// Parallel to `changes`; a blended surface has no lamp-map caster.
+    changed_entities: Vec<Option<Entity>>,
     /// Places where the still objects changed in this frame.
     still_changes: Vec<Bounds>,
     /// Places of the objects that count as still from this frame on.
@@ -193,6 +195,7 @@ impl ObjectTable {
             layout,
             bind_group,
             changes: Vec::new(),
+            changed_entities: Vec::new(),
             still_changes: Vec::new(),
             settled: Vec::new(),
             surfaces_changed: false,
@@ -220,9 +223,10 @@ impl ObjectTable {
         self.traced.replace(traced, |row| states[row as usize]);
         self.frame = self.frame.wrapping_add(1);
         let places = changed_places((&self.objects, &self.rows), (&objects, &rows));
-        self.changes = places.iter().map(|(place, _)| *place).collect();
-        let still = places.iter().filter(|(_, moving)| !moving);
-        self.still_changes = still.map(|(place, _)| *place).collect();
+        self.changes = places.iter().map(|p| p.0).collect();
+        self.changed_entities = places.iter().map(|p| p.2).collect();
+        let still = places.iter().filter(|p| !p.1);
+        self.still_changes = still.map(|p| p.0).collect();
         self.settled.clear();
         self.moved = (0..)
             .zip(&rows)
@@ -263,6 +267,7 @@ impl ObjectTable {
     ) {
         self.frame = self.frame.wrapping_add(1);
         self.changes.clear();
+        self.changed_entities.clear();
         self.still_changes.clear();
         self.settled.clear();
         self.traced.begin_frame();
@@ -280,6 +285,8 @@ impl ObjectTable {
                 if !object.moving {
                     self.still_changes.push(object.bounds);
                 }
+                let caster = (object.kind != SurfaceKind::Transparent).then_some(object.entity);
+                self.changed_entities.extend([caster; 2]);
                 self.changes.push(object.bounds);
                 object.bounds = object.local.transformed(&transform);
                 object.moving = true;
