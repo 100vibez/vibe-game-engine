@@ -105,6 +105,7 @@ fn spawn_support(world: &mut World, plane: Receiver, path: &Path) -> Entity {
         GlobalTransform::default(),
         RigidBodyType::Static,
         Collider::new(ColliderShape::ConvexHull { points }),
+        vibe_engine::audio::Surface::new("Content/Sounds/shadow.vsurface"),
     ))
 }
 

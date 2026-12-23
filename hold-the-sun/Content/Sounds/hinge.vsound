@@ -1,0 +1,12 @@
+wave = "noise"
+pitch = 560.0
+slide = -0.580
+cutoff = 740.0
+volume = 0.032
+
+[envelope]
+attack = 0.080
+decay = 0.220
+sustain = 0.480
+hold = 0.420
+release = 0.300

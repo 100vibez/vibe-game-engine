@@ -54,6 +54,10 @@ pub(super) struct GreatBowl {
     ledge_phase: f32,
 }
 impl GreatBowl {
+    pub(super) fn answering(&self) -> bool {
+        self.state.open && self.state.level > 0.0
+    }
+
     pub(super) fn new(
         world: &mut World,
         names: &std::collections::HashMap<String, Entity>,

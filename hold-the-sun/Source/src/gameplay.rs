@@ -19,6 +19,7 @@ mod lamp;
 mod movement;
 mod outline;
 mod overlook;
+mod sound;
 mod stars;
 mod water;
 
@@ -156,6 +157,7 @@ pub struct Play {
     shadow: Shadow,
     bridge: bridge::Bridge,
     great_bowl: overlook::GreatBowl,
+    sounds: sound::Sounds,
     stars: stars::Stars,
     water: water::Drift,
     motion: movement::Motion,
@@ -198,6 +200,7 @@ impl Play {
             hinge,
             great_bowl: overlook::GreatBowl::new(world, &scene.names),
             water: water::Drift::new(world, scene.names["Still water"]),
+            sounds: sound::Sounds::start(world, &scene),
             bowl: Bowl::new(scene.wake),
             scene,
             player,
@@ -268,6 +271,7 @@ impl Play {
         self.wall = self.wall_offset(world, feet);
         self.cast(world, dt);
         self.draw_bowl(world);
+        self.sound(world);
         self.stars.draw(
             world,
             self.light(),

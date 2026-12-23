@@ -8,6 +8,7 @@ use vibe_engine::{
 };
 
 struct Walk {
+    recording: Option<audio::Recording>,
     check_lid: bool,
     lid_samples: usize,
     app: App,
@@ -16,12 +17,21 @@ struct Walk {
 }
 impl Walk {
     fn new() -> Self {
+        Self::with_audio(vibe_engine::audio::AudioOutputKind::Off)
+    }
+    fn with_audio(output: vibe_engine::audio::AudioOutputKind) -> Self {
         let project =
             Project::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("..")).expect("project");
         let mut app = game(project).into_app();
+        app.insert_resource(vibe_engine::audio::AudioSettings {
+            output,
+            ..Default::default()
+        });
         let step = app.world().resource::<FixedTime>().step();
         app.insert_resource(Clock::with_frames_of(step));
         let mut walk = Self {
+            recording: matches!(output, vibe_engine::audio::AudioOutputKind::Offline { .. })
+                .then(audio::Recording::default),
             check_lid: false,
             lid_samples: 0,
             app,
@@ -34,6 +44,9 @@ impl Walk {
     fn wait(&mut self, frames: u32) {
         for _ in 0..frames {
             self.app.update();
+            if let Some(recording) = &mut self.recording {
+                recording.frame(self.app.world_mut());
+            }
             if self.check_lid {
                 visibility::check(self);
             }
@@ -249,3 +262,6 @@ mod grip;
 
 #[path = "crossing/visibility.rs"]
 mod visibility;
+
+#[path = "crossing/audio.rs"]
+mod audio;
