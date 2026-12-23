@@ -1,6 +1,9 @@
 //! Use the authored lamp references while the lid is clear of the bowl.
 use vibe_engine::prelude::*;
 
+/// Keep perceived luminance at the authored colour of the player lamp.
+pub(super) const INTENSITY_SCALE: f32 = 0.887;
+
 const SEATED: f32 = 0.125;
 
 pub(super) struct BowlShadows {

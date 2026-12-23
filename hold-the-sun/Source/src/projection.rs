@@ -1,6 +1,8 @@
 //! Central projection of a transformed convex part onto a bounded receiver.
 use glam::{Mat4, Vec2, Vec3};
 
+mod finite;
+
 /// Receiver origin and orthonormal in-plane axes. Their cross product points toward the light.
 #[derive(Clone, Copy, Debug)]
 pub struct Receiver {
@@ -112,6 +114,13 @@ pub fn project(part: &Part<'_>, light: Vec3, plane: Receiver) -> Option<Path> {
             plane.local(p).extend((p - plane.origin).dot(normal))
         })
         .collect();
+    if vertices.iter().all(|v| v.z >= 0.0 && height - v.z > 1e-5) {
+        let points = vertices
+            .iter()
+            .map(|v| (height * v.truncate() - v.z * plane.local(light)) / (height - v.z))
+            .collect();
+        return finite::footprint(points, plane);
+    }
     let rays: Vec<_> = in_slab(&vertices, height)
         .into_iter()
         .map(|v| (height * v.truncate() - v.z * plane.local(light)).extend(height - v.z))

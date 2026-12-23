@@ -65,3 +65,36 @@ pub(super) fn check(w: &mut Walk) {
     );
     w.lid_samples += 1;
 }
+
+#[test]
+fn the_player_lamp_keeps_its_scene_colour_through_opening_and_closing() {
+    use super::PointLight;
+    use vibe_engine::prelude::{Entity, Vec3};
+    let mut walk = Walk::new();
+    let world = walk.app.world_mut();
+    let lamp = world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find(|(_, n)| n.as_str() == "Sunlight")
+        .expect("player lamp")
+        .0;
+    let light = world.get_mut::<PointLight>(lamp).expect("scene light");
+    assert_eq!(light.color, Vec3::new(1.0, 0.62, 0.34));
+    let custom = Vec3::new(0.25, 0.5, 0.75);
+    world
+        .get_mut::<PointLight>(lamp)
+        .expect("scene light")
+        .color = custom;
+    for _ in 0..2 {
+        walk.press(KeyCode::F);
+        walk.wait(110);
+        assert_eq!(
+            walk.app
+                .world()
+                .get::<PointLight>(lamp)
+                .expect("lamp")
+                .color,
+            custom
+        );
+    }
+}

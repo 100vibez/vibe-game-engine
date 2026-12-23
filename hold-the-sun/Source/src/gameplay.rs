@@ -9,6 +9,7 @@ use vibe_engine::{
 };
 mod banks;
 mod bridge;
+mod caster;
 mod casting;
 mod fall;
 mod footfalls;
@@ -82,6 +83,7 @@ struct Scene {
     receiver: Receiver,
     banks: banks::Banks,
     caster: Entity,
+    projection: caster::Caster,
     lens: f32,
     wake: Vec3,
     pedestal: Vec3,
@@ -133,6 +135,7 @@ impl Scene {
             names,
             receiver,
             banks,
+            projection: caster::Caster::new(world.get::<Collider>(caster)?)?,
             caster,
             lens,
             wake,
@@ -409,6 +412,7 @@ impl Play {
         lamp.intensity =
             3.5 + 7000.0 * optics.brightness * (optics.diameter / 0.05).powi(2) * aperture;
         lamp.intensity = lamp::output(aperture, 3.5, lamp.intensity);
+        lamp.intensity *= lamp::INTENSITY_SCALE;
         lamp.radius = optics.diameter * 0.5;
         lamp.range = 6.0 + 109.0 * aperture;
         lamp.cast_shadows = true;
