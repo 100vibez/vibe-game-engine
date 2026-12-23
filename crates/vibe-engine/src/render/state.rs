@@ -390,11 +390,12 @@ impl RenderState {
 
         let mut lighting = scene_data.lighting.clone();
         lighting.expose(scene_data.exposure);
-        if self.settings.config.lamp_shadows != LampShadows::None {
+        if let LampShadows::SharedMaps { resolution } = self.settings.config.lamp_shadows {
             scene_data.lights.prepare_shadow_layers(
                 &mut pass_resources,
                 &mut lighting.lamps,
                 &scene_data.camera,
+                resolution,
             );
         }
 
@@ -404,7 +405,7 @@ impl RenderState {
                 &scene_data.lights.lamp_entities,
             );
         }
-        // Radius affects only the exact visibility pass. The ordinary and probe lighting
+        // Radius is used by shadow setup. The ordinary and probe lighting
         // buffers retain their previous unused word, including the probe light-version hash.
         for lamp in &mut lighting.lamps {
             lamp.direction[3] = 0.0;
