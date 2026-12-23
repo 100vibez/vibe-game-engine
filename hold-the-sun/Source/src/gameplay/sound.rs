@@ -44,7 +44,7 @@ fn source<'a>(
     world.get_mut::<AudioSource>(*scene.names.get(name)?)
 }
 
-fn cue(world: &mut World, scene: &Scene, name: &str) {
+pub(super) fn cue(world: &mut World, scene: &Scene, name: &str) {
     if let Some(mut emitter) = source(world, scene, name) {
         emitter.play();
     }

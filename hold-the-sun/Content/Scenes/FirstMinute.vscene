@@ -180,5 +180,6 @@
   {"id":"3d6f6763-3a7d-544b-a815-45993c098ade","name":"Second partial","transform":{"position":[50.208,3.258,-12.656]},"components":{"AudioSource":{"sound":"Content/Sounds/second-partial.vsound","autoplay":false,"min_distance":20}}},
   {"id":"0b0a81bd-8099-5dd2-9fc3-f1baec628a60","name":"Third partial","transform":{"position":[50.208,3.258,-12.656]},"components":{"AudioSource":{"sound":"Content/Sounds/third-partial.vsound","autoplay":false,"min_distance":20}}},
   {"id":"4338ac95-2ce8-5626-8522-7185e5038b79","name":"Chamber air","transform":{"position":[-9,5,0]},"components":{"AudioSource":{"sound":"Content/Sounds/chamber-air.vsound","looped":true,"min_distance":8.0}}},
-  {"id":"71240c05-8938-5eb5-a0b8-48f5099fceee","name":"Distant air","transform":{"position":[2,5,-8]},"components":{"AudioSource":{"sound":"Content/Sounds/distant-air.vsound","looped":true,"min_distance":8.0}}}
+  {"id":"71240c05-8938-5eb5-a0b8-48f5099fceee","name":"Distant air","transform":{"position":[2,5,-8]},"components":{"AudioSource":{"sound":"Content/Sounds/distant-air.vsound","looped":true,"min_distance":8.0}}},
+  {"id":"84798ab5-e0eb-5e55-878c-8487f44dd941","name":"Last bearing","transform":{"position":[50.208,3.258,-12.656]},"components":{"AudioSource":{"sound":"Content/Sounds/last-bearing.vsound","autoplay":false,"min_distance":20.0}}}
 ]}

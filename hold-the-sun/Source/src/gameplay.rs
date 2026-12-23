@@ -19,6 +19,7 @@ mod lamp;
 mod movement;
 mod outline;
 mod overlook;
+mod settle;
 mod sound;
 mod stars;
 mod water;
@@ -157,6 +158,7 @@ pub struct Play {
     shadow: Shadow,
     bridge: bridge::Bridge,
     great_bowl: overlook::GreatBowl,
+    settling: settle::Settle,
     sounds: sound::Sounds,
     stars: stars::Stars,
     water: water::Drift,
@@ -200,6 +202,7 @@ impl Play {
             hinge,
             great_bowl: overlook::GreatBowl::new(world, &scene.names),
             water: water::Drift::new(world, scene.names["Still water"]),
+            settling: settle::Settle::new(world, &scene.names),
             sounds: sound::Sounds::start(world, &scene),
             bowl: Bowl::new(scene.wake),
             scene,
@@ -268,6 +271,12 @@ impl Play {
         let here = !self.bowl.resting() && feet.distance(self.scene.overlook) < 1.4;
         self.great_bowl
             .advance(world, here, self.bowl.is_open(), dt);
+        if self
+            .settling
+            .advance(world, here && self.bowl.is_open(), dt)
+        {
+            sound::cue(world, &self.scene, "Last bearing");
+        }
         self.wall = self.wall_offset(world, feet);
         self.cast(world, dt);
         self.draw_bowl(world);
