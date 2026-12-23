@@ -76,15 +76,17 @@ impl PassMakers {
     #[must_use]
     pub fn unmade(&self, resources: &PassResources) -> Vec<Unmade> {
         let unmade = self.passes.iter().filter_map(|lack| lack(resources));
-        let unless_retired = |part: Unmade| {
-            let (name, retired) = (part.name.clone(), Arc::clone(&self.retired));
-            Unmade::new(name, move |gpu| {
-                if !retired.load(Ordering::Acquire) {
-                    part.make(gpu);
-                }
-            })
-        };
-        unmade.map(unless_retired).collect()
+        unmade.map(|part| self.unless_retired(part)).collect()
+    }
+
+    /// `part`, made only while no other frame has taken the place of this one.
+    fn unless_retired(&self, part: Unmade) -> Unmade {
+        let retired = Arc::clone(&self.retired);
+        Unmade::new(part.name.clone(), move |gpu| {
+            if !retired.load(Ordering::Acquire) {
+                part.make(gpu);
+            }
+        })
     }
 
     /// Says that the frame is put together anew. Call it before that: a pass that is still
@@ -95,34 +97,65 @@ impl PassMakers {
     }
 
     /// Adds the pass `name`: its node, made by `init`, and what the node needs for a frame
-    /// beyond that.
+    /// beyond that. Returns `init`, for the pass itself.
     pub(super) fn add<N, F>(
         &mut self,
-        name: String,
-        node: KeptNode<N>,
-        init: Arc<F>,
+        name: &str,
+        node: &KeptNode<N>,
+        init: F,
         more: fn(&N, &PassResources) -> Option<Unmade>,
-    ) where
+    ) -> Arc<F>
+    where
         N: Send + 'static,
         F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
     {
-        let retired = Arc::clone(&self.retired);
+        let init = Arc::new(init);
+        let parts = Making {
+            name: name.to_owned(),
+            node: Arc::clone(node),
+            init: Arc::clone(&init),
+            retired: Arc::clone(&self.retired),
+        };
         self.passes.push(Box::new(move |resources| {
-            if let Some(node) = &*node.lock().expect("graph pass lock poisoned") {
+            if let Some(node) = &*parts.node.lock().expect("graph pass lock poisoned") {
                 return more(node, resources);
             }
-            let (node, init, what) = (Arc::clone(&node), Arc::clone(&init), name.clone());
-            let retired = Arc::clone(&retired);
-            Some(Unmade::new(name.clone(), move |gpu| {
-                // Not under the lock: a frame that looks at the pass does not wait for it.
-                let made = shader_files::made_node(gpu.device, &what, &node, || init(gpu));
-                let mut kept = node.lock().expect("graph pass lock poisoned");
-                // Under the lock: the new frame tells the passes of its settings under it too.
-                if !retired.load(Ordering::Acquire) {
-                    kept.get_or_insert(made);
-                }
-            }))
+            let parts = parts.clone();
+            Some(Unmade::new(parts.name.clone(), move |gpu| parts.make(gpu)))
         }));
+        init
+    }
+}
+
+/// What makes the node of one pass.
+struct Making<N, F> {
+    name: String,
+    node: KeptNode<N>,
+    init: Arc<F>,
+    retired: Arc<AtomicBool>,
+}
+
+impl<N, F> Clone for Making<N, F> {
+    fn clone(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            node: Arc::clone(&self.node),
+            init: Arc::clone(&self.init),
+            retired: Arc::clone(&self.retired),
+        }
+    }
+}
+
+impl<N: Send + 'static, F: Fn(PassGpu<'_>) -> N> Making<N, F> {
+    fn make(&self, gpu: PassGpu<'_>) {
+        // Not under the lock: a frame that looks at the pass does not wait for it.
+        let init = || (self.init)(gpu);
+        let made = shader_files::made_node(gpu.device, &self.name, &self.node, init);
+        let mut kept = self.node.lock().expect("graph pass lock poisoned");
+        // Under the lock: the new frame tells the passes of its settings under it too.
+        if !self.retired.load(Ordering::Acquire) {
+            kept.get_or_insert(made);
+        }
     }
 }
 

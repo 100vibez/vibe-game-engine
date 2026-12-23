@@ -21,6 +21,21 @@ pub(super) struct Layers {
 }
 
 impl Layers {
+    /// For a target of these formats, of colour and of depth.
+    pub(super) fn new(
+        layout: PipelineLayout,
+        shader: wgpu::ShaderModule,
+        (surface_format, depth_format): (TextureFormat, TextureFormat),
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            layout,
+            shader,
+            surface_format,
+            depth_format,
+            channels: Default::default(),
+        })
+    }
+
     /// The channels, when a frame of `resources` has thin glass, in view or not, and they are
     /// not made.
     pub(super) fn unmade(self: &Arc<Self>, resources: &PassResources) -> Option<Unmade> {

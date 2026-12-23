@@ -43,8 +43,6 @@
 //! manager.add_pass(transparent_pass);
 //! ```
 
-use std::sync::Arc;
-
 use wgpu::{
     BindGroup, Device, LoadOp, Operations, Queue, RenderPassColorAttachment,
     RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline, Sampler, StoreOp,
@@ -86,7 +84,7 @@ use layers::Layers;
 pub struct TransparentPass {
     /// The render pipeline configured for alpha blending.
     pipeline: RenderPipeline,
-    layers: Arc<Layers>,
+    layers: std::sync::Arc<Layers>,
     /// Surface/HDR format for the pipeline.
     surface_format: TextureFormat,
     /// The versions of the slots that its shader contains.
@@ -182,13 +180,8 @@ impl TransparentPass {
         let source = surface.source(SurfaceEntry::Forward);
         let shader_module = shader::create_shader_module(device, &source, "Transparent Shader");
 
-        let layers = Arc::new(Layers {
-            layout: pipeline_layout,
-            shader: shader_module,
-            surface_format,
-            depth_format,
-            channels: Default::default(),
-        });
+        let formats = (surface_format, depth_format);
+        let layers = Layers::new(pipeline_layout, shader_module, formats);
         let pipeline = layers.pipeline(device, "fs_main", wgpu::ColorWrites::ALL);
 
         // Create default textures for materials

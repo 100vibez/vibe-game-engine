@@ -5,8 +5,10 @@ use std::sync::{Arc, Mutex};
 
 use wgpu::TextureUsages;
 
-use super::making::{PassGpu, PassMakers, Unmade};
-use super::node::{compute_callback, render_callback, Declared, PassParts};
+mod adding;
+
+use super::making::{PassGpu, PassMakers};
+use super::node::{compute_callback, Declared, PassParts};
 use super::{CompiledPipeline, FrameTargets, PipelineBuildError, RenderWorldData};
 use crate::depth_prepass::HIZ_FORMAT;
 use crate::feature::{Reads, RenderFeature};
@@ -228,34 +230,6 @@ impl FrameBuilder {
         self.add_render(pass, targets, node, init, (run, |_, _| None));
     }
 
-    /// Adds a pass, with what its node needs beyond what `init` makes ([`Node::unmade`]).
-    fn add_render<N, F, R>(
-        &mut self,
-        pass: RenderPassBuilder,
-        targets: &FrameTargets,
-        node: KeptNode<N>,
-        init: F,
-        (run, more): (R, fn(&N, &PassResources) -> Option<Unmade>),
-    ) where
-        N: Send + 'static,
-        F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
-        R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
-            + Send
-            + Sync
-            + 'static,
-    {
-        let pass = pass.build();
-        let outputs = pass.output_textures();
-        let handles = pass.read_textures.iter().chain(&outputs);
-        let init = Arc::new(init);
-        let name = pass.name.clone().into_owned();
-        self.makers
-            .add(name, Arc::clone(&node), Arc::clone(&init), more);
-        let parts = self.parts(pass.name.clone(), handles, targets.clone(), node, run);
-        self.graph
-            .add_render_pass(pass, render_callback(parts, init));
-    }
-
     /// Adds a pass whose node reads only the fixed fields of [`PassResources`]: `add_pass`
     /// with the node's own [`Node::run`].
     pub fn add_kept<N, F>(
@@ -324,10 +298,7 @@ impl FrameBuilder {
     {
         let pass = pass.build();
         let handles = pass.read_textures.iter().chain(&pass.write_textures);
-        let init = Arc::new(init);
-        let name = pass.name.clone().into_owned();
-        self.makers
-            .add(name, Arc::clone(&node), Arc::clone(&init), |_, _| None);
+        let init = self.makers.add(&pass.name, &node, init, |_, _| None);
         let parts = self.parts(pass.name.clone(), handles, targets.clone(), node, run);
         self.graph
             .add_compute_pass(pass, compute_callback(parts, init));
