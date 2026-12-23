@@ -18,7 +18,7 @@ The reflected view shares the frame's lights, world-space sun cascades and lamp 
 
 The lookup runs on the water mesh against the main depth buffer. Capture depth estimates the travel distance for the ripple offset. A six-percent guard band leaves room at the picture edges. A lookup outside it leaves the existing water shading in place. The material provides the base colour and roughness. The water Fresnel factor starts at 0.0204 at normal incidence. Ripples use elapsed game time. Views without a game clock accumulate frame deltas across resizes. The lookup uses a read-only less-or-equal depth test with a bias of two depth units towards the eye to tolerate rounding between the geometry and water vertex programs. Ripples change the surface normal without moving the shore or the mesh silhouette.
 
-The capture applies scene fog from the water-plane crossing to the reflected object or sky. The lookup mixes that light with the water material, samples the main camera's aerial-perspective volume at the water point and applies scene fog between water and eye. Each segment receives scene fog once. The capture has no separate aerial-perspective volume for the reflected leg.
+The capture applies scene fog from the water-plane crossing to the reflected object or sky. The lookup mixes that light with the water material, samples the main camera's aerial-perspective volume at the water point and applies scene fog between water and eye. Each segment receives scene fog once.
 
 ## Cost and alternatives
 
@@ -54,6 +54,24 @@ Recording the entire node took 73 and 84 µs of CPU time respectively. In the 14
 | Chasm, moving | 3.65 / 4.00 | 4.13 / 4.64 |
 | Daylight harbour, still, cascaded sun | 3.71 / 3.96 | 3.97 / 4.47 |
 
+### Apple M5 whole-frame measurements
+
+On head `919b5cbf` at 2560 × 1440, each block measured 120 unpaced frames through GPU completion on AC power. The columns follow run order. Each cell gives median / p95 in milliseconds. The last column gives the change in median for each adjacent on/off pair.
+
+| Fixture | Off 1 | On 1 | On 2 | Off 2 | Paired changes (ms) |
+|---|---:|---:|---:|---:|---:|
+| Day, chasm, still | 5.384/6.391 | 6.101/7.089 | 6.109/7.113 | 5.395/6.371 | +0.717, +0.714 |
+| Day, chasm, moving | 5.921/6.836 | 6.626/7.585 | 6.615/7.546 | 5.909/6.922 | +0.705, +0.706 |
+| Day, shore, still | 4.797/5.785 | 5.288/6.260 | 5.290/6.308 | 4.785/5.848 | +0.491, +0.506 |
+| Day, shore, moving | 5.322/6.297 | 5.807/6.799 | 5.824/6.816 | 5.343/5.651 | +0.484, +0.481 |
+| Harbour, 320 stones | 1.917/2.136 | 2.338/2.553 | 2.339/2.532 | 1.905/2.092 | +0.421, +0.434 |
+| Night, chasm, still | 4.374/4.596 | 4.831/5.859 | 4.821/5.803 | 4.363/5.339 | +0.457, +0.457 |
+| Night, chasm, moving | 4.454/4.712 | 4.898/5.920 | 4.900/5.868 | 4.464/5.463 | +0.443, +0.437 |
+| Night, shore, still | 4.096/5.079 | 4.454/5.419 | 4.439/5.402 | 4.096/4.376 | +0.358, +0.343 |
+| Night, shore, moving | 4.207/4.535 | 4.534/5.582 | 4.526/4.738 | 4.210/4.436 | +0.327, +0.316 |
+
+Separate paced Metal timestamps yielded 960 valid samples over eight blocks. Capture and lookup intervals overlap on this GPU. Adding their durations would count shared time twice. The paired whole-frame measurements above give the incremental cost to the player. All ten water cases passed both plain and with Metal API and shader validation. In the daylight fog picture, the water, quay and their reflections meet in the haze at the horizon.
+
 ## Limits
 
-One level and one capture per view. The water is opaque with a constant material base colour and scalar roughness. It does not show the bottom through the surface. Steep waves, intersecting mirrors and underwater views need other rendering techniques.
+Reflected objects receive scene fog on both legs. Aerial perspective covers the viewing leg from the eye to the water. One level and one capture per view. The water is opaque with a constant material base colour and scalar roughness. It does not show the bottom through the surface. Steep waves, intersecting mirrors and underwater views need other rendering techniques.
