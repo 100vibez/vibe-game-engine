@@ -270,16 +270,16 @@ pub(crate) fn play_input(
         player.restore(&mut reports, &mut clock, &mut fixed, &mut source);
         return;
     };
-    if clock.is_held() {
-        // A scene is prepared that nobody sees, which is no step of the recording.
-        return;
-    }
     if player.played < recording.frame_count() {
+        if player.loads.enabled && player.loads.waiting() {
+            clock.set_frame(Duration::ZERO);
+            return;
+        }
+        if clock.is_held() {
+            // A scene is prepared that nobody sees, which is no step of the recording.
+            return;
+        }
         if player.loads.enabled {
-            if player.loads.waiting() {
-                clock.set_frame(Duration::ZERO);
-                return;
-            }
             player.loads.advance();
         }
         clock.set_frame(recording.step());

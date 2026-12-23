@@ -17,8 +17,8 @@ use super::{SceneHandovers, Staged};
 use crate::frame_trace::{self, TraceEvent};
 use crate::scenes::{SceneRequest, Scenes};
 
-/// How long a change waits at most for its shaders and the copies of its assets. What is missing then pops in
-/// before the eyes of the player, so this is long.
+/// How long a change waits at most for its shaders and the copies of its assets. What is
+/// missing then pops in before the eyes of the player, so this is long.
 const COPIES_WITHIN: Duration = Duration::from_secs(10);
 /// How long a change waits at most for its light after that.
 const LIGHT_WITHIN: Duration = Duration::from_secs(2);

@@ -12,7 +12,7 @@ use vibe_engine::renderer::graph::{RenderPassBuilder, TextureDesc};
 use vibe_engine::renderer::work::prelude::*;
 use vibe_engine::renderer::{
     Added, AmbientLight, FrameBuilder, FrameTargets, FxaaSettings, GameFeature, KeptPass,
-    NodeContext, Occlusion, Point, Reads, RenderConfig, RenderFeature, Smoothing,
+    NodeContext, Occlusion, PassGpu, Point, Reads, RenderConfig, RenderFeature, Smoothing,
 };
 
 use crate::common::*;

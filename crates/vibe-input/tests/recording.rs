@@ -6,7 +6,7 @@ use vibe_core::ecs::{Res, ResMut, SystemOrder};
 use vibe_core::{
     resource, App, Clock, FixedTime, Phase, StartOfFrame, Time, TouchPhase, WindowReport,
 };
-use vibe_input::{InputPlugin, InputRecorder, KeyCode, MouseButton};
+use vibe_input::{InputPlayer, InputPlugin, InputRecorder, KeyCode, MouseButton};
 
 /// For each frame: the length of the frame, and how often the fixed step ran in it.
 #[derive(Default)]
@@ -171,4 +171,37 @@ fn req_input_013_without_a_window_a_recorded_frame_does_not_wait() {
 
     assert_eq!(recording.frame_count(), 600);
     assert!(took < Duration::from_secs(2), "{took:?}");
+}
+
+#[test]
+fn req_scene_045_a_scene_that_nobody_sees_is_no_step_of_a_recording() {
+    let down = key(KeyCode::W, true);
+    let up = key(KeyCode::W, false);
+    let mut app = app();
+    recorder(&mut app).start();
+    frame(&mut app, &[down]);
+    app.world_mut().resource_mut::<Clock>().hold(true);
+    frame(&mut app, &[key(KeyCode::Q, true)]);
+    frame(&mut app, &[up]);
+    app.world_mut().resource_mut::<Clock>().hold(false);
+    frame(&mut app, &[key(KeyCode::E, true)]);
+    let recording = recorder(&mut app).stop();
+    assert_eq!(recording.frame_count(), 2);
+    assert_eq!(recording.reports(0), &[down]);
+    assert_eq!(recording.reports(1), &[up, key(KeyCode::E, true)]);
+
+    app.world_mut()
+        .resource_mut::<InputPlayer>()
+        .play(recording);
+    app.world_mut().resource_mut::<Clock>().hold(true);
+    let played = |app: &App| app.world().resource::<InputPlayer>().frames_played();
+    for _ in 0..3 {
+        frame(&mut app, &[]);
+        assert_eq!(played(&app), 0);
+    }
+    app.world_mut().resource_mut::<Clock>().hold(false);
+    frame(&mut app, &[]);
+    assert_eq!(played(&app), 1);
+    frame(&mut app, &[]);
+    assert!(app.world().resource::<InputPlayer>().has_ended());
 }

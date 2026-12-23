@@ -14,7 +14,7 @@ use vibe_engine::renderer::work::prelude::*;
 use vibe_engine::renderer::{
     Added, AutoExposure, Bloom, BloomSettings, DebugVisualization, Exposure, FrameBuilder,
     FrameTargets, FxaaSettings, GameFeature, IndirectLight, KeptPass, LampShadows, Mesh,
-    NodeContext, Point, PointLight, QualityTier, Reflections, RenderConfig, RenderFeature,
+    NodeContext, PassGpu, Point, PointLight, QualityTier, Reflections, RenderConfig, RenderFeature,
     Smoothing, SunShadows, Surface, TextInWorld, TextLook, Tonemapping, Transparent, HDR_FORMAT,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};

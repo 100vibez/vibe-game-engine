@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use vibe_core::ecs::{EventReader, OptionalRes, Res, ResMut};
-use vibe_core::{Clock, FixedTime, WindowHandle, WindowReport};
+use vibe_core::{Clock, FixedTime, TouchPhase, WindowHandle, WindowReport};
 
 use crate::{InputLoads, InputRecording};
 
@@ -41,6 +41,8 @@ pub struct InputRecorder {
     put_back: Option<ClockFrames>,
     /// When the last recorded frame started, by the clock of the machine.
     last_frame: Option<Instant>,
+    /// What was let go of while the clock was held, for the next step.
+    let_go: Vec<WindowReport>,
 }
 vibe_core::resource!(InputRecorder);
 
@@ -56,6 +58,7 @@ impl InputRecorder {
     /// Starts a recording with the next frame. During a recording, starts a new one.
     pub fn start(&mut self) {
         self.loads = InputLoads::default();
+        self.let_go.clear();
         self.state = State::Starting;
     }
 
@@ -93,6 +96,7 @@ impl InputRecorder {
             self.put_back = Some(before);
         }
         self.last_frame = None;
+        self.let_go.clear();
         recording
     }
 
@@ -131,6 +135,18 @@ impl ClockFrames {
     }
 }
 
+/// Whether the report ends a press or a touch.
+fn lets_go(report: &WindowReport) -> bool {
+    match report {
+        WindowReport::Key { pressed, .. } | WindowReport::MouseButton { pressed, .. } => !pressed,
+        WindowReport::Touch { phase, .. } => {
+            matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled)
+        }
+        WindowReport::Focused(focused) => !focused,
+        _ => false,
+    }
+}
+
 /// The system at the start of the phase `Input`, before the clock, that records the reports of
 /// input of the frame.
 pub(crate) fn record_input(
@@ -159,17 +175,19 @@ pub(crate) fn record_input(
     let State::Recording(recording) = &mut recorder.state else {
         return;
     };
+    if recorder.loads.enabled && recorder.loads.waiting() {
+        clock.set_frame(Duration::ZERO);
+        recorder.last_frame = None;
+        return;
+    }
     if clock.is_held() {
-        // A scene is prepared that nobody sees, which is no step of the recording.
+        // A scene is prepared that nobody sees, which is no step of the recording. What the
+        // player lets go of meanwhile is up in the next step.
+        recorder.let_go.extend(input.into_iter().filter(lets_go));
         recorder.last_frame = None;
         return;
     }
     if recorder.loads.enabled {
-        if recorder.loads.waiting() {
-            clock.set_frame(Duration::ZERO);
-            recorder.last_frame = None;
-            return;
-        }
         recording
             .waits
             .get_or_insert_default()
@@ -177,7 +195,9 @@ pub(crate) fn record_input(
     }
     let step = recording.step();
     clock.set_frame(step);
-    recording.push_frame(input);
+    let mut reports = std::mem::take(&mut recorder.let_go);
+    reports.extend(input);
+    recording.push_frame(reports);
     if window.get().is_some() {
         recorder.pace(step);
     }
