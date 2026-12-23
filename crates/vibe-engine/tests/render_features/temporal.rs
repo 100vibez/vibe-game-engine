@@ -297,3 +297,63 @@ fn req_rnd_021_an_object_that_moves_without_perspective_leaves_no_trail() {
         move_bar(renderer, STEP);
     });
 }
+
+/// Light of the thin line. Everything around it is black.
+const LINE_LIGHT: f32 = 100.0;
+
+/// What a picture shows of the line, on average in the rows in the middle.
+#[derive(Debug, Default)]
+struct Line {
+    /// The light, squeezed as TAA mixes it: about how many pixels look full.
+    light: f32,
+    /// How many pixels are white on the screen.
+    width: f32,
+    /// The brightest pixel of all.
+    brightest: f32,
+}
+
+fn line(picture: &image::Rgba32FImage) -> Line {
+    let rows = HEIGHT / 4..HEIGHT * 3 / 4;
+    let part = 1.0 / rows.len() as f32;
+    let mut line = Line::default();
+    for (x, y) in rows.flat_map(|y| (0..WIDTH).map(move |x| (x, y))) {
+        let light = picture.get_pixel(x, y).0[1];
+        line.light += part * light / (1.0 + light);
+        line.width += if light > 1.0 { part } else { 0.0 };
+        line.brightest = line.brightest.max(light);
+    }
+    line
+}
+
+// REQ-RND-021, criterion 8
+#[test]
+fn req_rnd_021_a_thin_bright_line_keeps_its_width_in_motion() {
+    // The places of the samples repeat after 16 frames.
+    const ROUND: u32 = 16;
+    let mut scene = TestScene::new(Vec3::Z * 10.0, Vec3::ZERO);
+    let (x, _) = scene.pixel(Vec3::X, WIDTH, HEIGHT);
+    let pixel = 1.0 / (x as f32 - WIDTH as f32 / 2.0);
+    let size = Vec3::new(3.0 * pixel, 20.0, 0.01);
+    scene.cube(Vec3::ZERO, size, glowing(Vec3::ONE, LINE_LIGHT));
+    let mut renderer = require_gpu!(scene.renderer(&config(true)));
+    let still = line(&renderer.render_hdr(64).expect("frames should render"));
+    // Pixels in each frame. The line is three pixels wide.
+    for step in [0.1, 0.3, 0.5, 0.7, 1.3, 2.4] {
+        let (mut light, mut width, mut brightest) = (0.0, 0.0, 0.0_f32);
+        for frame in 0..3 * ROUND {
+            let eye = scene.eye + Vec3::X * pixel * step * frame as f32;
+            renderer.move_camera(eye, Quat::IDENTITY);
+            let moving = line(&renderer.render_hdr(1).expect("a frame should render"));
+            brightest = brightest.max(moving.brightest);
+            if frame >= 2 * ROUND {
+                light += moving.light / ROUND as f32;
+                width += moving.width / ROUND as f32;
+            }
+        }
+        let more = light / still.light - 1.0;
+        assert!(more.abs() < 0.08, "{step}: {more} more light than at rest");
+        assert!((width - 3.0).abs() < 0.5, "{step}: {width} pixels wide");
+        let limit = 1.02 * LINE_LIGHT;
+        assert!(brightest < limit, "{step}: a pixel has {brightest}");
+    }
+}

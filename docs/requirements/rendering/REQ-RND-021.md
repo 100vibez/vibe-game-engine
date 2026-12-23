@@ -26,6 +26,7 @@ The first version worked on the finished picture, where very bright samples have
 5. It works on light before bloom and tone mapping.
 6. After a pause, such as a change of the settings, no old picture is mixed in.
 7. Criteria 1 to 3 hold for a camera without perspective too, at every distance: the samples of a frame are moved by the same part of a pixel at every depth.
+8. A line of three pixels that is 100 times brighter than white, on black, keeps its light and its width while the camera moves by 0.1 to 2.4 pixels in each frame: over 16 frames its light, squeezed as temporal anti-aliasing mixes it, is within 8 % of the light at rest, its width is within half a pixel, and no pixel is more than 2 % brighter than the line.
 
 ## Verification
 
@@ -43,10 +44,13 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 5 | `req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping`: at the edge of a bar with a light of 20 are values between 1.5 and 18, which only light that is not yet tone mapped can have, and the passes run in this order |
 | 6 | `req_rnd_021_no_old_picture_is_mixed_in_after_a_pause`: the first frame after a pause is equal, bit by bit, to the first frame of a new renderer |
 | 7 | `req_rnd_021_the_offset_is_the_same_part_of_a_pixel_at_every_depth` in `crates/vibe-renderer/src/taa/jitter.rs`, `req_rnd_021_a_still_picture_without_perspective_is_smooth_at_every_distance` (from 7 and from 300 units away) and `req_rnd_021_an_object_that_moves_without_perspective_leaves_no_trail`. `req_rnd_021_a_perspective_projection_is_the_same_in_every_bit` shows that the pictures with perspective do not change |
+| 8 | `req_rnd_021_a_thin_bright_line_keeps_its_width_in_motion` |
 
 ## Notes
 
 Criterion 7 was added for 2D games ([ADR-0014](../../decisions/ADR-0014-2d-games.md), rule 1; issue #638). Before it, the offset of the samples was multiplied by the depth without perspective, and what was far away jumped by many pixels from frame to frame.
+
+Criterion 8 was added with issue #1297. Before it, the history was mixed between pixels as light and squeezed after that, so half of a very bright pixel counted as almost all of it, and the line had 24 to 34 % too much light in motion. The sharp filter also went past the brightest value beside the line, and single pixels got a light of 10,000. At rest, the same mixing let a little light of a bright pixel into the ones beside it, because the place that is read is off by the rounding of 32-bit floats. That is less now, so a settled picture is slightly darker beside very bright edges.
 
 Transparent objects have no motion of their own. They are mixed with the motion of what is behind them.
 
