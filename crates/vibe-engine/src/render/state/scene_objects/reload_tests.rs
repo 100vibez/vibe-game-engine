@@ -289,3 +289,66 @@ fn req_asset_029_a_model_whose_file_changed_shows_its_new_mesh() {
         "the new square covers the middle: {big:?}"
     );
 }
+
+#[test]
+fn req_rnd_092_kept_shadow_updates_when_cutout_arrives_and_reloads() {
+    use vibe_renderer::work::LampMapRedraw;
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    add_cutout_and_receiver(&mut stage);
+    let blocked = stage.draw();
+    assert_eq!(blocked, stage.draw());
+    assert_eq!(stage.state.frame_counts().lamp_maps, [0; 8]);
+    let mut bytes = Cursor::new(Vec::new());
+    RgbaImage::from_pixel(8, 8, Rgba([255, 255, 255, 0]))
+        .write_to(&mut bytes, ImageFormat::Png)
+        .expect("transparent PNG");
+    stage.write(PICTURE, &bytes.into_inner());
+    stage.load(Named::Image, PICTURE);
+    let lit = stage.draw();
+    assert!(
+        lit[0] > blocked[0].saturating_add(30),
+        "arriving cutout: {blocked:?}, {lit:?}"
+    );
+    assert!(stage.state.frame_counts().lamp_maps[LampMapRedraw::Caster as usize] > 0);
+    assert_eq!(lit, stage.draw());
+    assert_eq!(stage.state.frame_counts().lamp_maps, [0; 8]);
+    stage.write(PICTURE, &png([255; 3]));
+    stage.reread(PICTURE);
+    assert_eq!(
+        blocked,
+        stage.draw(),
+        "opaque reload must restore the shadow immediately"
+    );
+    assert!(stage.state.frame_counts().lamp_maps[LampMapRedraw::Caster as usize] > 0);
+}
+
+fn add_cutout_and_receiver(stage: &mut Stage) {
+    use vibe_renderer::{LampShadows, PointLight};
+    let mut config = stage.state.pipeline_config.clone();
+    config.lamp_shadows = LampShadows::SharedMaps { resolution: 512 };
+    stage.state.update_pipeline_config(config);
+    stage.state.rebuild_pipeline();
+    stage.world.spawn((
+        Transform::from_xyz(0.0, 0.0, -0.5).with_scale(Vec3::new(12.0, 12.0, 1.0)),
+        Mesh::cube(),
+        Material::default(),
+    ));
+    stage.world.spawn((
+        Transform::from_xyz(4.0, 0.0, 4.0),
+        PointLight::new(Vec3::ONE, 16.0)
+            .with_intensity(80.0)
+            .with_shadows(true),
+    ));
+    let cutout = Material {
+        alpha_cutoff: Some(0.5),
+        base_color_texture: Some(PICTURE.into()),
+        ..Default::default()
+    };
+    stage.world.spawn((
+        Transform::from_xyz(2.0, 0.0, 2.0).with_scale(Vec3::splat(1.7)),
+        Mesh::cube(),
+        cutout,
+    ));
+}

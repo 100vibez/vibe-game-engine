@@ -62,6 +62,17 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `req_demo_005_no_frame_of_a_change_takes_longer_than_a_thirtieth_of_a_second` | `demo/game/tests/frame_limit.rs` | `cargo test --release -p vibe-demo --test frame_limit -- --ignored --nocapture` | #1234 |
 | `tile_collider_cost` | `crates/vibe-engine/src/tile_colliders/tests/cost.rs` | `cargo test -p vibe-engine --features physics-2d --lib tile_collider_cost -- --ignored --nocapture` | #884 |
 
+### Retained lamp shadow maps
+
+- **Why:** compares frame times before and after retention.
+- **Needs:** a quiet GPU with timestamps and `VIBE_MOVERS=0`, `1` and `512` on both revisions.
+- **Decision:** #1293, REQ-RND-092.
+- **Revisit:** when face invalidation or drawing changes.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `measure_req_rnd_092_lamp_map_cost` | `crates/vibe-engine/tests/render_features/lamp_map_cost.rs` | `cargo test -p vibe-engine --test render_features measure_req_rnd_092_lamp_map_cost -- --ignored --nocapture` | #1293 |
+
 ### Sized-lamp ray shadow comparisons
 
 - **Why:** the quality comparison writes images and per-frame errors against many-sample references; the timing comparison measures 60 Hz frame costs and depends on the GPU and its clocks.

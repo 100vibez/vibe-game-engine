@@ -20,12 +20,39 @@ use std::sync::{Arc, Mutex};
 
 use wgpu::util::{BufferInitDescriptor, DeviceExt, TextureDataOrder};
 
+/// Why a physical point or spot shadow map layer was cleared and drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LampMapRedraw {
+    /// The layer has no previous depth contents.
+    NewLayer,
+    /// The previous recording has no confirmed submission.
+    Unconfirmed,
+    /// The world or object table changed.
+    Scene,
+    /// A frame of caster changes was missed.
+    FrameGap,
+    /// A different lamp or face now occupies the layer.
+    Owner,
+    /// The matrix used to draw the layer changed.
+    Projection,
+    /// The lamp excludes a different set of entities.
+    Exclusions,
+    /// A caster changed inside the old or new face bounds.
+    Caster,
+}
+
+pub(crate) fn count_lamp_map(reason: LampMapRedraw) {
+    count(|totals| add(&totals.lamp_maps[reason as usize], 1));
+}
+
 /// How much work the renderer gave the GPU in one frame.
 ///
 /// The numbers do not depend on the speed of the machine: the same scene, settings and size
 /// give the same numbers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct FrameCounts {
+    /// Number of layer redraws, indexed by [`LampMapRedraw`].
+    pub lamp_maps: [u64; 8],
     /// Draw calls.
     pub draw_calls: u64,
     /// Triangles that the draw calls draw, all instances together.
@@ -45,6 +72,7 @@ pub struct FrameCounts {
 /// The counts that are still being collected.
 #[derive(Debug, Default)]
 struct Totals {
+    lamp_maps: [AtomicU64; 8],
     draw_calls: AtomicU64,
     triangles: AtomicU64,
     buffers: AtomicU64,
@@ -59,6 +87,7 @@ impl Totals {
     fn take(&self) -> FrameCounts {
         let take = |count: &AtomicU64| count.swap(0, Ordering::Relaxed);
         FrameCounts {
+            lamp_maps: std::array::from_fn(|i| take(&self.lamp_maps[i])),
             draw_calls: take(&self.draw_calls),
             triangles: take(&self.triangles),
             buffers: take(&self.buffers),

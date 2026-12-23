@@ -1,5 +1,9 @@
 //! Renders the shadow maps of point and spot lights.
 
+mod retained;
+#[cfg(test)]
+mod tests;
+
 use std::sync::{Arc, Mutex};
 
 use wgpu::{
@@ -28,6 +32,7 @@ pub struct LocalShadowPass {
 }
 
 struct State {
+    kept: retained::Retained,
     /// Depth texture array, replaced when more layers are needed.
     maps: Texture,
     /// All layers of `maps`, for the passes that read them.
@@ -50,6 +55,7 @@ impl LocalShadowPass {
             pipeline,
             resolution,
             state: Mutex::new(State {
+                kept: retained::Retained::default(),
                 maps,
                 all_layers,
                 uniform: KeptUniform::new(
@@ -93,13 +99,16 @@ impl Node for LocalShadowPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
+        let table = resources.object_table()?;
         let matrices = &resources.local_shadow_matrices;
         let mut state = self.state.lock().expect("local shadow maps lock poisoned");
         let state = &mut *state;
         let layers = layers_to_keep(matrices.len());
-        if state.maps.depth_or_array_layers() < layers as u32 {
+        let new_array =
+            state.maps.depth_or_array_layers() < layers as u32 || state.kept.pending_writer();
+        if new_array {
             (state.maps, state.all_layers) =
-                create_maps(ctx.device, self.resolution, layers as u32);
+                create_maps(ctx.device, self.resolution, layers.max(1) as u32);
         }
         while state.lights.len() < layers {
             let light = self.pipeline.create_light(ctx.device, "Local Shadow Light");
@@ -115,8 +124,12 @@ impl Node for LocalShadowPass {
             outputs.lamp_shadow_maps = Some(Arc::clone(&state.all_layers));
         }
 
-        let table = resources.object_table()?;
+        let reset = state.kept.begin(resources, &table, new_array);
         for ((layer, matrix), light) in matrices.iter().enumerate().zip(&mut state.lights) {
+            let Some(reason) = state.kept.layer(layer, resources, &table, reset) else {
+                continue;
+            };
+            crate::work::count_lamp_map(reason);
             let view = maps.create_view(&TextureViewDescriptor {
                 label: Some("Local Shadow Map Layer"),
                 dimension: Some(TextureViewDimension::D2),

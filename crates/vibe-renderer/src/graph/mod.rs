@@ -119,6 +119,7 @@ mod context;
 mod executor;
 mod graph;
 mod handle;
+mod imports;
 mod measure;
 mod pass;
 #[cfg(test)]
@@ -153,6 +154,7 @@ pub use compiler::{compile, CompileError, CompiledGraph, ResourceAllocations, Re
 pub use executor::{
     GraphExecuteError, GraphExecutor, GraphImports, PooledBuffer, PooledTexture, ResourcePool,
 };
+pub use imports::GraphSubmission;
 pub(crate) use measure::PassHook;
 pub use measure::PassTime;
 
