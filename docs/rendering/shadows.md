@@ -45,7 +45,9 @@ A spot light uses one shadow map and a point light uses six, one for each direct
 
 Each map is 512 pixels wide on `Low`, 1024 on `Medium` and `High`, and 2048 on `Ultra`.
 
-Every map draws the whole scene again, so point light shadows are expensive. A lamp with zero emitting radius keeps its five-centimetre near plane. For a sized lamp, the near distance is the greater of two values (REQ-RND-091).
+The renderer keeps each point-light face and spot-light map between submitted frames. A caster that moves, appears, disappears or changes coverage redraws the faces intersecting its old or new bounds. Each affected face draws all its visible casters, including still ones. Moving an excluded object costs its lamp no map draws. A changed projection, exclusion list or slot assignment also redraws the affected layers (REQ-RND-092).
+
+A lamp with zero emitting radius keeps its five-centimetre near plane. For a sized lamp, the near distance is the greater of two values (REQ-RND-091).
 
 - The emitting radius plus a margin, capped at five centimetres. The margin is the greater of 0.1% of the radius and four single-precision steps at the lamp’s largest absolute world coordinate. This clips a matching bulb up to the cap, accounting for rounding of its transformed vertices and clip depths.
 - The depth precision bound, `range * 2^-24 * resolution / tan(half map field of view)`. With the forward-Z 32-bit floating-point depth map, the farthest depth step is at most half a texel wide at the far plane. The near plane is kept below the far plane.

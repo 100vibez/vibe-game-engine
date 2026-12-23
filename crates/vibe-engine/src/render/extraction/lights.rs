@@ -21,6 +21,7 @@ pub(crate) struct CollectedLights {
     pub point: Vec<(Vec3, PointLight)>,
     pub spot: Vec<(Vec3, SpotLight)>,
     pub exclusions: HashMap<Entity, Arc<HashSet<Entity>>>,
+    pub shadow_world: u64,
     pub lamp_entities: Vec<(Entity, bool)>,
 }
 
@@ -68,6 +69,7 @@ pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
         directional,
         point,
         spot,
+        shadow_world: crate::render::lamp_shadow::world_key(world),
         exclusions: crate::render::lamp_shadow::collect(world),
         lamp_entities: points
             .into_iter()
@@ -149,6 +151,10 @@ impl CollectedLights {
                 parallel,
                 resolution,
             );
+        resources.shadow_world = self.shadow_world;
+        resources.shadow_submission = Some(Arc::default());
+        resources.shadow_owners =
+            self.owners_by_layer(lamps, resources.local_shadow_matrices.len());
         resources.local_shadow_exclusions =
             self.excluded_by_layer(lamps, resources.local_shadow_matrices.len());
     }
