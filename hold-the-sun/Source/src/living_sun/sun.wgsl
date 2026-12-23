@@ -175,7 +175,7 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     let along = dot(to_sun, ray);
     let nearest = ray * along - to_sun;
     let away = length(nearest) / sun.radius;
-    if along <= 0.0 || away > 2.0 {
+    if along <= 0.0 || away > 3.2 {
         return behind;
     }
     let width = along * sun.pixel / sun.radius;
@@ -185,9 +185,9 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     if cover < 1.0 && is_seen(sun.camera + ray * along, pixel) {
         let high = max(away - 1.0, 0.0);
         let side = nearest / max(length(nearest), 1e-9);
-        let glow = 0.42 * exp(-high * 20.0) + 0.17 * exp(-high * 5.0);
-        let fade = 1.0 - smoothstep(1.3, 2.0, away);
-        var light = fire(0.55) * glow * fade;
+        let glow = 0.105 * exp(-high * 24.0) + 0.013 * exp(-high * 3.5);
+        let fade = 1.0 - smoothstep(2.0, 3.2, away);
+        var light = vec3<f32>(1.0, 0.32, 0.045) * glow * fade;
         if sun.life > 0.02 && away < 1.95 {
             light += fire(0.70) * tongues(side, ray, away, width) * sun.life * 2.6;
         }
