@@ -65,13 +65,14 @@ Each row gives the command that runs the test alone. It is the one written in th
 ### Retained lamp shadow maps
 
 - **Why:** compares frame times before and after retention.
-- **Needs:** a quiet GPU with timestamps and `VIBE_MOVERS=0`, `1` and `512` on both revisions.
+- **Needs:** a quiet GPU with timestamps and `VIBE_MOVERS=0`, `1` and `512` on both revisions. For the 1440p neighbour comparison, alternate `VIBE_NEIGHBOUR=absent`, `unshadowed` and `shadowed`.
 - **Decision:** #1293, REQ-RND-092.
 - **Revisit:** when face invalidation or drawing changes.
 
 | Test | Source | Command | Added |
 |---|---|---|---|
 | `measure_req_rnd_092_lamp_map_cost` | `crates/vibe-engine/tests/render_features/lamp_map_cost.rs` | `cargo test -p vibe-engine --test render_features measure_req_rnd_092_lamp_map_cost -- --ignored --nocapture` | #1293 |
+| `measure_req_rnd_092_still_neighbour` | `crates/vibe-engine/tests/render_features/neighbour_lamp_cost.rs` | `cargo test -p vibe-engine --test render_features measure_req_rnd_092_still_neighbour -- --ignored --nocapture` | #1293 |
 
 ### Sized-lamp ray shadow comparisons
 

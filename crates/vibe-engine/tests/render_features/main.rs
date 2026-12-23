@@ -39,6 +39,7 @@ mod local_exposure;
 mod materials;
 mod menus;
 mod models;
+mod neighbour_lamp_cost;
 mod normal_green;
 mod orthographic;
 mod orthographic_view;
