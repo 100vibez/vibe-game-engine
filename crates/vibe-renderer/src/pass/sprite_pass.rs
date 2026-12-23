@@ -129,7 +129,7 @@ impl SpritePass {
 
     /// Whether blocks of rows that stand still are drawn with a pipeline of their own.
     fn draws_blocks(&self, sprites: &SpriteFrame) -> bool {
-        self.settings.draws_motion && sprites.runs.iter().any(|run| run.block.is_some())
+        self.settings.draws_motion && sprites.has_blocks
     }
 
     /// The light of the sky on matt surfaces, which lights the fog, and its sampler: black

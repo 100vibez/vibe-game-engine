@@ -3,10 +3,10 @@
 use std::path::Path;
 use std::time::Duration;
 
-use vibe_core::ecs::{EventWriter, ResMut};
+use vibe_core::ecs::{EventWriter, OptionalRes, ResMut};
 use vibe_core::{Clock, FixedTime, InputSource, KeyCode, MouseButton, TouchPhase, WindowReport};
 
-use crate::recorder::ClockFrames;
+use crate::recorder::{ClockFrames, StepsWait};
 use crate::{InputLoads, InputRecording, RecordingError};
 
 /// Plays a recording of input in place of the devices of the window, one frame of the
@@ -253,6 +253,7 @@ pub(crate) fn play_input(
     mut clock: ResMut<Clock>,
     mut fixed: ResMut<FixedTime>,
     mut source: ResMut<InputSource>,
+    wait: OptionalRes<StepsWait>,
     mut reports: EventWriter<WindowReport>,
 ) {
     let player = &mut *player;
@@ -275,8 +276,7 @@ pub(crate) fn play_input(
             clock.set_frame(Duration::ZERO);
             return;
         }
-        if clock.is_held() {
-            // A scene is prepared that nobody sees, which is no step of the recording.
+        if wait.get().is_some() {
             return;
         }
         if player.loads.enabled {

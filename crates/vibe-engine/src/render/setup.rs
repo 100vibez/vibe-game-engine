@@ -282,7 +282,9 @@ fn draw(
     crate::frame_trace::note_present(world, false);
     output.present(&render_state.context.queue);
     crate::frame_trace::note_present(world, true);
-    if !render_state.waits_for_shaders() {
+    // The first frame is the first that ran its passes. Later ones count also without them, so
+    // that a pass sees that it missed some.
+    if frame > 0 || !render_state.waits_for_shaders() {
         render_state.next_frame();
     }
     // The editor shows that the game starts until there is a picture of it.

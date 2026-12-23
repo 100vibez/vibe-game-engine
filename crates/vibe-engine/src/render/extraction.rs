@@ -40,6 +40,8 @@ pub(crate) use lights::{
 };
 pub(crate) use parallax::Followed;
 pub(crate) use pixel_art::{drawn_view, ArtGrid};
+#[cfg(test)]
+pub(crate) use sprites::PictureOfSprites;
 pub(crate) use sprites::{collect_sprites, ExtractedSprites, SpriteToDraw};
 pub(crate) use texts::{
     collect_texts, collect_world_texts, ExtractedMenu, ExtractedText, ExtractedTexts,

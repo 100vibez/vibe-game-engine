@@ -243,6 +243,7 @@ impl RenderState {
             height,
         ));
 
+        self.graph_pipeline.makers.retire();
         match build_graph_pipeline(
             &self.context,
             &self.pipeline_config,
@@ -314,6 +315,7 @@ impl RenderState {
         self.set_targets(targets);
         self.settings = settings;
 
+        self.graph_pipeline.makers.retire();
         match build_graph_pipeline(
             &self.context,
             &self.pipeline_config,

@@ -396,8 +396,18 @@ fn req_scene_045_the_first_picture_of_a_game_waits_too() {
             "the scene of the start was loaded before its systems"
         );
     }
+    let key = WindowReport::Key {
+        key: KeyCode::W,
+        pressed: true,
+    };
+    app.world_mut().send_event(key);
+    app.update();
+    assert!(app.world().contains_resource::<StepsWait>());
     say(&mut app, &[], None);
     app.update();
+    assert!(!app.world().contains_resource::<StepsWait>());
+    let keyboard = app.world().resource::<Keyboard>();
+    assert!(!keyboard.pressed(KeyCode::W), "a new press is needed");
     assert!(!app.world().contains_resource::<HeldScene>());
     app.update();
     assert_eq!(app.world().resource::<Time>().elapsed(), elapsed + FRAME);

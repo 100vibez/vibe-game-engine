@@ -6,6 +6,7 @@
 //! The answer comes from the passes themselves, and the pass makes what is missing in the same
 //! way when nobody did, so the two never differ.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use wgpu::{Device, Queue};
@@ -63,14 +64,34 @@ type Lack = Box<dyn Fn(&PassResources) -> Option<Unmade> + Send + Sync>;
 
 /// The passes of a frame, which know what they still have to make.
 #[derive(Default)]
-pub struct PassMakers(Vec<Lack>);
+pub struct PassMakers {
+    passes: Vec<Lack>,
+    /// Another frame takes the place of this one: what is made for it now is thrown away.
+    retired: Arc<AtomicBool>,
+}
 
 impl PassMakers {
     /// What the passes would make if they drew a frame of `resources` now. Empty when that
     /// frame makes no shader and no pipeline of a pass.
     #[must_use]
     pub fn unmade(&self, resources: &PassResources) -> Vec<Unmade> {
-        self.0.iter().filter_map(|lack| lack(resources)).collect()
+        let unmade = self.passes.iter().filter_map(|lack| lack(resources));
+        let unless_retired = |part: Unmade| {
+            let (name, retired) = (part.name.clone(), Arc::clone(&self.retired));
+            Unmade::new(name, move |gpu| {
+                if !retired.load(Ordering::Acquire) {
+                    part.make(gpu);
+                }
+            })
+        };
+        unmade.map(unless_retired).collect()
+    }
+
+    /// Says that the frame is put together anew. Call it before that: a pass that is still
+    /// made for the old settings must not turn up in the new frame, which has told the passes
+    /// that are there of its settings.
+    pub fn retire(&self) {
+        self.retired.store(true, Ordering::Release);
     }
 
     /// Adds the pass `name`: its node, made by `init`, and what the node needs for a frame
@@ -85,16 +106,21 @@ impl PassMakers {
         N: Send + 'static,
         F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
     {
-        self.0.push(Box::new(move |resources| {
+        let retired = Arc::clone(&self.retired);
+        self.passes.push(Box::new(move |resources| {
             if let Some(node) = &*node.lock().expect("graph pass lock poisoned") {
                 return more(node, resources);
             }
             let (node, init, what) = (Arc::clone(&node), Arc::clone(&init), name.clone());
+            let retired = Arc::clone(&retired);
             Some(Unmade::new(name.clone(), move |gpu| {
                 // Not under the lock: a frame that looks at the pass does not wait for it.
                 let made = shader_files::made_node(gpu.device, &what, &node, || init(gpu));
                 let mut kept = node.lock().expect("graph pass lock poisoned");
-                kept.get_or_insert(made);
+                // Under the lock: the new frame tells the passes of its settings under it too.
+                if !retired.load(Ordering::Acquire) {
+                    kept.get_or_insert(made);
+                }
             }))
         }));
     }
@@ -103,7 +129,7 @@ impl PassMakers {
 impl std::fmt::Debug for PassMakers {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PassMakers")
-            .field("passes", &self.0.len())
+            .field("passes", &self.passes.len())
             .finish()
     }
 }

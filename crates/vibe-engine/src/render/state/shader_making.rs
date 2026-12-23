@@ -15,16 +15,16 @@ use vibe_renderer::{PassGpu, Unmade};
 use super::RenderState;
 
 /// More threads than this do not make the shaders of a scene sooner: most wait for the one
-/// with the longest shader.
-const MOST_THREADS: usize = 4;
+/// with the longest shader. A browser has none.
+const MOST_THREADS: usize = if cfg!(target_arch = "wasm32") { 0 } else { 4 };
 
 /// What is still to be made; the threads take from it.
 type Queue = Arc<Mutex<VecDeque<Unmade>>>;
 
 /// The threads at work, and what the last frame lacked.
-#[derive(Default)]
 pub(super) struct ShaderMaking {
     queue: Queue,
+    most_threads: usize,
     threads: Vec<JoinHandle<()>>,
     /// The names of what the last frame did not have.
     lacks: Vec<String>,
@@ -35,6 +35,20 @@ pub(super) struct ShaderMaking {
     prepared: bool,
     /// The names of all that was made so far. A new size of the window makes it again.
     known: HashSet<String>,
+}
+
+impl Default for ShaderMaking {
+    fn default() -> Self {
+        Self {
+            queue: Queue::default(),
+            most_threads: MOST_THREADS,
+            threads: Vec::new(),
+            lacks: Vec::new(),
+            failed: false,
+            prepared: false,
+            known: HashSet::new(),
+        }
+    }
 }
 
 impl ShaderMaking {
@@ -58,7 +72,7 @@ impl ShaderMaking {
     /// here, and the next in the next frame.
     fn start(&mut self, gpu: (&wgpu::Device, &wgpu::Queue), unmade: Vec<Unmade>) {
         let cores = std::thread::available_parallelism().map_or(1, usize::from);
-        let threads = (cores / 2).clamp(1, MOST_THREADS).min(unmade.len());
+        let threads = (cores / 2).max(1).min(self.most_threads).min(unmade.len());
         lock(&self.queue).extend(unmade);
         for _ in 0..threads {
             let (queue, device, uploads) = (Arc::clone(&self.queue), gpu.0.clone(), gpu.1.clone());
@@ -134,6 +148,10 @@ impl RenderState {
     /// something for them is being made.
     pub(super) fn passes_can_run(&mut self, resources: &PassResources) -> bool {
         let unseen = self.kept_picture.covers();
+        if !unseen && !self.making.prepared {
+            // Nothing was foreseen, so there is nothing to tell of.
+            return true;
+        }
         // Before the question: what a thread finishes in between is not made twice.
         let busy = unseen && self.making.is_busy();
         let unmade = self.graph_pipeline.makers.unmade(resources);

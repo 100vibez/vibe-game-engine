@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use vibe_audio::{AudioSource, RainSound, SoundWaits, WindSound};
 use vibe_core::ecs::{Commands, Entity, OptionalRes, Query, ResMut, With, Without, World};
 use vibe_core::{hold_time, Clock};
-use vibe_input::{Keyboard, Mouse, Touches};
+use vibe_input::{Keyboard, Mouse, StepsWait, Touches};
 
 use super::{SceneHandovers, Staged};
 use crate::frame_trace::{self, TraceEvent};
@@ -160,6 +160,7 @@ pub(crate) fn begin_first(world: &mut World) {
     if let Some(mut clock) = world.get_resource_mut::<Clock>() {
         clock.hold(true);
     }
+    world.insert_resource(StepsWait);
     world.insert_resource(HeldScene::of(None));
 }
 
@@ -229,12 +230,28 @@ fn go_on_at(world: &mut World, now: Instant) {
     }
     hold_time(world, false);
     let Some(request) = request else {
+        world.remove_resource::<StepsWait>();
+        release_all(world);
         return;
     };
     if gone {
         unmark(world, request);
     } else {
         show(world, request);
+    }
+}
+
+/// Lets go of what the player pressed before the first picture. Only a new press counts, in the
+/// game and in a recording of it.
+fn release_all(world: &mut World) {
+    if let Some(mut keyboard) = world.get_resource_mut::<Keyboard>() {
+        keyboard.release_all();
+    }
+    if let Some(mut mouse) = world.get_resource_mut::<Mouse>() {
+        mouse.release_all();
+    }
+    if let Some(mut touches) = world.get_resource_mut::<Touches>() {
+        touches.release_all();
     }
 }
 

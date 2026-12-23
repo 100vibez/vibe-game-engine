@@ -4,18 +4,22 @@
 use std::time::{Duration, Instant};
 
 use glam::{Mat4, Vec3};
-use vibe_assets::{AssetNames, Assets, MeshInModel, MeshPart, Model, ModelMaterial, ModelNode};
+use vibe_assets::{
+    AssetNames, Assets, MeshInModel, MeshPart, Model, ModelMaterial, ModelNode, Sheet, TileGrid,
+};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
 use vibe_renderer::{
-    Bloom, Camera, FogSettings, IndirectLight, LampShadows, Mesh, Occlusion, PointLight,
-    ProbeVolume, QualityTier, ReflectionProbe, RenderConfig, Smoothing, SunShadows, TextInWorld,
+    Bloom, Camera, FogSettings, IndirectLight, LampShadows, Mesh, Occlusion, OutputSettings,
+    PointLight, ProbeVolume, QualityTier, ReflectionProbe, RenderConfig, Smoothing, SunShadows,
+    TextInWorld,
 };
 
 use super::*;
 use crate::asset_loading::Stores;
-use crate::render::extraction::extract_scene_data;
+use crate::render::capture::read_texture;
+use crate::render::extraction::{extract_scene_data, LayerToDraw, PictureOfSprites};
 use crate::render::state::PictureUse;
 use crate::render::{test_gpu, TextureSettings};
 
@@ -24,7 +28,8 @@ const PANE: &str = "pane.gltf";
 struct Stage {
     state: RenderState,
     world: World,
-    output: wgpu::TextureView,
+    output: wgpu::Texture,
+    layers: Vec<LayerToDraw>,
 }
 
 impl Stage {
@@ -62,22 +67,38 @@ impl Stage {
         let camera = Camera::orthographic(10.0, 0.1, 100.0);
         world.spawn((Transform::from_xyz(0.0, 0.0, 10.0), camera));
         world.spawn((Transform::default(), Mesh::cube()));
-        let output = output.create_view(&wgpu::TextureViewDescriptor::default());
         Some(Self {
             state,
             world,
             output,
+            layers: Vec::new(),
         })
     }
 
     fn draw(&mut self, usage: PictureUse) {
         compute_global_transforms(&mut self.world);
-        let scene = extract_scene_data(&mut self.world, self.state.dimensions());
+        let mut scene = extract_scene_data(&mut self.world, self.state.dimensions());
+        if !self.layers.is_empty() {
+            scene.sprites.layers = self.layers.clone();
+            scene.sprites.pictures.push(PictureOfSprites {
+                id: Assets::<Model>::default().add(pane()).id(),
+                file: "tiles.png".into(),
+            });
+        }
+        let output = self.output.create_view(&Default::default());
         self.state.use_picture(usage);
         self.state
-            .render_graph_frame(&self.output, &scene, Stores::of(&self.world), 1.0 / 60.0)
+            .render_graph_frame(&output, &scene, Stores::of(&self.world), 1.0 / 60.0)
             .expect("the frame is drawn");
-        self.state.next_frame();
+        // As a game counts them.
+        if self.state.frame_index() > 0 || !self.state.waits_for_shaders() {
+            self.state.next_frame();
+        }
+    }
+
+    fn picture(&self) -> image::RgbaImage {
+        let context = &self.state.context;
+        read_texture(&context.device, &context.queue, &self.output).expect("a picture")
     }
 
     /// Everything for which a scene needs shaders of its own.
@@ -198,6 +219,33 @@ fn req_scene_045_glass_that_the_camera_does_not_see_is_foreseen() {
     assert!(names.contains("thin glass"), "{names:?}");
 }
 
+/// A layer of tiles that is far beside the camera.
+fn tiles_beside(world: &mut World) -> LayerToDraw {
+    let sheet = "picture = 'tiles.png'\n[grid]\ncell = [16, 16]\ncolumns = 2\nrows = 1\n";
+    LayerToDraw {
+        entity: world.spawn(()),
+        place: Mat4::from_translation(Vec3::X * 1000.0),
+        shift: Vec3::ZERO,
+        grid: Arc::new(TileGrid::parse("tiles = '''\n0 1\n'''").expect("tiles")),
+        sheet: Arc::new(Sheet::parse(sheet).expect("a sheet")),
+        changes: Arc::default(),
+        tile_size: [1.0; 2],
+        color: [1.0; 4],
+        picture: 0,
+        picture_failed: false,
+    }
+}
+
+#[test]
+fn req_scene_045_tiles_that_the_camera_does_not_see_are_foreseen() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    stage.layers = vec![tiles_beside(&mut stage.world)];
+    let (names, _) = stage.prepare();
+    assert!(names.contains("tile maps"), "{names:?}");
+}
+
 #[test]
 fn req_scene_045_what_comes_later_is_made_in_its_frame_and_named_once() {
     let Some(mut stage) = Stage::new() else {
@@ -228,4 +276,55 @@ fn req_scene_045_a_thread_that_fails_leaves_the_work_to_the_frame() {
     let (names, made) = stage.prepare();
     assert!(made > 0, "the frame makes them: {names:?}");
     assert_eq!(stage.made_when_seen(), [0; 10]);
+}
+
+#[test]
+fn req_scene_045_without_threads_each_frame_makes_one_part() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    stage.state.making.most_threads = 0;
+    stage.put_everything();
+    let mut before = usize::MAX;
+    loop {
+        stage.draw(PictureUse::Covered);
+        let lacks = stage.state.making.lacks().len();
+        if lacks == 0 {
+            break;
+        }
+        // Thin glass, fog and the like show up when their pass is there.
+        assert!(lacks <= before, "{lacks} after {before}");
+        before = lacks;
+        assert!(stage.state.making.threads.is_empty());
+    }
+    assert_eq!(stage.made_when_seen(), [0; 10]);
+}
+
+#[test]
+fn req_scene_045_settings_that_change_while_a_pass_is_made_hold() {
+    if Stage::new().is_none() {
+        return;
+    }
+    let config = |stops| RenderConfig {
+        output: OutputSettings {
+            exposure: stops,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let picture = |first: f32, then: f32| {
+        let mut stage = Stage::new().expect("there was one");
+        stage.state.update_pipeline_config(config(first));
+        stage.state.rebuild_pipeline();
+        stage.draw(PictureUse::Covered);
+        assert!(stage.state.waits_for_shaders());
+        stage.state.update_pipeline_config(config(then));
+        stage.state.rebuild_pipeline();
+        stage.prepare();
+        stage.draw(PictureUse::Shown);
+        stage.picture()
+    };
+    let expected = picture(2.0, 2.0);
+    assert!(expected != picture(-2.0, -2.0), "the exposure is seen");
+    assert_eq!(picture(-2.0, 2.0), expected, "the old exposure stayed");
 }

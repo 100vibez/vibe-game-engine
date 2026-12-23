@@ -30,7 +30,7 @@ pub use keyboard::{KeyState, Keyboard};
 pub use loads::{InputLoads, InputVisit};
 pub use mouse::{ButtonState, Mouse};
 pub use player::InputPlayer;
-pub use recorder::InputRecorder;
+pub use recorder::{InputRecorder, StepsWait};
 pub use recording::{InputRecording, RecordingError};
 pub use systems::InputPlugin;
 pub use touch::{Touch, Touches};
