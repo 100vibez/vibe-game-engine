@@ -26,7 +26,7 @@ The first version worked on the finished picture, where very bright samples have
 5. It works on light before bloom and tone mapping.
 6. After a pause, such as a change of the settings, no old picture is mixed in.
 7. Criteria 1 to 3 hold for a camera without perspective too, at every distance: the samples of a frame are moved by the same part of a pixel at every depth.
-8. A line of three pixels that is 100 times brighter than white, on black, keeps its light and its width while the camera moves by 0.1 to 2.4 pixels in each frame: over 16 frames its light, squeezed as temporal anti-aliasing mixes it, is within 8 % of the light at rest, its width is within half a pixel, and no pixel is more than 2 % brighter than the line.
+8. A line of three pixels that is 100 times brighter than white, on black, keeps its light and is not wider while the camera moves by 0.1 to 2.4 pixels in each frame: over 16 frames its light, squeezed as temporal anti-aliasing mixes it, is within 8 % of the light at rest, it is white for three pixels, within half a pixel, and no pixel is more than 2 % brighter than the line.
 
 ## Verification
 

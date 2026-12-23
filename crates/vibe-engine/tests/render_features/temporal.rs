@@ -306,7 +306,8 @@ const LINE_LIGHT: f32 = 100.0;
 struct Line {
     /// The light, squeezed as TAA mixes it: about how many pixels look full.
     light: f32,
-    /// How many pixels are white on the screen.
+    /// How many pixels are white on the screen. At rest, the half covered pixels at the edges lie
+    /// at the limit, so this is compared with the width of the line.
     width: f32,
     /// The brightest pixel of all.
     brightest: f32,
@@ -337,7 +338,8 @@ fn req_rnd_021_a_thin_bright_line_keeps_its_width_in_motion() {
     scene.cube(Vec3::ZERO, size, glowing(Vec3::ONE, LINE_LIGHT));
     let mut renderer = require_gpu!(scene.renderer(&config(true)));
     let still = line(&renderer.render_hdr(64).expect("frames should render"));
-    // Pixels in each frame. The line is three pixels wide.
+    // Pixels in each frame. The line is a little more than three pixels wide, as `pixel` comes
+    // from whole pixels, so its edges are never exactly at the place of a sample.
     for step in [0.1, 0.3, 0.5, 0.7, 1.3, 2.4] {
         let (mut light, mut width, mut brightest) = (0.0, 0.0, 0.0_f32);
         for frame in 0..3 * ROUND {
