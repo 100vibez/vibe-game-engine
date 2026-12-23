@@ -15,13 +15,17 @@ pub(super) const LIGHT_PIXELS: u32 = 8;
 pub(super) const DEPTH_PIXELS: u32 = 16;
 /// Size of a `ProbeState` of the shader.
 pub(super) const STATE_SIZE: u64 = 32;
-/// Layers of the pictures: the probes being measured, and the copy.
-const LAYERS: u32 = 2;
+/// Sets of probes in the states, each a layer of the picture of the light: the probes being
+/// measured, the copy, and the two mixed (`mixed.rs`).
+const SETS: u32 = 3;
+/// Layers of the picture of the depths, which are not mixed.
+const DEPTH_SETS: u32 = 2;
 
 /// What surfaces read. It is the same from frame to frame, apart from `passing`.
 ///
 /// The states hold the probes being measured, followed by the copy; the volumes likewise.
-/// The pictures have two layers: 0 for the probes being measured, 1 for the copy.
+/// After the copy, the states hold the two mixed. The pictures have layers: 0 for the
+/// probes being measured, 1 for the copy, and that of the light 2 for the two mixed.
 #[derive(Clone)]
 pub struct ProbeResources {
     pub grid: Arc<Buffer>,
@@ -30,7 +34,7 @@ pub struct ProbeResources {
     pub depth: Arc<TextureView>,
     /// The volumes, in the order in which they are read (`ProbeVolumeUniform`, ADR-0119).
     pub volumes: Arc<Buffer>,
-    /// Whether the picture passes from the copy in this frame, so that it is read too.
+    /// Whether the copy is read in this frame, apart from the probes being measured.
     pub(crate) passing: bool,
     /// Probes that they hold, in each set.
     pub(super) capacity: u32,
@@ -38,12 +42,15 @@ pub struct ProbeResources {
     pictures: Arc<[Texture; 2]>,
     pub(super) measured_light: Arc<TextureView>,
     pub(super) measured_depth: Arc<TextureView>,
+    /// The light of the two sets that are mixed, and the layer of the mixed one.
+    pub(super) both_light: TextureView,
+    pub(super) mixed_light: TextureView,
 }
 
 impl ProbeResources {
     pub(super) fn new(device: &Device, probes: u32) -> Self {
-        let light = picture(device, "Probe Light", LIGHT_PIXELS, probes);
-        let depth = picture(device, "Probe Depth", DEPTH_PIXELS, probes);
+        let light = picture(device, "Probe Light", (LIGHT_PIXELS, SETS), probes);
+        let depth = picture(device, "Probe Depth", (DEPTH_PIXELS, DEPTH_SETS), probes);
         let grid = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Probe Grid"),
             contents: bytemuck::bytes_of(&ProbeGrids::none()),
@@ -69,16 +76,18 @@ impl ProbeResources {
             grid: Arc::new(grid),
             states: Arc::new(states(
                 "Probe States",
-                2,
+                u64::from(SETS),
                 wgpu::BufferUsages::STORAGE | copies,
             )),
-            light: Arc::new(view(&light, None)),
-            depth: Arc::new(view(&depth, None)),
+            light: Arc::new(view(&light, 0..SETS)),
+            depth: Arc::new(view(&depth, 0..DEPTH_SETS)),
             volumes: Arc::new(volumes),
             passing: false,
             capacity: probes,
-            measured_light: Arc::new(view(&light, Some(0))),
-            measured_depth: Arc::new(view(&depth, Some(0))),
+            measured_light: Arc::new(view(&light, 0..1)),
+            measured_depth: Arc::new(view(&depth, 0..1)),
+            both_light: view(&light, 0..2),
+            mixed_light: view(&light, 2..3),
             pictures: Arc::new([light, depth]),
         }
     }
@@ -148,14 +157,14 @@ fn copy_within(
     }
 }
 
-/// A picture of `pixels` × `pixels` for each of `probes` probes, in two layers.
-fn picture(device: &Device, label: &str, pixels: u32, probes: u32) -> Texture {
+/// A picture of `pixels` × `pixels` for each of `probes` probes, in `layers`.
+fn picture(device: &Device, label: &str, (pixels, layers): (u32, u32), probes: u32) -> Texture {
     device.make_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width: COLUMNS * pixels,
             height: probes.div_ceil(COLUMNS) * pixels,
-            depth_or_array_layers: LAYERS,
+            depth_or_array_layers: layers,
         },
         mip_level_count: 1,
         sample_count: 1,
@@ -170,16 +179,17 @@ fn picture(device: &Device, label: &str, pixels: u32, probes: u32) -> Texture {
     })
 }
 
-/// A view of both layers of a picture, or of one.
-fn view(texture: &Texture, layer: Option<u32>) -> TextureView {
+/// A view of `layers` of a picture: as an array, unless it is one.
+fn view(texture: &Texture, layers: std::ops::Range<u32>) -> TextureView {
+    let count = layers.end - layers.start;
     texture.create_view(&wgpu::TextureViewDescriptor {
-        dimension: Some(if layer.is_some() {
+        dimension: Some(if count == 1 {
             wgpu::TextureViewDimension::D2
         } else {
             wgpu::TextureViewDimension::D2Array
         }),
-        base_array_layer: layer.unwrap_or(0),
-        array_layer_count: Some(if layer.is_some() { 1 } else { LAYERS }),
+        base_array_layer: layers.start,
+        array_layer_count: Some(count),
         ..Default::default()
     })
 }

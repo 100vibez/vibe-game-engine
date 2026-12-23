@@ -7,7 +7,7 @@
 //   var probe_depth: texture_2d_array<f32>;
 //
 // Layer 0 of the pictures holds the probes being measured, layer 1 the copy that the picture
-// passes from after the scene of the rays changed (ADR-0140).
+// passes from after the scene of the rays changed (ADR-0140), layer 2 of the light the two mixed.
 //   var probe_sampler: sampler;
 
 // Whether the shader is the one of the rays of the probes (`gi/probes.rs`).
@@ -85,7 +85,8 @@ struct ProbeCage {
     layer: i32,
 }
 
-/// The probes being measured, or the copy that the picture passes from (ADR-0140).
+/// The probes being measured, the copy that the picture passes from (ADR-0140), or the two
+/// mixed.
 struct ProbeSet {
     grid: ProbeGrid,
     // Where its states begin in `probe_states`, and its volumes in `probe_volumes`.
@@ -95,7 +96,15 @@ struct ProbeSet {
     layer: i32,
 }
 
+/// The layer of the two sets mixed (`probe_mix.wgsl`).
+const MIXED_LAYER: i32 = 2;
+
+/// The probes being measured; for a surface, mixed with the copy while the picture passes from
+/// it and both have their probes at the same places.
 fn probes_now() -> ProbeSet {
+    if !PROBE_RAYS && probe_grids.mixed != 0u {
+        return ProbeSet(probe_grids.now, 2u * probe_grids.old_states, 0u, MIXED_LAYER);
+    }
     return ProbeSet(probe_grids.now, 0u, 0u, 0);
 }
 
@@ -143,10 +152,10 @@ fn mix_shared_probe_light(old: ProbeLight, now: ProbeLight, weight: f32) -> Prob
     return ProbeLight(first, second, keep * old.trust + weight * now.trust);
 }
 
-/// Whether the copy has to be read too: the picture passes from it, and the shader is not the
-/// one of the rays, which read only the probes being measured.
+/// Whether the copy has to be read too: the picture passes from it, it is not mixed with the
+/// probes being measured, and the shader is not the one of the rays, which read only the latter.
 fn reads_old_probes() -> bool {
-    return !PROBE_RAYS && probe_grids.weight < 1.0;
+    return !PROBE_RAYS && probe_grids.weight < 1.0 && probe_grids.mixed == 0u;
 }
 
 /// The probe of a cell of a cage, and the cell that its state has to name.
@@ -221,12 +230,18 @@ fn light_in_cage(
         // measured again, so that the light of the new scene does not depend on the old one.
         // The screen keeps it until then, or it would turn dark (ADR-0140).
         let current = !PROBE_RAYS || !begins_anew(state, index);
-        let used = state.samples >= 1.0 && (state.flags & 1u) != 0u && all(state.cell == named) && current;
+        // A probe of the mixed set counts as much as it is of use in the two.
+        let share = select(1.0, state.samples, cage.layer == MIXED_LAYER);
+        let measured = cage.layer == MIXED_LAYER || state.samples >= 1.0;
+        let used = measured && (state.flags & 1u) != 0u && all(state.cell == named) && current;
         let probe = cage.origin + (vec3<f32>(named) + state.offset) * cage.spacing;
         // Close probes count more (trilinear).
         let close = max(mix(1.0 - between, between, vec3<f32>(corner)), vec3<f32>(0.001));
-        let seen = probe_visibility(index, cage.layer, probe, position, biased, normal, depth_size);
-        let weight = select(0.0, seen * close.x * close.y * close.z, used);
+        // The mixed set has no depths of its own.
+        let kept = i32((state.flags & READS_OLD_DEPTHS) / READS_OLD_DEPTHS);
+        let depth_layer = select(cage.layer, kept, cage.layer == MIXED_LAYER);
+        let seen = probe_visibility(index, depth_layer, probe, position, biased, normal, depth_size);
+        let weight = select(0.0, share * seen * close.x * close.y * close.z, used);
         let first_uv = probe_uv(index, first_place, PROBE_LIGHT_SIZE, light_size);
         first_sum += weight * textureSampleLevel(probe_light, probe_sampler, first_uv, cage.layer, 0.0).rgb;
         if both {

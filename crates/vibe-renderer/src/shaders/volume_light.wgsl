@@ -263,71 +263,124 @@ fn likeness(pixel: Surface, taken: Surface) -> f32 {
     return facing2 * facing2 * facing2 * facing2 / (1.0 + off_plane * off_plane);
 }
 
-/// The light of the probes at each pixel, from the four samples around it.
+/// Samples along each side of those that the pixels of a workgroup read: one for every second
+/// pixel, and one more.
+const NEAR_SIDE: u32 = 5;
+
+/// A sample with its surface, and its light from the probes being measured and from the copy.
+struct NearSample {
+    surface: Surface,
+    now: ProbeLight,
+    old: ProbeLight,
+}
+
+// The samples around the pixels of the workgroup, found once: each is read by up to nine pixels.
+var<workgroup> near_samples: array<NearSample, 25>;
+
+/// Finds the sample `local` of those that the pixels of the workgroup `group` read.
+fn find_near_sample(group: vec2<u32>, local: u32, mixing: bool) {
+    if local < NEAR_SIDE * NEAR_SIDE {
+        let last = (textureDimensions(gbuffer_depth) - 1u) / 2u;
+        let step = vec2<u32>(local % NEAR_SIDE, local / NEAR_SIDE);
+        let at = min(group * 4u + step, last);
+        let index = at.y * samples.width + at.x;
+        near_samples[local].surface = surface_at(at * 2u);
+        near_samples[local].now = read_light(index).light;
+        if mixing {
+            near_samples[local].old = read_light(samples.width * samples.height + index).light;
+        }
+    }
+    workgroupBarrier();
+}
+
+/// The light of the probes at each pixel, from the samples around it: one, two or four, for a
+/// pixel on a sample, between two and between four.
 @compute @workgroup_size(8, 8)
-fn upsample(@builtin(global_invocation_id) id: vec3<u32>) {
+fn upsample(
+    @builtin(global_invocation_id) id: vec3<u32>,
+    @builtin(workgroup_id) group: vec3<u32>,
+    @builtin(local_invocation_id) inside: vec3<u32>,
+    @builtin(local_invocation_index) local: u32,
+) {
+    let mixing = reads_old_probes();
+    find_near_sample(group.xy, local, mixing);
     let size = textureDimensions(gbuffer_depth);
     if any(id.xy >= size) {
         return;
     }
-    let index = (id.y * volume_light.width + id.x) * 3u;
     let pixel = surface_at(id.xy);
-    var now = Taken(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
-    var old = now;
-    var total = 0.0;
-    let mixing = probe_grids.weight < 1.0;
-    // The nearest sample, for a pixel that no sample is like.
-    var nearest = id.xy / 2u;
-    var nearest_weight = 0.0;
-    if pixel.solid {
-        let base = id.xy / 2u;
-        let between = vec2<f32>(id.xy % 2u) * 0.5;
-        let last = (size - 1u) / 2u;
-        for (var corner = 0u; corner < 4u; corner = corner + 1u) {
-            let step = vec2<u32>(corner & 1u, corner >> 1u);
-            let at = min(base + step, last);
-            let close = mix(1.0 - between, between, vec2<f32>(step));
-            let like = likeness(pixel, surface_at(at * 2u));
-            let weight = close.x * close.y * like;
-            if like > nearest_weight {
-                nearest = at;
-                nearest_weight = like;
-            }
-            now = add_taken(now, at, weight, false);
-            if mixing {
-                old = add_taken(old, at, weight, true);
-            }
-            total += weight;
-        }
-        if total < 1e-4 {
-            now = add_taken(Taken(vec3<f32>(0.0), vec3<f32>(0.0), 0.0), nearest, 1.0, false);
-            if mixing {
-                old = add_taken(Taken(vec3<f32>(0.0), vec3<f32>(0.0), 0.0), nearest, 1.0, true);
-            }
-            total = 1.0;
-        }
-    }
-    let scale = 1.0 / max(total, 1e-6);
+    let taken = take_near(pixel, inside.xy, mixing);
+    let scale = 1.0 / max(taken.total, 1e-6);
+    let now = taken.now;
     var light = ProbeLight(now.first * scale, now.second * scale, now.trust * scale);
     if mixing {
+        let old = taken.old;
         let copy = ProbeLight(old.first * scale, old.second * scale, old.trust * scale);
         light = mix_shared_probe_light(copy, light, probe_grids.weight);
     }
+    let index = (id.y * volume_light.width + id.x) * 3u;
     volume_light.words[index] = pack_rgb9e5(light.first);
     volume_light.words[index + 1u] = pack_rgb9e5(light.second);
     volume_light.words[index + 2u] = pack2x16float(vec2<f32>(light.trust, 0.0));
 }
 
-/// Sums of the samples around a pixel, each times its weight.
+/// Sums of the samples around a pixel, each times its weight, and the sum of the weights.
 struct Taken {
-    first: vec3<f32>,
-    second: vec3<f32>,
-    trust: f32,
+    now: ProbeLight,
+    old: ProbeLight,
+    total: f32,
 }
 
-/// Adds the sample `at`, of the probes being measured or of the copy, times `weight`.
-fn add_taken(sum: Taken, at: vec2<u32>, weight: f32, old: bool) -> Taken {
-    let half = select(0u, samples.width * samples.height, old);
-    let taken = read_light(half + at.y * samples.width + at.x).light;
-    return Taken(sum.first + weight * taken.first, sum.second + weight * taken.second, sum.trust + weight * taken.trust);
+/// Adds a sample times `weight`.
+fn add_taken(sum: Taken, near: u32, weight: f32, mixing: bool) -> Taken {
+    var next = sum;
+    next.now = add_weighted(sum.now, near_samples[near].now, weight);
+    if mixing {
+        next.old = add_weighted(sum.old, near_samples[near].old, weight);
+    }
+    next.total += weight;
+    return next;
+}
+
+fn add_weighted(sum: ProbeLight, light: ProbeLight, weight: f32) -> ProbeLight {
+    return ProbeLight(sum.first + weight * light.first, sum.second + weight * light.second, sum.trust + weight * light.trust);
+}
+
+/// The samples around the pixel `inside` of the workgroup, each by its closeness and likeness.
+fn take_near(pixel: Surface, inside: vec2<u32>, mixing: bool) -> Taken {
+    let nothing = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+    let none = Taken(nothing, nothing, 0.0);
+    if !pixel.solid {
+        return none;
+    }
+    let first = (inside.y / 2u) * NEAR_SIDE + inside.x / 2u;
+    let odd = inside % 2u;
+    let close = 1.0 / f32((1u + odd.x) * (1u + odd.y));
+    var sum = none;
+    for (var y = 0u; y <= odd.y; y = y + 1u) {
+        for (var x = 0u; x <= odd.x; x = x + 1u) {
+            let near = first + y * NEAR_SIDE + x;
+            let weight = close * likeness(pixel, near_samples[near].surface);
+            sum = add_taken(sum, near, weight, mixing);
+        }
+    }
+    if sum.total < 1e-4 {
+        return add_taken(none, likest(pixel, first), 1.0, mixing);
+    }
+    return sum;
+}
+
+/// The likest of the four samples around a pixel, for one that none of those it reads is like.
+fn likest(pixel: Surface, first: u32) -> u32 {
+    var chosen = first;
+    var most = 0.0;
+    for (var corner = 0u; corner < 4u; corner = corner + 1u) {
+        let near = first + (corner >> 1u) * NEAR_SIDE + (corner & 1u);
+        let like = likeness(pixel, near_samples[near].surface);
+        if like > most {
+            chosen = near;
+            most = like;
+        }
+    }
+    return chosen;
 }

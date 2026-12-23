@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted with #1140. [Amendment for repeated changes](#amendment-of-2026-12-20-repeated-changes-follow-the-edits): accepted with #1177. [Amendment for the exposure and another scene](#amendment-of-2026-12-22-the-exposure-and-another-scene): proposed with #1259 |
+| Status | Accepted with #1140. [Amendment for repeated changes](#amendment-of-2026-12-20-repeated-changes-follow-the-edits): accepted with #1177. [Amendment for the exposure and another scene](#amendment-of-2026-12-22-the-exposure-and-another-scene): proposed with #1259. [Amendment for reading one set](#amendment-of-2026-12-23-surfaces-read-one-set-of-probes): proposed with #1324 |
 | Date | 2026-12-20 |
 | Serves | REQ-RND-080, REQ-RND-071. Issue #950, found in #920. Amends ADR-0138 |
 
@@ -495,3 +495,48 @@ The bounced light of another scene is missing for the first frames and then sett
 - ADR-0138: Probes begin anew when the scene of their rays changes, and turn their rays by their own measurements.
 - ADR-0100, for the grid that follows the view.
 - REQ-RND-080, and the measurements on #950 (issue comments 7880380006, 7880414736 and 7880452523).
+
+## Amendment of 2026-12-23: surfaces read one set of probes
+
+| Field | Value |
+|---|---|
+| Status | Proposed with #1324. It replaces "`old` and `new` are complete readings" of part 2, where the probes of both stand at the same places |
+| Serves | REQ-RND-080, whose criteria do not change. Issue #1324 |
+
+### Why
+
+While the picture passes, each place read sixteen probes in place of eight. On an Apple M5 at 2560 × 1440, that added 0.98 ms to the light of the volumes at each pixel, of 3.43 ms. A game that keeps changing its scene pays it in most frames.
+
+### Decision
+
+- Once in each frame of a passage, a pass mixes the light of the two sets for each probe, by the weight of the frame (`gi/probes/mixed.rs`, `probe_mix.wgsl`). Surfaces and the volume light read the mixed set alone. The rays of the probes read only the probes being measured, as before.
+- A probe that is of use in one set only counts by that set's weight. The state of the mixed set keeps this share.
+- **What a probe sees is not mixed.** The depths and the place are those of the probe as it is measured now, and those of the copy as long as the probe is of no use in the new set. With the depths mixed too, a probe behind an object that had arrived seemed to see half through it: its dark side had bright patches for about 70 frames. In the 80th frame, 1.4 % of the pixels differed from the settled picture by 35 % on average, and by 2 % with two sets.
+- The two sets are still read apart when their probes do not stand at the same places: another distance or number of probes, or other volumes.
+
+### Measured
+
+A room of 6 m with a volume of probes 0.5 m apart, a slab that is moved by 3 m and is met by the rays again 30 frames later, RTX 2080 SUPER.
+
+| 2560 × 1440, median of 90 frames | Two sets | One set |
+|---|---|---|
+| Light at each pixel, during a passage | 1.08 ms | 0.71 ms |
+| Rays and probes, with the mixing | 0.65 ms | 0.69 ms |
+
+The picture at 960 × 540, in every frame to the 12th and from the 28th to the 48th, and in six later ones. Two runs of the same way are equal to the bit.
+
+| Frames after the change | Mean difference between the two ways | Mean distance from the settled picture: two sets, one set |
+|---|---|---|
+| 4 | 0.3 % | 3.4 %, 3.4 % |
+| 28 | 0.04 % | 3.7 %, 3.7 % |
+| 36, after the second arrival | 1.7 % | 15.0 %, 13.8 % |
+| 45 | 0.15 % | 6.8 %, 6.8 % |
+| 60 to 117 | 0.02 to 0.04 % | |
+| 119 and later | equal to the bit | |
+
+### Consequences
+
+- For about ten frames after an object arrives, places around it differ between the two ways, a hundredth of the pixels by 33 % or more and single ones by up to 79 %: the probes that the object covers stop letting old light through it. In these frames the picture is as close to the settled one as with two sets, or closer. In the second and third frame after an object leaves, it is further off by 0.1 points. The steps from one frame to the next (the 99th hundredth of the pixels) are larger by at most 0.1 points, and mostly smaller.
+- The step of the second arrival, 24 to 39 % for a hundredth of the pixels, is there in both ways (38.6 % and 35.2 % at most). This amendment does not repair it.
+- A third set of states and of light: 544 bytes for each probe, 2.1 MiB for the 4,096 probes of a grid.
+- Not measured: the time on other GPUs, and other scenes.
