@@ -265,3 +265,36 @@ mod visibility;
 
 #[path = "crossing/audio.rs"]
 mod audio;
+
+#[test]
+fn the_lid_grazes_the_wheel_before_the_great_lamp_wakes() {
+    fn spots(w: &mut Walk) -> usize {
+        let world = w.app.world_mut();
+        let count = world
+            .query::<(&Name, &Sprite)>()
+            .iter(world)
+            .filter(|(n, s)| n.as_str().ends_with("rim hole spot") && s.visible)
+            .count();
+        let lamp = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, n)| n.as_str() == "Great bowl glow")
+            .expect("glow")
+            .0;
+        assert!(world.get::<PointLight>(lamp).is_none());
+        count
+    }
+    let mut w = arrive_at_overlook(|_, _| {});
+    w.walk(2.5, -9.4);
+    w.aim(-std::f32::consts::FRAC_PI_2, 0.0);
+    w.key(KeyCode::W, true);
+    let mut most = 0;
+    for _ in 0..145 {
+        w.wait(1);
+        most = most.max(spots(&mut w));
+    }
+    assert!(
+        most >= 2,
+        "only {most} of the three apertures reached bronze"
+    );
+}

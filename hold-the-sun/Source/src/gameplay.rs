@@ -19,6 +19,7 @@ mod lamp;
 mod movement;
 mod outline;
 mod overlook;
+mod rim;
 mod settle;
 mod sound;
 mod stars;
@@ -158,6 +159,7 @@ pub struct Play {
     shadow: Shadow,
     bridge: bridge::Bridge,
     great_bowl: overlook::GreatBowl,
+    rim: rim::Rim,
     settling: settle::Settle,
     sounds: sound::Sounds,
     stars: stars::Stars,
@@ -202,6 +204,7 @@ impl Play {
             hinge,
             great_bowl: overlook::GreatBowl::new(world, &scene.names),
             water: water::Drift::new(world, scene.names["Still water"]),
+            rim: rim::Rim::new(world, &scene),
             settling: settle::Settle::new(world, &scene.names),
             sounds: sound::Sounds::start(world, &scene),
             bowl: Bowl::new(scene.wake),
@@ -282,6 +285,12 @@ impl Play {
         self.draw_bowl(world);
         self.sound(world);
         self.draw_hint(world);
+        self.rim.draw(
+            world,
+            self.light(),
+            !self.revealed && self.bowl.aperture() < 0.05,
+            self.player,
+        );
         self.stars.draw(
             world,
             self.light(),

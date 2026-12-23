@@ -73,13 +73,13 @@ impl Stars {
 }
 
 #[derive(Clone, Copy)]
-struct Hit {
-    t: f32,
-    normal: Vec3,
+pub(super) struct Hit {
+    pub(super) t: f32,
+    pub(super) normal: Vec3,
 }
 
 impl Hit {
-    fn spot(self, at: Vec3, dir: Vec3, opening: f32) -> Transform {
+    pub(super) fn spot(self, at: Vec3, dir: Vec3, opening: f32) -> Transform {
         let normal = self.normal * -self.normal.dot(dir).signum();
         let across = normal
             .cross(dir)
