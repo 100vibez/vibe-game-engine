@@ -27,6 +27,8 @@ struct State {
     sampler: Arc<wgpu::Sampler>,
     /// The probes that `boxes` holds.
     written: Vec<(usize, ProbePlace)>,
+    /// The frame of the table of objects that was read last.
+    read: u32,
     /// Lamps and sky of the last frame.
     light: Option<u64>,
     /// The frame in which the probes are drawn once more.
@@ -65,6 +67,7 @@ impl ReflectionProbePass {
                 boxes: Arc::new(boxes),
                 sampler: Arc::new(sampler),
                 written: Vec::new(),
+                read: 0,
                 light: None,
                 late: None,
             }),
@@ -89,7 +92,8 @@ impl State {
         }
 
         let light = Some(resources.light_version);
-        let changed = !table.still_changes().is_empty()
+        let changed = table.missed_since(&mut self.read)
+            || !table.still_changes().is_empty()
             || !table.settled().is_empty()
             || table.surfaces_changed()
             || self.light != light;

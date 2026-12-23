@@ -21,8 +21,8 @@ use vibe_renderer::{
     pass::{FrameSettings, PassResources},
     texture_utils::DefaultTextures,
     DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets, HdrRenderTarget,
-    LampShadows, PipelineBuilder, RenderConfig, RenderContext, RenderWorldData, Smoothing,
-    SunShadows, MAX_CASCADES,
+    LampShadows, PassMakers, PipelineBuilder, RenderConfig, RenderContext, RenderWorldData,
+    Smoothing, SunShadows, MAX_CASCADES,
 };
 
 pub(super) mod counts;
@@ -32,6 +32,7 @@ mod material_textures;
 mod ray_snapshot;
 mod reflection_probes;
 mod scene_objects;
+mod shader_making;
 mod sky;
 mod sprites;
 mod targets;
@@ -47,6 +48,7 @@ struct GraphPipelineState {
     executor: GraphExecutor,
     resources: FrameTargets,
     frame_resources: Arc<Mutex<PassResources>>,
+    makers: PassMakers,
 }
 
 /// Render state resource using the render graph executor.
@@ -126,6 +128,7 @@ pub struct RenderState {
     shadow_mismatch: bool,
     /// The picture of the scene before, during a change.
     kept_picture: kept_picture::KeptPicture,
+    making: shader_making::ShaderMaking,
 }
 vibe_core::resource!(RenderState);
 
@@ -222,6 +225,7 @@ impl RenderState {
             taa_frame_index: 0,
             shadow_mismatch: false,
             kept_picture: Default::default(),
+            making: Default::default(),
         })
     }
 
@@ -239,6 +243,7 @@ impl RenderState {
             height,
         ));
 
+        self.graph_pipeline.makers.retire();
         match build_graph_pipeline(
             &self.context,
             &self.pipeline_config,
@@ -310,6 +315,7 @@ impl RenderState {
         self.set_targets(targets);
         self.settings = settings;
 
+        self.graph_pipeline.makers.retire();
         match build_graph_pipeline(
             &self.context,
             &self.pipeline_config,
@@ -544,7 +550,11 @@ impl RenderState {
         let mut imports = GraphImports::new(&textures, &buffers);
         imports.submitted = prepared.shadow_submission.as_deref();
 
-        let times = self.run_passes(&imports, measure);
+        let times = if self.passes_can_run(&prepared) {
+            self.run_passes(&imports, measure)
+        } else {
+            Ok(Vec::new())
+        };
         self.show_kept_picture(output_view);
         self.draw_over_picture(output_view, (scene_data, stores), times.is_ok());
         times
@@ -587,6 +597,7 @@ fn build_graph_pipeline(
         executor: GraphExecutor::new(pipeline.graph),
         resources: pipeline.resources,
         frame_resources: pipeline.frame_resources,
+        makers: pipeline.makers,
     })
 }
 

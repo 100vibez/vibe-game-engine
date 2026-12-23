@@ -122,7 +122,8 @@ pub use pbr::{
 pub use pipeline::UnlitPipeline;
 pub use pipeline_builder::{
     CompiledPipeline, ForwardPlusBuilder, FrameBuilder, FrameFeatures, FramePlan, FrameTargets,
-    KeptNode, KeptPass, PipelineBuildError, PipelineBuilder, RenderWorldData, Version,
+    KeptNode, KeptPass, PassGpu, PassMakers, PipelineBuildError, PipelineBuilder, RenderWorldData,
+    Unmade, Version,
 };
 pub use pipeline_config::{
     AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, OutputSettings,

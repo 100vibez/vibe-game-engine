@@ -16,6 +16,7 @@ use super::outputs::PassOutputs;
 use super::targets::TargetViews;
 use crate::gi::VolumePlace;
 use crate::objects::{CameraLists, ObjectTable};
+use crate::pipeline_builder::Unmade;
 use crate::reflection_probes::ProbeScene;
 use crate::sky::AirSource;
 use crate::sprite::SpriteFrame;
@@ -455,6 +456,13 @@ pub trait Node: Send + Sync + Any {
     ///
     /// `Ok(())` on success, or a `NodeError` if execution fails.
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError>;
+
+    /// The pipelines that [`Self::run`] would make for a frame of `resources`, because the
+    /// scene has something that this pass did not draw before. [`Self::run`] makes them
+    /// itself when nobody did, by the same choice.
+    fn unmade(&self, _resources: &PassResources) -> Option<Unmade> {
+        None
+    }
 }
 
 #[cfg(test)]

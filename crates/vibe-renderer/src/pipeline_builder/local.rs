@@ -34,8 +34,8 @@ impl RenderFeature for LocalContrast {
             .read(targets.display_hdr)
             .write(grid);
         let node = self.passes.node(frame.plan(), &());
-        frame.add_display(pass, targets, node, |ctx| {
-            LocalExposurePass::new(ctx.device)
+        frame.add_display(pass, targets, node, |gpu| {
+            LocalExposurePass::new(gpu.device)
         });
         targets.local_exposure = Some(grid);
     }

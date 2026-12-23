@@ -41,6 +41,7 @@ mod features;
 mod frame;
 mod indirect_light;
 mod local;
+mod making;
 mod node;
 mod post;
 mod ray_shadows;
@@ -51,6 +52,7 @@ mod volume_light;
 
 pub use features::FrameFeatures;
 pub use frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
+pub use making::{PassGpu, PassMakers, Unmade};
 
 /// Minimal extracted render data required by pipeline builders.
 ///
@@ -80,6 +82,8 @@ pub struct CompiledPipeline {
     /// engine hands its textures to, also when a feature put another picture in their place.
     pub resources: FrameTargets,
     pub frame_resources: Arc<Mutex<PassResources>>,
+    /// What the passes still have to make for a frame.
+    pub makers: PassMakers,
 }
 
 /// The textures of the frame that the graph makes, as handles of the graph.

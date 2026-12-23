@@ -108,6 +108,26 @@ pub struct SpriteFrame {
     /// Where each sprite was in the frame before. Only for a frame with motion vectors.
     pub(crate) before: Option<wgpu::Buffer>,
     pub(crate) runs: Arc<[SpriteRun]>,
+    /// Whether the scene has blocks of tiles, in view or not.
+    pub(crate) has_blocks: bool,
+}
+
+impl SpriteFrame {
+    /// `frame` in a scene that has blocks, which the camera may not see: the pass makes itself
+    /// ready for them.
+    #[must_use]
+    pub fn with_blocks(frame: Option<Self>) -> Self {
+        let nothing_in_view = || Self {
+            rows: None,
+            before: None,
+            runs: Arc::from([]),
+            has_blocks: true,
+        };
+        Self {
+            has_blocks: true,
+            ..frame.unwrap_or_else(nothing_in_view)
+        }
+    }
 }
 
 /// Puts sprites on the GPU.
@@ -170,6 +190,7 @@ impl Sprites {
         Some(SpriteFrame {
             rows: self.rows.buffer.clone(),
             before: self.before.buffer.clone().filter(|_| moves),
+            has_blocks: runs.iter().any(|run| run.block.is_some()),
             runs: runs.into(),
         })
     }

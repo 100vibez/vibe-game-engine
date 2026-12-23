@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use vibe_core::ecs::{EventReader, OptionalRes, Res, ResMut};
-use vibe_core::{Clock, FixedTime, WindowHandle, WindowReport};
+use vibe_core::{Clock, FixedTime, TouchPhase, WindowHandle, WindowReport};
 
 use crate::{InputLoads, InputRecording};
 
@@ -41,8 +41,17 @@ pub struct InputRecorder {
     put_back: Option<ClockFrames>,
     /// When the last recorded frame started, by the clock of the machine.
     last_frame: Option<Instant>,
+    /// What was let go of while the steps waited, and where the pointer went, for the next step.
+    waited: Vec<WindowReport>,
 }
 vibe_core::resource!(InputRecorder);
+
+/// While this is there, a recording takes no step: neither the recorder nor the player. The
+/// engine puts it into the world while the first picture of a game is prepared, which takes
+/// another number of frames on every computer.
+#[derive(Debug, Default)]
+pub struct StepsWait;
+vibe_core::resource!(StepsWait);
 
 #[derive(Debug, Default)]
 enum State {
@@ -56,6 +65,7 @@ impl InputRecorder {
     /// Starts a recording with the next frame. During a recording, starts a new one.
     pub fn start(&mut self) {
         self.loads = InputLoads::default();
+        self.waited.clear();
         self.state = State::Starting;
     }
 
@@ -93,6 +103,7 @@ impl InputRecorder {
             self.put_back = Some(before);
         }
         self.last_frame = None;
+        self.waited.clear();
         recording
     }
 
@@ -131,6 +142,20 @@ impl ClockFrames {
     }
 }
 
+/// Whether the report still counts after a wait: the end of a press or a touch, and the place
+/// of the pointer. A press does not: the engine lets go of everything when the wait ends.
+fn outlasts_wait(report: &WindowReport) -> bool {
+    match report {
+        WindowReport::Key { pressed, .. } | WindowReport::MouseButton { pressed, .. } => !pressed,
+        WindowReport::Touch { phase, .. } => {
+            matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled)
+        }
+        WindowReport::Focused(focused) => !focused,
+        WindowReport::PointerMoved { .. } => true,
+        _ => false,
+    }
+}
+
 /// The system at the start of the phase `Input`, before the clock, that records the reports of
 /// input of the frame.
 pub(crate) fn record_input(
@@ -138,6 +163,7 @@ pub(crate) fn record_input(
     mut clock: ResMut<Clock>,
     fixed: Res<FixedTime>,
     window: OptionalRes<WindowHandle>,
+    wait: OptionalRes<StepsWait>,
     mut reports: EventReader<WindowReport>,
 ) {
     // Read in every frame, so that a recording starts with the reports of its own frame.
@@ -159,12 +185,19 @@ pub(crate) fn record_input(
     let State::Recording(recording) = &mut recorder.state else {
         return;
     };
+    if recorder.loads.enabled && recorder.loads.waiting() {
+        clock.set_frame(Duration::ZERO);
+        recorder.last_frame = None;
+        return;
+    }
+    if wait.get().is_some() {
+        recorder
+            .waited
+            .extend(input.into_iter().filter(outlasts_wait));
+        recorder.last_frame = None;
+        return;
+    }
     if recorder.loads.enabled {
-        if recorder.loads.waiting() {
-            clock.set_frame(Duration::ZERO);
-            recorder.last_frame = None;
-            return;
-        }
         recording
             .waits
             .get_or_insert_default()
@@ -172,7 +205,9 @@ pub(crate) fn record_input(
     }
     let step = recording.step();
     clock.set_frame(step);
-    recording.push_frame(input);
+    let mut reports = std::mem::take(&mut recorder.waited);
+    reports.extend(input);
+    recording.push_frame(reports);
     if window.get().is_some() {
         recorder.pace(step);
     }

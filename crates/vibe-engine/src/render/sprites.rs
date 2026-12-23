@@ -120,7 +120,11 @@ impl SceneSprites {
         if has_motion {
             self.before.extend(now());
         }
-        on_gpu.sprites.place(gpu, &rows, before.as_deref(), runs)
+        let frame = on_gpu.sprites.place(gpu, &rows, before.as_deref(), runs);
+        if data.layers.is_empty() {
+            return frame;
+        }
+        Some(SpriteFrame::with_blocks(frame))
     }
 }
 
