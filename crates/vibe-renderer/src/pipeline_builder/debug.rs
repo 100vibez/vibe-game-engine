@@ -60,10 +60,10 @@ impl RenderFeature for DebugViews {
                     .read(targets.depth)
                     .write(targets.hdr);
                 let node = passes.material.node(plan, &wire);
-                frame.add_kept(pass, targets, node, move |ctx| {
+                frame.add_kept(pass, targets, node, move |gpu| {
                     MaterialDebug::new(
-                        ctx.device,
-                        ctx.queue,
+                        gpu.device,
+                        gpu.queue,
                         plan.depth_format,
                         (plan.width, plan.height),
                         wire,
@@ -91,8 +91,8 @@ fn depth_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<
     let pass = RenderPassBuilder::new("depth_debug")
         .add_color_attachment(targets.hdr, BLACK)
         .read(targets.depth);
-    frame.add_kept(pass, targets, node, |ctx| {
-        DepthDebugPass::new(ctx.device, HDR_FORMAT)
+    frame.add_kept(pass, targets, node, |gpu| {
+        DepthDebugPass::new(gpu.device, HDR_FORMAT)
     });
 }
 
@@ -104,8 +104,8 @@ fn hiz_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<Hi
     if let Some(hiz) = targets.hiz_pyramid {
         pass = pass.read(hiz);
     }
-    frame.add_kept(pass, targets, node, |ctx| {
-        HizDebugPass::new(ctx.device, HDR_FORMAT)
+    frame.add_kept(pass, targets, node, |gpu| {
+        HizDebugPass::new(gpu.device, HDR_FORMAT)
     });
 }
 
@@ -118,8 +118,8 @@ fn shadow_debug(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode
     if let (Some(maps), Some(cascades)) = (targets.shadow_maps, targets.cascades) {
         pass = pass.read(maps).read_buffer(cascades);
     }
-    frame.add_kept(pass, targets, node, |ctx| {
-        ShadowDebugPass::new(ctx.device, HDR_FORMAT)
+    frame.add_kept(pass, targets, node, |gpu| {
+        ShadowDebugPass::new(gpu.device, HDR_FORMAT)
     });
 }
 
@@ -134,8 +134,8 @@ fn overdraw_debug(
         .add_color_attachment(hdr, BLACK)
         .read(hdr)
         .read(targets.depth);
-    frame.add_kept(pass, targets, node, move |ctx| {
-        OverdrawDebugPass::new(ctx.device, HDR_FORMAT, depth_format)
+    frame.add_kept(pass, targets, node, move |gpu| {
+        OverdrawDebugPass::new(gpu.device, HDR_FORMAT, depth_format)
     });
 }
 
@@ -147,7 +147,7 @@ fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<ScaleP
         .add_color_attachment(targets.display_hdr, None)
         .write(targets.display_hdr);
     let framed = super::post::framed(&frame.plan());
-    frame.add_into_display(pass, targets, node, move |ctx| {
-        ScalePass::new(ctx.device, framed)
+    frame.add_into_display(pass, targets, node, move |gpu| {
+        ScalePass::new(gpu.device, framed)
     });
 }

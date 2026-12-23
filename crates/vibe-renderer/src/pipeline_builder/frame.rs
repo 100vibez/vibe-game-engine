@@ -5,13 +5,13 @@ use std::sync::{Arc, Mutex};
 
 use wgpu::TextureUsages;
 
+use super::making::{PassGpu, PassMakers, Unmade};
 use super::node::{compute_callback, render_callback, Declared, PassParts};
 use super::{CompiledPipeline, FrameTargets, PipelineBuildError, RenderWorldData};
 use crate::depth_prepass::HIZ_FORMAT;
 use crate::feature::{Reads, RenderFeature};
 use crate::graph::{
-    BufferHandle, ComputePassBuilder, ComputePassExecutionContext, RenderGraph, RenderPassBuilder,
-    RenderPassExecutionContext, TextureDesc, TextureHandle,
+    BufferHandle, ComputePassBuilder, RenderGraph, RenderPassBuilder, TextureDesc, TextureHandle,
 };
 use crate::pass::{
     Node, NodeContext, NodeError, PassResources, HDR_FORMAT, MOTION_VECTORS_FORMAT, NORMALS_FORMAT,
@@ -122,6 +122,7 @@ pub struct FrameBuilder {
     /// The handles of the textures that the engine brings to the frame, before any feature
     /// put another picture in their place.
     imported: FrameTargets,
+    makers: PassMakers,
 }
 
 impl FrameBuilder {
@@ -140,6 +141,7 @@ impl FrameBuilder {
             shared: Arc::new(Mutex::new(PassResources::new(plan.width, plan.height))),
             missing: None,
             imported: targets.clone(),
+            makers: PassMakers::default(),
         };
         (frame, targets)
     }
@@ -202,8 +204,8 @@ impl FrameBuilder {
         self.graph.declare_pass_buffer(name)
     }
 
-    /// Adds a pass. `init` makes its node the first time it runs, and `run` draws with the node
-    /// in every frame.
+    /// Adds a pass. `init` makes its node before it runs the first time, also on another
+    /// thread ([`PassMakers`]), and `run` draws with the node in every frame.
     ///
     /// The node is kept while the feature keeps `node`, across frames that are put together
     /// again. `run` is made again with each of them, so it holds the handles of this frame:
@@ -217,7 +219,26 @@ impl FrameBuilder {
         run: R,
     ) where
         N: Send + 'static,
-        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+        F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
+        R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
+            + Send
+            + Sync
+            + 'static,
+    {
+        self.add_render(pass, targets, node, init, (run, |_, _| None));
+    }
+
+    /// Adds a pass, with what its node needs beyond what `init` makes ([`Node::unmade`]).
+    fn add_render<N, F, R>(
+        &mut self,
+        pass: RenderPassBuilder,
+        targets: &FrameTargets,
+        node: KeptNode<N>,
+        init: F,
+        (run, more): (R, fn(&N, &PassResources) -> Option<Unmade>),
+    ) where
+        N: Send + 'static,
+        F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
         R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
             + Send
             + Sync
@@ -226,6 +247,10 @@ impl FrameBuilder {
         let pass = pass.build();
         let outputs = pass.output_textures();
         let handles = pass.read_textures.iter().chain(&outputs);
+        let init = Arc::new(init);
+        let name = pass.name.clone().into_owned();
+        self.makers
+            .add(name, Arc::clone(&node), Arc::clone(&init), more);
         let parts = self.parts(pass.name.clone(), handles, targets.clone(), node, run);
         self.graph
             .add_render_pass(pass, render_callback(parts, init));
@@ -241,11 +266,12 @@ impl FrameBuilder {
         init: F,
     ) where
         N: Node + 'static,
-        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+        F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
     {
-        self.add_pass(pass, targets, node, init, |node, ctx, resources| {
+        let run = |node: &N, ctx: &mut NodeContext<'_>, resources: &PassResources| {
             node.run(ctx, resources)
-        });
+        };
+        self.add_render(pass, targets, node, init, (run, N::unmade));
     }
 
     /// Adds a pass that works on the light at the size of the display. Its node is `node`.
@@ -257,7 +283,7 @@ impl FrameBuilder {
         init: F,
     ) where
         N: Node + 'static,
-        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+        F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
     {
         let mut targets = targets.clone();
         targets.hdr = targets.display_hdr;
@@ -273,7 +299,7 @@ impl FrameBuilder {
         init: F,
     ) where
         N: Node + 'static,
-        F: for<'c> Fn(&RenderPassExecutionContext<'c>) -> N + Send + Sync + 'static,
+        F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
     {
         let mut targets = targets.clone();
         targets.output = targets.display_hdr;
@@ -290,7 +316,7 @@ impl FrameBuilder {
         run: R,
     ) where
         N: Send + 'static,
-        F: for<'c> Fn(&ComputePassExecutionContext<'c>) -> N + Send + Sync + 'static,
+        F: Fn(PassGpu<'_>) -> N + Send + Sync + 'static,
         R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>
             + Send
             + Sync
@@ -298,6 +324,10 @@ impl FrameBuilder {
     {
         let pass = pass.build();
         let handles = pass.read_textures.iter().chain(&pass.write_textures);
+        let init = Arc::new(init);
+        let name = pass.name.clone().into_owned();
+        self.makers
+            .add(name, Arc::clone(&node), Arc::clone(&init), |_, _| None);
         let parts = self.parts(pass.name.clone(), handles, targets.clone(), node, run);
         self.graph
             .add_compute_pass(pass, compute_callback(parts, init));
@@ -353,6 +383,7 @@ impl FrameBuilder {
             graph,
             resources,
             frame_resources: self.shared,
+            makers: self.makers,
         })
     }
 }

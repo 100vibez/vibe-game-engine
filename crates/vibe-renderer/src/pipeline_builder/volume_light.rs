@@ -37,8 +37,7 @@ impl RenderFeature for VolumeLight {
             .read_many(read.into_iter().flatten())
             .write(light);
         let node = self.passes.node(frame.plan(), &self.settings);
-        let init =
-            |ctx: &crate::graph::RenderPassExecutionContext<'_>| VolumeLightPass::new(ctx.device);
+        let init = |gpu: super::making::PassGpu<'_>| VolumeLightPass::new(gpu.device);
         // The light is a buffer in the outputs of the frame; the texture only orders the passes.
         frame.add_pass(pass, targets, node, init, |pass, ctx, resources| {
             let light = pass.draw(ctx, resources)?;

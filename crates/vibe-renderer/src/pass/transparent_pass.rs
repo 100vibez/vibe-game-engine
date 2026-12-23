@@ -43,6 +43,8 @@
 //! manager.add_pass(transparent_pass);
 //! ```
 
+use std::sync::Arc;
+
 use wgpu::{
     BindGroup, Device, LoadOp, Operations, Queue, RenderPassColorAttachment,
     RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline, Sampler, StoreOp,
@@ -56,6 +58,7 @@ use crate::pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     create_shadow_bind_group_layout, lighting_bind_group, SurfaceEntry, SurfaceShader,
 };
+use crate::pipeline_builder::Unmade;
 use crate::shader;
 use crate::texture_utils::DefaultTextures;
 
@@ -83,7 +86,7 @@ use layers::Layers;
 pub struct TransparentPass {
     /// The render pipeline configured for alpha blending.
     pipeline: RenderPipeline,
-    layers: Layers,
+    layers: Arc<Layers>,
     /// Surface/HDR format for the pipeline.
     surface_format: TextureFormat,
     /// The versions of the slots that its shader contains.
@@ -179,13 +182,13 @@ impl TransparentPass {
         let source = surface.source(SurfaceEntry::Forward);
         let shader_module = shader::create_shader_module(device, &source, "Transparent Shader");
 
-        let layers = Layers {
+        let layers = Arc::new(Layers {
             layout: pipeline_layout,
             shader: shader_module,
             surface_format,
             depth_format,
             channels: Default::default(),
-        };
+        });
         let pipeline = layers.pipeline(device, "fs_main", wgpu::ColorWrites::ALL);
 
         // Create default textures for materials
@@ -242,6 +245,10 @@ impl TransparentPass {
 impl Node for TransparentPass {
     fn name(&self) -> &str {
         "transparent"
+    }
+
+    fn unmade(&self, resources: &PassResources) -> Option<Unmade> {
+        self.layers.unmade(resources)
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {

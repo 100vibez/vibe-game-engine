@@ -1,0 +1,231 @@
+//! What a scene needs is made while nobody sees it, and nothing is left for the frames that
+//! are seen (ADR-0172). Without a GPU the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
+
+use std::time::{Duration, Instant};
+
+use glam::{Mat4, Vec3};
+use vibe_assets::{AssetNames, Assets, MeshInModel, MeshPart, Model, ModelMaterial, ModelNode};
+use vibe_core::ecs::World;
+use vibe_core::systems::compute_global_transforms;
+use vibe_core::Transform;
+use vibe_renderer::{
+    Bloom, Camera, FogSettings, IndirectLight, LampShadows, Mesh, Occlusion, PointLight,
+    ProbeVolume, QualityTier, ReflectionProbe, RenderConfig, Smoothing, SunShadows, TextInWorld,
+};
+
+use super::*;
+use crate::asset_loading::Stores;
+use crate::render::extraction::extract_scene_data;
+use crate::render::state::PictureUse;
+use crate::render::{test_gpu, TextureSettings};
+
+const PANE: &str = "pane.gltf";
+
+struct Stage {
+    state: RenderState,
+    world: World,
+    output: wgpu::TextureView,
+}
+
+impl Stage {
+    /// A cube before a camera, drawn once.
+    fn new() -> Option<Self> {
+        let context = test_gpu::headless(64, 64)?;
+        let output = context.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Shader Making Test Output"),
+            size: wgpu::Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: context.surface_format(),
+            usage: context.surface_config.usage,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let tier = QualityTier::High;
+        let config = RenderConfig {
+            sun_shadows: SunShadows::of(tier),
+            lamp_shadows: LampShadows::of(tier),
+            occlusion: Occlusion::ScreenSpace(tier.ssao_settings()),
+            indirect_light: IndirectLight::Probes,
+            smoothing: Smoothing::Temporal,
+            bloom: Bloom::Glow(Default::default()),
+            ..Default::default()
+        };
+        let settings = TextureSettings::default();
+        let state = RenderState::from_context(context, config, &settings).expect("state");
+        let mut world = World::new();
+        let camera = Camera::orthographic(10.0, 0.1, 100.0);
+        world.spawn((Transform::from_xyz(0.0, 0.0, 10.0), camera));
+        world.spawn((Transform::default(), Mesh::cube()));
+        let output = output.create_view(&wgpu::TextureViewDescriptor::default());
+        Some(Self {
+            state,
+            world,
+            output,
+        })
+    }
+
+    fn draw(&mut self, usage: PictureUse) {
+        compute_global_transforms(&mut self.world);
+        let scene = extract_scene_data(&mut self.world, self.state.dimensions());
+        self.state.use_picture(usage);
+        self.state
+            .render_graph_frame(&self.output, &scene, Stores::of(&self.world), 1.0 / 60.0)
+            .expect("the frame is drawn");
+        self.state.next_frame();
+    }
+
+    /// Everything for which a scene needs shaders of its own.
+    fn put_everything(&mut self) {
+        let world = &mut self.world;
+        world.spawn((Transform::default(), ReflectionProbe::default()));
+        world.spawn((Transform::default(), ProbeVolume::default()));
+        world.spawn((Transform::from_xyz(2.0, 2.0, 2.0), PointLight::default()));
+        world.spawn((Transform::default(), TextInWorld::new("Archive")));
+        world.insert_resource(FogSettings {
+            enabled: true,
+            ..Default::default()
+        });
+        self.put_glass(Vec3::ZERO);
+    }
+
+    fn put_glass(&mut self, place: Vec3) {
+        let entity = (Transform::from_position(place), Mesh::asset(PANE));
+        self.world.spawn(entity);
+        // Names the model, so that it can be put into its store.
+        extract_scene_data(&mut self.world, (1, 1));
+        let names = self.world.resource::<AssetNames>();
+        let id = names.find::<Model>(PANE).expect("a handle").id();
+        let mut models = Assets::<Model>::default();
+        models.insert_with_id(id, pane());
+        self.world.insert_resource(models);
+    }
+
+    /// Draws unseen frames until nothing is missing. Returns the names of what was, and how
+    /// many pipelines the frames made themselves.
+    fn prepare(&mut self) -> (HashSet<String>, u64) {
+        let (start, mut names, mut made) = (Instant::now(), HashSet::new(), 0);
+        loop {
+            self.draw(PictureUse::Covered);
+            made += self.state.frame_counts().pipelines;
+            let missing = self.state.missing(&self.world);
+            if missing.copies.is_empty() && missing.shaders.is_empty() {
+                return (names, made);
+            }
+            names.extend(missing.shaders);
+            assert!(start.elapsed() < Duration::from_secs(60), "{names:?}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// The pipelines that the next ten frames make, which are seen.
+    fn made_when_seen(&mut self) -> Vec<u64> {
+        let frame = |_| {
+            self.draw(PictureUse::Shown);
+            self.state.frame_counts().pipelines
+        };
+        (0..10).map(frame).collect()
+    }
+}
+
+/// A model that is one pane of thin glass.
+fn pane() -> Model {
+    let part = MeshPart {
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        normals: None,
+        uvs: None,
+        indices: Some(vec![0, 1, 2]),
+        material_index: Some(0),
+    };
+    Model {
+        nodes: vec![ModelNode {
+            mesh_index: 0,
+            transform: Mat4::IDENTITY.to_cols_array_2d(),
+        }],
+        meshes: vec![MeshInModel {
+            name: None,
+            parts: vec![part],
+        }],
+        materials: vec![ModelMaterial {
+            transmission: 0.5,
+            ..Default::default()
+        }],
+        textures: Vec::new(),
+        picture_settings: Default::default(),
+        emissive_luminance: 1.0,
+    }
+}
+
+#[test]
+fn req_scene_045_a_scene_makes_no_pipeline_in_its_first_ten_frames() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    stage.draw(PictureUse::Shown);
+    stage.draw(PictureUse::Kept);
+    stage.put_everything();
+    let (names, made) = stage.prepare();
+    for name in ["reflection_probes", "thin glass", "fog", "world_text"] {
+        assert!(names.contains(name), "{name} is not among {names:?}");
+    }
+    assert_eq!(made, 0, "a frame waited for a pipeline");
+    assert_eq!(stage.made_when_seen(), [0; 10]);
+}
+
+#[test]
+fn req_scene_045_the_first_scene_of_a_game_is_made_the_same_way() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    stage.put_everything();
+    let (names, _) = stage.prepare();
+    assert!(names.contains("tonemap"), "every pass is new: {names:?}");
+    assert_eq!(stage.made_when_seen(), [0; 10]);
+}
+
+#[test]
+fn req_scene_045_glass_that_the_camera_does_not_see_is_foreseen() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    stage.put_glass(Vec3::X * 1000.0);
+    let (names, _) = stage.prepare();
+    assert!(names.contains("thin glass"), "{names:?}");
+}
+
+#[test]
+fn req_scene_045_what_comes_later_is_made_in_its_frame_and_named_once() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    stage.prepare();
+    stage.draw(PictureUse::Shown);
+    assert!(!stage.state.making.known.contains("reflection_probes"));
+    stage
+        .world
+        .spawn((Transform::default(), ReflectionProbe::default()));
+    stage.draw(PictureUse::Shown);
+    assert!(stage.state.frame_counts().pipelines > 0);
+    let making = &mut stage.state.making;
+    let part = |name| [Unmade::new(name, |_| {})];
+    assert!(making.note(&part("reflection_probes")).is_empty(), "twice");
+    assert_eq!(making.note(&part("fire")), ["fire"]);
+}
+
+#[test]
+fn req_scene_045_a_thread_that_fails_leaves_the_work_to_the_frame() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    let gpu = (&stage.state.context.device, &stage.state.context.queue);
+    let fails = Unmade::new("broken", |_| panic!("the shader does not compile"));
+    stage.state.making.start(gpu, vec![fails]);
+    let (names, made) = stage.prepare();
+    assert!(made > 0, "the frame makes them: {names:?}");
+    assert_eq!(stage.made_when_seen(), [0; 10]);
+}

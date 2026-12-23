@@ -51,6 +51,11 @@ pub(super) struct KeptPicture {
 }
 
 impl KeptPicture {
+    /// Whether the player sees another picture than the scene that is drawn.
+    pub fn covers(&self) -> bool {
+        self.usage == PictureUse::Covered
+    }
+
     /// Copies the picture onto `output`, at the size that it has. Without one the output is
     /// black: the window took no picture since the last unit of the change was put.
     fn show(&self, (device, queue): (&wgpu::Device, &wgpu::Queue), output: &wgpu::TextureView) {
@@ -144,6 +149,7 @@ impl RenderState {
     pub(crate) fn missing(&self, world: &World) -> Missing {
         Missing {
             copies: self.missing_copies(world),
+            shaders: self.making.lacks().to_vec(),
             rounds: self.features.probe_rounds(),
         }
     }

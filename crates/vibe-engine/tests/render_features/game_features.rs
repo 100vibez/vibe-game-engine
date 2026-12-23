@@ -8,7 +8,7 @@ use std::sync::{Arc, Weak};
 
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::graph::{RenderPassBuilder, RenderPassExecutionContext, TextureDesc};
+use vibe_engine::renderer::graph::{RenderPassBuilder, TextureDesc};
 use vibe_engine::renderer::work::prelude::*;
 use vibe_engine::renderer::{
     Added, AmbientLight, FrameBuilder, FrameTargets, FxaaSettings, GameFeature, KeptPass,
@@ -186,8 +186,7 @@ impl RenderFeature for Tint {
             .add_color_attachment(tinted, None)
             .write(tinted);
         let node = self.passes.node(frame.plan(), &());
-        let init =
-            move |ctx: &RenderPassExecutionContext<'_>| TintPass::new(ctx.device, format, tint);
+        let init = move |gpu: PassGpu<'_>| TintPass::new(gpu.device, format, tint);
         frame.add_pass(pass, targets, node, init, move |pass, ctx, resources| {
             let [picture, depth, normals] = [picture, depth, normals].map(|h| resources.texture(h));
             let target = resources.texture(tinted)?;

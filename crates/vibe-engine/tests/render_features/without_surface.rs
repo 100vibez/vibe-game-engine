@@ -9,7 +9,7 @@ use vibe_engine::core::Transform;
 use vibe_engine::ecs::With;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::graph::{RenderPassBuilder, RenderPassExecutionContext};
+use vibe_engine::renderer::graph::RenderPassBuilder;
 use vibe_engine::renderer::work::prelude::*;
 use vibe_engine::renderer::{
     Added, AutoExposure, Bloom, BloomSettings, DebugVisualization, Exposure, FrameBuilder,
@@ -168,9 +168,7 @@ impl RenderFeature for Picture {
             .write(hdr);
         let node = self.passes.node(frame.plan(), &());
         let image = self.image.clone();
-        let init = move |ctx: &RenderPassExecutionContext<'_>| {
-            PicturePass::new((ctx.device, ctx.queue), &image)
-        };
+        let init = move |gpu: PassGpu<'_>| PicturePass::new((gpu.device, gpu.queue), &image);
         frame.add_pass(pass, targets, node, init, move |pass, ctx, resources| {
             pass.draw(ctx, &*resources.texture(hdr)?);
             Ok(())

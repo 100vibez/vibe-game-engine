@@ -159,6 +159,11 @@ pub(crate) fn record_input(
     let State::Recording(recording) = &mut recorder.state else {
         return;
     };
+    if clock.is_held() {
+        // A scene is prepared that nobody sees, which is no step of the recording.
+        recorder.last_frame = None;
+        return;
+    }
     if recorder.loads.enabled {
         if recorder.loads.waiting() {
             clock.set_frame(Duration::ZERO);

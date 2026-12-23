@@ -40,8 +40,8 @@ impl RenderFeature for WorldTexts {
             .write_many([Some(t.hdr), t.motion_vectors].into_iter().flatten());
         let pass = read_light_buffers(pass, t);
         let node = self.passes.node(frame.plan(), &settings);
-        frame.add_kept(pass, targets, node, move |ctx| {
-            WorldTextPass::new(ctx.device, settings)
+        frame.add_kept(pass, targets, node, move |gpu| {
+            WorldTextPass::new(gpu.device, settings)
         });
     }
 }

@@ -5,9 +5,7 @@ use super::frame::{FrameBuilder, KeptNode, KeptPass, Version};
 use super::FrameTargets;
 use crate::csm::CsmConfig;
 use crate::feature::{Reads, RenderFeature};
-use crate::graph::{
-    DepthAttachmentDesc, RenderPassBuilder, RenderPassExecutionContext, TextureHandle,
-};
+use crate::graph::{DepthAttachmentDesc, RenderPassBuilder, TextureHandle};
 use crate::pass::{
     DepthPrepass, GBufferPass, LocalShadowPass, OpaquePass, ReflectionProbePass, ShadowPass,
     SkyboxPass, SsaoPass, SsrPass, TransparentPass, HDR_FORMAT,
@@ -37,8 +35,8 @@ impl RenderFeature for Cascades {
             .write(maps)
             .write_buffer(cascades);
         let node = self.passes.node(frame.plan(), &self.settings);
-        frame.add_kept(pass, targets, node, move |ctx| {
-            ShadowPass::new(ctx.device, ctx.queue, count)
+        frame.add_kept(pass, targets, node, move |gpu| {
+            ShadowPass::new(gpu.device, gpu.queue, count)
         });
         targets.shadow_maps = Some(maps);
         targets.cascades = Some(cascades);
@@ -66,8 +64,8 @@ impl RenderFeature for SharedLampMaps {
             .write(maps)
             .write_buffer(lamps);
         let node = self.passes.node(frame.plan(), &self.settings);
-        frame.add_kept(pass, targets, node, move |ctx| {
-            LocalShadowPass::new(ctx.device, ctx.queue, resolution)
+        frame.add_kept(pass, targets, node, move |gpu| {
+            LocalShadowPass::new(gpu.device, gpu.queue, resolution)
         });
         targets.lamp_shadow_maps = Some(maps);
         targets.lamp_shadows = Some(lamps);
@@ -99,8 +97,8 @@ impl RenderFeature for ReflectionProbes {
         let pass = read_light_buffers(pass, t);
         let shader = self.settings;
         let node = self.passes.node(frame.plan(), &shader);
-        frame.add_kept(pass, targets, node, move |ctx| {
-            ReflectionProbePass::new(ctx.device, ctx.queue, shader)
+        frame.add_kept(pass, targets, node, move |gpu| {
+            ReflectionProbePass::new(gpu.device, gpu.queue, shader)
         });
         targets.reflection_probes = Some(probes);
     }
@@ -142,13 +140,13 @@ impl RenderFeature for SurfaceDepth {
         if gbuffer {
             let deferred = self.settings;
             let node = self.passes.0.node(plan, &deferred);
-            frame.add_kept(pass, targets, node, move |ctx| {
-                GBufferPass::new(ctx.device, ctx.queue, width, height, format, deferred)
+            frame.add_kept(pass, targets, node, move |gpu| {
+                GBufferPass::new(gpu.device, gpu.queue, width, height, format, deferred)
             });
         } else {
             let node = self.passes.1.node(plan, &());
-            frame.add_kept(pass, targets, node, move |ctx| {
-                DepthPrepass::new(ctx.device, width, height, format)
+            frame.add_kept(pass, targets, node, move |gpu| {
+                DepthPrepass::new(gpu.device, width, height, format)
             });
         }
     }
@@ -186,8 +184,8 @@ impl RenderFeature for ScreenSpaceOcclusion {
             .read_many([targets.depth, normals])
             .write(occlusion);
         let node = self.passes.node(frame.plan(), &self.settings);
-        let init = move |ctx: &RenderPassExecutionContext<'_>| {
-            SsaoPass::new(ctx.device, width, height, &settings)
+        let init = move |gpu: super::making::PassGpu<'_>| {
+            SsaoPass::new(gpu.device, width, height, &settings)
         };
         frame.add_pass(
             pass,
@@ -287,11 +285,11 @@ impl RenderFeature for SurfaceLight {
         let pass = read_light_buffers(pass, t);
         let depth_format = frame.plan().depth_format;
         let node = self.passes.1.node(frame.plan(), &settings);
-        frame.add_kept(pass, targets, node, move |ctx| {
+        frame.add_kept(pass, targets, node, move |gpu| {
             let shader = settings.shader;
             OpaquePass::new(
-                ctx.device,
-                ctx.queue,
+                gpu.device,
+                gpu.queue,
                 HDR_FORMAT,
                 depth_format,
                 deferred,
@@ -309,8 +307,8 @@ fn skybox(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<Skybo
         .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
         .read(depth)
         .write(hdr);
-    frame.add_kept(pass, targets, node, move |ctx| {
-        SkyboxPass::new(ctx.device, HDR_FORMAT, depth_format)
+    frame.add_kept(pass, targets, node, move |gpu| {
+        SkyboxPass::new(gpu.device, HDR_FORMAT, depth_format)
     });
 }
 
@@ -387,8 +385,8 @@ impl RenderFeature for ScreenSpaceReflections {
             .read_many(t.reflection_probes)
             .write(t.hdr);
         let node = self.passes.node(frame.plan(), &settings);
-        frame.add_kept(pass, targets, node, move |ctx| {
-            SsrPass::new(ctx.device, width, height, &settings)
+        frame.add_kept(pass, targets, node, move |gpu| {
+            SsrPass::new(gpu.device, width, height, &settings)
         });
     }
 }
@@ -422,8 +420,8 @@ impl RenderFeature for SortedBlended {
         let depth_format = frame.plan().depth_format;
         let shader = self.settings;
         let node = self.passes.node(frame.plan(), &shader);
-        frame.add_kept(pass, targets, node, move |ctx| {
-            TransparentPass::new(ctx.device, ctx.queue, HDR_FORMAT, depth_format, shader)
+        frame.add_kept(pass, targets, node, move |gpu| {
+            TransparentPass::new(gpu.device, gpu.queue, HDR_FORMAT, depth_format, shader)
         });
     }
 }

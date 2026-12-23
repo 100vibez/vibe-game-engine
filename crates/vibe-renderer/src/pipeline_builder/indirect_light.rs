@@ -74,8 +74,8 @@ impl RenderFeature for Probes {
         let pass = RenderPassBuilder::new("indirect_light").write(probes);
         let node = Arc::clone(&self.node);
         let (hold, unseen) = (Arc::clone(&self.hold), Arc::clone(&self.unseen));
-        frame.add_kept(pass, targets, node, move |ctx| {
-            IndirectLightPass::with_switches(ctx.device, Arc::clone(&hold), Arc::clone(&unseen))
+        frame.add_kept(pass, targets, node, move |gpu| {
+            IndirectLightPass::with_switches(gpu.device, Arc::clone(&hold), Arc::clone(&unseen))
         });
         targets.probes = Some(probes);
     }

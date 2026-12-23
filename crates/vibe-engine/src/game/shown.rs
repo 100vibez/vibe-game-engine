@@ -8,6 +8,7 @@ use vibe_core::ecs::World;
 use vibe_core::Phase;
 
 use super::Game;
+use crate::open_worlds::HeldScene;
 use crate::render::RenderState;
 
 /// The environment variable that makes a game write [`SHOWN_LINE`] on its standard output
@@ -41,11 +42,13 @@ impl Game {
     }
 }
 
-/// Whether the renderer has presented a picture: its count of frames has moved on.
+/// Whether the renderer has presented a picture of the game: its count of frames has moved on,
+/// and the first picture is not held back.
 fn has_shown_a_picture(world: &World) -> bool {
-    world
-        .get_resource::<RenderState>()
-        .is_some_and(|state| state.frame_index() > 0)
+    !world.contains_resource::<HeldScene>()
+        && world
+            .get_resource::<RenderState>()
+            .is_some_and(|state| state.frame_index() > 0)
 }
 
 /// Writes [`SHOWN_LINE`] on a line of its own, and sends it at once.

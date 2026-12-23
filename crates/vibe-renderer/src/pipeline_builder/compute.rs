@@ -2,10 +2,11 @@
 //! depth. They are made when some feature reads them.
 
 use super::frame::{FrameBuilder, KeptNode, KeptPass, Version};
+use super::making::PassGpu;
 use super::FrameTargets;
 use crate::depth_prepass::HizPyramidPipeline;
 use crate::feature::RenderFeature;
-use crate::graph::{ComputePassBuilder, ComputePassExecutionContext};
+use crate::graph::ComputePassBuilder;
 use crate::pass::{MotionVectorsPass, Node};
 
 /// What is computed from the depth of solid objects when a later feature reads it.
@@ -49,9 +50,7 @@ fn motion_vectors(
     let pass = ComputePassBuilder::new("motion_vectors")
         .read(targets.depth)
         .write(motion);
-    let init = move |ctx: &ComputePassExecutionContext<'_>| {
-        MotionVectorsPass::new(ctx.device, ctx.queue, width, height)
-    };
+    let init = move |gpu: PassGpu<'_>| MotionVectorsPass::new(gpu.device, gpu.queue, width, height);
     frame.add_compute(pass, targets, node, init, |pass, ctx, resources| {
         pass.run(ctx, resources)
     });
@@ -67,7 +66,7 @@ fn hiz(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<HizPyram
     let pass = ComputePassBuilder::new("hiz_generate")
         .read(depth)
         .write(hiz);
-    let init = |ctx: &ComputePassExecutionContext<'_>| HizPyramidPipeline::new(ctx.device);
+    let init = |gpu: PassGpu<'_>| HizPyramidPipeline::new(gpu.device);
     frame.add_compute(
         pass,
         targets,

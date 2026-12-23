@@ -1,4 +1,8 @@
 //! One ordinary blend pipeline and three lazy channel pipelines for thin glass.
+use std::sync::Arc;
+
+use crate::pass::PassResources;
+use crate::pipeline_builder::Unmade;
 use crate::vertex::Vertex;
 use crate::work::CountedDevice;
 use wgpu::{
@@ -17,6 +21,18 @@ pub(super) struct Layers {
 }
 
 impl Layers {
+    /// The channels, when a frame of `resources` has thin glass, in view or not, and they are
+    /// not made.
+    pub(super) fn unmade(self: &Arc<Self>, resources: &PassResources) -> Option<Unmade> {
+        if self.channels.get().is_some() || !resources.object_table().ok()?.has_thin_glass() {
+            return None;
+        }
+        let layers = Arc::clone(self);
+        Some(Unmade::new("thin glass", move |gpu| {
+            layers.channels(gpu.device);
+        }))
+    }
+
     pub(super) fn channels(&self, device: &Device) -> &[RenderPipeline; 3] {
         use wgpu::ColorWrites;
         self.channels.get_or_init(|| {

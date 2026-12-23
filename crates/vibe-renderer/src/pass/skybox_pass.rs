@@ -1,12 +1,13 @@
 //! Draws the sky behind everything, through the fog of the scene (ADR-0129).
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use wgpu::{
     BindGroupLayout, Device, PipelineLayout, RenderPipeline, ShaderModule, TextureFormat,
     TextureViewDimension,
 };
 
+use crate::pipeline_builder::Unmade;
 use crate::shader;
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
@@ -17,7 +18,7 @@ pub struct SkyboxPass {
     pipeline: RenderPipeline,
     /// The same through the fog, made in the first frame with fog (`fs_fogged`). A frame
     /// without fog draws exactly as before the fog lit the sky (REQ-RND-077, criterion 6).
-    fogged: OnceLock<RenderPipeline>,
+    fogged: Arc<OnceLock<RenderPipeline>>,
     layout: BindGroupLayout,
     pipeline_layout: PipelineLayout,
     module: ShaderModule,
@@ -45,7 +46,7 @@ impl SkyboxPass {
         let pipeline = sky_pipeline(device, (&pipeline_layout, &module), "fs_main", formats);
         Self {
             pipeline,
-            fogged: OnceLock::new(),
+            fogged: Arc::default(),
             layout,
             pipeline_layout,
             module,
@@ -178,9 +179,26 @@ impl SkyboxPass {
     }
 }
 
+/// Whether the sky is drawn through fog.
+fn has_fog(res: &PassResources) -> Result<bool, NodeError> {
+    Ok(res.scene()?.fog_enabled)
+}
+
 impl Node for SkyboxPass {
     fn name(&self) -> &str {
         "skybox"
+    }
+
+    fn unmade(&self, res: &PassResources) -> Option<Unmade> {
+        if self.fogged.get().is_some() || !has_fog(res).ok()? {
+            return None;
+        }
+        let (kept, formats) = (Arc::clone(&self.fogged), self.formats);
+        let (layout, module) = (self.pipeline_layout.clone(), self.module.clone());
+        Some(Unmade::new("fog", move |gpu| {
+            let shader = (&layout, &module);
+            kept.get_or_init(|| sky_pipeline(gpu.device, shader, "fs_fogged", formats));
+        }))
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, res: &PassResources) -> Result<(), NodeError> {
@@ -192,7 +210,7 @@ impl Node for SkyboxPass {
         let depth = res.targets.depth.as_ref();
         let depth = depth.ok_or_else(|| missing("depth_view"))?;
         let group = self.group(ctx, res)?;
-        let fog = res.scene()?.fog_enabled;
+        let fog = has_fog(res)?;
         let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Skybox"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {

@@ -5,7 +5,7 @@
 
 mod shifts;
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Device, RenderPipeline, ShaderModule, ShaderStages};
@@ -14,6 +14,7 @@ use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use super::MOTION_VECTORS_FORMAT;
+use crate::pipeline_builder::Unmade;
 use crate::shader;
 use crate::sprite::{
     picture_layout, FacingAxes, SpriteFrame, SpriteRun, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT,
@@ -97,7 +98,7 @@ pub struct SpritePass {
     pipeline: RenderPipeline,
     /// For blocks of rows that stand still, in a frame with motion vectors. Made with the
     /// first of them.
-    block_pipeline: OnceLock<RenderPipeline>,
+    block_pipeline: Arc<OnceLock<RenderPipeline>>,
     views: Mutex<KeptUniform>,
     shifts: Mutex<Shifts>,
     /// A black cube map and a sampler, for the light of the sky on the fog in frames without
@@ -118,12 +119,17 @@ impl SpritePass {
             settings,
             pipeline: pipeline(device, settings, shader, PLACE_LAYOUT),
             module,
-            block_pipeline: OnceLock::new(),
+            block_pipeline: Arc::default(),
             frame_layout,
             views: Mutex::new(views),
             shifts: Mutex::new(Shifts::new(device)),
             no_sky: OnceLock::new(),
         }
+    }
+
+    /// Whether blocks of rows that stand still are drawn with a pipeline of their own.
+    fn draws_blocks(&self, sprites: &SpriteFrame) -> bool {
+        self.settings.draws_motion && sprites.runs.iter().any(|run| run.block.is_some())
     }
 
     /// The light of the sky on matt surfaces, which lights the fog, and its sampler: black
@@ -402,6 +408,19 @@ impl Node for SpritePass {
         "sprites"
     }
 
+    fn unmade(&self, resources: &PassResources) -> Option<Unmade> {
+        let sprites = resources.sprites.as_ref()?;
+        if self.block_pipeline.get().is_some() || !self.draws_blocks(sprites) {
+            return None;
+        }
+        let (kept, settings) = (Arc::clone(&self.block_pipeline), self.settings);
+        let (layout, module) = (self.frame_layout.clone(), self.module.clone());
+        Some(Unmade::new("tile maps", move |gpu| {
+            let shader = (&layout, &module);
+            kept.get_or_init(|| pipeline(gpu.device, settings, shader, BLOCK_PLACE_LAYOUT));
+        }))
+    }
+
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
         let Some(sprites) = &resources.sprites else {
             return Ok(());
@@ -417,11 +436,9 @@ impl Node for SpritePass {
         if moves && sprites.before.is_none() && sprites.rows.is_some() {
             return Err(missing("the places of the sprites before"));
         }
-        let has_blocks = sprites.runs.iter().any(|run| run.block.is_some());
-        let block_pipeline = (moves && has_blocks).then(|| {
-            let (device, settings) = (ctx.device, self.settings);
+        let block_pipeline = self.draws_blocks(sprites).then(|| {
             let shader = (&self.frame_layout, &self.module);
-            let made = || pipeline(device, settings, shader, BLOCK_PLACE_LAYOUT);
+            let made = || pipeline(ctx.device, self.settings, shader, BLOCK_PLACE_LAYOUT);
             self.block_pipeline.get_or_init(made)
         });
         let mut attachments = vec![over(hdr)];

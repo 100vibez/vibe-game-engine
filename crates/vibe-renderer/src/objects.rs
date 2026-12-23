@@ -437,6 +437,13 @@ impl ObjectTable {
         self.frame
     }
 
+    /// Whether a reader that read the table last in the frame `read` missed changes since.
+    /// Notes that it reads this one.
+    #[must_use]
+    pub(crate) fn missed_since(&self, read: &mut u32) -> bool {
+        self.frame != std::mem::replace(read, self.frame).wrapping_add(1)
+    }
+
     /// Whether an object has another colour or glow in this frame, so that it reflects or
     /// sends out other light.
     #[must_use]

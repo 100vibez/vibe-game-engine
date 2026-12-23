@@ -1,10 +1,21 @@
 //! Draw each visible batch in order, including all three channels of each pane.
-use super::{DrawList, DrawObject, ObjectTable};
+use super::{DrawList, DrawObject, ObjectTable, SurfaceKind};
 use crate::work::CountedPass;
 use std::sync::Arc;
 use wgpu::{BindGroup, RenderPass, RenderPipeline};
 
 impl ObjectTable {
+    /// Whether light goes through the object channel by channel, as through a thin pane.
+    fn is_thin_glass(&self, object: &DrawObject) -> bool {
+        self.rows[object.row as usize].emissive_color[3] != 0.
+    }
+
+    /// Whether an object, in view or not, is thin glass.
+    pub(crate) fn has_thin_glass(&self) -> bool {
+        let mut objects = self.objects.iter();
+        objects.any(|o| o.kind == SurfaceKind::Transparent && self.is_thin_glass(o))
+    }
+
     /// Draws a list. The table is bound at the group `table`.
     ///
     /// `material` is the group of the textures, and the ones for objects without any.
@@ -46,7 +57,7 @@ impl ObjectTable {
                 pass.set_index_buffer(object.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             }
             let channels = glass
-                .filter(|_| self.rows[object.row as usize].emissive_color[3] != 0.)
+                .filter(|_| self.is_thin_glass(object))
                 .map(|get| get());
             draw_surface(pass, object, batch, last, material, chosen, channels);
             last = Some(object);

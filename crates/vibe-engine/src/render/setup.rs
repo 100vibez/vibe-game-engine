@@ -16,7 +16,7 @@ use crate::editor_channel::{frame_view, PlayInEditor, FRAME_FORMAT};
 
 use super::extraction::{extract_scene_data, ExtractedSceneData};
 use super::state::{PictureUse, RenderState};
-use crate::open_worlds::{HeldScene, KeepsPictures};
+use crate::open_worlds::{begin_first, HeldScene, KeepsPictures};
 
 mod startup;
 pub(crate) use startup::GraphicsFailure;
@@ -101,6 +101,7 @@ fn start_renderer(world: &mut World) -> Result<bool, String> {
     }
     world.insert_resource(RenderState::from_context(context, config.0, &textures)?);
     world.insert_resource(KeepsPictures);
+    begin_first(world);
     log::info!("RenderGraph-based renderer initialized");
     Ok(true)
 }
@@ -275,15 +276,20 @@ fn draw(
     let frame = render_state.frame_index();
     let wanted = work
         .capture_request
-        .filter(|request| request.should_capture(frame));
+        .filter(|request| work.picture != PictureUse::Covered && request.should_capture(frame));
     let captured = wanted.map(|request| capture(render_state, output.texture(), &request));
 
     crate::frame_trace::note_present(world, false);
     output.present(&render_state.context.queue);
     crate::frame_trace::note_present(world, true);
-    render_state.next_frame();
+    if !render_state.waits_for_shaders() {
+        render_state.next_frame();
+    }
+    // The editor shows that the game starts until there is a picture of it.
+    let is_empty = world.get_resource::<HeldScene>();
+    let is_empty = is_empty.is_some_and(HeldScene::is_first);
     Some(DrawOutcome {
-        drawn: drawn.is_ok(),
+        drawn: drawn.is_ok() && !is_empty,
         captured,
     })
 }
