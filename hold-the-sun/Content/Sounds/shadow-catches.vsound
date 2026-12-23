@@ -2,7 +2,7 @@ wave = "sine"
 pitch = 311.0
 slide = 0.360
 cutoff = 900.0
-volume = 0.110
+volume = 0.2761
 
 [envelope]
 attack = 0.022

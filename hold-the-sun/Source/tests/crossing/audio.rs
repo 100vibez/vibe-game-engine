@@ -10,6 +10,7 @@ const RATE: u32 = 24_000;
 #[derive(Default)]
 pub(super) struct Recording {
     samples: Vec<[f32; 2]>,
+    whole: Vec<[f32; 2]>,
     voices: BTreeSet<String>,
     shadow_steps: bool,
 }
@@ -29,6 +30,7 @@ impl Recording {
         );
         self.shadow_steps |= mixer.steps().next().is_some();
         if let Some(frames) = mixer.render(RATE as usize / 60) {
+            self.whole.extend_from_slice(&frames);
             self.samples.extend(frames);
         }
     }
@@ -105,23 +107,12 @@ fn the_chamber_and_six_actions_sound_in_the_offline_game() {
         "02-first-opening",
         &["Clasp click", "Hinge", "Sun tone"],
     );
+    w.wait(8);
     w.press(KeyCode::E);
     w.wait(60);
     clip(&mut w, "03-take", &["Bowl lifted"]);
-    w.walk(-10.0, 1.66);
-    w.walk(-5.3, 1.66);
-    w.walk(-1.0, 1.66);
-    w.walk(0.0, 2.65);
-    let rec = w.recording.as_mut().expect("record");
-    rec.samples.clear();
-    rec.voices.clear();
-    w.press(KeyCode::E);
-    w.wait(85);
-    clip(
-        &mut w,
-        "04-seat-and-catch",
-        &["Bowl seated", "Shadow catches"],
-    );
+    seat_and_catch(&mut w);
+    w.wait(8);
     w.press(KeyCode::F);
     w.wait(50);
     clip(&mut w, "05-close", &["Lid closes"]);
@@ -133,11 +124,50 @@ fn the_chamber_and_six_actions_sound_in_the_offline_game() {
     clip(&mut w, "06-shadow-steps", &[]);
     w.walk(-0.15, -6.8);
     w.walk(0.5, -9.4);
+    w.wait(210);
     w.walk(7.0, -9.4);
+    w.wait(180);
     w.recording.as_mut().expect("record").samples.clear();
     w.press(KeyCode::F);
     w.wait(450);
-    clip(&mut w, "07-answer", &["Great bowl answers"]);
+    clip(
+        &mut w,
+        "07-answer",
+        &["Great bowl answers", "Second partial", "Third partial"],
+    );
+    finish(&mut w);
+}
+
+fn seat_and_catch(w: &mut Walk) {
+    w.walk(-10.0, 1.66);
+    w.wait(270);
+    w.walk(-5.3, 1.66);
+    w.wait(180);
+    w.walk(-1.0, 1.66);
+    w.walk(0.0, 2.65);
+    let rec = w.recording.as_mut().expect("record");
+    rec.samples.clear();
+    rec.voices.clear();
+    w.press(KeyCode::E);
+    w.wait(85);
+    clip(w, "04-seat-and-catch", &["Bowl seated", "Shadow catches"]);
+}
+
+fn finish(w: &mut Walk) {
+    w.wait(300);
+    let whole = &w.recording.as_ref().expect("continuous take").whole;
+    assert!(
+        (60..=90).contains(&(whole.len() / RATE as usize)),
+        "{} seconds",
+        whole.len() / RATE as usize
+    );
+    assert!(
+        whole.iter().flatten().all(|s| s.abs() < 0.70),
+        "whole take needs headroom"
+    );
+    if let Some(dir) = std::env::var_os("VIBE_FIRST_MINUTE_WAV") {
+        wav(&Path::new(&dir).join("08-first-minute.wav"), whole);
+    }
 }
 
 #[test]

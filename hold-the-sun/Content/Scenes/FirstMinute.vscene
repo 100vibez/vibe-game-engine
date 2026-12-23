@@ -176,5 +176,7 @@
   {"id":"54e9e21c-bd36-510b-99da-97ceb81dd785","name":"Bowl lifted","transform":{"position":[0,0,0]},"components":{"AudioSource":{"sound":"Content/Sounds/bowl-lifted.vsound","autoplay":false}},"parent":"198d6d60-578b-598c-84ae-1267ec5b69a5"},
   {"id":"6e36eb23-666e-59e9-a3de-56fc8a5d0630","name":"Bowl seated","transform":{"position":[0,0,0]},"components":{"AudioSource":{"sound":"Content/Sounds/bowl-seated.vsound","autoplay":false}},"parent":"198d6d60-578b-598c-84ae-1267ec5b69a5"},
   {"id":"7c6d9493-ba02-5d23-b7ff-0d577e0dc883","name":"Shadow catches","transform":{"position":[0,0,-1.5]},"components":{"AudioSource":{"sound":"Content/Sounds/shadow-catches.vsound","autoplay":false,"min_distance":2}}},
-  {"id":"a0d56e1c-96a9-5566-b529-cd26a14f9b1a","name":"Great bowl answers","transform":{"position":[50.208,3.258,-12.656]},"components":{"AudioSource":{"sound":"Content/Sounds/great-bowl-answers.vsound","autoplay":false,"min_distance":20}}}
+  {"id":"a0d56e1c-96a9-5566-b529-cd26a14f9b1a","name":"Great bowl answers","transform":{"position":[50.208,3.258,-12.656]},"components":{"AudioSource":{"sound":"Content/Sounds/great-bowl-answers.vsound","autoplay":false,"min_distance":20}}},
+  {"id":"3d6f6763-3a7d-544b-a815-45993c098ade","name":"Second partial","transform":{"position":[50.208,3.258,-12.656]},"components":{"AudioSource":{"sound":"Content/Sounds/second-partial.vsound","autoplay":false,"min_distance":20}}},
+  {"id":"0b0a81bd-8099-5dd2-9fc3-f1baec628a60","name":"Third partial","transform":{"position":[50.208,3.258,-12.656]},"components":{"AudioSource":{"sound":"Content/Sounds/third-partial.vsound","autoplay":false,"min_distance":20}}}
 ]}

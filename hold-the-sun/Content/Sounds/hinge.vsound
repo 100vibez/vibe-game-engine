@@ -2,7 +2,7 @@ wave = "noise"
 pitch = 560.0
 slide = -0.580
 cutoff = 740.0
-volume = 0.032
+volume = 0.0717
 
 [envelope]
 attack = 0.080

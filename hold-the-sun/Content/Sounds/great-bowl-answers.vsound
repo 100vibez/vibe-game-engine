@@ -2,7 +2,7 @@ wave = "triangle"
 pitch = 98.0
 slide = 0.000
 cutoff = 220.0
-volume = 0.160
+volume = 0.7056
 
 [envelope]
 attack = 1.050

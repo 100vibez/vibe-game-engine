@@ -27,10 +27,10 @@ impl Sounds {
         world.spawn((
             water,
             GlobalTransform::from(water),
-            StreamSound { flow: 0.13 },
+            StreamSound { flow: 0.21 },
         ));
         world.spawn(WindSound {
-            speed: 0.85,
+            speed: 6.0,
             gustiness: 0.12,
             priority: -2,
         });
@@ -100,7 +100,9 @@ impl Play {
         }
         let answering = self.great_bowl.answering();
         if answering && !self.sounds.answering {
-            cue(world, &self.scene, "Great bowl answers");
+            for name in ["Great bowl answers", "Second partial", "Third partial"] {
+                cue(world, &self.scene, name);
+            }
         }
         self.sounds = Sounds {
             open,

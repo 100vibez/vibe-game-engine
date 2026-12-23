@@ -9,4 +9,4 @@ internal_friction = 0.012
 contact = [0.002, 0.003]
 scuff_level = 0.01
 creak = 0.0
-volume = 0.022
+volume = 0.1209
