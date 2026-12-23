@@ -231,7 +231,7 @@ pub(super) fn put_render_choices(world: &mut World, choices: &RenderChoices) -> 
 }
 
 /// Hands the frames that are in place to the editor, waiting up to `wait` for the GPU.
-fn collect(world: &mut World, wait: Duration) {
+pub(super) fn collect(world: &mut World, wait: Duration) {
     let collected = world.resource_scope(|world, mut play: vibe_core::ecs::Mut<PlayInEditor>| {
         let Some(state) = world.get_resource::<RenderState>() else {
             return Ok(());

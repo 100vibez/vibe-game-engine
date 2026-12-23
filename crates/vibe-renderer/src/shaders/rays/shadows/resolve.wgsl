@@ -46,7 +46,11 @@ fn adaptive(now: f32, radius: f32, velocity: vec2f, old: f32, nearby: Neighborho
     let movement = length(velocity) / max(radius, 1.0) * 0.15 + shadow_frame.lamp_motion.w / max(shadow_frame.lamp.w, 0.0001);
     let disagreement = abs(old - nearby.mean) / (nearby.deviation + 0.08);
     let instability = movement * 1.2 + shadow_frame.history_parameters.x * disagreement * 0.45;
-    let weight = 0.88 / (1.0 + instability);
+    // A runtime caster exclusion can remove or restore an entire shadow. Drop conflicting
+    // history in those pixels immediately while keeping agreement on unchanged surfaces.
+    let membership_changed = shadow_frame.history_parameters.x > 1.5;
+    let reject = membership_changed && abs(old - now) > 0.05;
+    let weight = select(0.88 / (1.0 + instability), 0.0, reject);
     let current = mix(now, nearby.mean, 0.65 * smoothstep(1.0, 4.0, radius));
     return mix(current, bounded, weight);
 }

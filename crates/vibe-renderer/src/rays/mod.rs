@@ -5,6 +5,8 @@
 //! hardware implementation creates acceleration structures only on a device whose startup
 //! check passed. The software implementation uses the existing tree of boxes.
 
+#[cfg(not(target_arch = "wasm32"))]
+mod cache;
 mod device;
 mod geometry;
 mod hardware;
@@ -27,6 +29,10 @@ use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use cache::{
+    CachedRasterCoverage, CachedRasterPiece, CachedRasterScene, RasterRayCache, RayCacheStats,
+};
 pub use device::RayDevice;
 pub use geometry::RayInstance;
 pub use materials::{Coverage, RayMaterial};
@@ -34,7 +40,7 @@ pub use materials::{Coverage, RayMaterial};
 pub use raster_materials::{RasterCoverage, RasterRayMaterial};
 pub use scene::RayScene;
 pub use shadows::{RayLamp, RayShadowDenoiser};
-pub use snapshot::RasterRaySnapshot;
+pub use snapshot::{RasterInstanceKey, RasterRaySnapshot};
 
 /// Additional mesh usages only on devices created with native ray queries.
 pub(crate) fn raster_mesh_usage(device: &wgpu::Device) -> wgpu::BufferUsages {
@@ -78,6 +84,10 @@ pub enum RayError {
     #[error("ray query: {0}")]
     Query(String),
 }
+
+/// Instance mask bit selected by the one traced lamp. Other ray consumers can use the
+/// remaining bits independently of that lamp's caster exclusions.
+pub const LAMP_SHADOW_MASK: u8 = 0x01;
 
 /// A world-space ray with a unit direction, distance interval, and an instance mask.
 /// An intersection at the origin is excluded. Positive endpoint intersections may or may

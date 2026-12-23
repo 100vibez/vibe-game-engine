@@ -13,14 +13,14 @@ const PERIOD: Duration = Duration::from_nanos(16_666_667);
 const WARM: u64 = 30;
 const SAMPLES: u64 = 120;
 
-fn now_ms() -> u128 {
+pub(super) fn now_ms() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("clock")
         .as_millis()
 }
 
-fn block_marker(phase: &str, name: &str) {
+pub(super) fn block_marker(phase: &str, name: &str) {
     let load = std::fs::read_to_string("/proc/loadavg").unwrap_or_else(|_| "unavailable".into());
     println!("BLOCK,{phase},{name},{},{}", now_ms(), load.trim());
 }

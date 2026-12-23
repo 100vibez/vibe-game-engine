@@ -136,16 +136,19 @@ impl CollectedLights {
         resources: &mut vibe_renderer::pass::PassResources,
         lamps: &mut [LampUniform],
         camera: &super::CameraData,
+        resolution: u32,
     ) {
         // Orthographic lamps are ranked by distance from the line of sight.
         let parallel = (camera.projection.w_axis.w != 0.0).then(|| camera.view.row(2).truncate());
-        resources.local_shadow_matrices = vibe_renderer::local_shadows::assign_local_shadows(
-            lamps,
-            &self.point,
-            &self.spot,
-            camera.position,
-            parallel,
-        );
+        resources.local_shadow_matrices =
+            vibe_renderer::local_shadows::assign_local_shadows_at_resolution(
+                lamps,
+                &self.point,
+                &self.spot,
+                camera.position,
+                parallel,
+                resolution,
+            );
         resources.local_shadow_exclusions =
             self.excluded_by_layer(lamps, resources.local_shadow_matrices.len());
     }

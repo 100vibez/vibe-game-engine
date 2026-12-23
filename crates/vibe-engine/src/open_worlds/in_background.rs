@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use vibe_core::ecs::World;
 
+use super::holding;
 use super::parts::Part;
 use super::reading::{ReadId, ReadScene, What};
 use super::staging::{Advance, SceneHandovers, Staging};
@@ -283,7 +284,7 @@ impl Worlds {
         self.drop_earlier(world, request);
         remove_scenes_before(world, request);
         let staging = scene.staging.take();
-        if let Some(Err(error)) = staging.map(|staging| staging.hand_over(world, spawn)) {
+        if let Some(Err(error)) = staging.map(|staging| staging.hand_over(world)) {
             scene.part.remove(world);
             fail(world, request, Arc::new(error));
             return;
@@ -292,6 +293,7 @@ impl Worlds {
         SceneHandovers::count(world);
         Self::scene_is_loaded(world, request, &scene, spawn);
         frame_trace::note(world, TraceEvent::HandedOver(request));
+        holding::begin(world, request);
     }
 }
 

@@ -40,9 +40,9 @@ impl<'a> RasterRayMaterial<'a> {
     }
 }
 
-struct PackJob<'a> {
-    coverage: RasterCoverage<'a>,
-    offset: u32,
+pub(super) struct PackJob<'a> {
+    pub coverage: RasterCoverage<'a>,
+    pub offset: u32,
 }
 
 struct RasterRecords<'a> {
@@ -196,7 +196,7 @@ impl AlphaPacker {
         Self { layout, pipeline }
     }
 
-    fn encode(
+    pub(super) fn encode(
         &self,
         device: &Device,
         encoder: &mut CommandEncoder,

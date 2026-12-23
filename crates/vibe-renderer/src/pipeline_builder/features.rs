@@ -5,13 +5,14 @@ use super::background::Background;
 use super::compute::FromDepth;
 use super::debug::DebugViews;
 use super::frame::Version;
+use super::indirect_light::Probes;
 use super::local::LocalContrast;
 use super::post::{
     AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
 };
 use super::ray_shadows::RayLampShadows;
 use super::scene::{
-    Cascades, Probes, ReflectionProbes, ScreenSpaceContactShadows, ScreenSpaceOcclusion,
+    Cascades, ReflectionProbes, ScreenSpaceContactShadows, ScreenSpaceOcclusion,
     ScreenSpaceReflections, SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight,
     SurfaceSettings,
 };
@@ -117,6 +118,22 @@ impl FrameFeatures {
     #[must_use]
     pub fn probes_rest(&self) -> Option<bool> {
         self.indirect_light.as_ref().and_then(Probes::rests)
+    }
+
+    /// Says whether nobody sees the pictures from now on, because a scene is prepared behind
+    /// another picture. The probes then measure many more in a frame, which costs
+    /// the GPU more and is over sooner. Without probes it does nothing.
+    pub fn draw_unseen(&self, on: bool) {
+        if let Some(probes) = &self.indirect_light {
+            probes.draw_unseen(on);
+        }
+    }
+
+    /// How often each probe has measured the scene as it is now: `u32::MAX` once they rest, 0
+    /// while a newer scene for their rays is being prepared. `None` without probes.
+    #[must_use]
+    pub fn probe_rounds(&self) -> Option<u32> {
+        self.indirect_light.as_ref().and_then(Probes::rounds)
     }
 
     /// Holds back the scenes of the rays of the probes that have been prepared, so that a

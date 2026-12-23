@@ -149,7 +149,7 @@ fn enclosure(scene: &SceneDocument) {
             scene,
             name,
             Vec3::new(0., y, if y < 0. { -23. } else { -22.75 }),
-            Vec3::new(10., 0.5, if y < 0. { 35. } else { 35.5 }),
+            Vec3::new(11., 0.5, if y < 0. { 35. } else { 35.5 }),
         );
     }
 }

@@ -196,15 +196,31 @@ impl Schedule {
         self.left = ROUNDS * probes.div_ceil(PROBES_PER_FRAME);
     }
 
-    /// Measures nothing more: there are no probes, because the scene has no surfaces.
+    /// Measures nothing more: there are no probes, because the scene has no surfaces, or
+    /// they were forgotten. What comes next begins with the first probe.
     pub fn stop(&mut self) {
         self.left = 0;
+        self.next = 0;
     }
 
     /// Whether nothing has to be measured.
     #[must_use]
     pub fn rests(&self) -> bool {
         self.left == 0
+    }
+
+    /// How often each of `probes` was measured since the scene changed, or `u32::MAX` when
+    /// nothing has to be measured.
+    #[must_use]
+    pub fn rounds(&self, probes: u32) -> u32 {
+        if self.rests() || probes == 0 {
+            return u32::MAX;
+        }
+        if self.again.is_some() {
+            // The probes begin anew once more after this round.
+            return 0;
+        }
+        self.measured / probes
     }
 
     /// The uniform of a frame, and how many probes it measures: those of the volumes and

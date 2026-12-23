@@ -78,6 +78,7 @@ struct Former {
 /// A mesh with one material, as part of an entity.
 struct Piece<'a> {
     entity: Entity,
+    piece: u32,
     mesh: GpuMesh,
     material: &'a Material,
     /// The textures that the material shows.
@@ -205,9 +206,10 @@ impl RenderState {
         match (&entity.material, entity.mesh.as_ref(), entity.model) {
             (Some(material), source, model) => {
                 let textures = of_files(entity.textures);
-                for mesh in self.meshes_of(source, model, stores).iter() {
+                for (part_index, mesh) in self.meshes_of(source, model, stores).iter().enumerate() {
                     let piece = Piece {
                         entity: entity.entity,
+                        piece: part_index as u32,
                         mesh: mesh.clone(),
                         material,
                         textures,
@@ -219,9 +221,10 @@ impl RenderState {
                 }
             }
             (None, MeshSource::Asset(file), Some(model)) => {
-                for part in self.model_parts(model, file, stores).iter() {
+                for (part_index, part) in self.model_parts(model, file, stores).iter().enumerate() {
                     let piece = Piece {
                         entity: entity.entity,
+                        piece: part_index as u32,
                         mesh: part.mesh.clone(),
                         material: &part.material,
                         textures: part.textures,
@@ -289,6 +292,7 @@ impl RenderState {
                 .and_then(|id| self.textures.raster_coverage(id));
             new.rays.push(RasterPiece {
                 entity: piece.entity,
+                piece: piece.piece,
                 row,
                 mesh: piece.mesh.clone(),
                 material: piece.material.clone(),
