@@ -46,6 +46,7 @@ pub struct PassTime {
 /// Runs every pass on its own and waits for the GPU after it.
 #[derive(Default)]
 struct WaitEachPass {
+    unconfirmed: bool,
     times: Vec<PassTime>,
     start: Option<Instant>,
 }
@@ -53,7 +54,7 @@ struct WaitEachPass {
 impl PassHook for WaitEachPass {
     fn before_graph(&mut self, device: &Device, queue: &Queue, encoder: &mut CommandEncoder) {
         // What was recorded before the first pass does not belong to it.
-        finish_and_wait(device, queue, encoder);
+        self.unconfirmed |= !finish_and_wait(device, queue, encoder);
     }
 
     fn before_pass(&mut self, _encoder: &mut CommandEncoder) {
@@ -69,7 +70,7 @@ impl PassHook for WaitEachPass {
     ) {
         let start = self.start.take().unwrap_or_else(Instant::now);
         let record = start.elapsed();
-        finish_and_wait(device, queue, encoder);
+        self.unconfirmed |= !finish_and_wait(device, queue, encoder);
         self.times.push(PassTime {
             name: name.to_string(),
             record,
@@ -79,14 +80,18 @@ impl PassHook for WaitEachPass {
 }
 
 /// Runs what was recorded, waits for the GPU, and starts a new recording.
-fn finish_and_wait(device: &Device, queue: &Queue, encoder: &mut CommandEncoder) {
+fn finish_and_wait(device: &Device, queue: &Queue, encoder: &mut CommandEncoder) -> bool {
     let next = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("Measured Pass"),
     });
-    queue.submit([std::mem::replace(encoder, next).finish()]);
+    let accepted = queue
+        .submit([std::mem::replace(encoder, next).finish()])
+        .is_some();
     if let Err(err) = device.poll(wgpu::PollType::wait_indefinitely()) {
         log::warn!("The GPU did not finish a measured pass: {err}");
+        return false;
     }
+    accepted
 }
 
 impl GraphExecutor {
@@ -107,7 +112,10 @@ impl GraphExecutor {
                 .build_resource_maps(device, &mut self.pool, imports)?;
         self.compiled
             .execute_passes(device, queue, &mut encoder, &textures, &buffers, &mut hook);
-        queue.submit([encoder.finish()]);
+        let accepted = queue.submit([encoder.finish()]).is_some();
+        if let Some(submission) = imports.submitted {
+            submission.finish(accepted && !hook.unconfirmed);
+        }
         self.pool.recycle();
         self.frame_index = self.frame_index.wrapping_add(1);
         Ok(hook.times)
@@ -139,7 +147,7 @@ impl GraphExecutor {
             &mut recording,
         );
         recording.end(&mut encoder);
-        queue.submit([encoder.finish()]);
+        imports.submit(queue, encoder);
         self.timer_mut().finish_frame(recording);
         self.pool.recycle();
         self.frame_index = self.frame_index.wrapping_add(1);

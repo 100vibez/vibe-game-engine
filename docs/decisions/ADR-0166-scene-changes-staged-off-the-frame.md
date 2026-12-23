@@ -94,7 +94,9 @@ picture by 31 to 46 % of its brightness, summed over 576 blocks of the picture.
    the last unit is put until frame N (decision 4) the renderer keeps the picture of each frame,
    so a frame that the window does not take leaves the one before it. From frame N + 1 it draws the new scene as always, covers it with
    the kept picture, and draws the menus over that. No pass is left out, so no pipeline or copy
-   is new in the first frame that is seen. The kept picture is one texture of the size of the
+   is new in the first frame that is seen. (Since
+   [ADR-0172](ADR-0172-shaders-of-a-scene-made-before-it-is-shown.md) the passes start when
+   other threads have made their shaders.) The kept picture is one texture of the size of the
    window. It is freed with the first picture of the new scene, and a resize stretches it.
 2. **Two limits.** The scene waits at most 10 s for the copies of its assets, since a missing
    one is seen to appear, and then at most 2 s for its light. When the first limit ends the

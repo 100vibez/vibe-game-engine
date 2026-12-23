@@ -60,8 +60,8 @@ fn taa(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<Temporal
     let pass = RenderPassBuilder::new("taa")
         .read_many([hdr, targets.depth, motion])
         .write(hdr);
-    frame.add_kept(pass, targets, node, move |ctx| {
-        TemporalPass::new(ctx.device, width, height)
+    frame.add_kept(pass, targets, node, move |gpu| {
+        TemporalPass::new(gpu.device, width, height)
     });
 }
 
@@ -72,8 +72,8 @@ fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<ScaleP
         .add_color_attachment(targets.display_hdr, None)
         .write(targets.display_hdr);
     let framed = framed(&frame.plan());
-    frame.add_into_display(pass, targets, node, move |ctx| {
-        ScalePass::new(ctx.device, framed)
+    frame.add_into_display(pass, targets, node, move |gpu| {
+        ScalePass::new(gpu.device, framed)
     });
 }
 
@@ -134,8 +134,8 @@ impl RenderFeature for AdaptingExposure {
         let pass = RenderPassBuilder::new("exposure")
             .read(targets.display_hdr)
             .write_buffer(exposure);
-        frame.add_display(pass, targets, node, move |ctx| {
-            ExposurePass::new(ctx.device, settings)
+        frame.add_display(pass, targets, node, move |gpu| {
+            ExposurePass::new(gpu.device, settings)
         });
         targets.exposure = Some(exposure);
     }
@@ -163,8 +163,8 @@ impl RenderFeature for Glow {
             .write(bloom);
         let pass = read_exposure(pass, targets);
         let node = self.passes.node(frame.plan(), &settings);
-        frame.add_display(pass, targets, node, move |ctx| {
-            BloomPass::new(ctx.device, width, height, &settings)
+        frame.add_display(pass, targets, node, move |gpu| {
+            BloomPass::new(gpu.device, width, height, &settings)
         });
         targets.bloom = Some(bloom);
     }
@@ -249,16 +249,16 @@ impl RenderFeature for ToneCurve {
         if let Some(kept) = node.lock().expect("tone mapping lock poisoned").as_mut() {
             settings.apply(kept);
         }
-        frame.add_display(pass, targets, node, move |ctx| {
+        frame.add_display(pass, targets, node, move |gpu| {
             let mut pass = TonemapPass::with_size(
-                ctx.device,
-                ctx.queue,
+                gpu.device,
+                gpu.queue,
                 plan.surface_format,
                 plan.display_width,
                 plan.display_height,
             );
             if settings.local.is_some() {
-                pass.use_local_exposure(ctx.device);
+                pass.use_local_exposure(gpu.device);
             }
             settings.apply(&mut pass);
             pass
@@ -298,12 +298,12 @@ impl RenderFeature for ToDisplay {
             .read(ldr)
             .write(targets.output);
         let node = self.passes.node(plan, &());
-        frame.add_kept(pass, targets, node, move |ctx| {
+        frame.add_kept(pass, targets, node, move |gpu| {
             let (width, height) = (plan.display_width, plan.display_height);
             let off = AntiAliasingMode::Off;
             let settings = FxaaSettings::default();
             AAPass::new(
-                ctx.device,
+                gpu.device,
                 width,
                 height,
                 plan.surface_format,
@@ -343,9 +343,9 @@ impl RenderFeature for FastSmoothing {
         let settings = self.settings;
         let pass = RenderPassBuilder::new("aa").read(ldr).write(targets.output);
         let node = self.passes.node(plan, &settings);
-        frame.add_kept(pass, targets, node, move |ctx| {
+        frame.add_kept(pass, targets, node, move |gpu| {
             AAPass::new(
-                ctx.device,
+                gpu.device,
                 plan.display_width,
                 plan.display_height,
                 plan.surface_format,

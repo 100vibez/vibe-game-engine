@@ -50,7 +50,7 @@ fn until_held(app: &mut App, request: SceneRequest) {
     for _ in 0..1000 {
         app.update();
         let held = app.world().get_resource::<HeldScene>();
-        if held.is_some_and(|held| held.request == request) {
+        if held.is_some_and(|held| held.request == Some(request)) {
             return;
         }
         std::thread::sleep(Duration::from_millis(1));
@@ -65,7 +65,12 @@ fn state(app: &App, request: SceneRequest) -> SceneState {
 fn say(app: &mut App, copies: &[&str], rounds: Option<u32>) {
     let copies = copies.iter().map(|name| (*name).to_owned()).collect();
     let mut held = app.world_mut().resource_mut::<HeldScene>();
-    held.note(Missing { copies, rounds });
+    let shaders = Vec::new();
+    held.note(Missing {
+        copies,
+        shaders,
+        rounds,
+    });
 }
 
 fn names(app: &mut App) -> Vec<String> {
@@ -362,4 +367,48 @@ fn waiting(app: &mut App) -> usize {
     let world = app.world_mut();
     let mut query = world.query_filtered::<&AudioSource, With<SoundWaits>>();
     query.iter(world).count()
+}
+
+#[test]
+fn req_scene_045_the_first_picture_of_a_game_waits_too() {
+    let mut app = game();
+    let elapsed = app.world().resource::<Time>().elapsed();
+    begin_first(app.world_mut());
+    let time = app.world().resource::<Time>();
+    assert_eq!(
+        time.elapsed(),
+        elapsed,
+        "the frame of the start keeps its length"
+    );
+    let one = app.world().resource::<Scenes>().loaded();
+    for _ in 0..2 {
+        let missing = Missing {
+            shaders: vec!["bloom".to_owned()],
+            ..Default::default()
+        };
+        app.world_mut().resource_mut::<HeldScene>().note(missing);
+        app.update();
+        assert!(app.world().resource::<HeldScene>().is_first());
+        assert_eq!(app.world().resource::<Time>().elapsed(), elapsed);
+        assert_eq!(
+            app.world().resource::<Scenes>().loaded(),
+            one,
+            "the scene of the start was loaded before its systems"
+        );
+    }
+    let key = WindowReport::Key {
+        key: KeyCode::W,
+        pressed: true,
+    };
+    app.world_mut().send_event(key);
+    app.update();
+    assert!(app.world().contains_resource::<StepsWait>());
+    say(&mut app, &[], None);
+    app.update();
+    assert!(!app.world().contains_resource::<StepsWait>());
+    let keyboard = app.world().resource::<Keyboard>();
+    assert!(!keyboard.pressed(KeyCode::W), "a new press is needed");
+    assert!(!app.world().contains_resource::<HeldScene>());
+    app.update();
+    assert_eq!(app.world().resource::<Time>().elapsed(), elapsed + FRAME);
 }
