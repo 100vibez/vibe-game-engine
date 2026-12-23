@@ -41,6 +41,10 @@ vibe_engine::component!(WalkableShadowCaster);
 const FIRST_MINUTE_OCCLUSION: vibe_engine::renderer::Occlusion =
     vibe_engine::renderer::Occlusion::None;
 
+// Screen reflections break the sun into bright patches on the bowl, stone and planets.
+const FIRST_MINUTE_REFLECTIONS: vibe_engine::renderer::Reflections =
+    vibe_engine::renderer::Reflections::SkyOnly;
+
 /// Black sky and a single local emitter, shared by Play and the offline checks.
 pub fn rendering(sun: &LivingSun) -> RenderConfig {
     let mut config = RenderConfig {
@@ -57,9 +61,7 @@ pub fn rendering(sun: &LivingSun) -> RenderConfig {
         ),
         indirect_light: IndirectLight::SkyOnly,
         occlusion: FIRST_MINUTE_OCCLUSION,
-        reflections: vibe_engine::renderer::Reflections::ScreenSpace(
-            vibe_engine::renderer::QualityTier::Medium.ssr_settings(),
-        ),
+        reflections: FIRST_MINUTE_REFLECTIONS,
         lamp_shadows: LampShadows::SharedMaps { resolution: 1024 },
         added: vec![sun.feature()],
         ..Default::default()
