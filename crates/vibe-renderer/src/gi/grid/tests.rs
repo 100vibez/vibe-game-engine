@@ -80,6 +80,48 @@ fn after_a_move_only_the_new_cells_begin_anew() {
     );
 }
 
+// REQ-SCENE-045: a new scene is shown once each of its probes was measured often enough.
+#[test]
+fn rounds_are_counted_from_the_last_beginning_until_the_probes_rest() {
+    let grid = ProbeGrid::for_scene(
+        Vec3::ZERO,
+        Vec3::new(30.0, 6.0, 30.0),
+        ViewLine::at(Vec3::ZERO),
+    );
+    let (probes, volumes) = (grid.probes(), VolumeLayout::default());
+    let mut schedule = Schedule::default();
+    assert_eq!(
+        schedule.rounds(probes),
+        u32::MAX,
+        "nothing is to be measured"
+    );
+    schedule.begin_anew(probes, true);
+    assert_eq!(schedule.rounds(probes), 0);
+    let mut measured = 0;
+    while measured < 3 * probes {
+        measured += schedule.next_frame(&grid, &volumes).update_count;
+    }
+    assert_eq!(schedule.rounds(probes), 3);
+    schedule.restart(probes);
+    assert_eq!(
+        schedule.rounds(probes),
+        3,
+        "a change of the light keeps the count"
+    );
+
+    // From the middle: the probes begin anew once more, so the round before does not count.
+    schedule.next_frame(&grid, &volumes);
+    schedule.begin_anew(probes, false);
+    while schedule.again.is_some() {
+        assert_eq!(schedule.rounds(probes), 0);
+        schedule.next_frame(&grid, &volumes);
+    }
+    while !schedule.rests() {
+        schedule.next_frame(&grid, &volumes);
+    }
+    assert_eq!(schedule.rounds(probes), u32::MAX);
+}
+
 // REQ-RND-071: the measurements of each probe are counted from the change of the scene,
 // whatever the light does, so that its rays keep turning while the light changes in
 // every frame.

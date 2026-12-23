@@ -9,6 +9,10 @@ const LEAF_TRIANGLES: usize = 4;
 const BINS: usize = 12;
 /// Levels of the tree. The shader has a stack of this size.
 const MAX_DEPTH: usize = 30;
+/// Levels at which the two halves of a part are built by two threads: eight parts at most.
+const PARALLEL_LEVELS: usize = 3;
+/// Triangles of a part for which another thread pays.
+const PARALLEL_TRIANGLES: usize = 4096;
 
 /// A triangle as the shader reads it.
 #[repr(C)]
@@ -103,6 +107,9 @@ pub struct Bvh {
     pub triangles: Vec<TraceTriangle>,
 }
 
+/// The box of a triangle, and its place in the list.
+type Item = (Aabb, u32);
+
 /// Triangles that still have to be put into the tree.
 struct Work {
     node: usize,
@@ -119,54 +126,11 @@ impl Bvh {
         if triangles.is_empty() {
             return Self::default();
         }
-        let mut items: Vec<(Aabb, u32)> = (0..)
+        let mut items: Vec<Item> = (0..)
             .zip(&triangles)
             .map(|(index, triangle)| (triangle.bounds(), index))
             .collect();
-        let mut nodes = vec![BvhNode::zeroed()];
-        let mut open = vec![Work {
-            node: 0,
-            first: 0,
-            end: items.len(),
-            depth: 1,
-        }];
-        while let Some(work) = open.pop() {
-            let part = &mut items[work.first..work.end];
-            let bounds = part.iter().fold(Aabb::EMPTY, |all, item| all.join(item.0));
-            let split = if work.depth < MAX_DEPTH {
-                split(part, &bounds)
-            } else {
-                None
-            };
-            let (first, count) = match split {
-                None => (work.first, part.len()),
-                Some(middle) => {
-                    let children = nodes.len();
-                    nodes.extend([BvhNode::zeroed(); 2]);
-                    let middle = work.first + middle;
-                    let depth = work.depth + 1;
-                    open.push(Work {
-                        node: children,
-                        first: work.first,
-                        end: middle,
-                        depth,
-                    });
-                    open.push(Work {
-                        node: children + 1,
-                        first: middle,
-                        end: work.end,
-                        depth,
-                    });
-                    (children, 0)
-                }
-            };
-            nodes[work.node] = BvhNode {
-                min: bounds.min.to_array(),
-                first: first as u32,
-                max: bounds.max.to_array(),
-                count: count as u32,
-            };
-        }
+        let nodes = build(&mut items, (0, 1), PARALLEL_LEVELS);
         let triangles = items.iter().map(|(_, i)| triangles[*i as usize]).collect();
         Self { nodes, triangles }
     }
@@ -179,20 +143,117 @@ impl Bvh {
     }
 }
 
-fn middle(item: &(Aabb, u32)) -> Vec3 {
+/// The tree of `items`, with its root first. `first` is the place of the first item in the
+/// tree of all, and `depth` the level of the root in it. The nodes are the same, in the same
+/// order, however many `levels` are divided between threads.
+fn build(items: &mut [Item], (first, depth): (usize, usize), levels: usize) -> Vec<BvhNode> {
+    let has_threads = !cfg!(target_arch = "wasm32");
+    if !has_threads || levels == 0 || depth >= MAX_DEPTH || items.len() < PARALLEL_TRIANGLES {
+        return build_here(items, first, depth);
+    }
+    let bounds = bounds_of(items);
+    let Some(middle) = split(items, &bounds) else {
+        return build_here(items, first, depth);
+    };
+    let (left, right) = items.split_at_mut(middle);
+    let (left, right) = std::thread::scope(|scope| {
+        let left = scope.spawn(|| build(left, (first, depth + 1), levels - 1));
+        let right = build(right, (first + middle, depth + 1), levels - 1);
+        (left.join().expect("half of the tree is built"), right)
+    });
+    // As one thread puts them: both halves, all inside the right one, all inside the left one.
+    let mut nodes = vec![node(&bounds, 1, 0), left[0], right[0]];
+    let inside_right = nodes.len();
+    nodes.extend(&right[1..]);
+    let inside_left = nodes.len();
+    nodes.extend(&left[1..]);
+    let (rights, lefts) = nodes[inside_right..].split_at_mut(inside_left - inside_right);
+    for node in rights {
+        shift(node, inside_right);
+    }
+    for node in lefts {
+        shift(node, inside_left);
+    }
+    shift(&mut nodes[1], inside_left);
+    shift(&mut nodes[2], inside_right);
+    nodes
+}
+
+/// Moves the place of the boxes inside of a node, from after its root to `inside`.
+fn shift(node: &mut BvhNode, inside: usize) {
+    if node.count == 0 {
+        node.first += inside as u32 - 1;
+    }
+}
+
+fn node(bounds: &Aabb, first: usize, count: usize) -> BvhNode {
+    BvhNode {
+        min: bounds.min.to_array(),
+        first: first as u32,
+        max: bounds.max.to_array(),
+        count: count as u32,
+    }
+}
+
+fn bounds_of(items: &[Item]) -> Aabb {
+    let empty = Aabb::EMPTY;
+    items.iter().fold(empty, |all, item| all.join(item.0))
+}
+
+/// [`build`], on this thread.
+fn build_here(items: &mut [Item], offset: usize, depth: usize) -> Vec<BvhNode> {
+    let mut nodes = vec![BvhNode::zeroed()];
+    let mut open = vec![Work {
+        node: 0,
+        first: 0,
+        end: items.len(),
+        depth,
+    }];
+    while let Some(work) = open.pop() {
+        let part = &mut items[work.first..work.end];
+        let bounds = bounds_of(part);
+        let split = if work.depth < MAX_DEPTH {
+            split(part, &bounds)
+        } else {
+            None
+        };
+        let Some(middle) = split else {
+            nodes[work.node] = node(&bounds, offset + work.first, part.len());
+            continue;
+        };
+        let children = nodes.len();
+        nodes.extend([BvhNode::zeroed(); 2]);
+        let middle = work.first + middle;
+        for (node, first, end) in [
+            (children, work.first, middle),
+            (children + 1, middle, work.end),
+        ] {
+            open.push(Work {
+                node,
+                first,
+                end,
+                depth: work.depth + 1,
+            });
+        }
+        nodes[work.node] = node(&bounds, children, 0);
+    }
+    nodes
+}
+
+fn middle(item: &Item) -> Vec3 {
     (item.0.min + item.0.max) * 0.5
 }
 
 /// Sorts the items into two groups, and returns the size of the first. Returns nothing
 /// if it is better to leave them together.
-fn split(items: &mut [(Aabb, u32)], bounds: &Aabb) -> Option<usize> {
+fn split(items: &mut [Item], bounds: &Aabb) -> Option<usize> {
     if items.len() <= 1 {
         return None;
     }
     let min = items.iter().map(middle).fold(Vec3::MAX, Vec3::min);
     let max = items.iter().map(middle).fold(Vec3::MIN, Vec3::max);
     let size = max - min;
-    let bin_of = |item: &(Aabb, u32), axis: usize| {
+    let bin_of = |item: &Item, axis: usize| {
         let place = (middle(item)[axis] - min[axis]) / size[axis];
         ((place * BINS as f32) as usize).min(BINS - 1)
     };
@@ -251,6 +312,42 @@ fn cost((bounds, count): &(Aabb, usize)) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Threads only make the tree sooner: the rays find the same in the same order.
+    #[test]
+    fn the_tree_is_the_same_however_many_threads_build_it() {
+        let place = |i: u32| {
+            let turn = i as f32 * 0.7;
+            Vec3::new(
+                turn.sin() * 40.0,
+                (i % 97) as f32 * 0.1,
+                turn.cos() * i as f32 * 0.002,
+            )
+        };
+        let triangles = (0..40_000).map(|i| {
+            let a = place(i);
+            TraceTriangle::new(
+                [a, a + Vec3::X * 0.3, a + Vec3::Y * 0.2],
+                Vec3::ONE,
+                Vec3::ZERO,
+            )
+        });
+        let triangles: Vec<_> = triangles.collect();
+        let items = || -> Vec<Item> {
+            let boxes = triangles.iter().map(TraceTriangle::bounds);
+            boxes.zip(0..).collect()
+        };
+        let (mut one, mut many) = (items(), items());
+        let nodes = build(&mut one, (0, 1), 0);
+        for levels in 1..=PARALLEL_LEVELS {
+            many = items();
+            assert!(build(&mut many, (0, 1), levels) == nodes, "{levels} levels");
+        }
+        assert!(one
+            .iter()
+            .map(|item| item.1)
+            .eq(many.iter().map(|item| item.1)));
+    }
 
     /// Distance to a triangle, as the shader computes it (Möller and Trumbore 1997).
     fn hit(triangle: &TraceTriangle, origin: Vec3, direction: Vec3) -> Option<f32> {

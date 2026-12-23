@@ -39,6 +39,7 @@ mod compute;
 mod debug;
 mod features;
 mod frame;
+mod indirect_light;
 mod local;
 mod node;
 mod post;

@@ -15,13 +15,18 @@ use crate::core::WindowHandle;
 use crate::editor_channel::{frame_view, PlayInEditor, FRAME_FORMAT};
 
 use super::extraction::{extract_scene_data, ExtractedSceneData};
-use super::state::RenderState;
+use super::state::{PictureUse, RenderState};
+use crate::open_worlds::{HeldScene, KeepsPictures};
 
 mod startup;
 pub(crate) use startup::GraphicsFailure;
 mod surface_watch;
 use surface_watch::{Action, SurfaceWatch};
 
+/// Seconds after which any exposure has adapted.
+const ADAPTED: f32 = 1000.0;
+/// The time that a frame may use for copies while nobody sees the scene.
+const UNSEEN_COPIES: std::time::Duration = std::time::Duration::from_millis(8);
 /// Time of a frame while the window is hidden.
 const HIDDEN_FRAME: std::time::Duration = std::time::Duration::from_millis(10);
 
@@ -51,14 +56,10 @@ pub fn setup_renderer(app: &mut crate::core::App) {
 /// Makes the renderer, for the window or for the editor's frames, once there is one of them.
 /// A missing target leaves startup pending until another frame.
 fn start_renderer(world: &mut World) -> Result<bool, String> {
-    let config = world
-        .get_resource::<RenderConfigResource>()
-        .cloned()
-        .unwrap_or_default();
-    let textures = world
-        .get_resource::<TextureSettings>()
-        .cloned()
-        .unwrap_or_default();
+    let config = world.get_resource::<RenderConfigResource>().cloned();
+    let config = config.unwrap_or_default();
+    let textures = world.get_resource::<TextureSettings>().cloned();
+    let textures = textures.unwrap_or_default();
     let mut context = if let Some(window) = world.get_resource::<WindowHandle>() {
         let size = window.window().inner_size();
         if size.width == 0 || size.height == 0 {
@@ -99,6 +100,7 @@ fn start_renderer(world: &mut World) -> Result<bool, String> {
         context.set_vsync(vsync);
     }
     world.insert_resource(RenderState::from_context(context, config.0, &textures)?);
+    world.insert_resource(KeepsPictures);
     log::info!("RenderGraph-based renderer initialized");
     Ok(true)
 }
@@ -151,20 +153,14 @@ struct FrameWork {
     delta_time: f32,
     capture_request: Option<RenderCaptureRequest>,
     copy_budget: std::time::Duration,
+    picture: PictureUse,
 }
 
 /// Renders a frame using the render graph pipeline.
 fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     let pipeline_config = world.get_resource::<RenderConfigResource>().cloned();
-    // The view that the camera draws in this frame, with the configuration of this frame.
-    let size = {
-        let Some(state) = world.get_resource::<RenderState>() else {
-            return;
-        };
-        let config = pipeline_config
-            .as_ref()
-            .map_or(&state.pipeline_config, |c| &c.0);
-        view_size(config, state.dimensions())
+    let Some(size) = size_of_view(world, pipeline_config.as_ref()) else {
+        return;
     };
     let (slot, handed) = match editor_frame(world) {
         Ok(handed) => handed.unzip(),
@@ -175,23 +171,18 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     };
     let window = world.get_resource::<WindowHandle>().cloned();
     note_display(world, window.as_ref());
+    let picture = PictureUse::next(world);
     let work = FrameWork {
         pipeline_config,
         handed,
         window,
         scene_data: extract_scene_data(world, size),
-        delta_time: world
-            .get_resource::<vibe_core::Time>()
-            .map_or(0.016, |t| t.delta_secs()),
+        delta_time: frame_length(world, picture),
         capture_request: world.get_resource::<RenderCaptureRequest>().cloned(),
-        copy_budget: copy_budget(world),
+        copy_budget: copy_budget(world, picture),
+        picture,
     };
-    let camera = &work.scene_data.camera;
-    let matrices = (
-        camera.view.to_cols_array(),
-        camera.projection.to_cols_array(),
-    );
-    crate::frame_trace::note_camera(world, matrices.0, matrices.1);
+    note_camera(world, &work.scene_data);
     // The render state leaves the world while it draws, so that it can read the stores of
     // the assets.
     let outcome = world.resource_scope(|world, mut render_state: Mut<RenderState>| {
@@ -206,6 +197,21 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     if outcome.captured == Some(true) {
         note_captured(world);
     }
+}
+
+/// The size of the view that the camera draws in this frame, with the configuration of this
+/// frame. `None` without a renderer.
+fn size_of_view(world: &World, config: Option<&RenderConfigResource>) -> Option<(u32, u32)> {
+    let state = world.get_resource::<RenderState>()?;
+    let config = config.map_or(&state.pipeline_config, |config| &config.0);
+    Some(view_size(config, state.dimensions()))
+}
+
+/// Notes the view of the camera of this frame in the trace.
+fn note_camera(world: &mut World, scene: &ExtractedSceneData) {
+    let (view, projection) = (&scene.camera.view, &scene.camera.projection);
+    let matrices = (view.to_cols_array(), projection.to_cols_array());
+    crate::frame_trace::note_camera(world, matrices.0, matrices.1);
 }
 
 struct DrawOutcome {
@@ -249,13 +255,7 @@ fn draw(
     }
     let output = match work.handed {
         Some(texture) => Target::Frame(texture),
-        None => {
-            let window = work.window.as_ref();
-            let started = std::time::Instant::now();
-            let acquired = acquire_texture(render_state, window, surface_watch);
-            crate::frame_trace::note_acquire_wait(world, started.elapsed());
-            Target::Surface(acquired?)
-        }
+        None => window_target(world, render_state, work.window.as_ref(), surface_watch)?,
     };
     let view = output
         .texture()
@@ -263,12 +263,13 @@ fn draw(
 
     let stores = Stores::of(world);
     render_state.take_copies_within(work.copy_budget);
+    render_state.use_picture(work.picture);
     let drawn = render_state.render_graph_frame(&view, &work.scene_data, stores, work.delta_time);
-    let succeeded = drawn.is_ok();
-    if let Err(err) = drawn {
+    if let Err(err) = &drawn {
         log::warn!("Render graph execution error: {}", err);
     }
     note_copies(world, render_state.pending_copies());
+    note_missing(world, render_state);
     note_undecoded(world, render_state.take_undecoded());
 
     let frame = render_state.frame_index();
@@ -282,9 +283,22 @@ fn draw(
     crate::frame_trace::note_present(world, true);
     render_state.next_frame();
     Some(DrawOutcome {
-        drawn: succeeded,
+        drawn: drawn.is_ok(),
         captured,
     })
+}
+
+/// The texture of the window for this frame, if it has one. Notes how long the frame waited.
+fn window_target(
+    world: &mut World,
+    render_state: &mut RenderState,
+    window: Option<&WindowHandle>,
+    surface_watch: &mut SurfaceWatch,
+) -> Option<Target> {
+    let started = std::time::Instant::now();
+    let acquired = acquire_texture(render_state, window, surface_watch);
+    crate::frame_trace::note_acquire_wait(world, started.elapsed());
+    acquired.map(Target::Surface)
 }
 
 /// Notes that the picture of the request was written.
@@ -329,7 +343,10 @@ fn hand_over(world: &mut World, slot: u32) {
 /// Writes the picture of the frame to the file of the request. Returns whether it is written.
 /// The time that this frame may use to take the copies of assets that threads have made:
 /// what the loading system left of the budget (REQ-ASSET-009).
-fn copy_budget(world: &World) -> std::time::Duration {
+fn copy_budget(world: &World, picture: PictureUse) -> std::time::Duration {
+    if picture == PictureUse::Covered {
+        return UNSEEN_COPIES;
+    }
     let budget = world.get_resource::<AssetBudget>().copied();
     let spent = world.get_resource::<AssetQueue>().map(AssetQueue::spent);
     let budget = budget.unwrap_or_default().0;
@@ -353,6 +370,25 @@ fn note_display(world: &mut World, window: Option<&WindowHandle>) {
     if let Some((width, height)) = size {
         ScreenSize { width, height }.put_into(world);
     }
+}
+
+/// The length of the frame for the renderer, in seconds. Only the exposure follows it. While
+/// nobody sees the scene, its exposure adapts at once.
+fn frame_length(world: &World, picture: PictureUse) -> f32 {
+    if picture == PictureUse::Covered {
+        return ADAPTED;
+    }
+    let time = world.get_resource::<vibe_core::Time>();
+    time.map_or(0.016, vibe_core::Time::delta_secs)
+}
+
+/// Says what a scene that nobody sees yet still needs.
+fn note_missing(world: &mut World, render_state: &RenderState) {
+    if !world.contains_resource::<HeldScene>() {
+        return;
+    }
+    let missing = render_state.missing(world);
+    world.resource_mut::<HeldScene>().note(missing);
 }
 
 /// Tells the game how many copies the renderer is still making (`AssetQueue::copying`).

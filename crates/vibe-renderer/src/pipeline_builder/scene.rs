@@ -1,9 +1,6 @@
 //! The features that draw the scene: shadows, indirect light, the surface of solid objects,
 //! ambient occlusion, reflections and transparent objects.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-
 use super::frame::{FrameBuilder, KeptNode, KeptPass, Version};
 use super::FrameTargets;
 use crate::csm::CsmConfig;
@@ -12,8 +9,8 @@ use crate::graph::{
     DepthAttachmentDesc, RenderPassBuilder, RenderPassExecutionContext, TextureHandle,
 };
 use crate::pass::{
-    DepthPrepass, GBufferPass, IndirectLightPass, LocalShadowPass, OpaquePass, ReflectionProbePass,
-    ShadowPass, SkyboxPass, SsaoPass, SsrPass, TransparentPass, HDR_FORMAT,
+    DepthPrepass, GBufferPass, LocalShadowPass, OpaquePass, ReflectionProbePass, ShadowPass,
+    SkyboxPass, SsaoPass, SsrPass, TransparentPass, HDR_FORMAT,
 };
 use crate::pbr::SurfaceShader;
 use crate::ssao::SsaoSettings;
@@ -74,65 +71,6 @@ impl RenderFeature for SharedLampMaps {
         });
         targets.lamp_shadow_maps = Some(maps);
         targets.lamp_shadows = Some(lamps);
-    }
-}
-
-/// Indirect light from probes in a grid. The probes keep the light they gathered when the
-/// frame is put together again.
-#[derive(Default)]
-pub(super) struct Probes {
-    node: KeptNode<IndirectLightPass>,
-    /// The hold of the scenes of the rays, for tests (ADR-0140).
-    hold: Arc<AtomicBool>,
-}
-
-impl Version for Probes {
-    type Settings = ();
-
-    fn new((): ()) -> Self {
-        Self::default()
-    }
-
-    fn configure(&mut self, (): ()) {}
-}
-
-impl Probes {
-    #[cfg(test)]
-    pub fn node(&self) -> KeptNode<IndirectLightPass> {
-        Arc::clone(&self.node)
-    }
-
-    /// Whether the probes still measure. Before their first frame they do not.
-    pub fn measure(&self) -> bool {
-        self.rests().is_some_and(|rests| !rests)
-    }
-
-    /// Whether the probes rest, or `None` before their first frame.
-    pub fn rests(&self) -> Option<bool> {
-        let pass = self.node.lock().expect("probes lock poisoned");
-        pass.as_ref().map(IndirectLightPass::rests)
-    }
-
-    /// Holds back the scenes of the rays that have been prepared, or lets them in again.
-    pub fn hold(&self, on: bool) {
-        self.hold.store(on, Ordering::Relaxed);
-    }
-}
-
-impl RenderFeature for Probes {
-    fn name(&self) -> &'static str {
-        "indirect light"
-    }
-
-    fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let probes = frame.declare_texture("probes");
-        let pass = RenderPassBuilder::new("indirect_light").write(probes);
-        let node = Arc::clone(&self.node);
-        let hold = Arc::clone(&self.hold);
-        frame.add_kept(pass, targets, node, move |ctx| {
-            IndirectLightPass::with_hold(ctx.device, Arc::clone(&hold))
-        });
-        targets.probes = Some(probes);
     }
 }
 
