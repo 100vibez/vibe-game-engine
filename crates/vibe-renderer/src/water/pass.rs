@@ -11,7 +11,12 @@ use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use std::sync::{Mutex, OnceLock};
-use wgpu::*;
+use wgpu::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferDescriptor,
+    BufferUsages, Color, Device, FilterMode, IndexFormat, LoadOp, Operations, Queue,
+    RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler,
+    SamplerDescriptor, StoreOp, TextureFormat, TextureView,
+};
 
 /// Guard band for lookups displaced by the ripple normal.
 pub(super) const GUARD: f32 = 1.06;

@@ -312,3 +312,18 @@ fn req_scene_006_a_field_left_out_takes_the_default_of_the_type() {
         )]
     );
 }
+
+#[test]
+fn req_rnd_093_editor_description_and_scene_preserve_ripple_strength() {
+    let registry = ComponentRegistry::with_builtins();
+    assert!(registry.component_types().get("LevelWater").is_some());
+    let scene = hero(&[("LevelWater", json!({"ripples": 0.35}))]);
+    let mut world = World::new();
+    let (ids, warnings) = spawn_with(&mut world, &scene, &registry);
+    assert!(warnings.is_empty());
+    let entity = ids.get_entity(scene.entities[0].id).expect("water entity");
+    assert_eq!(
+        world.get::<vibe_renderer::LevelWater>(entity),
+        Some(&vibe_renderer::LevelWater { ripples: 0.35 })
+    );
+}

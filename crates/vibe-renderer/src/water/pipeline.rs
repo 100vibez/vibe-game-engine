@@ -2,7 +2,11 @@
 use crate::vertex::Vertex;
 use crate::work::CountedDevice;
 use crate::HDR_FORMAT;
-use wgpu::*;
+use wgpu::{
+    BindGroupLayout, CompareFunction, DepthStencilState, Device, Extent3d, FragmentState,
+    PipelineCompilationOptions, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureView, VertexState,
+};
 
 pub(super) fn target(device: &Device, size: [u32; 2], format: TextureFormat) -> TextureView {
     device

@@ -26,6 +26,32 @@ An empty pass in the trial's screen-space reflection graph still cost 1.77–1.7
 
 The CPU tests world-space bounds once per object for the reflected list and batches surviving instances by mesh and material. In the trial, with 640 extra visible instances of one stone, CPU list preparation grew from about 39 to 51 µs. Camera and light bindings took about 11 µs and recording the batched draw commands about 4 µs in either case. Distinct meshes and materials increase the number of draw commands. Vertex and shading costs also depend on visible triangles, covered samples and lights. The ordinary camera range preserves the far skyline. The measured list cost did not justify dropping small bright sources or cutting the distant buildings out of the picture.
 
+### RTX production measurements
+
+The sky and reflected objects share one colour/depth pass. The sky draws at far depth after the geometry. Colour and depth stay available for the water lookup. There are no capture-to-texture or HDR scene copies. Only visible water triangles run the lookup. The water piece indices are found again when the object table or the marked entity changes. On later frames the renderer checks those pieces against the camera frustum before opening a pass or allocating capture textures.
+
+The table gives cumulative GPU microseconds from the graph profiler. Each column pools two 120-frame blocks in opposite order on the RTX at 1440p. Each control adds the operation in its row. The vertex control transforms the submitted mesh vertices and moves them outside the clip volume. The depth control restores rasterisation with clipping and a constant-colour fragment. Vertex processing alone was within run variation. Fast clears and vertex work can overlap other work. Elapsed whole-frame costs also include CPU recording, queue submission and waiting for GPU completion.
+
+| Capture operations enabled | Shore | Shore + 640 stones |
+|---|---:|---:|
+| Empty node | 0.7 | 0.8 |
+| Cleared attachments | 1.3 | 1.2 |
+| Sky | 18.7 | 17.1 |
+| Vertex control | 16.8 | 16.7 |
+| Raster, depth and clipping | 22.5 | 26.1 |
+| Forward shading and lights | 49.1 | 55.5 |
+| Water lookup | 100.0 | 106.5 |
+
+Recording the entire node took 73 and 84 µs of CPU time respectively. In the 1440p fixture the following completed-frame times are median / p95 milliseconds, paced at 60 Hz. Each night cell contains 360 frames in three blocks, each day cell 240 in two. The moving camera and lamp use the same path in each mode.
+
+| View | Ordinary water | Half-size mirror |
+|---|---:|---:|
+| Shore, still | 2.96 / 3.52 | 3.49 / 4.06 |
+| Shore, moving | 3.23 / 3.89 | 3.77 / 4.24 |
+| Chasm, still | 3.44 / 3.81 | 3.77 / 4.31 |
+| Chasm, moving | 3.65 / 4.00 | 4.13 / 4.64 |
+| Daylight harbour, still, cascaded sun | 3.71 / 3.96 | 3.97 / 4.47 |
+
 ## Limits
 
 One level and one capture per view. The water is opaque with a constant material base colour and scalar roughness. It does not show the bottom through the surface. Steep waves, intersecting mirrors and underwater views need other rendering techniques.
