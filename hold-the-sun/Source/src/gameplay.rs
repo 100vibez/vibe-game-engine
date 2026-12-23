@@ -210,8 +210,7 @@ impl Play {
             .expect("lid hinge")
             .position;
         let mut hinge = hinge::Hinge::new(local);
-        let post = world.get::<Transform>(scene.caster).expect("post").position;
-        hinge.aim(scene.wake, position, post);
+        hinge.face_right(scene.wake, position);
         Self {
             hints: hints::Hints::spawn(world),
             lamp_shadows: lamp::BowlShadows::from_scene(world, scene.names["Sunlight"]),
@@ -376,12 +375,9 @@ impl Play {
         let transferring = self.bowl.in_transfer();
         self.bowl.follow(feet, motion.0, dt);
         let moved = (self.bowl.position() - before).with_y(0.0).length();
-        if !transferring && !self.bowl.resting() && moved > 0.05 * dt {
-            let post = world
-                .get::<Transform>(self.scene.caster)
-                .expect("post")
-                .position;
-            self.hinge.turn(self.bowl.position(), feet, post, dt);
+        let overlook = feet.distance(self.scene.overlook) < 3.2;
+        if !transferring && !self.bowl.resting() && (moved > 0.05 * dt || overlook) {
+            self.hinge.turn(self.bowl.position(), feet, overlook, dt);
         }
     }
     fn interact(&mut self, feet: Vec3) {

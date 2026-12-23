@@ -49,7 +49,7 @@ pub(super) struct GreatBowl {
     lamp: Entity,
     inside: Option<(Entity, f32)>,
     inlays: [Option<Entity>; 4],
-    hand_travel: Vec3,
+    right: Vec3,
     hand_phase: f32,
     ledge_phase: f32,
 }
@@ -86,7 +86,7 @@ impl GreatBowl {
             lamp,
             inside,
             inlays,
-            hand_travel: right * 0.025 - Vec3::Y * 0.025,
+            right,
             hand_phase: 0.0,
             ledge_phase: 0.0,
         }
@@ -135,7 +135,8 @@ impl GreatBowl {
     pub(super) fn hand_offset(&self) -> Vec3 {
         let t = self.hand_phase;
         let a = self.ledge_phase;
-        Vec3::Y * (0.10 * a * a * (3.0 - 2.0 * a)) + self.hand_travel * (t * t * (3.0 - 2.0 * t))
+        (Vec3::Y * 0.075 - self.right * 0.055) * (a * a * (3.0 - 2.0 * a))
+            - (self.right * 0.010 + Vec3::Y * 0.025) * (t * t * (3.0 - 2.0 * t))
     }
 
     fn draw_wave(&self, world: &mut World) {
@@ -230,7 +231,7 @@ mod tests {
         let mut bowl = GreatBowl::new(&mut world, &names);
         bowl.advance(&mut world, true, true, 1.0);
         let halfway = bowl.hand_offset();
-        assert!((halfway - (Vec3::Z * 0.0125 + Vec3::Y * 0.0875)).length() < 1e-5);
+        assert!((halfway - (Vec3::NEG_Z * 0.060 + Vec3::Y * 0.0625)).length() < 1e-5);
         bowl.advance(&mut world, false, true, 1.0 / 60.0);
         assert!(bowl.hand_offset().distance(halfway) < 0.0025);
         bowl.advance(&mut world, false, true, 1.0);
