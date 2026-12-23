@@ -8,6 +8,8 @@ use vibe_engine::{
 };
 
 struct Walk {
+    check_lid: bool,
+    lid_samples: usize,
     app: App,
     yaw: f32,
     pitch: f32,
@@ -20,6 +22,8 @@ impl Walk {
         let step = app.world().resource::<FixedTime>().step();
         app.insert_resource(Clock::with_frames_of(step));
         let mut walk = Self {
+            check_lid: false,
+            lid_samples: 0,
             app,
             pitch: -0.22,
             yaw: -std::f32::consts::FRAC_PI_2,
@@ -30,6 +34,9 @@ impl Walk {
     fn wait(&mut self, frames: u32) {
         for _ in 0..frames {
             self.app.update();
+            if self.check_lid {
+                visibility::check(self);
+            }
         }
     }
     fn play(&self) -> &Play {
@@ -239,3 +246,6 @@ mod cost;
 
 #[path = "crossing/grip.rs"]
 mod grip;
+
+#[path = "crossing/visibility.rs"]
+mod visibility;

@@ -135,7 +135,7 @@ mod tests {
     #[test]
     fn body_height_holds_submillimetre_corrections_until_the_feet_leave_the_band() {
         let mut motion = Motion::new(0.0, false);
-        for y in [-0.000146, 0.0001, 0.00031, 0.00049] {
+        for y in [-0.000_146, 0.0001, 0.00031, 0.00049] {
             assert_eq!(
                 motion.body(Vec3::new(2.0, y, 3.0)),
                 Vec3::new(2.0, 0.0, 3.0)

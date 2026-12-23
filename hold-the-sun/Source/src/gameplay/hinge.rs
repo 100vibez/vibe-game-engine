@@ -14,6 +14,10 @@ impl Hinge {
         }
     }
 
+    pub(super) fn face_right(&mut self, bowl: Vec3, feet: Vec3) {
+        self.side = (bowl - feet).cross(Vec3::Y).normalize_or_zero();
+    }
+
     pub(super) fn aim(&mut self, bowl: Vec3, feet: Vec3, post: Vec3) {
         let sight = (bowl - feet).with_y(0.0);
         let Some(right) = sight.cross(Vec3::Y).try_normalize() else {
@@ -31,13 +35,20 @@ impl Hinge {
         self.side = if flip { -right } else { right };
     }
 
-    /// The seat keeps the carried bearing. Only a moving carrier turns the hinge again.
-    pub(super) fn turn(&mut self, bowl: Vec3, feet: Vec3, post: Vec3, seconds: f32) {
-        let before = self.side;
-        self.aim(bowl, feet, post);
-        let angle = before.cross(self.side).y.atan2(before.dot(self.side));
+    /// The seat keeps the carried bearing. Walking aligns the hinge laterally. The overlook presents the outer side.
+    pub(super) fn turn(&mut self, bowl: Vec3, feet: Vec3, outer: bool, seconds: f32) {
+        let sight = (bowl - feet).with_y(0.0);
+        let Some(right) = sight.cross(Vec3::Y).try_normalize() else {
+            return;
+        };
+        let target = if outer || self.side.dot(right) >= 0.0 {
+            right
+        } else {
+            -right
+        };
+        let angle = self.side.cross(target).y.atan2(self.side.dot(target));
         let limit = 4.0 * seconds;
-        self.side = Quat::from_rotation_y(angle.clamp(-limit, limit)) * before;
+        self.side = Quat::from_rotation_y(angle.clamp(-limit, limit)) * self.side;
     }
 
     /// Tilt in the vertical plane through the hinge, keeping its horizontal bearing.

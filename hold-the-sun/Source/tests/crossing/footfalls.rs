@@ -162,6 +162,7 @@ fn shared_maps_shade_the_plate_when_closed_and_keep_the_open_bowl_lit() {
         720,
     )
     .expect("renderer");
+    let mut closed_mean = 0.0;
     for open in [false, true] {
         if open {
             w.press(KeyCode::F);
@@ -177,15 +178,35 @@ fn shared_maps_shade_the_plate_when_closed_and_keep_the_open_bowl_lit() {
         let light = world.get::<PointLight>(sun).expect("lamp").clone();
         assert!(light.radius > 0.0 && light.intensity > 0.0);
         std::mem::swap(world, view.world_mut());
-        check_plate(&mut view, sun, open);
+        let mean = check_plate(&mut view, sun, open);
+        if open {
+            assert!(
+                mean > 3.0 * closed_mean && mean > 10.0,
+                "open plate mean {mean}, closed {closed_mean}"
+            );
+        } else {
+            closed_mean = mean;
+        }
+        println!("Plate mean (open {open}): {mean}");
         *view.world_mut().get_mut::<PointLight>(sun).expect("lamp") = light;
         std::mem::swap(world, view.world_mut());
     }
 }
 
-fn check_plate(view: &mut vibe_engine::render::HeadlessRenderer, sun: Entity, open: bool) {
+fn check_plate(view: &mut vibe_engine::render::HeadlessRenderer, sun: Entity, open: bool) -> f32 {
     view.run(32).expect("asset and temporal warmup");
     let physical = view.render(1).expect("physical radius");
+    let mut sum = 0.0;
+    for y in 449..457 {
+        for x in 400..464 {
+            let [r, g, b, _] = physical.get_pixel(x, y).0.map(f32::from);
+            sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        }
+    }
+    let mean = sum / (64.0 * 8.0);
+    if open {
+        return mean;
+    }
     view.world_mut()
         .get_mut::<PointLight>(sun)
         .expect("lamp")
@@ -196,10 +217,7 @@ fn check_plate(view: &mut vibe_engine::render::HeadlessRenderer, sun: Entity, op
         .expect("lamp")
         .intensity = 0.0;
     let off = view.render(24).expect("no emitter control");
-    if open {
-        assert!(physical == zero, "open casters leave identical shared maps");
-        return;
-    }
+
     // The narrow strip of pedestal top immediately below the dish in the waking view.
     // Radius zero clips the nearby dish and lights these pixels in the control image.
     let mut leaked = 0;
@@ -218,6 +236,7 @@ fn check_plate(view: &mut vibe_engine::render::HeadlessRenderer, sun: Entity, op
         leaked > 200,
         "zero-radius control must illuminate the plate"
     );
+    mean
 }
 
 #[test]
@@ -264,6 +283,7 @@ fn assert_in_view(w: &mut Walk) {
     };
     let size = Vec2::new(1920.0, 1080.0);
     let lamp = lamp_socket(w);
+    let (_, side, _) = super::hinge_in_world(w);
     let world = w.app.world_mut();
     let (lens, eye) = world
         .query::<(&Name, &Camera, &Transform)>()
@@ -272,8 +292,16 @@ fn assert_in_view(w: &mut Walk) {
         .expect("live camera");
     let camera = CameraView::new(lens, eye.to_matrix(), size);
     let centre = camera.point_of(lamp).expect("sun before eye") / size;
+    let outer = camera
+        .point_of(lamp + side * 0.08)
+        .expect("hinge before eye")
+        / size;
     assert!(
-        (0.66..0.90).contains(&centre.x) && (0.65..0.96).contains(&centre.y),
+        outer.x > centre.x,
+        "hinge must open outward at the overlook"
+    );
+    assert!(
+        (0.65..0.75).contains(&centre.x) && (0.65..0.96).contains(&centre.y),
         "small sun during the great bowl's awakening: {centre:?}"
     );
 }
