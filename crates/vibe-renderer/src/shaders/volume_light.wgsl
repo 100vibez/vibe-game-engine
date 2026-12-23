@@ -302,7 +302,7 @@ fn upsample(
     @builtin(local_invocation_id) inside: vec3<u32>,
     @builtin(local_invocation_index) local: u32,
 ) {
-    let mixing = probe_grids.weight < 1.0;
+    let mixing = reads_old_probes();
     find_near_sample(group.xy, local, mixing);
     let size = textureDimensions(gbuffer_depth);
     if any(id.xy >= size) {

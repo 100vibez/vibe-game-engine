@@ -188,8 +188,9 @@ In deferred frames, `volume_light` reads the probes at every second pixel in eac
 three entry points, each with a cage known to the compiler; one kernel for all three runs a third
 slower (`shaders/volume_light.wgsl:1-16`). `upsample` brings the samples to each pixel with
 weights for plane and normal; the pixels of a workgroup share the samples that they read, and a
-pixel reads one, two or four of them (`shaders/volume_light.wgsl`, issue #1324). During a transition three more
-pipelines read the copy (`pass/volume_light_pass.rs:27-28`).
+pixel reads one, two or four of them (`shaders/volume_light.wgsl`, issue #1324). During a
+transition the two sets of probes are mixed first (`shaders/probe_mix.wgsl`, ADR-0140); three more
+pipelines read the copy when its probes stand at other places (`pass/volume_light_pass.rs`).
 
 ### Defaults and settings
 

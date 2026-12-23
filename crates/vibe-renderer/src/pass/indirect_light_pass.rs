@@ -320,6 +320,8 @@ impl State {
             .before
             .is_some_and(|(last, _)| last.scene_epoch != frame.scene_epoch);
         let started = self.transition.next_frame(began_anew, self.before.as_ref());
+        let volumes = self.volumes.uniform();
+        self.transition.compare_places(frame, &volumes);
         let transition = &self.transition;
         let kept = (started, replaced);
         self.probes
@@ -327,7 +329,7 @@ impl State {
         let encoding = (ctx.queue, &mut *ctx.encoder);
         self.probes
             .measure(ctx.bind_groups, encoding, (frame, transition), sources);
-        self.before = Some((*frame, self.volumes.uniform()));
+        self.before = Some((*frame, volumes));
     }
 
     /// While the rays wait for the scene that took the place of another there is no light. A

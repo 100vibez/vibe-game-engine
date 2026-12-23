@@ -50,6 +50,10 @@ struct ProbeGrids {
     // this scene yet, and every place is dark; 1 until its probes have been measured, for the
     // places that they cover; 0 otherwise.
     dark: u32,
+    // 1 when surfaces read the two sets mixed into one (`probe_mix.wgsl`): its states follow the
+    // copy's, and its light is layer 2 of the picture. 0 when the probes of the two
+    // do not stand at the same places, and surfaces read them apart.
+    mixed: u32,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).
@@ -93,6 +97,8 @@ const PROBE_COLUMNS: u32 = 64u;
 const TOUCHING: f32 = 1e-6;
 // The bits of the epoch in the flags of a probe.
 const EPOCH_MASK: u32 = 0xfffffffu;
+// The flag of a probe of the mixed set that is read with the depths of the copy.
+const READS_OLD_DEPTHS: u32 = 2u;
 // Volumes that are read at once (`MAX_VOLUMES`, `gi/volumes.rs`).
 const MAX_PROBE_VOLUMES: u32 = 8u;
 // Index of the first probe of the volumes in the buffers: after all probes that a grid can

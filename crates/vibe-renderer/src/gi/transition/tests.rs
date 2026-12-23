@@ -79,12 +79,34 @@ fn without_older_probes_or_a_beginning_nothing_passes() {
 
 #[test]
 fn the_grids_have_the_layout_of_the_shader() {
-    assert_eq!(std::mem::size_of::<ProbeGrids>(), 144);
+    assert_eq!(std::mem::size_of::<ProbeGrids>(), 160);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old), 64);
     assert_eq!(std::mem::offset_of!(ProbeGrids, weight), 128);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old_states), 132);
     assert_eq!(std::mem::offset_of!(ProbeGrids, exposure), 136);
     assert_eq!(std::mem::offset_of!(ProbeGrids, dark), 140);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, mixed), 144);
+}
+
+// Issue #1324: probes that stand at the same places are read as one set; probes that do not
+// are read apart, since their numbers name other places.
+#[test]
+fn the_sets_are_mixed_only_where_their_probes_stand_at_the_same_places() {
+    let (grid, volumes) = before(1).expect("a grid");
+    let mixed = |change: &dyn Fn(&mut ProbeGridUniform, &mut [ProbeVolumeUniform; MAX_VOLUMES])| {
+        let mut transition = Transition::default();
+        transition.next_frame(true, Some(&(grid, volumes)));
+        let (mut now, mut there) = (grid, volumes);
+        change(&mut now, &mut there);
+        transition.compare_places(&now, &there);
+        transition.grids(&now, 8192).mixed == 1
+    };
+    assert!(mixed(&|_, _| {}));
+    assert!(mixed(&|now, _| now.first_cell = [3, 0, -2]));
+    assert!(!mixed(&|now, _| now.spacing = 1.5));
+    assert!(!mixed(&|now, _| now.count = [4, 4, 5]));
+    assert!(!mixed(&|now, _| now.volume_count = 1));
+    assert!(!mixed(&|_, there| there[0].spacing = 0.5));
 }
 
 // ADR-0140: a grid that follows the view and moves during a transition keeps the epoch of the
