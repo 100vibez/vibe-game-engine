@@ -68,7 +68,7 @@ fn bvh_accept(triangle: u32, _barycentrics: vec2f, skip: u32) -> bool {
     }
     let object = triangles[triangle].instance;
     let word = skipped[1u + (skip - 1u) * skipped[0] + object / 32u];
-    return (word >> (object % 32u) & 1u) == 0u;
+    return ((word >> (object % 32u)) & 1u) == 0u;
 }
 
 fn trace(origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool, skip: u32) -> Hit {
