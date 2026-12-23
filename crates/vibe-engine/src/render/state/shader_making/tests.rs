@@ -210,6 +210,23 @@ fn req_scene_045_the_first_scene_of_a_game_is_made_the_same_way() {
 }
 
 #[test]
+fn req_scene_045_keeping_the_picture_of_a_scene_makes_no_pipeline() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    let (names, _) = stage.prepare();
+    assert!(names.contains("kept picture"), "with the others: {names:?}");
+    for change in 1..=2 {
+        stage.draw(PictureUse::Shown);
+        stage.draw(PictureUse::Kept);
+        let made = stage.state.frame_counts().pipelines;
+        assert_eq!(made, 0, "change {change}");
+        let (_, made) = stage.prepare();
+        assert_eq!(made, 0, "change {change}, over the new scene");
+    }
+}
+
+#[test]
 fn req_scene_045_glass_that_the_camera_does_not_see_is_foreseen() {
     let Some(mut stage) = Stage::new() else {
         return;
