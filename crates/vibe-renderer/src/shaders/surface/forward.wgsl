@@ -168,6 +168,13 @@ fn fs_solid(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @locatio
     return vec4<f32>(color.rgb, mirrored_light);
 }
 
+/// The second camera looks up from below the water, through its level in world space.
+@fragment
+fn fs_above_water(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    if in.world_position.y < camera.exposure.y { discard; }
+    return shade(in, front);
+}
+
 /// For transparent objects. Alpha is how much they cover.
 @fragment
 fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @location(0) vec4<f32> {

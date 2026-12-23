@@ -132,6 +132,7 @@ impl ComponentRegistry {
         self.register::<PixelArtView>("PixelArtView");
         self.register::<PointLight>("PointLight");
         self.register::<ProbeVolume>("ProbeVolume");
+        self.register_with_defaults::<vibe_renderer::LevelWater>("LevelWater");
         self.register::<ReflectionProbe>("ReflectionProbe");
         self.register::<Skybox>("Skybox");
         self.register::<SpotLight>("SpotLight");

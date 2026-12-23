@@ -30,3 +30,13 @@ pub(super) fn collect_probe_volumes(world: &mut World) -> Vec<VolumePlace> {
         .map(|(entity, volume)| VolumePlace::of(volume, &world_transform(world, *entity)))
         .collect()
 }
+
+/// One water level per view. Entity order keeps the choice stable across ECS table moves.
+pub(super) fn water(world: &mut World) -> Option<vibe_renderer::WaterBody> {
+    let mut query = world.query_filtered::<(Entity, &vibe_renderer::LevelWater), Active>();
+    let (entity, settings) = query.iter(world).min_by_key(|(entity, _)| *entity)?;
+    Some(vibe_renderer::WaterBody {
+        entity,
+        water: *settings,
+    })
+}

@@ -9,6 +9,7 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target.frame_index = source.frame_index;
     target.delta_time = source.delta_time;
     target.surface_format = source.surface_format;
+    target.water = source.water;
     target.objects.clone_from(&source.objects);
     target.ray_snapshot.clone_from(&source.ray_snapshot);
     target.ray_lamp = source.ray_lamp;

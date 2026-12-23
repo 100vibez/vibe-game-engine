@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use vibe_renderer::{ProbeScene, VolumePlace};
+use vibe_renderer::{pass::PassResources, ProbeScene, VolumePlace};
 
 use super::super::extraction::ExtractedSceneData;
 use super::RenderState;
@@ -11,15 +11,23 @@ use super::RenderState;
 impl RenderState {
     /// The probes of this frame. With the first one, the frame is put together again with the
     /// pass that draws them and the surface shader that reads them.
-    pub(super) fn reflection_probes(&mut self, data: &ExtractedSceneData) -> ProbeScene {
-        if !data.reflection_probes.is_empty() && self.features.draw_reflection_probes() {
+    pub(super) fn prepare_reflections(
+        &mut self,
+        data: &ExtractedSceneData,
+        passes: &mut PassResources,
+    ) {
+        passes.water = data.water;
+        let water_changed = self.features.set_water(data.water.is_some());
+        let first_probe =
+            !data.reflection_probes.is_empty() && self.features.draw_reflection_probes();
+        if water_changed || first_probe {
             self.rebuild_pipeline();
         }
-        ProbeScene {
+        passes.reflection_probes = ProbeScene {
             places: Arc::from(data.reflection_probes.as_slice()),
             exposure: data.exposure,
             handovers: data.handovers,
-        }
+        };
     }
 
     /// Hands the volumes of light probes to the frame, when they changed. With the first one,

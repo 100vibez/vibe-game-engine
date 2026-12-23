@@ -109,6 +109,8 @@ pub struct PassResources {
     pub hold_exposure: bool,
     /// Surface format.
     pub surface_format: TextureFormat,
+    /// The horizontal mirror selected by the scene.
+    pub water: Option<crate::WaterBody>,
     /// Everything that can be drawn.
     pub objects: Option<Arc<RwLock<ObjectTable>>>,
     /// Ray geometry captured from the same material rows and transforms, when enabled.
@@ -198,6 +200,7 @@ impl Default for PassResources {
             hold_exposure: false,
             surface_format: TextureFormat::Bgra8UnormSrgb,
             objects: None,
+            water: None,
             ray_snapshot: None,
             ray_lamp: None,
             sprites: None,

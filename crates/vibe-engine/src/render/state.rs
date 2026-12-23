@@ -469,10 +469,10 @@ impl RenderState {
         self.bring_objects_up_to_date(&scene_data.entities, stores);
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
-            // The camera, its moving objects, the maps of the sun twice (still and moving
-            // objects), one for each layer that the other lights can get, and a side of a
-            // reflection probe.
-            let lists = 3 + 2 * MAX_CASCADES + MAX_LOCAL_SHADOW_LAYERS;
+            // Camera and mover lists, both sun lists per cascade, all local maps, one probe side.
+            let fixed = 3 + 2 * MAX_CASCADES + MAX_LOCAL_SHADOW_LAYERS;
+            // Each active water plane also draws its own visible list.
+            let lists = fixed + usize::from(scene_data.water.is_some());
             pass_resources.ray_snapshot = self.rays.frame(&self.context, &table);
             table.begin_frame(&self.context.device, lists);
             pass_resources.camera_lists = Arc::new(table.camera_lists(
@@ -483,7 +483,7 @@ impl RenderState {
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
         pass_resources.light_version = light_version(&lighting, self.sky.version);
-        pass_resources.reflection_probes = self.reflection_probes(scene_data);
+        self.prepare_reflections(scene_data, &mut pass_resources);
         self.probe_volumes(scene_data, &mut pass_resources.probe_volumes);
         pass_resources.sprites = self.sprites(scene_data, stores);
 

@@ -86,6 +86,15 @@ pub(crate) struct Capture {
 impl Capture {
     /// The capture for a frame whose surfaces are drawn with `frame`.
     pub fn new(device: &Device, queue: &Queue, frame: SurfaceShader) -> Self {
+        Self::with_entry(device, queue, frame, "fs_solid")
+    }
+
+    /// The mirrored camera clips all fragments below the water plane.
+    pub(crate) fn for_water(device: &Device, queue: &Queue, frame: SurfaceShader) -> Self {
+        Self::with_entry(device, queue, frame, "fs_above_water")
+    }
+
+    fn with_entry(device: &Device, queue: &Queue, frame: SurfaceShader, entry: &str) -> Self {
         let shader = SurfaceShader {
             contact_shadows: false,
             occlusion: false,
@@ -99,7 +108,7 @@ impl Capture {
             effects: create_fog_bind_group_layout(device, "Reflection Probe Effects", shader),
         };
         let material = create_material_texture_bind_group_layout(device, "Reflection Probe");
-        let [single_sided, double_sided] = pipelines(device, shader, &layouts, &material);
+        let [single_sided, double_sided] = pipelines(device, shader, &layouts, &material, entry);
         let default_textures = DefaultTextures::new(device, queue);
         let untextured = create_material_texture_bind_group(
             device,
@@ -145,13 +154,6 @@ impl Capture {
     ) -> Result<(), NodeError> {
         let (device, queue, bind_groups) = ctx;
         let (view, projection) = side_matrices(place.center, side);
-        let mut camera = CameraUniformPbr::from_matrices(view, projection, place.center);
-        camera.camera_position[3] = 0.0;
-        camera.exposure[0] = resources.reflection_probes.exposure;
-        queue.upload_buffer(&self.camera, 0, bytemuck::bytes_of(&camera));
-        let light = resources.light_buffers()?;
-        let groups = self.groups(device, bind_groups, resources, &light)?;
-
         let frustum = Frustum::from_view_proj(&(projection * view));
         let sees = |object: &DrawObject| {
             !object.moving
@@ -159,7 +161,41 @@ impl Capture {
                 && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
         };
         let list = table.list(queue, Some(place.center), sees);
-        let mut pass = begin_side(encoder, maps, side);
+        let mut pass = begin_capture(
+            encoder,
+            &maps.sides[side],
+            &maps.depth,
+            wgpu::LoadOp::Load,
+            wgpu::StoreOp::Discard,
+        );
+        let camera = CameraUniformPbr::from_matrices(view, projection, place.center);
+        self.draw_list(
+            (device, queue, bind_groups),
+            resources,
+            table,
+            &list,
+            camera,
+            &mut pass,
+        )
+    }
+
+    /// Draw a reflected view with its own camera and visibility, reading the main view's lights.
+    pub(crate) fn draw_list(
+        &mut self,
+        ctx: (&Device, &Queue, &mut KeptBindGroups),
+        resources: &PassResources,
+        table: &ObjectTable,
+        list: &crate::objects::DrawList,
+        mut camera: CameraUniformPbr,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) -> Result<(), NodeError> {
+        let (device, queue, bind_groups) = ctx;
+        camera.camera_position[3] = 0.0;
+        camera.exposure[0] = resources.reflection_probes.exposure;
+        queue.upload_buffer(&self.camera, 0, bytemuck::bytes_of(&camera));
+        let light = resources.light_buffers()?;
+        let groups = self.groups(device, bind_groups, resources, &light)?;
+
         for (index, group) in groups.iter().enumerate() {
             if let Some(group) = group {
                 pass.set_bind_group(index as u32, group, &[]);
@@ -169,7 +205,7 @@ impl Capture {
             pass.set_bind_group(5, ibl.as_ref(), &[]);
         }
         let material = Some((4, &self.untextured));
-        table.draw(&mut pass, &list, 2, material, |object| {
+        table.draw(pass, list, 2, material, |object| {
             if object.double_sided {
                 &self.double_sided
             } else {
@@ -226,28 +262,30 @@ impl Capture {
     }
 }
 
-/// A pass that draws over the sky of the side `side`, with a cleared depth.
-fn begin_side<'a>(
+/// Colour and cleared depth for a reflected view. Water reads the captured depth in its lookup.
+pub(crate) fn begin_capture<'a>(
     encoder: &'a mut wgpu::CommandEncoder,
-    maps: &ProbeMaps,
-    side: usize,
+    color: &wgpu::TextureView,
+    depth: &wgpu::TextureView,
+    color_load: wgpu::LoadOp<wgpu::Color>,
+    depth_store: wgpu::StoreOp,
 ) -> wgpu::RenderPass<'a> {
     encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("Reflection Probe Side"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view: &maps.sides[side],
+            view: color,
             resolve_target: None,
             ops: wgpu::Operations {
-                load: wgpu::LoadOp::Load,
+                load: color_load,
                 store: wgpu::StoreOp::Store,
             },
             depth_slice: None,
         })],
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-            view: &maps.depth,
+            view: depth,
             depth_ops: Some(wgpu::Operations {
                 load: wgpu::LoadOp::Clear(1.0),
-                store: wgpu::StoreOp::Discard,
+                store: depth_store,
             }),
             stencil_ops: None,
         }),
@@ -280,6 +318,7 @@ fn pipelines(
     shader: SurfaceShader,
     layouts: &Layouts,
     material: &BindGroupLayout,
+    entry: &str,
 ) -> [RenderPipeline; 2] {
     let objects = create_objects_layout(device);
     let ibl = create_ibl_bind_group_layout(device);
@@ -299,7 +338,7 @@ fn pipelines(
     let source = shader.source(SurfaceEntry::Forward);
     let module = shader::create_shader_module(device, &source, "Reflection Probe Side");
     [Some(wgpu::Face::Back), None]
-        .map(|cull_mode| side_pipeline(device, (&layout, &module), cull_mode))
+        .map(|cull_mode| side_pipeline(device, (&layout, &module), cull_mode, entry))
 }
 
 /// The pipeline that draws objects with `cull_mode` into a side.
@@ -307,6 +346,7 @@ fn side_pipeline(
     device: &Device,
     (layout, module): (&wgpu::PipelineLayout, &wgpu::ShaderModule),
     cull_mode: Option<wgpu::Face>,
+    entry: &str,
 ) -> RenderPipeline {
     let constants = [("ALL_LAMPS", 1.0)];
     device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -320,7 +360,7 @@ fn side_pipeline(
         },
         fragment: Some(wgpu::FragmentState {
             module,
-            entry_point: Some("fs_solid"),
+            entry_point: Some(entry),
             targets: &[Some(MAP_FORMAT.into())],
             compilation_options: wgpu::PipelineCompilationOptions {
                 constants: &constants,
