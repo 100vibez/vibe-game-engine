@@ -206,7 +206,7 @@ impl Play {
         hinge.face_right(scene.wake, position);
         Self {
             hints: hints::Hints::spawn(world),
-            lamp_shadows: lamp::BowlShadows::from_scene(world, scene.names["Sunlight"]),
+            lamp_shadows: lamp::BowlShadows::from_scene(world, &scene),
             hinge,
             great_bowl: overlook::GreatBowl::new(world, &scene.names),
             water: water::Drift::new(world, scene.names["Still water"]),

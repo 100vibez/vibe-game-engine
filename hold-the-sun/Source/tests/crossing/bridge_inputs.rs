@@ -178,3 +178,43 @@ fn the_open_bowl_left_on_the_pedestal_cannot_wake_the_machine() {
     assert!(!w.play().revealed());
     assert_eq!(w.play().overlook_pulse(), None);
 }
+
+#[test]
+fn the_water_and_carried_bowl_keep_their_permanent_lamp_exclusions() {
+    fn excluded(world: &World, mut entity: Entity, lamp: Entity) -> bool {
+        loop {
+            let mark = world.get::<ExcludeFromLampShadow>(entity);
+            if mark
+                .and_then(|m| m.lamp)
+                .is_some_and(|r| r.entity() == lamp)
+            {
+                return true;
+            }
+            let Some(parent) = world.get::<vibe_engine::core::Parent>(entity) else {
+                return false;
+            };
+            entity = parent.0;
+        }
+    }
+
+    let mut walk = Walk::new();
+    for open in [false, true, false] {
+        walk.wait(120);
+        let world = walk.app.world_mut();
+        let names: std::collections::HashMap<_, _> = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .map(|(e, n)| (n.as_str().to_owned(), e))
+            .collect();
+        let water = names["Still water"];
+        let great = names["Great bowl glow"];
+        let own = names["Sunlight"];
+        assert!(excluded(world, water, own) && excluded(world, water, great));
+        for part in ["Bowl", "Lid hinge", "Living sun"] {
+            assert!(excluded(world, names[part], great));
+            assert_eq!(excluded(world, names[part], own), open);
+        }
+        assert!(!excluded(world, names["Marked bronze post"], great));
+        walk.press(KeyCode::F);
+    }
+}

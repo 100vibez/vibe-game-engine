@@ -13,7 +13,9 @@ pub(super) struct BowlShadows {
 }
 
 impl BowlShadows {
-    pub(super) fn from_scene(world: &mut World, lamp: Entity) -> Self {
+    pub(super) fn from_scene(world: &mut World, scene: &super::Scene) -> Self {
+        let lamp = scene.names["Sunlight"];
+        let water = scene.names["Still water"];
         let id = world
             .resource::<vibe_engine::scene::EntityIdMap>()
             .get_id(lamp)
@@ -21,7 +23,7 @@ impl BowlShadows {
         let roots = world
             .query::<(Entity, &ExcludeFromLampShadow)>()
             .iter(world)
-            .filter(|(_, mark)| mark.lamp.is_some_and(|r| r.entity() == lamp))
+            .filter(|(root, mark)| *root != water && mark.lamp.is_some_and(|r| r.entity() == lamp))
             .map(|(root, _)| root)
             .collect();
         Self {
