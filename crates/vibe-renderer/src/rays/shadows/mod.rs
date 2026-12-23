@@ -48,6 +48,12 @@ pub struct RayLamp {
 }
 
 impl RayLamp {
+    /// Stable entity of the currently traced lamp.
+    #[must_use]
+    pub fn entity(self) -> Entity {
+        self.source.0
+    }
+
     /// Choose the first sized lamp with ordinary maps assigned. All other lamps keep maps.
     /// `sources` follows the lamp order and gives each entity and whether it is a spot light.
     #[must_use]
@@ -154,6 +160,7 @@ impl History {
             return TemporalInput::default();
         }
         let geometry_changed = !self.geometry.same_geometry(geometry);
+        let membership_changed = !self.geometry.same_lamp_membership(geometry);
         let displacement =
             Vec3::from_slice(&lamp.place_radius) - Vec3::from_slice(&self.lamp.place_radius);
         let radius = lamp.place_radius[3];
@@ -168,7 +175,7 @@ impl History {
             lamp_motion: delta.extend(radius_change).to_array(),
             // Projection jitter subtracts its NDC offset; convert previous-current to UV.
             parameters: [
-                f32::from(geometry_changed),
+                f32::from(geometry_changed) + f32::from(membership_changed),
                 0.0,
                 (current[0] - self.jitter[0]) * 0.5,
                 (self.jitter[1] - current[1]) * 0.5,

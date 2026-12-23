@@ -111,7 +111,8 @@ fn one_sample(receiver: Receiver, random: vec2f, guide: ShadowSample) -> ShadowS
     if maximum <= 0.000025 {
         return result;
     }
-    let ray = Ray(receiver.origin, 0.000025, emitter.xyz, maximum, 255u, 0u, 0u, 0u);
+    // Bit 0 matches LAMP_SHADOW_MASK. Other consumers retain the other instance mask bits.
+    let ray = Ray(receiver.origin, 0.000025, emitter.xyz, maximum, 1u, 0u, 0u, 0u);
     let hit = cast_ray(ray, true);
     if hit.instance != NO_HIT {
         let ratio = hit.distance / max(0.000025, distance - hit.distance);

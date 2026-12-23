@@ -58,6 +58,7 @@ fn piece<'a>(
         material,
         coverage,
         transform: Mat4::from_translation(Vec3::Z * 2.0),
+        mask: 0xff,
     }
 }
 
@@ -357,4 +358,44 @@ fn req_rnd_027_retries_rows_when_header_reservation_reaches_limit() {
     let transforms = [next[0].transform, next[1].transform];
     assert!(hit(&device, &mut recovered, &transforms, 3.0));
     assert_eq!(cache.stats().blas_builds, 1);
+}
+
+#[test]
+fn req_rnd_090_material_edit_reuses_tlas_with_lamp_excluded() {
+    let Some(device) = device(RayPreference::Hardware) else {
+        return;
+    };
+    let mut cache = RasterRayCache::new(&device).expect("cache");
+    let entity = World::new().spawn(());
+    let mesh = crate::GpuMesh::from_mesh_data(device.device(), &quad());
+    let mut material = Material::default().with_alpha_cutoff(0.5);
+    let first = [piece_with_exclusion(entity, &mesh, &material)];
+    cache.update(&device, &first, None).expect("mesh upload");
+    let mut current = admitted(&device, &mut cache, &first);
+    let mut lamp_ray = Ray::new(Vec3::new(0.0, -0.5, 0.0), Vec3::Z, 0.0, 5.0);
+    lamp_ray.mask = u32::from(LAMP_SHADOW_MASK);
+    let (buffer, submission) =
+        submit_queries(&device, &mut current, &[first[0].transform], &[lamp_ray]);
+    assert!(
+        !readback::read(device.device(), &buffer, submission).expect("excluded lamp")[0].found()
+    );
+    assert!(hit(&device, &mut current, &[first[0].transform], 0.0));
+    material.alpha_cutoff = Some(0.6);
+    let input = [piece_with_exclusion(entity, &mesh, &material)];
+    let edited = cache
+        .update(&device, &input, Some(&current.scene))
+        .expect("material rows");
+    assert!(current.scene.same_cached_tlas(&edited.scene));
+    assert_eq!(cache.stats().blas_builds, 1);
+}
+
+fn piece_with_exclusion<'a>(
+    entity: vibe_core::ecs::Entity,
+    mesh: &'a crate::GpuMesh,
+    material: &'a Material,
+) -> CachedRasterPiece<'a> {
+    CachedRasterPiece {
+        mask: !LAMP_SHADOW_MASK,
+        ..piece(entity, mesh, material, None)
+    }
 }

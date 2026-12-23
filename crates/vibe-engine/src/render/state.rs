@@ -399,12 +399,7 @@ impl RenderState {
             );
         }
 
-        if self.settings.config.ray_shadows.is_some() {
-            pass_resources.ray_lamp = vibe_renderer::rays::RayLamp::first(
-                &lighting.lamps,
-                &scene_data.lights.lamp_entities,
-            );
-        }
+        self.select_ray_lamp(&mut pass_resources, &lighting.lamps, &scene_data.lights);
         // Radius is used by shadow setup. The ordinary and probe lighting
         // buffers retain their previous unused word, including the probe light-version hash.
         for lamp in &mut lighting.lamps {

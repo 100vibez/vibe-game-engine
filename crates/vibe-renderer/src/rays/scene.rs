@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use glam::Mat4;
 use wgpu::{
     BindGroup, BindGroupLayout, BindingResource, Buffer, BufferBinding, BufferUsages,
     CommandEncoder, Device,
@@ -19,13 +18,13 @@ use crate::{work::CountedDevice, MeshData};
 
 #[cfg(not(target_arch = "wasm32"))]
 mod cached;
+mod instances;
 
 /// The buffers of a scene and its chosen backend. The hit identities belong to this scene's
 /// instance list. Lighting shaders can use [`Self::shader_source`] and [`Self::bind_group`]
 /// directly, or dispatch a batch through [`Self::encode`].
 pub struct RayScene {
     backend: BackendScene,
-    #[cfg(not(target_arch = "wasm32"))]
     buffers: SceneBuffers,
     #[cfg(not(target_arch = "wasm32"))]
     raster: Option<super::raster_transforms::RasterTransforms>,
@@ -38,7 +37,6 @@ struct SceneBuffers {
     geometry: Geometry,
     instance_buffer: Buffer,
     materials: Buffer,
-    #[cfg(not(target_arch = "wasm32"))]
     masked: Vec<bool>,
 }
 
@@ -55,7 +53,6 @@ impl SceneBuffers {
             geometry,
             instance_buffer,
             materials,
-            #[cfg(not(target_arch = "wasm32"))]
             masked: sources.iter().map(|m| m.masked()).collect(),
         })
     }
@@ -227,7 +224,6 @@ impl RayScene {
         );
         Self {
             backend,
-            #[cfg(not(target_arch = "wasm32"))]
             buffers,
             #[cfg(not(target_arch = "wasm32"))]
             raster: None,
@@ -235,66 +231,6 @@ impl RayScene {
             pipelines,
             group,
         }
-    }
-
-    /// Replace the rigid transforms before recording a consumer's rays in this encoder.
-    /// Submit this encoder before, or with, any later rays that use the new snapshot.
-    /// Hardware retains its BLASes. The software scene is static in this implementation.
-    /// The caller can retain a bind group from an earlier snapshot until its GPU work completes.
-    pub fn move_instances(
-        &mut self,
-        device: &Device,
-        encoder: &mut CommandEncoder,
-        transforms: &[Mat4],
-    ) -> Result<(), RayError> {
-        if transforms.len() != self.instances.len() {
-            return Err(RayError::Scene(
-                "transform count differs from instance count".into(),
-            ));
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        if let BackendScene::Hardware(hardware) = &mut self.backend {
-            if unchanged_transforms(&self.instances, transforms) {
-                hardware.build_pending(encoder);
-                return Ok(());
-            }
-            let mut instances = self.instances.clone();
-            for (instance, transform) in instances.iter_mut().zip(transforms) {
-                instance.transform = *transform;
-            }
-            let prepared = self
-                .raster
-                .as_mut()
-                .map(|raster| raster.prepare(&instances))
-                .transpose()?;
-            let (metadata, hardware_instances) = prepared.as_ref().map_or(
-                (instances.as_slice(), instances.as_slice()),
-                |(metadata, hardware)| (metadata.as_slice(), hardware.as_slice()),
-            );
-            let buffer = self.buffers.geometry.instances(
-                device,
-                metadata,
-                self.buffers.masked.len(),
-                self.raster.is_some(),
-            )?;
-            hardware.moved(device, encoder, hardware_instances, &self.buffers.masked)?;
-            self.instances = instances;
-            self.buffers.instance_buffer = buffer;
-            self.group = bind(
-                device,
-                &self.pipelines.layout,
-                &self.buffers.geometry,
-                &self.buffers.instance_buffer,
-                &self.buffers.materials,
-                &self.backend,
-            );
-            return Ok(());
-        }
-        #[cfg(target_arch = "wasm32")]
-        let _ = (device, encoder);
-        Err(RayError::Hardware(
-            "moving exact ray scenes require hardware; use raster shadows".into(),
-        ))
     }
 
     /// The selected backend of this scene.
@@ -375,17 +311,6 @@ impl RayScene {
         pass.dispatch_workgroups(groups, 1, 1);
         Ok(())
     }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn unchanged_transforms(instances: &[RayInstance], transforms: &[Mat4]) -> bool {
-    instances
-        .iter()
-        .zip(transforms)
-        .all(|(instance, transform)| {
-            instance.transform.to_cols_array().map(f32::to_bits)
-                == transform.to_cols_array().map(f32::to_bits)
-        })
 }
 
 fn mesh_usage(backend: RayBackend) -> Result<BufferUsages, RayError> {

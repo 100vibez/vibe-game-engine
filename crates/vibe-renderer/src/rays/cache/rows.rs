@@ -40,8 +40,10 @@ impl Rows {
             self.meshes.push(key);
             self.meshes.len() - 1
         });
-        self.instances
-            .push(RayInstance::new(mesh, self.admitted.len(), piece.transform));
+        self.instances.push(RayInstance {
+            mask: piece.mask,
+            ..RayInstance::new(mesh, self.admitted.len(), piece.transform)
+        });
         self.headers.extend(record);
         self.masked.push(
             piece

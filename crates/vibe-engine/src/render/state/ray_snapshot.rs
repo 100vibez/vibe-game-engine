@@ -1,16 +1,36 @@
 //! The exact ray scene follows the raster object table's accepted mesh pieces and rows.
 
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 use glam::Mat4;
 use vibe_core::ecs::Entity;
-use vibe_renderer::objects::ObjectTable;
+#[cfg(not(target_arch = "wasm32"))]
+use vibe_renderer::rays::LAMP_SHADOW_MASK;
 #[cfg(not(target_arch = "wasm32"))]
 use vibe_renderer::rays::{CachedRasterCoverage, CachedRasterPiece, RasterRayCache};
-use vibe_renderer::rays::{RasterInstanceKey, RasterRaySnapshot, RayBackend, RayScene};
+use vibe_renderer::rays::{RasterInstanceKey, RasterRaySnapshot, RayBackend, RayLamp, RayScene};
+use vibe_renderer::{objects::ObjectTable, pass::PassResources, LampUniform};
 use vibe_renderer::{GpuMesh, Material, ModelUniformPbr, RenderConfig, RenderContext};
 
-use crate::render::textures::RasterColorCoverage;
+use crate::render::{extraction::CollectedLights, textures::RasterColorCoverage};
+
+impl super::RenderState {
+    pub(super) fn select_ray_lamp(
+        &mut self,
+        resources: &mut PassResources,
+        lamps: &[LampUniform],
+        lights: &CollectedLights,
+    ) {
+        if self.settings.config.ray_shadows.is_some() {
+            resources.ray_lamp = RayLamp::first(lamps, &lights.lamp_entities);
+        }
+        self.rays.exclusions = resources
+            .ray_lamp
+            .and_then(|lamp| lights.exclusions.get(&lamp.entity()))
+            .cloned();
+    }
+}
 
 pub(super) struct RasterPiece {
     pub entity: Entity,
@@ -49,6 +69,7 @@ pub(super) struct RasterRays {
     pub attempted: bool,
     topology: Option<Topology>,
     pieces: Vec<RasterPiece>,
+    exclusions: Option<Arc<HashSet<Entity>>>,
     #[cfg(not(target_arch = "wasm32"))]
     cache: Option<RasterRayCache>,
     notice: Option<String>,
@@ -171,6 +192,15 @@ impl RasterRays {
                         edges: coverage.edges,
                     }),
                 transform: transform(piece.row),
+                mask: if self
+                    .exclusions
+                    .as_ref()
+                    .is_some_and(|set| set.contains(&piece.entity))
+                {
+                    !LAMP_SHADOW_MASK
+                } else {
+                    u8::MAX
+                },
             })
             .collect();
         let previous = self
@@ -224,11 +254,14 @@ impl RasterRays {
                     .expect("ray row belongs to raster table")
             })
             .collect();
-        Some(RasterRaySnapshot::new(
-            Arc::clone(&topology.scene),
-            transforms,
-            topology.keys.clone(),
-        ))
+        Some(
+            RasterRaySnapshot::new(
+                Arc::clone(&topology.scene),
+                transforms,
+                topology.keys.clone(),
+            )
+            .with_lamp_exclusions(self.exclusions.clone()),
+        )
     }
 
     #[cfg(all(test, not(target_arch = "wasm32")))]

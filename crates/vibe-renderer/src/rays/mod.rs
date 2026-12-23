@@ -85,6 +85,10 @@ pub enum RayError {
     Query(String),
 }
 
+/// Instance mask bit selected by the one traced lamp. Other ray consumers can use the
+/// remaining bits independently of that lamp's caster exclusions.
+pub const LAMP_SHADOW_MASK: u8 = 0x01;
+
 /// A world-space ray with a unit direction, distance interval, and an instance mask.
 /// An intersection at the origin is excluded. Positive endpoint intersections may or may
 /// not be reported; callers must keep intended hits away from both interval endpoints.
