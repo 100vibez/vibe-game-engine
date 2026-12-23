@@ -8,42 +8,43 @@
 
 ## Context
 
-A pass of the frame makes its shaders and pipelines when it first runs, and some of them only
-for what a scene has: thin glass, fog, tile maps. The driver compiles them then, and the frame
-waits. Drivers keep what they compiled on the disk, so this shows on the first run after an
-installation or an update of the driver. In the demo the change from the Courtyard to the
-Archive then had one frame of 926 ms, for the passes of the reflection probes, and one of
-903 ms, for thin glass (RTX graphics card, Linux, release build). The picture of the old scene
-covers the new one in that time ([ADR-0166](ADR-0166-scene-changes-staged-off-the-frame.md)),
-but the menus over it stand still. The start of a game was the same, in a window without a
-picture.
+A pass of the frame makes its shaders and pipelines when it first runs, and some of them only for
+what a scene has: thin glass, fog, tile maps. The driver compiles them then, and the frame waits.
+Drivers keep what they compiled on the disk, so this shows on the first run after an installation
+or an update of the driver. In the demo the change from the Courtyard to the Archive then had one
+frame of 926 ms, for the passes of the reflection probes, and one of 903 ms, for thin glass (RTX
+graphics card, Linux, release build). The picture of the old scene covers the new one in that time
+([ADR-0166](ADR-0166-scene-changes-staged-off-the-frame.md)), but the menus over it stand still.
+The start of a game was the same, in a window without a picture.
 
 wgpu has no call that makes a pipeline without waiting. Its device can be used from any thread.
 
 ## Decision
 
 1. **The frame itself says what it needs.** Each pass that is added to the frame also adds the
-   answer to one question: what would you make if you drew these resources now? The answer
-   holds the same function that the pass runs when it draws and nothing was made. A part that
-   only some scenes need is asked for with the test that the drawing uses. There is no second
-   list of shaders to keep in step. Whether an object is in view is not part of the test, so
-   glass behind the camera is foreseen.
+   answer to one question: what would you make if you drew these resources now? The answer holds
+   the same function that the pass runs when it draws and nothing was made. A part that only some
+   scenes need is asked for with the test that the drawing uses. There is no second list of
+   shaders to keep in step. Whether an object is in view is not part of the test, so glass and
+   tiles behind the camera are foreseen.
 2. **Threads make it while nobody sees the scene.** This is the time between the handover of a
    change and its first picture. As long as something is unmade, the passes do not run. Half of
    the processor's cores, at most four, make it, and the frames go on with copies and menus. A
    part that shows only after another was made, as thin glass after its pass, follows in a second
    round. The scene is shown when nothing is unmade, within the 10 s that ADR-0166 gives the
-   copies. The measuring of the light starts after that.
+   copies. The measuring of the light starts after that. When the settings or the size of the
+   window change meanwhile, what the threads still make for the old frame is thrown away.
 3. **The first scene of a game goes the same way.** From the frame that makes the renderer until
-   the first picture is ready no time passes, no step of a recording is taken, and the window
-   is black with the menus over it.
+   the first picture is ready no time passes, no step of a recording is taken, and the window is
+   black with the menus over it. When it is ready the game lets go of all keys, so that only a new
+   press counts, in the game and in a recording of it.
 4. **What comes later is made in its frame, as before.** A script or a changed file may bring
    something that the scene did not have. The log names each such thing once. A change of the
    window's size or of the settings makes the passes again; the log does not repeat them.
-5. **Without threads,** as in a browser, each unseen frame makes one part. None of them is
-   shorter than its longest shader, but the menus answer between two parts.
-6. **A failure is reported as before.** If a thread ends without its part, the frame makes it
-   and fails in the same way as without threads.
+5. **Without threads,** as in a browser, each unseen frame makes one part. Such a frame takes
+   as long as its part, but the menus answer between two parts.
+6. **A failure is reported as before.** If a thread ends without its part, the frame makes it and
+   fails in the same way as without threads.
 
 ## Options not taken
 
@@ -69,16 +70,17 @@ wgpu has no call that makes a pipeline without waiting. Its device can be used f
 
   With the store filled, one run each: the change to the Archive had a longest frame of 60 ms
   before and 12 ms after, and took 0.5 s both times.
-- The start of the game still has two long frames behind the empty picture: about 0.2 s for
-  what is made with the renderer, as the maps of the sky, and 0.13 to 0.16 s for the first
-  build of the scene of the rays. Before, they were 1.7 to 1.9 s and 0.8 to 1.0 s.
+- The start of the game still has two long frames behind the empty picture: about 0.2 s for what
+  is made with the renderer, as the maps of the sky, and 0.13 to 0.16 s for the first build of the
+  scene of the rays. Before, they were 1.7 to 1.9 s and 0.8 to 1.0 s.
 - A pass outside of the frame's list, and one that asks for less than it makes, is not foreseen.
   The test `req_scene_045_a_scene_makes_no_pipeline_in_its_first_ten_frames` counts what the
-  frames make. The shadows of lamps by rays still make their pipelines in the first unseen frame
-  that needs them.
+  frames make. The shadows of lamps by rays are such a pass: they make their pipelines in the
+  first frame that needs them, seen or not, and the log does not name them.
 - The passes miss frames while they wait. A pass that follows the changes of the objects from
   frame to frame reads them all anew after a gap.
-- The entities of the first scene are not marked `Staged`: its sounds are heard and its own
-  menus are drawn before its first picture.
-- A frame that is captured, and the numbers of the frames, count from the first frame that ran
-  its passes.
+- The entities of the first scene are not marked `Staged`: its sounds are heard and its own menus
+  are drawn before its first picture. A menu that is used in that time is used before the first
+  step of a recording, which does not have it.
+- The first frame by number is the first that ran its passes. A picture is captured only of a
+  frame that is seen.
