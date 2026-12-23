@@ -34,9 +34,47 @@ pub(super) fn collect_probe_volumes(world: &mut World) -> Vec<VolumePlace> {
 /// One water level per view. Entity order keeps the choice stable across ECS table moves.
 pub(super) fn water(world: &mut World) -> Option<vibe_renderer::WaterBody> {
     let mut query = world.query_filtered::<(Entity, &vibe_renderer::LevelWater), Active>();
-    let (entity, settings) = query.iter(world).min_by_key(|(entity, _)| *entity)?;
+    let mut waters = query.iter(world);
+    let (mut entity, mut settings) = waters.next().map(|(e, w)| (e, *w))?;
+    let mut multiple = false;
+    for (next, water) in waters {
+        multiple = true;
+        if next < entity {
+            (entity, settings) = (next, *water);
+        }
+    }
+    if multiple && !world.contains_resource::<WaterWarning>() {
+        log::warn!("Multiple active LevelWater components; only the first entity ({entity:?}) is reflected.");
+        world.insert_resource(WaterWarning);
+    }
     Some(vibe_renderer::WaterBody {
         entity,
-        water: *settings,
+        water: settings,
+        time: world
+            .get_resource::<vibe_core::Time>()
+            .map(vibe_core::Time::elapsed_secs),
     })
+}
+
+struct WaterWarning;
+vibe_core::resource!(WaterWarning);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vibe_renderer::LevelWater;
+
+    #[test]
+    fn req_rnd_093_multiple_levels_choose_one_and_remember_the_warning() {
+        let mut world = World::new();
+        let a = world.spawn((LevelWater::default(),));
+        assert_eq!(water(&mut world).expect("one level").entity, a);
+        assert!(!world.contains_resource::<WaterWarning>());
+        let b = world.spawn((LevelWater::default(),));
+        assert_eq!(water(&mut world).expect("two levels").entity, a.min(b));
+        assert!(world.contains_resource::<WaterWarning>());
+        world.despawn(a);
+        assert_eq!(water(&mut world).expect("remaining level").entity, b);
+        assert!(world.contains_resource::<WaterWarning>());
+    }
 }

@@ -34,6 +34,25 @@ pub(super) struct Surface {
 }
 
 impl Surface {
+    pub fn lookup(device: &Device, depth: TextureFormat, air: bool) -> Self {
+        let mut parts = vec![
+            shader_file!("level_water.wgsl"),
+            shader_file!("fog.wgsl"),
+            shader_file!("air_light.wgsl"),
+        ];
+        if air {
+            parts.extend([
+                shader_file!("air_range.wgsl"),
+                shader_file!("air_lookup.wgsl"),
+                shader_file!("level_water_air.wgsl"),
+            ]);
+        } else {
+            parts.push(shader_file!("surface/air_none.wgsl"));
+        }
+        let module = crate::shader::create_shader_module(device, &parts.concat(), "Level water");
+        Self::new(device, &module, Some(depth))
+    }
+
     pub fn sky(device: &Device) -> Self {
         let source = [
             shader_file!("sky_table.wgsl"),
@@ -75,13 +94,12 @@ impl Surface {
             depth_stencil: Some(DepthStencilState {
                 format: depth.unwrap_or(TextureFormat::Depth32Float),
                 depth_write_enabled: Some(false),
-                depth_compare: Some(if water {
-                    CompareFunction::Equal
-                } else {
-                    CompareFunction::LessEqual
-                }),
+                depth_compare: Some(CompareFunction::LessEqual),
                 stencil: Default::default(),
-                bias: Default::default(),
+                bias: wgpu::DepthBiasState {
+                    constant: if water { -2 } else { 0 },
+                    ..Default::default()
+                },
             }),
             multisample: Default::default(),
             multiview_mask: None,

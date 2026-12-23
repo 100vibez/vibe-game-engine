@@ -115,9 +115,8 @@ pub struct RenderState {
     /// The buffers of the view and the scene, made in the first frame.
     frame_buffers: Option<super::extraction::FrameBuffers>,
 
-    /// Frame counter.
     frame_index: u64,
-
+    elapsed_seconds: f64,
     /// Previous frame's view matrix (for temporal effects).
     prev_view: glam::Mat4,
     /// Previous frame's view-projection matrix (unjittered, for motion vectors).
@@ -220,6 +219,7 @@ impl RenderState {
             features,
             frame_buffers: None,
             frame_index: 0,
+            elapsed_seconds: 0.,
             prev_view: glam::Mat4::IDENTITY,
             prev_view_proj: glam::Mat4::IDENTITY,
             taa_frame_index: 0,

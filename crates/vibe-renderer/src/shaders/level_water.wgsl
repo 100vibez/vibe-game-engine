@@ -19,6 +19,21 @@ struct Model {
     emissive: vec4f, textures: vec4f, previous: mat4x4f, mapping: vec4f,
 }
 @group(0) @binding(5) var<storage, read> models: array<Model>;
+@group(0) @binding(6) var<uniform> fog: FogParams;
+@group(0) @binding(7) var sky_matt: texture_cube<f32>;
+
+fn fog_sky_light() -> vec3f {
+    let up = textureSampleLevel(sky_matt, linear_sampler, vec3f(0, 1, 0), 0.).rgb;
+    let down = textureSampleLevel(sky_matt, linear_sampler, vec3f(0, -1, 0), 0.).rgb;
+    return 0.5 * (up + down);
+}
+
+fn eye_of(p: vec3f) -> vec3f {
+    if camera.incident.w == 1. {
+        return p - camera.incident.xyz * dot(p - camera.eye.xyz, camera.incident.xyz);
+    }
+    return camera.eye.xyz;
+}
 
 struct WaterPixel {
     @builtin(position) clip: vec4f, @location(0) position: vec3f,
@@ -64,5 +79,6 @@ fn ripple_normal(p: vec2f) -> vec3f {
         + textureSampleLevel(capture, linear_sampler, uv + dy, 0).rgb
         + textureSampleLevel(capture, linear_sampler, uv - dy, 0).rgb);
     let fresnel = 0.0204 + 0.9796 * pow(1. - saturate(dot(-incident, normal)), 5.);
-    return vec4f(mix(pixel.base, light, fresnel), 1.);
+    let seen = through_air(mix(pixel.base, light, fresnel), air_between(p));
+    return vec4f(apply_fog(seen, p, eye_of(p)), 1.);
 }

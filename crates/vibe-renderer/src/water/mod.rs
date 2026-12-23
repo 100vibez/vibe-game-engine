@@ -32,4 +32,6 @@ pub struct WaterBody {
     pub entity: Entity,
     /// Reflection settings for this frame.
     pub water: LevelWater,
+    /// Elapsed game time in seconds, when supplied by the world.
+    pub time: Option<f32>,
 }

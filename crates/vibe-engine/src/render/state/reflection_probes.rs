@@ -16,7 +16,11 @@ impl RenderState {
         data: &ExtractedSceneData,
         passes: &mut PassResources,
     ) {
-        passes.water = data.water;
+        self.elapsed_seconds += f64::from(passes.delta_time);
+        passes.water = data.water.map(|mut body| {
+            body.time.get_or_insert(self.elapsed_seconds as f32);
+            body
+        });
         let water_changed = self.features.set_water(data.water.is_some());
         let first_probe =
             !data.reflection_probes.is_empty() && self.features.draw_reflection_probes();

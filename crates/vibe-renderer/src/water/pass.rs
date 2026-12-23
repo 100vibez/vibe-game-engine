@@ -59,7 +59,7 @@ impl View {
             incident: (-r.camera_view.row(2).truncate())
                 .extend(r.camera_projection.w_axis.w)
                 .to_array(),
-            wave: [ripple, time, 0., 0.],
+            wave: [ripple, time, height, 0.],
         };
         let mut surface = CameraUniformPbr::from_matrices(view, projection, eye);
         surface.exposure[1] = height;
@@ -81,7 +81,7 @@ pub(crate) struct WaterPass {
     compose: Surface,
     camera: Buffer,
     sampler: Sampler,
-    time: Mutex<f32>,
+    air: bool,
 }
 
 fn entry(binding: u32, resource: BindingResource<'_>) -> BindGroupEntry<'_> {
@@ -97,14 +97,13 @@ impl WaterPass {
         depth: TextureFormat,
         shader: SurfaceShader,
     ) -> Self {
-        let module = shader_module!(d, "level_water.wgsl", "Level water");
         Self {
             capture: Mutex::new(Capture::for_water(d, q, shader)),
             size: [w, h],
             targets: OnceLock::new(),
             pieces: Mutex::default(),
             sky: Surface::sky(d),
-            compose: Surface::new(d, &module, Some(depth)),
+            compose: Surface::lookup(d, depth, shader.air),
             camera: d.make_buffer(&BufferDescriptor {
                 label: Some("Level water camera"),
                 size: size_of::<Camera>() as u64,
@@ -116,15 +115,17 @@ impl WaterPass {
                 min_filter: FilterMode::Linear,
                 ..Default::default()
             }),
-            time: Mutex::new(0.),
+            air: shader.air,
         }
     }
 
     fn sky_group(&self, ctx: &mut NodeContext<'_>, r: &PassResources) -> Option<BindGroup> {
-        let (Some(sky), Some(table), Some(view)) = (
+        let (Some(sky), Some(table), Some(view), Some(scene), Some(matt)) = (
             r.sky_view.as_deref(),
             r.sky_table.as_deref(),
             r.view.as_ref(),
+            r.scene.as_ref(),
+            r.sky_matt.as_deref(),
         ) else {
             return None;
         };
@@ -134,6 +135,9 @@ impl WaterPass {
             entries: &[
                 entry(0, view.sky.as_entire_binding()),
                 entry(3, BindingResource::TextureView(table)),
+                entry(4, scene.fog.as_entire_binding()),
+                entry(5, BindingResource::TextureView(matt)),
+                entry(6, self.camera.as_entire_binding()),
                 entry(1, BindingResource::TextureView(sky)),
                 entry(2, BindingResource::Sampler(&self.sampler)),
             ],
@@ -181,6 +185,45 @@ impl WaterPass {
         Ok(())
     }
 
+    fn surface_group(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        r: &PassResources,
+        table: &ObjectTable,
+        targets: &[TextureView; 2],
+    ) -> Result<BindGroup, NodeError> {
+        let sky = r
+            .sky_matt
+            .as_deref()
+            .ok_or_else(|| NodeError::MissingResource("level water irradiance".into()))?;
+        let fog = &r.scene()?.fog;
+        let mut entries = vec![
+            entry(0, self.camera.as_entire_binding()),
+            entry(2, BindingResource::Sampler(&self.sampler)),
+            entry(3, BindingResource::TextureView(&targets[0])),
+            entry(4, BindingResource::TextureView(&targets[1])),
+            entry(5, table.model_buffer().as_entire_binding()),
+            entry(6, fog.as_entire_binding()),
+            entry(7, BindingResource::TextureView(sky)),
+        ];
+        let outputs = r.outputs.borrow();
+        if self.air {
+            let (volume, sampler) = outputs
+                .air
+                .as_ref()
+                .ok_or_else(|| NodeError::MissingResource("level water air".into()))?;
+            entries.extend([
+                entry(8, BindingResource::TextureView(volume)),
+                entry(9, BindingResource::Sampler(sampler)),
+            ]);
+        }
+        Ok(ctx.bind_groups.get(&BindGroupDescriptor {
+            label: Some("Level water surface"),
+            layout: &self.compose.layout,
+            entries: &entries,
+        }))
+    }
+
     fn lookup(
         &self,
         ctx: &mut NodeContext<'_>,
@@ -199,17 +242,7 @@ impl WaterPass {
             .depth
             .as_deref()
             .ok_or_else(|| NodeError::MissingResource("level water depth".into()))?;
-        let group = ctx.bind_groups.get(&BindGroupDescriptor {
-            label: Some("Level water surface"),
-            layout: &self.compose.layout,
-            entries: &[
-                entry(0, self.camera.as_entire_binding()),
-                entry(2, BindingResource::Sampler(&self.sampler)),
-                entry(3, BindingResource::TextureView(&targets[0])),
-                entry(4, BindingResource::TextureView(&targets[1])),
-                entry(5, table.model_buffer().as_entire_binding()),
-            ],
-        });
+        let group = self.surface_group(ctx, r, table, targets)?;
         let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("Level water surface"),
             color_attachments: &[Some(color(hdr, LoadOp::Load))],
@@ -262,13 +295,11 @@ impl Node for WaterPass {
         let Some(first) = pieces.first() else {
             return Ok(());
         };
-        let mut time = self.time.lock().expect("water clock");
-        *time = (*time + ctx.delta_time).rem_euclid(std::f32::consts::TAU * 100.);
         let view = View::new(
             r,
             first.bounds.center.y,
             body.water.ripples.clamp(0., 2.),
-            *time,
+            body.time.unwrap_or_default(),
         );
         ctx.queue
             .upload_buffer(&self.camera, 0, bytemuck::bytes_of(&view.camera));

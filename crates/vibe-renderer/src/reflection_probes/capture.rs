@@ -348,7 +348,10 @@ fn side_pipeline(
     cull_mode: Option<wgpu::Face>,
     entry: &str,
 ) -> RenderPipeline {
-    let constants = [("ALL_LAMPS", 1.0)];
+    let constants = [
+        ("ALL_LAMPS", 1.0),
+        ("FOG_FROM_WATER", f64::from(entry == "fs_above_water")),
+    ];
     device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Reflection Probe Side"),
         layout: Some(layout),
