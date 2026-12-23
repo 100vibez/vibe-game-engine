@@ -60,19 +60,20 @@ wgpu has no call that makes a pipeline without waiting. Its device can be used f
 ## Consequences
 
 - An unseen scene waits for the longest shader. The demo with the driver's store of shaders
-  switched off, at 1920 by 1080, release build, RTX graphics card, Linux, three runs each:
+  switched off, at 1920 by 1080, release build, RTX graphics card, Linux, three runs each
+  (Tower and Courtyard before: one run):
 
   | Change | Longest frame, before | after | Request to first picture, before | after |
   |---|---|---|---|---|
-  | Courtyard to Archive | 1051 to 1074 ms | 14 to 16 ms | 2.45 to 2.47 s | 1.89 to 1.98 s |
-  | Archive to Tower | not measured | 10 to 12 ms | not measured | 0.20 s |
-  | Archive to Courtyard | not measured | 29 to 30 ms | not measured | 0.52 to 0.53 s |
+  | Courtyard to Archive | 1051 to 1074 ms | 14 to 16 ms | 2.45 to 2.47 s | 1.91 to 1.93 s |
+  | Archive to Tower | 9 ms | 10 to 12 ms | 0.20 s | 0.20 to 0.22 s |
+  | Archive to Courtyard | 25 ms | 28 to 30 ms | 0.52 s | 0.50 to 0.52 s |
 
   With the store filled, one run each: the change to the Archive had a longest frame of 60 ms
   before and 12 ms after, and took 0.5 s both times.
 - The start of the game still has two long frames behind the empty picture: about 0.2 s for what
   is made with the renderer, as the maps of the sky, and 0.13 to 0.16 s for the first build of the
-  scene of the rays. Before, they were 1.7 to 1.9 s and 0.8 to 1.0 s.
+  scene of the rays. Before, they were 1.7 to 2.4 s and 0.8 to 1.0 s.
 - A pass outside of the frame's list, and one that asks for less than it makes, is not foreseen.
   The test `req_scene_045_a_scene_makes_no_pipeline_in_its_first_ten_frames` counts what the
   frames make. The shadows of lamps by rays are such a pass: they make their pipelines in the
