@@ -30,6 +30,7 @@ mod highlights;
 mod horizon;
 mod indirect_light;
 mod kept_lamp_maps;
+mod lamp_bodies;
 mod lamp_exclusions;
 mod lamp_map_cost;
 mod lamps;

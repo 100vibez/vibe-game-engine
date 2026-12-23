@@ -37,6 +37,7 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target
         .local_shadow_exclusions
         .clone_from(&source.local_shadow_exclusions);
+    target.lamp_exclusions.clone_from(&source.lamp_exclusions);
     target.camera_position = source.camera_position;
     target.ibl_bind_group = source.ibl_bind_group.clone();
     target.sky_view = source.sky_view.clone();

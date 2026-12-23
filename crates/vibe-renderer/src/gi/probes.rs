@@ -16,9 +16,12 @@ use super::Bvh;
 use crate::work::{CountedDevice, CountedQueue};
 
 mod resources;
+mod scene;
 
 pub use resources::ProbeResources;
 use resources::{DEPTH_PIXELS, LIGHT_PIXELS};
+pub(crate) use scene::skip_table;
+use scene::TracedScene;
 
 /// The buffers grow for the probes of volumes by this many probes at a time.
 const VOLUME_STEP: u32 = 1024;
@@ -51,8 +54,7 @@ pub struct Probes {
     update_state: ComputePipeline,
     update_layout: BindGroupLayout,
     update_group: BindGroup,
-    /// Boxes and triangles of the scene.
-    scene: Option<(Buffer, Buffer)>,
+    scene: Option<TracedScene>,
     /// What the buffer of the grids holds after the grid being measured (ADR-0140).
     written: [u8; REST],
 }
@@ -129,23 +131,16 @@ impl Probes {
         &self.sampler
     }
 
-    /// Replaces the scene that the rays go through.
+    /// Replaces the scene that the rays go through. All its objects stop the light of lamps.
     pub fn set_scene(&mut self, device: &Device, bvh: &Bvh) {
-        if bvh.triangles.is_empty() {
-            self.scene = None;
-            return;
+        self.scene = TracedScene::new(device, bvh);
+    }
+
+    /// Tells the rays which objects of their scene each lamp shines through ([`skip_table`]).
+    pub(crate) fn set_skipped(&mut self, device: &Device, table: &[u32]) {
+        if let Some(scene) = &mut self.scene {
+            scene.set_skipped(device, table);
         }
-        let create = |label, contents| {
-            device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents,
-                usage: wgpu::BufferUsages::STORAGE,
-            })
-        };
-        self.scene = Some((
-            create("Trace Boxes", bytemuck::cast_slice(&bvh.nodes)),
-            create("Trace Triangles", bytemuck::cast_slice(&bvh.triangles)),
-        ));
     }
 
     /// Makes room for the probes of `volumes` and hands them to the shaders. When the
@@ -255,17 +250,18 @@ impl Probes {
         grids.dark = u32::from(sources.dark);
         self.resources.passing = grids.weight < 1.0;
         self.write_grids(queue, &grids);
-        let Some((boxes, triangles)) = &self.scene else {
+        let Some(scene) = &self.scene else {
             return;
         };
         let resources = [
-            boxes.as_entire_binding(),
-            triangles.as_entire_binding(),
+            scene.boxes(),
+            scene.triangles(),
             self.rays.as_entire_binding(),
             sources.light.lighting.as_entire_binding(),
             wgpu::BindingResource::TextureView(sources.sky),
             wgpu::BindingResource::Sampler(sources.sky_sampler),
             sources.light.lamps.as_entire_binding(),
+            scene.skipped(),
         ];
         let sources_group = groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Probes"),

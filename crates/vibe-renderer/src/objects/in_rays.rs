@@ -66,6 +66,11 @@ impl ObjectTable {
         self.traced.placed()
     }
 
+    /// The entities of [`ObjectTable::trace_objects`], in the same order.
+    pub(crate) fn trace_owners(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.traced.owners()
+    }
+
     /// Whether [`ObjectTable::trace_objects`] has other objects, places or light than in the
     /// frame before.
     #[must_use]
@@ -102,6 +107,12 @@ impl RayObjects {
     pub fn placed(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> {
         let all = self.all.iter();
         all.filter_map(|known| known.place.map(|place| (&known.object, place)))
+    }
+
+    /// The entities of [`Self::placed`], in the same order.
+    pub fn owners(&self) -> impl Iterator<Item = Entity> + '_ {
+        let placed = self.all.iter().filter(|known| known.place.is_some());
+        placed.map(|known| known.owner)
     }
 
     /// Takes the contents of a new table. An object that was there before keeps its place

@@ -118,6 +118,25 @@ impl CollectedLights {
         owners
     }
 
+    /// The sets of casters that the rays of the probes pass on their way to a lamp. Each lamp
+    /// gets the number of its set (`LampUniform::cone`).
+    pub(in crate::render) fn exclude_in_probes(
+        &self,
+        lamps: &mut [LampUniform],
+    ) -> Vec<Arc<HashSet<Entity>>> {
+        let mut sets = Vec::new();
+        if self.exclusions.is_empty() {
+            return sets;
+        }
+        for ((entity, _), lamp) in self.lamp_entities.iter().zip(lamps) {
+            if let Some(set) = self.exclusions.get(entity) {
+                sets.push(Arc::clone(set));
+                lamp.cone[3] = sets.len() as f32;
+            }
+        }
+        sets
+    }
+
     /// Map stable lamp handles to this view's assigned shadow layers.
     pub(in crate::render) fn excluded_by_layer(
         &self,

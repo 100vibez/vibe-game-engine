@@ -24,7 +24,7 @@ pub struct TraceTriangle {
     pub albedo: u32,
     /// From the corner to the second one.
     pub edge1: [f32; 3],
-    /// Instance in the exact ray scene (zero for probe proxies).
+    /// Instance in the exact ray scene, or the number of the object in that of the probes.
     pub instance: u32,
     /// From the corner to the third one.
     pub edge2: [f32; 3],

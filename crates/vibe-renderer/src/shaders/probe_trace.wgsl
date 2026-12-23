@@ -15,7 +15,8 @@ struct Lamp {
     direction: vec4<f32>,
     // Light (rgb), and the first layer of its shadow maps plus one (w), or 0
     color: vec4<f32>,
-    // Cosines of the inner and outer angle, and 1 for shadow maps in six directions
+    // Cosines of the inner and outer angle, 1 for shadow maps in six directions, and the
+    // number of the set of objects that it shines through plus one, or 0 for none
     cone: vec4<f32>,
 }
 
@@ -48,6 +49,8 @@ const MAX_LAMPS_PER_RAY: u32 = 64u;
 @group(1) @binding(4) var sky: texture_cube<f32>;
 @group(1) @binding(5) var sky_sampler: sampler;
 @group(1) @binding(6) var<storage, read> lamps: array<Lamp>;
+// Words of a set, then the sets of objects that lamps shine through, one bit for each object.
+@group(1) @binding(7) var<storage, read> skipped: array<u32>;
 
 struct Hit {
     distance: f32,
@@ -56,14 +59,20 @@ struct Hit {
     is_back: bool,
 }
 
-// The probe proxy keeps its existing policy: every triangle is accepted, with the old
-// exclusive far end. The exact ray backend uses its own material/mask policy.
-fn bvh_accept(_triangle: u32, _barycentrics: vec2f, _mask: u32) -> bool {
-    return true;
+// Every triangle is accepted, with an exclusive far end, but for the objects of the set
+// `skip` - 1, which throw no shadow of a lamp (REQ-RND-090). The exact ray backend uses its
+// own material/mask policy.
+fn bvh_accept(triangle: u32, _barycentrics: vec2f, skip: u32) -> bool {
+    if skip == 0u {
+        return true;
+    }
+    let object = triangles[triangle].instance;
+    let word = skipped[1u + (skip - 1u) * skipped[0] + object / 32u];
+    return ((word >> (object % 32u)) & 1u) == 0u;
 }
 
-fn trace(origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool) -> Hit {
-    let hit = walk_bvh(origin, direction, 0.0, limit, 0xffu, any_hit, false);
+fn trace(origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool, skip: u32) -> Hit {
+    let hit = walk_bvh(origin, direction, 0.0, limit, skip, any_hit, false);
     return Hit(hit.distance, hit.triangle, hit.is_back);
 }
 
@@ -91,7 +100,7 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
     for (var i = 0u; i < min(lighting.num_directional, 4u); i = i + 1u) {
         let to_light = -normalize(lighting.directional_lights[i].direction.xyz);
         let facing = dot(normal, to_light);
-        if facing > 0.0 && trace(position, to_light, FAR, true).distance >= FAR {
+        if facing > 0.0 && trace(position, to_light, FAR, true, 0u).distance >= FAR {
             light += lighting.directional_lights[i].color.rgb * facing;
         }
     }
@@ -100,6 +109,7 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
     // that the average over many rays is right (reservoir sampling).
     var chosen = vec3<f32>(0.0);
     var chosen_place = vec3<f32>(0.0);
+    var chosen_skip = 0u;
     var total = 0.0;
     // With very many lamps, a part of them has to be enough for one ray.
     let asked = min(lighting.num_lamps, MAX_LAMPS_PER_RAY);
@@ -119,12 +129,13 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
         if weight > 0.0 && random(seed + (i + 1u) * 7919u) * total <= weight {
             chosen = arrives / weight;
             chosen_place = place.xyz;
+            chosen_skip = u32(lamp.cone.w);
         }
     }
     if total > 0.0 {
         let to_light = chosen_place - position;
         let distance = length(to_light);
-        if trace(position, to_light / distance, distance * 0.99, true).distance >= FAR {
+        if trace(position, to_light / distance, distance * 0.99, true, chosen_skip).distance >= FAR {
             light += chosen * total * f32(lighting.num_lamps) / f32(asked);
         }
     }
@@ -150,7 +161,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let measured = measurement(index);
 
     let direction = ray_direction(ray, ray_turn(measured));
-    let hit = trace(origin, direction, FAR, false);
+    let hit = trace(origin, direction, FAR, false, 0u);
     // The probes keep their light without the exposure of the camera (ADR-0140).
     let stored = 1.0 / (PROBE_LIGHT_UNIT * probe_grids.exposure);
     if hit.distance >= FAR {

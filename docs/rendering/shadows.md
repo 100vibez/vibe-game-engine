@@ -97,4 +97,4 @@ Each mark names one lamp and covers all model pieces of the entity and its curre
 "ExcludeFromLampShadow": { "lamp": "08db91bb-f428-473f-811e-da9cadb24df9" }
 ```
 
-In game code, insert `ExcludeFromLampShadow { lamp: Some(reference) }` on the root, using an `EntityRef` for the lamp. Remove the component to restore casting on the next frame, for example when the lid closes. The sized-lamp ray shadow honours the same exclusions, including changes while the game runs.
+In game code, insert `ExcludeFromLampShadow { lamp: Some(reference) }` on the root, using an `EntityRef` for the lamp. Remove the component to restore casting on the next frame, for example when the lid closes. The sized-lamp ray shadow honours the same exclusions, including changes while the game runs. So does the [light that bounces](ibl.md) from what the lamp lights; it still meets the bowl itself.

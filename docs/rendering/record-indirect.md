@@ -52,6 +52,9 @@ are exact and then stop, and rays use a software BVH (`gi/mod.rs:9-13`).
   (`crates/vibe-engine/src/render/state/scene_objects.rs:261`, `objects.rs:428-435`), simplified
   by vertex clustering to 400,000 triangles in all (`gi/proxy.rs:14-24`). Binned SAH BVH, 12 bins, leaves of up to 4
   triangles, a stack of 32 in the shader (`gi/bvh.rs:7-11`; `shaders/probe_trace.wgsl:8`).
+- **Bodies at a lamp.** The ray to a lamp passes the objects that `ExcludeFromLampShadow` leaves
+  out of its shadow; every other ray meets them. Each such lamp has a set with one bit for each
+  object of the ray scene, so a changed mark needs no new BVH (`gi/probes/scene.rs`; REQ-RND-090).
 - **Update.** A texel is the cosine-weighted mean of the rays, blended with weight `2/(samples+2)`:
   a running average, not a fixed hysteresis (`shaders/probe_update.wgsl:25-29`, `:60-67`). After a
   change of light the history counts as at most 4 samples (`shaders/probe_common.wgsl:93-95`).
@@ -100,7 +103,7 @@ amendment.
 
 Unit tests in `gi/grid/tests.rs`, `gi/follow.rs`, `gi/transition/tests.rs`, `gi/arrivals/tests.rs`;
 GPU tests in `crates/vibe-engine/tests/render_features/`, such as
-`the_sky_does_not_light_a_closed_room` (`indirect_light.rs`), `probe_grid.rs`, `thin_floor.rs`.
+`the_sky_does_not_light_a_closed_room` (`indirect_light.rs`), `lamp_bodies.rs`, `probe_grid.rs`, `thin_floor.rs`.
 
 | What | Machine | Number | Source |
 |---|---|---|---|
@@ -117,6 +120,11 @@ GPU tests in `crates/vibe-engine/tests/render_features/`, such as
   In Sponza the mean difference from the path tracer is 16% (`docs/decisions/ADR-0006-light-and-frame.md:44`).
 - **Code and docs.** `docs/rendering/ibl.md:73` says a probe takes 5.6 KB. The sizes in the code,
   with two layers and two state sets, give 8,256 bytes; 5.6 KB matches one of each (inference).
+
+- **Against a path tracer in plain rooms** (2026-12-23, issue #1306, base colour 0.5, one lamp):
+  bounced light is within 6% in a closed room, whatever the distance of the lamp to a surface
+  (0.05–2 m), its range (4–1000 m), or the spacing of the probes. Dark surfaces lose up to a quarter
+  (issue #1320), and metal walls bounce 3.5 times too much (issue #1319).
 
 ### Research
 

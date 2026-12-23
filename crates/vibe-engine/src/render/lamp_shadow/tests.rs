@@ -137,3 +137,26 @@ fn req_rnd_090_exclusion_follows_its_lamp_when_the_camera_reassigns_faces() {
         }
     }
 }
+
+#[test]
+fn req_rnd_090_each_lamp_knows_its_set_for_the_probes() {
+    use crate::render::extraction::{build_lighting, collect_lights};
+    let mut world = World::new();
+    let [a, plain, c] = [0.0, 1.0, 2.0].map(|x| {
+        let place = Transform::from_position(Vec3::X * x);
+        world.spawn((lamp(), place))
+    });
+    let [of_a, of_c] = [a, c].map(|lamp| world.spawn(mark(lamp)));
+    vibe_core::systems::compute_global_transforms(&mut world);
+    let lights = collect_lights(&mut world);
+    let mut lighting = build_lighting(&lights);
+    let sets = lights.exclude_in_probes(&mut lighting.lamps);
+    let set_of = |lamp: Entity| {
+        let index = lights.lamp_entities.iter().position(|(e, _)| *e == lamp);
+        lighting.lamps[index.expect("the lamp is lit")].cone[3] as usize
+    };
+    assert_eq!(set_of(plain), 0);
+    for (lamp, marked) in [(a, of_a), (c, of_c)] {
+        assert_eq!(*sets[set_of(lamp) - 1], HashSet::from([marked]));
+    }
+}

@@ -50,8 +50,9 @@ pub struct LampUniform {
     /// Colour times intensity (rgb), and the number of the first shadow map plus one (w), or
     /// 0 for none.
     pub color: [f32; 4],
-    /// Cosines of the inner (x) and outer (y) angle of the cone, and 1 for a lamp with a
-    /// shadow map for each of six directions (z).
+    /// Cosines of the inner (x) and outer (y) angle of the cone, 1 for a lamp with a shadow map
+    /// for each of six directions (z), and the number of its set of casters that it shines
+    /// through plus one, or 0 for none (w, `PassResources::lamp_exclusions`).
     pub cone: [f32; 4],
 }
 
