@@ -4,6 +4,7 @@
 //! picture and stands in the dark, so its light and its size can be summed over its pixels.
 
 mod beside;
+mod bright;
 mod cut;
 mod discs;
 mod focus;

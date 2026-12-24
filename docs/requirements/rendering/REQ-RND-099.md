@@ -26,7 +26,7 @@ Everything in a picture was equally sharp. In a close-up or a cut scene the back
 5. More bright pixels than there is room for discs give a sound picture: no light is lost beyond 10 %, and nothing jumps while their number grows past it.
 6. `focus_on` keeps an entity sharp. When it changes, the focus gets there in `pull_seconds`. When the entity is gone or behind the camera, the focus stays where it was.
 7. A text in the world is as sharp as a solid thing at its distance, and one in front of everything is always sharp. A debug view is not blurred.
-8. Any number, also 0, a negative one, a huge one or none, gives a picture.
+8. Any number, also 0, a negative one, a huge one or none, gives a picture. Lamps near the brightest light that the picture holds stay numbers, and a disc is at most 5 % brighter than its lamp.
 9. A scene file keeps the lens and the entity it is focused on. The editor adds it, shows its units, and undoes it.
 10. A thing near the camera cuts the disc of a lamp behind it where it hides the lamp from that point of the lens, on one side or across the middle. The light that is left is within 3 % of the cut disc. A near thing away from a disc does not change it.
 

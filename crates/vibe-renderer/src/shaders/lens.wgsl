@@ -72,8 +72,9 @@ const ROW: u32 = 256u;
 const NEAR: f32 = 0.5;
 /// Light above this is a lamp, however bright its surroundings are.
 const LAMP: f32 = 6.0;
-/// The marks in the last value of a tile: a thing before the focus is beside it, or can be
-/// read from it.
+/// The most that a texture holds. Discs that add up can go past it and become infinite.
+const BRIGHTEST: vec3<f32> = vec3<f32>(65504.0);
+/// The marks in the last value of a tile: a near thing is beside it, or can be read from it.
 const NEAR_BESIDE: f32 = 1000.0;
 const NEAR_IN_REACH: f32 = 2000.0;
 
@@ -434,7 +435,7 @@ fn combine(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         if tile.b > 1.25 {
             let blurred = textureSampleLevel(far_layer, linear, (vec2<f32>(at) + 0.5) * 0.5 / params.half_size, 0.0).rgb;
-            textureStore(out_a, at, vec4<f32>(blurred, 1.0));
+            textureStore(out_a, at, vec4<f32>(min(blurred, BRIGHTEST), 1.0));
             return;
         }
     }
@@ -456,7 +457,7 @@ fn combine(@builtin(global_invocation_id) id: vec3<u32>) {
             let q = clamp(corner + vec2<i32>(i & 1, i >> 1), vec2<i32>(0), last);
             let far = textureLoad(far_layer, q, 0);
             let alike = select(1.0, saturate(1.25 - abs(far.a - r) / max(0.5, 0.3 * r)) + 1e-3, r >= 0.0);
-            behind += vec4<f32>(far.rgb, 1.0) * ws[i] * alike;
+            behind += vec4<f32>(min(far.rgb, BRIGHTEST), 1.0) * ws[i] * alike;
         }
     }
     let far_blur = behind.rgb / max(behind.a, 1e-6);

@@ -112,8 +112,10 @@ Difference to the truth, as the mean of a crop around the lamp, in steps of 255.
 | Cut disc | 1.72 | 1.32 | 1.14 |
 | Light in all, of the truth | 0.997 | 0.972 | 1.016 |
 
+- **Small discs were too bright.** The pixels of a disc of one or two half pixels do not have the area of its circle, so lamps side by side got up to 1.18 times as bright as they are, with or without a near thing. Below a radius of 4 the pixels are now counted. 1.034 is left, from discs that are not centred on a pixel.
+- **The brightest light.** The division by the cover can write a disc up to 16 times as bright as its lamp, and discs add up, so the target can go past 65504. The card used here stops there; another may give infinite light. `combine` therefore bounds what it reads. With infinite light put in on purpose, every pixel stayed a number; without the bound, 2,500 to 4,800 of 518,400 did not.
 - **Motion.** In a walk past a pole at 1 mm for each frame, the cut moves. The change between frames, at the worst thousandth of the pixels, is 145 steps with whole discs, 237 with cut ones and 415 in the truth, which has no smoothing.
-- **Time.** At 2560 × 1440, old and new measured in turn three times: a street 0.352 to 0.354 ms before and 0.354 after, all blurred 0.666 to 0.668 and 0.665 to 0.672, lamps 0.499 to 0.502 and 0.503. The limits were 0.35 and 0.65 ms, and the small excess was accepted.
+- **Time.** At 2560 × 1440, old and new measured in turn three times: a street 0.352 to 0.354 ms before and 0.354 after, all blurred 0.666 to 0.668 and 0.665 to 0.672, lamps 0.499 to 0.502 and 0.503. Counting the pixels of small discs came after that and adds 0.012 ms to lamps with small discs (0.524 to 0.536), and nothing that shows elsewhere. The limits were 0.35 and 0.65 ms, and the small excess was accepted.
 - **Other pictures.** A garden by day without lamps has the same bytes. Around lamps the picture changes a little also where nothing is near, because more of their light goes to the disc.
 
 ## Limits
