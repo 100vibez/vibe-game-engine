@@ -22,6 +22,10 @@
 
 // Samples of a lamp and of the sun in a cell.
 const SAMPLES: u32 = 2u;
+// Samples of a lamp in a cell of the volume that is as near to it as its patch reaches: there the
+// share of the volume goes from 0 to 1 within the cell. A lamp without a patch has as many, so
+// that nothing jumps when it gets one.
+const NEAR_SAMPLES: u32 = 6u;
 // Part of the radius of a patch in which it holds all the light of its lamp.
 const PATCH_CORE: f32 = 0.3;
 
@@ -146,9 +150,12 @@ fn lamp_in_cell(lamp: Lamp, column: Column, begin: f32, end: f32, near: vec2<f32
     let low = atan(first / aside);
     let angle = atan2((last - first) * aside, aside * aside + first * last);
     let lamp_fog = fog_at(lamp.position.y);
+    let close = LIT_AIR_PATCH_RADIUS * length(to_lamp);
+    let is_close = part == OUTSIDE_PATCH && aside < close && first < close && last > -close;
+    let samples = select(SAMPLES, NEAR_SAMPLES, is_close);
     var sum = 0.0;
-    for (var i = 0u; i < SAMPLES; i++) {
-        let turn = low + angle * (f32(i) + 0.5) / f32(SAMPLES);
+    for (var i = 0u; i < samples; i++) {
+        let turn = low + angle * (f32(i) + 0.5) / f32(samples);
         let distance = along + clamp(aside * tan(turn), first, last);
         var share = 1.0;
         if part != EVERYWHERE && near.x > 0.0 {
@@ -162,7 +169,7 @@ fn lamp_in_cell(lamp: Lamp, column: Column, begin: f32, end: f32, near: vec2<f32
         }
     }
     let scattering = fog.color_density.xyz * fog.color_density.w;
-    return scattering * lamp.color.rgb * (sum / f32(SAMPLES) * angle / aside);
+    return scattering * lamp.color.rgb * (sum / f32(samples) * angle / aside);
 }
 
 /// The light of the sun that shadows keep from one cell.

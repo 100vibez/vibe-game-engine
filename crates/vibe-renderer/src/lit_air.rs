@@ -15,6 +15,7 @@ const RANGE: f32 = 64.0;
 /// The most patches in a frame. The texture has room for all of them (4 MiB).
 pub(crate) const MAX_PATCHES: usize = 16;
 /// The radius of a patch, against the distance of its lamp: six cells of the volume.
+/// Must match `LIT_AIR_PATCH_RADIUS` in `lit_air_places.wgsl`.
 const RADIUS: f32 = 0.08;
 /// How much brighter than the first lamp without a patch a lamp is that has all of its own.
 const FADE: f32 = 0.25;

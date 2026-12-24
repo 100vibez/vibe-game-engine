@@ -82,6 +82,8 @@ pub(crate) struct WaterPass {
     camera: Buffer,
     sampler: Sampler,
     air: bool,
+    /// Whether the water is seen through the light in the air.
+    lit_air: bool,
 }
 
 fn entry(binding: u32, resource: BindingResource<'_>) -> BindGroupEntry<'_> {
@@ -103,7 +105,7 @@ impl WaterPass {
             targets: OnceLock::new(),
             pieces: Mutex::default(),
             sky: Surface::sky(d),
-            compose: Surface::lookup(d, depth, shader.air),
+            compose: Surface::lookup(d, depth, (shader.air, shader.lit_air)),
             camera: d.make_buffer(&BufferDescriptor {
                 label: Some("Level water camera"),
                 size: size_of::<Camera>() as u64,
@@ -116,6 +118,7 @@ impl WaterPass {
                 ..Default::default()
             }),
             air: shader.air,
+            lit_air: shader.lit_air,
         }
     }
 
@@ -207,11 +210,17 @@ impl WaterPass {
             entry(7, BindingResource::TextureView(sky)),
         ];
         let outputs = r.outputs.borrow();
-        if self.air {
-            let (volume, sampler) = outputs
-                .air
-                .as_ref()
-                .ok_or_else(|| NodeError::MissingResource("level water air".into()))?;
+        let missing = || NodeError::MissingResource("level water air".into());
+        if self.lit_air {
+            // The air of the sky is in the same texture.
+            let lit = outputs.lit_air.as_ref().ok_or_else(missing)?;
+            entries.extend(
+                (8..)
+                    .zip(lit.bindings())
+                    .map(|(at, bound)| entry(at, bound)),
+            );
+        } else if self.air {
+            let (volume, sampler) = outputs.air.as_ref().ok_or_else(missing)?;
             entries.extend([
                 entry(8, BindingResource::TextureView(volume)),
                 entry(9, BindingResource::Sampler(sampler)),

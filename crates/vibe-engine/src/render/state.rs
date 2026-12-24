@@ -21,7 +21,7 @@ use vibe_renderer::{
     pass::{FrameSettings, PassResources},
     texture_utils::DefaultTextures,
     DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets, HdrRenderTarget,
-    LampShadows, PassMakers, PipelineBuilder, RenderConfig, RenderContext, RenderWorldData,
+    LampShadows, LitAir, PassMakers, PipelineBuilder, RenderConfig, RenderContext, RenderWorldData,
     Smoothing, SunShadows, MAX_CASCADES,
 };
 
@@ -407,10 +407,13 @@ impl RenderState {
 
         self.select_ray_lamp(&mut pass_resources, &lighting.lamps, &scene_data.lights);
         pass_resources.lamp_exclusions = scene_data.lights.exclude_in_probes(&mut lighting.lamps);
-        // Radius is used by shadow setup. The ordinary and probe lighting
-        // buffers retain their previous unused word, including the probe light-version hash.
-        for lamp in &mut lighting.lamps {
-            lamp.direction[3] = 0.0;
+        // Shadow setup has used the radius, and only the light in the air reads it in a shader.
+        // Without that, the buffers keep the word unused, and with them the hash by which the
+        // probes know that the light has changed.
+        if self.settings.config.lit_air == LitAir::None {
+            for lamp in &mut lighting.lamps {
+                lamp.direction[3] = 0.0;
+            }
         }
         pass_resources.set_camera_position(scene_data.camera.position);
         pass_resources.set_camera_matrices(

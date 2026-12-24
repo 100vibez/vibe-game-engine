@@ -11,6 +11,8 @@ const LIT_AIR_CELLS: vec3<f32> = vec3<f32>(160.0, 90.0, 48.0);
 // Cells of a patch, and the patches above each other in the texture.
 const LIT_AIR_PATCH_CELLS: vec3<f32> = vec3<f32>(64.0, 64.0, 8.0);
 const LIT_AIR_PATCHES_DEEP: u32 = 6u;
+// The radius of a patch, against the distance of its lamp. Matches Rust `RADIUS`.
+const LIT_AIR_PATCH_RADIUS: f32 = 0.08;
 
 // The air close to one lamp, in cells finer than those of the volume. Matches Rust `Patch`.
 struct AirPatch {

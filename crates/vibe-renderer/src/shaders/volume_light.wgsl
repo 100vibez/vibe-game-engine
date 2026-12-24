@@ -15,7 +15,7 @@
 // `probes_volumes.wgsl`, `probes.wgsl`, `probe_common.wgsl` and `octahedral.wgsl` are added
 // to the end.
 
-// The same as `CameraUniform` of `surface/shared.wgsl`.
+// The same as `CameraUniform` of `lights.wgsl`.
 struct CameraUniform {
     view: mat4x4<f32>,
     projection: mat4x4<f32>,

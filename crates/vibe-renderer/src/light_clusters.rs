@@ -10,7 +10,7 @@ use glam::{Mat4, Vec3};
 
 use crate::light_uniform::LampUniform;
 
-/// Blocks in each direction. Must match `surface/shared.wgsl`.
+/// Blocks in each direction. Must match `lights.wgsl`.
 const COLUMNS: u32 = 16;
 const ROWS: u32 = 9;
 const SLICES: u32 = 24;

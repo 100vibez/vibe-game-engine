@@ -23,6 +23,7 @@ impl RenderFeature for WaterMirror {
         let pass = RenderPassBuilder::new("level_water")
             .read_many([targets.hdr, targets.depth])
             .read_many(lights(targets).into_iter().flatten())
+            .read_many(targets.lit_air)
             .write(targets.hdr);
         let pass = read_light_buffers(pass, targets);
         let plan = frame.plan();

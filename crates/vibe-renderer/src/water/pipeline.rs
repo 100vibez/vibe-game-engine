@@ -34,7 +34,7 @@ pub(super) struct Surface {
 }
 
 impl Surface {
-    pub fn lookup(device: &Device, depth: TextureFormat, air: bool) -> Self {
+    pub fn lookup(device: &Device, depth: TextureFormat, (air, lit_air): (bool, bool)) -> Self {
         let mut parts = vec![
             shader_file!("level_water.wgsl"),
             shader_file!("fog.wgsl"),
@@ -49,6 +49,15 @@ impl Surface {
         } else {
             parts.push(shader_file!("surface/air_none.wgsl"));
         }
+        if lit_air {
+            parts.extend([
+                shader_file!("level_water_lit_air.wgsl"),
+                shader_file!("lit_air_lookup.wgsl"),
+                shader_file!("lit_air_places.wgsl"),
+            ]);
+        } else {
+            parts.push(shader_file!("level_water_no_lit_air.wgsl"));
+        }
         let module = crate::shader::create_shader_module(device, &parts.concat(), "Level water");
         Self::new(device, &module, Some(depth))
     }
@@ -59,6 +68,7 @@ impl Surface {
             shader_file!("fog.wgsl"),
             shader_file!("skybox.wgsl"),
             shader_file!("level_water_sky.wgsl"),
+            shader_file!("lit_air_none.wgsl"),
         ]
         .concat();
         let module = crate::shader::create_shader_module(device, &source, "Level water sky");

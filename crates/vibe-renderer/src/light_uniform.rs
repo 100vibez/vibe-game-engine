@@ -116,7 +116,7 @@ fn lamp_radius(radius: f32) -> f32 {
 
 /// The light of the whole scene, without its lamps.
 ///
-/// Must match `LightingUniform` in `surface/shared.wgsl` and `probe_trace.wgsl`.
+/// Must match `LightingUniform` in `lights.wgsl` and `probe_trace.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct LightingUniform {

@@ -37,6 +37,7 @@ mod lamp_map_stripes;
 mod lamps;
 mod level_water;
 mod lighting;
+mod lit_air;
 mod lit_fog;
 mod local_exposure;
 mod materials;
