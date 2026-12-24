@@ -15,6 +15,7 @@ mod ambient_occlusion;
 mod blended_order;
 mod bloom;
 mod camera_and_meshes;
+mod camera_lens;
 mod camera_view;
 mod changes;
 mod common;

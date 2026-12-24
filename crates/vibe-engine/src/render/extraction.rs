@@ -19,12 +19,14 @@ use vibe_renderer::{
 
 use super::asset_paths::{self, TextureIds};
 use super::overlay::ExtractedOverlay;
+use super::state::ExtractedLens;
 use crate::asset_loading::Named;
 use crate::open_worlds::SceneHandovers;
 
 mod active_camera;
 mod between_steps;
 mod buffers;
+mod lens;
 mod lights;
 mod parallax;
 mod pixel_art;
@@ -316,6 +318,8 @@ pub(crate) struct ExtractedSceneData {
     pub bloom: Option<SceneBloom>,
     /// The colour grading of the scene, if it has one.
     pub grade: Option<SceneGrade>,
+    /// The lens of the camera, if it has one and the frame is drawn from it.
+    pub lens: Option<ExtractedLens>,
     /// The texts on the screen, from the back to the front.
     pub texts: ExtractedTexts,
     /// The texts in the world.
@@ -369,6 +373,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         .unwrap_or_default();
 
     let exposure = active_camera::exposure_of_active_camera(world);
+    let lens = lens::collect_lens(world, &camera);
 
     ExtractedSceneData {
         hold_exposure: false,
@@ -388,6 +393,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         fog,
         bloom: world.get_resource::<SceneBloom>().copied(),
         grade: world.get_resource::<SceneGrade>().copied(),
+        lens,
         texts,
         world_texts,
         sprites,

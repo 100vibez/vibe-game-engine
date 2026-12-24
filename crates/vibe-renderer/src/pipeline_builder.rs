@@ -40,6 +40,7 @@ mod debug;
 mod features;
 mod frame;
 mod indirect_light;
+mod lens;
 mod lit_air;
 mod local;
 mod making;
@@ -52,7 +53,7 @@ mod text;
 mod volume_light;
 mod water;
 
-pub use features::FrameFeatures;
+pub use features::{FrameFeatures, SceneLook};
 pub use frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
 pub use making::{PassGpu, PassMakers, Unmade};
 

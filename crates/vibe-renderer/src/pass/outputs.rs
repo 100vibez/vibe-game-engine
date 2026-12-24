@@ -43,6 +43,9 @@ pub struct PassOutputs {
     pub base_color: Option<Arc<TextureView>>,
     /// Light that surfaces send out, for deferred lighting. Made by the G-buffer.
     pub emissive: Option<Arc<TextureView>>,
+    /// The picture through the lens of the camera, which the passes after it work on. Made by
+    /// the lens.
+    pub lens: Option<Arc<TextureView>>,
     /// Bloom, for the tone mapping. Made by its pass.
     pub bloom: Option<Arc<TextureView>>,
     /// The factor for the light, chosen from the brightness of the picture. Made by the

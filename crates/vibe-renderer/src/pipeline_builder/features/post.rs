@@ -1,0 +1,70 @@
+//! The features that work on the finished picture, chosen from the configuration.
+
+use super::{set, FrameFeatures};
+use crate::pipeline_builder::post::ToneSettings;
+use crate::pipeline_config::RenderConfig;
+use crate::slots::{Bloom, Exposure, LocalExposure, Smoothing};
+
+impl FrameFeatures {
+    /// Whether the picture is seen through a lens. The colours of a debug view are values to be
+    /// read, so it stays sharp.
+    pub(super) fn has_lens(&self, config: &RenderConfig) -> bool {
+        self.scene_look.lens && self.material_views.is_none() && config.debug.mode.is_none()
+    }
+
+    pub(super) fn update_post(&mut self, config: &RenderConfig) {
+        let lens = self.has_lens(config);
+        set(&mut self.lens, lens.then_some(()));
+        set(
+            &mut self.smoothing,
+            Some(config.smoothing == Smoothing::Temporal),
+        );
+        set(
+            &mut self.exposure,
+            match config.exposure {
+                Exposure::Adapting(settings) => Some(settings),
+                Exposure::Fixed => None,
+            },
+        );
+        let local = match config.local_exposure {
+            LocalExposure::BilateralGrid(settings) => Some(settings),
+            LocalExposure::None => None,
+        };
+        set(&mut self.local_exposure, local.map(|_| ()));
+        let bloom = match config.bloom {
+            Bloom::Glow(settings) => Some(settings.in_scene(self.scene_look.bloom)),
+            Bloom::None => None,
+        }
+        .filter(|settings| settings.part() > 0.0);
+        let smoothed = config.smoothing == Smoothing::Temporal;
+        set(&mut self.bloom, bloom.map(|settings| (settings, smoothed)));
+        // A debug view replaces the picture after bloom; the glow of the scene stays out of it.
+        let glow = if config.debug.mode.is_some() {
+            0.0
+        } else {
+            bloom.unwrap_or_default().part()
+        };
+        let tone = ToneSettings {
+            curve: config.tonemapping,
+            bloom_intensity: glow,
+            exposure: config.output.exposure,
+            // The colours of a debug view are values to be read.
+            grade: self
+                .scene_look
+                .grade
+                .filter(|_| config.debug.mode.is_none()),
+            local,
+        };
+        set(&mut self.tonemapping, Some(tone));
+        set(
+            &mut self.fast_smoothing,
+            match config.smoothing {
+                Smoothing::Fast(settings) => Some(settings),
+                Smoothing::Temporal | Smoothing::None | Smoothing::FixedView(_) => None,
+            },
+        );
+        let to_display = self.fast_smoothing.is_none();
+        set(&mut self.to_display, to_display.then_some(()));
+        self.added.clone_from(&config.added);
+    }
+}

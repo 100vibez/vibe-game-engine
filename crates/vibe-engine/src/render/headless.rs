@@ -159,7 +159,11 @@ impl HeadlessRenderer {
     pub fn render_hdr(&mut self, frames: u32) -> Result<Rgba32FImage, String> {
         self.draw(frames)?;
         let context = &self.frames.state.context;
-        let texture = &self.frames.state.hdr_target.texture;
+        let after_lens = self.frames.state.picture_of_lens();
+        let texture = match &after_lens {
+            Some(view) => view.texture(),
+            None => &self.frames.state.hdr_target.texture,
+        };
         read_hdr_texture(&context.device, &context.queue, texture)
     }
 

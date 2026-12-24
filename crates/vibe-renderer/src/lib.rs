@@ -39,6 +39,7 @@ mod grading;
 pub mod graph;
 mod hdr_target;
 mod kept_buffer;
+mod lens;
 mod light;
 mod light_clusters;
 mod light_uniform;
@@ -120,6 +121,7 @@ pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use grading::SceneGrade;
+pub use lens::{LensBlur, LensSettings};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     CameraUniformPbr, MaterialTextureViews, ModelUniformPbr, PbrPipeline, SampledView,
@@ -129,7 +131,7 @@ pub use pipeline::UnlitPipeline;
 pub use pipeline_builder::{
     CompiledPipeline, ForwardPlusBuilder, FrameBuilder, FrameFeatures, FramePlan, FrameTargets,
     KeptNode, KeptPass, PassGpu, PassMakers, PipelineBuildError, PipelineBuilder, RenderWorldData,
-    Unmade, Version,
+    SceneLook, Unmade, Version,
 };
 pub use pipeline_config::{
     AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, OutputSettings,

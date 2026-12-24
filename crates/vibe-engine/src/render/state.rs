@@ -26,6 +26,7 @@ use vibe_renderer::{
 };
 
 pub(super) mod counts;
+mod focus;
 mod graph_resources;
 mod kept_picture;
 mod material_textures;
@@ -38,6 +39,7 @@ mod sprites;
 mod targets;
 mod world_text;
 
+pub(crate) use self::focus::ExtractedLens;
 use self::graph_resources::{frame_settings, sync_graph_frame_resources};
 pub(super) use self::kept_picture::PictureUse;
 use self::targets::Targets;
@@ -116,7 +118,7 @@ pub struct RenderState {
     frame_buffers: Option<super::extraction::FrameBuffers>,
 
     frame_index: u64,
-    elapsed_seconds: f64,
+    over_time: focus::OverTime,
     /// Previous frame's view matrix (for temporal effects).
     prev_view: glam::Mat4,
     /// Previous frame's view-projection matrix (unjittered, for motion vectors).
@@ -219,7 +221,7 @@ impl RenderState {
             features,
             frame_buffers: None,
             frame_index: 0,
-            elapsed_seconds: 0.,
+            over_time: Default::default(),
             prev_view: glam::Mat4::IDENTITY,
             prev_view_proj: glam::Mat4::IDENTITY,
             taa_frame_index: 0,
@@ -343,7 +345,6 @@ impl RenderState {
         delta_time: f32,
     ) -> PassResources {
         use super::extraction::{find_shadow_casting_light, FrameBuffers, FrameData};
-        use std::sync::Arc;
         use vibe_renderer::{apply_jitter_to_projection, get_jitter_offset};
 
         let (width, height) = self.pipeline_config.render_size(self.dimensions());

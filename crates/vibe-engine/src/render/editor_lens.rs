@@ -15,6 +15,7 @@ pub(super) fn apply(world: &World, size: (u32, u32), scene: &mut ExtractedSceneD
         is_active: true,
     };
     scene.hold_exposure = true;
+    scene.lens = None;
     let camera = &mut scene.camera;
     *camera = CameraData {
         art_grid: camera.art_grid,

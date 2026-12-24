@@ -6,11 +6,10 @@ use super::compute::FromDepth;
 use super::debug::DebugViews;
 use super::frame::Version;
 use super::indirect_light::Probes;
+use super::lens::Lens;
 use super::lit_air::LitAir;
 use super::local::LocalContrast;
-use super::post::{
-    AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
-};
+use super::post::{AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve};
 use super::ray_shadows::RayLampShadows;
 use super::scene::{
     Cascades, ReflectionProbes, ScreenSpaceContactShadows, ScreenSpaceOcclusion,
@@ -31,6 +30,19 @@ use crate::slots::{
     AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows,
     LitAir as LitAirChoice, LocalExposure, Occlusion, Smoothing, SunShadows, Surface, Transparent,
 };
+
+mod post;
+
+/// What the scene and its camera ask of the picture. A change puts the frame together again.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SceneLook {
+    /// The bloom of the scene, if it asks for one.
+    pub bloom: Option<SceneBloom>,
+    /// The colour grading of the scene, if it has one.
+    pub grade: Option<SceneGrade>,
+    /// Whether the camera has a lens. Its numbers are in the resources of each frame.
+    pub lens: bool,
+}
 
 /// The features of the frame, in the order in which they add their passes.
 ///
@@ -72,11 +84,12 @@ pub struct FrameFeatures {
     /// The texts in the world, when [`Self::draws_world_text`].
     world_text: Option<WorldTexts>,
     draws_world_text: bool,
+    lens: Option<Lens>,
     smoothing: Option<SmoothingAndScale>,
     exposure: Option<AdaptingExposure>,
     local_exposure: Option<LocalContrast>,
     bloom: Option<Glow>,
-    scene_look: (Option<SceneBloom>, Option<SceneGrade>),
+    scene_look: SceneLook,
     material_views: Option<DebugViews>,
     debug_views: Option<DebugViews>,
     tonemapping: Option<ToneCurve>,
@@ -92,8 +105,8 @@ impl FrameFeatures {
         std::mem::replace(&mut self.has_water, present) != present
     }
 
-    /// Changes the bloom and the grading of the scene. Returns whether to rebuild the graph.
-    pub fn set_scene_look(&mut self, look: (Option<SceneBloom>, Option<SceneGrade>)) -> bool {
+    /// Changes how the picture of the scene looks. Returns whether to rebuild the graph.
+    pub fn set_scene_look(&mut self, look: SceneLook) -> bool {
         std::mem::replace(&mut self.scene_look, look) != look
     }
 
@@ -194,57 +207,6 @@ impl FrameFeatures {
         self.update_post(config);
     }
 
-    fn update_post(&mut self, config: &RenderConfig) {
-        set(
-            &mut self.smoothing,
-            Some(config.smoothing == Smoothing::Temporal),
-        );
-        set(
-            &mut self.exposure,
-            match config.exposure {
-                Exposure::Adapting(settings) => Some(settings),
-                Exposure::Fixed => None,
-            },
-        );
-        let local = match config.local_exposure {
-            LocalExposure::BilateralGrid(settings) => Some(settings),
-            LocalExposure::None => None,
-        };
-        set(&mut self.local_exposure, local.map(|_| ()));
-        let bloom = match config.bloom {
-            Bloom::Glow(settings) => Some(settings.in_scene(self.scene_look.0)),
-            Bloom::None => None,
-        }
-        .filter(|settings| settings.part() > 0.0);
-        let smoothed = config.smoothing == Smoothing::Temporal;
-        set(&mut self.bloom, bloom.map(|settings| (settings, smoothed)));
-        // A debug view replaces the picture after bloom; the glow of the scene stays out of it.
-        let glow = if config.debug.mode.is_some() {
-            0.0
-        } else {
-            bloom.unwrap_or_default().part()
-        };
-        let tone = ToneSettings {
-            curve: config.tonemapping,
-            bloom_intensity: glow,
-            exposure: config.output.exposure,
-            // The colours of a debug view are values to be read.
-            grade: self.scene_look.1.filter(|_| config.debug.mode.is_none()),
-            local,
-        };
-        set(&mut self.tonemapping, Some(tone));
-        set(
-            &mut self.fast_smoothing,
-            match config.smoothing {
-                Smoothing::Fast(settings) => Some(settings),
-                Smoothing::Temporal | Smoothing::None | Smoothing::FixedView(_) => None,
-            },
-        );
-        let to_display = self.fast_smoothing.is_none();
-        set(&mut self.to_display, to_display.then_some(()));
-        self.added.clone_from(&config.added);
-    }
-
     /// The features from the shadows to the transparent objects.
     fn update_scene(&mut self, config: &RenderConfig) {
         // Whether the surface is lit after it was drawn, if there is one.
@@ -288,7 +250,9 @@ impl FrameFeatures {
             ..shader
         };
         set(&mut self.transparent, transparent.then_some(blended));
-        let world_text = self.draws_world_text.then_some(blended);
+        let world_text = self
+            .draws_world_text
+            .then_some((blended, self.has_lens(config)));
         set(&mut self.world_text, world_text);
         self.update_air(config);
     }
@@ -396,6 +360,7 @@ impl FrameFeatures {
                 chosen(&mut self.material_views),
                 chosen(&mut self.sprites),
                 chosen(&mut self.world_text),
+                chosen(&mut self.lens),
             ]
             .into_iter()
             .flatten(),
