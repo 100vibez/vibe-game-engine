@@ -56,7 +56,7 @@ fn fs_fogged(in: VertexOutput) -> @location(0) vec4<f32> {
     var light = sky_light(direction);
     if skybox.params.x > 0.0 {
         light = through_fog(light, fog_between(far_point, skybox.camera_position.xyz));
-        light += light_in_air(vec3<f32>(in.place, 1.0));
+        light = max(light + light_in_air(vec3<f32>(in.place, 1.0)), vec3<f32>(0.0));
     }
     return vec4<f32>(min(light * skybox.params.x, vec3<f32>(MAX_LIGHT)), 1.0);
 }

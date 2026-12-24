@@ -456,8 +456,8 @@ fn light_of(surface: Surface) -> vec3<f32> {
         foggy = through_fog(foggy, fogged);
         without = through_fog(without, fogged);
         let lit = light_in_air(surface.position) * (1.0 - through_pane);
-        foggy += lit;
-        without += lit;
+        foggy = max(foggy + lit, vec3<f32>(0.0));
+        without = max(without + lit, vec3<f32>(0.0));
     }
     mirrored_light = dot(foggy - without, vec3<f32>(0.2126, 0.7152, 0.0722));
     return min(foggy, vec3<f32>(MAX_LIGHT));

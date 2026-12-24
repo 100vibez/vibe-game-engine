@@ -91,18 +91,22 @@ fn fog_mean_density(y0: f32, y1: f32) -> f32 {
     return (start - low + (high - start) * above) / span;
 }
 
+/// The part of the light of a source that the fog turns by an angle, from its cosine: the phase
+/// function of Henyey and Greenstein (1941).
+fn fog_turned(cos_angle: f32) -> f32 {
+    let g = fog.mode_enabled.w;
+    let denominator = max(1.0 + g * g - 2.0 * g * cos_angle, 1e-4);
+    return (1.0 - g * g) / (4.0 * FOG_PI * denominator * sqrt(denominator));
+}
+
 /// The light that the fog sends along `direction` (from the camera), where it hides all: its
-/// albedo times the light of the sun scattered by the phase function of Henyey and Greenstein
-/// (1941) and the light of the sky and of the scene around it; or its own colour, unlit.
+/// albedo times the light of the sun turned towards the camera, and the light of the sky and of the scene around it; or its own colour, unlit.
 fn fog_light(direction: vec3<f32>) -> vec3<f32> {
     let albedo = fog.color_density.xyz;
     if fog.mode_enabled.z == 0.0 {
         return albedo;
     }
-    let g = fog.mode_enabled.w;
-    let cos_angle = dot(direction, fog.sun_direction.xyz);
-    let denominator = max(1.0 + g * g - 2.0 * g * cos_angle, 1e-4);
-    let phase = (1.0 - g * g) / (4.0 * FOG_PI * denominator * sqrt(denominator));
+    let phase = fog_turned(dot(direction, fog.sun_direction.xyz));
     let around = fog_sky_light() + fog.ambient.xyz;
     return albedo * (fog.sun_light.xyz * phase + around);
 }

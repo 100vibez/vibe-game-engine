@@ -80,5 +80,5 @@ fn ripple_normal(p: vec2f) -> vec3f {
         + textureSampleLevel(capture, linear_sampler, uv - dy, 0).rgb);
     let fresnel = 0.0204 + 0.9796 * pow(1. - saturate(dot(-incident, normal)), 5.);
     let seen = through_air(mix(pixel.base, light, fresnel), air_between(p));
-    return vec4f(apply_fog(seen, p, eye_of(p)) + light_in_air(p), 1.);
+    return vec4f(max(apply_fog(seen, p, eye_of(p)) + light_in_air(p), vec3f(0.)), 1.);
 }

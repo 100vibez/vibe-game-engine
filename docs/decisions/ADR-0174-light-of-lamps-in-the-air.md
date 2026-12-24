@@ -24,13 +24,14 @@ The cells of any such volume are too coarse close to a lamp: at 12 m they are 16
 
 - **Setting.** The slot `lit_air` of `RenderConfig` is `LitAir::None` (the default) or `LitAir::Volume`. `RenderChoices::lit_air` and the editor's switch "Light in the air" choose it. It works for lit fog in the mode `Exponential`.
 - **Volume.** 160 × 90 × 48 cells reach 64 m from the camera. The slices grow with the square of their number. Each cell holds the light that the fog sends to the eye on the way from the eye to the far end of the cell, so a reader needs one filtered read.
-- **What it holds.** The light of lamps, less the light of the sun that shadows keep away. The amount of fog, the light of the sky and the light of an open sun stay in closed form. Fog in the open sun is therefore as it was, and nothing is counted twice.
+- **What it holds.** The light of lamps (rgb), and the way through the fog on which shadows keep the sun away (alpha). The amount of fog, the light of the sky and the light of an open sun stay in closed form. Fog in the open sun is therefore as it was, and nothing is counted twice.
+- **The sun's share is turned into light by the reader**, with the phase function of its own ray. Stored as light, its peak around a low sun was interpolated between columns: behind a wall a quarter of the picture went below 0, down to -0.13 in a fog of brightness 20. Now the smallest sum was -0.002, and readers keep their sum at 0 or above.
 - **Integral.** On a ray that passes a lamp at the distance `d`, with `t = d tan(a)`, `dt / (d² + t²)` is `da / d`. Samples at equal steps of the angle `a` make the integral of the inverse square exact in each cell. Two samples of the cone, the shadow map, the phase function and the fog are enough; cells near a lamp take six. The radius of the lamp is added to `d²`, so a ray through the lamp stays finite.
 - **Fog on the way.** The light is weakened from the lamp to the place and from the place to the eye, in closed form with the height falloff.
 - **Patches.** Up to 16 lamps have a patch: 64 × 64 × 8 cells around the lamp, with a radius of 0.08 of its distance. A patch covers the same part of the picture and costs the same at every distance. Patch and volume divide the light of the lamp by a smooth weight whose parts add to one.
 - **Which lamps.** Lamps are ordered by their light divided by their distance, times how far their patch has come into the picture. The share of a patch grows from 0 with its lead over the first lamp without one, so a lamp that gains or loses a patch does not pop. All patches have the same size in the picture, so the size cannot choose.
 - **One texture.** The air of the sky, the volume and the patches are in one 3D texture, `Rgba16Float`. Each part is read between the middles of its own cells, so none reads its neighbour. With the light in the air on, surfaces bind this texture in place of the air of the sky.
-- **Readers.** Opaque and transparent surfaces, world text, sprites, the sky and level water.
+- **Readers.** Opaque and transparent surfaces, world text (also text that shines), sprites, the sky and level water.
 - **The radius of a lamp** stays in the buffer of lamps while the volume is on. It is cleared otherwise, as before.
 
 ## Consequences

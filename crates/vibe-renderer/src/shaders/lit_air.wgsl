@@ -5,7 +5,9 @@
 //
 // How much the fog hides, the light of the sky in it and the light of a sun that nothing stops
 // are in closed form (fog.wgsl) and not here. The volume holds what is missing there: the light
-// of lamps, less the light of the sun that shadows keep from the fog.
+// of lamps (rgb), and how much of the fog the shadows keep the sun from (a). Whoever reads it
+// turns the second into light with the phase function of its own ray: near a low sun that
+// changes too fast for the columns.
 //
 // Nothing is kept from the frame before. The light of a lamp falls with the square of the
 // distance, so its samples are spread by equal angles seen from the lamp: with t = d tan(a)
@@ -30,7 +32,6 @@ const NEAR_SAMPLES: u32 = 6u;
 // Part of the radius of a patch in which it holds all the light of its lamp.
 const PATCH_CORE: f32 = 0.3;
 
-const EVERYWHERE: u32 = 0u;
 const IN_PATCH: u32 = 1u;
 const OUTSIDE_PATCH: u32 = 2u;
 
@@ -82,14 +83,6 @@ fn way_between(height: f32, there: vec2<f32>, other_height: f32, other: vec2<f32
     return (other.y - there.y) / climb * length;
 }
 
-/// The part of the light that the fog turns by an angle, from its cosine (Henyey and
-/// Greenstein 1941), as fog.wgsl has it for the sun.
-fn turned(cosine: f32) -> f32 {
-    let g = fog.mode_enabled.w;
-    let denominator = max(1.0 + g * g - 2.0 * g * cosine, 1e-4);
-    return (1.0 - g * g) / (4.0 * FOG_PI * denominator * sqrt(denominator));
-}
-
 /// The light of a lamp that the fog sends to the eye from a place `distance` metres along a
 /// column, for each part of 1 / (distance to the lamp squared).
 fn scattered(lamp: Lamp, lamp_fog: vec2<f32>, column: Column, distance: f32) -> f32 {
@@ -108,7 +101,7 @@ fn scattered(lamp: Lamp, lamp_fog: vec2<f32>, column: Column, distance: f32) -> 
     let here = fog_at(place.y);
     let way_through = way_between(column.start.y, column.fog, place.y, here, distance)
         + way_between(place.y, here, lamp.position.y, lamp_fog, from_lamp);
-    let phase = turned(-dot(column.direction, way) / from_lamp);
+    let phase = fog_turned(-dot(column.direction, way) / from_lamp);
     return cone * left * left * lamp_reaches_air(lamp, place) * phase * here.x * exp(-fog.color_density.w * way_through);
 }
 
@@ -159,7 +152,7 @@ fn lamp_in_cell(lamp: Lamp, column: Column, begin: f32, end: f32, near: vec2<f32
         let turn = low + angle * (f32(i) + 0.5) / f32(samples);
         let distance = along + clamp(aside * tan(turn), first, last);
         var share = 1.0;
-        if part != EVERYWHERE && near.x > 0.0 {
+        if near.x > 0.0 {
             let place = column.start + column.direction * distance;
             let from_lamp = length(place - lamp.position.xyz);
             share = near.y * (1.0 - smoothstep(PATCH_CORE * near.x, near.x, from_lamp));
@@ -173,8 +166,9 @@ fn lamp_in_cell(lamp: Lamp, column: Column, begin: f32, end: f32, near: vec2<f32
     return scattering * lamp.color.rgb * (sum / f32(samples) * angle / aside);
 }
 
-/// The light of the sun that shadows keep from one cell.
-fn sun_missing(column: Column, begin: f32, end: f32) -> vec3<f32> {
+/// The way through one cell on which shadows keep the sun from the fog, in metres as thick as
+/// the base and seen through the fog before it.
+fn sun_missing(column: Column, begin: f32, end: f32) -> f32 {
     var sum = 0.0;
     for (var i = 0u; i < SAMPLES; i++) {
         let distance = mix(begin, end, (f32(i) + 0.5) / f32(SAMPLES));
@@ -186,9 +180,7 @@ fn sun_missing(column: Column, begin: f32, end: f32) -> vec3<f32> {
             sum += missing * here.x * exp(-fog.color_density.w * way);
         }
     }
-    let phase = turned(dot(column.direction, fog.sun_direction.xyz));
-    let scattering = fog.color_density.xyz * fog.color_density.w;
-    return scattering * fog.sun_light.xyz * (phase * sum / f32(SAMPLES) * (end - begin));
+    return sum / f32(SAMPLES) * (end - begin);
 }
 
 /// The light of the lamps near a cell.
@@ -211,15 +203,16 @@ fn fill_volume(@builtin(global_invocation_id) id: vec3<u32>) {
     let has_sun = any(fog.sun_light.xyz > vec3<f32>(0.0));
     let first = u32(lit_air.sky_air.x);
     var light = vec3<f32>(0.0);
+    var missing = 0.0;
     var begin = 0.0;
     for (var slice = 0u; slice < u32(LIT_AIR_CELLS.z); slice++) {
         let part = f32(slice + 1u) / LIT_AIR_CELLS.z;
         let end = lit_air.state.y * part * part;
         light += lamps_in_cell(column, begin, end);
         if has_sun {
-            light -= sun_missing(column, begin, end);
+            missing += sun_missing(column, begin, end);
         }
-        textureStore(lit_air_out, vec3<u32>(first + id.x, id.y, slice), vec4<f32>(light, 1.0));
+        textureStore(lit_air_out, vec3<u32>(first + id.x, id.y, slice), vec4<f32>(light, missing));
         begin = end;
     }
 }
@@ -236,6 +229,6 @@ fn fill_patches(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var slice = 0u; slice < u32(LIT_AIR_PATCH_CELLS.z); slice++) {
         let begin = near.reach.x + f32(slice) * length;
         light += lamp_in_cell(lamp, column, begin, begin + length, vec2<f32>(0.5 * near.reach.y, near.reach.z), IN_PATCH);
-        textureStore(lit_air_out, origin + vec3<u32>(id.xy, slice), vec4<f32>(light, 1.0));
+        textureStore(lit_air_out, origin + vec3<u32>(id.xy, slice), vec4<f32>(light, 0.0));
     }
 }

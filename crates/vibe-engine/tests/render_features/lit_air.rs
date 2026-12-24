@@ -11,7 +11,7 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
     AmbientLight, CameraExposure, DirectionalLight, LampShadows, LevelWater, LitAir, Material,
-    Mesh, PointLight, QualityTier, RenderConfig, Sprite, SunShadows,
+    Mesh, PointLight, QualityTier, RenderConfig, Sprite, SunShadows, TextInWorld, TextLook,
 };
 
 const RANGE: f32 = 40.0;
@@ -246,55 +246,74 @@ fn req_rnd_094_a_lamp_that_gains_a_patch_does_not_pop() {
     assert!(most < 0.03, "a step changes the picture by {most}");
 }
 
+/// Where the things of criterion 5 stand.
+const STAND: Vec3 = Vec3::new(0.0, 0.0, -9.0);
+
+/// The light in the air before what `put` places at [`STAND`], at three places across it: the
+/// difference that the setting makes.
+fn air_before(put: &dyn Fn(&mut World)) -> Option<[f32; 3]> {
+    let [with, without] = [LitAir::Volume, LitAir::None].map(|lit| {
+        let mut renderer = stage(lit)?;
+        add_bulb(&mut renderer, Vec3::new(0.3, 0.4, -8.8), bulb(100.0));
+        put(renderer.world_mut());
+        Some(picture(&mut renderer))
+    });
+    let (with, without) = (with?, without?);
+    Some([0.0, 0.2, 0.5].map(|x| {
+        let place = STAND + Vec3::X * x;
+        at(&with, place) - at(&without, place)
+    }))
+}
+
+/// A black pane at [`STAND`]: a wall with an `alpha` of 1.
+fn pane(world: &mut World, alpha: f32) {
+    let mut paint = black();
+    paint.base_color = Vec4::new(0.0, 0.0, 0.0, alpha);
+    let middle = STAND - Vec3::Z * 0.01;
+    slab(world, middle, Vec3::new(4.0, 4.0, 0.02), paint);
+}
+
+fn assert_same_air(what: &str, seen: [f32; 3], wall: [f32; 3], allowed: f32) {
+    println!("{what} {seen:?}, wall {wall:?}");
+    for (seen, wall) in seen.into_iter().zip(wall) {
+        assert!(wall > 0.05, "there is light before the wall");
+        assert!(
+            (seen / wall - 1.0).abs() < allowed,
+            "{what}: {seen}, {wall}"
+        );
+    }
+}
+
 /// Criterion 5: what stands at one place is seen through the same air.
 #[test]
-fn req_rnd_094_glass_sprites_and_water_have_the_air_of_a_wall() {
-    let place = Vec3::new(0.0, 0.0, -9.0);
-    let lamp = Vec3::new(0.3, 0.4, -8.8);
-    let air = |put: &dyn Fn(&mut World)| {
-        let [with, without] = [LitAir::Volume, LitAir::None].map(|lit| {
-            let mut renderer = stage(lit)?;
-            add_bulb(&mut renderer, lamp, bulb(100.0));
-            put(renderer.world_mut());
-            Some(picture(&mut renderer))
-        });
-        let (with, without) = (with?, without?);
-        Some([0.0, 0.2, 0.5].map(|x| {
-            let place = place + Vec3::X * x;
-            at(&with, place) - at(&without, place)
-        }))
-    };
-    let pane = |alpha: f32| {
-        move |world: &mut World| {
-            let mut paint = black();
-            paint.base_color = Vec4::new(0.0, 0.0, 0.0, alpha);
-            let middle = place - Vec3::Z * 0.01;
-            slab(world, middle, Vec3::new(4.0, 4.0, 0.02), paint);
-        }
-    };
-    let wall = require_gpu!(air(&pane(1.0)));
-    let glass = air(&pane(0.99)).expect("the same GPU");
-    let sprite = air(&|world: &mut World| {
+fn req_rnd_094_glass_and_sprites_have_the_air_of_a_wall() {
+    let wall = require_gpu!(air_before(&|world| pane(world, 1.0)));
+    let glass = air_before(&|world| pane(world, 0.99)).expect("the same GPU");
+    let sprite = air_before(&|world| {
         let sprite = Sprite {
             color: [0.0, 0.0, 0.0, 1.0],
             ..Default::default()
         };
-        let place = Transform::from_position(place).with_scale(Vec3::splat(400.0));
+        let place = Transform::from_position(STAND).with_scale(Vec3::splat(400.0));
         world.spawn((place, sprite));
     });
-    let sprite = sprite.expect("the same GPU");
-    println!("wall {wall:?}, glass {glass:?}, sprite {sprite:?}");
-    for i in 0..3 {
-        assert!(wall[i] > 0.05, "there is light before the wall");
-        // A hundredth of the light behind the glass comes through it.
-        assert!(
-            (glass[i] / wall[i] - 1.0).abs() < 0.03,
-            "{glass:?} {wall:?}"
-        );
-        assert!(
-            (sprite[i] / wall[i] - 1.0).abs() < 0.01,
-            "{sprite:?} {wall:?}"
-        );
+    // A hundredth of the light behind the glass comes through it.
+    assert_same_air("glass", glass, wall, 0.03);
+    assert_same_air("sprite", sprite.expect("the same GPU"), wall, 0.01);
+}
+
+/// Criterion 5, for the bar of a large H: a text that the scene lights, and one that shines.
+#[test]
+fn req_rnd_094_texts_have_the_air_of_a_wall() {
+    let wall = require_gpu!(air_before(&|world| pane(world, 1.0)));
+    for shines in [false, true] {
+        let text = air_before(&|world| {
+            let look = TextLook::new(10.0).with_color(Vec4::new(0.0, 0.0, 0.0, 1.0));
+            let text = TextInWorld::new("H").with_look(look);
+            let text = if shines { text.shining(1.0) } else { text };
+            world.spawn((Transform::from_position(STAND), text));
+        });
+        assert_same_air("text", text.expect("the same GPU"), wall, 0.01);
     }
 }
 
@@ -411,5 +430,36 @@ fn req_rnd_094_off_has_no_pass() {
         add_bulb(&mut renderer, Vec3::new(0.0, 0.0, -8.0), bulb(10.0));
         let names = passes(&mut renderer);
         assert_eq!(names.iter().any(|n| n == "lit_air"), there, "{names:?}");
+    }
+}
+
+/// Criterion 8: where the shadows take all of the sun from the fog, no more than all is taken.
+/// The view looks into a low sun behind the wall, where the phase function has its peak.
+#[test]
+fn req_rnd_094_the_fog_in_a_shadow_is_never_darker_than_black() {
+    for (elevation, aside) in [(2.0_f32, 0.0_f32), (8.0, 0.03), (8.0, 0.3), (15.0, 0.2)] {
+        let mut renderer = require_gpu!(scene().renderer(&configuration(LitAir::Volume)));
+        let world = renderer.world_mut();
+        world.insert_resource(AmbientLight {
+            color: Vec3::ZERO,
+            intensity: 0.0,
+        });
+        world.spawn((FogSettings {
+            anisotropy: 0.8,
+            ..haze()
+        },));
+        let high = elevation.to_radians().tan();
+        let sun = DirectionalLight::new(-Vec3::new(aside, high, -1.0).normalize(), Vec3::ONE);
+        world.spawn((sun.with_intensity(20.0).with_shadows(true),));
+        let wall = Vec3::new(0.0, 0.0, WALL - 0.5);
+        slab(world, wall, Vec3::new(80.0, 80.0, 1.0), black());
+        let light = picture(&mut renderer);
+        let least = light.pixels().fold(f32::MAX, |least, p| least.min(p.0[0]));
+        renderer.set_config(configuration(LitAir::None));
+        let open = brightest(&picture(&mut renderer));
+        let left = brightest(&light) / open;
+        println!("sun at {elevation} deg, {aside}: least {least}, {left} of the open fog is left");
+        assert!(least >= 0.0, "{least} with the sun at {elevation} degrees");
+        assert!(left < 0.01, "{left} with the sun at {elevation} degrees");
     }
 }

@@ -223,7 +223,7 @@ Added on 24 December 2026, after the commit that the rest of this page was read 
 
 - **What.** Lamps with their shadow maps, and the shadows of the sun, in lit exponential fog. The slot `lit_air`: `None` (default) or `Volume`. REQ-RND-094, [ADR-0174](../decisions/ADR-0174-light-of-lamps-in-the-air.md).
 - **Pass.** `lit_air` (compute), after the shadow maps and the air. `fill_volume` fills 160 × 90 × 48 cells over 64 m; `fill_patches` fills up to 16 patches of 64 × 64 × 8 cells close to lamps (`shaders/lit_air.wgsl`, `pass/lit_air_pass.rs`, `lit_air.rs`).
-- **Texture.** One `Rgba16Float` 3D texture with the air of the sky, the volume and the patches, 14.4 MB. Surfaces bind it at group 6, bindings 10, 11 and 18.
+- **Texture.** One `Rgba16Float` 3D texture with the air of the sky, the volume and the patches, 14.4 MB. Surfaces bind it at group 6, bindings 10, 11 and 18. Its alpha holds how much of the fog has no sun; readers apply the phase function.
 - **No history.** Samples at equal angles from the lamp make the inverse square exact in each cell. The method is known from path tracing; its paper was not read for this record.
 - **Cost.** 0.65 to 0.98 ms on an RTX 2080 SUPER at 2560 × 1440. Not measured on an M5.
 - **Gap.** No media that differ from place to place, no shadows cast by the fog, and one bounce of light only.

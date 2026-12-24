@@ -14,5 +14,5 @@ fn light_in_air(position: vec3<f32>) -> vec3<f32> {
     let clip = camera.view_proj * vec4<f32>(position, 1.0);
     let ndc = clip.xy / max(clip.w, 1e-6);
     let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-    return lit_air_before(uv, length(position - eye_of(position)));
+    return lit_air_before(uv, position - eye_of(position));
 }

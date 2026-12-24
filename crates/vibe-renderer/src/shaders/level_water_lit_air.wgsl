@@ -9,5 +9,5 @@ fn air_volume_size() -> vec3f {
 fn light_in_air(p: vec3f) -> vec3f {
     let clip = camera.main * vec4f(p, 1.);
     let uv = clip.xy / max(clip.w, 1e-6) * vec2f(0.5, -0.5) + 0.5;
-    return lit_air_before(uv, length(p - eye_of(p)));
+    return lit_air_before(uv, p - eye_of(p));
 }

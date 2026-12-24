@@ -23,10 +23,10 @@ A lamp in haze has a cone, and its light tells the player how thick the air is. 
 2. Under a lid with a rim, less than 1 % of the light of the lamp gets to the air above the lid.
 3. A lamp that goes off is dark in the same frame. A lamp that comes on is complete in its first frame.
 4. With 17 lamps for 16 patches, a lamp that gains a patch changes no pixel by more than 3 % of the brightest one while its light grows in steps of 0.5 %.
-5. A wall, glass, a sprite and level water at one place have the same light in the air before them, within 3 %.
+5. A wall, glass, a sprite, world text and level water at one place have the same light in the air before them, within 3 %.
 6. The light is finite with the camera inside the radius of a lamp and at its middle.
 7. The light of several lamps is the sum of the light of each, within 0.5 % of the brightest pixel, also where their patches overlap.
-8. Under a roof that covers the view, the fog has less than 3 % of its light from the sun. In the open it has the light it had before, within 1 %.
+8. Under a roof that covers the view, the fog has less than 3 % of its light from the sun. In the open it has the light it had before, within 1 %. Behind a wall that hides a low sun, no pixel is below 0, and less than 1 % of the light of the open fog is left.
 9. It is off by default. Off, there is no pass for it, and every picture stays the same in every byte.
 
 ## Verification
@@ -36,7 +36,7 @@ A lamp in haze has a cone, and its light tells the player how thick the air is. 
 | 1 to 8 | The `req_rnd_094_*` cases in `crates/vibe-engine/tests/render_features/lit_air.rs` |
 | 4 | Also the unit tests in `crates/vibe-renderer/src/lit_air/tests.rs`: the choice of lamps, and their shares while the camera turns |
 | 9 | `req_rnd_094_off_has_no_pass`, and `scripts/same_pictures.sh` against the commit before |
-| World text and the sky | Inspection: text is drawn by the shader of surfaces, and `skybox.wgsl` reads the same `lit_air_before` |
+| The sky | Inspection: `skybox.wgsl` reads the same `lit_air_before` |
 
 ## Notes
 
