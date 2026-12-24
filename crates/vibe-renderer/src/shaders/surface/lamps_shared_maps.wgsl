@@ -1,6 +1,9 @@
 // Shadows of lamps: maps that all point and spot lights share. One version of the slot
 // `lamp_shadows`. Defines `lamp_reaches`, which the shared part calls.
 
+// Way in metres for what rounding and the facets of a smooth surface take.
+const LAMP_MAP_BIAS: f32 = 0.005;
+
 // Shadow maps of point and spot lights (matches Rust LocalShadowUniform)
 struct LocalShadows {
     matrices: array<mat4x4<f32>, 24>,
@@ -22,20 +25,36 @@ fn lamp_map_reaches(lamp: Lamp, world_pos: vec3<f32>, normal: vec3<f32>, light_v
     if lamp.cone.z > 0.5 {
         layer += point_shadow_face(-light_vec);
     }
-    return sample_local_shadow(layer, world_pos, normal, light_vec);
+    return sample_local_shadow(layer, lamp.position.w, world_pos, normal);
+}
+
+/// How far a place is moved along the normal, so that a flat surface does not shadow itself.
+///
+/// The filter below reads texels up to two away on each axis of the map. What lies there on the
+/// surface is nearer to the lamp by as much as the normal leans that way, so the place is moved
+/// by the two ways across the map, each times the normal's part along it. The matrix has both: a
+/// wide cone has large texels, and a surface that faces the lamp needs no such way. The depth
+/// itself is rounded, at the end of the lamp's range by up to half a texel (`local_shadows.rs`)
+/// and less before it, once in the map and once here.
+fn way_off_surface(layer: u32, range: f32, world_pos: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let map = transpose(local_shadows.matrices[layer]);
+    let distance = max(dot(map[3], vec4<f32>(world_pos, 1.0)), 0.0);
+    // A texel is 2 * texel_size * distance wide in clip space.
+    let texel = 2.0 * local_shadows.texel_size.x * distance;
+    let across = abs(dot(normal, map[0].xyz)) / dot(map[0].xyz, map[0].xyz);
+    let down = abs(dot(normal, map[1].xyz)) / dot(map[1].xyz, map[1].xyz);
+    let rounding = min(distance / range, 1.0) / length(map[0].xyz);
+    return texel * (2.0 * (across + down) + rounding) + LAMP_MAP_BIAS;
 }
 
 /// Sample one layer of the point and spot light shadow maps.
 ///
-/// light_vec: Vector from the surface to the light
+/// range: Of the light
+/// normal: Of the surface itself, without its normal map
 /// Returns: 0.0 = shadowed, 1.0 = lit
-fn sample_local_shadow(layer: u32, world_pos: vec3<f32>, normal: vec3<f32>, light_vec: vec3<f32>) -> f32 {
-    // A texel covers more of the surface further from the light. Moving the
-    // point by that much keeps a surface from shadowing itself.
+fn sample_local_shadow(layer: u32, range: f32, world_pos: vec3<f32>, normal: vec3<f32>) -> f32 {
     let texel = local_shadows.texel_size.x;
-    let offset = length(light_vec) * texel * 3.0 + 0.005;
-    let position = world_pos + (normal + normalize(light_vec)) * offset;
-
+    let position = world_pos + normal * way_off_surface(layer, range, world_pos, normal);
     let clip = local_shadows.matrices[layer] * vec4<f32>(position, 1.0);
     if clip.w <= 0.0 {
         return 1.0;

@@ -266,11 +266,12 @@ Pass times do not add up to the cost of the frame
 - **Drawing.** Every layer is cleared and drawn in every frame with the sun's depth-only pipelines,
   without depth clamp. Objects are culled by each layer's frustum; transparent ones are left out
   (`pass/local_shadow_pass.rs:119-151`; `shadow.rs:49-51`). There is no caching.
-- **Sampling.** The point moves along `normal + direction to the light` by
-  `distance × texel × 3 + 0.005` m. Then 3×3 taps one texel apart go through the linear `LessEqual`
-  comparison sampler. A point light picks its face by the largest axis of the direction
-  (`shaders/surface/lamps_shared_maps.wgsl:17-66`). There is no receiver plane bias here
-  (inference from the same lines).
+- **Sampling.** The point moves along the normal of the surface, without its normal map. The way is
+  5 mm, two texels of the map on each axis times the part of the normal along that axis, and up to
+  one texel at the end of the range for the rounding of the depth: as far as the filter reads, for
+  any angle of the cone and any slope. Then 3×3 taps one texel apart go
+  through the linear `LessEqual` comparison sampler. A point light picks its face by the largest
+  axis of the direction (`shaders/surface/lamps_shared_maps.wgsl`).
 
 ### Defaults and settings
 
