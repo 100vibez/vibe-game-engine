@@ -100,7 +100,7 @@ A scene can set the colours of its picture. In the editor, press **Add Color Gra
 | `tint` | `0.0` | From green at `-100` to magenta at `100` |
 | `contrast` | `1.0` | Above 1 the dark gets darker and the bright brighter, below 1 the picture gets flatter. Middle grey stays, whatever the exposure |
 | `saturation` | `1.0` | How strong the colours are. `0.0` is black and white |
-| `shadows`, `midtones`, `highlights` | `[1, 1, 1]` | A tint for the dark, the middle and the bright parts. Only the hue counts: any grey is no tint. Black stays black |
+| `shadows`, `midtones`, `highlights` | `[1, 1, 1]` | A tint for the dark, the middle and the bright parts. How bright the colour is does not count: any grey is no tint. Black stays black |
 
 **Temperature works like the white balance of a camera.** Lamps in the evening have about 3000 K: with `temperature` at 3000 they look white. Everything that they do not light then turns blue. In a scene lit by lamps and the moon, 3000 makes the moonlit part strongly blue.
 

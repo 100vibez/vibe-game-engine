@@ -40,7 +40,7 @@
 `SceneGrade` is a setting that an entity carries, as `FogSettings` is. The project needs no switch. It works after exposure, local exposure and bloom, directly before the tone curve, in this order:
 
 1. **White balance.** `temperature` is the light that becomes white, as on a camera: 6500 changes nothing and lower is cooler. The light is that of a [black body](https://en.wikipedia.org/wiki/Planckian_locus) below 4000 K and [daylight](https://en.wikipedia.org/wiki/Standard_illuminant) above 5000 K, with a smooth passage between. `tint` makes that light up to a stop greener (magenta picture) or less green. One matrix of Bradford does both and keeps the brightness of white.
-2. **Tints** for `shadows`, `midtones` and `highlights`. The zones meet at middle grey and are whole 4 stops away from it. Only the hue of the colour counts, so any grey is no tint.
+2. **Tints** for `shadows`, `midtones` and `highlights`. The zones meet at middle grey and are whole 4 stops away from it. How bright the colour is does not count, so any grey is no tint.
 3. **Contrast**, a power of the brightness around 0.18. It stops growing 16 stops below and 8 stops above.
 4. **Saturation**, away from or towards the grey of the same brightness.
 
