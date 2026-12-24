@@ -3,7 +3,6 @@
 use super::stage::*;
 use crate::common::*;
 use vibe_engine::math::Vec3;
-use vibe_engine::prelude::*;
 use vibe_engine::renderer::Smoothing;
 
 const SIZE: (u32, u32) = (1920, 1080);
@@ -30,18 +29,33 @@ fn post(light: Option<f32>) -> TestScene {
     scene
 }
 
+/// What a lamp adds outside of its disc: the most light, and the largest step to the next pixel.
+fn beyond_the_disc([with, bare]: [&Light; 2], disc: f32) -> [f32; 2] {
+    let middle = [SIZE.0 as f32 / 2.0 + LAMP_AT, SIZE.1 as f32 / 2.0];
+    let away = |x: usize, y: usize| {
+        let (x, y) = (x as f32 + 0.5, y as f32 + 0.5);
+        (x - middle[0]).hypot(y - middle[1])
+    };
+    let added = |x, y| with.at(x, y) - bare.at(x, y);
+    (440..640)
+        .flat_map(|y| (800..1160).map(move |x| (x, y)))
+        .filter(|&(x, y)| away(x, y).min(away(x + 1, y)) > disc)
+        .map(|(x, y)| [added(x, y).abs(), (added(x + 1, y) - added(x, y)).abs()])
+        .fold([0.0; 2], |a, b| [a[0].max(b[0]), a[1].max(b[1])])
+}
+
 // REQ-RND-099, criterion 4
 #[test]
 fn req_rnd_099_a_lamp_beside_a_near_thing_lights_no_more_than_its_own_disc() {
-    let mut failed = Vec::new();
-    for (focus, aperture) in [
+    let lenses = [
         (1.0, 1.4),
         (1.5, 1.4),
         (1.5, 2.8),
         (1.8, 1.4),
         (3.0, 1.4),
         (3.0, 4.0),
-    ] {
+    ];
+    for (focus, aperture) in lenses {
         let lens = lens(focus, aperture);
         let seen = |light| {
             let scene = seen_through(post(light), &lens);
@@ -49,29 +63,16 @@ fn req_rnd_099_a_lamp_beside_a_near_thing_lights_no_more_than_its_own_disc() {
             Some(light_of(&mut renderer, 2))
         };
         let bare = require_gpu!(seen(None));
+        // The disc, the lamp's own size, and a soft edge.
+        let disc = expected(&lens, FAR) * SIZE.1 as f32 / 2.0 + 6.0;
         // Far brighter than what is a disc, and dimmer than that.
         for light in [900.0, 1.5] {
             let with = seen(Some(light)).expect("a GPU");
-            let disc = expected(&lens, FAR) * SIZE.1 as f32 / 2.0 + 3.0 + 3.0;
-            let middle = [SIZE.0 as f32 / 2.0 + LAMP_AT, SIZE.1 as f32 / 2.0];
-            let added = |x: usize, y: usize| with.at(x, y) - bare.at(x, y);
-            let (mut most, mut step): (f32, f32) = (0.0, 0.0);
-            for y in 440..640 {
-                for x in 800..1160 {
-                    let away =
-                        |x: usize| (x as f32 + 0.5 - middle[0]).hypot(y as f32 + 0.5 - middle[1]);
-                    if away(x).min(away(x + 1)) > disc {
-                        most = most.max(added(x, y).abs());
-                        step = step.max((added(x + 1, y) - added(x, y)).abs());
-                    }
-                }
-            }
-            if most > 0.1 * POST || step > 0.05 * POST {
-                failed.push(format!(
-                    "focus {focus}, f/{aperture}, a lamp of {light}: {most}, step {step}"
-                ));
-            }
+            let [most, step] = beyond_the_disc([&with, &bare], disc);
+            assert!(
+                most < 0.1 * POST && step < 0.05 * POST,
+                "focus {focus}, f/{aperture}, a lamp of {light}: {most} beyond the disc, a step of {step}"
+            );
         }
     }
-    assert!(failed.is_empty(), "light beyond the disc: {failed:#?}");
 }
