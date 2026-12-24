@@ -497,6 +497,17 @@
       }
     },
     {
+      "name": "SceneBloom",
+      "default": {
+        "strength": 20.0,
+        "width": 4.5
+      },
+      "units": {
+        "strength": "%",
+        "width": "%"
+      }
+    },
+    {
       "name": "Skybox",
       "default": {
         "illuminance": 0.0,
