@@ -318,6 +318,18 @@ fn gather_far(at: vec2<i32>, own: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(sum / max(part, 1.0) + rest * max(1.0 - part, 0.0), own.a);
 }
 
+/// The light around a near thing, for the place that it hides. `plain` is the sum of the samples,
+/// `even` a sum in which a sample counts for less the brighter it is, and `logs` the sum of their
+/// logarithms. A lamp in the reach of the near thing is not what is behind the whole of it: its own
+/// blur says where its light goes. So where the mean is far above what is typical, because of a few
+/// bright samples, the even mean takes its place.
+fn surroundings(plain: vec4<f32>, even: vec4<f32>, logs: f32) -> vec3<f32> {
+    if plain.a == 0.0 { return vec3<f32>(0.0); }
+    let mean = plain.rgb / plain.a;
+    let typical = exp2(logs / plain.a);
+    return mix(mean, even.rgb / even.a, smoothstep(2.0, 6.0, grey(mean) / typical));
+}
+
 @compute @workgroup_size(8, 8)
 fn gather(@builtin(local_invocation_id) id: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>) {
     let tile_at = listed(1u, group.xy);
@@ -342,6 +354,8 @@ fn gather(@builtin(local_invocation_id) id: vec3<u32>, @builtin(workgroup_id) gr
         let count = count_of(rings);
         var sum = vec4<f32>(0.0);
         var open = vec4<f32>(0.0);
+        var even = vec4<f32>(0.0);
+        var logs = 0.0;
         var seen = vec4<f32>(0.0);
         var opaque_part = 0.0;
         var inside = 0.0;
@@ -360,7 +374,10 @@ fn gather(@builtin(local_invocation_id) id: vec3<u32>, @builtin(workgroup_id) gr
                 let f = textureLoad(far_layer, q, 0);
                 if f.a > 0.0 {
                     let w = saturate(f.a - length(offset) + 0.5) * reach * reach / (max(f.a, 0.5) * max(f.a, 0.5));
+                    let light = grey(f.rgb) + 1e-3;
                     open += vec4<f32>(f.rgb, 1.0);
+                    even += vec4<f32>(f.rgb, 1.0) / light;
+                    logs += log2(light);
                     seen += vec4<f32>(f.rgb, 1.0) * w;
                 }
             }
@@ -372,14 +389,16 @@ fn gather(@builtin(local_invocation_id) id: vec3<u32>, @builtin(workgroup_id) gr
         }
         // What a near thing hides, from around it.
         if own.a == 0.0 {
-            let around = open.rgb / max(open.a, 1.0);
+            let around = surroundings(open, even, logs);
             let all = max(inside, 1.0);
             // The discs of what is seen go on behind the thing. The rest is like its surroundings,
             // but not brighter than what reaches this place.
             let reached = seen.rgb / max(seen.a, 1e-3);
             let rest = around * min(1.0, grey(reached) / max(grey(around), 1e-6));
             let part = seen.a / all;
-            behind = select(vec4<f32>(near.rgb, 0.0), vec4<f32>(seen.rgb / all / max(part, 1.0) + select(around, rest, part > 0.02) * max(1.0 - part, 0.0), 0.0), open.a > 0.0);
+            let hidden = mix(around, rest, smoothstep(0.0, 0.25, part)) * max(1.0 - part, 0.0);
+            let filled = vec4<f32>(seen.rgb / all / max(part, 1.0) + hidden, 0.0);
+            behind = select(vec4<f32>(near.rgb, 0.0), filled, open.a > 0.0);
         }
     }
     textureStore(out_a, at, behind);

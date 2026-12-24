@@ -104,7 +104,8 @@
 - **With a lens, a sprite covers a text behind it.** Without one, texts are drawn over all sprites.
 - Mirrors and water are blurred by the distance of their surface, not of what they show.
 - **Exact discs exist only behind the focus.** What is before it is gathered, so a thin bright thing near the camera, such as a lit post, shows faint bands, and its bright top edge comes out streaky. The truth is smooth there.
-- **What a near thing hides is not known.** It is filled in from around it. A lamp just beside a near post got 1.28 times its light.
+- **What a near thing hides is not known.** It is filled in with the light that is typical around it. Lamps do not count for that: at first they did, and a dark post beside a lamp got a brown half disc as large as the blur of the post.
+- **The disc of a lamp that a near thing covers in part is drawn whole.** The truth cuts it along the edge of the thing. Beside a post, with the focus at 1.5, 1.8 and 3 m, its light in all is within 3 % of the truth, and only its shape is wrong. In another place of the prototype it had 1.28 times its light.
 - **A disc that the edge of the picture cuts** is dimmer when its lamp is close to the edge: 0.85 of its light at the border. A lamp outside has no disc.
 - **The picture at rest is a little less still.** At a close-up, 99 % of the pixels change by less than 1.7 steps of 255 from frame to frame, and by less than 1.0 without a lens. It comes from turning the samples between two frames. Fixed samples give 1.1, but then a bright sign shows several times. In the whole picture fewer pixels change by more than 4 steps than without a lens. This was accepted after looking at films. These numbers, and those of the two limits above, come from the prototype; the pictures of both are equally close to the truth.
 - **When the bright pixels pass the most discs**, a disc can get about 5 % darker in the middle, over several frames.

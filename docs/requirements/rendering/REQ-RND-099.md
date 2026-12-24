@@ -22,7 +22,7 @@ Everything in a picture was equally sharp. In a close-up or a cut scene the back
 1. Without `CameraLens` there is no pass, and the picture has the same bytes as before. The same holds for a camera without perspective.
 2. The disc of a small lamp has the diameter A · f · \|z − s\| / (z · (s − f)), within 5 % or 1 pixel, up to the limit. A is the width of the aperture, f the focal length, z the distance and s the focus. Things at the focus keep their light within 0.01.
 3. The diameter is the same part of the height of the picture at 1080 and at 1440 lines, within 4 %.
-4. The disc has the light of its lamp within 5 %. Where two discs overlap, their light adds up.
+4. The disc has the light of its lamp within 5 %. Where two discs overlap, their light adds up. On a near thing beside a lamp, the lamp adds no light beyond its own disc.
 5. More bright pixels than there is room for discs give a sound picture: no light is lost beyond 10 %, and nothing jumps while their number grows past it.
 6. `focus_on` keeps an entity sharp. When it changes, the focus gets there in `pull_seconds`. When the entity is gone or behind the camera, the focus stays where it was.
 7. A text in the world is as sharp as a solid thing at its distance, and one in front of everything is always sharp. A debug view is not blurred.
