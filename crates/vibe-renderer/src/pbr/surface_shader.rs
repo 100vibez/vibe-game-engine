@@ -43,6 +43,8 @@ pub struct SurfaceShader {
     pub volume_light: bool,
     /// The volume of the air between the camera and the surfaces.
     pub air: bool,
+    /// The light in the air, in one texture with that volume (ADR-0174).
+    pub lit_air: bool,
     /// Reflection probes, which cover the mirrored sky inside their boxes (ADR-0095).
     pub reflection_probes: bool,
 }
@@ -65,6 +67,7 @@ impl SurfaceShader {
     pub fn source(self, entry: SurfaceEntry) -> String {
         let mut parts = vec![
             shader_file!("surface/shared.wgsl"),
+            shader_file!("lights.wgsl"),
             shader_file!("air_light.wgsl"),
             shader_file!("fog.wgsl"),
             shader_file!("octahedral.wgsl"),
@@ -95,6 +98,10 @@ impl SurfaceShader {
             } else {
                 shader_file!("surface/lamps_map_only.wgsl")
             });
+            parts.push(shader_file!("lamp_maps.wgsl"));
+        }
+        if self.sun_shadows {
+            parts.push(shader_file!("sun_maps.wgsl"));
         }
         parts.extend(self.optional_parts());
         if entry == SurfaceEntry::Forward {
@@ -166,6 +173,18 @@ impl SurfaceShader {
         } else {
             parts.push(shader_file!("surface/air_none.wgsl"));
         }
+        if self.lit_air {
+            parts.extend([
+                shader_file!("surface/lit_air.wgsl"),
+                shader_file!("lit_air_lookup.wgsl"),
+                shader_file!("lit_air_places.wgsl"),
+            ]);
+        } else {
+            parts.push(shader_file!("lit_air_none.wgsl"));
+            if self.air {
+                parts.push(shader_file!("surface/lit_air_none.wgsl"));
+            }
+        }
         parts
     }
 
@@ -218,9 +237,12 @@ impl SurfaceShader {
         if self.probes && self.volume_light {
             entries.push(entry(16, STORAGE));
         }
-        if self.air {
+        if self.air || self.lit_air {
             entries.push(entry(10, texture(FILTERED, D3)));
             entries.push(entry(11, FILTERING));
+        }
+        if self.lit_air {
+            entries.push(entry(18, UNIFORM));
         }
         if self.reflection_probes {
             entries.push(entry(12, UNIFORM));
@@ -297,6 +319,7 @@ mod tests {
             reflection_probes: bits & 64 != 0,
             probe_volumes: bits & 128 != 0,
             volume_light: bits & 256 != 0,
+            lit_air: false,
         })
     }
 
@@ -313,18 +336,31 @@ mod tests {
                     SurfaceEntry::Deferred,
                 )
             }))
+            // With and without the air of the sky beside it, and all else that has textures.
+            .chain(
+                every_key()
+                    .filter(|key| !key.probe_volumes)
+                    .flat_map(|key| {
+                        let lit = SurfaceShader {
+                            lit_air: true,
+                            ..key
+                        };
+                        ENTRIES.map(|entry| (lit, entry))
+                    }),
+            )
     }
 
     /// A binding that only the file of one version declares, and whether it is chosen.
     type Owner = (&'static str, fn(SurfaceShader) -> bool);
-    const OWNERS: [Owner; 8] = [
+    const OWNERS: [Owner; 9] = [
         ("sun_shadow_maps", |key| key.sun_shadows),
         ("local_shadow_maps", |key| key.lamp_shadows),
         ("lamp_visibility", |key| key.ray_shadows && key.lamp_shadows),
         ("contact_shadow", |key| key.contact_shadows),
         ("screen_occlusion", |key| key.occlusion),
         ("probe_grids", |key| key.probes && !key.volume_light),
-        ("air_volume", |key| key.air),
+        ("air_volume", |key| key.air || key.lit_air),
+        ("lit_air", |key| key.lit_air),
         ("reflection_maps", |key| key.reflection_probes),
     ];
 

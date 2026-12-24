@@ -7,27 +7,6 @@
 // flat floor shadows itself in rings where a texel is large.
 const SLOPE_BIAS: f32 = 1.0;
 
-// One shadow map of the sun (matches Rust CsmCascadeUniform, 80 bytes)
-struct CsmCascade {
-    light_view_proj: mat4x4<f32>,
-    // Distance from the camera that the map reaches.
-    reach: f32,
-    // Size of a texel, as a part of the map.
-    texel_size: f32,
-    // Largest change of the depth per texel.
-    max_slope: f32,
-    // Depth that a surface is moved towards the light.
-    depth_bias: f32,
-}
-
-// All of them (matches Rust CsmUniform, 336 bytes)
-struct CsmUniform {
-    cascades: array<CsmCascade, 4>,
-    cascade_count: u32,
-    pcf_kernel_size: u32,
-    blend_enabled: u32,
-    _padding: u32,
-}
 @group(3) @binding(6) var sun_shadow_maps: texture_depth_2d_array;
 @group(3) @binding(7) var csm_sampler: sampler_comparison;
 @group(3) @binding(8) var<uniform> csm: CsmUniform;

@@ -40,6 +40,7 @@ mod debug;
 mod features;
 mod frame;
 mod indirect_light;
+mod lit_air;
 mod local;
 mod making;
 mod node;
@@ -123,6 +124,8 @@ pub struct FrameTargets {
     pub reflection_probes: Option<TextureHandle>,
     /// The volume of the air between the camera and the surfaces.
     pub air: Option<TextureHandle>,
+    /// The light in the air, with a copy of `air` (ADR-0174).
+    pub lit_air: Option<TextureHandle>,
     /// Ambient occlusion.
     pub occlusion: Option<TextureHandle>,
     /// The light of the probes at each pixel, for a scene with volumes of probes (ADR-0119).

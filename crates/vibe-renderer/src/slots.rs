@@ -148,6 +148,18 @@ impl Default for AerialPerspective {
     }
 }
 
+/// The light that fog scatters on its way: the cones of lamps and the shadows of the sun in the
+/// air. Only fog that is lit and [`Exponential`](crate::FogMode::Exponential) scatters light.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LitAir {
+    /// A volume of the view with finer parts close to lamps, filled in every frame and read by
+    /// surfaces, transparent objects, sprites, texts and the sky.
+    Volume,
+    /// Lamps do not light the fog, and the light of the sun reaches all of it.
+    #[default]
+    None,
+}
+
 /// How edges are smoothed, and how the picture reaches the size of the display.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Smoothing {

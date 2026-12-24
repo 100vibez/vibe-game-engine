@@ -350,7 +350,8 @@ fn light_of(stored: vec4<f32>, color: vec4<f32>, world_position: vec3<f32>) -> v
     // The colour without its transparency, for the fog.
     let own = stored.rgb / max(stored.a, 1e-6) * color.rgb;
     if views.target_size.z > 0.0 { return vec4<f32>(own * alpha, alpha); }
-    let foggy = apply_fog(own, world_position, eye_of(world_position));
+    var foggy = apply_fog(own, world_position, eye_of(world_position));
+    foggy += light_in_air(world_position);
     return vec4<f32>(min(foggy, vec3<f32>(MAX_LIGHT)) * alpha, alpha);
 }
 

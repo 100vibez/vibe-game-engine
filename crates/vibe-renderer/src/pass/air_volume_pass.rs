@@ -124,7 +124,10 @@ fn create_volume(device: &Device, settings: AirVolumeSettings) -> Texture {
         sample_count: 1,
         dimension: wgpu::TextureDimension::D3,
         format: FORMAT,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::STORAGE_BINDING
+            // The light in the air has it in a texture of its own (ADR-0174).
+            | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
         texture_binding_view_dimension: None,
     })

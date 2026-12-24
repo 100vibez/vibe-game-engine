@@ -371,6 +371,8 @@ pub(crate) struct FrameEffects<'a> {
     pub volume_light: Option<&'a Buffer>,
     /// The volume of the air between the camera and the surfaces, and its sampler.
     pub air: Option<(&'a TextureView, &'a Sampler)>,
+    /// The light in the air, whose texture has the volume of the air too (ADR-0174).
+    pub lit_air: Option<&'a crate::pass::LitAirOutput>,
     /// The reflection probes: their boxes, their cubes and the sampler of the cubes.
     pub reflections: Option<&'a Reflections>,
 }
@@ -411,6 +413,9 @@ pub(crate) fn fog_bind_group(
         if effects.probe_volumes {
             resources.push((15, probes.volumes.as_entire_binding()));
         }
+    }
+    if let Some(lit) = effects.lit_air {
+        resources.extend([10, 11, 18].into_iter().zip(lit.bindings()));
     }
     if let Some((volume, sampler)) = effects.air {
         resources.extend([(10, TextureView(volume)), (11, Sampler(sampler))]);

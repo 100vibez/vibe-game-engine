@@ -10,6 +10,7 @@ use wgpu::{
 use crate::pipeline_builder::Unmade;
 use crate::shader;
 
+use super::lit_air_pass::{lit_air_entries, LitAirOutput};
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass};
 
@@ -23,24 +24,41 @@ pub struct SkyboxPass {
     pipeline_layout: PipelineLayout,
     module: ShaderModule,
     formats: (TextureFormat, TextureFormat),
+    /// Whether the shader reads the light in the air.
+    lit_air: bool,
 }
 
 impl SkyboxPass {
-    /// Creates the pass for an image and a depth buffer.
+    /// Creates the pass for an image and a depth buffer. With `lit_air`, the light in the air is
+    /// seen before the sky.
     #[must_use]
-    pub fn new(device: &Device, format: TextureFormat, depth_format: TextureFormat) -> Self {
-        let layout = create_layout(device);
+    pub fn new(
+        device: &Device,
+        format: TextureFormat,
+        depth_format: TextureFormat,
+        lit_air: bool,
+    ) -> Self {
+        let layout = create_layout(device, lit_air);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Skybox"),
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let source = [
+        let mut parts = vec![
             shader_file!("sky_table.wgsl"),
             shader_file!("fog.wgsl"),
             shader_file!("skybox.wgsl"),
-        ]
-        .concat();
+        ];
+        if lit_air {
+            parts.extend([
+                shader_file!("lit_air_sky.wgsl"),
+                shader_file!("lit_air_lookup.wgsl"),
+                shader_file!("lit_air_places.wgsl"),
+            ]);
+        } else {
+            parts.push(shader_file!("lit_air_none.wgsl"));
+        }
+        let source = parts.concat();
         let module = shader::create_shader_module(device, &source, "Skybox");
         let formats = (format, depth_format);
         let pipeline = sky_pipeline(device, (&pipeline_layout, &module), "fs_main", formats);
@@ -51,6 +69,7 @@ impl SkyboxPass {
             pipeline_layout,
             module,
             formats,
+            lit_air,
         }
     }
 
@@ -104,8 +123,9 @@ fn sky_pipeline(
 }
 
 /// The layout of the bindings: the view (0), the sky (1), its sampler (2), its table (3), the
-/// fog (4) and the light of the sky on matt surfaces (5).
-fn create_layout(device: &Device) -> BindGroupLayout {
+/// fog (4) and the light of the sky on matt surfaces (5); with `lit_air` the light in the air
+/// (6 to 8).
+fn create_layout(device: &Device, lit_air: bool) -> BindGroupLayout {
     let uniform = wgpu::BindingType::Buffer {
         ty: wgpu::BufferBindingType::Uniform,
         has_dynamic_offset: false,
@@ -124,6 +144,7 @@ fn create_layout(device: &Device) -> BindGroupLayout {
         uniform,
         texture(TextureViewDimension::Cube),
     ];
+    let lit_air = lit_air.then(|| lit_air_entries(6));
     let entries: Vec<_> = (0..)
         .zip(types)
         .map(|(binding, ty)| wgpu::BindGroupLayoutEntry {
@@ -132,6 +153,7 @@ fn create_layout(device: &Device) -> BindGroupLayout {
             ty,
             count: None,
         })
+        .chain(lit_air.into_iter().flatten())
         .collect();
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Skybox"),
@@ -159,6 +181,8 @@ impl SkyboxPass {
         let sampler = res.ibl_prefilter_sampler.as_ref();
         let sampler = sampler.ok_or_else(|| missing("ibl_prefilter_sampler"))?;
         let view = |view| wgpu::BindingResource::TextureView(view);
+        let lit_air = res.outputs.borrow().lit_air.clone();
+        let lit_air = lit_air.filter(|_| self.lit_air);
         let resources = [
             camera.as_entire_binding(),
             view(sky),
@@ -168,7 +192,11 @@ impl SkyboxPass {
             view(matt),
         ];
         let entries: Vec<_> = (0..)
-            .zip(resources)
+            .zip(
+                resources
+                    .into_iter()
+                    .chain(lit_air.iter().flat_map(LitAirOutput::bindings)),
+            )
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
         Ok(ctx.bind_groups.get(&wgpu::BindGroupDescriptor {

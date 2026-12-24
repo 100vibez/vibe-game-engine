@@ -41,6 +41,7 @@ mod kept_buffer;
 mod light;
 mod light_clusters;
 mod light_uniform;
+mod lit_air;
 mod local_exposure;
 pub mod local_shadows;
 pub mod pass;
@@ -134,8 +135,8 @@ pub use pipeline_config::{
 };
 pub use render_choices::{ExposureChoice, Quality, RenderChoices, SmoothingChoice};
 pub use slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
-    Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
+    LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

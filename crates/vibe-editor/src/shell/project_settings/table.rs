@@ -104,6 +104,7 @@ pub(super) fn categories() -> Vec<Category> {
                 ambient_occlusion(),
                 reflections(),
                 aerial_perspective(),
+                lit_air(),
             ],
         },
         Category {
@@ -247,6 +248,16 @@ fn aerial_perspective() -> Setting {
         hint: "The air between the camera and far surfaces, which fades them into the sky.",
         draw: |ui, name, choices| switch(ui, name, &mut choices.aerial_perspective),
         copy: |from, to| to.aerial_perspective = from.aerial_perspective,
+        shown: always,
+    }
+}
+
+fn lit_air() -> Setting {
+    Setting {
+        name: "Light in the air",
+        hint: "Lamps light the fog, and shadows of the sun are seen in it. Needs a fog that is lit and exponential.",
+        draw: |ui, name, choices| switch(ui, name, &mut choices.lit_air),
+        copy: |from, to| to.lit_air = from.lit_air,
         shown: always,
     }
 }

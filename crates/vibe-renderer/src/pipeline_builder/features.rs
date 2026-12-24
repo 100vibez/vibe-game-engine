@@ -6,6 +6,7 @@ use super::compute::FromDepth;
 use super::debug::DebugViews;
 use super::frame::Version;
 use super::indirect_light::Probes;
+use super::lit_air::LitAir;
 use super::local::LocalContrast;
 use super::post::{
     AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
@@ -21,11 +22,12 @@ use super::text::WorldTexts;
 use super::volume_light::VolumeLight;
 use crate::feature::{Reads, RenderFeature};
 use crate::game_feature::{Added, GameFeature, Point};
+use crate::pass::LitAirShadows;
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
-    Occlusion, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows,
+    LitAir as LitAirChoice, LocalExposure, Occlusion, Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// The features of the frame, in the order in which they add their passes.
@@ -48,6 +50,8 @@ pub struct FrameFeatures {
     volume_light: Option<VolumeLight>,
     /// The air between the camera and the surfaces, when a lit surface reads it.
     air: Option<AirVolume>,
+    /// The light in the air, for everything that is seen through it.
+    lit_air: Option<LitAir>,
     /// In the place of the surface, when no solid objects are drawn.
     background: Option<Background>,
     surface_depth: Option<SurfaceDepth>,
@@ -341,6 +345,12 @@ impl FrameFeatures {
         let lit = self.surface_light.is_some() || self.transparent.is_some();
         let read = lit || self.world_text.is_some();
         set(&mut self.air, air.filter(|_| read));
+        let shadows = LitAirShadows {
+            sun: self.sun_shadows.is_some(),
+            lamps: self.lamp_shadows.is_some(),
+        };
+        let lit_air = config.lit_air == LitAirChoice::Volume;
+        set(&mut self.lit_air, lit_air.then_some(shadows));
     }
 
     /// The chosen features, in the order in which they add their passes.
@@ -352,6 +362,7 @@ impl FrameFeatures {
             chosen(&mut self.indirect_light),
             chosen(&mut self.reflection_probes),
             chosen(&mut self.air),
+            chosen(&mut self.lit_air),
             chosen(&mut self.background),
             chosen(&mut self.surface_depth),
             chosen(&mut self.from_depth),
@@ -472,6 +483,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         probe_volumes: false,
         volume_light: false,
         air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
+        lit_air: config.lit_air == LitAirChoice::Volume,
         reflection_probes: false,
     }
 }

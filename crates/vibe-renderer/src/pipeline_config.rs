@@ -9,8 +9,8 @@ use thiserror::Error;
 use crate::csm::CsmConfig;
 use crate::game_feature::Added;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
-    Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
+    LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -216,6 +216,8 @@ pub struct RenderConfig {
     pub transparent: Transparent,
     /// The air between the camera and the surfaces.
     pub aerial_perspective: AerialPerspective,
+    /// The light of lamps and of the sun in the fog.
+    pub lit_air: LitAir,
     /// How edges are smoothed.
     pub smoothing: Smoothing,
     /// How bright the picture is made.
@@ -249,6 +251,7 @@ impl Default for RenderConfig {
             reflections: Reflections::SkyOnly,
             transparent: Transparent::SortedBlended,
             aerial_perspective: AerialPerspective::default(),
+            lit_air: LitAir::None,
             smoothing: Smoothing::None,
             exposure: Exposure::Fixed,
             local_exposure: LocalExposure::None,

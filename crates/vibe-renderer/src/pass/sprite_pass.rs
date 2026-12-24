@@ -11,6 +11,7 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Device, RenderPipeline, ShaderModule, ShaderStages};
 
 use super::kept_uniform::KeptUniform;
+use super::lit_air_pass::{lit_air_entries, LitAirOutput};
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use super::MOTION_VECTORS_FORMAT;
@@ -26,6 +27,8 @@ use shifts::{Shifts, SHIFT_SIZE};
 /// What the pass is made for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpriteSettings {
+    /// Whether sprites are seen through the light in the air (ADR-0174).
+    pub lit_air: bool,
     /// Whether the frame has motion vectors, which temporal anti-aliasing reads.
     pub draws_motion: bool,
     /// The format of the depth of solid objects.
@@ -110,9 +113,19 @@ impl SpritePass {
     /// Creates the pass.
     #[must_use]
     pub fn new(device: &Device, settings: SpriteSettings) -> Self {
-        let frame_layout = frame_layout(device);
+        let frame_layout = frame_layout(device, settings.lit_air);
         let views = KeptUniform::new(device, "Sprite Views", std::mem::size_of::<Views>());
-        let source = [shader_file!("fog.wgsl"), shader_file!("sprite.wgsl")].concat();
+        let mut parts = vec![shader_file!("fog.wgsl"), shader_file!("sprite.wgsl")];
+        if settings.lit_air {
+            parts.extend([
+                shader_file!("lit_air_sprite.wgsl"),
+                shader_file!("lit_air_lookup.wgsl"),
+                shader_file!("lit_air_places.wgsl"),
+            ]);
+        } else {
+            parts.push(shader_file!("lit_air_none.wgsl"));
+        }
+        let source = parts.concat();
         let module = shader::create_shader_module(device, &source, "Sprites");
         let shader = (&frame_layout, &module);
         Self {
@@ -164,35 +177,44 @@ impl SpritePass {
         let written = shifts.write((ctx.device, ctx.queue), runs);
         let (shifts, offsets) = written.ok_or_else(|| missing("the shifts of the sprites"))?;
         let (matt, sampler) = self.sky_light(ctx.device, resources);
+        let lit_air = resources.outputs.borrow().lit_air.clone();
+        let lit_air = lit_air.filter(|_| self.settings.lit_air);
+        let mut entries = vec![
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: views.buffer().as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: fog.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: shifts,
+                    offset: 0,
+                    size: wgpu::BufferSize::new(SHIFT_SIZE),
+                }),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(matt),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+        ];
+        let lit_air = lit_air.iter().flat_map(LitAirOutput::bindings);
+        entries.extend(
+            (5..)
+                .zip(lit_air)
+                .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource }),
+        );
         let group = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Sprites"),
             layout: &self.frame_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: views.buffer().as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: fog.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                        buffer: shifts,
-                        offset: 0,
-                        size: wgpu::BufferSize::new(SHIFT_SIZE),
-                    }),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(matt),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
+            entries: &entries,
         });
         Ok((group, offsets))
     }
@@ -200,7 +222,7 @@ impl SpritePass {
 
 /// The layout of group 0: the views, the fog, and the shift of a run, which each draw call
 /// chooses by its offset.
-fn frame_layout(device: &Device) -> BindGroupLayout {
+fn frame_layout(device: &Device, lit_air: bool) -> BindGroupLayout {
     let uniform =
         |binding, visibility, size: Option<wgpu::BufferSize>| wgpu::BindGroupLayoutEntry {
             binding,
@@ -212,29 +234,33 @@ fn frame_layout(device: &Device) -> BindGroupLayout {
             },
             count: None,
         };
+    let mut entries = vec![
+        uniform(0, ShaderStages::VERTEX_FRAGMENT, None),
+        uniform(1, ShaderStages::FRAGMENT, None),
+        uniform(2, ShaderStages::VERTEX, wgpu::BufferSize::new(SHIFT_SIZE)),
+        wgpu::BindGroupLayoutEntry {
+            binding: 3,
+            visibility: ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                view_dimension: wgpu::TextureViewDimension::Cube,
+                multisampled: false,
+            },
+            count: None,
+        },
+        wgpu::BindGroupLayoutEntry {
+            binding: 4,
+            visibility: ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        },
+    ];
+    if lit_air {
+        entries.extend(lit_air_entries(5));
+    }
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Sprites"),
-        entries: &[
-            uniform(0, ShaderStages::VERTEX_FRAGMENT, None),
-            uniform(1, ShaderStages::FRAGMENT, None),
-            uniform(2, ShaderStages::VERTEX, wgpu::BufferSize::new(SHIFT_SIZE)),
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::Cube,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 4,
-                visibility: ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-        ],
+        entries: &entries,
     })
 }
 

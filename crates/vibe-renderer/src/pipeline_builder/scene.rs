@@ -233,7 +233,10 @@ impl RenderFeature for ScreenSpaceContactShadows {
 /// The second half of the surface of solid objects: the sky behind them, and their light.
 pub(super) struct SurfaceLight {
     settings: SurfaceSettings,
-    passes: (KeptPass<SkyboxPass>, KeptPass<OpaquePass, SurfaceSettings>),
+    passes: (
+        KeptPass<SkyboxPass, bool>,
+        KeptPass<OpaquePass, SurfaceSettings>,
+    ),
 }
 
 /// What the light of the surface is told.
@@ -260,7 +263,7 @@ impl RenderFeature for SurfaceLight {
     }
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
-        let sky = self.passes.0.node(frame.plan(), &());
+        let sky = self.passes.0.node(frame.plan(), &targets.lit_air.is_some());
         skybox(frame, targets, sky);
         let settings = self.settings;
         let deferred = settings.deferred;
@@ -302,13 +305,15 @@ impl RenderFeature for SurfaceLight {
 fn skybox(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<SkyboxPass>) {
     let (hdr, depth) = (targets.hdr, targets.depth);
     let depth_format = frame.plan().depth_format;
+    let lit_air = targets.lit_air.is_some();
     let pass = RenderPassBuilder::new("skybox")
         .add_color_attachment(hdr, None)
         .set_depth_attachment_desc(DepthAttachmentDesc::read_only(depth))
         .read(depth)
+        .read_many(targets.lit_air)
         .write(hdr);
     frame.add_kept(pass, targets, node, move |gpu| {
-        SkyboxPass::new(gpu.device, HDR_FORMAT, depth_format)
+        SkyboxPass::new(gpu.device, HDR_FORMAT, depth_format, lit_air)
     });
 }
 
@@ -326,13 +331,14 @@ fn gbuffer_made(frame: &mut FrameBuilder, t: &FrameTargets) -> bool {
 }
 
 /// The textures of the sun, the lamps, the probes and the air, which surfaces read to be lit.
-pub(super) fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 5] {
+pub(super) fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 6] {
     [
         t.shadow_maps,
         t.lamp_shadow_maps,
         t.probes,
         t.reflection_probes,
         t.air,
+        t.lit_air,
     ]
 }
 

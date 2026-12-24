@@ -19,6 +19,7 @@ impl RenderFeature for SpritesInWorld {
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let settings = SpriteSettings {
+            lit_air: targets.lit_air.is_some(),
             draws_motion: targets.motion_vectors.is_some(),
             depth_format: frame.plan().depth_format,
         };
@@ -27,6 +28,7 @@ impl RenderFeature for SpritesInWorld {
             .add_color_attachment(targets.hdr, None)
             .set_depth_attachment_desc(DepthAttachmentDesc::read_only(targets.depth))
             .read(targets.depth)
+            .read_many(targets.lit_air)
             .write_many(written.into_iter().flatten());
         let node = self.0.node(frame.plan(), &settings);
         frame.add_kept(pass, targets, node, move |gpu| {
