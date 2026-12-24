@@ -126,6 +126,7 @@ that chooses it. The [overview](overview.md#choosing-effects) lists the defaults
 | 16 | Material views | `unlit_debug` or `wireframe_debug` | `debug.mode` is `Unlit` or `Wireframe` |
 | 17 | Sprites | `sprites` | from the first sprite on |
 | 18 | World text | `world_text` | from the first text in the world on |
+| 18b | Lens | `lens` (compute, and one draw for the discs) | the camera has a `CameraLens` and perspective, and no `debug.mode` |
 | – | Game features at `BeforeToneMapping` | the game's passes | `config.added` |
 | 19 | Smoothing (always) | `taa`, `scale` | `taa` with `Smoothing::Temporal`; `scale` when the render size is not the display size |
 | 20 | Exposure | `exposure` | `exposure = Adapting(_)` |
@@ -217,7 +218,7 @@ flowchart TD
   classDef optional stroke-dasharray: 5 5
   classDef res fill:#2b3a4a,stroke:#7a9cc6,color:#e8eef6
 
-  hdr(["hdr<br/>render size"]):::res ==> taa["taa"]
+  hdr(["hdr<br/>render size"]):::res ==> lens["lens"]:::optional ==> taa["taa"]
   mv(["motion_vectors, depth"]):::res --> taa
   taa ==> scale["scale"]:::optional ==> dhdr(["display_hdr<br/>display size"]):::res
   dhdr --> local_exposure["local exposure"]
@@ -321,7 +322,7 @@ A `GameFeature` in `config.added` runs at one of three points (`game_feature.rs:
 | Point | Where | Picture it gets |
 |---|---|---|
 | `AfterSolid` | after `opaque`, before `ssr` | `hdr`, render size |
-| `BeforeToneMapping` | after world text, before `taa` | `hdr`, render size |
+| `BeforeToneMapping` | after world text and `lens`, before `taa` | `hdr`, render size |
 | `AfterToneMapping` | after `tonemap`, before FXAA | `ldr_output`, display size |
 
 `Occlusion::Custom(GameFeature)` takes the place of SSAO and must write `occlusion` at render size

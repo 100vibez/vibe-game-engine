@@ -2,7 +2,7 @@
 
 This page belongs to the [Renderer Record](record.md). It covers the passes that work on the lit
 picture in HDR after the last surface is drawn: temporal smoothing, scaling to the display, automatic
-and local exposure, bloom and the debug views. Tone mapping, fast smoothing and the output to the
+and local exposure, bloom and the debug views, and the lens of the camera before them. Tone mapping, fast smoothing and the output to the
 screen are on [Tone Mapping and the Display](record-display.md). It was read from `develop` at commit
 `6f12e7e` (22 December 2026). Paths are relative to `crates/vibe-renderer/src/` unless they start
 with `crates/`; `docs/`, `devlog/` and `tools/` are at the root of the repository.
@@ -12,7 +12,7 @@ flowchart TD
   classDef optional stroke-dasharray: 5 5
   classDef res fill:#2b3a4a,stroke:#7a9cc6,color:#e8eef6
 
-  hdr(["hdr<br/>Rgba16Float, render size"]):::res ==> taa["taa<br/>compute"]:::optional
+  hdr(["hdr<br/>Rgba16Float, render size"]):::res ==> lens["lens<br/>compute"]:::optional ==> taa["taa<br/>compute"]:::optional
   mv(["depth, motion_vectors"]):::res --> taa
   taa ==> scale["scale"]:::optional ==> dhdr(["display_hdr<br/>display size"]):::res
   dhdr --> exposure["exposure<br/>compute"]:::optional --> ebuf(["exposure buffer"]):::res
@@ -26,6 +26,53 @@ Dashed boxes are added by a setting. The [frame page](record-frame.md#passes-in-
 the order of all features. Exposure, local exposure and bloom read `display_hdr`; their results go to
 [tone mapping](record-display.md#tone-mapping) (`pipeline_builder/post.rs:130-171`,
 `pipeline_builder/local.rs:31-41`).
+
+## Depth of field
+
+Written with #1343 on 24 December 2026, after the rest of this page.
+
+### How it works
+
+- **Blur.** `LensSettings::blur` (`lens.rs`) gives the diameter in parts of the height of the picture:
+  the one infinitely far away, the focus and the limit. The shader has the rest from the depth.
+- **Tiles.** `measure` finds the largest and smallest blur of 16 × 16 pixels, `widen` that of the
+  tiles around, and lists the tiles that have work. The later steps run from these lists.
+- **Layers.** `halve` makes two pictures at half size, behind and before the focus. `gather` samples
+  each in rings of 8 and 16, and 24 more without temporal smoothing. The samples turn between two
+  frames.
+- **Discs.** Light more than 4 times above the mean of its tile (between 2 and 6) leaves `halve` as a
+  disc, one for each half pixel, and is drawn with additive instances (`pass/lens_pass/discs.rs`).
+- **Together.** `combine` makes small blur at full size and lays the layers over each other
+  (`shaders/lens.wgsl`). The result takes the place of `hdr`, so nothing is copied.
+- **Focus.** `render/state/focus.rs` in `crates/vibe-engine/src/` moves it from thing to thing.
+
+### Defaults and settings
+
+`CameraLens` on the camera: 5 m, f/2.8, no entity, a pull of 0.3 s, at most 4 % of the height. No
+component means no pass. There is no `RenderConfig` setting and no quality tier.
+
+### Inputs, outputs and limits
+
+Reads `hdr` and `depth`; writes a new picture of the same size. 60 MB of textures at 2560×1440. At
+most 32,768 discs in a frame. Glass and sprites have no distance of their own.
+
+### Requirements and decisions
+
+REQ-RND-099, Implemented; ADR-0179, proposed (#1343).
+
+### Tests and measured costs
+
+`req_rnd_099_*` (`crates/vibe-engine/tests/render_features/camera_lens/`). RTX 2080 Super, 2560×1440,
+24 December 2026: 0.35 ms for a street at 60 degrees and f/2.8, 0.65 ms with the whole picture
+blurred. The M5 is not measured.
+
+### Research
+
+- **Technique and its age.** Tiles, two layers and a gather at half size are of 2014
+  [Jimenez 2014](record-sources-e-l.md#jimenez2014). Drawing bright points as discs is older practice;
+  no origin was read.
+- **Gap to 2027–2030.** What a near thing hides is filled in from around it. A hybrid of 2020 traces
+  rays for it (Tan and others, read for ADR-0179). The engine has rays for shadows, not for this.
 
 ## Temporal smoothing (TAA)
 

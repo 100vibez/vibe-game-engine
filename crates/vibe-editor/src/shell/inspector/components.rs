@@ -45,7 +45,7 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
             (icons::COLLIDER, tokens::STATE_SUCCESS)
         }
         "RigidBody" | "RigidBody2d" | "PassOneWay" => (icons::RIGID_BODY, tokens::STATE_SUCCESS),
-        "Camera" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
+        "Camera" | "CameraLens" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
         "CameraExposure" => (icons::EXPOSURE, tokens::KIND_CAMERA),
         "DirectionalLight" => (icons::DIRECTIONAL_LIGHT, tokens::KIND_LIGHT),
         "PointLight" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),

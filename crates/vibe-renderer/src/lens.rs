@@ -104,13 +104,12 @@ mod tests {
     #[test]
     fn req_rnd_099_no_number_breaks_the_lens() {
         let numbers = [0.0, -3.0, 1e-30, 1e30, f32::INFINITY, f32::NEG_INFINITY];
-        for focus in numbers {
-            for aperture in numbers {
-                for degrees in [0.01, 60.0, 179.0] {
-                    let lens = blur(degrees, focus, aperture);
-                    assert!(lens.far.is_finite() && lens.far >= 0.0, "{lens:?}");
-                    assert!(lens.focus.is_finite() && lens.focus > 0.0, "{lens:?}");
-                }
+        let pairs = numbers.map(|focus| numbers.map(|aperture| (focus, aperture)));
+        for (focus, aperture) in pairs.into_iter().flatten() {
+            for degrees in [0.01, 60.0, 179.0] {
+                let lens = blur(degrees, focus, aperture);
+                assert!(lens.far.is_finite() && lens.far >= 0.0, "{lens:?}");
+                assert!(lens.focus.is_finite() && lens.focus > 0.0, "{lens:?}");
             }
         }
         let default = blur(60.0, FOCUS, APERTURE);

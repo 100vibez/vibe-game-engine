@@ -3,6 +3,7 @@
 use super::stage::*;
 use crate::common::*;
 use vibe_engine::math::Vec3;
+use vibe_engine::prelude::*;
 use vibe_engine::renderer::Smoothing;
 
 const FAR: f32 = 30.0;
@@ -147,4 +148,56 @@ fn req_rnd_099_more_bright_pixels_than_discs_give_a_sound_picture_without_a_jump
             );
         }
     }
+}
+
+// REQ-RND-099, criterion 5
+#[test]
+fn req_rnd_099_nothing_jumps_while_the_bright_pixels_grow_past_the_most_discs() {
+    let mut scene = wall(57_600);
+    let bars = scene.doc.entities.len();
+    let pixel = pixel_at(FAR, 1080);
+    // One bar apart from the others, which is looked at.
+    let place = Vec3::new(0.0, 300.0 * pixel, -FAR);
+    let size = Vec3::new(1920.0, 2.0, 2.0) * pixel;
+    scene.cube(place, size, glowing(Vec3::ONE, 40.0));
+    assert!(bars > 60, "the camera and 60 bars");
+    let scene = seen_through(scene, &lens(1.5, 1.4));
+    let opened = open(&scene, &config(Smoothing::None), (1920, 1080));
+    let mut renderer = require_gpu!(opened);
+    // The wall is behind the camera first, and two of its bars come into view in each frame.
+    let mut hidden: Vec<Entity> = Vec::new();
+    let world = renderer.world_mut();
+    let mut bars = world.query::<(Entity, &mut Transform)>();
+    for (bar, mut transform) in bars.iter_mut(world) {
+        if transform.position.z == -FAR && transform.position.y < 200.0 * pixel {
+            transform.position.z = FAR;
+            hidden.push(bar);
+        }
+    }
+    let seen = |renderer: &mut _| light_of(renderer, 1).around(960, 240, 41);
+    let first = {
+        light_of(&mut renderer, 3);
+        seen(&mut renderer)
+    };
+    let mut last = first;
+    while !hidden.is_empty() {
+        for bar in hidden.split_off(hidden.len().saturating_sub(2)) {
+            let world = renderer.world_mut();
+            let mut transform = world.get_mut::<Transform>(bar).expect("a bar");
+            transform.position.z = -FAR;
+        }
+        // The discs hand their light over to the gather, which is about 5 % darker here. That
+        // takes several frames, also when each brings an eighth of the most discs.
+        let now = seen(&mut renderer);
+        let left = hidden.len();
+        assert!(
+            (now / last - 1.0).abs() < 0.025,
+            "{left} bars left: {now} after {last}"
+        );
+        last = now;
+    }
+    assert!(
+        (last / first - 1.0).abs() < 0.06,
+        "{last} at the end, {first} at first"
+    );
 }

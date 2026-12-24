@@ -132,7 +132,9 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 
 ## Step 11: World content
 
-- [ ] Depth of field and motion blur.
+- [x] Depth of field: a camera has a lens with focus and aperture (#1343, ADR-0179, REQ-RND-099).
+- [ ] Sprites with a blur of their own (#1343).
+- [ ] Motion blur.
 - [ ] Decals (#818).
 - [ ] Hide the repeats of a texture on large surfaces (#765).
 - [ ] Particles, terrain, vegetation, water.

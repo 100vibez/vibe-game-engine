@@ -122,6 +122,44 @@ fn faint(mut commands: Commands) {
 }
 ```
 
+## Depth of field
+
+Put a `CameraLens` on a camera to keep one distance sharp and blur the rest. Distant lamps become discs. In the editor, select the camera and choose **Add Component > Camera Lens**. In a scene file:
+
+```json
+"CameraLens": { "aperture": 1.4, "focus_distance": 1.5 }
+```
+
+| Value | Default | What it does |
+|---|---|---|
+| `focus_distance` | `5.0` | The distance, in metres, at which things are sharp |
+| `aperture` | `2.8` | The f-number. **Lower blurs more:** 1.4 is a strong blur, 16 almost none. It does not change the brightness; [`CameraExposure`](light-units.md#exposure) does |
+| `focus_on` | none | An entity that stays sharp wherever it goes. `focus_distance` does not count then |
+| `pull_seconds` | `0.3` | How long the focus takes to reach another entity when `focus_on` changes |
+
+**With a wide view you see almost no blur**, as with a real camera. At 60 degrees, only things very close to the camera get soft. For a close-up, use a field of view of 40 degrees or less and focus nearer than 2 metres.
+
+The blur shows in the game and in Play. The free view of the editor stays sharp, and so do [debug views](#debug-views) and cameras without perspective.
+
+Text in the world is as sharp as a thing at its distance. Text that objects do not hide is always sharp. Glass and sprites are blurred as much as what is behind them.
+
+On an RTX 2080 SUPER at 2560 × 1440 it costs 0.35 ms in a wide view and 0.65 ms when the whole picture is blurred, and 60 MB of graphics memory. A camera without the component pays nothing ([ADR-0179](../decisions/ADR-0179-the-lens-of-the-camera.md)).
+
+In a running game, change the component. A new `focus_distance` counts at once, and a new `focus_on` pulls the focus:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::scene::EntityRef;
+
+fn look_at(speaker: EntityRef, mut lenses: Query<&mut CameraLens>) {
+    for mut lens in &mut lenses {
+        lens.focus_on = Some(speaker);
+    }
+}
+```
+
+A blur is at most 4 % of the height of the picture wide. `largest_blur` changes that, up to 0.08, from code only.
+
 ## Automatic exposure
 
 With `Exposure::Adapting`, the engine measures how bright the picture is and chooses the exposure from that, as the eye does. It takes a moment to get used to a bright place, and longer to get used to a dark one.

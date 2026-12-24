@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_editor::session::{EditorSession, NewComponent};
 use vibe_editor::shell::EditorShell;
-use vibe_engine::{component_registry, Parallax, SpriteAnimation, TileLayer};
+use vibe_engine::{component_registry, CameraLens, Parallax, SpriteAnimation, TileLayer};
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{
     Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, Skybox, SpotLight, Sprite,
@@ -102,6 +102,10 @@ fn req_editor_067_every_added_component_is_read_by_a_game() {
     assert_eq!(reported, ["Health"], "{warnings:?}");
     let lamp = ids.get_entity(id).expect("Lamp is in the world");
     assert!(world.get::<Camera>(lamp).is_some());
+    assert_eq!(
+        world.get::<CameraLens>(lamp).copied(),
+        Some(CameraLens::default())
+    );
     assert!(world.get::<Collider>(lamp).is_some());
     assert!(world.get::<DirectionalLight>(lamp).is_some());
     assert!(world.get::<Material>(lamp).is_some());
@@ -237,4 +241,35 @@ fn req_editor_088_the_inspector_shows_the_unit_next_to_the_field() {
     harness.get_by_label("Camera Exposure EV100");
     // The field of the intensity is still there, before its unit.
     harness.get_by_label("Directional Light Intensity");
+}
+
+// REQ-RND-099, criterion 9
+#[test]
+fn req_rnd_099_a_lens_is_added_shown_with_its_units_and_undone() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_lamp(&dir);
+    add(&mut harness, "Camera Lens");
+
+    let lens = &lamp(&harness.state().session).components["CameraLens"];
+    let shown = json!({
+        "focus_distance": 5.0, "aperture": lens.as_json()["aperture"], "focus_on": null,
+        "pull_seconds": lens.as_json()["pull_seconds"],
+    });
+    assert_eq!(
+        lens.as_json(),
+        &shown,
+        "the limit of the blur is not in a scene"
+    );
+    for field in ["Focus Distance", "Aperture", "Focus On", "Pull Seconds"] {
+        harness.get_by_label(&format!("Camera Lens {field}"));
+    }
+    assert_eq!(harness.query_all_by_label("f/").count(), 1);
+
+    harness.state_mut().session.undo();
+    assert_eq!(component_names(&harness.state().session), ["Health"]);
+    harness.state_mut().session.redo();
+    assert_eq!(
+        component_names(&harness.state().session),
+        ["CameraLens", "Health"]
+    );
 }

@@ -56,6 +56,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Bloom | A part of all light, without a threshold by default, and it adds no light (REQ-RND-076, ADR-0126). A scene sets its strength and width, equal at every resolution (REQ-RND-097, ADR-0177) | `post_processing::bloom_…`, `bloom::*`, `scene_bloom::*`, `settings::every_setting_of_bloom_…` |
 | Tone mapping | ACES, AgX, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral`, `post_processing::agx_…` |
 | Colour grading | A scene sets its white balance, tints, contrast and saturation, before the tone curve (REQ-RND-098, ADR-0178) | `scene_grade::*` |
+| Depth of field | A camera takes a lens: focus on a distance or an entity, aperture, exact discs for lamps (REQ-RND-099, ADR-0179) | `camera_lens::*` |
 | Exposure | By hand, or adapted to the brightness of the picture as a light meter gives it (REQ-RND-023) | `exposure::*`, `daylight::*` |
 | Local exposure | A region far brighter than middle grey, such as a daylit window seen from a room, keeps its detail (REQ-RND-075, ADR-0125) | `local_exposure::*` |
 | FXAA | Three quality levels and their settings (`FxaaSettings`) | `post_processing::fxaa_softens_edges`, `settings::every_setting_of_fxaa_changes_the_picture` |
@@ -174,7 +175,7 @@ The other settings without effect were removed in step 1 of ADR-0010 (#228): `fe
 - Shadows in the air of the sky (#770).
 - Decals (#818).
 - Lights for sprites: decided in ADR-0078, not built.
-- Skinning, MSAA, depth of field and motion blur.
+- Skinning, MSAA and motion blur. Sprites have no blur of their own in depth of field yet (#1343).
 
 **Performance**
 

@@ -211,7 +211,8 @@ font size (`:59`). There is no `RenderConfig` setting and no quality tier.
 ### Inputs, outputs and limits
 
 - Writes `hdr` with premultiplied blending, and `motion_vectors` when they exist, within
-  `MOTION_MARGIN` = 1.5 px of a glyph; depth `Less`, no write (`pass/world_text_pass.rs:261-289`,
+  `MOTION_MARGIN` = 1.5 px of a glyph. With a lens on the camera, a second draw writes the depth
+  where a glyph covers a tenth of a pixel or more (`pass/world_text_pass/depth.rs`); depth `Less`, no other write (`pass/world_text_pass.rs:261-289`,
   `text.wgsl:39`). Reads the light buffers and the depth pyramid (`pipeline_builder/text.rs:34-41`).
 - The atlas takes 4 MiB and holds about a thousand characters; those that do not fit are left out
   and reported once (`ADR-0021-text-in-the-world.md:83`).

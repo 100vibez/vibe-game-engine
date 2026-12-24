@@ -9,7 +9,7 @@ impl FrameFeatures {
     /// Whether the picture is seen through a lens. The colours of a debug view are values to be
     /// read, so it stays sharp.
     pub(super) fn has_lens(&self, config: &RenderConfig) -> bool {
-        self.scene_look.lens && self.material_views.is_none() && config.debug.mode.is_none()
+        self.scene_look.lens && config.debug.mode.is_none()
     }
 
     pub(super) fn update_post(&mut self, config: &RenderConfig) {
@@ -56,6 +56,11 @@ impl FrameFeatures {
             local,
         };
         set(&mut self.tonemapping, Some(tone));
+        self.update_display(config);
+    }
+
+    /// What brings the finished picture to the display, and the features of the game.
+    fn update_display(&mut self, config: &RenderConfig) {
         set(
             &mut self.fast_smoothing,
             match config.smoothing {

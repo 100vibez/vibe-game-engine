@@ -70,3 +70,41 @@ impl Default for CameraLens {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vibe_core::ecs::World;
+    use vibe_scene::{ComponentData, EntityIdMap, SceneBuilderExt, SceneDocument, SceneSpawner};
+
+    // REQ-RND-099, criterion 9
+    #[test]
+    fn req_rnd_099_a_scene_file_keeps_the_lens_and_the_entity_it_is_focused_on() {
+        let mut scene = SceneDocument::new("Close-up");
+        let hero = scene.spawn("Hero").build();
+        let data = serde_json::json!({ "aperture": 1.5, "focus_on": hero });
+        let camera = scene.spawn("Camera").build();
+        let entity = scene.get_entity_mut(camera).expect("the camera");
+        let data = ComponentData(data);
+        entity.components.insert("CameraLens".to_owned(), data);
+        let text = serde_json::to_string(&scene).expect("a scene is text");
+        let scene: SceneDocument = serde_json::from_str(&text).expect("and is read again");
+
+        let mut world = World::new();
+        world.insert_resource(crate::component_registry());
+        let (_, warnings) = SceneSpawner::spawn_reporting(&mut world, &scene).expect("spawned");
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let ids = world.resource::<EntityIdMap>().clone();
+        let entity = |id| ids.get_entity(id).expect("the entity is in the world");
+        let lens = world.get::<CameraLens>(entity(camera)).expect("a lens");
+        assert_eq!(lens.focus_on.map(|on| on.entity()), Some(entity(hero)));
+        let left_out = CameraLens::default();
+        assert_eq!(
+            (lens.aperture, lens.focus_distance),
+            (1.5, left_out.focus_distance)
+        );
+        assert_eq!(lens.largest_blur, left_out.largest_blur);
+        let written = serde_json::to_value(lens).expect("a lens is data");
+        assert_eq!(written["focus_on"], serde_json::json!(hero));
+    }
+}

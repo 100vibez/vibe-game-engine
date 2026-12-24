@@ -390,6 +390,19 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
 
 On the entity of a camera: the exposure in EV100 when that camera is active. Without it, the light is shown as it is. See [Light Units and Exposure](../rendering/light-units.md#exposure).
 
+### CameraLens
+
+```json
+"CameraLens": {
+  "focus_distance": 5.0,
+  "aperture": 2.8,
+  "focus_on": null,
+  "pull_seconds": 0.3
+}
+```
+
+On the entity of a camera: what is sharp, and how soft the rest is. Every field may be left out. `focus_on` is the `id` of an entity. Without the component everything is sharp. See [Depth of field](../rendering/post-processing.md#depth-of-field).
+
 ### TextOnScreen
 
 ```json

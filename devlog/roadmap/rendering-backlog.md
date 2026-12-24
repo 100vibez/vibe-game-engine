@@ -146,7 +146,7 @@ Each line needs a requirement with limits before its code begins (ADR-0007). The
 | ~~Reflection probes~~; fog with light and shadows in it | Reflection probes: REQ-RND-060 to 062. Fog lit by the sun and the sky: REQ-RND-077. Lamps and shadows in the fog: REQ-RND-094. Shadows in the air of the sky: #770 |
 | Occlusion of reflected light; a rough diffuse model | ADR-0006, "What was not compared" |
 | Area lights, refraction, output for HDR displays. No source was studied for any of them. The physical atmosphere is done: REQ-RND-048, 054 to 056 | `design.md`, "How a technique is chosen" |
-| Depth of field, motion blur, decals (#818), particles, terrain, vegetation, water | `design.md`, step 11 |
+| ~~Depth of field~~ (REQ-RND-099); motion blur, decals (#818), particles, terrain, vegetation, water | `design.md`, step 11 |
 | Lights in 2D, decided in ADR-0078. No issue yet | #800 |
 | A game's own code for the slots inside the shader of surfaces (shadows, indirect light) | `features.md`, step 6, "What is not decided here" |
 

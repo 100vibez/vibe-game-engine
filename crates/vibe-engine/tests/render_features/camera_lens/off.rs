@@ -51,7 +51,14 @@ fn req_rnd_099_without_the_component_there_is_no_pass_and_no_changed_byte() {
     let mut renderer = open(&with, &config, (WIDTH, HEIGHT)).expect("a GPU");
     let through = renderer.render(8).expect("a frame is drawn");
     assert_ne!(before, through, "the lens changes the picture");
-    assert!(has_lens(&mut renderer));
+    // After everything that is drawn in the world, and before the smoothing.
+    let order = passes(&mut renderer);
+    let place = |pass: &str| order.iter().position(|name| name == pass);
+    let [transparent, lens, taa] = ["transparent", "lens", "taa"].map(place);
+    assert!(
+        lens.is_some() && transparent < lens && lens < taa,
+        "{order:?}"
+    );
     let world = renderer.world_mut();
     let camera = world
         .query::<(Entity, &CameraLens)>()

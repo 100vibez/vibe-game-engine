@@ -28,7 +28,7 @@ use vibe_engine::scene::{
     SceneDocument, SceneHandle, SceneSources, SceneSpawner, SpawnWarning, Tags,
 };
 use vibe_engine::ui::Menu;
-use vibe_engine::{Parallax, SpriteAnimation, TileLayer};
+use vibe_engine::{CameraLens, Parallax, SpriteAnimation, TileLayer};
 
 /// Writes the component of one registered name as text; `None` when the entity has none.
 pub type Write = fn(&World, Entity) -> Option<Value>;
@@ -74,6 +74,7 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("AudioSource", Writer::text::<AudioSource>()),
         ("Camera", Writer::text::<Camera>()),
         ("CameraExposure", Writer::text::<CameraExposure>()),
+        ("CameraLens", Writer::text::<CameraLens>()),
         ("CharacterController", Writer::text::<CharacterController>()),
         ("Collider", Writer::text::<Collider>()),
         ("DirectionalLight", Writer::text::<DirectionalLight>()),

@@ -70,6 +70,25 @@
       }
     },
     {
+      "name": "CameraLens",
+      "default": {
+        "aperture": 2.799999952316284,
+        "focus_distance": 5.0,
+        "focus_on": null,
+        "pull_seconds": 0.30000001192092896
+      },
+      "fields": {
+        "focus_on": {
+          "kind": "entity"
+        }
+      },
+      "units": {
+        "aperture": "f/",
+        "focus_distance": "m",
+        "pull_seconds": "s"
+      }
+    },
+    {
       "name": "CharacterController",
       "default": {
         "gravity_scale": 1.0,

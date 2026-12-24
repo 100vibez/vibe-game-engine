@@ -136,6 +136,7 @@ With one entity selected, **Add Component** at the end of the Inspector lists th
 |---|---|
 | Camera | The view of the game |
 | CameraExposure | Exposure of the camera |
+| CameraLens | [Depth of field](../rendering/post-processing.md#depth-of-field): what is sharp, and how soft the rest is |
 | Parallax | [Scroll a background](../rendering/sprites.md) at a different speed |
 | TileLayer | Draw a layer of a [tile map](../rendering/tile-maps.md) |
 | PixelArtView | Keeps pixel art sharp in the view of the camera |
