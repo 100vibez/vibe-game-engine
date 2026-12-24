@@ -100,6 +100,8 @@ pub struct FrameTargets {
     /// Light at the size of the display, after temporal anti-aliasing. The same handle as
     /// `hdr` when the render size is the size of the display.
     pub display_hdr: TextureHandle,
+    /// Whether `hdr` is the picture that a lens has blurred.
+    pub after_lens: bool,
     pub depth: TextureHandle,
     pub hiz_pyramid: Option<TextureHandle>,
     pub motion_vectors: Option<TextureHandle>,

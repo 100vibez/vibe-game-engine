@@ -124,7 +124,7 @@ that chooses it. The [overview](overview.md#choosing-effects) lists the defaults
 | 14 | Reflections | `ssr` | `reflections = ScreenSpace(_)` |
 | 15 | Transparent | `transparent` | `transparent = SortedBlended` |
 | 16 | Material views | `unlit_debug` or `wireframe_debug` | `debug.mode` is `Unlit` or `Wireframe` |
-| 17 | Sprites | `sprites` | from the first sprite on |
+| 17 | Sprites | `sprites` | from the first sprite on. With `lens` they come after it (REQ-RND-100) |
 | 18 | World text | `world_text` | from the first text in the world on |
 | 18b | Lens | `lens` (compute, and one draw for the discs) | the camera has a `CameraLens` and perspective, and no `debug.mode` |
 | – | Game features at `BeforeToneMapping` | the game's passes | `config.added` |

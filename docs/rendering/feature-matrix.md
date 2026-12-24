@@ -39,7 +39,7 @@ tracks planned work.
 |---|---|---|
 | [Light a scene](pbr-pipeline.md#lights) | Directional lights in lux, point and spot lights in candela | Up to four directional lights. Overlapping lamp ranges increase shading cost |
 | [Make a surface glow](light-units.md#units) | Emissive luminance in cd/m² and [bloom](post-processing.md#bloom) | Small emitters can fall between indirect light rays |
-| [Blur what is out of focus](post-processing.md#depth-of-field) | A `CameraLens` on the camera | Almost no blur in a wide view. Glass and sprites are blurred like what is behind them |
+| [Blur what is out of focus](post-processing.md#depth-of-field) | A `CameraLens` on the camera | Almost no blur in a wide view. Glass is blurred like what is behind it |
 
 ## Shadows
 
@@ -100,7 +100,7 @@ Terrain, water and vegetation need their own art and behaviour.
 ## Text
 
 [Text](../systems/text.md) can appear on the screen or in the world.
-World text draws after sprites.
+World text draws after sprites. With a [lens](post-processing.md#depth-of-field), what is nearer is in front.
 
 ## 2D
 

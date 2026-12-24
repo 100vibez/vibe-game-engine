@@ -6,4 +6,7 @@
 mod discs;
 mod focus;
 mod off;
+mod snow;
+mod sprite_pictures;
+mod sprites;
 mod stage;

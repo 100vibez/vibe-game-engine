@@ -6,7 +6,8 @@ use crate::feature::RenderFeature;
 use crate::graph::{DepthAttachmentDesc, RenderPassBuilder};
 use crate::pass::{SpritePass, SpriteSettings};
 
-/// The sprites, over solid and transparent objects and behind the texts in the world. It is in
+/// The sprites, over solid and transparent objects and behind the texts in the world. With a
+/// lens they come after it, and each has the blur of its own distance (REQ-RND-100). It is in
 /// the frame from the first sprite on
 /// ([`FrameFeatures::draw_sprites`](super::FrameFeatures::draw_sprites)).
 #[derive(Default)]
@@ -21,6 +22,7 @@ impl RenderFeature for SpritesInWorld {
         let settings = SpriteSettings {
             lit_air: targets.lit_air.is_some(),
             draws_motion: targets.motion_vectors.is_some(),
+            lens: targets.after_lens,
             depth_format: frame.plan().depth_format,
         };
         let written = [Some(targets.hdr), targets.motion_vectors];

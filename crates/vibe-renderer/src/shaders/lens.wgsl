@@ -115,6 +115,8 @@ fn radius_at(at: vec2<i32>) -> f32 {
 }
 
 fn radius_of(depth: f32) -> f32 {
+    // A text in front of everything has no distance of its own.
+    if depth <= 0.0 { return 0.0; }
     let n = params.planes.x;
     let f = params.planes.y;
     let z = n * f / (f - depth * (f - n));

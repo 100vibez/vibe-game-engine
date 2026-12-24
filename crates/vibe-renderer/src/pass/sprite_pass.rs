@@ -3,25 +3,22 @@
 //! After transparent objects and before the texts in the world, from back to front. Sprites
 //! that follow each other with up to eight pictures together are one draw call.
 
+mod pipeline;
 mod shifts;
 
 use std::sync::{Arc, Mutex, OnceLock};
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::{BindGroupLayout, Device, RenderPipeline, ShaderModule, ShaderStages};
+use wgpu::{BindGroupLayout, Device, RenderPipeline, ShaderModule};
 
 use super::kept_uniform::KeptUniform;
-use super::lit_air_pass::{lit_air_entries, LitAirOutput};
+use super::lit_air_pass::LitAirOutput;
 use super::node::{Node, NodeContext, NodeError, PassResources};
-use super::opaque_pass::HDR_FORMAT;
-use super::MOTION_VECTORS_FORMAT;
 use crate::pipeline_builder::Unmade;
 use crate::shader;
-use crate::sprite::{
-    picture_layout, FacingAxes, SpriteFrame, SpriteRun, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT,
-    ROW_LAYOUT,
-};
-use crate::work::{CountedDevice, CountedPass};
+use crate::sprite::{FacingAxes, SpriteFrame, SpriteRun, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT};
+use crate::work::CountedPass;
+use pipeline::{frame_layout, no_sky, Pipelines};
 use shifts::{Shifts, SHIFT_SIZE};
 
 /// What the pass is made for.
@@ -31,6 +28,8 @@ pub struct SpriteSettings {
     pub lit_air: bool,
     /// Whether the frame has motion vectors, which temporal anti-aliasing reads.
     pub draws_motion: bool,
+    /// Whether the camera has a lens, and each sprite the blur of its own distance.
+    pub lens: bool,
     /// The format of the depth of solid objects.
     pub depth_format: wgpu::TextureFormat,
 }
@@ -47,6 +46,25 @@ struct Views {
     toward_viewer: [f32; 4],
     /// The axes of the sprites that face the camera, now and in the frame before.
     facing: [[[f32; 4]; 3]; 2],
+    /// The radius of the blur infinitely far away in pixels, the focus in metres, and the
+    /// largest radius in pixels. Without a lens nothing reads it.
+    lens: [f32; 4],
+}
+
+/// The largest blur of a sprite, as a multiple of that of other things. A sprite is drawn once
+/// and not gathered, so a flake just before the camera can be as large and as thin as it is.
+const LARGEST_BLUR: f32 = 3.0;
+
+fn lens_of(resources: &PassResources) -> [f32; 4] {
+    let radius = |part: f32| part * resources.target_size.1 as f32 / 2.0;
+    resources.lens.map_or([0.0; 4], |lens| {
+        [
+            radius(lens.far),
+            lens.focus,
+            radius(lens.largest) * LARGEST_BLUR,
+            0.0,
+        ]
+    })
 }
 
 /// The right and the up of the sprites that face the camera, and the level right of those that
@@ -83,6 +101,7 @@ impl Views {
                 .with_w(resources.camera_projection.w_axis.w)
                 .to_array(),
             facing: [facing_of(&view), facing_of(&resources.prev_view)],
+            lens: lens_of(resources),
         }
     }
 }
@@ -98,10 +117,10 @@ pub struct SpritePass {
     /// The shader, made with the pass, so that the pipeline of blocks, made later, has the
     /// same text.
     module: ShaderModule,
-    pipeline: RenderPipeline,
+    pipelines: Pipelines,
     /// For blocks of rows that stand still, in a frame with motion vectors. Made with the
     /// first of them.
-    block_pipeline: Arc<OnceLock<RenderPipeline>>,
+    block_pipelines: Arc<OnceLock<Pipelines>>,
     views: Mutex<KeptUniform>,
     shifts: Mutex<Shifts>,
     /// A black cube map and a sampler, for the light of the sky on the fog in frames without
@@ -125,14 +144,17 @@ impl SpritePass {
         } else {
             parts.push(shader_file!("lit_air_none.wgsl"));
         }
+        if settings.lens {
+            parts.push(shader_file!("sprite_lens.wgsl"));
+        }
         let source = parts.concat();
         let module = shader::create_shader_module(device, &source, "Sprites");
         let shader = (&frame_layout, &module);
         Self {
             settings,
-            pipeline: pipeline(device, settings, shader, PLACE_LAYOUT),
+            pipelines: Pipelines::new(device, settings, shader, PLACE_LAYOUT),
             module,
-            block_pipeline: Arc::default(),
+            block_pipelines: Arc::default(),
             frame_layout,
             views: Mutex::new(views),
             shifts: Mutex::new(Shifts::new(device)),
@@ -218,134 +240,6 @@ impl SpritePass {
         });
         Ok((group, offsets))
     }
-}
-
-/// The layout of group 0: the views, the fog, and the shift of a run, which each draw call
-/// chooses by its offset.
-fn frame_layout(device: &Device, lit_air: bool) -> BindGroupLayout {
-    let uniform =
-        |binding, visibility, size: Option<wgpu::BufferSize>| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: size.is_some(),
-                min_binding_size: size,
-            },
-            count: None,
-        };
-    let mut entries = vec![
-        uniform(0, ShaderStages::VERTEX_FRAGMENT, None),
-        uniform(1, ShaderStages::FRAGMENT, None),
-        uniform(2, ShaderStages::VERTEX, wgpu::BufferSize::new(SHIFT_SIZE)),
-        wgpu::BindGroupLayoutEntry {
-            binding: 3,
-            visibility: ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: wgpu::TextureViewDimension::Cube,
-                multisampled: false,
-            },
-            count: None,
-        },
-        wgpu::BindGroupLayoutEntry {
-            binding: 4,
-            visibility: ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-            count: None,
-        },
-    ];
-    if lit_air {
-        entries.extend(lit_air_entries(5));
-    }
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Sprites"),
-        entries: &entries,
-    })
-}
-
-/// A cube map of one black texel per side, and a sampler for it: no light of a sky.
-fn no_sky(device: &Device) -> (wgpu::TextureView, wgpu::Sampler) {
-    let texture = device.make_texture(&wgpu::TextureDescriptor {
-        label: Some("No Sky For Sprites"),
-        size: wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 6,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba16Float,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-        texture_binding_view_dimension: Some(wgpu::TextureViewDimension::Cube),
-    });
-    let view = texture.create_view(&wgpu::TextureViewDescriptor {
-        dimension: Some(wgpu::TextureViewDimension::Cube),
-        ..Default::default()
-    });
-    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("No Sky For Sprites"),
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
-        ..Default::default()
-    });
-    (view, sampler)
-}
-
-/// The pipeline, which reads the places of the frame before from `before` if the frame has
-/// motion vectors.
-fn pipeline(
-    device: &Device,
-    settings: SpriteSettings,
-    (frame_layout, module): (&BindGroupLayout, &ShaderModule),
-    before: wgpu::VertexBufferLayout<'static>,
-) -> RenderPipeline {
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("Sprites"),
-        bind_group_layouts: &[Some(frame_layout), Some(&picture_layout(device))],
-        immediate_size: 0,
-    });
-    let light = wgpu::ColorTargetState {
-        format: HDR_FORMAT,
-        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-        write_mask: wgpu::ColorWrites::ALL,
-    };
-    let targets = [Some(light), Some(MOTION_VECTORS_FORMAT.into())];
-    let (vertex, fragment, written) = if settings.draws_motion {
-        ("vs_moving", "fs_moving", 2)
-    } else {
-        ("vs_sprite", "fs_sprite", 1)
-    };
-    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Sprites"),
-        layout: Some(&layout),
-        vertex: wgpu::VertexState {
-            module,
-            entry_point: Some(vertex),
-            buffers: &[Some(ROW_LAYOUT), Some(before)][..written],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module,
-            entry_point: Some(fragment),
-            targets: &targets[..written],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
-        // Seen from both sides.
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: settings.depth_format,
-            depth_write_enabled: Some(false),
-            depth_compare: Some(wgpu::CompareFunction::Less),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
 }
 
 /// A target that keeps what it shows, and gets more drawn over it.
@@ -436,14 +330,14 @@ impl Node for SpritePass {
 
     fn unmade(&self, resources: &PassResources) -> Option<Unmade> {
         let sprites = resources.sprites.as_ref()?;
-        if self.block_pipeline.get().is_some() || !self.draws_blocks(sprites) {
+        if self.block_pipelines.get().is_some() || !self.draws_blocks(sprites) {
             return None;
         }
-        let (kept, settings) = (Arc::clone(&self.block_pipeline), self.settings);
+        let (kept, settings) = (Arc::clone(&self.block_pipelines), self.settings);
         let (layout, module) = (self.frame_layout.clone(), self.module.clone());
         Some(Unmade::new("tile maps", move |gpu| {
             let shader = (&layout, &module);
-            kept.get_or_init(|| pipeline(gpu.device, settings, shader, BLOCK_PLACE_LAYOUT));
+            kept.get_or_init(|| Pipelines::new(gpu.device, settings, shader, BLOCK_PLACE_LAYOUT));
         }))
     }
 
@@ -462,10 +356,10 @@ impl Node for SpritePass {
         if moves && sprites.before.is_none() && sprites.rows.is_some() {
             return Err(missing("the places of the sprites before"));
         }
-        let block_pipeline = self.draws_blocks(sprites).then(|| {
+        let block_pipelines = self.draws_blocks(sprites).then(|| {
             let shader = (&self.frame_layout, &self.module);
-            let made = || pipeline(ctx.device, self.settings, shader, BLOCK_PLACE_LAYOUT);
-            self.block_pipeline.get_or_init(made)
+            let made = || Pipelines::new(ctx.device, self.settings, shader, BLOCK_PLACE_LAYOUT);
+            self.block_pipelines.get_or_init(made)
         });
         let mut attachments = vec![over(hdr)];
         if moves {
@@ -484,15 +378,20 @@ impl Node for SpritePass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        let sources = Sources {
+        let mut sources = Sources {
             frame: sprites,
-            pipeline: &self.pipeline,
-            block_pipeline,
+            pipeline: &self.pipelines.light,
+            block_pipeline: block_pipelines.map(|made| &made.light),
             moves,
             group: &group,
             shifts: &shifts,
         };
         draw(&mut pass, &sources)?;
+        if let Some(motion) = &self.pipelines.motion {
+            sources.pipeline = motion;
+            sources.block_pipeline = block_pipelines.and_then(|made| made.motion.as_ref());
+            draw(&mut pass, &sources)?;
+        }
         Ok(())
     }
 }

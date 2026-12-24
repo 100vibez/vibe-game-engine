@@ -54,7 +54,8 @@ component means no pass. There is no `RenderConfig` setting and no quality tier.
 ### Inputs, outputs and limits
 
 Reads `hdr` and `depth`; writes a new picture of the same size. 60 MB of textures at 2560×1440. At
-most 32,768 discs in a frame. Glass and sprites have no distance of their own.
+most 32,768 discs in a frame. Glass has no distance of its own. Sprites are drawn
+after the lens with a blur of their own ([Sprites](record-2d-text.md#sprites)).
 
 ### Requirements and decisions
 

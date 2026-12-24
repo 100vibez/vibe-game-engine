@@ -44,7 +44,6 @@ struct Views {
     now: [[f32; 4]; 4],
     before: [[f32; 4]; 4],
     picture: [f32; 4],
-    focus: [f32; 4],
 }
 
 /// The layouts of the bind groups of the pass. Group 4, the textures of materials, is empty.
@@ -67,7 +66,7 @@ pub struct WorldTextPass {
     layouts: Layouts,
     lit: RenderPipeline,
     shining: RenderPipeline,
-    depth: Option<[RenderPipeline; 2]>,
+    depth: Option<RenderPipeline>,
     views: Mutex<KeptUniform>,
     shadow_sampler: Sampler,
     linear_sampler: Sampler,
@@ -89,7 +88,7 @@ impl WorldTextPass {
         let [lit, shining] = pipelines(device, settings, &layouts);
         let depth = settings
             .draws_depth
-            .then(|| depth::pipelines(device, settings, &layouts));
+            .then(|| depth::pipeline(device, settings, &layouts));
         let sampler = |label, compare| {
             device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some(label),
@@ -174,7 +173,6 @@ impl WorldTextPass {
             now: now.to_cols_array_2d(),
             before: resources.prev_view_proj.to_cols_array_2d(),
             picture: [width as f32, height as f32, motion, plain],
-            focus: [depth::of_focus(resources), 0.0, 0.0, 0.0],
         };
         let mut views = self.views.lock().expect("views lock poisoned");
         views.write(queue, bytemuck::bytes_of(&values));
@@ -366,8 +364,8 @@ impl Node for WorldTextPass {
             pass.draw_counted(0..6, run.glyphs.clone());
         }
         drop(pass);
-        if let Some(pipelines) = &self.depth {
-            depth::draw(ctx.encoder, pipelines, (depth, texts), &groups);
+        if let Some(pipeline) = &self.depth {
+            depth::draw(ctx.encoder, pipeline, (depth, texts), &groups);
         }
         Ok(())
     }

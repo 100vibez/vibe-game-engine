@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-24 |
-| Serves | [REQ-RND-099](../requirements/rendering/REQ-RND-099.md), issue #1343 |
+| Serves | [REQ-RND-099](../requirements/rendering/REQ-RND-099.md), [REQ-RND-100](../requirements/rendering/REQ-RND-100.md), issue #1343 |
 | Supersedes | Nothing |
 
 ## Context
@@ -35,6 +35,14 @@
 
 **Before or after the smoothing.** After it, the lamps have already lost light: four small ones kept 69, 42, 20 and 5 % of it, and their discs would be that much too dim. Before it, the smoothing also takes the mean of the samples of two frames. We feared trails. For a body that crosses, a walk and a turn, each picture was compared with the same place after a second at rest. The mean difference is smaller with the lens in each case, for example 0.64 to 0.76 steps of 255 against 1.7 to 2.1 for the walk.
 
+**Sprites.** They are transparent and write no depth. The lens cannot know how far they are.
+
+| Way | Why (not) |
+|---|---|
+| Draw each sprite blurred, after the lens (chosen) | Each has its own distance, and a small one needs a single read of its picture |
+| Give them a depth for the lens | A pixel has one distance, but shows a flake and the wall behind it |
+| A layer of their own through the lens | It costs the whole pass once more, and flakes at different distances still share a pixel |
+
 ## Decision
 
 `CameraLens` is a component on the entity of the camera, beside `CameraExposure`. A project needs no switch.
@@ -49,8 +57,14 @@
    - Each half pixel with light far above its tile becomes one disc, drawn with instances and added.
    - Blur under about 2 pixels is made at full size.
 5. **At most 32,768 discs.** From half of that number on, the discs hand their light to the gather bit by bit, and beyond it the gather has all of it. The number of the frame before decides.
-6. **Text in the world writes its distance** when there is a lens. A text in front of everything gets the distance of the focus.
+6. **Text in the world writes its distance** when there is a lens. A text in front of everything writes the nearest depth, which the lens leaves sharp.
 7. **Left out** in debug views, whose colours are values to be read, and in the free view of the editor.
+
+8. **Sprites are drawn after the lens**, each with the blur of its own distance:
+   - The quad grows by the blur. A pixel gets the mean of the sprite over the disc. A sprite smaller than its blur is read in 1 to 9 places, a larger one in 8 to 24 places of the disc.
+   - A blur may be three times as wide as that of other things, 12 % of the height. A sprite is drawn and not gathered, so a wide blur has no gaps.
+   - The motion for the smoothing is a second draw. A sprite whose blur leaves it less than a fifth of cover is a veil: it has no motion, and what is behind it keeps its own. The vertex shader tells that from the sizes, so veils cost no pixels there.
+   - The shader of a frame without a lens is as it was.
 
 ## Consequences
 
@@ -70,10 +84,24 @@
 - **Discs** at 1080 and 1440 lines are 22.3 and 30.2 pixels wide where the formula gives 22.6 and 30.2. Five kinds of deliberate damage to the shaders each fail at least one test.
 - **Lamps are steadier.** In a slow pan the light of a row of lamps varies by 0.21 %, and by 0.43 % without a lens.
 
+**Sprites** (the pass `sprites`, same card and method). The limit was 0.1 ms for 420 flakes at 2560 × 1440:
+
+| 420 flakes, focus 1.8 m, f/1.4 | Without a lens | First prototype | Final result |
+|---|---|---|---|
+| Plain colour | 0.035 ms | 0.335 ms | 0.08 ms |
+| With a picture | 0.068 ms | not measured | 0.098 ms |
+
+- At 1920 × 1080 they take 0.056 and 0.068 ms.
+- They keep their light within 0.3 %. In falling snow at most 1.8 % of the light is where no flake is, and 3.9 % is missing.
+- **When a sprite is a veil** was first told pixel by pixel. Then a moving sprite of thin lines, a little out of focus, had 21 % of its light in the wrong place. Told from the size of the sprite, it has 3 %.
+
 ## Limits
 
 - **A wide view blurs almost nothing**, as with a real lens. At 60 degrees and f/2.8, focused at 5 m, far lamps get 2 pixels wide at 1440.
-- **Glass and sprites have no distance**, so they are blurred as much as what is behind them. Sprites get a blur of their own in a second step of #1343.
+- **Glass has no distance**, so it is blurred as much as what is behind it.
+- **Blurred sprites that touch show a seam.** Each is soft at its own edge, so a quarter of what is behind shows where two of them meet. This also holds for the tiles of a layer out of focus.
+- **A sprite is cut sharply by a solid thing before it**, also where that thing is soft.
+- **With a lens, a sprite covers a text behind it.** Without one, texts are drawn over all sprites.
 - Mirrors and water are blurred by the distance of their surface, not of what they show.
 - **Exact discs exist only behind the focus.** What is before it is gathered, so a thin bright thing near the camera, such as a lit post, shows faint bands, and its bright top edge comes out streaky. The truth is smooth there.
 - **What a near thing hides is not known.** It is filled in from around it. A lamp just beside a near post got 1.28 times its light.

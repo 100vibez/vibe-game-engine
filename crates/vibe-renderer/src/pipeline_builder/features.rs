@@ -352,15 +352,22 @@ impl FrameFeatures {
         .flatten()
         .collect();
         order.extend(after_solid);
+        // Sprites have no distance that the lens could read, so they come after it.
+        let sprites = chosen(&mut self.sprites);
+        let (over_all, after_lens) = match self.lens {
+            Some(_) => (None, sprites),
+            None => (sprites, None),
+        };
         order.extend(
             [
                 chosen(&mut self.reflections),
                 chosen(&mut self.water),
                 chosen(&mut self.transparent),
                 chosen(&mut self.material_views),
-                chosen(&mut self.sprites),
+                over_all,
                 chosen(&mut self.world_text),
                 chosen(&mut self.lens),
+                after_lens,
             ]
             .into_iter()
             .flatten(),

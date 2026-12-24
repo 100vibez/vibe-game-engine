@@ -141,9 +141,11 @@ Put a `CameraLens` on a camera to keep one distance sharp and blur the rest. Dis
 
 The blur shows in the game and in Play. The free view of the editor stays sharp, and so do [debug views](#debug-views) and cameras without perspective.
 
-Text in the world is as sharp as a thing at its distance. Text that objects do not hide is always sharp. Glass and sprites are blurred as much as what is behind them.
+Text in the world is as sharp as a thing at its distance. Text that objects do not hide is always sharp. Glass is blurred as much as what is behind it.
 
-On an RTX 2080 SUPER at 2560 × 1440 it costs 0.35 ms in a wide view and 0.65 ms when the whole picture is blurred, and 60 MB of graphics memory. A camera without the component pays nothing ([ADR-0179](../decisions/ADR-0179-the-lens-of-the-camera.md)).
+[Sprites](sprites.md) have the blur of their own distance: a snowflake just before the camera gets large and thin, and one at the focus stays sharp. Two blurred sprites that touch show a faint seam, and so do the tiles of a layer. Keep a floor or a wall of sprites at the focus, or make it one sprite.
+
+On an RTX 2080 SUPER at 2560 × 1440 it costs 0.35 ms in a wide view and 0.65 ms when the whole picture is blurred, and 60 MB of graphics memory. 420 snowflakes take 0.08 to 0.1 ms with a lens. A camera without the component pays nothing ([ADR-0179](../decisions/ADR-0179-the-lens-of-the-camera.md)).
 
 In a running game, change the component. A new `focus_distance` counts at once, and a new `focus_on` pulls the focus:
 

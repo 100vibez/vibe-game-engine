@@ -21,8 +21,6 @@ struct TextViews {
     before: mat4x4<f32>,
     // Size of the picture (xy), and 1 if the motion of the text is drawn (z)
     picture: vec4<f32>,
-    /// x: the depth that the lens is focused at.
-    focus: vec4<f32>,
 }
 
 @group(2) @binding(0) var<uniform> text_views: TextViews;
@@ -220,16 +218,9 @@ fn fs_shining(in: GlyphVertex) -> GlyphPixel {
 }
 
 /// How far a text is, for the lens of the camera: where it covers a tenth of a pixel or more, so
-/// that the soft edge of a letter is not mixed with the blur behind it.
+/// that the soft edge of a letter is not mixed with the blur behind it. A text in front of
+/// everything has a depth of 0, which the lens leaves sharp, and which hides the sprites.
 @fragment
 fn fs_depth(in: GlyphVertex) {
-    if text_places[in.row].params.y > 0.0 || glyph_color(in).a < 0.1 { discard; }
-}
-
-/// The same for a text in front of everything, which has no distance of its own. It gets that of
-/// the focus, so it is always sharp.
-@fragment
-fn fs_depth_in_front(in: GlyphVertex) -> @builtin(frag_depth) f32 {
-    if text_places[in.row].params.y <= 0.0 || glyph_color(in).a < 0.1 { discard; }
-    return text_views.focus.x;
+    if glyph_color(in).a < 0.1 { discard; }
 }

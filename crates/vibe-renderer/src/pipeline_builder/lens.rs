@@ -42,6 +42,7 @@ impl RenderFeature for Lens {
         );
         // What comes next works on the new picture, so nothing is copied back.
         targets.replace_picture(textures.picture);
+        targets.after_lens = true;
     }
 }
 

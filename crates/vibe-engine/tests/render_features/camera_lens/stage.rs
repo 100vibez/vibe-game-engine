@@ -71,6 +71,17 @@ pub fn expected(lens: &CameraLens, distance: f32) -> f32 {
     settings.blur(&projection).diameter_at(distance)
 }
 
+/// The same for a sprite, whose limit is three times as large.
+pub fn expected_of_sprite(lens: &CameraLens, distance: f32) -> f32 {
+    let mut free = *lens;
+    free.largest_blur = 0.08;
+    let limit = 3.0 * lens.largest_blur;
+    let near = expected(&free, distance);
+    // `diameter_at` has a limit of its own, which nothing in these tests reaches from below.
+    assert!(near < 0.08, "a nearer sprite than this helper can tell");
+    near.min(limit)
+}
+
 pub fn lamp() -> Material {
     glowing(Vec3::ONE, BRIGHT)
 }

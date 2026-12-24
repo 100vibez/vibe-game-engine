@@ -383,6 +383,7 @@ fn create_targets(graph: &mut RenderGraph, plan: &FramePlan, reads: Reads) -> Fr
         });
 
     FrameTargets {
+        after_lens: false,
         output,
         hdr,
         display_hdr,
