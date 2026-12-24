@@ -352,26 +352,20 @@ impl FrameFeatures {
         .flatten()
         .collect();
         order.extend(after_solid);
+        let see_through = [
+            chosen(&mut self.reflections),
+            chosen(&mut self.water),
+            chosen(&mut self.transparent),
+            chosen(&mut self.material_views),
+        ];
+        order.extend(see_through.into_iter().flatten());
+        let (sprites, texts) = (chosen(&mut self.sprites), chosen(&mut self.world_text));
         // Sprites have no distance that the lens could read, so they come after it.
-        let sprites = chosen(&mut self.sprites);
-        let (over_all, after_lens) = match self.lens {
-            Some(_) => (None, sprites),
-            None => (sprites, None),
+        let over = match chosen(&mut self.lens) {
+            Some(lens) => [texts, Some(lens), sprites],
+            None => [sprites, texts, None],
         };
-        order.extend(
-            [
-                chosen(&mut self.reflections),
-                chosen(&mut self.water),
-                chosen(&mut self.transparent),
-                chosen(&mut self.material_views),
-                over_all,
-                chosen(&mut self.world_text),
-                chosen(&mut self.lens),
-                after_lens,
-            ]
-            .into_iter()
-            .flatten(),
-        );
+        order.extend(over.into_iter().flatten());
         order.extend(before_tone_mapping);
         let post = [
             chosen(&mut self.smoothing),

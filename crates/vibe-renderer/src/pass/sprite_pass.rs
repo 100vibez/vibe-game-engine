@@ -182,6 +182,14 @@ impl SpritePass {
         (matt, sampler)
     }
 
+    /// The pipelines of the blocks, if the frame needs them.
+    fn block_pipelines_for(&self, device: &Device, sprites: &SpriteFrame) -> Option<&Pipelines> {
+        let shader = (&self.frame_layout, &self.module);
+        let made = || Pipelines::new(device, self.settings, shader, BLOCK_PLACE_LAYOUT);
+        self.draws_blocks(sprites)
+            .then(|| self.block_pipelines.get_or_init(made))
+    }
+
     /// Writes the views and the shifts of the frame, and binds them with the fog and the light
     /// of the sky that lights it (group 0).
     /// Returns the offset of the shift of each run. It is asked for also when there is nothing
@@ -356,11 +364,7 @@ impl Node for SpritePass {
         if moves && sprites.before.is_none() && sprites.rows.is_some() {
             return Err(missing("the places of the sprites before"));
         }
-        let block_pipelines = self.draws_blocks(sprites).then(|| {
-            let shader = (&self.frame_layout, &self.module);
-            let made = || Pipelines::new(ctx.device, self.settings, shader, BLOCK_PLACE_LAYOUT);
-            self.block_pipelines.get_or_init(made)
-        });
+        let block_pipelines = self.block_pipelines_for(ctx.device, sprites);
         let mut attachments = vec![over(hdr)];
         if moves {
             let motion = targets.motion_vectors.as_ref();
