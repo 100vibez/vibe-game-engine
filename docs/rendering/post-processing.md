@@ -86,6 +86,42 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 
 `config.tonemapping` chooses the curve. `config.output.exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it. It comes on top of the exposure of the camera, `CameraExposure`, which is applied to the light where it is made ([Light Units and Exposure](light-units.md#exposure)).
 
+## Colour grading
+
+A scene can set the colours of its picture. In the editor, press **Add Color Grading** in the [Environment pane](../editor/user-interface.md#environment); in a scene file, put `SceneGrade` on any entity. A project needs no switch for it. A value that is left out changes nothing:
+
+```json
+"SceneGrade": { "temperature": 6000.0, "contrast": 1.05 }
+```
+
+| Value | Default | What it does |
+|---|---|---|
+| `temperature` | `6500.0` | The colour temperature, in kelvin, of the light that becomes white, as on a camera. Lower makes the picture cooler, higher makes it warmer |
+| `tint` | `0.0` | From green at `-100` to magenta at `100` |
+| `contrast` | `1.0` | Above 1 the dark gets darker and the bright brighter, below 1 the picture gets flatter. Middle grey stays, whatever the exposure |
+| `saturation` | `1.0` | How strong the colours are. `0.0` is black and white |
+| `shadows`, `midtones`, `highlights` | `[1, 1, 1]` | A tint for the dark, the middle and the bright parts. Only the hue counts: any grey is no tint. Black stays black |
+
+**Temperature works like the white balance of a camera.** Lamps in the evening have about 3000 K: with `temperature` at 3000 they look white. Everything that they do not light then turns blue. In a scene lit by lamps and the moon, 3000 makes the moonlit part strongly blue.
+
+**Look at the dark parts and at small lights when you raise the contrast.** At 1.5 dark places can lose all detail, and glints flicker more: a fifth more in our test.
+
+Grading works on the light just before the tone curve, after the exposure and bloom. The curve still turns very bright colours by itself, so look at the picture again when you change the curve. It costs about 0.01 to 0.02 ms at 2560 × 1440 on an RTX 2080 SUPER ([ADR-0178](../decisions/ADR-0178-colour-grading-of-a-scene.md)).
+
+In a running game, insert or change the resource `SceneGrade`:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::SceneGrade;
+
+fn faint(mut commands: Commands) {
+    commands.insert_resource(SceneGrade {
+        saturation: 0.3,
+        ..SceneGrade::default()
+    });
+}
+```
+
 ## Automatic exposure
 
 With `Exposure::Adapting`, the engine measures how bright the picture is and chooses the exposure from that, as the eye does. It takes a moment to get used to a bright place, and longer to get used to a dark one.

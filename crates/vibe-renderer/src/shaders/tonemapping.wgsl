@@ -15,6 +15,8 @@ const MODE_UNCHARTED2: u32 = 3u;
 const MODE_LINEAR: u32 = 4u;
 const MODE_AGX: u32 = 5u;
 
+const MIDDLE_GREY: f32 = 0.18;
+
 // ============================================================================
 // Uniform Structures
 // ============================================================================
@@ -35,6 +37,19 @@ struct ToneMappingUniform {
     encode_srgb: f32,
     _padding: f32,
     _padding2: f32,
+    grade: Grade,
+}
+
+/// The colour grading of the scene (`GradeUniform` in `grading.rs`).
+struct Grade {
+    /// The matrix of the white balance; the w of the first column is 1 if there is grading.
+    white: array<vec4<f32>, 3>,
+    /// The tint of the dark parts, and the contrast.
+    shadows: vec4<f32>,
+    /// The tint of the middle, and the saturation.
+    midtones: vec4<f32>,
+    /// The tint of the bright parts.
+    highlights: vec4<f32>,
 }
 
 // ============================================================================
@@ -254,7 +269,10 @@ fn glowing(in: VertexOutput) -> vec3<f32> {
 
 /// Converts exposed light to displayable colours.
 fn display(exposed: vec3<f32>) -> vec4<f32> {
-    let hdr = max(exposed, vec3(0.0));
+    var hdr = max(exposed, vec3(0.0));
+    if params.grade.white[0].w > 0.0 {
+        hdr = graded(hdr);
+    }
     let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));
 
     // sRGB targets encode on write, other targets need it done here.
@@ -268,6 +286,54 @@ fn display(exposed: vec3<f32>) -> vec4<f32> {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return display(glowing(in) * params.exposure * automatic.x);
+}
+
+// ============================================================================
+// Colour grading (ADR-0178)
+// ============================================================================
+
+/// The lowest channel, as a part of the brightness, from which a colour is held back.
+const HELD_FROM: f32 = 0.03;
+/// How many stops below and above middle grey the tints of the dark and the bright parts are
+/// whole.
+const ZONE_STOPS: f32 = 4.0;
+/// The stops around middle grey in which contrast grows. Beyond them it stays as it is there.
+const CONTRAST_STOPS: vec2<f32> = vec2(-16.0, 8.0);
+
+/// A colour of the brightness `grey` that would leave the range of the display, or come close
+/// to it, drawn towards grey: its brightness stays, and its lowest channel ends above 0.
+fn held(color: vec3<f32>, grey: f32) -> vec3<f32> {
+    let lowest = min(color.r, min(color.g, color.b)) / grey;
+    if lowest >= HELD_FROM {
+        return color;
+    }
+    let to = HELD_FROM * exp(lowest / HELD_FROM - 1.0);
+    let part = (1.0 - to) / (1.0 - lowest);
+    return max(vec3(grey) + (color - vec3(grey)) * part, vec3(0.0));
+}
+
+/// Exposed light with the white balance, the tints, the contrast and the saturation of the
+/// scene, in this order.
+fn graded(light: vec3<f32>) -> vec3<f32> {
+    let grade = params.grade;
+    let white = mat3x3(grade.white[0].xyz, grade.white[1].xyz, grade.white[2].xyz);
+    let balanced = white * light;
+    let before = max(luminance(balanced), 1e-6);
+    var color = held(balanced, before);
+
+    let stops = log2(before / MIDDLE_GREY);
+    let dark = 1.0 - smoothstep(-ZONE_STOPS, 0.0, stops);
+    let bright = smoothstep(0.0, ZONE_STOPS, stops);
+    color *= grade.shadows.rgb * dark + grade.midtones.rgb * (1.0 - dark - bright)
+        + grade.highlights.rgb * bright;
+
+    // The same factor for every channel, so that the hue stays.
+    let tinted = max(luminance(color), 1e-6);
+    let from_grey = clamp(log2(tinted / MIDDLE_GREY), CONTRAST_STOPS.x, CONTRAST_STOPS.y);
+    color *= exp2(from_grey * (grade.shadows.w - 1.0));
+
+    let grey = max(luminance(color), 1e-9);
+    return held(vec3(grey) + (color - vec3(grey)) * grade.midtones.w, grey);
 }
 
 // ============================================================================
@@ -300,7 +366,6 @@ const GRID_DARKEST: f32 = -14.0;
 const GRID_BRIGHTEST: f32 = 14.0;
 // The width in stops over which the compression begins, so that it has no edge
 const KNEE: f32 = 1.0;
-const MIDDLE_GREY: f32 = 0.18;
 // How many stops below the level of a bright region keep its region contrast
 const REGION_RANGE: f32 = 3.0;
 

@@ -55,6 +55,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | SSR | Four quality tiers | `post_processing::ssr_*`, `post_processing::reflections_*` |
 | Bloom | A part of all light, without a threshold by default, and it adds no light (REQ-RND-076, ADR-0126). A scene sets its strength and width, equal at every resolution (REQ-RND-097, ADR-0177) | `post_processing::bloom_…`, `bloom::*`, `scene_bloom::*`, `settings::every_setting_of_bloom_…` |
 | Tone mapping | ACES, AgX, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral`, `post_processing::agx_…` |
+| Colour grading | A scene sets its white balance, tints, contrast and saturation, before the tone curve (REQ-RND-098, ADR-0178) | `scene_grade::*` |
 | Exposure | By hand, or adapted to the brightness of the picture as a light meter gives it (REQ-RND-023) | `exposure::*`, `daylight::*` |
 | Local exposure | A region far brighter than middle grey, such as a daylit window seen from a room, keeps its detail (REQ-RND-075, ADR-0125) | `local_exposure::*` |
 | FXAA | Three quality levels and their settings (`FxaaSettings`) | `post_processing::fxaa_softens_edges`, `settings::every_setting_of_fxaa_changes_the_picture` |

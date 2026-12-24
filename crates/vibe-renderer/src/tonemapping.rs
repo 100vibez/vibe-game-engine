@@ -35,6 +35,7 @@ use wgpu::{
     TextureFormat, TextureView,
 };
 
+use crate::grading::GradeUniform;
 use crate::pass::KeptBindGroups;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
@@ -163,6 +164,8 @@ pub struct ToneMappingUniform {
     pub encode_srgb: f32,
     /// Padding for 16-byte alignment.
     _padding: [f32; 2],
+    /// The colour grading of the scene (ADR-0178).
+    pub(crate) grade: GradeUniform,
 }
 
 impl ToneMappingUniform {
@@ -192,6 +195,7 @@ impl ToneMappingUniform {
             bloom_intensity: 1.0,
             encode_srgb: 0.0,
             _padding: [0.0; 2],
+            grade: GradeUniform::default(),
         }
     }
 
@@ -666,8 +670,9 @@ mod tests {
 
     #[test]
     fn test_tonemapping_uniform_size() {
-        // 8 x f32 = 32 bytes (mode, exposure, gamma, white_point, bloom, sRGB, padding)
-        assert_eq!(std::mem::size_of::<ToneMappingUniform>(), 32);
+        // 8 x f32 = 32 bytes (mode, exposure, gamma, white_point, bloom, sRGB, padding), and
+        // six vectors for the grading
+        assert_eq!(std::mem::size_of::<ToneMappingUniform>(), 32 + 96);
     }
 
     #[test]

@@ -14,7 +14,7 @@ use vibe_core::ecs::Tick;
 use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
-    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, Skybox,
+    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, SceneGrade, Skybox,
 };
 
 use super::asset_paths::{self, TextureIds};
@@ -314,6 +314,8 @@ pub(crate) struct ExtractedSceneData {
     pub fog: FogSettings,
     /// The bloom that the scene asks for, if it does.
     pub bloom: Option<SceneBloom>,
+    /// The colour grading of the scene, if it has one.
+    pub grade: Option<SceneGrade>,
     /// The texts on the screen, from the back to the front.
     pub texts: ExtractedTexts,
     /// The texts in the world.
@@ -385,6 +387,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         named,
         fog,
         bloom: world.get_resource::<SceneBloom>().copied(),
+        grade: world.get_resource::<SceneGrade>().copied(),
         texts,
         world_texts,
         sprites,

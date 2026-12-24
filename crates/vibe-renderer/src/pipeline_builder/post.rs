@@ -9,6 +9,7 @@ use crate::bloom::BloomSettings;
 use crate::feature::{Reads, RenderFeature};
 use crate::fixed_view::shown_in;
 use crate::fxaa::FxaaSettings;
+use crate::grading::SceneGrade;
 use crate::graph::RenderPassBuilder;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pass::{AAPass, BloomPass, ExposurePass, Framed, ScalePass, TemporalPass, TonemapPass};
@@ -190,6 +191,8 @@ pub(super) struct ToneSettings {
     pub bloom_intensity: f32,
     /// The exposure in stops of the output.
     pub exposure: f32,
+    /// The colour grading of the scene, if it has one.
+    pub grade: Option<SceneGrade>,
     /// How bright regions get an exposure of their own, when they do.
     pub local: Option<LocalExposureSettings>,
 }
@@ -199,6 +202,7 @@ impl ToneSettings {
         pass.set_mode(self.curve);
         pass.set_bloom_intensity(self.bloom_intensity);
         pass.set_exposure(2.0_f32.powf(self.exposure));
+        pass.set_grade(self.grade);
         if let Some(local) = self.local {
             pass.set_local_exposure(local);
         }

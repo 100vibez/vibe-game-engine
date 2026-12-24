@@ -23,6 +23,7 @@ use super::volume_light::VolumeLight;
 use crate::bloom::SceneBloom;
 use crate::feature::{Reads, RenderFeature};
 use crate::game_feature::{Added, GameFeature, Point};
+use crate::grading::SceneGrade;
 use crate::pass::LitAirShadows;
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
@@ -75,7 +76,7 @@ pub struct FrameFeatures {
     exposure: Option<AdaptingExposure>,
     local_exposure: Option<LocalContrast>,
     bloom: Option<Glow>,
-    scene_bloom: Option<SceneBloom>,
+    scene_look: (Option<SceneBloom>, Option<SceneGrade>),
     material_views: Option<DebugViews>,
     debug_views: Option<DebugViews>,
     tonemapping: Option<ToneCurve>,
@@ -91,9 +92,9 @@ impl FrameFeatures {
         std::mem::replace(&mut self.has_water, present) != present
     }
 
-    /// Changes the bloom that the scene asks for. Returns whether to rebuild the graph.
-    pub fn set_scene_bloom(&mut self, bloom: Option<SceneBloom>) -> bool {
-        std::mem::replace(&mut self.scene_bloom, bloom) != bloom
+    /// Changes the bloom and the grading of the scene. Returns whether to rebuild the graph.
+    pub fn set_scene_look(&mut self, look: (Option<SceneBloom>, Option<SceneGrade>)) -> bool {
+        std::mem::replace(&mut self.scene_look, look) != look
     }
 
     /// Puts the pass for sprites into the frames that are put together from now on, and returns
@@ -211,7 +212,7 @@ impl FrameFeatures {
         };
         set(&mut self.local_exposure, local.map(|_| ()));
         let bloom = match config.bloom {
-            Bloom::Glow(settings) => Some(settings.in_scene(self.scene_bloom)),
+            Bloom::Glow(settings) => Some(settings.in_scene(self.scene_look.0)),
             Bloom::None => None,
         }
         .filter(|settings| settings.part() > 0.0);
@@ -227,6 +228,8 @@ impl FrameFeatures {
             curve: config.tonemapping,
             bloom_intensity: glow,
             exposure: config.output.exposure,
+            // The colours of a debug view are values to be read.
+            grade: self.scene_look.1.filter(|_| config.debug.mode.is_none()),
             local,
         };
         set(&mut self.tonemapping, Some(tone));

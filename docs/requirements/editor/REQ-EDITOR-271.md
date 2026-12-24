@@ -19,14 +19,14 @@ The ambient light and the fog are settings of the scene, not components, so the 
 
 ## Acceptance criteria
 
-1. A scene without fog shows "Add Fog"; it adds `FogSettings` that is on, with an exponential falloff of 0.01 per metre and the engine's defaults for the rest, as one undo step, and Undo takes it away again. "Add Bloom" does the same for `SceneBloom`, with the default strength and width.
-2. A setting (ambient light, fog or bloom) is added to the entity that carries another setting of the scene; when none does, to a new entity at the root named "Environment".
+1. A scene without fog shows "Add Fog"; it adds `FogSettings` that is on, with an exponential falloff of 0.01 per metre and the engine's defaults for the rest, as one undo step, and Undo takes it away again. "Add Bloom" does the same for `SceneBloom`, with the default strength and width, and "Add Color Grading" for `SceneGrade`, with values that change nothing.
+2. A setting (ambient light, fog, bloom or color grading) is added to the entity that carries another setting of the scene; when none does, to a new entity at the root named "Environment".
 3. A scene without a sun shows "Add Sun", which adds "Sun", the directional light of File > New Scene; a scene without a sky shows "Add Sky", which adds "Sky", a `Skybox` without a picture. Each goes beside the other when that one has a parent.
 4. An active camera without `CameraExposure` shows "Add Exposure", which adds the exposure of a sunny day to it; a scene without an active camera says that the exposure belongs to the active camera, with no button.
-5. Add Component of the Inspector does not offer `AmbientLight`, `FogSettings` or `SceneBloom`.
+5. Add Component of the Inspector does not offer `AmbientLight`, `FogSettings`, `SceneBloom` or `SceneGrade`.
 
 ## Verification
 
 | Criterion | Verification |
 |---|---|
-| 1 to 5 | `req_editor_271_*` in `crates/vibe-editor/tests/environment.rs`; for bloom `req_rnd_097_*` in `crates/vibe-editor/tests/environment/bloom.rs` |
+| 1 to 5 | `req_editor_271_*` in `crates/vibe-editor/tests/environment.rs`; for bloom `req_rnd_097_*` in `crates/vibe-editor/tests/environment/bloom.rs`, for color grading `req_rnd_098_*` in `grade.rs` beside it |

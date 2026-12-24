@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use vibe_core::ecs::{Resource, World};
 use vibe_renderer::fog::FogSettings;
-use vibe_renderer::{AmbientLight, SceneBloom};
+use vibe_renderer::{AmbientLight, SceneBloom, SceneGrade};
 use vibe_scene::{
     read_edited_setting, read_setting, EntityData, EntityIdMap, RuntimeEntity, RuntimeScene,
     SceneDocument, SettingProblem, SettingWarning, SpawnWarning, SCENE_SETTINGS,
@@ -43,8 +43,8 @@ impl WithSettings for RuntimeEntity {
     }
 }
 
-/// Reads `AmbientLight`, `FogSettings` and `SceneBloom` from the spawned entities of `scene` and inserts
-/// each as a resource of the world.
+/// Reads the [`SCENE_SETTINGS`] from the spawned entities of `scene` and inserts each as a
+/// resource of the world.
 ///
 /// The first spawned entity whose setting reads gives the resource. The settings of every
 /// spawned entity are read, so a problem with any of them is in the returned warnings. An
@@ -59,7 +59,7 @@ pub(crate) fn insert_scene_settings(world: &mut World, scene: &SceneDocument) ->
 }
 
 /// The names of the settings of a scene that become resources.
-const SETTINGS: [&str; 3] = SCENE_SETTINGS;
+const SETTINGS: [&str; 4] = SCENE_SETTINGS;
 
 /// The entities of a runtime scene that carry a setting of the scene, in their order:
 /// a thread that reads a scene
@@ -105,6 +105,10 @@ fn insert_settings<E: WithSettings>(world: &mut World, spawned: &[&E]) -> Vec<Sp
         log::info!("Inserting SceneBloom as resource: {bloom:?}");
         world.insert_resource(bloom);
     }
+    if let Some(grade) = first_setting::<SceneGrade, E>(spawned, SETTINGS[3], &mut warnings) {
+        log::info!("Inserting SceneGrade as resource: {grade:?}");
+        world.insert_resource(grade);
+    }
     warnings
 }
 
@@ -123,6 +127,7 @@ pub(crate) fn apply_edited_settings(
             "AmbientLight" => put::<AmbientLight>(world, name, data, &mut warnings),
             "FogSettings" => put::<FogSettings>(world, name, data, &mut warnings),
             "SceneBloom" => put::<SceneBloom>(world, name, data, &mut warnings),
+            "SceneGrade" => put::<SceneGrade>(world, name, data, &mut warnings),
             _ => warnings.push(SettingWarning {
                 setting: name.clone(),
                 problem: SettingProblem::Unknown,
@@ -251,6 +256,25 @@ mod tests {
 
         apply_edited_settings(&mut world, &edit(Value::Null));
         assert!(world.get_resource::<SceneBloom>().is_none());
+    }
+
+    // REQ-RND-098, criterion 7
+    #[test]
+    fn req_rnd_098_an_edit_changes_and_removes_the_grading_of_a_running_game() {
+        let grade = scene_with("SceneGrade", json!({ "contrast": 1.2 }));
+        let (mut world, warnings) = spawn(grade);
+        assert_eq!(warnings, []);
+        let grade = world.get_resource::<SceneGrade>().expect("grading");
+        assert_eq!((grade.contrast, grade.temperature), (1.2, 6500.0));
+
+        let edit = |data: Value| BTreeMap::from([("SceneGrade".to_owned(), data)]);
+        let warnings = apply_edited_settings(&mut world, &edit(json!({ "temperature": 4000.0 })));
+        assert_eq!(warnings, []);
+        let grade = world.get_resource::<SceneGrade>().expect("grading");
+        assert_eq!((grade.contrast, grade.temperature), (1.0, 4000.0));
+
+        apply_edited_settings(&mut world, &edit(Value::Null));
+        assert!(world.get_resource::<SceneGrade>().is_none());
     }
 
     #[test]

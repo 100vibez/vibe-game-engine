@@ -508,6 +508,44 @@
       }
     },
     {
+      "name": "SceneGrade",
+      "default": {
+        "contrast": 1.0,
+        "highlights": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "midtones": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "saturation": 1.0,
+        "shadows": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "temperature": 6500.0,
+        "tint": 0.0
+      },
+      "fields": {
+        "highlights": {
+          "kind": "colour"
+        },
+        "midtones": {
+          "kind": "colour"
+        },
+        "shadows": {
+          "kind": "colour"
+        }
+      },
+      "units": {
+        "temperature": "K"
+      }
+    },
+    {
       "name": "Skybox",
       "default": {
         "illuminance": 0.0,

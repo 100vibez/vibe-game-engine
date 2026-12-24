@@ -36,6 +36,7 @@ use std::sync::Arc;
 use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
 
 use self::local::LocalToneMapping;
+use crate::grading::SceneGrade;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::Tonemapping;
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
@@ -234,6 +235,11 @@ impl TonemapPass {
     pub fn set_bloom_intensity(&mut self, intensity: f32) {
         self.bloom_intensity = intensity.clamp(0.0, 1.0);
         self.uniform.set_bloom_intensity(self.bloom_intensity);
+    }
+
+    /// Sets the colour grading of the scene, if it has one.
+    pub fn set_grade(&mut self, grade: Option<SceneGrade>) {
+        self.uniform.grade = grade.map(|grade| grade.uniform()).unwrap_or_default();
     }
 
     /// Draws with local exposure, from the grid that the pass of local exposure makes in

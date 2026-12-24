@@ -32,18 +32,20 @@ pub(super) enum Part {
     Fog,
     Exposure,
     Bloom,
+    Grade,
 }
 
 impl Part {
     /// Every part, in the order of the pane: what is seen first, then what lights it, then
     /// the air and the camera.
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Sky,
         Self::Sun,
         Self::AmbientLight,
         Self::Fog,
         Self::Exposure,
         Self::Bloom,
+        Self::Grade,
     ];
 
     /// The title of the section.
@@ -55,6 +57,7 @@ impl Part {
             Self::Fog => "Fog",
             Self::Exposure => "Exposure",
             Self::Bloom => "Bloom",
+            Self::Grade => "Color Grading",
         }
     }
 
@@ -67,6 +70,7 @@ impl Part {
             Self::Fog => SceneSetting::Fog.name(),
             Self::Exposure => "CameraExposure",
             Self::Bloom => SceneSetting::Bloom.name(),
+            Self::Grade => SceneSetting::Grade.name(),
         }
     }
 
@@ -210,6 +214,7 @@ fn rows(
             row("strength", "Strength");
             row("width", "Width");
         }
+        Part::Grade => super::slider::grade(component, fields, ui),
     }
 }
 

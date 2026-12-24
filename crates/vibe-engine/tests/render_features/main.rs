@@ -64,6 +64,7 @@ mod reflection_cones;
 mod reflection_probes;
 mod scene_bloom;
 mod scene_depth;
+mod scene_grade;
 mod scene_missing;
 mod scene_renderer;
 mod settings;

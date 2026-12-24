@@ -140,7 +140,7 @@ fn show_a_failure(scenes: Res<Scenes>, level: Res<Level>) {
 - A scene that cannot be read or spawned is written to the log once, and the world stays as it was. A change that fails removes nothing.
 - An entity that the game made in code stays. So does a scene that the game spawned itself with `SceneSpawner`.
 - Two loaded scenes cannot have an entity with the same id. So the same scene cannot be loaded two times next to itself; `change_to` the same scene loads it again.
-- The resource `SceneDocument` is the document of the scene that was loaded last. The resources `AmbientLight`, `FogSettings` and `SceneBloom` are those of the last loaded scene that has them: removing a scene does not take them back.
+- The resource `SceneDocument` is the document of the scene that was loaded last. The resources `AmbientLight`, `FogSettings`, `SceneBloom` and `SceneGrade` are those of the last loaded scene that has them: removing a scene does not take them back.
 
 `Game::into_app` puts the game together without opening a window. A test calls `App::update` on the result to run frames.
 
@@ -180,7 +180,7 @@ Game::new()
 - No scene file is opened. A scene that the pack does not have fails, with an error that names the scene and the pack.
 - A pack that cannot be opened, or that was built with other component types than the game has, is written to the log once. Every scene with a path then fails with that reason. Build the pack again when a component type changes.
 - A scene that the game carries itself, with `scene_embedded` or `scene_document`, is spawned from its text as before.
-- The resource `SceneDocument` is not there for a scene of the pack: its text is not in the pack. `AmbientLight`, `FogSettings`, `SceneBloom` and `EntityIdMap` are the same.
+- The resource `SceneDocument` is not there for a scene of the pack: its text is not in the pack. `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade` and `EntityIdMap` are the same.
 - `scene_pack_bytes` takes the pack and the index as bytes, for example from `include_bytes!`, to embed them in a desktop executable.
 
 The pack of scenes is another pack than the one of `asset_pack`, which has the models and the pictures.

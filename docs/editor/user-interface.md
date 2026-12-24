@@ -244,12 +244,14 @@ The Environment pane shows the light and the air of the active scene, whatever i
 | Fog | Enabled, Falloff, Density (/m) or Start and End (m), Color, Height Falloff (/m), Base Height (m) | The scene's `FogSettings` setting |
 | Exposure | EV100 | The `CameraExposure` of the active camera |
 | Bloom | Strength (%), Width (% of the height of the picture) | The scene's `SceneBloom` setting. It shows where the project has [bloom](../rendering/post-processing.md#bloom) on |
+| Color Grading | Temperature (K), Tint, Contrast and Saturation, each with a slider; Shadows, Midtones and Highlights as colors | The scene's `SceneGrade` setting ([what each does](../rendering/post-processing.md#colour-grading)) |
 
 - Without a picture, **Physical sky** follows the Sun. Intensity scales the sky and its light. If the scene has only local lamps the sky is dark. With neither a sun nor local lamps, the renderer supplies a faint sun of π lux. At EV100 15 it can look nearly black.
 - The fields are those of the Inspector, and each change is one undo step. During Play in the Viewport a change reaches the game.
+- The ends of the Temperature and Tint sliders have the color that the picture goes towards. A number can be typed beyond the ends of its slider.
 - The bar of a section names the entity that holds it; a click on the name selects the entity.
 - The azimuth is measured from the middle of the sky's picture (-Z) towards +X. Elevation 90 is straight above.
-- A section that the scene lacks says what the scene does without it and offers to add it: **Add Sky**, **Add Sun** (as File > New Scene makes them), **Add Ambient Light**, **Add Fog** (a haze that is on: exponential, 0.01 per metre), **Add Exposure** (on the active camera) and **Add Bloom** (with the default strength and width). A setting goes to the entity that holds another setting, or else to a new entity called "Environment". Each addition is one undo step (REQ-EDITOR-271).
+- A section that the scene lacks says what the scene does without it and offers to add it: **Add Sky**, **Add Sun** (as File > New Scene makes them), **Add Ambient Light**, **Add Fog** (a haze that is on: exponential, 0.01 per metre), **Add Exposure** (on the active camera), **Add Bloom** (with the default strength and width) and **Add Color Grading** (which changes nothing until you set a value). A setting goes to the entity that holds another setting, or else to a new entity called "Environment". Each addition is one undo step (REQ-EDITOR-271).
 - Without an open scene the pane says "No scene open".
 
 ### Align the sun with the sky picture

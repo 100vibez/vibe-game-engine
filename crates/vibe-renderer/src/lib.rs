@@ -35,6 +35,7 @@ pub mod fog;
 mod fxaa;
 mod game_feature;
 pub mod gi;
+mod grading;
 pub mod graph;
 mod hdr_target;
 mod kept_buffer;
@@ -118,6 +119,7 @@ pub use bloom::{BloomPipeline, BloomSettings, SceneBloom, BLOOM_SHADER};
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
+pub use grading::SceneGrade;
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     CameraUniformPbr, MaterialTextureViews, ModelUniformPbr, PbrPipeline, SampledView,

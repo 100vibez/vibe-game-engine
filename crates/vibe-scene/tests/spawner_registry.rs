@@ -239,6 +239,7 @@ fn req_scene_006_the_settings_of_a_scene_are_not_reported() {
         ),
         ("FogSettings", json!({})),
         ("SceneBloom", json!({ "strength": 5.0 })),
+        ("SceneGrade", json!({ "contrast": 1.2 })),
     ]);
     let mut world = World::new();
 

@@ -12,6 +12,7 @@
 
 mod missing;
 mod parts;
+mod slider;
 
 use uuid::Uuid;
 
@@ -115,6 +116,7 @@ fn entity_of(environment: &SceneEnvironment, part: parts::Part) -> Option<Uuid> 
         parts::Part::AmbientLight => environment.ambient_light,
         parts::Part::Fog => environment.fog,
         parts::Part::Bloom => environment.bloom,
+        parts::Part::Grade => environment.grade,
         parts::Part::Exposure => environment.camera,
     }
 }
