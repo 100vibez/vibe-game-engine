@@ -41,7 +41,8 @@ Written with #1343 on 24 December 2026, after the rest of this page.
   each in rings of 8 and 16, and 24 more without temporal smoothing. The samples turn between two
   frames.
 - **Discs.** Light more than 4 times above the mean of its tile (between 2 and 6) leaves `halve` as a
-  disc, one for each half pixel, and is drawn with additive instances (`pass/lens_pass/discs.rs`).
+  disc, one for each half pixel, and is drawn with additive instances (`pass/lens_pass/discs.rs`). A near thing cuts it: each pixel of
+  a disc looks where that thing stands as its point of the lens sees it (`shaders/lens_discs.wgsl`).
 - **Together.** `combine` makes small blur at full size and lays the layers over each other
   (`shaders/lens.wgsl`). The result takes the place of `hdr`, so nothing is copied.
 - **Focus.** `render/state/focus.rs` in `crates/vibe-engine/src/` moves it from thing to thing.

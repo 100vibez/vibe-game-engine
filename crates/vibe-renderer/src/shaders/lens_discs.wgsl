@@ -15,6 +15,12 @@ struct Disc {
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var<storage, read> discs: array<Disc>;
 @group(0) @binding(2) var layer: texture_2d<f32>;
+// What is before the focus (a: its radius, 0 where there is nothing), the same gathered (a: how
+// much it covers), and the largest radius before the focus around each tile (r).
+@group(0) @binding(3) var near_layer: texture_2d<f32>;
+@group(0) @binding(4) var near_gathered: texture_2d<f32>;
+@group(0) @binding(5) var tiles: texture_2d<f32>;
+@group(0) @binding(6) var nearest: sampler;
 
 struct DiscVertex {
     @builtin(position) clip: vec4<f32>,
@@ -43,6 +49,37 @@ fn vs(@builtin(vertex_index) index: u32, @builtin(instance_index) n: u32) -> Dis
     return out;
 }
 
+/// The side of a tile, and the least blur before the focus that is gathered, as in `lens.wgsl`.
+const TILE: i32 = 8;
+const NEAR: f32 = 0.5;
+
+/// How much of a place is covered by something before the focus, in the sharp picture.
+fn near_at(place: vec2<f32>) -> f32 {
+    let uv = place / params.half_size;
+    let near = textureGather(3, near_layer, nearest, uv);
+    // A half pixel that also has something behind the focus is at the edge of the near thing.
+    let behind = textureGather(3, layer, nearest, uv);
+    let edge = select(vec4<f32>(1.0), vec4<f32>(0.5), behind > vec4<f32>(0.0));
+    let there = select(vec4<f32>(0.0), edge, near > vec4<f32>(0.0));
+    // In the order of a gather: from the lower left against the clock.
+    let f = fract(place - 0.5);
+    let row = vec4<f32>(f.y, f.y, 1.0 - f.y, 1.0 - f.y);
+    return dot(there, row * vec4<f32>(1.0 - f.x, f.x, f.x, 1.0 - f.x));
+}
+
+/// How much of a lamp is seen at a pixel of its disc, past what is before the focus.
+///
+/// A pixel of the disc is the lamp as one point of the lens sees it: `from_lens`, in parts of the
+/// radius of the lens. Seen from there, a thing with a radius `r` before the focus stands `r` times
+/// that away from where the middle of the lens sees it. The radius is the largest around.
+fn past_near(at: vec2<f32>, from_lens: vec2<f32>) -> f32 {
+    let r = textureLoad(tiles, vec2<i32>(at) / TILE, 0).r;
+    if r <= NEAR { return 1.0; }
+    // `combine` lays what is near over this. The lamp is either hidden or not, and not dimmed.
+    let cover = textureLoad(near_gathered, vec2<i32>(at), 0).a;
+    return (1.0 - near_at(at + from_lens * r)) / max(1.0 - cover, 1.0 / 16.0);
+}
+
 @fragment
 fn fs(in: DiscVertex) -> @location(0) vec4<f32> {
     let away = length(in.clip.xy - in.disc.xy);
@@ -51,5 +88,6 @@ fn fs(in: DiscVertex) -> @location(0) vec4<f32> {
     // A surface that is much nearer than the lamp hides it.
     let own = textureLoad(layer, vec2<i32>(in.clip.xy), 0).a;
     let seen = select(smoothstep(0.25, 0.75, own / in.disc.z), 1.0, own == 0.0);
-    return vec4<f32>(in.light * inside * seen, 0.0);
+    let past = past_near(in.clip.xy, (in.clip.xy - in.disc.xy) / in.disc.z);
+    return vec4<f32>(in.light * inside * seen * past, 0.0);
 }

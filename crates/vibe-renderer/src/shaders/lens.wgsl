@@ -132,6 +132,9 @@ var<workgroup> tile_far: atomic<u32>;
 var<workgroup> tile_least: atomic<u32>;
 var<workgroup> tile_light: atomic<u32>;
 var<workgroup> tile_count: atomic<u32>;
+/// The darkest half pixel in `tile_light`, as what it lacks to DARKEST: a group begins at 0.
+var<workgroup> tile_dark: atomic<u32>;
+const DARKEST: u32 = 65535u;
 
 fn four_radii(at: vec2<i32>) -> array<f32, 4> {
     let depths = textureGather(depth_texture, nearest, (vec2<f32>(at) * 2.0 + 1.0) / params.size).wzxy;
@@ -156,15 +159,20 @@ fn measure(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) 
 
 /// What of a half pixel is far above its surroundings becomes one exact disc, and leaves the
 /// layer that is gathered.
-fn with_disc(at: vec2<i32>, behind: vec4<f32>, radii: array<f32, 4>, limit: f32) -> vec4<f32> {
+fn with_disc(at: vec2<i32>, behind: vec4<f32>, radii: array<f32, 4>, limit: f32, around: f32) -> vec4<f32> {
     if behind.a <= 1.0 || grey(behind.rgb) <= limit * 0.25 { return behind; }
     var light = vec3<f32>(0.0);
     var place = vec3<f32>(0.0);
     var radius = 0.0;
+    var parts = 0.0;
     for (var i = 0; i < 4; i++) {
+        if radii[i] >= 0.0 { parts += 0.25; }
         let pixel = at * 2 + vec2<i32>(i & 1, i >> 1);
         let color = textureLoad(picture, min(pixel, vec2<i32>(params.size) - 1), 0).rgb;
-        let much = 1.0 - limit / max(grey(color), 1e-6);
+        // Well above the limit, only the light around it stays: what is near cuts only the disc.
+        let light_here = max(grey(color), 1e-6);
+        let left = mix(limit, min(around, limit), smoothstep(1.0, 2.0, light_here / limit));
+        let much = 1.0 - left / light_here;
         if much <= 0.0 || radii[i] < 1.0 { continue; }
         let excess = color * much * 0.25;
         light += excess;
@@ -180,7 +188,8 @@ fn with_disc(at: vec2<i32>, behind: vec4<f32>, radii: array<f32, 4>, limit: f32)
     light *= part;
     radius /= place.z;
     discs[n] = Disc(place.xy / place.z, radius, 0.0, vec4<f32>(light / (3.1416 * radius * radius), 0.0));
-    return vec4<f32>(max(behind.rgb - light, vec3<f32>(0.0)), behind.a);
+    // `behind` is the mean of the pixels behind the focus: not all four beside a near thing.
+    return vec4<f32>(max(behind.rgb - light / parts, vec3<f32>(0.0)), behind.a);
 }
 
 /// Half size, in two layers.
@@ -191,13 +200,11 @@ fn halve(@builtin(local_invocation_id) id: vec3<u32>, @builtin(workgroup_id) gro
     let empty = tile.x < 0;
     let at = tile * TILE + vec2<i32>(id.xy);
     var colors: array<vec3<f32>, 4>;
-    var radii: array<f32, 4>;
+    // One read for the four depths. The order of a gather is turned to that of the loop.
+    let radii = four_radii(at);
     var far = -1.0;
     var thin = 1e9;
     var near = 0.0;
-    // One read for the four depths. The order of a gather is turned to that of the loop.
-    let middle = (vec2<f32>(at) * 2.0 + 1.0) / params.size;
-    radii = four_radii(at);
     for (var i = 0; i < 4; i++) {
         far = max(far, radii[i]);
         if radii[i] >= 0.5 { thin = min(thin, radii[i]); }
@@ -207,7 +214,7 @@ fn halve(@builtin(local_invocation_id) id: vec3<u32>, @builtin(workgroup_id) gro
     let alike = max(far, -near) - least < 0.1 && (least >= 0.0 || far < 0.0);
     if alike {
         // One surface: one filtered read is the mean of the four.
-        let mean = textureSampleLevel(picture, linear, middle, 0.0).rgb;
+        let mean = textureSampleLevel(picture, linear, (vec2<f32>(at) * 2.0 + 1.0) / params.size, 0.0).rgb;
         colors = array<vec3<f32>, 4>(mean, mean, mean, mean);
     } else {
         for (var i = 0; i < 4; i++) {
@@ -227,17 +234,22 @@ fn halve(@builtin(local_invocation_id) id: vec3<u32>, @builtin(workgroup_id) gro
             before += vec4<f32>(colors[i], 1.0) * w;
         }
     }
-    if behind.a > 0.0 { behind = vec4<f32>(behind.rgb / behind.a, max(far, 1e-3)); }
     if before.a > 0.0 { before = vec4<f32>(before.rgb / before.a, max(near, 1e-3)); }
-    // The mean of the logarithm: a small lamp does not change it.
     if behind.a > 0.0 {
-        atomicAdd(&tile_light, u32((log2(grey(behind.rgb) + 1e-3) + 12.0) * 256.0));
+        behind = vec4<f32>(behind.rgb / behind.a, max(far, 1e-3));
+        // The mean of the logarithm: a small lamp does not change it.
+        let light = u32((log2(grey(behind.rgb) + 1e-3) + 12.0) * 256.0);
+        atomicAdd(&tile_light, light);
         atomicAdd(&tile_count, 1u);
+        atomicMax(&tile_dark, DARKEST - light);
     }
     workgroupBarrier();
     if empty { return; }
     let around = exp2(f32(atomicLoad(&tile_light)) / 256.0 / max(f32(atomicLoad(&tile_count)), 1.0) - 12.0);
-    if all(at < vec2<i32>(params.half_size)) { behind = with_disc(at, behind, radii, clamp(4.0 * around, 2.0, LAMP)); }
+    // Beside a near thing a lamp can fill most of a tile, and the mean is then its own light.
+    let dark = exp2(f32(DARKEST - atomicLoad(&tile_dark)) / 256.0 - 12.0);
+    let limit = clamp(4.0 * around, 2.0, LAMP);
+    if all(at < vec2<i32>(params.half_size)) { behind = with_disc(at, behind, radii, limit, dark); }
     textureStore(out_a, at, behind);
     if textureLoad(tiles, tile, 0).a >= NEAR_IN_REACH { textureStore(out_b, at, before); }
 }
@@ -278,7 +290,6 @@ fn widen(@builtin(global_invocation_id) id: vec3<u32>) {
     if wide.g >= 0.5 || wide.r > NEAR { list(0u, id.xy); }
     if most >= 0.5 || near_beside { list(1u, id.xy); }
 }
-
 
 // Rings of 8, 16, 24 … samples, each for the same area.
 fn ring_place(i: i32, rings: f32) -> vec2<f32> {

@@ -95,6 +95,27 @@
 - They keep their light within 0.3 %. In falling snow at most 1.8 % of the light is where no flake is, and 3.9 % is missing.
 - **When a sprite is a veil** was first told pixel by pixel. Then a moving sprite of thin lines, a little out of focus, had 21 % of its light in the wrong place. Told from the size of the sprite, it has 3 %.
 
+## A near thing cuts the discs behind it (#1346)
+
+At first a disc was drawn whole, also behind a near post. Each place of a disc is the lamp as one point of the lens sees it, so a near thing hides some places and not others.
+
+- **How.** A pixel of a disc reads what is near at its own place, moved by its place in the disc times the blur of the near thing. That blur is the largest around the tile. A second look with the blur found there gave nothing that could be measured, so it is not in. Tiles with nothing near skip all of it.
+- **No double dimming.** The near layer is laid over the disc afterwards, by how much it covers. The disc is divided by that first, because a lamp is either hidden or not.
+- **What a lamp leaves in the gather is not cut,** so now it leaves only the darkest light of its tile, not the limit above which it is a disc. The mean of the tile was tried, but beside a post the lamp itself fills most of the tile, and a brown ghost stayed.
+- **Light counted twice.** In a half pixel that a near thing covers in part, a share of the lamp stayed in the gather although the disc had it. That was a fault before this change too.
+
+Difference to the truth, as the mean of a crop around the lamp, in steps of 255. Focus at 1.5, 1.8 and 3 m, f/1.4:
+
+| | 1.5 m | 1.8 m | 3 m |
+|---|---|---|---|
+| Whole disc | 5.53 | 4.43 | 2.41 |
+| Cut disc | 1.72 | 1.32 | 1.14 |
+| Light in all, of the truth | 0.997 | 0.972 | 1.016 |
+
+- **Motion.** In a walk past a pole at 1 mm for each frame, the cut moves. The change between frames, at the worst thousandth of the pixels, is 145 steps with whole discs, 237 with cut ones and 415 in the truth, which has no smoothing.
+- **Time.** At 2560 × 1440, old and new measured in turn three times: a street 0.352 to 0.354 ms before and 0.354 after, all blurred 0.666 to 0.668 and 0.665 to 0.672, lamps 0.499 to 0.502 and 0.503. The limits were 0.35 and 0.65 ms, and the small excess was accepted.
+- **Other pictures.** A garden by day without lamps has the same bytes. Around lamps the picture changes a little also where nothing is near, because more of their light goes to the disc.
+
 ## Limits
 
 - **A wide view blurs almost nothing**, as with a real lens. At 60 degrees and f/2.8, focused at 5 m, far lamps get 2 pixels wide at 1440.
@@ -105,7 +126,8 @@
 - Mirrors and water are blurred by the distance of their surface, not of what they show.
 - **Exact discs exist only behind the focus.** What is before it is gathered, so a thin bright thing near the camera, such as a lit post, shows faint bands, and its bright top edge comes out streaky. The truth is smooth there.
 - **What a near thing hides is not known.** It is filled in with the light that is typical around it. Lamps do not count for that: at first they did, and a dark post beside a lamp got a brown half disc as large as the blur of the post.
-- **The disc of a lamp that a near thing covers in part is drawn whole.** The truth cuts it along the edge of the thing. Beside a post, with the focus at 1.5, 1.8 and 3 m, its light in all is within 3 % of the truth, and only its shape is wrong. In another place of the prototype it had 1.28 times its light.
+- **A lamp that the sharp picture does not show has no disc.** When a thin pole or a wire stands exactly before a lamp, the lens is wider than the thing and should still see the lamp. The engine has only the sharp picture, so the whole disc goes out: 0.05 of light where the truth has 8.9. In a slow walk past a pole of 4 mm it is under half for about 5 frames, a blink. Standing still, it stays dark. A lamp that is hidden in part is dimmer by that part.
+- **Where two near things at different distances stand before one lamp,** the cut takes the blur of the nearer one for both. In a scene made for it, the mean difference to the truth is 0.555 of 255, against 0.546 with whole discs.
 - **A disc that the edge of the picture cuts** is dimmer when its lamp is close to the edge: 0.85 of its light at the border. A lamp outside has no disc.
 - **The picture at rest is a little less still.** At a close-up, 99 % of the pixels change by less than 1.7 steps of 255 from frame to frame, and by less than 1.0 without a lens. It comes from turning the samples between two frames. Fixed samples give 1.1, but then a bright sign shows several times. In the whole picture fewer pixels change by more than 4 steps than without a lens. This was accepted after looking at films. These numbers, and those of the two limits above, come from the prototype; the pictures of both are equally close to the truth.
 - **When the bright pixels pass the most discs**, a disc can get about 5 % darker in the middle, over several frames.

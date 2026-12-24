@@ -79,21 +79,20 @@ impl Discs {
         }
     }
 
-    /// Adds the discs to `gathered`. `layer` has the distance of what may hide them.
+    /// Adds the discs to `gathered`. `hiding` is what may hide them: the layer behind the focus,
+    /// the one before it, the same gathered, and the tiles.
     pub fn draw(
         &self,
         ctx: &mut NodeContext<'_>,
-        params: &Buffer,
-        layer: &TextureView,
+        (params, nearest): (&Buffer, &wgpu::Sampler),
+        hiding: [&TextureView; 4],
         gathered: &TextureView,
     ) {
-        let bindings = [
-            params.as_entire_binding(),
-            self.list.as_entire_binding(),
-            wgpu::BindingResource::TextureView(layer),
-        ];
+        let bindings = [params.as_entire_binding(), self.list.as_entire_binding()];
+        let views = hiding.map(wgpu::BindingResource::TextureView);
+        let sampler = wgpu::BindingResource::Sampler(nearest);
         let entries: Vec<_> = (0..)
-            .zip(bindings)
+            .zip(bindings.into_iter().chain(views).chain([sampler]))
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
         let group = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {

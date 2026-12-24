@@ -326,8 +326,10 @@ impl LensPass {
         let params = params.buffer();
         for (step, kept) in STEPS.iter().zip(&self.pipelines) {
             if step.entry == "combine" {
-                let [_, _, far, _, behind, ..] = &views.own;
-                self.discs.draw(ctx, params, far, behind);
+                let [_, tiles, far, near, behind, before, _] = &views.own;
+                let hiding = [far, near, before, tiles].map(|view| &**view);
+                self.discs
+                    .draw(ctx, (params, &self.nearest), hiding, behind);
             }
             self.run(ctx, (step, kept), &views, (params, resources.target_size));
         }

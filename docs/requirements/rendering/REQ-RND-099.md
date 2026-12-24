@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #1343 |
+| Source | Issues #1343, #1346 |
 | Crates | `vibe-renderer`, `vibe-engine`, `vibe-scene`, `vibe-editor` |
 
 ## Requirement
@@ -28,12 +28,13 @@ Everything in a picture was equally sharp. In a close-up or a cut scene the back
 7. A text in the world is as sharp as a solid thing at its distance, and one in front of everything is always sharp. A debug view is not blurred.
 8. Any number, also 0, a negative one, a huge one or none, gives a picture.
 9. A scene file keeps the lens and the entity it is focused on. The editor adds it, shows its units, and undoes it.
+10. A thing near the camera cuts the disc of a lamp behind it where it hides the lamp from that point of the lens, on one side or across the middle. The light that is left is within 3 % of the cut disc. A near thing away from a disc does not change it.
 
 ## Verification
 
 | Criterion | How |
 |---|---|
-| 1 to 8 | The `req_rnd_099_*` cases in `crates/vibe-engine/tests/render_features/camera_lens/`, on the GPU |
+| 1 to 8, 10 | The `req_rnd_099_*` cases in `crates/vibe-engine/tests/render_features/camera_lens/`, on the GPU |
 | 2, 8 | Also the unit tests in `crates/vibe-renderer/src/lens.rs` |
 | 6, 8 | Also the unit tests in `crates/vibe-engine/src/render/state/focus/tests.rs` |
 | 9 | `req_rnd_099_*` in `crates/vibe-engine/src/camera_lens.rs` and in `crates/vibe-editor/tests/inspector_components.rs` |
