@@ -292,7 +292,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 // Colour grading (ADR-0178)
 // ============================================================================
 
-/// The lowest channel, as a part of the brightness, from which a colour is held back.
+/// The lowest channel, as a part of the brightness, below which a step holds a colour back.
 const HELD_FROM: f32 = 0.03;
 /// How many stops below and above middle grey the tints of the dark and the bright parts are
 /// whole.
@@ -300,14 +300,22 @@ const ZONE_STOPS: f32 = 4.0;
 /// The stops around middle grey in which contrast grows. Beyond them it stays as it is there.
 const CONTRAST_STOPS: vec2<f32> = vec2(-16.0, 8.0);
 
-/// A colour of the brightness `grey` that would leave the range of the display, or come close
-/// to it, drawn towards grey: its brightness stays, and its lowest channel ends above 0.
-fn held(color: vec3<f32>, grey: f32) -> vec3<f32> {
-    let lowest = min(color.r, min(color.g, color.b)) / grey;
-    if lowest >= HELD_FROM {
+/// The lowest channel of a colour as a part of its brightness `grey`.
+fn lowest_part(color: vec3<f32>, grey: f32) -> f32 {
+    return min(color.r, min(color.g, color.b)) / grey;
+}
+
+/// A colour of the brightness `grey` after a step that can take it out of the range of the
+/// display, drawn towards grey so that no channel is below 0. Its brightness stays. The hold
+/// begins softly at HELD_FROM, or at the lowest part `was` that the colour had before the step
+/// when that was lower: a colour that the step did not change stays as it is.
+fn held(color: vec3<f32>, grey: f32, was: f32) -> vec3<f32> {
+    let lowest = lowest_part(color, grey);
+    let edge = clamp(was, 0.0, HELD_FROM);
+    if lowest >= edge {
         return color;
     }
-    let to = HELD_FROM * exp(lowest / HELD_FROM - 1.0);
+    let to = edge * exp(lowest / max(edge, 1e-6) - 1.0);
     let part = (1.0 - to) / (1.0 - lowest);
     return max(vec3(grey) + (color - vec3(grey)) * part, vec3(0.0));
 }
@@ -319,7 +327,8 @@ fn graded(light: vec3<f32>) -> vec3<f32> {
     let white = mat3x3(grade.white[0].xyz, grade.white[1].xyz, grade.white[2].xyz);
     let balanced = white * light;
     let before = max(luminance(balanced), 1e-6);
-    var color = held(balanced, before);
+    let at_first = lowest_part(light, max(luminance(light), 1e-6));
+    var color = held(balanced, before, at_first);
 
     let stops = log2(before / MIDDLE_GREY);
     let dark = 1.0 - smoothstep(-ZONE_STOPS, 0.0, stops);
@@ -333,7 +342,8 @@ fn graded(light: vec3<f32>) -> vec3<f32> {
     color *= exp2(from_grey * (grade.shadows.w - 1.0));
 
     let grey = max(luminance(color), 1e-9);
-    return held(vec3(grey) + (color - vec3(grey)) * grade.midtones.w, grey);
+    let saturated = vec3(grey) + (color - vec3(grey)) * grade.midtones.w;
+    return held(saturated, grey, lowest_part(color, grey));
 }
 
 // ============================================================================

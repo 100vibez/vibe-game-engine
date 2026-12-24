@@ -69,7 +69,7 @@ channel and clamped" (`docs/decisions/ADR-0125-local-exposure-from-a-bilateral-g
 `agx_keeps_the_hue_of_bright_colours`, `tone_mapping_keeps_detail_in_bright_areas`,
 `colours_stay_neutral` (`crates/vibe-engine/tests/render_features/post_processing.rs:239-272`), unit
 tests in `tonemapping.rs`. Grading: `req_rnd_098_*` (`…/scene_grade.rs`, `grading/tests.rs`); it adds
-0.012 to 0.018 ms to 0.066 ms at 2560×1440 on an RTX 2080 Super (24 December 2026, ADR-0178). RTX 2080 Super, Vulkan, 1920×1080, Sponza: 0.17 ms; the M5 in the same
+0.013 to 0.023 ms to 0.066 ms at 2560×1440 on an RTX 2080 Super (24 December 2026, ADR-0178). RTX 2080 Super, Vulkan, 1920×1080, Sponza: 0.17 ms; the M5 in the same
 table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`). M5, 1920×1080:
 0.29 ms (`devlog/measurements/2026-12-m5-lamps/README.md:126`). RTX 2080 Super, 21 December 2026:
 30.7 µs (`devlog/measurements/2026-12-activation/README.md:57`).

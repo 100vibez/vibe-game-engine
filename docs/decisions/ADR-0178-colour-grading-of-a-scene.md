@@ -44,7 +44,7 @@
 3. **Contrast**, a power of the brightness around 0.18. It stops growing 16 stops below and 8 stops above.
 4. **Saturation**, away from or towards the grey of the same brightness.
 
-**The hold.** After the matrix and after the saturation, a colour whose lowest channel is below 3 % of its brightness is drawn towards grey, softly, so that the channel ends above 0. Its brightness stays.
+**The hold.** After the matrix and after the saturation, a colour whose lowest channel fell below 3 % of its brightness is drawn towards grey, softly, so that the channel does not go below 0. Its brightness stays. For a colour that was below 3 % before the step, the hold begins where the colour was. Without that, the first touch of any value would lift the empty channels of a pure red, green or blue lamp, by up to 19 of 255.
 
 **Values.** The sliders of the editor go from 2000 to 15,000 K, -100 to 100, 0.5 to 1.5 and 0 to 2. A file may go beyond them. The renderer takes the nearest value that it can use: 1667 to 25,000 K, and at most 4 for contrast and saturation.
 
@@ -56,9 +56,9 @@
 | | Street | Garden |
 |---|---|---|
 | Before this change | 0.066 ms | 0.066 ms |
-| No setting | 0.066 ms | 0.066 ms |
-| Mild settings | 0.078 ms | 0.080 ms |
-| Every setting strong | 0.084 ms | 0.084 ms |
+| No setting | 0.067 ms | 0.066 ms |
+| Mild settings | 0.080 ms | 0.082 ms |
+| Every setting strong | 0.089 ms | 0.088 ms |
 
 - The Apple M5 is not measured.
 - A change of a value makes no pipeline.

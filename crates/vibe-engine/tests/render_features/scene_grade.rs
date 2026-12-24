@@ -91,6 +91,102 @@ fn req_rnd_098_neutral_settings_have_the_same_bytes_and_make_no_pipeline() {
     }
 }
 
+/// Settings that are each one small step away from neutral.
+fn first_touches() -> [SceneGrade; 11] {
+    [
+        SceneGrade {
+            contrast: 1.01,
+            ..neutral()
+        },
+        SceneGrade {
+            contrast: 0.99,
+            ..neutral()
+        },
+        SceneGrade {
+            temperature: 6490.0,
+            ..neutral()
+        },
+        SceneGrade {
+            temperature: 6510.0,
+            ..neutral()
+        },
+        SceneGrade {
+            tint: 0.25,
+            ..neutral()
+        },
+        SceneGrade {
+            tint: -0.25,
+            ..neutral()
+        },
+        SceneGrade {
+            saturation: 1.01,
+            ..neutral()
+        },
+        SceneGrade {
+            saturation: 0.999,
+            ..neutral()
+        },
+        SceneGrade {
+            shadows: [1.0, 1.0, 0.99],
+            ..neutral()
+        },
+        SceneGrade {
+            midtones: [0.99, 1.0, 1.0],
+            ..neutral()
+        },
+        SceneGrade {
+            highlights: [1.0, 0.99, 1.0],
+            ..neutral()
+        },
+    ]
+}
+
+/// How far the picture of a wall of `light` is from neutral with `grade`, in steps of 255.
+fn jump(light: Vec3, grade: SceneGrade) -> Option<f32> {
+    let picture = |grade| {
+        let scene = with(wall(light), grade);
+        let shot = scene.shoot("grade_touch", &config(0.0), 1)?;
+        Some(shot.color_at(WIDTH / 2, HEIGHT / 2) * 255.0)
+    };
+    Some((picture(grade)? - picture(neutral())?).abs().max_element())
+}
+
+// REQ-RND-098, criterion 1
+#[test]
+fn req_rnd_098_the_first_touch_of_a_value_makes_no_jump() {
+    // Pure colours have channels at 0 before any grading: nothing may lift them.
+    for light in [Vec3::X, Vec3::Y, Vec3::Z] {
+        for light in [light * 0.02, light * 0.5] {
+            for grade in first_touches() {
+                let steps = require_gpu!(jump(light, grade));
+                assert!(steps <= 2.0, "{light} by {steps} with {grade:?}");
+            }
+        }
+    }
+}
+
+// REQ-RND-098, criterion 1
+#[test]
+fn req_rnd_098_a_deep_colour_follows_a_small_change_in_proportion() {
+    // Its blue is under the edge of the hold. Half of a change does about half of it.
+    let blue = |saturation| {
+        let grade = SceneGrade {
+            saturation,
+            ..neutral()
+        };
+        shown(DEEP_ORANGE * 0.9, grade, 0.0).map(|light| light.z)
+    };
+    let before = require_gpu!(blue(1.0));
+    let change = |saturation| blue(saturation).expect("a GPU") - before;
+    for (half, whole) in [(0.99, 0.98), (1.005, 1.01)] {
+        let ratio = change(half) / change(whole);
+        assert!(
+            (0.35..0.75).contains(&ratio),
+            "{ratio} from {half} to {whole}"
+        );
+    }
+}
+
 // REQ-RND-098, criterion 2
 #[test]
 fn req_rnd_098_the_light_of_the_chosen_temperature_becomes_grey() {

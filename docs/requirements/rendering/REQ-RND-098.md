@@ -19,7 +19,7 @@ The colours of a picture came only from its lights, its materials and the tone c
 
 ## Acceptance criteria
 
-1. With the defaults, the picture has the same bytes as without the setting, and there is no more pipeline.
+1. With the defaults, the picture has the same bytes as without the setting, and there is no more pipeline. A small step of any value from its default changes pure red, green and blue by at most 2 of 255.
 2. The light of the chosen temperature becomes grey, with its channels within 3 % of each other, at 3000, 4500 and 9000 K.
 3. Middle grey, 0.18 after the exposure, stays within 2 % at a contrast of 0.5 and of 1.5, at two exposures. Contrast keeps the hue.
 4. With strong settings no channel goes below 0, for the green of an aurora and a deep orange. Saturation keeps the brightness within 3 %.

@@ -30,20 +30,14 @@ const SLID: [Slid; 4] = [
         label: "Temperature",
         range: 2000.0..=15_000.0,
         logarithmic: true,
-        ends: Some([
-            Color32::from_rgb(0x4A, 0x8C, 0xF0),
-            Color32::from_rgb(0xF0, 0x9A, 0x3C),
-        ]),
+        ends: Some([tokens::GRADE_COOL, tokens::GRADE_WARM]),
     },
     Slid {
         key: "tint",
         label: "Tint",
         range: -100.0..=100.0,
         logarithmic: false,
-        ends: Some([
-            Color32::from_rgb(0x4C, 0xB8, 0x5C),
-            Color32::from_rgb(0xD0, 0x5C, 0xC8),
-        ]),
+        ends: Some([tokens::GRADE_GREEN, tokens::GRADE_MAGENTA]),
     },
     Slid {
         key: "contrast",

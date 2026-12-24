@@ -112,6 +112,14 @@ pub const KIND_GAMEPLAY: Color32 = hex(0xB5_D5_5B);
 pub const KIND_PHYSICS: Color32 = hex(0x4C_CF_BF);
 /// Files of another kind.
 pub const KIND_OTHER: Color32 = TEXT_DISABLED;
+/// The cool end of the slider of the color temperature.
+pub const GRADE_COOL: Color32 = hex(0x4A_8C_F0);
+/// The warm end of the slider of the color temperature.
+pub const GRADE_WARM: Color32 = hex(0xF0_9A_3C);
+/// The green end of the slider of the tint.
+pub const GRADE_GREEN: Color32 = hex(0x4C_B8_5C);
+/// The magenta end of the slider of the tint.
+pub const GRADE_MAGENTA: Color32 = hex(0xD0_5C_C8);
 
 // Spacing, on a scale of 4, in points
 
