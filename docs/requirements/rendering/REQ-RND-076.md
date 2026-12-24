@@ -26,6 +26,8 @@ Bloom took only the light above 1.0 after the exposure and added 0.04 of the sum
 
 ## Verification
 
+The pictures of these tests have 270 lines, and the numbers of criteria 1 and 2 were chosen when the glow had five levels at any size, which is a width of 18 % there. Since [REQ-RND-097](REQ-RND-097.md) the default is 4.5 % at any size, so the tests set 18 %. With the default the same pictures give 3.6 and 1.4 levels.
+
 | Criterion | Test |
 |---|---|
 | 1 | `req_rnd_076_a_highlight_three_stops_above_its_wall_glows` in `crates/vibe-engine/tests/render_features/bloom.rs`, on the GPU |

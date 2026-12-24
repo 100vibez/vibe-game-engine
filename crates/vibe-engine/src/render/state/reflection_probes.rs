@@ -10,7 +10,8 @@ use super::RenderState;
 
 impl RenderState {
     /// The probes of this frame. With the first one, the frame is put together again with the
-    /// pass that draws them and the surface shader that reads them.
+    /// pass that draws them and the surface shader that reads them, as it is when the scene
+    /// gets or loses its water or asks for another bloom.
     pub(super) fn prepare_reflections(
         &mut self,
         data: &ExtractedSceneData,
@@ -22,9 +23,10 @@ impl RenderState {
             body
         });
         let water_changed = self.features.set_water(data.water.is_some());
+        let bloom_changed = self.features.set_scene_bloom(data.bloom);
         let first_probe =
             !data.reflection_probes.is_empty() && self.features.draw_reflection_probes();
-        if water_changed || first_probe {
+        if water_changed || bloom_changed || first_probe {
             self.rebuild_pipeline();
         }
         passes.reflection_probes = ProbeScene {

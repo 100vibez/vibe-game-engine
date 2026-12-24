@@ -114,7 +114,7 @@ pub use vertex::Vertex;
 
 // Low-level exports (for advanced use)
 pub use air_volume::AirVolumeSettings;
-pub use bloom::{BloomPipeline, BloomSettings, BLOOM_SHADER, DEFAULT_BLOOM_MIP_LEVELS};
+pub use bloom::{BloomPipeline, BloomSettings, SceneBloom, BLOOM_SHADER};
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};

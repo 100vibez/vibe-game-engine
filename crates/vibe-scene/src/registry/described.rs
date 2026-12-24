@@ -12,6 +12,8 @@ const CANDELA: &str = "cd";
 const NITS: &str = "cd/m²";
 const EV100: &str = "EV100";
 const METRES: &str = "m";
+/// The unit of a part of a whole, as the strength of bloom.
+const PERCENT: &str = "%";
 /// The unit of a rate along a distance, as the density of fog.
 const PER_METRE: &str = "/m";
 const RADIANS: &str = "rad";
@@ -141,6 +143,8 @@ impl ComponentRegistry {
                 .unit("intensity", NITS),
         );
         self.describe(fog());
+        let bloom = ComponentType::of::<vibe_renderer::SceneBloom>("SceneBloom");
+        self.describe(bloom.unit("strength", PERCENT).unit("width", PERCENT));
     }
 }
 
@@ -343,6 +347,10 @@ mod tests {
         };
         assert_eq!(fog.kind_of("mode"), Some(&choices));
         assert_eq!(fog.default["enabled"], json!(false));
+        // REQ-RND-097, criterion 6
+        let bloom = types.get("SceneBloom").expect("the bloom");
+        assert_eq!(bloom.default, json!({ "strength": 20.0, "width": 4.5 }));
+        assert_eq!(bloom.unit_of("width"), Some("%"));
     }
 
     // REQ-RND-046, criterion 7

@@ -36,7 +36,7 @@ fn shell(session: EditorSession, drawn: bool) -> Shell {
     let mut builder = Harness::builder().with_context_setup(install_theme);
     if drawn {
         builder = builder
-            .with_size(egui::vec2(1280.0, 900.0))
+            .with_size(egui::vec2(1280.0, 1040.0))
             .renderer(crate::support::painter::renderer());
     } else {
         builder = builder.with_size(egui::vec2(1280.0, 720.0));
@@ -393,7 +393,7 @@ fn req_editor_271_the_settings_of_the_scene_are_not_in_add_component() {
     let addable = session.addable_game_components(sun);
     assert!(!addable
         .iter()
-        .any(|name| name == "FogSettings" || name == "AmbientLight"));
+        .any(|name| ["FogSettings", "AmbientLight", "SceneBloom"].contains(&name.as_str())));
 }
 
 // REQ-EDITOR-270, criterion 1
@@ -410,6 +410,7 @@ fn req_editor_270_the_window_menu_shows_and_hides_the_pane() {
     assert!(harness.query_by_label("Sun Elevation").is_none());
 }
 
+mod bloom;
 mod physical_sky;
 
 #[test]

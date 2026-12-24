@@ -101,7 +101,7 @@ config.lamp_shadows = LampShadows::of(QualityTier::Ultra);
 config.occlusion = Occlusion::ScreenSpace(QualityTier::High.ssao_settings());
 config.reflections = Reflections::ScreenSpace(QualityTier::High.ssr_settings());
 config.bloom = Bloom::Glow(BloomSettings {
-    intensity: 0.1, // one value on top
+    strength: 10.0, // one value on top
     ..BloomSettings::default()
 });
 ```

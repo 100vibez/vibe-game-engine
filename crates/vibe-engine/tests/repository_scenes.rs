@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use vibe_engine::core::World;
 use vibe_engine::renderer::fog::FogSettings;
-use vibe_engine::renderer::{AmbientLight, Material, Mesh, MeshSource, PrimitiveType};
+use vibe_engine::renderer::{AmbientLight, Material, Mesh, MeshSource, PrimitiveType, SceneBloom};
 use vibe_engine::scene::{read_setting, EntityIdMap, SceneDocument, SceneSpawner};
 use vibe_engine::{component_registry, register_physics_2d};
 
@@ -95,7 +95,7 @@ fn req_scene_015_the_scene_files_of_the_repository_spawn_as_written() {
     }
 }
 
-/// REQ-RND-032: the settings `AmbientLight` and `FogSettings` of every entity of a scene file
+/// REQ-RND-032: the settings `AmbientLight`, `FogSettings` and `SceneBloom` of every entity of a scene file
 /// read without a warning, as the loader of a game reads them.
 #[test]
 fn req_rnd_032_the_settings_of_the_repository_scenes_read_without_a_warning() {
@@ -106,6 +106,7 @@ fn req_rnd_032_the_settings_of_the_repository_scenes_read_without_a_warning() {
         for entity in &document.entities {
             let _ambient = read_setting::<AmbientLight>(entity, "AmbientLight", &mut warnings);
             let _fog = read_setting::<FogSettings>(entity, "FogSettings", &mut warnings);
+            let _bloom = read_setting::<SceneBloom>(entity, "SceneBloom", &mut warnings);
         }
         let warnings: Vec<String> = warnings.iter().map(ToString::to_string).collect();
         assert!(

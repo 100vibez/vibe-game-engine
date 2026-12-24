@@ -20,6 +20,7 @@ use super::scene::{
 use super::sprites::SpritesInWorld;
 use super::text::WorldTexts;
 use super::volume_light::VolumeLight;
+use crate::bloom::SceneBloom;
 use crate::feature::{Reads, RenderFeature};
 use crate::game_feature::{Added, GameFeature, Point};
 use crate::pass::LitAirShadows;
@@ -74,6 +75,7 @@ pub struct FrameFeatures {
     exposure: Option<AdaptingExposure>,
     local_exposure: Option<LocalContrast>,
     bloom: Option<Glow>,
+    scene_bloom: Option<SceneBloom>,
     material_views: Option<DebugViews>,
     debug_views: Option<DebugViews>,
     tonemapping: Option<ToneCurve>,
@@ -87,6 +89,11 @@ impl FrameFeatures {
     /// Changes whether the graph needs a level-water capture. Returns whether to rebuild it.
     pub fn set_water(&mut self, present: bool) -> bool {
         std::mem::replace(&mut self.has_water, present) != present
+    }
+
+    /// Changes the bloom that the scene asks for. Returns whether to rebuild the graph.
+    pub fn set_scene_bloom(&mut self, bloom: Option<SceneBloom>) -> bool {
+        std::mem::replace(&mut self.scene_bloom, bloom) != bloom
     }
 
     /// Puts the pass for sprites into the frames that are put together from now on, and returns
@@ -204,20 +211,21 @@ impl FrameFeatures {
         };
         set(&mut self.local_exposure, local.map(|_| ()));
         let bloom = match config.bloom {
-            Bloom::Glow(settings) => Some(settings),
+            Bloom::Glow(settings) => Some(settings.in_scene(self.scene_bloom)),
             Bloom::None => None,
-        };
-        set(&mut self.bloom, bloom);
+        }
+        .filter(|settings| settings.part() > 0.0);
+        let smoothed = config.smoothing == Smoothing::Temporal;
+        set(&mut self.bloom, bloom.map(|settings| (settings, smoothed)));
         // A debug view replaces the picture after bloom; the glow of the scene stays out of it.
         let glow = if config.debug.mode.is_some() {
             0.0
         } else {
-            bloom.unwrap_or_default().intensity
+            bloom.unwrap_or_default().part()
         };
         let tone = ToneSettings {
             curve: config.tonemapping,
             bloom_intensity: glow,
-            bloom_levels: bloom.unwrap_or_default().mip_levels,
             exposure: config.output.exposure,
             local,
         };

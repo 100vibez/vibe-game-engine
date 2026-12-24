@@ -48,12 +48,27 @@ Only solid objects on screen can be reflected, and only the side that faces the 
 
 A small part of all light spreads into a soft glow around it, as in the lens of a camera. The glow takes its light from the picture and adds none, so it shows only around light far brighter than its surroundings: faint at the edge of a daylit sky, clear around a lamp in a dim room ([ADR-0126](../decisions/ADR-0126-bloom-without-a-threshold-that-adds-no-light.md)). Raise a material's `emissive_intensity` to make it glow.
 
-| Field of `BloomSettings`, in `Bloom::Glow` | Default | Meaning |
+The project turns bloom on: `Bloom::Glow` in code, or the switch **Bloom** in the project settings. Each scene can then set how strong and how wide its glow is. In the editor, press **Add Bloom** in the [Environment pane](../editor/user-interface.md#environment); in a scene file, put `SceneBloom` on any entity:
+
+```json
+"SceneBloom": { "strength": 5.0, "width": 4.5 }
+```
+
+| Value | Default | Meaning |
+|---|---|---|
+| `strength` | `20.0` | The part of the light that is spread, in percent from 0 to 100. At `0.0` there is no bloom pass, and it costs nothing |
+| `width` | `4.5` | How far the glow reaches, in percent of the height of the picture. Nine tenths of the glow of a small lamp are nearer to it than this. It is the same at every resolution |
+
+**Which strength to choose.** About 5 looks like a clean lens and about 10 suits a scene at night. This is our own judgement, from looking at one night scene. The default of 20 is a strong glow: a dark thing in front of a bright one loses contrast.
+
+A scene without `SceneBloom` has the values of `BloomSettings` in `Bloom::Glow`. Two more values are there for a game that wants a look and not a lens:
+
+| Field of `BloomSettings` | Default | Meaning |
 |---|---|---|
 | `threshold` | `0.0` | Brightness after the exposure below which a pixel does not glow. `0.0` lets all light glow |
 | `knee` | `0.0` | Width of a soft start below the threshold, at most as wide as it. `0.0` is a hard edge |
-| `intensity` | `0.04` | The part of the light that each level spreads. With 5 levels, a fifth of the light |
-| `mip_levels` | `5` | Number of blur levels, each half the size of the one before. More levels give a wider glow |
+
+**Glints.** With temporal smoothing, all light goes into the glow. Without it, a glint that comes and goes between two frames would make the whole glow flash, so very bright points are limited: more than 128 times white, on the average of four pixels, does not glow. The sun mirrored in water then loses most of its glow, and fine glints flicker a little more than the rest of the picture. Use `Smoothing::Temporal` for such scenes ([ADR-0177](../decisions/ADR-0177-bloom-of-a-scene.md)).
 
 ## Tone mapping and exposure
 

@@ -20,7 +20,8 @@ use vibe_engine::physics::{
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
     AmbientLight, Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView,
-    PointLight, ProbeVolume, ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
+    PointLight, ProbeVolume, ReflectionProbe, SceneBloom, Skybox, SpotLight, Sprite, TextInWorld,
+    TextOnScreen,
 };
 use vibe_engine::scene::{
     read_setting, AlwaysLoaded, BuiltScene, ComponentRegistry, InLayer, RuntimeScene,
@@ -239,7 +240,8 @@ pub fn settings_of_text(scene: &SceneDocument) -> (Vec<String>, Vec<SpawnWarning
     for entity in scene.spawned_entities() {
         let light = read_setting::<AmbientLight>(entity, "AmbientLight", &mut warnings);
         let fog = read_setting::<FogSettings>(entity, "FogSettings", &mut warnings);
-        read.push(format!("{}: {light:?} {fog:?}", entity.id));
+        let bloom = read_setting::<SceneBloom>(entity, "SceneBloom", &mut warnings);
+        read.push(format!("{}: {light:?} {fog:?} {bloom:?}", entity.id));
     }
     (read, warnings)
 }
@@ -251,7 +253,8 @@ pub fn settings_of_runtime(scene: &RuntimeScene) -> (Vec<String>, Vec<SpawnWarni
     for entity in own.filter(|entity| entity.source_ids.is_empty()) {
         let light = entity.read_setting::<AmbientLight>("AmbientLight", &mut warnings);
         let fog = entity.read_setting::<FogSettings>("FogSettings", &mut warnings);
-        read.push(format!("{}: {light:?} {fog:?}", entity.id));
+        let bloom = entity.read_setting::<SceneBloom>("SceneBloom", &mut warnings);
+        read.push(format!("{}: {light:?} {fog:?} {bloom:?}", entity.id));
     }
     (read, warnings)
 }

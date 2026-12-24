@@ -1,10 +1,12 @@
 //! The environment of the active scene: the entities and settings that give it its sky, its
-//! sun, its ambient light, its fog and its exposure (REQ-EDITOR-270), and the additions of
+//! sun, its ambient light, its fog, its bloom and its exposure (REQ-EDITOR-270), and the additions of
 //! those it lacks (REQ-EDITOR-271, ADR-0127).
 
 use glam::{Quat, Vec3};
 use uuid::Uuid;
-use vibe_renderer::{AmbientLight, Camera, CameraExposure, FogMode, FogSettings, Skybox};
+use vibe_renderer::{
+    AmbientLight, Camera, CameraExposure, FogMode, FogSettings, SceneBloom, Skybox,
+};
 use vibe_scene::{ComponentData, EntityData, SceneDocument};
 
 use crate::commands::CreateEntityCommand;
@@ -29,6 +31,8 @@ pub enum SceneSetting {
     AmbientLight,
     /// The fog.
     Fog,
+    /// How strong and how wide the bloom is.
+    Bloom,
 }
 
 impl SceneSetting {
@@ -38,11 +42,13 @@ impl SceneSetting {
         match self {
             Self::AmbientLight => "AmbientLight",
             Self::Fog => "FogSettings",
+            Self::Bloom => "SceneBloom",
         }
     }
 
     /// The data of a new setting: the engine's default ambient light, which the scene has
-    /// without one, and fog that is on, of [`NEW_FOG_DENSITY`] with an exponential falloff.
+    /// without one, fog that is on, of [`NEW_FOG_DENSITY`] with an exponential falloff, and
+    /// the bloom that a project with bloom has without one.
     fn data(self) -> Option<ComponentData> {
         let data = match self {
             Self::AmbientLight => ComponentData::from_value(&AmbientLight::default()),
@@ -52,6 +58,7 @@ impl SceneSetting {
                 density: NEW_FOG_DENSITY,
                 ..FogSettings::default()
             }),
+            Self::Bloom => ComponentData::from_value(&SceneBloom::default()),
         };
         data.ok()
     }
@@ -71,6 +78,8 @@ pub struct SceneEnvironment {
     pub ambient_light: Option<Uuid>,
     /// The entity whose `FogSettings` the scene has.
     pub fog: Option<Uuid>,
+    /// The entity whose `SceneBloom` the scene has.
+    pub bloom: Option<Uuid>,
 }
 
 impl SceneEnvironment {
@@ -90,6 +99,7 @@ impl SceneEnvironment {
             camera: active_camera(&spawned),
             ambient_light: first(SceneSetting::AmbientLight.name()),
             fog: first(SceneSetting::Fog.name()),
+            bloom: first(SceneSetting::Bloom.name()),
         }
     }
 
@@ -99,6 +109,7 @@ impl SceneEnvironment {
         match setting {
             SceneSetting::AmbientLight => self.ambient_light,
             SceneSetting::Fog => self.fog,
+            SceneSetting::Bloom => self.bloom,
         }
     }
 }
@@ -180,7 +191,7 @@ impl EditorSession {
     }
 
     /// Adds `setting` to the active scene as one undo step, with its defaults (fog that is
-    /// on): to the entity that carries the other setting of the scene, or else to a new
+    /// on): to the entity that carries another setting of the scene, or else to a new
     /// entity [`ENVIRONMENT_ENTITY`]. Returns the entity, or `None` when the scene has the
     /// setting already or cannot be changed.
     pub fn add_scene_setting(&mut self, setting: SceneSetting) -> Option<Uuid> {
@@ -189,11 +200,12 @@ impl EditorSession {
             return None;
         }
         let data = setting.data()?;
-        let other = match setting {
-            SceneSetting::AmbientLight => environment.fog,
-            SceneSetting::Fog => environment.ambient_light,
-        };
-        if let Some(carrier) = other {
+        let carriers = [
+            environment.ambient_light,
+            environment.fog,
+            environment.bloom,
+        ];
+        if let Some(carrier) = carriers.into_iter().flatten().next() {
             return self
                 .insert_component(carrier, setting.name(), data)
                 .then_some(carrier);
@@ -202,6 +214,7 @@ impl EditorSession {
         let describe = match setting {
             SceneSetting::AmbientLight => "Add Ambient Light",
             SceneSetting::Fog => "Add Fog",
+            SceneSetting::Bloom => "Add Bloom",
         };
         self.add_entity(describe, entity)
     }

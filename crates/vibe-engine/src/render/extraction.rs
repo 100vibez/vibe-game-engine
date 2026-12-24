@@ -13,7 +13,9 @@ use vibe_assets::{AssetId, AssetNames, AssetRoot};
 use vibe_core::ecs::Tick;
 use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
-use vibe_renderer::{fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, Skybox};
+use vibe_renderer::{
+    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, Skybox,
+};
 
 use super::asset_paths::{self, TextureIds};
 use super::overlay::ExtractedOverlay;
@@ -310,6 +312,8 @@ pub(crate) struct ExtractedSceneData {
     pub named: Vec<Named>,
     /// Fog settings. Fog is off if the scene has none.
     pub fog: FogSettings,
+    /// The bloom that the scene asks for, if it does.
+    pub bloom: Option<SceneBloom>,
     /// The texts on the screen, from the back to the front.
     pub texts: ExtractedTexts,
     /// The texts in the world.
@@ -380,6 +384,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         probe_volumes: reflection_probes::collect_probe_volumes(world),
         named,
         fog,
+        bloom: world.get_resource::<SceneBloom>().copied(),
         texts,
         world_texts,
         sprites,

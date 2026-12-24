@@ -143,11 +143,12 @@ impl RenderFeature for AdaptingExposure {
 
 /// A glow around bright parts of the picture.
 pub(super) struct Glow {
-    settings: BloomSettings,
-    passes: KeptPass<BloomPass, BloomSettings>,
+    /// The settings, and whether temporal smoothing has worked on the picture.
+    settings: (BloomSettings, bool),
+    passes: KeptPass<BloomPass>,
 }
 
-version!(Glow, BloomSettings);
+version!(Glow, (BloomSettings, bool));
 
 impl RenderFeature for Glow {
     fn name(&self) -> &'static str {
@@ -156,15 +157,18 @@ impl RenderFeature for Glow {
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let bloom = frame.declare_texture("bloom");
-        let settings = self.settings;
+        let (settings, smoothed) = self.settings;
         let (width, height) = (frame.plan().display_width, frame.plan().display_height);
         let pass = RenderPassBuilder::new("bloom")
             .read(targets.display_hdr)
             .write(bloom);
         let pass = read_exposure(pass, targets);
-        let node = self.passes.node(frame.plan(), &settings);
+        let node = self.passes.node(frame.plan(), &());
+        if let Some(kept) = node.lock().expect("bloom lock poisoned").as_mut() {
+            kept.update_settings(&settings, smoothed);
+        }
         frame.add_display(pass, targets, node, move |gpu| {
-            BloomPass::new(gpu.device, width, height, &settings)
+            BloomPass::new(gpu.device, width, height, &settings, smoothed)
         });
         targets.bloom = Some(bloom);
     }
@@ -184,8 +188,6 @@ pub(super) struct ToneSettings {
     pub curve: Tonemapping,
     /// The weight of bloom in the picture, when there is bloom.
     pub bloom_intensity: f32,
-    /// The levels of bloom that its texture adds up.
-    pub bloom_levels: u32,
     /// The exposure in stops of the output.
     pub exposure: f32,
     /// How bright regions get an exposure of their own, when they do.
@@ -196,7 +198,6 @@ impl ToneSettings {
     fn apply(self, pass: &mut TonemapPass) {
         pass.set_mode(self.curve);
         pass.set_bloom_intensity(self.bloom_intensity);
-        pass.set_bloom_levels(self.bloom_levels);
         pass.set_exposure(2.0_f32.powf(self.exposure));
         if let Some(local) = self.local {
             pass.set_local_exposure(local);

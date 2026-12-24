@@ -235,9 +235,9 @@ fn every_setting_of_bloom_changes_the_picture() {
     };
     let changes: &[Change] = &[
         ("threshold", |c| bloom(c).threshold = 0.2),
-        ("intensity", |c| bloom(c).intensity = 1.0),
+        ("strength", |c| bloom(c).strength = 100.0),
         ("knee", |c| bloom(c).knee = 0.9),
-        ("mip_levels", |c| bloom(c).mip_levels = 2),
+        ("width", |c| bloom(c).width = 1.0),
     ];
     let same = require_gpu!(without_effect("bloom", base, changes));
     assert!(same.is_empty(), "without effect: {same:?}");
@@ -324,7 +324,8 @@ fn a_setting_changed_while_the_game_runs_gives_the_picture_of_a_fresh_start() {
         ..Default::default()
     };
     let mut changed = start.clone();
-    bloom(&mut changed).intensity = 1.0;
+    bloom(&mut changed).strength = 100.0;
+    bloom(&mut changed).width = 9.0;
     ssao(&mut changed).radius = 2.0;
 
     let mut renderer = require_gpu!(scene.renderer(&start));

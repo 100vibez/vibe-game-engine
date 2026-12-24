@@ -111,6 +111,10 @@ fn what_is_missing(
             "Exposure belongs to the active camera, and the scene has none.",
             None,
         ),
+        Part::Bloom => (
+            "The default, if the project has bloom: 20 % of the light, 4.5 % of the height wide.",
+            Some(("Add Bloom", Request::AddSetting(SceneSetting::Bloom))),
+        ),
     }
 }
 

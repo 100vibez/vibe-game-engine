@@ -142,7 +142,6 @@ impl ToneMappingMode {
 /// - `gamma`: Gamma correction value (typically 2.2)
 /// - `white_point`: White point for extended Reinhard
 /// - `bloom_intensity`: The weight of bloom in the picture
-/// - `bloom_scale`: From the sum of the levels of bloom to their average
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct ToneMappingUniform {
@@ -162,10 +161,8 @@ pub struct ToneMappingUniform {
     pub bloom_intensity: f32,
     /// 1.0 if the shader must encode to sRGB, 0.0 if the target does.
     pub encode_srgb: f32,
-    /// The factor that turns the bloom texture, a sum of its levels, into their average.
-    pub bloom_scale: f32,
     /// Padding for 16-byte alignment.
-    _padding2: f32,
+    _padding: [f32; 2],
 }
 
 impl ToneMappingUniform {
@@ -194,8 +191,7 @@ impl ToneMappingUniform {
             white_point: mode.white_point(),
             bloom_intensity: 1.0,
             encode_srgb: 0.0,
-            bloom_scale: 1.0,
-            _padding2: 0.0,
+            _padding: [0.0; 2],
         }
     }
 
@@ -670,7 +666,7 @@ mod tests {
 
     #[test]
     fn test_tonemapping_uniform_size() {
-        // 8 x f32 = 32 bytes (mode, exposure, gamma, white_point, bloom, sRGB, bloom scale, padding)
+        // 8 x f32 = 32 bytes (mode, exposure, gamma, white_point, bloom, sRGB, padding)
         assert_eq!(std::mem::size_of::<ToneMappingUniform>(), 32);
     }
 

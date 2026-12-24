@@ -329,52 +329,59 @@ Halos: "a large bright region is a little brighter along its edges than in its m
 
 ### How it works
 
-- **Down.** `Rgba16Float` levels from half the display size, halving, at least 1 pixel, 5 by default
-  (`bloom.rs:54`, `:418-424`), each a 13-tap filter. The first weights groups of four by
-  `1/(1+luma)` and applies the threshold to `light·exposure` (`shaders/bloom.wgsl:84-86`, `:132-183`,
-  `:222-243`).
-- **Up.** A 9-tap 1-2-1 tent over one source texel, added One/One into the next larger level with
-  `LoadOp::Load`; level 0 ends as the sum (`shaders/bloom.wgsl:191-251`, `bloom.rs:340-350`, `:640`).
-- **Composite.** In the tone map, `mix(scene, bloom/levels, intensity)` with the intensity scaled by
-  the levels: bloom moves light and adds none (`shaders/tonemapping.wgsl:247-254`, ADR-0126).
+- **Down.** `Rgba16Float` levels from half the display size, halving, each a 13-tap filter
+  (`shaders/bloom.wgsl:101`). Their number follows the height of the picture and the width of the
+  glow. The first applies the threshold to `light·exposure`, and without temporal smoothing a limit
+  of 128 on each sample, the average of four pixels (`bloom.rs:64`, `shaders/bloom.wgsl:85`).
+- **Up.** A 9-tap 1-2-1 tent over one source texel (`shaders/bloom.wgsl:138`), added into the next
+  larger level, which the blend multiplies by its own weight (`bloom.rs:67`). The weights add up to 1
+  (`level_weights` in `bloom/settings.rs`), so level 0 ends as the finished glow.
+- **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none
+  (`shaders/tonemapping.wgsl:252`, ADR-0126).
 
 ### Defaults and settings
 
 | Setting | Code default | New project | Tiers |
 |---|---|---|---|
-| `bloom` | `None` (`pipeline_config.rs:248`) | `Glow` (`render_choices.rs:160`) | none |
-| threshold / intensity / knee / `mip_levels` | 0 / 0.04 / 0 / 5 (`bloom.rs:106-115`) | same | none |
+| `bloom` | `None` (`pipeline_config.rs:258`) | `Glow` | none |
+| strength / width / threshold / knee | 20 % / 4.5 % of the height / 0 / 0 (`bloom/settings.rs`) | same | none |
+| `SceneBloom` of the scene | none | none; takes the place of strength and width | none |
 
-Any debug view sets the intensity to 0 (`pipeline_builder/features.rs:181-186`).
+At a strength of 0 there is no pass. Any debug view sets the strength to 0 (`pipeline_builder/features.rs:220`).
 
 ### Inputs, outputs and limits
 
 Reads `display_hdr` and the exposure buffer; writes `bloom` at display size
-(`pipeline_builder/post.rs:157-171`) with a linear clamp sampler (`bloom.rs:373-381`).
+(`pipeline_builder/post.rs:159-173`) with a linear clamp sampler (`bloom.rs:316`).
 
 ### Requirements and decisions
 
 REQ-RND-076 "Bloom spreads a part of all light, without a threshold and without adding light",
-Verified. ADR-0126, accepted 2026-12-15 (#990).
+Verified. ADR-0126, accepted 2026-12-15 (#990). REQ-RND-097 "A scene sets how strong and how wide its
+bloom is", Implemented. ADR-0177, proposed (#1337), replaces the equal weights and the weighting
+against flicker of ADR-0126.
 
 ### Tests and measured costs
 
-Three tests `req_rnd_076_*` (`crates/vibe-engine/tests/render_features/bloom.rs:53-73`),
+Three tests `req_rnd_076_*` (`crates/vibe-engine/tests/render_features/bloom.rs:59-79`), the
+`req_rnd_097_*` tests (`…/scene_bloom.rs`),
 `bloom_spreads_light_around_bright_objects` (`…/post_processing.rs:163`), unit tests in
 `bloom/tests.rs`. RTX 2080 Super, Vulkan, 1920×1080, 4 December 2026: 0.45–0.46 ms, Sponza 0.44 ms;
 the M5 in the same table 0.57 / 0.60 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:99`,
 `:168`). M5, 1920×1080, 20 December 2026: 0.48 ms (`devlog/measurements/2026-12-m5-lamps/README.md:125`).
+RTX 2080 Super, 2560×1440, 24 December 2026: 0.145 ms, and 0.137 ms before the weights (ADR-0177).
 
 ### Known limits
 
-The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code uses 0.125 (`:122`).
+Without temporal smoothing, the sun mirrored in water loses most of its glow, and fine glints flicker
+more than with the weighting before (ADR-0177).
 
 ### Research
 
 - **Technique and its age.** A glare point-spread function "redistributes energy … but does not emit
   or absorb energy" [Spencer 1995](record-sources-m-z.md#spencer1995). The pyramid without a threshold,
   with an inverse-luma first downsample and a 3 × 3 tent up, is from
-  [Jimenez 2014](record-sources-e-l.md#jimenez2014), named at `bloom.rs:5-6`; the `1/(1+luma)` weight is
+  [Jimenez 2014](record-sources-e-l.md#jimenez2014); the `1/(1+luma)` weight, used until ADR-0177, is
   from [Karis 2013](record-sources-e-l.md#karis2013-tone-mapping).
 - **State of the art.** The newest primary description follows the 2014 method by its own account,
   with 13 taps down, a 3 × 3 tent up, 5 mips, strength near 0.04 and a lens-dirt mask
@@ -390,10 +397,10 @@ The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code us
   [Bodonyi 2023](record-sources.md#bodonyi2023); a 2025 thesis lists this line
   [Van Acoleyen 2025](record-sources-m-z.md#vanacoleyen2025).
 - **Gap to 2027–2030.** The energy-conserving pyramid is there; a shaped spread function, glare and
-  lens flare are not (inference). The tent radius is one texel per level, where the 2022 tutorial
-  uses texture coordinates (inference from comparing the two).
+  lens flare are not (inference). The tent radius is one texel per level; the weights of
+  the levels keep the width of the glow equal at every resolution.
 - **Directions.**
-  1. Keep the pyramid, fix the comment, measure on the M5; a single-pass downsample needs write-only
+  1. Keep the pyramid, measure on the M5; a single-pass downsample needs write-only
      `rgba16float` storage, core in WebGPU [WebGPU CR 2026](record-sources-m-z.md#webgpu-cr-2026), but a compute
      bloom was slower on one tile-based GPU.
   2. Weight the levels as a sum of Gaussians toward a measured spread function; energy stays if the

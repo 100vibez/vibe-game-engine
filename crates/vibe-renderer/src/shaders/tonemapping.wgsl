@@ -33,8 +33,7 @@ struct ToneMappingUniform {
     bloom_intensity: f32,
     /// 1.0 if the shader must encode to sRGB, 0.0 if the target does.
     encode_srgb: f32,
-    /// From the bloom texture, a sum of its levels, to their average.
-    bloom_scale: f32,
+    _padding: f32,
     _padding2: f32,
 }
 
@@ -248,7 +247,7 @@ fn glowing(in: VertexOutput) -> vec3<f32> {
     // The picture has the size of the target. Its pixel is read as it is, because a filter may
     // add a little of the pixels beside it, which shows next to a hard edge.
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
-    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb * params.bloom_scale;
+    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
     // The glow is a part of the light that is spread around, so it adds none (ADR-0126).
     return mix(scene, bloom, params.bloom_intensity);
 }
@@ -372,7 +371,7 @@ fn glow_stops(luma: f32, exposure: f32) -> f32 {
 fn fs_local(in: VertexOutput) -> @location(0) vec4<f32> {
     let exposure = params.exposure * automatic.x;
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
-    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb * params.bloom_scale;
+    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
     let sharp = scene * exp2(local_stops(luminance(scene), in.uv, exposure));
     let glow = bloom * exp2(glow_stops(luminance(bloom), exposure));
     return display(mix(sharp, glow, params.bloom_intensity) * exposure);

@@ -137,6 +137,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [ ] Hide the repeats of a texture on large surfaces (#765).
 - [ ] Particles, terrain, vegetation, water.
 - [x] Bloom spreads a part of all light, without a threshold, and adds no light (#969, ADR-0126, REQ-RND-076).
+- [x] A scene sets the strength and the width of its bloom (#1337, ADR-0177, REQ-RND-097).
 - [ ] Glare.
 - [ ] Output for HDR displays. No source was studied yet.
 

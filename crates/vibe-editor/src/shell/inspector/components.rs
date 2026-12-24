@@ -53,6 +53,7 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
         "Skybox" => (icons::SKY, tokens::KIND_SKY),
         "AmbientLight" => (icons::AMBIENT_LIGHT, tokens::KIND_LIGHT),
         "FogSettings" => (icons::FOG, tokens::KIND_SKY),
+        "SceneBloom" => (icons::POINT_LIGHT, tokens::KIND_CAMERA),
         "AudioSource" | "AudioListener" => (icons::AUDIO_SOURCE, tokens::KIND_SOUND),
         "CharacterController" | "CharacterController2d" => {
             (icons::CHARACTER, tokens::KIND_CHARACTER)

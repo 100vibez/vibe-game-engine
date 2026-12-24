@@ -15,7 +15,7 @@
 //! ```ignore
 //! use vibe_renderer::pass::BloomPass;
 //!
-//! let bloom_pass = BloomPass::new(&device, 1920, 1080, &BloomSettings::default());
+//! let bloom_pass = BloomPass::new(&device, 1920, 1080, &BloomSettings::default(), true);
 //! ```
 //!
 //! # Inputs
@@ -44,8 +44,7 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 /// # Performance
 ///
 /// The bloom effect is relatively lightweight due to working at progressively
-/// lower resolutions. With 5 mip levels, most work is done at 1/16 to 1/32
-/// of the original resolution.
+/// lower resolutions: the first level, a quarter of the pixels, has most of the work.
 ///
 /// # Outputs
 ///
@@ -65,8 +64,14 @@ pub struct BloomPass {
 impl BloomPass {
     /// Creates a new bloom pass.
     #[must_use]
-    pub fn new(device: &Device, width: u32, height: u32, settings: &BloomSettings) -> Self {
-        let pipeline = BloomPipeline::new(device, width, height, settings);
+    pub fn new(
+        device: &Device,
+        width: u32,
+        height: u32,
+        settings: &BloomSettings,
+        smoothed: bool,
+    ) -> Self {
+        let pipeline = BloomPipeline::new(device, width, height, settings, smoothed);
 
         Self {
             pipeline: RwLock::new(pipeline),
@@ -74,6 +79,13 @@ impl BloomPass {
             width,
             height,
         }
+    }
+
+    /// Takes new settings ([`BloomPipeline::update_settings`]) and keeps its pipelines.
+    pub fn update_settings(&mut self, settings: &BloomSettings, smoothed: bool) {
+        let pipeline = self.pipeline.get_mut();
+        let pipeline = pipeline.expect("bloom pipeline lock poisoned");
+        pipeline.update_settings(settings, smoothed);
     }
 }
 

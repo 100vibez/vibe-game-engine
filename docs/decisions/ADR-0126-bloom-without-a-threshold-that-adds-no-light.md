@@ -3,6 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Accepted on 2026-12-15: the pull request that added this record (#990) was merged, which this record named as the maintainer's acceptance |
+| Superseded in part | By [ADR-0177](ADR-0177-bloom-of-a-scene.md): the equal weights of five levels, `intensity`, and the average of Karis. No threshold and no added light stay |
 | Date | 2026-12-15 |
 | Serves | REQ-RND-076. Issue #969, found in #922 (pull request #968) |
 
