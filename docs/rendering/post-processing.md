@@ -48,7 +48,9 @@ Only solid objects on screen can be reflected, and only the side that faces the 
 
 A small part of all light spreads into a soft glow around it, as in the lens of a camera. The glow takes its light from the picture and adds none, so it shows only around light far brighter than its surroundings: faint at the edge of a daylit sky, clear around a lamp in a dim room ([ADR-0126](../decisions/ADR-0126-bloom-without-a-threshold-that-adds-no-light.md)). Raise a material's `emissive_intensity` to make it glow.
 
-The project turns bloom on: `Bloom::Glow` in code, or the switch **Bloom** in the project settings. Each scene can then set how strong and how wide its glow is. In the editor, press **Add Bloom** in the [Environment pane](../editor/user-interface.md#environment); in a scene file, put `SceneBloom` on any entity:
+The project turns bloom on: `Bloom::Glow` in code, or the switch **Bloom** in the project settings. Each scene can then set how strong and how wide its glow is. In the editor, press **Add Bloom** in the [Environment pane](../editor/user-interface.md#environment).
+
+In a scene file, this has an effect only while the project's switch **Bloom** is on. Put `SceneBloom` on any entity:
 
 ```json
 "SceneBloom": { "strength": 5.0, "width": 4.5 }
