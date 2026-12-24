@@ -52,8 +52,10 @@ fn textures(frame: &mut FrameBuilder) -> LensTextures {
         let (width, height) = (plan.width.div_ceil(side), plan.height.div_ceil(side));
         TextureDesc::new_2d(width, height, HDR_FORMAT).with_usage(used | usage)
     };
+    // Passes after the lens draw into its picture as they do into the one that it replaces.
     let picture = frame.picture_desc();
-    let picture = picture.with_usage(used | TextureUsages::COPY_SRC | TextureUsages::COPY_DST);
+    let usage = picture.usage | used;
+    let picture = picture.with_usage(usage);
     let mut pair = |names: [&'static str; 2], side, usage| {
         names.map(|name| frame.create_texture(name, smaller(side, usage)))
     };

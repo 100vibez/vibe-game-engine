@@ -5,7 +5,11 @@ use crate::common::*;
 use vibe_engine::math::Vec3;
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Camera, DebugVisualization, Projection, RenderConfig, Smoothing};
+use vibe_engine::renderer::graph::RenderPassBuilder;
+use vibe_engine::renderer::{
+    Added, Camera, DebugVisualization, FrameBuilder, FrameTargets, GameFeature, KeptPass, Point,
+    Projection, RenderConfig, RenderFeature, Smoothing,
+};
 
 /// A floor in the sun with things before and behind the focus.
 fn lit() -> TestScene {
@@ -138,4 +142,44 @@ fn req_rnd_099_extreme_numbers_give_a_picture() {
             );
         }
     }
+}
+
+/// A pass of a game that draws over the picture of the scene, and makes no new one.
+#[derive(Default)]
+struct Over(KeptPass<()>);
+
+impl RenderFeature for Over {
+    fn name(&self) -> &'static str {
+        "over"
+    }
+
+    fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
+        let picture = targets.hdr;
+        let pass = RenderPassBuilder::new("over")
+            .add_color_attachment(picture, None)
+            .write(picture);
+        let node = self.0.node(frame.plan(), &());
+        frame.add_pass(pass, targets, node, |_| (), |(), _, _| Ok(()));
+    }
+}
+
+// REQ-RND-099, criterion 1
+#[test]
+fn req_rnd_099_a_pass_of_a_game_draws_over_the_picture_of_the_lens() {
+    let config = RenderConfig {
+        added: vec![Added {
+            point: Point::BeforeToneMapping,
+            feature: GameFeature::new(Over::default()),
+        }],
+        ..RenderConfig::default()
+    };
+    let scene = seen_through(lit(), &lens(3.0, 1.4));
+    let mut renderer = require_gpu!(open(&scene, &config, (WIDTH, HEIGHT)));
+    renderer.render(1).expect("a frame is drawn");
+    let order = passes(&mut renderer);
+    let place = |pass: &str| order.iter().position(|name| name == pass);
+    assert!(
+        place("lens").is_some() && place("lens") < place("over"),
+        "{order:?}"
+    );
 }
