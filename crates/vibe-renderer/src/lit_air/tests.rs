@@ -6,7 +6,7 @@ use crate::light::PointLight;
 fn view(turn: f32) -> AirView {
     AirView {
         view: Mat4::from_rotation_y(turn),
-        projection: Mat4::perspective_rh(1.0, 16.0 / 9.0, 0.05, 500.0),
+        projection: glam::camera::rh::proj::directx::perspective(1.0, 16.0 / 9.0, 0.05, 500.0),
         place: Vec3::ZERO,
     }
 }
@@ -65,7 +65,9 @@ fn req_rnd_094_the_brightest_lamps_get_the_patches() {
         .collect();
     let chosen = choose(&view(0.0), &lamps);
     assert!(chosen.len() <= MAX_PATCHES);
-    assert!(chosen.iter().all(|patch| patch.reach[3] as usize % 2 == 0));
+    assert!(chosen
+        .iter()
+        .all(|patch| (patch.reach[3] as usize).is_multiple_of(2)));
 }
 
 #[test]

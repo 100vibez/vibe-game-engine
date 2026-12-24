@@ -23,10 +23,11 @@ impl RenderFeature for LitAir {
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let volume = frame.declare_texture("lit_air");
         let mut pass = ComputePassBuilder::new("lit_air").write(volume);
-        for texture in [targets.air, targets.shadow_maps, targets.lamp_shadow_maps] {
-            if let Some(texture) = texture {
-                pass = pass.read(texture);
-            }
+        for texture in [targets.air, targets.shadow_maps, targets.lamp_shadow_maps]
+            .into_iter()
+            .flatten()
+        {
+            pass = pass.read(texture);
         }
         for buffer in [targets.cascades, targets.lamp_shadows]
             .into_iter()

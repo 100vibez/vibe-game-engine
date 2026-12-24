@@ -176,7 +176,7 @@ Unit, `fog/tests.rs`: `test_fog_settings_default`, `test_fog_settings_linear`,
 
 ### Known limits
 
-Not shadowed; light shafts are issue #762 (`docs/rendering/post-processing.md:157`). No local
+Not shadowed and without the light of lamps, unless [light in the air](#light-in-the-air) is on. No local
 volumes, no variation other than with height (inference from `shaders/fog.wgsl:40-92`). The sky is
 fogged over the distance to the far plane (`REQ-RND-078:35`).
 
@@ -216,3 +216,14 @@ fogged over the distance to the far plane (`REQ-RND-078:35`).
   3. Keep analytic fog for 2D frames and low-end targets beside either.
 
   The maintainer decides.
+
+## Light in the air
+
+Added on 24 December 2026, after the commit that the rest of this page was read from.
+
+- **What.** Lamps with their shadow maps, and the shadows of the sun, in lit exponential fog. The slot `lit_air`: `None` (default) or `Volume`. REQ-RND-094, [ADR-0174](../decisions/ADR-0174-light-of-lamps-in-the-air.md).
+- **Pass.** `lit_air` (compute), after the shadow maps and the air. `fill_volume` fills 160 × 90 × 48 cells over 64 m; `fill_patches` fills up to 16 patches of 64 × 64 × 8 cells close to lamps (`shaders/lit_air.wgsl`, `pass/lit_air_pass.rs`, `lit_air.rs`).
+- **Texture.** One `Rgba16Float` 3D texture with the air of the sky, the volume and the patches, 14.4 MB. Surfaces bind it at group 6, bindings 10, 11 and 18.
+- **No history.** Samples at equal angles from the lamp make the inverse square exact in each cell. The method is known from path tracing; its paper was not read for this record.
+- **Cost.** 0.65 to 0.98 ms on an RTX 2080 SUPER at 2560 × 1440. Not measured on an M5.
+- **Gap.** No media that differ from place to place, no shadows cast by the fog, and one bounce of light only.

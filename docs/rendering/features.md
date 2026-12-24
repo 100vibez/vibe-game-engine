@@ -83,6 +83,7 @@ The table below records the proposed slots, including later additions. The rende
 | 3 | Indirect light | `indirect_light` | `Probes`, `SkyOnly` | The scene | `probes` |
 | 3b | Reflection probes ([ADR-0095](../decisions/ADR-0095-reflection-probes.md)) | None: chosen from the first `ReflectionProbe` of a scene on | One version, `ReflectionProbes` | The scene, the maps of the shadows, the probes | `reflection_probes`, which every lit surface and the reflections read |
 | 3a | The air between the camera and the surfaces ([ADR-0072](../decisions/ADR-0072-aerial-perspective.md)) | `aerial_perspective` | `Volume(AirVolumeSettings)`, `None` | The view, the tables of the sky | `air`, which the shader of surfaces reads |
+| 3c | Light of lamps and shadows of the sun in the fog ([ADR-0174](../decisions/ADR-0174-light-of-lamps-in-the-air.md)) | `lit_air` | `Volume`, `None` | The view, the fog, the lights, the maps of the shadows, `air` | `lit_air`, with `air` in the same texture, which surfaces, sprites, the sky and level water read |
 | 4 | Surface, first half | `surface` | `Deferred`, `Forward` | The scene, the view | depth, and on request normals, roughness; base colour and emission for `Deferred` |
 | 5 | Ambient occlusion | `occlusion` | `ScreenSpace(SsaoSettings)`, `None` | Depth, normals | `occlusion` |
 | 6 | Contact shadows | `contact_shadows` | `ScreenSpace(ContactShadowSettings)`, `None` | The depth pyramid | Nothing: the surface's shader reads the pyramid (step 5 makes this a border of shader functions) |

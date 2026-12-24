@@ -12,7 +12,7 @@ use crate::light_uniform::LampUniform;
 
 /// The distance from the camera that the volume of the view reaches, in metres.
 const RANGE: f32 = 64.0;
-/// The most patches in a frame. The texture has room for all of them (4 MiB).
+/// The most patches in a frame. The texture has room for all of them (6.6 MB).
 pub(crate) const MAX_PATCHES: usize = 16;
 /// The radius of a patch, against the distance of its lamp: six cells of the volume.
 /// Must match `LIT_AIR_PATCH_RADIUS` in `lit_air_places.wgsl`.

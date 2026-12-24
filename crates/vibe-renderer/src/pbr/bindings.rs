@@ -414,12 +414,7 @@ pub(crate) fn fog_bind_group(
             resources.push((15, probes.volumes.as_entire_binding()));
         }
     }
-    if let Some(lit) = effects.lit_air {
-        resources.extend([10, 11, 18].into_iter().zip(lit.bindings()));
-    }
-    if let Some((volume, sampler)) = effects.air {
-        resources.extend([(10, TextureView(volume)), (11, Sampler(sampler))]);
-    }
+    resources.extend(air_resources(effects));
     if let Some(reflections) = effects.reflections {
         resources.extend([
             (12, reflections.boxes.as_entire_binding()),
@@ -436,4 +431,16 @@ pub(crate) fn fog_bind_group(
         layout,
         entries: &entries,
     })
+}
+
+/// The texture of the air. With the light in the air, it holds the air of the sky too.
+fn air_resources<'a>(effects: &'a FrameEffects<'_>) -> Vec<(u32, wgpu::BindingResource<'a>)> {
+    use wgpu::BindingResource::{Sampler, TextureView};
+    if let Some(lit) = effects.lit_air {
+        return [10, 11, 18].into_iter().zip(lit.bindings()).collect();
+    }
+    let air = effects
+        .air
+        .map(|(volume, sampler)| [(10, TextureView(volume)), (11, Sampler(sampler))]);
+    air.into_iter().flatten().collect()
 }

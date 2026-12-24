@@ -1,13 +1,13 @@
 //! The shader of lit surfaces, joined from the versions of the slots that reach into it.
 //!
-//! Seven slots are asked something inside the shader of a surface: how much of the sun and of
+//! Eight slots are asked something inside the shader of a surface: how much of the sun and of
 //! a lamp arrives, what the depth of the picture lets through, how open a pixel is to its
-//! surroundings, what light comes from around, what reflection probes show, and what the air
-//! between the surface and the camera does to its light. Each version is one file that answers
+//! surroundings, what light comes from around, what reflection probes show, what the air
+//! between the surface and the camera does to its light, and what light lamps and the shadows
+//! of the sun add to the fog there. Each version is one file that answers
 //! with a function of a fixed name (`sun_reaches`, `lamp_reaches`, `contact_reaches`,
-//! `screen_occlusion_at`, `light_around`, `light_from_reflection_probes`, `air_between`) and
-//! declares the bindings it reads. The shader
-//! contains the files of the chosen versions only, and its layouts their bindings only
+//! `screen_occlusion_at`, `light_around`, `light_from_reflection_probes`, `air_between`,
+//! `light_in_air`) and declares the bindings it reads. The shader contains the files of the chosen versions only, and its layouts their bindings only
 //! (REQ-RND-029, criterion 9). Binding numbers are fixed, so a layout may leave some out.
 
 use std::borrow::Cow;
@@ -92,17 +92,7 @@ impl SurfaceShader {
                 shader_file!("surface/occlusion_none.wgsl")
             },
         ];
-        if self.lamp_shadows {
-            parts.push(if self.ray_shadows {
-                shader_file!("surface/lamps_ray.wgsl")
-            } else {
-                shader_file!("surface/lamps_map_only.wgsl")
-            });
-            parts.push(shader_file!("lamp_maps.wgsl"));
-        }
-        if self.sun_shadows {
-            parts.push(shader_file!("sun_maps.wgsl"));
-        }
+        parts.extend(self.map_parts());
         parts.extend(self.optional_parts());
         if entry == SurfaceEntry::Forward {
             parts.extend([
@@ -116,6 +106,23 @@ impl SurfaceShader {
             SurfaceEntry::Text => shader_file!("surface/text.wgsl"),
         });
         parts.concat()
+    }
+
+    /// What the versions with shadow maps read, and which visibility of lamps they use.
+    fn map_parts(self) -> Vec<Cow<'static, str>> {
+        let mut parts = Vec::new();
+        if self.lamp_shadows {
+            parts.push(if self.ray_shadows {
+                shader_file!("surface/lamps_ray.wgsl")
+            } else {
+                shader_file!("surface/lamps_map_only.wgsl")
+            });
+            parts.push(shader_file!("lamp_maps.wgsl"));
+        }
+        if self.sun_shadows {
+            parts.push(shader_file!("sun_maps.wgsl"));
+        }
+        parts
     }
 
     /// The files of the light of the probes: read from the pass `volume_light`, read from
@@ -164,6 +171,13 @@ impl SurfaceShader {
         } else {
             parts.push(shader_file!("surface/reflections_none.wgsl"));
         }
+        parts.extend(self.air_parts());
+        parts
+    }
+
+    /// The files of the air of the sky and of the light in the air.
+    fn air_parts(self) -> Vec<Cow<'static, str>> {
+        let mut parts = Vec::new();
         if self.air {
             parts.extend([
                 shader_file!("surface/air_volume.wgsl"),
@@ -237,17 +251,25 @@ impl SurfaceShader {
         if self.probes && self.volume_light {
             entries.push(entry(16, STORAGE));
         }
+        entries.extend(self.air_entries());
+        if self.reflection_probes {
+            entries.push(entry(12, UNIFORM));
+            entries.push(entry(13, texture(FILTERED, CUBE_ARRAY)));
+            entries.push(entry(14, FILTERING));
+        }
+        entries
+    }
+
+    /// The texture of the air of the sky and of the light in the air (10, 11), and where each
+    /// is in it (18).
+    fn air_entries(self) -> Vec<BindGroupLayoutEntry> {
+        let mut entries = Vec::new();
         if self.air || self.lit_air {
             entries.push(entry(10, texture(FILTERED, D3)));
             entries.push(entry(11, FILTERING));
         }
         if self.lit_air {
             entries.push(entry(18, UNIFORM));
-        }
-        if self.reflection_probes {
-            entries.push(entry(12, UNIFORM));
-            entries.push(entry(13, texture(FILTERED, CUBE_ARRAY)));
-            entries.push(entry(14, FILTERING));
         }
         entries
     }

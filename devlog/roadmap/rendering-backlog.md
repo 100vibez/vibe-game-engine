@@ -53,10 +53,10 @@ The open issues of the renderer on 2026-12-16, checked with `gh`. #86 tracks the
 | #285 | Spatial upscaling, as a baseline for #283 | After #283 |
 | #483 | REQ-RND-016, Sponza | The maintainer accepts the differences of criterion 5, and a person uses the keys of the viewer |
 | #705 | Unlit and Wireframe views for the editor | Open |
-| #762 | Light and shadows in the air | One decision record with #770 |
+| ~~#762~~ | Light and shadows in the fog | Done: ADR-0174, REQ-RND-094 |
 | #764 | The bounced light of a lamp that moves | Measure first |
 | #765 | Hide the repeats of a texture on large surfaces | Backlog |
-| #770 | The air of aerial perspective is shadowed | With #762 |
+| #770 | The air of aerial perspective is shadowed | The volume of ADR-0174 holds the fog only |
 | #818 | Decals | Backlog |
 | #861 | Play in the Viewport: shared textures with DirectX 12 and Vulkan | After #860 (done) |
 | #863 | Sometimes 22 to 35 s to the first picture | Find the cause |
@@ -143,7 +143,7 @@ Each line needs a requirement with limits before its code begins (ADR-0007). The
 | Temporal upscaling | #283; ADR-0006 |
 | Skinned meshes, with their pose of the frame before | `design.md` |
 | ~~Physical light units~~ | Done: REQ-RND-047 |
-| ~~Reflection probes~~; fog with light and shadows in it | Reflection probes: REQ-RND-060 to 062. Fog lit by the sun and the sky: REQ-RND-077. Shadows in the air: #762, #770 |
+| ~~Reflection probes~~; fog with light and shadows in it | Reflection probes: REQ-RND-060 to 062. Fog lit by the sun and the sky: REQ-RND-077. Lamps and shadows in the fog: REQ-RND-094. Shadows in the air of the sky: #770 |
 | Occlusion of reflected light; a rough diffuse model | ADR-0006, "What was not compared" |
 | Area lights, refraction, output for HDR displays. No source was studied for any of them. The physical atmosphere is done: REQ-RND-048, 054 to 056 | `design.md`, "How a technique is chosen" |
 | Depth of field, motion blur, decals (#818), particles, terrain, vegetation, water | `design.md`, step 11 |
@@ -224,7 +224,7 @@ A technique is chosen by a study before it is built (ADR-0005).
 | Reflections and many lights with rays | Not started |
 | Highlights of normal maps | Compared in two rounds and built (ADR-0098). Limits A to D are missed, so the study is repeated from the start (#905) |
 | Lights in 2D | Done (#800, ADR-0078). Not built, and no issue yet |
-| Atmosphere | The sky, its ground and aerial perspective were chosen from published sources in ADR-0040, ADR-0072 and ADR-0074. Shadows in the air are open (#762, #770) |
+| Atmosphere | The sky, its ground and aerial perspective were chosen from published sources in ADR-0040, ADR-0072 and ADR-0074. Shadows in the air of the sky are open (#770) |
 | Area lights, refraction, HDR displays | Not started, no sources read |
 
 ## 8. Questions for the design and the plan

@@ -64,6 +64,7 @@ The last column shows what those choices produce.
 | `background` — sRGB colour with `Surface::None` | Black | Black |
 | `transparent` — `SortedBlended` or `None` | `SortedBlended` | `SortedBlended` |
 | `aerial_perspective` — `Volume(AirVolumeSettings)` or `None` | `Volume` | `Volume` |
+| `lit_air` — [`Volume`](post-processing.md#light-in-the-air) or `None` | `None` | `None` |
 | `sun_shadows` — `Cascades(CsmConfig)` or `None` | `None` | High cascades |
 | `lamp_shadows` — `SharedMaps { resolution }` or `None` | `None` | High shared maps |
 | `contact_shadows` — `ScreenSpace(ContactShadowSettings)` or `None` | `None` | `ScreenSpace` |

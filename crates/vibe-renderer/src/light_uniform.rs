@@ -213,6 +213,14 @@ impl Lighting {
         self.lamps.push(lamp);
         self.uniform.num_lamps = self.lamps.len() as u32;
     }
+
+    /// Clears the radii of the lamps for a frame whose shaders do not read them, so that a change
+    /// of a radius is no change of the light for the buffers and the probes.
+    pub fn clear_radii(&mut self) {
+        for lamp in &mut self.lamps {
+            lamp.direction[3] = 0.0;
+        }
+    }
 }
 
 #[cfg(test)]

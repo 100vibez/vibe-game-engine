@@ -203,13 +203,12 @@ impl LitAirPass {
         Ok(())
     }
 
-    fn dispatch(
+    fn bind(
         &self,
         ctx: &mut NodeContext<'_>,
         resources: &PassResources,
         (volume, places): (&TextureView, &wgpu::Buffer),
-        patches: u32,
-    ) -> Result<(), NodeError> {
+    ) -> Result<wgpu::BindGroup, NodeError> {
         let outputs = resources.outputs.borrow();
         let missing = |name: &str| NodeError::MissingResource(name.into());
         let (view, scene) = (resources.view()?, resources.scene()?);
@@ -245,11 +244,21 @@ impl LitAirPass {
             .into_iter()
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
-        let group = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
+        Ok(ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Lit Air"),
             layout: &self.layout,
             entries: &entries,
-        });
+        }))
+    }
+
+    fn dispatch(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+        filled: (&TextureView, &wgpu::Buffer),
+        patches: u32,
+    ) -> Result<(), NodeError> {
+        let group = self.bind(ctx, resources, filled)?;
         let mut pass = ctx
             .encoder
             .begin_compute_pass(&wgpu::ComputePassDescriptor {

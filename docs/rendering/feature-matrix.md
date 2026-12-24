@@ -67,6 +67,7 @@ tracks planned work.
 |---|---|---|
 | [Light an outdoor scene](ibl.md#the-sky) | A clear atmosphere lit by the sun or a panoramic HDR picture loaded in the background | A sun in a picture casts no shadows |
 | [Show distance](overview.md#choosing-effects) | Aerial perspective and optional [fog](post-processing.md#fog) | The air receives no shadows. Aerial perspective requires the procedural sky |
+| [Show the cones of lamps](post-processing.md#light-in-the-air) | Light in the air, with exponential fog | Lamps without a shadow map shine through walls |
 
 ## World content
 

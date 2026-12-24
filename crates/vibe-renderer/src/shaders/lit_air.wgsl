@@ -8,9 +8,10 @@
 // of lamps, less the light of the sun that shadows keep from the fog.
 //
 // Nothing is kept from the frame before. The light of a lamp falls with the square of the
-// distance, so its samples are spread by equal angles seen from the lamp (Kulla and Fajardo
-// 2012), and the integral of 1 / (distance squared) is exact in each cell; two samples of the
-// cone, the shadow and the fog are then enough for the light to be still when the camera moves.
+// distance, so its samples are spread by equal angles seen from the lamp: with t = d tan(a)
+// along a ray that passes it at the distance d, dt / (d^2 + t^2) is da / d. The integral of
+// 1 / (distance squared) is then exact in each cell, and two samples of the cone, the shadow
+// and the fog are enough for the light to be still when the camera moves.
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
 @group(0) @binding(1) var<uniform> lighting: LightingUniform;

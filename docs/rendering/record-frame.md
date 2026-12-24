@@ -111,6 +111,7 @@ that chooses it. The [overview](overview.md#choosing-effects) lists the defaults
 | 3 | Indirect light | `indirect_light` | `indirect_light = Probes` |
 | 4 | Reflection probes | `reflection_probes` | a scene has had a reflection probe, and `surface` is not `None` |
 | 5 | Air | `air_volume` (compute) | `aerial_perspective = Volume(_)`, and something lit is drawn |
+| 5b | Light in the air | `lit_air` (compute) | `lit_air = Volume` |
 | 6 | Background | `background` | `surface = None` |
 | 7 | Surface depth | `gbuffer` or `depth_prepass` | `surface` is `Deferred` or `Forward` |
 | 8 | From depth (always) | `motion_vectors` (compute), `hiz_generate` (compute) | each only when a chosen feature reads it |

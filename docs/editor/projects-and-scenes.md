@@ -66,6 +66,7 @@ The window opens in the middle of the editor and does not block it: a change sho
 | Lighting | Indirect light | Sky only, Probes (light that bounces) |
 | Lighting | Ambient occlusion, Reflections | Off, Low, Medium, High, Ultra |
 | Lighting | Aerial perspective | On or off |
+| Lighting | Light in the air | On or off |
 | Post-processing | Smoothing | Off, Fast (FXAA), Temporal (TAA) |
 | Post-processing | Exposure | Fixed (that of the camera), Adapting |
 | Post-processing | Bloom | On or off |

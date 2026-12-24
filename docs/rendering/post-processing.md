@@ -154,9 +154,33 @@ scene.spawn("Fog").component("FogSettings", &fog).build();
 
 `FogMode::Linear` uses `start` and `end` instead of `density`. The modes apply to the way through the fog: with a height falloff, the density falls above `base_height`, and the way is integrated along the ray, so a ray that rises leaves the fog.
 
-The fog is lit by the scene's first directional light and by the sky and the ambient light around it, and `color` is its albedo (ADR-0129, REQ-RND-077): it follows the time of day and the colour of the sun, and glows towards the sun, the more so the larger `anisotropy` is (the `g` of the Henyey-Greenstein phase function, 0.6 by default). With `lit: false`, `color` is the light of the fog as the camera shows it, whatever the lights: for a stylised fog. The fog is not shadowed; light shafts are issue #762.
+The fog is lit by the scene's first directional light and by the sky and the ambient light around it, and `color` is its albedo (ADR-0129, REQ-RND-077): it follows the time of day and the colour of the sun, and glows towards the sun, the more so the larger `anisotropy` is (the `g` of the Henyey-Greenstein phase function, 0.6 by default). With `lit: false`, `color` is the light of the fog as the camera shows it, whatever the lights: for a stylised fog. By itself the fog has no shadows and no light of lamps; [light in the air](#light-in-the-air) adds both.
 
 The sky is seen through the same fog, as a place at the far plane would be, so the fogged ground meets it at the horizon without a step (REQ-RND-078).
+
+### Light in the air
+
+The cone of a lamp in haze, and the shadow of a roof in sunlit fog, need one setting more. It is off by default:
+
+```rust,no_run
+use vibe_engine::renderer::{LampShadows, LitAir, QualityTier, RenderConfig};
+
+let config = RenderConfig {
+    lit_air: LitAir::Volume,
+    lamp_shadows: LampShadows::of(QualityTier::High),
+    ..RenderConfig::default()
+};
+```
+
+In the editor it is **Light in the air** in the project settings. It works with lit fog in the mode `FogMode::Exponential`.
+
+- **Density.** Start near 0.01 to see cones. In a street at night seen from eye height, a density of 0.0032 leaves them faint and 0.0096 makes them plain.
+- **Give lamps shadows.** A lamp without a shadow map lights the air through walls. Set `cast_shadows` on each lamp whose light a wall or a shade should stop. The [shared maps](shadows.md#point-and-spot-lights) go to the lamps nearest to the camera.
+- **Shades.** The shade cuts the light only if it casts a shadow from that lamp.
+- **The sun.** Where the sun's shadow maps keep its light away, the fog loses it. The fog keeps the light of the sky, so a closed room still has some.
+- **Reach.** Lamps light the air up to 64 m from the camera.
+
+[ADR-0174](../decisions/ADR-0174-light-of-lamps-in-the-air.md) lists the costs and the other limits.
 
 ## Debug views
 

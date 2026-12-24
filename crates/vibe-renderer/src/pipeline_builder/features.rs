@@ -400,11 +400,8 @@ impl FrameFeatures {
         ];
         order.extend(post.into_iter().flatten());
         order.extend(after_tone_mapping);
-        let last = [
-            chosen(&mut self.fast_smoothing),
-            chosen(&mut self.to_display),
-        ];
-        order.extend(last.into_iter().flatten());
+        order.extend(chosen(&mut self.fast_smoothing));
+        order.extend(chosen(&mut self.to_display));
         order
     }
 
