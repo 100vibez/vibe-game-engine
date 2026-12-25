@@ -34,7 +34,7 @@ For the role of each subsystem, see [Architecture](../architecture/overview.md#c
 
 ### Graphics APIs
 
-The engine draws with Vulkan, DirectX 12 and Metal, and with WebGPU in a browser. OpenGL is not supported: a computer whose driver offers only OpenGL cannot run a game, the editor or the tools, and a program of the engine is built without the OpenGL code of `wgpu` (REQ-CORE-033).
+The engine draws with Vulkan, DirectX 12 and Metal, and with WebGPU in a browser. OpenGL is not supported: a computer whose driver offers only OpenGL cannot run a game, the editor or the tools, and a program of the engine is built without the OpenGL code of `wgpu` (REQ-CORE-034).
 
 On Linux the API is Vulkan and on macOS it is Metal. On Windows `wgpu` offers DirectX 12 and Vulkan; neither is tested, as the table says.
 

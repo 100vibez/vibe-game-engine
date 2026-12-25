@@ -73,6 +73,8 @@ fn req_core_029_another_backend_uses_the_file_store() {
     let device = adapter.request_device(&wgpu::DeviceDescriptor::default());
     let (device, _) = pollster::block_on(device).expect("its device");
     assert_eq!(adapter.get_info().backend, wgpu::Backend::Noop);
+    // Without this the ids below, which no GPU has, would send a Vulkan device to a file too.
+    assert!(super::super::vulkan_frames::gpu_id(&device, true).is_none());
     let mut sender = ChosenSender::new("key");
     sender.offered(&[StoreKind::Vulkan {
         gpu: VulkanGpuId {

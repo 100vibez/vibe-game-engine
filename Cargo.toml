@@ -57,7 +57,7 @@ uuid = { version = "1.0", features = ["v4", "v5", "serde"] }
 glam = { version = "0.33", features = ["serde"] }
 
 # Graphics. The APIs that the engine draws with are named one by one: Vulkan, DirectX 12
-# and Metal, and WebGPU in a browser (REQ-CORE-033). The default features of `wgpu` would
+# and Metal, and WebGPU in a browser (REQ-CORE-034). The default features of `wgpu` would
 # add `gles`, its OpenGL code, which the engine does not offer (issue #1268).
 wgpu = { version = "31", default-features = false, features = ["std", "vulkan", "dx12", "metal", "webgpu", "wgsl"] }
 bytemuck = { version = "1.24", features = ["derive"] }

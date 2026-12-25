@@ -30,8 +30,9 @@ block_compression = { workspace = true, optional = true }
 
 # A device of another graphics API than Vulkan, for the test of a game that cannot share its
 # frames with the editor (REQ-CORE-029): the back end of `wgpu` that draws nothing. The
-# engine offers no such API (issue #1268), so only the tests are built with it.
-[dev-dependencies]
+# engine offers no such API (issue #1268), so only the tests are built with it, and only on
+# Linux, where that test is.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
 wgpu = { workspace = true, features = ["noop"] }
 
 [features]
