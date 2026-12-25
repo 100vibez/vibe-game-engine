@@ -307,4 +307,4 @@ fn example(
 }
 ```
 
-Ask for the device with `RenderContext::request_device`: the renderer needs more than the default limits of `wgpu`.
+Make the instance with `RenderContext::instance`: it offers the [graphics APIs](../getting-started/specs.md#graphics-apis) that the engine draws with, and not OpenGL. Ask for the device with `RenderContext::request_device`: the renderer needs more than the default limits of `wgpu`.

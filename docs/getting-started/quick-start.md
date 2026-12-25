@@ -7,7 +7,7 @@ To start your own game, check the prerequisites, [clone the repository](#run-an-
 ## What you need
 
 - The current stable Rust toolchain. The repository's `rust-toolchain.toml` selects it, so `rustup` installs the right one the first time you run `cargo`.
-- A desktop display and a GPU and driver that support Vulkan, Metal or DirectX 12.
+- A desktop display and a GPU and driver that support Vulkan, Metal or DirectX 12. OpenGL is not supported.
 
 On Ubuntu, the CI build installs `libasound2-dev` and `libudev-dev` for audio and device input. You also need Git to clone the repository.
 
