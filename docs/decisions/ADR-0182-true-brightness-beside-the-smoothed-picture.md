@@ -87,7 +87,7 @@ The street of the tool on an RTX 2080 SUPER:
 | Turning | 211 | 28 | 174 | 11 | 201.9 | 59.1 | 0.29 | 0.23 |
 | Walking along | 317 | 224 | 347 | 70 | 184.3 | 235.0 | 0.47 | 0.57 |
 
-These runs, too, came before the corrections of #1384. With them the M5 gives the same parts and steps, and 69 jumps instead of 66 along the street.
+These runs came before the corrections of #1384. With them the M5 gives the same parts and steps, and 69 jumps instead of 66 along the street.
 
 **One thing gets worse:** the largest step in the walk along the street, and with it that of the whole picture. It is at the upper edge of the picture. By its place it is the glow of a lamp that leaves the picture (#1362), which is brighter now. That is not proved. Away from the edges, the largest jump there falls from 24.9 to 3.1 on the RTX. What is left in the second street when nothing moves are fine bright edges in the picture itself.
 
@@ -99,7 +99,7 @@ These runs, too, came before the corrections of #1384. With them the M5 gives th
 | With the loops written out (below) | 1.59 ms | 0.81 and 0.82 ms |
 | With the repair | 1.61 ms | 0.79 and 0.79 ms |
 
-Two runs on the RTX. Bloom takes as long as before on both. The corrections of #1384 came after these runs: on the M5 they change nothing (1.58 ms with and without them in one run), and on the RTX they are not measured.
+Two runs on the RTX. Bloom takes as long as before on both. The corrections of #1384 came after these runs and cost nothing that can be measured: 1.58 ms with and without them on the M5, and on the RTX 0.81 ms with and without them in one run, 0.79 ms in another.
 
 **The loops are written out.** The nine neighbours and the filter of the history were loops. The history read 20 pixels for 12 different ones, and took its places from an array with an index that changes. Written out, the pass is 1 ms faster on the M5. The picture differs a little, and is more exact: the old filter turned the place of a pixel into a part of the picture and back, which put it up to 0.00024 pixels beside the pixel at a width of 1920. A still light of 3000 beside a dark pixel changed by 7.7 % through that. Now a still pixel reads its own history and nothing else, and a test holds it. One more thing differs: the limit against overshoot is now the brightest of the 12 pixels that the filter weighs. It was the brightest of 16, four of them without weight, so beside a bright pixel the filter is now cut lower.
 
