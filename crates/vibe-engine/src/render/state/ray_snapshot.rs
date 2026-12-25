@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
+#[cfg(not(target_arch = "wasm32"))]
 use glam::Mat4;
 use vibe_core::ecs::Entity;
 #[cfg(not(target_arch = "wasm32"))]

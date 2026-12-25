@@ -319,7 +319,7 @@ Text is a part of the engine, for the debug overlay, for games, and later for in
 
 ## Platforms and quality
 
-The renderer is built for **desktop first**: Vulkan, Metal and DX12 through `wgpu`. OpenGL is not a back end of the engine: no instance offers it, and a computer without one of the three gets a message that names them. The **web** is a target of the engine, as the last step of the [order of the work](#order-of-the-work): in a browser the engine draws with WebGPU only. It is not built for the web yet, and no decision may close the door to it.
+The renderer is built for **desktop first**: Vulkan, Metal and DX12 through `wgpu`. OpenGL is not a back end of the engine: no instance offers it, and a computer without one of the three gets a message that names them. The **web** is a target of the engine, as the last step of the [order of the work](#order-of-the-work): in a browser the engine draws with WebGPU only (REQ-CORE-034). Its crates compile for the web and CI checks it (REQ-CORE-033), with one thread (ADR-0185); nothing runs in a browser yet, and no decision may close the door to it.
 
 What a machine offers is sorted into three levels:
 

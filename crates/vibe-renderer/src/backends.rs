@@ -1,7 +1,7 @@
 //! The graphics APIs that the engine draws with, and the one place that chooses among them.
 //!
 //! The engine draws with Vulkan, DirectX 12 and Metal, and with WebGPU in a browser. OpenGL
-//! is not supported (issue #1268). The engine, its editor, its tools and its tests make
+//! is not supported (REQ-CORE-034, issue #1268). The engine, its editor, its tools and its tests make
 //! their `wgpu` instance with [`RenderContext::instance`], so that no part of them offers
 //! another API.
 
@@ -51,6 +51,15 @@ const SUPPORTED: Backends = Backends::VULKAN
     .union(Backends::METAL)
     .union(Backends::BROWSER_WEBGPU);
 
+// REQ-CORE-034, criterion 3: a build for a browser has the code of `wgpu` for WebGPU and
+// for no other API. The compiler decides it, so the check of the web target in CI fails
+// when a feature of `wgpu` adds another API or takes this one away.
+#[cfg(target_arch = "wasm32")]
+const _: () = assert!(
+    wgpu::Instance::enabled_backend_features().bits() == Backends::BROWSER_WEBGPU.bits(),
+    "a build for a browser has the code of wgpu for WebGPU only"
+);
+
 /// The APIs of an instance, given what the variable asks for, if it is set.
 fn choose(asked: Option<&str>) -> Result<Backends, RenderError> {
     let Some(asked) = asked.filter(|asked| !asked.trim().is_empty()) else {
@@ -79,6 +88,9 @@ pub(crate) async fn missing_adapter(instance: &wgpu::Instance) -> Option<RenderE
     Some(missing.into())
 }
 
+/// The tests `issue_1268_*` are those of REQ-CORE-034, criteria 1 and 2: what an instance
+/// offers, and what the variable `WGPU_BACKEND` does. They keep the name of the issue that
+/// they were written for.
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +111,24 @@ mod tests {
             Backends::VULKAN | Backends::DX12 | Backends::METAL | Backends::BROWSER_WEBGPU;
         assert_eq!(chosen, supported);
         assert!(!chosen.contains(Backends::GL));
+    }
+
+    /// REQ-CORE-034, criterion 3: the program is built with the code of `wgpu` for the APIs
+    /// that the engine draws with on this system, and with none for OpenGL. The API that
+    /// draws nothing is built into tests only.
+    #[test]
+    fn req_core_034_the_program_is_built_without_opengl_code() {
+        let built = wgpu::Instance::enabled_backend_features();
+        assert!(!built.contains(Backends::GL), "{built:?}");
+        let of_this_system = if cfg!(target_os = "windows") {
+            Backends::VULKAN | Backends::DX12
+        } else if cfg!(target_vendor = "apple") {
+            Backends::METAL
+        } else {
+            Backends::VULKAN
+        };
+        assert_eq!(built - Backends::NOOP, of_this_system);
+        assert!(SUPPORTED.contains(of_this_system));
     }
 
     #[test]

@@ -529,6 +529,23 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 | Pull request selected by the [CI path filter](.github/workflows/ci.yml) | Also format, lint, code limits, basic tests (section 7.7), rustdoc, security and licences |
 | Push to `develop` or `main` | Requirements and book, all the Rust checks above, doctests and renderer counts (section 7.6) |
 | Pull request or push to `develop` or `main` that changes `vibe-text`, the fonts of its tests or the build settings | [Text on every system](.github/workflows/text-platforms.yml): the test of REQ-TEXT-001 criterion 2 on Linux, macOS and Windows |
+| Pull request or push to `develop` or `main` that changes a crate, an example, a manifest, the lock file, the toolchain file or the Cargo settings | [Web target](.github/workflows/web-target.yml): the crates of the engine and one example compile for a browser (`wasm32-unknown-unknown`) without a warning (REQ-CORE-033) |
+
+The check of the web target fails a pull request whose code does not compile for a browser,
+or leaves an import or an item unused only there. To run it before pushing:
+
+```bash
+WEB='target.wasm32-unknown-unknown.rustflags=["-D","warnings"]'
+cargo check --locked --target wasm32-unknown-unknown --config "$WEB" \
+  -p vibe-ecs -p vibe-core -p vibe-renderer -p vibe-input -p vibe-physics \
+  -p vibe-physics-2d -p vibe-audio -p vibe-assets -p vibe-scene -p vibe-text \
+  -p vibe-engine -p simple-scene
+cargo check --locked --target wasm32-unknown-unknown --config "$WEB" \
+  -p vibe-engine --all-features
+```
+
+`rust-toolchain.toml` installs the target. `zstd` compiles C code for it, so the computer
+needs a `clang` that can build for WebAssembly.
 
 A pull request that changes only handbook prose under `devlog/` skips the Rust
 jobs in CI. Changes under `tools/` trigger them, including the site builder, and so do
