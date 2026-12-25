@@ -169,8 +169,19 @@ impl HeadlessRenderer {
 
     /// Returns the depth of the solid things in the last picture, row by row: from 0 at the
     /// near plane of the camera to 1 at the far plane, as
-    /// [`SceneRenderer::draw_depth`] draws it.
+    /// [`SceneRenderer::draw_depth`] draws it. A pixel that shows no solid thing has 1, also
+    /// behind glass. The small shifts of the camera by temporal smoothing are not in it.
+    ///
+    /// It draws the depth again, which changes neither the pictures that follow nor
+    /// [`Self::frame_counts`].
+    ///
+    /// # Errors
+    ///
+    /// When no picture was drawn yet, or when the GPU does not give the depth back.
     pub fn depth(&mut self) -> Result<Vec<f32>, String> {
+        if self.frame_index() == 0 {
+            return Err("no picture was drawn yet".to_string());
+        }
         let device = &self.frames.state.context.device;
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Headless Depth"),

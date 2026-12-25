@@ -50,7 +50,7 @@ pub struct Walk {
     /// How far the camera is turned to the left at the start, in degrees.
     #[serde(default)]
     pub turned: f32,
-    /// Metres per second in the direction of the first view.
+    /// Metres per second in the direction of the first view, on the level.
     #[serde(default)]
     pub ahead: f32,
     /// Degrees per second to the left.
@@ -60,8 +60,8 @@ pub struct Walk {
     pub moves: Option<(usize, usize)>,
     /// Where the camera is until the walk begins, to be set to its start in one frame.
     pub set_from: Option<Vec3>,
-    /// Whether another scene is handed over with the first frame, so that nothing measured
-    /// before is shown any more.
+    /// Whether the light probes forget with the first frame what they measured, as when
+    /// another scene is handed over. The scene stays as it is.
     #[serde(default)]
     pub new_scene: bool,
     /// Render settings that are others than in the file of the project.
@@ -75,9 +75,11 @@ impl Walk {
         let (first, last) = self.moves.unwrap_or((0, usize::MAX));
         let seconds = (frame.clamp(first, last.max(first)) - first) as f32 / FRAMES_PER_SECOND;
         let turned = Quat::from_rotation_y(self.turned.to_radians()) * scene.1;
-        let ahead = turned * Vec3::NEG_Z * self.ahead * seconds;
+        // On the level, also when the camera looks down.
+        let ahead = (turned * Vec3::NEG_Z).with_y(0.0).normalize_or_zero();
+        let way = ahead * self.ahead * seconds;
         let turning = Quat::from_rotation_y((self.turning * seconds).to_radians());
-        (self.from.unwrap_or(scene.0) + ahead, turning * turned)
+        (self.from.unwrap_or(scene.0) + way, turning * turned)
     }
 
     /// The render settings of this walk.
@@ -121,6 +123,19 @@ mod tests {
         assert_eq!(walk.begin, Begin::After(90));
         let (place, _) = walk.camera(120, SCENE);
         assert!(place.abs_diff_eq(Vec3::new(7.0, 1.0, 0.0), 1e-5), "{place}");
+    }
+
+    /// A person who looks down does not walk into the ground.
+    #[test]
+    fn it_stays_at_its_height_though_the_camera_looks_down() {
+        let down = Quat::from_rotation_x(-0.5);
+        let walk = walk(r#"{"name": "a", "frames": 9, "ahead": 1.2, "turned": 90}"#);
+        let (place, turn) = walk.camera(60, (SCENE.0, down));
+        assert!(
+            place.abs_diff_eq(Vec3::new(-0.2, 2.0, 3.0), 1e-5),
+            "{place}"
+        );
+        assert!((turn * Vec3::NEG_Z).y < -0.4, "it still looks down");
     }
 
     #[test]

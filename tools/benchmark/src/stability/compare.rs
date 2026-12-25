@@ -8,6 +8,10 @@ pub const PART: usize = 24;
 /// How far, as a share, the distance of a surface may be from the one that is expected, so
 /// that it counts as the same surface.
 const SAME_SURFACE: f32 = 0.02;
+/// What the depth of one place differs by when it is calculated twice.
+const ROUNDING: f32 = 5e-7;
+/// The depth of a pixel that shows nothing solid.
+const SKY: f32 = 1.0;
 
 /// A picture with what is needed to find its surfaces in another one.
 pub struct Frame {
@@ -122,23 +126,31 @@ impl Earlier<'_> {
         let place = place.truncate() / place.w;
         let u = (place.x * 0.5 + 0.5) * width as f32 - 0.5;
         let v = (0.5 - place.y * 0.5) * height as f32 - 0.5;
-        if u < 0.0 || v < 0.0 || u >= (width - 1) as f32 || v >= (height - 1) as f32 {
+        let (last_u, last_v) = ((width - 1) as f32, (height - 1) as f32);
+        // The picture ends half a pixel beyond the middle of its last ones.
+        if u < -0.5 || v < -0.5 || u > last_u + 0.5 || v > last_v + 0.5 {
             return None;
         }
-        let first = v as usize * width + u as usize;
-        let around = [first, first + 1, first + width, first + width + 1];
-        if !around
-            .iter()
-            .all(|&i| same_surface(self.frame.depth[i], place.z))
-        {
-            return None;
-        }
-        let (right, down) = (u.fract(), v.fract());
-        let [a, b, c, d] = around.map(|i| colour(self.frame, i));
-        let mix = |a: f32, b: f32, part: f32| a * (1.0 - part) + b * part;
-        Some(std::array::from_fn(|i| {
-            mix(mix(a[i], b[i], right), mix(c[i], d[i], right), down)
-        }))
+        let (u, v) = (u.clamp(0.0, last_u), v.clamp(0.0, last_v));
+        let (left, top) = (u as usize, v as usize);
+        let (right, below) = ((left + 1).min(width - 1), (top + 1).min(height - 1) * width);
+        let top = top * width;
+        let around = [top + left, top + right, below + left, below + right];
+        let mix = |values: [f32; 4]| {
+            let [a, b, c, d] = values;
+            let (above, under) = (a + (b - a) * u.fract(), c + (d - c) * u.fract());
+            above + (under - above) * v.fract()
+        };
+        let depths = around.map(|i| self.frame.depth[i]);
+        let same = if depth >= SKY {
+            depths.iter().all(|depth| *depth >= SKY)
+        } else {
+            // The depth of a flat surface changes evenly over the picture, so that between
+            // the pixels it is what is mixed from them, however steeply it is seen.
+            same_surface(mix(depths), place.z)
+        };
+        let colours = around.map(|i| colour(self.frame, i));
+        same.then(|| std::array::from_fn(|c| mix(colours.map(|colour| colour[c]))))
     }
 }
 
@@ -151,7 +163,7 @@ fn colour(frame: &Frame, i: usize) -> [f32; 3] {
 /// distance, when the far plane is far away.
 fn same_surface(depth: f32, expected: f32) -> bool {
     let (left, wanted) = (1.0 - depth, 1.0 - expected);
-    (left - wanted).abs() <= SAME_SURFACE * wanted.max(1e-7)
+    (left - wanted).abs() <= SAME_SURFACE * wanted + ROUNDING
 }
 
 #[cfg(test)]
@@ -255,6 +267,75 @@ mod tests {
         for part in changes(&now, &noisy) {
             assert!(part.largest().abs() < 0.01, "{part:?}");
             assert!((part.pixels - 4.0).abs() < 0.01, "{part:?}");
+        }
+    }
+
+    /// Flat ground 1.7 m below a camera that has walked `ahead` metres and is turned by
+    /// `turned` degrees, below a sky.
+    fn ground(ahead: f32, turned: f32, sky: u8) -> Frame {
+        let eye = Vec3::new(0.0, 0.0, -ahead);
+        let turn = Quat::from_rotation_y(turned.to_radians());
+        let projection = Camera::perspective(60.0, 0.1, 1000.0).projection_matrix(2.0);
+        let view_projection = projection * Mat4::from_rotation_translation(turn, eye).inverse();
+        let back = view_projection.inverse();
+        let (width, height) = SIZE;
+        let (mut pixels, mut depth) = (Vec::new(), Vec::new());
+        for i in 0..width * height {
+            let across = ((i % width) as f32 + 0.5) / width as f32 * 2.0 - 1.0;
+            let down = 1.0 - ((i / width) as f32 + 0.5) / height as f32 * 2.0;
+            let ray = back.project_point3(Vec3::new(across, down, 0.5)) - eye;
+            let below = ray.y < 0.0;
+            let place = eye + ray * (-1.7 / ray.y);
+            let value = [sky, 80][usize::from(below)];
+            pixels.extend([value, value, value, 255]);
+            depth.push([1.0, view_projection.project_point3(place).z][usize::from(below)]);
+        }
+        Frame {
+            width,
+            height,
+            pixels,
+            depth,
+            view_projection,
+        }
+    }
+
+    /// The parts of a picture with their column and row.
+    fn placed(changes: &[Change]) -> impl Iterator<Item = (usize, usize, &Change)> {
+        let across = parts(SIZE.0, SIZE.1).0;
+        let place = move |(i, part)| (i % across, i / across, part);
+        changes.iter().enumerate().map(place)
+    }
+
+    /// The sky gets brighter by 30 and the ground stays, while the camera moves.
+    fn assert_compared(ahead: f32, turned: f32) {
+        let changes = changes(&ground(0.0, 0.0, 20), &ground(ahead, turned, 50));
+        // What comes in at the sides was not in the picture before.
+        for (x, y, part) in placed(&changes).filter(|(x, ..)| (1..7).contains(x)) {
+            let expected = [0.0, 30.0][usize::from(y < 2)];
+            let off = (part.largest() - expected).abs();
+            let right = part.seen > 0.8 && off < 0.1;
+            assert!(right, "{ahead} {turned} {x} {y}: {part:?}");
+        }
+    }
+
+    #[test]
+    fn flat_ground_and_the_sky_are_compared_while_the_camera_walks_and_turns() {
+        assert_compared(0.023, 0.0);
+        assert_compared(0.023, 0.02);
+        assert_compared(0.1, 0.5);
+        assert_compared(0.0, 1.0);
+    }
+
+    #[test]
+    fn what_was_hidden_is_not_compared_while_the_camera_moves() {
+        let mut before = wall(0.0, slope);
+        let nearer = before.depth[0] * 0.9;
+        for row in before.depth.chunks_mut(SIZE.0) {
+            row[..SIZE.0 / 2].fill(nearer);
+        }
+        let changes = changes(&before, &wall(0.3, slope));
+        for (x, y, part) in placed(&changes).filter(|(x, ..)| *x != 3 && *x != 7) {
+            assert_eq!(part.seen, [0.0, 1.0][usize::from(x > 3)], "{x} {y}");
         }
     }
 }

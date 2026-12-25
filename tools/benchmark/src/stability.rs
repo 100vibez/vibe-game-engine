@@ -27,6 +27,23 @@ const PICTURES: &str = "--pictures=";
 /// Jumps that are printed for each walk. The report has all.
 const PRINTED: usize = 8;
 
+/// Prints warnings and errors, but not the many warnings of the graphics driver.
+struct Messages;
+
+impl log::Log for Messages {
+    fn enabled(&self, about: &log::Metadata<'_>) -> bool {
+        about.level() == log::Level::Error || !about.target().starts_with("wgpu")
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        if self.enabled(record.metadata()) {
+            eprintln!("{}: {}", record.level(), record.args());
+        }
+    }
+
+    fn flush(&self) {}
+}
+
 /// What is asked for on the command line: a file with walks, the names of some of them, and
 /// the frames whose pictures are kept.
 #[derive(Debug, Default, PartialEq)]
@@ -83,6 +100,9 @@ struct Report<'a> {
 
 /// Films the walks of a file, prints what was found and writes a report for each walk.
 pub fn run(arguments: &[String]) -> Result<(), String> {
+    // A model that cannot be loaded is only a message of the engine.
+    log::set_logger(&Messages).map_err(|err| err.to_string())?;
+    log::set_max_level(log::LevelFilter::Warn);
     let order = Order::read(arguments)?;
     let walks: Walks = parse(&order.file)?;
     let folder = order.file.parent().unwrap_or(Path::new(""));
@@ -135,12 +155,24 @@ fn scene(name: &str, folder: &Path) -> Result<SceneDocument, String> {
 }
 
 fn print(name: &str, found: &Found) {
-    let flicker = &found.flicker;
-    println!("{name}: {} jumps", found.jumps.len());
+    let (plain, flicker) = (&found.plain, &found.flicker);
+    let ((least_at, least), (all_at, all)) = (plain.least_compared, plain.largest_step_of_all);
+    let one = plain.largest_step;
+    println!("{name}:");
+    println!(
+        "  compared {:.1} % of the picture, in frame {least_at} only {:.1} %",
+        plain.compared * 100.0,
+        least * 100.0
+    );
+    println!(
+        "  largest step of a part {:+.1} in frame {}, x {}, y {}; of the whole picture {all:+.2} in frame {all_at}",
+        one.step, one.frame, one.place.0, one.place.1
+    );
+    println!("  {} jumps", found.jumps.len());
     for jump in found.jumps.iter().take(PRINTED) {
         let [left, top, right, bottom] = jump.place;
         println!(
-            "  frame {:4}: {:+6.1} over {:4} parts, x {left} to {right}, y {top} to {bottom}",
+            "    frame {:4}: {:+6.1} over {:4} parts, x {left} to {right}, y {top} to {bottom}",
             jump.frame, jump.step, jump.parts
         );
     }

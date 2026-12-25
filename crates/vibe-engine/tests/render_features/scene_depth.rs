@@ -6,10 +6,12 @@ use vibe_engine::advanced::math::camera::rh::proj::directx;
 use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::advanced::Uuid;
 use vibe_engine::math::{Mat4, Vec3};
-use vibe_engine::renderer::{Material, RenderConfig, Smoothing, OBJECT_DEPTH_FORMAT};
+use vibe_engine::renderer::{
+    IndirectLight, Material, RenderConfig, Smoothing, OBJECT_DEPTH_FORMAT,
+};
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
-use crate::common::{matte, require_gpu, TestScene, HEIGHT, WIDTH};
+use crate::common::{cast_shadows, matte, require_gpu, sun_light, TestScene, HEIGHT, WIDTH};
 use crate::models;
 use crate::scene_renderer::{eye, lens, named, Caller, SIZE};
 
@@ -195,6 +197,30 @@ fn the_depth_of_a_picture_without_a_window_is_that_of_its_solid_things() {
     assert_eq!(depth.len(), (WIDTH * HEIGHT) as usize);
     assert_eq!(depth[0], FAR, "the sky");
     assert_eq!(renderer.render(1).expect("a picture"), before);
+}
+
+/// What remembers earlier frames does not notice that the depth was read, and the work of
+/// the frame is counted without it.
+#[test]
+fn reading_the_depth_changes_no_picture_that_follows() {
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 2.0, 6.0), Vec3::ZERO);
+    scene.cube(Vec3::Y * 0.5, Vec3::ONE, matte(0.8, 0.3, 0.2));
+    scene.sun(sun_light());
+    let mut config = RenderConfig {
+        smoothing: Smoothing::Temporal,
+        indirect_light: IndirectLight::Probes,
+        ..RenderConfig::default()
+    };
+    cast_shadows(&mut config);
+    let mut reads = require_gpu!(scene.renderer(&config));
+    let mut plain = scene.renderer(&config).expect("there is a GPU");
+    assert!(reads.depth().is_err(), "there is no picture yet");
+    for frame in 0..12 {
+        let picture = reads.render(1).expect("a picture");
+        assert!(picture == plain.render(1).expect("a picture"), "{frame}");
+        reads.depth().expect("its depth");
+        assert_eq!(reads.frame_counts(), plain.frame_counts());
+    }
 }
 
 #[test]
