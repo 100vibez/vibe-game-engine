@@ -82,10 +82,15 @@ fn soft_threshold(color: vec3<f32>, threshold: f32, knee_wanted: f32) -> vec3<f3
 }
 
 // The light at a place between four pixels, with its colour, up to the limit.
+//
+// Without a limit, temporal smoothing has worked on the picture. Its alpha is then the brightness
+// that a small lamp has more than the picture shows (REQ-RND-103). The levels of bloom have none.
 fn light_at(uv: vec2<f32>) -> vec3<f32> {
-    let light = textureSample(source_texture, source_sampler, uv).rgb;
+    let source = textureSample(source_texture, source_sampler, uv);
+    let light = source.rgb;
     if params.limit <= 0.0 {
-        return light;
+        let seen = max(light.r, max(light.g, light.b));
+        return light * (max(seen + source.a, 0.0) / max(seen, 0.000001));
     }
     return light * min(1.0, params.limit / max(luminance(light) * exposure.x, 0.0001));
 }
@@ -167,11 +172,11 @@ fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
     let texel = 1.0 / vec2<f32>(textureDimensions(source_texture));
     let light = downsample_13tap(in.uv, texel);
     if params.threshold <= 0.0 {
-        return vec4<f32>(light, 1.0);
+        return vec4<f32>(light, 0.0);
     }
     // What is too bright depends on the exposure. The result is light as before.
     let glows = soft_threshold(light * exposure.x, params.threshold, params.knee) / exposure.x;
-    return vec4<f32>(glows, 1.0);
+    return vec4<f32>(glows, 0.0);
 }
 
 // Upsample fragment shader
@@ -179,5 +184,5 @@ fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
 fn fs_upsample(in: VertexOutput) -> @location(0) vec4<f32> {
     // The strength is applied once, when the glow is mixed into the scene.
     let texel = 1.0 / vec2<f32>(textureDimensions(source_texture));
-    return vec4<f32>(upsample_9tap(in.uv, texel) * params.weight, 1.0);
+    return vec4<f32>(upsample_9tap(in.uv, texel) * params.weight, 0.0);
 }

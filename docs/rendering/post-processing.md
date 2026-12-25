@@ -70,7 +70,9 @@ A scene without `SceneBloom` has the values of `BloomSettings` in `Bloom::Glow`.
 | `threshold` | `0.0` | Brightness after the exposure below which a pixel does not glow. `0.0` lets all light glow |
 | `knee` | `0.0` | Width of a soft start below the threshold, at most as wide as it. `0.0` is a hard edge |
 
-**Glints.** With temporal smoothing, all light goes into the glow. Without it, a glint that comes and goes between two frames would make the whole glow flash, so very bright points are limited: more than 128 times white, on the average of four pixels, does not glow. The sun mirrored in water then loses most of its glow, and fine glints flicker a little more than the rest of the picture. Use `Smoothing::Temporal` for such scenes ([ADR-0177](../decisions/ADR-0177-bloom-of-a-scene.md)).
+**Small lamps.** Temporal smoothing makes distant lamps darker in the picture itself, but their glow has all their light, down to lamps of about one pixel. A small lamp that is turned on glows at once as strongly as the picture shows it, and takes two to three seconds at 60 frames a second to reach its full glow ([ADR-0182](../decisions/ADR-0182-true-brightness-beside-the-smoothed-picture.md)).
+
+**Glints.** With temporal smoothing, all light goes into the glow, except that of a sparkle of a single frame. Without it, a glint that comes and goes between two frames would make the whole glow flash, so very bright points are limited: more than 128 times white, on the average of four pixels, does not glow. The sun mirrored in water then loses most of its glow, and fine glints flicker a little more than the rest of the picture. Use `Smoothing::Temporal` for such scenes ([ADR-0177](../decisions/ADR-0177-bloom-of-a-scene.md)).
 
 ## Tone mapping and exposure
 

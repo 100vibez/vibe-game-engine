@@ -81,26 +81,30 @@ blurred. The M5 is not measured.
 ### How it works
 
 - **Pass.** `taa` is a compute pass with 8×8 workgroups that reads `hdr`, `depth` and
-  `motion_vectors` and writes `hdr` (`pipeline_builder/post.rs:53-66`, `shaders/temporal.wgsl:139`).
+  `motion_vectors` and writes `hdr` (`pipeline_builder/post.rs:53-66`, `main` in `shaders/temporal.wgsl`).
 - **Jitter.** Halton(2,3), 16 phases, offsets in [-0.5, 0.5) pixel, scaled by clip w so that
   orthographic projections work (`taa/jitter.rs:24-53`, `:75-89`,
   `crates/vibe-engine/src/render/state.rs:366-379`). Motion vectors use the unjittered matrices
   (`crates/vibe-engine/src/render/state.rs:468-472`).
 - **Neighbourhood.** The 3×3 pixels are clamped to 65504, squeezed as `light/(1+max channel)`, turned
   into YCoCg and weighted by `exp(-3 d²)` around the sample place; mean and standard deviation make
-  the box. Motion is read at the pixel with the closest depth (`shaders/temporal.wgsl:29`, `:155-179`).
+  the box. Motion is read at the pixel with the closest depth (`look_around` in
+  `shaders/temporal.wgsl`).
 - **History.** None after a pause, a gap in the frame index, or off the screen: the current frame is
-  used alone (`shaders/temporal.wgsl:181-186`, `pass/temporal_pass.rs:190-199`). Otherwise a
-  5-tap Catmull-Rom without corners, each tap a bilinear read by hand, because 32-bit floats "cannot
-  be read through a filtering sampler on every device". The four pixels of a tap are squeezed before
+  used alone (`main` in `shaders/temporal.wgsl`, `pass/temporal_pass.rs:190-199`). Otherwise a
+  Catmull-Rom filter over 4×4 pixels without corners. Its 12 pixels are read one by one, because
+  32-bit floats cannot be read through a filtering sampler on every device. They are squeezed before
   they are mixed, and the result is at most the brightest pixel read, so that bright lines do not
-  grow in motion (`shaders/temporal.wgsl:65-122`, #1297).
+  grow in motion (`read_history`, #1297).
 - **Clip and blend.** The limit is the spread × 1.5 when still and × 1.0 above 0.05 pixel of motion.
   A colour outside goes to the limit on a line toward the mean, and the frame count drops to
-  `32/farthest`. The blend is `1/(frames+1)` with at most 32 frames still and 6 moving, the count in
-  alpha (`shaders/temporal.wgsl:22-24`, `:188-207`).
-- **Output.** Rounded to the nearest 16-bit float and copied back into `hdr`
-  (`shaders/temporal.wgsl:124-137`, `pass/temporal_pass.rs:237-243`).
+  `32/farthest`. The blend is `1/(frames+1)` with at most 32 frames still and 6 moving.
+- **True brightness.** Beside the picture, the pass averages the brightest channel in light that is
+  not squeezed, over 64 frames still and 6 moving. The alpha of the history packs it with the frame
+  count as two 16-bit floats (`keep`). What it has more than the picture goes to bloom in the alpha of
+  the result (REQ-RND-103, ADR-0182).
+- **Output.** Rounded to the nearest 16-bit float and copied back into `hdr` (`store` in
+  `shaders/temporal.wgsl`, `pass/temporal_pass.rs:237-243`).
 
 ### Defaults and settings
 
@@ -137,7 +141,7 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 ### Known limits
 
 - No depth test for disocclusion, no reactive mask, no sharpening, no upscaling
-  (`shaders/temporal.wgsl:139-208`). Transparent objects have no motion of their own
+  (`main` in `shaders/temporal.wgsl`). Transparent objects have no motion of their own
   (`docs/rendering/post-processing.md:132`). Fine-detail flicker is not measured (REQ-RND-021).
 - `devlog/research/study-temporal-upscaling.md:15` gives an older falloff than the code's 3.0, and
   `docs/rendering/design.md:318` says TAA "can also scale a smaller image up"; it cannot.
@@ -381,7 +385,9 @@ Halos: "a large bright region is a little brighter along its edges than in its m
 - **Down.** `Rgba16Float` levels from half the display size, halving, each a 13-tap filter
   (`shaders/bloom.wgsl:101`). Their number follows the height of the picture and the width of the
   glow. The first applies the threshold to `light·exposure`, and without temporal smoothing a limit
-  of 128 on each sample, the average of four pixels (`bloom.rs:64`, `shaders/bloom.wgsl:85`).
+  of 128 on each sample, the average of four pixels (`bloom.rs:64`, `light_at` in
+  `shaders/bloom.wgsl`). With it, the first level adds the brightness in the alpha of the picture
+  (REQ-RND-103).
 - **Up.** A 9-tap 1-2-1 tent over one source texel (`shaders/bloom.wgsl:138`), added into the next
   larger level, which the blend multiplies by its own weight (`bloom.rs:67`). The weights add up to 1
   (`level_weights` in `bloom/settings.rs`), so level 0 ends as the finished glow.

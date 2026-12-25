@@ -20,7 +20,7 @@ A night street and a clean white room need different glows, and a scene could on
 ## Acceptance criteria
 
 1. Nine tenths of the glow of a small lamp are nearer to it than the width that is set, within 5 %, at 1080 and at 1440 lines, for widths of 2.25, 4.5 and 9 % of the height.
-2. The light of a picture with bloom is that of the picture without it, within 1 %, for a bulb of two pixels, wherever it is between the pixels.
+2. The glow of a bulb of two pixels has the light that the bulb really has, within 1 %, wherever it is between the pixels. That is its light in a picture without temporal smoothing.
 3. With temporal smoothing this holds at any brightness.
 4. Without temporal smoothing, a glint of eight pixels and 4000 times white gives less than a tenth of its light to the glow.
 5. At a strength of 0, set by the game or by the scene, there is no pass for bloom.
@@ -37,3 +37,5 @@ A night street and a clean white room need different glows, and a scene could on
 ## Notes
 
 [ADR-0177](../../decisions/ADR-0177-bloom-of-a-scene.md) has the method, the measured costs and the limits.
+
+Until 25 December 2026, criteria 2 and 3 compared the glow with the picture under the same smoothing. That picture had lost most of the light of the bulb (37 of 400), and the glow with it. [REQ-RND-103](REQ-RND-103.md) repairs the glow, and the criteria now name the light that is really there.

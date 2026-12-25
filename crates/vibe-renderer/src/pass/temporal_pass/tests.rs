@@ -22,14 +22,15 @@ fn light(x: u32, y: u32) -> [u16; 4] {
 
 fn target(
     device: &Device,
+    [width, height]: [u32; 2],
     format: wgpu::TextureFormat,
     usage: wgpu::TextureUsages,
 ) -> Arc<TextureView> {
     let texture = device.make_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
-            width: SIZE,
-            height: SIZE,
+            width,
+            height,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
@@ -43,17 +44,21 @@ fn target(
     Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()))
 }
 
-const LAYOUT: wgpu::TexelCopyBufferLayout = wgpu::TexelCopyBufferLayout {
-    offset: 0,
-    bytes_per_row: Some(SIZE * 8),
-    rows_per_image: None,
-};
+/// Rows without a gap, so a width has to be a multiple of 32.
+fn layout(width: u32) -> wgpu::TexelCopyBufferLayout {
+    wgpu::TexelCopyBufferLayout {
+        offset: 0,
+        bytes_per_row: Some(width * 8),
+        rows_per_image: None,
+    }
+}
 
 /// Reads the picture back as the bits of its 16-bit floats.
 fn read(device: &Device, queue: &wgpu::Queue, picture: &TextureView) -> Vec<[u16; 4]> {
+    let size = picture.texture().size();
     let buffer = device.make_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: u64::from(SIZE * SIZE * 8),
+        size: u64::from(size.width * size.height * 8),
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -62,9 +67,9 @@ fn read(device: &Device, queue: &wgpu::Queue, picture: &TextureView) -> Vec<[u16
         picture.texture().as_image_copy(),
         wgpu::TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: LAYOUT,
+            layout: layout(size.width),
         },
-        picture.texture().size(),
+        size,
     );
     queue.submit([encoder.finish()]);
     buffer.slice(..).map_async(wgpu::MapMode::Read, |result| {
@@ -81,16 +86,18 @@ fn read(device: &Device, queue: &wgpu::Queue, picture: &TextureView) -> Vec<[u16
 /// What the pass reads: the picture, and a depth and a motion that are zero everywhere.
 fn resources(device: &Device, hdr: &Arc<TextureView>) -> PassResources {
     let attachment = wgpu::TextureUsages::RENDER_ATTACHMENT;
+    let size = [hdr.texture().width(), hdr.texture().height()];
     let motion = crate::pass::MOTION_VECTORS_FORMAT;
     PassResources {
         targets: TargetViews {
             hdr: Some(hdr.clone()),
             depth: Some(target(
                 device,
+                size,
                 wgpu::TextureFormat::Depth32Float,
                 attachment,
             )),
-            motion_vectors: Some(target(device, motion, attachment)),
+            motion_vectors: Some(target(device, size, motion, attachment)),
             ..Default::default()
         },
         ..Default::default()
@@ -111,27 +118,33 @@ fn changed(before: &[[u16; 4]], after: &[[u16; 4]]) -> (usize, usize) {
     (count(|(old, new)| new < old), count(|(old, new)| new > old))
 }
 
-// REQ-RND-021: the light of a still surface is neither darker nor brighter after the mixing.
-#[test]
-fn req_rnd_021_the_light_of_a_surface_stays_what_it_is() {
-    let Some(context) = test_context() else {
-        return;
-    };
+/// The number that the bits of a 16-bit float stand for, from 0.0001 on.
+fn from_half(bits: u16) -> f32 {
+    let (power, rest) = (i32::from((bits >> 10) & 31), f32::from(bits & 1023));
+    (1.0 + rest / 1024.0) * 2f32.powi(power - 15)
+}
+
+/// What the pass writes in each of `frames` frames of a still picture `width` pixels wide, or
+/// nothing without a GPU.
+fn smoothed(pixels: &[[u16; 4]], width: u32, frames: usize) -> Option<Vec<Vec<[u16; 4]>>> {
+    smoothed_frames(&vec![pixels; frames], width)
+}
+
+/// What the pass writes for each of these pictures, one after the other.
+fn smoothed_frames(pictures: &[&[[u16; 4]]], width: u32) -> Option<Vec<Vec<[u16; 4]>>> {
+    let context = test_context()?;
     let (device, queue) = (context.device, context.queue);
+    let size = [width, pictures[0].len() as u32 / width];
     let usages = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC;
-    let hdr = target(&device, HDR_FORMAT, usages);
-    let pixels: Vec<[u16; 4]> = (0..SIZE * SIZE)
-        .map(|i| light(i % SIZE, i / SIZE))
-        .collect();
+    let hdr = target(&device, size, HDR_FORMAT, usages);
     let mut resources = resources(&device, &hdr);
-    let pass = TemporalPass::new(&device, SIZE, SIZE);
+    let pass = TemporalPass::new(&device, size[0], size[1]);
     let mut bind_groups = KeptBindGroups::new(&device);
-    // The first frame has nothing to mix with, the others have.
-    for frame in 1..=4 {
+    let run = |(frame, &pixels): (u64, &&[[u16; 4]])| {
         queue.upload_texture(
             hdr.texture().as_image_copy(),
-            bytemuck::cast_slice(&pixels),
-            LAYOUT,
+            bytemuck::cast_slice(pixels),
+            layout(width),
             hdr.texture().size(),
         );
         resources.frame_index = frame;
@@ -147,11 +160,84 @@ fn req_rnd_021_the_light_of_a_surface_stays_what_it_is() {
         };
         pass.run(&mut context, &resources).expect("the pass runs");
         queue.submit([encoder.finish()]);
-        let (darker, brighter) = changed(&pixels, &read(&device, &queue, &hdr));
+        read(&device, &queue, &hdr)
+    };
+    Some((1..).zip(pictures).map(run).collect())
+}
+
+// REQ-RND-021: the light of a still surface is neither darker nor brighter after the mixing.
+#[test]
+fn req_rnd_021_the_light_of_a_surface_stays_what_it_is() {
+    let pixels: Vec<[u16; 4]> = (0..SIZE * SIZE)
+        .map(|i| light(i % SIZE, i / SIZE))
+        .collect();
+    // The first frame has nothing to mix with, the others have.
+    let Some(frames) = smoothed(&pixels, SIZE, 4) else {
+        return;
+    };
+    for (frame, after) in (1..).zip(&frames) {
         assert_eq!(
-            (darker, brighter),
+            changed(&pixels, after),
             (0, 0),
             "darker and brighter lights in frame {frame}"
         );
     }
+}
+
+// REQ-RND-021: a still pixel gets its own history. A place that goes through the coordinates of
+// the picture and back comes out a little beside the pixel, for widths that are no power of two.
+// Beside a dark pixel, the squeezed light of a bright one loses a part of its brightness by that.
+#[test]
+fn req_rnd_021_a_still_pixel_reads_its_own_history_and_nothing_beside_it() {
+    let width = 1920;
+    let stripe = |i: u32| {
+        if (i % width / 4).is_multiple_of(2) {
+            3000.0
+        } else {
+            0.01
+        }
+    };
+    let pixels: Vec<[u16; 4]> = (0..width * 16)
+        .map(|i| [stripe(i), stripe(i), stripe(i), 1.0].map(f32_to_f16))
+        .collect();
+    let Some(frames) = smoothed(&pixels, width, 6) else {
+        return;
+    };
+    let light = |frame: &[[u16; 4]], i: usize| from_half(frame[i][0]);
+    let row = 8 * width as usize;
+    let change = |i| (light(&frames[5], i) / light(&frames[0], i) - 1.0).abs();
+    let most = (row..row + width as usize).map(change).fold(0.0, f32::max);
+    assert!(most < 0.002, "a still light changes by {most} of itself");
+}
+
+/// The brightness that bloom gets from a grey pixel: that of the picture, and the alpha.
+fn for_bloom(pixel: [u16; 4]) -> f32 {
+    let more = match pixel[3] {
+        0 | 0x8000 => 0.0,
+        bits => from_half(bits),
+    };
+    from_half(pixel[0]) + more
+}
+
+// REQ-RND-103, criterion 7
+#[test]
+fn req_rnd_103_a_single_sparkle_does_not_glow() {
+    let grey = |light: f32| [light, light, light, 1.0].map(f32_to_f16);
+    let dark = vec![grey(0.1); 32 * 32];
+    let mut sparkle = dark.clone();
+    sparkle[16 * 32 + 16] = grey(4000.0);
+    let mut pictures = vec![dark.as_slice(); 20];
+    pictures[10] = &sparkle;
+    let Some(frames) = smoothed_frames(&pictures, 32) else {
+        return;
+    };
+    let glow =
+        |frame: &Vec<[u16; 4]>| -> f32 { frame.iter().map(|pixel| for_bloom(*pixel) - 0.1).sum() };
+    let most = frames.iter().map(glow).fold(0.0, f32::max);
+    assert!(
+        most < 0.01 * 4000.0,
+        "bloom gets {most} of a sparkle of 4000"
+    );
+    let after = glow(&frames[11]);
+    assert!(after < 1.0, "{after} is left of it in the next frame");
 }

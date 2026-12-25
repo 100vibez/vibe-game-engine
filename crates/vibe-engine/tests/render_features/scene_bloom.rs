@@ -136,11 +136,13 @@ fn req_rnd_097_the_glow_is_as_wide_at_1080_as_at_1440_lines() {
 #[test]
 fn req_rnd_097_a_bulb_of_two_pixels_gives_all_its_light_to_the_glow_wherever_it_is() {
     let pixel = pixel_size(1080);
+    // The light that is really there: smoothing takes light from small lamps in the picture, and
+    // the glow has it all the same.
+    let there = config(None, Smoothing::None);
     for smoothing in [Smoothing::Temporal, Smoothing::None] {
         for aside in [0.0, 0.25, 0.5, 0.75] {
             let scene = lamp(2.0 * pixel, 100.0, aside * pixel);
-            let bare = config(None, smoothing);
-            let bare = require_gpu!(light(&scene, &bare, 1080)).sum();
+            let bare = require_gpu!(light(&scene, &there, 1080)).sum();
             let glow = config(Some(only_glow(4.5)), smoothing);
             let glow = light(&scene, &glow, 1080).expect("a GPU").sum();
             assert!(bare > 5.0, "the bulb is in the picture: {bare}");
@@ -155,10 +157,11 @@ fn req_rnd_097_a_bulb_of_two_pixels_gives_all_its_light_to_the_glow_wherever_it_
 // REQ-RND-097, criterion 4
 #[test]
 fn req_rnd_097_without_smoothing_a_glint_is_limited() {
-    // Eight pixels, so that smoothing leaves the middle of it as bright as it is.
+    // Eight pixels, and not a lamp of one or two.
     let scene = lamp(8.0 * pixel_size(1080), 4000.0, 0.0);
+    let there = config(None, Smoothing::None);
     let kept = |smoothing| {
-        let bare = light(&scene, &config(None, smoothing), 1080)?.sum();
+        let bare = light(&scene, &there, 1080)?.sum();
         let glow = config(Some(only_glow(4.5)), smoothing);
         Some(light(&scene, &glow, 1080)?.sum() / bare)
     };
