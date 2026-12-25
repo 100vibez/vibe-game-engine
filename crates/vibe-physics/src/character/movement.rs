@@ -63,7 +63,10 @@ pub fn move_characters(
     if config.paused || length <= 0.0 {
         return;
     }
-    for (entity, controller, motion, state) in &mut characters {
+    // In the order of the entities: the character that moves first pushes first, and the
+    // order of a query changes with components that the physics does not know (`order`).
+    let characters = crate::order::by_entity(characters.iter_mut(), |found| found.0);
+    for (entity, controller, motion, state) in characters {
         let Some(body) = Body::of(&mut world, entity) else {
             if controller.is_changed() {
                 log::warn!(

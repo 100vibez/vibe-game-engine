@@ -15,6 +15,7 @@ use crate::changes::{with_velocity, Seen};
 use crate::components::ModelShapeState;
 use crate::components::{Collider, CollisionGroups, RigidBodyType, Velocity};
 use crate::modifiers::{apply_all, interaction_groups, Modifiers};
+use crate::order::by_entity;
 use crate::place::{place_of, Nodes, Place};
 use crate::shape;
 use crate::world::PhysicsWorld;
@@ -28,13 +29,13 @@ pub fn sync_removed_bodies(
     mut removed_bodies: RemovedComponents<RigidBodyType>,
     mut removed_colliders: RemovedComponents<Collider>,
 ) {
-    for entity in removed_bodies.read() {
+    for entity in by_entity(removed_bodies.read(), |entity| *entity) {
         world.suspended.remove(&entity);
         if world.remove_body(entity) {
             log::debug!("Removed rigid body for entity {entity:?}");
         }
     }
-    for entity in removed_colliders.read() {
+    for entity in by_entity(removed_colliders.read(), |entity| *entity) {
         if world.remove_collider(entity) {
             log::debug!("Removed collider for entity {entity:?}");
         }
@@ -62,7 +63,9 @@ pub fn sync_new_bodies(
     >,
     nodes: Nodes,
 ) {
-    for (entity, kind, velocity, modifiers, collider, groups) in query.iter() {
+    for (entity, kind, velocity, modifiers, collider, groups) in
+        by_entity(query.iter(), |found| found.0)
+    {
         let place = place_of(entity, &nodes);
         let attaching =
             world.body_handle(entity).is_none() && world.collider_handle(entity).is_some();
@@ -144,7 +147,7 @@ pub fn sync_new_colliders(
     query: Query<(Entity, &Collider, Option<&CollisionGroups>), (Active, Changed<Collider>)>,
     nodes: Nodes,
 ) {
-    for (entity, collider, groups) in query.iter() {
+    for (entity, collider, groups) in by_entity(query.iter(), |found| found.0) {
         let place = place_of(entity, &nodes);
         bring_collider_in_line(&mut world, entity, (collider, groups), &place);
         if world.entity_to_collider.contains_key(&entity) {
