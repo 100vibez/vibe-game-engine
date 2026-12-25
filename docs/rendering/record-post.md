@@ -60,7 +60,7 @@ after the lens with a blur of their own ([Sprites](record-2d-text.md#sprites)).
 
 ### Requirements and decisions
 
-REQ-RND-099, Implemented; ADR-0179, proposed (#1343).
+REQ-RND-099, Implemented; ADR-0179 (#1343), accepted 2026-12-25 (#1352).
 
 ### Tests and measured costs
 
@@ -413,7 +413,7 @@ Reads `display_hdr` and the exposure buffer; writes `bloom` at display size
 
 REQ-RND-076 "Bloom spreads a part of all light, without a threshold and without adding light",
 Verified. ADR-0126, accepted 2026-12-15 (#990). REQ-RND-097 "A scene sets how strong and how wide its
-bloom is", Implemented. ADR-0177, proposed (#1337), replaces the equal weights and the weighting
+bloom is", Implemented. ADR-0177 (#1337), accepted 2026-12-25 (#1352), replaces the equal weights and the weighting
 against flicker of ADR-0126.
 
 ### Tests and measured costs

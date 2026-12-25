@@ -69,8 +69,8 @@ format at display size (`pipeline_builder/post.rs:233-266`). The result is SDR i
 ### Requirements and decisions
 
 No requirement for the curve alone. REQ-RND-098 "A scene sets the colours of its picture",
-Implemented; ADR-0178, proposed (#1340). REQ-RND-101 "A scene has film grain and a vignette",
-Implemented; ADR-0180, proposed (#1351). ADR-0125 calls the default "the fit of Narkowicz (2016), per
+Implemented; ADR-0178 (#1340), accepted 2026-12-25 (#1352). REQ-RND-101 "A scene has film grain and a vignette",
+Implemented; ADR-0180 (#1351), accepted 2026-12-25 (#1352). ADR-0125 calls the default "the fit of Narkowicz (2016), per
 channel and clamped" (`docs/decisions/ADR-0125-local-exposure-from-a-bilateral-grid.md:14`).
 
 ### Tests and measured costs
