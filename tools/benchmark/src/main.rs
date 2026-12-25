@@ -10,6 +10,7 @@ mod pictures;
 mod report;
 mod same;
 mod scenes;
+mod stability;
 
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
@@ -46,6 +47,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
     }
     if arguments.first().is_some_and(|s| s == "lamp-budget") {
         return scenes::lamp_budget::run(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|s| s == "stability") {
+        return stability::run(&arguments[1..]);
     }
     match arguments {
         [command] if command == "counts" => return counts::check(None),

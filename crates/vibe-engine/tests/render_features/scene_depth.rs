@@ -3,12 +3,13 @@
 use std::sync::mpsc;
 
 use vibe_engine::advanced::math::camera::rh::proj::directx;
+use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::advanced::Uuid;
 use vibe_engine::math::{Mat4, Vec3};
 use vibe_engine::renderer::{Material, RenderConfig, Smoothing, OBJECT_DEPTH_FORMAT};
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
-use crate::common::{matte, require_gpu};
+use crate::common::{matte, require_gpu, TestScene, HEIGHT, WIDTH};
 use crate::models;
 use crate::scene_renderer::{eye, lens, named, Caller, SIZE};
 
@@ -169,6 +170,31 @@ fn req_rnd_037_the_depth_is_that_of_the_solid_things_in_the_picture() {
         assert_at(Vec3::new(2.7, 1.0, 0.0), None, "the solid part beside it");
     }
     assert!(caller.draw(1) == before, "the depth changed the picture");
+}
+
+/// The depth that belongs to a picture without a window gives back the places in it.
+#[test]
+fn the_depth_of_a_picture_without_a_window_is_that_of_its_solid_things() {
+    let target = Vec3::new(0.0, 0.5, 0.0);
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 2.0, 6.0), target);
+    scene.cube(target, Vec3::ONE, matte(0.8, 0.3, 0.2));
+    let mut renderer = require_gpu!(scene.renderer(&RenderConfig::default()));
+    let before = renderer.render(2).expect("a picture");
+    let depth = renderer.depth().expect("its depth");
+    let view = look_at_mat4(scene.eye, scene.target, Vec3::Y);
+    let projection = directx::perspective(60_f32.to_radians(), 16.0 / 9.0, 0.1, 1000.0);
+    for place in [Vec3::new(0.2, 0.6, 0.5), Vec3::new(2.0, 0.0, 1.0)] {
+        let (x, y) = scene.pixel(place, WIDTH, HEIGHT);
+        let expected = (projection * view).project_point3(place).z;
+        let found = depth[(y * WIDTH + x) as usize];
+        assert!(
+            (found - expected).abs() < 2e-4,
+            "{place}: {found} {expected}"
+        );
+    }
+    assert_eq!(depth.len(), (WIDTH * HEIGHT) as usize);
+    assert_eq!(depth[0], FAR, "the sky");
+    assert_eq!(renderer.render(1).expect("a picture"), before);
 }
 
 #[test]

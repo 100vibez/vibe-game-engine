@@ -1,0 +1,12 @@
+{
+  "sun_shadows": "Off",
+  "lamp_shadows": "High",
+  "indirect_light": "Probes",
+  "ambient_occlusion": "High",
+  "contact_shadows": true,
+  "reflections": "High",
+  "smoothing": "Temporal",
+  "exposure": "Fixed",
+  "bloom": true,
+  "tonemapping": "ACES"
+}

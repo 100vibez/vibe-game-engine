@@ -11,10 +11,10 @@ use vibe_core::Transform;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::timing::FrameTimes;
 use vibe_renderer::work::FrameCounts;
-use vibe_renderer::{Camera, RenderConfig, RenderContext};
+use vibe_renderer::{Camera, RenderConfig, RenderContext, OBJECT_DEPTH_FORMAT};
 use vibe_scene::SceneDocument;
 
-use super::capture::{read_hdr_texture, read_texture};
+use super::capture::{read_depth_texture, read_hdr_texture, read_texture};
 use super::scene_renderer::SceneRenderer;
 use super::TextureSettings;
 use crate::open_worlds::SceneHandovers;
@@ -165,6 +165,28 @@ impl HeadlessRenderer {
             None => &self.frames.state.hdr_target.texture,
         };
         read_hdr_texture(&context.device, &context.queue, texture)
+    }
+
+    /// Returns the depth of the solid things in the last picture, row by row: from 0 at the
+    /// near plane of the camera to 1 at the far plane, as
+    /// [`SceneRenderer::draw_depth`] draws it.
+    pub fn depth(&mut self) -> Result<Vec<f32>, String> {
+        let device = &self.frames.state.context.device;
+        let target = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Headless Depth"),
+            size: self.target.size(),
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: OBJECT_DEPTH_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+        self.frames.draw_depth(&view);
+        let context = &self.frames.state.context;
+        read_depth_texture(&context.device, &context.queue, &target)
     }
 
     /// Renders frames and waits until the GPU has finished them, without reading a

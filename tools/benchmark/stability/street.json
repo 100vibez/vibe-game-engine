@@ -1,0 +1,12 @@
+{
+  "scene": "street",
+  "render": "street-render.json",
+  "walks": [
+    { "name": "still", "frames": 120 },
+    { "name": "along", "frames": 600, "ahead": 1.4, "turning": 1.0 },
+    { "name": "turn", "frames": 240, "turning": 5.0, "moves": [20, 200] },
+    { "name": "start", "frames": 240, "begin": "first" },
+    { "name": "set", "frames": 240, "from": [0, 1.7, -12], "set_from": [0, 1.7, 4] },
+    { "name": "new-scene", "frames": 240, "new_scene": true }
+  ]
+}

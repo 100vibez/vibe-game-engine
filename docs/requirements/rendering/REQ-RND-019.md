@@ -42,7 +42,7 @@ State with `tools/reference` on `develop`, 2026-12-09 (issue #116):
 | 5 | In part: direct light, ambient occlusion alone and light from the sky. Indirect light alone is not there yet (#201) |
 | 6, 7 | Met: `samples` of each scene; the check of the path tracer in `tools/reference/src/cycles.rs` |
 | 8 | Met: `cargo run --release -p vibe-reference` |
-| 9 | In part: `vibe-reference motion` follows a path of 120 frames and compares every tenth with the same view held still for 64 frames with TAA, not with the path tracer. Flicker between frames is not measured |
+| 9 | In part: `vibe-reference motion` follows a path of 120 frames and compares every tenth with the same view held still for 64 frames with TAA, not with the path tracer. Flicker between frames is measured by `vibe-benchmark stability` (`tools/benchmark/README.md`), which compares each frame with the one before and needs no reference |
 
 The status becomes `Verified` when criteria 5 and 9 are met.
 
