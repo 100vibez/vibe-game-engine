@@ -34,25 +34,25 @@ const MOST_GROWTH: f32 = 16.0;
 const SAMPLE_FALLOFF: f32 = 3.0;
 
 // What a still pixel remembers about the limits that keep old light out of the history
-// (ADR-0186). The lowest 16 bits say in which of the last 16 frames the history was past them, the
-// newest frame in the lowest bit. That is one round of the sample places
-// (`TAA_SEQUENCE_LENGTH`), so the highest of them belongs to the place of this frame. The five
-// bits above hold a state: `SURE`, `PROVEN`, or for how many frames the pixel still learns.
-const ROUND: u32 = 0xffffu;
-const ONE_ROUND_AGO: u32 = 0x8000u;
+// (ADR-0186). The lowest 17 bits say in which of the last 17 frames the history was past them, the
+// newest frame in the lowest bit. That is one round of the sample places (`SAMPLE_PLACES` in
+// `taa/jitter.rs`), so the highest of them belongs to the place of this frame. The five bits
+// above hold a state: `SURE`, `PROVEN`, or for how many frames the pixel still learns.
+const ROUND: u32 = 0x1ffffu;
+const ONE_ROUND_AGO: u32 = 0x10000u;
 const SURE: u32 = 0u;
 const PROVEN: u32 = 31u;
 // Frames to learn after a change, and before a difference counts as proven: exactly one round.
 const AFTER_CHANGE: u32 = 8u;
-const UNTIL_PROVEN: u32 = 16u;
+const UNTIL_PROVEN: u32 = 17u;
 // With more cuts than this in a round, the light itself changes.
-const MOST_CUTS: u32 = 14u;
+const MOST_CUTS: u32 = 15u;
 // How far past the limits a change of the light is, at least, in parts of them.
 const CLEARLY: f32 = 1.5;
 // Frames that a pixel with cuts remembers. More follow a change of the light too slowly.
 const MAX_CUT_FRAMES: f32 = 12.0;
-// The memory is in the last seven bits of red, green and blue in the history.
-const MEMORY_BITS: vec3<u32> = vec3<u32>(127u);
+// The memory is in the last seven bits of red and green and the last eight of blue in the history.
+const MEMORY_BITS: vec3<u32> = vec3<u32>(127u, 127u, 255u);
 const MEMORY_PLACES: vec3<u32> = vec3<u32>(0u, 7u, 14u);
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -108,8 +108,8 @@ fn kept(number: f32) -> vec2<f32> {
     return unpack2x16float(bitcast<u32>(number));
 }
 
-/// Light with the memory of its pixel in the last bits. 16 of the 23 bits of each colour behind the
-/// point are left, where a 16-bit float has 10. A colour without light is stored as very little: a
+/// Light with the memory of its pixel in the last bits. At least 15 of the 23 bits of each colour
+/// behind the point are left, where a 16-bit float has 10. A colour without light is stored as very little: a
 /// GPU may take a number that has nothing but these bits for 0.
 fn with_memory(light: vec3<f32>, memory: u32) -> vec3<f32> {
     let parts = (vec3<u32>(memory) >> MEMORY_PLACES) & MEMORY_BITS;
@@ -309,7 +309,7 @@ fn judge(memory: u32, past: f32, around_agrees: bool, dark: bool) -> Judged {
     let again = (memory & ONE_ROUND_AGO) != 0u && countOneBits(memory & ROUND) <= MOST_CUTS && dark;
     let is_new = past > CLEARLY && !again;
     let all_differ = is_past && again && !around_agrees;
-    var state = memory >> 16u;
+    var state = memory >> 17u;
     if state == SURE || state == PROVEN {
         if is_new {
             state = AFTER_CHANGE;
@@ -323,7 +323,7 @@ fn judge(memory: u32, past: f32, around_agrees: bool, dark: bool) -> Judged {
         }
     }
     let stays = again && (state == PROVEN || (state == SURE && around_agrees));
-    return Judged((state << 16u) | ((memory << 1u) & ROUND) | select(0u, 1u, is_past), stays);
+    return Judged((state << 17u) | ((memory << 1u) & ROUND) | select(0u, 1u, is_past), stays);
 }
 
 @compute @workgroup_size(8, 8)

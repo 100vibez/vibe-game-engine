@@ -6,6 +6,14 @@
 
 use glam::Mat4;
 
+/// How many places inside a pixel temporal smoothing samples, one in each frame, before they repeat.
+///
+/// A prime number: smoothing takes a difference that comes back after exactly one round for a
+/// thing that the samples miss. Lights that blink, and pictures that change, often repeat after 2,
+/// 4, 8 or 16 frames, and must not be taken for that (ADR-0186). `shaders/temporal.wgsl` has the
+/// same number.
+pub const SAMPLE_PLACES: u32 = 17;
+
 /// Generates a Halton sequence value for low-discrepancy sampling.
 ///
 /// The Halton sequence provides well-distributed samples that minimize

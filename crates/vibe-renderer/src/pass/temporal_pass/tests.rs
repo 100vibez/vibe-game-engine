@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::*;
 use crate::brdf_lut::f32_to_f16;
 use crate::pass::{test_context, KeptBindGroups, TargetViews};
+use crate::taa::SAMPLE_PLACES;
 use crate::work::CountedQueue;
 
 /// Each light fills a square of this many pixels, so that the pixels in its middle have only
@@ -246,10 +247,10 @@ fn req_rnd_021_a_still_pixel_reads_its_own_history_and_nothing_beside_it() {
     assert!(most < 0.002, "a still light changes by {most} of itself");
 }
 
-/// What a pixel remembers about the limits of its history: the last seven bits of each colour.
-fn memory(history: [u32; 4]) -> u32 {
-    let [red, green, blue, _] = history.map(|bits| bits & 127);
-    red | green << 7 | blue << 14
+/// What a pixel remembers about the limits of its history: the last seven bits of red and green,
+/// and the last eight of blue.
+fn memory([red, green, blue, _]: [u32; 4]) -> u32 {
+    (red & 127) | (green & 127) << 7 | (blue & 255) << 14
 }
 
 // REQ-RND-021, criterion 9: the bits in the history come back as they were written.
@@ -274,17 +275,49 @@ fn req_rnd_021_a_still_pixel_remembers_a_cut_for_one_round() {
         let (column, row) = (square % SQUARES, square / SQUARES);
         ((row * SQUARE + SQUARE / 2) * SIZE + column * SQUARE + SQUARE / 2) as usize
     });
+    let round = (1 << SAMPLE_PLACES) - 1;
     for (frame, (_, history)) in frames.iter().enumerate() {
         // The light changes in frame 4. The cut moves up by one bit in each frame, and the pixel
         // learns for eight.
         let expected = match frame.checked_sub(4) {
-            Some(since) => (8_u32.saturating_sub(since as u32) << 16) | ((1 << since) & 0xffff),
+            Some(since) => {
+                (8_u32.saturating_sub(since as u32) << SAMPLE_PLACES) | ((1 << since) & round)
+            }
             None => 0,
         };
         for at in middles.clone() {
             let found = memory(history[at]);
             assert_eq!(found, expected, "frame {frame}, pixel {at}");
         }
+    }
+}
+
+// REQ-RND-021, criterion 11: what repeats is not taken for what the samples miss.
+#[test]
+fn req_rnd_021_a_thin_light_that_blinks_goes_on_blinking() {
+    const WIDTH: usize = 32;
+    let grey = |light: f32| [light, light, light, 1.0].map(f32_to_f16);
+    let picture = |line: f32| -> Vec<[u16; 4]> {
+        let pixel = |i| grey(if i % WIDTH == WIDTH / 2 { line } else { 0.1 });
+        (0..WIDTH * WIDTH).map(pixel).collect()
+    };
+    let (dark, bright) = (picture(0.1), picture(0.8));
+    for period in [2, 4, 8, 16, 32] {
+        let on = |frame: usize| frame % period < period / 2;
+        let pictures: Vec<&[[u16; 4]]> = (0..320)
+            .map(|frame| if on(frame) { &bright[..] } else { &dark })
+            .collect();
+        let Some(frames) = smoothed_frames(&pictures, WIDTH as u32, 0.0) else {
+            return;
+        };
+        let mean = |lit: bool| {
+            let of_line = |frame: usize| from_half(frames[frame][WIDTH * WIDTH / 2 + WIDTH / 2][0]);
+            let seen = (160..320).filter(|frame| on(*frame) == lit).map(of_line);
+            (seen.sum::<f32>() / 80.0 - 0.1) / 0.7
+        };
+        let (lit, unlit) = (mean(true), mean(false));
+        assert!(lit > 0.15, "{period} frames: {lit} of the light is there");
+        assert!(unlit < 0.02, "{period} frames: {unlit} is left in the dark");
     }
 }
 

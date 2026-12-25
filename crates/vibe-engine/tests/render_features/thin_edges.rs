@@ -5,13 +5,13 @@ use crate::common::*;
 use crate::gpu_driver;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Bloom, DirectionalLight, RenderConfig, Smoothing};
+use vibe_engine::renderer::{Bloom, DirectionalLight, RenderConfig, Smoothing, SAMPLE_PLACES};
 
 const WIDTH: u32 = 480;
 const HEIGHT: u32 = 270;
 /// Frames until the picture has settled: ten rounds of the sample places.
-const SETTLED: u32 = 160;
-const ROUND: u32 = 16;
+const SETTLED: u32 = 10 * ROUND;
+const ROUND: u32 = SAMPLE_PLACES;
 
 /// Bright wires of about half a pixel over dark ground.
 fn wires() -> TestScene {

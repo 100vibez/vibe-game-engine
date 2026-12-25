@@ -29,6 +29,7 @@ The first version worked on the finished picture, where very bright samples have
 8. A line of three pixels that is 100 times brighter than white, on black, keeps its light and is not wider while the camera moves by 0.1 to 2.4 pixels in each frame: over 16 frames its light, squeezed as temporal anti-aliasing mixes it, is within 8 % of the light at rest, it is white for three pixels, within half a pixel, and no pixel is more than 2 % brighter than the line.
 9. Bright wires of about half a pixel over dark ground flicker little while nothing moves: at their edges, a pixel changes by less than 1.2 of 255 from one frame to the next, as the mean over one round of the sample places.
 10. Changed light reaches the same wires. When the sun falls to a tenth or rises to ten times its strength at once, the mean distance of their pixels to the settled picture is below 40 of 255 after 4 frames and below 4 after 64.
+11. A line one pixel wide that blinks goes on blinking. When it is on for half of every 2, 4, 8, 16 or 32 frames, at most 2 % of its light is left in the dark frames.
 
 ## Verification
 
@@ -49,6 +50,7 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 8 | `req_rnd_021_a_thin_bright_line_keeps_its_width_in_motion` |
 | 9 | `req_rnd_021_wires_thinner_than_a_pixel_flicker_little` in `thin_edges.rs`. `req_rnd_021_a_still_pixel_remembers_a_cut_for_one_round` in `crates/vibe-renderer/src/pass/temporal_pass/tests.rs` shows that the memory in the history comes back bit by bit |
 | 10 | `req_rnd_021_changed_light_reaches_wires_thinner_than_a_pixel` in `thin_edges.rs` |
+| 11 | `req_rnd_021_a_thin_light_that_blinks_goes_on_blinking` in `crates/vibe-renderer/src/pass/temporal_pass/tests.rs` |
 
 ## Notes
 
