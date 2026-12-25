@@ -6,7 +6,7 @@
 | Area | Assets |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
+| Source | Issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md`; issues #1298 and #1366 for the list of more names |
 | Crates | `vibe-assets` |
 
 ## Requirement
@@ -22,9 +22,9 @@ The rationale describes the code before issue #449.
 ## Acceptance criteria
 
 1. A function of the engine takes the asset root, the names of assets and a place to write, and writes one pack with the bytes of each file. A model is written in the form of the engine, made from its file and its buffers (REQ-ASSET-018).
-2. The names can be given as a list, and as the scenes of REQ-SCENE-026: then every asset that a component of those scenes names is taken, and every picture file that such a model shows. The buffers of a model are inside its form in the pack (REQ-ASSET-018). With the scenes, a list of more names can be given, for the assets that only the code of the game names: a model or a sheet of that list is taken with the picture files that it shows, as one that a scene names.
+2. The names can be given as a list, and as the scenes of REQ-SCENE-026: then every asset that a component of those scenes names is taken, and every picture file that such a model shows. The buffers of a model are inside its form in the pack (REQ-ASSET-018). With the scenes, a list of more names can be given, for the assets that only the code of the game names: a model or a sheet of that list is taken with the picture files that it shows, as one that a scene names. A name of that list is the path of a file against the asset root; a name that is absolute, or that leaves the root and comes back, is taken by that path when its file is in the folder of the root.
 3. An asset is found in the pack by its name in the one spelling of REQ-ASSET-002.
-4. A name whose file is missing stops the build with an error that names the asset and, when it came from a scene, the scene and the entity. When it came from the list of more names of criterion 2, the error says that the code of the game names it, and names the model or the sheet of the list that shows it.
+4. A name whose file is missing stops the build with an error that names the asset and, when it came from a scene, the scene and the entity. When it came from the list of more names of criterion 2, the error says that the code of the game names it, and names the model or the sheet of the list that shows it. A name of that list that is not a file under the asset root, or that is a scene, stops the build with an error that gives the name. After any of these errors nothing is written.
 5. The same input gives the same bytes.
 6. A second build with nothing changed writes nothing. An asset is written again when the content of its file changed, by the rules of REQ-SCENE-030, and the pack has the bytes of a build from nothing.
 7. The build step does not change a file under the asset root.
@@ -85,9 +85,23 @@ The second sentences of criteria 2 and 4. The list `more` of `SceneAssets::build
 
 **What the list brings.** Each name of the list is read in its one spelling. A model, told by the ending of its name as the build step of criterion 1 tells it, is read once, and the picture files that its materials show are taken, as for a model of a scene. A sheet, a name that ends in `.vsheet`, is read once and its picture is taken. Every other name is taken as it is.
 
-**Errors.** A file of the list that cannot be read is `SceneAssetsError::Named`, with the asset and the name of the list that brings it: itself, or the model or the sheet that shows it. A model or a sheet of the list that cannot be read is found before anything is written; a picture or another file when the pack is built, and then nothing is written either. A name that a scene names too keeps the error with the scene and the entity.
+**Errors.** A file of the list that cannot be read is `SceneAssetsError::Named` (since issue #1366 `Listed`, below), with the asset and the name of the list that brings it: itself, or the model or the sheet that shows it. A model or a sheet of the list that cannot be read is found before anything is written; a picture or another file when the pack is built, and then nothing is written either. A name that a scene names too keeps the error with the scene and the entity.
 
-Tests: `req_asset_012_a_model_and_a_sheet_of_the_list_come_with_their_pictures` and `req_asset_012_a_missing_asset_of_the_list_says_that_the_code_names_it` in `crates/vibe-engine/tests/scene_assets.rs`.
+Tests: `req_asset_012_a_model_and_a_sheet_of_the_list_come_with_their_pictures` and `req_asset_012_a_missing_asset_of_the_list_says_that_the_code_names_it` in `crates/vibe-engine/tests/list_of_the_game.rs`.
+
+### As built (issue #1366): the names of the list are checked
+
+The last sentences of criteria 2 and 4. A review of the list found names that were packed and that a game could not find, and sentences of the criteria without a test.
+
+**A name against the root.** A name of the list was taken as its text. An absolute name, or one that leaves the root and comes back, was packed under that text, while the game asks for the asset by the path of its file against the root: the asset was in the pack and was not found, and it was there twice when a scene named it too. Each name is now brought to the path of its file against the asset root, as the reader of a pack and the pictures of a model are. Only the text is looked at. A name that is then not a file under the root is `SceneAssetsError::OutsideTheRoot`, with the name as it was given and the folder of the root.
+
+**A scene.** A name of the list that ends in `.vscene` is `SceneAssetsError::ListedScene`. A game reads scenes from a pack of scenes (REQ-SCENE-026); in a pack of assets a scene was bytes that nothing reads, and the assets that it names were not followed.
+
+**The kind of a name** is told by its ending only: a model as the build step of criterion 1 tells it, a sheet by `.vsheet`, a scene by `.vscene`. Every other name is the bytes of its file, and what such a file names is not followed.
+
+**Errors.** `SceneAssetsError::Named { name, of, error }` is now `SceneAssetsError::Listed { name, from, error }`, beside `Asset { name, from, error }`. The list is read and checked before any file is read for the pack. A name of the build is of a scene or of the list, and the error says which: a name that both have keeps the error with the scene and the entity.
+
+Tests, in `crates/vibe-engine/tests/list_of_the_game.rs`: the two above, of which the second now has a sheet that is missing, a sheet that is not valid and a sheet whose picture is missing; `req_asset_012_settings_of_the_list_that_are_not_valid_say_that_the_code_names_them`; `req_asset_012_a_name_of_the_list_in_the_root_is_taken_by_its_path_against_it`; `req_asset_012_a_name_of_the_list_outside_the_root_is_refused`; `req_asset_012_a_scene_in_the_list_is_refused`. `req_asset_012_a_name_of_a_scene_and_of_the_list_keeps_the_error_of_the_scene` is in `crates/vibe-engine/tests/scene_assets.rs`, and the spellings of a name against a root are checked in `crates/vibe-engine/src/scene_assets/listed.rs`.
 
 ### As built (issue #537): only what changed
 

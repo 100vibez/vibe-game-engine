@@ -104,10 +104,14 @@ Game::new()
     .run();
 ```
 
-- A model comes with the pictures that it shows, and a sheet with its picture, as those that a scene names.
+- The kind of an asset is told by the ending of its name only. A model comes with the pictures that it shows, and a sheet (`.vsheet`) with its picture, as those that a scene names. Every other name is the bytes of its file, and what such a file names is not followed: list those files too.
+- A name that is absolute, or that leaves the folder of the project and comes back, is taken by the path of its file against the folder, so code that joins the folder of the project to a name can give the same value to the list. A name of a file outside the folder fails the build: "The name '...', which the code of the game names for the build, is not a file in the folder of the asset root, '...'". Copy the file into the project.
+- A scene (`.vscene`) is not named here, and fails the build. The scenes of a build are those of the content folders of the project, and the game reads them from the pack of scenes.
 - A name whose file cannot be read fails the build: "The asset 'Content/Models/Coin.gltf', which the code of the game names for the build, cannot be read: ...". The editor shows the line in the Console.
 - An asset that the code names and the list does not have is not in the build. The game of the build then fails to load it and says so in its log; the build cannot see it, because the code can make up a name while it runs. Use one constant for the name where the code loads the asset and in the list.
 - The names of every call are kept, and they change nothing in a game that does not build.
+
+`Game::build_packs` builds every scene, checks every name and reads every asset before it writes the first pack. A build that fails for a scene, an asset or a name leaves the packs of an earlier build in the folder as they were.
 
 ## The scene
 
