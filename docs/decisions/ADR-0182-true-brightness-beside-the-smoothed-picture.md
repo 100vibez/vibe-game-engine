@@ -1,0 +1,109 @@
+# ADR-0182: Smoothing keeps the true brightness of a pixel beside the picture, for bloom
+
+| Field | Value |
+|---|---|
+| Status | Proposed |
+| Date | 2026-12-25 |
+| Serves | [REQ-RND-103](../requirements/rendering/REQ-RND-103.md), issue #1338, tracker #1353 |
+| Supersedes | In [ADR-0177](ADR-0177-bloom-of-a-scene.md): the limit "the smoothing itself takes light from small lamps" |
+
+## Context
+
+- Temporal smoothing averages squeezed light, `light / (1 + brightest channel)`. A few very bright samples then do not outweigh all others, and edges look right on the display. The price is light: the average of 100 and 0 comes out as about 1.
+- Balls of 12 cm, 100 times white, seen from 10, 20, 30 and 40 m at 1080 lines (11 to 3 pixels wide) kept 73, 50, 30 and 12 % of their light, and 72, 42, 19 and 4 % in a slow pan.
+- The loss changes with the samples of each frame. In a still street at night, 104 parts of the picture jumped by more than 0.5 of 255 between two frames, the worst by 13. The part that jumped was the glow of the lamps.
+- The limits were set before the work: 0.5 of 255 for a jump, 90 % of the light, no trail, and 0.1 ms at 2560 × 1440 for all repairs of steadiness together.
+
+## What others write
+
+- The survey of [Yang, Liu and Salvi (2020)](http://behindthepixels.io/assets/files/TemporalAA.pdf) describes both sides. The squeezed weights are there because an average before tone mapping leaves edges rough (3.3.1). A thin thing that some frames miss is taken out of the history by the limit to the neighbours, which gives "biased results" (6.1). Relaxing that limit "avoids the flickering", but may show trails, and the two aims "are often contradicting goals" (6.3).
+- [Salvi (2016)](https://developer.download.nvidia.com/gameworks/events/GDC2016/msalvi_temporal_supersampling.pdf) shows the same flicker of thin things and of light with nothing moving, and names more samples or filtering before the samples are taken.
+- [Karis (2013)](https://graphicrants.blogspot.com/2013/12/tone-mapping.html) gives the weight `1 / (1 + luminance)` against single bright samples.
+
+None of them names what the weights cost a small lamp. That is our measurement.
+
+## Options considered
+
+All ways were measured on the lamps above, two streets at night and the tests of the renderer.
+
+| Way | Result |
+|---|---|
+| Squeeze less, `light / (1 + light / 16)` or `/ 64` | The lamp at 40 m keeps 36 or 64 % in the pan. Bright edges get rough again: the worst thousandth is off by 215 to 245 of 255 instead of 154 |
+| Hold what the limit takes away, and let it fade | A lamp that is off glows for 8 frames, and 36 to 104 % of its light trails behind one that moves |
+| Hold it in the picture where a pixel has flickered before, first form | A bar in motion is 0.57 pixels off (limit 0.25), and a thin line is 8.5 % too bright (limit 8) |
+| The same, second form | Falling snow leaves 27 % of its light where no flake is (limit 3) |
+| **Leave the picture as it is, and keep the true brightness beside it for bloom** | Chosen |
+
+The first four change the picture, and each one trades a flicker for a trail. The chosen one does not have to: the picture and the glow need different averages. For the picture, a bright sample must not win. For the glow, light must not get lost.
+
+This is why we think that it is right for the years ahead. It needs no learned model and no special hardware. The glow stays physical when displays show more light than today. And a smoothing that replaces this one can hand over the same number.
+
+## Decision
+
+**What is kept.** The brightest channel of each pixel, averaged with the same weights for the samples but not squeezed. It is packed with the frame count into the alpha of the history, as two 16-bit floats. There is no new texture and no new pass.
+
+**What bloom gets.** The alpha of the result holds what the true brightness has more than the picture. The first level of bloom makes the light of the pixel that much stronger, in its own colour. No other pass reads this alpha: only the step to the size of the display lies between the two.
+
+**Rules of the average:**
+
+| Rule | Why |
+|---|---|
+| Never above the brightest of the nine pixels of this frame | A lamp that is off, hidden or gone is out of the glow with the next frame |
+| At most 16 times the brightest old pixel around, or the picture | A sparkle of one frame does not glow. Without this rule, 363 of a sparkle of 4000 reach bloom |
+| Never below the picture | A lamp that is turned on glows at once. Without this rule, the largest lamp starts at 1 % where the picture shows 60 % |
+| 64 frames for a still pixel, the frames of the picture for one that moves | With 32, the glow beside small lamps jumps by 0.9 of 255. A long memory in motion takes light from a lamp of one pixel |
+| Read with the sharp filter of the picture | Mixed from four pixels, the light spreads in motion and the first rule cuts it off: a lamp of two pixels keeps 83 % instead of 98 % |
+
+## Consequences
+
+**Light of the lamps** in the glow, Apple M5, 1080 lines, in percent:
+
+| | 10 m | 20 m | 30 m | 40 m |
+|---|---|---|---|---|
+| Still, before | 73 | 50 | 30 | 12 |
+| Still, now | 100 | 101 | 103 | 96 |
+| Slow pan, before | 72 | 42 | 19 | 4 |
+| Slow pan, now | 104 | 101 | 101 | 97 |
+
+**Two streets at night**, Apple M5, 1080 lines. Changes from one frame to the next that nothing in the scene explains, in steps of 255, for parts of 24 × 24 pixels:
+
+| | Parts above 0.5 on average | | Jumps | | Largest step | |
+|---|---|---|---|---|---|---|
+| | before | now | before | now | before | now |
+| Street of the tool, still | 104 | 0 | 73 | 0 | 13.1 | 0.8 |
+| Turning | 214 | 28 | 168 | 10 | 203 | 59 |
+| Walking along | 322 | 224 | 336 | 66 | 187 | 235 |
+| Second street, still, two places | 27, 27 | 4, 5 | 43, 6 | 1, 6 | 17.0, 8.8 | 3.0, 2.7 |
+| Slow walk, 0.24 m/s | 73 | 24 | 144 | 75 | 19.9 | 8.9 |
+| Slow turn, 1.7 degrees a second | 54 | 17 | 93 | 62 | 12.4 | 8.9 |
+
+The largest steps in the turn and in the walk along the street are the glow of a lamp that leaves the picture at its upper edge (#1362). It is brighter now, so that step can be larger. What is left in the second street when nothing moves are fine bright edges in the picture itself.
+
+**Time** of the smoothing at 2560 × 1440. An artificial picture with bright points, 24 passes in a row, median of the rounds by the clock:
+
+| | Apple M5 | RTX 2080 SUPER |
+|---|---|---|
+| Before | 2.56 ms | 0.89 ms |
+| With the loops written out (below) | 1.59 ms | 0.80 ms |
+| With the repair | 1.61 ms | not measured in this form; an earlier form with the same reads: 0.80 ms |
+
+Bloom takes as long as before on both.
+
+**The loops are written out.** The nine neighbours and the filter of the history were loops. The history read 20 pixels for 12 different ones, and took its places from an array with an index that changes. Written out, the pass is 1 ms faster on the M5. The picture differs a little, and is more exact: the old filter turned the place of a pixel into a part of the picture and back, which put it up to 0.00024 pixels beside the pixel at a width of 1920. A still light of 3000 beside a dark pixel changed by 7.7 % through that. Now a still pixel reads its own history and nothing else, and a test holds it.
+
+**A cost that hung on one line.** The first form of the repair took 0.37 ms on the M5, and nothing measurable on the RTX. Taking it apart:
+
+- The time went away with the rule of the brightest neighbour, and not with the packing, the rule for sparkles or the light for bloom.
+- It was not the operation: the same rule on whole numbers cost the same. It was not the order in which the pixels are read. It was there for every picture that we tried, and smaller for a uniform one (0.10 ms).
+- It depended on **where** the gathered value is first used. The brightest neighbour is gathered over the nine pixels. Used only after the history has been read, the pass takes 1.92 ms. Used once before the early return as well, for a limit that changes nothing, it takes 1.59 ms.
+- A test of this from the other side: without the early return, the average brightness too is first used after the history, and the pass gets slow even without the rule. The smoothing of before stays fast without that return.
+
+So the compiler for this GPU makes a slower program when such a value has to wait for the history. We do not see that program, so what it does differently is not known. The early use stays, with a comment in the shader.
+
+## Limits
+
+- **A lamp of one pixel keeps 43 % of its light while the camera turns.** The rule for sparkles takes most of the rest: without it, it is 72 %.
+- **A lamp smaller than a pixel keeps almost nothing**, still or in motion. In some frames no sample hits it, and the first rule then takes it for a lamp that is off. It is as weak as before this change.
+- **A small lamp that is turned on needs time for its full glow**, because a still pixel remembers 64 frames. Lamps of 1 to 2.8 pixels have 41 to 62 % of it after 60 frames and 82 to 92 % after 180. The glow is never weaker than before this change, but a lamp that blinks fast does not get all of its light into it.
+- Fine bright edges in the picture itself still flicker, because the limit of the history cuts them. That is not the glow, and is the next step of #1353.
+- The glow of a lamp still goes out when the lamp leaves the picture (#1362).
