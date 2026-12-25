@@ -91,6 +91,35 @@ Option 1 for who writes the packs, option 1 for what they hold, option 1 for the
 
 The public names are for the maintainer to choose: `ProjectPacks`, `Project::packs`, `Project::scenes`, `project_beside`, `project_beside_program`, `SCENE_PACK_FILE` and the three other names of files; `BUILD_PACKS`, `Game::build_packs`, `ProjectPacksReport`, `BuildPacksError`; in the editor `project_build` with `BUILD_FOLDER`, `build_folder`, `cargo_build_command`, `built_program`, `program_of`, `copy_program`, `write_build_project`, and `EditorSession::build_project`, `run_build`, `build_folder`, `has_build`.
 
+### Amendment of 2026-12-25: the game names the assets that only its code names
+
+Issue #1298. It answers a part of what "Not decided here" left open: where a game says the assets that its scenes do not name. A list of scenes stays not decided.
+
+**Why.** A game whose code loads two models by their paths was built and run without its loose files. The two models were not in the pack of assets, as the consequences below say. The build said nothing, the models were not drawn, and only the log of the running game showed why. The way around it was a second scene, never shown, that names the models. The build step has had a list for such assets since issue #457 (`more` of `SceneAssets::build_pack_files`, REQ-ASSET-012), but `Game::build_packs` gave it empty, and the list took a model without the pictures that it shows.
+
+Ways that were weighed:
+
+1. **A call in the setup of the game**, `Game::assets_named_by_code(names)`. The `Game` keeps the names and gives them to the build step as its list. The names are beside the code that loads the assets, so one constant can serve both. The program of the game writes the packs (question 1 above) because it knows what the game is made of; the names that its code uses are of the same kind as its component types. The project file does not change, and the editor needs nothing new.
+2. **A list in the project file**, such as a section for the build with the names. It changes the format of the project file, which the editor reads and writes. The list is away from the code that names the assets, so the two drift apart, as the list of scenes of option 2.2 would. It can come later beside the call, for a project whose program is not changed.
+3. **Every file of the content folders goes into the pack.** Nothing to keep up to date. A build then carries every file that the game does not use, and the source files of other tools that lie beside the assets.
+4. **A scene that is never shown names the assets**, as games did until now. The build makes a runtime scene that nobody loads, and the content hides what is a list for the build.
+
+**Decision: way 1.**
+
+- `Game::assets_named_by_code(names)` takes the paths of the files against the folder of the project, as the code gives them to the engine. The names of every call are kept. A game that does not build is not changed by them.
+- `Game::build_packs` gives them to `SceneAssets::build_pack_files` as its list `more`.
+- A model of the list comes with the picture files that its materials show, and a sheet with its picture, as those that a scene names. `SceneAssets::build_pack_files` does this for its list, so every caller of it gets the same.
+- A name of the list whose file cannot be read fails the build: `SceneAssetsError::Named`, "The asset '...', which the code of the game names for the build, cannot be read: ...". For a picture of a model or of a sheet, the error names the model or the sheet too. Through `Game::run` with `VIBE_BUILD_PACKS` it is the line `error: Cannot build the packs: ...` and the exit code 1, which the editor shows in the Console.
+
+Consequences of the amendment:
+
+- An asset that the code names and that the game did not give to the call is still not in the pack, and fails in the build when the game loads it. The build cannot find such a name: the code can make it while it runs.
+- The list is in the code of the game. A change of it needs the program to be built again, which a build does anyway.
+- `SceneAssetsError` has one more kind. Code that matches every kind of it needs one more arm.
+- An asset that a component type of the game names is given in the same way. The build does not read the components of the game for names.
+
+The public names are for the maintainer to choose: `Game::assets_named_by_code`, and `SceneAssetsError::Named` with its fields `name`, `of` and `error`.
+
 ## Consequences
 
 - A build needs Cargo for a game that is a package, as Play does, and takes minutes the first time: the release build of the game and of the engine. The packs are built by the release program, so a build costs one more start of the program.

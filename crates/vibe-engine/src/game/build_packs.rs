@@ -56,7 +56,8 @@ pub enum BuildPacksError {
     StartSceneNotPacked(PathBuf),
     /// The pack of scenes cannot be built.
     Scenes(ScenePackError),
-    /// The assets of the scenes cannot be found, or their pack cannot be built.
+    /// The assets of the scenes cannot be found, or their pack cannot be built: a file of
+    /// a scene or of [`Game::assets_named_by_code`] cannot be read.
     Assets(SceneAssetsError),
 }
 
@@ -105,6 +106,36 @@ impl std::error::Error for BuildPacksError {
 }
 
 impl Game {
+    /// Names assets that only the code of the game names, so that a build has them
+    /// ([`Game::build_packs`]).
+    ///
+    /// A build finds the assets that the scenes of the project name. It cannot find a model
+    /// that a system spawns, a sound that the code plays by its name, or an asset that a
+    /// component type of the game names: the game says them here. Each name is the path of
+    /// the file against the folder of the project, as the code gives it to the engine. A
+    /// model comes with the pictures that it shows, and a sheet with its picture. The names
+    /// of every call are kept. They change nothing in a game that does not build.
+    ///
+    /// ```no_run
+    /// use std::path::Path;
+    /// use vibe_engine::assets::project::Project;
+    /// use vibe_engine::Game;
+    ///
+    /// let project = Project::open(Path::new("my-game")).expect("the project opens");
+    /// Game::new()
+    ///     .project(project)
+    ///     .assets_named_by_code(["Content/Models/Coin.gltf", "Content/Sounds/Win.ogg"])
+    ///     .run();
+    /// ```
+    #[must_use]
+    pub fn assets_named_by_code<N: Into<String>>(
+        mut self,
+        names: impl IntoIterator<Item = N>,
+    ) -> Self {
+        self.named_assets.extend(names.into_iter().map(Into::into));
+        self
+    }
+
     /// Writes the packs of the project of the game into `folder`: the files of
     /// [`ProjectPacks::in_folder`].
     ///
@@ -112,7 +143,8 @@ impl Game {
     ///   the component types of this game, under its path against the folder of the
     ///   project, such as `Content/Scenes/Main.vscene`.
     /// - The pack of assets has every asset that these scenes name
-    ///   ([`assets_of_scenes`]), under its path against the folder of the project.
+    ///   ([`assets_of_scenes`]), and every asset that the game named with
+    ///   [`Game::assets_named_by_code`], under its path against the folder of the project.
     ///
     /// A game that runs on a folder with these packs reads its scenes and assets from them
     /// ([`Game::project`]). The runtime scenes are kept in `.vibe/Built/Scenes` of the
@@ -152,7 +184,7 @@ impl Game {
         let assets = assets_of_scenes(&names, &sources, &root, &reader)
             .and_then(|assets| {
                 let (pack, index) = (&packs.assets, &packs.asset_index);
-                assets.build_pack_files(&root, &reader, &[] as &[&str], pack, index)
+                assets.build_pack_files(&root, &reader, &self.named_assets, pack, index)
             })
             .map_err(BuildPacksError::Assets)?;
         Ok(ProjectPacksReport {
