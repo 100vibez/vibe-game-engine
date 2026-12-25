@@ -112,7 +112,7 @@ blurred. The M5 is not measured.
 |---|---|---|---|
 | `smoothing` | `None` (`pipeline_config.rs:245`) | `Temporal` (`render_choices.rs:158`) | none |
 
-Frames, falloff and phases are constants, not settings (`shaders/temporal.wgsl:22-29`).
+Frames, falloff and phases are constants, not settings (`shaders/temporal.wgsl:21-34`).
 
 ### Inputs, outputs and limits
 
@@ -122,7 +122,8 @@ off unless the view is fixed (`pipeline_builder/features.rs:148-150`).
 
 ### Requirements and decisions
 
-REQ-RND-021 "Temporal anti-aliasing is smooth in motion", Verified. ADR-0006 section 5, "Frames are
+REQ-RND-021 "Temporal anti-aliasing is smooth in motion", Verified. REQ-RND-103 and ADR-0182 have
+the true brightness of small lamps, which the smoothing keeps for bloom. ADR-0006 section 5, "Frames are
 mixed before tone mapping"; its table lists Karis 2014, Salvi 2016 and Jimenez 2016 as "Named in the
 code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59-63`, `:73-79`).
 
@@ -383,16 +384,17 @@ Halos: "a large bright region is a little brighter along its edges than in its m
 ### How it works
 
 - **Down.** `Rgba16Float` levels from half the display size, halving, each a 13-tap filter
-  (`shaders/bloom.wgsl:101`). Their number follows the height of the picture and the width of the
+  (`shaders/bloom.wgsl:106`). Their number follows the height of the picture and the width of the
   glow. The first applies the threshold to `light·exposure`, and without temporal smoothing a limit
   of 128 on each sample, the average of four pixels (`bloom.rs:64`, `light_at` in
   `shaders/bloom.wgsl`). With it, the first level adds the brightness in the alpha of the picture
   (REQ-RND-103).
-- **Up.** A 9-tap 1-2-1 tent over one source texel (`shaders/bloom.wgsl:138`), added into the next
+- **Up.** A 9-tap 1-2-1 tent over one source texel (`shaders/bloom.wgsl:143`), added into the next
   larger level, which the blend multiplies by its own weight (`bloom.rs:67`). The weights add up to 1
   (`level_weights` in `bloom/settings.rs`), so level 0 ends as the finished glow.
 - **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none
-  (`shaders/tonemapping.wgsl:252`, ADR-0126).
+  (`shaders/tonemapping.wgsl:269`, ADR-0126), except what the smoothing took from small lamps
+  (REQ-RND-103).
 
 ### Defaults and settings
 

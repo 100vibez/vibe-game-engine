@@ -265,7 +265,8 @@ fn glowing(in: VertexOutput) -> vec3<f32> {
     // add a little of the pixels beside it, which shows next to a hard edge.
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
     let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
-    // The glow is a part of the light that is spread around, so it adds none (ADR-0126).
+    // The glow is a part of the light that is spread around, so it adds none (ADR-0126). Under
+    // temporal smoothing it also has what the smoothing took from small lamps (REQ-RND-103).
     return mix(scene, bloom, params.bloom_intensity);
 }
 

@@ -11,7 +11,7 @@
 
 ## Requirement
 
-With the default `BloomSettings`, the renderer SHALL spread a fixed part of the light of every pixel into a glow around it, whatever its brightness, and SHALL take the light of the glow from the picture, so that bloom adds no light to it.
+With the default `BloomSettings`, the renderer SHALL spread a fixed part of the light of every pixel into a glow around it, whatever its brightness, and SHALL take the light of the glow from the picture, so that bloom adds no light to it. Under temporal smoothing the glow SHALL also have the light that the smoothing took from small bright things (REQ-RND-103).
 
 ## Rationale
 

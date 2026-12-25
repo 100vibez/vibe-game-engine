@@ -83,9 +83,10 @@ fn read(device: &Device, queue: &wgpu::Queue, picture: &TextureView) -> Vec<[u16
     bytemuck::cast_slice(&bytes).to_vec()
 }
 
-/// What the pass reads: the picture, and a depth and a motion that are zero everywhere.
+/// What the pass reads: the picture, a depth of zero, and a motion of zero until it is written.
 fn resources(device: &Device, hdr: &Arc<TextureView>) -> PassResources {
     let attachment = wgpu::TextureUsages::RENDER_ATTACHMENT;
+    let motion_usage = attachment | wgpu::TextureUsages::COPY_DST;
     let size = [hdr.texture().width(), hdr.texture().height()];
     let motion = crate::pass::MOTION_VECTORS_FORMAT;
     PassResources {
@@ -97,7 +98,7 @@ fn resources(device: &Device, hdr: &Arc<TextureView>) -> PassResources {
                 wgpu::TextureFormat::Depth32Float,
                 attachment,
             )),
-            motion_vectors: Some(target(device, size, motion, attachment)),
+            motion_vectors: Some(target(device, size, motion, motion_usage)),
             ..Default::default()
         },
         ..Default::default()
@@ -127,17 +128,30 @@ fn from_half(bits: u16) -> f32 {
 /// What the pass writes in each of `frames` frames of a still picture `width` pixels wide, or
 /// nothing without a GPU.
 fn smoothed(pixels: &[[u16; 4]], width: u32, frames: usize) -> Option<Vec<Vec<[u16; 4]>>> {
-    smoothed_frames(&vec![pixels; frames], width)
+    smoothed_frames(&vec![pixels; frames], width, 0.0)
 }
 
-/// What the pass writes for each of these pictures, one after the other.
-fn smoothed_frames(pictures: &[&[[u16; 4]]], width: u32) -> Option<Vec<Vec<[u16; 4]>>> {
+/// What the pass writes for each of these pictures, one after the other. Each pixel was `motion`
+/// of the width further to the right in the frame before.
+fn smoothed_frames(
+    pictures: &[&[[u16; 4]]],
+    width: u32,
+    motion: f32,
+) -> Option<Vec<Vec<[u16; 4]>>> {
     let context = test_context()?;
     let (device, queue) = (context.device, context.queue);
     let size = [width, pictures[0].len() as u32 / width];
     let usages = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC;
     let hdr = target(&device, size, HDR_FORMAT, usages);
     let mut resources = resources(&device, &hdr);
+    let moved = resources.targets.motion_vectors.as_ref();
+    let moved = moved.expect("there is a motion").texture();
+    queue.upload_texture(
+        moved.as_image_copy(),
+        bytemuck::cast_slice(&vec![[motion, 0.0]; pictures[0].len()]),
+        layout(width),
+        moved.size(),
+    );
     let pass = TemporalPass::new(&device, size[0], size[1]);
     let mut bind_groups = KeptBindGroups::new(&device);
     let run = |(frame, &pixels): (u64, &&[[u16; 4]])| {
@@ -222,13 +236,21 @@ fn for_bloom(pixel: [u16; 4]) -> f32 {
 // REQ-RND-103, criterion 7
 #[test]
 fn req_rnd_103_a_single_sparkle_does_not_glow() {
+    // Still, and in motion at a pixel whose former place is inside the picture and at one where it
+    // is outside, as at the edge of the picture while the camera turns.
+    for (motion, column) in [(0.0, 16), (0.5, 8), (0.5, 24)] {
+        a_sparkle_does_not_glow(motion, column);
+    }
+}
+
+fn a_sparkle_does_not_glow(motion: f32, column: usize) {
     let grey = |light: f32| [light, light, light, 1.0].map(f32_to_f16);
     let dark = vec![grey(0.1); 32 * 32];
     let mut sparkle = dark.clone();
-    sparkle[16 * 32 + 16] = grey(4000.0);
+    sparkle[16 * 32 + column] = grey(4000.0);
     let mut pictures = vec![dark.as_slice(); 20];
     pictures[10] = &sparkle;
-    let Some(frames) = smoothed_frames(&pictures, 32) else {
+    let Some(frames) = smoothed_frames(&pictures, 32, motion) else {
         return;
     };
     let glow =
@@ -236,8 +258,11 @@ fn req_rnd_103_a_single_sparkle_does_not_glow() {
     let most = frames.iter().map(glow).fold(0.0, f32::max);
     assert!(
         most < 0.01 * 4000.0,
-        "bloom gets {most} of a sparkle of 4000"
+        "motion {motion}, column {column}: bloom gets {most} of a sparkle of 4000"
     );
     let after = glow(&frames[11]);
-    assert!(after < 1.0, "{after} is left of it in the next frame");
+    assert!(
+        after < 1.0,
+        "motion {motion}, column {column}: {after} is left in the next frame"
+    );
 }

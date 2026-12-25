@@ -46,7 +46,7 @@ Only solid objects on screen can be reflected, and only the side that faces the 
 
 ## Bloom
 
-A small part of all light spreads into a soft glow around it, as in the lens of a camera. The glow takes its light from the picture and adds none, so it shows only around light far brighter than its surroundings: faint at the edge of a daylit sky, clear around a lamp in a dim room ([ADR-0126](../decisions/ADR-0126-bloom-without-a-threshold-that-adds-no-light.md)). Raise a material's `emissive_intensity` to make it glow.
+A small part of all light spreads into a soft glow around it, as in the lens of a camera. The glow takes its light from the picture and adds none, except for small lamps under temporal smoothing (below), so it shows only around light far brighter than its surroundings: faint at the edge of a daylit sky, clear around a lamp in a dim room ([ADR-0126](../decisions/ADR-0126-bloom-without-a-threshold-that-adds-no-light.md)). Raise a material's `emissive_intensity` to make it glow.
 
 The project turns bloom on: `Bloom::Glow` in code, or the switch **Bloom** in the project settings. Each scene can then set how strong and how wide its glow is. In the editor, press **Add Bloom** in the [Environment pane](../editor/user-interface.md#environment).
 
@@ -70,9 +70,9 @@ A scene without `SceneBloom` has the values of `BloomSettings` in `Bloom::Glow`.
 | `threshold` | `0.0` | Brightness after the exposure below which a pixel does not glow. `0.0` lets all light glow |
 | `knee` | `0.0` | Width of a soft start below the threshold, at most as wide as it. `0.0` is a hard edge |
 
-**Small lamps.** Temporal smoothing makes distant lamps darker in the picture itself, but their glow has all their light, down to lamps of about one pixel. A small lamp that is turned on glows at once as strongly as the picture shows it, and takes two to three seconds at 60 frames a second to reach its full glow ([ADR-0182](../decisions/ADR-0182-true-brightness-beside-the-smoothed-picture.md)).
+**Small lamps.** Temporal smoothing makes distant lamps darker in the picture itself, but their glow has all their light, down to lamps of about one pixel. While the camera turns, a lamp of one pixel has about half of it. A small lamp that is turned on glows at once as strongly as the picture shows it. With a still camera it then needs time: it has about half of its glow after 60 frames and 80 to 90 % after 180, which are one and three seconds at 60 frames a second. The same happens after something has hidden it, even for a single frame ([ADR-0182](../decisions/ADR-0182-true-brightness-beside-the-smoothed-picture.md)).
 
-**Glints.** With temporal smoothing, all light goes into the glow, except that of a sparkle of a single frame. Without it, a glint that comes and goes between two frames would make the whole glow flash, so very bright points are limited: more than 128 times white, on the average of four pixels, does not glow. The sun mirrored in water then loses most of its glow, and fine glints flicker a little more than the rest of the picture. Use `Smoothing::Temporal` for such scenes ([ADR-0177](../decisions/ADR-0177-bloom-of-a-scene.md)).
+**Glints.** With temporal smoothing, all light goes into the glow, except that of a sparkle of a single frame. In the first frame of a picture, a sparkle does glow. Without it, a glint that comes and goes between two frames would make the whole glow flash, so very bright points are limited: more than 128 times white, on the average of four pixels, does not glow. The sun mirrored in water then loses most of its glow, and fine glints flicker a little more than the rest of the picture. Use `Smoothing::Temporal` for such scenes ([ADR-0177](../decisions/ADR-0177-bloom-of-a-scene.md)).
 
 ## Tone mapping and exposure
 
