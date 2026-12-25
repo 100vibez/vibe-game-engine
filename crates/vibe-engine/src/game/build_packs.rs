@@ -117,10 +117,10 @@ impl Game {
     /// - The kind of an asset is told by the ending of its name only. A model comes with
     ///   the pictures that it shows, and a sheet (`.vsheet`) with its picture. Every other
     ///   name is the bytes of its file: what such a file names is not followed.
-    /// - A name that is absolute, or that leaves the folder of the project and comes back,
-    ///   is taken by its path against that folder, which is the name that the game of the
-    ///   build asks for. A name of a file outside the folder fails the build
-    ///   ([`SceneAssetsError::OutsideTheRoot`]): the build would not find it.
+    /// - A name that is absolute, or that leaves the folder of the project, fails the build
+    ///   ([`SceneAssetsError::OutsideTheRoot`]), also when its file is in the folder. A
+    ///   build finds an asset by the text of its name, and only the path against the folder
+    ///   is the same name wherever the build is.
     /// - A scene (`.vscene`) is not named here, and fails the build
     ///   ([`SceneAssetsError::ListedScene`]). The scenes of a build are those of the content
     ///   folders of the project.

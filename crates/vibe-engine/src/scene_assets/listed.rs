@@ -9,7 +9,7 @@ use super::{files_of_model, picture_of_sheet, SceneAssetsError};
 
 /// The list of the game, read and checked: nothing is written for it yet.
 pub(crate) struct ListOfTheGame {
-    /// The names of the list, each in its one spelling and against the asset root.
+    /// The names of the list, each in its one spelling: a path under the asset root.
     names: BTreeSet<String>,
     /// Each file that a model or a sheet of the list shows and that the list does not name
     /// itself, with that model or sheet.
@@ -17,7 +17,7 @@ pub(crate) struct ListOfTheGame {
 }
 
 impl ListOfTheGame {
-    /// Reads the list `more`: each name against the asset root, a model with the picture
+    /// Reads the list `more`: each name in its one spelling, a model with the picture
     /// files that its materials show, and a sheet with its picture. The kind of a name is
     /// told by its ending only.
     ///
@@ -83,109 +83,30 @@ fn unread(name: &str, from: &str, error: String) -> SceneAssetsError {
     }
 }
 
-/// The name of a file of the list against the asset root, in its one spelling.
-///
-/// A name that is absolute, or that leaves the root and comes back, names a file in the
-/// folder of the root: it is brought to the path against that folder, as the reader of a
-/// pack and the pictures of a model are (a game finds an asset of a pack by that path
-/// only). Only the text is looked at, never the file system.
+/// The name of the list in its one spelling, which is a path against the asset root that
+/// stays under it.
 ///
 /// # Errors
 ///
-/// [`SceneAssetsError::OutsideTheRoot`] for a name that is not a file under the root: the
-/// game of a build, in another folder, would not find it.
+/// [`SceneAssetsError::OutsideTheRoot`] for a name that is absolute, or that leaves the
+/// root, also when it comes back and names a file under the root. A pack finds an asset by
+/// the text of its name. Under the root every spelling of a path is one name; such a name
+/// is another one, also for the same file, so the game would find the asset only when its
+/// code asks with the very same text, which a build cannot check.
 fn name_under(root: &AssetRoot, given: &str) -> Result<String, SceneAssetsError> {
-    let file = AssetPath::new(root.file_of(given));
-    let folder = AssetPath::new(root.folder().to_string_lossy());
-    let folder = folder.as_str();
-    let name = if folder.is_empty() {
-        Some(file.as_str())
-    } else {
-        let rest = file.as_str().strip_prefix(folder);
-        // Only the root of the file system ends in the separator.
-        let whole_part = folder.ends_with('/');
-        rest.and_then(|rest| {
-            if whole_part {
-                Some(rest)
-            } else {
-                rest.strip_prefix('/')
-            }
-        })
-    };
-    let name = name.map(AssetPath::new);
-    let inside = |name: &AssetPath| {
-        let text = name.as_str();
-        !(text.is_empty() || name.is_absolute() || text == ".." || text.starts_with("../"))
-    };
-    match name.filter(inside) {
-        Some(name) => Ok(name.as_str().to_owned()),
-        None => Err(SceneAssetsError::OutsideTheRoot {
+    let name = AssetPath::new(given);
+    let text = name.as_str();
+    let leaves = text == ".." || text.starts_with("../");
+    if text.is_empty() || name.is_absolute() || leaves {
+        return Err(SceneAssetsError::OutsideTheRoot {
             name: given.to_owned(),
             root: root.folder().to_owned(),
-        }),
+        });
     }
+    Ok(text.to_owned())
 }
 
 /// Whether the ending of a name is that of a sheet file (`.vsheet`).
 fn is_sheet_ending(ending: &str) -> bool {
     ending.eq_ignore_ascii_case("vsheet")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn under(root: &str, given: &str) -> Option<String> {
-        name_under(&AssetRoot::new(root), given).ok()
-    }
-
-    /// REQ-ASSET-012, criterion 2: a name of the list is the path of the file against the
-    /// asset root, however the file is spelled.
-    #[test]
-    fn req_asset_012_a_name_of_the_list_is_read_against_the_root() {
-        let inside = Some("textures/wood.png".to_owned());
-        for root in [
-            "/games/chess",
-            "/games/chess/",
-            "/games/./chess",
-            "games/chess",
-        ] {
-            assert_eq!(under(root, "textures//wood.png"), inside, "{root}");
-            assert_eq!(under(root, "../chess/textures/wood.png"), inside, "{root}");
-        }
-        assert_eq!(
-            under("/games/chess", "/games/chess/textures/wood.png"),
-            inside
-        );
-        assert_eq!(
-            under("/games/chess", "/games/x/../chess/textures/wood.png"),
-            inside
-        );
-        assert_eq!(under("/", "/textures/wood.png"), inside);
-        assert_eq!(under("", "./textures/wood.png"), inside);
-    }
-
-    /// REQ-ASSET-012, criterion 4: a name that is not a file under the asset root is told.
-    #[test]
-    fn req_asset_012_a_name_of_the_list_outside_the_root_is_told() {
-        for outside in [
-            "/games/chessboard/wood.png",
-            "/games/wood.png",
-            "../wood.png",
-        ] {
-            assert_eq!(under("/games/chess", outside), None, "{outside}");
-        }
-        assert_eq!(under("/games/chess", "/games/chess"), None);
-        assert_eq!(under("/games/chess", "textures/../.."), None);
-        assert_eq!(under("games/chess", "/games/chess/wood.png"), None);
-        for outside in [
-            "/games/chess/wood.png",
-            "../wood.png",
-            "a/../../wood.png",
-            "",
-            "..",
-        ] {
-            assert_eq!(under("", outside), None, "{outside}");
-        }
-    }
 }

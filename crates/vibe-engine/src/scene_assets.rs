@@ -53,9 +53,11 @@ pub enum SceneAssetsError {
         /// What the reader or the decoder of the model or the sheet said.
         error: String,
     },
-    /// A name that the code of the game names is not a file under the asset root. A build
-    /// holds an asset under its path against the root, so the game of the build, which is
-    /// in another folder, would not find this one.
+    /// A name that the code of the game names is not a path against the asset root that
+    /// stays under it: it is absolute, or it leaves the root with `..`, also when it names a
+    /// file under the root. A pack finds an asset by the text of its name, and such a name
+    /// is another one than the path under the root, so a build cannot tell whether the game
+    /// will ask for the asset by it.
     OutsideTheRoot {
         /// The name, as the game gave it.
         name: String,
@@ -99,9 +101,10 @@ impl fmt::Display for SceneAssetsError {
             Self::OutsideTheRoot { name, root } => write!(
                 out,
                 "The name '{name}', which the code of the game names for the build, is not a \
-                 file in {}. A build holds an asset under its path against that folder, so \
-                 the game of the build would not find this one: name a file of the folder, \
-                 by its path against it",
+                 path under {}: it is absolute, or it leaves the folder. A build finds an \
+                 asset by the text of its name, so it takes only the path of a file against \
+                 that folder, such as 'Content/Models/Coin.gltf', which is the same name \
+                 wherever the build is",
                 folder_in_words(root)
             ),
             Self::ListedScene { name } => write!(
@@ -176,8 +179,8 @@ impl SceneAssets {
     ///
     /// `more` is for the assets that no component of the engine names: those that the code
     /// of the game names, or a component type of the game. Each name is the path of a file
-    /// against the asset root; a name that is absolute, or that leaves the root and comes
-    /// back, is taken by that path when the file is in the folder of the root. The kind of
+    /// against the asset root, and stays under it: an absolute name and one that leaves the
+    /// root are not taken, also when the file is under the root. The kind of
     /// a name is told by its ending only, as the build step tells a model: a model comes
     /// with the picture files that its materials show, and a sheet (a name that ends in
     /// `.vsheet`) with its picture, as those that a scene names. Every other name is the
@@ -193,7 +196,7 @@ impl SceneAssets {
     ///
     /// [`SceneAssetsError::Asset`] for a file of a scene that cannot be read, with the
     /// scene and the entity that name it. For `more`: [`SceneAssetsError::OutsideTheRoot`]
-    /// for a name that is not a file under the asset root, [`SceneAssetsError::ListedScene`]
+    /// for a name that is not a path under the asset root, [`SceneAssetsError::ListedScene`]
     /// for a scene, and [`SceneAssetsError::Listed`] for a file that cannot be read.
     /// [`SceneAssetsError::Pack`] for every other reason.
     pub fn build_pack_files<N: AsRef<str>>(

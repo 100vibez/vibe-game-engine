@@ -229,9 +229,8 @@ fn req_asset_024_the_assets_that_only_the_code_names_are_packed() {
     assert_eq!(AssetPath::new(picture.to_string_lossy()).as_str(), GOLD);
 }
 
-/// Criterion 7, with REQ-ASSET-025: a game on the build loads a model that only its code
-/// names, with the picture that it shows, from the pack. The list gives the model as code
-/// that joins the folder of the project has it, and the game asks for it by its usual name.
+/// Criterion 7, with REQ-ASSET-025: a game on the build, with no file of the project
+/// beside it, loads a model that only its code names, with the picture that it shows.
 #[test]
 fn req_asset_024_a_game_on_the_build_loads_an_asset_that_only_the_code_names() {
     let folder = Folder::new("code_runs");
@@ -239,8 +238,7 @@ fn req_asset_024_a_game_on_the_build_loads_an_asset_that_only_the_code_names() {
     make_project(&root, STONE);
     write_assets_of_the_code(&root);
     let out = folder.0.join("Build");
-    let coin_file = root.join(COIN).to_string_lossy().into_owned();
-    let game = game_on(&root).assets_named_by_code([coin_file.as_str(), WIN]);
+    let game = game_on(&root).assets_named_by_code([COIN, WIN]);
     let report = game.build_packs(&out).expect("the packs are built");
     assert_eq!(report.assets.names, [COIN, WIN, GOLD, STONE]);
     fs::copy(root.join("Game.vproject"), out.join("Game.vproject")).expect("copied");
@@ -259,8 +257,9 @@ fn req_asset_024_a_game_on_the_build_loads_an_asset_that_only_the_code_names() {
     assert!(!asset_files::has::<FailedAssets>(&app, coin));
 }
 
-/// Criterion 7: a name of the code that is not a file in the folder of the project, or that
-/// is a scene, fails the build with an error that gives the name. Nothing is written.
+/// Criterion 7: a name of the code that is absolute, or that leaves the folder of the
+/// project, also for a file in the folder, or that is a scene, fails the build with an error
+/// that gives the name. Nothing is written.
 #[test]
 fn req_asset_024_a_name_of_the_code_that_a_build_cannot_take_fails_the_build() {
     let folder = Folder::new("code_refused");
@@ -268,10 +267,11 @@ fn req_asset_024_a_name_of_the_code_that_a_build_cannot_take_fails_the_build() {
     make_project(&root, STONE);
     write_assets_of_the_code(&root);
     let out = folder.0.join("Build");
-    let elsewhere = folder.0.join("Elsewhere/coin.gltf");
-    let elsewhere = elsewhere.to_string_lossy();
+    let coin_file = root.join(COIN);
+    let coin_file = coin_file.to_string_lossy();
+    let back = "../Game/Content/Models/coin.gltf";
 
-    for outside in [elsewhere.as_ref(), "../Elsewhere/coin.gltf"] {
+    for outside in [coin_file.as_ref(), back, "../Elsewhere/coin.gltf"] {
         let game = game_on(&root).assets_named_by_code([COIN, outside]);
         let error = game.build_packs(&out).expect_err("the build fails");
         let refused = matches!(

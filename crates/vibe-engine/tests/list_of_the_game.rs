@@ -148,17 +148,17 @@ fn req_asset_012_settings_of_the_list_that_are_not_valid_say_that_the_code_names
     assert!(named, "{failed:?}");
 }
 
-/// Criterion 2: a name of the list that is absolute, or that leaves the asset root and comes
-/// back, is taken by the path of its file against the root, once, and a game in another
-/// folder finds it in the pack by that path.
+/// Criterion 2: a name of the list is a path against the asset root, in any spelling that
+/// stays under the root. It is in the pack once, and a game in another folder finds it by
+/// that path.
 #[test]
-fn req_asset_012_a_name_of_the_list_in_the_root_is_taken_by_its_path_against_it() {
+fn req_asset_012_a_name_of_the_list_is_a_path_against_the_root() {
     let files = [MODEL, WOOD, STONE, HERO, PICTURE];
-    let build = Build::rooted("list_in_the_root", "/games/chess", &files);
+    let build = Build::rooted("list_against_the_root", "/games/chess", &files);
     let more = [
-        "/games/chess/models/triangle.gltf",
-        "../chess/sprites/hero.vsheet",
-        "/games/chess/textures/../textures/stone.png",
+        "./models//triangle.gltf",
+        "sprites\\hero.vsheet",
+        "textures/../textures/stone.png",
         STONE,
         MODEL,
     ];
@@ -173,21 +173,24 @@ fn req_asset_012_a_name_of_the_list_in_the_root_is_taken_by_its_path_against_it(
     assert_eq!(read, png());
 }
 
-/// Criterion 4: a name of the list that is not a file under the asset root stops the build
-/// with an error that gives the name as the game gave it, and the root.
+/// Criterion 4: a name of the list that is absolute, or that leaves the asset root, stops
+/// the build, also when its file is under the root, with an error that gives the name as
+/// the game gave it, and the root.
 #[test]
-fn req_asset_012_a_name_of_the_list_outside_the_root_is_refused() {
+fn req_asset_012_a_name_of_the_list_that_is_not_a_path_under_the_root_is_refused() {
     let rooted = Build::rooted("list_outside_the_root", "/games/chess", &[WOOD, STONE]);
-    let rooted_names = [
-        "/games/other/wood.png",
-        "/games/chessboard/wood.png",
-        "../wood.png",
-    ];
     let free = Build::new("list_outside_the_folder", sheet_files());
-    let free_names = ["/games/chess/textures/wood.png", "../textures/wood.png", ""];
+    let names = [
+        "/games/chess/textures/wood.png",
+        "../chess/textures/wood.png",
+        "/games/other/wood.png",
+        "../wood.png",
+        "textures/../../wood.png",
+        "",
+    ];
 
-    for (build, given) in [(&rooted, rooted_names), (&free, free_names)] {
-        for given in given {
+    for build in [&rooted, &free] {
+        for given in names {
             let failed = build.fails(&[STONE, given]);
             let SceneAssetsError::OutsideTheRoot { name, root } = &failed else {
                 panic!("{given}: {failed:?}");
