@@ -1,5 +1,5 @@
 //! Resources and submission acknowledgement for a graph recording.
-use super::{BufferHandle, TextureHandle};
+use super::{BufferHandle, GraphExecuteError, TextureHandle};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::{collections::HashMap, sync::Arc};
 use wgpu::{Buffer, CommandEncoder, Queue, TextureView};
@@ -47,11 +47,38 @@ impl<'a> GraphImports<'a> {
 }
 
 impl GraphImports<'_> {
-    pub(super) fn submit(&self, queue: &Queue, encoder: CommandEncoder) {
-        let accepted = queue.submit([encoder.finish()]).is_some();
+    /// Submits a recording, and settles it.
+    pub(super) fn submit(
+        &self,
+        queue: &Queue,
+        encoder: CommandEncoder,
+    ) -> Result<(), GraphExecuteError> {
+        self.settle(taken(queue.submit([encoder.finish()])))
+    }
+
+    /// Notes on the token of the recording whether the queue took it, and makes a refusal
+    /// the error of the graph (REQ-RND-107). Where it cannot be known, the token is not
+    /// confirmed and there is no error.
+    pub(super) fn settle(&self, taken: Option<bool>) -> Result<(), GraphExecuteError> {
         if let Some(flag) = self.submitted {
-            flag.finish(accepted);
+            flag.finish(taken == Some(true));
         }
+        match taken {
+            Some(false) => Err(GraphExecuteError::SubmissionRefused),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Whether the queue took commands, from what `Queue::submit` returned: `None` when that
+/// cannot be known. The library gives an index only for commands that reached the GPU. In a
+/// browser it gives none for any submission, and a refused one goes to the error scopes of
+/// the device.
+pub(crate) fn taken<T>(index: Option<T>) -> Option<bool> {
+    match index {
+        Some(_) => Some(true),
+        None if cfg!(target_arch = "wasm32") => None,
+        None => Some(false),
     }
 }
 
@@ -71,7 +98,8 @@ mod tests {
         imports.submitted = Some(&token);
         let encoder = device.create_command_encoder(&Default::default());
         device.destroy();
-        imports.submit(&queue, encoder);
+        let refused = imports.submit(&queue, encoder);
+        assert!(matches!(refused, Err(GraphExecuteError::SubmissionRefused)));
         assert!(!token.pending());
         assert!(!token.accepted());
     }

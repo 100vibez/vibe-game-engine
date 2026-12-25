@@ -8,7 +8,7 @@ use glam::Mat4;
 use vibe_core::ecs::Entity;
 use wgpu::{CommandEncoder, Device};
 
-use super::{RayError, RayScene, LAMP_SHADOW_MASK};
+use super::{RayError, RayScene, Recording, LAMP_SHADOW_MASK};
 
 /// Stable correspondence between a ray instance and its raster entity, piece and mesh version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -90,10 +90,15 @@ impl RasterRaySnapshot {
     }
 
     /// Record any changes in the raster instance list before using the scene in this encoder.
+    ///
+    /// `recording` is the token of the recording of the graph that the encoder belongs to.
+    /// With it the scene builds again in a later frame what the queue refused in this one
+    /// (REQ-RND-107). Without it the caller submits the encoder and checks that itself.
     pub fn prepare(
         &self,
         device: &Device,
         encoder: &mut CommandEncoder,
+        recording: Recording<'_>,
     ) -> Result<MutexGuard<'_, RayScene>, RayError> {
         let mut scene = self.scene.lock().expect("ray snapshot lock poisoned");
         let masks: Vec<_> = self
@@ -112,7 +117,7 @@ impl RasterRaySnapshot {
                 }
             })
             .collect();
-        scene.update_instances(device, encoder, &self.transforms, &masks)?;
+        scene.update_in(device, (encoder, recording), &self.transforms, &masks)?;
         Ok(scene)
     }
 }

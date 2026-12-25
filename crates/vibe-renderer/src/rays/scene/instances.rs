@@ -6,6 +6,7 @@ use wgpu::{CommandEncoder, Device};
 #[cfg(not(target_arch = "wasm32"))]
 use super::BackendScene;
 use super::{bind, RayBackend, RayError, RayInstance, RayScene};
+use crate::rays::Recording;
 
 impl RayScene {
     /// Replace the rigid transforms before recording a consumer's rays in this encoder.
@@ -28,7 +29,7 @@ impl RayScene {
                 "moving exact ray scenes require hardware; use raster shadows".into(),
             ));
         }
-        self.update(device, encoder, transforms, None)
+        self.update(device, (encoder, None), transforms, None)
     }
 
     /// Update transforms and per-instance ray masks together before later queries.
@@ -41,13 +42,25 @@ impl RayScene {
         transforms: &[Mat4],
         masks: &[u8],
     ) -> Result<(), RayError> {
-        self.update(device, encoder, transforms, Some(masks))
+        self.update(device, (encoder, None), transforms, Some(masks))
+    }
+
+    /// As [`Self::update_instances`], in a recording of the graph. The scene then counts
+    /// what it records as done only once the queue took that recording (REQ-RND-107).
+    pub(in crate::rays) fn update_in(
+        &mut self,
+        device: &Device,
+        commands: (&mut CommandEncoder, Recording<'_>),
+        transforms: &[Mat4],
+        masks: &[u8],
+    ) -> Result<(), RayError> {
+        self.update(device, commands, transforms, Some(masks))
     }
 
     fn update(
         &mut self,
         device: &Device,
-        encoder: &mut CommandEncoder,
+        (encoder, recording): (&mut CommandEncoder, Recording<'_>),
         transforms: &[Mat4],
         masks: Option<&[u8]>,
     ) -> Result<(), RayError> {
@@ -73,7 +86,7 @@ impl RayScene {
         if same_transforms && same_masks {
             #[cfg(not(target_arch = "wasm32"))]
             if let BackendScene::Hardware(hardware) = &mut self.backend {
-                hardware.build_pending(encoder);
+                hardware.build_pending(encoder, recording);
             }
             return Ok(());
         }
@@ -84,13 +97,13 @@ impl RayScene {
                 instance.mask = masks[index];
             }
         }
-        self.replace_instances(device, encoder, instances)
+        self.replace_instances(device, (encoder, recording), instances)
     }
 
     fn replace_instances(
         &mut self,
         device: &Device,
-        encoder: &mut CommandEncoder,
+        (encoder, recording): (&mut CommandEncoder, Recording<'_>),
         instances: Vec<RayInstance>,
     ) -> Result<(), RayError> {
         #[cfg(not(target_arch = "wasm32"))]
@@ -111,7 +124,8 @@ impl RayScene {
                 self.raster.is_some(),
             )?;
             if let BackendScene::Hardware(hardware) = &mut self.backend {
-                hardware.moved(device, encoder, hardware_instances, &self.buffers.masked)?;
+                let commands = (&mut *encoder, recording);
+                hardware.moved(device, commands, hardware_instances, &self.buffers.masked)?;
             }
             buffer
         };
@@ -123,7 +137,7 @@ impl RayScene {
             false,
         )?;
         #[cfg(target_arch = "wasm32")]
-        let _ = encoder;
+        let _ = (encoder, recording);
         self.instances = instances;
         self.buffers.instance_buffer = buffer;
         self.group = bind(
