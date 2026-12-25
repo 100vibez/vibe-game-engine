@@ -53,7 +53,7 @@ struct DiscWork {
     first_instance: u32,
     /// The pixels of this frame that could be discs.
     wanted: atomic<u32>,
-    /// The part of the light of a bright pixel that its disc gets. The gather has the rest.
+    /// The part of the bright pixels that become discs. The gather has the light of the others.
     part: f32,
 }
 
@@ -93,8 +93,8 @@ fn list(which: u32, tile: vec2<u32>) {
     if n % ROW == 0u { atomicAdd(&tile_work[which * 4u + 1u], 1u); }
 }
 
-/// Empties the lists. When more pixels could be discs than there is room for, each gets less
-/// and less of its light as a disc, so that nothing jumps when their number goes past it.
+/// Empties the lists. When more pixels could be discs than there is room for, fewer and fewer of
+/// them become one, so that nothing jumps when their number goes past it.
 @compute @workgroup_size(1)
 fn begin() {
     for (var which = 0u; which < 2u; which++) {
@@ -158,6 +158,21 @@ fn measure(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) 
     }
 }
 
+/// Between the bright pixels with a disc and those without are some whose disc has a part of the
+/// light. They are this part of all, so that no disc appears at once.
+const SOFT: f32 = 0.05;
+
+/// The part of its light that a half pixel gives to its disc, when `part` of all become discs.
+///
+/// The turn of a pixel does not change from frame to frame, and pixels side by side have turns far
+/// apart (Jimenez 2014, interleaved gradient noise). All discs with a part of their light would be
+/// wrong: each adds too little to a 16-bit float that is bright already. Some GPUs cut the rest of
+/// such a sum off, others round it, and up to 5 % of the light got lost or 1.5 % too much came out.
+fn part_of_disc(at: vec2<i32>, part: f32) -> f32 {
+    let turn = fract(52.9829189 * fract(dot(vec2<f32>(at), vec2<f32>(0.06711056, 0.00583715))));
+    return saturate((part * (1.0 + SOFT) - turn) / SOFT);
+}
+
 /// What of a half pixel is far above its surroundings becomes one exact disc, and leaves the
 /// layer that is gathered.
 fn with_disc(at: vec2<i32>, behind: vec4<f32>, radii: array<f32, 4>, limit: f32, around: f32) -> vec4<f32> {
@@ -182,7 +197,7 @@ fn with_disc(at: vec2<i32>, behind: vec4<f32>, radii: array<f32, 4>, limit: f32,
     }
     if place.z <= 0.0 { return behind; }
     atomicAdd(&disc_work.wanted, 1u);
-    let part = disc_work.part;
+    let part = part_of_disc(at, disc_work.part);
     if part <= 0.0 { return behind; }
     let n = atomicAdd(&disc_work.instances, 1u);
     if n >= arrayLength(&discs) { return behind; }
