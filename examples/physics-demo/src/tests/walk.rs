@@ -26,9 +26,13 @@ fn cleared() -> Demo {
 fn cross(demo: &mut Demo, key: KeyCode, end: f32) {
     demo.key(key, true);
     walk_to(demo, end, 10);
+    // It walks on until it is past the end. From where `walk_to` saw it that is at most
+    // 0.05 m and the way of one frame more, which a tenth of a second covers.
+    demo.run(SECOND / 10);
     let stopped = at(demo);
+    assert!((stopped.x - end).abs() < 0.05, "it stops at the end");
     demo.run(SECOND);
-    assert!((at(demo).x - stopped.x).abs() < 0.05, "it stops at the end");
+    assert_eq!(at(demo).x, stopped.x, "it stays at the end");
     demo.key(key, false);
 }
 

@@ -92,11 +92,16 @@ fn grounds() -> [Ground; 5] {
     ]
 }
 
-/// Puts a character with `collider` at `at`, lets it settle for two seconds, and gives its
-/// height in each of the next six steps.
+/// The heights of a character on a ground that is alone in its world ([`heights_in`]).
 fn heights(make: fn(&mut App), collider: Collider, at: Vec3) -> Vec<f32> {
     let mut app = new_app();
     make(&mut app);
+    heights_in(&mut app, collider, at)
+}
+
+/// Puts a character with `collider` at `at`, lets it settle for two seconds, gives its
+/// height in each of the next six steps, and takes it away again.
+fn heights_in(app: &mut App, collider: Collider, at: Vec3) -> Vec<f32> {
     let walker = app.world_mut().spawn((
         Transform::from_position(at),
         RigidBodyType::KinematicPositionBased,
@@ -104,11 +109,10 @@ fn heights(make: fn(&mut App), collider: Collider, at: Vec3) -> Vec<f32> {
         CharacterController::default(),
         CharacterMotion::default(),
     ));
-    steps(&mut app, 120);
-    character::track(&mut app, walker, 6)
-        .iter()
-        .map(|place| place.y)
-        .collect()
+    steps(app, 120);
+    let path = character::track(app, walker, 6);
+    app.world_mut().despawn(walker);
+    path.iter().map(|place| place.y).collect()
 }
 
 /// The places of a grid of `count` × `count` around the centre of a ground, each with three
@@ -141,9 +145,12 @@ fn fault(found: &[f32], rest: f32) -> Option<f32> {
 fn faults(ground: &Ground, (shape, collider, bottom): (&str, Collider, f32)) -> Option<String> {
     let places = places(ground, bottom, 7);
     let rest = bottom + SKIN;
+    // One world for all the places: the characters stand in it one after the other.
+    let mut app = new_app();
+    (ground.make)(&mut app);
     let faults: Vec<f32> = places
         .iter()
-        .filter_map(|&at| fault(&heights(ground.make, collider.clone(), at), rest))
+        .filter_map(|&at| fault(&heights_in(&mut app, collider.clone(), at), rest))
         .collect();
     let worst = faults.iter().copied().fold(0.0, f32::max) * 1000.0;
     let (count, of, name) = (faults.len(), places.len(), ground.name);
@@ -151,15 +158,41 @@ fn faults(ground: &Ground, (shape, collider, bottom): (&str, Collider, f32)) -> 
     (count > 0).then_some(words)
 }
 
-// REQ-PHYS-022, criterion 4
-#[test]
-fn req_phys_022_a_character_that_stands_does_not_move_on_any_ground() {
-    let mut moving = Vec::new();
-    for ground in grounds() {
-        let shapes = shapes().into_iter();
-        moving.extend(shapes.filter_map(|shape| faults(&ground, shape)));
-    }
+/// Checks that a character of every shape stands still at every place of the ground `name`.
+fn stands_still_on(name: &str) {
+    let mut grounds = grounds().into_iter();
+    let ground = grounds.find(|ground| ground.name == name);
+    let ground = ground.expect("a ground of this name");
+    let shapes = shapes().into_iter();
+    let moving: Vec<String> = shapes.filter_map(|shape| faults(&ground, shape)).collect();
     assert!(moving.is_empty(), "{moving:#?}");
+}
+
+// REQ-PHYS-022, criterion 4. There is one test for each ground, so that each takes seconds
+// without optimisation.
+#[test]
+fn req_phys_022_a_character_that_stands_does_not_move_on_a_landing() {
+    stands_still_on("landing");
+}
+
+#[test]
+fn req_phys_022_a_character_that_stands_does_not_move_on_a_large_floor() {
+    stands_still_on("floor");
+}
+
+#[test]
+fn req_phys_022_a_character_that_stands_does_not_move_on_a_turned_floor() {
+    stands_still_on("turned floor");
+}
+
+#[test]
+fn req_phys_022_a_character_that_stands_does_not_move_on_two_boxes() {
+    stands_still_on("two boxes");
+}
+
+#[test]
+fn req_phys_022_a_character_that_stands_does_not_move_on_triangles() {
+    stands_still_on("triangles");
 }
 
 // REQ-PHYS-022, criterion 4: the place and the numbers of issue #1307
