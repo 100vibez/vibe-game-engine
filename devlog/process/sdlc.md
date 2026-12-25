@@ -390,3 +390,9 @@ Coverage follows the same idea: no fixed target at first, only that it does not 
 | 2026-12-03 | The `CONTRIBUTING.md` limits are enforced by a ratchet against a baseline, not removed. |
 | 2026-12-05 | The job "Code limits (ratchet)" is a required status check of `develop`, after it passed on `develop` (section 8). |
 | 2026-12-13 | The job "Renderer counts" is a required status check of `develop`, after it passed on `develop`. A change that alters the counts on purpose updates `tools/benchmark/counts.json` in the same pull request. |
+| 2026-12-21 | A decision record (section 4.3) and the code that builds it go in one pull request. Merging it accepts the record and the code together; rejecting the record rejects the change. |
+| 2026-12-21 | A change gets at most two review rounds: one independent review and one recheck of the fixes. The coordinator decides what is left after that. Small fixes of tests, lints and formatting need no further review. |
+| 2026-12-21 | Studies are paused. The work goes to issues that can be closed. |
+| 2026-12-25 | Two sessions work on each machine at the same time, plus a coordinator. |
+| 2026-12-25 | The first priority is the stability of the moving picture (tracker #1353), then the finish of the picture (tracker #1329). |
+| 2026-12-25 | OpenGL is not supported: the engine draws with Vulkan, DirectX 12 and Metal, and with WebGPU in a browser (#1268). The web with WebGPU is a target of the engine (#1264). |
