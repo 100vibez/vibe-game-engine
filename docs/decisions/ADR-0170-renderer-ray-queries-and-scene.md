@@ -73,6 +73,42 @@ Measured on Linux with llvmpipe (Mesa 26.2.5, LLVM 23.1.3), the first of these t
 
 **Tests.** The waits take the way to ask the device as an argument, so that a test can give a device that is slow: it ends every wait that has a limit of time at once with a timeout, and passes a wait without one to the real device. `req_rnd_027_a_slow_device_passes_the_check_at_the_start` and `req_rnd_027_a_slow_device_builds_the_structures_of_a_scene` (`crates/vibe-renderer/src/rays/tests/slow.rs`) fail with the old limit in half a second, with the message of CI, and need no sleep.
 
+### Amendment of 2026-12-26: a frame that the queue refused
+
+**Status of this amendment.** Proposed. Merging the pull request that adds it is the maintainer's acceptance.
+
+**Serves** [REQ-RND-107](../requirements/rendering/REQ-RND-107.md) (#1290).
+
+**What there was.** A frame is recorded into one command encoder and handed to the queue at its end. While it is recorded, a ray scene records the build of its top structure, or its new build after instances moved, and from then on called the structure built. The graph did not look at what the queue answered: a frame that the queue refused counted as drawn. The scene then never built the structure again, and every later frame traced against one that the GPU did not have. On the RTX 2080 SUPER the library answers such a frame with "Tlas … is used before it is built". The timer of the passes also took the refused frame for one that ran.
+
+The kept lamp maps (REQ-RND-092, #1301) already had an answer for themselves: a token of the recording, `GraphSubmission`, which the graph settles after the submission, and which the pass asks before it trusts a map of an earlier frame. No decision record described the token; this amendment does.
+
+**When the queue refuses a frame.** Read in `wgpu-core` 31.0.1 (`Queue::submit`, `src/device/queue.rs`) and `wgpu` 31.0.1, for the native back ends; the second case and the lost device were also run in the tests below.
+
+- `Queue::submit` returns an index only for commands that reached the GPU. It returns none in three cases: the device is not valid any more (lost or destroyed); a command buffer fails validation at submission (an invalid encoder, a buffer or texture that was destroyed, a buffer that is still mapped, a top structure that is used before it is built); or the back end refuses the commands (the device is lost, or no memory), after which the library marks the device as lost.
+- A lost device is silent: the library calls the device-lost callback and no error handler. The engine sets no callback and makes no new device (#1408). After the loss every frame is refused, and nothing more is drawn.
+- A validation error goes to an error scope of the thread if one is open, else to the handler for uncaptured errors, which panics unless the program set its own. The engine sets none, and opens scopes only around single operations of its own. In a game as it is today, a refused frame with a live device ends the program. The device lives on only in a program that catches the error: a game or tool that holds a scope or a handler, and the tests.
+- In a browser the library returns no index for any submission. Whether the queue took a frame is not known there.
+
+So the fault of the issue is met by a program that catches the errors of the library, and by any program for the frames after a loss. It becomes the usual case on the day the engine sets a handler in order to live through such errors.
+
+**Options.**
+
+1. *Undo what the scene noted when the frame is refused.* The graph would call every pass back after the submission. Every pass that keeps something would need such a way back, and a pass that forgets it is wrong without a sign.
+2. *The token.* What is kept from a recording carries the token of that recording, and counts only once the queue took it. The graph settles the token in one place. The lamp maps work so already.
+3. *Wait for the completion callback of the queue.* It says that the GPU has done the work, which is later and more than is asked; the ordering fault of Metal is handled by it for the bottom structures (above). A frame would have to wait for it, or the structure would be unusable for some frames.
+
+**Decision: 2.**
+
+- The graph answers a refused frame with the new variant `GraphExecuteError::SubmissionRefused` of its public error, on the plain way, with times, and pass by pass. The frame is not counted. Where the library cannot say (a browser), the frame is no error and its token stays unconfirmed.
+- `PassResources` has the new public field `submission`, the token of the frame that is being recorded. The engine gives every frame a token of its own; before, only a frame with lamp maps to keep had one (`shadow_submission`, which stays as it is and is the same token in such a frame).
+- A ray scene keeps the token of the recording that builds its top structure (`rays/built.rs`). The structure counts as built for that same recording, and for later ones once the queue took it. Otherwise the next frame builds it again. `RasterRaySnapshot::prepare` takes the token as a new argument; a caller that submits the commands itself and checks the answer passes none.
+- The timer of the passes is told of a frame only after the queue took it.
+
+**What is not solved.** A pass that mixes frames moves its history forward while the frame is recorded: the temporal pass and the soft shadows by rays do. After a refused frame they read a history that was not written (#1407). The window loop logs a refused frame and presents and counts it all the same (#1407). A lost device is not reported once, and no renderer is made anew (#1408).
+
+**Tests.** A frame is refused in two ways: the device is destroyed, or a pass copies from a buffer that is destroyed before the frame is submitted, inside an error scope, so that the device lives on. `req_rnd_107_*` in `crates/vibe-renderer/src/timing/tests/refused.rs`, `crates/vibe-renderer/src/rays/tests/refused.rs`, `crates/vibe-renderer/src/rays/built.rs` and `crates/vibe-engine/src/render/state/counts/tests.rs`. With the repair taken out, each fails; the ray test fails with the message of the library quoted above.
+
 ## Delivery and verification
 
 - PR1 introduces the checked backend selection, standalone indexed scene, common WGSL query interface, the existing software tree, mask handling and synthetic GPU tests. It does not activate a new lighting feature. The fixed synthetic rays compare distances, nearest instance, primitive, barycentrics and winding against an independent CPU triangle search; test nearest and occlusion, including the returned instance and primitive, holes, mesh and box mappings, mirror-repeat addressing, filtering, masks, and move queries before and after the same submission. Tests skip a hardware query only for missing adapter capability or limits; an advertised backend that fails the check is a test failure. The physical build-repetition test runs twenty times. Synchronization validation must report zero hazards and no validation message other than the known upstream shader-layout `VUID-StandaloneSpirv-None-10684` ([wgpu issue #7696](https://github.com/gfx-rs/wgpu/issues/7696)), which wgpu-hal 31.0.1 suppresses by its exact ID in its own callback. Record the count and keep the unfiltered layer output.

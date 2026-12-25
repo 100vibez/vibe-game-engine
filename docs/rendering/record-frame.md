@@ -37,8 +37,11 @@ flowchart LR
    frame with the names of the pass and the input (`pipeline_builder/frame.rs:155-165`,
    `:332-338`; REQ-RND-029).
 6. **Execution.** All passes of a frame are recorded into one command encoder and submitted once
-   (`graph/executor.rs:186-202`). Each pass begins its own GPU render or compute passes; the graph
-   does not. Barriers are left to `wgpu`'s own resource tracking: there is no barrier code in
+   (`execute_with_pool_and_imports`, `graph/executor.rs:162-181`). When the queue refuses the
+   commands, the frame is the error `GraphExecuteError::SubmissionRefused`, it is not counted,
+   and the token of the recording (`GraphSubmission`, `graph/imports.rs`) says so to whatever
+   kept something of it (REQ-RND-107). Each pass begins its own GPU render or compute passes;
+   the graph does not. Barriers are left to `wgpu`'s own resource tracking: there is no barrier code in
    `graph/` (inference from its absence).
 7. **After the graph.** The engine draws on-screen texts, the
    [boxes and texts of menus](record-2d-text.md#menu-boxes) and the debug overlay over the output,
