@@ -314,6 +314,8 @@ fn steer(keyboard: Res<Keyboard>, mut players: Query<&mut CharacterMotion, With<
 }
 ```
 
+**Standing still.** A character that stands has the same place in every bit from one step to the next, so what hangs on it, as a lamp or the camera, is still too. The system measures how far the ground is by the closest points of the two shapes, not by a cast: a cast of the library is off by a part of a millimetre over a box of a few metres and by centimetres over a floor of 100 m. A character stays where it is while it is within 0.1 mm of its skin over the ground.
+
 A game sets `CharacterMotion` in any phase; the steps read it until it changes. It writes no system in the fixed step, and acceleration, braking and control in the air are its own: the character walks at the wanted velocity at once.
 
 **Turn the camera, not the character.** The character is drawn between two steps as any body. When the game changes the `Transform` of the character outside the fixed step, the character is drawn there at once, and not between its steps, in that frame ([The drawn pose](#the-drawn-pose)). So a first-person game puts the camera under the character and turns the camera; the capsule does not need to turn. The game turns `walk` by the direction of the camera.
