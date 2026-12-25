@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted with the merge of #1231 on 2026-12-21 |
 | Date | 2026-12-21 |
 | Serves | Issue #980, [REQ-AUDIO-027](../requirements/audio/REQ-AUDIO-027.md), [REQ-AUDIO-028](../requirements/audio/REQ-AUDIO-028.md), [REQ-AUDIO-029](../requirements/audio/REQ-AUDIO-029.md); step 6 of [ADR-0124](ADR-0124-sounds-of-the-world-made-by-models.md) |
 

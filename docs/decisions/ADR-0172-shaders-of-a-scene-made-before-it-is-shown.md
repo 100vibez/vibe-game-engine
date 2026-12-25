@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1309 on 2026-12-23 |
 | Date | 2026-12-23 |
 | Serves | [REQ-SCENE-045](../requirements/scene/REQ-SCENE-045.md) criterion 4, issue #1292 |
 

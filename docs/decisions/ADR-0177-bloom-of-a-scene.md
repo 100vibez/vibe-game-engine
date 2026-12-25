@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1352 on 2026-12-25 |
 | Date | 2026-12-24 |
 | Serves | [REQ-RND-097](../requirements/rendering/REQ-RND-097.md), issue #1337 |
 | Supersedes | In [ADR-0126](ADR-0126-bloom-without-a-threshold-that-adds-no-light.md): the equal weights of five levels, `intensity`, and the average of Karis. No threshold and no added light stay |

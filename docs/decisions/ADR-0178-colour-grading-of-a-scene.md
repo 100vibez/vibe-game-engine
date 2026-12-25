@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1352 on 2026-12-25 |
 | Date | 2026-12-24 |
 | Serves | [REQ-RND-098](../requirements/rendering/REQ-RND-098.md), issue #1340 |
 | Supersedes | Nothing |

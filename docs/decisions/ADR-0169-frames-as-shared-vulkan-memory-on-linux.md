@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1251 on 2026-12-22 |
 | Date | 2026-12-22 |
 | Serves | Issue #861 (Linux part), [REQ-CORE-029](../requirements/core/REQ-CORE-029.md), Linux criteria of [REQ-EDITOR-291](../requirements/editor/REQ-EDITOR-291.md), dependencies #1249 |
 
