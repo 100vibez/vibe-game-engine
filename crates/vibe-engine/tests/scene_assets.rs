@@ -1,15 +1,14 @@
 //! The assets that scenes name, for the build step of a pack (REQ-ASSET-012, criteria 2
-//! and 4). The scenes and the files are in memory.
+//! and 4). The scenes and the files are in memory. The list of the game, without scenes, is
+//! in `list_of_the_game.rs`.
 
 mod asset_files;
-mod sheet_files;
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
 use asset_files::*;
-use sheet_files::{sheet_files, HERO, PICTURE};
 use uuid::Uuid;
 use vibe_engine::assets::{AssetRoot, AssetStore, AssetTypeId, NormalGreen, VMeta};
 use vibe_engine::prelude::*;
@@ -265,60 +264,28 @@ fn req_asset_012_a_missing_picture_names_the_scene_and_the_entity() {
     fs::remove_dir_all(out).expect("the folder is removed");
 }
 
-/// Criterion 2 for the list of the game: a model that only the list names comes with the
-/// picture that it shows, and a sheet with its picture, as those that a scene names.
+/// Criterion 4: a name that a scene names and the list of the game names too keeps the error
+/// with the scene and the entity, in whatever spelling the list has it.
 #[test]
-fn req_asset_012_a_model_and_a_sheet_of_the_list_come_with_their_pictures() {
-    let out = folder("list_with_pictures");
-    let (pack, index) = (out.join("game.vpack"), out.join("game.vidx"));
-    let files = sheet_files();
-    files.write("sounds/win.ogg", b"a sound".to_vec());
-    let more = ["./models//triangle.gltf", HERO, "sounds/win.ogg"];
-
-    let built = SceneAssets::default().build_pack_files(
-        &AssetRoot::default(),
-        &files.reader(),
-        &more,
-        &pack,
-        &index,
-    );
-
-    let report = built.expect("the pack is built");
-    assert_eq!(report.names, [MODEL, "sounds/win.ogg", PICTURE, HERO, WOOD]);
-    fs::remove_dir_all(out).expect("the folder is removed");
-}
-
-/// Criterion 4 for the list of the game: an asset of the list that cannot be read stops the
-/// build with an error that names it and says that the code of the game names it. For a
-/// picture of a model of the list, the error names the model too.
-#[test]
-fn req_asset_012_a_missing_asset_of_the_list_says_that_the_code_names_it() {
-    let out = folder("missing_of_the_list");
+fn req_asset_012_a_name_of_a_scene_and_of_the_list_keeps_the_error_of_the_scene() {
+    let out = folder("of_a_scene_and_of_the_list");
     let (pack, index) = (out.join("game.vpack"), out.join("game.vidx"));
     let files = Files::good();
-    let bare = "models/bare.gltf";
-    files.write(bare, triangle("../textures/missing.png").into_bytes());
-    let build = |more: &[&str]| {
-        let none = SceneAssets::default();
-        none.build_pack_files(&AssetRoot::default(), &files.reader(), more, &pack, &index)
-    };
+    let wall = with(entity(8, "Wall"), "Material", &textured(MISSING, None));
+    let assets = found(&files, vec![(LEVEL, scene("Level", vec![wall]))]);
+    let assets = assets.expect("listing reads no picture");
 
-    let cases = [
-        ("sounds/none.ogg", "sounds/none.ogg"),
-        ("models/ghost.glb", "models/ghost.glb"),
-        (bare, MISSING),
-    ];
-    for (listed, missing) in cases {
-        let failed = build(&[MODEL, listed]);
-        let Err(SceneAssetsError::Named { name, of, .. }) = &failed else {
+    for listed in [MISSING, "./textures//missing.png"] {
+        let more = [STONE, listed];
+        let failed =
+            assets.build_pack_files(&AssetRoot::default(), &files.reader(), &more, &pack, &index);
+
+        let Err(SceneAssetsError::Asset { name, from, .. }) = failed else {
             panic!("{listed}: {failed:?}");
         };
-        assert_eq!((name.as_str(), of.as_str()), (missing, listed));
-        let text = failed.expect_err("an error").to_string();
-        let says = text.contains(missing) && text.contains(listed);
-        assert!(
-            says && text.contains("the code of the game names"),
-            "{text}"
+        assert_eq!(
+            (name.as_str(), from.entity, from.scene.as_str()),
+            (MISSING, id(8), LEVEL)
         );
         assert!(!pack.exists() && !index.exists());
     }
