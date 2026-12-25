@@ -7,8 +7,6 @@ use vibe_renderer::timing::FrameTimes;
 
 use super::{area, lid, Harness};
 
-mod metal;
-
 const PERIOD: Duration = Duration::from_nanos(16_666_667);
 const WARM: u64 = 30;
 const SAMPLES: u64 = 120;
@@ -42,7 +40,8 @@ fn report(times: &FrameTimes, name: &str, frames: &BTreeMap<u64, (u128, f64)>) {
     let all: f64 = times
         .passes
         .iter()
-        .map(|pass| pass.gpu.expect("GPU timestamp").as_secs_f64() * 1000.0)
+        .filter_map(|pass| pass.gpu)
+        .map(|gpu| gpu.as_secs_f64() * 1000.0)
         .sum();
     for (pass, time) in [("ray", ray), ("motion", motion), ("total", all)] {
         assert!(
@@ -58,12 +57,6 @@ fn report(times: &FrameTimes, name: &str, frames: &BTreeMap<u64, (u128, f64)>) {
 }
 
 fn measure(h: &mut Harness, name: &str, step: impl Fn(&mut Harness, u32)) {
-    if h.state.context.adapter.get_info().backend == wgpu::Backend::Metal
-        || std::env::var_os("VIBE_RAY_SHADOW_PASS_TIMESTAMPS").is_some()
-    {
-        metal::measure(h, name, step);
-        return;
-    }
     h.warm();
     h.state.set_measuring(true);
     let first = h.state.frame_index();

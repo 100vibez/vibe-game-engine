@@ -1,5 +1,6 @@
 # The renderer counts its work in every frame (REQ-RND-013). It creates GPU objects, sends
-# data and draws only through the counted methods of `vibe_renderer::work`.
+# data and draws only through the counted methods of `vibe_renderer::work`. Its passes take
+# their own time while the frame is measured (REQ-RND-014), so they start with `TimedEncoder`.
 disallowed-methods = [
     { path = "wgpu::Device::create_buffer", reason = "use CountedDevice::make_buffer" },
     { path = "wgpu::Device::create_texture", reason = "use CountedDevice::make_texture" },
@@ -12,4 +13,6 @@ disallowed-methods = [
     { path = "wgpu::Queue::write_texture", reason = "use CountedQueue::upload_texture" },
     { path = "wgpu::RenderPass::draw", reason = "use CountedPass::draw_counted" },
     { path = "wgpu::RenderPass::draw_indexed", reason = "use CountedPass::draw_indexed_counted" },
+    { path = "wgpu::CommandEncoder::begin_render_pass", reason = "use TimedEncoder::start_render_pass" },
+    { path = "wgpu::CommandEncoder::begin_compute_pass", reason = "use TimedEncoder::start_compute_pass" },
 ]

@@ -27,6 +27,7 @@ use crate::pbr::{
 use crate::shader;
 use crate::sky::MAP_FORMAT;
 use crate::texture_utils::DefaultTextures;
+use crate::timing::TimedEncoder;
 use crate::vertex::Vertex;
 use crate::work::{CountedDevice, CountedQueue};
 
@@ -271,7 +272,7 @@ pub(crate) fn begin_capture<'a>(
     color_load: wgpu::LoadOp<wgpu::Color>,
     depth_store: wgpu::StoreOp,
 ) -> wgpu::RenderPass<'a> {
-    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+    encoder.start_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("Reflection Probe Side"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
             view: color,

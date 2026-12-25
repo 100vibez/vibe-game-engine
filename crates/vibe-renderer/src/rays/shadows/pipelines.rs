@@ -6,6 +6,7 @@ use wgpu::{
 
 use super::{super::RayScene, RayShadowDenoiser, Targets};
 use crate::pass::{NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 const UNIFORM: BindingType = buffer(BufferBindingType::Uniform);
@@ -150,13 +151,7 @@ impl Pipelines {
                 BindingResource::TextureView(motion),
             ],
         );
-        dispatch(
-            ctx,
-            [Some(4), None],
-            &self.trace,
-            &[scene.bind_group(), &trace],
-            size,
-        );
+        dispatch(ctx, &self.trace, &[scene.bind_group(), &trace], size);
     }
 
     fn filter(&self, ctx: &mut NodeContext<'_>, target: &Targets, size: (u32, u32)) {
@@ -179,8 +174,8 @@ impl Pipelines {
                 target.raw.as_entire_binding(),
             ],
         );
-        dispatch(ctx, [None, None], &self.spatial[0], &[&horizontal], size);
-        dispatch(ctx, [None, None], &self.spatial[1], &[&vertical], size);
+        dispatch(ctx, &self.spatial[0], &[&horizontal], size);
+        dispatch(ctx, &self.spatial[1], &[&vertical], size);
     }
 
     fn resolve(
@@ -205,7 +200,7 @@ impl Pipelines {
                 BindingResource::TextureView(motion),
             ],
         );
-        dispatch(ctx, [None, Some(5)], &self.resolve, &[&resolve], size);
+        dispatch(ctx, &self.resolve, &[&resolve], size);
     }
 }
 
@@ -233,26 +228,15 @@ fn inputs(
 
 fn dispatch(
     ctx: &mut NodeContext<'_>,
-    timestamps: [Option<u32>; 2],
     pipeline: &ComputePipeline,
     groups: &[&BindGroup],
     size: (u32, u32),
 ) {
-    let [begin, end] = timestamps;
-    let query = (begin.is_some() || end.is_some())
-        .then(|| crate::timing::benchmark_query(false))
-        .flatten();
     let mut pass = ctx
         .encoder
-        .begin_compute_pass(&wgpu::ComputePassDescriptor {
+        .start_compute_pass(&wgpu::ComputePassDescriptor {
             label: None,
-            timestamp_writes: query
-                .as_ref()
-                .map(|query_set| wgpu::ComputePassTimestampWrites {
-                    query_set,
-                    beginning_of_pass_write_index: begin,
-                    end_of_pass_write_index: end,
-                }),
+            timestamp_writes: None,
         });
     pass.set_pipeline(pipeline);
     for (index, group) in groups.iter().enumerate() {

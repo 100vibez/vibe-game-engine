@@ -12,6 +12,7 @@ use super::surroundings::{self, NoProbes, Surroundings};
 use crate::pass::KeptBindGroups;
 use crate::shader;
 use crate::sky::MIRRORED_LEVELS;
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// GPU-compatible parameters for SSR resolve pass.
@@ -401,7 +402,7 @@ impl SsrResolvePipeline {
         queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(params));
 
         // Render pass
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("SSR Resolve Pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: output_view,

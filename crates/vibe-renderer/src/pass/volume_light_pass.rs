@@ -8,6 +8,7 @@ use wgpu::{
     BindGroupLayout, Buffer, ComputePipeline, Device, PipelineLayout, Queue, Sampler, ShaderStages,
 };
 
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 use super::node::{NodeContext, NodeError, PassResources};
@@ -115,7 +116,7 @@ impl VolumeLightPass {
         let probes = self.probes_group(ctx.bind_groups, &probes);
         let mut pass = ctx
             .encoder
-            .begin_compute_pass(&wgpu::ComputePassDescriptor {
+            .start_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("Volume Light"),
                 timestamp_writes: None,
             });

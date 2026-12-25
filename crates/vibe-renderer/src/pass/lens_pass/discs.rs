@@ -5,6 +5,7 @@ use wgpu::{BindGroupLayout, Buffer, BufferUsages, Device, RenderPipeline, Textur
 
 use crate::pass::opaque_pass::HDR_FORMAT;
 use crate::pass::NodeContext;
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 /// How many discs a frame can have. When more are wanted, the gather takes over.
@@ -109,7 +110,7 @@ impl Discs {
             },
             depth_slice: None,
         };
-        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Lens Discs"),
             color_attachments: &[Some(over)],
             depth_stencil_attachment: None,

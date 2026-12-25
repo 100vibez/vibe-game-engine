@@ -13,6 +13,7 @@ use super::grid::{ProbeGridUniform, MAX_PROBES, PROBES_PER_FRAME, RAYS_PER_PROBE
 use super::transition::{ProbeGrids, Transition};
 use super::volumes::VolumeLayout;
 use super::Bvh;
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 mod bindings;
@@ -293,7 +294,7 @@ impl Probes {
         if frame.update_count == 0 {
             return;
         }
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+        let mut pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Indirect Light"),
             timestamp_writes: None,
         });

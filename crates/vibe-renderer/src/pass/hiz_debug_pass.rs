@@ -13,6 +13,7 @@ use crate::pipeline_config::DebugVisualization;
 
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 #[repr(C)]
@@ -188,7 +189,7 @@ impl Node for HizDebugPass {
         pipeline.write_params(ctx.queue, resources.settings.config.debug.hiz_mip);
         let bind_group = pipeline.bind_group(ctx.bind_groups, hiz_view);
 
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("HiZ Debug Pass"),
             color_attachments: &[Some(RenderPassColorAttachment {
                 view: hdr_view,

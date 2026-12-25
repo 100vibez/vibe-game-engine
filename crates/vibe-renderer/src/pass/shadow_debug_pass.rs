@@ -13,6 +13,7 @@ use crate::pipeline_config::DebugVisualization;
 
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// From a place on the screen and its depth back to the world, for the view of the cascades.
@@ -302,7 +303,7 @@ impl Node for ShadowDebugPass {
             (outputs.shadow_maps.clone(), outputs.cascades.clone())
         };
 
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Shadow Debug Pass"),
             color_attachments: &[Some(RenderPassColorAttachment {
                 view: hdr_view,

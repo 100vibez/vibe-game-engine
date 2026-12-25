@@ -1,5 +1,5 @@
-//! Tests of the pass timer (REQ-RND-014). They look at which times there are, never at
-//! their size. The GPU tests make their own device, with or without GPU timers, and are
+//! Tests of the pass timer (REQ-RND-014). They look at which times there are, and only one of
+//! them at their size. The GPU tests make their own device, with or without GPU timers, and are
 //! skipped where there is no adapter or the adapter lacks the timers that a test needs.
 
 use std::collections::HashMap;
@@ -35,6 +35,40 @@ fn a_pass_takes_the_time_between_its_timestamp_and_the_next() {
             Some(Duration::ZERO),
         ]
     );
+}
+
+fn ticks(stamps: &[u64]) -> passes::PassTicks<'_> {
+    passes::PassTicks {
+        stamps,
+        older: 90,
+        ended: 95,
+    }
+}
+
+#[test]
+fn a_pass_takes_the_time_that_it_adds_to_those_before_it() {
+    // The second starts early, the third ends before the second, and the fourth has two parts.
+    let stamps = [100, 140, 130, 160, 135, 150, 170, 180, 200, 210];
+    let mut ticks = ticks(&stamps);
+    assert_eq!(ticks.added(0..2), Some(40));
+    assert_eq!(ticks.added(2..4), Some(20));
+    assert_eq!(ticks.added(4..6), Some(0));
+    assert_eq!(ticks.added(6..10), Some(20));
+}
+
+// #1281: timestamps that the GPU did not write must not look like a time.
+#[test]
+fn a_pass_without_valid_timestamps_has_no_time() {
+    // Never written, left from an earlier frame, backwards, failed, and half written.
+    let stamps = [0, 0, 70, 80, 300, 290, 300, u64::MAX, 0, 300];
+    for first in [0, 2, 4, 6, 8] {
+        assert_eq!(ticks(&stamps).added(first..first + 2), None, "{first}");
+    }
+    assert_eq!(ticks(&stamps).added(0..4), None);
+    assert_eq!(ticks(&stamps).added(4..4), None, "no pass started");
+    assert_eq!(ticks(&stamps).added(8..12), None, "more than there are");
+    // One part had no work, and the other has a time.
+    assert_eq!(ticks(&[0, 0, 100, 140]).added(0..4), Some(40));
 }
 
 #[test]
@@ -82,8 +116,88 @@ fn device(features: wgpu::Features) -> Option<(Device, Queue)> {
     pollster::block_on(adapter.request_device(&descriptor)).ok()
 }
 
+/// Work for the GPU whose size is known. Each step reads what the one before it wrote, so they
+/// cannot run at the same time.
+struct Work {
+    device: Device,
+    module: wgpu::ShaderModule,
+    data: wgpu::Buffer,
+}
+
+/// A part of the work, as many times a unit of it as was asked for.
+#[derive(Clone)]
+struct Step {
+    pipeline: wgpu::ComputePipeline,
+    group: wgpu::BindGroup,
+}
+
+const WORK: &str = "
+@group(0) @binding(0) var<storage, read_write> data: array<f32>;
+override UNITS: i32 = 1;
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+    var value = data[id.x];
+    for (var i = 0; i < UNITS * 500; i++) { value = sin(value) + 0.5; }
+    data[id.x] = value;
+}";
+
+impl Work {
+    fn new(device: &Device) -> Self {
+        Self {
+            device: device.clone(),
+            module: device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: None,
+                source: wgpu::ShaderSource::Wgsl(WORK.into()),
+            }),
+            data: device.make_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: 256 * 64 * 4,
+                usage: wgpu::BufferUsages::STORAGE,
+                mapped_at_creation: false,
+            }),
+        }
+    }
+
+    fn step(&self, units: i32) -> Step {
+        let constants = [("UNITS", f64::from(units))];
+        let pipeline = self
+            .device
+            .make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: None,
+                layout: None,
+                module: &self.module,
+                entry_point: Some("main"),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &constants,
+                    ..Default::default()
+                },
+                cache: None,
+            });
+        let group = self.device.make_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: self.data.as_entire_binding(),
+            }],
+        });
+        Step { pipeline, group }
+    }
+}
+
+impl Step {
+    fn run(&self, encoder: &mut CommandEncoder) {
+        let mut pass = encoder.start_compute_pass(&Default::default());
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.group, &[]);
+        pass.dispatch_workgroups(256, 1, 1);
+    }
+}
+
 /// A graph of two render passes that clear a texture and a compute pass between them.
 fn executor(device: &Device) -> GraphExecutor {
+    let step = Work::new(device).step(1);
     let texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Pass Timer Test Target"),
         size: wgpu::Extent3d {
@@ -104,7 +218,7 @@ fn executor(device: &Device) -> GraphExecutor {
     for name in [PASSES[0], PASSES[2]] {
         let view = Arc::clone(&view);
         let clear = move |encoder: &mut wgpu::CommandEncoder| {
-            encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            encoder.start_render_pass(&wgpu::RenderPassDescriptor {
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
                     depth_slice: None,
@@ -118,10 +232,10 @@ fn executor(device: &Device) -> GraphExecutor {
             });
         };
         if name == PASSES[2] {
-            let work = |ctx: &mut crate::graph::ComputePassExecutionContext<'_>| {
-                ctx.encoder.begin_compute_pass(&Default::default());
-            };
-            graph.add_compute_pass(ComputePassBuilder::new(PASSES[1]).build(), work);
+            let step = step.clone();
+            graph.add_compute_pass(ComputePassBuilder::new(PASSES[1]).build(), move |ctx| {
+                step.run(ctx.encoder);
+            });
         }
         let pass = RenderPassBuilder::new(name).build();
         graph.add_render_pass(pass, move |ctx| clear(ctx.encoder));
@@ -187,6 +301,12 @@ fn reports_arrive_later(features: wgpu::Features) {
     assert!(executor.timer().last().is_none(), "the frame did not wait");
     wait(&device);
     run_frame(&mut executor, &device, &queue, 3);
+    if features == wgpu::Features::TIMESTAMP_QUERY {
+        // The timestamps of the passes are copied by the frame after theirs.
+        assert!(executor.timer().last().is_none(), "the frame did not wait");
+        wait(&device);
+        run_frame(&mut executor, &device, &queue, 4);
+    }
     let times = executor
         .timer()
         .last()
@@ -196,7 +316,7 @@ fn reports_arrive_later(features: wgpu::Features) {
 
     executor.timer_mut().set_on(false);
     wait(&device);
-    run_frame(&mut executor, &device, &queue, 4);
+    run_frame(&mut executor, &device, &queue, 5);
     assert!(executor.timer().last().is_none());
 }
 
@@ -243,4 +363,83 @@ fn many_frames_without_waiting_give_reports_of_earlier_frames() {
             check_report(times, times.frame, &executor, true);
         }
     }
+}
+
+/// #1281: on an Apple GPU all times were zero. The two steps change places in every frame, so
+/// that a time of another frame shows too.
+fn times_follow_the_work(features: wgpu::Features) {
+    let Some((device, queue)) = device(features) else {
+        return;
+    };
+    let work = Work::new(&device);
+    let steps = [work.step(1), work.step(8)];
+    let frame = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut graph = RenderGraph::new();
+    for place in 0..2 {
+        let (steps, frame) = (steps.clone(), Arc::clone(&frame));
+        let pass = ComputePassBuilder::new(["first", "second"][place]).build();
+        graph.add_compute_pass(pass, move |ctx| {
+            let frame = frame.load(std::sync::atomic::Ordering::Relaxed);
+            steps[(place + frame) % 2].run(ctx.encoder);
+        });
+    }
+    let mut executor = GraphExecutor::new(graph.compile().expect("the test graph compiles"));
+    executor.timer_mut().set_on(true);
+    let mut seen = Vec::new();
+    for number in 0..12 {
+        frame.store(number, std::sync::atomic::Ordering::Relaxed);
+        run_frame(&mut executor, &device, &queue, number as u64);
+        wait(&device);
+        let Some(times) = executor.timer().last() else {
+            continue;
+        };
+        let time = |name: &str| {
+            let pass = times.passes.iter().find(|pass| pass.name == name);
+            let gpu = pass.expect("the pass is listed").gpu;
+            gpu.expect("it has a time").as_secs_f64()
+        };
+        let (short, long) = if times.frame % 2 == 0 {
+            (time("first"), time("second"))
+        } else {
+            (time("second"), time("first"))
+        };
+        assert!(short > 0.0, "frame {}: {short} s", times.frame);
+        assert!(
+            long > 3.0 * short,
+            "frame {}: eight units take {long} s and one takes {short} s",
+            times.frame
+        );
+        seen.push(times.frame);
+    }
+    seen.dedup();
+    assert!(seen.len() >= 8, "reports of the frames {seen:?}");
+}
+
+#[test]
+fn times_between_the_passes_follow_the_work() {
+    times_follow_the_work(GPU_TIMER_FEATURES);
+}
+
+#[test]
+fn times_of_the_passes_themselves_follow_the_work() {
+    times_follow_the_work(wgpu::Features::TIMESTAMP_QUERY);
+}
+
+/// A pass that starts no pass of the GPU has no time of its own, and the report still comes.
+#[test]
+fn a_frame_without_passes_of_the_gpu_has_a_report_without_times() {
+    let Some((device, queue)) = device(wgpu::Features::TIMESTAMP_QUERY) else {
+        return;
+    };
+    let mut graph = RenderGraph::new();
+    graph.add_compute_pass(ComputePassBuilder::new("nothing").build(), |_| ());
+    let mut executor = GraphExecutor::new(graph.compile().expect("the test graph compiles"));
+    executor.timer_mut().set_on(true);
+    for frame in 0..3 {
+        run_frame(&mut executor, &device, &queue, frame);
+        wait(&device);
+    }
+    let times = executor.timer().last().expect("a report");
+    assert_eq!(times.passes.len(), 1);
+    assert_eq!(times.passes[0].gpu, None);
 }

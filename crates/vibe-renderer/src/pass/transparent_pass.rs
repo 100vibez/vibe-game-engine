@@ -62,7 +62,10 @@ use crate::texture_utils::DefaultTextures;
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
-use crate::work::{CountedDevice, CountedQueue};
+use crate::{
+    timing::TimedEncoder,
+    work::{CountedDevice, CountedQueue},
+};
 
 mod layers;
 use layers::Layers;
@@ -296,7 +299,7 @@ impl Node for TransparentPass {
         }
 
         // Begin render pass
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Transparent Pass"),
             color_attachments: &[Some(RenderPassColorAttachment {
                 view: hdr_view,

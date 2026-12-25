@@ -24,6 +24,7 @@ use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 /// Part of its reach that the camera may move away from the centre of a map, or that the
@@ -160,7 +161,7 @@ impl ShadowPass {
         let list = table.list(ctx.queue, None, |object| {
             object.kind != SurfaceKind::Transparent && sees(object)
         });
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Sun Shadow Map"),
             color_attachments: &[],
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {

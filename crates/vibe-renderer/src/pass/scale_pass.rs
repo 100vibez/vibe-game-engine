@@ -8,6 +8,7 @@ use wgpu::{BindGroupLayout, Device, RenderPipeline, Sampler};
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 
 /// Copies the light at the render size into the light at the size of the display.
@@ -149,7 +150,7 @@ impl Node for ScalePass {
                 },
             ],
         });
-        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Scale to Display"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target,

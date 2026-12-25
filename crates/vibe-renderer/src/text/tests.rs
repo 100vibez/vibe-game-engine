@@ -4,6 +4,7 @@
 use vibe_text::{Fonts, LayoutCache, Text, TextStyle};
 
 use super::{ScreenText, TextDraw, TextOutline};
+use crate::timing::TimedEncoder;
 use crate::work::prelude::*;
 use crate::{RenderContext, RenderError};
 
@@ -93,7 +94,7 @@ impl Gpu {
 }
 
 fn clear(encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, value: f64) {
-    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+    encoder.start_render_pass(&wgpu::RenderPassDescriptor {
         label: None,
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
             view,

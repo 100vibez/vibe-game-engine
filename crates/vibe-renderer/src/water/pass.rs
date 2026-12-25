@@ -6,6 +6,7 @@ use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
 use crate::pass::{Node, NodeContext, NodeError, PassResources};
 use crate::pbr::{CameraUniformPbr, SurfaceShader};
 use crate::reflection_probes::{begin_capture, Capture};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
@@ -252,7 +253,7 @@ impl WaterPass {
             .as_deref()
             .ok_or_else(|| NodeError::MissingResource("level water depth".into()))?;
         let group = self.surface_group(ctx, r, table, targets)?;
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Level water surface"),
             color_attachments: &[Some(color(hdr, LoadOp::Load))],
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {

@@ -4,6 +4,7 @@
 //! to the display surface with basic ACES tonemapping.
 
 use crate::pass::KeptBindGroups;
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPipeline, Sampler, TextureFormat,
@@ -248,7 +249,7 @@ impl BlitPipeline {
         let bind_group = self.bind_group(groups, source_view);
 
         // Begin render pass
-        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut render_pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Blit Pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target_view,

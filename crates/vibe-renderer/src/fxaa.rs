@@ -49,6 +49,7 @@ use wgpu::{
 use crate::film::FilmOfPass;
 use crate::pass::KeptBindGroups;
 use crate::shader::create_shader_module;
+use crate::timing::TimedEncoder;
 use crate::work::prelude::*;
 
 /// Embedded FXAA shader source.
@@ -539,7 +540,7 @@ impl FxaaPipeline {
         let bind_group = self.bind_group(groups, source_view);
 
         // Begin render pass
-        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut render_pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("FXAA Render Pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target_view,

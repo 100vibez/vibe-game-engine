@@ -10,6 +10,7 @@
 use wgpu::{BindGroupLayout, Device, RenderPipeline, Sampler, Texture, TextureView};
 
 use crate::pass::KeptBindGroups;
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 use crate::HDR_FORMAT;
 
@@ -109,7 +110,7 @@ impl SceneMips {
                     },
                 ],
             });
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("SSR Scene Copy Size"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &pair[1],

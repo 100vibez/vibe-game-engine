@@ -5,6 +5,7 @@ use super::FrameTargets;
 use crate::feature::RenderFeature;
 use crate::graph::{DepthAttachmentDesc, RenderPassBuilder};
 use crate::pass::NodeContext;
+use crate::timing::TimedEncoder;
 
 /// The frame of [`Surface::None`](crate::Surface::None) before anything is drawn: a picture of
 /// one colour, and a depth at which nothing is. The features after it find both in
@@ -51,7 +52,7 @@ fn clear(
     (picture, light): (&wgpu::TextureView, wgpu::Color),
     depth: &wgpu::TextureView,
 ) {
-    ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+    ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("Background"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
             view: picture,

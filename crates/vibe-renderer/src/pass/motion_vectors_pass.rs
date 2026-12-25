@@ -34,6 +34,7 @@ use crate::vertex::Vertex;
 use super::kept_bind_groups::KeptBindGroups;
 use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 /// Motion vectors texture format.
@@ -437,8 +438,7 @@ impl ObjectMotion {
             .lock()
             .expect("object motion views lock poisoned")
             .write(ctx.queue, bytemuck::bytes_of(&views));
-        let query = crate::timing::benchmark_query(true);
-        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Object Motion"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: motion,
@@ -454,7 +454,7 @@ impl ObjectMotion {
                 depth_ops: None,
                 stencil_ops: None,
             }),
-            timestamp_writes: crate::timing::motion_render_writes(query.as_ref()),
+            timestamp_writes: None,
             occlusion_query_set: None,
             multiview_mask: None,
         });
@@ -502,12 +502,11 @@ impl Node for MotionVectorsPass {
         let workgroups_x = (self.width + WORKGROUP_SIZE - 1) / WORKGROUP_SIZE;
         let workgroups_y = (self.height + WORKGROUP_SIZE - 1) / WORKGROUP_SIZE;
 
-        let query = crate::timing::benchmark_query(false);
         let mut pass = ctx
             .encoder
-            .begin_compute_pass(&wgpu::ComputePassDescriptor {
+            .start_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("Motion Vectors Compute Pass"),
-                timestamp_writes: crate::timing::motion_compute_writes(query.as_ref()),
+                timestamp_writes: None,
             });
 
         pass.set_pipeline(pipeline);

@@ -45,6 +45,7 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Buffer, Device, RenderPipeline, Sampler, Texture, TextureView};
 
 use crate::pass::KeptBindGroups;
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 
 mod settings;
@@ -508,7 +509,7 @@ impl BloomPipeline {
 
             // Run downsample pass
             {
-                let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                let mut render_pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some(&format!("Bloom Downsample Pass {i}")),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.mip_views[i],
@@ -562,7 +563,7 @@ impl BloomPipeline {
 
             // Run upsample pass (added to the target, which gets its weight)
             {
-                let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                let mut render_pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some(&format!("Bloom Upsample Pass {i}")),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.mip_views[i],

@@ -1,6 +1,7 @@
 //! A picture of a fixed size in pixels, drawn on in its own pixels and shown over a target as a
 //! fixed view is shown (REQ-UI-008, `docs/decisions/ADR-0131-menus-in-the-pixels-of-a-fixed-view.md`).
 
+use crate::timing::TimedEncoder;
 use crate::work::prelude::*;
 
 /// The shader that shows the picture over a target.
@@ -113,7 +114,7 @@ impl PixelLayer {
     /// the picture is made.
     pub fn begin<'e>(&self, encoder: &'e mut wgpu::CommandEncoder) -> Option<wgpu::RenderPass<'e>> {
         let picture = self.picture.as_ref()?;
-        Some(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        Some(encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Pixel Layer Pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &picture.view,

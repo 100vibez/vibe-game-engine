@@ -200,8 +200,9 @@ fn req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping() {
     config.bloom = Bloom::Glow(BloomSettings::default());
     let mut renderer = scene.renderer(&config).expect("there is a GPU");
     renderer.set_measuring(true);
-    // Each call waits for the GPU, so the second frame finds the times of the first.
-    for _ in 0..2 {
+    // Each call waits for the GPU, so the times of the first frame come with the second, or with
+    // the third where the passes take their own time.
+    for _ in 0..3 {
         renderer.run(1).expect("a frame should render");
     }
     let times = renderer.frame_times().expect("the first frame is done");

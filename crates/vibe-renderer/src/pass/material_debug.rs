@@ -4,6 +4,7 @@ use super::{Node, NodeContext, NodeError, PassResources, HDR_FORMAT};
 use crate::objects::{create_objects_layout, DrawObject};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::texture_utils::DefaultTextures;
+use crate::timing::TimedEncoder;
 use crate::vertex::Vertex;
 use crate::work::CountedDevice;
 use crate::{shader, Transparent};
@@ -262,7 +263,7 @@ fn draw<'a>(
     } else {
         wgpu::LoadOp::Load
     };
-    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+    encoder.start_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("Material view"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
             view: hdr,

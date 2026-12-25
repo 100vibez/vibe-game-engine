@@ -17,6 +17,7 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::pipeline_builder::Unmade;
 use crate::shader;
 use crate::sprite::{FacingAxes, SpriteFrame, SpriteRun, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT};
+use crate::timing::TimedEncoder;
 use crate::work::CountedPass;
 use pipeline::{frame_layout, no_sky, Pipelines};
 use shifts::{Shifts, SHIFT_SIZE};
@@ -370,7 +371,7 @@ impl Node for SpritePass {
             let motion = targets.motion_vectors.as_ref();
             attachments.push(over(motion.ok_or_else(|| missing("motion_vectors"))?));
         }
-        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Sprites"),
             color_attachments: &attachments,
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {

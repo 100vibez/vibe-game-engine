@@ -80,15 +80,14 @@ fn every_pass_that_ran_is_listed_once_in_order() {
     assert!(position(&times, "shadows") < position(&times, "ssao"));
     assert!(position(&times, "ssao") < position(&times, "tonemap"));
 
-    let with_gpu = times
-        .passes
-        .iter()
-        .filter(|pass| pass.gpu.is_some())
-        .count();
-    assert!(
-        with_gpu == 0 || with_gpu == names.len(),
-        "the GPU times are all there or all missing"
-    );
+    // Without GPU timers all are missing. With them, a pass that gives the GPU no work in this
+    // frame may have none, such as the kept shadow maps of a still scene (#1281).
+    if times.passes.iter().any(|pass| pass.gpu.is_some()) {
+        for name in ["ssao", "opaque", "tonemap"] {
+            let gpu = times.passes[position(&times, name)].gpu;
+            assert!(gpu.is_some_and(|gpu| !gpu.is_zero()), "{name}: {gpu:?}");
+        }
+    }
 }
 
 // REQ-RND-014, criterion 1: a pass that is switched off is not listed

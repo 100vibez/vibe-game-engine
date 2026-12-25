@@ -17,6 +17,7 @@ use crate::graph::TextureHandle;
 use crate::lens::LensBlur;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::Smoothing;
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 /// The sides of a tile, in pixels of the picture and in half pixels.
@@ -370,7 +371,7 @@ impl LensPass {
         });
         let mut pass = ctx
             .encoder
-            .begin_compute_pass(&wgpu::ComputePassDescriptor {
+            .start_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("Lens"),
                 timestamp_writes: None,
             });

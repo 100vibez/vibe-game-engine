@@ -8,6 +8,7 @@ use wgpu::{
 };
 
 use crate::pass::KeptBindGroups;
+use crate::timing::TimedEncoder;
 use crate::work::prelude::*;
 
 use super::uniforms::{SsrCameraParams, SsrParams};
@@ -471,7 +472,7 @@ impl SsrPipeline {
             (self.output_textures.height + SSR_WORKGROUP_SIZE - 1) / SSR_WORKGROUP_SIZE;
 
         // Dispatch compute shader
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+        let mut pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("SSR Ray March Pass"),
             timestamp_writes: None,
         });
