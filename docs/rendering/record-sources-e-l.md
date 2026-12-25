@@ -193,7 +193,7 @@ J. Jimenez, J. I. Echevarria, T. Sousa, D. Gutierrez (2012). [SMAA: Enhanced Sub
 
 
 ### jimenez2014
-J. Jimenez (2014). Next Generation Post Processing in Call of Duty: Advanced Warfare. SIGGRAPH 2014 course Advances in Real-Time Rendering in Games; the author's post. Read: partial: the author's post and his replies; the slides (a .pptx of 407.8 MB) were not read. Cited on: [reflections](record-reflections.md), [post](record-post.md).
+J. Jimenez (2014). Next Generation Post Processing in Call of Duty: Advanced Warfare. SIGGRAPH 2014 course Advances in Real-Time Rendering in Games; the author's post. Read: partial: the author's post and his replies, and the slides on depth of field with their notes; the other slides were not read. Cited on: [reflections](record-reflections.md), [post](record-post.md).
 
 
 ### jimenez2016

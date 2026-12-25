@@ -31,17 +31,23 @@ pub(super) enum Part {
     AmbientLight,
     Fog,
     Exposure,
+    Bloom,
+    Grade,
+    Film,
 }
 
 impl Part {
     /// Every part, in the order of the pane: what is seen first, then what lights it, then
     /// the air and the camera.
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 8] = [
         Self::Sky,
         Self::Sun,
         Self::AmbientLight,
         Self::Fog,
         Self::Exposure,
+        Self::Bloom,
+        Self::Grade,
+        Self::Film,
     ];
 
     /// The title of the section.
@@ -52,6 +58,9 @@ impl Part {
             Self::AmbientLight => "Ambient Light",
             Self::Fog => "Fog",
             Self::Exposure => "Exposure",
+            Self::Bloom => "Bloom",
+            Self::Grade => "Color Grading",
+            Self::Film => "Film",
         }
     }
 
@@ -63,13 +72,16 @@ impl Part {
             Self::AmbientLight => SceneSetting::AmbientLight.name(),
             Self::Fog => SceneSetting::Fog.name(),
             Self::Exposure => "CameraExposure",
+            Self::Bloom => SceneSetting::Bloom.name(),
+            Self::Grade => SceneSetting::Grade.name(),
+            Self::Film => SceneSetting::Film.name(),
         }
     }
 
     /// Whether the user can remove the part here: the settings of the scene and the
     /// exposure, which are not an entity of their own.
     fn removable(self) -> bool {
-        matches!(self, Self::AmbientLight | Self::Fog | Self::Exposure)
+        !matches!(self, Self::Sky | Self::Sun)
     }
 }
 
@@ -200,24 +212,33 @@ fn rows(
             row("color", "Color");
             row("intensity", "Intensity");
         }
-        Part::Fog => {
-            let linear = component.data.get("mode") == Some(&json!("Linear"));
-            let distances: &[&str] = if linear {
-                &["start", "end"]
-            } else {
-                &["density"]
-            };
-            row("enabled", "Enabled");
-            row("mode", "Falloff");
-            for key in distances {
-                row(key, &words(key));
-            }
-            row("color", "Color");
-            row("height_falloff", "Height Falloff");
-            row("base_height", "Base Height");
-        }
+        Part::Fog => fog(component, &mut row),
         Part::Exposure => row("ev100", "EV100"),
+        Part::Bloom => {
+            row("strength", "Strength");
+            row("width", "Width");
+        }
+        Part::Grade => super::slider::grade(component, fields, ui),
+        Part::Film => super::slider::film(component, fields, ui),
     }
+}
+
+/// The rows of the fog, with the distances that its kind of falloff uses.
+fn fog(component: &Component<'_>, row: &mut impl FnMut(&str, &str)) {
+    let linear = component.data.get("mode") == Some(&json!("Linear"));
+    let distances: &[&str] = if linear {
+        &["start", "end"]
+    } else {
+        &["density"]
+    };
+    row("enabled", "Enabled");
+    row("mode", "Falloff");
+    for key in distances {
+        row(key, &words(key));
+    }
+    row("color", "Color");
+    row("height_falloff", "Height Falloff");
+    row("base_height", "Base Height");
 }
 
 /// The elevation and the azimuth of the sun, in degrees, in the world: from the direction of

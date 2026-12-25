@@ -30,17 +30,21 @@ pub mod culling;
 pub mod depth_prepass;
 mod error;
 mod feature;
+mod film;
 mod fixed_view;
 pub mod fog;
 mod fxaa;
 mod game_feature;
 pub mod gi;
+mod grading;
 pub mod graph;
 mod hdr_target;
 mod kept_buffer;
+mod lens;
 mod light;
 mod light_clusters;
 mod light_uniform;
+mod lit_air;
 mod local_exposure;
 pub mod local_shadows;
 pub mod pass;
@@ -113,10 +117,13 @@ pub use vertex::Vertex;
 
 // Low-level exports (for advanced use)
 pub use air_volume::AirVolumeSettings;
-pub use bloom::{BloomPipeline, BloomSettings, BLOOM_SHADER, DEFAULT_BLOOM_MIP_LEVELS};
+pub use bloom::{BloomPipeline, BloomSettings, SceneBloom, BLOOM_SHADER};
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
+pub use film::{FilmFrame, FilmParts, SceneFilm};
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
+pub use grading::SceneGrade;
+pub use lens::{LensBlur, LensSettings};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
     CameraUniformPbr, MaterialTextureViews, ModelUniformPbr, PbrPipeline, SampledView,
@@ -126,7 +133,7 @@ pub use pipeline::UnlitPipeline;
 pub use pipeline_builder::{
     CompiledPipeline, ForwardPlusBuilder, FrameBuilder, FrameFeatures, FramePlan, FrameTargets,
     KeptNode, KeptPass, PassGpu, PassMakers, PipelineBuildError, PipelineBuilder, RenderWorldData,
-    Unmade, Version,
+    SceneLook, Unmade, Version,
 };
 pub use pipeline_config::{
     AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, OutputSettings,
@@ -134,8 +141,8 @@ pub use pipeline_config::{
 };
 pub use render_choices::{ExposureChoice, Quality, RenderChoices, SmoothingChoice};
 pub use slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
-    Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
+    LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

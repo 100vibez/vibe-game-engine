@@ -36,10 +36,16 @@ pub struct PassOutputs {
     /// The volume of the air between the camera and the surfaces, and the sampler that reads
     /// it. Made by the pass of the air.
     pub air: Option<(Arc<TextureView>, Arc<Sampler>)>,
+    /// The light in the air, in one texture with a copy of [`Self::air`] (ADR-0174). Made by
+    /// its pass.
+    pub lit_air: Option<super::LitAirOutput>,
     /// Base colour and metallic, for deferred lighting. Made by the G-buffer.
     pub base_color: Option<Arc<TextureView>>,
     /// Light that surfaces send out, for deferred lighting. Made by the G-buffer.
     pub emissive: Option<Arc<TextureView>>,
+    /// The picture through the lens of the camera, which the passes after it work on. Made by
+    /// the lens.
+    pub lens: Option<Arc<TextureView>>,
     /// Bloom, for the tone mapping. Made by its pass.
     pub bloom: Option<Arc<TextureView>>,
     /// The factor for the light, chosen from the brightness of the picture. Made by the

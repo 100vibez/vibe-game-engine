@@ -45,7 +45,7 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
             (icons::COLLIDER, tokens::STATE_SUCCESS)
         }
         "RigidBody" | "RigidBody2d" | "PassOneWay" => (icons::RIGID_BODY, tokens::STATE_SUCCESS),
-        "Camera" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
+        "Camera" | "CameraLens" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
         "CameraExposure" => (icons::EXPOSURE, tokens::KIND_CAMERA),
         "DirectionalLight" => (icons::DIRECTIONAL_LIGHT, tokens::KIND_LIGHT),
         "PointLight" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),
@@ -53,6 +53,9 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
         "Skybox" => (icons::SKY, tokens::KIND_SKY),
         "AmbientLight" => (icons::AMBIENT_LIGHT, tokens::KIND_LIGHT),
         "FogSettings" => (icons::FOG, tokens::KIND_SKY),
+        "SceneBloom" => (icons::POINT_LIGHT, tokens::KIND_CAMERA),
+        "SceneGrade" => (icons::MATERIAL, tokens::KIND_CAMERA),
+        "SceneFilm" => (icons::CAMERA, tokens::KIND_CAMERA),
         "AudioSource" | "AudioListener" => (icons::AUDIO_SOURCE, tokens::KIND_SOUND),
         "CharacterController" | "CharacterController2d" => {
             (icons::CHARACTER, tokens::KIND_CHARACTER)

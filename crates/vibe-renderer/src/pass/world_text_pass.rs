@@ -4,6 +4,8 @@
 
 use std::sync::Mutex;
 
+mod depth;
+
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Device, Queue, RenderPipeline, Sampler, ShaderStages};
 
@@ -29,6 +31,8 @@ pub struct WorldTextSettings {
     pub shader: SurfaceShader,
     /// Whether the frame has motion vectors, which temporal anti-aliasing reads.
     pub draws_motion: bool,
+    /// Whether the texts write how far they are after they are drawn, for the lens.
+    pub draws_depth: bool,
     /// The format of the depth of solid objects.
     pub depth_format: wgpu::TextureFormat,
 }
@@ -62,6 +66,7 @@ pub struct WorldTextPass {
     layouts: Layouts,
     lit: RenderPipeline,
     shining: RenderPipeline,
+    depth: Option<RenderPipeline>,
     views: Mutex<KeptUniform>,
     shadow_sampler: Sampler,
     linear_sampler: Sampler,
@@ -81,6 +86,9 @@ impl WorldTextPass {
             effects: create_fog_bind_group_layout(device, "World Text Effects", shader),
         };
         let [lit, shining] = pipelines(device, settings, &layouts);
+        let depth = settings
+            .draws_depth
+            .then(|| depth::pipeline(device, settings, &layouts));
         let sampler = |label, compare| {
             device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some(label),
@@ -96,6 +104,7 @@ impl WorldTextPass {
             layouts,
             lit,
             shining,
+            depth,
             views: Mutex::new(views),
             shadow_sampler: sampler("World Text Shadows", Some(wgpu::CompareFunction::LessEqual)),
             linear_sampler: sampler("World Text", None),
@@ -353,6 +362,10 @@ impl Node for WorldTextPass {
         for run in texts.runs.iter() {
             pass.set_pipeline(if run.lit { &self.lit } else { &self.shining });
             pass.draw_counted(0..6, run.glyphs.clone());
+        }
+        drop(pass);
+        if let Some(pipeline) = &self.depth {
+            depth::draw(ctx.encoder, pipeline, (depth, texts), &groups);
         }
         Ok(())
     }

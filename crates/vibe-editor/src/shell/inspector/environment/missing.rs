@@ -111,6 +111,24 @@ fn what_is_missing(
             "Exposure belongs to the active camera, and the scene has none.",
             None,
         ),
+        Part::Bloom => (
+            "The default, if the project has bloom: 20 % of the light, 4.5 % of the height wide.",
+            Some(("Add Bloom", Request::AddSetting(SceneSetting::Bloom))),
+        ),
+        Part::Grade => (
+            "No grading: the colors are those of the light.",
+            Some((
+                "Add Color Grading",
+                Request::AddSetting(SceneSetting::Grade),
+            )),
+        ),
+        Part::Film => (
+            "No film grain and no vignette.",
+            Some((
+                "Add Film Grain and Vignette",
+                Request::AddSetting(SceneSetting::Film),
+            )),
+        ),
     }
 }
 

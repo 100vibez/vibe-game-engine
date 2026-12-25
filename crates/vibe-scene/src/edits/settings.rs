@@ -13,9 +13,15 @@ use crate::fields::unknown_fields;
 use crate::SceneDocument;
 
 /// The settings of a scene that the engine reads when it spawns a scene and puts into
-/// resources of the world: the ambient light and the fog. The built-in registry has them as
-/// settings ([`ComponentRegistry::register_builtins`](crate::ComponentRegistry)).
-pub const SCENE_SETTINGS: [&str; 2] = ["AmbientLight", "FogSettings"];
+/// resources of the world: the ambient light, the fog, the bloom, the colour grading and the film grain. The built-in registry has
+/// them as settings ([`ComponentRegistry::register_builtins`](crate::ComponentRegistry)).
+pub const SCENE_SETTINGS: [&str; 5] = [
+    "AmbientLight",
+    "FogSettings",
+    "SceneBloom",
+    "SceneGrade",
+    "SceneFilm",
+];
 
 /// The settings of [`SCENE_SETTINGS`] that `scene` gives, by name: for each, the data of the
 /// first entity that the spawner spawns of the scene (in the order of the document) that has

@@ -6,10 +6,10 @@ use super::compute::FromDepth;
 use super::debug::DebugViews;
 use super::frame::Version;
 use super::indirect_light::Probes;
+use super::lens::Lens;
+use super::lit_air::LitAir;
 use super::local::LocalContrast;
-use super::post::{
-    AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
-};
+use super::post::{AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve};
 use super::ray_shadows::RayLampShadows;
 use super::scene::{
     Cascades, ReflectionProbes, ScreenSpaceContactShadows, ScreenSpaceOcclusion,
@@ -19,14 +19,33 @@ use super::scene::{
 use super::sprites::SpritesInWorld;
 use super::text::WorldTexts;
 use super::volume_light::VolumeLight;
+use crate::bloom::SceneBloom;
 use crate::feature::{Reads, RenderFeature};
+use crate::film::{FilmParts, Grain};
 use crate::game_feature::{Added, GameFeature, Point};
+use crate::grading::SceneGrade;
+use crate::pass::LitAirShadows;
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
-    Occlusion, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows,
+    LitAir as LitAirChoice, LocalExposure, Occlusion, Smoothing, SunShadows, Surface, Transparent,
 };
+
+mod post;
+
+/// What the scene and its camera ask of the picture. A change puts the frame together again.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SceneLook {
+    /// The bloom of the scene, if it asks for one.
+    pub bloom: Option<SceneBloom>,
+    /// The colour grading of the scene, if it has one.
+    pub grade: Option<SceneGrade>,
+    /// Whether the camera has a lens. Its numbers are in the resources of each frame.
+    pub lens: bool,
+    /// Which parts of the film the scene has. Their numbers are in the resources of each frame.
+    pub film: FilmParts,
+}
 
 /// The features of the frame, in the order in which they add their passes.
 ///
@@ -48,6 +67,8 @@ pub struct FrameFeatures {
     volume_light: Option<VolumeLight>,
     /// The air between the camera and the surfaces, when a lit surface reads it.
     air: Option<AirVolume>,
+    /// The light in the air, for everything that is seen through it.
+    lit_air: Option<LitAir>,
     /// In the place of the surface, when no solid objects are drawn.
     background: Option<Background>,
     surface_depth: Option<SurfaceDepth>,
@@ -66,15 +87,19 @@ pub struct FrameFeatures {
     /// The texts in the world, when [`Self::draws_world_text`].
     world_text: Option<WorldTexts>,
     draws_world_text: bool,
+    lens: Option<Lens>,
     smoothing: Option<SmoothingAndScale>,
     exposure: Option<AdaptingExposure>,
     local_exposure: Option<LocalContrast>,
     bloom: Option<Glow>,
+    scene_look: SceneLook,
     material_views: Option<DebugViews>,
     debug_views: Option<DebugViews>,
     tonemapping: Option<ToneCurve>,
     fast_smoothing: Option<FastSmoothing>,
     to_display: Option<ToDisplay>,
+    /// The film grain, kept while the scene has it.
+    grain: Option<Grain>,
     /// The features of the game, each at its point.
     added: Vec<Added>,
 }
@@ -83,6 +108,11 @@ impl FrameFeatures {
     /// Changes whether the graph needs a level-water capture. Returns whether to rebuild it.
     pub fn set_water(&mut self, present: bool) -> bool {
         std::mem::replace(&mut self.has_water, present) != present
+    }
+
+    /// Changes how the picture of the scene looks. Returns whether to rebuild the graph.
+    pub fn set_scene_look(&mut self, look: SceneLook) -> bool {
+        std::mem::replace(&mut self.scene_look, look) != look
     }
 
     /// Puts the pass for sprites into the frames that are put together from now on, and returns
@@ -117,6 +147,13 @@ impl FrameFeatures {
     #[must_use]
     pub fn measures_light(&self) -> bool {
         self.indirect_light.as_ref().is_some_and(Probes::measure)
+    }
+
+    /// Whether the film grain for another height of the picture is still being made, so that a
+    /// picture of a still scene can still change (ADR-0180).
+    #[must_use]
+    pub fn makes_grain(&self) -> bool {
+        self.grain.as_ref().is_some_and(Grain::is_making)
     }
 
     /// Whether the probes rest: they have measured the light of the scene as it is, and no
@@ -182,54 +219,6 @@ impl FrameFeatures {
         self.update_post(config);
     }
 
-    fn update_post(&mut self, config: &RenderConfig) {
-        set(
-            &mut self.smoothing,
-            Some(config.smoothing == Smoothing::Temporal),
-        );
-        set(
-            &mut self.exposure,
-            match config.exposure {
-                Exposure::Adapting(settings) => Some(settings),
-                Exposure::Fixed => None,
-            },
-        );
-        let local = match config.local_exposure {
-            LocalExposure::BilateralGrid(settings) => Some(settings),
-            LocalExposure::None => None,
-        };
-        set(&mut self.local_exposure, local.map(|_| ()));
-        let bloom = match config.bloom {
-            Bloom::Glow(settings) => Some(settings),
-            Bloom::None => None,
-        };
-        set(&mut self.bloom, bloom);
-        // A debug view replaces the picture after bloom; the glow of the scene stays out of it.
-        let glow = if config.debug.mode.is_some() {
-            0.0
-        } else {
-            bloom.unwrap_or_default().intensity
-        };
-        let tone = ToneSettings {
-            curve: config.tonemapping,
-            bloom_intensity: glow,
-            bloom_levels: bloom.unwrap_or_default().mip_levels,
-            exposure: config.output.exposure,
-            local,
-        };
-        set(&mut self.tonemapping, Some(tone));
-        set(
-            &mut self.fast_smoothing,
-            match config.smoothing {
-                Smoothing::Fast(settings) => Some(settings),
-                Smoothing::Temporal | Smoothing::None | Smoothing::FixedView(_) => None,
-            },
-        );
-        let to_display = self.fast_smoothing.is_none();
-        set(&mut self.to_display, to_display.then_some(()));
-        self.added.clone_from(&config.added);
-    }
-
     /// The features from the shadows to the transparent objects.
     fn update_scene(&mut self, config: &RenderConfig) {
         // Whether the surface is lit after it was drawn, if there is one.
@@ -273,7 +262,9 @@ impl FrameFeatures {
             ..shader
         };
         set(&mut self.transparent, transparent.then_some(blended));
-        let world_text = self.draws_world_text.then_some(blended);
+        let world_text = self
+            .draws_world_text
+            .then_some((blended, self.has_lens(config)));
         set(&mut self.world_text, world_text);
         self.update_air(config);
     }
@@ -341,6 +332,12 @@ impl FrameFeatures {
         let lit = self.surface_light.is_some() || self.transparent.is_some();
         let read = lit || self.world_text.is_some();
         set(&mut self.air, air.filter(|_| read));
+        let shadows = LitAirShadows {
+            sun: self.sun_shadows.is_some(),
+            lamps: self.lamp_shadows.is_some(),
+        };
+        let lit_air = config.lit_air == LitAirChoice::Volume;
+        set(&mut self.lit_air, lit_air.then_some(shadows));
     }
 
     /// The chosen features, in the order in which they add their passes.
@@ -352,6 +349,7 @@ impl FrameFeatures {
             chosen(&mut self.indirect_light),
             chosen(&mut self.reflection_probes),
             chosen(&mut self.air),
+            chosen(&mut self.lit_air),
             chosen(&mut self.background),
             chosen(&mut self.surface_depth),
             chosen(&mut self.from_depth),
@@ -366,18 +364,20 @@ impl FrameFeatures {
         .flatten()
         .collect();
         order.extend(after_solid);
-        order.extend(
-            [
-                chosen(&mut self.reflections),
-                chosen(&mut self.water),
-                chosen(&mut self.transparent),
-                chosen(&mut self.material_views),
-                chosen(&mut self.sprites),
-                chosen(&mut self.world_text),
-            ]
-            .into_iter()
-            .flatten(),
-        );
+        let see_through = [
+            chosen(&mut self.reflections),
+            chosen(&mut self.water),
+            chosen(&mut self.transparent),
+            chosen(&mut self.material_views),
+        ];
+        order.extend(see_through.into_iter().flatten());
+        let (sprites, texts) = (chosen(&mut self.sprites), chosen(&mut self.world_text));
+        // Sprites have no distance that the lens could read, so they come after it.
+        let over = match chosen(&mut self.lens) {
+            Some(lens) => [texts, Some(lens), sprites],
+            None => [sprites, texts, None],
+        };
+        order.extend(over.into_iter().flatten());
         order.extend(before_tone_mapping);
         let post = [
             chosen(&mut self.smoothing),
@@ -389,11 +389,8 @@ impl FrameFeatures {
         ];
         order.extend(post.into_iter().flatten());
         order.extend(after_tone_mapping);
-        let last = [
-            chosen(&mut self.fast_smoothing),
-            chosen(&mut self.to_display),
-        ];
-        order.extend(last.into_iter().flatten());
+        order.extend(chosen(&mut self.fast_smoothing));
+        order.extend(chosen(&mut self.to_display));
         order
     }
 
@@ -472,6 +469,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         probe_volumes: false,
         volume_light: false,
         air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
+        lit_air: config.lit_air == LitAirChoice::Volume,
         reflection_probes: false,
     }
 }

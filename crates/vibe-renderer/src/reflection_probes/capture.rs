@@ -99,6 +99,7 @@ impl Capture {
             contact_shadows: false,
             occlusion: false,
             air: false,
+            lit_air: false,
             ..frame
         };
         let layouts = Layouts {

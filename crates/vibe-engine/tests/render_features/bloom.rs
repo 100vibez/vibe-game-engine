@@ -8,13 +8,19 @@ use vibe_engine::renderer::{Bloom, BloomSettings, DirectionalLight, RenderConfig
 const WALL: f32 = 0.2;
 /// The side of the bright square in the middle of the wall, in metres: 19 pixels.
 const SIDE: f32 = 0.4;
+/// The width of the glow, in percent of the height: that of five equal levels at the 270 lines
+/// of the pictures, for which the criteria were written. The default is narrower.
+const WIDTH_OF_FIVE_LEVELS: f32 = 18.0;
 
 fn config(bloom: bool) -> RenderConfig {
     let mut config = RenderConfig::default();
     // The light of the scene is only that of its glowing surfaces.
     config.debug.uniform_sky = Some(0.0);
     if bloom {
-        config.bloom = Bloom::Glow(BloomSettings::default());
+        config.bloom = Bloom::Glow(BloomSettings {
+            width: WIDTH_OF_FIVE_LEVELS,
+            ..BloomSettings::default()
+        });
     }
     config
 }

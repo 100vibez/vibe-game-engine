@@ -19,28 +19,31 @@ layer.
 ### How it works
 
 1. **Quads.** A `Sprite` (`sprite/mod.rs:56`) is one quad, an instance of its row
-   (`sprite/gpu.rs:179-204`), six vertices per run (`pass/sprite_pass.rs:393-395`). "No light of the
+   (`sprite/gpu.rs:179-204`), six vertices per run (`pass/sprite_pass.rs:285`). "No light of the
    scene changes it"; fog does, except in a material debug view (`sprite/mod.rs:30-31`,
-   `shaders/sprite.wgsl:348-355`). Pictures hold premultiplied colour (`sprite.wgsl:3-4`,
+   `shaders/sprite.wgsl:361-369`). Pictures hold premultiplied colour (`sprite.wgsl:3-4`,
    `crates/vibe-engine/src/render/state/sprites.rs:12-14`). `version_of` picks the mip, a picture
    can be read pixel by pixel, and `smallest_version` keeps sheet cells from bleeding
-   (`sprite.wgsl:301`, `:241-242`, `:203-209`). A sprite faces its entity's turn, the camera, or the
+   (`sprite.wgsl:314`, `:243-244`, `:205-211`). A sprite faces its entity's turn, the camera, or the
    camera while upright (`sprite/facing.rs:19-30`).
 2. **Motion.** When the frame has motion vectors, `fs_moving` writes them, also two pixels around
-   what is seen, from a quad that reaches out by `MARGIN` = 3 px (`sprite.wgsl:64-74`, `:369-403`).
+   what is seen, from a quad that reaches out by `MARGIN` = 3 px (`sprite.wgsl:66-76`, `:390-425`).
 3. **Batching.** A call binds up to `PICTURES_PER_DRAW` = 8 pictures and samplers; there is no atlas
    (`sprite/pictures.rs:11`, `sprite.wgsl:43-60`). Groups are kept 60 frames after last use
    (`pictures.rs:46-48`). Neighbours in draw order with at most eight pictures are one run and one
-   call (`crates/vibe-engine/src/render/sprites/calls.rs:1-2`, `sprite_pass.rs:349-398`).
+   call (`crates/vibe-engine/src/render/sprites/calls.rs:1-2`, `sprite_pass.rs:285-330`).
 4. **Upload.** A row has 72 bytes (`sprite/tests.rs:109-111`). Only rows that differ from the frame
    before are sent; changed rows less than 4 KiB apart are one write (`sprite/gpu.rs:143-176`,
    `kept_buffer.rs:9-11`). Tile layers stay on the GPU as `SpriteBlock`s, drawn by a pipeline of
-   their own (`sprite/gpu.rs:40-76`, `sprite_pass.rs:357-360`). Layers that follow the camera by a
-   part are shifted by a dynamic offset (`sprite_pass.rs:376-379`).
+   their own (`sprite/gpu.rs:40-76`, `sprite_pass.rs:185-191`). Layers that follow the camera by a
+   part are shifted by a dynamic offset (`sprite_pass.rs:208`).
 5. **Order and pass.** Sprites are sorted by the `BlendOrder` depth of their anchor, then entity,
    with `sort_unstable_by` (`crates/vibe-engine/src/render/sprites.rs:354-364`); tile blocks use the
    same order (`crates/vibe-engine/src/render/tiles.rs:130-133`). The pass is in the frame from the
-   first sprite on (`pipeline_builder/features.rs:78-84`, `pipeline_builder/sprites.rs:15-35`).
+   first sprite on (`pipeline_builder/features.rs:78-84`, `pipeline_builder/sprites.rs:15-37`).
+   With a [lens](record-post.md#depth-of-field) it comes after it, and `shaders/sprite_lens.wgsl`
+   gives each sprite the mean over the disc of its own distance. The motion is then a second draw,
+   without the sprites that their blur leaves too thin (REQ-RND-100, ADR-0179).
 6. **Pixel art camera.** `PixelArtView`, beside an orthographic camera, makes a pixel of the art the
    largest whole number of screen pixels that still shows the asked height, and puts the camera on
    the nearest art pixel, half a screen pixel off for an odd side (`pixel_art.rs:6-31`,
@@ -79,7 +82,7 @@ layer.
 ### Inputs, outputs and limits
 
 `sprites` writes `hdr` (Rgba16Float) with premultiplied blending, and `motion_vectors` (Rg32Float)
-when the frame has them; depth `Less`, no write (`pass/sprite_pass.rs:278-283`, `:308-309`,
+when the frame has them; depth `Less`, no write (`pass/sprite_pass/pipeline.rs:119-137`, `:167-170`,
 `pass/motion_vectors_pass.rs:40`). Besides the limits above, the first row buffer holds 16 KiB ("227
 sprites") (`kept_buffer.rs:5-7`). `scale` writes `display_hdr`, Rgba16Float at display size.
 
@@ -211,7 +214,8 @@ font size (`:59`). There is no `RenderConfig` setting and no quality tier.
 ### Inputs, outputs and limits
 
 - Writes `hdr` with premultiplied blending, and `motion_vectors` when they exist, within
-  `MOTION_MARGIN` = 1.5 px of a glyph; depth `Less`, no write (`pass/world_text_pass.rs:261-289`,
+  `MOTION_MARGIN` = 1.5 px of a glyph. With a lens on the camera, a second draw writes the depth
+  where a glyph covers a tenth of a pixel or more (`pass/world_text_pass/depth.rs`); depth `Less`, no other write (`pass/world_text_pass.rs:261-289`,
   `text.wgsl:39`). Reads the light buffers and the depth pyramid (`pipeline_builder/text.rs:34-41`).
 - The atlas takes 4 MiB and holds about a thousand characters; those that do not fit are left out
   and reported once (`ADR-0021-text-in-the-world.md:83`).

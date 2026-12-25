@@ -40,6 +40,8 @@ mod debug;
 mod features;
 mod frame;
 mod indirect_light;
+mod lens;
+mod lit_air;
 mod local;
 mod making;
 mod node;
@@ -51,7 +53,7 @@ mod text;
 mod volume_light;
 mod water;
 
-pub use features::FrameFeatures;
+pub use features::{FrameFeatures, SceneLook};
 pub use frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
 pub use making::{PassGpu, PassMakers, Unmade};
 
@@ -98,6 +100,8 @@ pub struct FrameTargets {
     /// Light at the size of the display, after temporal anti-aliasing. The same handle as
     /// `hdr` when the render size is the size of the display.
     pub display_hdr: TextureHandle,
+    /// Whether `hdr` is the picture that a lens has blurred.
+    pub after_lens: bool,
     pub depth: TextureHandle,
     pub hiz_pyramid: Option<TextureHandle>,
     pub motion_vectors: Option<TextureHandle>,
@@ -123,6 +127,8 @@ pub struct FrameTargets {
     pub reflection_probes: Option<TextureHandle>,
     /// The volume of the air between the camera and the surfaces.
     pub air: Option<TextureHandle>,
+    /// The light in the air, with a copy of `air` (ADR-0174).
+    pub lit_air: Option<TextureHandle>,
     /// Ambient occlusion.
     pub occlusion: Option<TextureHandle>,
     /// The light of the probes at each pixel, for a scene with volumes of probes (ADR-0119).

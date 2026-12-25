@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use vibe_core::ecs::{Resource, World};
 use vibe_renderer::fog::FogSettings;
-use vibe_renderer::AmbientLight;
+use vibe_renderer::{AmbientLight, SceneBloom, SceneFilm, SceneGrade};
 use vibe_scene::{
     read_edited_setting, read_setting, EntityData, EntityIdMap, RuntimeEntity, RuntimeScene,
     SceneDocument, SettingProblem, SettingWarning, SpawnWarning, SCENE_SETTINGS,
@@ -43,8 +43,8 @@ impl WithSettings for RuntimeEntity {
     }
 }
 
-/// Reads `AmbientLight` and `FogSettings` from the spawned entities of `scene` and inserts
-/// each as a resource of the world.
+/// Reads the [`SCENE_SETTINGS`] from the spawned entities of `scene` and inserts each as a
+/// resource of the world.
 ///
 /// The first spawned entity whose setting reads gives the resource. The settings of every
 /// spawned entity are read, so a problem with any of them is in the returned warnings. An
@@ -59,7 +59,7 @@ pub(crate) fn insert_scene_settings(world: &mut World, scene: &SceneDocument) ->
 }
 
 /// The names of the settings of a scene that become resources.
-const SETTINGS: [&str; 2] = SCENE_SETTINGS;
+const SETTINGS: [&str; 5] = SCENE_SETTINGS;
 
 /// The entities of a runtime scene that carry a setting of the scene, in their order:
 /// a thread that reads a scene
@@ -101,6 +101,18 @@ fn insert_settings<E: WithSettings>(world: &mut World, spawned: &[&E]) -> Vec<Sp
         );
         world.insert_resource(fog);
     }
+    if let Some(bloom) = first_setting::<SceneBloom, E>(spawned, SETTINGS[2], &mut warnings) {
+        log::info!("Inserting SceneBloom as resource: {bloom:?}");
+        world.insert_resource(bloom);
+    }
+    if let Some(grade) = first_setting::<SceneGrade, E>(spawned, SETTINGS[3], &mut warnings) {
+        log::info!("Inserting SceneGrade as resource: {grade:?}");
+        world.insert_resource(grade);
+    }
+    if let Some(film) = first_setting::<SceneFilm, E>(spawned, SETTINGS[4], &mut warnings) {
+        log::info!("Inserting SceneFilm as resource: {film:?}");
+        world.insert_resource(film);
+    }
     warnings
 }
 
@@ -118,6 +130,9 @@ pub(crate) fn apply_edited_settings(
         match name.as_str() {
             "AmbientLight" => put::<AmbientLight>(world, name, data, &mut warnings),
             "FogSettings" => put::<FogSettings>(world, name, data, &mut warnings),
+            "SceneBloom" => put::<SceneBloom>(world, name, data, &mut warnings),
+            "SceneGrade" => put::<SceneGrade>(world, name, data, &mut warnings),
+            "SceneFilm" => put::<SceneFilm>(world, name, data, &mut warnings),
             _ => warnings.push(SettingWarning {
                 setting: name.clone(),
                 problem: SettingProblem::Unknown,
@@ -221,6 +236,71 @@ mod tests {
         let ambient = world.get_resource::<AmbientLight>().expect("ambient light");
         assert!((ambient.intensity - 0.5).abs() < f32::EPSILON);
         assert_eq!(ambient.color, AmbientLight::default().color);
+    }
+
+    // REQ-RND-097, criterion 6
+    #[test]
+    fn req_rnd_097_bloom_with_a_strength_takes_the_default_width() {
+        let (world, warnings) = spawn(scene_with("SceneBloom", json!({ "strength": 5.0 })));
+
+        assert_eq!(warnings, []);
+        let bloom = world.get_resource::<SceneBloom>().expect("bloom");
+        assert_eq!((bloom.strength, bloom.width), (5.0, 4.5));
+    }
+
+    // REQ-RND-097, criterion 6
+    #[test]
+    fn req_rnd_097_an_edit_changes_and_removes_the_bloom_of_a_running_game() {
+        let (mut world, _) = spawn(scene_with("SceneBloom", json!({})));
+        let edit = |data: Value| BTreeMap::from([("SceneBloom".to_owned(), data)]);
+
+        let warnings = apply_edited_settings(&mut world, &edit(json!({ "width": 9.0 })));
+        assert_eq!(warnings, []);
+        let bloom = world.get_resource::<SceneBloom>().expect("bloom");
+        assert_eq!((bloom.strength, bloom.width), (20.0, 9.0));
+
+        apply_edited_settings(&mut world, &edit(Value::Null));
+        assert!(world.get_resource::<SceneBloom>().is_none());
+    }
+
+    // REQ-RND-098, criterion 7
+    #[test]
+    fn req_rnd_098_an_edit_changes_and_removes_the_grading_of_a_running_game() {
+        let grade = scene_with("SceneGrade", json!({ "contrast": 1.2 }));
+        let (mut world, warnings) = spawn(grade);
+        assert_eq!(warnings, []);
+        let grade = world.get_resource::<SceneGrade>().expect("grading");
+        assert_eq!((grade.contrast, grade.temperature), (1.2, 6500.0));
+
+        let edit = |data: Value| BTreeMap::from([("SceneGrade".to_owned(), data)]);
+        let warnings = apply_edited_settings(&mut world, &edit(json!({ "temperature": 4000.0 })));
+        assert_eq!(warnings, []);
+        let grade = world.get_resource::<SceneGrade>().expect("grading");
+        assert_eq!((grade.contrast, grade.temperature), (1.0, 4000.0));
+
+        apply_edited_settings(&mut world, &edit(Value::Null));
+        assert!(world.get_resource::<SceneGrade>().is_none());
+    }
+
+    // REQ-RND-101, criterion 8
+    #[test]
+    fn req_rnd_101_an_edit_changes_and_removes_the_grain_of_a_running_game() {
+        let (mut world, warnings) = spawn(scene_with("SceneFilm", json!({ "grain": 0.2 })));
+        assert_eq!(warnings, []);
+        let film = *world.get_resource::<SceneFilm>().expect("the setting");
+        assert_eq!(
+            (film.grain, film.grain_size, film.vignette),
+            (0.2, 1.0, 0.0)
+        );
+
+        let edit = |data: Value| BTreeMap::from([("SceneFilm".to_owned(), data)]);
+        let warnings = apply_edited_settings(&mut world, &edit(json!({ "vignette": 0.3 })));
+        assert_eq!(warnings, []);
+        let film = *world.get_resource::<SceneFilm>().expect("the setting");
+        assert_eq!((film.grain, film.vignette), (0.0, 0.3));
+
+        apply_edited_settings(&mut world, &edit(Value::Null));
+        assert!(world.get_resource::<SceneFilm>().is_none());
     }
 
     #[test]

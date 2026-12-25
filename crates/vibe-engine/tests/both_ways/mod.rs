@@ -20,14 +20,15 @@ use vibe_engine::physics::{
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
     AmbientLight, Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView,
-    PointLight, ProbeVolume, ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
+    PointLight, ProbeVolume, ReflectionProbe, SceneBloom, SceneFilm, SceneGrade, Skybox, SpotLight,
+    Sprite, TextInWorld, TextOnScreen,
 };
 use vibe_engine::scene::{
     read_setting, AlwaysLoaded, BuiltScene, ComponentRegistry, InLayer, RuntimeScene,
     SceneDocument, SceneHandle, SceneSources, SceneSpawner, SpawnWarning, Tags,
 };
 use vibe_engine::ui::Menu;
-use vibe_engine::{Parallax, SpriteAnimation, TileLayer};
+use vibe_engine::{CameraLens, Parallax, SpriteAnimation, TileLayer};
 
 /// Writes the component of one registered name as text; `None` when the entity has none.
 pub type Write = fn(&World, Entity) -> Option<Value>;
@@ -73,6 +74,7 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("AudioSource", Writer::text::<AudioSource>()),
         ("Camera", Writer::text::<Camera>()),
         ("CameraExposure", Writer::text::<CameraExposure>()),
+        ("CameraLens", Writer::text::<CameraLens>()),
         ("CharacterController", Writer::text::<CharacterController>()),
         ("Collider", Writer::text::<Collider>()),
         ("DirectionalLight", Writer::text::<DirectionalLight>()),
@@ -239,7 +241,13 @@ pub fn settings_of_text(scene: &SceneDocument) -> (Vec<String>, Vec<SpawnWarning
     for entity in scene.spawned_entities() {
         let light = read_setting::<AmbientLight>(entity, "AmbientLight", &mut warnings);
         let fog = read_setting::<FogSettings>(entity, "FogSettings", &mut warnings);
-        read.push(format!("{}: {light:?} {fog:?}", entity.id));
+        let bloom = read_setting::<SceneBloom>(entity, "SceneBloom", &mut warnings);
+        let grade = read_setting::<SceneGrade>(entity, "SceneGrade", &mut warnings);
+        let film = read_setting::<SceneFilm>(entity, "SceneFilm", &mut warnings);
+        read.push(format!(
+            "{}: {light:?} {fog:?} {bloom:?} {grade:?} {film:?}",
+            entity.id
+        ));
     }
     (read, warnings)
 }
@@ -251,7 +259,13 @@ pub fn settings_of_runtime(scene: &RuntimeScene) -> (Vec<String>, Vec<SpawnWarni
     for entity in own.filter(|entity| entity.source_ids.is_empty()) {
         let light = entity.read_setting::<AmbientLight>("AmbientLight", &mut warnings);
         let fog = entity.read_setting::<FogSettings>("FogSettings", &mut warnings);
-        read.push(format!("{}: {light:?} {fog:?}", entity.id));
+        let bloom = entity.read_setting::<SceneBloom>("SceneBloom", &mut warnings);
+        let grade = entity.read_setting::<SceneGrade>("SceneGrade", &mut warnings);
+        let film = entity.read_setting::<SceneFilm>("SceneFilm", &mut warnings);
+        read.push(format!(
+            "{}: {light:?} {fog:?} {bloom:?} {grade:?} {film:?}",
+            entity.id
+        ));
     }
     (read, warnings)
 }

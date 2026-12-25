@@ -26,6 +26,11 @@ pub struct SceneBuffers {
     pub fog: Arc<Buffer>,
     /// Whether the fog is on, so that the passes that draw it differently can choose.
     pub fog_enabled: bool,
+    /// Whether the fog scatters the light of lamps and of the sun: it is on, lit, and
+    /// exponential.
+    pub fog_scatters: bool,
+    /// The contents of `lamps`.
+    pub lamp_values: Arc<[crate::LampUniform]>,
     /// `ContactShadowUniform`.
     pub contact_shadow: Arc<Buffer>,
 }

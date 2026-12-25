@@ -9,8 +9,8 @@ use crate::fxaa::FxaaSettings;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
-    Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
+    LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -109,6 +109,8 @@ pub struct RenderChoices {
     pub transparent: Transparent,
     /// The air between the camera and the surfaces, as a volume of its default size.
     pub aerial_perspective: bool,
+    /// The light of lamps and the shadows of the sun in the fog.
+    pub lit_air: bool,
     /// How edges are smoothed.
     pub smoothing: SmoothingChoice,
     /// How bright the picture is made.
@@ -137,6 +139,7 @@ impl Default for RenderChoices {
             reflections: Quality::Off,
             transparent: Transparent::SortedBlended,
             aerial_perspective: true,
+            lit_air: false,
             smoothing: SmoothingChoice::Off,
             exposure: ExposureChoice::Fixed,
             local_exposure: false,
@@ -211,6 +214,11 @@ impl RenderChoices {
             AerialPerspective::default()
         } else {
             AerialPerspective::None
+        };
+        config.lit_air = if self.lit_air {
+            LitAir::Volume
+        } else {
+            LitAir::None
         };
         self.apply_post_processing(config);
     }

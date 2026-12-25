@@ -40,6 +40,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Sky background | The sky without a picture, with the ground of the air below the horizon and a table that is finer near the horizon (REQ-RND-054, REQ-RND-056), or an HDR picture, with adjustable brightness | `lighting::sky_intensity_…`, `lighting::a_picture_…`, `lighting::a_sky_that_cannot_be_loaded_…`, `horizon::*`, `sky_table::*` |
 | Aerial perspective | Surfaces are seen through the air of the sky without a picture (REQ-RND-055, ADR-0072) | `aerial_perspective::*` |
 | Fog | Linear, exponential, exponential squared, height falloff. Lit by the sun and the sky, and the sky is seen through it (REQ-RND-077, REQ-RND-078, ADR-0129) | `lighting::fog_hides_distant_objects`, `lit_fog::*` (height falloff is not tested) |
+| Light in the air | Off by default. Lamps light exponential fog, with the shadows of their maps, and the sun's shadow maps keep its light from the fog (REQ-RND-094, ADR-0174). Not measured on an M5 | `lit_air::*` |
 | Base colour, metallic, roughness, emissive | | `materials::base_color_is_visible`, `materials::roughness_…`, `materials::emissive_glows` |
 | Base colour, metallic-roughness, normal, emissive and occlusion textures | With mipmaps. Settings beside a picture say how it is sampled and imported, and whether green points down in a normal map (REQ-RND-041, REQ-RND-038). A material can place its textures at their size in metres (REQ-RND-046) | `materials::*_texture_is_applied`, `materials::normal_map*`, `materials::detailed_textures_…`, `texture_settings::*`, `normal_green::*`, `texture_mapping::*` |
 | Highlights of normal maps | The spread of a normal map becomes roughness, and curvature can widen a highlight (ADR-0098). REQ-RND-057 misses limits A to D of its study (#905) | `highlights::*` |
@@ -52,8 +53,11 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Contact shadows | Same light as the directional shadows | `shadows::contact_shadows_…` |
 | SSAO | Close to a path tracer, see below. Dims indirect light only. Computed at half the resolution | `post_processing::ssao_…`, `ambient_occlusion::*` |
 | SSR | Four quality tiers | `post_processing::ssr_*`, `post_processing::reflections_*` |
-| Bloom | A part of all light, without a threshold by default, and it adds no light (REQ-RND-076, ADR-0126) | `post_processing::bloom_…`, `bloom::*`, `settings::every_setting_of_bloom_…` |
+| Bloom | A part of all light, without a threshold by default, and it adds no light (REQ-RND-076, ADR-0126). A scene sets its strength and width, equal at every resolution (REQ-RND-097, ADR-0177) | `post_processing::bloom_…`, `bloom::*`, `scene_bloom::*`, `settings::every_setting_of_bloom_…` |
 | Tone mapping | ACES, AgX, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral`, `post_processing::agx_…` |
+| Colour grading | A scene sets its white balance, tints, contrast and saturation, before the tone curve (REQ-RND-098, ADR-0178) | `scene_grade::*` |
+| Film grain and vignette | A scene sets both, off by default. The grain is the same part of the picture at every height (REQ-RND-101, ADR-0180) | `scene_film::*` |
+| Depth of field | A camera takes a lens: focus on a distance or an entity, aperture, exact discs for lamps (REQ-RND-099, ADR-0179). Sprites have the blur of their own distance (REQ-RND-100) | `camera_lens::*` |
 | Exposure | By hand, or adapted to the brightness of the picture as a light meter gives it (REQ-RND-023) | `exposure::*`, `daylight::*` |
 | Local exposure | A region far brighter than middle grey, such as a daylit window seen from a room, keeps its detail (REQ-RND-075, ADR-0125) | `local_exposure::*` |
 | FXAA | Three quality levels and their settings (`FxaaSettings`) | `post_processing::fxaa_softens_edges`, `settings::every_setting_of_fxaa_changes_the_picture` |
@@ -169,10 +173,10 @@ The other settings without effect were removed in step 1 of ADR-0010 (#228): `fe
 
 **Missing**
 
-- Light and shadows in the air (#762).
+- Shadows in the air of the sky (#770).
 - Decals (#818).
 - Lights for sprites: decided in ADR-0078, not built.
-- Skinning, MSAA, depth of field and motion blur.
+- Skinning, MSAA and motion blur.
 
 **Performance**
 

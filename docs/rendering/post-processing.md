@@ -48,12 +48,29 @@ Only solid objects on screen can be reflected, and only the side that faces the 
 
 A small part of all light spreads into a soft glow around it, as in the lens of a camera. The glow takes its light from the picture and adds none, so it shows only around light far brighter than its surroundings: faint at the edge of a daylit sky, clear around a lamp in a dim room ([ADR-0126](../decisions/ADR-0126-bloom-without-a-threshold-that-adds-no-light.md)). Raise a material's `emissive_intensity` to make it glow.
 
-| Field of `BloomSettings`, in `Bloom::Glow` | Default | Meaning |
+The project turns bloom on: `Bloom::Glow` in code, or the switch **Bloom** in the project settings. Each scene can then set how strong and how wide its glow is. In the editor, press **Add Bloom** in the [Environment pane](../editor/user-interface.md#environment).
+
+In a scene file, this has an effect only while the project's switch **Bloom** is on. Put `SceneBloom` on any entity:
+
+```json
+"SceneBloom": { "strength": 5.0, "width": 4.5 }
+```
+
+| Value | Default | Meaning |
+|---|---|---|
+| `strength` | `20.0` | The part of the light that is spread, in percent from 0 to 100. At `0.0` there is no bloom pass, and it costs nothing |
+| `width` | `4.5` | How far the glow reaches, in percent of the height of the picture. Nine tenths of the glow of a small lamp are nearer to it than this. It is the same at every resolution |
+
+**Which strength to choose.** About 5 looks like a clean lens and about 10 suits a scene at night. This is our own judgement, from looking at one night scene. The default of 20 is a strong glow: a dark thing in front of a bright one loses contrast.
+
+A scene without `SceneBloom` has the values of `BloomSettings` in `Bloom::Glow`. Two more values are there for a game that wants a look and not a lens:
+
+| Field of `BloomSettings` | Default | Meaning |
 |---|---|---|
 | `threshold` | `0.0` | Brightness after the exposure below which a pixel does not glow. `0.0` lets all light glow |
 | `knee` | `0.0` | Width of a soft start below the threshold, at most as wide as it. `0.0` is a hard edge |
-| `intensity` | `0.04` | The part of the light that each level spreads. With 5 levels, a fifth of the light |
-| `mip_levels` | `5` | Number of blur levels, each half the size of the one before. More levels give a wider glow |
+
+**Glints.** With temporal smoothing, all light goes into the glow. Without it, a glint that comes and goes between two frames would make the whole glow flash, so very bright points are limited: more than 128 times white, on the average of four pixels, does not glow. The sun mirrored in water then loses most of its glow, and fine glints flicker a little more than the rest of the picture. Use `Smoothing::Temporal` for such scenes ([ADR-0177](../decisions/ADR-0177-bloom-of-a-scene.md)).
 
 ## Tone mapping and exposure
 
@@ -68,6 +85,128 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | `Tonemapping::AgX` | Soft. Very bright colours fade to white without changing their hue |
 
 `config.tonemapping` chooses the curve. `config.output.exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it. It comes on top of the exposure of the camera, `CameraExposure`, which is applied to the light where it is made ([Light Units and Exposure](light-units.md#exposure)).
+
+## Colour grading
+
+A scene can set the colours of its picture. In the editor, press **Add Color Grading** in the [Environment pane](../editor/user-interface.md#environment); in a scene file, put `SceneGrade` on any entity. A project needs no switch for it. A value that is left out changes nothing:
+
+```json
+"SceneGrade": { "temperature": 6000.0, "contrast": 1.05 }
+```
+
+| Value | Default | What it does |
+|---|---|---|
+| `temperature` | `6500.0` | The colour temperature, in kelvin, of the light that becomes white, as on a camera. Lower makes the picture cooler, higher makes it warmer |
+| `tint` | `0.0` | From green at `-100` to magenta at `100` |
+| `contrast` | `1.0` | Above 1 the dark gets darker and the bright brighter, below 1 the picture gets flatter. Middle grey stays, whatever the exposure |
+| `saturation` | `1.0` | How strong the colours are. `0.0` is black and white |
+| `shadows`, `midtones`, `highlights` | `[1, 1, 1]` | A tint for the dark, the middle and the bright parts. How bright the colour is does not count: any grey is no tint. Black stays black |
+
+**Temperature works like the white balance of a camera.** Lamps in the evening have about 3000 K: with `temperature` at 3000 they look white. Everything that they do not light then turns blue. In a scene lit by lamps and the moon, 3000 makes the moonlit part strongly blue.
+
+**Look at the dark parts and at small lights when you raise the contrast.** At 1.5 dark places can lose all detail, and glints flicker more: a fifth more in our test.
+
+Grading works on the light just before the tone curve, after the exposure and bloom. The curve still turns very bright colours by itself, so look at the picture again when you change the curve. It costs about 0.01 to 0.02 ms at 2560 × 1440 on an RTX 2080 SUPER ([ADR-0178](../decisions/ADR-0178-colour-grading-of-a-scene.md)).
+
+In a running game, insert or change the resource `SceneGrade`:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::SceneGrade;
+
+fn faint(mut commands: Commands) {
+    commands.insert_resource(SceneGrade {
+        saturation: 0.3,
+        ..SceneGrade::default()
+    });
+}
+```
+
+## Film grain and vignette
+
+A scene can have the grain of a film and the darker corners of a lens. In the editor, press **Add Film Grain and Vignette** in the [Environment pane](../editor/user-interface.md#environment); in a scene file, put `SceneFilm` on any entity. A project needs no switch for it, and both are off until you set them:
+
+```json
+"SceneFilm": { "grain": 0.15, "vignette": 0.2 }
+```
+
+| Value | Default | What it does |
+|---|---|---|
+| `grain` | `0.0` | How strong the grain is, from 0 to 1 |
+| `grain_size` | `1.0` | How large a grain is, from 0.5 to 4. At 1 it is one line of a picture with 1080 lines, and the same part of the picture at every other height |
+| `vignette` | `0.0` | How much darker the corners are, from 0 to 1. `1.0` is a simple lens with the field of view of your camera, so a wide view gets darker corners |
+
+**Begin with `grain` between 0.1 and 0.25.** These are the strengths in the picture, from left to right. The lower row is a part of the picture. Open it at its full size to see the grain:
+
+| | None | A good start | Mild | Strong |
+|---|---|---|---|---|
+| `grain` | 0 | 0.15 | 0.25 | 0.5 |
+| `vignette` | 0 | 0.2 | 0.3 | 0.6 |
+
+![A garden four times, with more grain and darker corners from left to right](images/film-grain-and-vignette.jpg)
+
+Mild is already easy to see, and strong is too much for most games.
+
+**Use a little grain with a vignette.** A vignette alone can show rings on a plain dark sky. Grain hides them.
+
+The grain changes 24 times a second, also behind an open menu. Menus and texts on the screen have no grain. [Debug views](#debug-views) have neither.
+
+Both together cost 0.02 to 0.03 ms at 2560 × 1440 on an RTX 2080 SUPER, and 0.25 MB of graphics memory. Off, they cost nothing ([ADR-0180](../decisions/ADR-0180-film-grain-and-vignette.md)).
+
+In a running game, insert or change the resource `SceneFilm`:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::SceneFilm;
+
+fn old_film(mut commands: Commands) {
+    commands.insert_resource(SceneFilm {
+        grain: 0.25,
+        grain_size: 1.5,
+        ..SceneFilm::default()
+    });
+}
+```
+
+## Depth of field
+
+Put a `CameraLens` on a camera to keep one distance sharp and blur the rest. Distant lamps become discs. In the editor, select the camera and choose **Add Component > Camera Lens**. In a scene file:
+
+```json
+"CameraLens": { "aperture": 1.4, "focus_distance": 1.5 }
+```
+
+| Value | Default | What it does |
+|---|---|---|
+| `focus_distance` | `5.0` | The distance, in metres, at which things are sharp |
+| `aperture` | `2.8` | The f-number. **Lower blurs more:** 1.4 is a strong blur, 16 almost none. It does not change the brightness; [`CameraExposure`](light-units.md#exposure) does |
+| `focus_on` | none | An entity that stays sharp wherever it goes. `focus_distance` does not count then |
+| `pull_seconds` | `0.3` | How long the focus takes to reach another entity when `focus_on` changes |
+
+**With a wide view you see almost no blur**, as with a real camera. At 60 degrees, only things very close to the camera get soft. For a close-up, use a field of view of 40 degrees or less and focus nearer than 2 metres.
+
+The blur shows in the game and in Play. The free view of the editor stays sharp, and so do [debug views](#debug-views) and cameras without perspective.
+
+Text in the world is as sharp as a thing at its distance. Text that objects do not hide is always sharp. Glass is blurred as much as what is behind it.
+
+[Sprites](sprites.md) have the blur of their own distance: a snowflake just before the camera gets large and thin, and one at the focus stays sharp. Two blurred sprites that touch show a faint seam, and so do the tiles of a layer. Keep a floor or a wall of sprites at the focus, or make it one sprite.
+
+On an RTX 2080 SUPER at 2560 × 1440 it costs 0.35 ms in a wide view and 0.65 ms when the whole picture is blurred, and 60 MB of graphics memory. 420 snowflakes take 0.08 to 0.1 ms with a lens. A camera without the component pays nothing ([ADR-0179](../decisions/ADR-0179-the-lens-of-the-camera.md)).
+
+In a running game, change the component. A new `focus_distance` counts at once, and a new `focus_on` pulls the focus:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::scene::EntityRef;
+
+fn look_at(speaker: EntityRef, mut lenses: Query<&mut CameraLens>) {
+    for mut lens in &mut lenses {
+        lens.focus_on = Some(speaker);
+    }
+}
+```
+
+A blur is at most 4 % of the height of the picture wide. `largest_blur` changes that, up to 0.08, from code only.
 
 ## Automatic exposure
 
@@ -154,9 +293,33 @@ scene.spawn("Fog").component("FogSettings", &fog).build();
 
 `FogMode::Linear` uses `start` and `end` instead of `density`. The modes apply to the way through the fog: with a height falloff, the density falls above `base_height`, and the way is integrated along the ray, so a ray that rises leaves the fog.
 
-The fog is lit by the scene's first directional light and by the sky and the ambient light around it, and `color` is its albedo (ADR-0129, REQ-RND-077): it follows the time of day and the colour of the sun, and glows towards the sun, the more so the larger `anisotropy` is (the `g` of the Henyey-Greenstein phase function, 0.6 by default). With `lit: false`, `color` is the light of the fog as the camera shows it, whatever the lights: for a stylised fog. The fog is not shadowed; light shafts are issue #762.
+The fog is lit by the scene's first directional light and by the sky and the ambient light around it, and `color` is its albedo (ADR-0129, REQ-RND-077): it follows the time of day and the colour of the sun, and glows towards the sun, the more so the larger `anisotropy` is (the `g` of the Henyey-Greenstein phase function, 0.6 by default). With `lit: false`, `color` is the light of the fog as the camera shows it, whatever the lights: for a stylised fog. By itself the fog has no shadows and no light of lamps; [light in the air](#light-in-the-air) adds both.
 
 The sky is seen through the same fog, as a place at the far plane would be, so the fogged ground meets it at the horizon without a step (REQ-RND-078).
+
+### Light in the air
+
+The cone of a lamp in haze, and the shadow of a roof in sunlit fog, need one setting more. It is off by default:
+
+```rust,no_run
+use vibe_engine::renderer::{LampShadows, LitAir, QualityTier, RenderConfig};
+
+let config = RenderConfig {
+    lit_air: LitAir::Volume,
+    lamp_shadows: LampShadows::of(QualityTier::High),
+    ..RenderConfig::default()
+};
+```
+
+In the editor it is **Light in the air** in the project settings. It works with lit fog in the mode `FogMode::Exponential`.
+
+- **Density.** Start near 0.01 to see cones. In a street at night seen from eye height, a density of 0.0032 leaves them faint and 0.0096 makes them plain.
+- **Give lamps shadows.** A lamp without a shadow map lights the air through walls. Set `cast_shadows` on each lamp whose light a wall or a shade should stop. The [shared maps](shadows.md#point-and-spot-lights) go to the lamps nearest to the camera.
+- **Shades.** The shade cuts the light only if it casts a shadow from that lamp.
+- **The sun.** Where the sun's shadow maps keep its light away, the fog loses it. The fog keeps the light of the sky, so a closed room still has some.
+- **Reach.** Lamps light the air up to 64 m from the camera.
+- **What does not show it.** Reflection probes, and objects mirrored in level water.
+- **Cost.** 0.65 to 0.98 ms of GPU time at 2560 × 1440 on an RTX 2080 SUPER, and about 14 MB of its memory.
 
 ## Debug views
 

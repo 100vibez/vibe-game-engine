@@ -64,6 +64,7 @@ The last column shows what those choices produce.
 | `background` — sRGB colour with `Surface::None` | Black | Black |
 | `transparent` — `SortedBlended` or `None` | `SortedBlended` | `SortedBlended` |
 | `aerial_perspective` — `Volume(AirVolumeSettings)` or `None` | `Volume` | `Volume` |
+| `lit_air` — [`Volume`](post-processing.md#light-in-the-air) or `None` | `None` | `None` |
 | `sun_shadows` — `Cascades(CsmConfig)` or `None` | `None` | High cascades |
 | `lamp_shadows` — `SharedMaps { resolution }` or `None` | `None` | High shared maps |
 | `contact_shadows` — `ScreenSpace(ContactShadowSettings)` or `None` | `None` | `ScreenSpace` |
@@ -100,7 +101,7 @@ config.lamp_shadows = LampShadows::of(QualityTier::Ultra);
 config.occlusion = Occlusion::ScreenSpace(QualityTier::High.ssao_settings());
 config.reflections = Reflections::ScreenSpace(QualityTier::High.ssr_settings());
 config.bloom = Bloom::Glow(BloomSettings {
-    intensity: 0.1, // one value on top
+    strength: 10.0, // one value on top
     ..BloomSettings::default()
 });
 ```
@@ -170,7 +171,7 @@ The renderer runs only the work the frame needs. A game can add its own
 6. For deferred shading with probe volumes, sample the volume light. Draw the sky and light solid surfaces.
 7. Run game features at `AfterSolid`, then screen-space reflections.
 8. Draw transparent objects from back to front, then [sprites](sprites.md) and world text.
-9. Run game features at `BeforeToneMapping`, apply temporal smoothing and scale to the display size.
+9. Blur what is [out of focus](post-processing.md#depth-of-field) if the camera has a lens. Run game features at `BeforeToneMapping`, apply temporal smoothing and scale to the display size.
 10. Measure automatic exposure, then local exposure. Apply bloom and draw debug views.
 11. Map HDR colours for the display and run game features at `AfterToneMapping`.
 12. Apply FXAA if selected. Otherwise copy the result to the display.

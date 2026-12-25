@@ -90,6 +90,7 @@ pub use open_worlds::{
 };
 pub use scenes::{SceneRequest, SceneState, Scenes};
 
+mod camera_lens;
 mod open_worlds;
 mod packed_scenes;
 mod parallax;
@@ -103,6 +104,7 @@ mod sprite_animation;
 mod tile_colliders;
 mod tile_layer;
 mod world_boxes;
+pub use camera_lens::CameraLens;
 pub use footsteps::{Foot, Footstep, Footsteps, FootstepsPlugin, DEFAULT_STRIDE};
 pub use impact_sounds::{ImpactHit, ImpactHitVoice, ImpactSoundsPlugin};
 pub use model_colliders::cook_model_collider;
@@ -151,6 +153,7 @@ pub mod prelude {
     };
 
     // ===== RENDERER (High-level) =====
+    pub use crate::camera_lens::CameraLens;
     pub use crate::renderer::{
         Camera, CameraView, Material, Mesh, MeshSource, PrimitiveType, Projection, Ray,
     };

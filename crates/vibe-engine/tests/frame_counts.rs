@@ -399,8 +399,8 @@ fn gpu_objects_are_made_again_only_in_the_frame_after_a_change() {
 }
 
 // Features keep their passes while their settings stay (#384). A setting that a kept pass takes
-// as it is, such as the curve of tone mapping, makes no new pipeline; a setting of another
-// version, such as bloom, makes the pipelines of that pass only.
+// as it is, such as the curve of tone mapping or the strength and the width of bloom, makes no
+// new pipeline; another version, such as fast smoothing, makes the pipelines of that pass only.
 #[test]
 fn a_new_setting_makes_new_pipelines_only_for_the_pass_it_belongs_to() {
     let config = many_features();
@@ -414,22 +414,22 @@ fn a_new_setting_makes_new_pipelines_only_for_the_pass_it_belongs_to() {
         renderer.frame_counts().pipelines
     };
 
-    let mut curve = config.clone();
-    curve.tonemapping = Tonemapping::AgX;
-    assert_eq!(pipelines_after(&mut renderer, &curve), 0, "a new curve");
-
-    let mut bloom = curve;
-    if let Bloom::Glow(settings) = &mut bloom.bloom {
-        settings.intensity *= 2.0;
+    let mut kept = config.clone();
+    kept.tonemapping = Tonemapping::AgX;
+    assert_eq!(pipelines_after(&mut renderer, &kept), 0, "a new curve");
+    if let Bloom::Glow(settings) = &mut kept.bloom {
+        settings.strength *= 2.0;
+        settings.width *= 2.0;
     }
-    let made = pipelines_after(&mut renderer, &bloom);
-    assert!(made > 0, "a new bloom pass");
-    let fresh = renderer_counts_of_a_new_frame(&bloom).expect("GPU");
-    assert!(
-        made < fresh.pipelines,
-        "{made} of {} pipelines",
-        fresh.pipelines
-    );
+    assert_eq!(pipelines_after(&mut renderer, &kept), 0, "another bloom");
+
+    let mut smoothed = kept;
+    smoothed.smoothing = Smoothing::Fast(FxaaSettings::default());
+    let made = pipelines_after(&mut renderer, &smoothed);
+    assert!(made > 0, "a new pass for smoothing");
+    let fresh = renderer_counts_of_a_new_frame(&smoothed).expect("GPU");
+    let fresh = fresh.pipelines;
+    assert!(made < fresh, "{made} of {fresh} pipelines");
 }
 
 /// The counts of the first frame of a new renderer.

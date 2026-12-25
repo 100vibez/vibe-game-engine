@@ -4,11 +4,14 @@ use std::sync::{Arc, Mutex};
 
 use super::background::stored_to_light;
 use super::frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
+use super::making::PassGpu;
 use super::FrameTargets;
 use crate::bloom::BloomSettings;
 use crate::feature::{Reads, RenderFeature};
+use crate::film::{FilmOfPass, Grain};
 use crate::fixed_view::shown_in;
 use crate::fxaa::FxaaSettings;
+use crate::grading::SceneGrade;
 use crate::graph::RenderPassBuilder;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pass::{AAPass, BloomPass, ExposurePass, Framed, ScalePass, TemporalPass, TonemapPass};
@@ -143,11 +146,12 @@ impl RenderFeature for AdaptingExposure {
 
 /// A glow around bright parts of the picture.
 pub(super) struct Glow {
-    settings: BloomSettings,
-    passes: KeptPass<BloomPass, BloomSettings>,
+    /// The settings, and whether temporal smoothing has worked on the picture.
+    settings: (BloomSettings, bool),
+    passes: KeptPass<BloomPass>,
 }
 
-version!(Glow, BloomSettings);
+version!(Glow, (BloomSettings, bool));
 
 impl RenderFeature for Glow {
     fn name(&self) -> &'static str {
@@ -156,15 +160,18 @@ impl RenderFeature for Glow {
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let bloom = frame.declare_texture("bloom");
-        let settings = self.settings;
+        let (settings, smoothed) = self.settings;
         let (width, height) = (frame.plan().display_width, frame.plan().display_height);
         let pass = RenderPassBuilder::new("bloom")
             .read(targets.display_hdr)
             .write(bloom);
         let pass = read_exposure(pass, targets);
-        let node = self.passes.node(frame.plan(), &settings);
+        let node = self.passes.node(frame.plan(), &());
+        if let Some(kept) = node.lock().expect("bloom lock poisoned").as_mut() {
+            kept.update_settings(&settings, smoothed);
+        }
         frame.add_display(pass, targets, node, move |gpu| {
-            BloomPass::new(gpu.device, width, height, &settings)
+            BloomPass::new(gpu.device, width, height, &settings, smoothed)
         });
         targets.bloom = Some(bloom);
     }
@@ -179,25 +186,27 @@ fn read_exposure(pass: RenderPassBuilder, targets: &FrameTargets) -> RenderPassB
 }
 
 /// What tone mapping is told. A change needs no new pass.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub(super) struct ToneSettings {
     pub curve: Tonemapping,
     /// The weight of bloom in the picture, when there is bloom.
     pub bloom_intensity: f32,
-    /// The levels of bloom that its texture adds up.
-    pub bloom_levels: u32,
     /// The exposure in stops of the output.
     pub exposure: f32,
+    /// The colour grading of the scene, if it has one.
+    pub grade: Option<SceneGrade>,
     /// How bright regions get an exposure of their own, when they do.
     pub local: Option<LocalExposureSettings>,
+    /// The film of the scene.
+    pub film: FilmOfPass,
 }
 
 impl ToneSettings {
-    fn apply(self, pass: &mut TonemapPass) {
+    fn apply(&self, pass: &mut TonemapPass) {
         pass.set_mode(self.curve);
         pass.set_bloom_intensity(self.bloom_intensity);
-        pass.set_bloom_levels(self.bloom_levels);
         pass.set_exposure(2.0_f32.powf(self.exposure));
+        pass.set_grade(self.grade);
         if let Some(local) = self.local {
             pass.set_local_exposure(local);
         }
@@ -207,7 +216,7 @@ impl ToneSettings {
 /// From the range of light of the scene to the range of the screen.
 pub(super) struct ToneCurve {
     settings: ToneSettings,
-    passes: KeptPass<TonemapPass, bool>,
+    passes: KeptPass<TonemapPass, (bool, FilmOfPass)>,
 }
 
 impl Version for ToneCurve {
@@ -243,20 +252,22 @@ impl RenderFeature for ToneCurve {
             .read_many(read.into_iter().flatten())
             .write(target);
         let pass = read_exposure(pass, targets);
-        let settings = self.settings;
-        // With local exposure the pass draws with a pipeline of its own.
-        let node = self.passes.node(plan, &settings.local.is_some());
+        let settings = self.settings.clone();
+        let mut film = settings.film.clone();
+        if targets.ldr_output.is_some() {
+            // A pass after this one is the last, and adds the grain.
+            film.grain = None;
+        }
+        // With local exposure and with each part of the film the pass has another pipeline.
+        let made_for = (settings.local.is_some(), film.clone());
+        let node = self.passes.node(plan, &made_for);
         if let Some(kept) = node.lock().expect("tone mapping lock poisoned").as_mut() {
             settings.apply(kept);
         }
         frame.add_display(pass, targets, node, move |gpu| {
-            let mut pass = TonemapPass::with_size(
-                gpu.device,
-                gpu.queue,
-                plan.surface_format,
-                plan.display_width,
-                plan.display_height,
-            );
+            let (format, film) = (plan.surface_format, film.clone());
+            let mut pass = TonemapPass::with_film(gpu.device, gpu.queue, format, film)
+                .sized(plan.display_width, plan.display_height);
             if settings.local.is_some() {
                 pass.use_local_exposure(gpu.device);
             }
@@ -269,20 +280,13 @@ impl RenderFeature for ToneCurve {
 /// The tone mapped picture to the display, when tone mapping drew it into a texture of its
 /// own and no fast smoothing takes it there. Only a feature of the game after tone mapping
 /// asks for such a texture without fast smoothing.
-#[derive(Default)]
 pub(super) struct ToDisplay {
-    passes: KeptPass<AAPass>,
+    /// The grain of the scene, which the last pass adds.
+    settings: Option<Grain>,
+    passes: KeptPass<AAPass, Option<Grain>>,
 }
 
-impl Version for ToDisplay {
-    type Settings = ();
-
-    fn new((): ()) -> Self {
-        Self::default()
-    }
-
-    fn configure(&mut self, (): ()) {}
-}
+version!(ToDisplay, Option<Grain>);
 
 impl RenderFeature for ToDisplay {
     fn name(&self) -> &'static str {
@@ -297,30 +301,23 @@ impl RenderFeature for ToDisplay {
         let pass = RenderPassBuilder::new("to_display")
             .read(ldr)
             .write(targets.output);
-        let node = self.passes.node(plan, &());
+        let node = self.passes.node(plan, &self.settings);
+        let grain = self.settings.clone();
         frame.add_kept(pass, targets, node, move |gpu| {
-            let (width, height) = (plan.display_width, plan.display_height);
-            let off = AntiAliasingMode::Off;
-            let settings = FxaaSettings::default();
-            AAPass::new(
-                gpu.device,
-                width,
-                height,
-                plan.surface_format,
-                off,
-                settings,
-            )
+            let off = (AntiAliasingMode::Off, FxaaSettings::default());
+            last_pass(gpu, &plan, off, grain.clone())
         });
     }
 }
 
 /// Fast smoothing of edges (FXAA). It reads the tone mapped picture, so it comes last.
 pub(super) struct FastSmoothing {
-    settings: FxaaSettings,
-    passes: KeptPass<AAPass, FxaaSettings>,
+    /// The settings, and the grain of the scene, which the last pass adds.
+    settings: (FxaaSettings, Option<Grain>),
+    passes: KeptPass<AAPass, (FxaaSettings, Option<Grain>)>,
 }
 
-version!(FastSmoothing, FxaaSettings);
+version!(FastSmoothing, (FxaaSettings, Option<Grain>));
 
 impl RenderFeature for FastSmoothing {
     fn name(&self) -> &'static str {
@@ -340,20 +337,29 @@ impl RenderFeature for FastSmoothing {
             return;
         };
         let plan = frame.plan();
-        let settings = self.settings;
         let pass = RenderPassBuilder::new("aa").read(ldr).write(targets.output);
-        let node = self.passes.node(plan, &settings);
+        let node = self.passes.node(plan, &self.settings);
+        let (settings, grain) = self.settings.clone();
         frame.add_kept(pass, targets, node, move |gpu| {
-            AAPass::new(
-                gpu.device,
-                plan.display_width,
-                plan.display_height,
-                plan.surface_format,
-                AntiAliasingMode::FXAA,
-                settings,
-            )
+            let fast = (AntiAliasingMode::FXAA, settings);
+            last_pass(gpu, &plan, fast, grain.clone())
         });
     }
+}
+
+/// The pass that takes the tone mapped picture to the display, with grain if the scene has it.
+fn last_pass(
+    gpu: PassGpu<'_>,
+    plan: &FramePlan,
+    smoothing: (AntiAliasingMode, FxaaSettings),
+    grain: Option<Grain>,
+) -> AAPass {
+    let film = FilmOfPass {
+        grain,
+        vignette: false,
+    };
+    let size = (plan.display_width, plan.display_height);
+    AAPass::with_film(gpu.device, size, plan.surface_format, smoothing, film)
 }
 
 #[cfg(test)]

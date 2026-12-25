@@ -125,17 +125,23 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] A physical atmosphere: the sky without a picture is lit by the sun of the scene (#658, ADR-0040, REQ-RND-048), with the ground of the air below the horizon (#746, REQ-RND-054) and a table that is finer near the horizon (#769, REQ-RND-056). Surfaces are seen through its air (#756, ADR-0072, REQ-RND-055).
 - [ ] The air of aerial perspective is shadowed (#770).
 - [x] Fog lit by the sun and the sky, with the sky seen through it (#995, ADR-0129, REQ-RND-077, REQ-RND-078).
-- [ ] Light and shadows in the air, for shafts of sun and cones of lamps (#762; the same volume may answer #770).
+- [x] Light and shadows in the fog, for shafts of sun and cones of lamps (#762, ADR-0174, REQ-RND-094).
+- [ ] Shadows in the air of the sky (#770).
 - [ ] Refraction. No source was studied yet.
 - [ ] The second round of the study on indirect light (#201), paused since 2026-12-05.
 
 ## Step 11: World content
 
-- [ ] Depth of field and motion blur.
+- [x] Depth of field: a camera has a lens with focus and aperture (#1343, ADR-0179, REQ-RND-099).
+- [x] Sprites with a blur of their own (#1343, ADR-0179, REQ-RND-100).
+- [ ] Motion blur.
 - [ ] Decals (#818).
 - [ ] Hide the repeats of a texture on large surfaces (#765).
 - [ ] Particles, terrain, vegetation, water.
 - [x] Bloom spreads a part of all light, without a threshold, and adds no light (#969, ADR-0126, REQ-RND-076).
+- [x] A scene sets the strength and the width of its bloom (#1337, ADR-0177, REQ-RND-097).
+- [x] A scene sets the colours of its picture: white balance, tints, contrast, saturation (#1340, ADR-0178, REQ-RND-098).
+- [x] A scene has film grain and the vignette of a lens (#1351, ADR-0180, REQ-RND-101).
 - [ ] Glare.
 - [ ] Output for HDR displays. No source was studied yet.
 

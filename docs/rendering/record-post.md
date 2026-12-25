@@ -2,7 +2,7 @@
 
 This page belongs to the [Renderer Record](record.md). It covers the passes that work on the lit
 picture in HDR after the last surface is drawn: temporal smoothing, scaling to the display, automatic
-and local exposure, bloom and the debug views. Tone mapping, fast smoothing and the output to the
+and local exposure, bloom and the debug views, and the lens of the camera before them. Tone mapping, fast smoothing and the output to the
 screen are on [Tone Mapping and the Display](record-display.md). It was read from `develop` at commit
 `6f12e7e` (22 December 2026). Paths are relative to `crates/vibe-renderer/src/` unless they start
 with `crates/`; `docs/`, `devlog/` and `tools/` are at the root of the repository.
@@ -12,7 +12,7 @@ flowchart TD
   classDef optional stroke-dasharray: 5 5
   classDef res fill:#2b3a4a,stroke:#7a9cc6,color:#e8eef6
 
-  hdr(["hdr<br/>Rgba16Float, render size"]):::res ==> taa["taa<br/>compute"]:::optional
+  hdr(["hdr<br/>Rgba16Float, render size"]):::res ==> lens["lens<br/>compute"]:::optional ==> taa["taa<br/>compute"]:::optional
   mv(["depth, motion_vectors"]):::res --> taa
   taa ==> scale["scale"]:::optional ==> dhdr(["display_hdr<br/>display size"]):::res
   dhdr --> exposure["exposure<br/>compute"]:::optional --> ebuf(["exposure buffer"]):::res
@@ -26,6 +26,55 @@ Dashed boxes are added by a setting. The [frame page](record-frame.md#passes-in-
 the order of all features. Exposure, local exposure and bloom read `display_hdr`; their results go to
 [tone mapping](record-display.md#tone-mapping) (`pipeline_builder/post.rs:130-171`,
 `pipeline_builder/local.rs:31-41`).
+
+## Depth of field
+
+Written with #1343 on 24 December 2026, after the rest of this page.
+
+### How it works
+
+- **Blur.** `LensSettings::blur` (`lens.rs`) gives the diameter in parts of the height of the picture:
+  the one infinitely far away, the focus and the limit. The shader has the rest from the depth.
+- **Tiles.** `measure` finds the largest and smallest blur of 16 × 16 pixels, `widen` that of the
+  tiles around, and lists the tiles that have work. The later steps run from these lists.
+- **Layers.** `halve` makes two pictures at half size, behind and before the focus. `gather` samples
+  each in rings of 8 and 16, and 24 more without temporal smoothing. The samples turn between two
+  frames.
+- **Discs.** Light more than 4 times above the mean of its tile (between 2 and 6) leaves `halve` as a
+  disc, one for each half pixel, and is drawn with additive instances (`pass/lens_pass/discs.rs`). A near thing cuts it: each pixel of
+  a disc looks where that thing stands as its point of the lens sees it (`shaders/lens_discs.wgsl`).
+- **Together.** `combine` makes small blur at full size and lays the layers over each other
+  (`shaders/lens.wgsl`). The result takes the place of `hdr`, so nothing is copied.
+- **Focus.** `render/state/focus.rs` in `crates/vibe-engine/src/` moves it from thing to thing.
+
+### Defaults and settings
+
+`CameraLens` on the camera: 5 m, f/2.8, no entity, a pull of 0.3 s, at most 4 % of the height. No
+component means no pass. There is no `RenderConfig` setting and no quality tier.
+
+### Inputs, outputs and limits
+
+Reads `hdr` and `depth`; writes a new picture of the same size. 60 MB of textures at 2560×1440. At
+most 32,768 discs in a frame. Glass has no distance of its own. Sprites are drawn
+after the lens with a blur of their own ([Sprites](record-2d-text.md#sprites)).
+
+### Requirements and decisions
+
+REQ-RND-099, Implemented; ADR-0179, proposed (#1343).
+
+### Tests and measured costs
+
+`req_rnd_099_*` (`crates/vibe-engine/tests/render_features/camera_lens/`). RTX 2080 Super, 2560×1440,
+24 December 2026: 0.35 ms for a street at 60 degrees and f/2.8, 0.65 ms with the whole picture
+blurred. The M5 is not measured.
+
+### Research
+
+- **Technique and its age.** Tiles, two layers and a gather at half size are of 2014
+  [Jimenez 2014](record-sources-e-l.md#jimenez2014). Drawing bright points as discs is older practice;
+  no origin was read.
+- **Gap to 2027–2030.** What a near thing hides is filled in from around it. A hybrid of 2020 traces
+  rays for it (Tan and others, read for ADR-0179). The engine has rays for shadows, not for this.
 
 ## Temporal smoothing (TAA)
 
@@ -329,52 +378,59 @@ Halos: "a large bright region is a little brighter along its edges than in its m
 
 ### How it works
 
-- **Down.** `Rgba16Float` levels from half the display size, halving, at least 1 pixel, 5 by default
-  (`bloom.rs:54`, `:418-424`), each a 13-tap filter. The first weights groups of four by
-  `1/(1+luma)` and applies the threshold to `light·exposure` (`shaders/bloom.wgsl:84-86`, `:132-183`,
-  `:222-243`).
-- **Up.** A 9-tap 1-2-1 tent over one source texel, added One/One into the next larger level with
-  `LoadOp::Load`; level 0 ends as the sum (`shaders/bloom.wgsl:191-251`, `bloom.rs:340-350`, `:640`).
-- **Composite.** In the tone map, `mix(scene, bloom/levels, intensity)` with the intensity scaled by
-  the levels: bloom moves light and adds none (`shaders/tonemapping.wgsl:247-254`, ADR-0126).
+- **Down.** `Rgba16Float` levels from half the display size, halving, each a 13-tap filter
+  (`shaders/bloom.wgsl:101`). Their number follows the height of the picture and the width of the
+  glow. The first applies the threshold to `light·exposure`, and without temporal smoothing a limit
+  of 128 on each sample, the average of four pixels (`bloom.rs:64`, `shaders/bloom.wgsl:85`).
+- **Up.** A 9-tap 1-2-1 tent over one source texel (`shaders/bloom.wgsl:138`), added into the next
+  larger level, which the blend multiplies by its own weight (`bloom.rs:67`). The weights add up to 1
+  (`level_weights` in `bloom/settings.rs`), so level 0 ends as the finished glow.
+- **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none
+  (`shaders/tonemapping.wgsl:252`, ADR-0126).
 
 ### Defaults and settings
 
 | Setting | Code default | New project | Tiers |
 |---|---|---|---|
-| `bloom` | `None` (`pipeline_config.rs:248`) | `Glow` (`render_choices.rs:160`) | none |
-| threshold / intensity / knee / `mip_levels` | 0 / 0.04 / 0 / 5 (`bloom.rs:106-115`) | same | none |
+| `bloom` | `None` (`pipeline_config.rs:258`) | `Glow` | none |
+| strength / width / threshold / knee | 20 % / 4.5 % of the height / 0 / 0 (`bloom/settings.rs`) | same | none |
+| `SceneBloom` of the scene | none | none; takes the place of strength and width | none |
 
-Any debug view sets the intensity to 0 (`pipeline_builder/features.rs:181-186`).
+At a strength of 0 there is no pass. Any debug view sets the strength to 0 (`pipeline_builder/features.rs:220`).
 
 ### Inputs, outputs and limits
 
 Reads `display_hdr` and the exposure buffer; writes `bloom` at display size
-(`pipeline_builder/post.rs:157-171`) with a linear clamp sampler (`bloom.rs:373-381`).
+(`pipeline_builder/post.rs:159-173`) with a linear clamp sampler (`bloom.rs:316`).
 
 ### Requirements and decisions
 
 REQ-RND-076 "Bloom spreads a part of all light, without a threshold and without adding light",
-Verified. ADR-0126, accepted 2026-12-15 (#990).
+Verified. ADR-0126, accepted 2026-12-15 (#990). REQ-RND-097 "A scene sets how strong and how wide its
+bloom is", Implemented. ADR-0177, proposed (#1337), replaces the equal weights and the weighting
+against flicker of ADR-0126.
 
 ### Tests and measured costs
 
-Three tests `req_rnd_076_*` (`crates/vibe-engine/tests/render_features/bloom.rs:53-73`),
+Three tests `req_rnd_076_*` (`crates/vibe-engine/tests/render_features/bloom.rs:59-79`), the
+`req_rnd_097_*` tests (`…/scene_bloom.rs`),
 `bloom_spreads_light_around_bright_objects` (`…/post_processing.rs:163`), unit tests in
 `bloom/tests.rs`. RTX 2080 Super, Vulkan, 1920×1080, 4 December 2026: 0.45–0.46 ms, Sponza 0.44 ms;
 the M5 in the same table 0.57 / 0.60 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:99`,
 `:168`). M5, 1920×1080, 20 December 2026: 0.48 ms (`devlog/measurements/2026-12-m5-lamps/README.md:125`).
+RTX 2080 Super, 2560×1440, 24 December 2026: 0.145 ms, and 0.137 ms before the weights (ADR-0177).
 
 ### Known limits
 
-The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code uses 0.125 (`:122`).
+Without temporal smoothing, the sun mirrored in water loses most of its glow, and fine glints flicker
+more than with the weighting before (ADR-0177).
 
 ### Research
 
 - **Technique and its age.** A glare point-spread function "redistributes energy … but does not emit
   or absorb energy" [Spencer 1995](record-sources-m-z.md#spencer1995). The pyramid without a threshold,
   with an inverse-luma first downsample and a 3 × 3 tent up, is from
-  [Jimenez 2014](record-sources-e-l.md#jimenez2014), named at `bloom.rs:5-6`; the `1/(1+luma)` weight is
+  [Jimenez 2014](record-sources-e-l.md#jimenez2014); the `1/(1+luma)` weight, used until ADR-0177, is
   from [Karis 2013](record-sources-e-l.md#karis2013-tone-mapping).
 - **State of the art.** The newest primary description follows the 2014 method by its own account,
   with 13 taps down, a 3 × 3 tent up, 5 mips, strength near 0.04 and a lens-dirt mask
@@ -390,10 +446,10 @@ The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code us
   [Bodonyi 2023](record-sources.md#bodonyi2023); a 2025 thesis lists this line
   [Van Acoleyen 2025](record-sources-m-z.md#vanacoleyen2025).
 - **Gap to 2027–2030.** The energy-conserving pyramid is there; a shaped spread function, glare and
-  lens flare are not (inference). The tent radius is one texel per level, where the 2022 tutorial
-  uses texture coordinates (inference from comparing the two).
+  lens flare are not (inference). The tent radius is one texel per level; the weights of
+  the levels keep the width of the glow equal at every resolution.
 - **Directions.**
-  1. Keep the pyramid, fix the comment, measure on the M5; a single-pass downsample needs write-only
+  1. Keep the pyramid, measure on the M5; a single-pass downsample needs write-only
      `rgba16float` storage, core in WebGPU [WebGPU CR 2026](record-sources-m-z.md#webgpu-cr-2026), but a compute
      bloom was slower on one tile-based GPU.
   2. Weight the levels as a sum of Gaussians toward a measured spread function; energy stays if the

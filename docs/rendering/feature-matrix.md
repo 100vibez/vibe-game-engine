@@ -39,6 +39,7 @@ tracks planned work.
 |---|---|---|
 | [Light a scene](pbr-pipeline.md#lights) | Directional lights in lux, point and spot lights in candela | Up to four directional lights. Overlapping lamp ranges increase shading cost |
 | [Make a surface glow](light-units.md#units) | Emissive luminance in cd/m² and [bloom](post-processing.md#bloom) | Small emitters can fall between indirect light rays |
+| [Blur what is out of focus](post-processing.md#depth-of-field) | A `CameraLens` on the camera | Almost no blur in a wide view. Glass is blurred like what is behind it |
 
 ## Shadows
 
@@ -67,6 +68,7 @@ tracks planned work.
 |---|---|---|
 | [Light an outdoor scene](ibl.md#the-sky) | A clear atmosphere lit by the sun or a panoramic HDR picture loaded in the background | A sun in a picture casts no shadows |
 | [Show distance](overview.md#choosing-effects) | Aerial perspective and optional [fog](post-processing.md#fog) | The air receives no shadows. Aerial perspective requires the procedural sky |
+| [Show the cones of lamps](post-processing.md#light-in-the-air) | Light in the air, with exponential fog | Lamps without a shadow map shine through walls |
 
 ## World content
 
@@ -98,7 +100,7 @@ Terrain, water and vegetation need their own art and behaviour.
 ## Text
 
 [Text](../systems/text.md) can appear on the screen or in the world.
-World text draws after sprites.
+World text draws after sprites. With a [lens](post-processing.md#depth-of-field), what is nearer is in front.
 
 ## 2D
 

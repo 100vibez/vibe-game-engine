@@ -7,6 +7,7 @@ use vibe_physics::{
 };
 use vibe_scene::{ComponentRegistry, ComponentType, FieldKind};
 
+use crate::camera_lens::CameraLens;
 use crate::parallax::Parallax;
 use crate::sprite_animation::SpriteAnimation;
 use crate::tile_layer::TileLayer;
@@ -28,6 +29,7 @@ pub use physics_2d::register_physics_2d;
 /// | `Menu` | [`Menu`](crate::ui::Menu); a field that is left out takes its default |
 /// | `SpriteAnimation` | [`SpriteAnimation`]; a field that is left out takes its default |
 /// | `TileLayer` | [`TileLayer`]; a field that is left out takes its default |
+/// | `CameraLens` | [`CameraLens`]; a field that is left out takes its default |
 /// | `Parallax` | [`Parallax`]; a field that is left out takes its default |
 /// | `AudioSource` | [`AudioSource`]; a field that is left out takes its default |
 /// | `AudioListener` | [`AudioListener`], written `{}` |
@@ -76,6 +78,13 @@ pub fn component_registry() -> ComponentRegistry {
         .field("color", FieldKind::Colour);
     registry.describe(layer);
     registry.register_with_defaults::<Parallax>("Parallax");
+    registry.register_with_defaults::<CameraLens>("CameraLens");
+    let lens = ComponentType::of::<CameraLens>("CameraLens")
+        .field("focus_on", FieldKind::Entity)
+        .unit("focus_distance", "m")
+        .unit("aperture", "f/")
+        .unit("pull_seconds", "s");
+    registry.describe(lens);
     registry.extent::<Collider>(crate::world_boxes::extent_of_collider);
     registry.register_with_defaults::<AudioSource>("AudioSource");
     registry.register_with_defaults::<AudioListener>("AudioListener");

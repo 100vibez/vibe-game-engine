@@ -11,9 +11,9 @@ mod parallax_cost;
 mod pictures;
 mod place;
 mod sheet;
-mod stage;
+pub mod stage;
 mod tile_cost;
-mod tiles;
+pub mod tiles;
 mod together;
 
 pub use stage::picture;

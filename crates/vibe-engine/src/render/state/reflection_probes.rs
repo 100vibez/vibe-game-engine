@@ -3,28 +3,41 @@
 
 use std::sync::Arc;
 
-use vibe_renderer::{pass::PassResources, ProbeScene, VolumePlace};
+use vibe_renderer::{pass::PassResources, ProbeScene, SceneLook, VolumePlace};
 
 use super::super::extraction::ExtractedSceneData;
 use super::RenderState;
 
 impl RenderState {
     /// The probes of this frame. With the first one, the frame is put together again with the
-    /// pass that draws them and the surface shader that reads them.
+    /// pass that draws them and the surface shader that reads them, as it is when the scene
+    /// gets or loses its water or asks for another look.
     pub(super) fn prepare_reflections(
         &mut self,
         data: &ExtractedSceneData,
         passes: &mut PassResources,
     ) {
-        self.elapsed_seconds += f64::from(passes.delta_time);
+        self.over_time.elapsed_seconds += f64::from(passes.delta_time);
         passes.water = data.water.map(|mut body| {
-            body.time.get_or_insert(self.elapsed_seconds as f32);
+            body.time
+                .get_or_insert(self.over_time.elapsed_seconds as f32);
             body
         });
         let water_changed = self.features.set_water(data.water.is_some());
+        let focus = &mut self.over_time.focus;
+        let lens = focus.follow(data.lens.as_ref(), passes.delta_time);
+        passes.lens = lens.map(|lens| lens.blur(&data.camera.projection));
+        let seconds = self.over_time.elapsed_seconds;
+        passes.film = data.film.map(|film| film.frame(seconds));
+        let look_changed = self.features.set_scene_look(SceneLook {
+            bloom: data.bloom,
+            grade: data.grade,
+            lens: lens.is_some(),
+            film: data.film.map(|film| film.parts()).unwrap_or_default(),
+        });
         let first_probe =
             !data.reflection_probes.is_empty() && self.features.draw_reflection_probes();
-        if water_changed || first_probe {
+        if water_changed || look_changed || first_probe {
             self.rebuild_pipeline();
         }
         passes.reflection_probes = ProbeScene {

@@ -15,6 +15,8 @@ const MODE_UNCHARTED2: u32 = 3u;
 const MODE_LINEAR: u32 = 4u;
 const MODE_AGX: u32 = 5u;
 
+const MIDDLE_GREY: f32 = 0.18;
+
 // ============================================================================
 // Uniform Structures
 // ============================================================================
@@ -33,9 +35,23 @@ struct ToneMappingUniform {
     bloom_intensity: f32,
     /// 1.0 if the shader must encode to sRGB, 0.0 if the target does.
     encode_srgb: f32,
-    /// From the bloom texture, a sum of its levels, to their average.
-    bloom_scale: f32,
+    _padding: f32,
     _padding2: f32,
+    grade: Grade,
+    /// The vignette: its strength, and the squares of the tangents of half the view.
+    vignette: vec4<f32>,
+}
+
+/// The colour grading of the scene (`GradeUniform` in `grading.rs`).
+struct Grade {
+    /// The matrix of the white balance; the w of the first column is 1 if there is grading.
+    white: array<vec4<f32>, 3>,
+    /// The tint of the dark parts, and the contrast.
+    shadows: vec4<f32>,
+    /// The tint of the middle, and the saturation.
+    midtones: vec4<f32>,
+    /// The tint of the bright parts.
+    highlights: vec4<f32>,
 }
 
 // ============================================================================
@@ -248,27 +264,90 @@ fn glowing(in: VertexOutput) -> vec3<f32> {
     // The picture has the size of the target. Its pixel is read as it is, because a filter may
     // add a little of the pixels beside it, which shows next to a hard edge.
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
-    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb * params.bloom_scale;
+    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
     // The glow is a part of the light that is spread around, so it adds none (ADR-0126).
     return mix(scene, bloom, params.bloom_intensity);
 }
 
-/// Converts exposed light to displayable colours.
-fn display(exposed: vec3<f32>) -> vec4<f32> {
-    let hdr = max(exposed, vec3(0.0));
+/// Converts exposed light to displayable colours, with the `grain` of the pixel.
+fn display(exposed: vec3<f32>, uv: vec2<f32>, grain: vec3<f32>) -> vec4<f32> {
+    var hdr = with_vignette(max(exposed, vec3(0.0)), uv);
+    if params.grade.white[0].w > 0.0 {
+        hdr = graded(hdr);
+    }
     let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));
+    let filmed = grained(color, grain);
 
     // sRGB targets encode on write, other targets need it done here.
     if params.encode_srgb > 0.5 {
-        return vec4<f32>(linear_to_srgb(color), 1.0);
+        return vec4<f32>(linear_to_srgb(filmed), 1.0);
     }
-    return vec4<f32>(color, 1.0);
+    return vec4<f32>(filmed, 1.0);
 }
 
 /// Adds bloom, applies exposure and converts HDR to displayable colours.
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return display(glowing(in) * params.exposure * automatic.x);
+    let grain = grain_here(in.position);
+    return display(glowing(in) * params.exposure * automatic.x, in.uv, grain);
+}
+
+// ============================================================================
+// Colour grading (ADR-0178)
+// ============================================================================
+
+/// The lowest channel, as a part of the brightness, below which a step holds a colour back.
+const HELD_FROM: f32 = 0.03;
+/// How many stops below and above middle grey the tints of the dark and the bright parts are
+/// whole.
+const ZONE_STOPS: f32 = 4.0;
+/// The stops around middle grey in which contrast grows. Beyond them it stays as it is there.
+const CONTRAST_STOPS: vec2<f32> = vec2(-16.0, 8.0);
+
+/// The lowest channel of a colour as a part of its brightness `grey`.
+fn lowest_part(color: vec3<f32>, grey: f32) -> f32 {
+    return min(color.r, min(color.g, color.b)) / grey;
+}
+
+/// A colour of the brightness `grey` after a step that can take it out of the range of the
+/// display, drawn towards grey so that no channel is below 0. Its brightness stays. The hold
+/// begins softly at HELD_FROM, or at the lowest part `was` that the colour had before the step
+/// when that was lower: a colour that the step did not change stays as it is.
+fn held(color: vec3<f32>, grey: f32, was: f32) -> vec3<f32> {
+    let lowest = lowest_part(color, grey);
+    let edge = clamp(was, 0.0, HELD_FROM);
+    if lowest >= edge {
+        return color;
+    }
+    let to = edge * exp(lowest / max(edge, 1e-6) - 1.0);
+    let part = (1.0 - to) / (1.0 - lowest);
+    return max(vec3(grey) + (color - vec3(grey)) * part, vec3(0.0));
+}
+
+/// Exposed light with the white balance, the tints, the contrast and the saturation of the
+/// scene, in this order.
+fn graded(light: vec3<f32>) -> vec3<f32> {
+    let grade = params.grade;
+    let white = mat3x3(grade.white[0].xyz, grade.white[1].xyz, grade.white[2].xyz);
+    let balanced = white * light;
+    let before = max(luminance(balanced), 1e-6);
+    let at_first = lowest_part(light, max(luminance(light), 1e-6));
+    var color = held(balanced, before, at_first);
+
+    let stops = log2(before / MIDDLE_GREY);
+    let dark = 1.0 - smoothstep(-ZONE_STOPS, 0.0, stops);
+    let bright = smoothstep(0.0, ZONE_STOPS, stops);
+    color *= grade.shadows.rgb * dark + grade.midtones.rgb * (1.0 - dark - bright)
+        + grade.highlights.rgb * bright;
+
+    // The same factor for every channel, so that the hue stays.
+    let tinted = max(luminance(color), 1e-6);
+    let from_grey = clamp(log2(tinted / MIDDLE_GREY), CONTRAST_STOPS.x, CONTRAST_STOPS.y);
+    color *= exp2(from_grey * (grade.shadows.w - 1.0));
+
+    let grey = max(luminance(color), 1e-9);
+    let saturated = vec3(grey) + (color - vec3(grey)) * grade.midtones.w;
+    return held(saturated, grey, lowest_part(color, grey));
 }
 
 // ============================================================================
@@ -301,7 +380,6 @@ const GRID_DARKEST: f32 = -14.0;
 const GRID_BRIGHTEST: f32 = 14.0;
 // The width in stops over which the compression begins, so that it has no edge
 const KNEE: f32 = 1.0;
-const MIDDLE_GREY: f32 = 0.18;
 // How many stops below the level of a bright region keep its region contrast
 const REGION_RANGE: f32 = 3.0;
 
@@ -370,12 +448,14 @@ fn glow_stops(luma: f32, exposure: f32) -> f32 {
 /// stay bright over a dark frame (ADR-0125).
 @fragment
 fn fs_local(in: VertexOutput) -> @location(0) vec4<f32> {
+    let grain = grain_here(in.position);
     let exposure = params.exposure * automatic.x;
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
-    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb * params.bloom_scale;
+    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
     let sharp = scene * exp2(local_stops(luminance(scene), in.uv, exposure));
     let glow = bloom * exp2(glow_stops(luminance(bloom), exposure));
-    return display(mix(sharp, glow, params.bloom_intensity) * exposure);
+    let light = mix(sharp, glow, params.bloom_intensity) * exposure;
+    return display(light, in.uv, grain);
 }
 
 // ============================================================================

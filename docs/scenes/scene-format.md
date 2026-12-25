@@ -168,7 +168,7 @@ Two paths that differ only in `.`, `..` and the kind of slash are the same scene
 
 ### Disabled entities
 
-An entity with `"enabled": false` is not spawned, and neither is any entity below it in the hierarchy, whatever its own `enabled` says ([REQ-SCENE-004](../requirements/scene/REQ-SCENE-004.md)). The `EntityIdMap` has no entry for them. `AmbientLight` and `FogSettings` on such an entity are not read.
+An entity with `"enabled": false` is not spawned, and neither is any entity below it in the hierarchy, whatever its own `enabled` says ([REQ-SCENE-004](../requirements/scene/REQ-SCENE-004.md)). The `EntityIdMap` has no entry for them. `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade` and `SceneFilm` on such an entity are not read.
 
 A game cannot switch such an entity on later; it has to spawn it itself. The editor's viewport leaves out the same entities.
 
@@ -342,9 +342,9 @@ Every field of these three components can be left out. Angles are in radians, un
 
 A point or spot light shines from the position of its entity. `direction` is relative to the entity, so a directional or spot light turns with its entity and its parents ([REQ-RND-003](../requirements/rendering/REQ-RND-003.md)). See [PBR Pipeline](../rendering/pbr-pipeline.md) and [Shadows](../rendering/shadows.md).
 
-### AmbientLight and FogSettings
+### AmbientLight, FogSettings, SceneBloom, SceneGrade and SceneFilm
 
-These two are not components. `Game`, `SceneRenderer` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. `SceneSpawner::spawn` alone does not; `vibe_scene::read_setting` reads one entry.
+These five are not components. `Game`, `SceneRenderer` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. `SceneSpawner::spawn` alone does not; `vibe_scene::read_setting` reads one entry.
 
 They are read with the rules of a component that the spawner knows ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)). A field that is left out takes its default, the value in the example below. A field that the setting does not have gives a warning, and the setting is read from its other fields. Data that cannot be read gives a warning, and the entry is left out. The entries of every spawned entity are checked, not only the one that is used. A warning names the entity and the setting; the engine writes it to the log, as it does for components.
 
@@ -359,10 +359,21 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
   "end": 100.0,
   "height_falloff": 0.1,
   "base_height": 0.0
-}
+},
+"SceneBloom": { "strength": 20.0, "width": 4.5 },
+"SceneGrade": {
+  "temperature": 6500.0,
+  "tint": 0.0,
+  "contrast": 1.0,
+  "saturation": 1.0,
+  "shadows": [1.0, 1.0, 1.0],
+  "midtones": [1.0, 1.0, 1.0],
+  "highlights": [1.0, 1.0, 1.0]
+},
+"SceneFilm": { "grain": 0.0, "grain_size": 1.0, "vignette": 0.0 }
 ```
 
-`mode` is `"Linear"`, `"Exponential"` or `"ExponentialSquared"`. See [Post-Processing](../rendering/post-processing.md).
+`mode` is `"Linear"`, `"Exponential"` or `"ExponentialSquared"`. `strength` and `width` are in percent, and work where the project has [bloom](../rendering/post-processing.md#bloom) on. `SceneGrade` is the [colour grading](../rendering/post-processing.md#colour-grading), and `SceneFilm` the [film grain and the vignette](../rendering/post-processing.md#film-grain-and-vignette). See [Post-Processing](../rendering/post-processing.md).
 
 ### Skybox
 
@@ -379,6 +390,19 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
 ```
 
 On the entity of a camera: the exposure in EV100 when that camera is active. Without it, the light is shown as it is. See [Light Units and Exposure](../rendering/light-units.md#exposure).
+
+### CameraLens
+
+```json
+"CameraLens": {
+  "focus_distance": 5.0,
+  "aperture": 2.8,
+  "focus_on": null,
+  "pull_seconds": 0.3
+}
+```
+
+On the entity of a camera: what is sharp, and how soft the rest is. Every field may be left out. `focus_on` is the `id` of an entity. Without the component everything is sharp. See [Depth of field](../rendering/post-processing.md#depth-of-field).
 
 ### TextOnScreen
 
@@ -578,7 +602,7 @@ When a registered component has a field that its type does not have, the compone
 Scene 'Level': entity 'Crate': the component Material has no field 'color'; it is not read
 ```
 
-This is usually a typing error, or a name from an older shape of the format. The fields of a component whose name is not registered are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)). The fields of `AmbientLight` and `FogSettings` are checked by the same rules when the settings are read ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)), as [AmbientLight and FogSettings](#ambientlight-and-fogsettings) describes.
+This is usually a typing error, or a name from an older shape of the format. The fields of a component whose name is not registered are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)). The fields of `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade` and `SceneFilm` are checked by the same rules when the settings are read ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)), as [AmbientLight, FogSettings, SceneBloom, SceneGrade and SceneFilm](#ambientlight-fogsettings-scenebloom-scenegrade-and-scenefilm) describes.
 
 ## Scenes from the editor
 

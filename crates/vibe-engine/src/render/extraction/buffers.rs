@@ -4,7 +4,7 @@
 use glam::Vec3;
 use std::sync::Arc;
 
-use vibe_renderer::fog::{FogSettings, FogUniform};
+use vibe_renderer::fog::{FogMode, FogSettings, FogUniform};
 use vibe_renderer::pass::{SceneBuffers, ViewBuffers};
 use vibe_renderer::work::{CountedDevice, CountedQueue};
 use vibe_renderer::{
@@ -53,6 +53,10 @@ pub(crate) struct FrameBuffers {
     contact_shadow: KeptBuffer,
     /// Whether the fog of the frame is on.
     fog_enabled: bool,
+    /// Whether it scatters the light of lamps and of the sun.
+    fog_scatters: bool,
+    /// The contents of `lamps`, for the choice of the parts of the air close to lamps.
+    lamp_values: Arc<[LampUniform]>,
 }
 
 impl FrameBuffers {
@@ -80,6 +84,8 @@ impl FrameBuffers {
                 contents.contact_shadow(),
             ),
             fog_enabled: data.fog.enabled,
+            fog_scatters: scatters(data.fog),
+            lamp_values: data.lighting.lamps.as_slice().into(),
         }
     }
 
@@ -94,6 +100,12 @@ impl FrameBuffers {
         self.fog.write(gpu, contents.fog());
         self.contact_shadow.write(gpu, contents.contact_shadow());
         self.fog_enabled = data.fog.enabled;
+        self.fog_scatters = scatters(data.fog);
+        let lamps = data.lighting.lamps.as_slice();
+        if bytemuck::cast_slice::<_, u8>(&self.lamp_values) != bytemuck::cast_slice::<_, u8>(lamps)
+        {
+            self.lamp_values = lamps.into();
+        }
     }
 
     /// The buffers made from the camera of the view.
@@ -112,9 +124,17 @@ impl FrameBuffers {
             lamps: Arc::clone(&self.lamps.buffer),
             fog: Arc::clone(&self.fog.buffer),
             fog_enabled: self.fog_enabled,
+            fog_scatters: self.fog_scatters,
+            lamp_values: Arc::clone(&self.lamp_values),
             contact_shadow: Arc::clone(&self.contact_shadow.buffer),
         }
     }
+}
+
+/// Whether the fog scatters light on its way (ADR-0174): only light that falls off evenly with
+/// the way through the fog can be added up along a ray.
+fn scatters(fog: &FogSettings) -> bool {
+    fog.enabled && fog.lit && fog.mode == FogMode::Exponential && fog.density > 0.0
 }
 
 /// Bytes that the lists of lamps have room for at first: 64 lamps in each of their 3,456 blocks.

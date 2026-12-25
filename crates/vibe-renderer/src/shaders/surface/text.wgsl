@@ -212,6 +212,15 @@ fn fs_shining(in: GlyphVertex) -> GlyphPixel {
     // A luminance, as the glow of a material, so the exposure of the camera applies to it.
     let light = color.rgb * text_places[in.row].params.x * lighting.exposure;
     let seen = through_air(light, air_between(in.world_position));
-    let foggy = apply_fog(seen, in.world_position, eye_of(in.world_position));
+    var foggy = apply_fog(seen, in.world_position, eye_of(in.world_position));
+    foggy = max(foggy + light_in_air(in.world_position), vec3<f32>(0.0));
     return glyph_pixel(in, min(foggy, vec3<f32>(MAX_LIGHT)), color.a);
+}
+
+/// How far a text is, for the lens of the camera: where it covers a tenth of a pixel or more, so
+/// that the soft edge of a letter is not mixed with the blur behind it. A text in front of
+/// everything has a depth of 0, which the lens leaves sharp, and which hides the sprites.
+@fragment
+fn fs_depth(in: GlyphVertex) {
+    if glyph_color(in).a < 0.1 { discard; }
 }

@@ -296,3 +296,26 @@ fn req_core_031_an_editor_lens_keeps_the_players_exposure_grid_and_layer_shift()
     world.remove_resource::<PlayInEditor>();
     assert_eq!(read(&mut world).camera.position, player.camera.position);
 }
+
+// REQ-RND-101, criterion 6
+#[test]
+fn req_rnd_101_the_view_of_the_editor_has_the_film_of_the_scene_and_its_own_field_of_view() {
+    use crate::editor_channel::{FileFrameSender, PlayInEditor};
+    use vibe_renderer::SceneFilm;
+
+    let mut world = world_with(at(10., 4., 10.), flat());
+    let film = SceneFilm {
+        grain: 0.2,
+        grain_size: 1.5,
+        vignette: 0.3,
+    };
+    world.insert_resource(film);
+    let mut channel = PlayInEditor::new(Box::new(FileFrameSender::default()));
+    let lens = Camera::perspective(70., 0.4, 55.);
+    channel.camera.editor = Some((at(20., 6., 22.).to_matrix(), lens.projection));
+    world.insert_resource(channel);
+    let editor = read(&mut world);
+    assert_eq!(editor.film, Some(film));
+    // The vignette follows from this projection.
+    assert_eq!(editor.camera.projection, lens.projection_matrix(1.));
+}

@@ -70,6 +70,25 @@
       }
     },
     {
+      "name": "CameraLens",
+      "default": {
+        "aperture": 2.799999952316284,
+        "focus_distance": 5.0,
+        "focus_on": null,
+        "pull_seconds": 0.30000001192092896
+      },
+      "fields": {
+        "focus_on": {
+          "kind": "entity"
+        }
+      },
+      "units": {
+        "aperture": "f/",
+        "focus_distance": "m",
+        "pull_seconds": "s"
+      }
+    },
+    {
       "name": "CharacterController",
       "default": {
         "gravity_scale": 1.0,
@@ -494,6 +513,63 @@
       "units": {
         "border": "m",
         "half_size": "m"
+      }
+    },
+    {
+      "name": "SceneBloom",
+      "default": {
+        "strength": 20.0,
+        "width": 4.5
+      },
+      "units": {
+        "strength": "%",
+        "width": "%"
+      }
+    },
+    {
+      "name": "SceneFilm",
+      "default": {
+        "grain": 0.0,
+        "grain_size": 1.0,
+        "vignette": 0.0
+      }
+    },
+    {
+      "name": "SceneGrade",
+      "default": {
+        "contrast": 1.0,
+        "highlights": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "midtones": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "saturation": 1.0,
+        "shadows": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "temperature": 6500.0,
+        "tint": 0.0
+      },
+      "fields": {
+        "highlights": {
+          "kind": "colour"
+        },
+        "midtones": {
+          "kind": "colour"
+        },
+        "shadows": {
+          "kind": "colour"
+        }
+      },
+      "units": {
+        "temperature": "K"
       }
     },
     {

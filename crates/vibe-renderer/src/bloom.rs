@@ -3,19 +3,21 @@
 //! This module provides a physically-based bloom effect that creates a glowing
 //! halo around bright areas in the scene. The implementation uses a multi-pass
 //! progressive downsample/upsample approach after Jimenez (2014, SIGGRAPH course
-//! Advances in Real-Time Rendering in Games), with no threshold by default (ADR-0126).
+//! Advances in Real-Time Rendering in Games), with no threshold by default (ADR-0126) and
+//! with the width that the scene asks for (ADR-0177).
 //!
 //! # Algorithm
 //!
 //! 1. **Downsample Pass**: Progressively downsample all light (or, with a threshold, the
-//!    light above it) using a 13-tap filter with Karis average to prevent fireflies from
-//!    very bright pixels.
+//!    light above it) using a 13-tap filter. Without temporal smoothing the first pass limits
+//!    the light of a glint.
 //!
 //! 2. **Upsample Pass**: Starting from the smallest mip level, upsample with
-//!    a 9-tap tent filter and additively blend with the next larger mip level.
+//!    a 9-tap tent filter and add the next larger level, each with its weight. The weights
+//!    add up to 1.
 //!
 //! 3. **Composite**: Before exposure and the tone curve, the tone mapping takes
-//!    `mix(scene, average of the levels, intensity · levels)`, so the glow adds no light.
+//!    `mix(scene, glow, strength)`, so the glow adds no light.
 //!
 //! # Example
 //!
@@ -24,7 +26,7 @@
 //!
 //! // Create bloom pipeline with default settings
 //! let settings = BloomSettings::default();
-//! let bloom = BloomPipeline::new(&device, width, height, &settings);
+//! let bloom = BloomPipeline::new(&device, width, height, &settings, true);
 //!
 //! // During rendering
 //! let bloom_texture = bloom.render(&device, &mut encoder, &hdr_texture_view);
@@ -40,110 +42,44 @@
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::{
-    BindGroup, BindGroupLayout, Buffer, Device, RenderPipeline, Sampler, Texture, TextureView,
-};
+use wgpu::{BindGroupLayout, Buffer, Device, RenderPipeline, Sampler, Texture, TextureView};
 
 use crate::pass::KeptBindGroups;
 use crate::work::{CountedDevice, CountedPass};
 
+mod settings;
+
+use settings::level_weights;
+pub use settings::{BloomSettings, SceneBloom};
+
 /// Embedded bloom shader source.
 pub const BLOOM_SHADER: &str = include_str!("shaders/bloom.wgsl");
 
-/// Default number of mip levels for bloom blur iterations.
-pub const DEFAULT_BLOOM_MIP_LEVELS: u32 = 5;
+/// The most light, after the exposure, that four pixels beside each other have on average in
+/// the glow when nothing smooths the picture over time. White is about 1. A glint on a thin
+/// edge has thousands in one frame and nothing in the next; a lamp in the picture has less
+/// than this (ADR-0177).
+const LIGHT_LIMIT: f32 = 128.0;
 
-/// Settings for the bloom post-processing effect.
-///
-/// These settings control the appearance and performance of the bloom effect.
-///
-/// # Example
-///
-/// ```ignore
-/// use vibe_renderer::BloomSettings;
-///
-/// // Create custom bloom settings
-/// let settings = BloomSettings {
-///     threshold: 0.8,      // Only light above it glows
-///     intensity: 0.1,      // Higher intensity = stronger glow
-///     knee: 0.2,           // Softer threshold transition
-///     mip_levels: 6,       // More blur iterations
-/// };
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct BloomSettings {
-    /// Brightness threshold for bloom extraction, in the light after the exposure.
-    ///
-    /// Pixels with brightness below this value won't contribute to bloom.
-    /// 0 lets all light glow, so that the glow is a fixed part of the light.
-    ///
-    /// Default: 0.0
-    pub threshold: f32,
+/// The result of a pass, and what the target has times the blend constant.
+const WEIGHTED_SUM: wgpu::BlendComponent = wgpu::BlendComponent {
+    src_factor: wgpu::BlendFactor::One,
+    dst_factor: wgpu::BlendFactor::Constant,
+    operation: wgpu::BlendOperation::Add,
+};
 
-    /// The part of the light that each level of the glow spreads around a pixel, as the
-    /// published method weighs the sum of its levels; with 5 levels a fifth of the light.
-    ///
-    /// Default: 0.04: only light far brighter than its surroundings shows a glow.
-    pub intensity: f32,
-
-    /// Soft threshold knee.
-    ///
-    /// Controls the smoothness of the threshold transition. Higher values
-    /// create a softer, more gradual transition near the threshold, at most as wide as it.
-    ///
-    /// Default: 0.0
-    pub knee: f32,
-
-    /// Number of mip levels for blur iterations.
-    ///
-    /// More mip levels create larger blur radii but cost more performance.
-    /// Each level halves the resolution.
-    ///
-    /// Default: 5 (creates blur at 1/32 resolution)
-    pub mip_levels: u32,
-}
-
-impl Default for BloomSettings {
-    fn default() -> Self {
-        Self {
-            // All light glows by a small part, as in a camera (ADR-0126).
-            threshold: 0.0,
-            intensity: 0.04,
-            knee: 0.0,
-            mip_levels: DEFAULT_BLOOM_MIP_LEVELS,
-        }
-    }
-}
-
-/// Uniform buffer data for bloom shader parameters.
+/// What a pass of bloom is told.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 struct BloomParams {
-    /// Brightness threshold (x), knee (y), `texel_size_x` (z), `texel_size_y` (w).
-    threshold_knee_texel: [f32; 4],
-    /// Intensity (x), `mip_level` (y), `is_first_downsample` (z), padding (w).
-    intensity_mip_first: [f32; 4],
-}
-
-impl BloomParams {
-    fn new(
-        threshold: f32,
-        knee: f32,
-        texel_size: [f32; 2],
-        intensity: f32,
-        mip_level: u32,
-        is_first: bool,
-    ) -> Self {
-        Self {
-            threshold_knee_texel: [threshold, knee, texel_size[0], texel_size[1]],
-            intensity_mip_first: [
-                intensity,
-                mip_level as f32,
-                if is_first { 1.0 } else { 0.0 },
-                0.0,
-            ],
-        }
-    }
+    /// Brightness below which light does not glow. 0 lets all light through.
+    threshold: f32,
+    /// Width of the soft start below the threshold.
+    knee: f32,
+    /// The most light that a sample has. 0 is no limit.
+    limit: f32,
+    /// What the pass multiplies its result by.
+    weight: f32,
 }
 
 fn create_params_buffer(device: &Device, params: &BloomParams) -> Buffer {
@@ -162,8 +98,7 @@ fn create_params_buffer(device: &Device, params: &BloomParams) -> Buffer {
 /// # Performance
 ///
 /// The bloom effect is relatively lightweight due to working at progressively
-/// lower resolutions. With 5 mip levels, most of the work is done at 1/16
-/// to 1/32 of the original resolution.
+/// lower resolutions: the first level, a quarter of the pixels, has most of the work.
 ///
 /// # Example
 ///
@@ -172,7 +107,7 @@ fn create_params_buffer(device: &Device, params: &BloomParams) -> Buffer {
 ///
 /// // Create bloom pipeline
 /// let settings = BloomSettings::default();
-/// let mut bloom = BloomPipeline::new(&device, 1920, 1080, &settings);
+/// let mut bloom = BloomPipeline::new(&device, 1920, 1080, &settings, true);
 ///
 /// // On window resize
 /// bloom.resize(&device, new_width, new_height);
@@ -193,16 +128,16 @@ pub struct BloomPipeline {
     mip_textures: Vec<Texture>,
     /// Texture views for each mip level (wrapped in Arc for sharing with PassResources).
     mip_views: Vec<Arc<TextureView>>,
-    /// Bind groups for downsample passes.
-    downsample_bind_groups: Vec<BindGroup>,
-    /// Bind groups for upsample passes.
-    upsample_bind_groups: Vec<BindGroup>,
     /// Parameters of each downsample pass. Made again after a change of the settings or size.
     downsample_params: Vec<Buffer>,
     /// Parameters of each upsample pass, by the level it draws.
     upsample_params: Vec<Buffer>,
+    /// The weight of each level in the glow.
+    weights: Vec<f32>,
     /// Current bloom settings.
     settings: BloomSettings,
+    /// Whether the picture was smoothed over time before it gets here.
+    smoothed: bool,
     /// Current width.
     width: u32,
     /// Current height.
@@ -218,6 +153,8 @@ impl BloomPipeline {
     /// * `width` - Initial render target width
     /// * `height` - Initial render target height
     /// * `settings` - Bloom effect settings
+    /// * `smoothed` - Whether temporal smoothing has worked on the picture. Without it, the
+    ///   light of a glint is limited in the glow
     ///
     /// # Returns
     ///
@@ -227,10 +164,16 @@ impl BloomPipeline {
     ///
     /// ```ignore
     /// let settings = BloomSettings::default();
-    /// let bloom = BloomPipeline::new(&device, 1920, 1080, &settings);
+    /// let bloom = BloomPipeline::new(&device, 1920, 1080, &settings, true);
     /// ```
     #[must_use]
-    pub fn new(device: &Device, width: u32, height: u32, settings: &BloomSettings) -> Self {
+    pub fn new(
+        device: &Device,
+        width: u32,
+        height: u32,
+        settings: &BloomSettings,
+        smoothed: bool,
+    ) -> Self {
         // Create bind group layout for bloom passes
         let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Bloom Bind Group Layout"),
@@ -338,18 +281,10 @@ impl BloomPipeline {
                 entry_point: Some("fs_upsample"),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: wgpu::TextureFormat::Rgba16Float,
-                    // Additive blending for upsample
+                    // The wider levels, and this one with its weight, the blend constant.
                     blend: Some(wgpu::BlendState {
-                        color: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::One,
-                            dst_factor: wgpu::BlendFactor::One,
-                            operation: wgpu::BlendOperation::Add,
-                        },
-                        alpha: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::One,
-                            dst_factor: wgpu::BlendFactor::One,
-                            operation: wgpu::BlendOperation::Add,
-                        },
+                        color: WEIGHTED_SUM,
+                        alpha: WEIGHTED_SUM,
                     }),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
@@ -388,18 +323,15 @@ impl BloomPipeline {
             sampler,
             mip_textures: Vec::new(),
             mip_views: Vec::new(),
-            downsample_bind_groups: Vec::new(),
-            upsample_bind_groups: Vec::new(),
             downsample_params: Vec::new(),
             upsample_params: Vec::new(),
+            weights: level_weights(height, settings.width),
             settings: *settings,
+            smoothed,
             width,
             height,
         };
-
-        // Create intermediate textures and bind groups
         pipeline.create_textures(device);
-
         pipeline
     }
 
@@ -407,12 +339,10 @@ impl BloomPipeline {
     fn create_textures(&mut self, device: &Device) {
         self.mip_textures.clear();
         self.mip_views.clear();
-        self.downsample_bind_groups.clear();
-        self.upsample_bind_groups.clear();
         self.downsample_params.clear();
         self.upsample_params.clear();
 
-        let mip_count = self.settings.mip_levels as usize;
+        let mip_count = self.weights.len();
 
         // Create textures for each mip level
         let mut mip_width = self.width / 2;
@@ -470,17 +400,20 @@ impl BloomPipeline {
         if self.width != width || self.height != height {
             self.width = width;
             self.height = height;
+            self.weights = level_weights(height, self.settings.width);
             self.create_textures(device);
         }
     }
 
-    /// Updates the bloom settings.
-    ///
-    /// # Arguments
-    ///
-    /// * `settings` - New bloom settings
-    pub fn update_settings(&mut self, settings: &BloomSettings) {
+    /// Takes new settings, and whether temporal smoothing has worked on the picture. A wider
+    /// or narrower glow gets the textures that it needs with the next frame.
+    pub fn update_settings(&mut self, settings: &BloomSettings, smoothed: bool) {
+        if (self.settings, self.smoothed) == (*settings, smoothed) {
+            return;
+        }
         self.settings = *settings;
+        self.smoothed = smoothed;
+        self.weights = level_weights(self.height, settings.width);
         self.downsample_params.clear();
         self.upsample_params.clear();
     }
@@ -488,24 +421,25 @@ impl BloomPipeline {
     /// Creates the parameters of each pass, which depend only on the settings and the size.
     /// Each pass has a buffer of its own, as they all run in one submission.
     fn create_params(&mut self, device: &Device) {
-        let settings = self.settings;
-        let half = (self.width / 2, self.height / 2);
-        let create = |level: usize, is_first: bool| {
-            let size = [half.0 >> level, half.1 >> level].map(|side| side.max(1));
-            let params = BloomParams::new(
-                settings.threshold,
-                settings.knee,
-                size.map(|side| 1.0 / side as f32),
-                settings.intensity,
-                level as u32,
-                is_first, // Only the first pass applies the threshold
-            );
-            create_params_buffer(device, &params)
+        let first = BloomParams {
+            threshold: self.settings.threshold,
+            knee: self.settings.knee,
+            limit: if self.smoothed { 0.0 } else { LIGHT_LIMIT },
+            weight: 1.0,
         };
-        let levels = settings.mip_levels as usize;
-        self.downsample_params = (0..levels).map(|level| create(level, level == 0)).collect();
-        let upsample = 0..levels.saturating_sub(1);
-        self.upsample_params = upsample.map(|level| create(level, false)).collect();
+        let plain = |weight| BloomParams {
+            weight,
+            ..BloomParams::default()
+        };
+        let levels = self.weights.len();
+        let down = (0..levels).map(|level| if level == 0 { first } else { plain(1.0) });
+        self.downsample_params = down.map(|p| create_params_buffer(device, &p)).collect();
+        // The widest level has no target to be weighed in, so its first reader weighs it.
+        let up = self.weights.iter().skip(1).enumerate();
+        let up = up.map(|(target, weight)| if target + 2 == levels { *weight } else { 1.0 });
+        self.upsample_params = up
+            .map(|weight| create_params_buffer(device, &plain(weight)))
+            .collect();
     }
 
     /// Renders the bloom effect.
@@ -531,11 +465,9 @@ impl BloomPipeline {
         source_hdr: &TextureView,
         exposure: &Buffer,
     ) -> &'a TextureView {
-        let mip_count = self.settings.mip_levels as usize;
-
-        if mip_count == 0 || self.mip_views.is_empty() {
-            // Return the first mip view as a fallback
-            return &self.mip_views[0];
+        let mip_count = self.weights.len();
+        if self.mip_views.len() != mip_count {
+            self.create_textures(device);
         }
         if self.downsample_params.is_empty() {
             self.create_params(device);
@@ -628,7 +560,7 @@ impl BloomPipeline {
                 ],
             });
 
-            // Run upsample pass (additive blend with target)
+            // Run upsample pass (added to the target, which gets its weight)
             {
                 let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some(&format!("Bloom Upsample Pass {i}")),
@@ -648,6 +580,13 @@ impl BloomPipeline {
                     multiview_mask: None,
                 });
 
+                let weight = f64::from(self.weights[i]);
+                render_pass.set_blend_constant(wgpu::Color {
+                    r: weight,
+                    g: weight,
+                    b: weight,
+                    a: weight,
+                });
                 render_pass.set_pipeline(&self.upsample_pipeline);
                 render_pass.set_bind_group(0, &bind_group, &[]);
                 render_pass.draw_counted(0..3, 0..1);

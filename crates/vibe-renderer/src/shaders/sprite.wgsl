@@ -18,6 +18,8 @@ struct SpriteViews {
     // For sprites that face the camera: its right and its up, and a level right for those that
     // stand upright. Now (0) and in the frame before (1)
     facing: array<Facing, 2>,
+    // The blur of the lens (sprite_lens.wgsl)
+    lens: vec4<f32>,
 }
 
 // NOTE: This struct must match facing_of in pass/sprite_pass.rs exactly!
@@ -256,6 +258,19 @@ fn pixels_along(clip: vec4<f32>, axis: vec3<f32>) -> f32 {
     return length(by * 0.5 * views.target_size.xy);
 }
 
+/// The corner of a quad that is larger than the sprite by `margin` pixels on each side, but by
+/// at most `most` times the size of the sprite: one that is seen from its side gets no endless
+/// quad.
+fn wide_corner(sprite: Sprite, corner: vec2<f32>, clip: vec4<f32>, margin: f32, most: f32) -> vec2<f32> {
+    let size = size_of(sprite);
+    let sides = sides_of(sprite);
+    let pixels = vec2<f32>(
+        pixels_along(clip, sides[0] * size.x),
+        pixels_along(clip, sides[1] * size.y),
+    );
+    return corner + (corner * 2.0 - 1.0) * min(margin / max(pixels, vec2<f32>(1e-6)), vec2<f32>(most));
+}
+
 /// For a frame that mixes pictures over time: the quad is a little larger than the sprite, and
 /// knows where the sprite was.
 @vertex
@@ -264,18 +279,16 @@ fn vs_moving(
     sprite: Sprite,
     before: SpriteBefore,
 ) -> MovingVertex {
-    let size = size_of(sprite);
     var corner = corner_of(index);
     let clip = vertex_at(index, sprite, corner).clip_position;
     if clip.w > 1e-4 {
-        let sides = sides_of(sprite);
-        let pixels = vec2<f32>(
-            pixels_along(clip, sides[0] * size.x),
-            pixels_along(clip, sides[1] * size.y),
-        );
-        // A sprite that is seen from its side gets no endless quad.
-        corner += (corner * 2.0 - 1.0) * min(MARGIN / max(pixels, vec2<f32>(1e-6)), vec2<f32>(8.0));
+        corner = wide_corner(sprite, corner, clip, MARGIN, 8.0);
     }
+    return moving_vertex(index, sprite, before, corner);
+}
+
+fn moving_vertex(index: u32, sprite: Sprite, before: SpriteBefore, corner: vec2<f32>) -> MovingVertex {
+    let size = size_of(sprite);
     let drawn = vertex_at(index, sprite, corner);
     let local = (corner - sprite.anchor) * size;
     let facing = sprite.kind.y;
@@ -350,7 +363,8 @@ fn light_of(stored: vec4<f32>, color: vec4<f32>, world_position: vec3<f32>) -> v
     // The colour without its transparency, for the fog.
     let own = stored.rgb / max(stored.a, 1e-6) * color.rgb;
     if views.target_size.z > 0.0 { return vec4<f32>(own * alpha, alpha); }
-    let foggy = apply_fog(own, world_position, eye_of(world_position));
+    var foggy = apply_fog(own, world_position, eye_of(world_position));
+    foggy = max(foggy + light_in_air(world_position), vec3<f32>(0.0));
     return vec4<f32>(min(foggy, vec3<f32>(MAX_LIGHT)) * alpha, alpha);
 }
 
@@ -366,17 +380,19 @@ fn is_inside(corner: vec2<f32>) -> bool {
     return all(corner >= vec2<f32>(0.0)) && all(corner <= vec2<f32>(1.0));
 }
 
+/// A sprite without blur at a pixel: its colour there, and whether the sprite is seen there or
+/// up to two pixels away.
+struct Sharp {
+    stored: vec4<f32>,
+    seen: bool,
+}
+
 /// The motion is also drawn two pixels around what is seen of the sprite. Temporal
 /// anti-aliasing takes the motion of one of the 3 × 3 pixels around each, and a pixel at the
 /// edge of the sprite that it leaves uncovered in a frame keeps the light of the frames before
 /// only with the sprite's motion (#898). Where the picture is transparent farther away, what is
 /// behind the sprite keeps its own motion.
-@fragment
-fn fs_moving(in: MovingVertex) -> MovingPixel {
-    let right = dpdx(in.texel);
-    let down = dpdy(in.texel);
-    let corner_right = dpdx(in.corner);
-    let corner_down = dpdy(in.corner);
+fn sharp_at(in: MovingVertex, right: vec2<f32>, down: vec2<f32>, corner_right: vec2<f32>, corner_down: vec2<f32>) -> Sharp {
     let version = version_of(right, down, in.reading);
     var stored = vec4<f32>(0.0);
     if is_inside(in.corner) {
@@ -392,12 +408,18 @@ fn fs_moving(in: MovingVertex) -> MovingPixel {
             seen = near.a * in.color.a > 0.0;
         }
     }
-    if !seen {
+    return Sharp(stored, seen);
+}
+
+fn motion_of(in: MovingVertex) -> vec2<f32> {
+    return (in.before.xy / in.before.z - in.now.xy / in.now.z) * vec2<f32>(0.5, -0.5);
+}
+
+@fragment
+fn fs_moving(in: MovingVertex) -> MovingPixel {
+    let sharp = sharp_at(in, dpdx(in.texel), dpdy(in.texel), dpdx(in.corner), dpdy(in.corner));
+    if !sharp.seen {
         discard;
     }
-    let motion = in.before.xy / in.before.z - in.now.xy / in.now.z;
-    var out: MovingPixel;
-    out.light = light_of(stored, in.color, in.world_position);
-    out.motion = motion * vec2<f32>(0.5, -0.5);
-    return out;
+    return MovingPixel(light_of(sharp.stored, in.color, in.world_position), motion_of(in));
 }

@@ -4,11 +4,6 @@
 // Way in metres for what rounding and the facets of a smooth surface take.
 const LAMP_MAP_BIAS: f32 = 0.005;
 
-// Shadow maps of point and spot lights (matches Rust LocalShadowUniform)
-struct LocalShadows {
-    matrices: array<mat4x4<f32>, 24>,
-    texel_size: vec4<f32>,
-}
 @group(6) @binding(2) var local_shadow_maps: texture_depth_2d_array;
 @group(6) @binding(3) var<uniform> local_shadows: LocalShadows;
 @group(6) @binding(9) var lamp_shadow_sampler: sampler_comparison;
@@ -75,16 +70,4 @@ fn sample_local_shadow(layer: u32, range: f32, world_pos: vec3<f32>, normal: vec
     let c = textureSampleCompareLevel(local_shadow_maps, lamp_shadow_sampler, vec2<f32>(left.x, right.y), layer, ndc.z);
     let d = textureSampleCompareLevel(local_shadow_maps, lamp_shadow_sampler, right, layer, ndc.z);
     return mix(mix(a, b, weight.x), mix(c, d, weight.x), weight.y);
-}
-
-/// Returns which of a point light's six layers covers a direction from it.
-fn point_shadow_face(direction: vec3<f32>) -> u32 {
-    let size = abs(direction);
-    if size.x >= size.y && size.x >= size.z {
-        return select(1u, 0u, direction.x > 0.0);
-    }
-    if size.y >= size.z {
-        return select(3u, 2u, direction.y > 0.0);
-    }
-    return select(5u, 4u, direction.z > 0.0);
 }
