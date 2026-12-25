@@ -146,6 +146,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] A scene sets the strength and the width of its bloom (#1337, ADR-0177, REQ-RND-097).
 - [x] A scene sets the colours of its picture: white balance, tints, contrast, saturation (#1340, ADR-0178, REQ-RND-098).
 - [ ] Small lamps give bloom all their light under temporal smoothing (#1338, #1384, ADR-0182, REQ-RND-103). Open: lamps of a pixel in motion, and smaller ones (#1383).
+- [x] Things thinner than a pixel do not flicker in a still picture under temporal smoothing (#1398, ADR-0186, REQ-RND-021).
 - [x] A scene has film grain and the vignette of a lens (#1351, ADR-0180, REQ-RND-101).
 - [ ] Glare.
 - [ ] Output for HDR displays. No source was studied yet.

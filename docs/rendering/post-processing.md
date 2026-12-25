@@ -270,6 +270,8 @@ Glow (bloom) is compressed as light of its own brightness, so that the glow of a
 
 `config.smoothing` chooses one: `Smoothing::Temporal` for TAA, `Smoothing::Fast(FxaaSettings)` for FXAA, or `Smoothing::None`. A fourth version, `Smoothing::FixedView`, smooths nothing: it draws a view of a fixed size and shows it by a whole factor, for pixel art ([A view of a fixed size](sprites.md#a-view-of-a-fixed-size)). To switch while the game runs, change `smoothing` in `RenderConfigResource`; the passes are then built again.
 
+With TAA, things thinner than a pixel, such as wires and far railings, hold still while neither they nor the camera move. When the light changes, they follow within about a second. In motion, and where they are brighter than white, they can still flicker.
+
 TAA does not know how transparent objects moved. It knows it of [sprites](sprites.md#motion) and of [texts in the world](../systems/text.md#text-in-the-world).
 
 ## Fog

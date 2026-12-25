@@ -99,6 +99,10 @@ blurred. The M5 is not measured.
 - **Clip and blend.** The limit is the spread × 1.5 when still and × 1.0 above 0.05 pixel of motion.
   A colour outside goes to the limit on a line toward the mean, and the frame count drops to
   `32/farthest`. The blend is `1/(frames+1)` with at most 32 frames still and 6 moving.
+- **Thin things.** A still pixel remembers at which of the last 16 sample places its history was past
+  the limit. If it was so at the same place one round ago, a sample has missed a thin thing, and the
+  history stays (`judge`, REQ-RND-021, ADR-0186). Such a pixel mixes at most 12 frames. The memory is
+  in the last 7 bits of red, green and blue of the history.
 - **True brightness.** Beside the picture, the pass averages the brightest channel in light that is
   not squeezed, over 64 frames still and 6 moving. The alpha of the history packs it with the frame
   count as two 16-bit floats (`keep`). What it has more than the picture goes to bloom in the alpha of
@@ -123,7 +127,8 @@ off unless the view is fixed (`pipeline_builder/features.rs:148-150`).
 ### Requirements and decisions
 
 REQ-RND-021 "Temporal anti-aliasing is smooth in motion", Verified. REQ-RND-103 and ADR-0182 have
-the true brightness of small lamps, which the smoothing keeps for bloom. ADR-0006 section 5, "Frames are
+the true brightness of small lamps, which the smoothing keeps for bloom. ADR-0186 has the
+memory of a pixel for thin things. ADR-0006 section 5, "Frames are
 mixed before tone mapping"; its table lists Karis 2014, Salvi 2016 and Jimenez 2016 as "Named in the
 code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59-63`, `:73-79`).
 

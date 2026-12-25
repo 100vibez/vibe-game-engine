@@ -27,6 +27,8 @@ The first version worked on the finished picture, where very bright samples have
 6. After a pause, such as a change of the settings, no old picture is mixed in.
 7. Criteria 1 to 3 hold for a camera without perspective too, at every distance: the samples of a frame are moved by the same part of a pixel at every depth.
 8. A line of three pixels that is 100 times brighter than white, on black, keeps its light and is not wider while the camera moves by 0.1 to 2.4 pixels in each frame: over 16 frames its light, squeezed as temporal anti-aliasing mixes it, is within 8 % of the light at rest, it is white for three pixels, within half a pixel, and no pixel is more than 2 % brighter than the line.
+9. Bright wires of about half a pixel over dark ground flicker little while nothing moves: at their edges, a pixel changes by less than 1.2 of 255 from one frame to the next, as the mean over one round of the sample places.
+10. Changed light reaches the same wires. When the sun falls to a tenth or rises to ten times its strength at once, the mean distance of their pixels to the settled picture is below 40 of 255 after 4 frames and below 4 after 64.
 
 ## Verification
 
@@ -45,12 +47,18 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 6 | `req_rnd_021_no_old_picture_is_mixed_in_after_a_pause`: the first frame after a pause is equal, bit by bit, to the first frame of a new renderer |
 | 7 | `req_rnd_021_the_offset_is_the_same_part_of_a_pixel_at_every_depth` in `crates/vibe-renderer/src/taa/jitter.rs`, `req_rnd_021_a_still_picture_without_perspective_is_smooth_at_every_distance` (from 7 and from 300 units away) and `req_rnd_021_an_object_that_moves_without_perspective_leaves_no_trail`. `req_rnd_021_a_perspective_projection_is_the_same_in_every_bit` shows that the pictures with perspective do not change |
 | 8 | `req_rnd_021_a_thin_bright_line_keeps_its_width_in_motion` |
+| 9 | `req_rnd_021_wires_thinner_than_a_pixel_flicker_little` in `thin_edges.rs`. `req_rnd_021_a_still_pixel_remembers_a_cut_for_one_round` in `crates/vibe-renderer/src/pass/temporal_pass/tests.rs` shows that the memory in the history comes back bit by bit |
+| 10 | `req_rnd_021_changed_light_reaches_wires_thinner_than_a_pixel` in `thin_edges.rs` |
 
 ## Notes
 
 Criterion 7 was added for 2D games ([ADR-0014](../../decisions/ADR-0014-2d-games.md), rule 1; issue #638). Before it, the offset of the samples was multiplied by the depth without perspective, and what was far away jumped by many pixels from frame to frame.
 
 Criterion 8 was added with issue #1297. Before it, the history was mixed between pixels as light and squeezed after that, so half of a very bright pixel counted as almost all of it, and the line had 24 to 34 % too much light in motion. The sharp filter also went past the brightest value beside the line, and single pixels got a light of 10,000. At rest, the same mixing let a little light of a bright pixel into the ones beside it, because the place that is read is off by the rounding of 32-bit floats. That is less now, so a settled picture is slightly darker beside very bright edges.
+
+Criteria 9 and 10 were added with issue #1398 ([ADR-0186](../../decisions/ADR-0186-thin-things-under-temporal-smoothing.md)). Criterion 2 looks at edges of things that are wider than a pixel, and did not notice the flicker of thinner ones. In the scene of the test, their pixels changed by 2.39 of 255 per frame before, and by 0.83 now.
+
+The two criteria pull against each other, and the change is a trade. A thin edge follows changed light more slowly for the first frames, and faster after that. When the sun goes out, it is 29.1 of 255 away from the settled picture after 4 frames, where it was 23.3 before. After 8 frames it is 21.4 (17.0 before), after 16 it is 12.1 (13.0), and after 32 it is 5.0 (8.9). The mean is below 2 after 56 frames, and was after 144.
 
 Transparent objects have no motion of their own. They are mixed with the motion of what is behind them.
 

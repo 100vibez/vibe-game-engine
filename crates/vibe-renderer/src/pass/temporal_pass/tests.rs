@@ -45,20 +45,25 @@ fn target(
 }
 
 /// Rows without a gap, so a width has to be a multiple of 32.
-fn layout(width: u32) -> wgpu::TexelCopyBufferLayout {
+fn layout(width: u32, pixel_bytes: u32) -> wgpu::TexelCopyBufferLayout {
     wgpu::TexelCopyBufferLayout {
         offset: 0,
-        bytes_per_row: Some(width * 8),
+        bytes_per_row: Some(width * pixel_bytes),
         rows_per_image: None,
     }
 }
 
-/// Reads the picture back as the bits of its 16-bit floats.
-fn read(device: &Device, queue: &wgpu::Queue, picture: &TextureView) -> Vec<[u16; 4]> {
+/// Reads the picture back as the bits of its floats.
+fn read<Pixel: bytemuck::AnyBitPattern>(
+    device: &Device,
+    queue: &wgpu::Queue,
+    picture: &TextureView,
+) -> Vec<Pixel> {
+    let pixel_bytes = std::mem::size_of::<Pixel>() as u32;
     let size = picture.texture().size();
     let buffer = device.make_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: u64::from(size.width * size.height * 8),
+        size: u64::from(size.width * size.height * pixel_bytes),
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -67,7 +72,7 @@ fn read(device: &Device, queue: &wgpu::Queue, picture: &TextureView) -> Vec<[u16
         picture.texture().as_image_copy(),
         wgpu::TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: layout(size.width),
+            layout: layout(size.width, pixel_bytes),
         },
         size,
     );
@@ -138,6 +143,14 @@ fn smoothed_frames(
     width: u32,
     motion: f32,
 ) -> Option<Vec<Vec<[u16; 4]>>> {
+    let frames = run_frames(pictures, width, motion)?;
+    Some(frames.into_iter().map(|frame| frame.0).collect())
+}
+
+/// The picture and the history, as the bits of their floats, after each of these pictures.
+type Written = (Vec<[u16; 4]>, Vec<[u32; 4]>);
+
+fn run_frames(pictures: &[&[[u16; 4]]], width: u32, motion: f32) -> Option<Vec<Written>> {
     let context = test_context()?;
     let (device, queue) = (context.device, context.queue);
     let size = [width, pictures[0].len() as u32 / width];
@@ -149,16 +162,24 @@ fn smoothed_frames(
     queue.upload_texture(
         moved.as_image_copy(),
         bytemuck::cast_slice(&vec![[motion, 0.0]; pictures[0].len()]),
-        layout(width),
+        layout(width, 8),
         moved.size(),
     );
     let pass = TemporalPass::new(&device, size[0], size[1]);
+    // Textures that can be read back.
+    let history_usage = wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC;
+    let histories = [0, 1].map(|_| target(&device, size, HISTORY_FORMAT, history_usage));
+    pass.state
+        .lock()
+        .expect("no test has failed")
+        .history
+        .pictures = histories.clone().map(|view| (*view).clone());
     let mut bind_groups = KeptBindGroups::new(&device);
     let run = |(frame, &pixels): (u64, &&[[u16; 4]])| {
         queue.upload_texture(
             hdr.texture().as_image_copy(),
             bytemuck::cast_slice(pixels),
-            layout(width),
+            layout(width, 8),
             hdr.texture().size(),
         );
         resources.frame_index = frame;
@@ -174,7 +195,8 @@ fn smoothed_frames(
         };
         pass.run(&mut context, &resources).expect("the pass runs");
         queue.submit([encoder.finish()]);
-        read(&device, &queue, &hdr)
+        let written = &histories[(frame % 2) as usize];
+        (read(&device, &queue, &hdr), read(&device, &queue, written))
     };
     Some((1..).zip(pictures).map(run).collect())
 }
@@ -222,6 +244,48 @@ fn req_rnd_021_a_still_pixel_reads_its_own_history_and_nothing_beside_it() {
     let change = |i| (light(&frames[5], i) / light(&frames[0], i) - 1.0).abs();
     let most = (row..row + width as usize).map(change).fold(0.0, f32::max);
     assert!(most < 0.002, "a still light changes by {most} of itself");
+}
+
+/// What a pixel remembers about the limits of its history: the last seven bits of each colour.
+fn memory(history: [u32; 4]) -> u32 {
+    let [red, green, blue, _] = history.map(|bits| bits & 127);
+    red | green << 7 | blue << 14
+}
+
+// REQ-RND-021, criterion 9: the bits in the history come back as they were written.
+#[test]
+fn req_rnd_021_a_still_pixel_remembers_a_cut_for_one_round() {
+    // In the lower half, green and blue have no light at all.
+    let picture = |strength: f32| -> Vec<[u16; 4]> {
+        let pixel = |i: u32| {
+            let [red, green, blue, alpha] = light(i % SIZE, i / SIZE).map(from_half);
+            let others = if i < SIZE * SIZE / 2 { strength } else { 0.0 };
+            [red * strength, green * others, blue * others, alpha].map(f32_to_f16)
+        };
+        (0..SIZE * SIZE).map(pixel).collect()
+    };
+    let (bright, dark) = (picture(1.0), picture(0.5));
+    let mut pictures = vec![bright.as_slice(); 4];
+    pictures.extend(vec![dark.as_slice(); 20]);
+    let Some(frames) = run_frames(&pictures, SIZE, 0.0) else {
+        return;
+    };
+    let middles = (0..SQUARES * SQUARES).map(|square| {
+        let (column, row) = (square % SQUARES, square / SQUARES);
+        ((row * SQUARE + SQUARE / 2) * SIZE + column * SQUARE + SQUARE / 2) as usize
+    });
+    for (frame, (_, history)) in frames.iter().enumerate() {
+        // The light changes in frame 4. The cut moves up by one bit in each frame, and the pixel
+        // learns for eight.
+        let expected = match frame.checked_sub(4) {
+            Some(since) => (8_u32.saturating_sub(since as u32) << 16) | ((1 << since) & 0xffff),
+            None => 0,
+        };
+        for at in middles.clone() {
+            let found = memory(history[at]);
+            assert_eq!(found, expected, "frame {frame}, pixel {at}");
+        }
+    }
 }
 
 /// The brightness that bloom gets from a grey pixel: that of the picture, and the alpha.
