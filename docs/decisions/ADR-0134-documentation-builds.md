@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted by the maintainer on 2026-12-25. The manual and the handbook are built as separate sites by `tools/docs-site` (#1056, #1065, #1071) and published from `develop` |
 | Date | 2026-12-17 |
 | Serves | Documentation tooling, issues #1045, #1047 and #1048. No change to engine behaviour. |
 

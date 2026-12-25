@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance. See the amendment of 2026-12-20 for #1096 |
+| Status | Accepted by the maintainer on 2026-12-25, with the amendment of 2026-12-20 for #1096. Built with #1009, the pull request that added this record; the amendment with #1174 and #1176 |
 | Date | 2026-12-16 |
 | Serves | Issue #951, found by #920; [REQ-EDITOR-273](../requirements/editor/REQ-EDITOR-273.md), [REQ-CORE-027](../requirements/core/REQ-CORE-027.md). Changes REQ-EDITOR-250 (criterion 3), REQ-EDITOR-252 (criterion 6) and REQ-EDITOR-253 (criterion 2). The amendment serves [REQ-EDITOR-278](../requirements/editor/REQ-EDITOR-278.md) |
 | Follows | [ADR-0076](ADR-0076-play-in-the-viewport.md) ("Input goes back to the editor"), [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md), [ADR-0137](ADR-0137-frames-as-iosurfaces-on-macos.md), [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md) and [ADR-0120](ADR-0120-the-edit-message-and-what-stop-does-with-edits.md): version 8 of the channel (6 is Restart Scene, #993; 7 is assets read again, #997) |

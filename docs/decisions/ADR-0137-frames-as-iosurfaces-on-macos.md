@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted by the maintainer on 2026-12-25. Built with #899, the pull request that added this record |
 | Date | 2026-12-15 |
 | Serves | Issue #860, step 3 of [ADR-0076](ADR-0076-play-in-the-viewport.md), and issue #903, the dependencies in `Cargo.lock`. Adds to [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) |
 

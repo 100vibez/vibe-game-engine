@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. The maintainer chose the options below on 2026-12-12 (issue #463). Merging the pull request that adds this record is the maintainer's acceptance of how it is written |
+| Status | Accepted by the maintainer on 2026-12-25. The maintainer chose the options below on 2026-12-12 (issue #463). Lines 1 to 5 of "Order" are built (#473, #516, #500, #1236) |
 | Date | 2026-12-12 |
 | Serves | Issue #468. New requirements: REQ-SCENE-032, REQ-ASSET-015 to 018 |
 
