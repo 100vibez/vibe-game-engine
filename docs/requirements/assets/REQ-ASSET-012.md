@@ -22,9 +22,9 @@ The rationale describes the code before issue #449.
 ## Acceptance criteria
 
 1. A function of the engine takes the asset root, the names of assets and a place to write, and writes one pack with the bytes of each file. A model is written in the form of the engine, made from its file and its buffers (REQ-ASSET-018).
-2. The names can be given as a list, and as the scenes of REQ-SCENE-026: then every asset that a component of those scenes names is taken, and every picture file that such a model shows. The buffers of a model are inside its form in the pack (REQ-ASSET-018).
+2. The names can be given as a list, and as the scenes of REQ-SCENE-026: then every asset that a component of those scenes names is taken, and every picture file that such a model shows. The buffers of a model are inside its form in the pack (REQ-ASSET-018). With the scenes, a list of more names can be given, for the assets that only the code of the game names: a model or a sheet of that list is taken with the picture files that it shows, as one that a scene names.
 3. An asset is found in the pack by its name in the one spelling of REQ-ASSET-002.
-4. A name whose file is missing stops the build with an error that names the asset and, when it came from a scene, the scene and the entity.
+4. A name whose file is missing stops the build with an error that names the asset and, when it came from a scene, the scene and the entity. When it came from the list of more names of criterion 2, the error says that the code of the game names it, and names the model or the sheet of the list that shows it.
 5. The same input gives the same bytes.
 6. A second build with nothing changed writes nothing. An asset is written again when the content of its file changed, by the rules of REQ-SCENE-030, and the pack has the bytes of a build from nothing.
 7. The build step does not change a file under the asset root.
@@ -78,6 +78,16 @@ Criterion 2, and the scene and the entity in the error of criterion 4. Criterion
 `SceneDocument::spawned_entities` of `vibe-scene` is new: the entities that the spawner spawns.
 
 Tests: `crates/vibe-engine/tests/scene_assets.rs`.
+
+### As built (issue #1298): the list of the game
+
+The second sentences of criteria 2 and 4. The list `more` of `SceneAssets::build_pack_files` was written into the pack name by name: a model that only the code of a game names came without its pictures, and a name of the list that was missing gave the error of the pack, which does not say where the name comes from. `Game::build_packs` gave the list empty (REQ-ASSET-024, criterion 7).
+
+**What the list brings.** Each name of the list is read in its one spelling. A model, told by the ending of its name as the build step of criterion 1 tells it, is read once, and the picture files that its materials show are taken, as for a model of a scene. A sheet, a name that ends in `.vsheet`, is read once and its picture is taken. Every other name is taken as it is.
+
+**Errors.** A file of the list that cannot be read is `SceneAssetsError::Named`, with the asset and the name of the list that brings it: itself, or the model or the sheet that shows it. A model or a sheet of the list that cannot be read is found before anything is written; a picture or another file when the pack is built, and then nothing is written either. A name that a scene names too keeps the error with the scene and the entity.
+
+Tests: `req_asset_012_a_model_and_a_sheet_of_the_list_come_with_their_pictures` and `req_asset_012_a_missing_asset_of_the_list_says_that_the_code_names_it` in `crates/vibe-engine/tests/scene_assets.rs`.
 
 ### As built (issue #537): only what changed
 

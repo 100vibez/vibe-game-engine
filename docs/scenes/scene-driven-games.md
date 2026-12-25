@@ -49,7 +49,8 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `write_component_types(path)` | Write the described types into a file, such as `Components.vtypes` of the project |
 | `textures(settings)` | How textures are compressed, and where the result is kept |
 | `run()` | Start the game. Returns when the window is closed. With the environment variable `VIBE_WRITE_COMPONENT_TYPES`, it writes the described types into the file that the variable names and returns at once ([ADR-0028](../decisions/ADR-0028-game-types-in-the-editor.md)). With `VIBE_BUILD_PACKS`, it writes the packs of its project into the folder that the variable names and returns, or ends the process with the exit code 1 ([ADR-0034](../decisions/ADR-0034-a-build-of-the-project.md)) |
-| `build_packs(folder)` | Write the packs of the project of the game into a folder: every scene of its content folders, built with the game's component types, and every asset that they name. See [A build of a project](#a-build-of-a-project) |
+| `assets_named_by_code(names)` | Name assets that only the code of the game names, by their paths against the folder of the project, so that a build has them. See [A build of a project](#a-build-of-a-project) |
+| `build_packs(folder)` | Write the packs of the project of the game into a folder: every scene of its content folders, built with the game's component types, every asset that they name, and every asset of `assets_named_by_code`. See [A build of a project](#a-build-of-a-project) |
 | `into_app()` | Put the game together and return its `App`, without opening a window |
 
 The builder settings return `Game` so you can chain them. The last call that selects a scene or a world wins. This includes `project` when it supplies a startup scene. Without a starting scene the window opens empty. Use `into_app` to take the assembled app or `run` to start the window loop.
@@ -85,7 +86,28 @@ The engine does not look for a project by itself: the game names the folder. The
 
 The editor's File > Build makes the folder `Build/` of the project ([Build and Run](../editor/projects-and-scenes.md#build-and-run)). It holds the program of the game, the project file, the configuration folder and two packs with their indexes, `Scenes.vpack` with `Scenes.vidx`, and `Assets.vpack` with `Assets.vidx`. The program writes the packs itself, with `Game::build_packs`, so that the scenes are built with its own component types ([REQ-ASSET-024](../requirements/assets/REQ-ASSET-024.md)).
 
-`Game::project` on a folder that has all four pack and index files reads every scene and every asset from them, and no file of a content folder ([REQ-ASSET-025](../requirements/assets/REQ-ASSET-025.md)). A scene is in the pack under its path against the folder of the project, such as `Content/Scenes/Courtyard.vscene`; the start scene and `project.scene_file(...)` find it there, because a path in the folder of the asset root is looked up by its path against that folder. A game needs no code for a build.
+`Game::project` on a folder that has all four pack and index files reads every scene and every asset from them, and no file of a content folder ([REQ-ASSET-025](../requirements/assets/REQ-ASSET-025.md)). A scene is in the pack under its path against the folder of the project, such as `Content/Scenes/Courtyard.vscene`; the start scene and `project.scene_file(...)` find it there, because a path in the folder of the asset root is looked up by its path against that folder. A game whose scenes name all its assets needs no code for a build.
+
+The pack of assets has the assets that the scenes name: the build reads the components of the engine in every scene. It cannot find an asset that only the code names, such as a model that a system spawns or a sound that the code plays by its name, or one that a component type of the game names. The game says these with `assets_named_by_code`, by their paths against the folder of the project, as the code gives them to the engine:
+
+```rust,no_run
+# use std::path::Path;
+# use vibe_engine::assets::project::Project;
+# use vibe_engine::Game;
+const COIN: &str = "Content/Models/Coin.gltf";
+const WIN: &str = "Content/Sounds/Win.ogg";
+
+# let project = Project::open(Path::new("my-game")).expect("the project opens");
+Game::new()
+    .project(project)
+    .assets_named_by_code([COIN, WIN])
+    .run();
+```
+
+- A model comes with the pictures that it shows, and a sheet with its picture, as those that a scene names.
+- A name whose file cannot be read fails the build: "The asset 'Content/Models/Coin.gltf', which the code of the game names for the build, cannot be read: ...". The editor shows the line in the Console.
+- An asset that the code names and the list does not have is not in the build. The game of the build then fails to load it and says so in its log; the build cannot see it, because the code can make up a name while it runs. Use one constant for the name where the code loads the asset and in the list.
+- The names of every call are kept, and they change nothing in a game that does not build.
 
 ## The scene
 

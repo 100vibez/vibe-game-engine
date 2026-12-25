@@ -235,10 +235,12 @@ Stop ends the program and, on Unix, the programs that it started, such as Cargo'
 **File > Build** makes the game as players get it, in the folder `Build/` of the project ([ADR-0034](../decisions/ADR-0034-a-build-of-the-project.md)). The build that is there is removed first; the new one is made in `.vibe/Building/` and becomes `Build/` only when it is complete, so a build that fails or is stopped leaves no build:
 
 1. For a package, Cargo builds the program with `cargo build --release`; a built program that the project names is taken as it is. The first build of the demo takes minutes.
-2. The program is copied, and the copy writes the packs: `Scenes.vpack` with every scene of the content folders, built with the component types of the game, and `Assets.vpack` with every asset that these scenes name, each with its index.
+2. The program is copied, and the copy writes the packs: `Scenes.vpack` with every scene of the content folders, built with the component types of the game, and `Assets.vpack` with every asset that these scenes name and every asset that the code of the game names for the build ([`assets_named_by_code`](../scenes/scene-driven-games.md#a-build-of-a-project)), each with its index.
 3. The project file is written, naming the copied program in its section `[game]`, and the configuration folder is copied.
 
 The start scene of the project has to be a scene of its content folders; a build without one fails.
+
+An asset that no scene names is not found by the build. A model that the code of the game spawns, or a sound that it plays by its name, is in the build only when the game names it for the build; one that it names and that is not there fails the build with a line that names it.
 
 The content folders are not copied: the build reads its scenes and assets from the packs. The editor goes on while the build runs. Every line of Cargo and of the program is shown in the Console, and the end is a message: "Built the project into ..." or "The build failed: ..." with the reason. Stop ends a build that runs. While a build or another program of the game runs, a project cannot be opened or created.
 
