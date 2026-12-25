@@ -32,6 +32,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Model drops and Shift Move on mesh surfaces, with optional alignment (ADR-0149, #674) | 279 |
 | Controls over the viewport, snapping, the flying camera, the axis gizmo, orthographic views, view modes, statistics | 140 to 146 |
+| Unlit and Wireframe view modes (ADR-0146, #705) | 298 (Implemented), with REQ-RND-082 and REQ-RND-083 |
 | Markers for entities that draw nothing, distance fading, Gizmos menu, stack badges and the Viewport markers list (manual display checks pending) | 147, 149, 157, 158, 286 |
 | The 2D mode of the viewport (ADR-0080, ADR-0110) | 148 |
 | Hierarchy: kinds and icons, search, hide and lock, drops between rows, keyboard | 006 to 010, 110 to 118 |
@@ -42,6 +43,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | The scan writes a path relative to the content folder in each new `.vmeta` (#821) | REQ-ASSET-016 |
 | Assets pane: tiles and list, folder names, breadcrumbs, import, file inspection, recording playback and saved scene pictures | 016 to 020, 030, 064, 130 to 134, 222, 292 to 294, 297 |
 | Environment pane: sky, sun, ambient light, fog and exposure of the scene (#994) | 270, 271, 288 |
+| The sun of a level follows the sun in the picture of its sky (ADR-0144, #675) | 287 (Implemented) |
 | Console | 021 to 023, 089 |
 | Projects, scene files, dialogs, scene tabs | 031 to 034, 036, 039, 060, 160 to 162, 255 |
 | Menus and shortcuts | 040 to 043, 050 |
@@ -56,6 +58,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | The build in the background when the game's code changes (ADR-0114) | 257 to 260 |
 | Edits during Play reach the game: values, entities, the scene's settings, Restart Scene, changed content files, shaders from the sources; Stop keeps the edits (ADR-0115) | 261 to 264, 267 to 269 |
 | Long work in the status bar, toasts and the bell; import, save and open as tasks (ADR-0070, ADR-0073) | 150 to 156, 190 to 194 |
+| Import progress in bytes, and autosave off the interface thread (#782) | 284, 285 (Implemented) |
 | A new scene starts with a sun, a sky, a camera exposed for them and a floor; New Empty Scene | 097, 098, 289 |
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
 | Status bar and window title | 047, 048 |
@@ -93,14 +96,11 @@ On Linux with Vulkan, Play shares images directly between the game and editor on
 
 | Item | Issue | Waits for |
 |---|---|---|
-| The game in the Viewport with shared textures on Windows (DirectX 12); there the frames go through a file | #861 | |
+| The game in the Viewport with shared textures on Windows (DirectX 12); there the frames go through a file | #861 | A Windows machine (#1373) |
 | The values of the running game shown in the Inspector, with a command that keeps them in the scene | none on purpose | A study of its own (ADR-0115, option 6) |
-| File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
+| File operations in the Assets pane: rename and move with references kept, new folder, duplicate, delete to the system's trash, undo and redo | #1376, #1377, #1378, #1379, #1380 | #1377 to #1380 wait for #1376 (REQ-EDITOR-276, ADR-0142) |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
-| Unlit and Wireframe view modes | #705 | |
-| The sun of a level follows the sun in the picture of its sky | #675 | |
-| Import progress in bytes, and autosave off the interface thread | #782 | |
 
 The known limitations of each area are listed at the end of its page in `docs/editor/`.
 

@@ -144,9 +144,11 @@ The same level, built and played in the editor.
   and runs the same from the editor and from the build.
 - **The checks by a person.** The maintainer's first check (2026-12-14) found #658 to #661;
   the second found #850, #852 to #855, and, while the levels were made, #671, #673 to #675,
-  #818, #820 and #821. The two checks and #821 are closed. Issues #671, #673 to #675, #818
-  and #820 remain open. Building levels in the editor also needs file operations in the
-  Assets pane (#932).
+  #818, #820 and #821. The two checks, #673 to #675, #820 and #821 are closed. Issues #671
+  and #818 remain open. Building levels in the editor also needs file operations in the
+  Assets pane: rename and move with references kept (#1376), new folder (#1377), duplicate
+  (#1378), delete to the system's trash (#1379), and undo and redo of them (#1380). They
+  replace #932, which was split on 2026-12-25.
 
 ### M3: It looks and sounds like a game
 
