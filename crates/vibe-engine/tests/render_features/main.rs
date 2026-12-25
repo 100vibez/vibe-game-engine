@@ -59,6 +59,7 @@ mod probe_material;
 mod probe_material_volumes;
 mod probe_small_moves;
 mod probe_volumes;
+mod probe_walk;
 mod read_once;
 mod reference;
 mod reflection_cones;

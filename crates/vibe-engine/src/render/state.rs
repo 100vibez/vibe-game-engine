@@ -3,7 +3,7 @@
 //! This module provides `RenderState`, a slim resource that manages GPU context
 //! and orchestrates rendering through vibe-renderer's render graph executor.
 
-use self::sky::{light_version, SceneSky};
+use self::sky::{tell_light_versions, SceneSky};
 use super::mesh_cache::MeshCache;
 use super::model::Model;
 use super::text::FrameText;
@@ -482,7 +482,7 @@ impl RenderState {
             ));
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
-        pass_resources.light_version = light_version(&lighting, self.sky.version);
+        tell_light_versions(&lighting, self.sky.version, &mut pass_resources);
         self.prepare_reflections(scene_data, &mut pass_resources);
         self.probe_volumes(scene_data, &mut pass_resources.probe_volumes);
         pass_resources.sprites = self.sprites(scene_data, stores);
