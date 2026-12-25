@@ -122,7 +122,7 @@ Difference to the truth, as the mean of a crop around the lamp, in steps of 255.
 
 At first every disc got less light while the number of bright pixels neared the limit. A test found 4.6 % less light just before the limit than after it, on an Apple M5 and on the software driver of CI, and not on an RTX 2080 SUPER.
 
-**The cause is the sum in 16-bit floats.** Where many discs overlap, the target already has a light of 17, and there the steps of such a float are 0.016. A disc with 15 % of its light adds 0.029, which is 1.87 steps. The M5 and the software driver cut the rest off and add one step. The RTX rounds and adds two. So the first two lose light and the third gains some. That the M5 cuts sums off was measured apart from the lens: of a light that is added 200 times, 96 % is there, and with 32-bit floats all of it.
+**The cause is the sum in 16-bit floats.** Where many discs overlap, the target already has a light of 17, and there the steps of such a float are 0.016. A disc with 15 % of its light adds 0.029, which is 1.87 steps. A GPU that cuts the rest off adds one step and loses light. One that rounds adds two and gains some. The M5 cuts: of a light that is added 200 times, apart from the lens, 96 % is there, and with 32-bit floats all of it. The software driver loses the same light as the M5 in the table below, and the RTX gains some, so they most likely cut and round. That was not measured apart from the lens.
 
 **Now each bright pixel has a fixed turn**, from its place in the picture. When only a part of the pixels can become discs, those with the lowest turns do, with all of their light, and the gather has the others. One in twenty is between the two, so that no disc appears at once.
 
@@ -136,6 +136,7 @@ Light that is kept, of rows of lamps in the dark. About 0.25 % of it is cut by t
 | 18 | none | 0.995 | 0.995 | 0.995 | 0.995 |
 
 - **In motion** it is no less steady. With 14,400 small lamps in a slow turn, under temporal smoothing, a part of 24 pixels changes by 38 % of the mean light from frame to frame, and by 40 % before.
+- **Time:** whole frames at 2560 × 1440 on the M5 take as long as before, 3.99 and 3.96 ms with 12 rows.
 - **Not chosen:** a target of 32-bit floats. It loses nothing, but takes twice the memory, and not every device can add into one.
 
 ## Limits
