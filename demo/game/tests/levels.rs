@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 use vibe_demo::{game, FETCHED_CONTENT, PROJECT_FOLDER};
 use vibe_engine::assets::project::Project;
+use vibe_engine::assets::{read_model, AssetReader, AssetRoot, Model};
 use vibe_engine::scene::{EntityData, SceneDocument};
 
 /// The levels of the demo, by their files in the project.
@@ -74,6 +75,82 @@ fn each_fetched_file_that_a_level_names_is_in_the_manifest() {
     }
 }
 
+/// Whether the name of a file ends in `.ending`, in any case of its letters.
+fn ends_in(name: &str, ending: &str) -> bool {
+    let found = Path::new(name).extension();
+    found.is_some_and(|found| found.eq_ignore_ascii_case(ending))
+}
+
+/// The picture files that a material of a model shows, by their names under `root`. These are
+/// the pictures that the engine loads with the model.
+fn pictures_shown(model: &Model, root: &Path) -> Vec<String> {
+    let shown = model.materials.iter().flat_map(|material| {
+        [
+            material.base_color_texture_index,
+            material.metallic_roughness_texture_index,
+            material.normal_texture_index,
+            material.emissive_texture_index,
+            material.occlusion_texture_index,
+            material.transmission_texture_index,
+        ]
+    });
+    let files = shown.flatten().filter_map(|index| {
+        let file = model.textures.get(index)?.path.as_deref()?;
+        let name = file.strip_prefix(root).unwrap_or(file);
+        Some(name.to_string_lossy().into_owned())
+    });
+    let mut names: Vec<String> = files.collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Reads the model `name` from the pack alone and from its source file, checks that the two
+/// have the same geometry, and that every picture that the source shows is read from the pack
+/// (REQ-ASSET-018, criteria 1, 3 and 4). Returns the names of these pictures.
+fn the_pack_has_the_model(pack: &AssetReader, build: &AssetRoot, name: &str) -> Vec<String> {
+    let project = AssetRoot::new(PROJECT_FOLDER);
+    let source = read_model(&AssetReader::default(), project.file_of(name))
+        .unwrap_or_else(|err| panic!("the source of {name} is not read: {err}"));
+    let packed = read_model(pack, build.file_of(name))
+        .unwrap_or_else(|err| panic!("{name} is not read from the pack: {err}"));
+    let vertices = |model: &Model| -> usize {
+        let parts = model.meshes.iter().flat_map(|mesh| &mesh.parts);
+        parts.map(|part| part.positions.len()).sum()
+    };
+    assert!(vertices(&packed) > 0, "{name} has no geometry in the pack");
+    assert!(
+        !packed.nodes.is_empty(),
+        "{name} places no mesh in the pack"
+    );
+    // Not `assert_eq!`: a failure would print every vertex of both.
+    assert!(
+        packed.meshes == source.meshes && packed.nodes == source.nodes,
+        "{name} has other geometry in the pack than in its source file: {} and {} vertices",
+        vertices(&packed),
+        vertices(&source)
+    );
+    let pictures = pictures_shown(&source, project.folder());
+    assert_eq!(
+        pictures_shown(&packed, build.folder()),
+        pictures,
+        "{name} names other pictures in the pack than in its source file"
+    );
+    for picture in &pictures {
+        let read = pack.read(build.file_of(picture));
+        let bytes = read.unwrap_or_else(|err| panic!("a picture of {name} is not packed: {err}"));
+        assert!(
+            !bytes.is_empty(),
+            "{picture} of {name} is empty in the pack"
+        );
+    }
+    pictures
+}
+
+/// A build packs every fetched file that a level names, and each model of the levels is whole
+/// in the pack: it loads from the pack alone, in the form of the engine with its buffers
+/// inside, and its pictures are assets of the pack (REQ-ASSET-012, criterion 2;
+/// REQ-ASSET-018, criteria 1, 3 and 4).
 #[test]
 #[ignore = "needs the fetched content: python3 scripts/fetch_demo_content.py"]
 fn a_build_packs_the_fetched_content_of_the_levels() {
@@ -83,19 +160,31 @@ fn a_build_packs_the_fetched_content_of_the_levels() {
         .build_packs(&folder)
         .unwrap_or_else(|err| panic!("the packs are not built: {err}"));
     let packed = &report.assets.names;
+    let mut models = Vec::new();
     for level in LEVELS {
         for name in fetched_names(level) {
             assert!(packed.contains(&name), "{name} of {level} is not packed");
+            if ends_in(&name, "gltf") {
+                models.push(name);
+            }
         }
     }
-    // A model comes with the files that it names: its buffer and its pictures.
-    let crate_files = format!("{FETCHED_CONTENT}/Models/wooden_crate_01/");
-    let of_crate = |ending: &str| {
-        packed
-            .iter()
-            .any(|name| name.starts_with(&crate_files) && name.ends_with(ending))
-    };
-    assert!(of_crate(".bin") && of_crate("_diff_1k.jpg"), "{packed:?}");
+    models.sort();
+    models.dedup();
+    // The folder of the build has no loose file of the project, so only the pack answers.
+    let build = AssetRoot::new(&folder);
+    let (pack, index) = (&report.packs.assets, &report.packs.asset_index);
+    let pack = AssetReader::of_pack_files(pack, index, &build).expect("the pack of assets opens");
+    let mut pictures = Vec::new();
+    for model in &models {
+        pictures.extend(the_pack_has_the_model(&pack, &build, model));
+    }
+    let crate_picture =
+        format!("{FETCHED_CONTENT}/Models/wooden_crate_01/textures/wooden_crate_01_diff_1k.jpg");
+    assert!(pictures.contains(&crate_picture), "{pictures:?}");
+    // The buffers of a model are inside its form, not assets of their own.
+    let buffers: Vec<&String> = packed.iter().filter(|n| ends_in(n, "bin")).collect();
+    assert!(buffers.is_empty(), "buffer files are packed: {buffers:?}");
 }
 
 /// The parents that group the entities of a level in the Hierarchy (REQ-DEMO-003).
