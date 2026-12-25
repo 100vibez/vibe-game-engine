@@ -135,6 +135,8 @@ Integration tests through the offline output, without a sound device, in `crates
 | 10 | `req_audio_014_the_hits_and_their_seeds_do_not_depend_on_the_frames`, `req_audio_014_pairs_follow_the_order_of_entities_with_a_place_used_again` |
 | 11 | `req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit`: it checks the decisions of the limit in each frame, and mixes nothing between frames |
 
+Criterion 10 rests on a physics that repeats: that a step does not depend on where the ECS keeps an entity is [REQ-PHYS-035](../physics/REQ-PHYS-035.md). The test of the frames failed now and then before that held (issue #1347).
+
 Criterion 9's equal hits are given to the output by the test: two hits of other pairs or steps have other seeds, so their levels are never equal. Criterion 7 compares the medians of nine drops from each height, each after a different number of empty entities so that its hit has other seeds, as amended at G3. Criterion 10 orders pairs by the order of `Entity`, as amended at G3.
 
 The ignored test `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` in `impact_landings.rs` writes the box of criterion 7 and the pile of criterion 11 to `target/impacts/` for listening. It needs no device. The demo's use of impacts is step 8 of ADR-0124 (#982), not this requirement.

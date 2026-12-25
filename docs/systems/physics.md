@@ -60,6 +60,8 @@ The plugin runs these systems in this order, in every fixed step:
 | `record_step_poses` | Writes the poses before and after the step into the resource `StepPoses`, for the renderer |
 | `sync_velocities_from_rapier` | Writes the velocity of the body into `Velocity`, when it differs from what it has |
 
+**The order within a system.** Each system that writes to Rapier goes over its entities in the order of `Entity`, which is the order in which the game made them: bodies and colliders are created in that order, and the characters move in it. The order in which the ECS keeps the entities does not count, so a component that the physics does not read changes nothing in a step, whenever it is added ([REQ-PHYS-035](../requirements/physics/REQ-PHYS-035.md)). Two runs that make the same entities in the same order give the same steps on one computer; see the requirement for what is not promised.
+
 ## The drawn pose
 
 On a display with 144 pictures in a second, most frames have no fixed step in them. If the pose of the last step were drawn, a body would stand still in those frames and jump in the others. So the renderer draws a mix of the poses before and after the last step, `FixedTime::interpolation` of the way from the first to the second. A body with a constant velocity then moves by the same distance in each picture ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), [ADR-0022](../decisions/ADR-0022-poses-between-two-steps.md)).

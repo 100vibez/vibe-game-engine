@@ -39,6 +39,7 @@ mod impacts;
 mod modifiers;
 #[cfg(dim2)]
 mod one_way;
+mod order;
 mod place;
 mod plugin;
 mod query;

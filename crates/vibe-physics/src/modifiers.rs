@@ -12,6 +12,7 @@ use crate::rapier::geometry::{Group, InteractionGroups, InteractionTestMode};
 use vibe_core::ecs::{Changed, Component, Entity, Query, RemovedComponents, ResMut};
 
 use crate::components::{Ccd, CollisionGroups, Damping, GravityScale, LockedAxes};
+use crate::order::by_entity;
 use crate::world::PhysicsWorld;
 
 /// The components of an entity that change how its body moves.
@@ -73,7 +74,7 @@ fn write<T: Component>(
             set(body, None);
         }
     }
-    for (entity, value) in changed.iter() {
+    for (entity, value) in by_entity(changed.iter(), |found| found.0) {
         if let Some(body) = world.body_mut(entity) {
             set(body, Some(value));
         }
@@ -187,7 +188,7 @@ pub fn sync_collision_groups(
     for entity in removed.read() {
         world.set_collision_groups(entity, interaction_groups(None));
     }
-    for (entity, groups) in changed.iter() {
+    for (entity, groups) in by_entity(changed.iter(), |found| found.0) {
         world.set_collision_groups(entity, interaction_groups(Some(groups)));
     }
 }

@@ -12,6 +12,7 @@ use vibe_core::components::{Parent, Transform};
 
 use crate::changes::{velocity_of, Seen};
 use crate::components::{ExternalForce, ExternalImpulse, RigidBodyType, Velocity};
+use crate::order::by_entity;
 use crate::place::{world_matrix, Place};
 use crate::world::PhysicsWorld;
 
@@ -29,13 +30,13 @@ pub fn apply_forces(
             body.reset_torques(false);
         }
     }
-    for (entity, force) in force_query.iter() {
+    for (entity, force) in by_entity(force_query.iter(), |found| found.0) {
         if let Some(body) = world.body_mut(entity) {
             push(body, force);
         }
     }
     // An impulse acts once: it is applied, then set to zero.
-    for (entity, mut impulse) in &mut impulse_query {
+    for (entity, mut impulse) in by_entity(impulse_query.iter_mut(), |found| found.0) {
         let (linear, angular) = (impulse.impulse, impulse.torque_impulse);
         if linear == Default::default() && angular == Default::default() {
             continue;

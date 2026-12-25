@@ -48,6 +48,8 @@ The file and public interface follow [ADR-0150](../../decisions/ADR-0150-input-a
 
 ## Notes
 
+Criterion 8 leaves asset loads outside the bit-for-bit guarantee. One way in which they changed a run is closed: when the assets of an entity arrive, the engine changes a mark on the entity, which moved it within the ECS and changed the order in which the physics made its bodies. A step of the physics no longer depends on that ([REQ-PHYS-035](../physics/REQ-PHYS-035.md)).
+
 A game could pause playback on its own and leave the file alone. Then a missed or different load could silently send actions to the wrong scene. Storing waits lets playback reject that divergence even when a load finishes immediately. It costs file versioning, validation and explicit refusal by an incompatible player.
 
 A separate mode keeps uninterrupted replay simple for games and existing fixtures such as the Courtyard. Amending every recording to require load identities would burden those users. REQ-INPUT-013 to 017 cross-reference the exceptions for this mode. Design review must reconcile [ADR-0031](../../decisions/ADR-0031-recorded-input.md), the public interface, file compatibility and ownership of gameplay time versus loading updates. The game decides when a destination can accept input. The demo's scene changes and loading controls belong to #909. This proposal selects no scene loader or file layout.
