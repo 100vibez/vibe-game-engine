@@ -12,6 +12,9 @@ To find what was adopted, check the linked decision's state, the current
   and [renderer plan](../roadmap/render-engine.md).
 - [Rays and indirect light](study-rays-and-indirect-light.md) → [measurements](../measurements/2026-12-rtx-2080-super-rays/README.md)
   and [remaining questions](../roadmap/rendering-backlog.md).
+- [Generated sound and music](review-generated-sound-and-music.md) → [computed sounds](../../docs/decisions/ADR-0118-sounds-computed-from-a-description.md)
+  and [models of the world](../../docs/decisions/ADR-0124-sounds-of-the-world-made-by-models.md).
+  Its measurement plan waits for acceptance; nothing in it was measured.
 
 ## Earlier designs
 
