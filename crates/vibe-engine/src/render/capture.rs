@@ -103,6 +103,21 @@ pub(crate) fn read_hdr_texture(
         .ok_or_else(|| "failed to build HDR image".to_string())
 }
 
+/// Reads a texture of 32-bit depth back into CPU memory, row by row.
+pub(crate) fn read_depth_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Result<Vec<f32>, String> {
+    let format = texture.format();
+    if format != wgpu::TextureFormat::Depth32Float {
+        return Err(format!("unsupported capture format: {format:?}"));
+    }
+    let bytes = read_bytes(device, queue, texture)?;
+    let depths = bytes.as_chunks::<4>().0.iter();
+    Ok(depths.map(|depth| f32::from_le_bytes(*depth)).collect())
+}
+
 /// Reads the pixels of a texture without gaps between its rows.
 fn read_bytes(
     device: &wgpu::Device,

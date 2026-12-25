@@ -11,6 +11,7 @@ cargo run --release -p vibe-benchmark -- --forward        # forward instead of d
 cargo run --release -p vibe-benchmark -- compare A B     # what changed between two reports
 cargo run -p vibe-benchmark -- counts --check tools/benchmark/counts.json   # did the work change? See below
 scripts/same_pictures.sh                                 # do the pictures stay the same? See below
+cargo run --release -p vibe-benchmark -- stability tools/benchmark/stability/street.json   # does the picture jump or flicker? See below
 ```
 
 It opens no window and does not wait for a display. The scene with Intel Sponza needs its glTF version. `python3 scripts/fetch_sponza.py` downloads it from Intel, checks it and unpacks it into `external/sponza/`, where it is found. `VIBE_SPONZA`, with the path of the `.gltf` file, names a copy in another place.
@@ -48,6 +49,52 @@ The stock `lights-1024` scene uses a different lamp layout and range.
 Run it twice and compare the two reports to see how much the numbers vary on a machine. On an Apple M5, the first run after a rest of two minutes or more is 5% to 11% faster than the runs that follow it. Close other programs that use the GPU.
 
 To compare two versions of the engine, do not count the first run, then run the two in turn, five times each and without a pause, and compare the medians (REQ-RND-031, criterion 5, with the measurement behind it).
+
+## Jumps and flicker
+
+`stability` films walks of the camera through a scene and finds what changes from one frame to the next, although nothing in the scene does.
+
+```bash
+cargo run --release -p vibe-benchmark -- stability tools/benchmark/stability/street.json
+cargo run --release -p vibe-benchmark -- stability tools/benchmark/stability/street.json still turn   # some walks
+cargo run --release -p vibe-benchmark -- stability <file> still --pictures=88,89                       # keep frames
+```
+
+It compares each pixel with the same point of the surface in the frame before, which it finds from the depth and the two places of the camera. What was hidden or outside the picture is left out. The picture is divided into parts of 24×24 pixels. All numbers are steps of 255, as the display gets them.
+
+| Word | Meaning |
+|---|---|
+| jump | Parts side by side whose mean colour steps by more than 2 in one frame, and by more than four times what it does in the four frames before and after. Listed with frame, size and place, the largest first |
+| flicker, pixels | The mean change of a pixel from frame to frame. A moving picture always has some, because its pixels are sampled in other places |
+| flicker, parts | The mean change of a part. Noise cancels out here, and light that changes does not |
+| worst 1 % | What the hundredth part of all parts reaches or exceeds |
+
+The same version, GPU and settings give the same numbers again. A mirror image, a moving shadow and an object that moves count as changes, so a scene should stand still.
+
+The command prints the largest jumps and writes `target/benchmark/stability/<file>/<walk>.json` with all of them. Pictures go beside it.
+
+A file with walks names a scene and the render settings of its project, relative to the file. The scene `street` is made by this tool: houses and five lamps with bright bulbs.
+
+```json
+{
+  "scene": "../Scenes/town.vscene",
+  "render": "../Config/Rendering.json",
+  "size": [1920, 1080],
+  "walks": [
+    { "name": "walk", "frames": 240, "from": [0, 1.7, 4], "turned": 10, "ahead": 1.4, "turning": 2 }
+  ]
+}
+```
+
+| Field of a walk | Meaning | Without it |
+|---|---|---|
+| `from`, `turned` | Where it begins, and degrees that the camera is turned to the left | The camera of the scene |
+| `ahead`, `turning` | Metres and degrees to the left per second, at 60 frames a second | 0 |
+| `moves` | The frames between which the camera moves | It moves all the time |
+| `begin` | `"rested"`: once the light probes rest. `"first"`: with the first picture of the scene. `{"after": 90}`: after 90 frames | `"rested"` |
+| `set_from` | Where the camera waits, to be set to the beginning in one frame | It waits at the beginning |
+| `new_scene` | Whether a new scene is handed over with the first frame | `false` |
+| `change` | Render settings that are others, for example `{"bloom": false}` | None |
 
 ## The same pictures
 
