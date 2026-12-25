@@ -20,6 +20,8 @@ At `60d98aad` the two Linux runs (`cargo test` and `cargo test --workspace --all
 
 The runs are the same set, because the root of the workspace has no package of its own. Both runs had a display. Without one, the six window tests of the editor are ignored as well (the second part).
 
+Pull requests after that commit added and removed entries, so the page lists more tests than those runs reported. The page is checked against the code, not against these numbers.
+
 ## Ignored tests
 
 A test is ignored when it is a measurement, a tool, or needs something that a test run does not have. **A passed run of one of these is not a check.** Most of them only print numbers. Read the numbers against the notes of the requirement that asked for them.
@@ -33,7 +35,8 @@ Each row gives the command that runs the test alone. It is the one written in th
 - **Why:** they measure and print times, for the notes of a requirement or of an issue. The times depend on the machine, so they cannot be a limit in a check.
 - **Needs:** a release build (`[profile.release]` has `lto = true`) and a quiet machine, except as noted below.
 - **Exceptions:**
-  - The three measurements of `vibe-audio` run with `--test-threads 1`.
+  - The four measurements of `vibe-audio` run with `--test-threads 1`. `processor_time_of_computing_a_step_on_the_game_thread` prints the time to compute one step of each shipped surface (REQ-AUDIO-024, ADR-0162).
+  - `time_of_the_steps` prints the time of each of the four steps that make the tile of the film grain (ADR-0180). Its source gives no command; the row follows its reason, "in a release build".
   - `tile_collider_cost` has no `--release` in its instructions; the row gives them as written.
   - `req_asset_012` writes 32 files of 1 MiB and their pack under `CARGO_TARGET_TMPDIR/asset_012_time`, and removes them at the end.
   - `req_scene_030` writes its scenes under `CARGO_TARGET_TMPDIR`.
@@ -50,6 +53,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | Test | Source | Command | Added |
 |---|---|---|---|
 | `processor_time_of_a_voice_on_the_device_thread` | `crates/vibe-audio/src/cost.rs` | `cargo test -p vibe-audio --release --lib processor_time_of_a_voice_on_the_device_thread -- --ignored --nocapture --test-threads 1` | #1043 |
+| `processor_time_of_computing_a_step_on_the_game_thread` | `crates/vibe-audio/src/cost.rs` | `cargo test -p vibe-audio --release --lib processor_time_of_computing_a_step_on_the_game_thread -- --ignored --nocapture --test-threads 1` | #1225 |
 | `processor_time_of_computed_voices` | `crates/vibe-audio/tests/computed_sounds.rs` | `cargo test -p vibe-audio --release --test computed_sounds processor_time_of_computed_voices -- --ignored --nocapture --test-threads 1` | #986 |
 | `processor_time_of_an_impact` | `crates/vibe-audio/tests/impacts.rs` | `cargo test -p vibe-audio --release --test impacts processor_time_of_an_impact -- --ignored --nocapture --test-threads 1` | #1002 |
 | `req_core_004_time_for_many_children_of_one_parent` | `crates/vibe-ecs/tests/many_children.rs` | `cargo test --release -p vibe-ecs --test many_children req_core_004_time_for_many_children_of_one_parent -- --ignored --nocapture` | #885 |
@@ -61,6 +65,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `time_of_ten_thousand_playing_sprites` | `crates/vibe-engine/tests/sprite_animation.rs` | `cargo test --release -p vibe-engine --all-features --test sprite_animation time_of_ten_thousand_playing_sprites -- --ignored --nocapture` | #690 |
 | `req_demo_005_no_frame_of_a_change_takes_longer_than_a_thirtieth_of_a_second` | `demo/game/tests/frame_limit.rs` | `cargo test --release -p vibe-demo --test frame_limit -- --ignored --nocapture` | #1234 |
 | `tile_collider_cost` | `crates/vibe-engine/src/tile_colliders/tests/cost.rs` | `cargo test -p vibe-engine --features physics-2d --lib tile_collider_cost -- --ignored --nocapture` | #884 |
+| `time_of_the_steps` | `crates/vibe-renderer/src/film/tile.rs` | `cargo test -p vibe-renderer --release --lib time_of_the_steps -- --ignored --nocapture` | #1352 |
 
 ### Retained lamp shadow maps
 
@@ -87,6 +92,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `measure_req_rnd_027_sized_lamp_filter_quality` | `crates/vibe-engine/src/render/state/shadow_tests/compare.rs` | `cargo test -p vibe-engine --lib measure_req_rnd_027_sized_lamp_filter_quality -- --ignored --nocapture --test-threads 1` | #1260 |
 | `measure_req_rnd_027_sized_lamp_paced` | `crates/vibe-engine/src/render/state/shadow_tests/timing.rs` | `cargo test -p vibe-engine --lib measure_req_rnd_027_sized_lamp_paced -- --ignored --nocapture --test-threads 1` | #1260 |
 | `measure_req_rnd_027_real_bowl_shadow` | `crates/vibe-engine/src/render/state/shadow_tests/cup.rs` | `cargo test -p vibe-engine --lib measure_req_rnd_027_real_bowl_shadow -- --ignored --nocapture --test-threads 1` | #1260 |
+
+### Ray cache while meshes change
+
+- **Why:** it prints paced CPU and GPU times of frames at 60 Hz and 1920×1080 while the cache of ray geometry works: meshes that it knows stay or change their list, with ray shadows on and off, and 1,000 new meshes arrive one after the other. The times depend on the GPU and its clocks.
+- **Needs:** a device with hardware ray queries and GPU timestamps, and a quiet machine. Without them the test panics ("timing needs ray hardware", "GPU timestamp"). `VIBE_RAY_CACHE_BLOCK` runs one block: `static`, `churn`, `static-off`, `churn-off` or `stream`; unset, all five run. The source gives no command; the row follows the other measurements of REQ-RND-027.
+- **Asserts:** an edit of the list of known meshes builds no acceleration structure, copies no geometry and packs no coverage, and the meshes that arrived are released with their raster models. These checks run only when the measurement runs.
+- **Decision:** #1291, REQ-RND-027.
+- **Revisit:** when the cache of ray geometry or the admission of meshes changes.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `measure_req_rnd_027_ray_cache_churn` | `crates/vibe-engine/src/render/state/shadow_tests/churn/timing.rs` | `cargo test -p vibe-engine --lib measure_req_rnd_027_ray_cache_churn -- --ignored --nocapture --test-threads 1` | #1291 |
 
 ### `measure-gpu`: measurements of the time of sprites on the GPU
 
@@ -131,8 +148,8 @@ Each row gives the command that runs the test alone. It is the one written in th
 
 ### `listen-wav`: sounds written as WAV files
 
-- **Why:** they are tools that write sounds to listen to, into `target/computed-sounds`, `target/impacts`, `target/vsound` or the explicit water evidence directory. Judging a sound by ear is not a check.
-- **Needs:** someone to listen.
+- **Why:** they are tools that write sounds to listen to, into `target/computed-sounds`, `target/impacts`, `target/vsound`, `target/footsteps` or the explicit water evidence directory. Judging a sound by ear is not a check.
+- **Needs:** someone to listen. The source of `req_audio_026_walks_are_written_as_wav_files` gives no command; its row follows the others.
 - **Asserts:** the one of `vsound` checks the peak level and that each sound ends at silence. The others only write. These checks run only when the files are written.
 - **Decision:** the pull request in the table.
 - **Revisit:** none while they stay tools.
@@ -143,7 +160,20 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `the_shipped_surfaces_are_written_as_wav_files` | `crates/vibe-audio/tests/impacts.rs` | `cargo test -p vibe-audio --test impacts the_shipped_surfaces_are_written_as_wav_files -- --ignored --nocapture` | #1002 |
 | `the_jump_and_the_pick_up_are_written_as_wav_files_through_the_output` | `crates/vibe-audio/tests/vsound.rs` | `cargo test -p vibe-audio --test vsound the_jump_and_the_pick_up_are_written_as_wav_files_through_the_output -- --ignored --nocapture` | #1036 |
 | `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` | `crates/vibe-engine/tests/impact_landings.rs` | `cargo test -p vibe-engine --test impact_landings req_audio_014_a_box_and_a_pile_are_written_as_wav_files -- --ignored --nocapture` | #977 |
+| `req_audio_026_walks_are_written_as_wav_files` | `crates/vibe-engine/tests/footsteps/mixed.rs` | `cargo test -p vibe-engine --test footsteps req_audio_026_walks_are_written_as_wav_files -- --ignored --nocapture` | #1225 |
 | `req_audio_027_to_029_first_renders` | `crates/vibe-audio/src/synth/water/render.rs` | `VIBE_WATER_EVIDENCE="$PWD/target/water" cargo test -p vibe-audio --lib req_audio_027_to_029_first_renders -- --ignored --nocapture` | #980 |
+
+### `measure-sound`: the levels of the shipped steps
+
+- **Why:** it prints the level of each shipped step at three forces, its highest peak and the centre of its spectrum, to tune the files of the steps (REQ-AUDIO-024). It is a tool: it prints and checks nothing.
+- **Needs:** someone to read the numbers against the criteria of REQ-AUDIO-024. No file and no device. The source gives no command; the row runs the test alone.
+- **Asserts:** none. The tests of the same file that run check the levels.
+- **Decision:** #1225.
+- **Revisit:** when the files of the shipped steps change.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `measures_of_the_shipped_steps` | `crates/vibe-audio/src/synth/steps/tests.rs` | `cargo test -p vibe-audio --lib measures_of_the_shipped_steps -- --ignored --nocapture` | #1225 |
 
 ### `sound-device`: the latency of the sound device
 
@@ -166,11 +196,13 @@ Each row gives the command that runs the test alone. It is the one written in th
 - **Why:** the content is fetched by `scripts/fetch_demo_content.py` and is not in git (ADR-0023).
 - **Needs:**
   - `python3 scripts/fetch_demo_content.py` first; `--check` says whether every file is in place;
-  - for `each_level_looks_as_its_kept_picture`, a GPU as well. Leave `VIBE_UPDATE_DEMO_PICTURE` unset. Set to the name of a view, it replaces the kept picture of that view and compares nothing (the top of `pictures.rs`).
+  - for `each_level_looks_as_its_kept_picture`, a GPU as well. Leave `VIBE_UPDATE_DEMO_PICTURE` unset. Set to the name of a view, it replaces the kept picture of that view and compares nothing (the top of `pictures.rs`);
+  - for `req_editor_287_the_courtyard_sun`, only the sky picture of the Courtyard. `VIBE_TEST_SKY_HDR` names another file to read in its place. Its source gives no command; the row runs it alone in the test program `editor`.
 - **Asserts:**
   - they read every model, picture, sky and sound, and pack the levels;
-  - `each_level_looks_as_its_kept_picture` compares each level with its kept picture in `demo/game/tests/pictures/`. A missing kept picture fails.
-- **Decision:** #613 and #679.
+  - `each_level_looks_as_its_kept_picture` compares each level with its kept picture in `demo/game/tests/pictures/`. A missing kept picture fails;
+  - `req_editor_287_the_courtyard_sun` presses the two buttons of the editor that align the sun and the sky picture, and checks the angles that they give for the Courtyard (REQ-EDITOR-287).
+- **Decision:** #613, #679 and #1198.
 - **Revisit:** if CI fetches the content.
 
 | Test | Source | Command | Added |
@@ -181,18 +213,78 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `each_sound_plays_in_the_demo_game` | `demo/game/tests/fetched_content.rs` | `cargo test -p vibe-demo --test fetched_content each_sound_plays_in_the_demo_game -- --ignored` | #613 |
 | `a_build_packs_the_fetched_content_of_the_levels` | `demo/game/tests/levels.rs` | `cargo test -p vibe-demo --test levels a_build_packs_the_fetched_content_of_the_levels -- --ignored` | #679 |
 | `each_level_looks_as_its_kept_picture` | `demo/game/tests/pictures.rs` | `cargo test -p vibe-demo --test pictures each_level_looks_as_its_kept_picture -- --ignored` | #679 |
+| `req_editor_287_the_courtyard_sun` | `crates/vibe-editor/tests/picture_sun.rs` | `cargo test -p vibe-editor --test editor req_editor_287_the_courtyard_sun -- --ignored` | #1198 |
+
+### `measure-demo`: frame times of scenes of the demo with the fetched content
+
+- **Why:** they time 300 frames of each view at 2560×1440, of the Archive (REQ-DEMO-016, criterion 9) and of the showcase scene next to the Archive. The times depend on the machine. The showcase also writes its pictures to look at.
+- **Needs:**
+  - the fetched content (`python3 scripts/fetch_demo_content.py`), a GPU and a release build;
+  - for `req_demo_016_measure_archive_frames`, `VIBE_MEASURE_ARCHIVE=1` and an Apple M5. Without the variable it does nothing and passes. With it, a debug build fails, and so does another GPU;
+  - for `the_showcase_next_to_the_archive`, `VIBE_SHOWCASE_OUT` naming a folder. Without it the test does nothing and passes. It writes a picture of each view, lit and dark, a picture of the changes between frames and `times.txt` there.
+- **Asserts:** the Archive measurement checks which lamps are active and own shadow maps in each view. The showcase checks only that each view settles.
+- **Decision:** #1219 and REQ-DEMO-016 for the Archive; #1261 for the showcase.
+- **Revisit:** when criterion 9 of REQ-DEMO-016 is measured, and when the showcase scene changes.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `req_demo_016_measure_archive_frames` | `demo/game/tests/pictures/archive.rs` | `VIBE_MEASURE_ARCHIVE=1 cargo test -p vibe-demo --release --test pictures req_demo_016_measure_archive_frames -- --ignored --nocapture` | #1219 |
+| `the_showcase_next_to_the_archive` | `demo/game/tests/pictures/showcase.rs` | `VIBE_SHOWCASE_OUT=<folder> cargo test -p vibe-demo --release --test pictures the_showcase_next_to_the_archive -- --ignored --nocapture` | #1261 |
+
+### `needs-gpu`: pictures of the lamps that a lever powers
+
+- **Why:** they draw with a GPU, and they panic without one (`HeadlessRenderer::new(...).expect("GPU for the lamp picture test")`). The other tests that draw skip themselves without a GPU (`gpu_driver::open`) and are not ignored, so they run in "Full tests" on the software driver. These two are ignored instead. **No run checks them:** no workflow runs ignored tests, and REQ-DEMO-014 names them as the tests of its criteria 5, 6 and 8.
+- **Needs:** a GPU. No fetched files and no window (the top of `power_pictures.rs`).
+- **Asserts:** the first frame of a lamp that a lever turns on is the frame of a lamp spawned then, and the fixtures glow, light the scene and own their shadow maps.
+- **Decision:** #1219. A need for a GPU alone is not among the reasons of CONTRIBUTING.md, 7.8: reported in #1365.
+- **Revisit:** now. If they skipped themselves without a GPU as the other tests that draw do, they could run in every run with a driver.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `req_demo_014_first_visible_frame_matches_a_freshly_spawned_lamp` | `demo/game/tests/power_pictures.rs` | `cargo test -p vibe-demo --test power_pictures req_demo_014_first_visible_frame_matches_a_freshly_spawned_lamp -- --ignored` | #1219 |
+| `req_demo_014_fixtures_glow_light_and_allocated_shadows_are_visible` | `demo/game/tests/power_pictures.rs` | `cargo test -p vibe-demo --test power_pictures req_demo_014_fixtures_glow_light_and_allocated_shadows_are_visible -- --ignored` | #1219 |
+
+### `built-demo`: the program of a build of the demo
+
+- **Why:** they run the program of a build of the demo, made as File > Build of the editor makes it, with the recording of the whole game (REQ-DEMO-018, criterion 5). A test run has no such build.
+- **Needs:** `VIBE_DEMO_BUILD` naming the folder of the build, which holds `Demo.vproject`. The build is of the commit that is checked out, without changes, and the checkout has no changes. Without the variable both tests fail at once, by design (the top of `program.rs`).
+- **Asserts:**
+  - `req_demo_018_built_program_plays_as_in_ci`: the program plays the recording with the route, the steps and the credits of the run in CI, and exits with 0;
+  - `req_demo_018_built_program_fails_at_a_wrong_destination`: with the project of the fixture whose Courtyard leads to the Room, the program names the other route and exits with 1.
+- **Decision:** #1243, REQ-DEMO-018.
+- **Revisit:** if a scheduled job makes a build of the demo.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `req_demo_018_built_program_plays_as_in_ci` | `demo/game/tests/playthrough/program.rs` | `VIBE_DEMO_BUILD=<folder> cargo test -p vibe-demo --test playthrough req_demo_018_built_program_plays_as_in_ci -- --ignored --nocapture` | #1243 |
+| `req_demo_018_built_program_fails_at_a_wrong_destination` | `demo/game/tests/playthrough/program.rs` | `VIBE_DEMO_BUILD=<folder> cargo test -p vibe-demo --test playthrough req_demo_018_built_program_fails_at_a_wrong_destination -- --ignored --nocapture` | #1243 |
 
 ### `make-a-file`: tests that write a tracked file
 
-- **Why:** it makes `demo/game/tests/recordings/courtyard.json` again from the acts written in the test. The tests that run play that file.
-- **Needs:** a reason to make the recording again: the level or the acts changed. Commit the new file.
+- **Why:** each makes a recording of input in `demo/game/tests/recordings/` again from the acts written in the tests: `courtyard.json`, `archive.json`, `tower.json` and `whole_game.json`. The tests that run play these files.
+- **Needs:** a reason to make a recording again: its level or its acts changed. Commit the new file. The source of `make_the_tower_recording` gives no command; its row follows the others.
 - **Asserts:** none.
-- **Decision:** #606.
-- **Revisit:** none while the recording is kept in git.
+- **Decision:** #606 for the Courtyard, #1219 for the Archive, #1227 for the Tower, #1241 for the whole game.
+- **Revisit:** none while the recordings are kept in git.
 
 | Test | Source | Command | Added |
 |---|---|---|---|
 | `make_the_recording` | `demo/game/tests/playthrough.rs` | `cargo test -p vibe-demo --test playthrough -- --ignored make_the_recording` | #606 |
+| `make_recording` | `demo/game/tests/archive.rs` | `cargo test -p vibe-demo --test archive -- --ignored make_recording` | #1219 |
+| `make_the_tower_recording` | `demo/game/tests/tower_route.rs` | `cargo test -p vibe-demo --test tower_route -- --ignored make_the_tower_recording` | #1227 |
+| `make_the_whole_game_recording` | `demo/game/tests/playthrough/whole_game.rs` | `cargo test -p vibe-demo --test playthrough -- --ignored make_the_whole_game_recording` | #1241 |
+
+### `kept-measurement`: a measurement kept with its results, outside the crates
+
+- **Why:** it counts the work that lamps cause when all, half or a few of them are active (REQ-CORE-028, criterion 4). The file is in no crate, so no `cargo test` of the workspace compiles it: it is kept next to its results in `devlog/measurements/2026-12-activation/`. The steps of that folder's README, "Reproduce", copy it into `vibe-engine` in an export of the measured commit, with the counters of `counters.patch`.
+- **Needs:** the steps of the README, in an empty folder and not in a checkout; a release build; a GPU that does nothing else.
+- **Asserts:** which lamps are visited, packed and drawn in each case, and that a case counts the same work in every order. These checks run only when the measurement runs.
+- **Decision:** #1214, REQ-CORE-028.
+- **Revisit:** when criterion 4 of REQ-CORE-028 is measured again.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `req_core_028_lamp_work` | `devlog/measurements/2026-12-activation/lamp_work.rs` | `CARGO_INCREMENTAL=0 cargo test --locked --release -j4 -p vibe-engine --lib render::lamp_work::req_core_028_lamp_work -- --exact --ignored --nocapture` | #1214 |
 
 ### `real-games`: games compiled and opened by the editor or a tool
 
@@ -247,6 +339,8 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `req_input_013_without_a_window_a_recorded_frame_does_not_wait` | `crates/vibe-input/tests/recording.rs` | `cargo test -p vibe-input --test recording req_input_013_without_a_window_a_recorded_frame_does_not_wait` | #858 |
 | `req_input_014_a_recording_written_and_read_again_is_the_same` | `crates/vibe-input/tests/recording_file.rs` | `cargo test -p vibe-input --test recording_file req_input_014_a_recording_written_and_read_again_is_the_same` | #858 |
 | `req_input_014_a_missing_file_is_missing` | `crates/vibe-input/tests/recording_file.rs` | `cargo test -p vibe-input --test recording_file req_input_014_a_missing_file_is_missing` | #858 |
+| `req_input_020_a_failed_last_load_refuses_to_write` | `crates/vibe-input/tests/recording_file.rs` | `cargo test -p vibe-input --test recording_file req_input_020_a_failed_last_load_refuses_to_write` | #1239 |
+| `req_input_020_a_failed_middle_load_refuses_to_write` | `crates/vibe-input/tests/recording_file.rs` | `cargo test -p vibe-input --test recording_file req_input_020_a_failed_middle_load_refuses_to_write` | #1239 |
 | `req_phys_019_a_ray_tests_the_colliders_near_it_and_not_the_others` | `crates/vibe-physics/src/query/cost.rs` | `cargo test -p vibe-physics --lib req_phys_019_a_ray_tests_the_colliders_near_it_and_not_the_others` | #567 |
 | `req_phys_019_a_shape_cast_tests_the_colliders_near_it_and_not_the_others` | `crates/vibe-physics/src/query/cost.rs` | `cargo test -p vibe-physics --lib req_phys_019_a_shape_cast_tests_the_colliders_near_it_and_not_the_others` | #567 |
 | `req_phys_019_many_far_colliders_do_not_change_the_hit` | `crates/vibe-physics/tests/queries.rs` | `cargo test -p vibe-physics --test queries req_phys_019_many_far_colliders_do_not_change_the_hit` | #567 |
@@ -339,7 +433,6 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `crates/vibe-editor/src/scene/mod.rs` | `module` | e1170653 |
 | `crates/vibe-engine/src/lib.rs` | `advanced` | 4a7e17d1 |
 | `crates/vibe-engine/src/lib.rs` | `prelude` | 4a7e17d1 |
-| `crates/vibe-renderer/src/bloom.rs` | `BloomSettings` | ae10d24e |
 | `crates/vibe-renderer/src/culling/frustum.rs` | `module` | d6b2e7fb |
 | `crates/vibe-renderer/src/fog.rs` | `module` | 232718c0 |
 | `crates/vibe-renderer/src/graph/handle.rs` | `BufferHandle` | d6b2e7fb |
