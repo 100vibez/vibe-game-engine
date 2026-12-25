@@ -29,13 +29,13 @@ pub fn sync_removed_bodies(
     mut removed_bodies: RemovedComponents<RigidBodyType>,
     mut removed_colliders: RemovedComponents<Collider>,
 ) {
-    for entity in removed_bodies.read() {
+    for entity in by_entity(removed_bodies.read(), |entity| *entity) {
         world.suspended.remove(&entity);
         if world.remove_body(entity) {
             log::debug!("Removed rigid body for entity {entity:?}");
         }
     }
-    for entity in removed_colliders.read() {
+    for entity in by_entity(removed_colliders.read(), |entity| *entity) {
         if world.remove_collider(entity) {
             log::debug!("Removed collider for entity {entity:?}");
         }

@@ -69,7 +69,7 @@ fn write<T: Component>(
     removed: &mut RemovedComponents<T>,
     set: fn(&mut RigidBody, Option<&T>),
 ) {
-    for entity in removed.read() {
+    for entity in by_entity(removed.read(), |entity| *entity) {
         if let Some(body) = world.body_mut(entity) {
             set(body, None);
         }
@@ -185,7 +185,7 @@ pub fn sync_collision_groups(
     changed: Query<(Entity, &CollisionGroups), Changed<CollisionGroups>>,
     mut removed: RemovedComponents<CollisionGroups>,
 ) {
-    for entity in removed.read() {
+    for entity in by_entity(removed.read(), |entity| *entity) {
         world.set_collision_groups(entity, interaction_groups(None));
     }
     for (entity, groups) in by_entity(changed.iter(), |found| found.0) {

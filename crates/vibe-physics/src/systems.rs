@@ -24,7 +24,7 @@ pub fn apply_forces(
     mut impulse_query: Query<(Entity, &mut ExternalImpulse), Active>,
 ) {
     // A body that lost its force stops being pushed.
-    for entity in without_force.read() {
+    for entity in by_entity(without_force.read(), |entity| *entity) {
         if let Some(body) = world.body_mut(entity) {
             body.reset_forces(false);
             body.reset_torques(false);

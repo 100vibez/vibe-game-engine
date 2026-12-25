@@ -228,3 +228,125 @@ fn req_phys_035_characters_do_not_depend_on_where_the_ecs_keeps_an_entity() {
         assert_eq!(pushers(&marked), plain, "marked in the order {marked:?}");
     }
 }
+
+/// How the game takes two bodies away in one frame.
+#[derive(Clone, Copy, Debug)]
+enum Gone {
+    /// The entities are despawned.
+    Despawned,
+    /// The entities lose their body and their collider.
+    Stripped,
+}
+
+/// Four boxes lie on a floor. The game marks them in the order `marked`, then takes the
+/// first two away in the order `gone`, and makes two new boxes that land on each other.
+/// The library gives a new body the number of the body that was removed last, so the order
+/// of the removal decides the numbers of the new ones. Returns the impacts of the new boxes
+/// and where they are 2 s later.
+fn removed(
+    marked: &[usize],
+    gone: [usize; 2],
+    how: Gone,
+) -> (Vec<(u32, ContactImpact)>, Vec<(Vec3, Quat)>) {
+    let mut app = new_app();
+    app.insert_resource(Heard::default());
+    app.add_system_in(Phase::Update, hear);
+    app.world_mut().spawn((
+        Transform::from_xyz(0.0, -0.5, 0.0),
+        RigidBodyType::Static,
+        Collider::cuboid(50.0, 0.5, 50.0),
+    ));
+    let old = [-3.0, 3.0, -6.0, 6.0].map(|x| falling_box(&mut app, 0.4, (x, 0.0)));
+    steps(&mut app, 60);
+    for &index in marked {
+        app.world_mut().insert(old[index], Mark);
+    }
+    for index in gone {
+        match how {
+            Gone::Despawned => app.world_mut().despawn(old[index]),
+            Gone::Stripped => app
+                .world_mut()
+                .remove::<(RigidBodyType, Collider)>(old[index]),
+        };
+    }
+    steps(&mut app, 1);
+    app.world_mut().resource_mut::<Heard>().impacts.clear();
+    let new = [
+        falling_box(&mut app, 0.4, (0.0, 1.0)),
+        falling_box(&mut app, 0.3, (0.1, 1.8)),
+    ];
+    steps(&mut app, 120);
+    let places = new.map(|entity| {
+        let place = app.world().get::<Transform>(entity);
+        let place = place.expect("the box has a transform");
+        (place.position, place.rotation)
+    });
+    let impacts = app.world().resource::<Heard>().impacts.clone();
+    (impacts, places.to_vec())
+}
+
+// REQ-PHYS-035, criterion 4
+#[test]
+fn req_phys_035_removals_do_not_depend_on_where_the_ecs_keeps_an_entity() {
+    let mut differ = Vec::new();
+    for how in [Gone::Despawned, Gone::Stripped] {
+        let plain = removed(&[], [0, 1], how);
+        assert!(plain.0.len() >= 2, "the new boxes land: {:?}", plain.0);
+        for marked in [&[0][..], &[1], &[1, 0], &[0, 1], &[3, 1, 2, 0], &[2, 0]] {
+            if removed(marked, [0, 1], how) != plain {
+                differ.push((how, marked.to_vec(), [0, 1]));
+            }
+        }
+        // The same two bodies, taken away in the other order. Only for bodies that are
+        // stripped: despawned in another order, the new entities are other entities.
+        if matches!(how, Gone::Stripped) && removed(&[], [1, 0], how) != plain {
+            differ.push((how, Vec::new(), [1, 0]));
+        }
+    }
+    assert!(differ.is_empty(), "{differ:?}");
+}
+
+/// Three boxes over a floor are turned off after two steps, and turned on again in the
+/// order `on`. An entity that is turned on gets a new body. Returns the impacts and where
+/// the boxes are 2 s later.
+fn turned_on(on: [usize; 3]) -> (Vec<(u32, ContactImpact)>, Vec<(Vec3, Quat)>) {
+    let mut app = new_app();
+    app.insert_resource(Heard::default());
+    app.add_system_in(Phase::Update, hear);
+    app.world_mut().spawn((
+        Transform::from_xyz(0.0, -0.5, 0.0),
+        RigidBodyType::Static,
+        Collider::cuboid(50.0, 0.5, 50.0),
+    ));
+    let boxes = [
+        falling_box(&mut app, 0.4, (0.0, 1.0)),
+        falling_box(&mut app, 0.3, (0.1, 1.8)),
+        falling_box(&mut app, 0.3, (-0.15, 2.5)),
+    ];
+    steps(&mut app, 2);
+    for entity in boxes {
+        app.world_mut().set_active(entity, false);
+    }
+    steps(&mut app, 10);
+    for index in on {
+        app.world_mut().set_active(boxes[index], true);
+    }
+    steps(&mut app, 120);
+    let places = boxes.map(|entity| {
+        let place = app.world().get::<Transform>(entity);
+        let place = place.expect("the box has a transform");
+        (place.position, place.rotation)
+    });
+    let impacts = app.world().resource::<Heard>().impacts.clone();
+    (impacts, places.to_vec())
+}
+
+// REQ-PHYS-035, criterion 4
+#[test]
+fn req_phys_035_entities_turned_on_in_another_order_give_the_same_run() {
+    let plain = turned_on([0, 1, 2]);
+    assert!(plain.0.len() >= 3, "the boxes land: {:?}", plain.0);
+    for on in [[2, 1, 0], [1, 0, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1]] {
+        assert_eq!(turned_on(on), plain, "turned on in the order {on:?}");
+    }
+}
