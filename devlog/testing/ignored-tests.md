@@ -149,7 +149,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 ### `listen-wav`: sounds written as WAV files
 
 - **Why:** they are tools that write sounds to listen to, into `target/computed-sounds`, `target/impacts`, `target/vsound`, `target/footsteps` or the explicit water evidence directory. Judging a sound by ear is not a check.
-- **Needs:** someone to listen.
+- **Needs:** someone to listen. The source of `req_audio_026_walks_are_written_as_wav_files` gives no command; its row follows the others.
 - **Asserts:** the one of `vsound` checks the peak level and that each sound ends at silence. The others only write. These checks run only when the files are written.
 - **Decision:** the pull request in the table.
 - **Revisit:** none while they stay tools.
@@ -197,7 +197,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 - **Needs:**
   - `python3 scripts/fetch_demo_content.py` first; `--check` says whether every file is in place;
   - for `each_level_looks_as_its_kept_picture`, a GPU as well. Leave `VIBE_UPDATE_DEMO_PICTURE` unset. Set to the name of a view, it replaces the kept picture of that view and compares nothing (the top of `pictures.rs`);
-  - for `req_editor_287_the_courtyard_sun`, only the sky picture of the Courtyard. `VIBE_TEST_SKY_HDR` names another file to read in its place.
+  - for `req_editor_287_the_courtyard_sun`, only the sky picture of the Courtyard. `VIBE_TEST_SKY_HDR` names another file to read in its place. Its source gives no command; the row runs it alone in the test program `editor`.
 - **Asserts:**
   - they read every model, picture, sky and sound, and pack the levels;
   - `each_level_looks_as_its_kept_picture` compares each level with its kept picture in `demo/game/tests/pictures/`. A missing kept picture fails;
