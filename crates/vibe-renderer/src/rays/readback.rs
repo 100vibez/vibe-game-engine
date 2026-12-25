@@ -1,8 +1,7 @@
 //! The small native readback used by the startup check and the focused ray tests.
 
-use super::{Hit, Query, Ray, RayError, RayScene};
+use super::{wait, Hit, Query, Ray, RayError, RayScene};
 use crate::work::CountedDevice;
-use std::time::Duration;
 use wgpu::{Buffer, BufferUsages, CommandEncoder, Device, SubmissionIndex};
 
 pub(super) fn encode(
@@ -39,26 +38,34 @@ pub(super) fn encode(
     Ok(read)
 }
 
+/// The hits in `buffer`, once the GPU has done `submission`. For the tests, which ask the
+/// device itself.
+#[cfg(test)]
 pub(super) fn read(
     device: &Device,
     buffer: &Buffer,
     submission: SubmissionIndex,
+) -> Result<Vec<Hit>, RayError> {
+    read_with(device, buffer, submission, &wait::of_the_device)
+}
+
+/// [`read`], with the way to wait for the device.
+pub(super) fn read_with(
+    device: &Device,
+    buffer: &Buffer,
+    submission: SubmissionIndex,
+    poll: wait::Poll<'_>,
 ) -> Result<Vec<Hit>, RayError> {
     let (send, receive) = std::sync::mpsc::channel();
     let slice = buffer.slice(..);
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = send.send(result);
     });
-    let timeout = Duration::from_secs(10);
-    device
-        .poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
-            timeout: Some(timeout),
-        })
-        .map_err(|e| RayError::Query(e.to_string()))?;
+    wait::until_done(device, submission, poll).map_err(|e| RayError::Query(e.to_string()))?;
+    // The wait calls the function above when the work is done, so the answer is here.
     receive
-        .recv_timeout(timeout)
-        .map_err(|e| RayError::Query(e.to_string()))?
+        .try_recv()
+        .map_err(|e| RayError::Query(format!("the hits were not given for reading: {e}")))?
         .map_err(|e| RayError::Query(e.to_string()))?;
     let view = slice
         .get_mapped_range()

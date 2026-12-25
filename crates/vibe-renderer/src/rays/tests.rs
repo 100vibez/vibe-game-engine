@@ -420,7 +420,7 @@ fn req_rnd_027_hardware_repeated_builds_find_known_triangle() {
         return;
     };
     for repeat in 0..20 {
-        hardware::probe(&device.device, &device.queue)
+        hardware::probe(&device.device, &device.queue, &wait::of_the_device)
             .unwrap_or_else(|e| panic!("build repeat {repeat}: {e}"));
     }
     eprintln!(
@@ -462,3 +462,5 @@ mod edges;
 mod cache;
 
 mod exclusion;
+
+mod slow;

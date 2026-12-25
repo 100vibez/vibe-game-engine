@@ -24,6 +24,8 @@ mod snapshot;
 mod software;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
+#[cfg(not(target_arch = "wasm32"))]
+mod wait;
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
