@@ -10,10 +10,8 @@ use vibe_assets::{AssetPackReport, AssetReader};
 use vibe_scene::{SceneDocument, SceneSources};
 
 use super::Game;
-use crate::scene_assets::{assets_of_scenes, SceneAssetsError};
-use crate::scene_pack::{
-    build_scene_pack_files, ScenePackError, ScenePackReport, ScenePackSettings,
-};
+use crate::scene_assets::{assets_of_scenes, ListOfTheGame, SceneAssetsError};
+use crate::scene_pack::{self, ScenePackError, ScenePackReport, ScenePackSettings};
 
 /// The environment variable that makes [`Game::run`] write the packs of its project into
 /// the folder that it names, and end without a window. The editor sets it for a build.
@@ -57,7 +55,8 @@ pub enum BuildPacksError {
     /// The pack of scenes cannot be built.
     Scenes(ScenePackError),
     /// The assets of the scenes cannot be found, or their pack cannot be built: a file of
-    /// a scene or of [`Game::assets_named_by_code`] cannot be read.
+    /// a scene or of [`Game::assets_named_by_code`] cannot be read, or a name of
+    /// [`Game::assets_named_by_code`] is one that a build cannot take.
     Assets(SceneAssetsError),
 }
 
@@ -112,9 +111,21 @@ impl Game {
     /// A build finds the assets that the scenes of the project name. It cannot find a model
     /// that a system spawns, a sound that the code plays by its name, or an asset that a
     /// component type of the game names: the game says them here. Each name is the path of
-    /// the file against the folder of the project, as the code gives it to the engine. A
-    /// model comes with the pictures that it shows, and a sheet with its picture. The names
-    /// of every call are kept. They change nothing in a game that does not build.
+    /// the file against the folder of the project, as the code gives it to the engine. The
+    /// names of every call are kept. They change nothing in a game that does not build.
+    ///
+    /// - The kind of an asset is told by the ending of its name only. A model comes with
+    ///   the pictures that it shows, and a sheet (`.vsheet`) with its picture. Every other
+    ///   name is the bytes of its file: what such a file names is not followed.
+    /// - A name that is absolute, or that leaves the folder of the project, fails the build
+    ///   ([`SceneAssetsError::OutsideTheRoot`]), also when its file is in the folder. A
+    ///   build finds an asset by the text of its name, and only the path against the folder
+    ///   is the same name wherever the build is. The check reads the text of the name and
+    ///   never the file system: `a/../b.png` is the name `b.png`, and a link in the folder
+    ///   that points out of it is taken, and is packed under its name in the folder.
+    /// - A scene (`.vscene`) is not named here, and fails the build
+    ///   ([`SceneAssetsError::ListedScene`]). The scenes of a build are those of the content
+    ///   folders of the project.
     ///
     /// ```no_run
     /// use std::path::Path;
@@ -156,15 +167,24 @@ impl Game {
     /// [`BuildPacksError::NoScenes`] when the content folders have no scene,
     /// [`BuildPacksError::NoStartScene`] and [`BuildPacksError::StartSceneNotPacked`] when the
     /// start scene of the project would not be in the pack, and the error of the first scene
-    /// or asset that cannot be built. Nothing is written when the scenes are wrong.
+    /// or asset that cannot be built.
+    ///
+    /// Every scene is built, every name of [`Game::assets_named_by_code`] is checked and
+    /// every file of an asset is read before the first file of a pack is written. So a
+    /// build that fails for a scene, an asset or a name leaves the files of an earlier
+    /// build in `folder` as they were. Only the file system can still stop a build between
+    /// its two packs. Two things are written by a build that fails all the same:
+    ///
+    /// - The runtime scenes in `.vibe/Built/Scenes` of the project, which are kept while
+    ///   the scenes are built. The next build takes them from there.
+    /// - `folder`, when it is not there and a file that is not a model or a sheet cannot
+    ///   be read, such as a picture or a sound: such files are read after the folder is
+    ///   made, and it stays empty. It is not made when a scene cannot be built, when a
+    ///   model or a sheet cannot be read, or when a name is one that a build cannot take.
     pub fn build_packs(&self, folder: &Path) -> Result<ProjectPacksReport, BuildPacksError> {
         let project = self.app.world().get_resource::<Project>();
         let project = project.ok_or(BuildPacksError::NoProject)?;
         let names = scenes_of(project)?;
-        std::fs::create_dir_all(folder).map_err(|error| BuildPacksError::Folder {
-            folder: folder.to_owned(),
-            error,
-        })?;
         let packs = ProjectPacks::in_folder(folder);
         let root = project.asset_root();
         let sources = {
@@ -177,16 +197,26 @@ impl Game {
             kept_in: Some(project.paths().built_dir.join(KEPT_SCENES)),
             ..ScenePackSettings::default()
         };
-        let (pack, index) = (&packs.scenes, &packs.scene_index);
-        let scenes =
-            build_scene_pack_files(&names, &sources, &self.components, settings, pack, index)
-                .map_err(BuildPacksError::Scenes)?;
-        let assets = assets_of_scenes(&names, &sources, &root, &reader)
-            .and_then(|assets| {
-                let (pack, index) = (&packs.assets, &packs.asset_index);
-                assets.build_pack_files(&root, &reader, &self.named_assets, pack, index)
-            })
+        // Everything is built, read and checked first, and the packs are written last.
+        let scenes = scene_pack::build(&names, &sources, &self.components, &settings)
+            .map_err(BuildPacksError::Scenes)?;
+        let assets = assets_of_scenes(&names, &sources, &root, &reader);
+        let assets = assets.map_err(BuildPacksError::Assets)?;
+        let listed = ListOfTheGame::read(&self.named_assets, &root, &reader)
             .map_err(BuildPacksError::Assets)?;
+        std::fs::create_dir_all(folder).map_err(|error| BuildPacksError::Folder {
+            folder: folder.to_owned(),
+            error,
+        })?;
+        // The pack of assets reads every file before it writes, so it goes first: after
+        // it, only the writing of the pack of scenes is left.
+        let (pack, index) = (&packs.assets, &packs.asset_index);
+        let assets = assets
+            .write_pack_files(&root, &reader, &listed, pack, index)
+            .map_err(BuildPacksError::Assets)?;
+        let scenes = scenes
+            .write_files(&packs.scenes, &packs.scene_index)
+            .map_err(BuildPacksError::Scenes)?;
         Ok(ProjectPacksReport {
             packs,
             scenes,
