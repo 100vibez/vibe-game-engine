@@ -492,7 +492,7 @@ fn calculate_lamps(
             continue;
         }
         var radiance = lamp.color.rgb * cone * point_light_attenuation(distance, lamp.position.w);
-        radiance *= lamp_reaches(lamp, lamp_index, pixel, world_pos, N, light_vec);
+        radiance *= lamp_reaches(lamp, lamp_index, pixel, world_pos, flat_normal, light_vec);
         result += calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
     }
     return result;

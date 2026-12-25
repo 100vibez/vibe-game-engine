@@ -33,6 +33,7 @@ mod kept_lamp_maps;
 mod lamp_bodies;
 mod lamp_exclusions;
 mod lamp_map_cost;
+mod lamp_map_stripes;
 mod lamps;
 mod level_water;
 mod lighting;
