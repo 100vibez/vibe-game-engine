@@ -184,7 +184,14 @@ The renderer enlarges each pixel by a whole factor and fills the border.
 
 The renderer can measure how long each pass takes on the CPU and on the GPU. Measuring is off at first; `RenderState::set_measuring(true)` switches it on, and it can be switched at any time without changing the picture. `RenderState::frame_times()` then returns a report: the CPU time of reading the world and of preparing the frame, and for every pass of the frame, in the order in which they ran, its name, its CPU time and its GPU time. `HeadlessRenderer` has the same two methods.
 
-The GPU times are read back without making a frame wait for the GPU, so a report is that of a frame a few frames ago, and names it. On a GPU without timers the GPU times are missing, not zero. A GPU may run passes that do not depend on each other at the same time, so their GPU times can overlap and do not add up to the time of the frame.
+The GPU times are read back without making a frame wait for the GPU, so a report is that of a frame a few frames ago, and names it. On a GPU without timers the GPU times are missing, not zero.
+
+A GPU time is what the pass adds to the frame. A GPU may run passes at the same time, and that time counts for the first that ends. The times therefore do not overlap. Their sum is still a little less than the time of the frame, because the GPU also waits between passes.
+
+**On an Apple GPU**, a pass takes its time itself, at its start and its end. Two things differ there:
+
+- A pass that gives the GPU nothing to draw or compute has no time, such as the shadow maps of a still scene, which are kept. Copies, clears and builds of ray tracing structures are not measured.
+- A pass of your own, in a `GameFeature`, has to start with `start_render_pass` or `start_compute_pass` in place of the `begin_` methods of `wgpu`. Bring them in with `use vibe_engine::renderer::work::prelude::*;`. A pass that starts the plain way still draws, but it has no GPU time, and the passes that run beside it get its time added to theirs.
 
 The debug overlay can show the report:
 

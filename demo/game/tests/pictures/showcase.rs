@@ -146,7 +146,8 @@ fn times(renderer: &mut HeadlessRenderer) -> String {
         }
         let mut sum = Duration::ZERO;
         for pass in &times.passes {
-            let gpu = pass.gpu.expect("the device has GPU timers");
+            // On an Apple GPU, a pass without work has no time.
+            let Some(gpu) = pass.gpu else { continue };
             sum += gpu;
             passes.entry(pass.name.clone()).or_default().push(gpu);
         }

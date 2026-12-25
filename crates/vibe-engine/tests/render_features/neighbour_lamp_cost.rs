@@ -94,11 +94,9 @@ fn print_sample(
         .find(|p| p.name == "local_shadows")
         .expect("lamp pass");
     let (elapsed, faces, draws) = sample;
-    // #1281: some Metal devices return zero for the profiler's timestamps.
-    // Wall time above includes completion on the GPU in every mode.
+    // An Apple GPU gives no time for a pass without work, such as one whose maps are all kept.
     let gpu = pass
         .gpu
-        .filter(|t| !t.is_zero())
         .map_or_else(|| "NA".into(), |t| t.as_nanos().to_string());
     println!(
         "NEIGHBOUR,{neighbour},{},{faces},{draws},{},{gpu},{}",

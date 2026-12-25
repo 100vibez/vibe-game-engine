@@ -1,8 +1,10 @@
-//! Tests of the pass timer (REQ-RND-014). They look at which times there are, and only one of
-//! them at their size. The GPU tests make their own device, with or without GPU timers, and are
-//! skipped where there is no adapter or the adapter lacks the timers that a test needs.
+//! Tests of the pass timer (REQ-RND-014). They look at which times there are, and only the two
+//! `times_*_follow_the_work` at the size of those from a GPU. The GPU tests make their own device,
+//! with or without GPU timers, and are skipped where there is no adapter or the adapter lacks the
+//! timers that a test needs.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -58,6 +60,13 @@ fn a_pass_takes_the_time_that_it_adds_to_those_that_ended_before_it() {
     let stamps = [300, 310, 100, 140, 110, 160];
     let times = [Some(10), Some(40), Some(20)];
     assert_eq!(added(&stamps, &[0..2, 2..4, 4..6]), times);
+    // A pass that contains another keeps the time before the other started, and the time between
+    // two that it contains.
+    let inside = [100, 1100, 1000, 1050];
+    assert_eq!(added(&inside, &[0..2, 2..4]), [Some(950), Some(50)]);
+    let inside = [100, 200, 110, 120, 150, 160, 155, 170];
+    let times = [Some(70), Some(10), Some(10), Some(10)];
+    assert_eq!(added(&inside, &[0..2, 2..4, 4..6, 6..8]), times);
     // A pass that began while the frame before still ran.
     assert_eq!(added(&[92, 100], std::slice::from_ref(&(0..2))), [Some(5)]);
 }
@@ -332,7 +341,7 @@ fn reports_with_timestamps_inside_encoders_arrive_later() {
 }
 
 #[test]
-fn reports_with_timestamps_at_the_start_of_passes_arrive_later() {
+fn reports_with_timestamps_of_the_passes_arrive_later() {
     reports_arrive_later(wgpu::Features::TIMESTAMP_QUERY);
 }
 
@@ -371,29 +380,35 @@ fn many_frames_without_waiting_give_reports_of_earlier_frames() {
     }
 }
 
-/// #1281: on an Apple GPU all times were zero. The two steps change places in every frame, so
-/// that a time of another frame shows too.
+/// A graph of the passes "first" and "second", with one and with eight units of work. They change
+/// places in every frame, whose number is `frame`.
+fn changing_places(device: &Device, frame: &Arc<AtomicUsize>) -> RenderGraph {
+    let work = Work::new(device);
+    let steps = [work.step(1), work.step(8)];
+    let mut graph = RenderGraph::new();
+    for place in 0..2 {
+        let (steps, frame) = (steps.clone(), Arc::clone(frame));
+        let pass = ComputePassBuilder::new(["first", "second"][place]).build();
+        graph.add_compute_pass(pass, move |ctx| {
+            steps[(place + frame.load(Ordering::Relaxed)) % 2].run(ctx.encoder);
+        });
+    }
+    graph
+}
+
+/// #1281: on an Apple GPU all times were zero. The passes change places in every frame, so that a
+/// time of another frame shows too.
 fn times_follow_the_work(features: wgpu::Features) {
     let Some((device, queue)) = device(features) else {
         return;
     };
-    let work = Work::new(&device);
-    let steps = [work.step(1), work.step(8)];
-    let frame = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let mut graph = RenderGraph::new();
-    for place in 0..2 {
-        let (steps, frame) = (steps.clone(), Arc::clone(&frame));
-        let pass = ComputePassBuilder::new(["first", "second"][place]).build();
-        graph.add_compute_pass(pass, move |ctx| {
-            let frame = frame.load(std::sync::atomic::Ordering::Relaxed);
-            steps[(place + frame) % 2].run(ctx.encoder);
-        });
-    }
+    let frame = Arc::new(AtomicUsize::new(0));
+    let graph = changing_places(&device, &frame);
     let mut executor = GraphExecutor::new(graph.compile().expect("the test graph compiles"));
     executor.timer_mut().set_on(true);
-    let mut seen = Vec::new();
+    let (mut seen, mut shorts, mut longs) = (Vec::new(), Vec::new(), Vec::new());
     for number in 0..12 {
-        frame.store(number, std::sync::atomic::Ordering::Relaxed);
+        frame.store(number, Ordering::Relaxed);
         run_frame(&mut executor, &device, &queue, number as u64);
         wait(&device);
         let Some(times) = executor.timer().last() else {
@@ -410,13 +425,20 @@ fn times_follow_the_work(features: wgpu::Features) {
             (time("second"), time("first"))
         };
         assert!(short > 0.0, "frame {}: {short} s", times.frame);
-        assert!(
-            long > 3.0 * short,
-            "frame {}: eight units take {long} s and one takes {short} s",
-            times.frame
-        );
+        shorts.push(short);
+        longs.push(long);
         seen.push(times.frame);
     }
+    // Other work on the GPU can make a pass of a single frame longer, so the medians count.
+    let median = |mut times: Vec<f64>| {
+        times.sort_by(f64::total_cmp);
+        times[times.len() / 2]
+    };
+    let (short, long) = (median(shorts), median(longs));
+    assert!(
+        long > 3.0 * short,
+        "eight units take {long} s and one takes {short} s"
+    );
     seen.dedup();
     assert!(seen.len() >= 8, "reports of the frames {seen:?}");
 }

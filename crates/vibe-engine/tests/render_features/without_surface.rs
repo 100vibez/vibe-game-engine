@@ -85,7 +85,7 @@ impl PicturePass {
     }
 
     fn draw(&self, ctx: &mut NodeContext<'_>, target: &wgpu::TextureView) {
-        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("picture"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target,

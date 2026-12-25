@@ -212,7 +212,10 @@ impl InFlight {
             label: Some("Pass Timestamps"),
         });
         self.slot.copy(&mut encoder, self.written);
-        if queue.submit([encoder.finish()]).is_none() {
+        // In a browser, `submit` returns nothing also when all is well. A copy that fails there
+        // ends in the callback of the mapping.
+        let submitted = queue.submit([encoder.finish()]).is_some();
+        if !submitted && !cfg!(target_arch = "wasm32") {
             self.slot.state.store(FAILED, Ordering::Release);
         }
     }
@@ -316,12 +319,13 @@ impl GpuTimes {
             pass.gpu = ticks.map(|ticks| time_of(ticks, self.period));
         }
         self.ended = ended;
-        frame.slot.newest = ended;
+        frame.slot.newest = written.newest();
     }
 
     /// Forgets the frames that are on their way.
     pub(super) fn forget(&mut self) {
         self.in_flight.clear();
         self.free.clear();
+        self.ended = 0;
     }
 }

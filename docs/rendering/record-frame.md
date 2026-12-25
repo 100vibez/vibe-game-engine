@@ -328,13 +328,17 @@ A `GameFeature` in `config.added` runs at one of three points (`game_feature.rs:
 `Occlusion::Custom(GameFeature)` takes the place of SSAO and must write `occlusion` at render size
 with the openness in red (`slots.rs:102-104`).
 
+A pass of a game starts with `TimedEncoder` (`timing/passes.rs`), like those of the renderer, so that
+it has a GPU time on Apple GPUs too.
+
 ## Timing
 
 `PassTimer` measures the CPU time of every pass and, where the GPU has timestamp queries, its GPU
-time: one stamp before each pass and one after the last (`timing/mod.rs:78-220`,
-`timing/gpu.rs:28-150`). Results are read back without waiting, up to four frames in flight
-(`timing/gpu.rs:13`, `:214`). The module notes that GPU times can overlap and do not add up to the
-time of the frame (`timing/mod.rs:24-29`). The cost of building and rebuilding the graph has not
+time. Where the GPU can write a timestamp between passes, there is one before each pass and one after
+the last. Where it cannot, as on Apple GPUs, each render and compute pass writes its own two, and
+they are copied after the frame (`Writer` in `timing/gpu.rs`). Results are read back without waiting,
+up to four frames in flight (`FRAMES_IN_FLIGHT`). A GPU time is what the pass adds to the frame, and
+the times do not overlap (`Written::added` in `timing/passes.rs`). The cost of building and rebuilding the graph has not
 been measured.
 
 ## Requirements and decisions

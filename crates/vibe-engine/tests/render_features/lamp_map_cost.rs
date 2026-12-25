@@ -38,18 +38,18 @@ fn measure_req_rnd_092_lamp_map_cost() {
                 .iter()
                 .find(|p| p.name == "local_shadows")
                 .expect("lamp maps");
-            let gpu = pass.gpu.expect("GPU timestamps");
-            // The interval around an empty pass can be shorter than one timestamp tick.
-            // Keep those raw zeros. The separate face-count test checks the pass was empty.
+            // The interval around an empty pass can be shorter than one timestamp tick, and an
+            // Apple GPU gives none for it. The separate face-count test checks the pass was empty.
             assert!(
-                count == 0 || !gpu.is_zero(),
-                "zero GPU time with moving casters"
+                count == 0 || pass.gpu.is_some_and(|gpu| !gpu.is_zero()),
+                "no GPU time with moving casters"
             );
+            let gpu = (pass.gpu).map_or_else(|| "NA".into(), |gpu| gpu.as_nanos().to_string());
             println!(
                 "MAP_COST,{count},{},{},{},{}",
                 times.frame,
                 pass.cpu.as_nanos(),
-                gpu.as_nanos(),
+                gpu,
                 elapsed_by_frame[&times.frame].as_nanos()
             );
             previous = Some(times.frame);
