@@ -9,6 +9,7 @@ use crate::pipeline_config::DebugVisualization;
 
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 
 struct DepthDebugPipeline {
@@ -134,7 +135,7 @@ impl Node for DepthDebugPass {
 
         let bind_group = self.pipeline.bind_group(ctx.bind_groups, depth_view);
 
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Depth Debug Pass"),
             color_attachments: &[Some(RenderPassColorAttachment {
                 view: hdr_view,

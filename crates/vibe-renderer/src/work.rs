@@ -215,8 +215,10 @@ fn triangles(vertices: &Range<u32>, instances: &Range<u32>) -> u64 {
     count(vertices) / 3 * count(instances)
 }
 
-/// The traits of the counted methods.
+/// The traits of the counted methods, and the one that starts measured passes.
 pub mod prelude {
+    pub use crate::timing::TimedEncoder;
+
     pub use super::{CountedDevice, CountedPass, CountedQueue};
 }
 

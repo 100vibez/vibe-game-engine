@@ -7,6 +7,7 @@ use wgpu::{
 
 use super::{SsaoCameraUniform, SsaoParams, SsaoSettings};
 use crate::pass::KeptBindGroups;
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Occlusion and distance, at half the resolution.
@@ -250,7 +251,7 @@ impl Stage {
             layout: &self.layout,
             entries: &entries,
         });
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some(self.label),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target,

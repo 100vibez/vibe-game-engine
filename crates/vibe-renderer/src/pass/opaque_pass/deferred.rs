@@ -7,6 +7,7 @@ use wgpu::{
 
 use crate::pass::{KeptBindGroups, NodeContext, NodeError, PassResources};
 use crate::pbr::{PbrPipeline, SurfaceEntry};
+use crate::timing::TimedEncoder;
 use crate::{shader, work::prelude::*};
 
 /// Lights the pictures of the G-buffer pass.
@@ -101,7 +102,7 @@ impl DeferredLighting {
         hdr: &TextureView,
         groups: &[(u32, &BindGroup)],
     ) {
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Deferred Lighting"),
             color_attachments: &[Some(RenderPassColorAttachment {
                 view: hdr,

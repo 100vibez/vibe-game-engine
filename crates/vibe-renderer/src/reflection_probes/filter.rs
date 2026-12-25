@@ -8,6 +8,7 @@ use super::maps::{face, level, ProbeMaps};
 use super::{CAPTURE_LEVELS, PROBE_LEVELS, PROBE_SIZE};
 use crate::pass::KeptBindGroups;
 use crate::sky::{draw_into, MapParams, MAP_FORMAT};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 /// The pipelines and the numbers of the filters.
@@ -73,7 +74,7 @@ impl Filter {
         (target, side): (&wgpu::TextureView, u32),
     ) {
         let Some((sky, sampler)) = sky else {
-            encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            encoder.start_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Reflection Probe Without Sky"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: target,

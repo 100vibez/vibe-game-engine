@@ -2,6 +2,7 @@
 //! `probe_common.wgsl`), on the GPU.
 
 use super::*;
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 const ENTRY: &str = "
@@ -54,7 +55,7 @@ fn weights(volume: &VolumeLayout, places: &[Vec3]) -> Option<Vec<f32>> {
     });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     {
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+        let mut pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor::default());
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(places.len() as u32, 1, 1);

@@ -39,6 +39,7 @@ use crate::film::FilmOfPass;
 use crate::grading::GradeUniform;
 use crate::pass::KeptBindGroups;
 use crate::shader::create_shader_module;
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Embedded tone mapping shader source.
@@ -309,7 +310,7 @@ impl Default for ToneMappingUniform {
 ///
 /// // Render, with a bind group of `pipeline.bind_group_layout`
 /// {
-///     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+///     let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
 ///         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
 ///             view: &swapchain_view,
 ///             resolve_target: None,
@@ -514,7 +515,7 @@ impl ToneMappingPipeline {
         bind_groups: [Option<&BindGroup>; 3],
         output_view: &TextureView,
     ) {
-        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut render_pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Tone Mapping Pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: output_view,

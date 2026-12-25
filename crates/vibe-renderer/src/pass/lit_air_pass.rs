@@ -7,6 +7,7 @@ use wgpu::{BindGroupLayout, BindingResource, ComputePipeline, Device, Sampler, T
 
 use crate::lit_air::{AirView, LitAirUniform, MAX_PATCHES};
 use crate::shader;
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 use super::kept_uniform::KeptUniform;
@@ -261,7 +262,7 @@ impl LitAirPass {
         let group = self.bind(ctx, resources, filled)?;
         let mut pass = ctx
             .encoder
-            .begin_compute_pass(&wgpu::ComputePassDescriptor {
+            .start_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("Lit Air"),
                 timestamp_writes: None,
             });

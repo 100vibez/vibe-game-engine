@@ -423,7 +423,7 @@ impl PassResources {
 ///             .ok_or(NodeError::MissingResource("hdr_view".into()))?;
 ///
 ///         // Create render pass
-///         let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+///         let mut pass = ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
 ///             label: Some("My Pass"),
 ///             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
 ///                 view: hdr_view,

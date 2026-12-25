@@ -23,6 +23,7 @@ use vibe_text::{Fonts, GlyphImage, GlyphKey, PlacedGlyph, TextLayout};
 
 use self::atlas::{AtlasMap, Prepared, Slot};
 use self::pipeline::{GlyphInstance, TextPipeline};
+use crate::timing::TimedEncoder;
 use crate::work::prelude::*;
 
 pub(crate) use pipeline::WORLD_GLYPH_LAYOUT;
@@ -206,7 +207,7 @@ impl ScreenText {
 
     /// Draws the prepared texts over what `target` shows, in a render pass of their own.
     pub fn render(&self, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Screen Text Pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target,

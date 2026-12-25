@@ -12,6 +12,7 @@ use crate::shader;
 
 use super::lit_air_pass::{lit_air_entries, LitAirOutput};
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 
 /// Clears the HDR image and draws the sky where no object is.
@@ -239,7 +240,7 @@ impl Node for SkyboxPass {
         let depth = depth.ok_or_else(|| missing("depth_view"))?;
         let group = self.group(ctx, res)?;
         let fog = has_fog(res)?;
-        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Skybox"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: hdr,

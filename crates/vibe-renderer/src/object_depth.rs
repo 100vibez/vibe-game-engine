@@ -13,6 +13,7 @@ use crate::objects::{create_objects_layout, DrawObject, ObjectTable, SurfaceKind
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::shader::create_material_shader;
 use crate::texture_utils::DefaultTextures;
+use crate::timing::TimedEncoder;
 use crate::vertex::Vertex;
 use crate::work::{CountedDevice, CountedQueue};
 
@@ -114,7 +115,7 @@ impl ObjectDepth {
             label: Some("Object Depth"),
         });
         {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Object Depth Pass"),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {

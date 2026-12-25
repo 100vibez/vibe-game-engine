@@ -22,6 +22,7 @@ use crate::pbr::{
 };
 use crate::shader;
 use crate::text::{WorldTextFrame, WORLD_GLYPH_LAYOUT};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 
 /// What the pass is made for.
@@ -343,7 +344,7 @@ impl Node for WorldTextPass {
         if texts.runs.is_empty() {
             return Ok(());
         }
-        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("World Text"),
             color_attachments: &attachments,
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {

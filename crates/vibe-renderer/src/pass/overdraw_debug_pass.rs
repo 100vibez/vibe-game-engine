@@ -13,6 +13,7 @@ use crate::vertex::Vertex;
 
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 struct OverdrawDebugPipeline {
@@ -157,7 +158,7 @@ impl Node for OverdrawDebugPass {
             .pipeline
             .camera_bind_group(ctx.bind_groups, camera_buffer.as_ref());
 
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Overdraw Debug Pass"),
             color_attachments: &[Some(RenderPassColorAttachment {
                 view: hdr_view,

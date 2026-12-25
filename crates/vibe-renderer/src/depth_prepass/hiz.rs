@@ -11,6 +11,7 @@ use wgpu::{
 };
 
 use crate::pass::KeptBindGroups;
+use crate::timing::TimedEncoder;
 use crate::work::prelude::*;
 
 use super::{HIZ_FORMAT, HIZ_WORKGROUP_SIZE};
@@ -368,7 +369,7 @@ impl HizPyramidPipeline {
             }],
         });
 
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("HiZ Copy Mip 0"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: dst_view,
@@ -512,7 +513,7 @@ impl HizPyramidPipeline {
         let workgroups_x = (dst_width + HIZ_WORKGROUP_SIZE - 1) / HIZ_WORKGROUP_SIZE;
         let workgroups_y = (dst_height + HIZ_WORKGROUP_SIZE - 1) / HIZ_WORKGROUP_SIZE;
 
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+        let mut pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some(label),
             timestamp_writes: None,
         });

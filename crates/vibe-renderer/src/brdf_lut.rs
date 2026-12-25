@@ -56,7 +56,7 @@
 //! - [Learn OpenGL: Specular IBL](https://learnopengl.com/PBR/IBL/Specular-IBL)
 //! - Karis 2013, SIGGRAPH course on physically based shading
 
-use crate::work::{CountedDevice, CountedQueue};
+use crate::work::prelude::*;
 use wgpu::{Device, Queue, Sampler, Texture, TextureView};
 
 /// Default resolution for the BRDF LUT texture.
@@ -301,7 +301,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {{
 
         // Dispatch compute shader
         {
-            let mut compute_pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            let mut compute_pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("BRDF LUT Compute Pass"),
                 timestamp_writes: None,
             });

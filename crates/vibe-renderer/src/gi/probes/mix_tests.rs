@@ -1,6 +1,7 @@
 //! How the light of the copy and of the probes being measured is mixed, as the shaders mix it
 //! (`mix_probe_light` and `mix_shared_probe_light` in `probes.wgsl`), on the GPU (ADR-0140).
 
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 const ENTRY: &str = "
@@ -78,7 +79,7 @@ fn mixed(cases: &[(Light, Light, f32)]) -> Option<Vec<[f32; 4]>> {
     });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     {
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+        let mut pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor::default());
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(cases.len() as u32, 1, 1);

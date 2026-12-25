@@ -271,7 +271,7 @@ impl Node for OpaquePass {
         if lists.opaque.is_empty() && lists.masked.is_empty() {
             // Still need to clear the HDR target if configured
             if self.clear_color {
-                let _pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+                let _pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
                     label: Some("Opaque Pass (Clear Only)"),
                     color_attachments: &[Some(RenderPassColorAttachment {
                         view: hdr_view,
@@ -324,7 +324,7 @@ impl Node for OpaquePass {
             LoadOp::Load
         };
 
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Opaque Pass"),
             color_attachments: &[Some(RenderPassColorAttachment {
                 view: hdr_view,

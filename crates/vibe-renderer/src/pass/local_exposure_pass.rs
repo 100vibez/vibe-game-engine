@@ -10,6 +10,7 @@ use crate::shader;
 
 use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 /// The numbers of a frame as the shader reads them.
@@ -193,7 +194,7 @@ impl Node for LocalExposurePass {
         {
             let mut pass = ctx
                 .encoder
-                .begin_compute_pass(&wgpu::ComputePassDescriptor {
+                .start_compute_pass(&wgpu::ComputePassDescriptor {
                     label: Some("Local Exposure"),
                     timestamp_writes: None,
                 });

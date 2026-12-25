@@ -8,6 +8,7 @@ use wgpu::{BindGroupLayout, ComputePipeline, Device, TextureView};
 use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 /// The numbers of a frame as the shader reads them.
@@ -226,7 +227,7 @@ impl Node for TemporalPass {
         {
             let mut pass = ctx
                 .encoder
-                .begin_compute_pass(&wgpu::ComputePassDescriptor {
+                .start_compute_pass(&wgpu::ComputePassDescriptor {
                     label: Some("Temporal Anti-Aliasing"),
                     timestamp_writes: None,
                 });

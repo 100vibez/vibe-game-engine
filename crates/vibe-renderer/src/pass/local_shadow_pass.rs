@@ -19,6 +19,7 @@ use crate::texture_utils::DefaultTextures;
 
 use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 /// Renders one depth layer for each entry of
@@ -149,7 +150,7 @@ impl Node for LocalShadowPass {
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             });
 
-            let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+            let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
                 label: Some("Local Shadow Map Pass"),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {

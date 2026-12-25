@@ -16,22 +16,26 @@
 //!
 //! GPU times need the device feature [`wgpu::Features::TIMESTAMP_QUERY`]. With
 //! [`wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS`] too, the timestamps are written between
-//! the passes; with only the first, each is the start of an empty compute pass. A device
+//! the passes. With only the first, as on Apple GPUs, each render and compute pass writes its
+//! own at its start and its end ([`TimedEncoder`]), and they are copied after the frame. A device
 //! without the first has no GPU timers: the GPU time of every pass is `None`, not zero, and
 //! the report is ready as soon as the frame has been recorded. [`GPU_TIMER_FEATURES`] are the
 //! features to ask for when the device is created.
 //!
 //! # What a GPU time means
 //!
-//! The GPU time of a pass is the time between the timestamp before it and the one after it.
-//! A GPU may run passes that do not depend on each other at the same time, so the times can
-//! overlap and do not add up to the time of the frame. A pass that is made of several render
-//! or compute passes is measured as a whole.
+//! It is the time that the pass added to the frame. With timestamps between the passes, that is
+//! the time between the one before the pass and the one after it. With those of the passes
+//! themselves, it is the time in which the pass ran after the end of the one that ended just
+//! before it. A GPU may run passes at the same time, and that time belongs to the first that ends.
+//!
+//! Without timestamps between the passes, copies are not measured. A pass that gave the GPU no
+//! work with [`TimedEncoder`] has `None`, and so has one whose timestamps are not valid.
+//!
+//! A pass that is made of several render or compute passes is measured as a whole.
 
 mod gpu;
-mod shadow_benchmark;
-pub use shadow_benchmark::with_shadow_benchmark_queries;
-pub(crate) use shadow_benchmark::{benchmark_query, motion_compute_writes, motion_render_writes};
+mod passes;
 #[cfg(test)]
 mod tests;
 
@@ -42,6 +46,7 @@ use wgpu::{CommandEncoder, Device, Queue};
 use crate::graph::PassHook;
 
 pub use gpu::FRAMES_IN_FLIGHT;
+pub use passes::TimedEncoder;
 
 /// The device features that GPU times use, if the adapter has them.
 pub const GPU_TIMER_FEATURES: wgpu::Features =
@@ -63,7 +68,8 @@ pub struct TimedPass {
     pub name: String,
     /// How long the CPU took to record the pass.
     pub cpu: Duration,
-    /// How long the GPU took to run it, or `None` where the device has no GPU timers.
+    /// How long the GPU took to run it, or `None` where that is not known. See the
+    /// [module](self).
     pub gpu: Option<Duration>,
 }
 
@@ -145,7 +151,7 @@ impl PassTimer {
         queue: &Queue,
         passes: usize,
     ) -> FrameRecording {
-        if let Some(report) = self.gpu.collect(device) {
+        if let Some(report) = self.gpu.collect(device, queue) {
             self.last = Some(report);
         }
         let report = FrameTimes {
@@ -191,7 +197,7 @@ impl FrameRecording {
 impl PassHook for FrameRecording {
     fn before_pass(&mut self, encoder: &mut CommandEncoder) {
         if let gpu::Stamps::Writing(writing) = &mut self.gpu {
-            writing.stamp(encoder);
+            writing.before_pass(encoder);
         }
         self.started = Some(Instant::now());
     }
@@ -204,6 +210,9 @@ impl PassHook for FrameRecording {
         _encoder: &mut CommandEncoder,
     ) {
         let cpu = self.started.take().map_or(Duration::ZERO, |s| s.elapsed());
+        if let gpu::Stamps::Writing(writing) = &mut self.gpu {
+            writing.after_pass();
+        }
         self.report.passes.push(TimedPass {
             name: name.to_string(),
             cpu,
@@ -212,12 +221,16 @@ impl PassHook for FrameRecording {
     }
 }
 
-/// Gives each pass the time between its timestamp and the next one. `period` is the number
-/// of nanoseconds per tick of the timestamps.
+/// The time of `ticks` of the timestamps, of which each takes `period` nanoseconds.
+fn time_of(ticks: u64, period: f32) -> Duration {
+    let nanos = (ticks as f64 * f64::from(period)).round();
+    Duration::from_nanos(nanos as u64)
+}
+
+/// Gives each pass the time between its timestamp and the next one. `period` is the number of
+/// nanoseconds per tick of the timestamps.
 fn fill_gpu_times(passes: &mut [TimedPass], stamps: &[u64], period: f32) {
     for (pass, pair) in passes.iter_mut().zip(stamps.windows(2)) {
-        let ticks = pair[1].saturating_sub(pair[0]);
-        let nanos = (ticks as f64 * f64::from(period)).round();
-        pass.gpu = Some(Duration::from_nanos(nanos as u64));
+        pass.gpu = Some(time_of(pair[1].saturating_sub(pair[0]), period));
     }
 }

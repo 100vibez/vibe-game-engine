@@ -28,6 +28,7 @@ use wgpu::{
 use crate::objects::{create_objects_layout, DrawObject};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::texture_utils::DefaultTextures;
+use crate::timing::TimedEncoder;
 use crate::vertex::Vertex;
 use crate::{shader, work::CountedDevice};
 
@@ -443,7 +444,7 @@ impl GBufferPass {
                 })
             })
             .collect();
-        let mut pass = ctx.encoder.begin_render_pass(&RenderPassDescriptor {
+        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("GBuffer Pass"),
             color_attachments: &attachments,
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {

@@ -10,6 +10,7 @@ use super::{Layouts, WorldTextSettings};
 use crate::pbr::SurfaceEntry;
 use crate::shader;
 use crate::text::{WorldTextFrame, WORLD_GLYPH_LAYOUT};
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 
 /// The bind groups that the depth needs: the camera, and the texts.
@@ -62,7 +63,7 @@ pub(super) fn draw(
     (depth, texts): (&wgpu::TextureView, &WorldTextFrame),
     groups: &[(u32, wgpu::BindGroup)],
 ) {
-    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+    let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("World Text Depth"),
         color_attachments: &[],
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {

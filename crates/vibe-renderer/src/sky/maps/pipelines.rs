@@ -10,6 +10,7 @@ use wgpu::{
 use super::cube_map::CubeMap;
 use super::FORMAT;
 use crate::shader;
+use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 
 /// What the shader reads, besides its numbers.
@@ -158,7 +159,7 @@ pub(crate) fn draw_into(
     group: &BindGroup,
     instances: Range<u32>,
 ) {
-    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+    let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("Sky Maps"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
             view,

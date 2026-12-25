@@ -6,6 +6,7 @@ use wgpu::{AddressMode, Buffer, BufferUsages, CommandEncoder, Device, FilterMode
 
 use super::materials::{header, sampling_flags, validate_parameters, NO_COVERAGE, WORDS};
 use super::{geometry::check_size, pipeline::RayPipelines, RayError};
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 use crate::Material;
 
@@ -234,7 +235,7 @@ impl AlphaPacker {
                 },
             ],
         });
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+        let mut pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Pack ray alpha"),
             timestamp_writes: None,
         });

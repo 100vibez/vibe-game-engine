@@ -11,6 +11,7 @@ use super::bindings::{compute_with, entries};
 use super::resources::ProbeResources;
 use crate::pass::KeptBindGroups;
 use crate::shader;
+use crate::timing::TimedEncoder;
 
 /// The passes that mix the light and the states of the two sets.
 pub(super) struct MixedProbes {
@@ -53,7 +54,7 @@ impl MixedProbes {
             ]),
         });
         let probes = frame.count.iter().product::<i32>().unsigned_abs() + frame.volume_probes;
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+        let mut pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Mixed Probes"),
             timestamp_writes: None,
         });

@@ -12,6 +12,7 @@ use wgpu::{BindGroupLayout, ComputePipeline, Device, Sampler, Texture, TextureVi
 
 use crate::air_volume::AirVolumeSettings;
 use crate::shader;
+use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
 use super::kept_uniform::KeptUniform;
@@ -230,7 +231,7 @@ impl Node for AirVolumePass {
         {
             let mut pass = ctx
                 .encoder
-                .begin_compute_pass(&wgpu::ComputePassDescriptor {
+                .start_compute_pass(&wgpu::ComputePassDescriptor {
                     label: Some("Air Volume"),
                     timestamp_writes: None,
                 });

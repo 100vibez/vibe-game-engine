@@ -14,6 +14,7 @@ use super::{
     software::SoftwareScene,
     Hit, Query, Ray, RayBackend, RayDevice, RayError, RayInstance, RayMaterial,
 };
+use crate::timing::TimedEncoder;
 use crate::{work::CountedDevice, MeshData};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -298,7 +299,7 @@ impl RayScene {
                 entry(1, buffer_binding(hits, sizes[1])),
             ],
         });
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+        let mut pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Ray batch"),
             timestamp_writes: None,
         });
