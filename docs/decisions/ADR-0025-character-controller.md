@@ -134,3 +134,40 @@ Use the support from the last completed step. Discard a missing or filtered supp
 The query tree still has the old box. Test the final capsule back in that frame by subtracting the box displacement for the downward cast. This costs a support query but preserves the rim and skin rules without moving the tree. At a flush crossing from a fixed landing to a stopped deck the walk continues across the seam. Before a fall sweep, look down from the requested horizontal destination through the fall distance plus ground reach. Exclude a deck found there from the sweep and test its new top separately. This avoids applying friction from its previous velocity on landing. A new support carries from the next step. On departure, the last supported move stands and the next step starts falling without inherited velocity.
 
 Check the fixed steps in `character_platform.rs`, including blocked travel, stops, reversal, departure, jumps and landing. Rotation, crushing and imparting momentum to other bodies through carry remain outside this decision.
+
+## Amendment of 26 December 2026: how far the ground is
+
+**Status of this amendment.** Proposed. Merging the pull request that adds it is the maintainer's acceptance.
+
+**Serves** criterion 4 of [REQ-PHYS-022](../requirements/physics/REQ-PHYS-022.md) (#1307). It changes one sentence of the decision above: the system "snaps and finds the ground itself, with a sweep of the shape". The sweep still finds a ground. How far the ground is no longer comes from the sweep.
+
+**What was wrong.** A sweep of the library (a cast of a shape) ends its search by a tolerance that grows with the size of the two shapes. Measured in `vibe-physics`, with the library at 0.31.1 of its collision crate, over a grid of places and seven heights between 19 and 50 mm over the ground, with a probe that is not kept:
+
+| Shape of the character | Ground | Largest error of the cast | Largest error of the closest points |
+|---|---|---|---|
+| Capsule | Box of 6 × 4 × 2.2 m | 0.64 to 0.83 mm | 0.054 mm; by its segment 0.0003 mm |
+| Ball | The same box | 0.33 mm | none |
+| Box, cylinder, cone | The same box | 0.002 to 0.019 mm | 0.0001 mm |
+| Capsule | Floor of 100 m | 0.002 to 0.36 mm | 4.7 to 35 mm; by its segment 0.0002 mm |
+| Box, cylinder, cone | Floor of 100 m | 15 to 17 mm | 0.0002 mm |
+| Capsule | Floor of 1 km | 250 to 310 mm | 130 to 150 mm; by its segment 0.0002 mm |
+| Box, cylinder, cone | Floor of 1 km | 16 mm | none: the library reports that the shapes intersect |
+
+A character goes down by this answer in every step and stays where it is when the answer is under 0.1 mm. With an error over that, it goes down in one step and up in the next, without end (#1307: 0.146 mm in every step on the box of the first row).
+
+**Options.**
+
+1. *A wider band in which the character stays.* The error has no bound that holds for every size, and a band of millimetres lets a character hang over the ground or sink into its skin by as much. Rejected.
+2. *Keep the character where it is while it does not ask to move and its ground does not move.* It hides the error at rest only: a walking character would still change its height by the error in every step. Rejected.
+3. *Measure by closest points.* The closest points of two shapes with flat sides are exact at every size of the table. A round shape has to be taken apart first: a capsule as its segment with a radius, because the search of the library over a round shape is as rough as its cast.
+
+**Decision.** Option 3. After the sweep found a ground, the system looks at every collider near the way down, and takes for each the place at which the shape keeps exactly its skin to it: by Newton's method on the distance of the closest points, started above, where the distance of two convex shapes along a straight move is convex and the search cannot pass the place. A collider made of parts, as a mesh of triangles, is measured part by part, because its closest point can be on a wall beside the character. A part that is beside the shape (less than 5 % of a move down comes off the distance to it) does not count. The ground is the collider that the shape reaches first. What is beside the character, as the edge of a step higher than it climbs, is left out by the rule that the sweep used already.
+
+Where the library gives no closest points for a pair, the answer of the sweep stays for that collider, and another collider replaces it only when the shape reaches it earlier.
+
+**What follows.**
+
+- A character that stands has the same place in every bit, with each shape and on each ground of criterion 4.
+- A character that walks keeps its height: on the box of the first row at 4 m/s its height changed by 0.36 mm in a step before and by 0.00006 mm after. The band of 0.1 mm stays, so a walking character can still sit up to 0.1 mm off its skin.
+- The cost is one search for near colliders and two measures of closest points for a ground that is level, for each character in each step: a step of 1,000 characters that walk took 8.9 to 9.3 ms before and 9.9 to 10.8 ms after, on one computer.
+- The sweeps of the library that move a character along walls and up steps are as rough as before. So are the shape casts that a game asks of `PhysicsWorld`.

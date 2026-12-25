@@ -2,9 +2,10 @@
 
 use crate::rapier::geometry::{ColliderHandle, Shape, SharedShape};
 use crate::rapier::math::Pose;
-use crate::rapier::parry::query::{Ray, ShapeCastHit, ShapeCastOptions};
+use crate::rapier::parry::query::{Ray, ShapeCastOptions};
 use crate::rapier::pipeline::QueryPipeline;
 
+use super::exact::Probe;
 use super::{across, Vector};
 
 /// How far to the side of the point of contact, in metres, the normal of the ground is
@@ -30,6 +31,10 @@ pub(super) struct Ground {
 ///
 /// The cast starts higher by the skin. Colliders that are closer than the skin where a cast
 /// starts can be missed by it, and the ground under a character is that close.
+///
+/// The cast finds a ground. How far it is comes from the closest points of the two shapes
+/// where the library gives them, because the answer of a cast is too rough for a character
+/// to stand by (`exact`).
 pub(super) fn ground_under(
     queries: &QueryPipeline,
     (shape, pose): (&dyn Shape, &Pose),
@@ -47,27 +52,44 @@ pub(super) fn ground_under(
         queries.cast_shape(&lifted, Vector::NEG_Y, shape, options)
     };
     let (mut collider, mut hit) = cast(shape)?;
-    if beside(shape, pose, &hit, skin) {
-        // The edge of something that the character stands next to, as a step higher than
-        // it climbs, is not under it. A thinner shape passes it and finds what is.
-        (collider, hit) = cast(thinner(shape, skin)?.as_ref())?;
+    // The edge of something that the character stands next to, as a step higher than it
+    // climbs, is not under it. A thinner shape passes it and finds what is.
+    let thin = if beside(shape, pose, hit.witness1, skin) {
+        Some(thinner(shape, skin)?)
+    } else {
+        None
+    };
+    if let Some(thin) = &thin {
+        (collider, hit) = cast(thin.as_ref())?;
     }
-    let normal = surface_normal(queries, collider, &hit, pose.translation);
-    Some(Ground {
+    let mut ground = Ground {
         collider,
         distance: hit.time_of_impact - skin,
-        normal: normal.unwrap_or(hit.normal1),
+        normal: hit.normal1,
         point: hit.witness1,
-    })
+    };
+    let probe = Probe {
+        shape: thin.as_deref().unwrap_or(shape),
+        pose,
+        skin,
+        reach,
+    };
+    let under = |found: &Ground| thin.is_some() || !beside(shape, pose, found.point, skin);
+    if let Some(exact) = probe.lowest(queries, (collider, ground.distance), under) {
+        ground = exact;
+    }
+    let normal = surface_normal(queries, ground.collider, ground.point, pose.translation);
+    ground.normal = normal.unwrap_or(ground.normal);
+    Some(ground)
 }
 
 /// Whether a contact of the lifted cast is beside the shape rather than under it: not lower
 /// than the centre of its round bottom.
-fn beside(shape: &dyn Shape, pose: &Pose, hit: &ShapeCastHit, skin: f32) -> bool {
+fn beside(shape: &dyn Shape, pose: &Pose, contact: Vector, skin: f32) -> bool {
     let half = shape.compute_local_aabb().half_extents();
     let width = half_width(half);
     let centre = pose.translation.y - (half.y - width).max(0.0);
-    hit.witness1.y > centre - 0.5 * skin
+    contact.y > centre - 0.5 * skin
 }
 
 /// A capsule as high as the shape and thinner by two skins, with the same bottom.
@@ -89,10 +111,9 @@ fn thinner(shape: &dyn Shape, skin: f32) -> Option<SharedShape> {
 fn surface_normal(
     queries: &QueryPipeline,
     collider: ColliderHandle,
-    hit: &ShapeCastHit,
+    contact: Vector,
     axis: Vector,
 ) -> Option<Vector> {
-    let contact = hit.witness1;
     let side = across(contact - axis).normalize_or_zero();
     let origin = contact + side * PROBE_SIDE + Vector::Y * PROBE_HEIGHT;
     let ray = Ray::new(origin, Vector::NEG_Y);

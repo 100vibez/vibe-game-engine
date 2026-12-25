@@ -103,7 +103,7 @@ pub fn sync_one_way(
 ) {
     let world = &mut *world;
     world.one_way.clear();
-    for (entity, side) in sides.iter() {
+    for (entity, side) in crate::order::by_entity(sides.iter(), |found| found.0) {
         let handle = world.entity_to_collider.get(&entity).copied();
         let Some((handle, collider)) =
             handle.and_then(|handle| Some((handle, world.colliders.get_mut(handle)?)))

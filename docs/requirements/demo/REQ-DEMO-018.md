@@ -35,6 +35,8 @@ The existing `demo/game/tests/playthrough.rs` plays the Courtyard into Room. Pas
 
 ## Notes
 
+Criterion 4 rests on a physics that repeats on one processor: [REQ-PHYS-035](../physics/REQ-PHYS-035.md).
+
 At `4f6e0145`, `Demo.vproject` starts in Courtyard. The demo's `main.rs` opens a project and runs the game. A standalone replay entry point and observable checkpoints still need design. [REQ-INPUT-015](../input/REQ-INPUT-015.md) advances the recording every playback frame. Criteria 3 and 5 wait for [#1185](https://github.com/100vibez/vibe-game-engine/issues/1185). A test can control when to step an app, but the standalone game needs to keep serving the loading view while reads finish. Resolve playback readiness with #909 before implementation. Use the opt-in mode of [REQ-INPUT-020](../input/REQ-INPUT-020.md). Keep the [REQ-INPUT-017](../input/REQ-INPUT-017.md) criterion 4 Courtyard-to-Room regression and [REQ-DEMO-003](REQ-DEMO-003.md) coverage until explicitly reconciled with the Archive route.
 
 Dependencies are #909 (proposed REQ-DEMO-004/005), #910 (proposed 006–008, including the separate listening check), #911 (Archive, depending on #908's REQ-CORE-028 and the completed #893), #912 (009–011) and [REQ-DEMO-017](REQ-DEMO-017.md). Follow their accepted routes and controls. Build the recording after #909 through #912 and #1185.

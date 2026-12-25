@@ -3,6 +3,7 @@
 //! character is the capsule of the 3D tests, 1.8 m tall with a radius of 0.3 m.
 
 mod fall;
+mod still;
 mod walk;
 
 use glam::{Quat, Vec2};
