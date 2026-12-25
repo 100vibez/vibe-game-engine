@@ -123,8 +123,10 @@ pub struct PassResources {
     pub world_text: Option<WorldTextFrame>,
     /// What the camera sees of it.
     pub camera_lists: Arc<CameraLists>,
-    /// Another number whenever a light or the sky changes.
+    /// Another number whenever a light or the sky changes. The shadow maps of lamps do not count.
     pub light_version: u64,
+    /// Another number whenever other lamps have a shadow map than before.
+    pub lamp_maps_version: u64,
     /// The reflection probes of the scene (ADR-0095).
     pub reflection_probes: ProbeScene,
     /// The volumes of light probes of the scene (ADR-0119).
@@ -211,6 +213,7 @@ impl Default for PassResources {
             world_text: None,
             camera_lists: Arc::default(),
             light_version: 0,
+            lamp_maps_version: 0,
             reflection_probes: ProbeScene::default(),
             probe_volumes: Arc::new([]),
             camera_view: glam::Mat4::IDENTITY,

@@ -229,11 +229,71 @@ fn picture_source<'a>(picture: &'a SkyPicture, sky: &Skybox, intensity: f32) -> 
     }
 }
 
-/// A number that is another one when a light or the sky changes.
-pub(super) fn light_version(lighting: &Lighting, sky: u64) -> u64 {
+/// Tells the passes whether the light is another one than in the frame before.
+pub(super) fn tell_light_versions(lighting: &Lighting, sky: u64, passes: &mut PassResources) {
+    passes.light_version = light_version(lighting, sky);
+    passes.lamp_maps_version = lamp_maps_version(lighting);
+}
+
+/// A number that is another one when a light or the sky changes. The shadow maps of the lamps
+/// do not count: which ones they get follows the distance to the camera.
+fn light_version(lighting: &Lighting, sky: u64) -> u64 {
     let mut hasher = DefaultHasher::new();
     sky.hash(&mut hasher);
     bytemuck::bytes_of(&lighting.uniform).hash(&mut hasher);
-    bytemuck::cast_slice::<_, u8>(&lighting.lamps).hash(&mut hasher);
+    for lamp in &lighting.lamps {
+        let mut light = *lamp;
+        light.color[3] = 0.0;
+        bytemuck::bytes_of(&light).hash(&mut hasher);
+    }
     hasher.finish()
+}
+
+/// A number that is another one when other lamps have a shadow map. Which map a lamp has does
+/// not count: it follows the distance to the camera.
+fn lamp_maps_version(lighting: &Lighting) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    for lamp in &lighting.lamps {
+        (lamp.color[3] > 0.0).hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use vibe_renderer::{LampUniform, PointLight};
+
+    use super::*;
+
+    /// Two lamps with the numbers of their shadow maps.
+    fn lit(maps: [f32; 2]) -> Lighting {
+        let mut lighting = Lighting::new();
+        for (i, map) in maps.into_iter().enumerate() {
+            let light = PointLight::new(Vec3::ONE, 5.0);
+            let mut lamp = LampUniform::from_point(&light, Vec3::X * i as f32);
+            lamp.color[3] = map;
+            lighting.add_lamp(lamp);
+        }
+        lighting
+    }
+
+    // #1356
+    #[test]
+    fn the_shadow_maps_of_lamps_are_no_light() {
+        let before = light_version(&lit([1.0, 7.0]), 0);
+        assert_eq!(before, light_version(&lit([7.0, 1.0]), 0));
+        assert_eq!(before, light_version(&lit([1.0, 0.0]), 0));
+        let mut brighter = lit([1.0, 7.0]);
+        brighter.lamps[1].color[0] = 2.0;
+        assert_ne!(before, light_version(&brighter, 0));
+        assert_ne!(before, light_version(&lit([1.0, 7.0]), 1));
+    }
+
+    #[test]
+    fn a_lamp_that_loses_its_shadow_map_is_told_from_one_that_gets_another() {
+        let before = lamp_maps_version(&lit([1.0, 7.0]));
+        assert_eq!(before, lamp_maps_version(&lit([7.0, 1.0])));
+        assert_ne!(before, lamp_maps_version(&lit([1.0, 0.0])));
+        assert_ne!(before, lamp_maps_version(&lit([0.0, 1.0])));
+    }
 }

@@ -12,6 +12,7 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     sync_scene_inputs(target, source);
     target.camera_lists = Arc::clone(&source.camera_lists);
     target.light_version = source.light_version;
+    target.lamp_maps_version = source.lamp_maps_version;
     target
         .reflection_probes
         .clone_from(&source.reflection_probes);
