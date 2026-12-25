@@ -24,7 +24,7 @@ The test character of REQ-PHYS-020.
 1. A character 5 m over the floor falls ½ g t² in 0.5 s, within 1 %, with g = 9.81 m/s². It is not grounded, and its `vertical_speed` is −4.905 m/s within 0.01 m/s.
 2. With a gravity of 5 m/s² in `PhysicsConfig` and a `gravity_scale` of 2, it falls ½ · 10 m/s² · t², within 1 %.
 3. A character that falls 2 m lands, is never lower than where it stands, and then stands on the floor within 1 cm, grounded, not sliding, with a `vertical_speed` of zero and the floor in `ground`.
-4. A character that stands is grounded on the entity under it, does not move, and its `velocity` is zero.
+4. A character that stands is grounded on the entity under it, does not move, and its `velocity` is zero. Its place is the same in every bit from one step to the next, and it keeps its skin to the ground within 0.15 mm. This holds with a capsule, a cylinder, a box and a ball as its shape, on a box of a few metres, on a floor of 100 m, on two boxes side by side and on a mesh of triangles; and for the test character at a wall, at an edge and on a slope that it can stand on.
 5. With a `jump_height` of 0.5, 1.0 and 1.5 m, the highest place of the character after a jump is that much over where it stood, within 1 %. It then lands again and is grounded, and `CharacterMotion::jump` is `false` after the step that used it.
 6. A jump asked for while the character falls does not change its fall, and `jump` is set back to `false`.
 7. A ceiling 0.5 m over the head stops a jump: the character rises between 0.45 and 0.5 m and is back on the floor within one second.
@@ -34,7 +34,7 @@ The test character of REQ-PHYS-020.
 
 ## Verification
 
-Tests named `req_phys_022_*` in `crates/vibe-physics/tests/character_fall.rs`.
+Tests named `req_phys_022_*` in `crates/vibe-physics/tests/character_fall.rs`, and for the second and third sentence of criterion 4 in `crates/vibe-physics/tests/character_still.rs`: each shape at 147 places of each ground, started at rest, a little over it and from a fall of 0.31 m, with its height read in six steps after two seconds.
 
 ## Notes
 
@@ -43,3 +43,7 @@ Tests named `req_phys_022_*` in `crates/vibe-physics/tests/character_fall.rs`.
 The fall follows the exact path under constant gravity in each step, so the top of a jump does not depend on the length of the step.
 
 Ground counts as walkable by the normal of its surface under the character, read by a short ray, and not by the normal of the contact: on the edge of a step that normal points to the round bottom of the capsule.
+
+**Standing still (issue #1307).** A character went down and up again by 0.15 mm in every step at one place of a scene, without end, and what it carried moved with it. The cause was the answer of the library to "how far can this shape go down": a cast, whose search ends by a tolerance that grows with the size of the shapes. Measured over a grid of places, the answer was off by up to 0.8 mm for a capsule over a box of 6 m, by up to 16 mm for a box or a cylinder over a floor of 100 m, and by up to 0.31 m for a capsule over a floor of 1 km. Before the change the test of criterion 4 found a character that moved or stood off its skin at 133 of 2,940 places, by up to 16 mm. The cast now only finds a ground, and how far it is comes from the closest points of the two shapes, which are exact to a part of a micrometre at these sizes ([ADR-0025](../../decisions/ADR-0025-character-controller.md), amendment of 26 December 2026).
+
+Where the library gives no closest points, the answer of the cast stays, with its error: for a box, a cylinder or a cone as the shape of a character over one box of a kilometre, where the library reports that the two intersect. The test character, a capsule, is measured exactly there too.
