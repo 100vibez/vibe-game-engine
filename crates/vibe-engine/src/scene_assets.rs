@@ -8,7 +8,7 @@ use std::path::Path;
 use uuid::Uuid;
 use vibe_assets::{
     build_asset_pack_files, read_model, AssetPackError, AssetPackReport, AssetPath, AssetReader,
-    AssetRoot,
+    AssetRoot, AssetType,
 };
 use vibe_audio::{AudioSource, Surface};
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, TextOnScreen};
@@ -39,7 +39,18 @@ pub enum SceneAssetsError {
         /// What the reader or the decoder of the model said.
         error: String,
     },
-    /// The pack could not be built, for a reason that is not a file of a scene.
+    /// The file of an asset that the code of the game names could not be read.
+    Named {
+        /// The name of the asset, in its one spelling.
+        name: String,
+        /// The name of the list that it comes from: `name` itself, or the model or the
+        /// sheet that shows it.
+        of: String,
+        /// What the reader or the decoder of the model or the sheet said.
+        error: String,
+    },
+    /// The pack could not be built, for a reason that is not a file of a scene or of the
+    /// list of the game.
     Pack(AssetPackError),
 }
 
@@ -55,6 +66,16 @@ impl fmt::Display for SceneAssetsError {
                  cannot be read: {error}",
                 from.entity_name, from.entity, from.scene
             ),
+            Self::Named { name, of, error } if name == of => write!(
+                out,
+                "The asset '{name}', which the code of the game names for the build, cannot \
+                 be read: {error}"
+            ),
+            Self::Named { name, of, error } => write!(
+                out,
+                "The asset '{name}' of '{of}', which the code of the game names for the \
+                 build, cannot be read: {error}"
+            ),
             Self::Pack(error) => error.fmt(out),
         }
     }
@@ -65,7 +86,7 @@ impl std::error::Error for SceneAssetsError {
         match self {
             Self::Scene { error, .. } => Some(error),
             Self::Pack(error) => Some(error),
-            Self::Asset { .. } => None,
+            Self::Asset { .. } | Self::Named { .. } => None,
         }
     }
 }
@@ -108,13 +129,15 @@ impl SceneAssets {
     /// file `index`, as `vibe_engine::assets::build_asset_pack_files` does.
     ///
     /// `more` is for the assets that no component of the engine names: those that the code
-    /// of the game names, or a component type of the game.
+    /// of the game names, or a component type of the game. A model of `more` comes with the
+    /// picture files that its materials show, and a sheet (a name that ends in `.vsheet`)
+    /// with its picture, as those that a scene names.
     ///
     /// # Errors
     ///
     /// [`SceneAssetsError::Asset`] for a file of a scene that cannot be read, with the
-    /// scene and the entity that name it, and [`SceneAssetsError::Pack`] for every other
-    /// reason.
+    /// scene and the entity that name it, [`SceneAssetsError::Named`] for a file of `more`
+    /// that cannot be read, and [`SceneAssetsError::Pack`] for every other reason.
     pub fn build_pack_files<N: AsRef<str>>(
         &self,
         root: &AssetRoot,
@@ -123,19 +146,20 @@ impl SceneAssets {
         pack: &Path,
         index: &Path,
     ) -> Result<AssetPackReport, SceneAssetsError> {
-        let more = more.iter().map(AsRef::as_ref);
-        let names: Vec<&str> = self.names().chain(more).collect();
+        let more = named_by_code(more, root, reader)?;
+        let listed = more.keys().map(String::as_str);
+        let names: Vec<&str> = self.names().chain(listed).collect();
         let built = build_asset_pack_files(root, reader, &names, pack, index);
         built.map_err(|error| match error {
             AssetPackError::Asset { name, file, error } => {
                 // The settings of an asset come into the pack with the asset.
                 let of = name.strip_suffix(".vmeta").unwrap_or(&name);
-                match self.names.get(&name).or_else(|| self.names.get(of)) {
-                    Some(from) => SceneAssetsError::Asset {
-                        from: from.clone(),
-                        name,
-                        error: error.to_string(),
-                    },
+                let said = error.to_string();
+                if let Some(from) = self.names.get(&name).or_else(|| self.names.get(of)) {
+                    return unread(&name, from, said);
+                }
+                match more.get(&name).or_else(|| more.get(of)) {
+                    Some(listed) => unread_of_code(&name, listed, said),
                     None => SceneAssetsError::Pack(AssetPackError::Asset { name, file, error }),
                 }
             }
@@ -146,6 +170,31 @@ impl SceneAssets {
     fn add(&mut self, name: &str, from: &NamedBy) {
         let name = AssetPath::new(name).as_str().to_owned();
         self.names.entry(name).or_insert_with(|| from.clone());
+    }
+
+    /// Adds the models that entities name, each with the picture files that it shows, and
+    /// the sheets, each with its picture.
+    fn add_with_pictures(
+        &mut self,
+        models: BTreeMap<String, NamedBy>,
+        sheets: BTreeMap<String, NamedBy>,
+        root: &AssetRoot,
+        reader: &AssetReader,
+    ) -> Result<(), SceneAssetsError> {
+        for (model, from) in models {
+            let files = files_of_model(&model, root, reader);
+            for file in files.map_err(|error| unread(&model, &from, error))? {
+                self.add(&file, &from);
+            }
+            self.add(&model, &from);
+        }
+        for (sheet, from) in sheets {
+            let picture = picture_of_sheet(&sheet, root, reader);
+            let picture = picture.map_err(|error| unread(&sheet, &from, error))?;
+            self.add(&picture, &from);
+            self.add(&sheet, &from);
+        }
+        Ok(())
     }
 }
 
@@ -162,8 +211,9 @@ impl SceneAssets {
 /// sheet is read through `reader` against `root`, to find its files.
 ///
 /// Not found: an asset that a component type of the game names, and one that only the
-/// code of the game names. Data of a component that its type cannot read is passed over;
-/// the spawner gives a warning for it.
+/// code of the game names. The game gives these to [`SceneAssets::build_pack_files`] as its
+/// list `more`. Data of a component that its type cannot read is passed over; the spawner
+/// gives a warning for it.
 ///
 /// # Errors
 ///
@@ -211,17 +261,61 @@ pub fn assets_of_scenes<S: AsRef<str>>(
             }
         }
     }
-    for (model, from) in models {
-        for file in files_of_model(&model, root, reader, &from)? {
-            assets.add(&file, &from);
-        }
-        assets.add(&model, &from);
-    }
-    for (sheet, from) in sheets {
-        assets.add(&picture_of_sheet(&sheet, root, reader, &from)?, &from);
-        assets.add(&sheet, &from);
-    }
+    assets.add_with_pictures(models, sheets, root, reader)?;
     Ok(assets)
+}
+
+/// The error for a file that an entity of a scene names and that cannot be read.
+fn unread(name: &str, from: &NamedBy, error: String) -> SceneAssetsError {
+    SceneAssetsError::Asset {
+        name: name.to_owned(),
+        from: from.clone(),
+        error,
+    }
+}
+
+/// The error for a file that cannot be read and that `listed` of the list of the game names:
+/// itself, or the model or the sheet that shows it.
+fn unread_of_code(name: &str, listed: &str, error: String) -> SceneAssetsError {
+    SceneAssetsError::Named {
+        name: name.to_owned(),
+        of: listed.to_owned(),
+        error,
+    }
+}
+
+/// The assets of the list `more` of the game, each in its one spelling, with the picture
+/// files that a model of the list shows and the picture of a sheet of the list. Each comes
+/// with the name of the list that brings it: itself when the list names it.
+fn named_by_code<N: AsRef<str>>(
+    more: &[N],
+    root: &AssetRoot,
+    reader: &AssetReader,
+) -> Result<BTreeMap<String, String>, SceneAssetsError> {
+    let mut names = BTreeMap::new();
+    for listed in more {
+        let path = AssetPath::new(listed.as_ref());
+        let listed = path.as_str();
+        let is_sheet = path.extension().is_some_and(is_sheet_ending);
+        let shown = if AssetType::from_path(&path) == AssetType::Mesh {
+            files_of_model(listed, root, reader)
+        } else if is_sheet {
+            picture_of_sheet(listed, root, reader).map(|picture| vec![picture])
+        } else {
+            Ok(Vec::new())
+        };
+        for file in shown.map_err(|error| unread_of_code(listed, listed, error))? {
+            let file = AssetPath::new(file).as_str().to_owned();
+            names.entry(file).or_insert_with(|| listed.to_owned());
+        }
+        names.insert(listed.to_owned(), listed.to_owned());
+    }
+    Ok(names)
+}
+
+/// Whether the ending of a name is that of a sheet file (`.vsheet`).
+fn is_sheet_ending(ending: &str) -> bool {
+    ending.eq_ignore_ascii_case("vsheet")
 }
 
 /// The model that the `Mesh` of an entity names.
@@ -254,21 +348,11 @@ fn tile_layer_of(entity: &EntityData) -> Option<TileLayer> {
     entity.get_component("TileLayer")?.to_value().ok()
 }
 
-/// The picture that a sheet names.
-fn picture_of_sheet(
-    sheet: &str,
-    root: &AssetRoot,
-    reader: &AssetReader,
-    from: &NamedBy,
-) -> Result<String, SceneAssetsError> {
+/// The picture that a sheet names, or why the sheet cannot be read.
+fn picture_of_sheet(sheet: &str, root: &AssetRoot, reader: &AssetReader) -> Result<String, String> {
     let bytes = reader.read(root.file_of(sheet));
     let read = bytes.map_err(|error| error.to_string());
-    let read = read.and_then(|bytes| read_sheet(&bytes));
-    let read = read.map_err(|error| SceneAssetsError::Asset {
-        name: sheet.to_owned(),
-        from: from.clone(),
-        error,
-    })?;
+    let read = read.and_then(|bytes| read_sheet(&bytes))?;
     Ok(read.picture().to_owned())
 }
 
@@ -315,19 +399,15 @@ fn files_named_by(entity: &EntityData) -> Vec<String> {
     files
 }
 
-/// The picture files that the materials of a model show, by their names under the root.
+/// The picture files that the materials of a model show, by their names under the root, or
+/// why the model cannot be read.
 fn files_of_model(
     model: &str,
     root: &AssetRoot,
     reader: &AssetReader,
-    from: &NamedBy,
-) -> Result<Vec<String>, SceneAssetsError> {
+) -> Result<Vec<String>, String> {
     let file = root.file_of(model);
-    let scene = read_model(reader, &file).map_err(|error| SceneAssetsError::Asset {
-        name: model.to_owned(),
-        from: from.clone(),
-        error: error.to_string(),
-    })?;
+    let scene = read_model(reader, &file).map_err(|error| error.to_string())?;
     let used = used_textures(&scene);
     let pictures = scene.textures.iter().enumerate();
     let pictures = pictures.filter(|(index, _)| used.contains(index));

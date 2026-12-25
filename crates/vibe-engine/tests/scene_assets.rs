@@ -2,12 +2,14 @@
 //! and 4). The scenes and the files are in memory.
 
 mod asset_files;
+mod sheet_files;
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
 use asset_files::*;
+use sheet_files::{sheet_files, HERO, PICTURE};
 use uuid::Uuid;
 use vibe_engine::assets::{AssetRoot, AssetStore, AssetTypeId, NormalGreen, VMeta};
 use vibe_engine::prelude::*;
@@ -231,8 +233,7 @@ fn req_asset_012_a_missing_model_names_the_scene_and_the_entity() {
 }
 
 /// Criterion 4: a picture that cannot be read stops the build of the pack with an error
-/// that names the asset, the scene and the entity. An asset of the list of the game that
-/// is missing has no scene to name.
+/// that names the asset, the scene and the entity.
 #[test]
 fn req_asset_012_a_missing_picture_names_the_scene_and_the_entity() {
     let out = folder("missing_picture");
@@ -260,12 +261,67 @@ fn req_asset_012_a_missing_picture_names_the_scene_and_the_entity() {
         (MISSING, id(8), LEVEL)
     );
 
-    let failed = build(&SceneAssets::default(), &["sounds/none.ogg"]);
-    assert!(
-        matches!(failed, Err(SceneAssetsError::Pack(_))),
-        "{failed:?}"
-    );
     assert!(!pack.exists() && !index.exists());
+    fs::remove_dir_all(out).expect("the folder is removed");
+}
+
+/// Criterion 2 for the list of the game: a model that only the list names comes with the
+/// picture that it shows, and a sheet with its picture, as those that a scene names.
+#[test]
+fn req_asset_012_a_model_and_a_sheet_of_the_list_come_with_their_pictures() {
+    let out = folder("list_with_pictures");
+    let (pack, index) = (out.join("game.vpack"), out.join("game.vidx"));
+    let files = sheet_files();
+    files.write("sounds/win.ogg", b"a sound".to_vec());
+    let more = ["./models//triangle.gltf", HERO, "sounds/win.ogg"];
+
+    let built = SceneAssets::default().build_pack_files(
+        &AssetRoot::default(),
+        &files.reader(),
+        &more,
+        &pack,
+        &index,
+    );
+
+    let report = built.expect("the pack is built");
+    assert_eq!(report.names, [MODEL, "sounds/win.ogg", PICTURE, HERO, WOOD]);
+    fs::remove_dir_all(out).expect("the folder is removed");
+}
+
+/// Criterion 4 for the list of the game: an asset of the list that cannot be read stops the
+/// build with an error that names it and says that the code of the game names it. For a
+/// picture of a model of the list, the error names the model too.
+#[test]
+fn req_asset_012_a_missing_asset_of_the_list_says_that_the_code_names_it() {
+    let out = folder("missing_of_the_list");
+    let (pack, index) = (out.join("game.vpack"), out.join("game.vidx"));
+    let files = Files::good();
+    let bare = "models/bare.gltf";
+    files.write(bare, triangle("../textures/missing.png").into_bytes());
+    let build = |more: &[&str]| {
+        let none = SceneAssets::default();
+        none.build_pack_files(&AssetRoot::default(), &files.reader(), more, &pack, &index)
+    };
+
+    let cases = [
+        ("sounds/none.ogg", "sounds/none.ogg"),
+        ("models/ghost.glb", "models/ghost.glb"),
+        (bare, MISSING),
+    ];
+    for (listed, missing) in cases {
+        let failed = build(&[MODEL, listed]);
+        let Err(SceneAssetsError::Named { name, of, .. }) = &failed else {
+            panic!("{listed}: {failed:?}");
+        };
+        assert_eq!((name.as_str(), of.as_str()), (missing, listed));
+        let text = failed.expect_err("an error").to_string();
+        let says = text.contains(missing) && text.contains(listed);
+        assert!(
+            says && text.contains("the code of the game names"),
+            "{text}"
+        );
+        assert!(!pack.exists() && !index.exists());
+    }
     fs::remove_dir_all(out).expect("the folder is removed");
 }
 

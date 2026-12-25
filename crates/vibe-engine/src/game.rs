@@ -91,6 +91,8 @@ pub struct Game {
     components: ComponentRegistry,
     asset_pack: Option<AssetPack>,
     scene_pack: Option<ScenePackSource>,
+    /// The assets that only the code names, for a build ([`Game::assets_named_by_code`]).
+    named_assets: Vec<String>,
 }
 
 impl Default for Game {
@@ -112,6 +114,7 @@ impl Game {
             components: crate::component_registry(),
             asset_pack: None,
             scene_pack: None,
+            named_assets: Vec::new(),
         }
     }
 

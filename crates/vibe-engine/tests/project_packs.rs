@@ -4,13 +4,15 @@
 //! The games are put together with `Game::into_app`, which opens no window, and run with
 //! `App::update`.
 
+mod asset_files;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use vibe_engine::assets::project::{Project, ProjectPacks};
-use vibe_engine::assets::{AssetReader, AssetRoot, ProjectDescriptor};
+use vibe_engine::assets::{read_model, AssetReader, AssetRoot, ProjectDescriptor};
 use vibe_engine::core::Name;
 use vibe_engine::ecs::*;
 use vibe_engine::prelude::*;
@@ -169,6 +171,83 @@ fn req_asset_024_a_missing_asset_fails_the_build() {
     assert!(error.to_string().contains("missing.png"), "{error}");
     let no_project = Game::new().build_packs(&folder.0.join("Build"));
     assert!(matches!(no_project, Err(BuildPacksError::NoProject)));
+}
+
+/// A model that only the code of the game names, the picture that it shows, and a sound.
+const COIN: &str = "Content/Models/coin.gltf";
+const GOLD: &str = "Content/Textures/gold.png";
+const WIN: &str = "Content/Sounds/win.ogg";
+const WIN_BYTES: &[u8] = b"not a real sound";
+
+/// Writes the files of [`COIN`], [`GOLD`] and [`WIN`] into the project in `root`. No scene
+/// names them.
+fn write_assets_of_the_code(root: &Path) {
+    let coin = asset_files::triangle("../Textures/gold.png").into_bytes();
+    for (name, bytes) in [
+        (COIN, coin),
+        (GOLD, asset_files::png()),
+        (WIN, WIN_BYTES.to_vec()),
+    ] {
+        let file = root.join(name);
+        fs::create_dir_all(file.parent().expect("a folder")).expect("the folder is made");
+        fs::write(file, bytes).expect("the file is written");
+    }
+}
+
+/// Criterion 7: the assets that only the code of the game names are in the pack, a model
+/// with the picture that it shows, and are read from the pack alone. Without their names
+/// the build leaves them out.
+#[test]
+fn req_asset_024_the_assets_that_only_the_code_names_are_packed() {
+    let folder = Folder::new("code");
+    let root = folder.0.join("Game");
+    make_project(&root, STONE);
+    write_assets_of_the_code(&root);
+    let out = folder.0.join("Build");
+    assert_eq!(build(&root, &out).assets.names, [STONE]);
+
+    let game = game_on(&root)
+        .assets_named_by_code([COIN])
+        .assets_named_by_code([WIN.to_owned()]);
+    let report = game.build_packs(&out).expect("the packs are built");
+
+    assert_eq!(report.assets.names, [COIN, WIN, GOLD, STONE]);
+    // The folder of the build has no asset file, so only the pack answers.
+    let build = AssetRoot::new(&out);
+    let (pack, index) = (&report.packs.assets, &report.packs.asset_index);
+    let reader = AssetReader::of_pack_files(pack, index, &build).expect("the pack opens");
+    let coin = read_model(&reader, build.file_of(COIN)).expect("the model is in the pack");
+    assert_eq!(coin.meshes[0].parts[0].positions.len(), 3);
+    let read = |name: &str| reader.read(build.file_of(name));
+    assert_eq!(read(GOLD).expect("the picture"), asset_files::png());
+    assert_eq!(read(WIN).expect("the sound"), WIN_BYTES);
+}
+
+/// Criterion 7: a name of the code whose file is not there fails the build, with an error
+/// that names the asset and says that the code of the game names it.
+#[test]
+fn req_asset_024_a_name_of_the_code_that_is_not_there_fails_the_build() {
+    let folder = Folder::new("code_missing");
+    let root = folder.0.join("Game");
+    make_project(&root, STONE);
+    write_assets_of_the_code(&root);
+    let out = folder.0.join("Build");
+
+    for gone in ["Content/Models/gone.gltf", "Content/Sounds/gone.ogg"] {
+        let game = game_on(&root).assets_named_by_code([COIN, gone]);
+
+        let error = game.build_packs(&out).expect_err("the build fails");
+
+        let named = matches!(
+            &error,
+            BuildPacksError::Assets(SceneAssetsError::Named { name, .. }) if name == gone
+        );
+        assert!(named, "{error:?}");
+        let text = error.to_string();
+        let says = text.contains(gone) && text.contains("the code of the game names");
+        assert!(says, "{text}");
+        assert!(!ProjectPacks::in_folder(&out).assets.exists());
+    }
 }
 
 /// Criterion 5: a build without scenes, or whose start scene would not be in the pack, is
