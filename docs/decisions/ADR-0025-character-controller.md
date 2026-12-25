@@ -161,13 +161,63 @@ A character goes down by this answer in every step and stays where it is when th
 2. *Keep the character where it is while it does not ask to move and its ground does not move.* It hides the error at rest only: a walking character would still change its height by the error in every step. Rejected.
 3. *Measure by closest points.* The closest points of two shapes with flat sides are exact at every size of the table. A round shape has to be taken apart first: a capsule as its segment with a radius, because the search of the library over a round shape is as rough as its cast.
 
-**Decision.** Option 3. After the sweep found a ground, the system looks at every collider near the way down, and takes for each the place at which the shape keeps exactly its skin to it: by Newton's method on the distance of the closest points, started above, where the distance of two convex shapes along a straight move is convex and the search cannot pass the place. A collider made of parts, as a mesh of triangles, is measured part by part, because its closest point can be on a wall beside the character. A part that is beside the shape (less than 5 % of a move down comes off the distance to it) does not count. The ground is the collider that the shape reaches first. What is beside the character, as the edge of a step higher than it climbs, is left out by the rule that the sweep used already.
+**Decision.** Option 3. After the sweep found a ground, the system looks at every collider near the way down, and takes for each the place at which the shape keeps exactly its skin to it: by Newton's method on the distance of the closest points. The distance of two convex shapes along a straight move is convex, so a search that is over the place cannot pass it; one that starts inside the skin goes up past the place in its first round and comes down to it from there. A collider made of parts, as a mesh of triangles, is measured part by part, because its closest point can be on a wall beside the character. A part that is beside the shape (less than 5 % of a move down comes off the distance to it) does not count. The ground is the collider that the shape reaches first. What is beside the character, as the edge of a step higher than it climbs, is left out by the rule that the sweep used already.
 
-Where the library gives no closest points for a pair, the answer of the sweep stays for that collider, and another collider replaces it only when the shape reaches it earlier.
+Where a collider cannot be measured so, the answer of the sweep stays for that collider, and another collider replaces it only when the shape reaches it earlier. The second part of this amendment lists the four cases.
 
 **What follows.**
 
 - A character that stands has the same place in every bit, with each shape and on each ground of criterion 4.
 - A character that walks keeps its height: on the box of the first row at 4 m/s its height changed by 0.36 mm in a step before and by 0.00006 mm after. The band of 0.1 mm stays, so a walking character can still sit up to 0.1 mm off its skin.
-- The cost is one search for near colliders and two measures of closest points for a ground that is level, for each character in each step: a step of 1,000 characters that walk took 8.9 to 9.3 ms before and 9.9 to 10.8 ms after, on one computer.
-- The sweeps of the library that move a character along walls and up steps are as rough as before. So are the shape casts that a game asks of `PhysicsWorld`.
+- The cost is one search for near colliders and two measures of closest points for a ground that is level, for each character in each step. The second part of this amendment has the times, on a box and on meshes.
+- The sweeps of the library that move a character along walls and up steps are as rough as before (#1401). The shape casts that a game asks of `PhysicsWorld` were not measured: they cast with a target distance of zero, which takes another branch of the library than the casts of the table.
+
+## Amendment of 26 December 2026, second part: where the search ends and which parts are measured
+
+**Status of this amendment.** Proposed. Merging the pull request that adds it is the maintainer's acceptance.
+
+**Serves** criterion 4 of [REQ-PHYS-022](../requirements/physics/REQ-PHYS-022.md) (#1405). The independent review of the first part found two faults in the measure, after it was merged.
+
+**What was wrong.**
+
+1. *The search did not end where the numbers are large.* It ended when a round moved the shape by less than 1 µm. The distance is taken from points in the coordinates of the world, and `f32` numbers are 3.8 µm apart from 32 m, 7.6 µm from 64 m and 15 µm from 128 m. Where no number lies within 1 µm of the distance that is looked for, the eight rounds passed, the measure gave nothing, and the rough answer of the sweep was used without a word: the fault of #1307 again. With three grounds added to the test (4 shapes × 147 places each): a capsule on a box with its top at 200 m moved at 8 places, by up to 0.50 mm; a ball on a mesh at 200 m at 18, by up to 0.20 mm; on a box of 400 m around the origin, whose top is 200 m from its own centre, a capsule at 23 and a ball at 4, by up to 0.23 mm. In 2D a box on a floor at 200 m moved at 9 of 120 places, by up to 13 mm.
+2. *Every triangle near the feet was measured.* On a mesh that made a step with standing characters about a half longer (the table below).
+
+**Decision.**
+
+1. *The search ends by the spacing of the numbers where that is wider than 1 µm:* when a round moves the shape by less than 2.4 × 10⁻⁷ (twice the spacing of `f32`) of the largest coordinate of the two closest points, in the world and in the frame of the part. That is 5 µm at 20 m and 48 µm at 200 m; within 4 m of the origin of the world and of the collider it is the 1 µm of the first part. The last round is still applied, so the answer is as exact as the numbers are, not as wide as this end. Without this rule the three tests at 200 m fail as in the list above; with it they pass.
+2. *Parts that cannot be the ground are not measured.* The parts of a collider are taken in the order in which the shape can reach them at the earliest, by the boxes around the shape and around each part. No part is measured that the shape cannot reach before the ground that is found already, and the search for one part is given up as soon as its closest points show the same. A move down by a length brings two shapes nearer by no more than that length, so both rules leave out only parts that would lose.
+
+**Considered and not taken: to measure in the frame of the character.** It takes the height in the world out of the numbers, and the box at 200 m then stands still without the end by the spacing. It does not help where the top of a ground is far from the centre of its own collider (the box of 400 m, the mesh at 200 m): those two tests failed with it alone. So the end by the spacing is needed in either case, and it is enough alone. The measure stays in the coordinates of the world. With it, the 32 places that were compared on the path of `req_phys_020_a_character_slides_along_a_wall_with_the_part_along_it` are the same in every digit as with the first part.
+
+**Found on the way, not repaired here.** The measure in the frame of the character changed the place of a walking character in its last bits, and that test then failed: in one step the move of the library along a wall gave the whole move that was asked, 5 cm of it into the wall, and the character stayed there. That step began 0.12 mm inside the skin at the wall. The measure of the ground has no part in that move; that it cannot happen with the measure in the coordinates of the world was not shown, only that the test passes. It is recorded in #1401, which is about the sweeps along walls.
+
+**Up to which height.** The place of a character is itself an `f32`: it can stand only every 15 µm at 200 m and every 61 µm at 1 km. Above about 1 km the spacing reaches the band of 0.1 mm inside which a character is not moved, and no measure can then keep criterion 4. The tests go up to 200 m; nothing higher was tried.
+
+**When the answer of the sweep stays for a collider.** Four cases:
+
+1. The library gives no closest points: the two shapes intersect (a box or a cylinder that is deeper in the ground than its skin), or it does not support the pair (a ground of heights or of voxels of the library; the engine's own `Collider` has neither).
+2. The search does not end in its eight rounds. No ground of the tests does this any more. Pairs with a round side were not measured: a cylinder on its rim, or a ground that is a cylinder on its side or a cone, where the closest points of the library can move by more than the end allows.
+3. The part is beside the shape: less than 5 % of a move down comes off the distance to it.
+4. By the exact measure the ground is further down than the reach, though the sweep found it inside.
+
+The rule for "beside" of the measure (case 3) and the older one of the sweep (a contact higher than the centre of the round bottom) do not agree in a window of 0.24 mm of place at the edge of a ledge; there the answer of the sweep stays between two colliders, and inside one mesh the lower triangle counts.
+
+**Which collider is the ground.** The one that the shape reaches first by the measure, and of two that it reaches at the same distance the one that was measured first: among colliders in the order in which the queries give them, among the parts of one collider the part whose box is nearest. It is the same in every step while the character stands.
+
+**A character that is in the ground.** Before the first part, a character in the ground came out by one skin in a step. A capsule or a ball now comes out in one step, because its overlap is measured (a capsule down to an overlap of its radius). A box or a cylinder deeper than its skin comes out by one skin in a step, as before. `req_phys_022_a_round_character_in_the_ground_is_out_of_it_after_one_step` and `req_phys_022_a_character_that_starts_in_the_ground_comes_out_and_stands_still`.
+
+**Cost.** The time of one step of the physics with 1,024 characters (capsules of 1.8 m, 2 m apart) that stand, or walk at 1.4 m/s, on a level ground of 100 × 100 m: one box, a mesh of squares of 1 m, and a mesh of squares of 10 cm (two million triangles). Each number is the median of 40 steps, taken five times in a run; the table has the least and the most of them. The three forms were run one after the other on an Intel Core i7-9700K under Linux, in the development build of the tests, while other programs used the computer: the same form gave times up to a third apart from one run to the next, so small differences say nothing. `crates/vibe-physics/tests/character_ground_cost.rs` prints the numbers.
+
+| Scene | Before the first part | The first part as merged (two runs) | With this part (two runs) |
+|---|---|---|---|
+| One box, standing | 5.9 to 6.1 ms | 7.3 to 7.4 ms | 5.3 to 7.2 ms |
+| One box, walking | 9.5 to 9.8 ms | 11.0 to 11.3 ms | 8.1 to 10.9 ms |
+| Squares of 1 m, standing | 20.7 to 21.2 ms | 30.1 to 30.4 ms | 18.9 to 24.0 ms |
+| Squares of 1 m, walking | 26.2 to 28.7 ms | 29.1 to 38.8 ms | 23.4 to 28.1 ms |
+| Squares of 10 cm, standing | 218 to 220 ms | 275 to 397 ms | 196 to 244 ms |
+| Squares of 10 cm, walking | 338 to 350 ms | 405 to 513 ms | 336 to 488 ms |
+
+The first part made a step with standing characters on a mesh about a half longer (30 ms against 21 ms on the squares of 1 m). With this part the times are those from before the first part, as far as this computer can tell them apart. A character on the squares of 10 cm costs about 0.2 ms in a step in all three forms, also before the first part, so that cost does not come from the measure; where it comes from was not looked into.
+
+**Not measured.** A walking character at 200 m and higher; any height over 200 m; the pairs of case 2; the cost with other shapes than the capsule on a mesh; the shape casts that a game asks of `PhysicsWorld`; a second platform.
