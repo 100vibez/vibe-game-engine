@@ -14,6 +14,9 @@ To find what was adopted, check the linked decision's state, the current
   and [remaining questions](../roadmap/rendering-backlog.md).
 - [Texture repeats](study-texture-repeats.md) and [decals](study-decals.md) →
   [review against the state of the art](review-texture-repeats-and-decals.md).
+- [Generated sound and music](review-generated-sound-and-music.md) → [computed sounds](../../docs/decisions/ADR-0118-sounds-computed-from-a-description.md)
+  and [models of the world](../../docs/decisions/ADR-0124-sounds-of-the-world-made-by-models.md).
+  Its measurement plan waits for acceptance; nothing in it was measured.
 
 ## Earlier designs
 
