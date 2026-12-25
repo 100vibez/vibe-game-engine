@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted by the maintainer on 2026-12-25. Built with #1271, the pull request that added this record; "Graphics APIs" with #1364 |
 | Date | 2026-12-22 |
 | Serves | [REQ-CORE-032](../requirements/core/REQ-CORE-032.md), issues #1269 and #1268 |
 

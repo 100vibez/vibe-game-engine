@@ -31,7 +31,7 @@ How finely a mesh is made, where its triangles are long and thin, and whether a 
 5. **An ordinary device.** The view is drawn with the device that the engine makes today, which never enables drawing triangles as lines (`wgpu::Features::POLYGON_MODE_LINE`; `crates/vibe-renderer/src/context.rs:318-321`), even where the adapter has it.
    - It needs no feature or limit that the device does not already ask for.
    - If G3 also implements a second way, the two pictures are compared with a tolerance stated in the test.
-   - The engine does not run in a browser yet (tracker #86, step 12). No run in a browser is claimed.
+   - The engine does not run in a browser yet (#1264; `devlog/roadmap/render-engine.md`, step 12). No run in a browser is claimed.
 6. **The same places.** The lines are at the same places of the screen as the triangles in the picture (REQ-RND-007), with perspective and orthographic cameras, at every render size, and with the fixed view of a game (ADR-0077; for pixel art, ADR-0043). With another render size or a fixed view, the scaled output is checked only for place.
 7. **A frame without 3D objects.** With the surface "none" (REQ-RND-043), there are no solid objects and no lines of them. Transparent meshes have their edges when transparent objects are drawn, and none with `RenderConfig::for_2d`.
 8. **Only when chosen.**

@@ -238,7 +238,7 @@ These figures have limits:
 - "Gaps" are the calls whose time of play comes more than 1 ms late.
 - The test plays silence. Nothing is measured at the speakers, and the work of mixing the engine's sounds is not in these runs.
 
-The default stays 512 frames on macOS, the size the system chooses there. Windows is not measured yet (issue #954), so its default follows what its system does.
+The default stays 512 frames on macOS, the size the system chooses there. Windows is not measured yet (#1373, which waits for a Windows machine), so its default follows what its system does.
 
 The test is ignored by default, as it needs a sound device. `cargo test -p vibe-audio --test latency -- --ignored --nocapture` runs it, and `VIBE_AUDIO_LOAD=8` adds eight busy threads. It fails when its measurement is not valid: for example, when a first pull is made on the asking thread, or the device thread is hardly called.
 

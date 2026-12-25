@@ -153,8 +153,9 @@ and retry in a fresh session once the old undo and clipboard state is no longer 
 The operation never clears history to proceed.
 
 External renames and UI entry points, including cancellation, are outside this session
-contract. Before implementation, check existing coverage and link child issues under
-[#932](https://github.com/100vibez/vibe-game-engine/issues/932) for New folder, Duplicate,
-Delete, Undo and Redo of file operations, and Assets pane controls and visual checks.
+contract. Issue #932 was split on 25 December 2026. #1376 builds this requirement, and
+with it the controls for Rename and Move and their visual checks. New folder is #1377,
+Duplicate #1378, Delete #1379, and Undo and Redo of file operations #1380; each has its own
+controls and needs a requirement of its own.
 [GUID lookup](../assets/REQ-ASSET-014.md) remains proposed.
 Review test-only fault injection and any new Unicode case-folding dependency at G3.

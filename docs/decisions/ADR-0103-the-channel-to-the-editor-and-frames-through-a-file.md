@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted by the maintainer on 2026-12-25. Built with #875, the pull request that added this record, and #878 |
 | Date | 2026-12-15 |
 | Serves | Issue #859, step 2 of [ADR-0076](ADR-0076-play-in-the-viewport.md), which left the names, the environment variable and the form of the messages to this step |
 | Followed by | [ADR-0137](ADR-0137-frames-as-iosurfaces-on-macos.md): IOSurfaces on macOS, version 2 of the channel (`Stores`, `Shown`, `Refused`), and `GameListener::open_receiver` in place of the free function `open_receiver` |

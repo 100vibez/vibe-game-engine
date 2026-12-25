@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted by the maintainer on 2026-12-25. Built with #683 |
 | Date | 2026-12-14 |
 | Serves | [Editor Interface Design](../editor/design.md); tracker issue #661 |
 

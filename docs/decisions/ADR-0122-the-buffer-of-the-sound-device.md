@@ -116,7 +116,7 @@ The two conditions are given apart, as the range over their two runs.
 1. **The device is asked for 512 frames by default on Linux and macOS, and for 1024 on Windows and other systems** (`DEFAULT_DEVICE_BUFFER`, option C).
    - Linux by the measurement above: 36 ms from the request to the sound instead of 157 ms, and no gap in any run.
    - macOS: measured on one Mac with its built-in speakers (above). There was no gap at any size from 128 to 2048 frames, idle or loaded, with silence. The default stays 512 frames, the size that the system chooses there: a smaller one needs measurements with the engine's sounds and on other devices.
-   - Windows: not measured. The device thread is called once per period of 10 ms whatever the size, and the size is the ring buffer: 512 frames would be about one period, with no margin; 1024 frames are two. Issue #954 measures it.
+   - Windows: not measured. The device thread is called once per period of 10 ms whatever the size, and the size is the ring buffer: 512 frames would be about one period, with no margin; 1024 frames are two. It is measured when a Windows machine is there (#1373; issue #954 measured macOS and is closed).
 2. **A game chooses the size** with `AudioSettings::device_buffer` (option 1): `DeviceBuffer::Frames(n)` or `DeviceBuffer::System`, the size that the system chooses. `Frames(0)` is the system's size.
 3. **A size that the device does not take** gives the size that the system chooses, and the log says once: "The sound device does not take a buffer of N frames (the reason); it gets the size that the system chooses". When that fails too, the engine opens the device as before, with rodio's choice of size and devices.
 4. `latency_of_each_device_buffer`, ignored by default, measures the sizes again on any machine.
@@ -126,7 +126,7 @@ The two conditions are given apart, as the range over their two runs.
 - A sound from a file, or computed (ADR-0118), is heard about 36 ms after the frame that asks for it on the Linux machine measured, two frames at 60 frames a second, instead of 9.
 - The device thread is called four times as often, every 10.7 ms. On a slow machine, or with many streamed sounds, the sound may have gaps; the game then sets 1024 frames, and the log shows the underruns (rodio writes each to the standard error).
 - `AudioSettings` has a second field: code that writes the struct whole adds `..AudioSettings::default()`.
-- Windows keeps a default that was not measured until issue #954 measures it. macOS is measured on one Mac only.
+- Windows keeps a default that was not measured until #1373 measures it. macOS is measured on one Mac only.
 
 ## Not decided here
 

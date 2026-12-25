@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1234 on 2026-12-21 |
 | Date | 2026-12-21 |
 | Serves | Issue #909, [REQ-DEMO-004](../requirements/demo/REQ-DEMO-004.md) criterion 2; changes `WindowReport::Scrolled` and its form in a recording of input (REQ-INPUT-014) |
 

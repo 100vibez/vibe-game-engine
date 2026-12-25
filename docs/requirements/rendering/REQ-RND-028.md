@@ -66,8 +66,8 @@ Bold values miss their limit. Each criterion gets a test or a measurement with t
 
 ## Notes
 
-**Rejected on 2026-12-09, after it was withdrawn for revision on 2026-12-05.** The maintainer found pictures that pass criteria 1 to 4 not good enough, so these limits do not hold. New limits, which measure patches and shadow edges and take their values from a shipped engine, come with the second round of the study of indirect light (#201) as a new requirement. See section 9 of the study.
+**Rejected on 2026-12-09, after it was withdrawn for revision on 2026-12-05.** The maintainer found pictures that pass criteria 1 to 4 not good enough, so these limits do not hold. New limits, which measure patches and shadow edges and take their values from a shipped engine, were to come with the second round of the study of indirect light (#201) as a new requirement. That round was closed on 2026-12-25 without them; they are written when indirect light is taken up again. See section 9 of the study.
 
 Reflections, small bright lamps and glowing surfaces were not part of the study. Skinned meshes are not part of the rays (REQ-RND-027).
 
-It was meant to set the lower limit that REQ-RND-020 leaves open; that limit is now open until #201.
+It was meant to set the lower limit that REQ-RND-020 leaves open; that limit stays open.

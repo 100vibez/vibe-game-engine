@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1234 on 2026-12-21 |
 | Date | 2026-12-21 |
 | Serves | Issue #909, [REQ-DEMO-005](../requirements/demo/REQ-DEMO-005.md) criteria 1 to 3, [REQ-DEMO-004](../requirements/demo/REQ-DEMO-004.md) criterion 2; amends [REQ-SCENE-045](../requirements/scene/REQ-SCENE-045.md) criteria 3, 8 and 10. Builds on [ADR-0157](ADR-0157-runtime-activation.md) (runtime activation, REQ-CORE-028) and REQ-ASSET-007 (the mark of an entity whose assets are loading) |
 

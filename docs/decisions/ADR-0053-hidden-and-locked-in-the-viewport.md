@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted by the maintainer on 2026-12-25. Built with #704, the pull request that added this record |
 | Date | 2026-12-14 |
 | Serves | [Editor Interface Design](../editor/design.md), "Hierarchy"; issue #665; REQ-EDITOR-113, REQ-EDITOR-114 |
 

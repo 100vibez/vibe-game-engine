@@ -46,4 +46,4 @@ Companion amendments in the same change:
 - In REQ-EDITOR-131 criterion 2 include ready scenes among fitted card pictures. In REQ-EDITOR-132 criterion 3 give a ready scene the same picture in the List image slot.
 - In `docs/editor/design.md`, Assets, Tiles, list scenes alongside models and textures as showing a picture when ready. Other file kinds keep their icons.
 
-Preserve REQ-EDITOR-018 and coordinate identity with #932. The view here is the saved scene before gameplay. No running game or stored editor view is required. ADR-0153 describes the cache.
+Preserve REQ-EDITOR-018 and coordinate identity with #1376 (REQ-EDITOR-276). The view here is the saved scene before gameplay. No running game or stored editor view is required. ADR-0153 describes the cache.

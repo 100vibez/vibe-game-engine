@@ -43,7 +43,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Light in the air | Off by default. Lamps light exponential fog, with the shadows of their maps, and the sun's shadow maps keep its light from the fog (REQ-RND-094, ADR-0174). Not measured on an M5 | `lit_air::*` |
 | Base colour, metallic, roughness, emissive | | `materials::base_color_is_visible`, `materials::roughness_…`, `materials::emissive_glows` |
 | Base colour, metallic-roughness, normal, emissive and occlusion textures | With mipmaps. Settings beside a picture say how it is sampled and imported, and whether green points down in a normal map (REQ-RND-041, REQ-RND-038). A material can place its textures at their size in metres (REQ-RND-046) | `materials::*_texture_is_applied`, `materials::normal_map*`, `materials::detailed_textures_…`, `texture_settings::*`, `normal_green::*`, `texture_mapping::*` |
-| Highlights of normal maps | The spread of a normal map becomes roughness, and curvature can widen a highlight (ADR-0098). REQ-RND-057 misses limits A to D of its study (#905) | `highlights::*` |
+| Highlights of normal maps | The spread of a normal map becomes roughness, and curvature can widen a highlight (ADR-0098). REQ-RND-057 misses limits A to D of its study | `highlights::*` |
 | Compressed textures | BC7 and BC5 in the memory of the GPU, kept as files after the first start. Two encoders, chosen by a setting | `textures::*` |
 | Alpha cutoff | Its shadows have the same holes | `materials::alpha_cutoff_cuts_holes`, `shadows::holes_of_a_material_let_light_through` |
 | Double-sided surfaces | From the materials of models | `models::double_sided_…` |
@@ -150,11 +150,11 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 
 ## Known problems
 
-"Finding 17" and the like are findings in the [engine review of 2026-12-02](../research/engine-review-2026-12-02.md), not issues. A problem without an issue number has none on purpose: as #86 says, the issues of a step of the [roadmap](../roadmap/render-engine.md) are written shortly before it starts.
+"Finding 17" and the like are findings in the [engine review of 2026-12-02](../research/engine-review-2026-12-02.md), not issues. A problem without an issue number has none on purpose: the issues of a step of the [roadmap](../roadmap/render-engine.md) are written shortly before it starts.
 
 **Wrong result**
 
-- Objects that move do not block or reflect indirect light, and are not in reflection probes. #764 measures the bounced light of a lamp that moves.
+- Objects that move do not block or reflect indirect light, and are not in reflection probes. The bounced light of a lamp that moves follows it late (measured in #764). The repairs are part of the stability of the moving picture (#1353): #1322, #1324, #1325 and #1330.
 - A reflection probe shows things inside its box as if they stood on its faces, and gets no sun shadows far from the camera (ADR-0095).
 - The motion of transparent objects is not known to TAA.
 - Only four point lights or 24 spot lights cast shadows.
@@ -162,7 +162,7 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 - Flicker has no measurement against a reference. Trails are measured in part: `vibe-reference motion` compares frames of a moving camera with the same view held still (#288). Otherwise only single cases are tested.
 - A scene that is too large for the grid of probes gets one 52.5 m wide, with a probe every 2.5 m, that stays around a camera in the scene and lies where the view comes down into the scene otherwise (ADR-0100). A view from high up at a slant shows more ground than it covers; cascades of coarser grids would cover the rest. A room inside such a scene can have a volume of probes (ADR-0119).
 - The air of aerial perspective is not shadowed (#770).
-- The highlights of normal maps miss limits A to D of their study (REQ-RND-057, #905).
+- The highlights of normal maps miss limits A to D of their study (REQ-RND-057). The study is not repeated (maintainer, 2026-12-25).
 
 **Settings without effect**
 
@@ -184,6 +184,5 @@ The other settings without effect were removed in step 1 of ADR-0010 (#228): `fe
 - Ambient occlusion takes 1.4 ms in Sponza. REQ-RND-017 allows 1.2 ms, and the limit stays.
 - REQ-RND-024 (#482). The [six-object M5 measurement](../measurements/2026-12-m5-lamps/README.md) found 0.736 ms more per frame for 1,024 lamps across the path. Nine of 300 views exceeded 1 ms. The earlier 1.1 ms used a different fixture.
 - REQ-RND-035 (#382). `objects-10000` was 4.4% slower on 2026-12-12, where 3% is allowed. Measured again on 2026-12-20 with a reconstructed pair of commits, every scene was within the limit on the Apple M5 and the RTX 2080 Super, and the maintainer accepted that for criterion 6.
-- Sometimes 22 to 35 s pass from the renderer's start to its first picture (#863).
 - Resizing the window rebuilds all passes, except the measured indirect light and the exposure, which stay (finding 22).
 - Reading the compressed textures of Sponza takes 0.43 to 0.66 s; REQ-RND-025 allows 0.5 s. Frames go on meanwhile, since loading left the main thread (REQ-ASSET-009).

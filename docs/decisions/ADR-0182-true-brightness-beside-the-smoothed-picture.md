@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1371 on 2026-12-25 |
 | Date | 2026-12-25 |
 | Serves | [REQ-RND-103](../requirements/rendering/REQ-RND-103.md), issue #1338, tracker #1353 |
 | Supersedes | In [ADR-0177](ADR-0177-bloom-of-a-scene.md): the limit "the smoothing itself takes light from small lamps" |

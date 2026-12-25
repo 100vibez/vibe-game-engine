@@ -10,10 +10,14 @@ state. The steps replace the phases that were here before 2026-12-03.
 
 For what works today and for known problems, see [rendering status](../status/rendering.md).
 Everything that is open, with its issue where there is one, is in the [backlog](rendering-backlog.md).
-The tracker on GitHub is #86. A line of open work without an issue has none on purpose: as #86 says,
-the requirements and issues of a step are written shortly before it starts.
+The work in progress is tracked on GitHub in #1353 (the light of the moving picture is stable) and
+then #1329 (the finish of the picture); the maintainer set this order on 2026-12-25. The tracker of
+the steps, #86, was closed on that day, as this page says the same and is kept current. A line of
+open work without an issue has none on purpose: the requirements and issues of a step are written
+shortly before it starts.
 
-**Last updated:** 2026-12-16 (#933), checked against `develop`, the merged pull requests and the issues
+**Last updated:** 2026-12-25 for the issues closed on that day (#1107). The whole page was last
+checked against `develop`, the merged pull requests and the issues on 2026-12-16 (#933)
 
 ---
 
@@ -34,7 +38,7 @@ the requirements and issues of a step are written shortly before it starts.
 - [x] Generated benchmark scenes and a fixed camera path (REQ-RND-015). In `tools/benchmark`, with scenes for many materials, the counters and a check of them in CI.
 - [x] Counters per frame, checked in CI (REQ-RND-013, #89, #337). The comparison with a capture of a GPU debugger is not recorded.
 - [x] CPU and GPU timings per pass (REQ-RND-014, #90, #355), shown in the viewer of Sponza (#483).
-- [x] Comparison with a path-traced reference (REQ-RND-019), in `tools/reference` (#116): a picture made by another program (#272), a moving camera (#288) and TAA of a still picture (#305). Flicker between frames is not measured. Reflections on the screen and indirect light alone moved to #201.
+- [x] Comparison with a path-traced reference (REQ-RND-019), in `tools/reference` (#116): a picture made by another program (#272), a moving camera (#288) and TAA of a still picture (#305). Flicker between frames is not measured. The pictures of reflections on the screen and of indirect light alone are not there yet (`tools/reference/README.md`, "Not there yet"; criterion 5 of REQ-RND-019).
 - [ ] Time per frame of each level of the demo on the M5 and the RTX machine, with limits taken from shipped engines (#931, milestone M4 of the demo).
 
 ## Step 2: Reference scene
@@ -92,7 +96,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 
 - [x] Clusters (REQ-RND-024).
 - [ ] A debug view of how full the clusters are.
-- [ ] Shadow atlas that keeps maps which did not change. The maps of lamps are drawn again in every frame.
+- [ ] Shadow atlas that keeps maps which did not change. The keeping is built: a map of a point or spot lamp is drawn again only when something in it changed (#1293, #1301, REQ-RND-092). The atlas is not: the maps are layers of one array, all of one size.
 - [x] Automatic exposure (REQ-RND-023), as a light meter gives it (#741).
 - [x] Physical units: lux, candela and cd/m², and the exposure of the camera in EV100 (#658, ADR-0040, REQ-RND-047).
 - [x] Local exposure: a region far brighter than middle grey, such as a daylit window seen from a room, keeps its detail (#967, #999, ADR-0125, REQ-RND-075).
@@ -105,7 +109,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] Motion vectors for moving objects.
 - [ ] Skinning.
 - [x] Temporal anti-aliasing on the HDR image. It is steady with an orthographic camera (#638), and sprites keep their light and leave no trail while the camera turns (#880, #898).
-- [ ] Upscaling. Studied (#276, #290); the temporal pass upscales in #283, with a spatial baseline in #285 (parent #268). Not started.
+- [ ] Upscaling. Studied (#276, #290); the temporal pass upscales in #283, which also compares it once with the smoothing at low size and a sharpening filter, as ADR-0005 asks. Not built: it comes after the repairs of temporal smoothing (#1338, closed; #1328, open), in one pull request, and is judged with `vibe-benchmark stability`.
 - [ ] Temporal accumulation for SSR.
 
 ## Step 9: GPU-driven drawing
@@ -120,7 +124,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] Volumes of probes: boxes around a room, with probes closer together than the scene's grid, read at half resolution before the deferred lighting (#893, #1004, ADR-0119, REQ-RND-073).
 - [x] A change of the colour or glow of a surface passes from the light of the probes before to the new light over 118 frames, without a flash (#950, ADR-0140, REQ-RND-080).
 - [ ] Objects that move as part of the rays.
-- [ ] The bounced light of a lamp that moves, measured first (#764).
+- [ ] The bounced light of a lamp that moves. Measured on 2026-12-20; the repairs are part of the stability of the moving picture (#1353): #1322, #1324, #1325 and #1330.
 - [x] Reflection probes: boxes placed by hand, drawn when the scene changes (#763, ADR-0095, REQ-RND-060 to 062).
 - [x] A physical atmosphere: the sky without a picture is lit by the sun of the scene (#658, ADR-0040, REQ-RND-048), with the ground of the air below the horizon (#746, REQ-RND-054) and a table that is finer near the horizon (#769, REQ-RND-056). Surfaces are seen through its air (#756, ADR-0072, REQ-RND-055).
 - [ ] The air of aerial perspective is shadowed (#770).
@@ -128,7 +132,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] Light and shadows in the fog, for shafts of sun and cones of lamps (#762, ADR-0174, REQ-RND-094).
 - [ ] Shadows in the air of the sky (#770).
 - [ ] Refraction. No source was studied yet.
-- [ ] The second round of the study on indirect light (#201), paused since 2026-12-05.
+- [ ] Limits for indirect light, and a technique that meets them. The second round of the study is not continued (maintainer, 2026-12-25). Its state is in section 9 of the [study](../research/study-rays-and-indirect-light.md), and what was not tried is in the [backlog](rendering-backlog.md), section 7. No issue: one is opened when limits or a new technique are taken up. The faults found since are repaired under #1353.
 
 ## Step 11: World content
 
@@ -148,7 +152,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 
 ## Step 12: Web
 
-- [ ] The renderer in a browser, at the base level.
+- [ ] The renderer in a browser, at the base level. The web with WebGPU is a target of the engine, and OpenGL is not supported (maintainer, 2026-12-25, #1268). The plan, in nine steps, is in #1264. Step 1 is in progress there: the engine compiles for the web and CI checks it. Nothing has run in a browser yet.
 
 ## Orthographic cameras and 2D
 
@@ -179,12 +183,12 @@ Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (accepted).
 
 - [x] The viewport draws with the engine's renderer (#321), into a texture of its own (REQ-RND-036), with the render settings of the project (#681, ADR-0045, REQ-RND-052).
 - [x] Play shows the game in the viewport (ADR-0076): the channel and the game without a window (#859), and its frames as IOSurfaces on macOS (#860).
-- [ ] Shared textures with DirectX 12 on Windows and Vulkan on Linux (#861).
-- [ ] Unlit and Wireframe views for the view mode (#705).
+- [ ] Shared textures with DirectX 12 on Windows (#861), which waits for a Windows machine (#1373). Vulkan on Linux is built (#1251, ADR-0169, REQ-CORE-029).
+- [x] Unlit and Wireframe views for the view mode (#705, ADR-0146, REQ-RND-082, REQ-RND-083).
 
 ## Faults seen in the demo
 
-- [ ] Sometimes 22 to 35 s from the renderer's start to its first picture (#863).
+- [x] Sometimes 22 to 35 s from the renderer's start to its first picture (#863). Not seen again: on 2026-12-21, 14 launches of one, three and six copies together on Linux took about 6 s at most, nearly all of it the making of pipelines. The issue is closed and is opened again with a trace if a long start returns.
 
 ## Studies
 
@@ -198,9 +202,9 @@ The [Renderer Record](../../docs/rendering/record.md) (#1237) describes every pa
 - [ ] Shadows of the sun. Built before its study, see ADR-0006. ADR-0117 changed the cascades of a camera far from the scene
 - [x] Ambient occlusion. [Done](../research/study-ambient-occlusion.md), except for motion
 - [x] Compressed textures. [Done](../research/study-texture-compression.md), measured on a GPU with 8 GB too. The picture limit that was missed there is met since #344 (#181)
-- [ ] Casting rays, indirect light and denoising. [First round](../research/study-rays-and-indirect-light.md) on an Apple M5, and the rays on an RTX 2080 Super (#184, #364). The maintainer rejected its pictures, so the limits of REQ-RND-028 are withdrawn and a second round is open (#201)
+- [ ] Casting rays, indirect light and denoising. [First round](../research/study-rays-and-indirect-light.md) on an Apple M5, and the rays on an RTX 2080 Super (#184, #364). The maintainer rejected its pictures, so the limits of REQ-RND-028 are withdrawn. The second round was paused on 2026-12-05 and is not continued (see step 10)
 - [ ] Reflections and many lights, with the same rays
-- [x] Sparkling highlights of normal maps. [Compared](../research/study-normal-spread.md) in two rounds, and built as the large commercial renderers do it: the roughness texture gets the spread of the normal map, and a material can let curvature widen its highlight. ADR-0098, REQ-RND-057 (#759). Limits A to D of the study stay missed on some panels, so the study is repeated from the start (#905)
+- [x] Sparkling highlights of normal maps. [Compared](../research/study-normal-spread.md) in two rounds, and built as the large commercial renderers do it: the roughness texture gets the spread of the normal map, and a material can let curvature widen its highlight. ADR-0098, REQ-RND-057 (#759). Limits A to D of the study stay missed on some panels. The study is not repeated (maintainer, 2026-12-25): the method of ADR-0098 stays, and the question is opened again if `vibe-benchmark stability` shows highlights that flicker in a film
 - [x] Lights in 2D. [Study](../research/study-lights-2d.md) and ADR-0078 (#800). Not built
 
 ## During all steps

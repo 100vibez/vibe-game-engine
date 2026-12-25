@@ -37,7 +37,7 @@ GPU tests with no window in `crates/vibe-editor/tests/viewport_renderer/placemen
 
 ## Notes
 
-The scene is drawn by the engine's renderer, whose table of objects grows with the scene up to what the GPU can bind (REQ-RND-037). An entity is also left out when its model has no mesh that can be drawn. How fast a large scene is drawn is a question of the renderer (issue #86).
+The scene is drawn by the engine's renderer, whose table of objects grows with the scene up to what the GPU can bind (REQ-RND-037). An entity is also left out when its model has no mesh that can be drawn. How fast a large scene is drawn is a question of the renderer (`devlog/roadmap/render-engine.md`).
 
 The contents of an instance of another scene are drawn but are not entities of the document. A click selects the entity of the instance, by its marker.
 

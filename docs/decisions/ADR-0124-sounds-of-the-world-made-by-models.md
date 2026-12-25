@@ -166,7 +166,7 @@ Each is an issue, part of #803. The order keeps the pull requests independent wh
 | 4 | #978 | Rain and wind voices with their components | #937 |
 | 5 | #979 | Footsteps from the character controller | #976, #977 |
 | 6 | #980 | Drops, splashes and fire | #976, #978 |
-| 7 | #981 | A reverberator of the place (rooms, outdoor echoes) for every sound: a study first | |
+| 7 | #981 | A reverberator of the place (rooms, outdoor echoes) for every sound: a study first. The study is done and chose none ([ADR-0141](ADR-0141-a-reverberator-of-the-place-is-not-chosen-yet.md)); the work starts again under a new issue | |
 | 8 | #982 | The physics demo uses impacts, steps, rain and wind | #977, #978, #979 |
 | 9 | #983 | The editor edits and plays world materials and shows the components | #976, #943 |
 

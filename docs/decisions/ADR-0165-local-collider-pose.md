@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted with the merge of #1232 on 2026-12-21 |
 | Date | 2026-12-21 |
 | Serves | Issue #673, REQ-PHYS-034, REQ-SCENE-050, REQ-EDITOR-280, REQ-SCENE-016, REQ-EDITOR-072 |
 
