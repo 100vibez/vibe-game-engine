@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted |
+| Status | Accepted. Amended on 2026-12-25 (issue #1334): the waits of the device check and of the first build have no limit of time; see the amendment below |
 | Date | 2026-12-22 |
-| Serves | [REQ-RND-027](../requirements/rendering/REQ-RND-027.md), issue #1260 |
+| Serves | [REQ-RND-027](../requirements/rendering/REQ-RND-027.md), issue #1260. The amendment serves criterion 4 of REQ-RND-027 |
 
 ## Context
 
@@ -16,7 +16,7 @@
 
 **Backend selection.** The renderer's existing raster device descriptor supplies ordinary features and limits. The native ray module requests `EXPERIMENTAL_RAY_QUERY` and the minimum acceleration-structure limits only when the adapter supports them and the caller chooses Auto or Hardware. The checked device token selects Software when the feature, request or check fails in Auto, with the reason logged. For a failed experimental device request or failed startup check, Auto requests a fresh adapter and ordinary device. Hardware forced returns the reason as an error. Software forced requests the ordinary features. Ordinary raster device creation remains the default. PR2 requests the checked device only when `RenderConfig::ray_shadows` is present at device creation. An existing device can be checked without requesting features. WebGPU compiles only the compute path. The sole ray-related `unsafe` enables wgpu's experimental feature token in `rays/hardware.rs`; construction, binding and queries use the validated wgpu API. The maintainer reviews this unsafe use and any future additions to it.
 
-**Device check.** The startup probe builds a known indexed triangle with a cut-out instance and an opaque instance. It confirms both hits, a cut-out rejection and a miss, then moves the cut-out instance and checks the old and new positions and the retained opaque hit. The check runs three times with validation error scopes and bounded readback waits. A separate physical test repeats the independent builds twenty times. In wgpu-hal 31.0.1, the Metal acceleration-structure barrier is still empty ([wgpu issue #9215](https://github.com/gfx-rs/wgpu/issues/9215)). Build new BLASes with their TLAS in a single `build_acceleration_structures` invocation. If the BLASes and later TLAS use separate submissions, wait for the initial build to complete. The startup check confirms the workaround on each selected device, and a failure chooses software in Auto. The M5 must pass the twenty repeats.
+**Device check.** The startup probe builds a known indexed triangle with a cut-out instance and an opaque instance. It confirms both hits, a cut-out rejection and a miss, then moves the cut-out instance and checks the old and new positions and the retained opaque hit. The check runs three times with validation error scopes and bounded readback waits (changed by the amendment of 2026-12-25 below: the waits have no limit of time). A separate physical test repeats the independent builds twenty times. In wgpu-hal 31.0.1, the Metal acceleration-structure barrier is still empty ([wgpu issue #9215](https://github.com/gfx-rs/wgpu/issues/9215)). Build new BLASes with their TLAS in a single `build_acceleration_structures` invocation. If the BLASes and later TLAS use separate submissions, wait for the initial build to complete. The startup check confirms the workaround on each selected device, and a failure chooses software in Auto. The M5 must pass the twenty repeats.
 
 **Geometry and lifetime.** Use the exact indexed geometry and stable primitive numbers for the surface query profile. One BLAS per immutable mesh is shared by all rigid instances of that mesh; use the current instance matrices and checked 24-bit instance indices when making a TLAS. The hardware path makes a new TLAS and instance binding on transform updates, records the build before rays in the same submission, and keeps previously recorded snapshots alive through their GPU references. The BLASes remain; a TLAS-only frame needs no CPU GPU-completion wait. PR1 builds the indexed buffers from `MeshData` for the standalone interface. PR2 shares the raster geometry at mesh creation and extracts scene instances from the same material/transform transaction that populates `ObjectTable` (one mesh piece per row, regardless of how raster chunks are culled). PR2 initially published topology, material and geometry revisions together, including off-screen occluders and moving rigid objects. The persistent cache admits new ray geometry asynchronously as described below. Blend/transmission and skinned geometry are outside the first surface effects. The software backend uses today's binned SAH BVH over world-space triangles; its leaves retain the original instance and primitive numbers through the sort. It is static in PR1, with no top-level refit. It checks the device's storage limits. The existing base probe profile keeps its bounded proxy geometry; a scene that exceeds exact software limits must get an explicit limit or a bounded dispatch in the later verification work. The requirement's moving-object case applies to hardware. Exact effects on devices without working ray queries continue to use raster techniques, with the reason logged.
 
@@ -40,6 +40,38 @@ The persistent vertex, index and coverage arenas are each limited to the lower o
 Each covered receiver reconstructs its position and geometric normal from the G-buffer, uses a uniform apparent-solid-angle sample of the current emitting sphere and traces within its visible near surface. There is no shadow-map near-plane exclusion around the emitter. The receiver bias starts at 0.15 mm, grows with depth quantization and clip-transform cancellation at large world coordinates, and leaves 25 micrometre ray interval margins. A deterministic spatiotemporal blue-noise mask supplies the samples (`scripts/generate_shadow_noise.rs`). The separable spatial filter uses blocker distance, projected penumbra, depth and geometric normal. There is no mandatory minimum blur footprint.
 
 The adaptive temporal filter first reprojects the receiver by motion vectors, accounting for projection jitter. A hit identifies its original instance and indexed primitive. The same barycentric position in the prior instance gives the blocker’s motion, matched by entity, piece and mesh version across changes in the object list. A newly admitted instance starts with its current transform. The apparent shadow displacement on the receiver plane is approximated from blocker and emitter motion with the blocker-to-emitter distance ratio. History samples at the fractional previous position must agree in depth and normal, and their visibility is clamped by the current neighborhood's mean and deviation. Faster motion and local disagreement shorten history. An emitter jump, including an opening or closing lid, invalidates the history. Current rays run in every frame. In moving penumbrae, optional additional samples are selected by preceding fractional visibility or disagreement with the first current sample. Changing lamp range does not reset temporal history; the current range limits each frame’s traced receivers. The tests cover fixed receivers, moving blockers and camera motion. Invalid mesh geometry or coverage is omitted per piece and reported. A spot lamp also traces receivers outside its cone, whose lighting contribution is zero. The reprojected surface motion is an approximation when a receiver itself moves tangentially under a stationary world-space shadow. The chosen filter is `AdaptiveFour`: the first ray always runs, and up to four rays are cast only in potentially moving penumbrae. The comparison and proposed frame budgets are recorded in [the sized-lamp study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-sized-lamp-shadows.md).
+
+### Amendment of 2026-12-25: the time that a device takes does not decide
+
+**What there was.** Three waits for the GPU gave up after ten seconds: the readback of the device check, and the first build of the structures of a scene in its two places. A wait that gave up made the check fail. Under `Auto` the renderer then chose the compute shaders, and under `Hardware` the device request was an error: "hardware ray queries unavailable: startup check: ray query: The requested Wait timed out before the submission was completed."
+
+**What was seen (issue #1334).** The run of every test in CI failed with that message on 24 December 2026 in `req_rnd_027_emissive_changes_keep_ray_topology` and on 25 December in `req_rnd_027_raster_scene_moves_and_publishes_actual_asset_coverage`; the same commit passed five other runs. The runner draws with a software driver that has ray queries, and runs four test programs at once.
+
+Measured on Linux with llvmpipe (Mesa 26.2.5, LLVM 23.1.3), the first of these tests:
+
+| Run | Before the amendment | After it |
+|---|---|---|
+| Alone | passes in 1.2 s | passes |
+| On one core that six busy loops share with it | fails after 13.3 s, with the message of CI | passes in 15.8 s |
+
+**Why the ten seconds were wrong.** The check asks whether the ray queries of a device give right answers. The clock answered another question, how busy the computer was, and the answer was reported as "this device has no ray queries". A slow answer is a right answer. Under `Auto` the mistake was silent: a game that started on a busy computer drew with the compute shaders, at another cost, and nothing but one line of the log said so. No other wait of the renderer for work that it needs has a limit of time: the table of the BRDF, the texture uploads, the capture of a picture and the texture encoder wait until the GPU is done. The waits with a limit are those that pace the frames for the editor, where a timeout is not an error: the frame is looked for again later.
+
+**Options.**
+
+1. *A longer limit.* The failure gets rarer and stays the same mistake.
+2. *A limit in a game, and none in tests.* The tests would no longer run the path of a game, and a game would keep the wrong answer.
+3. *No limit.* Chosen.
+
+**Decision.** The three waits end when the GPU has done the work (`crates/vibe-renderer/src/rays/wait.rs`). The check fails for what it is about: a missing feature, an error scope, or a wrong hit. The test of the engine that read hits with its own ten seconds waits in the same way.
+
+**A driver that never finishes.** Read in `wgpu-core` 31.0.1 (`Device::maintain`, `src/device/resource.rs`) and `wgpu` 31.0.1 (`src/backend/wgpu_core.rs`), not run, because no test here can lose a device:
+
+- A wait asks the back end. When the back end reports an error (the device is lost, out of memory, or an unexpected error), `wgpu-core` marks the device as lost, and `wgpu` panics with "Error in Device::poll". The program stops with the error of the device. It is not a silent change to the compute shaders, and it is what every other wait of the renderer does.
+- A driver that neither finishes nor reports an error keeps the program waiting. Before, the check gave up after ten seconds and the next wait of the renderer, which has no limit, met the same driver. This case was not seen.
+
+**What becomes harder.** A device that needs a minute for its first ray query starts a game a minute late, where before it started after ten seconds without ray queries. A game that wants the compute shaders on such a device asks for them (`RayPreference::Software`).
+
+**Tests.** The waits take the way to ask the device as an argument, so that a test can give a device that is slow: it ends every wait that has a limit of time at once with a timeout, and passes a wait without one to the real device. `req_rnd_027_a_slow_device_passes_the_check_at_the_start` and `req_rnd_027_a_slow_device_builds_the_structures_of_a_scene` (`crates/vibe-renderer/src/rays/tests/slow.rs`) fail with the old limit in half a second, with the message of CI, and need no sleep.
 
 ## Delivery and verification
 

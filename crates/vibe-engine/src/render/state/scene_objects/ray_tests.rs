@@ -1,7 +1,6 @@
 //! The exact rays use the same material rows, asset versions and movers as raster drawing.
 
 use std::io::Cursor;
-use std::time::Duration;
 
 use glam::Vec3;
 use vibe_assets::{AssetNames, Assets, EncodedImage};
@@ -96,15 +95,15 @@ fn read_hits(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = send.send(result);
     });
-    let timeout = Duration::from_secs(10);
+    // No limit of time: a software driver whose cores are busy is slow, not wrong (#1334).
     device
         .poll(wgpu::PollType::Wait {
             submission_index: Some(submission),
-            timeout: Some(timeout),
+            timeout: None,
         })
         .expect("frame complete");
     receive
-        .recv_timeout(timeout)
+        .try_recv()
         .expect("mapping complete")
         .expect("readable hits");
     let view = slice.get_mapped_range().expect("mapped ray hits");

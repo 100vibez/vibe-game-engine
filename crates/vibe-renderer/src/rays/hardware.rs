@@ -8,8 +8,8 @@ use super::RayError;
 #[cfg(not(target_arch = "wasm32"))]
 use {
     super::{
-        geometry::Geometry, pipeline::RayPipelines, readback, scene::RayScene, Coverage, Query,
-        Ray, RayBackend, RayInstance, RayMaterial,
+        geometry::Geometry, pipeline::RayPipelines, readback, scene::RayScene, wait, Coverage,
+        Query, Ray, RayBackend, RayInstance, RayMaterial,
     },
     crate::{GpuMesh, Material, MeshData, RenderContext, Vertex},
     glam::{Mat4, Vec3},
@@ -79,6 +79,16 @@ pub(super) fn descriptor(_adapter: &Adapter) -> Result<DeviceDescriptor<'static>
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) async fn check(device: &Device, queue: &Queue) -> Result<(), RayError> {
+    check_with(device, queue, &wait::of_the_device).await
+}
+
+/// [`check`], with the way to wait for the device.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) async fn check_with(
+    device: &Device,
+    queue: &Queue,
+    poll: wait::Poll<'_>,
+) -> Result<(), RayError> {
     if !device
         .features()
         .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
@@ -92,7 +102,7 @@ pub(super) async fn check(device: &Device, queue: &Queue) -> Result<(), RayError
     let validate = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
     let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-    let result = (0..3).try_for_each(|_| probe(device, queue));
+    let result = (0..3).try_for_each(|_| probe(device, queue, poll));
     let out_of_memory = memory.pop().await;
     let internal_error = internal.pop().await;
     let validation_error = validate.pop().await;
@@ -388,7 +398,7 @@ fn probe_mesh() -> MeshData {
 
 /// The startup control is also exercised repeatedly on the M5 independently of device selection.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn probe(device: &Device, queue: &Queue) -> Result<(), RayError> {
+pub(super) fn probe(device: &Device, queue: &Queue, poll: wait::Poll<'_>) -> Result<(), RayError> {
     let material = Material::default().with_alpha_cutoff(0.5);
     let coverage = Coverage {
         size: [2, 1],
@@ -414,7 +424,8 @@ pub(super) fn probe(device: &Device, queue: &Queue) -> Result<(), RayError> {
         &materials,
         &instances,
     )?;
-    let first = probe_rays(device, queue, encoder, &scene, &[0.25, -0.25, 2.0, 4.75])?;
+    let gpu = (device, queue, poll);
+    let first = probe_rays(gpu, encoder, &scene, &[0.25, -0.25, 2.0, 4.75])?;
     let mut encoder = device.create_command_encoder(&Default::default());
     scene.move_instances(
         device,
@@ -424,7 +435,7 @@ pub(super) fn probe(device: &Device, queue: &Queue) -> Result<(), RayError> {
             instances[1].transform,
         ],
     )?;
-    let moved = probe_rays(device, queue, encoder, &scene, &[0.25, 3.25, 4.75])?;
+    let moved = probe_rays(gpu, encoder, &scene, &[0.25, 3.25, 4.75])?;
     verify_probe(&first, &moved)
 }
 
@@ -454,8 +465,7 @@ fn verify_probe(first: &[super::Hit], moved: &[super::Hit]) -> Result<(), RayErr
 
 #[cfg(not(target_arch = "wasm32"))]
 fn probe_rays(
-    device: &Device,
-    queue: &Queue,
+    (device, queue, poll): (&Device, &Queue, wait::Poll<'_>),
     mut encoder: CommandEncoder,
     scene: &RayScene,
     xs: &[f32],
@@ -468,7 +478,7 @@ fn probe_rays(
     let submission = queue
         .submit([encoder.finish()])
         .ok_or_else(|| RayError::Query("startup submission failed".into()))?;
-    readback::read(device, &buffer, submission)
+    readback::read_with(device, &buffer, submission, poll)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -477,18 +487,4 @@ pub(super) fn shader_source(mapping: &str, common: &str) -> String {
         "enable wgpu_ray_query;\n{mapping}\n{common}\n{}",
         shader_file!("rays/hardware.wgsl")
     )
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn finish_build(
-    device: &Device,
-    submission: wgpu::SubmissionIndex,
-) -> Result<(), RayError> {
-    device
-        .poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
-            timeout: Some(std::time::Duration::from_secs(10)),
-        })
-        .map_err(|e| RayError::Hardware(format!("initial build: {e}")))?;
-    Ok(())
 }

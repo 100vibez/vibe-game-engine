@@ -114,11 +114,9 @@ impl RayScene {
         let submission = device.queue.submit([encoder.finish()]);
         #[cfg(not(target_arch = "wasm32"))]
         if device.backend() == RayBackend::Hardware {
-            super::hardware::finish_build(
-                &device.device,
-                submission
-                    .ok_or_else(|| RayError::Hardware("initial build submission failed".into()))?,
-            )?;
+            let submission = submission
+                .ok_or_else(|| RayError::Hardware("initial build submission failed".into()))?;
+            super::wait::until_built(&device.device, submission, &super::wait::of_the_device)?;
         }
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
@@ -203,7 +201,7 @@ impl RayScene {
             .queue
             .submit([encoder.finish()])
             .ok_or_else(|| RayError::Hardware("raster build submission failed".into()))?;
-        super::hardware::finish_build(gpu, submission)?;
+        super::wait::until_built(gpu, submission, &super::wait::of_the_device)?;
         Ok(scene)
     }
 

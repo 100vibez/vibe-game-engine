@@ -27,7 +27,7 @@ Answers:
 
 Choice:
 
-4. Ray queries are used only when the device reports them and a check at the start finds a known triangle. Otherwise the compute shaders are used, and the log says why.
+4. Ray queries are used only when the device reports them and a check at the start finds a known triangle. Otherwise the compute shaders are used, and the log says why. How long the device takes for the check does not decide it: a device that is slow passes.
 5. A setting forces either back end. Forcing ray queries on a device without them is an error that names the reason.
 6. Only one module names the types of `wgpu` for ray tracing, and it holds the only `unsafe` for them.
 
@@ -57,5 +57,13 @@ Measured with the study programs on an Apple M5 before building the engine inter
 The other criteria get tests with the code. The RTX limits accepted with PR #1265 use the [measurements for issue #184](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/measurements/2026-12-rtx-2080-super-rays/README.md): 3.09 ms, 49–54 ms and 0.25 ms for rebuilding the instance list. The standalone foundation in ADR-0170 has synthetic verification; the full Sponza, raster integration, M5 and base probe measurements follow in later PRs.
 
 ## Notes
+
+### As built (issue #1334): the time of the check does not decide
+
+The last sentence of criterion 4. The check at the start, and the first build of the structures of a scene, gave the GPU ten seconds. On a software driver whose cores were busy the first ray query took longer, and the check then said that the device has no ray queries: two runs of every test in CI failed so, and under `Auto` a game would have drawn with the compute shaders without a word but one line of the log. The waits now end when the GPU has done the work (ADR-0170, amendment of 2026-12-25, which also says what a driver that never finishes does).
+
+Tests: `req_rnd_027_a_slow_device_passes_the_check_at_the_start` and `req_rnd_027_a_slow_device_builds_the_structures_of_a_scene` in `crates/vibe-renderer/src/rays/tests/slow.rs`. They give the waits a device that ends every wait with a limit of time by a timeout, so they need no slow computer and no sleep.
+
+### Skinned meshes
 
 Skinned meshes are left out: `wgpu` 31 does not yet support incremental acceleration structure updates in this interface, so each would be built again in every frame.
