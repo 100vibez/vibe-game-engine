@@ -527,6 +527,14 @@
       }
     },
     {
+      "name": "SceneFilm",
+      "default": {
+        "grain": 0.0,
+        "grain_size": 1.0,
+        "vignette": 0.0
+      }
+    },
+    {
       "name": "SceneGrade",
       "default": {
         "contrast": 1.0,

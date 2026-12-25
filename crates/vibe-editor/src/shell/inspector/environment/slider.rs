@@ -1,5 +1,5 @@
-//! The rows of the colour grading: numbers with a slider under them, whose ends show what they do, and
-//! the tints of the dark, the middle and the bright parts (REQ-RND-098).
+//! The rows of the colour grading, and of the film grain and the vignette: numbers with a slider under them, whose ends show what they do, and
+//! the tints of the dark, the middle and the bright parts (REQ-RND-098, REQ-RND-101).
 
 use std::ops::RangeInclusive;
 
@@ -12,7 +12,7 @@ use super::super::values::{drag_number, with_unit};
 use super::super::Fields;
 use crate::shell::theme::tokens;
 
-/// A number of the grading and the slider under it.
+/// A number and the slider under it.
 struct Slid {
     key: &'static str,
     label: &'static str,
@@ -24,7 +24,7 @@ struct Slid {
     ends: Option<[Color32; 2]>,
 }
 
-const SLID: [Slid; 4] = [
+const GRADE: [Slid; 4] = [
     Slid {
         key: "temperature",
         label: "Temperature",
@@ -55,9 +55,40 @@ const SLID: [Slid; 4] = [
     },
 ];
 
+const FILM: [Slid; 3] = [
+    Slid {
+        key: "grain",
+        label: "Grain",
+        range: 0.0..=1.0,
+        logarithmic: false,
+        ends: None,
+    },
+    Slid {
+        key: "grain_size",
+        label: "Grain Size",
+        range: 0.5..=4.0,
+        logarithmic: true,
+        ends: None,
+    },
+    Slid {
+        key: "vignette",
+        label: "Vignette",
+        range: 0.0..=1.0,
+        logarithmic: false,
+        ends: None,
+    },
+];
+
+/// The rows of the film grain and the vignette.
+pub(super) fn film(component: &Component<'_>, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
+    for slid in &FILM {
+        row(component, fields, ui, slid);
+    }
+}
+
 /// The rows of the colour grading.
 pub(super) fn grade(component: &Component<'_>, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
-    for slid in &SLID {
+    for slid in &GRADE {
         row(component, fields, ui, slid);
     }
     component.row_named(fields, ui, "shadows", "Shadows");

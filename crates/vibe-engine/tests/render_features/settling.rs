@@ -2,7 +2,7 @@
 
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{
-    AutoExposure, Exposure, IndirectLight, RenderConfig, Skybox, Smoothing,
+    AutoExposure, Exposure, IndirectLight, RenderConfig, SceneFilm, Skybox, Smoothing,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -83,6 +83,26 @@ fn req_rnd_053_a_change_makes_the_picture_unsettled() {
     caller.renderer.resize(128, 72);
     assert!(!caller.renderer.is_settled(), "the size changed");
     assert_eq!(pictures_to_settle(&mut caller), 1);
+}
+
+/// REQ-RND-101, criterion 9: a picture of another height has settled when it has its own
+/// grains. A program that stops drawing then, as the editor does, shows no old ones.
+#[test]
+fn req_rnd_101_a_picture_of_another_height_settles_with_its_own_grains() {
+    let mut film = scene();
+    let grain = SceneFilm {
+        grain: 0.2,
+        ..Default::default()
+    };
+    film.spawn("Film").component("SceneFilm", &grain).build();
+    let Some(mut caller) = caller(RenderConfig::default(), &film) else {
+        return;
+    };
+    assert_eq!(pictures_to_settle(&mut caller), 1, "the first tile");
+    caller.renderer.resize(128, 72);
+    assert_eq!(pictures_to_settle(&mut caller), 4, "one step in each");
+    caller.renderer.resize(256, 72);
+    assert_eq!(pictures_to_settle(&mut caller), 1, "the same height");
 }
 
 /// Criteria 3 and 7: temporal smoothing settles after 32 pictures; a new configuration

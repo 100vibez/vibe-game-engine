@@ -21,6 +21,7 @@ use super::text::WorldTexts;
 use super::volume_light::VolumeLight;
 use crate::bloom::SceneBloom;
 use crate::feature::{Reads, RenderFeature};
+use crate::film::{FilmParts, Grain};
 use crate::game_feature::{Added, GameFeature, Point};
 use crate::grading::SceneGrade;
 use crate::pass::LitAirShadows;
@@ -42,6 +43,8 @@ pub struct SceneLook {
     pub grade: Option<SceneGrade>,
     /// Whether the camera has a lens. Its numbers are in the resources of each frame.
     pub lens: bool,
+    /// Which parts of the film the scene has. Their numbers are in the resources of each frame.
+    pub film: FilmParts,
 }
 
 /// The features of the frame, in the order in which they add their passes.
@@ -95,6 +98,8 @@ pub struct FrameFeatures {
     tonemapping: Option<ToneCurve>,
     fast_smoothing: Option<FastSmoothing>,
     to_display: Option<ToDisplay>,
+    /// The film grain, kept while the scene has it.
+    grain: Option<Grain>,
     /// The features of the game, each at its point.
     added: Vec<Added>,
 }
@@ -142,6 +147,13 @@ impl FrameFeatures {
     #[must_use]
     pub fn measures_light(&self) -> bool {
         self.indirect_light.as_ref().is_some_and(Probes::measure)
+    }
+
+    /// Whether the film grain for another height of the picture is still being made, so that a
+    /// picture of a still scene can still change (ADR-0180).
+    #[must_use]
+    pub fn makes_grain(&self) -> bool {
+        self.grain.as_ref().is_some_and(Grain::is_making)
     }
 
     /// Whether the probes rest: they have measured the light of the scene as it is, and no

@@ -14,7 +14,8 @@ use vibe_core::ecs::Tick;
 use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
-    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, SceneGrade, Skybox,
+    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, SceneFilm,
+    SceneGrade, Skybox,
 };
 
 use super::asset_paths::{self, TextureIds};
@@ -318,6 +319,8 @@ pub(crate) struct ExtractedSceneData {
     pub bloom: Option<SceneBloom>,
     /// The colour grading of the scene, if it has one.
     pub grade: Option<SceneGrade>,
+    /// The film grain and the vignette of the scene, if it has them.
+    pub film: Option<SceneFilm>,
     /// The lens of the camera, if it has one and the frame is drawn from it.
     pub lens: Option<ExtractedLens>,
     /// The texts on the screen, from the back to the front.
@@ -367,11 +370,6 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     named.extend(tiles::collect_tile_layers(world, &mut sprites));
     let pictures = sprites.pictures.iter();
     named.extend(pictures.map(|picture| Named::Image(picture.id)));
-    let fog = world
-        .get_resource::<FogSettings>()
-        .copied()
-        .unwrap_or_default();
-
     let exposure = active_camera::exposure_of_active_camera(world);
     let lens = lens::collect_lens(world, &camera);
 
@@ -390,9 +388,13 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         reflection_probes: reflection_probes::collect_reflection_probes(world),
         probe_volumes: reflection_probes::collect_probe_volumes(world),
         named,
-        fog,
+        fog: world
+            .get_resource::<FogSettings>()
+            .copied()
+            .unwrap_or_default(),
         bloom: world.get_resource::<SceneBloom>().copied(),
         grade: world.get_resource::<SceneGrade>().copied(),
+        film: world.get_resource::<SceneFilm>().copied(),
         lens,
         texts,
         world_texts,

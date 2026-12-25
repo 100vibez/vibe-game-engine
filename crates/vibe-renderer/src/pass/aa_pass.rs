@@ -6,6 +6,7 @@
 use wgpu::{Device, TextureFormat};
 
 use crate::blit::BlitPipeline;
+use crate::film::FilmOfPass;
 use crate::fxaa::{FxaaPipeline, FxaaSettings};
 use crate::pipeline_config::AntiAliasingMode;
 
@@ -46,6 +47,8 @@ pub struct AAPass {
     height: u32,
     /// Surface format.
     surface_format: TextureFormat,
+    /// The film that the pass draws with: only the grain is read.
+    film: FilmOfPass,
 }
 
 impl AAPass {
@@ -68,9 +71,27 @@ impl AAPass {
         mode: AntiAliasingMode,
         fxaa_settings: FxaaSettings,
     ) -> Self {
-        let aa_mode = AAMode::from(mode);
+        let size = (width, height);
+        let film = FilmOfPass::default();
+        Self::with_film(device, size, surface_format, (mode, fxaa_settings), film)
+    }
 
-        let fxaa_pipeline = FxaaPipeline::new(device, surface_format, fxaa_settings);
+    /// The same with the grain of `film`, for a mode that does not change.
+    pub(crate) fn with_film(
+        device: &Device,
+        (width, height): (u32, u32),
+        surface_format: TextureFormat,
+        (mode, fxaa_settings): (AntiAliasingMode, FxaaSettings),
+        film: FilmOfPass,
+    ) -> Self {
+        let aa_mode = AAMode::from(mode);
+        let entry = if aa_mode == AAMode::Off && film.grain.is_some() {
+            "fs_grain_only"
+        } else {
+            "fs_main"
+        };
+        let fxaa_pipeline =
+            FxaaPipeline::with_film(device, surface_format, fxaa_settings, (entry, &film));
         let mut blit_pipeline = BlitPipeline::new(device, surface_format);
         blit_pipeline.set_apply_tonemap(false);
 
@@ -82,6 +103,7 @@ impl AAPass {
             width,
             height,
             surface_format,
+            film,
         }
     }
 
@@ -143,9 +165,14 @@ impl Node for AAPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("surface_view".into()))?;
 
-        match self.mode {
-            AAMode::FXAA => {
-                // FXAA is a simple post-process
+        // The texture holds values of the display where the display does not encode them.
+        let encoded = !self.surface_format.has_srgb_suffix();
+        let grain = self
+            .film
+            .grain_group(ctx, resources, self.height, encoded)?;
+        match (self.mode, &grain) {
+            (AAMode::FXAA, _) | (AAMode::Off, Some(_)) => {
+                // One full-screen triangle: FXAA, with the grain, or the grain alone.
                 self.fxaa_pipeline.render(
                     ctx.encoder,
                     ldr_view,
@@ -154,9 +181,10 @@ impl Node for AAPass {
                     self.height,
                     ctx.queue,
                     ctx.bind_groups,
+                    grain.as_ref(),
                 );
             }
-            AAMode::Off => {
+            (AAMode::Off, None) => {
                 // Turned off at runtime: tone mapping still wrote to the
                 // intermediate texture, so copy it to the surface.
                 self.blit_pipeline.blit(

@@ -35,8 +35,10 @@ use wgpu::{
     TextureFormat, TextureView,
 };
 
+use crate::film::FilmOfPass;
 use crate::grading::GradeUniform;
 use crate::pass::KeptBindGroups;
+use crate::shader::create_shader_module;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Embedded tone mapping shader source.
@@ -166,6 +168,8 @@ pub struct ToneMappingUniform {
     _padding: [f32; 2],
     /// The colour grading of the scene (ADR-0178).
     pub(crate) grade: GradeUniform,
+    /// The vignette of the scene (ADR-0180).
+    pub(crate) vignette: [f32; 4],
 }
 
 impl ToneMappingUniform {
@@ -196,6 +200,7 @@ impl ToneMappingUniform {
             encode_srgb: 0.0,
             _padding: [0.0; 2],
             grade: GradeUniform::default(),
+            vignette: [0.0; 4],
         }
     }
 
@@ -327,6 +332,8 @@ pub struct ToneMappingPipeline {
     pub bind_group_layout: BindGroupLayout,
     /// Linear sampler for HDR texture.
     pub sampler: Sampler,
+    /// The film that the pipelines draw with.
+    film: FilmOfPass,
 }
 
 impl ToneMappingPipeline {
@@ -334,6 +341,15 @@ impl ToneMappingPipeline {
     /// format of the swapchain) with the entry point `fs_main`.
     #[must_use]
     pub fn new(device: &Device, output_format: TextureFormat) -> Self {
+        Self::with_film(device, output_format, FilmOfPass::default())
+    }
+
+    /// The same with the grain and the vignette of `film`.
+    pub(crate) fn with_film(
+        device: &Device,
+        output_format: TextureFormat,
+        film: FilmOfPass,
+    ) -> Self {
         // Create bind group layout
         let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Tone Mapping Bind Group Layout"),
@@ -406,7 +422,8 @@ impl ToneMappingPipeline {
 
         let pipeline = full_screen(
             device,
-            &[Some(&bind_group_layout)],
+            [Some(&bind_group_layout), None],
+            &film,
             "fs_main",
             output_format,
         );
@@ -415,6 +432,7 @@ impl ToneMappingPipeline {
             pipeline,
             bind_group_layout,
             sampler,
+            film,
         }
     }
 
@@ -428,8 +446,7 @@ impl ToneMappingPipeline {
         output_format: TextureFormat,
     ) -> RenderPipeline {
         let layouts = [Some(&self.bind_group_layout), extra];
-        let count = if extra.is_some() { 2 } else { 1 };
-        full_screen(device, &layouts[..count], entry, output_format)
+        full_screen(device, layouts, &self.film, entry, output_format)
     }
 
     /// The bind group of a pass, for this pipeline.
@@ -485,15 +502,16 @@ impl ToneMappingPipeline {
         bind_group: &BindGroup,
         output_view: &TextureView,
     ) {
-        self.render_with(encoder, &self.pipeline, &[bind_group], output_view);
+        let groups = [Some(bind_group), None, None];
+        self.render_with(encoder, &self.pipeline, groups, output_view);
     }
 
-    /// Draws the full-screen triangle with `pipeline` and its bind groups, in order.
+    /// Draws the full-screen triangle with `pipeline` and its bind groups, each at its place.
     pub(crate) fn render_with(
         &self,
         encoder: &mut CommandEncoder,
         pipeline: &RenderPipeline,
-        bind_groups: &[&BindGroup],
+        bind_groups: [Option<&BindGroup>; 3],
         output_view: &TextureView,
     ) {
         let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -515,7 +533,9 @@ impl ToneMappingPipeline {
 
         render_pass.set_pipeline(pipeline);
         for (index, group) in (0..).zip(bind_groups) {
-            render_pass.set_bind_group(index, *group, &[]);
+            if group.is_some() {
+                render_pass.set_bind_group(index, group, &[]);
+            }
         }
         render_pass.draw_counted(0..3, 0..1); // Full-screen triangle
     }
@@ -551,19 +571,34 @@ impl ToneMappingPipeline {
     }
 }
 
-/// The full-screen pipeline of the tone mapping shader with the entry point `entry`.
+/// The full-screen pipeline of the tone mapping shader with the entry point `entry`. After
+/// the bind groups `layouts` comes the one of the grain, if `film` has it.
 fn full_screen(
     device: &Device,
-    layouts: &[Option<&BindGroupLayout>],
+    [own, extra]: [Option<&BindGroupLayout>; 2],
+    film: &FilmOfPass,
     entry: &str,
     output_format: TextureFormat,
 ) -> RenderPipeline {
+    let grain = film.grain.as_ref().map(|grain| grain.layout(device));
+    let layouts = [own, extra, grain.as_ref()];
+    let count = layouts
+        .iter()
+        .rposition(Option::is_some)
+        .map_or(0, |last| last + 1);
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("Tone Mapping Pipeline Layout"),
-        bind_group_layouts: layouts,
+        bind_group_layouts: &layouts[..count],
         immediate_size: 0,
     });
-    let shader_module = shader_module!(device, "tonemapping.wgsl", "Tone Mapping Shader");
+    let vignette = if film.vignette {
+        shader_file!("vignette.wgsl")
+    } else {
+        shader_file!("vignette_none.wgsl")
+    };
+    let tone = shader_file!("tonemapping.wgsl");
+    let parts = [tone, vignette, film.grain_shader()];
+    let shader_module = create_shader_module(device, &parts.concat(), "Tone Mapping Shader");
     device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Tone Mapping Render Pipeline"),
         layout: Some(&pipeline_layout),
@@ -592,94 +627,4 @@ fn full_screen(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_tonemapping_mode_default() {
-        let mode = ToneMappingMode::default();
-        assert!(matches!(mode, ToneMappingMode::ACES));
-    }
-
-    #[test]
-    fn test_tonemapping_mode_shader_indices() {
-        assert_eq!(ToneMappingMode::Reinhard.shader_mode(), 0);
-        assert_eq!(
-            ToneMappingMode::ReinhardExtended { white_point: 4.0 }.shader_mode(),
-            1
-        );
-        assert_eq!(ToneMappingMode::ACES.shader_mode(), 2);
-        assert_eq!(ToneMappingMode::Uncharted2.shader_mode(), 3);
-        assert_eq!(ToneMappingMode::Linear.shader_mode(), 4);
-    }
-
-    #[test]
-    fn test_tonemapping_mode_white_point() {
-        assert_eq!(ToneMappingMode::Reinhard.white_point(), 4.0);
-        assert_eq!(ToneMappingMode::ACES.white_point(), 4.0);
-        assert_eq!(
-            ToneMappingMode::ReinhardExtended { white_point: 8.0 }.white_point(),
-            8.0
-        );
-    }
-
-    #[test]
-    fn test_tonemapping_uniform_default() {
-        let uniform = ToneMappingUniform::default();
-        assert_eq!(uniform.mode, 2); // ACES
-        assert_eq!(uniform.exposure, 1.0);
-        assert_eq!(uniform.gamma, 2.2);
-        assert_eq!(uniform.white_point, 4.0);
-        assert_eq!(uniform.bloom_intensity, 1.0);
-    }
-
-    #[test]
-    fn test_tonemapping_uniform_new() {
-        let uniform = ToneMappingUniform::new(ToneMappingMode::Reinhard);
-        assert_eq!(uniform.mode, 0);
-        assert_eq!(uniform.exposure, 1.0);
-        assert_eq!(uniform.gamma, 2.2);
-    }
-
-    #[test]
-    fn test_tonemapping_uniform_builders() {
-        let uniform = ToneMappingUniform::new(ToneMappingMode::ACES)
-            .with_exposure(2.0)
-            .with_gamma(2.4)
-            .with_white_point(6.0);
-
-        assert_eq!(uniform.mode, 2);
-        assert_eq!(uniform.exposure, 2.0);
-        assert_eq!(uniform.gamma, 2.4);
-        assert_eq!(uniform.white_point, 6.0);
-    }
-
-    #[test]
-    fn test_tonemapping_uniform_setters() {
-        let mut uniform = ToneMappingUniform::default();
-
-        uniform.set_mode(ToneMappingMode::Uncharted2);
-        assert_eq!(uniform.mode, 3);
-
-        uniform.set_exposure(0.5);
-        assert_eq!(uniform.exposure, 0.5);
-
-        uniform.set_gamma(1.8);
-        assert_eq!(uniform.gamma, 1.8);
-    }
-
-    #[test]
-    fn test_tonemapping_uniform_size() {
-        // 8 x f32 = 32 bytes (mode, exposure, gamma, white_point, bloom, sRGB, padding), and
-        // six vectors for the grading
-        assert_eq!(std::mem::size_of::<ToneMappingUniform>(), 32 + 96);
-    }
-
-    #[test]
-    fn test_tonemapping_shader_embedded() {
-        assert!(!TONEMAPPING_SHADER.is_empty());
-        assert!(TONEMAPPING_SHADER.contains("vs_main"));
-        assert!(TONEMAPPING_SHADER.contains("fs_main"));
-        assert!(TONEMAPPING_SHADER.contains("ToneMappingUniform"));
-    }
-}
+mod tests;

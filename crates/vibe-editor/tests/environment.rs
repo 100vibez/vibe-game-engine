@@ -410,6 +410,7 @@ fn req_editor_270_the_window_menu_shows_and_hides_the_pane() {
 }
 
 mod bloom;
+mod film;
 mod grade;
 mod physical_sky;
 

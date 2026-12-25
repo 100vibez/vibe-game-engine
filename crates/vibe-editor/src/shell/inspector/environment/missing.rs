@@ -122,6 +122,13 @@ fn what_is_missing(
                 Request::AddSetting(SceneSetting::Grade),
             )),
         ),
+        Part::Film => (
+            "No film grain and no vignette.",
+            Some((
+                "Add Film Grain and Vignette",
+                Request::AddSetting(SceneSetting::Film),
+            )),
+        ),
     }
 }
 

@@ -155,6 +155,7 @@ impl ComponentRegistry {
                 .field("midtones", FieldKind::Colour)
                 .field("highlights", FieldKind::Colour),
         );
+        self.describe(ComponentType::of::<vibe_renderer::SceneFilm>("SceneFilm"));
     }
 }
 
@@ -365,6 +366,8 @@ mod tests {
         let grade = types.get("SceneGrade").expect("the grading");
         assert_eq!(grade.unit_of("temperature"), Some("K"));
         assert_eq!(grade.kind_of("shadows"), Some(&FieldKind::Colour));
+        // REQ-RND-101, criterion 8
+        assert!(types.get("SceneFilm").is_some());
     }
 
     // REQ-RND-046, criterion 7

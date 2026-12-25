@@ -14,7 +14,8 @@ use vibe_core::Transform;
 use vibe_renderer::fog::FogSettings;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::{
-    AmbientLight, Camera, ObjectDepth, RenderConfig, RenderContext, SceneBloom, SceneGrade,
+    AmbientLight, Camera, ObjectDepth, RenderConfig, RenderContext, SceneBloom, SceneFilm,
+    SceneGrade,
 };
 use vibe_scene::{
     EntityData, EntityEdit, EntityIdMap, SceneDocument, SceneError, SceneHandle, SceneSources,
@@ -262,6 +263,7 @@ fn show(
     world.remove_resource::<FogSettings>();
     world.remove_resource::<SceneBloom>();
     world.remove_resource::<SceneGrade>();
+    world.remove_resource::<SceneFilm>();
     let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, scene)?;
     warnings.extend(insert_scene_settings(world, scene));
     *shown = Some((scene.clone(), handle));

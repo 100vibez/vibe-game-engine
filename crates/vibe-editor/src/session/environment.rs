@@ -1,11 +1,12 @@
 //! The environment of the active scene: the entities and settings that give it its sky, its
-//! sun, its ambient light, its fog, its bloom, its colour grading and its exposure (REQ-EDITOR-270), and the additions of
+//! sun, its ambient light, its fog, its bloom, its colour grading, its film grain and its exposure (REQ-EDITOR-270), and the additions of
 //! those it lacks (REQ-EDITOR-271, ADR-0127).
 
 use glam::{Quat, Vec3};
 use uuid::Uuid;
 use vibe_renderer::{
-    AmbientLight, Camera, CameraExposure, FogMode, FogSettings, SceneBloom, SceneGrade, Skybox,
+    AmbientLight, Camera, CameraExposure, FogMode, FogSettings, SceneBloom, SceneFilm, SceneGrade,
+    Skybox,
 };
 use vibe_scene::{ComponentData, EntityData, SceneDocument};
 
@@ -35,6 +36,8 @@ pub enum SceneSetting {
     Bloom,
     /// The colour grading.
     Grade,
+    /// The film grain and the vignette.
+    Film,
 }
 
 impl SceneSetting {
@@ -46,12 +49,14 @@ impl SceneSetting {
             Self::Fog => "FogSettings",
             Self::Bloom => "SceneBloom",
             Self::Grade => "SceneGrade",
+            Self::Film => "SceneFilm",
         }
     }
 
     /// The data of a new setting: the engine's default ambient light, which the scene has
     /// without one, fog that is on, of [`NEW_FOG_DENSITY`] with an exponential falloff,
-    /// the bloom that a project with bloom has without one, and grading that changes nothing.
+    /// the bloom that a project with bloom has without one, and grading, film grain and a
+    /// vignette that change nothing.
     fn data(self) -> Option<ComponentData> {
         let data = match self {
             Self::AmbientLight => ComponentData::from_value(&AmbientLight::default()),
@@ -63,6 +68,7 @@ impl SceneSetting {
             }),
             Self::Bloom => ComponentData::from_value(&SceneBloom::default()),
             Self::Grade => ComponentData::from_value(&SceneGrade::default()),
+            Self::Film => ComponentData::from_value(&SceneFilm::default()),
         };
         data.ok()
     }
@@ -86,6 +92,8 @@ pub struct SceneEnvironment {
     pub bloom: Option<Uuid>,
     /// The entity whose `SceneGrade` the scene has.
     pub grade: Option<Uuid>,
+    /// The entity whose `SceneFilm` the scene has.
+    pub film: Option<Uuid>,
 }
 
 impl SceneEnvironment {
@@ -107,6 +115,7 @@ impl SceneEnvironment {
             fog: first(SceneSetting::Fog.name()),
             bloom: first(SceneSetting::Bloom.name()),
             grade: first(SceneSetting::Grade.name()),
+            film: first(SceneSetting::Film.name()),
         }
     }
 
@@ -118,6 +127,7 @@ impl SceneEnvironment {
             SceneSetting::Fog => self.fog,
             SceneSetting::Bloom => self.bloom,
             SceneSetting::Grade => self.grade,
+            SceneSetting::Film => self.film,
         }
     }
 }
@@ -213,6 +223,7 @@ impl EditorSession {
             environment.fog,
             environment.bloom,
             environment.grade,
+            environment.film,
         ];
         if let Some(carrier) = carriers.into_iter().flatten().next() {
             return self
@@ -225,6 +236,7 @@ impl EditorSession {
             SceneSetting::Fog => "Add Fog",
             SceneSetting::Bloom => "Add Bloom",
             SceneSetting::Grade => "Add Color Grading",
+            SceneSetting::Film => "Add Film Grain and Vignette",
         };
         self.add_entity(describe, entity)
     }

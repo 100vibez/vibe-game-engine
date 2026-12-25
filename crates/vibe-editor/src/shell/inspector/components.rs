@@ -55,6 +55,7 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
         "FogSettings" => (icons::FOG, tokens::KIND_SKY),
         "SceneBloom" => (icons::POINT_LIGHT, tokens::KIND_CAMERA),
         "SceneGrade" => (icons::MATERIAL, tokens::KIND_CAMERA),
+        "SceneFilm" => (icons::CAMERA, tokens::KIND_CAMERA),
         "AudioSource" | "AudioListener" => (icons::AUDIO_SOURCE, tokens::KIND_SOUND),
         "CharacterController" | "CharacterController2d" => {
             (icons::CHARACTER, tokens::KIND_CHARACTER)

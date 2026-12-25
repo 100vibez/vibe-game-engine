@@ -122,6 +122,52 @@ fn faint(mut commands: Commands) {
 }
 ```
 
+## Film grain and vignette
+
+A scene can have the grain of a film and the darker corners of a lens. In the editor, press **Add Film Grain and Vignette** in the [Environment pane](../editor/user-interface.md#environment); in a scene file, put `SceneFilm` on any entity. A project needs no switch for it, and both are off until you set them:
+
+```json
+"SceneFilm": { "grain": 0.15, "vignette": 0.2 }
+```
+
+| Value | Default | What it does |
+|---|---|---|
+| `grain` | `0.0` | How strong the grain is, from 0 to 1 |
+| `grain_size` | `1.0` | How large a grain is, from 0.5 to 4. At 1 it is one line of a picture with 1080 lines, and the same part of the picture at every other height |
+| `vignette` | `0.0` | How much darker the corners are, from 0 to 1. `1.0` is a simple lens with the field of view of your camera, so a wide view gets darker corners |
+
+**Begin with `grain` between 0.1 and 0.25.** These are the strengths in the picture, from left to right. The lower row is a part of the picture at its full size:
+
+| | None | A good start | Mild | Strong |
+|---|---|---|---|---|
+| `grain` | 0 | 0.15 | 0.25 | 0.5 |
+| `vignette` | 0 | 0.2 | 0.3 | 0.6 |
+
+![A garden four times, with more grain and darker corners from left to right](images/film-grain-and-vignette.jpg)
+
+Mild is already easy to see, and strong is too much for most games.
+
+**Use a little grain with a vignette.** A vignette alone can show rings on a plain dark sky. Grain hides them.
+
+The grain changes 24 times a second, also behind an open menu. Menus and texts on the screen have no grain. [Debug views](#debug-views) have neither.
+
+Both together cost 0.02 to 0.03 ms at 2560 × 1440 on an RTX 2080 SUPER, and 0.25 MB of graphics memory. Off, they cost nothing ([ADR-0180](../decisions/ADR-0180-film-grain-and-vignette.md)).
+
+In a running game, insert or change the resource `SceneFilm`:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::SceneFilm;
+
+fn old_film(mut commands: Commands) {
+    commands.insert_resource(SceneFilm {
+        grain: 0.25,
+        grain_size: 1.5,
+        ..SceneFilm::default()
+    });
+}
+```
+
 ## Depth of field
 
 Put a `CameraLens` on a camera to keep one distance sharp and blur the rest. Distant lamps become discs. In the editor, select the camera and choose **Add Component > Camera Lens**. In a scene file:

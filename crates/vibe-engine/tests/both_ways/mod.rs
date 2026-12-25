@@ -20,8 +20,8 @@ use vibe_engine::physics::{
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
     AmbientLight, Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView,
-    PointLight, ProbeVolume, ReflectionProbe, SceneBloom, SceneGrade, Skybox, SpotLight, Sprite,
-    TextInWorld, TextOnScreen,
+    PointLight, ProbeVolume, ReflectionProbe, SceneBloom, SceneFilm, SceneGrade, Skybox, SpotLight,
+    Sprite, TextInWorld, TextOnScreen,
 };
 use vibe_engine::scene::{
     read_setting, AlwaysLoaded, BuiltScene, ComponentRegistry, InLayer, RuntimeScene,
@@ -243,8 +243,9 @@ pub fn settings_of_text(scene: &SceneDocument) -> (Vec<String>, Vec<SpawnWarning
         let fog = read_setting::<FogSettings>(entity, "FogSettings", &mut warnings);
         let bloom = read_setting::<SceneBloom>(entity, "SceneBloom", &mut warnings);
         let grade = read_setting::<SceneGrade>(entity, "SceneGrade", &mut warnings);
+        let film = read_setting::<SceneFilm>(entity, "SceneFilm", &mut warnings);
         read.push(format!(
-            "{}: {light:?} {fog:?} {bloom:?} {grade:?}",
+            "{}: {light:?} {fog:?} {bloom:?} {grade:?} {film:?}",
             entity.id
         ));
     }
@@ -260,8 +261,9 @@ pub fn settings_of_runtime(scene: &RuntimeScene) -> (Vec<String>, Vec<SpawnWarni
         let fog = entity.read_setting::<FogSettings>("FogSettings", &mut warnings);
         let bloom = entity.read_setting::<SceneBloom>("SceneBloom", &mut warnings);
         let grade = entity.read_setting::<SceneGrade>("SceneGrade", &mut warnings);
+        let film = entity.read_setting::<SceneFilm>("SceneFilm", &mut warnings);
         read.push(format!(
-            "{}: {light:?} {fog:?} {bloom:?} {grade:?}",
+            "{}: {light:?} {fog:?} {bloom:?} {grade:?} {film:?}",
             entity.id
         ));
     }

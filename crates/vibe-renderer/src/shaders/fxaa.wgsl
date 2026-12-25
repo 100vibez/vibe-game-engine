@@ -178,6 +178,15 @@ fn fxaa_resolve(uv: vec2<f32>) -> vec3<f32> {
 /// Fragment shader that applies FXAA to the input texture.
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let grain = grain_here(in.position);
     let rgb = fxaa_resolve(in.uv);
-    return vec4<f32>(rgb, 1.0);
+    return vec4<f32>(grained(rgb, grain), 1.0);
+}
+
+/// Only adds the film grain to the input texture, which has the size of the target.
+@fragment
+fn fs_grain_only(in: VertexOutput) -> @location(0) vec4<f32> {
+    let grain = grain_here(in.position);
+    let color = textureLoad(input_texture, vec2<i32>(in.position.xy), 0).rgb;
+    return vec4<f32>(grained(color, grain), 1.0);
 }

@@ -38,6 +38,8 @@ struct ToneMappingUniform {
     _padding: f32,
     _padding2: f32,
     grade: Grade,
+    /// The vignette: its strength, and the squares of the tangents of half the view.
+    vignette: vec4<f32>,
 }
 
 /// The colour grading of the scene (`GradeUniform` in `grading.rs`).
@@ -267,25 +269,27 @@ fn glowing(in: VertexOutput) -> vec3<f32> {
     return mix(scene, bloom, params.bloom_intensity);
 }
 
-/// Converts exposed light to displayable colours.
-fn display(exposed: vec3<f32>) -> vec4<f32> {
-    var hdr = max(exposed, vec3(0.0));
+/// Converts exposed light to displayable colours, with the `grain` of the pixel.
+fn display(exposed: vec3<f32>, uv: vec2<f32>, grain: vec3<f32>) -> vec4<f32> {
+    var hdr = with_vignette(max(exposed, vec3(0.0)), uv);
     if params.grade.white[0].w > 0.0 {
         hdr = graded(hdr);
     }
     let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));
+    let filmed = grained(color, grain);
 
     // sRGB targets encode on write, other targets need it done here.
     if params.encode_srgb > 0.5 {
-        return vec4<f32>(linear_to_srgb(color), 1.0);
+        return vec4<f32>(linear_to_srgb(filmed), 1.0);
     }
-    return vec4<f32>(color, 1.0);
+    return vec4<f32>(filmed, 1.0);
 }
 
 /// Adds bloom, applies exposure and converts HDR to displayable colours.
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return display(glowing(in) * params.exposure * automatic.x);
+    let grain = grain_here(in.position);
+    return display(glowing(in) * params.exposure * automatic.x, in.uv, grain);
 }
 
 // ============================================================================
@@ -444,12 +448,14 @@ fn glow_stops(luma: f32, exposure: f32) -> f32 {
 /// stay bright over a dark frame (ADR-0125).
 @fragment
 fn fs_local(in: VertexOutput) -> @location(0) vec4<f32> {
+    let grain = grain_here(in.position);
     let exposure = params.exposure * automatic.x;
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
     let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
     let sharp = scene * exp2(local_stops(luminance(scene), in.uv, exposure));
     let glow = bloom * exp2(glow_stops(luminance(bloom), exposure));
-    return display(mix(sharp, glow, params.bloom_intensity) * exposure);
+    let light = mix(sharp, glow, params.bloom_intensity) * exposure;
+    return display(light, in.uv, grain);
 }
 
 // ============================================================================

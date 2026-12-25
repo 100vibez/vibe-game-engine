@@ -1,6 +1,7 @@
 //! The features that work on the finished picture, chosen from the configuration.
 
 use super::{set, FrameFeatures};
+use crate::film::{FilmOfPass, FilmParts};
 use crate::pipeline_builder::post::ToneSettings;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{Bloom, Exposure, LocalExposure, Smoothing};
@@ -10,6 +11,22 @@ impl FrameFeatures {
     /// read, so it stays sharp.
     pub(super) fn has_lens(&self, config: &RenderConfig) -> bool {
         self.scene_look.lens && config.debug.mode.is_none()
+    }
+
+    /// The film of the scene. The colours of a debug view are values to be read.
+    fn film(&mut self, config: &RenderConfig) -> FilmOfPass {
+        let shown = config.debug.mode.is_none();
+        let film = shown.then_some(self.scene_look.film);
+        let FilmParts { grain, vignette } = film.unwrap_or_default();
+        if grain {
+            self.grain.get_or_insert_default();
+        } else {
+            self.grain = None;
+        }
+        FilmOfPass {
+            grain: self.grain.clone(),
+            vignette,
+        }
     }
 
     pub(super) fn update_post(&mut self, config: &RenderConfig) {
@@ -54,6 +71,7 @@ impl FrameFeatures {
                 .grade
                 .filter(|_| config.debug.mode.is_none()),
             local,
+            film: self.film(config),
         };
         set(&mut self.tonemapping, Some(tone));
         self.update_display(config);
@@ -64,12 +82,12 @@ impl FrameFeatures {
         set(
             &mut self.fast_smoothing,
             match config.smoothing {
-                Smoothing::Fast(settings) => Some(settings),
+                Smoothing::Fast(settings) => Some((settings, self.grain.clone())),
                 Smoothing::Temporal | Smoothing::None | Smoothing::FixedView(_) => None,
             },
         );
         let to_display = self.fast_smoothing.is_none();
-        set(&mut self.to_display, to_display.then_some(()));
+        set(&mut self.to_display, to_display.then(|| self.grain.clone()));
         self.added.clone_from(&config.added);
     }
 }

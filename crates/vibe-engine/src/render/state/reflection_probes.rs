@@ -27,10 +27,13 @@ impl RenderState {
         let focus = &mut self.over_time.focus;
         let lens = focus.follow(data.lens.as_ref(), passes.delta_time);
         passes.lens = lens.map(|lens| lens.blur(&data.camera.projection));
+        let seconds = self.over_time.elapsed_seconds;
+        passes.film = data.film.map(|film| film.frame(seconds));
         let look_changed = self.features.set_scene_look(SceneLook {
             bloom: data.bloom,
             grade: data.grade,
             lens: lens.is_some(),
+            film: data.film.map(|film| film.parts()).unwrap_or_default(),
         });
         let first_probe =
             !data.reflection_probes.is_empty() && self.features.draw_reflection_probes();

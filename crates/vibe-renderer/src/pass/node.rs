@@ -137,6 +137,8 @@ pub struct PassResources {
     pub camera_projection_unjittered: glam::Mat4,
     /// The blur of the lens of the camera, if it has one.
     pub lens: Option<crate::LensBlur>,
+    /// The film grain and the vignette of this frame, if the scene has them.
+    pub film: Option<crate::FilmFrame>,
     /// Camera near plane distance.
     pub camera_near: f32,
     /// Camera far plane distance.
@@ -215,6 +217,7 @@ impl Default for PassResources {
             camera_projection: glam::Mat4::IDENTITY,
             camera_projection_unjittered: glam::Mat4::IDENTITY,
             lens: None,
+            film: None,
             camera_near: 0.1,
             camera_far: 1000.0,
             shadow_light_direction: None,

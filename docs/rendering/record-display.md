@@ -37,6 +37,13 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:233-356`). The
   tints for three zones in stops around 0.18, a power of the brightness, and saturation. Colours that
   would leave sRGB are drawn towards grey. Without it, or at its defaults, only one number is tested
   (ADR-0178).
+- **Vignette.** With one in the scene, `vignette.wgsl` multiplies the exposed light by the fourth power
+  of the cosine of the angle to the middle of the view, before the grading. Without it
+  `vignette_none.wgsl` stands in its place (ADR-0180).
+- **Film grain.** `grain.wgsl` belongs to the last pass that draws the picture: tone mapping, or else
+  `aa` or `to_display`. It reads one texel of a 256 × 256 `Rgba8Snorm` tile per pixel, in blocks of 128
+  from random places, and adds it to the root of the light. The tile is made on the processor for the
+  height of the display, in four steps over four frames (`film/tile.rs`, `film/grain.rs`, ADR-0180).
 - **Encode.** `linear_to_srgb` runs only for a target without the sRGB suffix
   (`pass/tonemap_pass.rs:99-103`, `shaders/tonemapping.wgsl:261-263`).
 - **Target.** `ldr_output` when FXAA or a late game feature follows, else the output
@@ -48,7 +55,8 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:233-356`). The
 |---|---|---|---|
 | `tonemapping` | `ACES` (`pipeline_config.rs:249`); `for_2d()`: `None` (`:324`) | `ACES` (`render_choices.rs:140`) | none |
 
-`SceneGrade` is a setting of the scene, with none by default and no tiers.
+`SceneGrade` and `SceneFilm` (grain and vignette) are settings of the scene, with none by default and
+no tiers.
 
 Options: `None`, `Reinhard`, `ACES`, `Filmic`, `AgX` (`pipeline_config.rs:22-34`).
 
@@ -61,7 +69,8 @@ format at display size (`pipeline_builder/post.rs:233-266`). The result is SDR i
 ### Requirements and decisions
 
 No requirement for the curve alone. REQ-RND-098 "A scene sets the colours of its picture",
-Implemented; ADR-0178, proposed (#1340). ADR-0125 calls the default "the fit of Narkowicz (2016), per
+Implemented; ADR-0178, proposed (#1340). REQ-RND-101 "A scene has film grain and a vignette",
+Implemented; ADR-0180, proposed (#1351). ADR-0125 calls the default "the fit of Narkowicz (2016), per
 channel and clamped" (`docs/decisions/ADR-0125-local-exposure-from-a-bilateral-grid.md:14`).
 
 ### Tests and measured costs
@@ -69,7 +78,8 @@ channel and clamped" (`docs/decisions/ADR-0125-local-exposure-from-a-bilateral-g
 `agx_keeps_the_hue_of_bright_colours`, `tone_mapping_keeps_detail_in_bright_areas`,
 `colours_stay_neutral` (`crates/vibe-engine/tests/render_features/post_processing.rs:239-272`), unit
 tests in `tonemapping.rs`. Grading: `req_rnd_098_*` (`…/scene_grade.rs`, `grading/tests.rs`); it adds
-0.013 to 0.023 ms to 0.066 ms at 2560×1440 on an RTX 2080 Super (24 December 2026, ADR-0178). RTX 2080 Super, Vulkan, 1920×1080, Sponza: 0.17 ms; the M5 in the same
+0.013 to 0.023 ms to 0.066 ms at 2560×1440 on an RTX 2080 Super (24 December 2026, ADR-0178). Film: `req_rnd_101_*` (`…/scene_film/`, `film/tests.rs`); grain and
+vignette add 0.022 to 0.030 ms in the same setting (ADR-0180). RTX 2080 Super, Vulkan, 1920×1080, Sponza: 0.17 ms; the M5 in the same
 table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`). M5, 1920×1080:
 0.29 ms (`devlog/measurements/2026-12-m5-lamps/README.md:126`). RTX 2080 Super, 21 December 2026:
 30.7 µs (`devlog/measurements/2026-12-activation/README.md:57`).

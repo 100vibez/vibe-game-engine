@@ -36,6 +36,7 @@ use std::sync::Arc;
 use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
 
 use self::local::LocalToneMapping;
+use crate::film::FilmOfPass;
 use crate::grading::SceneGrade;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::Tonemapping;
@@ -81,6 +82,8 @@ pub struct TonemapPass {
     height: u32,
     /// The pipeline with local exposure, and its settings, when the frame has it.
     local: Option<(LocalToneMapping, LocalExposureSettings)>,
+    /// The film that the pass draws with.
+    film: FilmOfPass,
 }
 
 impl TonemapPass {
@@ -93,7 +96,17 @@ impl TonemapPass {
     /// * `output_format` - The texture format of the output
     #[must_use]
     pub fn new(device: &Device, queue: &Queue, output_format: TextureFormat) -> Self {
-        let pipeline = ToneMappingPipeline::new(device, output_format);
+        Self::with_film(device, queue, output_format, FilmOfPass::default())
+    }
+
+    /// The same with the grain and the vignette of `film`.
+    pub(crate) fn with_film(
+        device: &Device,
+        queue: &Queue,
+        output_format: TextureFormat,
+        film: FilmOfPass,
+    ) -> Self {
+        let pipeline = ToneMappingPipeline::with_film(device, output_format, film.clone());
         let mut uniform = ToneMappingUniform::default_aces();
         uniform.encode_srgb = if output_format.has_srgb_suffix() {
             0.0
@@ -119,6 +132,7 @@ impl TonemapPass {
             width: 0,
             height: 0,
             local: None,
+            film,
         }
     }
 
@@ -139,10 +153,14 @@ impl TonemapPass {
         width: u32,
         height: u32,
     ) -> Self {
-        let mut pass = Self::new(device, queue, output_format);
-        pass.width = width;
-        pass.height = height;
-        pass
+        Self::new(device, queue, output_format).sized(width, height)
+    }
+
+    /// The same for a target of this size.
+    pub(crate) fn sized(mut self, width: u32, height: u32) -> Self {
+        self.width = width;
+        self.height = height;
+        self
     }
 
     /// Creates a fallback 1x1 black texture for when bloom is not available.
@@ -296,6 +314,18 @@ impl TonemapPass {
     pub fn update_uniform_buffer(&self, queue: &wgpu::Queue) {
         ToneMappingPipeline::update_uniform_buffer(queue, &self.uniform_buffer, &self.uniform);
     }
+
+    /// The bloom of the frame, and whether it is the stand-in.
+    ///
+    /// Nothing is ever written to the stand-in, so its bloom must have no strength.
+    fn bloom(&self, resources: &PassResources) -> Result<(Arc<TextureView>, bool), NodeError> {
+        if let Some(bloom) = resources.outputs.borrow().bloom.clone() {
+            return Ok((bloom, false));
+        }
+        let fallback = self.fallback_bloom_view.clone();
+        let missing = || NodeError::MissingResource("bloom_texture".into());
+        Ok((fallback.ok_or_else(missing)?, true))
+    }
 }
 
 impl Node for TonemapPass {
@@ -311,19 +341,7 @@ impl Node for TonemapPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
 
-        // Get the bloom texture - use fallback if not available
-        // IMPORTANT: When using fallback, we must disable bloom because the
-        // fallback texture contains uninitialized (garbage) data!
-        let bloom = resources.outputs.borrow().bloom.clone();
-        let (bloom_arc, using_fallback) = match bloom {
-            Some(arc) => (arc, false),
-            None => (
-                self.fallback_bloom_view
-                    .clone()
-                    .ok_or_else(|| NodeError::MissingResource("bloom_texture".into()))?,
-                true,
-            ),
-        };
+        let (bloom_arc, using_fallback) = self.bloom(resources)?;
         let bloom_view: &TextureView = &bloom_arc;
 
         // Output directly to the surface view
@@ -338,6 +356,9 @@ impl Node for TonemapPass {
         if using_fallback {
             uniform.set_bloom_intensity(0.0);
         }
+        if let Some(film) = resources.film.filter(|_| self.film.vignette) {
+            uniform.vignette = film.vignette(&resources.camera_projection_unjittered);
+        }
         ToneMappingPipeline::update_uniform_buffer(ctx.queue, &self.uniform_buffer, &uniform);
 
         let automatic = resources.outputs.borrow().exposure.clone();
@@ -351,9 +372,14 @@ impl Node for TonemapPass {
             exposure,
         );
 
+        // Here the colours are light until the end of the shader.
+        let grain = self.film.grain_group(ctx, resources, self.height, false)?;
         let Some((local, settings)) = self.local.as_ref() else {
             // Render tonemapping directly to surface
-            self.pipeline.render(ctx.encoder, &bind_group, output_view);
+            let groups = [Some(&bind_group), None, grain.as_ref()];
+            let pipeline = &self.pipeline.pipeline;
+            self.pipeline
+                .render_with(ctx.encoder, pipeline, groups, output_view);
             return Ok(());
         };
         let grids = resources.outputs.borrow().local_exposure.clone();
@@ -361,9 +387,9 @@ impl Node for TonemapPass {
             grids.ok_or_else(|| NodeError::MissingResource("local_exposure".into()))?;
         local.write(ctx.queue, *settings);
         let local_group = local.bind_group(ctx.bind_groups, &grid, &wide);
-        let groups = [&bind_group, &local_group];
+        let groups = [Some(&bind_group), Some(&local_group), grain.as_ref()];
         self.pipeline
-            .render_with(ctx.encoder, local.pipeline(), &groups, output_view);
+            .render_with(ctx.encoder, local.pipeline(), groups, output_view);
         Ok(())
     }
 }
