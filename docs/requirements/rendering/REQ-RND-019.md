@@ -39,7 +39,7 @@ State with `tools/reference` on `develop`, 2026-12-09 (issue #116):
 |---|---|
 | 1 | Met: `sponza-sun`, `sponza-full`, the furnaces `furnace-metal` and `furnace-plastic`, `sun-metal` and `sun-plastic` with rising roughness, the corner and the thin objects of ambient occlusion, and `point-light` |
 | 2, 3, 4 | Met: one description in `tools/reference/src/scenes.rs` for both renderers; linear HDR; a map of the differences, FLIP and the mean difference in `target/reference/report.html` |
-| 5 | In part: direct light, ambient occlusion alone and light from the sky. Indirect light alone is not there yet (#201) |
+| 5 | In part: direct light, ambient occlusion alone and light from the sky. Indirect light alone is not there yet (`tools/reference/README.md`, "Not there yet"; no issue since #201 was closed on 2026-12-25) |
 | 6, 7 | Met: `samples` of each scene; the check of the path tracer in `tools/reference/src/cycles.rs` |
 | 8 | Met: `cargo run --release -p vibe-reference` |
 | 9 | In part: `vibe-reference motion` follows a path of 120 frames and compares every tenth with the same view held still for 64 frames with TAA, not with the path tracer. Flicker between frames is measured by `vibe-benchmark stability` (`tools/benchmark/README.md`), which compares each frame with the one before and needs no reference |

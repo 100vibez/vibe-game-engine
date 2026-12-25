@@ -46,4 +46,4 @@ The ignored `req_audio_027_to_029_first_renders` test writes dry drips, the stre
 ## Notes
 
 - The shared voice path from #978 supplies the buffer, glide and lifetime rules for water. The device thread computes the sounds under ADR-0124. G3 chooses names, test access and how to expose the controls. The game supplies fill so a different vessel need not fill in six seconds.
-- The prototype adds a tiled room to drips. For the listening comparison drive pouring flow from zero to full over the first 0.25 s as in the example. Compare dry drops separately and label the room difference when listening. A general reverberator belongs to #981. Contact splashes use REQ-AUDIO-027. Rain remains #978 and the Inspector #983.
+- The prototype adds a tiled room to drips. For the listening comparison drive pouring flow from zero to full over the first 0.25 s as in the example. Compare dry drops separately and label the room difference when listening. A general reverberator is not chosen yet ([ADR-0141](../../decisions/ADR-0141-a-reverberator-of-the-place-is-not-chosen-yet.md)). Contact splashes use REQ-AUDIO-027. Rain remains #978 and the Inspector #983.

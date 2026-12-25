@@ -43,4 +43,4 @@ This change amends REQ-EDITOR-011 criterion 4 and REQ-EDITOR-125 criterion 4 tog
 
 Extend REQ-EDITOR-018 criterion 1 to keyboard selection of files in Grid and List (REQ-EDITOR-132 criterion 5). Preserve double-click opening and folder behavior. This adds no keyboard command to open a scene. Distinguish explicit model inspection from background tile reads in REQ-EDITOR-064 criterion 6. The importer currently has no model scale setting. No new import behavior is proposed.
 
-Picture here means Texture under REQ-EDITOR-131. Sky (HDR and EXR) remains separate. REQ-EDITOR-297 covers listening. Coordinate identity with #932 and #1135. Shared materials belong to #671.
+Picture here means Texture under REQ-EDITOR-131. Sky (HDR and EXR) remains separate. REQ-EDITOR-297 covers listening. Coordinate identity with #1376 (REQ-EDITOR-276, accepted in #1135). Shared materials belong to #671.
