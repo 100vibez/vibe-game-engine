@@ -41,12 +41,14 @@ Criterion 7. Before it, `Game::build_packs` gave the build step of REQ-ASSET-012
 
 The game names them in its setup, and not in the project file (ADR-0034, amendment of 2026-12-25). An asset that the code names and that the game did not give to `Game::assets_named_by_code` is still not in the pack: the build cannot find such a name, because the code can make it while it runs. The game of the build then fails to load it, and says so in its log.
 
-### As built (issue #1366): the names are checked, and a build that fails writes nothing
+### As built (issue #1366): the names are checked, and a build that fails writes no pack
 
 The last sentence of criterion 4, and in criterion 7 the names that a build refuses. They came from a review of the code of issue #1298.
 
 **The names.** `Game::build_packs` gives the list to the build step of REQ-ASSET-012, which refuses a name that is absolute or that leaves the folder of the project (`SceneAssetsError::OutsideTheRoot`) and a scene (`SceneAssetsError::ListedScene`). The kind of a name is told by its ending only. Why the list refuses a name that a scene may have is in ADR-0034, amendment of 2026-12-25.
 
-**The order of a build.** The pack of scenes was written first, and the assets were read after it. A name that was wrong, or an asset of a scene that was missing, then left a new pack of scenes beside the pack of assets of an earlier build, and a game ran on both. Now every runtime scene is built, the assets of the scenes are found and the list is read and checked first. Then the pack of assets is written, which reads every file before it writes, and the pack of scenes last, whose scenes are built already. A folder that is not there is not made when a scene or a name of the list is wrong.
+**The order of a build.** The pack of scenes was written first, and the assets were read after it. A name that was wrong, or an asset of a scene that was missing, then left a new pack of scenes beside the pack of assets of an earlier build, and a game ran on both. Now every runtime scene is built, the assets of the scenes are found and the list is read and checked first. Then the pack of assets is written, which reads every file before it writes, and the pack of scenes last, whose scenes are built already.
+
+**What a build that fails still writes.** No file of a pack. The runtime scenes that the build keeps in `.vibe/Built/Scenes` of the project are written while the scenes are built, so a build that fails later has written them; the next build takes them from there. The folder of the build, when it is not there: it is not made when a scene cannot be built, when a model or a sheet cannot be read, or when a name of the list is refused. A file of another kind that cannot be read, such as a picture or a sound that a scene or the list names, is found after the folder is made, and the folder stays empty.
 
 **What is left.** The file system can stop a build between the two packs, for example a full disk: the folder then has a new pack of assets and the pack of scenes of the earlier build. The editor builds into an empty folder and removes it when a step fails (ADR-0034), so its builds do not meet this.

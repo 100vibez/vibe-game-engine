@@ -308,8 +308,16 @@ fn files_of(folder: &Path) -> Vec<(String, Vec<u8>)> {
     files
 }
 
-/// Criteria 4 and 7: a build that fails for a name of the code or for an asset of a scene
-/// leaves the files of an earlier build as they were, also when a scene changed since.
+/// A build of `game` into `out` fails, and the files of `out` stay `earlier`.
+fn fails_and_leaves(game: Game, out: &Path, earlier: &[(String, Vec<u8>)]) -> BuildPacksError {
+    let error = game.build_packs(out).expect_err("the build fails");
+    assert!(files_of(out) == earlier, "{error}");
+    error
+}
+
+/// Criteria 4 and 7: a build that fails for a name of the code, for an asset of a scene or
+/// for a scene leaves the files of an earlier build as they were, also when a scene and the
+/// names of the code changed since.
 #[test]
 fn req_asset_024_a_build_that_fails_leaves_an_earlier_build_as_it_was() {
     let folder = Folder::new("earlier");
@@ -323,7 +331,8 @@ fn req_asset_024_a_build_that_fails_leaves_an_earlier_build_as_it_was() {
     build(&root, &out);
     let earlier = files_of(&out);
     assert_eq!(earlier.len(), 5);
-    // A build that went on would write another pack of scenes.
+    // A build that went on would write another pack of scenes, and with a name of the
+    // code another pack of assets.
     let bush = EntityData::with_id(Uuid::new_v4(), "Bush");
     write_scene(&root, "Two", vec![bush]);
 
@@ -336,8 +345,7 @@ fn req_asset_024_a_build_that_fails_leaves_an_earlier_build_as_it_was() {
     ];
     for wrong in wrong {
         let game = game_on(&root).assets_named_by_code([COIN, wrong]);
-        game.build_packs(&out).expect_err("the build fails");
-        assert!(files_of(&out) == earlier, "{wrong}");
+        fails_and_leaves(game, &out, &earlier);
     }
     let wall = Material {
         base_color_texture: Some("Content/Textures/none.png".to_owned()),
@@ -349,12 +357,17 @@ fn req_asset_024_a_build_that_fails_leaves_an_earlier_build_as_it_was() {
         &wall,
     );
     write_scene(&root, "Three", vec![wall]);
-    game_on(&root)
-        .build_packs(&out)
-        .expect_err("the build fails");
-    assert!(files_of(&out) == earlier, "an asset of a scene");
-
+    fails_and_leaves(game_on(&root), &out, &earlier);
     fs::remove_file(root.join("Content/Scenes/Three.vscene")).expect("removed");
+
+    // A scene that cannot be built, with a name of the code that would change the assets.
+    let odd = root.join("Content/Scenes/Odd.vscene");
+    fs::write(&odd, "not a scene").expect("the file is written");
+    let game = game_on(&root).assets_named_by_code([COIN]);
+    let error = fails_and_leaves(game, &out, &earlier);
+    assert!(matches!(error, BuildPacksError::Scenes(_)), "{error}");
+    fs::remove_file(odd).expect("removed");
+
     game_on(&root)
         .build_packs(&out)
         .expect("the packs are built");

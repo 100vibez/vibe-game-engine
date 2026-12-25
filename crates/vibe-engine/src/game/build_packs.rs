@@ -120,7 +120,9 @@ impl Game {
     /// - A name that is absolute, or that leaves the folder of the project, fails the build
     ///   ([`SceneAssetsError::OutsideTheRoot`]), also when its file is in the folder. A
     ///   build finds an asset by the text of its name, and only the path against the folder
-    ///   is the same name wherever the build is.
+    ///   is the same name wherever the build is. The check reads the text of the name and
+    ///   never the file system: `a/../b.png` is the name `b.png`, and a link in the folder
+    ///   that points out of it is taken, and is packed under its name in the folder.
     /// - A scene (`.vscene`) is not named here, and fails the build
     ///   ([`SceneAssetsError::ListedScene`]). The scenes of a build are those of the content
     ///   folders of the project.
@@ -168,10 +170,17 @@ impl Game {
     /// or asset that cannot be built.
     ///
     /// Every scene is built, every name of [`Game::assets_named_by_code`] is checked and
-    /// every file of an asset is read before the first file is written. So a build that
-    /// fails for a scene, an asset or a name leaves the files of an earlier build in
-    /// `folder` as they were; a folder that is not there is not made when a scene or a
-    /// name is wrong. Only the file system can still stop a build between its two packs.
+    /// every file of an asset is read before the first file of a pack is written. So a
+    /// build that fails for a scene, an asset or a name leaves the files of an earlier
+    /// build in `folder` as they were. Only the file system can still stop a build between
+    /// its two packs. Two things are written by a build that fails all the same:
+    ///
+    /// - The runtime scenes in `.vibe/Built/Scenes` of the project, which are kept while
+    ///   the scenes are built. The next build takes them from there.
+    /// - `folder`, when it is not there and a file that is not a model or a sheet cannot
+    ///   be read, such as a picture or a sound: such files are read after the folder is
+    ///   made, and it stays empty. It is not made when a scene cannot be built, when a
+    ///   model or a sheet cannot be read, or when a name is one that a build cannot take.
     pub fn build_packs(&self, folder: &Path) -> Result<ProjectPacksReport, BuildPacksError> {
         let project = self.app.world().get_resource::<Project>();
         let project = project.ok_or(BuildPacksError::NoProject)?;
