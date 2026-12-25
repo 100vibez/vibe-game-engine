@@ -175,7 +175,7 @@ impl Entries {
 }
 
 /// The scenes and the worlds of a build and their stamp, before a pack is written.
-struct Built {
+pub(crate) struct Built {
     scenes: Vec<BuiltSceneReport>,
     worlds: Vec<BuiltWorldReport>,
     units: Vec<PartUnits>,
@@ -194,6 +194,18 @@ impl Built {
             found.cloned().ok_or_else(|| io::ErrorKind::NotFound.into())
         });
         (names, reader)
+    }
+
+    /// Writes the pack file `pack` and the index file `index`, as
+    /// [`build_scene_pack_files`] does. Nothing of a scene can fail here: only the writing.
+    pub(crate) fn write_files(
+        mut self,
+        pack: &Path,
+        index: &Path,
+    ) -> Result<ScenePackReport, ScenePackError> {
+        let (names, reader) = self.names_and_reader();
+        let pack = build_asset_pack_files(&AssetRoot::new(""), &reader, &names, pack, index);
+        Ok(self.report(pack.map_err(ScenePackError::Pack)?))
     }
 
     /// The report of the build, with what the pack says of itself.
@@ -292,7 +304,7 @@ fn with_warnings(
 
 /// Builds the runtime scene of each name, and each world of the settings. No pack is
 /// written.
-fn build<N: AsRef<str>>(
+pub(crate) fn build<N: AsRef<str>>(
     names: &[N],
     sources: &SceneSources,
     registry: &ComponentRegistry,
@@ -404,8 +416,5 @@ pub fn build_scene_pack_files<N: AsRef<str>>(
     pack: &Path,
     index: &Path,
 ) -> Result<ScenePackReport, ScenePackError> {
-    let mut built = build(names, sources, registry, &settings)?;
-    let (names, reader) = built.names_and_reader();
-    let pack = build_asset_pack_files(&AssetRoot::new(""), &reader, &names, pack, index);
-    Ok(built.report(pack.map_err(ScenePackError::Pack)?))
+    build(names, sources, registry, &settings)?.write_files(pack, index)
 }

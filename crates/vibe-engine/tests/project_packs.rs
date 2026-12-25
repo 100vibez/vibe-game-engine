@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use vibe_engine::assets::project::{Project, ProjectPacks};
-use vibe_engine::assets::{read_model, AssetReader, AssetRoot, ProjectDescriptor};
+use vibe_engine::assets::{
+    read_model, AssetPath, AssetReader, AssetRoot, Model, ProjectDescriptor,
+};
 use vibe_engine::core::Name;
 use vibe_engine::ecs::*;
 use vibe_engine::prelude::*;
@@ -221,6 +223,158 @@ fn req_asset_024_the_assets_that_only_the_code_names_are_packed() {
     let read = |name: &str| reader.read(build.file_of(name));
     assert_eq!(read(GOLD).expect("the picture"), asset_files::png());
     assert_eq!(read(WIN).expect("the sound"), WIN_BYTES);
+    // The model of the pack names its picture by the name that the pack has it under.
+    let picture = coin.textures[0].path.as_deref().expect("a picture file");
+    let picture = picture.strip_prefix(&out).expect("a file of the build");
+    assert_eq!(AssetPath::new(picture.to_string_lossy()).as_str(), GOLD);
+}
+
+/// Criterion 7, with REQ-ASSET-025: a game on the build, with no file of the project
+/// beside it, loads a model that only its code names, with the picture that it shows.
+#[test]
+fn req_asset_024_a_game_on_the_build_loads_an_asset_that_only_the_code_names() {
+    let folder = Folder::new("code_runs");
+    let root = folder.0.join("Game");
+    make_project(&root, STONE);
+    write_assets_of_the_code(&root);
+    let out = folder.0.join("Build");
+    let game = game_on(&root).assets_named_by_code([COIN, WIN]);
+    let report = game.build_packs(&out).expect("the packs are built");
+    assert_eq!(report.assets.names, [COIN, WIN, GOLD, STONE]);
+    fs::copy(root.join("Game.vproject"), out.join("Game.vproject")).expect("copied");
+    assert!(!out.join("Content").exists());
+
+    let mut app = game_on(&out).into_app();
+    let coin = app.world_mut().spawn(Mesh::asset(COIN));
+    asset_files::settle(&mut app);
+    asset_files::settle(&mut app);
+
+    let models = app.world().resource::<Assets<Model>>();
+    let model = asset_files::handle::<Model>(&app, COIN);
+    assert_eq!(models.load_state(&model), LoadState::Loaded);
+    assert_eq!(models.get(&model).map(|model| model.meshes.len()), Some(1));
+    assert_eq!(asset_files::image_state(&app, GOLD), LoadState::Loaded);
+    assert!(!asset_files::has::<FailedAssets>(&app, coin));
+}
+
+/// Criterion 7: a name of the code that is absolute, or that leaves the folder of the
+/// project, also for a file in the folder, or that is a scene, fails the build with an error
+/// that gives the name. Nothing is written.
+#[test]
+fn req_asset_024_a_name_of_the_code_that_a_build_cannot_take_fails_the_build() {
+    let folder = Folder::new("code_refused");
+    let root = folder.0.join("Game");
+    make_project(&root, STONE);
+    write_assets_of_the_code(&root);
+    let out = folder.0.join("Build");
+    let coin_file = root.join(COIN);
+    let coin_file = coin_file.to_string_lossy();
+    let back = "../Game/Content/Models/coin.gltf";
+
+    for outside in [coin_file.as_ref(), back, "../Elsewhere/coin.gltf"] {
+        let game = game_on(&root).assets_named_by_code([COIN, outside]);
+        let error = game.build_packs(&out).expect_err("the build fails");
+        let refused = matches!(
+            &error,
+            BuildPacksError::Assets(SceneAssetsError::OutsideTheRoot { name, .. }) if name == outside
+        );
+        assert!(refused && error.to_string().contains(outside), "{error:?}");
+    }
+    let scene = "Content/Scenes/Two.vscene";
+    let game = game_on(&root).assets_named_by_code([scene]);
+    let error = game.build_packs(&out).expect_err("the build fails");
+    let refused = matches!(
+        &error,
+        BuildPacksError::Assets(SceneAssetsError::ListedScene { name }) if name == scene
+    );
+    assert!(
+        refused && error.to_string().contains("content folders"),
+        "{error:?}"
+    );
+    assert!(!out.exists(), "nothing is written");
+}
+
+/// Every file of a folder with its bytes, sorted by name.
+fn files_of(folder: &Path) -> Vec<(String, Vec<u8>)> {
+    let entries = fs::read_dir(folder).expect("the folder is read");
+    let mut files: Vec<(String, Vec<u8>)> = entries
+        .map(|entry| entry.expect("an entry").path())
+        .map(|file| {
+            let name = file.file_name().expect("a name").to_string_lossy();
+            (name.into_owned(), fs::read(&file).expect("a file"))
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+/// A build of `game` into `out` fails, and the files of `out` stay `earlier`.
+fn fails_and_leaves(game: Game, out: &Path, earlier: &[(String, Vec<u8>)]) -> BuildPacksError {
+    let error = game.build_packs(out).expect_err("the build fails");
+    assert!(files_of(out) == earlier, "{error}");
+    error
+}
+
+/// Criteria 4 and 7: a build that fails for a name of the code, for an asset of a scene or
+/// for a scene leaves the files of an earlier build as they were, also when a scene and the
+/// names of the code changed since.
+#[test]
+fn req_asset_024_a_build_that_fails_leaves_an_earlier_build_as_it_was() {
+    let folder = Folder::new("earlier");
+    let root = folder.0.join("Game");
+    make_project(&root, STONE);
+    write_assets_of_the_code(&root);
+    let bare = "Content/Models/bare.gltf";
+    let model = asset_files::triangle("../Textures/none.png");
+    fs::write(root.join(bare), model).expect("the model is written");
+    let out = folder.0.join("Build");
+    build(&root, &out);
+    let earlier = files_of(&out);
+    assert_eq!(earlier.len(), 5);
+    // A build that went on would write another pack of scenes, and with a name of the
+    // code another pack of assets.
+    let bush = EntityData::with_id(Uuid::new_v4(), "Bush");
+    write_scene(&root, "Two", vec![bush]);
+
+    let wrong = [
+        "Content/Sounds/gone.ogg",
+        "Content/Models/gone.gltf",
+        bare,
+        "../Elsewhere/coin.gltf",
+        "Content/Scenes/Two.vscene",
+    ];
+    for wrong in wrong {
+        let game = game_on(&root).assets_named_by_code([COIN, wrong]);
+        fails_and_leaves(game, &out, &earlier);
+    }
+    let wall = Material {
+        base_color_texture: Some("Content/Textures/none.png".to_owned()),
+        ..Material::default()
+    };
+    let wall = with(
+        EntityData::with_id(Uuid::new_v4(), "Wall"),
+        "Material",
+        &wall,
+    );
+    write_scene(&root, "Three", vec![wall]);
+    fails_and_leaves(game_on(&root), &out, &earlier);
+    fs::remove_file(root.join("Content/Scenes/Three.vscene")).expect("removed");
+
+    // A scene that cannot be built, with a name of the code that would change the assets.
+    let odd = root.join("Content/Scenes/Odd.vscene");
+    fs::write(&odd, "not a scene").expect("the file is written");
+    let game = game_on(&root).assets_named_by_code([COIN]);
+    let error = fails_and_leaves(game, &out, &earlier);
+    assert!(matches!(error, BuildPacksError::Scenes(_)), "{error}");
+    fs::remove_file(odd).expect("removed");
+
+    game_on(&root)
+        .build_packs(&out)
+        .expect("the packs are built");
+    assert!(
+        files_of(&out) != earlier,
+        "the scene that changed is written"
+    );
 }
 
 /// Criterion 7: a name of the code whose file is not there fails the build, with an error
@@ -240,7 +394,7 @@ fn req_asset_024_a_name_of_the_code_that_is_not_there_fails_the_build() {
 
         let named = matches!(
             &error,
-            BuildPacksError::Assets(SceneAssetsError::Named { name, .. }) if name == gone
+            BuildPacksError::Assets(SceneAssetsError::Listed { name, .. }) if name == gone
         );
         assert!(named, "{error:?}");
         let text = error.to_string();

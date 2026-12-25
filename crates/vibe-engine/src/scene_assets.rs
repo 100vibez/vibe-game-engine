@@ -1,14 +1,16 @@
 //! The assets that scenes name, for the build step that writes them into a pack
 //! (REQ-ASSET-012, criterion 2).
 
+mod listed;
+
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
 use vibe_assets::{
     build_asset_pack_files, read_model, AssetPackError, AssetPackReport, AssetPath, AssetReader,
-    AssetRoot, AssetType,
+    AssetRoot,
 };
 use vibe_audio::{AudioSource, Surface};
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, TextOnScreen};
@@ -19,6 +21,8 @@ use crate::asset_loader::{name_under, read_sheet, used_textures};
 use crate::sprite_animation::SpriteAnimation;
 use crate::tile_layer::TileLayer;
 use crate::ui::Menu;
+
+pub(crate) use listed::ListOfTheGame;
 
 /// Why the assets of scenes could not be listed or written into a pack.
 #[derive(Debug)]
@@ -40,14 +44,32 @@ pub enum SceneAssetsError {
         error: String,
     },
     /// The file of an asset that the code of the game names could not be read.
-    Named {
+    Listed {
         /// The name of the asset, in its one spelling.
         name: String,
         /// The name of the list that it comes from: `name` itself, or the model or the
         /// sheet that shows it.
-        of: String,
+        from: String,
         /// What the reader or the decoder of the model or the sheet said.
         error: String,
+    },
+    /// A name that the code of the game names is not a path against the asset root that
+    /// stays under it: it is absolute, or it leaves the root with `..`, also when it names a
+    /// file under the root. A pack finds an asset by the text of its name, and such a name
+    /// is another one than the path under the root, so a build cannot tell whether the game
+    /// will ask for the asset by it.
+    OutsideTheRoot {
+        /// The name, as the game gave it.
+        name: String,
+        /// The folder of the asset root. It is empty for the working directory.
+        root: PathBuf,
+    },
+    /// A name that the code of the game names is a scene (it ends in `.vscene`). The game
+    /// of a build reads scenes from its pack of scenes only; in the pack of assets a scene
+    /// would be bytes that nothing reads, and the assets that it names would not be found.
+    ListedScene {
+        /// The name, as the game gave it.
+        name: String,
     },
     /// The pack could not be built, for a reason that is not a file of a scene or of the
     /// list of the game.
@@ -66,19 +88,43 @@ impl fmt::Display for SceneAssetsError {
                  cannot be read: {error}",
                 from.entity_name, from.entity, from.scene
             ),
-            Self::Named { name, of, error } if name == of => write!(
+            Self::Listed { name, from, error } if name == from => write!(
                 out,
                 "The asset '{name}', which the code of the game names for the build, cannot \
                  be read: {error}"
             ),
-            Self::Named { name, of, error } => write!(
+            Self::Listed { name, from, error } => write!(
                 out,
-                "The asset '{name}' of '{of}', which the code of the game names for the \
+                "The asset '{name}' of '{from}', which the code of the game names for the \
                  build, cannot be read: {error}"
+            ),
+            Self::OutsideTheRoot { name, root } => write!(
+                out,
+                "The name '{name}', which the code of the game names for the build, is not a \
+                 path under {}: it is absolute, or it leaves the folder. A build finds an \
+                 asset by the text of its name, so it takes only the path of a file against \
+                 that folder, such as 'Content/Models/Coin.gltf', which is the same name \
+                 wherever the build is",
+                folder_in_words(root)
+            ),
+            Self::ListedScene { name } => write!(
+                out,
+                "The name '{name}', which the code of the game names for the build, is a \
+                 scene. A build takes its scenes from the scenes that it is given (for a \
+                 project, every scene of its content folders) and writes them into its pack \
+                 of scenes: keep the scene there, and take the name out of the list of assets"
             ),
             Self::Pack(error) => error.fmt(out),
         }
     }
+}
+
+/// The folder of an asset root, as an error says it.
+fn folder_in_words(root: &Path) -> String {
+    if root.as_os_str().is_empty() {
+        return "the working directory, which is the asset root".to_owned();
+    }
+    format!("the folder of the asset root, '{}'", root.display())
 }
 
 impl std::error::Error for SceneAssetsError {
@@ -86,7 +132,10 @@ impl std::error::Error for SceneAssetsError {
         match self {
             Self::Scene { error, .. } => Some(error),
             Self::Pack(error) => Some(error),
-            Self::Asset { .. } | Self::Named { .. } => None,
+            Self::Asset { .. }
+            | Self::Listed { .. }
+            | Self::OutsideTheRoot { .. }
+            | Self::ListedScene { .. } => None,
         }
     }
 }
@@ -129,15 +178,27 @@ impl SceneAssets {
     /// file `index`, as `vibe_engine::assets::build_asset_pack_files` does.
     ///
     /// `more` is for the assets that no component of the engine names: those that the code
-    /// of the game names, or a component type of the game. A model of `more` comes with the
-    /// picture files that its materials show, and a sheet (a name that ends in `.vsheet`)
-    /// with its picture, as those that a scene names.
+    /// of the game names, or a component type of the game. Each name is the path of a file
+    /// against the asset root, and stays under it: an absolute name and one that leaves the
+    /// root are not taken, also when the file is under the root. The kind of
+    /// a name is told by its ending only, as the build step tells a model: a model comes
+    /// with the picture files that its materials show, and a sheet (a name that ends in
+    /// `.vsheet`) with its picture, as those that a scene names. Every other name is the
+    /// bytes of its file. A scene is not an asset of this list: scenes are given to the
+    /// build step of scenes (`build_scene_pack_files`), which writes the pack that a game
+    /// reads them from.
+    ///
+    /// The list is read and checked before any file is read for the pack, and every file
+    /// is read before anything is written: after an error, files that were at `pack` and
+    /// `index` are as they were.
     ///
     /// # Errors
     ///
     /// [`SceneAssetsError::Asset`] for a file of a scene that cannot be read, with the
-    /// scene and the entity that name it, [`SceneAssetsError::Named`] for a file of `more`
-    /// that cannot be read, and [`SceneAssetsError::Pack`] for every other reason.
+    /// scene and the entity that name it. For `more`: [`SceneAssetsError::OutsideTheRoot`]
+    /// for a name that is not a path under the asset root, [`SceneAssetsError::ListedScene`]
+    /// for a scene, and [`SceneAssetsError::Listed`] for a file that cannot be read.
+    /// [`SceneAssetsError::Pack`] for every other reason.
     pub fn build_pack_files<N: AsRef<str>>(
         &self,
         root: &AssetRoot,
@@ -146,21 +207,31 @@ impl SceneAssets {
         pack: &Path,
         index: &Path,
     ) -> Result<AssetPackReport, SceneAssetsError> {
-        let more = named_by_code(more, root, reader)?;
-        let listed = more.keys().map(String::as_str);
-        let names: Vec<&str> = self.names().chain(listed).collect();
+        let more = ListOfTheGame::read(more, root, reader)?;
+        self.write_pack_files(root, reader, &more, pack, index)
+    }
+
+    /// [`SceneAssets::build_pack_files`] with a list that is read already.
+    pub(crate) fn write_pack_files(
+        &self,
+        root: &AssetRoot,
+        reader: &AssetReader,
+        more: &ListOfTheGame,
+        pack: &Path,
+        index: &Path,
+    ) -> Result<AssetPackReport, SceneAssetsError> {
+        let names: Vec<&str> = self.names().chain(more.names()).collect();
         let built = build_asset_pack_files(root, reader, &names, pack, index);
         built.map_err(|error| match error {
-            AssetPackError::Asset { name, file, error } => {
+            AssetPackError::Asset { name, error, .. } => {
                 // The settings of an asset come into the pack with the asset.
-                let of = name.strip_suffix(".vmeta").unwrap_or(&name);
+                let asset = name.strip_suffix(".vmeta").unwrap_or(&name);
                 let said = error.to_string();
-                if let Some(from) = self.names.get(&name).or_else(|| self.names.get(of)) {
-                    return unread(&name, from, said);
-                }
-                match more.get(&name).or_else(|| more.get(of)) {
-                    Some(listed) => unread_of_code(&name, listed, said),
-                    None => SceneAssetsError::Pack(AssetPackError::Asset { name, file, error }),
+                let of_scene = self.names.get(&name).or_else(|| self.names.get(asset));
+                match of_scene {
+                    Some(from) => unread(&name, from, said),
+                    // Every name of the build is of a scene or of the list.
+                    None => more.unread(&name, asset, said),
                 }
             }
             error => SceneAssetsError::Pack(error),
@@ -272,50 +343,6 @@ fn unread(name: &str, from: &NamedBy, error: String) -> SceneAssetsError {
         from: from.clone(),
         error,
     }
-}
-
-/// The error for a file that cannot be read and that `listed` of the list of the game names:
-/// itself, or the model or the sheet that shows it.
-fn unread_of_code(name: &str, listed: &str, error: String) -> SceneAssetsError {
-    SceneAssetsError::Named {
-        name: name.to_owned(),
-        of: listed.to_owned(),
-        error,
-    }
-}
-
-/// The assets of the list `more` of the game, each in its one spelling, with the picture
-/// files that a model of the list shows and the picture of a sheet of the list. Each comes
-/// with the name of the list that brings it: itself when the list names it.
-fn named_by_code<N: AsRef<str>>(
-    more: &[N],
-    root: &AssetRoot,
-    reader: &AssetReader,
-) -> Result<BTreeMap<String, String>, SceneAssetsError> {
-    let mut names = BTreeMap::new();
-    for listed in more {
-        let path = AssetPath::new(listed.as_ref());
-        let listed = path.as_str();
-        let is_sheet = path.extension().is_some_and(is_sheet_ending);
-        let shown = if AssetType::from_path(&path) == AssetType::Mesh {
-            files_of_model(listed, root, reader)
-        } else if is_sheet {
-            picture_of_sheet(listed, root, reader).map(|picture| vec![picture])
-        } else {
-            Ok(Vec::new())
-        };
-        for file in shown.map_err(|error| unread_of_code(listed, listed, error))? {
-            let file = AssetPath::new(file).as_str().to_owned();
-            names.entry(file).or_insert_with(|| listed.to_owned());
-        }
-        names.insert(listed.to_owned(), listed.to_owned());
-    }
-    Ok(names)
-}
-
-/// Whether the ending of a name is that of a sheet file (`.vsheet`).
-fn is_sheet_ending(ending: &str) -> bool {
-    ending.eq_ignore_ascii_case("vsheet")
 }
 
 /// The model that the `Mesh` of an entity names.

@@ -56,8 +56,8 @@ names another engine is cited by its authors and year only.
 | [Sources](record-sources.md), [E to L](record-sources-e-l.md) and [M to Z](record-sources-m-z.md) | Every source, read in full or in part |
 | [Sources Not Read](record-unread.md) | Documents that could not be read, for the maintainer to supply |
 
-Decals (#818) and the hiding of texture repeats (#765) are reviewed separately; their reports will be
-linked here when they are published.
+Decals (#818) and the hiding of texture repeats (#765) are reviewed separately, in the
+[review of texture repeats and decals](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/review-texture-repeats-and-decals.md).
 
 ## At a glance
 
