@@ -85,6 +85,14 @@ pub enum RayError {
     Query(String),
 }
 
+impl RayError {
+    /// No adapter was found for the ray device. The reason names the graphics APIs that
+    /// the engine draws with.
+    pub(crate) fn no_adapter(error: wgpu::RequestAdapterError) -> Self {
+        Self::NoAdapter(crate::RenderError::from(error).to_string())
+    }
+}
+
 /// Instance mask bit selected by the one traced lamp. Other ray consumers can use the
 /// remaining bits independently of that lamp's caster exclusions.
 pub const LAMP_SHADOW_MASK: u8 = 0x01;

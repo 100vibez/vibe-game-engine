@@ -21,7 +21,7 @@ use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::WindowId;
 
-use vibe_engine::renderer::RenderError;
+use vibe_engine::renderer::{RenderError, SUPPORTED_BACKENDS_NOTE};
 
 use crate::session::EditorSession;
 use crate::shell::{install_theme, EditorShell};
@@ -85,8 +85,11 @@ pub enum WindowError {
     /// No surface could be created for the window.
     #[error("cannot create the surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
-    /// No GPU adapter can draw to the window.
-    #[error("no GPU adapter for the window: {0}")]
+    /// No GPU adapter of an API that the engine draws with can draw to the window.
+    #[error(
+        "no GPU adapter for the window. {note} Reason: {0}",
+        note = SUPPORTED_BACKENDS_NOTE
+    )]
     NoAdapter(#[from] wgpu::RequestAdapterError),
     /// The GPU device could not be created.
     #[error("cannot create the GPU device: {0}")]

@@ -6,6 +6,7 @@ use wgpu::{
 };
 use winit::window::Window;
 
+use crate::backends::missing_adapter;
 use crate::error::{RenderError, SurfaceError};
 use crate::rays::{RayDevice, RayPreference};
 use crate::work::WorkCounter;
@@ -74,11 +75,7 @@ impl RenderContext {
         window: &Window,
         preference: Option<RayPreference>,
     ) -> Result<Self, RenderError> {
-        // All backends, or those that the variable WGPU_BACKEND names.
-        let instance = Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all().with_env(),
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        });
+        let instance = Self::instance()?;
 
         // Create the surface from the window
         // SAFETY: The surface must not outlive the window. In our case, the RenderContext
@@ -87,7 +84,12 @@ impl RenderContext {
             instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::from_display_and_window(
                 window, window,
             )?)
-        }?;
+        };
+        let surface = match surface {
+            Ok(surface) => surface,
+            // Without a driver of a supported API no surface can be made either.
+            Err(error) => return Err(missing_adapter(&instance).await.unwrap_or(error.into())),
+        };
 
         let options = wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -151,10 +153,7 @@ impl RenderContext {
         height: u32,
         preference: Option<RayPreference>,
     ) -> Result<Self, RenderError> {
-        let instance = Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all().with_env(),
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        });
+        let instance = Self::instance()?;
         let options = wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             ..Default::default()
@@ -176,8 +175,9 @@ impl RenderContext {
     /// Creates a render context without a window, on a device that the caller has already.
     ///
     /// The renderer draws into textures of the caller on this device, of the given format,
-    /// width and height. The device has to be one of [`Self::request_device`], or have at
-    /// least its limits.
+    /// width and height. The instance has to be one of [`Self::instance`], so that the
+    /// device is of an API that the engine draws with. The device has to be one of
+    /// [`Self::request_device`], or have at least its limits.
     #[must_use]
     pub fn on_device(
         (instance, adapter, device, queue): (Instance, Adapter, Device, Queue),

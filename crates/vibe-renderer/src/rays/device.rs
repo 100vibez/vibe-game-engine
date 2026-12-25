@@ -30,7 +30,7 @@ impl RayDevice {
             .request_adapter(options)
             .await
             .map_err(|e| match e {
-                wgpu::RequestAdapterError::NotFound { .. } => RayError::NoAdapter(e.to_string()),
+                wgpu::RequestAdapterError::NotFound { .. } => RayError::no_adapter(e),
                 _ => RayError::Device(e.to_string()),
             })?;
         if preference == RayPreference::Software {

@@ -412,7 +412,7 @@ fn buffers(obj: &DrawObject) -> (*const wgpu::Buffer, *const wgpu::Buffer) {
 #[test]
 fn req_rnd_083_skip_oversized_edge_buffers() {
     crate::test_gpu::keep_driver_loaded();
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let instance = crate::RenderContext::instance().unwrap_or_else(|error| panic!("{error}"));
     let Ok(adapter) =
         pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
     else {

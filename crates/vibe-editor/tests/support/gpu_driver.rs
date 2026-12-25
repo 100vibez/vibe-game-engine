@@ -12,9 +12,6 @@ use std::sync::OnceLock;
 pub fn keep_driver_loaded() {
     static DRIVER: OnceLock<wgpu::Instance> = OnceLock::new();
     DRIVER.get_or_init(|| {
-        wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all().with_env(),
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        })
+        vibe_engine::renderer::RenderContext::instance().unwrap_or_else(|error| panic!("{error}"))
     });
 }

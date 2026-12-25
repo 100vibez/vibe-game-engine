@@ -75,8 +75,16 @@ impl Gpu {
         size: [u32; 2],
     ) -> Result<Self, WindowError> {
         let window = Arc::new(event_loop.create_window(window_attributes(size))?);
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let surface = instance.create_surface(window.clone())?;
+        let instance = RenderContext::instance()?;
+        let surface = match instance.create_surface(window.clone()) {
+            Ok(surface) => surface,
+            Err(error) => {
+                // Without a driver of a supported API no surface can be made either: the
+                // missing adapter is the reason to give.
+                pollster::block_on(instance.request_adapter(&Default::default()))?;
+                return Err(error.into());
+            }
+        };
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             compatible_surface: Some(&surface),
             ..Default::default()
