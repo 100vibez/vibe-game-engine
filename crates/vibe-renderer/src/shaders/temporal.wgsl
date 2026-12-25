@@ -62,63 +62,56 @@ fn from_ycocg(c: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
 }
 
-/// Reads the history with a sharp filter (Catmull-Rom). The corners of its 4x4 pixels have
-/// little weight and are left out, so that five samples are enough. The result is squeezed.
+/// A pixel of the history, squeezed.
+fn old_at(place: vec2<i32>, last: vec2<i32>) -> vec3<f32> {
+    return squeeze(textureLoad(history, clamp(place, vec2<i32>(0), last), 0).rgb);
+}
+
+/// Reads the history with a sharp filter (Catmull-Rom), at a place counted in pixels, whose
+/// whole numbers are the middles of the pixels. The corners of its 4x4 pixels have little weight
+/// and are left out. The result is squeezed. The pixels are squeezed before they are mixed: half
+/// of a very bright one would still count as almost all of it, and bright lines would grow in
+/// motion.
 ///
 /// The filter goes past the values that it reads beside an edge. Squeezed light just below 1
 /// would become many times brighter by that, so the result is at most the brightest pixel.
-fn read_history(uv: vec2<f32>) -> vec3<f32> {
-    let place = uv * params.size;
-    let middle = floor(place - 0.5) + 0.5;
-    let f = place - middle;
+///
+/// Each pixel is read once and by name. The same filter as a loop over five places between
+/// pixels reads 20 times, and an array with an index that changes is slow on some GPUs
+/// (ADR-0182).
+fn read_history(place: vec2<f32>) -> vec3<f32> {
+    let last = vec2<i32>(params.size) - vec2<i32>(1);
+    let at = vec2<i32>(floor(place));
+    let f = place - floor(place);
     let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
     let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
     let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
     let w3 = f * f * (-0.5 + 0.5 * f);
+
+    // The first number is the column and the second the row.
+    let p10 = old_at(at + vec2<i32>(0, -1), last);
+    let p20 = old_at(at + vec2<i32>(1, -1), last);
+    let p01 = old_at(at + vec2<i32>(-1, 0), last);
+    let p11 = old_at(at, last);
+    let p21 = old_at(at + vec2<i32>(1, 0), last);
+    let p31 = old_at(at + vec2<i32>(2, 0), last);
+    let p02 = old_at(at + vec2<i32>(-1, 1), last);
+    let p12 = old_at(at + vec2<i32>(0, 1), last);
+    let p22 = old_at(at + vec2<i32>(1, 1), last);
+    let p32 = old_at(at + vec2<i32>(2, 1), last);
+    let p13 = old_at(at + vec2<i32>(0, 2), last);
+    let p23 = old_at(at + vec2<i32>(1, 2), last);
+    let sum = (p10 * w1.x + p20 * w2.x) * w0.y
+        + (p01 * w0.x + p11 * w1.x + p21 * w2.x + p31 * w3.x) * w1.y
+        + (p02 * w0.x + p12 * w1.x + p22 * w2.x + p32 * w3.x) * w2.y
+        + (p13 * w1.x + p23 * w2.x) * w3.y;
     let w12 = w1 + w2;
-    let before = (middle - 1.0) * params.inverse_size;
-    let between = (middle + w2 / w12) * params.inverse_size;
-    let after = (middle + 2.0) * params.inverse_size;
-    let places = array<vec3<f32>, 5>(
-        vec3<f32>(between.x, before.y, w12.x * w0.y),
-        vec3<f32>(before.x, between.y, w0.x * w12.y),
-        vec3<f32>(between.x, between.y, w12.x * w12.y),
-        vec3<f32>(after.x, between.y, w3.x * w12.y),
-        vec3<f32>(between.x, after.y, w12.x * w3.y),
-    );
-    var sum = vec3<f32>(0.0);
-    var weights = 0.0;
-    var brightest = vec3<f32>(0.0);
-    for (var i = 0; i < 5; i = i + 1) {
-        let part = read_between(places[i].xy);
-        sum += part.light * places[i].z;
-        weights += places[i].z;
-        brightest = max(brightest, part.brightest);
-    }
-    return clamp(sum / weights, vec3<f32>(0.0), brightest);
-}
+    let weights = w12.x * w12.y + w12.x * (w0.y + w3.y) + w12.y * (w0.x + w3.x);
 
-/// Squeezed light between four pixels, and the most that one of them has.
-struct Between {
-    light: vec3<f32>,
-    brightest: vec3<f32>,
-}
-
-/// Reads the squeezed history between pixels, from the four nearest ones. They are squeezed
-/// before they are mixed: half of a very bright pixel would still count as almost all of it,
-/// and bright lines would grow in motion. 32-bit floats cannot be read through a filtering
-/// sampler on every device.
-fn read_between(uv: vec2<f32>) -> Between {
-    let place = uv * params.size - 0.5;
-    let corner = floor(place);
-    let f = place - corner;
-    let last = vec2<i32>(params.size) - vec2<i32>(1);
-    let at = vec2<i32>(corner);
-    let a = squeeze(textureLoad(history, clamp(at, vec2<i32>(0), last), 0).rgb);
-    let b = squeeze(textureLoad(history, clamp(at + vec2<i32>(1, 0), vec2<i32>(0), last), 0).rgb);
-    let c = squeeze(textureLoad(history, clamp(at + vec2<i32>(0, 1), vec2<i32>(0), last), 0).rgb);
-    let d = squeeze(textureLoad(history, clamp(at + vec2<i32>(1, 1), vec2<i32>(0), last), 0).rgb);
-    return Between(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), max(max(a, b), max(c, d)));
+    let inner = max(max(p11, p21), max(p12, p22));
+    let above_below = max(max(p10, p20), max(p13, p23));
+    let beside = max(max(p01, p31), max(p02, p32));
+    return clamp(sum / weights, vec3<f32>(0.0), max(inner, max(above_below, beside)));
 }
 
 /// The 16-bit floats that are closest to some light. WebGPU leaves open how a write into them
@@ -136,6 +129,55 @@ fn store(pixel: vec2<i32>, value: vec4<f32>) {
     textureStore(result, pixel, vec4<f32>(round_to_half(value.rgb), value.a));
 }
 
+/// What the pixels around a pixel show.
+struct Around {
+    // Sums of the squeezed colours: weighted by the distance of the samples, plain, and squared.
+    now: vec3<f32>,
+    weights: f32,
+    sum: vec3<f32>,
+    squares: vec3<f32>,
+    closest: f32,
+    closest_pixel: vec2<i32>,
+}
+
+/// Adds the neighbour of `pixel` at `x`, `y`.
+fn add(around: ptr<function, Around>, pixel: vec2<i32>, last: vec2<i32>, x: i32, y: i32) {
+    let place = clamp(pixel + vec2<i32>(x, y), vec2<i32>(0), last);
+    // One pixel that is too bright for the picture must not spoil its history.
+    let light = min(textureLoad(current, place, 0).rgb, vec3<f32>(65504.0));
+    let color = to_ycocg(squeeze(light));
+    (*around).sum += color;
+    (*around).squares += color * color;
+    let away = vec2<f32>(f32(x), f32(y)) + params.sample_place;
+    let weight = exp(-SAMPLE_FALLOFF * dot(away, away));
+    (*around).now += color * weight;
+    (*around).weights += weight;
+    // At an edge, the pixel moves with what is in front.
+    let depth = textureLoad(depth_texture, place, 0);
+    if depth < (*around).closest {
+        (*around).closest = depth;
+        (*around).closest_pixel = place;
+    }
+}
+
+/// The nine pixels around `pixel`, with itself. Written out: a loop costs more here than what is
+/// in it (ADR-0182).
+fn look_around(pixel: vec2<i32>, last: vec2<i32>) -> Around {
+    var around: Around;
+    around.closest = 2.0;
+    around.closest_pixel = pixel;
+    add(&around, pixel, last, -1, -1);
+    add(&around, pixel, last, 0, -1);
+    add(&around, pixel, last, 1, -1);
+    add(&around, pixel, last, -1, 0);
+    add(&around, pixel, last, 0, 0);
+    add(&around, pixel, last, 1, 0);
+    add(&around, pixel, last, -1, 1);
+    add(&around, pixel, last, 0, 1);
+    add(&around, pixel, last, 1, 1);
+    return around;
+}
+
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let pixel = vec2<i32>(id.xy);
@@ -146,37 +188,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // The samples around the pixel: what it shows now, and between which limits the
     // history can be.
-    var now = vec3<f32>(0.0);
-    var weights = 0.0;
-    var mean = vec3<f32>(0.0);
-    var squares = vec3<f32>(0.0);
-    var closest = 2.0;
-    var closest_pixel = pixel;
-    for (var y = -1; y <= 1; y = y + 1) {
-        for (var x = -1; x <= 1; x = x + 1) {
-            let place = clamp(pixel + vec2<i32>(x, y), vec2<i32>(0), last);
-            // One pixel that is too bright for the picture must not spoil its history.
-            let light = min(textureLoad(current, place, 0).rgb, vec3<f32>(65504.0));
-            let color = to_ycocg(squeeze(light));
-            mean += color;
-            squares += color * color;
-            let away = vec2<f32>(f32(x), f32(y)) + params.sample_place;
-            let weight = exp(-SAMPLE_FALLOFF * dot(away, away));
-            now += color * weight;
-            weights += weight;
-            // At an edge, the pixel moves with what is in front.
-            let depth = textureLoad(depth_texture, place, 0);
-            if depth < closest {
-                closest = depth;
-                closest_pixel = place;
-            }
-        }
-    }
-    now /= weights;
-    mean /= 9.0;
-    let spread = sqrt(max(squares / 9.0 - mean * mean, vec3<f32>(0.0)));
+    let around = look_around(pixel, last);
+    let now = around.now / around.weights;
+    let mean = around.sum / 9.0;
+    let spread = sqrt(max(around.squares / 9.0 - mean * mean, vec3<f32>(0.0)));
 
-    let motion = textureLoad(motion_texture, closest_pixel, 0).xy;
+    let motion = textureLoad(motion_texture, around.closest_pixel, 0).xy;
     let uv = (vec2<f32>(pixel) + 0.5) * params.inverse_size;
     let before = uv + motion;
     let is_inside = all(before >= vec2<f32>(0.0)) && all(before <= vec2<f32>(1.0));
@@ -193,7 +210,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // A colour that does not occur around the pixel comes from something that is gone. It
     // is brought back to the limits on a straight line.
-    var old = to_ycocg(read_history(before));
+    var old = to_ycocg(read_history(vec2<f32>(pixel) + motion * params.size));
     let limit = spread * select(1.5, 1.0, moves) + 1e-4;
     let distance = abs(old - mean) / limit;
     let farthest = max(distance.x, max(distance.y, distance.z));
