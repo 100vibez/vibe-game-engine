@@ -2,13 +2,14 @@
 
 use image::RgbaImage;
 use serde::Serialize;
-use vibe_engine::core::Transform;
+use vibe_engine::core::{Parent, Transform};
+use vibe_engine::ecs::Entity;
 use vibe_engine::math::{Mat4, Quat, Vec3};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::Camera;
 
 use super::compare::{self, Frame};
-use super::findings::{self, Flicker, Jump};
+use super::findings::{self, Flicker, Jump, Plain};
 use super::walks::{Begin, Walk};
 
 /// Frames in which what remembers earlier frames settles, besides the probes.
@@ -21,6 +22,7 @@ const AT_MOST: u32 = 5_000;
 pub struct Found {
     /// Frames that were drawn before the first one that counts.
     pub waited: u32,
+    pub plain: Plain,
     /// The largest first.
     pub jumps: Vec<Jump>,
     pub flicker: Flicker,
@@ -34,7 +36,7 @@ pub fn film(
     mut before: impl FnMut(usize, &mut HeadlessRenderer),
     mut after: impl FnMut(usize, &RgbaImage) -> Result<(), String>,
 ) -> Result<Found, String> {
-    let (place, camera) = camera_of(renderer)?;
+    let (place, camera) = take_camera(renderer)?;
     let waited = wait(renderer, walk, place)?;
     if walk.new_scene {
         renderer.hand_over_scene();
@@ -63,6 +65,7 @@ pub fn film(
     }
     Ok(Found {
         waited,
+        plain: findings::plain(&changes, across),
         jumps: findings::jumps(&changes, across),
         flicker: findings::flicker(&changes, across),
     })
@@ -72,16 +75,40 @@ fn view_from(position: Vec3, rotation: Quat) -> Mat4 {
     Mat4::from_rotation_translation(rotation, position).inverse()
 }
 
-/// The camera of the scene, and where it is.
-fn camera_of(renderer: &mut HeadlessRenderer) -> Result<((Vec3, Quat), Camera), String> {
+/// The camera that the scene is drawn from, and where it is in the world. A camera that
+/// another entity carries is taken from it, so that it can be moved in the world.
+fn take_camera(renderer: &mut HeadlessRenderer) -> Result<((Vec3, Quat), Camera), String> {
     let world = renderer.world_mut();
-    let mut cameras = world.query::<(&Transform, &Camera)>();
-    let (transform, camera) = cameras.iter(world).next().ok_or("no camera")?;
-    Ok(((transform.position, transform.rotation), camera.clone()))
+    let mut cameras = world.query::<(Entity, &Camera)>();
+    let active: Vec<_> = cameras
+        .iter(world)
+        .filter(|(_, camera)| camera.is_active)
+        .map(|(entity, camera)| (entity, camera.clone()))
+        .collect();
+    let [(entity, camera)] = active.as_slice() else {
+        return Err(format!("{} active cameras instead of one", active.len()));
+    };
+    let mut place = Mat4::IDENTITY;
+    let mut next = Some(*entity);
+    while let Some(entity) = next {
+        if let Some(own) = world.get::<Transform>(entity) {
+            place = own.to_matrix() * place;
+        }
+        next = world.get::<Parent>(entity).map(|parent| parent.0);
+    }
+    world.remove::<Parent>(*entity);
+    let (_, rotation, position) = place.to_scale_rotation_translation();
+    Ok(((position, rotation), camera.clone()))
 }
 
 /// Draws the frames that do not count, and returns how many.
 fn wait(renderer: &mut HeadlessRenderer, walk: &Walk, scene: (Vec3, Quat)) -> Result<u32, String> {
+    if walk.set_from.is_some() && matches!(walk.begin, Begin::First | Begin::After(0)) {
+        return Err(format!(
+            "{}: `set_from` needs frames before the walk",
+            walk.name
+        ));
+    }
     let (start, rotation) = walk.camera(0, scene);
     renderer.move_camera(walk.set_from.unwrap_or(start), rotation);
     let mut waited = match walk.begin {
@@ -103,6 +130,7 @@ fn wait(renderer: &mut HeadlessRenderer, walk: &Walk, scene: (Vec3, Quat)) -> Re
 
 #[cfg(test)]
 mod tests {
+    use vibe_engine::ecs::With;
     use vibe_engine::renderer::{PointLight, RenderConfig, Smoothing};
 
     use super::super::gpu_driver;
@@ -117,6 +145,54 @@ mod tests {
             ..Default::default()
         };
         gpu_driver::open(|| HeadlessRenderer::new(street(), config, SIZE.0, SIZE.1))
+    }
+
+    /// The street with the settings that its walks have, small.
+    fn renderer_of_the_file() -> Option<HeadlessRenderer> {
+        let settings = include_str!("../../stability/street-render.json");
+        let settings = serde_json::from_str(settings).expect("render settings");
+        let config = walk().choices(&settings).expect("choices").config();
+        gpu_driver::open(|| HeadlessRenderer::new(street(), config, SIZE.0, SIZE.1))
+    }
+
+    /// Ten times as fast as a person: about ten pixels in a frame at the sides. A picture that
+    /// is searched in the wrong place, by the field of view or by half a pixel, shows here.
+    #[test]
+    fn a_fast_walk_finds_the_places_of_the_frame_before() {
+        let config = RenderConfig::default();
+        let make = || HeadlessRenderer::new(street(), config, SIZE.0, SIZE.1);
+        let Some(mut renderer) = gpu_driver::open(make) else {
+            return;
+        };
+        let mut walk = walk();
+        (walk.ahead, walk.turning) = (14.0, 60.0);
+        let found = film(&mut renderer, &walk, |_, _| {}, |_, _| Ok(())).expect("a film");
+        let plain = &found.plain;
+        assert!(plain.least_compared.1 > 0.9, "{plain:?}");
+        // 0.044 here. With a picture that is 5 % too wide it is 0.083, and with half a pixel
+        // too low 0.46.
+        assert!(found.flicker.parts < 0.06, "{:?}", found.flicker);
+    }
+
+    #[test]
+    fn the_street_with_its_own_settings_gives_the_same_numbers_twice() {
+        let mut found = Vec::new();
+        for _ in 0..2 {
+            let Some(mut renderer) = renderer_of_the_file() else {
+                return;
+            };
+            let mut walk = walk();
+            (walk.ahead, walk.begin) = (1.4, Begin::First);
+            let one = film(&mut renderer, &walk, |_, _| {}, |_, _| Ok(()));
+            found.push(one.expect("a film"));
+        }
+        assert_eq!(found[0], found[1]);
+        assert!(
+            found[0].plain.least_compared.1 > 0.9,
+            "{:?}",
+            found[0].plain
+        );
+        assert_eq!(found[0].waited, 0);
     }
 
     fn walk() -> Walk {
@@ -162,6 +238,8 @@ mod tests {
             Ok(())
         };
         let found = film(&mut renderer, &walk(), light, count).expect("a film");
+        assert_eq!(found.plain.largest_step.frame, 11);
+        assert_eq!(found.plain.largest_step_of_all.0, 11);
         let first = found.jumps.first().expect("a jump");
         assert_eq!(first.frame, 11, "{first:?}");
         assert!(first.step > 5.0, "{first:?}");
@@ -172,5 +250,39 @@ mod tests {
         assert!((left..right).contains(&x), "{first:?}");
         assert!((top..bottom).contains(&y), "{first:?}");
         assert_eq!(pictures, 24);
+    }
+
+    /// A camera that a player carries, after one that is off.
+    #[test]
+    fn the_active_camera_is_moved_in_the_world_though_it_has_a_parent() {
+        let Some(mut renderer) = renderer() else {
+            return;
+        };
+        let world = renderer.world_mut();
+        let mut cameras = world.query_filtered::<Entity, With<Camera>>();
+        let camera = cameras.iter(world).next().expect("a camera");
+        let mut off = Camera::perspective(20.0, 1.0, 10.0);
+        off.is_active = false;
+        let _ = world.spawn((Transform::from_position(Vec3::Y * 50.0), off));
+        let before = world.get::<Transform>(camera).expect("a place").position;
+        let shift = Vec3::new(3.0, 1.0, 0.0);
+        let player = world.spawn((Transform::from_position(shift),));
+        world.insert(camera, Parent(player));
+        let ((position, _), lens) = take_camera(&mut renderer).expect("a camera");
+        assert_eq!(position, before + shift);
+        assert!(lens.is_active);
+        let world = renderer.world_mut();
+        assert!(world.get::<Parent>(camera).is_none());
+    }
+
+    #[test]
+    fn a_place_to_be_set_from_needs_frames_before_the_walk() {
+        let Some(mut renderer) = renderer() else {
+            return;
+        };
+        let mut walk = walk();
+        walk.set_from = Some(Vec3::ZERO);
+        walk.begin = Begin::First;
+        assert!(film(&mut renderer, &walk, |_, _| {}, |_, _| Ok(())).is_err());
     }
 }

@@ -60,20 +60,45 @@ cargo run --release -p vibe-benchmark -- stability tools/benchmark/stability/str
 cargo run --release -p vibe-benchmark -- stability <file> still --pictures=88,89                       # keep frames
 ```
 
-It compares each pixel with the same point of the surface in the frame before, which it finds from the depth and the two places of the camera. What was hidden or outside the picture is left out. The picture is divided into parts of 24×24 pixels. All numbers are steps of 255, as the display gets them.
+It compares each pixel with the same point of the surface in the frame before, which it finds from the depth and the two places of the camera. What was hidden or outside the picture is left out. The picture is divided into parts of 24×24 pixels. All numbers are steps of 255, as the display gets them, of the colour that changed most.
 
-| Word | Meaning |
+**Read limits from the plain numbers.** They are taken from every change, without a rule:
+
+| Number | Meaning |
 |---|---|
-| jump | Parts side by side whose mean colour steps by more than 2 in one frame, and by more than four times what it does in the four frames before and after. Listed with frame, size and place, the largest first |
-| flicker, pixels | The mean change of a pixel from frame to frame. A moving picture always has some, because its pixels are sampled in other places |
+| compared | The share of the picture that was compared with the frame before: the mean, and the frame with the least. When it is small, the other numbers say little |
+| largest step of a part | The largest change of the mean colour of one part in one frame, with frame and place |
+| step of the whole picture | The mean change of all that was compared, for each frame, and the largest. An even change that is too small to see in one part shows here |
+
+**The lists say where to look**, and not how good a picture is:
+
+| Number | Meaning |
+|---|---|
+| jump | Parts side by side whose colour steps up, or down, by more than 2 in one frame, and by more than four times what it does in the four frames before and after. The step is their mean. Do not compare the number of jumps before and after a repair: steady flicker hides jumps, so less flicker can show more of them. Light that rises over five frames or more is no jump, and a flash of one frame is two |
+| flicker, pixels | The mean change of a pixel from frame to frame. A moving picture always has some, because its pixels are sampled in other places. Do not compare a still camera with a moving one: in motion a pixel is compared with a mixture of four, which has less noise |
 | flicker, parts | The mean change of a part. Noise cancels out here, and light that changes does not |
-| worst 1 % | What the hundredth part of all parts reaches or exceeds |
+| worst 1 % | For each part, its mean change over the walk; then what the hundredth part of all parts reaches or exceeds |
 
-The same version, GPU and settings give the same numbers again. A mirror image, a moving shadow and an object that moves count as changes, so a scene should stand still.
+### What it cannot tell from a fault
 
-The command prints the largest jumps and writes `target/benchmark/stability/<file>/<walk>.json` with all of them. Pictures go beside it.
+| In the picture | What it does to the numbers |
+|---|---|
+| Mirror images, highlights, and light in the air, while the camera moves | They move over the surface, so they count as changes of it |
+| The glow round a lamp, while the camera moves | It counts as paint on what is behind the lamp. The nearer the lamp, the more it changes. A lamp that leaves the picture takes its glow with it |
+| Glass, water and other transparent things, while the camera moves | They are compared as the surface behind them |
+| Light that changes evenly, a little in each frame | In the flicker it looks like noise of the same size. The steps of the whole picture have a sign and tell the two apart |
+| Moving shadows and objects | They count as changes, so a scene should stand still |
+| The edge between two surfaces that are at nearly the same distance | A pixel there is compared with a mixture of both |
 
-A file with walks names a scene and the render settings of its project, relative to the file. The scene `street` is made by this tool: houses and five lamps with bright bulbs.
+With a camera that stands still, only light that changes evenly and moving things remain.
+
+The same version, GPU and settings give the same numbers again. One exception: after `new_scene`, or when objects change during a walk, the scene for the rays of the light probes is built beside the frames, and a busy machine can take it into use some frames later.
+
+The command writes `target/benchmark/stability/<file>/<walk>.json` with all numbers and all jumps. Pictures go beside it.
+
+### A file with walks
+
+It names a scene and the render settings of its project, relative to the file. Start the command in the folder that the scene names its models from, usually that of the project; what cannot be loaded is printed. The scene needs one active camera. If another entity carries it, it is taken from it: places are always those of the world. The scene `street` is made by this tool: houses and five lamps with bright bulbs.
 
 ```json
 {
@@ -88,12 +113,13 @@ A file with walks names a scene and the render settings of its project, relative
 
 | Field of a walk | Meaning | Without it |
 |---|---|---|
+| `name`, `frames` | Its name, and how many frames count, at 60 a second | An error |
 | `from`, `turned` | Where it begins, and degrees that the camera is turned to the left | The camera of the scene |
-| `ahead`, `turning` | Metres and degrees to the left per second, at 60 frames a second | 0 |
+| `ahead`, `turning` | Metres per second in the direction of the first view, on the level, and degrees per second to the left | 0 |
 | `moves` | The frames between which the camera moves | It moves all the time |
 | `begin` | `"rested"`: once the light probes rest. `"first"`: with the first picture of the scene. `{"after": 90}`: after 90 frames | `"rested"` |
 | `set_from` | Where the camera waits, to be set to the beginning in one frame | It waits at the beginning |
-| `new_scene` | Whether a new scene is handed over with the first frame | `false` |
+| `new_scene` | Whether the light probes forget what they measured with the first frame, as when another scene is handed over. The scene stays the same | `false` |
 | `change` | Render settings that are others, for example `{"bloom": false}` | None |
 
 ## The same pictures

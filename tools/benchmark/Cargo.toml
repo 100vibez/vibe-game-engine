@@ -10,6 +10,7 @@ sponza-viewer = { path = "../../examples/sponza-viewer" }
 sprite-game = { path = "../../examples/sprite-game" }
 vibe-engine = { path = "../../crates/vibe-engine" }
 image.workspace = true
+log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
