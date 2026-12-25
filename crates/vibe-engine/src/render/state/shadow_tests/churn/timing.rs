@@ -123,8 +123,7 @@ impl Measurements {
         let all: f64 = times
             .passes
             .iter()
-            .filter_map(|pass| pass.gpu)
-            .map(|gpu| gpu.as_secs_f64() * 1000.0)
+            .filter_map(|pass| Some(pass.gpu?.as_secs_f64() * 1000.0))
             .sum();
         assert!(all.is_finite() && all > 0.0, "invalid graph GPU time");
         let format = |ms: Option<f64>| ms.map_or_else(|| "NA".into(), |ms| format!("{ms:.6}"));

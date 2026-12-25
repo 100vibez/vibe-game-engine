@@ -46,7 +46,7 @@ use wgpu::{
 use crate::objects::DrawObject;
 use crate::pbr::{PbrPipeline, SurfaceShader};
 use crate::texture_utils::DefaultTextures;
-use crate::{timing::TimedEncoder, work::prelude::*};
+use crate::work::prelude::*;
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};

@@ -37,38 +37,44 @@ fn a_pass_takes_the_time_between_its_timestamp_and_the_next() {
     );
 }
 
-fn ticks(stamps: &[u64]) -> passes::PassTicks<'_> {
-    passes::PassTicks {
+fn added(stamps: &[u64], ranges: &[std::ops::Range<u32>]) -> Vec<Option<u64>> {
+    let (older, ended) = (90, 95);
+    let written = passes::Written {
         stamps,
-        older: 90,
-        ended: 95,
-    }
+        older,
+        ended,
+    };
+    written.added(ranges).0
 }
 
 #[test]
-fn a_pass_takes_the_time_that_it_adds_to_those_before_it() {
-    // The second starts early, the third ends before the second, and the fourth has two parts.
+fn a_pass_takes_the_time_that_it_adds_to_those_that_ended_before_it() {
+    // The second starts early, the third ends before it, and the fourth has two parts.
     let stamps = [100, 140, 130, 160, 135, 150, 170, 180, 200, 210];
-    let mut ticks = ticks(&stamps);
-    assert_eq!(ticks.added(0..2), Some(40));
-    assert_eq!(ticks.added(2..4), Some(20));
-    assert_eq!(ticks.added(4..6), Some(0));
-    assert_eq!(ticks.added(6..10), Some(20));
+    let ranges = [0..2, 2..4, 4..6, 6..10];
+    let times = [Some(40), Some(10), Some(10), Some(20)];
+    assert_eq!(added(&stamps, &ranges), times);
+    // The first of the graph runs last, as a pass may on which nothing else waits.
+    let stamps = [300, 310, 100, 140, 110, 160];
+    let times = [Some(10), Some(40), Some(20)];
+    assert_eq!(added(&stamps, &[0..2, 2..4, 4..6]), times);
+    // A pass that began while the frame before still ran.
+    assert_eq!(added(&[92, 100], std::slice::from_ref(&(0..2))), [Some(5)]);
 }
 
 // #1281: timestamps that the GPU did not write must not look like a time.
 #[test]
 fn a_pass_without_valid_timestamps_has_no_time() {
-    // Never written, left from an earlier frame, backwards, failed, and half written.
+    // Never written, left from an earlier frame, backwards, failed, half written, no pass, and
+    // more than there are.
     let stamps = [0, 0, 70, 80, 300, 290, 300, u64::MAX, 0, 300];
-    for first in [0, 2, 4, 6, 8] {
-        assert_eq!(ticks(&stamps).added(first..first + 2), None, "{first}");
-    }
-    assert_eq!(ticks(&stamps).added(0..4), None);
-    assert_eq!(ticks(&stamps).added(4..4), None, "no pass started");
-    assert_eq!(ticks(&stamps).added(8..12), None, "more than there are");
+    let ranges = [0..2, 2..4, 4..6, 6..8, 8..10, 4..4, 8..12];
+    assert_eq!(added(&stamps, &ranges), [None; 7]);
     // One part had no work, and the other has a time.
-    assert_eq!(ticks(&[0, 0, 100, 140]).added(0..4), Some(40));
+    assert_eq!(
+        added(&[0, 0, 100, 140], std::slice::from_ref(&(0..4))),
+        [Some(40)]
+    );
 }
 
 #[test]

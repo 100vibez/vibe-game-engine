@@ -106,39 +106,54 @@ impl TimedEncoder for CommandEncoder {
     }
 }
 
-/// Turns the timestamps that the passes of a frame wrote into the time of each pass.
-pub(super) struct PassTicks<'a> {
+/// The timestamps that the passes of a frame wrote.
+pub(super) struct Written<'a> {
     pub stamps: &'a [u64],
     /// No timestamp of this frame is as old as this one. A pass without work writes none, and
     /// its queries then still hold those of the frame that used them before.
     pub older: u64,
-    /// The latest end of the passes so far, of this frame and of those before it.
+    /// The latest end of a pass in the frames before.
     pub ended: u64,
 }
 
-impl PassTicks<'_> {
-    /// The ticks that the passes with the timestamps in `range` added: the time in which they
-    /// ran and all passes before them had ended.
+impl Written<'_> {
+    /// The ticks that each pass of the graph added to the frame, and the latest end of a pass.
+    /// `ranges` has the timestamps of each.
     ///
-    /// The GPU starts the vertices of a pass while the pixels of earlier passes are still being
-    /// drawn, so the time from the start of a pass to its end has the others in it.
+    /// A pass adds the time in which it ran after the end of the pass that ended just before it.
+    /// The time from its start to its end would have others in it: the GPU starts the vertices of
+    /// a pass while the pixels of earlier passes are still being drawn. The order of the ends
+    /// counts, and not that of the graph, because the GPU may run passes that do not depend on
+    /// each other in another order.
     ///
-    /// `None` if none of them wrote a time, or one wrote a time that is not valid.
-    pub(super) fn added(&mut self, range: Range<u32>) -> Option<u64> {
+    /// A pass has `None` if it wrote no time, or one that is not valid.
+    pub(super) fn added(&self, ranges: &[Range<u32>]) -> (Vec<Option<u64>>, u64) {
+        let mut added = vec![None; ranges.len()];
+        let mut ends = Vec::new();
+        for (pass, range) in ranges.iter().enumerate() {
+            if let Some(pairs) = self.valid(range) {
+                added[pass] = (!pairs.is_empty()).then_some(0);
+                ends.extend(pairs.into_iter().map(|[start, end]| (end, start, pass)));
+            }
+        }
+        ends.sort_unstable();
+        let mut ended = self.ended;
+        for (end, start, pass) in ends {
+            let own = end.saturating_sub(start.max(ended));
+            added[pass] = added[pass].map(|ticks| ticks + own);
+            ended = ended.max(end);
+        }
+        (added, ended)
+    }
+
+    /// The starts and ends in `range` that were written, or `None` if one is not valid.
+    fn valid(&self, range: &Range<u32>) -> Option<Vec<[u64; 2]>> {
         let stamps = self.stamps.get(range.start as usize..range.end as usize)?;
         let (pairs, _) = stamps.as_chunks::<2>();
-        let mut added = None;
-        for &[start, end] in pairs {
-            if start <= self.older && end <= self.older {
-                continue;
-            }
-            if start <= self.older || end < start || end == u64::MAX {
-                return None;
-            }
-            let own = end.saturating_sub(start.max(self.ended));
-            added = Some(added.unwrap_or(0) + own);
-            self.ended = self.ended.max(end);
-        }
-        added
+        let written = |pair: &&[u64; 2]| pair.iter().any(|stamp| *stamp > self.older);
+        let pairs: Vec<_> = pairs.iter().filter(written).copied().collect();
+        let valid = |&[start, end]: &[u64; 2]| start > self.older && end >= start;
+        let failed = |pair: &[u64; 2]| pair[1] == u64::MAX;
+        (pairs.iter().all(valid) && !pairs.iter().any(failed)).then_some(pairs)
     }
 }

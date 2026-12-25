@@ -306,17 +306,17 @@ impl GpuTimes {
             fill_gpu_times(timed, stamps, self.period);
             return;
         }
-        let mut ticks = passes::PassTicks {
+        let written = passes::Written {
             stamps,
             older: frame.slot.newest,
             ended: self.ended,
         };
-        for (pass, range) in timed.iter_mut().zip(&frame.ranges) {
-            let added = ticks.added(range.clone());
-            pass.gpu = added.map(|ticks| time_of(ticks, self.period));
+        let (added, ended) = written.added(&frame.ranges);
+        for (pass, ticks) in timed.iter_mut().zip(added) {
+            pass.gpu = ticks.map(|ticks| time_of(ticks, self.period));
         }
-        self.ended = ticks.ended;
-        frame.slot.newest = ticks.ended;
+        self.ended = ended;
+        frame.slot.newest = ended;
     }
 
     /// Forgets the frames that are on their way.

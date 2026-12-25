@@ -26,9 +26,8 @@
 //!
 //! It is the time that the pass added to the frame. With timestamps between the passes, that is
 //! the time between the one before the pass and the one after it. With those of the passes
-//! themselves, it is the time in which the pass ran and all passes before it had ended. A GPU may
-//! run passes at the same time, and then the later one has only what it took longer: a pass that
-//! ended before an earlier one has a time of zero.
+//! themselves, it is the time in which the pass ran after the end of the one that ended just
+//! before it. A GPU may run passes at the same time, and that time belongs to the first that ends.
 //!
 //! Without timestamps between the passes, copies are not measured. A pass that gave the GPU no
 //! work with [`TimedEncoder`] has `None`, and so has one whose timestamps are not valid.

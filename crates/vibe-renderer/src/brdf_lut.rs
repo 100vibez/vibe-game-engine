@@ -56,10 +56,7 @@
 //! - [Learn OpenGL: Specular IBL](https://learnopengl.com/PBR/IBL/Specular-IBL)
 //! - Karis 2013, SIGGRAPH course on physically based shading
 
-use crate::{
-    timing::TimedEncoder,
-    work::{CountedDevice, CountedQueue},
-};
+use crate::work::prelude::*;
 use wgpu::{Device, Queue, Sampler, Texture, TextureView};
 
 /// Default resolution for the BRDF LUT texture.
