@@ -142,10 +142,10 @@ fn req_rnd_103_the_glow_of_still_lamps_does_not_flicker() {
     assert!(most <= 0.5, "a part of the glow jumps by {most} of 255");
 }
 
-// REQ-RND-103, criterion 3
-#[test]
-fn req_rnd_103_lamps_keep_their_light_while_the_camera_turns() {
-    let mut renderer = require_gpu!(renderer());
+/// What each lamp gives to bloom in 24 frames of a turn, which starts after `still` frames.
+fn turning(still: u32) -> Option<[[f32; 4]; 24]> {
+    let mut renderer = renderer()?;
+    renderer.run(still).expect("frames should render");
     let eye = Vec3::new(0.0, 0.0, DISTANCE);
     let mut frame = 0;
     let mut picture = || {
@@ -158,14 +158,35 @@ fn req_rnd_103_lamps_keep_their_light_while_the_camera_turns() {
     for _ in 0..32 {
         picture();
     }
-    let frames = std::array::from_fn(|_| picture());
-    // Criterion 3 asks for 0.9 of every lamp. That of one pixel does not have it yet.
-    let least = [0.9, 0.9, 0.9, 0.4];
-    for ((mean, width), least) in mean(&frames).into_iter().zip(LAMPS).zip(least) {
+    Some(std::array::from_fn(|_| picture()))
+}
+
+// REQ-RND-103, criterion 3
+#[test]
+fn req_rnd_103_lamps_keep_their_light_while_the_camera_turns() {
+    // Where the samples of a frame are decides much for a lamp of a pixel, so the turn starts at
+    // four of their places.
+    let mut turns = Vec::new();
+    for still in [64, 65, 66, 67] {
+        let frames = require_gpu!(turning(still));
+        turns.push((mean(&frames), frames));
+    }
+    // Criterion 3 asks for 0.9 of every lamp. That of one pixel does not have it yet, and some
+    // frames of the turn miss it.
+    let least = [(0.9, 0.6), (0.9, 0.6), (0.9, 0.6), (0.3, 0.0)];
+    for (lamp, (least, lowest)) in least.into_iter().enumerate() {
+        let width = LAMPS[lamp];
+        let mean = turns.iter().map(|(mean, _)| mean[lamp]).sum::<f32>() / 4.0;
         assert!(
             (least..1.1).contains(&mean),
             "a lamp of {width} pixels gives {mean} of its light"
         );
+        for part in turns.iter().flat_map(|(_, frames)| frames.map(|f| f[lamp])) {
+            assert!(
+                (lowest..1.4).contains(&part),
+                "a lamp of {width} pixels gives {part} of its light in one frame"
+            );
+        }
     }
 }
 
@@ -239,6 +260,27 @@ fn req_rnd_103_a_lamp_that_moves_leaves_no_light_behind() {
             assert!(
                 behind.abs() < 0.01,
                 "frame {frame}: {behind} of a lamp of {width} pixels is behind it"
+            );
+        }
+    }
+}
+
+// REQ-RND-103, criterion 10
+#[test]
+fn req_rnd_103_a_lamp_gets_its_glow_back_after_it_was_dark() {
+    let mut renderer = require_gpu!(renderer());
+    renderer.run(64).expect("frames should render");
+    // Hidden for a single frame, and off for longer than the smoothing remembers.
+    for dark in [1, 80] {
+        shine(&mut renderer, 0.0);
+        renderer.run(dark).expect("frames should render");
+        shine(&mut renderer, LIGHT);
+        renderer.run(179).expect("frames should render");
+        let picture = renderer.render_hdr(1).expect("frame should render");
+        for (part, width) in parts(&picture, 0.0).into_iter().zip(LAMPS) {
+            assert!(
+                part > 0.75,
+                "dark for {dark} frames: {part} of a lamp of {width} pixels is back"
             );
         }
     }

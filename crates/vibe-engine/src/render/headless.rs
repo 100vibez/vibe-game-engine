@@ -155,6 +155,9 @@ impl HeadlessRenderer {
     /// before exposure and tone mapping. Temporal anti-aliasing, if on, has already
     /// mixed it. The values are linear and can be larger than 1.
     ///
+    /// With temporal anti-aliasing, the alpha is the brightness that a pixel really has more than
+    /// the picture shows. Bloom gets it (REQ-RND-103).
+    ///
     /// The size of the picture follows the render scale.
     pub fn render_hdr(&mut self, frames: u32) -> Result<Rgba32FImage, String> {
         self.draw(frames)?;

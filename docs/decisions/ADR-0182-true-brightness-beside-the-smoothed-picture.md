@@ -40,9 +40,9 @@ This is why we think that it is right for the years ahead. It needs no learned m
 
 ## Decision
 
-**What is kept.** The brightest channel of each pixel, averaged with the same weights for the samples but not squeezed. It is packed with the frame count into the alpha of the history, as two 16-bit floats. There is no new texture and no new pass.
+**What is kept.** The brightest channel of each pixel, averaged with the same weights for the samples but not squeezed. It is packed with the frame count into the alpha of the history, as two 16-bit floats, rounded by hand because WebGPU leaves open how the packing rounds. There is no new texture and no new pass.
 
-**What bloom gets.** The alpha of the result holds what the true brightness has more than the picture. The first level of bloom makes the light of the pixel that much stronger, in its own colour. No other pass reads this alpha: only the step to the size of the display lies between the two.
+**What bloom gets.** The alpha of the result holds what the true brightness has more than the picture. The first level of bloom makes the light of the pixel that much stronger, in its own colour. Below 2 % of the brightness the difference is noise and left out, from 4 % on all of it counts, and it grows without a step between them. No other pass reads this alpha: only the step to the size of the display and the two passes that measure the exposure lie between the smoothing and bloom.
 
 **Rules of the average:**
 
@@ -50,6 +50,7 @@ This is why we think that it is right for the years ahead. It needs no learned m
 |---|---|
 | Never above the brightest of the nine pixels of this frame | A lamp that is off, hidden or gone is out of the glow with the next frame |
 | At most 16 times the brightest old pixel around, or the picture | A sparkle of one frame does not glow. Without this rule, 363 of a sparkle of 4000 reach bloom |
+| Without a former place in the picture, as the picture shows it | A turning camera has such pixels at its leading edge in every frame. Until #1384 all light counted there, and 3999 of a sparkle of 4000 reached bloom. With the limit of 16 times it is 101, and now less than 40. In the first frame of a picture all light still counts, so that a new picture has its glow at once |
 | Never below the picture | A lamp that is turned on glows at once. Without this rule, the largest lamp starts at 1 % where the picture shows 60 % |
 | 64 frames for a still pixel, the frames of the picture for one that moves | With 32, the glow beside small lamps jumps by 0.9 of 255. A long memory in motion takes light from a lamp of one pixel |
 | Read with the sharp filter of the picture | Mixed from four pixels, the light spreads in motion and the first rule cuts it off: a lamp of two pixels keeps 83 % instead of 98 % |
@@ -77,19 +78,30 @@ This is why we think that it is right for the years ahead. It needs no learned m
 | Slow walk, 0.24 m/s | 73 | 24 | 144 | 75 | 19.9 | 8.9 |
 | Slow turn, 1.7 degrees a second | 54 | 17 | 93 | 62 | 12.4 | 8.9 |
 
-The largest steps in the turn and in the walk along the street are the glow of a lamp that leaves the picture at its upper edge (#1362). It is brighter now, so that step can be larger. What is left in the second street when nothing moves are fine bright edges in the picture itself.
+The street of the tool on an RTX 2080 SUPER:
+
+| | Parts above 0.5 on average | | Jumps | | Largest step | | Largest step of the whole picture | |
+|---|---|---|---|---|---|---|---|---|
+| | before | now | before | now | before | now | before | now |
+| Still | 92 | 0 | 66 | 0 | 12.3 | 0.8 | 0.11 | 0.02 |
+| Turning | 211 | 28 | 174 | 11 | 201.9 | 59.1 | 0.29 | 0.23 |
+| Walking along | 317 | 224 | 347 | 70 | 184.3 | 235.0 | 0.47 | 0.57 |
+
+These runs came before the corrections of #1384. With them the M5 gives the same parts and steps, and 69 jumps instead of 66 along the street.
+
+**One thing gets worse:** the largest step in the walk along the street, and with it that of the whole picture. It is at the upper edge of the picture. By its place it is the glow of a lamp that leaves the picture (#1362), which is brighter now. That is not proved. Away from the edges, the largest jump there falls from 24.9 to 3.1 on the RTX. What is left in the second street when nothing moves are fine bright edges in the picture itself.
 
 **Time** of the smoothing at 2560 × 1440. An artificial picture with bright points, 24 passes in a row, median of the rounds by the clock:
 
 | | Apple M5 | RTX 2080 SUPER |
 |---|---|---|
-| Before | 2.56 ms | 0.89 ms |
-| With the loops written out (below) | 1.59 ms | 0.80 ms |
-| With the repair | 1.61 ms | not measured in this form; an earlier form with the same reads: 0.80 ms |
+| Before | 2.56 ms | 0.89 and 0.90 ms |
+| With the loops written out (below) | 1.59 ms | 0.81 and 0.82 ms |
+| With the repair | 1.61 ms | 0.79 and 0.79 ms |
 
-Bloom takes as long as before on both.
+Two runs on the RTX. Bloom takes as long as before on both. The corrections of #1384 came after these runs and cost nothing that can be measured: 1.58 ms with and without them on the M5, and on the RTX 0.81 ms with and without them in one run, 0.79 ms in another.
 
-**The loops are written out.** The nine neighbours and the filter of the history were loops. The history read 20 pixels for 12 different ones, and took its places from an array with an index that changes. Written out, the pass is 1 ms faster on the M5. The picture differs a little, and is more exact: the old filter turned the place of a pixel into a part of the picture and back, which put it up to 0.00024 pixels beside the pixel at a width of 1920. A still light of 3000 beside a dark pixel changed by 7.7 % through that. Now a still pixel reads its own history and nothing else, and a test holds it.
+**The loops are written out.** The nine neighbours and the filter of the history were loops. The history read 20 pixels for 12 different ones, and took its places from an array with an index that changes. Written out, the pass is 1 ms faster on the M5. The picture differs a little, and is more exact: the old filter turned the place of a pixel into a part of the picture and back, which put it up to 0.00024 pixels beside the pixel at a width of 1920. A still light of 3000 beside a dark pixel changed by 7.7 % through that. Now a still pixel reads its own history and nothing else, and a test holds it. One more thing differs: the limit against overshoot is now the brightest of the 12 pixels that the filter weighs. It was the brightest of 16, four of them without weight, so beside a bright pixel the filter is now cut lower.
 
 **A cost that hung on one line.** The first form of the repair took 0.37 ms on the M5, and nothing measurable on the RTX. Taking it apart:
 
@@ -102,8 +114,13 @@ So the compiler for this GPU makes a slower program when such a value has to wai
 
 ## Limits
 
-- **A lamp of one pixel keeps 43 % of its light while the camera turns.** The rule for sparkles takes most of the rest: without it, it is 72 %.
-- **A lamp smaller than a pixel keeps almost nothing**, still or in motion. In some frames no sample hits it, and the first rule then takes it for a lamp that is off. It is as weak as before this change.
-- **A small lamp that is turned on needs time for its full glow**, because a still pixel remembers 64 frames. Lamps of 1 to 2.8 pixels have 41 to 62 % of it after 60 frames and 82 to 92 % after 180. The glow is never weaker than before this change, but a lamp that blinks fast does not get all of its light into it.
+- **A lamp of one pixel keeps half of its light while the camera turns** (#1383): 49 % as the mean over all 16 places of the samples, 20 to 70 % at single ones, and nothing in some frames. At the one place where both were measured, it is 43 % with the rule for sparkles and 72 % without it.
+- **The glow is not steady in each frame of a turn.** Lamps of 1.4 to 2.8 pixels have 94 to 98 % of their light on average, and between 70 and 132 % in single frames.
+- **A lamp smaller than a pixel keeps almost nothing** (#1383), still or in motion. In some frames no sample hits it, and the first rule then takes it for a lamp that is off. It is as weak as before this change.
+- **A small lamp that is turned on needs time for its full glow**, because a still pixel remembers 64 frames. Lamps of 1 to 2.8 pixels have 41 to 63 % of it after 60 frames and 82 to 92 % after 180. A lamp that something hides for a single frame, such as a snowflake, starts again in the same way: 49 to 68 % and 83 to 93 %. How that looks in falling snow is not measured. The glow is never weaker than before this change, but a lamp that blinks fast does not get all of its light into it.
 - Fine bright edges in the picture itself still flicker, because the limit of the history cuts them. That is not the glow, and is the next step of #1353.
+- **A lamp that enters the picture while the camera turns is dim for its first frames.** That is the price of the rule for a pixel without a former place. Lamps of 1 to 2 pixels give 5 to 30 % of their light in the first frame in which they are whole in the picture, 27 to 60 % in the second, 66 to 86 % in the fourth and 86 % or more in the sixth, at 1.3 to 14 pixels a frame (Apple M5, mean of eight places of the samples). At 60 frames a second that is a tenth of a second. Without the rule they have all of it at once, and so has a sparkle.
+- The light that is added has the colour of the smoothed pixel. A red lamp of one pixel before a white wall glows whitish.
+- Beside another bright thing, the brightness of a lamp that goes out is not cut off, and fades over about a second.
+- The alpha of the picture is taken between the smoothing and bloom. A later pass there must hand it on and not write it. A test guards this for the step to the size of the display.
 - The glow of a lamp still goes out when the lamp leaves the picture (#1362).

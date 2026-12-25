@@ -17,7 +17,8 @@
 //!    add up to 1.
 //!
 //! 3. **Composite**: Before exposure and the tone curve, the tone mapping takes
-//!    `mix(scene, glow, strength)`, so the glow adds no light.
+//!    `mix(scene, glow, strength)`, so the glow adds no light. Under temporal smoothing it also
+//!    has the light that the smoothing took from small bright things (REQ-RND-103).
 //!
 //! # Example
 //!
@@ -154,8 +155,9 @@ impl BloomPipeline {
     /// * `width` - Initial render target width
     /// * `height` - Initial render target height
     /// * `settings` - Bloom effect settings
-    /// * `smoothed` - Whether temporal smoothing has worked on the picture. Without it, the
-    ///   light of a glint is limited in the glow
+    /// * `smoothed` - Whether temporal smoothing has worked on the picture. Its alpha is then the
+    ///   brightness that the picture lacks, and the glow gets it. Without the smoothing, the light
+    ///   of a glint is limited in the glow
     ///
     /// # Returns
     ///

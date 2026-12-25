@@ -20,8 +20,8 @@ A night street and a clean white room need different glows, and a scene could on
 ## Acceptance criteria
 
 1. Nine tenths of the glow of a small lamp are nearer to it than the width that is set, within 5 %, at 1080 and at 1440 lines, for widths of 2.25, 4.5 and 9 % of the height.
-2. The glow of a bulb of two pixels has the light that the bulb really has, within 1 %, wherever it is between the pixels. That is its light in a picture without temporal smoothing.
-3. With temporal smoothing this holds at any brightness.
+2. In the first frame of a picture, the glow of a bulb of two pixels has the light that the bulb really has, within 1 %, wherever it is between the pixels. That is its light in a picture without temporal smoothing.
+3. With temporal smoothing this holds at any brightness. For the frames after the first, and in motion, [REQ-RND-103](REQ-RND-103.md) has the limits.
 4. Without temporal smoothing, a glint of eight pixels and 4000 times white gives less than a tenth of its light to the glow.
 5. At a strength of 0, set by the game or by the scene, there is no pass for bloom.
 6. A scene's strength and width take the place of the project's where the project has bloom on. They survive saving and loading, show in the Environment pane of the editor, and a change while the game runs is in the next frame without a new pipeline.

@@ -23,27 +23,30 @@ The lamps are 1 to 2.8 pixels wide and 100 times brighter than white, before bla
 
 1. Of a still lamp, bloom gets 90 to 110 % of its light, as the mean of 24 frames.
 2. The glow of still lamps, at the default strength, does not change by more than 0.5 of 255 from one frame to the next, as the mean of any 8 × 8 pixels without a lamp in or beside them.
-3. Criterion 1 holds while the camera turns by more than a pixel in each frame.
+3. While the camera turns by more than a pixel in each frame, bloom gets 90 to 110 % of the light of a lamp, as the mean of 24 frames at four places of the samples, and 60 to 140 % in each single frame.
 4. A lamp that goes out gives bloom less than 1 % of its light in the next frame.
 5. A lamp that is turned on gives bloom, from the first frame, no less light than the picture shows.
 6. A lamp that moves by two pixels in each frame leaves less than 1 % of its light behind it.
-7. A single pixel that is 4000 times white for one frame gives bloom less than 1 % of its light.
+7. A single pixel that is 4000 times white for one frame gives bloom less than 1 % of its light, also where the camera turns and the pixel was outside the picture before. The first frame of a picture is left out: all its light counts at once.
 8. The picture before bloom is the one that REQ-RND-021 asks for.
 9. It adds at most 0.05 ms to the smoothing at 2560 × 1440 on an Apple M5 and on an RTX 2080 SUPER.
+10. A still lamp that is turned on, or that was hidden for one frame, gives bloom at least 75 % of its light after 180 frames.
 
 ## Verification
 
 | Criterion | How |
 |---|---|
-| 1 to 6 | The `req_rnd_103_*` cases in `crates/vibe-engine/tests/render_features/small_lamps.rs`, on the GPU |
+| 1 to 6, 10 | The `req_rnd_103_*` cases in `crates/vibe-engine/tests/render_features/small_lamps.rs`, on the GPU. That bloom gets the light when the picture is drawn at another size than that of the display: `req_rnd_103_the_light_for_bloom_goes_through_a_change_of_the_size` in `scene_bloom.rs` |
 | 7 | `req_rnd_103_a_single_sparkle_does_not_glow` in `crates/vibe-renderer/src/pass/temporal_pass/tests.rs` |
 | 8 | The tests of [REQ-RND-021](REQ-RND-021.md) |
 | 9 | Measured by hand; the numbers are in the decision record |
 
 ## Notes
 
-**Criterion 3 is not met for a lamp of one pixel.** It gives 43 % of its light while the camera turns. Lamps of 1.4 pixels and more give 94 to 98 %. The test holds what is reached, and this requirement stays Implemented until the rest is.
+**Criterion 3 is not met for a lamp of one pixel** (#1383). It gives half of its light while the camera turns: 49 % as the mean over all 16 places of the samples, 20 to 70 % at single ones, and nothing at all in some frames. Lamps of 1.4 pixels and more give 94 to 98 %, and 70 to 132 % in single frames. The test holds what is reached, and this requirement stays Implemented until the rest is.
 
-**Lamps smaller than a pixel are not part of it.** No sample hits them in some frames, and such a lamp cannot be told from one that is off. One of 0.8 pixels gives a few percent of its light.
+**The test of criterion 5 guards the rule, not the repair:** it also passes with the shader from before.
+
+**Lamps smaller than a pixel are not part of it** (#1383). No sample hits them in some frames, and such a lamp cannot be told from one that is off. One of 0.8 pixels gives a few percent of its light.
 
 [ADR-0182](../../decisions/ADR-0182-true-brightness-beside-the-smoothed-picture.md) has the method, the ways that were tried and the limits.

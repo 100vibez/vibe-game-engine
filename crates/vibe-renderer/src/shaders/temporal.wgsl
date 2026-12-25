@@ -25,6 +25,8 @@ const MAX_MOVING_FRAMES: f32 = 6.0;
 // Frames that the true brightness of a still pixel remembers. With 32, the glow beside a lamp of
 // a pixel or two still jumps by 0.9 of 255 between two frames, with 64 by 0.4 (REQ-RND-103).
 const BRIGHT_FRAMES: f32 = 64.0;
+// How many times brighter than the picture and its history the light of one frame can count.
+const MOST_GROWTH: f32 = 16.0;
 // How fast samples lose weight with the square of their distance from the middle of the
 // pixel, in pixels. Less makes the picture softer, more makes it flicker in motion. Measured in
 // #290 and #297: 3.0 flickers less in motion than 5.0. The Blackman-Harris fit of Karis 2014
@@ -35,8 +37,9 @@ const SAMPLE_FALLOFF: f32 = 3.0;
 @group(0) @binding(1) var current: texture_2d<f32>;
 @group(0) @binding(2) var depth_texture: texture_depth_2d;
 @group(0) @binding(3) var motion_texture: texture_2d<f32>;
-// Light (rgb), and two 16-bit floats in the bits of one number (a), see `keep`. In 32-bit floats: 16-bit ones would lose
-// a part of a step in every frame, so the history would get darker the more frames it keeps.
+// Light (rgb), and two 16-bit floats in the bits of one number (a), see `keep`. The light has
+// 32-bit floats: 16-bit ones would lose a part of a step in every frame, so the history would get
+// darker the more frames it keeps. The true brightness in the alpha has 16 bits, and is rounded.
 @group(0) @binding(4) var history: texture_2d<f32>;
 @group(0) @binding(5) var new_history: texture_storage_2d<rgba32float, write>;
 // The picture for the passes after this one. Its alpha is the light for bloom that the picture
@@ -72,8 +75,10 @@ fn from_ycocg(c: vec3<f32>) -> vec3<f32> {
 
 /// The true brightness of a pixel and the number of its frames, as one number of the history.
 /// There is at least one frame, so the upper bits are never those of a number that is not one.
+/// WebGPU leaves open how the packing rounds, so the brightness is rounded before it.
 fn keep(bright: f32, frames: f32) -> f32 {
-    return bitcast<f32>(pack2x16float(vec2<f32>(min(bright, 65504.0), frames)));
+    let rounded = round_to_half(vec3<f32>(min(bright, 65504.0))).x;
+    return bitcast<f32>(pack2x16float(vec2<f32>(rounded, frames)));
 }
 
 /// The true brightness (x) and the number of frames (y) that `keep` has put into one number.
@@ -160,9 +165,10 @@ fn round_to_half(light: vec3<f32>) -> vec3<f32> {
 
 fn store(pixel: vec2<i32>, light: vec3<f32>, bright: f32, frames: f32) {
     textureStore(new_history, pixel, vec4<f32>(light, keep(bright, frames)));
-    // What the true brightness has more than the picture. Below 2 % it is noise.
+    // What the true brightness has more than the picture. Below 2 % of it that is noise, and from
+    // 4 % on all of it counts. Between them it grows without a step.
     let more = bright - brightness(light);
-    let for_bloom = select(0.0, more, abs(more) > 0.02 * bright);
+    let for_bloom = clamp(2.0 * (more - 0.02 * bright), 0.0, max(more, 0.0));
     textureStore(result, pixel, vec4<f32>(round_to_half(light), for_bloom));
 }
 
@@ -243,7 +249,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let before = uv + motion;
     let is_inside = all(before >= vec2<f32>(0.0)) && all(before <= vec2<f32>(1.0));
     if params.has_history == 0u || !is_inside {
-        store(pixel, unsqueeze(from_ycocg(now)), bright, 1.0);
+        let light = unsqueeze(from_ycocg(now));
+        // In motion, the edge of the picture has such pixels in every frame. They glow as the
+        // picture shows them, so that a single sparkle does not glow there either, and the next
+        // frames let more in. In the first frame of a picture, all light counts at once.
+        store(pixel, light, select(brightness(light), bright, params.has_history == 0u), 1.0);
         return;
     }
 
@@ -274,7 +284,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // gone with this frame.
     let old_bright = min(was.light.a, around.brightest);
     // A single sparkle does not glow: what was not bright before is let in step by step.
-    let let_in = min(bright, 16.0 * max(was.brightest, brightness(light)));
+    let let_in = min(bright, MOST_GROWTH * max(was.brightest, brightness(light)));
     let part = 1.0 / (select(BRIGHT_FRAMES, frames, moves) + 1.0);
     // A lamp that has just been turned on glows at least as the picture shows it.
     let new_bright = max(mix(old_bright, let_in, part), brightness(light));

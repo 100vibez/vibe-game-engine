@@ -249,7 +249,8 @@ impl TonemapPass {
     }
 
     /// Sets the part of the light that bloom spreads, from 0 to 1. The glow takes its light
-    /// from the picture and adds none (ADR-0126).
+    /// from the picture and adds none (ADR-0126), except what temporal smoothing took from small
+    /// bright things (REQ-RND-103).
     pub fn set_bloom_intensity(&mut self, intensity: f32) {
         self.bloom_intensity = intensity.clamp(0.0, 1.0);
         self.uniform.set_bloom_intensity(self.bloom_intensity);

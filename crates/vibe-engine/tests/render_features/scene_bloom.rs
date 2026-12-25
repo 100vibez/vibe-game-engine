@@ -132,7 +132,7 @@ fn req_rnd_097_the_glow_is_as_wide_at_1080_as_at_1440_lines() {
     }
 }
 
-// REQ-RND-097, criteria 2 and 3
+// REQ-RND-097, criteria 2 and 3. A picture that has settled or moves is in `small_lamps.rs`.
 #[test]
 fn req_rnd_097_a_bulb_of_two_pixels_gives_all_its_light_to_the_glow_wherever_it_is() {
     let pixel = pixel_size(1080);
@@ -151,6 +151,25 @@ fn req_rnd_097_a_bulb_of_two_pixels_gives_all_its_light_to_the_glow_wherever_it_
                 "{glow} of {bare} at {aside} with {smoothing:?}"
             );
         }
+    }
+}
+
+// REQ-RND-103: the picture carries the light for bloom in its alpha, also through the step from
+// the size that is drawn to that of the display.
+#[test]
+fn req_rnd_103_the_light_for_bloom_goes_through_a_change_of_the_size() {
+    let scene = lamp(4.0 * pixel_size(1080), 100.0, 0.0);
+    for scale in [0.5, 1.5] {
+        let [with, without] = [Smoothing::Temporal, Smoothing::None].map(|smoothing| {
+            let mut config = config(Some(only_glow(4.5)), smoothing);
+            config.output.scale = scale;
+            light(&scene, &config, 1080).map(|light| light.sum())
+        });
+        let (with, without) = (require_gpu!(with), require_gpu!(without));
+        assert!(
+            (with / without - 1.0).abs() < 0.05,
+            "at a scale of {scale}, the glow has {with} of {without}"
+        );
     }
 }
 
