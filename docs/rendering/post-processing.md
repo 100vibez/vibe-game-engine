@@ -136,7 +136,7 @@ A scene can have the grain of a film and the darker corners of a lens. In the ed
 | `grain_size` | `1.0` | How large a grain is, from 0.5 to 4. At 1 it is one line of a picture with 1080 lines, and the same part of the picture at every other height |
 | `vignette` | `0.0` | How much darker the corners are, from 0 to 1. `1.0` is a simple lens with the field of view of your camera, so a wide view gets darker corners |
 
-**Begin with `grain` between 0.1 and 0.25.** These are the strengths in the picture, from left to right. The lower row is a part of the picture at its full size:
+**Begin with `grain` between 0.1 and 0.25.** These are the strengths in the picture, from left to right. The lower row is a part of the picture. Open it at its full size to see the grain:
 
 | | None | A good start | Mild | Strong |
 |---|---|---|---|---|
