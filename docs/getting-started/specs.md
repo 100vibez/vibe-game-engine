@@ -29,12 +29,12 @@ For the role of each subsystem, see [Architecture](../architecture/overview.md#c
 | Linux | Developed here. CI builds and runs the tests, including rendering tests on a software driver. The renderer is measured on an NVIDIA RTX 2080 Super with Vulkan |
 | macOS | Developed here. The renderer is measured on an Apple M5 with Metal; not built or tested by CI |
 | Windows | Expected to work through `wgpu` and `winit`; not built, tested or measured |
-| Web | A target that is not there yet: no part of the engine is built for WebAssembly |
+| Web | A target of the engine that does not run yet. The crates of the engine compile for WebAssembly (`wasm32-unknown-unknown`) and CI checks it (REQ-CORE-033); no game runs in a browser |
 | iOS, Android | Not supported |
 
 ### Graphics APIs
 
-The engine draws with Vulkan, DirectX 12 and Metal, and with WebGPU in a browser. OpenGL is not supported: a computer whose driver offers only OpenGL cannot run a game, the editor or the tools.
+The engine draws with Vulkan, DirectX 12 and Metal, and with WebGPU in a browser. OpenGL is not supported: a computer whose driver offers only OpenGL cannot run a game, the editor or the tools, and a program of the engine is built without the OpenGL code of `wgpu` (REQ-CORE-033).
 
 On Linux the API is Vulkan and on macOS it is Metal. On Windows `wgpu` offers DirectX 12 and Vulkan; neither is tested, as the table says.
 

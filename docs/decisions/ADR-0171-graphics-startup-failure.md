@@ -24,7 +24,7 @@ Added on 25 December 2026, after the maintainer's decision on issue #1268: the e
 
 `RenderContext::instance` makes the `wgpu` instance of the engine, the editor, the tools and the tests, with these APIs only. `WGPU_BACKEND` narrows the choice among them. A value that names none of them is a final startup failure, `RenderError::UnsupportedBackend`, before any driver is asked. The diagnostic of this failure and of a missing adapter names the supported APIs (`SUPPORTED_BACKENDS_NOTE`). On a computer without a driver of a supported API no surface can be made for the window either; the diagnostic is then the missing adapter, not the surface. The message to the player stays that of REQ-CORE-032.
 
-Leaving the choice to `wgpu` was the other option: it offers OpenGL wherever a driver has it, where the renderer got no device ("Parent device is lost"), and on a computer with a software Vulkan driver beside a hardware OpenGL driver it preferred OpenGL. The OpenGL code of `wgpu` is still compiled in: taking it out is a change of the features of `wgpu` in the root manifest.
+Leaving the choice to `wgpu` was the other option: it offers OpenGL wherever a driver has it, where the renderer got no device ("Parent device is lost"), and on a computer with a software Vulkan driver beside a hardware OpenGL driver it preferred OpenGL. The OpenGL code of `wgpu` was still compiled in then. Since issue #1264 the features of `wgpu` in the root manifest name the four APIs and leave it out (REQ-CORE-033).
 
 ## Scope
 

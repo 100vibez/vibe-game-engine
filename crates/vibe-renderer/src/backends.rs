@@ -101,6 +101,24 @@ mod tests {
         assert!(!chosen.contains(Backends::GL));
     }
 
+    /// REQ-CORE-033, criterion 4: the program is built with the code of `wgpu` for the APIs
+    /// that the engine draws with on this system, and with none for OpenGL. The API that
+    /// draws nothing is built into tests only.
+    #[test]
+    fn req_core_033_the_program_is_built_without_opengl_code() {
+        let built = wgpu::Instance::enabled_backend_features();
+        assert!(!built.contains(Backends::GL), "{built:?}");
+        let of_this_system = if cfg!(target_os = "windows") {
+            Backends::VULKAN | Backends::DX12
+        } else if cfg!(target_vendor = "apple") {
+            Backends::METAL
+        } else {
+            Backends::VULKAN
+        };
+        assert_eq!(built - Backends::NOOP, of_this_system);
+        assert!(SUPPORTED.contains(of_this_system));
+    }
+
     #[test]
     fn issue_1268_the_variable_narrows_the_choice_to_supported_apis() {
         let choice = |asked| choose(Some(asked)).expect("a supported API is named");

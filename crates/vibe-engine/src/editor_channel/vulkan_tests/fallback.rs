@@ -59,30 +59,20 @@ fn check_export_cleanup() {
     eprintln!("shared export attempted; descriptor send failed; file fallback latched");
 }
 
+/// A game that draws with another API than Vulkan cannot share memory with the editor. The
+/// engine offers no other API on Linux (issue #1268), so the device is of the back end of
+/// `wgpu` that draws nothing, which only the tests are built with.
 #[test]
 fn req_core_029_another_backend_uses_the_file_store() {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::GL,
-        ..wgpu::InstanceDescriptor::new_without_display_handle()
-    });
-    let Ok(adapter) =
-        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
-    else {
-        eprintln!("not run: OpenGL adapter unavailable");
-        return;
-    };
-    let request = wgpu::DeviceDescriptor {
-        required_limits: wgpu::Limits::downlevel_webgl2_defaults(),
-        ..Default::default()
-    };
-    let (device, _) = match pollster::block_on(adapter.request_device(&request)) {
-        Ok(gpu) => gpu,
-        Err(error) => {
-            eprintln!("not run: OpenGL device unavailable: {error}");
-            return;
-        }
-    };
-    assert_eq!(adapter.get_info().backend, wgpu::Backend::Gl);
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::NOOP;
+    descriptor.backend_options.noop.enable = true;
+    let instance = wgpu::Instance::new(descriptor);
+    let adapter = instance.request_adapter(&wgpu::RequestAdapterOptions::default());
+    let adapter = pollster::block_on(adapter).expect("the adapter that draws nothing");
+    let device = adapter.request_device(&wgpu::DeviceDescriptor::default());
+    let (device, _) = pollster::block_on(device).expect("its device");
+    assert_eq!(adapter.get_info().backend, wgpu::Backend::Noop);
     let mut sender = ChosenSender::new("key");
     sender.offered(&[StoreKind::Vulkan {
         gpu: VulkanGpuId {
@@ -98,7 +88,7 @@ fn req_core_029_another_backend_uses_the_file_store() {
             .store,
         FrameStore::File { .. }
     ));
-    eprintln!("fallback only: OpenGL game");
+    eprintln!("fallback only: a game on another API");
 }
 
 fn vulkan_adapters() -> Vec<wgpu::Adapter> {

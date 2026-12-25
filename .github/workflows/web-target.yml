@@ -1,0 +1,62 @@
+name: Web target
+
+# The crates of the engine and one example compile for a browser (REQ-CORE-033). Nothing
+# is run in a browser here, and no test is built for this target.
+on:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "examples/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - ".github/workflows/web-target.yml"
+  push:
+    branches: ["develop", "main"]
+
+env:
+  CARGO_TERM_COLOR: always
+  # A check needs no debug info: faster builds, smaller caches
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  # Warnings are errors for the web target. Given as a setting of Cargo, so that the flags
+  # of `.cargo/config.toml` stay: a RUSTFLAGS variable would replace them.
+  DENY_WARNINGS: target.wasm32-unknown-unknown.rustflags=["-D","warnings"]
+
+# A new push to a pull request cancels the run for the previous push.
+concurrency:
+  group: web-target-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Web target (cargo check, wasm32)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable) + the web target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          # Pull requests restore the cache saved by develop and do not save
+          # their own: a cache saved by a pull request is visible to no other.
+          save-if: ${{ github.ref == 'refs/heads/develop' }}
+
+      # `zstd` compiles C code for this target, with the clang of the runner.
+      - name: cargo check, the crates of the engine and one example
+        run: >-
+          cargo check --locked --target wasm32-unknown-unknown --config "$DENY_WARNINGS"
+          -p vibe-ecs -p vibe-core -p vibe-renderer -p vibe-input -p vibe-physics
+          -p vibe-physics-2d -p vibe-audio -p vibe-assets -p vibe-scene -p vibe-text
+          -p vibe-engine -p simple-scene
+
+      - name: cargo check, the engine with every feature
+        run: >-
+          cargo check --locked --target wasm32-unknown-unknown --config "$DENY_WARNINGS"
+          -p vibe-engine --all-features

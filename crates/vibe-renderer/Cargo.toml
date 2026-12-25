@@ -16,6 +16,13 @@ log.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 
+# One thread in a browser (ADR-0185). The WebGPU types of `wgpu` are not `Send` and `Sync`
+# there, and the renderer keeps them in resources, which have to be both. With this switch
+# `wgpu` declares them so. It applies the switch only to a build without the target feature
+# `atomics`, which has no second thread to send them to.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { workspace = true, features = ["fragile-send-sync-non-atomic-wasm"] }
+
 [dev-dependencies]
 pollster.workspace = true
 serde_json.workspace = true
