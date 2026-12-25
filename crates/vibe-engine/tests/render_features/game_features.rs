@@ -111,7 +111,7 @@ fn begin<'a>(
     target: &'a wgpu::TextureView,
     color: wgpu::Color,
 ) -> wgpu::RenderPass<'a> {
-    ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+    ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("game"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
             view: target,

@@ -2,11 +2,12 @@
 //!
 //! Every [`GraphExecutor`](crate::graph::GraphExecutor) has a [`PassTimer`]. It is off until
 //! it is switched on, and can be switched at any time. While it is on, the executor notes for
-//! every pass of the graph how long the CPU took to record it, and writes a GPU timestamp
-//! before each pass and after the last. The commands that it adds do not draw, so the picture
-//! is the same with the timer on or off.
+//! every pass of the graph how long the CPU took to record it, and has GPU
+//! timestamps written between the passes or by the passes themselves (below). Nothing that it adds
+//! draws, so the picture is the same with the timer on or off.
 //!
-//! The timestamps are copied into a buffer that is mapped when the GPU has finished the frame.
+//! The timestamps are copied into a buffer, with the frame or after it, and the buffer is mapped
+//! when the GPU has finished.
 //! The timer looks for finished frames at the start of a later frame, and never waits for the
 //! GPU. A report ([`FrameTimes`]) therefore arrives some frames after the frame that it
 //! describes, and names that frame. At most [`FRAMES_IN_FLIGHT`] frames are measured at once;
@@ -26,11 +27,14 @@
 //!
 //! It is the time that the pass added to the frame. With timestamps between the passes, that is
 //! the time between the one before the pass and the one after it. With those of the passes
-//! themselves, it is the time in which the pass ran after the end of the one that ended just
-//! before it. A GPU may run passes at the same time, and that time belongs to the first that ends.
+//! themselves, it is the time in which the pass ran and no pass that ended before it did. A GPU
+//! may run passes at the same time, and that time belongs to the first that ends.
 //!
-//! Without timestamps between the passes, copies are not measured. A pass that gave the GPU no
-//! work with [`TimedEncoder`] has `None`, and so has one whose timestamps are not valid.
+//! Without timestamps between the passes, only render and compute passes that start with
+//! [`TimedEncoder`] and have work are measured. Copies, clears and builds of acceleration
+//! structures are not. A pass of the graph with none of the first has `None`, and so has one whose
+//! timestamps are not valid. What is not measured is still work for the GPU: a pass that runs
+//! beside it gets that time.
 //!
 //! A pass that is made of several render or compute passes is measured as a whole.
 

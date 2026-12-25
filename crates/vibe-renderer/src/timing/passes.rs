@@ -54,6 +54,10 @@ fn take() -> Option<(QuerySet, u32)> {
 }
 
 /// Starts passes that take their own time while the graph is measured (REQ-RND-014).
+///
+/// The passes of a game start with it too. On an Apple GPU, one that is begun the plain way has no
+/// GPU time, and the passes that run beside it get its time added to theirs. A pass whose
+/// descriptor has `timestamp_writes` of its own keeps them, and counts as one begun the plain way.
 pub trait TimedEncoder {
     /// [`CommandEncoder::begin_render_pass`], measured.
     fn start_render_pass<'encoder>(
@@ -73,7 +77,8 @@ impl TimedEncoder for CommandEncoder {
         &'encoder mut self,
         desc: &RenderPassDescriptor<'_>,
     ) -> RenderPass<'encoder> {
-        let Some((query_set, first)) = take() else {
+        let queries = desc.timestamp_writes.is_none().then(take).flatten();
+        let Some((query_set, first)) = queries else {
             return self.begin_render_pass(desc);
         };
         let timestamp_writes = Some(wgpu::RenderPassTimestampWrites {
@@ -91,7 +96,8 @@ impl TimedEncoder for CommandEncoder {
         &'encoder mut self,
         desc: &ComputePassDescriptor<'_>,
     ) -> ComputePass<'encoder> {
-        let Some((query_set, first)) = take() else {
+        let queries = desc.timestamp_writes.is_none().then(take).flatten();
+        let Some((query_set, first)) = queries else {
             return self.begin_compute_pass(desc);
         };
         let timestamp_writes = Some(wgpu::ComputePassTimestampWrites {
@@ -120,11 +126,11 @@ impl Written<'_> {
     /// The ticks that each pass of the graph added to the frame, and the latest end of a pass.
     /// `ranges` has the timestamps of each.
     ///
-    /// A pass adds the time in which it ran after the end of the pass that ended just before it.
-    /// The time from its start to its end would have others in it: the GPU starts the vertices of
-    /// a pass while the pixels of earlier passes are still being drawn. The order of the ends
-    /// counts, and not that of the graph, because the GPU may run passes that do not depend on
-    /// each other in another order.
+    /// A pass adds the time in which it ran and no pass that ended before it did. The time from
+    /// its start to its end would have others in it: the GPU starts the vertices of a pass while
+    /// the pixels of earlier passes are still being drawn. The order of the ends counts, and not
+    /// that of the graph, because the GPU may run passes that do not depend on each other in
+    /// another order.
     ///
     /// A pass has `None` if it wrote no time, or one that is not valid.
     pub(super) fn added(&self, ranges: &[Range<u32>]) -> (Vec<Option<u64>>, u64) {
@@ -137,13 +143,21 @@ impl Written<'_> {
             }
         }
         ends.sort_unstable();
-        let mut ended = self.ended;
+        let latest = ends
+            .last()
+            .map_or(self.ended, |(end, ..)| self.ended.max(*end));
+        let mut covered = Covered::default();
         for (end, start, pass) in ends {
-            let own = end.saturating_sub(start.max(ended));
+            let own = covered.add(start.max(self.ended), end);
             added[pass] = added[pass].map(|ticks| ticks + own);
-            ended = ended.max(end);
         }
-        (added, ended)
+        (added, latest)
+    }
+
+    /// The latest timestamp that the queries hold, also where the times are not valid.
+    pub(super) fn newest(&self) -> u64 {
+        let stamps = self.stamps.iter().filter(|stamp| **stamp != u64::MAX);
+        stamps.copied().fold(self.older, u64::max)
     }
 
     /// The starts and ends in `range` that were written, or `None` if one is not valid.
@@ -155,5 +169,25 @@ impl Written<'_> {
         let valid = |&[start, end]: &[u64; 2]| start > self.older && end >= start;
         let failed = |pair: &[u64; 2]| pair[1] == u64::MAX;
         (pairs.iter().all(valid) && !pairs.iter().any(failed)).then_some(pairs)
+    }
+}
+
+/// The time in which some pass ran, as spans that do not touch, from the earliest on.
+#[derive(Default)]
+struct Covered(Vec<[u64; 2]>);
+
+impl Covered {
+    /// Adds a span that ends after all others, and returns how much of it was not covered yet.
+    fn add(&mut self, start: u64, end: u64) -> u64 {
+        let mut first = start;
+        let mut before = 0;
+        while let Some([other, until]) = self.0.pop_if(|[_, until]| *until >= start) {
+            before += until - other.max(start);
+            first = first.min(other);
+        }
+        if end > first {
+            self.0.push([first, end]);
+        }
+        end.saturating_sub(start).saturating_sub(before)
     }
 }

@@ -1,7 +1,7 @@
 //! The renderer measures the time of every pass (REQ-RND-014).
 //!
-//! The tests look at which times there are and which frame they belong to, never at their
-//! size. Criterion 3 (no GPU timers) is tested in `vibe_renderer::timing`, where the device
+//! The tests look at which times there are and which frame they belong to, and at their size
+//! only to tell a time from zero. Criterion 3 (no GPU timers) is tested in `vibe_renderer::timing`, where the device
 //! can be made without them.
 
 use vibe_engine::math::Vec3;
@@ -80,9 +80,18 @@ fn every_pass_that_ran_is_listed_once_in_order() {
     assert!(position(&times, "shadows") < position(&times, "ssao"));
     assert!(position(&times, "ssao") < position(&times, "tonemap"));
 
-    // Without GPU timers all are missing. With them, a pass that gives the GPU no work in this
-    // frame may have none, such as the kept shadow maps of a still scene (#1281).
-    if times.passes.iter().any(|pass| pass.gpu.is_some()) {
+    // Without GPU timers all are missing. With them, only a pass that gives the GPU no work in this
+    // still scene may have none: its shadow maps are kept, and nothing in it is transparent.
+    let without: Vec<_> = (times.passes.iter())
+        .filter(|pass| pass.gpu.is_none())
+        .map(|pass| pass.name.as_str())
+        .collect();
+    if without.len() < names.len() {
+        let idle = ["shadows", "local_shadows", "transparent"];
+        assert!(
+            without.iter().all(|name| idle.contains(name)),
+            "passes without a GPU time: {without:?}"
+        );
         for name in ["ssao", "opaque", "tonemap"] {
             let gpu = times.passes[position(&times, name)].gpu;
             assert!(gpu.is_some_and(|gpu| !gpu.is_zero()), "{name}: {gpu:?}");
