@@ -136,8 +136,18 @@ Light that is kept, of rows of lamps in the dark. About 0.25 % of it is cut by t
 | 18 | none | 0.995 | 0.995 | 0.995 | 0.995 |
 
 - **In motion** it is no less steady. With 14,400 small lamps in a slow turn, under temporal smoothing, a part of 24 pixels changes by 38 % of the mean light from frame to frame, and by 40 % before.
-- **Time:** whole frames at 2560 × 1440 on the M5 take as long as before, 3.99 and 3.96 ms with 12 rows.
+- **A single bright lamp** that moves by a quarter of a pixel in each frame crosses pixels with other turns, so it changes between disc and gather while only a part of the pixels becomes discs. Largest change of its light from one frame to the next, under temporal smoothing on the M5, with 11, 13 and 15 rows: a lamp of 6 pixels 6, 7 and 10 % (10, 9 and 9 % before), a lamp of 2 pixels 32, 30 and 18 % (26, 18 and 17 % before). The small one is no less steady than where every pixel has its disc: 31 %.
+- **Time:** whole frames at 2560 × 1440 on the M5, medians of three runs each. With 12 rows, where discs overlap most, they take 3.07 to 3.17 ms, and 3.63 to 3.71 ms before. With 2 and with 15 rows nothing can be told apart (3.12 to 3.33 and 3.13 to 3.21 ms, 3.04 to 3.14 and 3.03 to 3.17 ms).
 - **Not chosen:** a target of 32-bit floats. It loses nothing, but takes twice the memory, and not every device can add into one.
+
+**Other passes that add light into 16-bit floats.** The same can happen wherever a GPU adds many small parts to something bright and cuts the rest off:
+
+- **Sprites, texts in the world and transparent things** are laid over each other, and each covers a part of what is behind it. The loss does not grow with every layer, because the covered part takes the older loss with it. Measured on the M5 with a light of 1.7 over a tenth of it: 100 layers that cover 2 % each have 98.7 % of the true light, and 200 layers of 1 % have 97.2 %. With 50 layers it is about 99 %.
+- **Bloom** adds one level to the next, so there are only a few sums.
+- **Reflections** are laid over the picture once.
+- **Lit air** is added up in the shader, in 32-bit floats, and not by blending. There is no other pass for particles.
+
+None of them loses light that shows, so nothing else changes.
 
 ## Limits
 
