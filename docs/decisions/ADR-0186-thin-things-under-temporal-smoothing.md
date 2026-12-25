@@ -111,9 +111,9 @@ Away from thin edges nothing changes.
 |---|---|---|
 | RTX 2080 SUPER, first run | 0.786 and 0.786 ms | 0.792 and 0.794 ms |
 | RTX 2080 SUPER, second run | 0.756 and 0.769 ms | 0.766 and 0.760 ms |
-| Apple M5 | 1.66 ms | 1.60 ms |
+| Apple M5, two runs | 1.63 and 1.62 ms | 1.56 and 1.56 ms |
 
-On the RTX that is nothing the runs can tell apart. The prototype with the same picture took 1.74 ms on the M5, so the form of the shader counts for more there than the method. Bloom takes as long as before.
+On the RTX that is nothing the runs can tell apart. It ran the prototype there, which gives the same picture. On the M5 the prototype took 0.07 ms more than the code before it, and the final shader takes 0.06 ms less, so the form of the shader counts for more there than the method. Bloom takes as long as before.
 
 ## Limits
 
