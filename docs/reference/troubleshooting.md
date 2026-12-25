@@ -6,6 +6,7 @@ Start with the exact command, working directory and revision that failed. In the
 
 - **Build error on Linux.** Check [prerequisites](../getting-started/quick-start.md#what-you-need) and the first missing system library. Resolve dependency errors in the game package as well as the engine checkout. A separate Cargo workspace resolves its own lockfile.
 - **No window or graphics adapter.** Check the display session, driver and [platform table](../getting-started/specs.md#platforms). From the repository root try `cargo run --locked -p simple-scene`. Without a display, `cargo check --locked -p simple-scene` can isolate a compile failure.
+- **The log says `No graphics adapter that the engine can draw with was found` or `WGPU_BACKEND=... names no graphics API that the engine draws with`.** The engine draws with Vulkan, DirectX 12 and Metal, not with OpenGL. Install a driver of one of them, or remove a `WGPU_BACKEND` that names another API. See [graphics APIs](../getting-started/specs.md#graphics-apis).
 - **Play launches nothing.** Check the project's `[game]` section. Its package must exist in the manifest the editor finds. After editing the descriptor outside the editor, reopen the project. See [Connect the game](../getting-started/first-project.md#connect-the-game).
 - **Input goes to the wrong window.** During Viewport Play, use Shift+F1 by default to switch input between game and editor. Check [Play settings](../editor/projects-and-scenes.md#play-pause-and-stop) if the game uses its own window.
 

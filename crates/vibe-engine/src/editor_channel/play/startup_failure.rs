@@ -40,6 +40,14 @@ mod tests {
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
 
+    /// A graphics API that the engine draws with and that this system does not have, so
+    /// that the child finds no adapter.
+    const ABSENT_API: &str = if cfg!(target_os = "macos") {
+        "dx12"
+    } else {
+        "metal"
+    };
+
     #[test]
     fn req_core_032_viewport_child_without_an_adapter_exits_once() {
         const CHILD: &str = "VIBE_TEST_GRAPHICS_STARTUP_CHILD";
@@ -58,8 +66,7 @@ mod tests {
                 EDITOR_CHANNEL,
                 listener.variable().expect("channel address"),
             )
-            .env("WGPU_BACKEND", "noop")
-            .env("WGPU_NOOP_BACKEND", "0")
+            .env("WGPU_BACKEND", ABSENT_API)
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()

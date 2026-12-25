@@ -15,7 +15,7 @@ pub const SIZE: [u32; 2] = [640, 360];
 /// The device that the window of the editor asks for.
 pub fn gpu() -> GpuHandles {
     keep_driver_loaded();
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let instance = RenderContext::instance().unwrap_or_else(|error| panic!("{error}"));
     let options = wgpu::RequestAdapterOptions::default();
     let adapter = pollster::block_on(instance.request_adapter(&options)).expect("an adapter");
     let (device, queue) =

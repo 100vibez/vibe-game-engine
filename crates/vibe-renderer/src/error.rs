@@ -2,12 +2,27 @@
 
 use thiserror::Error;
 
+use crate::backends::SUPPORTED_BACKENDS_NOTE;
+
 /// Errors that can occur during rendering operations.
 #[derive(Error, Debug)]
 pub enum RenderError {
-    /// Failed to request a graphics adapter.
-    #[error("Failed to request graphics adapter: {0}")]
+    /// The computer has no graphics adapter of an API that the engine draws with.
+    #[error(
+        "No graphics adapter that the engine can draw with was found. {note} Reason: {0}",
+        note = SUPPORTED_BACKENDS_NOTE
+    )]
     RequestAdapterError(#[from] wgpu::RequestAdapterError),
+
+    /// The variable `WGPU_BACKEND` names no graphics API that the engine draws with.
+    #[error(
+        "WGPU_BACKEND={asked} names no graphics API that the engine draws with. {note}",
+        note = SUPPORTED_BACKENDS_NOTE
+    )]
+    UnsupportedBackend {
+        /// The value of the variable.
+        asked: String,
+    },
 
     /// Failed to request a graphics device.
     #[error("Failed to request graphics device: {0}")]

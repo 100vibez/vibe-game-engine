@@ -6,7 +6,7 @@ use vibe_engine::renderer::RenderContext;
 
 #[test]
 fn req_editor_291_viewport_target_drops_game_texture_and_binding_when_play_ends() {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let instance = RenderContext::instance().unwrap_or_else(|error| panic!("{error}"));
     let Ok(adapter) =
         pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
     else {

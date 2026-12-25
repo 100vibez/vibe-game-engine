@@ -18,6 +18,7 @@
 #[macro_use]
 pub mod shader_files;
 mod air_volume;
+mod backends;
 mod blit;
 mod bloom;
 mod brdf_lut;
@@ -117,6 +118,7 @@ pub use vertex::Vertex;
 
 // Low-level exports (for advanced use)
 pub use air_volume::AirVolumeSettings;
+pub use backends::SUPPORTED_BACKENDS_NOTE;
 pub use bloom::{BloomPipeline, BloomSettings, SceneBloom, BLOOM_SHADER};
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;

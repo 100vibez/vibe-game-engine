@@ -11,10 +11,6 @@ use std::sync::OnceLock;
 /// open, the driver is not unloaded.
 pub(crate) fn keep_driver_loaded() {
     static DRIVER: OnceLock<wgpu::Instance> = OnceLock::new();
-    DRIVER.get_or_init(|| {
-        wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all().with_env(),
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        })
-    });
+    DRIVER
+        .get_or_init(|| crate::RenderContext::instance().unwrap_or_else(|error| panic!("{error}")));
 }

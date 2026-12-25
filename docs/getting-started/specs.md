@@ -29,8 +29,25 @@ For the role of each subsystem, see [Architecture](../architecture/overview.md#c
 | Linux | Developed here. CI builds and runs the tests, including rendering tests on a software driver. The renderer is measured on an NVIDIA RTX 2080 Super with Vulkan |
 | macOS | Developed here. The renderer is measured on an Apple M5 with Metal; not built or tested by CI |
 | Windows | Expected to work through `wgpu` and `winit`; not built, tested or measured |
-| Web | Not supported. No part of the engine is built for WebAssembly |
+| Web | A target that is not there yet: no part of the engine is built for WebAssembly |
 | iOS, Android | Not supported |
+
+### Graphics APIs
+
+The engine draws with Vulkan, DirectX 12 and Metal, and with WebGPU in a browser. OpenGL is not supported: a computer whose driver offers only OpenGL cannot run a game, the editor or the tools.
+
+On Linux the API is Vulkan and on macOS it is Metal. On Windows `wgpu` offers DirectX 12 and Vulkan; neither is tested, as the table says.
+
+The variable `WGPU_BACKEND` narrows the choice to the supported APIs that it names: `vulkan`, `dx12`, `metal` or `webgpu`, separated by commas. Another name, such as `gl`, is left out with a warning in the log. When the variable names no supported API, the program does not open the GPU.
+
+When the graphics cannot start, the log gives the reason once and names the supported APIs:
+
+| Message | Meaning |
+|---|---|
+| `No graphics adapter that the engine can draw with was found.` | The computer has no driver of a supported API. The message ends with what `wgpu` found for each API |
+| `WGPU_BACKEND=gl names no graphics API that the engine draws with.` | The variable asks only for APIs that the engine does not draw with. Remove it or name a supported API |
+
+A game also tells its player that the graphics could not start ([REQ-CORE-032](../requirements/core/REQ-CORE-032.md)). See [Troubleshooting](../reference/troubleshooting.md#the-program-will-not-start).
 
 ## Performance
 

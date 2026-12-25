@@ -13,12 +13,7 @@ use vibe_renderer::{RenderContext, RenderError};
 /// open, the driver is not unloaded.
 pub(crate) fn keep_driver_loaded() {
     static DRIVER: OnceLock<wgpu::Instance> = OnceLock::new();
-    DRIVER.get_or_init(|| {
-        wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all().with_env(),
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        })
-    });
+    DRIVER.get_or_init(|| RenderContext::instance().unwrap_or_else(|error| panic!("{error}")));
 }
 
 /// A context without a window, for a test. `None` when the machine has no GPU, which ends
@@ -48,12 +43,11 @@ pub(super) fn limited() -> Option<(wgpu::Device, wgpu::Queue)> {
     keep_driver_loaded();
     (1..=100).find_map(|percent| {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all().with_env(),
             memory_budget_thresholds: wgpu::MemoryBudgetThresholds {
                 for_resource_creation: Some(percent),
                 for_device_loss: None,
             },
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
+            ..RenderContext::instance_descriptor().unwrap_or_else(|error| panic!("{error}"))
         });
         let options = wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,

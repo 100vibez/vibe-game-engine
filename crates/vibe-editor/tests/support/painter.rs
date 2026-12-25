@@ -39,10 +39,9 @@ pub struct PainterRenderer {
 impl PainterRenderer {
     fn new() -> Self {
         keep_driver_loaded();
-        let backends =
-            wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY | wgpu::Backends::GL);
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = backends;
+        let descriptor =
+            RenderContext::instance_descriptor().unwrap_or_else(|error| panic!("{error}"));
+        let backends = descriptor.backends;
         let instance = wgpu::Instance::new(descriptor);
         let adapters = pollster::block_on(instance.enumerate_adapters(backends));
         let adapter = choose_adapter(adapters).expect("a GPU adapter or a software driver");
@@ -94,7 +93,7 @@ impl PainterRenderer {
 }
 
 /// A software driver first, then a discrete GPU, then any other; among equals, Metal,
-/// Vulkan, DirectX 12, then OpenGL.
+/// Vulkan, then DirectX 12.
 fn choose_adapter(mut adapters: Vec<wgpu::Adapter>) -> Option<wgpu::Adapter> {
     adapters.sort_by_key(|adapter| {
         let info = adapter.get_info();
@@ -107,7 +106,6 @@ fn choose_adapter(mut adapters: Vec<wgpu::Adapter>) -> Option<wgpu::Adapter> {
             wgpu::Backend::Metal => 0,
             wgpu::Backend::Vulkan => 1,
             wgpu::Backend::Dx12 => 2,
-            wgpu::Backend::Gl => 4,
             _ => 6,
         };
         (kind, backend)

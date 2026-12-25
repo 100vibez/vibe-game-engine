@@ -6,10 +6,7 @@ use glam::{DVec3, Mat4, Quat, Vec2, Vec3};
 
 fn device(preference: RayPreference) -> Option<RayDevice> {
     crate::test_gpu::keep_driver_loaded();
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::all().with_env(),
-        ..wgpu::InstanceDescriptor::new_without_display_handle()
-    });
+    let instance = crate::RenderContext::instance().unwrap_or_else(|error| panic!("{error}"));
     let options = wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         ..Default::default()

@@ -3,7 +3,7 @@
 ## Requirements
 
 - A Rust toolchain installed with [rustup](https://rustup.rs). The repository's `rust-toolchain.toml` selects the stable channel.
-- A GPU that `wgpu` supports (Vulkan, Metal or DirectX 12).
+- A GPU and driver that support Vulkan, Metal or DirectX 12. OpenGL is not supported: see [graphics APIs](../getting-started/specs.md#graphics-apis).
 - A display. The editor has no headless mode.
 
 ## Running the editor

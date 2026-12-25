@@ -32,7 +32,8 @@ struct Gpu {
 
 fn gpu() -> Gpu {
     crate::support::gpu_driver::keep_driver_loaded();
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let instance =
+        vibe_renderer::RenderContext::instance().unwrap_or_else(|error| panic!("{error}"));
     let adapter =
         pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
             .expect("an adapter is found");
