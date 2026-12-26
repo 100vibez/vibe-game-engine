@@ -68,8 +68,10 @@ fn req_asset_008_a_picture_that_the_renderer_could_not_decode_becomes_failed() {
 
     // The renderer says so when it has drawn a frame. Nothing changes until the loading
     // system runs again.
+    let seen = app.world().resource::<Assets<EncodedImage>>().outdated();
     let mut queue = app.world_mut().resource_mut::<AssetQueue>();
-    queue.fail_picture(handle.id(), PICTURE.to_owned(), "bad pixels".to_owned());
+    let told = (PICTURE.to_owned(), "bad pixels".to_owned());
+    queue.fail_picture(handle.id(), told, seen);
     assert_eq!(state(&app), LoadState::Loaded);
 
     for _ in 0..3 {

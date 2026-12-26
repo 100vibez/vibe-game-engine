@@ -32,7 +32,7 @@ use vibe_text::FontFile;
 use crate::asset_holds::{named, HeldAsset};
 use crate::asset_loader::Loader;
 pub(crate) use crate::asset_loader::{fail_pictures, load};
-use crate::asset_queue::{AssetBudget, AssetQueue};
+use crate::asset_queue::{AssetBudget, AssetQueue, Done};
 pub(crate) use crate::asset_stores::{Found, Outdated, Stores};
 use crate::asset_uses::AssetUses;
 
@@ -342,6 +342,9 @@ fn take_finished(
             break;
         };
         taken += 1;
+        if is_overtaken(loader, &done) {
+            continue;
+        }
         loaded_failed |= done.content.is_err() && loader.images.contains_id(done.named.id());
         // A model that a game took out of its store and that is read again still has the
         // note of its pictures (REQ-ASSET-030). Their uses end when those of the file that
@@ -364,7 +367,9 @@ fn take_finished(
         }
     }
     for (id, asset) in queue.take_ready(|image| loader.is_done(image)) {
-        if loader.insert_with_pictures(id, asset) {
+        // Data that a game put there while the pictures were read stays, as when the game
+        // had put it over what was read.
+        if loader.has_data(asset.named(id)) || loader.insert_with_pictures(id, asset) {
             continue;
         }
         // It failed, so it does not use its picture any more.
@@ -373,6 +378,17 @@ fn take_finished(
         }
     }
     (start.elapsed(), loaded_failed)
+}
+
+/// Whether what arrived says nothing about the asset any more (REQ-ASSET-030, criterion 8).
+/// A file was read, and a game put data of its own under the handle meanwhile: the data
+/// stays, whether the file could be read or not. Or the renderer could not decode a
+/// picture, and the picture has other data by now.
+fn is_overtaken(loader: &Loader<'_>, done: &Done) -> bool {
+    match done.seen {
+        Some(seen) => loader.images.is_outdated(done.named.id(), seen),
+        None => loader.has_data(done.named),
+    }
 }
 
 /// What the stores report in a frame: an event for each asset that changed its state, and

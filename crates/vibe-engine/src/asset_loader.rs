@@ -36,6 +36,16 @@ pub(crate) enum WithPictures {
     Sheet(Sheet),
 }
 
+impl WithPictures {
+    /// The asset that it is the data of.
+    pub fn named(&self, id: AssetId) -> Named {
+        match self {
+            Self::Model(_) => Named::Model(id),
+            Self::Sheet(_) => Named::Sheet(id),
+        }
+    }
+}
+
 /// Reads and decodes the file of an asset. Any thread can call it.
 pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Content, String> {
     let bytes = || reader.read(file).map_err(|err| err.to_string());
@@ -278,15 +288,7 @@ impl Loader<'_> {
     /// Sets an asset that is new to its store to the state loading, and returns its file.
     /// `None` for an asset that is not new, and for one without a name, which fails here.
     pub fn begin(&mut self, named: Named) -> Option<String> {
-        let stores = Stores::new(self.models, self.images, self.skies, self.fonts);
-        let stores = stores.with_sounds(self.sounds, self.streams);
-        if !stores
-            .with_sheets(self.sheets)
-            .with_tiles(self.tiles)
-            .with_surfaces(self.surfaces)
-            .with_descriptions(self.descriptions)
-            .is_new(named)
-        {
+        if !self.stores().is_new(named) {
             return None;
         }
         self.set_state(named, LoadState::Loading);
@@ -296,6 +298,21 @@ impl Loader<'_> {
             self.fail(named, "without a name", "the asset has no name".to_string());
         }
         file
+    }
+
+    /// The stores, to ask about an asset of any kind.
+    fn stores(&self) -> Stores<'_> {
+        let stores = Stores::new(self.models, self.images, self.skies, self.fonts);
+        let stores = stores.with_sounds(self.sounds, self.streams);
+        let stores = stores.with_sheets(self.sheets).with_tiles(self.tiles);
+        stores
+            .with_surfaces(self.surfaces)
+            .with_descriptions(self.descriptions)
+    }
+
+    /// Whether an asset has data in its store.
+    pub fn has_data(&self, named: Named) -> bool {
+        self.stores().is_loaded(named)
     }
 
     /// Takes what was read from the file of an asset: the asset becomes loaded or failed.
