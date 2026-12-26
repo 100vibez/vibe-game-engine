@@ -13,7 +13,7 @@ use vibe_assets::{
 /// The metadata of a picture, with a fixed GUID.
 fn wood() -> VMeta {
     let guid = AssetGuid::from_uuid(Uuid::from_u128(0x9b8d_ce7c_3c9c_4d01_bdb0_4a32_d5e9_f4b1));
-    let mut vmeta = VMeta::new(guid, "Textures/wood.png", AssetTypeId::Texture2D);
+    let mut vmeta = VMeta::new(guid, AssetTypeId::Texture2D);
     vmeta.import = ImportSettings::texture();
     vmeta
 }
@@ -61,7 +61,6 @@ fn req_asset_016_metadata_is_written_as_json_and_read_back() {
     let expected = r#"{
   "schema_version": 1,
   "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
-  "source_path": "Textures/wood.png",
   "type": "texture2d",
   "import": {
     "importer": "texture",
@@ -75,7 +74,6 @@ fn req_asset_016_metadata_is_written_as_json_and_read_back() {
     let read = VMeta::load(&file).expect("the metadata is read");
     assert_eq!(read.to_json().expect("written again"), expected);
     assert_eq!(read.guid, wood().guid);
-    assert_eq!(read.source_path, "Textures/wood.png");
     assert_eq!(read.parsed_asset_type_id(), AssetTypeId::Texture2D);
     assert_eq!(read.import.compression, Some(PictureCompression::Blocks));
 }
@@ -99,48 +97,37 @@ fn req_asset_016_the_same_metadata_gives_the_same_bytes() {
     );
 }
 
-/// A registry scan writes the same asset names wherever the content folder lives (#821).
+/// The metadata has no path: a move would make it wrong. That of a file of before is not taken,
+/// and the rest of the file is read.
 #[test]
-fn req_asset_016_new_metadata_uses_the_path_from_the_scanned_folder() {
-    for (folder, assets) in [content(), content()] {
-        let registry = scan(folder.path()).expect("the first scan");
-        for (asset, name) in assets
-            .iter()
-            .zip(["wood.png", "hero.glb", "levels/one.vscene"])
-        {
-            let metadata = VMeta::load(vmeta_path_for(asset)).expect("the new metadata");
-            assert_eq!(metadata.source_path, name);
-            assert_eq!(
-                registry.get_by_path(name).expect("registered").guid,
-                metadata.guid
-            );
-        }
-    }
+fn req_asset_016_metadata_has_no_path_and_that_of_an_older_file_is_ignored() {
+    let (folder, assets) = content();
+    scan(folder.path()).expect("the first scan");
+    let made = fs::read_to_string(vmeta_path_for(&assets[0])).expect("the new metadata");
+    assert!(!made.contains("wood"), "{made}");
+
+    let now = wood().to_json().expect("as text");
+    let path = "\"source_path\": \"/home/somebody/wood.png\",\n  \"type\"";
+    let before = now.replace("\"type\"", path);
+    let read = VMeta::from_json(&before).expect("the metadata is read");
+    assert_eq!(read.to_json().expect("as text"), now);
 }
 
-/// Criterion 2 also applies to a copy of the project, even with an older absolute path (#821).
+/// Criterion 2 also applies to a copy of the project (#821).
 #[test]
 fn req_asset_016_a_scan_keeps_the_metadata_of_a_copied_asset() {
-    let (_original, assets) = content();
-    let old = vmeta_path_for(&assets[0]);
-    for source in [Path::new("wood.png"), &assets[0]] {
-        let mut metadata = wood();
-        metadata.source_path = source.to_string_lossy().into_owned();
-        metadata.import.generate_mips = Some(false);
-        metadata
-            .save(&old)
-            .expect("the original metadata is written");
+    let (copy, assets) = content();
+    let mut metadata = wood();
+    metadata.import.generate_mips = Some(false);
+    let file = vmeta_path_for(&assets[0]);
+    metadata.save(&file).expect("the metadata is written");
+    let before = fs::read(&file).expect("the bytes");
 
-        let (copy, copies) = content();
-        let new = vmeta_path_for(&copies[0]);
-        fs::copy(&old, &new).expect("copy the metadata with its import settings");
-        let before = fs::read(&old).expect("original bytes");
+    let registry = scan(copy.path()).expect("scan the copy");
 
-        let registry = scan(copy.path()).expect("scan the copy");
-        let entry = registry.get_by_path("wood.png").expect("registered");
-        assert_eq!(entry.guid, metadata.guid);
-        assert_eq!(fs::read(&new).expect("copied bytes"), before);
-    }
+    let entry = registry.get_by_path("wood.png").expect("registered");
+    assert_eq!(entry.guid, metadata.guid);
+    assert_eq!(fs::read(&file).expect("the bytes"), before);
 }
 
 /// Criterion 2: a second scan of a folder where nothing changed writes no file. The files

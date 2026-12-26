@@ -93,7 +93,7 @@ fn req_rnd_059_a_file_of_blender_glows_683_times_brighter() {
 fn req_rnd_059_the_import_settings_give_the_luminance() {
     let blender = Some("Khronos glTF Blender I/O v4.4.56");
     let path = lamp("glow_set", blender, Some(STRENGTH));
-    let mut vmeta = VMeta::generate("file", AssetTypeId::Mesh);
+    let mut vmeta = VMeta::generate(AssetTypeId::Mesh);
     vmeta.import.emissive_luminance = Some(250.0);
     let json = vmeta.to_json().expect("the metadata is written");
     let file = vmeta_path_for(Path::new(&path).file_name().expect("a file"));

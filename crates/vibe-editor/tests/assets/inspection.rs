@@ -65,10 +65,8 @@ fn req_editor_292_refresh_replaces_details_and_recovers() {
     wait(&mut h, "17 × 3 pixels");
     h.get_by_label_contains("image.png.vmeta");
     for (value, label) in [(true, "sRGB"), (false, "linear")] {
-        let mut side = vibe_assets::VMeta::generate_from_asset_type(
-            "image.png",
-            vibe_assets::AssetType::Texture,
-        );
+        let mut side =
+            vibe_assets::VMeta::generate_from_asset_type(vibe_assets::AssetType::Texture);
         side.import.srgb = Some(value);
         side.save(&meta).expect("metadata");
         h.get_by_label("Refresh").click();

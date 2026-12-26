@@ -40,7 +40,7 @@ The ending `.vmeta` stays.
 
 All four criteria.
 
-**Writing.** `VMeta::save` writes what `VMeta::to_json` gives: JSON with an indentation of two spaces, the fields in the order of the type (`schema_version`, `guid`, `source_path`, `type`, `import`), an import setting only when it is set, and a line end at the end. A test compares a file with its expected text, byte for byte.
+**Writing.** `VMeta::save` writes what `VMeta::to_json` gives: JSON with an indentation of two spaces, the fields in the order of the type (`schema_version`, `guid`, `type`, `import`), an import setting only when it is set, and a line end at the end. A test compares a file with its expected text, byte for byte.
 
 **Reading.** `VMeta::load` and `VMeta::from_json` read that JSON and nothing else. `to_toml` and `from_toml` are removed. The crate still uses TOML for the project file.
 
@@ -48,7 +48,7 @@ All four criteria.
 
 **A scan that changes nothing writes no file (criterion 2).** This held before: a `.vmeta` that is there is only read. The test makes the files read-only after the first scan, so that a write would fail, and scans again.
 
-**Portable paths (#821).** A registry scan writes the asset's path from the scanned folder with `/` separators in a new `.vmeta`. The tests compare the names of root and nested assets in two independent folders and check that scanning a copy leaves the metadata byte for byte unchanged, including an old absolute path.
+**No path (issue #1465).** A `.vmeta` had the path of its asset, `source_path`. Nothing read it, and a move made it wrong. It is not written any more, and that of a file of before is ignored. This ends #821, which made that path independent of the computer. Scanning a copy of a project leaves its metadata byte for byte unchanged.
 
 **`VMETA_SCHEMA_VERSION` stays 1.** A file of before is not JSON, so it is refused whatever number it has.
 

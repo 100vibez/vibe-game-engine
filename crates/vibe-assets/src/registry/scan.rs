@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::{AssetRegistry, AssetRegistryEntry, RegistryError};
 use crate::path::{AssetType, AssetTypeId};
-use crate::vmeta::load_or_create_with_source;
+use crate::vmeta::load_or_create_vmeta;
 use crate::{AssetGuid, VMETA_EXTENSION};
 
 /// What a scan has met.
@@ -92,7 +92,7 @@ impl AssetRegistry {
         let kind = AssetTypeId::from(kind);
         let name = file.strip_prefix(base).unwrap_or(file);
         let name = name.to_string_lossy().replace('\\', "/");
-        let guid = match load_or_create_with_source(file, &name, kind) {
+        let guid = match load_or_create_vmeta(file, kind) {
             Ok(metadata) => metadata.guid,
             Err(error) => return scan.problems.push(error.into()),
         };

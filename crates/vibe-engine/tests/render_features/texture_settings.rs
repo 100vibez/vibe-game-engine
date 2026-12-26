@@ -39,7 +39,7 @@ const WHITE: [u8; 4] = [255; 4];
 
 /// A `.vmeta` file with these settings.
 pub fn vmeta(import: ImportSettings) -> Vec<u8> {
-    let mut vmeta = VMeta::generate("file", AssetTypeId::Texture2D);
+    let mut vmeta = VMeta::generate(AssetTypeId::Texture2D);
     vmeta.import = import;
     vmeta.to_json().expect("the metadata is written").into()
 }
