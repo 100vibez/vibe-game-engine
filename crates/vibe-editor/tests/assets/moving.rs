@@ -10,7 +10,7 @@ use vibe_editor::shell::{install_theme, EditorShell};
 use super::{session, shell, tile, tree_row, Shell, SIZE};
 
 /// Presses at `from`, moves to `to` in steps and lets go.
-fn drag(harness: &mut Shell, from: Pos2, to: Pos2) {
+pub(super) fn drag(harness: &mut Shell, from: Pos2, to: Pos2) {
     press(harness, from, true);
     for step in 1..=4_u8 {
         harness.hover_at(from.lerp(to, f32::from(step) / 4.0));

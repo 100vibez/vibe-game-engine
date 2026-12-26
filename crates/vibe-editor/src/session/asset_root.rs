@@ -75,13 +75,13 @@ impl SessionRoot {
         }
     }
 
-    /// Takes the table when the thread is done.
-    fn update(&mut self) {
+    /// Takes the table when the thread is done. Says whether it was.
+    fn update(&mut self) -> bool {
         let Some(reading) = &self.reading else {
-            return;
+            return false;
         };
         let table = match reading.try_recv() {
-            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Empty) => return false,
             Err(TryRecvError::Disconnected) => Ok(None),
             Ok(table) => table,
         };
@@ -94,6 +94,7 @@ impl SessionRoot {
         if std::mem::take(&mut self.again) {
             self.read();
         }
+        true
     }
 }
 
@@ -132,9 +133,13 @@ impl EditorSession {
     /// Takes the identities that a thread has read.
     pub(super) fn update_identities(&mut self) {
         let before = self.asset_root.changes;
-        self.asset_root.update();
+        let is_read = self.asset_root.update();
         if self.asset_root.changes != before {
             self.picture.collider_previews.invalidate();
+        }
+        // Also when nothing is new: the table of before can have the copy already, when it was
+        // made while a thread read.
+        if is_read {
             self.repair_shared_identities();
         }
     }

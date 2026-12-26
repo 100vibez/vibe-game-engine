@@ -226,11 +226,13 @@ pub struct EditorSession {
     preferences_path: PathBuf,
 }
 
-/// Where the session writes: the disk, or stand-ins of a test.
+/// Where the session writes: the disk, or stand-ins of a test. And what was done there from the
+/// Assets pane, for Undo.
 struct Disks {
     autosave: Arc<dyn AutosaveDisk>,
     moves: Arc<dyn move_asset::MoveDisk>,
     trash: Arc<dyn crate::trash::Trash>,
+    file_history: move_asset::FileHistory,
 }
 
 impl Default for Disks {
@@ -239,6 +241,7 @@ impl Default for Disks {
             autosave: Arc::new(autosave_round::Disk),
             moves: Arc::new(move_asset::Disk),
             trash: Arc::new(crate::trash::SystemTrash),
+            file_history: move_asset::FileHistory::default(),
         }
     }
 }

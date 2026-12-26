@@ -8,8 +8,6 @@ struct GrainParams {
     fade: f32,
     /// The number of the first block of the picture, another one for each pattern.
     first_block: vec2<u32>,
-    /// 1 when the colours of this pass are values of the display, 0 when they are light.
-    encoded: u32,
 }
 
 @group(2) @binding(0) var<uniform> grain_params: GrainParams;
@@ -53,12 +51,12 @@ fn grain_here(position: vec4<f32>) -> vec3<f32> {
         + other.y * (above * own.x + corner * other.x);
 }
 
-/// A colour of the picture with `grain`: none in black and in white, most between them.
+/// A colour of the picture, in light, with `grain`: none in black and in white, most between
+/// them.
 fn grained(color: vec3<f32>, grain: vec3<f32>) -> vec3<f32> {
-    let encoded = grain_params.encoded != 0u;
     // The root of the light is near the value of the display, and much cheaper.
-    let value = select(sqrt(color), color, encoded);
+    let value = sqrt(color);
     let most = (value - value * value) * min(value * 6.0 + 0.1, vec3(1.0));
     let with_grain = saturate(value + grain * most * grain_params.strength);
-    return select(with_grain * with_grain, with_grain, encoded);
+    return with_grain * with_grain;
 }

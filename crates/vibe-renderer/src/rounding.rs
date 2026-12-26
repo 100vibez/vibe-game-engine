@@ -6,10 +6,13 @@ use wgpu::{Device, Queue, TextureFormat, TextureView};
 
 use crate::work::{CountedDevice, CountedQueue};
 
+mod last;
 mod mask;
 
-/// Dithering: whether the picture gets noise before tone mapping rounds it to the steps of
-/// its target, and whether that noise changes from frame to frame.
+pub(crate) use last::{layout as to_display_layout, LastRounding};
+
+/// Dithering: whether the picture gets noise before it is rounded to the steps of the
+/// display, and whether that noise changes from frame to frame.
 ///
 /// A target of 8 bits has 255 steps from black to white. A colour that changes slowly, as on a
 /// dark wall or in a sky, crosses few of them, and without noise each crossing is the edge of a
@@ -78,7 +81,7 @@ pub(crate) fn steps_of(format: TextureFormat) -> Option<f32> {
     }
 }
 
-/// The tile in the bind group of the tone mapping pass, at `binding`.
+/// The tile in a bind group of the pass that rounds, at `binding`.
 pub(crate) fn tile_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
@@ -100,34 +103,39 @@ pub(crate) struct Rounding {
     noise: Dithering,
 }
 
+/// The tile of the numbers of the noise, as a texture.
+fn tile_view(device: &Device, queue: &Queue) -> TextureView {
+    let side = mask::SIDE as u32;
+    let size = wgpu::Extent3d {
+        width: side,
+        height: side,
+        depth_or_array_layers: 1,
+    };
+    let tile = device.make_texture(&wgpu::TextureDescriptor {
+        label: Some("Dithering"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: TextureFormat::R8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let layout = wgpu::TexelCopyBufferLayout {
+        offset: 0,
+        bytes_per_row: Some(side),
+        rows_per_image: Some(side),
+    };
+    queue.upload_texture(tile.as_image_copy(), mask::texels(), layout, size);
+    tile.create_view(&wgpu::TextureViewDescriptor::default())
+}
+
 impl Rounding {
     /// For a pass that draws into `format`, with the noise that a project has by default.
     pub fn new(device: &Device, queue: &Queue, format: TextureFormat) -> Self {
-        let side = mask::SIDE as u32;
-        let size = wgpu::Extent3d {
-            width: side,
-            height: side,
-            depth_or_array_layers: 1,
-        };
-        let tile = device.make_texture(&wgpu::TextureDescriptor {
-            label: Some("Dithering"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: TextureFormat::R8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
-        let layout = wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(side),
-            rows_per_image: Some(side),
-        };
-        queue.upload_texture(tile.as_image_copy(), mask::texels(), layout, size);
         Self {
-            tile: tile.create_view(&wgpu::TextureViewDescriptor::default()),
+            tile: tile_view(device, queue),
             steps: steps_of(format),
             noise: Dithering::default(),
         }
@@ -147,16 +155,22 @@ impl Rounding {
     /// 0 for no noise, and the texel of the tile that the first pixel of the picture has, as
     /// its number in the tile row after row.
     pub fn of_frame(&self, frame: u64) -> [f32; 2] {
-        let Some(steps) = self.steps else {
-            return [0.0; 2];
-        };
-        let first = match self.noise {
-            Dithering::Off => return [0.0; 2],
-            Dithering::Still => 0,
-            Dithering::NewEachFrame => place_of(frame),
-        };
-        [steps, first as f32]
+        numbers(self.steps, self.noise, frame)
     }
+}
+
+/// What a shader reads of `noise` for a target with `steps` in the frame with the number
+/// `frame`: the steps, or 0 for no noise, and the first texel of the tile.
+fn numbers(steps: Option<f32>, noise: Dithering, frame: u64) -> [f32; 2] {
+    let Some(steps) = steps else {
+        return [0.0; 2];
+    };
+    let first = match noise {
+        Dithering::Off => return [0.0; 2],
+        Dithering::Still => 0,
+        Dithering::NewEachFrame => place_of(frame),
+    };
+    [steps, first as f32]
 }
 
 /// A texel of the tile for a frame, by chance.

@@ -142,10 +142,14 @@ fn req_rnd_108_fast_smoothing_after_it_leaves_the_noise_as_it_is() {
     let mut smoothed = plain_with_fast_smoothing();
     let with = pictures(&smoothed, None, 1).expect("a GPU");
     assert!(has_noise(&with[0]), "{:?}", &greens(&with[0])[18..23]);
-    assert!(
-        plain[0] == with[0],
-        "the same bytes as without fast smoothing"
-    );
+    // The picture is rounded once, by fast smoothing: a wall without an edge is the wall of
+    // tone mapping alone, but for the few pixels that the floats between the two move. On a
+    // dark wall that is less than 1 in 100.
+    let apart = |(a, b): (&image::Rgba<u8>, &image::Rgba<u8>)| a[1].abs_diff(b[1]);
+    let moved: Vec<u8> = plain[0].pixels().zip(with[0].pixels()).map(apart).collect();
+    let pixels = moved.iter().filter(|by| **by > 0).count();
+    assert!(moved.iter().all(|by| *by <= 1), "by more than a step");
+    assert!(pixels * 100 <= moved.len(), "{pixels} pixels");
     smoothed.output.dithering = Dithering::Off;
     let without = pictures(&smoothed, None, 1).expect("a GPU");
     assert!(is_flat(&without[0]));
@@ -160,18 +164,22 @@ fn plain_with_fast_smoothing() -> RenderConfig {
 // REQ-RND-108, criterion 6
 #[test]
 fn req_rnd_108_the_values_of_a_debug_view_have_no_noise() {
-    let view = |noise, of_scene| {
-        let mut config = project(noise);
-        config.debug.mode = Some(DebugVisualization::Depth);
-        pictures(&config, Some(scene(of_scene)), 1)
-    };
-    let off = require_gpu!(view(Dithering::Off, SceneDithering::Off));
-    let on = [
-        (Dithering::Still, SceneDithering::AsProject),
-        (Dithering::Off, SceneDithering::NewEachFrame),
-    ];
-    for (noise, of_scene) in on {
-        let shown = view(noise, of_scene).expect("a GPU");
-        assert!(off[0] == shown[0], "{noise:?} {of_scene:?}");
+    // Also where fast smoothing is the pass that rounds.
+    for smoothing in [Smoothing::None, Smoothing::Fast(FxaaSettings::default())] {
+        let view = |noise, of_scene| {
+            let mut config = project(noise);
+            config.smoothing = smoothing;
+            config.debug.mode = Some(DebugVisualization::Depth);
+            pictures(&config, Some(scene(of_scene)), 1)
+        };
+        let off = require_gpu!(view(Dithering::Off, SceneDithering::Off));
+        let on = [
+            (Dithering::Still, SceneDithering::AsProject),
+            (Dithering::Off, SceneDithering::NewEachFrame),
+        ];
+        for (noise, of_scene) in on {
+            let shown = view(noise, of_scene).expect("a GPU");
+            assert!(off[0] == shown[0], "{noise:?} {of_scene:?} {smoothing:?}");
+        }
     }
 }

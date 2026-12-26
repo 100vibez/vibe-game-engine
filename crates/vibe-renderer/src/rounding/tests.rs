@@ -12,6 +12,7 @@ use crate::pass::{
 };
 use crate::pipeline_config::Tonemapping;
 
+mod last_pass;
 mod pictures;
 
 const SRGB: TextureFormat = TextureFormat::Rgba8UnormSrgb;
