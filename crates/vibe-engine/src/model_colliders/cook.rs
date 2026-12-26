@@ -22,12 +22,16 @@ pub(super) struct Key {
 /// models, not copied.
 pub(super) struct Job {
     pub key: Key,
+    /// What `Assets::outdated` of the models answered when the data was taken.
+    pub seen: u64,
     pub model: Arc<Model>,
 }
 
 /// A shape that was cooked, or why it could not be.
 pub(super) struct Done {
     pub key: Key,
+    /// That of the [`Job`].
+    pub seen: u64,
     pub result: Result<CookedShape, String>,
 }
 
@@ -84,11 +88,12 @@ impl Cooks {
 
 /// Cooks a shape. A panic costs that shape, and not the thread.
 fn work(job: Job) -> Done {
-    let Job { key, model } = job;
+    let Job { key, seen, model } = job;
     let cooking = || geometry::cook_model_collider(&model, key.mesh.as_ref(), key.convex);
     let result = catch_unwind(AssertUnwindSafe(cooking));
     Done {
         key,
+        seen,
         result: result.unwrap_or_else(|_| Err("cooking stopped with a panic".to_owned())),
     }
 }
