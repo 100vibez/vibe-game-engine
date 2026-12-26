@@ -1,7 +1,7 @@
 //! Pair the two pictures sharing the emission slot (ADR-0154).
 use super::{
-    texture_id, texture_name, waits_for, Copies, Model, ModelData, ModelMaterial, Stores,
-    TextureContent, TextureId, Textures,
+    texture_name, waits_for, Copies, Model, ModelData, ModelMaterial, Stores, TextureContent,
+    TextureId, Textures,
 };
 use std::sync::Arc;
 
@@ -17,9 +17,10 @@ impl Model {
         }
         let index = material.transmission_texture_index?;
         let image = scene.textures.get(index)?.image_index;
-        let map = texture_id(stores, self.id, index, image).picture()?;
+        let map = self.texture_id(stores, scene, index, image).picture()?;
         let glow = material.emissive_texture_index.and_then(|i| {
-            texture_id(stores, self.id, i, scene.textures.get(i)?.image_index).picture()
+            self.texture_id(stores, scene, i, scene.textures.get(i)?.image_index)
+                .picture()
         });
         Some((image, TextureId::Glass(map, glow)))
     }

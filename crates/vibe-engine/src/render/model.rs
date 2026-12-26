@@ -1,6 +1,5 @@
 //! Models: their meshes, and the parts that are drawn with the materials of their file.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use glam::{Vec3, Vec4};
@@ -17,6 +16,9 @@ use super::textures::{MaterialTextures, PictureSource, TextureId, Textures};
 use crate::asset_loading::{Found, Named, Stores};
 
 mod glass;
+mod images;
+
+use images::{spread_pairs, used_images};
 
 /// Everything in a model that uses the same material.
 pub(super) struct ModelPart {
@@ -37,6 +39,8 @@ pub(super) struct ModelPart {
 pub(super) struct ModelCopies {
     meshes: Vec<GpuMesh>,
     sources: Vec<ModelMaterial>,
+    /// The data that they are made from.
+    scene: Arc<ModelData>,
 }
 
 /// Asks the threads for the copies of a model. `counter` counts their buffers towards the
@@ -47,9 +51,11 @@ pub(super) fn request(
     (id, file): (AssetId, &str),
     scene: Arc<ModelData>,
 ) {
-    if !copies.models.insert(id) {
+    // One copy of a model is on its way at a time, so that each is shown when it is there.
+    if copies.next_models.contains_key(&id) || !copies.models.insert(id) {
         return;
     }
+    copies.stale_models.remove(&id);
     let (device, counter) = (device.clone(), WorkCounter::current());
     let made = move |file: &str, copies| Made::Model {
         id,
@@ -58,17 +64,17 @@ pub(super) fn request(
     };
     let lost = made(file, Err("a mesh could not be prepared".to_string()));
     let file = file.to_owned();
-    let work = move || made(&file, make_copies(&device, &scene, counter.as_ref()));
+    let work = move || made(&file, make_copies(&device, scene, counter.as_ref()));
     copies.makers.make(work, lost);
 }
 
 /// Makes the meshes of a model, one for each material that the file uses.
 fn make_copies(
     device: &wgpu::Device,
-    scene: &ModelData,
+    scene: Arc<ModelData>,
     counter: Option<&WorkCounter>,
 ) -> Result<ModelCopies, String> {
-    let mut meshes = merge_by_material(scene);
+    let mut meshes = merge_by_material(&scene);
     meshes.retain(|_, mesh| !mesh.indices.is_empty());
     if meshes.is_empty() {
         return Err("the file contains no triangles".to_string());
@@ -94,7 +100,11 @@ fn make_copies(
         threads.into_iter().map(join).collect::<Result<_, _>>()
     })
     .map_err(|_| "a mesh could not be prepared".to_string())?;
-    Ok(ModelCopies { meshes, sources })
+    Ok(ModelCopies {
+        meshes,
+        sources,
+        scene,
+    })
 }
 
 /// A model, as the renderer keeps it for a handle (REQ-ASSET-004).
@@ -103,33 +113,75 @@ fn make_copies(
 /// meshes once, one for each material that the file uses, and an entity with a `Material`
 /// and one without draw the same meshes. The textures of the file are asked for when the
 /// first entity without a `Material` draws the model.
+///
+/// All of it is made from the same data: the meshes, the materials and the textures. When a
+/// game changes the model in its store, this copy stays as it is and is drawn until the
+/// copy of the new data is there (REQ-ASSET-030).
 pub(super) struct Model {
     id: AssetId,
+    /// Which of the copies of models it is. Its own textures are known by it.
+    number: u32,
     file: String,
     meshes: Arc<[GpuMesh]>,
     /// What the file says about the material of each mesh.
     sources: Vec<ModelMaterial>,
+    /// The data that the meshes are made from, until the parts are made from it too.
+    scene: Option<Arc<ModelData>>,
     parts: Option<Arc<[ModelPart]>>,
 }
 
 impl Model {
-    /// The model with the copies that a thread made. A model without triangles is reported
-    /// here, once, and has no meshes.
-    pub fn new(id: AssetId, file: String, copies: Result<ModelCopies, String>) -> Self {
-        let (meshes, sources, parts) = match copies {
-            Ok(copies) => (copies.meshes.into(), copies.sources, None),
+    /// The model with the copies that a thread made, as the copy with the number `number`.
+    /// A model without triangles is reported here, once, and has no meshes.
+    pub fn new(
+        (id, number): (AssetId, u32),
+        file: String,
+        copies: Result<ModelCopies, String>,
+    ) -> Self {
+        let (meshes, sources, scene, parts) = match copies {
+            Ok(made) => (made.meshes.into(), made.sources, Some(made.scene), None),
             Err(err) => {
                 log::error!("Cannot draw the model '{file}': {err}");
-                (Arc::from([]), Vec::new(), Some(Arc::from([])))
+                (Arc::from([]), Vec::new(), None, Some(Arc::from([])))
             }
         };
         Self {
             id,
+            number,
             file,
             meshes,
             sources,
+            scene,
             parts,
         }
+    }
+
+    /// The handle of the model, and which of the copies of models this is.
+    pub fn id(&self) -> (AssetId, u32) {
+        (self.id, self.number)
+    }
+
+    /// Whether entities are drawn with the materials of its file.
+    pub fn has_parts(&self) -> bool {
+        self.parts.as_ref().is_some_and(|parts| !parts.is_empty())
+    }
+
+    /// Whether all of the copy is there: the meshes, and the textures of its file. It asks
+    /// for the textures that are not.
+    pub fn is_whole(
+        &mut self,
+        stores: Stores<'_>,
+        textures: &mut Textures,
+        copies: &mut Copies,
+    ) -> bool {
+        self.parts(stores, textures, copies);
+        self.parts.is_some()
+    }
+
+    /// The textures that its parts are drawn with.
+    pub fn textures(&self) -> impl Iterator<Item = TextureId> + '_ {
+        let parts = self.parts.iter().flat_map(|parts| parts.iter());
+        parts.flat_map(|part| part.textures.into_iter().flatten())
     }
 
     /// The meshes of the model, one for each material of the file.
@@ -154,12 +206,13 @@ impl Model {
         if let Some(parts) = &self.parts {
             return Arc::clone(parts);
         }
-        let Some(scene) = stores.shared_model(self.id) else {
+        let Some(scene) = self.scene.clone() else {
             return Arc::new([]);
         };
         if self.ask_for_textures(stores, &scene, textures, copies) {
             return Arc::new([]);
         }
+        self.scene = None;
         self.make_parts(stores, &scene, textures)
     }
 
@@ -178,7 +231,7 @@ impl Model {
             let Some(source) = self.source(stores, scene, image.texture, copies, &mut waits) else {
                 continue;
             };
-            let place = texture_id(stores, self.id, image.texture, index);
+            let place = self.texture_id(stores, scene, image.texture, index);
             let contents: Vec<_> = image.contents.iter().copied().collect();
             let name = texture_name(&self.file, index);
             textures.request(&mut copies.makers, (place, &name), &contents, source);
@@ -203,7 +256,7 @@ impl Model {
         copies: &mut Copies,
         waits: &mut bool,
     ) -> Option<PictureSource> {
-        let Some(file) = stores.image_of(self.id, texture) else {
+        let Some(file) = stores.image_of(self.id, scene, texture) else {
             return Some(PictureSource::InModel(Arc::clone(scene), texture));
         };
         match stores.image(file) {
@@ -227,7 +280,7 @@ impl Model {
         textures: &mut Textures,
         copies: &mut Copies,
     ) -> bool {
-        let Some((image, id)) = spread_id(stores, self.id, scene, (roughness, normals)) else {
+        let Some((image, id)) = self.spread_id(stores, scene, (roughness, normals)) else {
             return false;
         };
         let mut waits = false;
@@ -250,10 +303,10 @@ impl Model {
     ) -> Arc<[ModelPart]> {
         let texture = |texture: usize, content, normals: Option<usize>| {
             let (image, id) = match normals {
-                Some(normals) => spread_id(stores, self.id, scene, (texture, normals))?,
+                Some(normals) => self.spread_id(stores, scene, (texture, normals))?,
                 None => {
                     let image = scene.textures.get(texture)?.image_index;
-                    (image, texture_id(stores, self.id, texture, image))
+                    (image, self.texture_id(stores, scene, texture, image))
                 }
             };
             let view = textures.view(id, content);
@@ -306,39 +359,37 @@ fn waits_for(
     is_making
 }
 
-/// The roughness texture and the normal map of each material that has both, once each.
-fn spread_pairs(materials: &[&ModelMaterial]) -> BTreeSet<(usize, usize)> {
-    let pair = |material: &&ModelMaterial| {
-        Some((
-            material.metallic_roughness_texture_index?,
-            material.normal_texture_index?,
-        ))
-    };
-    materials.iter().filter_map(pair).collect()
-}
+impl Model {
+    /// The image of a roughness texture, and the texture of its roughness with the spread
+    /// of a normal map. `pair` holds the textures of both.
+    fn spread_id(
+        &self,
+        stores: Stores<'_>,
+        scene: &ModelData,
+        (roughness, normals): (usize, usize),
+    ) -> Option<(usize, TextureId)> {
+        let picture = |texture: usize| {
+            let image = scene.textures.get(texture)?.image_index;
+            Some((image, self.texture_id(stores, scene, texture, image)))
+        };
+        let ((image, roughness), (_, normals)) = (picture(roughness)?, picture(normals)?);
+        Some((image, TextureId::spread(roughness, normals)?))
+    }
 
-/// The image of a roughness texture, and the texture of its roughness with the spread of a
-/// normal map. `pair` holds the textures of both.
-fn spread_id(
-    stores: Stores<'_>,
-    model: AssetId,
-    scene: &ModelData,
-    (roughness, normals): (usize, usize),
-) -> Option<(usize, TextureId)> {
-    let picture = |texture: usize| {
-        let image = scene.textures.get(texture)?.image_index;
-        Some((image, texture_id(stores, model, texture, image)))
-    };
-    let ((image, roughness), (_, normals)) = (picture(roughness)?, picture(normals)?);
-    Some((image, TextureId::spread(roughness, normals)?))
-}
-
-/// The picture of a texture of a model. A picture in a file of its own is the asset of that
-/// file, so a `Material` that names the same file shows the same texture.
-fn texture_id(stores: Stores<'_>, model: AssetId, texture: usize, image: usize) -> TextureId {
-    match stores.image_of(model, texture) {
-        Some(file) => TextureId::File(file),
-        None => TextureId::InModel(model, image),
+    /// The picture of a texture of the model. A picture in a file of its own is the asset
+    /// of that file, so a `Material` that names the same file shows the same texture. A
+    /// picture inside the data of the model belongs to this copy.
+    fn texture_id(
+        &self,
+        stores: Stores<'_>,
+        scene: &ModelData,
+        texture: usize,
+        image: usize,
+    ) -> TextureId {
+        match stores.image_of(self.id, scene, texture) {
+            Some(file) => TextureId::File(file),
+            None => TextureId::InModel(self.id, self.number, image),
+        }
     }
 }
 
@@ -407,42 +458,6 @@ fn to_material(
         ..Default::default()
     };
     (material, ids)
-}
-
-/// An image that has to be loaded.
-struct ImageUse {
-    /// A texture that shows the image.
-    texture: usize,
-    /// What the image is used for. It becomes a texture for each.
-    contents: BTreeSet<TextureContent>,
-}
-
-/// Collects the images that materials use, by their index in the file.
-fn used_images(scene: &ModelData, materials: &[&ModelMaterial]) -> BTreeMap<usize, ImageUse> {
-    let mut images = BTreeMap::new();
-    // The roughness of a material with a normal map is made with it, see `spread_pairs`.
-    let plain = |material: &&&ModelMaterial| {
-        let has_normals = material.normal_texture_index.is_some();
-        material_textures(material)
-            .into_iter()
-            .filter(move |(_, content)| {
-                !has_normals || *content != TextureContent::MetallicRoughness
-            })
-    };
-    for (index, content) in materials.iter().flat_map(|m| plain(&m)) {
-        let Some((index, texture)) = index.and_then(|i| Some((i, scene.textures.get(i)?))) else {
-            continue;
-        };
-        images
-            .entry(texture.image_index)
-            .or_insert_with(|| ImageUse {
-                texture: index,
-                contents: BTreeSet::new(),
-            })
-            .contents
-            .insert(content);
-    }
-    images
 }
 
 #[cfg(test)]

@@ -24,14 +24,14 @@ The test character is the capsule of REQ-PHYS-020, 1.8 m tall with a radius of 0
 1. Walking: criteria 1 to 3 of REQ-PHYS-020 hold in 2D: 4 m in a second at 4 m/s with the height steady and `velocity` (4, 0); the part along Y of `walk` is not used; a wall stops the character at its skin.
 2. Steps: criteria 1 to 3 of REQ-PHYS-021 hold in 2D: steps of 0.1, 0.2 and 0.28 m are climbed, of 0.32 and 0.5 m are not, and ten stairs of 0.18 m are climbed and gone down, grounded in every step down.
 3. Slopes: criteria 4 to 7 of REQ-PHYS-021 hold in 2D: ramps of 20° and 40° are walked up, of 50° and 60° are not; the character stands on 30° and slides down 60°.
-4. Falling and jumping: criteria 1, 3, 4, 5, 7, 8 and 9 of REQ-PHYS-022 hold in 2D: the fall in half a second, the landing with the floor in `ground` and a `velocity` of zero, the jump heights of 0.5, 1.0 and 1.5 m with the request used up, the ceiling, the snap down a ramp of 30° at 8 m/s, and the walk off a ledge.
+4. Falling and jumping: criteria 1, 3, 4, 5, 7, 8 and 9 of REQ-PHYS-022 hold in 2D: the fall in half a second, the landing with the floor in `ground` and a `velocity` of zero, the jump heights of 0.5, 1.0 and 1.5 m with the request used up, the ceiling, the snap down a ramp of 30° at 8 m/s, and the walk off a ledge. Of criterion 4, what 2D has: a character that stands has the same place in every step and rests at its skin within the band, with a capsule, a box and a circle as its shape, on a box, on a floor of 100 m, on a floor at a height of 200 m and on an outline of segments.
 5. Pushing: criteria 1 and 3 of REQ-PHYS-023 hold in 2D: a box of 1 kg is pushed at least 90 % of the way, and a character with a `mass` of 0 does not move it and stops at its skin.
 6. A box character of 0.625 × 0.875, the size of the character of `examples/platformer`, walks at 6 units a second over a floor of three `Segments` pieces that meet, by 0.1 in every step, at the same height within 1 mm, and is grounded.
 7. The tests of the 3D controller (REQ-PHYS-020 to REQ-PHYS-024) pass unchanged with the shared code.
 
 ## Verification
 
-Tests named `req_phys_030_*` in `crates/vibe-physics-2d/src/tests/character/`, tests of the library of the 2D crate: `walk.rs` for criteria 1, 2, 3, 5 and 6, `fall.rs` for criterion 4, and `still.rs` for a character that stands (criterion 4 of [REQ-PHYS-022](REQ-PHYS-022.md): a capsule, a box and a circle on a box, on a floor of 100 m and on an outline of segments). Criterion 7: the tests `req_phys_020_*` to `req_phys_024_*` of `vibe-physics` and `vibe-engine`.
+Tests named `req_phys_030_*` in `crates/vibe-physics-2d/src/tests/character/`, tests of the library of the 2D crate: `walk.rs` for criteria 1, 2, 3, 5 and 6, `fall.rs` for criterion 4, and `still.rs` for a character that stands (the last sentence of criterion 4), with one test for each ground. Criterion 7: the tests `req_phys_020_*` to `req_phys_024_*` of `vibe-physics` and `vibe-engine`.
 
 ## Notes
 

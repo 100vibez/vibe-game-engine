@@ -19,10 +19,16 @@ tests() {
   sed -nE "s/^ *($1) +\[[^]]*\] +(\([^)]*\) +)?/- /p" | sort -u
 }
 
-# The failed tests. An interrupt ends the tests that still run: those did not fail.
+# The failed tests of the log that it reads. An interrupt ends the tests that still run: those
+# did not fail.
 failed_tests() {
-  sed -E '/^ *SIGINT +\[/d; /^ *Cancelling due to interrupt/,/^ *Summary /{ /^ *SIG[A-Z]+ +\[/d; }' "$plain" |
+  sed -E '/^ *SIGINT +\[/d; /^ *Cancelling due to interrupt/,/^ *Summary /{ /^ *SIG[A-Z]+ +\[/d; }' |
     tests 'FAIL|TIMEOUT|SIG[A-Z]+|ABORT' | sed -n '1,50p'
+}
+
+# The log of the step $1 alone, to the mark of its end.
+of_step() {
+  from_step "$1" | awk 'NR > 1 && /^FULL-TESTS STEP / { exit } { print }'
 }
 
 # The log from the start of the step $1.
@@ -57,7 +63,7 @@ reached() {
 
 # Writes what the log $1 of a part says to the body, if the part failed or was cut off.
 report_part() {
-  local log=$1 part last failed
+  local log=$1 part last failed step
   part=$(basename "$log" .log)
   if [ ! -s "$log" ]; then
     found_failed=yes
@@ -66,7 +72,7 @@ report_part() {
   fi
   # Without colours, and without the time that GitHub puts before each line of a log.
   sed -E $'s/\x1b\\[[0-9;]*m//g; s/^[0-9-]+T[0-9:.]+Z //' "$log" > "$plain"
-  failed=$(failed_tests)
+  failed=$(failed_tests < "$plain")
   # The last mark says how the last step ended. A step without an end was stopped with its job.
   last=$(sed -nE 's/^FULL-TESTS (STEP|CUT OFF|FAILED|PASSED) /\1|/p' "$plain" | tail -1)
   case $last in
@@ -75,14 +81,16 @@ report_part() {
       printf '\n**%s** was cut off in the step "%s". ' "$part" "${last#*|}"
       reached "${last#*|}"
       ;;
-    "FAILED|"*)
-      found_failed=yes
-      if [ -z "$failed" ]; then
-        printf '\n**%s** failed in the step "%s", and its log names no test: the build failed.\n' \
-          "$part" "${last#*|}"
-      fi
-      ;;
   esac
+  # A part runs several steps, and a later one can pass after one that failed. A step that
+  # failed without the name of a test did not come to its tests.
+  while IFS= read -r step; do
+    found_failed=yes
+    if [ -z "$(of_step "$step" | failed_tests)" ]; then
+      printf '\n**%s** failed in the step "%s", and its log names no failed test: the build failed, or the step found no test to run.\n' \
+        "$part" "$step"
+    fi
+  done < <(sed -nE 's/^FULL-TESTS FAILED //p' "$plain")
   if [ -n "$failed" ]; then
     found_failed=yes
     printf '\n**%s**, failed tests:\n\n%s\n' "$part" "$failed"

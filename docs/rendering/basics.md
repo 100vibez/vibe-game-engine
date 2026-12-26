@@ -222,6 +222,30 @@ A held asset starts to load in the frame of the hold and is not removed until th
 
 An asset that failed keeps its state when its last use ends.
 
+### When a game changes a store itself
+
+A game can also change a store of assets with its own hands: `Assets::get_mut` gives the data of an asset to be changed, `insert_with_id` puts other data under a handle, and `remove` and `clear` take data out. The renderer follows the store:
+
+- An asset that is taken out is no longer drawn in the next frame, and its copies on the GPU are freed.
+- An asset with other data is drawn in every frame: with the copy of before until the copy of the new data is ready, then with that one. Threads make the copy, and no frame waits for it, so the new data is seen one frame later at the earliest, and later for a model with pictures inside its data, which are compressed again. A model is always drawn whole: its mesh, its materials and its pictures are of the same data.
+
+```rust,ignore
+fn wave_the_flag(mut models: ResMut<Assets<Model>>, flag: Res<Flag>) {
+    if let Some(cloth) = models.get_mut(&flag.0) {
+        // Move the corners of the cloth. The flag is drawn in every frame, a frame or
+        // more behind the store: one copy of it is on its way at a time, and each one
+        // that arrives is shown.
+    }
+}
+```
+
+- `get_mut` counts as a change whenever it is called, also when nothing is written: ask for the data only in the frames in which it changes.
+- A model that changes often should name its pictures as files of their own. Pictures inside the data of the model are made into textures again with every copy.
+- An asset with a file that is taken out while an entity still names it is read again from its file. If the game puts data of its own under the handle while the file is read, the game's data stays.
+- Data that the game made itself, under a name that is no file, is looked for as a file when it is taken out while an entity names it: the state of the asset becomes `Failed`. Data under the handle again makes it `Loaded`, but it is drawn only after something else changed what is drawn, for example an entity that is spawned (finding #1432).
+- A sound that is playing goes on with the data that it started with. A sound that starts later plays what the store holds.
+- The colliders that the engine makes from a model or from a tile layer do not follow such a change yet (finding #1431).
+
 ## Parents and children
 
 A child is placed relative to its parent. This applies to meshes, cameras and lights:
