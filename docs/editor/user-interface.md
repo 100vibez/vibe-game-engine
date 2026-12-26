@@ -56,7 +56,7 @@ See [Projects and Scenes](projects-and-scenes.md) for how these behave.
 | Item | Action |
 |---|---|
 | Undo Changes Made During Play | Reverts the edits kept after [Stop](projects-and-scenes.md#play-pause-and-stop) before the next scene change |
-| Undo, Redo | Disabled when there is nothing to undo or redo |
+| Undo, Redo | Each says what it acts on: the last step of the active scene, or [of files](asset-browser.md#undo-and-redo) after a click in the Assets pane. Disabled when there is none |
 | Copy, Paste | Copy the selected entities, paste them into the active scene |
 | Duplicate | Copy followed by paste. With an asset selected in the Assets pane, [a copy of the asset](asset-browser.md#duplicate) |
 | Delete | Deletes the selected entities. With an asset selected in the Assets pane, asks whether to [delete the asset](asset-browser.md#delete) |
