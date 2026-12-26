@@ -138,9 +138,9 @@ struct Old {
     // The squeezed light (rgb) and the true brightness (a).
     light: vec4<f32>,
     // The brightest of the four nearest pixels, or the nearest one of a still picture, and the
-    // brightest of all that are read: numbers of `order_of`.
-    near: u32,
-    around: u32,
+    // brightest of all that are read: numbers of `keep`.
+    near: f32,
+    around: f32,
     // The nearest pixel as it is stored. Only it has a memory that can be read: the light that
     // is mixed from several pixels has none.
     nearest: vec4<f32>,
@@ -152,7 +152,7 @@ fn stored_at(place: vec2<i32>, last: vec2<i32>) -> vec4<f32> {
 
 /// A stored pixel of the history as its squeezed light (rgb) and its true brightness (a).
 fn squeezed(old: vec4<f32>) -> vec4<f32> {
-    return vec4<f32>(squeeze(old.rgb), kept(old.a).x);
+    return vec4<f32>(squeeze(old.rgb), bright_of(old.a));
 }
 
 /// Reads the history with a sharp filter (Catmull-Rom), at a place counted in pixels, whose
@@ -218,18 +218,15 @@ fn read_history(place: vec2<f32>) -> Old {
     let light = max(sum / weights, vec4<f32>(0.0));
     let above = select(s11, s21, f.x >= 0.5);
     let below = select(s12, s22, f.x >= 0.5);
-    let four = max(
-        max(order_of(s11.a), order_of(s21.a)),
-        max(order_of(s12.a), order_of(s22.a)),
-    );
+    let four = max(max(s11.a, s21.a), max(s12.a, s22.a));
     let others = max(
-        max(max(order_of(s10.a), order_of(s20.a)), max(order_of(s13.a), order_of(s23.a))),
-        max(max(order_of(s01.a), order_of(s31.a)), max(order_of(s02.a), order_of(s32.a))),
+        max(max(s10.a, s20.a), max(s13.a, s23.a)),
+        max(max(s01.a, s31.a), max(s02.a, s32.a)),
     );
     // The limit for the true brightness is in `main`: the brightest light of this frame.
     return Old(
         vec4<f32>(min(light.rgb, most), light.a),
-        select(four, order_of(s11.a), all(f < vec2<f32>(0.05))),
+        select(four, s11.a, all(f < vec2<f32>(0.05))),
         max(four, others),
         select(above, below, f.y >= 0.5),
     );
@@ -358,9 +355,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // history can be.
     let around = look_around(pixel, last);
     let now = around.now / around.weights;
-    // The limit changes nothing, as a mean is never above it. It is here for the time: an Apple M5
-    // takes 1.92 ms instead of 1.59 if the brightest is only used below the history (ADR-0182).
-    let bright = min(around.bright / around.weights, around.brightest);
+    // The limits change nothing, as a mean is never above them. They are here for the time: an Apple
+    // M5 takes 1.92 ms instead of 1.59 if the brightest is only used below the history (ADR-0182).
+    let bright = min(around.bright / around.weights, min(around.brightest, around.total));
     let mean = around.sum / 9.0;
     let spread = sqrt(max(around.squares / 9.0 - mean * mean, vec3<f32>(0.0)));
 
@@ -381,7 +378,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let speed = length(motion * params.size);
     let moves = speed > 0.05;
     let was = read_history(vec2<f32>(pixel) + motion * params.size);
-    var frames = kept(was.nearest.a).y;
+    var frames = frames_of(was.nearest.a);
     frames = min(frames, select(MAX_FRAMES, MAX_MOVING_FRAMES, moves));
 
     // A colour that does not occur around the pixel comes from something that is gone. It
@@ -398,7 +395,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let judged = judge(
             memory_of(was.nearest.rgb),
             farthest,
-            kept(was.nearest.a).y,
+            frames_of(was.nearest.a),
             abs(old.x - mean.x) > CLEAR_DIFFERENCE * max(old.x, mean.x),
         );
         memory = judged.memory;

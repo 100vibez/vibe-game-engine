@@ -223,13 +223,20 @@ fn shine(renderer: &mut HeadlessRenderer, light: f32) {
 fn req_rnd_103_a_lamp_that_goes_out_is_gone_in_the_next_frame() {
     let mut renderer = require_gpu!(renderer());
     renderer.run(64).expect("frames should render");
-    shine(&mut renderer, 0.0);
-    let picture = renderer.render_hdr(1).expect("frame should render");
-    for (part, width) in parts(&picture, 0.0).into_iter().zip(LAMPS) {
-        assert!(
-            part.abs() < 0.01,
-            "{part} of a lamp of {width} pixels is left"
-        );
+    // The first time, and after it was dark and on again: the dark frames must not teach a pixel
+    // that the lamp can be missed.
+    for dark in [80, 83, 86, 0] {
+        shine(&mut renderer, 0.0);
+        let picture = renderer.render_hdr(1).expect("frame should render");
+        for (part, width) in parts(&picture, 0.0).into_iter().zip(LAMPS) {
+            assert!(
+                part.abs() < 0.01,
+                "{part} of a lamp of {width} pixels is left, {dark} dark frames follow"
+            );
+        }
+        renderer.run(dark).expect("frames should render");
+        shine(&mut renderer, LIGHT);
+        renderer.run(97).expect("frames should render");
     }
 }
 
