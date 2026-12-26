@@ -16,6 +16,8 @@ const HEIGHT: u32 = 540;
 const DISTANCE: f32 = 20.0;
 /// The widths of the lamps in pixels, from the left to the right.
 const LAMPS: [f32; 4] = [2.8, 2.0, 1.4, 1.0];
+/// Lamps that the samples of some frames miss.
+const TINY: [f32; 4] = [0.8, 0.7, 0.6, 0.5];
 /// How many times brighter than white they are.
 const LIGHT: f32 = 100.0;
 
@@ -30,10 +32,10 @@ fn place(lamp: usize) -> Vec3 {
     Vec3::new(column, 3.3, 0.0) * pixel()
 }
 
-fn scene() -> TestScene {
+fn scene(lamps: [f32; 4]) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0.0, 0.0, DISTANCE), Vec3::ZERO);
     scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
-    for (lamp, width) in LAMPS.iter().enumerate() {
+    for (lamp, width) in lamps.iter().enumerate() {
         // Flat: the sides of a cube would add to its light.
         let size = Vec3::new(width * pixel(), width * pixel(), 0.001);
         scene.cube(place(lamp), size, glowing(Vec3::ONE, LIGHT));
@@ -59,7 +61,11 @@ fn config(bloom: Bloom, smoothing: Smoothing) -> RenderConfig {
 }
 
 fn renderer_of(config: RenderConfig) -> Option<HeadlessRenderer> {
-    let new = || HeadlessRenderer::new(scene().doc, config.clone(), WIDTH, HEIGHT);
+    renderer_with_lamps(LAMPS, config)
+}
+
+fn renderer_with_lamps(lamps: [f32; 4], config: RenderConfig) -> Option<HeadlessRenderer> {
+    let new = || HeadlessRenderer::new(scene(lamps).doc, config.clone(), WIDTH, HEIGHT);
     gpu_driver::open(new)
 }
 
@@ -79,13 +85,17 @@ fn light(picture: &image::Rgba32FImage, columns: std::ops::Range<i32>) -> f32 {
 /// The part of its light that each lamp gives to bloom, with the camera turned to the right by
 /// `angle`. A flat thing that comes nearer to the edge of the picture gets larger in it.
 fn parts(picture: &image::Rgba32FImage, angle: f32) -> [f32; 4] {
+    parts_of(LAMPS, picture, angle)
+}
+
+fn parts_of(lamps: [f32; 4], picture: &image::Rgba32FImage, angle: f32) -> [f32; 4] {
     let pixels = DISTANCE / pixel();
     std::array::from_fn(|lamp| {
         let aside = place(lamp).x / DISTANCE;
         let depth = angle.cos() + aside * angle.sin();
         let column = (aside * angle.cos() - angle.sin()) / depth * pixels;
         let column = (WIDTH as f32 / 2.0 + column) as i32;
-        light(picture, column - 12..column + 13) / LAMPS[lamp].powi(2) * depth.powi(3)
+        light(picture, column - 12..column + 13) / lamps[lamp].powi(2) * depth.powi(3)
     })
 }
 
@@ -185,19 +195,15 @@ fn req_rnd_103_lamps_keep_their_light_while_the_camera_turns() {
         let frames = require_gpu!(turning(still));
         turns.push((mean(&frames), frames));
     }
-    // Criterion 3 asks for 0.9 of every lamp. That of one pixel does not have it yet, and some
-    // frames of the turn miss it.
-    let least = [(0.9, 0.6), (0.9, 0.6), (0.9, 0.6), (0.3, 0.0)];
-    for (lamp, (least, lowest)) in least.into_iter().enumerate() {
-        let width = LAMPS[lamp];
+    for (lamp, width) in LAMPS.into_iter().enumerate() {
         let mean = turns.iter().map(|(mean, _)| mean[lamp]).sum::<f32>() / 4.0;
         assert!(
-            (least..1.1).contains(&mean),
+            (0.9..1.1).contains(&mean),
             "a lamp of {width} pixels gives {mean} of its light"
         );
         for part in turns.iter().flat_map(|(_, frames)| frames.map(|f| f[lamp])) {
             assert!(
-                (lowest..1.4).contains(&part),
+                (0.6..1.4).contains(&part),
                 "a lamp of {width} pixels gives {part} of its light in one frame"
             );
         }
@@ -299,5 +305,58 @@ fn req_rnd_103_a_lamp_gets_its_glow_back_after_it_was_dark() {
                 "dark for {dark} frames: {part} of a lamp of {width} pixels is back"
             );
         }
+    }
+}
+
+/// What each of the `TINY` lamps gives to bloom in the next frame.
+fn next_tiny(renderer: &mut HeadlessRenderer) -> [f32; 4] {
+    let picture = renderer.render_hdr(1).expect("frame should render");
+    parts_of(TINY, &picture, 0.0)
+}
+
+fn tiny_lamps() -> Option<HeadlessRenderer> {
+    renderer_with_lamps(TINY, config(Bloom::None, Smoothing::Temporal))
+}
+
+// REQ-RND-103, criteria 11 and 12
+#[test]
+fn req_rnd_103_a_lamp_under_a_pixel_glows_steadily() {
+    let mut renderer = require_gpu!(tiny_lamps());
+    renderer.run(192).expect("frames should render");
+    let mut before = next_tiny(&mut renderer);
+    let mut sums = [0.0; 4];
+    for frame in 0..64 {
+        let now = next_tiny(&mut renderer);
+        for (lamp, width) in TINY.into_iter().enumerate() {
+            sums[lamp] += now[lamp] / 64.0;
+            let step = (now[lamp] - before[lamp]).abs();
+            assert!(
+                step < 0.1,
+                "frame {frame}: a lamp of {width} pixels changes by {step} of its light"
+            );
+        }
+        before = now;
+    }
+    for (mean, width) in sums.into_iter().zip(TINY) {
+        assert!(
+            (0.75..1.25).contains(&mean),
+            "a lamp of {width} pixels gives {mean} of its light"
+        );
+    }
+}
+
+// REQ-RND-103, criterion 13
+#[test]
+fn req_rnd_103_a_lamp_under_a_pixel_that_goes_out_fades() {
+    let mut renderer = require_gpu!(tiny_lamps());
+    renderer.run(192).expect("frames should render");
+    shine(&mut renderer, 0.0);
+    renderer.run(39).expect("frames should render");
+    let left = next_tiny(&mut renderer);
+    for (left, width) in left.into_iter().zip(TINY) {
+        assert!(
+            left < 0.01,
+            "{left} of a lamp of {width} pixels is left after 40 frames"
+        );
     }
 }
