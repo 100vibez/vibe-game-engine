@@ -24,7 +24,7 @@ flowchart TD
 
 Dashed boxes are added by a setting. The [frame page](record-frame.md#passes-in-frame-order) gives
 the order of all features. Exposure, local exposure and bloom read `display_hdr`; their results go to
-[tone mapping](record-display.md#tone-mapping) (`pipeline_builder/post.rs:130-171`,
+[tone mapping](record-display.md#tone-mapping) (`pipeline_builder/post.rs:137-182`,
 `pipeline_builder/local.rs:31-41`).
 
 ## Depth of field
@@ -197,7 +197,7 @@ nearest pixel and a border for a fixed view (`pipeline_builder/post.rs:46-49`, `
 will do this better". `output.scale` is 1.0 and must be 1 with a fixed view
 (`pipeline_config.rs:137-140`, `:173-178`, `:380-398`). REQ-RND-064 and ADR-0077 cover the fixed view;
 test `req_rnd_064_a_fixed_view_adds_one_pass_that_shows_it_with_the_nearest_pixel`
-(`pipeline_builder/post.rs:383`). No measurement was found. Sizes are on the
+(`pipeline_builder/post.rs:394`). No measurement was found. Sizes are on the
 [frame page](record-frame.md#resources-and-formats), research on temporal upscaling on the
 [architecture page](record-architecture.md#temporal-upscaling-and-frame-generation), and research on
 the fixed view's whole-factor scaling on the [2D page](record-2d-text.md#sprites).
@@ -253,7 +253,7 @@ the fixed view's whole-factor scaling on the [2D page](record-2d-text.md#sprites
   scene got brighter, `speed_to_dark` when it rises; the first frame jumps (`pass/exposure_pass.rs:158-166`,
   `shaders/exposure.wgsl:82-84`). `hold_exposure` skips metering (`pass/exposure_pass.rs:145`).
 - **Use.** A buffer `(factor, stops)` that bloom's threshold and the tone map multiply by; the
-  picture is not changed (`shaders/bloom.wgsl:234`, `shaders/tonemapping.wgsl:270-272`).
+  picture is not changed (`shaders/bloom.wgsl:263`, `shaders/tonemapping.wgsl:282-284`).
 
 ### Defaults and settings
 
@@ -261,13 +261,13 @@ the fixed view's whole-factor scaling on the [2D page](record-2d-text.md#sprites
 |---|---|---|---|
 | `exposure` | `Fixed` (`pipeline_config.rs:246`) | `Fixed` (`render_choices.rs:137`, `:150-163`) | none |
 | `AutoExposure` | lowest -8, highest 4, `speed_to_bright` 3, `speed_to_dark` 1 (`pipeline_config.rs:161-170`) | same | none |
-| `output.exposure` | 0 stops, as 2^x, added to the one found (`pipeline_config.rs:142-144`, `pipeline_builder/post.rs:200`) | same | none |
+| `output.exposure` | 0 stops, as 2^x, added to the one found (`pipeline_config.rs:142-144`, `pipeline_builder/post.rs:211`) | same | none |
 
 ### Inputs, outputs and limits
 
-Reads `display_hdr`, writes the buffer `exposure` (`pipeline_builder/post.rs:130-141`). A bin is
+Reads `display_hdr`, writes the buffer `exposure` (`pipeline_builder/post.rs:137-148`). A bin is
 28/127 ≈ 0.22 stop (from `shaders/exposure.wgsl:21-24`). The pass is kept across rebuilds, so the
-measured value survives a resize (`pipeline_builder/post.rs:92-122`).
+measured value survives a resize (`pipeline_builder/post.rs:92-129`).
 
 ### Requirements and decisions
 
@@ -321,7 +321,7 @@ The histogram meters light after albedo, so a white wall and a black wall become
 - **Tone map.** `fs_local` mixes 15 % of the wide base in (`WIDE_PART`), compresses the base above
   `log2(exposure/0.18) - highlights_from` with a one-stop knee, keeps `region_contrast` for 3 stops
   below a bright region's level, and compresses the glow by its own brightness
-  (`pass/tonemap_pass/local.rs:15`, `shaders/tonemapping.wgsl:299-383`).
+  (`pass/tonemap_pass/local.rs:15`, `shaders/tonemapping.wgsl:311-395`).
 
 ### Defaults and settings
 
@@ -390,15 +390,16 @@ Halos: "a large bright region is a little brighter along its edges than in its m
   `shaders/bloom.wgsl`). With it, the first level adds the brightness in the alpha of the picture
   (REQ-RND-103).
 - **Up.** A 9-tap 1-2-1 tent over one source texel (`upsample_9tap` in `shaders/bloom.wgsl`), added into the next
-  larger level, which the blend multiplies by its own weight (`bloom.rs:67`). The weights add up to 1
+  larger level, which the blend multiplies by its own weight (`bloom.rs:72`). The weights add up to 1
   (`level_weights` in `bloom/settings.rs`), so level 0 ends as the finished glow.
 - **Beside the picture.** One pass draws the solid and masked bodies that glow just outside the picture,
   and the depth of what hides them, into a picture of half the size with 4 samples
   (`bloom/beside.rs`, `shaders/glow_beside.wgsl`). In the last half border inside the edge it takes
-  over the light above white, and outside that fades (`light_near_edge` in `shaders/bloom.wgsl`). It
-  is not drawn when nothing glows there (REQ-RND-106, ADR-0187).
+  over the light above white of these bodies, and outside that fades (`light_near_edge` in
+  `shaders/bloom.wgsl`). All other light goes on outside as in a mirror at the edge. When nothing glows
+  there, the pass is not drawn and a black pixel stands for its picture (REQ-RND-106, ADR-0187).
 - **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none
-  (`shaders/tonemapping.wgsl:269`, ADR-0126), except what the smoothing took from small lamps
+  (`shaders/tonemapping.wgsl:282`, ADR-0126), except what the smoothing took from small lamps
   (REQ-RND-103).
 
 ### Defaults and settings
@@ -415,7 +416,7 @@ At a strength of 0 there is no pass. Any debug view sets the strength to 0 (`pip
 ### Inputs, outputs and limits
 
 Reads `display_hdr` and the exposure buffer; writes `bloom` at display size
-(`pipeline_builder/post.rs:159-173`) with a linear clamp sampler. The levels have the border too. What glows
+(`pipeline_builder/post.rs:166-184`) with a linear clamp sampler. The levels have the border too. What glows
 beside the picture comes from the table of objects.
 
 ### Requirements and decisions
@@ -429,7 +430,7 @@ without a jump", Implemented (#1362). ADR-0187 adds the light beside the picture
 ### Tests and measured costs
 
 Three tests `req_rnd_076_*` (`crates/vibe-engine/tests/render_features/bloom.rs:59-79`), the
-`req_rnd_097_*` tests (`…/scene_bloom.rs`), the `req_rnd_106_*` tests (`…/glow_at_the_edge.rs`),
+`req_rnd_097_*` tests (`…/scene_bloom.rs`), the `req_rnd_106_*` tests (`…/glow_at_the_edge.rs`, `…/glow_at_the_edge/still.rs`),
 `bloom_spreads_light_around_bright_objects` (`…/post_processing.rs:163`), unit tests in
 `bloom/tests.rs`. RTX 2080 Super, Vulkan, 1920×1080, 4 December 2026: 0.45–0.46 ms, Sponza 0.44 ms;
 the M5 in the same table 0.57 / 0.60 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:99`,
@@ -441,10 +442,8 @@ lamps beside the edge, 0.290 ms with 1,000 glowing bodies there (ADR-0187).
 ### Known limits
 
 Without temporal smoothing, the sun mirrored in water loses most of its glow, and fine glints flicker
-more than with the weighting before (ADR-0177).
-
-The sun, sprites, transparent bodies and bright reflections are not drawn beside the picture. The last
-pixels of a bright sprite still jump at the edge (#1442), and the sun by a little over 2 of 255 (#1443).
+more than with the weighting before (ADR-0177). The disc of the sun, sprites, transparent bodies and
+bright reflections lose their glow at once at the edge of the picture (#1442, #1443, #1458, ADR-0187).
 
 ### Research
 

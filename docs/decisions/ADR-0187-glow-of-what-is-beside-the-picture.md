@@ -28,13 +28,17 @@ All were built as a trial and measured with the tool and the timers of the GPU, 
 **The small picture.** One pass with half the pixels across and down and 4 samples draws the glowing bodies that reach out of the picture, with their light above white, and the depth of the bodies that hide them. It shades nothing. When nothing glows in the band it is not drawn.
 
 - The light is that of the material: the `emissive` colour and its texture, the holes of a masked material, and the fog between the body and the camera. A wall between the lamp and the camera hides it.
-- A body is drawn at least 12 pixels of the picture wide, with the same light in all. A narrower one lies between the samples of some frames. At a least width of 8 pixels, small lamps still jumped by 2.6.
+- A body is drawn at least 12 pixels of the picture wide across the line of sight, with the same light in all. A narrower one lies between the samples of some frames. At a least width of 8 pixels, small lamps still jumped by 2.6.
 
-**The way over the edge.** On the last half border inside the picture, the light above white is handed over from the picture to the small picture. Outside, it fades to nothing over the border. So a lamp that leaves loses its glow over a distance, and one that comes gains it over the same.
+**The way over the edge.** On the last half border inside the picture, the light above white of these bodies is handed over from the picture to the small picture. Outside, it fades to nothing over the border. So a lamp that leaves loses its glow over a distance, and one that comes gains it over the same. White is what the automatic exposure shows as white.
 
-**Light up to white** of surfaces beside the picture is not known. It is taken as in a mirror at the edge. Without that, the picture would get darker towards its edge.
+**Only what comes back is taken out.** The small picture also holds, in its alpha, how much brighter than white its body is where the picture shows it. The hand-over takes out of the picture at most that. All other light stays: that of a bright sky, of a sunlit wall, of a sprite.
 
-**The setting.** `edge` in `SceneBloom` and `BloomSettings`, on by default. At `0` the canvas is the picture, the pass is not there, and picture and time are those of before.
+**All other light beside the picture** is not known. It is taken as in a mirror at the edge. Without that, the picture would get darker towards its edge. The mirror shows only the last half border inside the edge, once there and once back, because only there the small picture knows which light is that of a lamp. A plain mirror that shows a whole border was tried: it needs the bodies of twice the band, and nothing jumped less.
+
+**The setting.** `edge` in `SceneBloom` and `BloomSettings`, on by default. At `0` the canvas is the picture, the pass is not there, and picture and time are those of before: 60 pictures of five scenes, with and without temporal smoothing, are the same byte for byte as before the change.
+
+**The public interface.** `BloomSettings::edge` and `SceneBloom::edge`. The constant `GLOW_LISTS` says how many draw lists bloom may need in a frame, for a program that makes its own table of objects.
 
 ## Result
 
@@ -54,38 +58,40 @@ The largest jump beside the edge by the tool's measure, in steps of 255, as the 
 - **The plain step**, reported and not limited: 26 along the street, before 235; at most 5.1 in the turn, before 49; 5.8 with the small lamps, before 190.
 - **Flicker with a still camera** did not grow: 0.0010, before 0.0020.
 
-## The time
+## The time and the memory
 
-Bloom at 2560 × 1440, the median of 200 frames, two runs that differ by at most 0.004 ms.
+Bloom at 2560 × 1440, the median of 200 frames, two runs.
 
-| Scene | `edge` 0 | `edge` 6 | More |
-|---|---|---|---|
-| Nothing glows beside the edge | 0.133 | 0.203 | 0.070 |
-| The street, small lamps in the band | 0.135 | 0.245 | 0.110 |
-| 1,000 bodies that hide, one that glows | 0.137 | 0.250 | 0.113 |
-| 1,000 bodies that glow | 0.136 | 0.290 | 0.154 |
+@TIMES@
 
-- **Known excess.** The street is over the limit of 0.1 ms by 0.01, and 1,000 glowing bodies beside the edge by 0.05. It is accepted: the second case is rare, the number of bodies in a band is bounded by the scene, and the width is a setting whose 0 costs nothing. The trial, without textures, holes and fog, added 0.059 ms with nothing beside the edge and 0.098 ms on the street.
-- 0.07 ms of it is the wider canvas, in every frame. Near the edge, the first step of bloom reads the picture and the small picture.
-- On the processor, choosing the bodies takes up to 0.14 ms with 1,000 that glow, and 0.06 to 0.09 ms on the street.
+By the sizes of the textures, the border takes 34 MiB at 1080 lines, 62 MiB at 1440 and 136 MiB at 2160. 28, 51 and 113 MiB of it are the 4 samples of the small picture and their depth. They are there also when nothing ever glows. Issue #1459 is about making them when the first lamp comes near the edge.
+
 - The Apple M5 is not measured. Issue #1428 has it.
 
 ## What is not drawn beside the picture
 
-The disc of the sun, sprites, transparent bodies and bright reflections are not in the small picture. Their light above white leaves the glow over the last half border inside the edge, so it goes over a distance and is gone when they are. Each was measured once in a slow turn, on the way out and in. The largest jump:
+The rule of this decision: a glowing solid body keeps its glow over the edge, and everything else is no worse than before, still or moving. Covered are solid and masked bodies with an `emissive` material, with its texture, its holes and the fog. The disc of the sun, sprites, transparent bodies and bright reflections are not in the small picture, and leave and come as before. Each was measured in a turn of 3 degrees a second, on the way out and in, from four starting places that are a few tenths of a pixel apart. The largest jump, as the mean of the four and their range:
 
 | Light | Out, before | Out, now | In, before | In, now |
 |---|---|---|---|---|
-| Disc of the sun | 4.8 | 2.2 | 3.8 | 2.3 |
-| Bright reflection | 25.7 | none | 40.2 | none |
-| Transparent body | 111.5 | none | 82.6 | none |
-| Sprite | 128.4 | 83.7 | 127.2 | 87.3 |
-| Solid body, for comparison | 111.0 | none | 91.6 | none |
+| Disc of the sun | 4.5 (3.9 to 4.8) | 4.1 (3.6 to 4.5) | 3.5 (3.4 to 3.8) | 3.8 (3.3 to 4.6) |
+| Bright reflection | 28.5 (25 to 37) | 25.7 (18 to 37) | 25.3 (18 to 40) | 23.4 (15 to 36) |
+| Transparent body | 104 (85 to 113) | 99 (84 to 116) | 100 (83 to 111) | 98 (88 to 111) |
+| Sprite | 129 (120 to 147) | 134 (130 to 142) | 122 (115 to 127) | 132 (122 to 139) |
+| Solid body, one starting place | 111 | none | 92 | none |
 
-The sun and the sprite still jump. Issue #1442 has the sprite, whose glow now goes little by little and whose last pixels still jump, and issue #1443 the sun.
+The means of the sprite are 4 and 8 % above those of before, and all others are the same within their ranges.
+
+- They are work, and not limits: each can be drawn into the small picture as well. Issue #1442 has the sprites, #1443 the sun, and #1458 the transparent bodies.
+- **The first form of this change** let all light above white fade out of the glow towards the edge, whatever it came from. Reflections and transparent bodies then had no jump. But a bright sky, a sunlit wall or a bright window lost its glow at the edge too, with a still camera: an even place 3.65 times white had 38 % of its glow at the rim, 66 % at 8 pixels and 98 % at 32, at 540 lines. That is why only the light that the small picture gives back is taken out.
 
 ## Limits
 
+- **A bright spot in a mirror or on a shiny surface** beside the picture is not known, and nothing here can draw it. It jumps as before, by about 25.
+- **A wall close before a small lamp.** A body narrower than 12 pixels is drawn wider across the line of sight and keeps its depth, so it stays behind the wall that it is behind. Measured with a lamp 3 pixels wide and a wall 0.1 m before it, seen from 20 m at 540 lines: nothing comes through a wall that is slanted by up to 15 degrees to the line of sight, 1 % of the glow at 20 degrees, 4 % at 30 and 8 % at 45.
+- **Something narrow before a small lamp.** In the same case, a post of 12 pixels hides the lamp. A narrower one hides only a part of the wider body: 25 % of the glow comes past a post of 9 pixels, 55 % past one of 6, and 78 % past one of 3, which hides all of the lamp in the picture.
+- A transparent body before a lamp does not dim it beside the picture.
 - The small picture knows the fog, and not the air between the camera and a distant body, nor the light that the air scatters. A lamp in thick lit air is a little too bright while it is beside the picture.
 - The fog is taken at the middle of a body, so a long tube that reaches into the fog has one brightness.
-- A light that shows only in a mirror beside the picture is not known.
+- Without temporal smoothing, light is limited to 128 times white (ADR-0177). Beside the picture the limit sees the light of a small lamp after it is spread over 12 pixels. A narrower lamp that is brighter than the limit then glows more beside the picture than in it.
+- A fixed view (`Smoothing::FixedView`) that does not fill the window has no border: its picture ends before the window does.
