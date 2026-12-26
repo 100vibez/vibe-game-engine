@@ -72,9 +72,8 @@ struct VertexOutput {
     // Where the point is that an enlarged body shows here, in the clip space of the wide picture.
     // Taken inside the triangle, as the smallest ones may stand steep to the camera.
     @location(4) @interpolate(perspective, centroid) own: vec4<f32>,
-    // The same point without the shift of the frame, and where it was in the frame before.
-    @location(5) @interpolate(perspective, centroid) now: vec4<f32>,
-    @location(6) @interpolate(perspective, centroid) before: vec4<f32>,
+    // Where the same point was in the frame before.
+    @location(5) @interpolate(perspective, centroid) before: vec4<f32>,
 }
 
 // Only the part of the fog that hides a light counts here, not the light of the fog itself.
@@ -129,7 +128,6 @@ fn glowing_vertex(in: VertexInput, instance: u32) -> VertexOutput {
 
     var out: VertexOutput;
     out.own = wide.drawn * vec4<f32>(world, 1.0);
-    out.now = wide.now * vec4<f32>(world, 1.0);
     out.before = wide.before * (objects[row].previous_model * vec4<f32>(in.position, 1.0));
     out.clip_position = out.own;
     if max(wider, wider_narrow) > 1.0 {
@@ -200,7 +198,7 @@ fn glow_of(in: VertexOutput, small_hide: bool) -> Glow {
     let most = max(light.r, max(light.g, light.b));
     let above_white = max(most - 1.0 / exposure.x, 0.0);
     let shown = light * (above_white / max(most, 0.000001));
-    let place = place_of_light(in.now, in.before, above_white * in.spread * seen, wide.canvas);
+    let place = place_of_light(in.own, wide.fresh.yz, in.before, above_white * in.spread * seen, wide.canvas);
     return Glow(vec4<f32>(shown * in.spread, above_white) * seen, place);
 }
 
@@ -263,7 +261,7 @@ fn fs_over(in: VertexOutput) -> Over {
     let cover = color.a * (1.0 - through_pane) * in.spread * seen;
     let most = max(light.r, max(light.g, light.b));
     let glows = most * in.spread * seen;
-    let place = place_of_light(in.now, in.before, glows, wide.canvas);
+    let place = place_of_light(in.own, wide.fresh.yz, in.before, glows, wide.canvas);
     return Over(
         vec4<f32>(light * in.spread * seen, cover), vec4<f32>(most * seen, 0.0, 0.0, cover), place
     );

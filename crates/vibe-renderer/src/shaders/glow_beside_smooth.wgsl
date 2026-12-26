@@ -16,9 +16,53 @@ struct Smoothed {
     @location(1) glow: vec4<f32>,
 }
 
+// How far the band around the edge reaches into the picture, in its pixels: the hand-over, and what
+// the filter of bloom reads beside it.
+fn band_inside() -> f32 {
+    return wide.canvas.w + 8.0;
+}
+
+// The band, in four parts: above, below, left and right. Nothing reads the light in the middle, and
+// a side without a lamp stays dark.
 @vertex
-fn vs_smooth(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
-    return vec4<f32>(f32(i32(index & 1u) * 4 - 1), f32(i32(index >> 1u) * 4 - 1), 0.0, 1.0);
+fn vs_smooth(
+    @builtin(vertex_index) index: u32, @builtin(instance_index) part: u32
+) -> @builtin(position) vec4<f32> {
+    let deep = (wide.canvas.z + band_inside()) / (wide.canvas.xy + 2.0 * wide.canvas.z);
+    let sides = u32(wide.most.y);
+    let has = vec4<bool>((sides & 8u) != 0u, (sides & 4u) != 0u, (sides & 1u) != 0u, (sides & 2u) != 0u);
+    if !has[part] {
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    var low = vec2<f32>(0.0);
+    var high = vec2<f32>(1.0);
+    switch part {
+        case 0u: { high.y = deep.y; }
+        case 1u: { low.y = 1.0 - deep.y; }
+        default: {
+            // The corners belong to the parts above and below, when they are drawn.
+            low.y = select(0.0, deep.y, has.x);
+            high.y = select(1.0, 1.0 - deep.y, has.y);
+            if part == 2u {
+                high.x = deep.x;
+            } else {
+                low.x = 1.0 - deep.x;
+            }
+        }
+    }
+    // Two triangles
+    let corner = vec2<f32>(f32((0x1au >> index) & 1u), f32((0x34u >> index) & 1u));
+    let uv = mix(low, high, corner);
+    return vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
+}
+
+// Whether the light of the frame before is known at a place: in the band, and not at its rim.
+fn is_known(uv: vec2<f32>) -> bool {
+    let canvas = wide.canvas;
+    let place = uv * (canvas.xy + 2.0 * canvas.z) - canvas.z;
+    let away = max(-place, place - canvas.xy);
+    let far = max(away.x, away.y);
+    return far > 3.0 - band_inside() && far < canvas.z;
 }
 
 fn brightest(light: vec4<f32>) -> f32 {
@@ -55,13 +99,15 @@ fn fs_smooth(@builtin(position) position: vec4<f32>) -> Smoothed {
     let motion = select(far, body.xy / max(body.w, 0.0001), has_body);
     let then = uv + motion;
     var old = textureSampleLevel(history, linear_sampler, then, 0.0);
-    if wide.fresh.w == 0.0 || any(then < vec2<f32>(0.0)) || any(then > vec2<f32>(1.0)) {
+    if wide.fresh.w == 0.0 {
         old = vec4<f32>(0.0);
     }
     // A lamp that is off or hidden is gone with this frame.
     let cut = min(1.0, most.x / max(brightest(old), 0.000001));
     old = vec4<f32>(old.rgb * cut, min(old.a, most.y));
-    let kept = mix(old, now, wide.fresh.x);
+    // What comes out of the picture was seen there, and what comes from farther out counts for nothing
+    // yet. So both count at once.
+    let kept = mix(old, now, select(1.0, wide.fresh.x, is_known(then)));
 
     let canvas = wide.canvas;
     let place = uv * (canvas.xy + 2.0 * canvas.z) - canvas.z;

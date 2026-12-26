@@ -4,8 +4,7 @@
 struct Wide {
     // From the world to the picture with what is beside it, with the shift of this frame.
     drawn: mat4x4<f32>,
-    // The same without the shift, in this frame and in the one before.
-    now: mat4x4<f32>,
+    // The same in the frame before, without a shift.
     before: mat4x4<f32>,
     // From a place in this frame to where the farthest is in the one before.
     far_before: mat4x4<f32>,
@@ -14,7 +13,8 @@ struct Wide {
     // The part of a frame in the light over time (x), where 1 is no memory, and the shift of this
     // frame as a part of the wide picture (yz). Whether the frame before had any light (w).
     fresh: vec4<f32>,
-    // The most light that bloom reads, after the exposure (x). 0 is no limit.
+    // The most light that bloom reads, after the exposure (x). 0 is no limit. And the sides of the
+    // picture that have a lamp (y): 1 left, 2 right, 4 bottom, 8 top.
     most: vec4<f32>,
 }
 
@@ -44,8 +44,11 @@ fn given_beside(place: vec2<f32>, canvas: vec4<f32>) -> f32 {
 // What the small picture knows of a point that glows, for the smoothing: how far it was away in the
 // frame before (xy), as a part of the wide picture, how much of its light counts (z), and its
 // light, which the others are multiplied with (w). So of two bodies at a pixel the brighter counts,
-// and one that is hidden does not.
-fn place_of_light(now: vec4<f32>, before: vec4<f32>, light: f32, canvas: vec4<f32>) -> vec4<f32> {
+// and one that is hidden does not. `drawn` is the point with the `shift` of the frame.
+fn place_of_light(
+    drawn: vec4<f32>, shift: vec2<f32>, before: vec4<f32>, light: f32, canvas: vec4<f32>
+) -> vec4<f32> {
+    let now = vec4<f32>(drawn.xy - shift * vec2<f32>(2.0, -2.0) * drawn.w, drawn.zw);
     let moved = (before.xy / before.w - now.xy / now.w) * vec2<f32>(0.5, -0.5);
     let given = given_beside(place_in_picture(now, canvas), canvas);
     // Not so much that the sum of some has no number in the format.

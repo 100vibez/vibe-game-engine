@@ -25,7 +25,6 @@ const LIGHT: TextureFormat = TextureFormat::Rgba16Float;
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub(super) struct Wide {
     pub drawn: [[f32; 4]; 4],
-    now: [[f32; 4]; 4],
     before: [[f32; 4]; 4],
     far_before: [[f32; 4]; 4],
     canvas: [f32; 4],
@@ -35,12 +34,13 @@ pub(super) struct Wide {
 
 impl Wide {
     /// `is_smoothed` is whether the picture is smoothed over time, and `last` what the frame before
-    /// had beside it.
+    /// had beside it. `sides` are those of [`super::Band::sides`] with a lamp.
     #[allow(clippy::cast_precision_loss)]
     pub fn of(
         resources: &PassResources,
         canvas: Canvas,
         (is_smoothed, last): (bool, Last),
+        sides: u32,
     ) -> Self {
         let border = canvas.border as f32;
         let now = resources.camera_projection_unjittered * resources.camera_view;
@@ -61,7 +61,6 @@ impl Wide {
         let had_light = f32::from(u8::from(last == Last::Light));
         Self {
             drawn: drawn.to_cols_array_2d(),
-            now: now.to_cols_array_2d(),
             before: before.to_cols_array_2d(),
             far_before: far_before.as_mat4().to_cols_array_2d(),
             canvas: [
@@ -71,15 +70,18 @@ impl Wide {
                 canvas.inside() as f32,
             ],
             fresh: [fresh, shift[0], shift[1], had_light],
-            most: [light_limit(is_smoothed), 0.0, 0.0, 0.0],
+            most: [light_limit(is_smoothed), sides as f32, 0.0, 0.0],
         }
     }
 
     /// The cameras for the sprites.
     pub fn sprite_views(&self) -> WideViews {
+        let [_, x, y, _] = self.fresh;
+        let back = Mat4::from_translation(Vec3::new(-2.0 * x, 2.0 * y, 0.0));
+        let now = back * Mat4::from_cols_array_2d(&self.drawn);
         WideViews {
             drawn: self.drawn,
-            now: self.now,
+            now: now.to_cols_array_2d(),
             before: self.before,
             border: [self.canvas[2], self.canvas[3]],
             limit: self.most[0],
@@ -209,7 +211,7 @@ impl Smooth {
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &groups[self.turn], &[]);
-        pass.draw_counted(0..3, 0..1);
+        pass.draw_counted(0..6, 0..4);
         self.turn = 1 - self.turn;
         self.last_frame = Some((frame, Last::Light));
     }
@@ -218,7 +220,7 @@ impl Smooth {
 fn create_layout(device: &Device) -> wgpu::BindGroupLayout {
     let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
         binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
+        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
         ty,
         count: None,
     };

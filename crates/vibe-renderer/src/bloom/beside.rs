@@ -182,7 +182,7 @@ impl Beside {
         let make = || Pictures::new(ctx.device, self.canvas);
         let pictures = self.pictures.get_or_insert_with(make).clone();
         let pictures = &pictures;
-        let wide = self.write_wide(ctx, resources);
+        let wide = self.write_wide(ctx, resources, glowing.sides);
         let groups = self.write(ctx, resources, &glowing, (exposure, pictures))?;
         let read = (&self.wide_view_proj, exposure, &pictures.depth);
         let sun = sun.map(|disc| self.sun.write(ctx, resources, &disc, read));
@@ -211,9 +211,9 @@ impl Beside {
     }
 
     /// Writes the cameras of the small picture.
-    fn write_wide(&self, ctx: &NodeContext<'_>, resources: &PassResources) -> Wide {
+    fn write_wide(&self, ctx: &NodeContext<'_>, resources: &PassResources, sides: u32) -> Wide {
         let last = self.smooth.before(resources.frame_index);
-        let wide = Wide::of(resources, self.canvas, (self.is_smoothed, last));
+        let wide = Wide::of(resources, self.canvas, (self.is_smoothed, last), sides);
         ctx.queue
             .upload_buffer(&self.wide_view_proj, 0, bytemuck::bytes_of(&wide));
         wide

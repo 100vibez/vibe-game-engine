@@ -106,7 +106,8 @@ fn fs_glow(in: GlowVertex) -> Over {
     let covered = cover * in.spread * seen;
     let border = views.lens.x;
     let canvas = vec4<f32>(views.target_size.xy * 2.0 - 2.0 * border, border, views.lens.y);
-    let place = place_of_light(in.now, in.before, most * in.spread * seen, canvas);
+    let sent = most * in.spread * seen;
+    let place = place_of_light(in.now, vec2<f32>(0.0), in.before, sent, canvas);
     return Over(
         vec4<f32>(light * in.spread * seen, covered), vec4<f32>(most * seen, 0.0, 0.0, covered), place
     );
