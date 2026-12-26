@@ -142,7 +142,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] Sprites with a blur of their own (#1343, ADR-0179, REQ-RND-100).
 - [ ] Motion blur.
 - [ ] Decals (#818).
-- [ ] Hide the repeats of a texture on large surfaces (#765).
+- [x] Hide the repeats of a texture on large surfaces (#765, ADR-0192, REQ-RND-085).
 - [ ] Particles, terrain, vegetation, water.
 - [x] Bloom spreads a part of all light, without a threshold, and adds no light (#969, ADR-0126, REQ-RND-076).
 - [x] A scene sets the strength and the width of its bloom (#1337, ADR-0177, REQ-RND-097).

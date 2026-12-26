@@ -25,6 +25,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Points of the window and of the world | Each is turned into the other (REQ-RND-042) | `camera_view::*` |
 | Parent transforms | Meshes, cameras, positions and directions of lights | `camera_and_meshes::child_entities_follow_their_parent`, and unit tests in `render/extraction/` for cameras and lights |
 | Cube, plane, sphere, cylinder, capsule | | `camera_and_meshes::every_primitive_mesh_is_drawn` |
+| Hidden repeats of a texture | `Material::hide_repeats`, off by default, for plaster, earth, grass and concrete (REQ-RND-085, ADR-0192). Lines, as of tiles and planks, break | `hidden_repeats::*` |
 | Thin glass | Tinted transmission through glTF parts, preserving emission (REQ-RND-081, ADR-0154) | `models::glass` |
 | glTF models | With the materials and textures of the file, or with the entity's material. The glow has the emissive strength of the file, in the units of its exporter (REQ-RND-059) | `models::*`, `camera_and_meshes::imported_gltf_mesh_is_drawn` |
 | Light in physical units | Lux, candela and cd/m². `CameraExposure` sets the exposure of the camera in EV100 (REQ-RND-047, ADR-0040) | `daylight::*` |

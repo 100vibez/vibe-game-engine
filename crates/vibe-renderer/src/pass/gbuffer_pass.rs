@@ -20,20 +20,17 @@
 use std::sync::Arc;
 
 use wgpu::{
-    BindGroup, BindGroupLayout, ColorTargetState, Device, LoadOp, Operations, Queue,
-    RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor,
-    RenderPipeline, StoreOp, Texture, TextureFormat, TextureView,
+    Device, LoadOp, Operations, Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
+    RenderPassDescriptor, StoreOp, Texture, TextureFormat, TextureView,
 };
 
-use crate::objects::{create_objects_layout, DrawObject};
-use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
-use crate::texture_utils::DefaultTextures;
 use crate::timing::TimedEncoder;
-use crate::vertex::Vertex;
-use crate::{shader, work::CountedDevice};
+use crate::work::CountedDevice;
 
-use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
+
+mod pipeline;
+use pipeline::GBufferPipeline;
 
 /// Normals texture format (view-space normals in Rgba16Float).
 pub const NORMALS_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
@@ -47,140 +44,6 @@ pub const BASE_COLOR_FORMAT: TextureFormat = TextureFormat::Rgba8UnormSrgb;
 pub const EMISSIVE_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// Depth format used for the GBuffer pass.
 pub const GBUFFER_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
-
-struct GBufferPipeline {
-    single_sided: RenderPipeline,
-    /// For surfaces that are visible from both sides.
-    double_sided: RenderPipeline,
-    camera_bind_group_layout: BindGroupLayout,
-    /// For materials without textures.
-    untextured: BindGroup,
-}
-
-impl GBufferPipeline {
-    fn new(device: &Device, queue: &Queue, depth_format: TextureFormat, deferred: bool) -> Self {
-        let camera_bind_group_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("GBuffer Camera Bind Group Layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            });
-
-        let objects_layout = create_objects_layout(device);
-
-        // Same layout as the opaque pass, so both use the same bind groups.
-        let material_bind_group_layout =
-            create_material_texture_bind_group_layout(device, "GBuffer Material Bind Group Layout");
-
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("GBuffer Pipeline Layout"),
-            bind_group_layouts: &[
-                Some(&camera_bind_group_layout),
-                Some(&objects_layout),
-                Some(&material_bind_group_layout),
-            ],
-            immediate_size: 0,
-        });
-
-        let shader_module =
-            shader::create_material_shader(device, &shader_file!("gbuffer.wgsl"), "GBuffer");
-
-        // Deferred lighting needs two more pictures.
-        let formats = [
-            NORMALS_FORMAT,
-            ROUGHNESS_FORMAT,
-            BASE_COLOR_FORMAT,
-            EMISSIVE_FORMAT,
-        ];
-        let targets: Vec<_> = formats
-            .into_iter()
-            .take(if deferred { 4 } else { 2 })
-            .map(|format| Some(ColorTargetState::from(format)))
-            .collect();
-        let create = |double_sided: bool| {
-            device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("GBuffer Pipeline"),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader_module,
-                    entry_point: Some("vs_main"),
-                    buffers: &[Some(Vertex::desc())],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader_module,
-                    entry_point: Some("fs_main"),
-                    targets: &targets,
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    strip_index_format: None,
-                    front_face: wgpu::FrontFace::Ccw,
-                    cull_mode: (!double_sided).then_some(wgpu::Face::Back),
-                    polygon_mode: wgpu::PolygonMode::Fill,
-                    unclipped_depth: false,
-                    conservative: false,
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: depth_format,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState {
-                    count: 1,
-                    mask: !0,
-                    alpha_to_coverage_enabled: false,
-                },
-                multiview_mask: None,
-                cache: None,
-            })
-        };
-
-        let textures = DefaultTextures::new(device, queue);
-        Self {
-            single_sided: create(false),
-            double_sided: create(true),
-            camera_bind_group_layout,
-            untextured: create_material_texture_bind_group(
-                device,
-                &material_bind_group_layout,
-                &textures.material_views(),
-                "GBuffer Default Material Bind Group",
-            ),
-        }
-    }
-
-    /// The pipeline for an object.
-    fn choose(&self, object: &DrawObject) -> &RenderPipeline {
-        if object.double_sided {
-            &self.double_sided
-        } else {
-            &self.single_sided
-        }
-    }
-
-    fn camera_bind_group(&self, groups: &mut KeptBindGroups, buffer: &wgpu::Buffer) -> BindGroup {
-        groups.get(&wgpu::BindGroupDescriptor {
-            label: Some("GBuffer Camera Bind Group"),
-            layout: &self.camera_bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        })
-    }
-}
 
 /// GBuffer pass for rendering deferred data.
 ///
@@ -466,7 +329,7 @@ impl GBufferPass {
         for list in [&lists.opaque, &lists.masked] {
             let material = Some((2, &pipeline.untextured));
             table.draw(&mut pass, list, 1, material, |object| {
-                pipeline.choose(object)
+                pipeline.choose(ctx.device, object)
             });
         }
 
