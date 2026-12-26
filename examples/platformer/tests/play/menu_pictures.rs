@@ -6,14 +6,16 @@
 
 use image::{Rgba, RgbaImage};
 use platformer::camera::{Drift, DRIFT_SECONDS};
-use platformer::menus::{HelpLine, PauseMenu, TitleScreen};
+use platformer::menus::{ClearedMessage, HelpLine, PauseMenu, TitleScreen};
+use platformer::mode::Mode;
 use platformer::pixel_look::{linear, DIM};
+use platformer::player::FLAG;
 use platformer::VIEW;
 use vibe_engine::prelude::*;
 use vibe_engine::render::{HeadlessRenderer, ScreenSize};
-use vibe_engine::ui::{MenuArea, MenuLayout, Rect, ScreenArea};
+use vibe_engine::ui::{MenuArea, MenuLayout, MenuTexts, Rect, ScreenArea};
 
-use crate::common::{hold, loaded, on_title, tap};
+use crate::common::{hold, loaded, mode, on_title, put_player, tap};
 use crate::picture::{folder, renderer_with};
 
 const WINDOW: ScreenSize = ScreenSize {
@@ -131,6 +133,41 @@ fn the_pause_menu_over_the_level() {
     expect_button(&paused, items[3], 4, [SHADOW, LETTERS]);
 }
 
+/// The message after the flag is wider than a button of its look, in the font of the game:
+/// its panel follows the text (REQ-UI-002, criteria 1 and 7; before issue #1300 the text was
+/// wider than its panel). The picture has the panel where the layout without a GPU says.
+#[test]
+fn the_message_after_the_flag_is_inside_its_panel() {
+    let mut app = loaded();
+    put_player(&mut app, Vec2::new(FLAG - 2.0, 4.5));
+    hold(&mut app, &["ArrowRight"], 30);
+    assert_eq!(mode(&app), Mode::Cleared);
+    let Some((scene, shown)) = draw(&mut app, WINDOW, "cleared-message") else {
+        return;
+    };
+    expect_whole_pixels(&shown, WINDOW);
+    let rows = layout::<ClearedMessage>(&mut app, WINDOW);
+    let panel = panel::<ClearedMessage>(&mut app, WINDOW);
+    // A button of this look is 104 pixels of the pictures wide, 416 of the screen.
+    assert!(rows[0].width > 416.0, "{rows:?}");
+    let letters = expect_only_menu_colours(&shown, panel);
+    assert!(letters > 4000, "{letters} pixels of letters");
+    // Its border of one pixel of the pictures is at the edges of that panel.
+    let (left, top) = (panel.x as u32, panel.y as u32);
+    let right = left + panel.width as u32;
+    for inside in 0..4 {
+        assert_eq!(*shown.get_pixel(left + inside, top + 20), BORDER);
+        assert_eq!(*shown.get_pixel(right - 1 - inside, top + 20), BORDER);
+    }
+    // Beside the panel the level is as it was: no letter stands out of it.
+    for (x, y, pixel) in shown.enumerate_pixels() {
+        if !panel.contains([x as f32, y as f32]) {
+            let level = *scene.get_pixel(x, y);
+            assert!(near(*pixel, level), "{x}, {y}: {pixel:?}, not {level:?}");
+        }
+    }
+}
+
 /// Checks that a panel shows only the colours of the menus, and gives the number of pixels
 /// of its letters.
 fn expect_only_menu_colours(picture: &RgbaImage, panel: Rect) -> usize {
@@ -199,14 +236,15 @@ fn encode(value: f32) -> u8 {
 fn laid_out<C: Component>(app: &mut App, window: ScreenSize) -> MenuLayout {
     let world = app.world_mut();
     let mut menus = world.query_filtered::<&Menu, With<C>>();
-    let menu = menus.iter(world).next().expect("the menu");
+    let menu = menus.iter(world).next().expect("the menu").clone();
     let screen = ScreenArea {
         size: [window.width, window.height],
         scale: 1.0,
     };
     let view = FixedView::new(VIEW.0, VIEW.1);
     let area = MenuArea::of(menu.units, screen, Some(view));
-    let layout = MenuLayout::of(menu, area.screen);
+    let mut texts = world.resource_mut::<MenuTexts>();
+    let layout = MenuLayout::of(&menu, area.screen, &mut texts);
     MenuLayout {
         panel: area.to_window(layout.panel),
         items: layout

@@ -11,9 +11,10 @@ use vibe_renderer::{BoxBorder, BoxDraw, ScreenBoxes, TextDraw, TextLook};
 use vibe_text::TextLayout;
 
 use super::view_menus::ViewMenus;
-use super::{describe, encode_color, encode_colors, layers, FrameText, Gpu};
+use super::{encode_color, encode_colors, layers, FrameText, Gpu};
 use crate::render::extraction::ExtractedMenu;
-use crate::ui::{BoxLook, Menu, MenuArea, MenuItem, MenuLayout, MenuState, Rect, ScreenArea};
+use crate::ui::{item_look, measured};
+use crate::ui::{BoxLook, Menu, MenuArea, MenuItem, MenuState, Rect, ScreenArea};
 
 /// A text of a menu, laid out, and where it is drawn.
 pub(super) struct PlacedText {
@@ -59,22 +60,21 @@ impl FrameText {
     pub(super) fn lay_out_menu(&mut self, shown: &ExtractedMenu, area: ScreenArea) -> MenuPart {
         let menu: &Menu = &shown.menu.text;
         let scale = area.scale;
-        let layout = MenuLayout::of(menu, area);
+        let (fonts, layouts) = (&mut self.fonts, &mut self.scene_layouts);
+        let mut lay_out = |text: &_| layouts.get(fonts, text);
+        let laid_out = measured(menu, shown.menu.font, area, &mut lay_out);
+        let layout = laid_out.layout;
         let mut boxes = vec![box_of(layout.panel, &menu.look.panel, scale)];
         let mut texts = Vec::with_capacity(menu.items.len());
-        for (index, (item, rect)) in menu.items.iter().zip(&layout.items).enumerate() {
+        let rows = menu.items.iter().zip(&layout.items).zip(laid_out.texts);
+        for (index, ((item, rect), text)) in rows.enumerate() {
             let look = box_look(menu, shown.state, index);
             boxes.extend(look.map(|look| box_of(*rect, look, scale)));
-            let text_look = text_look(menu, item, look);
-            let Some(described) = describe(item.text(), &text_look, shown.menu.font, scale) else {
-                continue;
-            };
-            let laid_out = self.scene_layouts.get(&mut self.fonts, &described);
-            let position = centred(*rect, laid_out.size());
+            let Some(text) = text else { continue };
             texts.push(PlacedText {
-                layout: laid_out,
-                look: text_look,
-                position,
+                position: centred(*rect, text.size()),
+                layout: text,
+                look: text_look(menu, item, look),
             });
         }
         MenuPart {
@@ -168,11 +168,7 @@ fn box_look(menu: &Menu, state: MenuState, index: usize) -> Option<&BoxLook> {
 /// The look of the text of an item: that of the menu, at the size of a label for a label,
 /// and in the colour of the text on its box if that has one.
 fn text_look(menu: &Menu, item: &MenuItem, on: Option<&BoxLook>) -> TextLook {
-    let mut look = menu.look.text.clone();
-    look.width = None;
-    if let MenuItem::Label { .. } = item {
-        look.size = menu.look.label_size;
-    }
+    let mut look = item_look(menu, item);
     if let Some(color) = on.and_then(|on| on.text_color) {
         look.color = color;
     }
