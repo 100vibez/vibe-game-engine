@@ -8,6 +8,7 @@ use super::beside::{Beside, Canvas};
 use super::settings::border;
 use super::{BloomParams, BloomPipeline};
 use crate::pass::{NodeContext, NodeError, PassResources};
+use crate::pipeline_builder::Unmade;
 use crate::work::{CountedDevice, CountedQueue};
 
 impl BloomPipeline {
@@ -85,6 +86,11 @@ impl BloomPipeline {
     pub(super) fn small_picture(&self) -> &TextureView {
         let beside = self.beside.as_ref().and_then(Beside::view);
         beside.unwrap_or(&self.nothing_beside)
+    }
+
+    /// The pipelines for what glows beside the picture that a frame needs for the first time.
+    pub(crate) fn unmade_beside(&self, resources: &PassResources) -> Option<Unmade> {
+        self.beside.as_ref()?.unmade(resources)
     }
 
     /// Draws what glows beside the picture of this frame, for the next [`Self::render`].

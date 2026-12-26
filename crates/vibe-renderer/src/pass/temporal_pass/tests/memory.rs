@@ -4,16 +4,16 @@
 use super::*;
 use crate::taa::SAMPLE_PLACES;
 
-const WIDTH: usize = 32;
+pub(super) const WIDTH: usize = 32;
 /// The pixel in the middle of the picture.
-const MIDDLE: usize = WIDTH * WIDTH / 2 + WIDTH / 2;
+pub(super) const MIDDLE: usize = WIDTH * WIDTH / 2 + WIDTH / 2;
 const DARK: f32 = 0.1;
-const LIT: f32 = 0.8;
+pub(super) const LIT: f32 = 0.8;
 /// Frames that have to come out as foretold, as in the shader.
-const PROVEN: u32 = 15;
+pub(super) const PROVEN: u32 = 15;
 
 /// A dark picture in which `inside` is lit. With `coloured` false, it has no green and no blue.
-fn picture(inside: fn(usize) -> bool, is_lit: bool, coloured: bool) -> Vec<[u16; 4]> {
+pub(super) fn picture(inside: fn(usize) -> bool, is_lit: bool, coloured: bool) -> Vec<[u16; 4]> {
     let pixel = |i| {
         let light = if is_lit && inside(i) { LIT } else { DARK };
         let others = if coloured { light } else { 0.0 };
@@ -22,25 +22,25 @@ fn picture(inside: fn(usize) -> bool, is_lit: bool, coloured: bool) -> Vec<[u16;
     (0..WIDTH * WIDTH).map(pixel).collect()
 }
 
-fn in_line(i: usize) -> bool {
+pub(super) fn in_line(i: usize) -> bool {
     i % WIDTH == WIDTH / 2
 }
 
 /// The part of the light of the middle pixel that a frame shows.
-fn shown(frame: &[[u16; 4]]) -> f32 {
+pub(super) fn shown(frame: &[[u16; 4]]) -> f32 {
     (from_half(frame[MIDDLE][0]) - DARK) / (LIT - DARK)
 }
 
 /// The place that the pass samples in the frame of this index. `run_frames` starts to count at 1.
-fn place_of(index: usize) -> u32 {
+pub(super) fn place_of(index: usize) -> u32 {
     sample_place(index as u32 + 1)
 }
 
 /// The marks of the places, and for how many frames they have been right.
-fn memory([red, green, blue, _]: [u32; 4]) -> (u32, u32) {
-    let bits = (red & 127) | (green & 63) << 7 | (blue & 127) << 13;
+pub(super) fn memory([red, green, blue, _]: [u32; 4]) -> (u32, u32) {
+    let bits = (red & 255) | (green & 127) << 8 | (blue & 255) << 15;
     let marks = bits & ((1 << SAMPLE_PLACES) - 1);
-    (marks, bits >> SAMPLE_PLACES)
+    (marks, bits >> SAMPLE_PLACES & 15)
 }
 
 // The shader has its own number of places. This needs no GPU.
@@ -140,27 +140,44 @@ fn req_rnd_021_a_thing_that_goes_out_is_gone_with_the_first_place_that_saw_it() 
     }
 }
 
-// REQ-RND-021, criterion 9: where half of the samples hit a thing, the history is in between, and
-// past the limits to both sides although nothing changes.
-#[test]
-fn req_rnd_021_a_thing_that_half_of_the_samples_hit_is_calm() {
+/// The largest change in one frame of a thing that half of the samples hit, so that the history is in
+/// between and past the limits to both sides although nothing changes. At the places of `edges` it is
+/// an edge, with the history inside its limits: these places get no mark.
+fn change_of_half_a_thing(edges: &[u32]) -> Option<f32> {
     let [dark, bright] = [false, true].map(|lit| picture(|_| true, lit, true));
-    // An edge, with the history inside its limits: at two of the places.
     let edge = picture(in_line, true, true);
     let pictures: Vec<&[[u16; 4]]> = (0..640)
         .map(|frame| match place_of(frame) {
-            3 | 12 => &edge[..],
-            place if 0xa5c3 >> place & 1 == 1 => &dark,
+            place if edges.contains(&place) => &edge[..],
+            place if HALF >> place & 1 == 1 => &dark,
             _ => &bright,
         })
         .collect();
-    let Some(frames) = smoothed_frames(&pictures, WIDTH as u32, 0.0) else {
-        return;
-    };
+    let frames = smoothed_frames(&pictures, WIDTH as u32, 0.0)?;
     let light: Vec<f32> = frames[320..].iter().map(|frame| shown(frame)).collect();
     let most = light.windows(2).map(|pair| (pair[1] - pair[0]).abs());
-    let most = most.fold(0.0, f32::max);
+    Some(most.fold(0.0, f32::max))
+}
+
+// REQ-RND-021, criterion 9
+#[test]
+fn req_rnd_021_a_thing_that_half_of_the_samples_hit_is_calm() {
+    let Some(most) = change_of_half_a_thing(&[3, 12]) else {
+        return;
+    };
     assert!(most < 0.1, "a still thing changes by {most} in one frame");
+}
+
+// ADR-0186: with more than 14 marks, it is the light itself that changes, and nothing is held.
+#[test]
+fn req_rnd_021_with_marks_at_more_than_14_places_nothing_is_held() {
+    let Some(most) = change_of_half_a_thing(&[3]) else {
+        return;
+    };
+    assert!(
+        most > 0.5,
+        "with 15 marks, the light changes by only {most}"
+    );
 }
 
 /// The part of the light that is shown while a thing is on and while it is off, if it is on for the
@@ -206,6 +223,7 @@ fn req_rnd_021_light_that_blinks_goes_on_blinking() {
             return;
         };
         let name = format!("{on} of {period} frames, fifth {fifth}");
+        println!("wide, {name}: {lit} lit, {unlit} dark");
         // A flash that meets the place of the last one cannot be told from a thing that the samples miss.
         let is_short = on == 1.0 && period > 2.0;
         let is_long = period - on == 1.0 && period > 2.0;
@@ -223,9 +241,11 @@ fn req_rnd_021_light_that_blinks_goes_on_blinking() {
     }
 }
 
-/// Half of the places miss the line in these tests.
+/// The places that miss the line in these tests: half of them.
+pub(super) const HALF: u32 = 0xa5c3;
+
 fn half_misses(index: usize) -> bool {
-    0xa5c3 >> place_of(index) & 1 == 1
+    HALF >> place_of(index) & 1 == 1
 }
 
 /// The light of the middle pixel, on a ground of `ground` and with a line of `line` that half of the
@@ -316,7 +336,7 @@ fn req_rnd_021_motion_a_pause_and_a_new_size_empty_the_memory() {
 }
 
 // REQ-RND-021, criterion 12: without the memory, a still pixel remembers nothing and holds nothing, from the
-// first frame on. With it again, it learns as a new pixel does.
+// thirty-second frame on. With it again, it learns as a new pixel does.
 #[test]
 fn req_rnd_021_without_the_memory_nothing_is_held() {
     let [dark, bright] = [false, true].map(|lit| picture(in_line, lit, true));
@@ -340,6 +360,10 @@ fn req_rnd_021_without_the_memory_nothing_is_held() {
     }
     assert_eq!(run(&mut bench).2 .1, PROVEN, "the memory is on by default");
     keep(&mut bench, false);
+    // They fade first, see `held.rs`.
+    for _ in 0..FADE_FRAMES {
+        run(&mut bench);
+    }
     for _ in 0..64 {
         let (is_missed, light, memory) = run(&mut bench);
         assert_eq!(memory, (0, 0));
@@ -414,9 +438,11 @@ fn req_rnd_021_without_the_memory_no_flash_is_lost() {
     let Some(lost) = lost_flashes(true) else {
         return;
     };
+    // 51 on an Apple M5. It was 87 before ADR-0205.
+    println!("the memory loses {lost}");
     assert!(
-        lost > 0,
-        "the memory loses none of these, so they test nothing"
+        (1..80).contains(&lost),
+        "the memory loses {lost} flashes, or none, and then they test nothing"
     );
     assert_eq!(lost_flashes(false), Some(0));
 }

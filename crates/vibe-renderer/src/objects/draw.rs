@@ -11,14 +11,12 @@ impl ObjectTable {
         &self.rows_buffer
     }
 
-    /// Whether an object that hides what is behind it sends out light.
+    /// Whether an object sends out light.
     pub(crate) fn glows(&self, object: &DrawObject) -> bool {
         let row = &self.rows[object.row as usize];
         let strength = row.metallic_roughness[2];
-        let sent = row.emissive_color[..3]
-            .iter()
-            .any(|part| *part * strength > 0.0);
-        sent && object.kind != SurfaceKind::Transparent
+        let mut parts = row.emissive_color[..3].iter();
+        parts.any(|part| *part * strength > 0.0)
     }
 
     /// From the middle of the box around the mesh of an object to its sides, in the world.

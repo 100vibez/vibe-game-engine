@@ -47,20 +47,14 @@ impl Group {
     /// Adds the files under the folder of the model `from` that no other model uses. They keep
     /// their places beside it.
     fn add_companions(&mut self, models: &[Model], from: &Path, to: &Path) -> Result<(), String> {
-        let model = models.iter().find(|model| model.file == from);
-        // It would lose its files without a word.
-        let model = model.ok_or("The links of the model cannot be read")?;
-        let others = models.iter().filter(|other| other.file != from);
-        let shared: BTreeSet<_> = others
-            .flat_map(Model::files)
-            .filter_map(|file| fs::canonicalize(file).ok())
-            .collect();
+        if !models.iter().any(|model| model.file == from) {
+            // It would lose its files without a word.
+            return Err("The links of the model cannot be read".to_owned());
+        }
         let (old, new) = (folder_of(from), folder_of(to));
-        for file in model.files() {
-            let is_shared = fs::canonicalize(file).is_ok_and(|real| shared.contains(&real));
-            if let (false, Ok(inside)) = (is_shared, file.strip_prefix(old)) {
-                self.assets.push((file.to_owned(), new.join(inside)));
-            }
+        for file in own_files(models, from) {
+            let new = file.strip_prefix(old).map(|inside| new.join(inside));
+            self.assets.extend(new.ok().map(|new| (file, new)));
         }
         Ok(())
     }
@@ -107,6 +101,21 @@ impl Group {
         }
         Ok(())
     }
+}
+
+/// The files under the folder of the model `file` that no other of `models` names.
+pub(super) fn own_files(models: &[Model], file: &Path) -> Vec<PathBuf> {
+    let (its, others): (Vec<_>, Vec<_>) = models.iter().partition(|model| model.file == file);
+    let others = others.into_iter().flat_map(Model::files);
+    let shared: BTreeSet<_> = others
+        .filter_map(|file| fs::canonicalize(file).ok())
+        .collect();
+    let is_shared = |file: &Path| fs::canonicalize(file).is_ok_and(|real| shared.contains(&real));
+    let files = its.into_iter().flat_map(Model::files);
+    files
+        .filter(|one| one.starts_with(folder_of(file)) && !is_shared(one))
+        .map(Path::to_owned)
+        .collect()
 }
 
 fn is_picture(file: &Path) -> bool {

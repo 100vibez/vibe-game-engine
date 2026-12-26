@@ -1,5 +1,7 @@
 //! A buffer whose contents change in length from frame to frame.
 
+use std::sync::{Arc, Mutex, MutexGuard};
+
 use crate::work::prelude::*;
 
 /// The size of a new buffer in bytes, if its contents need no more: room for 256 glyphs, or
@@ -17,7 +19,17 @@ pub(crate) struct KeptBuffer {
     usage: wgpu::BufferUsages,
     /// `None` before the first contents.
     pub(crate) buffer: Option<wgpu::Buffer>,
-    written: Vec<u8>,
+    written: Contents,
+}
+
+/// What a [`KeptBuffer`] holds now, for the processor. It changes with the buffer.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Contents(Arc<Mutex<Vec<u8>>>);
+
+impl Contents {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Vec<u8>> {
+        self.0.lock().expect("contents lock poisoned")
+    }
 }
 
 impl KeptBuffer {
@@ -26,12 +38,16 @@ impl KeptBuffer {
             label,
             usage: usage | wgpu::BufferUsages::COPY_DST,
             buffer: None,
-            written: Vec::new(),
+            written: Contents::default(),
         }
     }
 
+    pub(crate) fn contents(&self) -> Contents {
+        self.written.clone()
+    }
+
     pub(crate) fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, data: &[u8]) {
-        if data.is_empty() || self.written == data {
+        if data.is_empty() || *self.written.lock() == data {
             return;
         }
         let size = data.len() as u64;
@@ -46,8 +62,9 @@ impl KeptBuffer {
         };
         queue.upload_buffer(&buffer, 0, data);
         self.buffer = Some(buffer);
-        self.written.clear();
-        self.written.extend_from_slice(data);
+        let mut written = self.written.lock();
+        written.clear();
+        written.extend_from_slice(data);
     }
 
     /// Writes contents that are rows of `ROW` bytes each, and sends only the rows that differ
@@ -61,14 +78,14 @@ impl KeptBuffer {
     ) {
         let fits = self.buffer.as_ref().map(wgpu::Buffer::size);
         let is_new = fits.is_none_or(|size| size < data.len() as u64);
-        if data.is_empty() || is_new || most_changed::<ROW>(&self.written, data) {
+        if data.is_empty() || is_new || most_changed::<ROW>(&self.written.lock(), data) {
             self.write(device, queue, data);
             return;
         }
         let Some(buffer) = &self.buffer else {
             return;
         };
-        for range in take_changed_rows::<ROW>(&mut self.written, data) {
+        for range in take_changed_rows::<ROW>(&mut self.written.lock(), data) {
             queue.upload_buffer(buffer, range.start as u64, &data[range]);
         }
     }

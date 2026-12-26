@@ -45,8 +45,9 @@ if [ "$1" = metadata ]; then
   exit 0
 fi
 ps -o nice= -p $$ | tr -d ' ' > niceness
-echo $$ >> pids
 printf '%s\n' "$*" >> cargo-runs
+# Last: a test waits for it, and then reads the others.
+echo $$ >> pids
 fresh=true
 if [ ! -f fresh ]; then
   fresh=false

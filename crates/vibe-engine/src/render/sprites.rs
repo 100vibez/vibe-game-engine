@@ -71,11 +71,12 @@ impl SceneSprites {
     /// sprite; after the last one it is empty, so that the pass keeps its bind group.
     ///
     /// `white` is drawn for a picture that failed. `picture` tells what there is of one; the
-    /// sprites and the blocks of tile layers whose picture is waiting are left out.
+    /// sprites and the blocks of tile layers whose picture is waiting are left out. `beside` is how
+    /// far beside the picture blocks count, as a part of half its height.
     pub fn place<'a>(
         &mut self,
         gpu: (&wgpu::Device, &wgpu::Queue),
-        (data, camera): (&ExtractedSprites, &CameraData),
+        (data, camera, beside): (&ExtractedSprites, &CameraData, f32),
         has_motion: bool,
         white: &SampledView<'_>,
         picture: impl Fn(AssetId) -> PictureNow<'a>,
@@ -107,7 +108,7 @@ impl SceneSprites {
         self.tiles.update(gpu, &data.layers);
         if !data.layers.is_empty() {
             let keys = keys_of(data, &order, camera);
-            let seen = self.tiles.visible(&data.layers, camera);
+            let seen = self.tiles.visible(&data.layers, camera, beside);
             let blocks = on_gpu.blocks(data, seen, &waits);
             runs = between_sprites(runs, &keys, blocks);
         }

@@ -5,6 +5,7 @@
 | Status | Proposed |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-106](../requirements/rendering/REQ-RND-106.md), issue #1362, tracker #1353 |
+| Extended by | [ADR-0193](ADR-0193-glow-of-what-is-seen-through-beside-the-picture.md): sprites, transparent bodies and the sun |
 | Supersedes | In [ADR-0126](ADR-0126-bloom-without-a-threshold-that-adds-no-light.md): bloom takes its light from the picture alone |
 
 ## Context
@@ -170,7 +171,7 @@ Covered are solid and masked bodies with an `emissive` material, with its textur
 
 The means of the sprite are 4 and 8 % above those of before, and all others are the same within their ranges.
 
-- The sun, sprites and transparent bodies are work, and not limits: each can be drawn into the small picture as well. Issue #1442 has all three.
+- The sun, sprites and transparent bodies are work, and not limits: each can be drawn into the small picture as well. [ADR-0193](ADR-0193-glow-of-what-is-seen-through-beside-the-picture.md) has all three, and this table shows them before it.
 - **The first form of this change** let all light above white fade out of the glow towards the edge, whatever it came from. Reflections and transparent bodies then had no jump. But a bright sky, a sunlit wall or a bright window lost its glow at the edge too, with a still camera: an even place 3.65 times white had 38 % of its glow at the rim, 66 % at 8 pixels and 98 % at 32, at 540 lines. That is why only the light that the small picture gives back is taken out.
 
 ## Limits
@@ -184,7 +185,6 @@ The means of the sprite are 4 and 8 % above those of before, and all others are 
 - **Small bodies that are close together and far away.** So that a small lamp does not hide itself, what hides it must be nearer by 0.00000024 of the depth. With a near plane at 0.1 m that is 2 cm at a distance of 100 m, and 2.4 m at 1 km. A small glowing body that is less than that before a small lamp does not hide it. The depth itself has steps of a quarter of that.
 - **What hides a long thin lamp must be nearer than its neighbouring points.** For a tube of 4 m across the view, 20 m away, that is 0.1 m at 1080 lines, and 0.2 m when it runs away at 45 degrees. For a strip of 10 m along a ceiling 1 m above the eyes, it is 1 m at a distance of 10 m, 2.5 m at 20 and 4.5 m at 30. A small body that is less than that before it does not hide it.
 - **A thin body that does not fill its box**, such as a bent tube or a thin frame, is as wide as its box, and is not drawn wider.
-- A transparent body before a lamp does not dim it beside the picture.
 - The small picture knows the fog, and not the air between the camera and a distant body, nor the light that the air scatters. A lamp in thick lit air is a little too bright while it is beside the picture.
 - The fog is taken at the middle of a body, so a long tube that reaches into the fog has one brightness.
 - Without temporal smoothing, light is limited to 128 times white (ADR-0177). Beside the picture the limit sees the light of a small lamp after it is spread over 12 pixels. A narrower lamp that is brighter than the limit then glows more beside the picture than in it.

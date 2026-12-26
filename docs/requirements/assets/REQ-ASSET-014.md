@@ -24,17 +24,18 @@ A component names an asset by its path. When a file is renamed, every scene that
 3. After the file is moved or renamed together with the file beside it, the same name finds it, and no scene is changed.
 4. A path and a GUID that name the same file are one asset: one handle, and the file is read once (REQ-ASSET-002, REQ-ASSET-004).
 5. A GUID that no file under the asset root has makes the asset failed, with an error that names the GUID (REQ-ASSET-008).
-6. Two files with the same GUID are an error that names both files, when such an asset is loaded, when a pack is built, and when the editor scans the project.
+6. Two files with the same GUID are an error that names both files, when such an asset is loaded, when a pack is built, and when the editor scans the project and criterion 13 does not decide.
 7. A pack is read by GUID as well as by path (REQ-ASSET-013).
 8. A scene that names its assets by path is read as before. No scene is changed by this requirement.
 9. Each kind of file that a component of the engine names has a GUID after the editor scanned the project. A `.vmeta` whose file is not there gives an error that says which file is missing.
 10. The editor's registry has no entry for a file that is gone.
 11. A name can hold the path that the file had when it was written, whatever characters the path has. It is not used to find the file. When the file has another path, one message in the log for each asset says so. It is no warning: the asset is found.
 12. The identities under an asset root can be read again while a program runs. All that share the root then find the assets where they are now, and an asset that moved keeps its handle. Nothing reads them again unless it is told to.
+13. When the editor reads the content of a project and several files have one GUID, one file keeps it and each other file gets a new one. The file that the open project already knew under the GUID keeps it, or else the only one whose path the scenes give beside the GUID. Nothing else in a `.vmeta` changes, and no scene does. The Console names the files, and says which one keeps the GUID and why. When neither rule decides, no file changes. A game, and the program that packs a project, never write a `.vmeta`.
 
 ## Verification
 
-Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, with a game on a temporary folder: criteria 1 to 7, and the second sentence of 9; a project is moved about and runs from its files and from its packs. Sounds, fonts, sheets, tiles and surfaces by identity are in `kinds.rs` beside it, and another asset root, no asset root and a pack without a table in `roots.rs`. In `crates/vibe-assets/tests/vmeta_files.rs`: criteria 6, 9 and 10 for the scan. In `crates/vibe-assets/src/identities/tests.rs`: criteria 11 and 12, and the form of a name. In `crates/vibe-assets/src/identities/shared/tests.rs`: a thread reads the table, and a name waits for it.
+Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, with a game on a temporary folder: criteria 1 to 7, and the second sentence of 9; a project is moved about and runs from its files and from its packs. Sounds, fonts, sheets, tiles and surfaces by identity are in `kinds.rs` beside it, and another asset root, no asset root and a pack without a table in `roots.rs`. In `crates/vibe-assets/tests/vmeta_files.rs`: criteria 6, 9 and 10 for the scan. In `crates/vibe-assets/src/identities/tests.rs`: criteria 11 and 12, and the form of a name. In `crates/vibe-assets/src/identities/shared/tests.rs`: a thread reads the table, and a name waits for it. In `crates/vibe-editor/src/session/shared_identity/tests.rs`: criterion 13, with a session on a temporary project.
 
 ## Notes
 

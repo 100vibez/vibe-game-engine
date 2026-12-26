@@ -1,7 +1,7 @@
 //! Renaming and moving a file of the Assets pane (REQ-EDITOR-276): the dialog that asks for the
 //! new name, and the one that lists what names the file by its path before it moves.
 
-mod users;
+pub(super) mod users;
 
 use std::path::{Path, PathBuf};
 
@@ -125,6 +125,7 @@ impl EditorShell {
                 }
             }
             Some(AssetRequest::NewFolder(parent)) => self.ask_new_folder(parent),
+            Some(AssetRequest::Delete(file)) => self.ask_delete(&file),
             None => {}
         }
     }

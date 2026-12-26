@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use vibe_assets::AssetRoot;
 use vibe_scene::{ComponentTypes, SceneDocument, COMPONENT_TYPES_FILE};
 
-use super::{in_text, KeptName, NewNames};
+use super::{in_text, KeptName, NewNames, RepairedName};
 use crate::project::ProjectState;
 use crate::scene::is_scene_file;
 use crate::session::engine_registry;
@@ -31,6 +31,8 @@ pub struct ConvertedScene {
     pub changed: usize,
     /// The assets that got a `.vmeta`.
     pub made: usize,
+    /// The names whose identity was lost, with the file at the old path that they name now.
+    pub repaired: Vec<RepairedName>,
     /// The names that stay, since they give no asset.
     pub kept: Vec<KeptName>,
     /// Why the scene as a whole stays as it was.
@@ -57,6 +59,9 @@ impl fmt::Display for Converted {
             }
             if scene.made > 0 {
                 writeln!(f, "  {} assets got a .vmeta file", scene.made)?;
+            }
+            for RepairedName { entity, name, path } in &scene.repaired {
+                writeln!(f, "  '{name}' of '{entity}' names '{path}' again")?;
             }
             for KeptName {
                 entity,
@@ -88,6 +93,24 @@ impl fmt::Display for Converted {
 /// When the project or the description of the components of its game cannot be read. Then no
 /// scene is changed.
 pub fn convert_project(project: &Path) -> Result<Converted, String> {
+    convert_with(project, NewNames::of)
+}
+
+/// Does what [`convert_project`] does, and gives a name whose identity no file has the identity
+/// of the file at its old path: for a project whose `.vmeta` files were lost (REQ-EDITOR-303).
+/// Another file can be at that path now, so a person has to look at what it says.
+///
+/// # Errors
+///
+/// As for [`convert_project`].
+pub fn repair_project(project: &Path) -> Result<Converted, String> {
+    convert_with(project, NewNames::by_old_paths)
+}
+
+/// Finds the new names of a scene.
+type Find = fn(&SceneDocument, &ComponentTypes, &AssetRoot) -> NewNames;
+
+fn convert_with(project: &Path, find: Find) -> Result<Converted, String> {
     let project = ProjectState::load(project).map_err(|error| error.to_string())?;
     let types = types_of(&project.root)?;
     let mut files = Vec::new();
@@ -103,7 +126,7 @@ pub fn convert_project(project: &Path) -> Result<Converted, String> {
     };
     let root = AssetRoot::new(&project.root);
     for file in files {
-        let mut scene = convert_scene(&file, &types, &root);
+        let mut scene = convert_scene(&file, &types, &root, find);
         let is_quiet = scene.changed + scene.made + scene.kept.len() == 0;
         if is_quiet && scene.failure.is_none() {
             continue;
@@ -144,10 +167,22 @@ fn scenes_in(folder: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
-fn convert_scene(file: &Path, types: &ComponentTypes, root: &AssetRoot) -> ConvertedScene {
+fn convert_scene(
+    file: &Path,
+    types: &ComponentTypes,
+    root: &AssetRoot,
+    find: Find,
+) -> ConvertedScene {
     let mut converted = ConvertedScene::default();
-    if let Err(failure) = convert_file(file, types, root, &mut converted) {
+    let result = convert_file(
+        file,
+        &mut converted,
+        |scene| find(scene, types, root),
+        types,
+    );
+    if let Err(failure) = result {
         converted.changed = 0;
+        converted.repaired.clear();
         converted.failure = Some(failure);
     }
     converted
@@ -155,13 +190,13 @@ fn convert_scene(file: &Path, types: &ComponentTypes, root: &AssetRoot) -> Conve
 
 fn convert_file(
     file: &Path,
-    types: &ComponentTypes,
-    root: &AssetRoot,
     converted: &mut ConvertedScene,
+    find: impl Fn(&SceneDocument) -> NewNames,
+    types: &ComponentTypes,
 ) -> Result<(), String> {
     let text = fs::read_to_string(file).map_err(|error| error.to_string())?;
     let mut scene = SceneDocument::from_json(&text).map_err(|error| error.to_string())?;
-    let new = NewNames::of(&scene, types, root);
+    let new = find(&scene);
     let mut places = BTreeMap::new();
     scene.visit_asset_names(types, &mut |found| {
         if let Some(new) = new.names.get(found.name) {
@@ -171,6 +206,7 @@ fn convert_file(
     });
     converted.changed = places.len();
     converted.made = new.made.len();
+    converted.repaired = new.repaired;
     converted.kept = new.kept;
     if places.is_empty() {
         return Ok(());

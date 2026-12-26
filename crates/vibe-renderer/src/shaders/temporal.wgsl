@@ -17,8 +17,9 @@ struct Params {
     has_history: u32,
     // Which of the `PLACES` sample places this frame has.
     place: u32,
-    // 0 if a still pixel remembers nothing of the things that the samples miss.
-    keeps_thin_things: u32,
+    // How much a still pixel holds of the things that the samples miss: 1, or less while that is
+    // turned off, down to 0, where it remembers nothing.
+    holds: f32,
 }
 
 // Frames that a pixel remembers while nothing moves.
@@ -39,11 +40,25 @@ const SAMPLE_FALLOFF: f32 = 3.0;
 // What a still pixel remembers about the limits that keep old light out of the history
 // (ADR-0186). One bit for each sample place says whether the history was past the limits when that
 // place was last sampled. The four bits above count for how many frames these marks have foretold
-// what came, up to `PROVEN`.
+// what came, up to `PROVEN`. The three highest bits say how much of the history is held (ADR-0205).
 // The number of places is `SAMPLE_PLACES` in `taa/jitter.rs`.
 const PLACES: u32 = 16u;
 const ALL_PLACES: u32 = (1u << PLACES) - 1u;
 const PROVEN: u32 = 15u;
+const PROOF_BITS: u32 = 15u;
+// The marks are trusted from this proof on. A mark that is wrong by a little takes away
+// `SMALL_ERROR`: in a slow drift the marks change one by one. One that is wrong by more than
+// `FAR_PAST` takes away everything, as the light has changed.
+const TRUSTED: u32 = 10u;
+const SMALL_ERROR: u32 = 5u;
+const FAR_PAST: f32 = 12.0;
+// How much of the history is held grows and shrinks by one of these equal steps at every second
+// place, so that a thin thing does not become bright at once (ADR-0205). With every fourth, wires at
+// rest change by 1.14 of 255 in a frame, with every second by 0.87. Steps that halve what is lost
+// lose twice as many flashes of light.
+const HOLD_PLACE: u32 = 20u;
+const MOST_HOLD: u32 = 7u;
+const HOLD_PACE: u32 = 2u;
 // With more marks than this, the light itself changes.
 const MOST_MARKS: u32 = PLACES - 2u;
 // A place gets a mark only if the history is farther past the limits than this, in parts of them.
@@ -63,9 +78,9 @@ const CLEAR_DIFFERENCE: f32 = 0.15;
 const LEARNING_FRAMES: f32 = 8.0;
 // Frames that a pixel with marks remembers. More follow a change of the light too slowly.
 const MAX_MARKED_FRAMES: f32 = 12.0;
-// The memory is in the last seven bits of red and blue and the last six of green in the history.
-const MEMORY_BITS: vec3<u32> = vec3<u32>(127u, 63u, 127u);
-const MEMORY_PLACES: vec3<u32> = vec3<u32>(0u, 7u, 13u);
+// The memory is in the last eight bits of red and blue and the last seven of green in the history.
+const MEMORY_BITS: vec3<u32> = vec3<u32>(255u, 127u, 255u);
+const MEMORY_PLACES: vec3<u32> = vec3<u32>(0u, 8u, 15u);
 
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var current: texture_2d<f32>;
@@ -120,7 +135,7 @@ fn kept(number: f32) -> vec2<f32> {
     return unpack2x16float(bitcast<u32>(number));
 }
 
-/// Light with the memory of its pixel in the last bits. At least 16 of the 23 bits of each
+/// Light with the memory of its pixel in the last bits. At least 15 of the 23 bits of each
 /// colour behind the point are left, where a 16-bit float has 10, and they are rounded. A colour
 /// without light is stored as very little: a GPU may take a number that has nothing but these bits
 /// for 0.
@@ -297,11 +312,11 @@ fn look_around(pixel: vec2<i32>, last: vec2<i32>) -> Around {
     return around;
 }
 
-/// What the pixel remembers from now on, and whether the history stays as it is although it is
-/// past the limits.
+/// What the pixel remembers from now on, and how much of the history stays although it is past the
+/// limits, from 0 to 1.
 struct Judged {
     memory: u32,
-    stays: bool,
+    stays: f32,
 }
 
 /// Tells a thing that the samples of some places miss from light that has changed. The places have
@@ -314,14 +329,21 @@ fn judge(memory: u32, past: f32, frames: f32, is_clear: bool) -> Judged {
     let is_marked = (marks & here) != 0u;
     let is_past = past > 1.0;
     if !is_past && frames < LEARNING_FRAMES {
-        return Judged(memory, false);
+        return Judged(memory, 0.0);
     }
     let is_wrong = select(past > CLEARLY_PAST, past < CLEARLY_INSIDE, is_marked);
-    let proof = select(min((memory >> PLACES) + 1u, PROVEN), 0u, is_wrong);
-    let is_missed = is_marked && proof == PROVEN && countOneBits(marks) <= MOST_MARKS;
+    let had = (memory >> PLACES) & PROOF_BITS;
+    let less = select(max(had, SMALL_ERROR) - SMALL_ERROR, 0u, past > FAR_PAST);
+    let proof = select(min(had + 1u, PROVEN), less, is_wrong);
+    let is_trusted = proof >= TRUSTED;
+    let step = u32(params.place % HOLD_PACE == 0u);
+    let held = memory >> HOLD_PLACE;
+    let hold = select(max(held, step) - step, min(held + step, MOST_HOLD), is_trusted);
+    let is_missed = is_marked && is_trusted && countOneBits(marks) <= MOST_MARKS;
+    let new_marks = select(marks & ~here, marks | here, past > MARKED_PAST);
     return Judged(
-        (proof << PLACES) | select(marks & ~here, marks | here, past > MARKED_PAST),
-        is_past && is_missed && is_clear,
+        (hold << HOLD_PLACE) | (proof << PLACES) | new_marks,
+        select(0.0, f32(hold) / f32(MOST_HOLD), is_past && is_missed && is_clear),
     );
 }
 
@@ -371,8 +393,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // A still pixel that a thin bright thing covers in part keeps its light in the frames whose
     // samples miss the thing. Light above white is cut in any case: bloom has its true brightness.
     var memory = 0u;
-    var stays = false;
-    if !moves && params.keeps_thin_things != 0u {
+    var stays = 0.0;
+    if !moves && params.holds > 0.0 {
         let judged = judge(
             memory_of(was.nearest.rgb),
             farthest,
@@ -380,13 +402,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             abs(old.x - mean.x) > CLEAR_DIFFERENCE * max(old.x, mean.x),
         );
         memory = judged.memory;
-        stays = judged.stays && brightness(was.light.rgb) < 0.5;
+        stays = select(0.0, params.holds * judged.stays, brightness(was.light.rgb) < 0.5);
         frames = min(frames, select(MAX_FRAMES, MAX_MARKED_FRAMES, (memory & ALL_PLACES) != 0u));
     }
-    if farthest > 1.0 && !stays {
-        old = mean + (old - mean) / farthest;
+    if farthest > 1.0 {
+        old = mix(mean + (old - mean) / farthest, old, stays);
         // What is left of the history is worth less.
-        frames = min(frames, MAX_FRAMES / farthest);
+        frames = mix(min(frames, MAX_FRAMES / farthest), frames, stays);
     }
     let mixed = mix(old, now, 1.0 / (frames + 1.0));
     let light = unsqueeze(max(from_ycocg(mixed), vec3<f32>(0.0)));
