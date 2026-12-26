@@ -8,8 +8,9 @@ use crate::asset_loading::{Named, Stores};
 use crate::render::copies::{Made, TakeCopies};
 use crate::render::extraction::RenderableEntity;
 use crate::render::model::Model;
-use crate::render::textures::{of_files, TextureId};
-use vibe_assets::{AssetId, AssetNames};
+use crate::render::textures::{of_files, MaterialTextures, TextureId};
+use vibe_assets::gpu_texture::{GpuTexture, TextureContent};
+use vibe_assets::{AssetId, AssetNames, PictureSettings};
 use vibe_core::ecs::World;
 use vibe_renderer::MeshSource;
 
@@ -142,32 +143,106 @@ impl RenderState {
         }
     }
 
-    /// Sends a finished copy to the GPU, or keeps it. A copy of an asset that was removed
-    /// while a thread made it is dropped (REQ-ASSET-010).
+    /// Sends a finished copy to the GPU, or keeps it. A copy of an asset that had no data
+    /// while a thread made it is dropped (REQ-ASSET-010, REQ-ASSET-030). A copy of data
+    /// that the asset had before a change is taken: it is newer than the one that is drawn,
+    /// and the table asks for the copy of the data of now (REQ-ASSET-030).
     fn take_copy(&mut self, made: Made, stores: Stores<'_>) {
         match made {
             Made::Textures {
                 id,
                 name,
                 contents,
+                settings,
                 textures,
-            } => {
-                if is_kept(stores, id) {
-                    let taken = self.textures.take((id, &name), &contents, textures);
-                    self.note_undecoded(id, name, taken);
-                } else {
-                    self.textures.leave(id, &contents);
-                }
-            }
+            } => self.take_textures((id, name), (contents, settings), textures, stores),
             Made::Model { id, file, copies } => {
                 self.copies.models.remove(&id);
-                if stores.is_loaded(Named::Model(id)) {
-                    self.models.insert(id, Model::new(id, file, copies));
+                let old = self.copies.old_models.remove(&id);
+                if !old && stores.is_loaded(Named::Model(id)) {
+                    self.copies.model_copies += 1;
+                    let copy = (id, self.copies.model_copies);
+                    self.take_model(Model::new(copy, file, copies));
                 }
             }
         }
         self.copies.waits.copy_arrived();
         // Uploads wait in memory until something is submitted.
         self.context.queue.submit([]);
+    }
+
+    /// Sends the textures of a picture to the GPU, where they take the place of those of
+    /// before. Textures of a picture that had no data while a thread made them are dropped.
+    fn take_textures(
+        &mut self,
+        (id, name): (TextureId, String),
+        (contents, settings): (Vec<TextureContent>, PictureSettings),
+        textures: Result<Vec<GpuTexture>, String>,
+        stores: Stores<'_>,
+    ) {
+        let old_textures = &mut self.copies.old_textures;
+        let was_gone = contents.iter().fold(false, |old, content| {
+            old | old_textures.remove(&(id, *content))
+        });
+        let models = (&self.models, &self.copies.next_models);
+        if was_gone || !is_kept(stores, models, id) {
+            self.textures.leave(id, &contents);
+            return;
+        }
+        // What could not be made of the data of before says nothing about the data that
+        // the picture has now.
+        let mut asked = contents.iter();
+        let is_newest = !asked.any(|content| self.textures.is_stale(id, *content));
+        let taken = self
+            .textures
+            .take((id, &name), (&contents, settings), textures);
+        if is_newest {
+            self.note_undecoded(id, name, taken);
+        }
+        self.forget_what_showed(id);
+    }
+
+    /// A texture arrived: what was bound to the one of before is forgotten, so that the
+    /// table and the sprites bind the new one.
+    fn forget_what_showed(&mut self, id: TextureId) {
+        let shows = |textures: &MaterialTextures| textures.contains(&Some(id));
+        self.material_bind_group_cache
+            .retain(|textures, _| !shows(textures));
+        if let TextureId::File(picture) = id {
+            self.sprites.forget_pictures(|known| known != picture);
+        }
+    }
+
+    /// Keeps a copy of a model that arrived. It is drawn from now on, unless the copy of
+    /// before is drawn with the materials of its file: that one stays until the textures of
+    /// the new copy are there too, so that no frame draws a mix of the two, or nothing
+    /// (REQ-ASSET-030).
+    fn take_model(&mut self, model: Model) {
+        let (id, _) = model.id();
+        if self.models.get(&id).is_some_and(Model::has_parts) {
+            self.copies.next_models.insert(id, model);
+        } else {
+            self.show_model(model);
+        }
+    }
+
+    /// Draws with a copy of a model from now on, and frees what only the copy of before
+    /// showed.
+    fn show_model(&mut self, model: Model) {
+        let (id, _) = model.id();
+        self.models.insert(id, model);
+        self.free_textures_of_old_copies();
+    }
+
+    /// Shows the copy of a model that waits for the textures of its file, if they are there.
+    pub(super) fn advance_model(&mut self, id: AssetId, stores: Stores<'_>) {
+        let Some(mut next) = self.copies.next_models.remove(&id) else {
+            return;
+        };
+        if next.is_whole(stores, &mut self.textures, &mut self.copies) {
+            self.show_model(next);
+        } else {
+            self.copies.next_models.insert(id, next);
+        }
     }
 }

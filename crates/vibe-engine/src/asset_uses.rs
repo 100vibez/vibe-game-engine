@@ -113,18 +113,10 @@ pub(crate) struct AssetUses {
     named: HashMap<(Entity, TypeId), Vec<Named>>,
     /// The assets without a use.
     unused: HashSet<Named>,
-    /// The number of frames in which an asset was removed.
-    removals: u64,
 }
 vibe_core::resource!(AssetUses);
 
 impl AssetUses {
-    /// Changes with every frame in which an asset was removed. The renderer frees its
-    /// copies when it sees another value.
-    pub fn removals(&self) -> u64 {
-        self.removals
-    }
-
     /// Whether an asset has no use, and can be removed when its wait is over.
     pub fn has_unused(&self) -> bool {
         !self.unused.is_empty()
@@ -146,6 +138,11 @@ impl AssetUses {
         for named in self.named.remove(&(entity, component)).unwrap_or_default() {
             self.end(named, now);
         }
+    }
+
+    /// Whether something uses the asset now.
+    pub fn is_used(&self, named: Named) -> bool {
+        self.uses.get(&named).is_some_and(|uses| uses.count > 0)
     }
 
     /// A use of an asset begins.
@@ -199,9 +196,6 @@ impl AssetUses {
                 removed += usize::from(self.remove(named, last_end, stores));
             }
         }
-        if removed > 0 {
-            self.removals += 1;
-        }
         removed
     }
 
@@ -210,17 +204,19 @@ impl AssetUses {
     fn remove(&mut self, named: Named, last_end: Duration, stores: &mut StoresMut<'_>) -> bool {
         self.unused.remove(&named);
         self.uses.remove(&named);
+        // Also for a model that a game took out of its store itself: it has no data, and
+        // its pictures are still noted (REQ-ASSET-030).
+        if let Named::Model(file) | Named::Sheet(file) = named {
+            for image in stores.model_images.remove(file) {
+                self.end(Named::Image(image), last_end);
+            }
+        }
         // An asset that failed has no data, and keeps its state: it is not read again
         // (REQ-ASSET-008).
         if !stores.state(named).is_loaded() {
             return false;
         }
         stores.discard(named);
-        if let Named::Model(file) | Named::Sheet(file) = named {
-            for image in stores.model_images.remove(file) {
-                self.end(Named::Image(image), last_end);
-            }
-        }
         true
     }
 

@@ -265,7 +265,7 @@ impl State {
     ) -> Result<Arc<Buffer>, NodeError> {
         self.resize(ctx.device, resources.target_size)?;
         let scene = snapshot
-            .prepare(ctx.device, ctx.encoder)
+            .prepare(ctx.device, ctx.encoder, resources.submission.as_ref())
             .map_err(|error| NodeError::GpuError(error.to_string()))?;
         if scene.backend() != RayBackend::Hardware {
             return Err(NodeError::InvalidConfiguration(

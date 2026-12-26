@@ -11,8 +11,11 @@ use super::MaterialTextures;
 pub(in crate::render) enum Picture {
     /// A picture in a file of its own, by its handle.
     File(AssetId),
-    /// A picture of a model, by the handle of the model and the index of the image in it.
-    InModel(AssetId, usize),
+    /// A picture of a model, by the handle of the model, the number of the copy of the model
+    /// that shows it, and the index of the image in it. The number tells the pictures of a
+    /// copy from those of the copy before, which is drawn until all of the new one is there
+    /// (REQ-ASSET-030).
+    InModel(AssetId, u32, usize),
 }
 
 /// What a texture shows.
@@ -20,8 +23,9 @@ pub(in crate::render) enum Picture {
 pub(in crate::render) enum TextureId {
     /// A picture in a file of its own, by its handle.
     File(AssetId),
-    /// A picture of a model, by the handle of the model and the index of the image in it.
-    InModel(AssetId, usize),
+    /// A picture of a model: the handle of the model, the number of its copy and the index of
+    /// the image in it, as in [`Picture::InModel`].
+    InModel(AssetId, u32, usize),
     /// The roughness of the first picture, whose smaller sizes have the spread of the normal
     /// map in the second (ADR-0098).
     Spread(Picture, Picture),
@@ -39,7 +43,7 @@ impl TextureId {
     pub(in crate::render) fn picture(self) -> Option<Picture> {
         match self {
             Self::File(asset) => Some(Picture::File(asset)),
-            Self::InModel(model, image) => Some(Picture::InModel(model, image)),
+            Self::InModel(model, copy, image) => Some(Picture::InModel(model, copy, image)),
             Self::Spread(..) | Self::Glass(..) => None,
         }
     }

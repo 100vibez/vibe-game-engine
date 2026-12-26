@@ -207,7 +207,8 @@ fn req_rnd_026_textures_that_do_not_fit_are_replaced_and_the_loaded_ones_stay() 
     for (name, content) in LARGE.into_iter().zip(MATERIAL_CONTENTS) {
         let id = texture_id(&world, name);
         let made = Ok(vec![texture(content, 512)]);
-        let taken = state.textures.take((id, name), &[content], made);
+        let asked = (&[content][..], Default::default());
+        let taken = state.textures.take((id, name), asked, made);
         assert_eq!(taken, Ok(()));
         assert!(state.textures.view(id, content).is_none(), "{name} fits");
         assert!(state.textures.knows(id, content), "{name} is tried again");

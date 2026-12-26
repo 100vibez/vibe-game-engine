@@ -80,20 +80,29 @@ impl Stage {
         })
     }
 
-    /// Draws a frame, and returns the colour in the middle.
+    /// Draws a frame that waits for its copies, and returns the colour in the middle.
     fn draw(&mut self) -> [u8; 3] {
+        let [r, g, b, _] = self.frame_that_waits().get_pixel(SIZE / 2, SIZE / 2).0;
+        [r, g, b]
+    }
+
+    /// Draws a frame that waits for its copies, and returns its picture.
+    fn frame_that_waits(&mut self) -> RgbaImage {
+        self.state.wait_for_copies();
+        self.frame()
+    }
+
+    /// Draws a frame, and returns its picture.
+    fn frame(&mut self) -> RgbaImage {
         compute_global_transforms(&mut self.world);
         let scene = extract_scene_data(&mut self.world, (1, 1));
         let view = self.target.create_view(&Default::default());
-        self.state.wait_for_copies();
         self.state
             .render_graph_frame(&view, &scene, Stores::of(&self.world), 1.0 / 60.0)
             .expect("the frame is drawn");
         self.state.next_frame();
         let context = &self.state.context;
-        let picture = read_texture(&context.device, &context.queue, &self.target);
-        let [r, g, b, _] = picture.expect("a picture").get_pixel(SIZE / 2, SIZE / 2).0;
-        [r, g, b]
+        read_texture(&context.device, &context.queue, &self.target).expect("a picture")
     }
 
     fn write(&self, file: &str, bytes: &[u8]) {
@@ -352,3 +361,5 @@ fn add_cutout_and_receiver(stage: &mut Stage) {
         cutout,
     ));
 }
+
+mod store_changes;

@@ -64,7 +64,9 @@ impl RenderState {
         delta_time: f32,
     ) -> PassResources {
         let start = Instant::now();
-        let prepared = self.prepare_resources(scene_data, stores, delta_time);
+        let mut prepared = self.prepare_resources(scene_data, stores, delta_time);
+        // Every recording has a token: that of the kept lamp maps, where there is one.
+        prepared.submission = Some(prepared.shadow_submission.clone().unwrap_or_default());
         let prepare = start.elapsed();
         let frame = self.frame_index();
         let timer = self.graph_pipeline.executor.timer_mut();
@@ -90,3 +92,6 @@ impl RenderState {
         Ok(Vec::new())
     }
 }
+
+#[cfg(test)]
+mod tests;

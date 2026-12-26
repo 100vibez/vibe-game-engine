@@ -91,7 +91,7 @@ impl OfKind for SoundDescription {
 }
 impl HeldAsset for SoundDescription {}
 
-fn named<T: HeldAsset>(handle: Handle<T>) -> Named {
+pub(crate) fn named<T: HeldAsset>(handle: Handle<T>) -> Named {
     match T::KIND {
         Kind::Model => Named::Model(handle.id()),
         Kind::Image => Named::Image(handle.id()),
