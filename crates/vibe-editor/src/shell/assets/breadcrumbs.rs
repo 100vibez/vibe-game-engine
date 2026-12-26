@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{Rect, Role, Sense, Ui, WidgetInfo};
 
+use super::interact::accept_file;
 use super::Action;
 use crate::shell::icons;
 use crate::shell::theme::{self, tokens};
@@ -96,7 +97,9 @@ fn draw_crumbs(
         if index > 0 {
             separator(ui);
         }
-        if crumb(ui, name, current == Some(index)).clicked() {
+        let response = crumb(ui, name, current == Some(index));
+        accept_file(&response, path, actions);
+        if response.clicked() {
             actions.push(match last {
                 Some(_) => Action::ClearSearch,
                 None => Action::Navigate(path.clone()),

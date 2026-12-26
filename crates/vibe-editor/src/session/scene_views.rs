@@ -168,6 +168,30 @@ impl SceneViews {
         }
     }
 
+    /// Gives the views of the scene that was `old` to `file`, where it is now. Those that were
+    /// kept for another scene of that name go, also when `old` has none.
+    pub(super) fn follow(&mut self, project: &ProjectState, old: &Path, file: &Path) {
+        let Some(new) = key(project, file) else {
+            return;
+        };
+        fn follow<V>(views: &mut BTreeMap<PathBuf, V>, old: &Path, new: &Path) -> bool {
+            let before = views.remove(new);
+            let view = views.remove(old);
+            let is_changed = before.is_some() || view.is_some();
+            views.extend(view.map(|view| (new.to_owned(), view)));
+            is_changed
+        }
+        let changes = [
+            follow(&mut self.scenes, old, &new),
+            follow(&mut self.orbit, old, &new),
+            follow(&mut self.plane, old, &new),
+        ];
+        let to = self::file(project);
+        if let Some(Err(e)) = changes.contains(&true).then(|| self.write(&to)) {
+            log::warn!("Failed to write {}: {e}", to.display());
+        }
+    }
+
     fn write(&self, file: &Path) -> Result<(), String> {
         if let Some(folder) = file.parent() {
             std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
@@ -181,7 +205,7 @@ fn file(project: &ProjectState) -> PathBuf {
     project.paths.saved_dir().join(SCENE_VIEWS_FILE)
 }
 
-fn key(project: &ProjectState, path: &Path) -> Option<PathBuf> {
+pub(super) fn key(project: &ProjectState, path: &Path) -> Option<PathBuf> {
     let file = path.canonicalize().ok()?;
     Some(
         file.strip_prefix(project.root.canonicalize().ok()?)
