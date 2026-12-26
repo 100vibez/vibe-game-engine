@@ -20,7 +20,7 @@ const LIGHT: f32 = 100.0;
 const STOPS: [f32; 3] = [-8.0, -3.0, 2.0];
 
 /// The same scene at each of [`STOPS`].
-type Views = [HeadlessRenderer; 3];
+type Views = Vec<HeadlessRenderer>;
 
 /// The way of a lamp across an edge of the picture.
 #[derive(Debug, Clone, Copy)]
@@ -105,8 +105,7 @@ impl Way {
                 HeadlessRenderer::new(scene.doc.clone(), config.clone(), width, self.lines)
             })
         };
-        let [dark, middle, bright] = STOPS.map(new);
-        Some([dark?, middle?, bright?])
+        STOPS.into_iter().map(new).collect()
     }
 }
 
@@ -130,11 +129,12 @@ fn linear(value: u8) -> f32 {
 }
 
 /// All light in the next frame.
-fn sum(views: &mut Views) -> f32 {
-    let pictures = views.each_mut().map(|view| {
+fn sum(views: &mut [HeadlessRenderer]) -> f32 {
+    let pictures = views.iter_mut().map(|view| {
         let picture = view.render(1).expect("frame should render");
-        picture.pixels().map(|pixel| pixel.0[1]).collect::<Vec<_>>()
+        picture.pixels().map(|pixel| pixel.0[1]).collect()
     });
+    let pictures: Vec<Vec<u8>> = pictures.collect();
     let light = |pixel: usize| {
         let shown = pictures.iter().zip(STOPS).rev();
         let mut shown = shown.map(|(picture, stops)| (picture[pixel], stops));
@@ -144,14 +144,14 @@ fn sum(views: &mut Views) -> f32 {
     (0..pictures[0].len()).map(light).sum()
 }
 
-fn turn(views: &mut Views, turned: Quat) {
+fn turn(views: &mut [HeadlessRenderer], turned: Quat) {
     for view in views {
         view.move_camera(Vec3::ZERO, turned);
     }
 }
 
 /// The light of the glow in each frame, while the lamp is at one of `places` after the other.
-fn glow(way: Way, views: &mut Views, places: &[f32]) -> Vec<f32> {
+fn glow(way: Way, views: &mut [HeadlessRenderer], places: &[f32]) -> Vec<f32> {
     turn(views, way.turned(places[0]));
     for view in views.iter_mut() {
         view.run(40).expect("frames should render");
@@ -353,7 +353,7 @@ fn req_rnd_106_a_lamp_in_the_middle_has_the_same_glow_with_and_without_an_edge()
             edge,
             ..BloomSettings::default()
         };
-        let [_, mut renderer, _] = EVEN.renderer(bloom)?;
+        let mut renderer = EVEN.renderer(bloom)?.swap_remove(1);
         let picture = renderer.render(20).expect("frame should render");
         Some((picture, renderer.frame_counts().draw_calls))
     };
@@ -376,7 +376,7 @@ fn req_rnd_106_at_an_edge_of_0_nothing_is_drawn_beside_the_picture() {
             edge,
             ..BloomSettings::default()
         };
-        let [_, mut renderer, _] = WAY.renderer(bloom)?;
+        let mut renderer = WAY.renderer(bloom)?.swap_remove(1);
         renderer.move_camera(Vec3::ZERO, WAY.turned(WAY.size));
         renderer.run(3).expect("frames should render");
         Some(renderer.frame_counts().draw_calls)
