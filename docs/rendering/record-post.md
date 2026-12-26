@@ -82,7 +82,7 @@ blurred. The M5 is not measured.
 
 - **Pass.** `taa` is a compute pass with 8×8 workgroups that reads `hdr`, `depth` and
   `motion_vectors` and writes `hdr` (`pipeline_builder/post.rs:53-66`, `main` in `shaders/temporal.wgsl`).
-- **Jitter.** Halton(2,3), 16 phases, offsets in [-0.5, 0.5) pixel, scaled by clip w so that
+- **Jitter.** Halton(2,3), 17 phases, offsets in [-0.5, 0.5) pixel, scaled by clip w so that
   orthographic projections work (`taa/jitter.rs:24-53`, `:75-89`,
   `crates/vibe-engine/src/render/state.rs:366-379`). Motion vectors use the unjittered matrices
   (`crates/vibe-engine/src/render/state.rs:468-472`).
@@ -99,10 +99,10 @@ blurred. The M5 is not measured.
 - **Clip and blend.** The limit is the spread × 1.5 when still and × 1.0 above 0.05 pixel of motion.
   A colour outside goes to the limit on a line toward the mean, and the frame count drops to
   `32/farthest`. The blend is `1/(frames+1)` with at most 32 frames still and 6 moving.
-- **Thin things.** A still pixel remembers at which of the last 16 sample places its history was past
+- **Thin things.** A still pixel remembers at which of the last 17 sample places its history was past
   the limit. If it was so at the same place one round ago, a sample has missed a thin thing, and the
   history stays (`judge`, REQ-RND-021, ADR-0186). Such a pixel mixes at most 12 frames. The memory is
-  in the last 7 bits of red, green and blue of the history.
+  in the last 7 bits of red and green and the last 8 of blue in the history.
 - **True brightness.** Beside the picture, the pass averages the brightest channel in light that is
   not squeezed, over 64 frames still and 6 moving. The alpha of the history packs it with the frame
   count as two 16-bit floats (`keep`). What it has more than the picture goes to bloom in the alpha of
