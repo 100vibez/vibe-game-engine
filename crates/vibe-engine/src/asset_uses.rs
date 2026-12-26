@@ -140,6 +140,11 @@ impl AssetUses {
         }
     }
 
+    /// Whether something uses the asset now.
+    pub fn is_used(&self, named: Named) -> bool {
+        self.uses.get(&named).is_some_and(|uses| uses.count > 0)
+    }
+
     /// A use of an asset begins.
     pub fn begin(&mut self, named: Named) {
         self.uses.entry(named).or_default().count += 1;
@@ -199,17 +204,19 @@ impl AssetUses {
     fn remove(&mut self, named: Named, last_end: Duration, stores: &mut StoresMut<'_>) -> bool {
         self.unused.remove(&named);
         self.uses.remove(&named);
+        // Also for a model that a game took out of its store itself: it has no data, and
+        // its pictures are still noted (REQ-ASSET-030).
+        if let Named::Model(file) | Named::Sheet(file) = named {
+            for image in stores.model_images.remove(file) {
+                self.end(Named::Image(image), last_end);
+            }
+        }
         // An asset that failed has no data, and keeps its state: it is not read again
         // (REQ-ASSET-008).
         if !stores.state(named).is_loaded() {
             return false;
         }
         stores.discard(named);
-        if let Named::Model(file) | Named::Sheet(file) = named {
-            for image in stores.model_images.remove(file) {
-                self.end(Named::Image(image), last_end);
-            }
-        }
         true
     }
 

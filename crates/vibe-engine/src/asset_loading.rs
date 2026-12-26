@@ -274,15 +274,38 @@ pub(crate) fn load_assets(
     if queue.spent() != spent {
         queue.set_spent(spent);
     }
-    let mut send = |id, state| send_event(&names, (&mut loaded, &mut failed), id, state);
+    let mut gone = Vec::new();
+    let mut send = |named: Named, state: LoadState| {
+        if state.is_not_loaded() {
+            gone.push(named);
+        }
+        send_event(&names, (&mut loaded, &mut failed), named.id(), state);
+    };
     // Every store reports: `|` does not stop at the first change.
-    let mut changed = report(&mut models, &mut send) | report(&mut images, &mut send);
-    changed |= report(&mut skies, &mut send) | report(&mut fonts, &mut send);
-    changed |= report(&mut sounds, &mut send) | report(&mut streams, &mut send);
-    changed |= report(&mut sheets, &mut send) | report(&mut tiles, &mut send);
-    changed |= report(&mut surfaces, &mut send) | report(&mut descriptions, &mut send);
+    let mut changed = report(&mut models, Named::Model, &mut send);
+    changed |= report(&mut images, Named::Image, &mut send);
+    changed |= report(&mut skies, Named::Sky, &mut send);
+    changed |= report(&mut fonts, Named::Font, &mut send);
+    changed |= report(&mut sounds, Named::Sound, &mut send);
+    changed |= report(&mut streams, Named::Stream, &mut send);
+    changed |= report(&mut sheets, Named::Sheet, &mut send);
+    changed |= report(&mut tiles, Named::Tiles, &mut send);
+    changed |= report(&mut surfaces, Named::Surface, &mut send);
+    changed |= report(&mut descriptions, Named::Computed, &mut send);
     if changed {
         work.states_changed = true;
+    }
+    want_again(&mut work, &uses, gone);
+}
+
+/// Notes the assets that left their store and are still used, like assets that a component
+/// names anew: a game took them out of the store itself, and their files are read again in
+/// the next frame (REQ-ASSET-030). An asset that was removed after its wait has no use.
+fn want_again(work: &mut ResMut<AssetWork>, uses: &AssetUses, gone: Vec<Named>) {
+    let used = gone.into_iter().filter(|named| uses.is_used(*named));
+    let used: Vec<Named> = used.collect();
+    if !used.is_empty() {
+        work.wanted.extend(used);
     }
 }
 
@@ -343,6 +366,12 @@ fn take_finished(
         };
         taken += 1;
         loaded_failed |= done.content.is_err() && loader.images.contains_id(done.named.id());
+        // A model that a game took out of its store and that is read again still has the
+        // note of its pictures (REQ-ASSET-030).
+        let before = match done.named {
+            Named::Model(id) | Named::Sheet(id) => loader.model_images.remove(id),
+            _ => Vec::new(),
+        };
         let with_pictures = loader.finish(done.named, &done.file, done.content);
         if let Some((asset, images)) = with_pictures {
             for image in &images {
@@ -351,6 +380,9 @@ fn take_finished(
                 begin(loader, queue, Named::Image(*image));
             }
             queue.keep(done.named.id(), asset, images);
+        }
+        for image in before {
+            uses.end(Named::Image(image), Duration::ZERO);
         }
     }
     for (id, asset) in queue.take_ready(|image| loader.is_done(image)) {
@@ -369,7 +401,8 @@ fn take_finished(
 /// Returns whether there was a change.
 fn report<T: Send + Sync + 'static>(
     store: &mut ResMut<Assets<T>>,
-    send: &mut dyn FnMut(AssetId, LoadState),
+    named: fn(AssetId) -> Named,
+    send: &mut dyn FnMut(Named, LoadState),
 ) -> bool {
     if !store.has_changes() {
         return false;
@@ -378,7 +411,7 @@ fn report<T: Send + Sync + 'static>(
     changed.sort_unstable_by_key(AssetId::id);
     changed.dedup();
     for id in changed {
-        send(id, store.load_state(&Handle::new(id)));
+        send(named(id), store.load_state(&Handle::new(id)));
     }
     true
 }
