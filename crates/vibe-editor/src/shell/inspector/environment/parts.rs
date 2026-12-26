@@ -250,6 +250,7 @@ fn rows(
         Part::Bloom => {
             row("strength", "Strength");
             row("width", "Width");
+            row("edge", "Edge");
         }
         Part::Grade => super::slider::grade(component, fields, ui),
         Part::Film => super::slider::film(component, fields, ui),

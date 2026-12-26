@@ -243,7 +243,7 @@ The Environment pane shows the light and the air of the active scene, whatever i
 | Ambient Light | Color, Intensity (cd/m²) | The scene's `AmbientLight` setting |
 | Fog | Enabled, Falloff, Density (/m) or Start and End (m), Color, Height Falloff (/m), Base Height (m) | The scene's `FogSettings` setting |
 | Exposure | EV100 | The `CameraExposure` of the active camera |
-| Bloom | Strength (%), Width (% of the height of the picture) | The scene's `SceneBloom` setting. It shows where the project has [bloom](../rendering/post-processing.md#bloom) on |
+| Bloom | Strength (%), Width and Edge (% of the height of the picture). Edge is how far beside the picture a lamp still glows into it; at 0 its glow goes at once when it leaves the picture | The scene's `SceneBloom` setting. It shows where the project has [bloom](../rendering/post-processing.md#bloom) on |
 | Color Grading | Temperature (K), Tint, Contrast and Saturation, each with a slider; Shadows, Midtones and Highlights as colors | The scene's `SceneGrade` setting ([what each does](../rendering/post-processing.md#colour-grading)) |
 | Film | Grain, Grain Size and Vignette, each with a slider | The scene's `SceneFilm` setting ([what each does](../rendering/post-processing.md#film-grain-and-vignette)) |
 | Bounced Light | Largest Step, Rounds Before Picture | The scene's `SceneBouncedLight` setting ([what it does](../rendering/ibl.md#how-fast-bounced-light-changes)) |

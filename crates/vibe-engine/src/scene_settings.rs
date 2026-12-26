@@ -254,6 +254,17 @@ mod tests {
         assert_eq!((bloom.strength, bloom.width), (5.0, 4.5));
     }
 
+    // REQ-RND-106, criterion 6
+    #[test]
+    fn req_rnd_106_a_scene_sets_how_far_beside_the_picture_lamps_glow() {
+        for (written, edge) in [(json!({}), 6.0), (json!({ "edge": 0.0 }), 0.0)] {
+            let (world, warnings) = spawn(scene_with("SceneBloom", written));
+            assert_eq!(warnings, []);
+            let bloom = world.get_resource::<SceneBloom>().expect("bloom");
+            assert_eq!((bloom.edge, bloom.width), (edge, 4.5));
+        }
+    }
+
     // REQ-RND-097, criterion 6
     #[test]
     fn req_rnd_097_an_edit_changes_and_removes_the_bloom_of_a_running_game() {
