@@ -38,8 +38,9 @@ Apple M5, 960 × 540, 36 bright wires of half a pixel over dark ground. The rows
 | 10 of 255 | 7.6 to 7.9 % | 6.0 % | 3.3 % |
 | 20 of 255 | 2.5 to 2.6 % | 0.2 % | 0.2 % |
 | 30 of 255 | 0.3 to 0.4 % | 0.0 % | 0.0 % |
+| Darker by more than 10 | 0.6 to 0.7 % | 1.3 % | 4.2 % |
 
-The mean light of all wires rose slowly before too, by 4 of 255 over about 130 frames, with no step larger than without the memory. So it is single pixels that jumped, and not the wire as a whole.
+The mean light of all wires rose slowly before too, by 4 of 255 over about 130 frames, with a largest step of 1.0 from one frame to the next, where it is 0.9 to 1.0 without the memory and 1.1 to 1.2 now. So it is single pixels that jumped, and not the wire as a whole.
 
 **In a slow drift** of the camera, there and back. How much a pixel at the wires changes from one frame to the next, in steps of 255:
 
