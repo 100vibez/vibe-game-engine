@@ -450,6 +450,7 @@ pub(crate) fn restart_initial_scene(
         }
     }
     let spawned = spawn_document(world, scene).map_err(Arc::new);
+    crate::scene_settings::settle(world);
     let state = match &spawned {
         Ok(handle) => SceneState::Loaded(*handle),
         Err(error) => SceneState::Failed(Arc::clone(error)),

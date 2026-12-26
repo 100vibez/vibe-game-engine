@@ -168,7 +168,7 @@ fn show_a_failure(scenes: Res<Scenes>, level: Res<Level>) {
 - A scene that cannot be read or spawned is written to the log once, and the world stays as it was. A change that fails removes nothing.
 - An entity that the game made in code stays. So does a scene that the game spawned itself with `SceneSpawner`.
 - Two loaded scenes cannot have an entity with the same id. So the same scene cannot be loaded two times next to itself; `change_to` the same scene loads it again.
-- The resource `SceneDocument` is the document of the scene that was loaded last. The resources `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade` and `SceneFilm` are those of the last loaded scene that has them. Removing a scene does not take them back, but the next scene that is loaded does: a setting that it does not have, and whose scene is gone, goes back to what your program had set before the first scene, or to the default. So a scene looks the same whichever scene came before it. What your program writes into such a resource while the setting of a scene is in force goes with that scene ([REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md), criterion 8).
+- The resource `SceneDocument` is the document of the scene that was loaded last. The resources `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade` and `SceneFilm` are those of the last loaded scene that has them. [How long the settings of a scene last](#how-long-the-settings-of-a-scene-last) has the rest.
 
 `Game::into_app` puts the game together without opening a window. A test calls `App::update` on the result to run frames.
 
@@ -184,6 +184,16 @@ Limits:
 - A file is read when it is asked for. A scene file that changes on disk is not loaded again by itself.
 - A component type of the game has to be registered before a scene can have it: `Game::new().register_component::<Health>("Health")` ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)). A name that is not registered is left out with a warning.
 - You can [place one scene inside another](scene-format.md#a-scene-inside-a-scene) in format version 3. Loading creates entities at runtime. There is no tool that turns the scene into Rust code.
+
+### How long the settings of a scene last
+
+A scene looks the same whichever scene came before it ([REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md), criterion 8):
+
+- When a scene is loaded, a setting that it does not have, and whose scene is gone, goes back to what your program had set, or to the default.
+- Of two loaded scenes with the same setting, the one loaded last wins. When it is removed, the value of the other comes back at once. When no other scene has the setting, the value stays until the next load, so the default does not flash between a removal and a load in a later frame.
+- An open world counts as a scene here. It keeps its settings through a change of scene, until you close it. You can close it and change the scene in the same frame.
+- Set a value of your own for all scenes with `Game::resource`. A startup system runs after the first scene is there, so what it writes over a setting of that scene goes with that scene. So does everything that your program writes into such a resource while a scene has the setting, or between the removal of that scene and the next load.
+- Such a resource can go away at a change of scene, when neither the new scene nor your program has the setting. A system that reads one takes `OptionalRes<FogSettings>`, not `Res<FogSettings>`, which stops the game when the resource is missing.
 
 ## Scenes from a pack
 

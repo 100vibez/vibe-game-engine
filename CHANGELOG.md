@@ -38,6 +38,12 @@ carry no commitment to ship a particular feature.
   good. A used asset with a file that a game takes out of its store is read again from
   the file. See [REQ-ASSET-030](docs/requirements/assets/REQ-ASSET-030.md).
 
+- A scene has the same settings (ambient light, fog, bloom, grading, film) whichever
+  scene came before it. A setting that the new scene does not have goes back to what the
+  program had set, or its resource goes away; before, that of the scene before stayed.
+  A system that reads such a resource takes `OptionalRes`. See
+  [REQ-SCENE-025](docs/requirements/scene/REQ-SCENE-025.md) and
+  [the guide](docs/scenes/scene-driven-games.md#how-long-the-settings-of-a-scene-last).
 - A game can set a simultaneous voice limit and per-source priorities. See
   [REQ-AUDIO-012](docs/requirements/audio/REQ-AUDIO-012.md) and
   [PR #1043](https://github.com/100vibez/vibe-game-engine/pull/1043).

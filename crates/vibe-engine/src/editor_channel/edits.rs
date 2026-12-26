@@ -112,8 +112,16 @@ impl Edits {
             told.push(warning.to_string());
         }
         stop_moved_bodies(world, edit);
-        let settings = apply_edited_settings(world, &edit.settings, into);
-        told.extend(settings.iter().map(ToString::to_string));
+        if let Some(spawn) = into {
+            let settings = apply_edited_settings(world, &edit.settings, spawn);
+            told.extend(settings.iter().map(ToString::to_string));
+        } else if !edit.settings.is_empty() {
+            let names: Vec<&str> = edit.settings.keys().map(String::as_str).collect();
+            let names = names.join(", ");
+            told.push(format!(
+                "the scene of Play is not loaded, so {names} did not change"
+            ));
+        }
         for line in &mut told {
             *line = format!("An edit of the scene: {line}");
             log::warn!("{line}");

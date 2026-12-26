@@ -100,12 +100,13 @@ impl OpenWorld {
     pub(super) fn open_from_text(
         &mut self,
         world: &mut World,
+        request: WorldRequest,
         scene: &std::path::Path,
     ) -> Result<SceneHandle, SceneError> {
         let scene = read_scene(SceneSource::File(scene.to_owned()))?;
         self.name_layers(SceneSpawner::layers_of(world, &scene)?)?;
         let kept = (!self.layers.is_empty()).then(|| scene.clone());
-        let spawn = spawn_world_document(world, scene)?;
+        let spawn = spawn_world_document(world, scene, request)?;
         self.always_loaded = Part::Loaded(spawn);
         let parts = || self.layers.iter().map(|_| Part::NotLoaded).collect();
         self.text = kept.map(|scene| LayersOfText {

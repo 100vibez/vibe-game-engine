@@ -119,6 +119,14 @@ impl SceneSpawner {
         Ok(more)
     }
 
+    /// Whether a spawn is in the world: it was made there and not removed. A spawn whose
+    /// units are being removed one by one is, until the last is gone.
+    #[must_use]
+    pub fn is_spawned(world: &World, scene: SceneHandle) -> bool {
+        let spawned = world.get_resource::<SpawnedScenes>();
+        spawned.is_some_and(|spawned| spawned.has(scene))
+    }
+
     /// The entities of a spawn that are alive, in the order of its scene. Those of a spawn
     /// that was made unit by unit ([`SceneSpawner::spawn_runtime_unit_reporting`]) are in
     /// the order of the units.

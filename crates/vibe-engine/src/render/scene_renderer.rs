@@ -11,12 +11,8 @@ use vibe_assets::AssetRoot;
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
-use vibe_renderer::fog::FogSettings;
 use vibe_renderer::graph::PassTime;
-use vibe_renderer::{
-    AmbientLight, Camera, ObjectDepth, RenderConfig, RenderContext, SceneBloom, SceneFilm,
-    SceneGrade,
-};
+use vibe_renderer::{Camera, ObjectDepth, RenderConfig, RenderContext};
 use vibe_scene::{
     EntityData, EntityEdit, EntityIdMap, SceneDocument, SceneError, SceneHandle, SceneSources,
     SceneSpawner, SpawnWarning,
@@ -29,7 +25,7 @@ use super::extraction::{
 use super::state::RenderState;
 use super::{ScreenSize, TextureSettings};
 use crate::asset_loading::{self, Named, Stores};
-use crate::scene_settings::insert_scene_settings;
+use crate::scene_settings::{insert_scene_settings, settle, SettingsOf};
 use crate::sprite_animation::show_first_frames;
 
 /// The scene that is shown, as it was given, and its spawn.
@@ -260,13 +256,13 @@ fn show(
     if let Some((_, handle)) = shown.take() {
         SceneSpawner::despawn(world, handle)?;
     }
-    world.remove_resource::<AmbientLight>();
-    world.remove_resource::<FogSettings>();
-    world.remove_resource::<SceneBloom>();
-    world.remove_resource::<SceneGrade>();
-    world.remove_resource::<SceneFilm>();
     let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, scene)?;
-    warnings.extend(insert_scene_settings(world, scene, handle));
+    warnings.extend(insert_scene_settings(
+        world,
+        scene,
+        SettingsOf::Scene(handle),
+    ));
+    settle(world);
     *shown = Some((scene.clone(), handle));
     Ok((warnings, true))
 }

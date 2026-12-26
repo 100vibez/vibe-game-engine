@@ -58,7 +58,6 @@ impl Worlds {
         request: WorldRequest,
         packed: Result<ReadWorld, SceneError>,
     ) {
-        let open_requests = self.open_requests();
         // A request has one read of its world, so this is the part that waits for it.
         let Some(open) = self.open.get_mut(&request) else {
             return;
@@ -76,7 +75,7 @@ impl Worlds {
             return self.fail(world, request, &name, error);
         }
         let of = SettingsOf::World(request);
-        for warning in insert_settings_of(world, &packed.settings, of, &open_requests) {
+        for warning in insert_settings_of(world, &packed.settings, of) {
             log::warn!("World '{}': {warning}", open.name);
         }
         open.cells = packed.cells.into_iter().map(OpenCell::new).collect();

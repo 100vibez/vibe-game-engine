@@ -208,8 +208,8 @@ impl Worlds {
             "Spawned {entities} entities from the runtime scene '{}'",
             scene.name
         );
-        let (of, open) = (SettingsOf::Scene(spawn), self.open_requests());
-        for warning in insert_settings_of(world, &scene.settings, of, &open) {
+        let of = SettingsOf::Scene(spawn);
+        for warning in insert_settings_of(world, &scene.settings, of) {
             log::warn!("Scene '{}': {warning}", scene.name);
         }
         if let Some(document) = &scene.document {

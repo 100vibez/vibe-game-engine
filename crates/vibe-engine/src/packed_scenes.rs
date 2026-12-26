@@ -9,7 +9,7 @@ use vibe_core::ecs::World;
 use vibe_scene::{Cell, ComponentRegistry, RuntimeScene, SceneError, SceneHandle, SceneSpawner};
 
 use crate::scene_pack::{PackedSceneError, PackedWorld, ScenePack};
-use crate::scene_settings::{carriers_of_settings, insert_settings_of, open_worlds, SettingsOf};
+use crate::scene_settings::{carriers_of_settings, insert_settings_of, SettingsOf};
 
 /// Where the pack of scenes of a game is.
 pub(crate) enum ScenePackSource {
@@ -140,8 +140,7 @@ pub(crate) fn spawn_runtime_scene(
     }
     log::info!("Spawned {count} entities from the runtime scene '{name}'");
     let handle = handle.ok_or_else(|| SceneError::RuntimeScene("missing spawn".to_owned()))?;
-    let open = open_worlds(world);
-    for warning in insert_settings_of(world, &settings, SettingsOf::Scene(handle), &open) {
+    for warning in insert_settings_of(world, &settings, SettingsOf::Scene(handle)) {
         log::warn!("Scene '{name}': {warning}");
     }
     Ok(handle)

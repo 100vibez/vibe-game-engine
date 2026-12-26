@@ -1,13 +1,18 @@
-//! Which scene a setting in the world is of, and what the program had set before it
+//! Whose the settings in the world are, and what the program had set before them
 //! (REQ-SCENE-025, criterion 8).
 //!
 //! A scene that does not carry a setting shall look the same whichever scene came before it.
-//! So when a scene is loaded, each setting whose scene has left the world goes back to what
-//! the program itself had set, or goes when it had set none.
+//! So when a scene is loaded, each setting whose scene has left the world goes back: to that
+//! of another scene that stays, else to what the program itself had set, or it goes when the
+//! program had set none.
+//!
+//! A load only puts its settings ([`put`]) and says that it was one ([`note_load`]).
+//! [`settle`] does the rest, once, after the scenes and the worlds have done their requests.
+//! So it does not matter in which order a system asked for them.
+
+use std::any::TypeId;
 
 use vibe_core::ecs::{Resource, World};
-use vibe_renderer::fog::FogSettings;
-use vibe_renderer::{AmbientLight, SceneBloom, SceneFilm, SceneGrade};
 use vibe_scene::{SceneHandle, SceneSpawner};
 
 use crate::open_worlds::{WorldRequest, Worlds};
@@ -21,62 +26,143 @@ pub(crate) enum SettingsOf {
     World(WorldRequest),
 }
 
-/// Beside the setting `T` in the world: whose it is, and the value before the first scene
-/// that set it.
-struct Held<T> {
-    of: SettingsOf,
-    before: Option<T>,
-}
-vibe_core::resource!(<T> Held<T>);
-
-/// Puts a setting of a scene into the world.
-pub(super) fn put<T: Resource>(world: &mut World, setting: T, of: SettingsOf) {
-    let before = match world.remove_resource::<Held<T>>() {
-        Some(held) => held.before,
-        None => world.remove_resource::<T>(),
-    };
-    world.insert_resource(setting);
-    world.insert_resource(Held { of, before });
-}
-
-/// Takes a setting out of the world: what the program had set takes its place, if it had set
-/// one.
-pub(super) fn take_back<T: Resource>(world: &mut World) {
-    let held = world.remove_resource::<Held<T>>();
-    match held.and_then(|held| held.before) {
-        Some(before) => world.insert_resource(before),
-        None => {
-            world.remove_resource::<T>();
+impl SettingsOf {
+    /// Whether the scene or the world is still there. A world that is being closed is not.
+    fn stays(self, world: &World) -> bool {
+        match self {
+            Self::Scene(scene) => SceneSpawner::is_spawned(world, scene),
+            Self::World(request) => {
+                let worlds = world.get_resource::<Worlds>();
+                debug_assert!(
+                    worlds.is_some(),
+                    "the worlds are at work: settle after them"
+                );
+                worlds.is_some_and(|worlds| worlds.is_open(request))
+            }
         }
     }
 }
 
-/// The worlds that are open, for [`take_back_settings`]. Not while the worlds do their work:
-/// they are out of the world then, and know it themselves.
-pub(crate) fn open_worlds(world: &World) -> Vec<WorldRequest> {
-    let worlds = world.get_resource::<Worlds>();
-    worlds.map_or_else(Vec::new, Worlds::open_requests)
+/// Beside the setting `T` in the world: whose it is, and what it took the place of.
+struct Held<T> {
+    of: SettingsOf,
+    /// Those that put the setting before and may still be there, the latest last, each with
+    /// its value.
+    under: Vec<(SettingsOf, T)>,
+    /// The value that was there when nothing held the setting: that of the program.
+    before: Option<T>,
+}
+vibe_core::resource!(<T> Held<T>);
+
+/// Settles one setting. The flag is whether a scene or a world was loaded.
+type Settle = fn(&mut World, bool);
+
+/// The settings that a scene has put into this world: the one list of them, filled by [`put`].
+#[derive(Default)]
+struct HeldSettings {
+    settings: Vec<(TypeId, Settle)>,
+    /// Whether a scene or a world was loaded since the last call of [`settle`].
+    loaded: bool,
+}
+vibe_core::resource!(HeldSettings);
+
+/// Puts a setting of a scene into the world. What was put last is in force.
+pub(super) fn put<T: Resource>(world: &mut World, setting: T, of: SettingsOf) {
+    note_setting::<T>(world);
+    let shown = world.remove_resource::<T>();
+    let held = match world.remove_resource::<Held<T>>() {
+        None => Held {
+            of,
+            under: Vec::new(),
+            before: shown,
+        },
+        Some(mut held) => {
+            held.under.extend(shown.map(|value| (held.of, value)));
+            held.under.retain(|(other, _)| *other != of);
+            Held { of, ..held }
+        }
+    };
+    world.insert_resource(setting);
+    world.insert_resource(held);
 }
 
-/// Takes back every setting of a scene that is not in the world any more, and of a world that
-/// is not among those that are `open`.
-pub(crate) fn take_back_settings(world: &mut World, open: &[WorldRequest]) {
-    take_back_left::<AmbientLight>(world, open);
-    take_back_left::<FogSettings>(world, open);
-    take_back_left::<SceneBloom>(world, open);
-    take_back_left::<SceneGrade>(world, open);
-    take_back_left::<SceneFilm>(world, open);
+/// Adds `T` to the list, once.
+fn note_setting<T: Resource>(world: &mut World) {
+    let mut list = world.remove_resource::<HeldSettings>().unwrap_or_default();
+    let id = TypeId::of::<T>();
+    if list.settings.iter().all(|(known, _)| *known != id) {
+        list.settings.push((id, settle_one::<T>));
+    }
+    world.insert_resource(list);
 }
 
-fn take_back_left<T: Resource>(world: &mut World, open: &[WorldRequest]) {
-    let Some(held) = world.get_resource::<Held<T>>() else {
+/// Notes that a scene or a world was loaded, with a setting or without one.
+pub(super) fn note_load(world: &mut World) {
+    if let Some(mut list) = world.get_resource_mut::<HeldSettings>() {
+        list.loaded = true;
+    }
+}
+
+/// Takes the setting `T` of one scene back, as when that scene never had it.
+pub(super) fn take_back<T: Resource>(world: &mut World, of: SettingsOf) {
+    let Some(mut held) = world.remove_resource::<Held<T>>() else {
         return;
     };
-    let stays = match held.of {
-        SettingsOf::Scene(scene) => SceneSpawner::entities(world, scene).is_ok(),
-        SettingsOf::World(request) => open.contains(&request),
-    };
-    if !stays {
-        take_back::<T>(world);
+    held.under.retain(|(other, _)| *other != of);
+    if held.of == of {
+        fall_back(world, held);
+    } else {
+        world.insert_resource(held);
     }
+}
+
+/// Puts the value of the latest that is left in force, else that of the program.
+fn fall_back<T: Resource>(world: &mut World, mut held: Held<T>) {
+    if let Some((of, value)) = held.under.pop() {
+        world.insert_resource(value);
+        world.insert_resource(Held { of, ..held });
+    } else if let Some(before) = held.before {
+        world.insert_resource(before);
+    } else {
+        world.remove_resource::<T>();
+    }
+}
+
+/// Brings the settings in line with the scenes and worlds that are there now. A setting of one
+/// that has left goes back to that of the latest that stays. When none that stays has it, it
+/// goes back to what the program had set if something was loaded since the last call, and
+/// stays if not: so no default is seen between a removal and a load in a later frame.
+pub(crate) fn settle(world: &mut World) {
+    let Some(mut list) = world.remove_resource::<HeldSettings>() else {
+        return;
+    };
+    let loaded = std::mem::take(&mut list.loaded);
+    for (_, settle) in &list.settings {
+        settle(world, loaded);
+    }
+    world.insert_resource(list);
+}
+
+fn settle_one<T: Resource>(world: &mut World, loaded: bool) {
+    let held = world.get_resource::<Held<T>>();
+    if !held.is_some_and(|held| loaded || !held.under.is_empty()) {
+        return;
+    }
+    let Some(mut held) = world.remove_resource::<Held<T>>() else {
+        return;
+    };
+    held.under.retain(|(of, _)| of.stays(world));
+    let is_left = loaded || !held.under.is_empty();
+    if is_left && !held.of.stays(world) {
+        fall_back(world, held);
+    } else {
+        world.insert_resource(held);
+    }
+}
+
+/// The number of settings in the list.
+#[cfg(test)]
+pub(super) fn count(world: &World) -> usize {
+    let list = world.get_resource::<HeldSettings>();
+    list.map_or(0, |list| list.settings.len())
 }
