@@ -42,6 +42,10 @@ carry no commitment to ship a particular feature.
   an identity: open its file with `AssetRoot::file_of`. Build a game again before you play it
   in the editor. See
   [REQ-EDITOR-299](docs/requirements/editor/REQ-EDITOR-299.md).
+- Repair the scenes of a project whose `.vmeta` files were lost:
+  `vibe-editor --name-assets-by-old-path <folder>` finds each asset by the path that the
+  scene still has. See [the guide](docs/rendering/basics.md#naming-an-asset-by-its-identity)
+  and [REQ-EDITOR-303](docs/requirements/editor/REQ-EDITOR-303.md).
 - When playing in the viewport, Stop keeps scene edits by default. Choose
   **Edit → Undo Changes Made During Play** before the next scene edit to revert them
   together. See [REQ-EDITOR-262](docs/requirements/editor/REQ-EDITOR-262.md) and
