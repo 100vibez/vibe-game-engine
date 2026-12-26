@@ -244,3 +244,65 @@ fn req_asset_030_a_picture_is_not_reported_for_data_that_it_no_longer_has() {
         !state.copies.undecoded.is_empty()
     });
 }
+
+/// A model that an entity draws with a material of its own does not wait for the pictures
+/// of its file. It is drawn in every frame all the same, with the mesh of before until the
+/// new one is there.
+// REQ-ASSET-030, criterion 3
+#[test]
+fn req_asset_030_a_model_with_a_material_of_its_entity_is_drawn_in_every_frame() {
+    let Some(mut state) = state() else {
+        return;
+    };
+    state.take_copies_within(Duration::ZERO);
+    let mut world = World::new();
+    let (own, with_picture) = (Material::default(), spawn(&mut world));
+    world.despawn(with_picture[0]);
+    let model = world.spawn((Transform::default(), Mesh::asset(MODEL), own));
+    update(&mut state, &mut world);
+    load(&mut world);
+    frames_until(&mut state, &mut world, |state, _| {
+        indices(state, model) == 3 && state.pending_copies() == 0
+    });
+
+    for way in WAYS {
+        let before = indices(&state, model);
+        let count = before / 3 + 1;
+        replace(&mut world, way, count);
+        let mut newest = before;
+        frames_until(&mut state, &mut world, |state, _| {
+            let drawn = indices(state, model);
+            assert!(
+                (drawn == before || drawn == 3 * count) && drawn >= newest,
+                "{way:?}: {drawn} indices after {newest}"
+            );
+            newest = drawn;
+            drawn == 3 * count && state.pending_copies() == 0
+        });
+        assert_eq!(state.models.len(), 1, "{way:?}");
+    }
+}
+
+/// The texture of before is read as the picture of before said, until the texture of the
+/// new picture is there with its own settings.
+// REQ-ASSET-030, criterion 3
+#[test]
+fn req_asset_030_a_texture_is_read_as_the_picture_that_it_was_made_from_says() {
+    use vibe_assets::{PictureSettings, TextureFilter};
+
+    let Some((mut state, mut world, _)) = running() else {
+        return;
+    };
+    let [_, of_image] = named(&world).map(|named| named.id());
+    let coarse = PictureSettings {
+        filter: TextureFilter::Nearest,
+        ..Default::default()
+    };
+    images(&mut world).insert_with_id(of_image, picture_of(8).with_settings(coarse));
+    frames_until(&mut state, &mut world, |state, world| {
+        let size = texture_size(state, world).expect("a texture in every frame");
+        let is_nearest = state.textures.is_nearest(TextureId::File(of_image));
+        assert_eq!(is_nearest, size == [8, 8], "{size:?}");
+        size == [8, 8]
+    });
+}
