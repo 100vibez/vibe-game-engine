@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Rewritten on 26 December 2026 to its first option, by the maintainer's decision |
+| Status | Accepted on 26 December 2026, rewritten to its first option by the maintainer's decision |
 | Date | 2026-12-20, rewritten 2026-12-26 |
 | Serves | [REQ-EDITOR-276](../requirements/editor/REQ-EDITOR-276.md), [#932](https://github.com/100vibez/vibe-game-engine/issues/932), #1376 |
 | Rests on | [ADR-0189](ADR-0189-assets-are-named-by-identity.md) |

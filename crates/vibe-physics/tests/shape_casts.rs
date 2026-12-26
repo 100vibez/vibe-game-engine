@@ -5,7 +5,7 @@ mod common;
 
 use common::*;
 use glam::{Quat, Vec3};
-use vibe_core::App;
+use vibe_core::{App, Transform};
 use vibe_physics::prelude::*;
 
 /// How close a computed length or coordinate must be to the expected one.
@@ -133,4 +133,92 @@ fn req_phys_018_no_hit_for_a_shape_that_cannot_be_built_or_a_zero_direction() {
     let long = cast(&app, &ball, from, Vec3::new(0.0, -7.0, 0.0), 10.0);
     let long = long.expect("the sphere lands");
     assert!((long.distance - 3.5).abs() < CLOSE, "{}", long.distance);
+}
+
+/// Criterion 7, through the queries of the world: a slanted cast of 400 m onto a level side of
+/// 100 m, of a box and of a mesh.
+#[test]
+fn req_phys_018_a_long_cast_onto_a_large_side_is_exact_to_a_millimetre() {
+    let corners = [(-50.0, -50.0), (50.0, -50.0), (50.0, 50.0), (-50.0, 50.0)];
+    let vertices = corners.map(|(x, z)| Vec3::new(x, 0.5, z)).to_vec();
+    let indices = vec![[0, 2, 1], [0, 3, 2]];
+    let mesh = Collider::new(ColliderShape::TriMesh { vertices, indices });
+    for ground in [Collider::cuboid(50.0, 0.5, 50.0), mesh] {
+        let mut app = app_without_gravity();
+        let ground = collider_at(&mut app, Vec3::ZERO, ground);
+        steps(&mut app, 1);
+        for index in 0_u8..100 {
+            let part = f32::from(index) / 99.0;
+            let to = Vec3::new((9.0 * part).cos(), -1.0, (9.0 * part).sin()).normalize();
+            let place = Vec3::new(
+                80.0 * part - 40.0,
+                0.5 + 0.4,
+                60.0 * (5.7 * part).sin() * 0.7,
+            );
+            let from = place - to * 400.0;
+            let hit = cast(&app, &ColliderShape::sphere(0.4), from, to, 500.0);
+            let hit = hit.expect("the sphere lands");
+            assert_eq!(hit.entity, ground);
+            let truth = (f64::from(from.y) - 0.5 - 0.4) / -f64::from(to.y);
+            let error = (f64::from(hit.distance) - truth).abs();
+            assert!(error < 0.001, "{index}: {error} m");
+            assert!(close(hit.normal, Vec3::Y), "{index}: {}", hit.normal);
+        }
+    }
+}
+
+/// Criterion 7 for colliders that are turned and scaled, near the origin and a kilometre from
+/// it: a sphere is cast at a side along its normal and at a slant.
+#[test]
+fn req_phys_018_a_cast_onto_a_turned_and_scaled_collider_is_exact_to_a_millimetre() {
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+    let level = |y: f32| corners.map(|(x, z)| Vec3::new(x, y, z));
+    let mesh = ColliderShape::TriMesh {
+        vertices: level(1.0).to_vec(),
+        indices: vec![[0, 2, 1], [0, 3, 2]],
+    };
+    let hull = ColliderShape::ConvexHull {
+        points: [level(-1.0), level(1.0)].concat(),
+    };
+    let colliders = [
+        Collider::cuboid(1.0, 1.0, 1.0),
+        Collider::new(mesh),
+        Collider::new(hull),
+    ];
+    for collider in colliders {
+        for centre in [Vec3::ZERO, Vec3::new(1000.0, 20.0, -800.0)] {
+            for turn in [Quat::IDENTITY, Quat::from_rotation_z(0.6)] {
+                let turn = turn * Quat::from_rotation_x(0.3);
+                let place = Transform::from_position(centre)
+                    .with_rotation(turn)
+                    .with_scale(Vec3::new(40.0, 5.0, 30.0));
+                casts_onto_the_top(collider.clone(), place);
+            }
+        }
+    }
+}
+
+/// Casts a sphere from 100 m onto the upper side of a collider, which is at 1 before the scale.
+fn casts_onto_the_top(collider: Collider, transform: Transform) {
+    let mut app = app_without_gravity();
+    app.world_mut()
+        .spawn((transform, RigidBodyType::Static, collider));
+    steps(&mut app, 1);
+    let (centre, turn) = (transform.position, transform.rotation);
+    let normal = turn * Vec3::Y;
+    for index in 0_u8..60 {
+        let part = f32::from(index) / 59.0;
+        let place = Vec3::new(60.0 * part - 30.0, 5.0, 20.0 * (9.0 * part).sin());
+        let to = Vec3::new((7.0 * part).cos() * part, -1.0, part * 0.5).normalize();
+        let (place, to) = (centre + turn * place, turn * to);
+        let from = place + normal * 0.4 - to * 100.0;
+        let hit = cast(&app, &ColliderShape::sphere(0.4), from, to, 200.0);
+        let hit = hit.expect("the sphere lands");
+        let normal = normal.as_dvec3();
+        let height = (from.as_dvec3() - centre.as_dvec3()).dot(normal);
+        let truth = (height - 5.0 - 0.4) / -to.as_dvec3().dot(normal);
+        let error = (f64::from(hit.distance) - truth).abs();
+        assert!(error < 0.001, "{centre} {turn} {index}: {error} m");
+        assert!(hit.normal.as_dvec3().distance(normal) < 0.0001, "{index}");
+    }
 }

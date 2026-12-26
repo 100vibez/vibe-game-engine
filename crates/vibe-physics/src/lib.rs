@@ -30,6 +30,7 @@ pub mod advanced {
 }
 
 mod activation;
+mod cast;
 mod changes;
 mod character;
 mod components;

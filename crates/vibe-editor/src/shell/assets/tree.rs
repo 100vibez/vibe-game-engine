@@ -7,6 +7,7 @@ mod disclosure;
 use disclosure::Disclosure;
 use egui::{Align2, Rect, Role, Sense, Ui, WidgetInfo};
 
+use super::interact::accept_file;
 use super::scan::Folder;
 use super::widgets::paint_icon;
 use super::{Action, Content};
@@ -67,6 +68,7 @@ fn row<'a>(
         Sense::click(),
     );
     let selected = content.current == *path;
+    accept_file(&response, path, actions);
     let name = folder.entry.name.as_str();
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, name));
     let left = rect.left() + ROW_PADDING + tokens::TREE_INDENT * depth as f32;

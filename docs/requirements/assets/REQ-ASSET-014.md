@@ -29,7 +29,7 @@ A component names an asset by its path. When a file is renamed, every scene that
 8. A scene that names its assets by path is read as before. No scene is changed by this requirement.
 9. Each kind of file that a component of the engine names has a GUID after the editor scanned the project. A `.vmeta` whose file is not there gives an error that says which file is missing.
 10. The editor's registry has no entry for a file that is gone.
-11. A name can hold the path that the file had when it was written, whatever characters the path has. It is not used to find the file. When the file has another path, one warning for each asset says so.
+11. A name can hold the path that the file had when it was written, whatever characters the path has. It is not used to find the file. When the file has another path, one message in the log for each asset says so. It is no warning: the asset is found.
 12. The identities under an asset root can be read again while a program runs. All that share the root then find the assets where they are now, and an asset that moved keeps its handle. Nothing reads them again unless it is told to.
 
 ## Verification

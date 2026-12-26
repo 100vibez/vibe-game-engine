@@ -84,9 +84,8 @@ The view is the user's, as the mode is (ADR-0110): it is not part of the level, 
    - **Files that are gone.** The views kept for files that no longer exist are removed when the editor next writes the saved state.
    - **A new file at a kept path.** Saving a scene to a path replaces whatever views were kept for that path.
 9. **Moves and renames.** When the editor moves or renames a scene file (REQ-EDITOR-276), the views kept for it follow to the new path, whether the scene is open or closed. A scene made later at the old path has no view kept.
-   - **The mode compared.** Where REQ-EDITOR-276 compares the mode of the source with a stale entry at the destination, it uses the source's effective mode: the mode kept for it, else the one its file names, else 3D.
-   - **A stale view at the destination.** Any view kept there is removed, and the views of the source, if it has any, take its place. A source with no views kept leaves the destination with none.
-   - **No refusals.** A difference in views alone never refuses a move.
+   - **A stale entry at the destination.** The mode and the views kept there are removed, and those of the source, if it has any, take their place. A source with nothing kept leaves the destination with nothing.
+   - **No refusals.** A difference in modes or views never refuses a move.
 
 ## Verification
 
@@ -103,7 +102,7 @@ session with the same project files.
 | 5, 7 | `save_as_and_tab_switch_write_without_changing_the_document`, `save_as_replaces_both_old_views_at_the_destination`, the restart and project tests above and the old reader in `old_modes_round_trip_and_deleted_files_are_pruned`. |
 | 6 | `quit_in_play_and_stop_keep_the_edit_view`. |
 | 8 | `bad_views_are_ignored_one_by_one`, `unreadable_state_uses_the_scene_mode_and_first_view` and the pruning test above. |
-| 9 | Pending the move operation in #1376. The tests of REQ-EDITOR-276 will cover source and stale destination views, effective modes and reuse of the old path. |
+| 9 | `req_editor_276_the_views_of_a_scene_follow_it` in `crates/vibe-editor/src/session/move_asset/tests/scenes.rs`, for an open and a closed scene, with a mode and a view of another scene kept at the new path. Not tested: a source with nothing kept. |
 
 The native inspection remains open. An inspection of the running editor checks the same on a disposable project made from the Sun and Sky template:
 - the scene of the template;
@@ -119,7 +118,7 @@ Keep one view per scene and mode with the existing zoom range. Decide the file f
 ADR-0148 extends the mode file
 of ADR-0110 with one view per scene and mode. The zoom range is unchanged.
 REQ-EDITOR-170 and REQ-EDITOR-148 now describe first visits and restoration.
-REQ-EDITOR-276 criteria 5 and 6 cover the move rules for these views.
+REQ-EDITOR-276 criterion 5 covers the move rules for these views.
 
 - **Not part of this requirement:**
   - keeping the camera speed across restarts;

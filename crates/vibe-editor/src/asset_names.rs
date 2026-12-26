@@ -16,6 +16,7 @@ use vibe_scene::{ComponentTypes, SceneDocument};
 use crate::session::guid_of;
 
 pub use convert::{convert_project, Converted, ConvertedScene};
+pub(crate) use in_text::with_texts;
 
 /// A name of an asset that stays as it is, since no identity can be written for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,7 +179,7 @@ impl NewNames {
 
 /// Has `root` and its copies know the `.vmeta` files as they are now. Says whether that is
 /// another table than before.
-fn read_again(root: &AssetRoot) -> bool {
+pub(crate) fn read_again(root: &AssetRoot) -> bool {
     match root.scan_identities() {
         Ok(Some(identities)) => root.renew_identities(identities),
         Ok(None) => false,

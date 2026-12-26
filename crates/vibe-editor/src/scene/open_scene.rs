@@ -214,6 +214,13 @@ impl OpenScene {
         self.path = Some(path);
     }
 
+    /// Records that the file of the scene is `path` now. The scene and its unsaved changes stay
+    /// as they are; the name in it follows with the next save.
+    pub(crate) fn moved_to(&mut self, path: PathBuf) {
+        self.display_name = display_name(&path);
+        self.path = Some(path);
+    }
+
     /// A number that grows with each change of the scene (see [`Self::mark_dirty`]).
     #[must_use]
     pub fn revision(&self) -> u64 {

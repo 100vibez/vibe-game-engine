@@ -125,6 +125,10 @@ fn what_is_missing(
             "The default, or in a game what its program has set: bounced light changes a part of the picture by at most 2 of 255 in a frame. It is measured 40 times before a game shows the scene; the Viewport does not wait.",
             add("Add Bounced Light", SceneSetting::BouncedLight),
         ),
+        Part::Smoothing => (
+            "As the project says: with temporal smoothing, things thinner than a pixel stay calm if \"Keep thin things\" is on.",
+            add("Add Smoothing", SceneSetting::Smoothing),
+        ),
         Part::Film => (
             "No film grain and no vignette.",
             add("Add Film Grain and Vignette", SceneSetting::Film),

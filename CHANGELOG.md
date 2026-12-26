@@ -22,6 +22,10 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- Rename an asset in the Assets pane with F2, and move it by dragging it onto a folder. Scenes
+  that name it by its identity still find it. A list shows first what names it by its path. A
+  glTF model takes its own files along. See [the guide](docs/editor/asset-browser.md#rename-and-move)
+  and [REQ-EDITOR-276](docs/requirements/editor/REQ-EDITOR-276.md).
 - A save names every asset of a scene by its identity, so a moved file is still found. The
   Inspector shows the path that the asset has now. To convert all scenes of a project at
   once, run `vibe-editor --name-assets-by-identity <folder>`; it changes nothing else in
@@ -54,6 +58,14 @@ carry no commitment to ship a particular feature.
 
 ### Game systems
 
+- A shape cast is exact to 1 mm over up to 400 m, on boxes and meshes of up to 1 km and on
+  round colliders and hulls of up to 100 m, where it was off by up to 25 cm. Only a cast that
+  nearly goes along a round side, or the top of a cylinder or a hull, ends early by more. A
+  character no longer misses a large wall. A
+  step with characters takes as long as before or less. In a release build a cast of a
+  box or a cylinder onto a cylinder or a hull takes up to about a third longer, and one of a
+  ball onto a ball 0.1 to 0.3 µs, about ten times as long. Most others are faster. See
+  [REQ-PHYS-018](docs/requirements/physics/REQ-PHYS-018.md).
 - The renderer follows a store of assets that a game changes itself. After
   `Assets::get_mut` or `insert_with_id` over an asset, the asset is drawn with the copy
   of before until the copy of the new data is ready; before, the first copy stayed for

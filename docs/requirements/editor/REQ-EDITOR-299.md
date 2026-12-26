@@ -35,7 +35,7 @@ The engine finds an asset by its identity after its file moved (REQ-ASSET-014). 
    - A scene that cannot be read is reported and stays as it is. The others are converted.
 7. **A scene named by a game.** A component of a game can name a scene by identity. The engine loads it, and opens it as a world, from a file and from a build, also after the file moved.
 8. **The demo.** All its scenes name their assets by identity, the next level of an exit too. Its playthrough passes.
-9. **The manual** says which names stay paths: the names of scenes and assets in the code of a game, and `startup.default_scene` in the project file. It says that these have to be changed by hand when the file moves.
+9. **The manual** says which names stay paths: the names of scenes and assets in the code of a game, and `startup.default_scene` in the project file. It says that these have to be changed by hand when the file moves outside the editor, and that a move in the editor changes the start scene.
 
 ## Verification
 
@@ -53,5 +53,5 @@ Tests named `req_editor_299_*`:
 
 ## Notes
 
-- Names in the code of a game, and `startup.default_scene` in the project file, stay paths. Moving a file from the editor is REQ-EDITOR-276.
+- Names in the code of a game, and `startup.default_scene` in the project file, stay paths. Moving a file from the editor is REQ-EDITOR-276, which changes the start scene.
 - A person can write a path into a scene by hand at any time. The next save converts it.

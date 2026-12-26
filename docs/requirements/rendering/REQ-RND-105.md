@@ -59,7 +59,7 @@ A part is a square of 24 × 24 pixels, and a step is counted in the 255 between 
 | 6 | `light_before_the_picture.rs`, and `req_rnd_105_a_scene_says_how_often_its_light_is_measured_before_it_is_shown` in `crates/vibe-engine/src/open_worlds/holding/tests.rs` |
 | 7 | `req_rnd_105_a_probe_that_comes_into_use_starts_from_the_light_around_it`, `req_rnd_105_a_new_probe_takes_no_light_through_a_wall` in `light_over_time.rs`, and `req_rnd_105_a_box_that_covers_a_probe_makes_no_later_step` in `even_light_limits.rs` |
 | 8 | `req_rnd_105_a_probe_goes_on_however_often_the_light_changed` in `crates/vibe-renderer/src/gi/probes/stamp_tests.rs`, on the GPU |
-| 9 | `req_rnd_105_a_scene_says_how_evenly_bounced_light_changes` in `crates/vibe-engine/src/scene_settings.rs`, `crates/vibe-scene/src/registry/described.rs`, and `crates/vibe-editor/tests/environment/bounced_light.rs` |
+| 9 | `req_rnd_105_a_scene_says_how_evenly_bounced_light_changes` in `crates/vibe-engine/src/scene_settings/tests.rs`, `crates/vibe-scene/src/registry/described.rs`, and `crates/vibe-editor/tests/environment/bounced_light.rs` |
 | 10 | `req_rnd_105_a_volume_that_comes_while_the_light_changes_makes_no_step` |
 | 11 | `req_rnd_105_a_wall_brighter_than_white_goes_dark_soon_and_evenly` |
 | 12 | `req_rnd_105_by_default_light_arrives_within_two_seconds` in `light_over_time.rs` |

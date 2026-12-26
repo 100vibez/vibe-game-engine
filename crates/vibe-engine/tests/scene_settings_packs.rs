@@ -138,7 +138,7 @@ fn req_scene_025_an_open_world_gets_its_setting_back_when_a_scene_with_it_goes()
 
 /// Leaves an open world for a scene without a setting, in one frame.
 fn leave_for_a_plain_scene(app: &mut App, world: WorldRequest) {
-    let nothing = [(); 6].map(|()| "None".to_owned());
+    let nothing = [(); 7].map(|()| "None".to_owned());
     assert_ne!(settings(app.world()), nothing);
     app.world_mut().resource_mut::<Worlds>().close(world);
     let request = change(app, None, plain());

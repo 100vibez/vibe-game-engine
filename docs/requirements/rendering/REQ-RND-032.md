@@ -30,11 +30,11 @@ Before this was implemented, `spawn_scene_document` read the two settings with `
 
 ## Verification
 
-Unit tests named `req_rnd_032_*` in `crates/vibe-engine/src/scene_settings.rs`, next to the code that reads the settings, cover criteria 1 to 4 and 6, and the first part of criterion 5. They spawn a scene with `spawn_scene_document` and read the warnings it returns, which are `SpawnWarning` values of REQ-SCENE-014; the settings are read with `vibe_scene::read_setting`. `req_rnd_032_the_settings_of_the_repository_scenes_read_without_a_warning` in `crates/vibe-engine/tests/repository_scenes.rs` covers the second part of criterion 5.
+Unit tests named `req_rnd_032_*` in `crates/vibe-engine/src/scene_settings/tests.rs`, next to the code that reads the settings, cover criteria 1 to 4 and 6, and the first part of criterion 5. They spawn a scene with `spawn_scene_document` and read the warnings it returns, which are `SpawnWarning` values of REQ-SCENE-014; the settings are read with `vibe_scene::read_setting`. `req_rnd_032_the_settings_of_the_repository_scenes_read_without_a_warning` in `crates/vibe-engine/tests/repository_scenes.rs` covers the second part of criterion 5.
 
 ## Notes
 
-The same rules hold for `SceneBloom` (REQ-RND-097), `SceneGrade` (REQ-RND-098), `SceneFilm` (REQ-RND-101) and `SceneBouncedLight` (REQ-RND-105), the other settings of a scene.
+The same rules hold for `SceneBloom` (REQ-RND-097), `SceneGrade` (REQ-RND-098), `SceneFilm` (REQ-RND-101), `SceneBouncedLight` (REQ-RND-105) and `SceneSmoothing` (REQ-RND-021, criterion 12), the other settings of a scene.
 
 Which entity's setting is used when several entities have one is not changed: the first spawned entity that has a readable one. A setting on an entity that is not spawned is not read (REQ-SCENE-004).
 
