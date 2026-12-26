@@ -54,7 +54,7 @@
 mod frame_buffers;
 mod frame_settings;
 mod kept_bind_groups;
-mod kept_uniform;
+pub(crate) mod kept_uniform;
 mod node;
 mod outputs;
 mod surface_inputs;
@@ -128,6 +128,7 @@ pub use scale_pass::{Framed, ScalePass};
 pub use shadow_debug_pass::ShadowDebugPass;
 pub use shadow_pass::ShadowPass;
 pub use skybox_pass::SkyboxPass;
+pub(crate) use sprite_pass::{SpriteGlow, SpriteGroups};
 pub use sprite_pass::{SpritePass, SpriteSettings};
 pub use ssao_pass::SsaoPass;
 pub use ssr_pass::SsrPass;

@@ -334,3 +334,44 @@ fn req_rnd_106_no_point_of_a_body_hides_another_one_of_it() {
     }
     assert!(tightest > 0.5, "far too much: {tightest}");
 }
+
+// Each part of the small picture has a shader of its own out of several files. Without a GPU this
+// tells which line is wrong.
+#[test]
+fn the_shaders_of_what_is_beside_the_picture_are_valid() {
+    use wgpu::naga;
+    let bodies = [
+        shader_file!("texture_mapping.wgsl"),
+        shader_file!("curvature.wgsl"),
+        shader_file!("fog.wgsl"),
+        shader_file!("glow_beside_seen.wgsl"),
+        shader_file!("glow_beside.wgsl"),
+    ];
+    let sun = [
+        shader_file!("fog.wgsl"),
+        shader_file!("sun_disc.wgsl"),
+        shader_file!("glow_beside_seen.wgsl"),
+        shader_file!("glow_beside_sun.wgsl"),
+    ];
+    let sprites = [
+        shader_file!("fog.wgsl"),
+        shader_file!("sprite.wgsl"),
+        shader_file!("lit_air_none.wgsl"),
+        shader_file!("glow_beside_seen.wgsl"),
+        shader_file!("sprite_glow.wgsl"),
+    ];
+    let over = [shader_file!("glow_beside_over.wgsl")];
+    for source in [
+        bodies.concat(),
+        sun.concat(),
+        sprites.concat(),
+        over.concat(),
+    ] {
+        let module = naga::front::wgsl::parse_str(&source);
+        let module = module.unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
+        let flags = naga::valid::ValidationFlags::all();
+        let valid =
+            naga::valid::Validator::new(flags, naga::valid::Capabilities::all()).validate(&module);
+        valid.unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
+    }
+}

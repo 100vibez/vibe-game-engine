@@ -1,24 +1,33 @@
 //! The small picture of what glows just beside the picture, for bloom (REQ-RND-106, ADR-0187).
 //!
 //! It has half the pixels of the picture across and down, and is wider by the border on each
-//! side. It holds the light above white of the glowing bodies that reach out of the picture, so
-//! that their glow does not end where the picture ends. It is not drawn when nothing glows there.
+//! side. It holds the light above white of what glows and reaches out of the picture, so that its
+//! glow does not end where the picture ends: solid bodies and the sun, and over them what is seen
+//! through. It is not drawn when nothing glows there.
 
 mod band;
+mod glowing;
 pub(super) mod hidden;
+mod lists;
+mod over;
+mod sun;
 pub(super) mod wider;
-
-use std::ops::Range;
 
 use glam::{Mat4, Vec3};
 use wgpu::{BindGroup, Buffer, BufferUsages, Color, Device, LoadOp, StoreOp, TextureView};
 
 pub(super) use self::band::Band;
-use self::hidden::{rows_behind, Small};
-use self::wider::{Enlarged, Sight, Wider};
+use self::glowing::Glowing;
+use self::lists::{Lists, Scene};
+use self::over::Over;
+use self::sun::{SunDisc, SunPass};
+use self::wider::Enlarged;
 use super::beside_pipelines::{BesidePipelines, SAMPLES};
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
-use crate::pass::{NodeContext, NodeError, PassResources};
+use crate::pass::{NodeContext, NodeError, PassResources, SpriteGroups};
+use crate::pipeline_builder::Unmade;
+use crate::slots::Exposure;
+use crate::sprite::SpriteFrame;
 use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
@@ -31,7 +40,7 @@ pub(super) const LEAST_WIDTH: f32 = 6.0;
 const ROW: usize = std::mem::size_of::<Enlarged>();
 
 /// How many lists of an [`ObjectTable`] bloom may need in a frame.
-pub const GLOW_LISTS: usize = 4;
+pub const GLOW_LISTS: usize = 6;
 
 /// The size of the picture, and the pixels around it on each side that count for the glow.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -60,114 +69,6 @@ impl Canvas {
     }
 }
 
-/// The bodies that glow in the band.
-#[derive(Default)]
-struct Glowing {
-    /// By row.
-    enlarged: Vec<Enlarged>,
-    /// Those that are drawn wider than they are.
-    small: Vec<Small>,
-    /// The rows of those that are drawn as wide as they are.
-    large: Vec<usize>,
-    /// By row, whether a small one may hide it. Empty when that is so for none.
-    behind: Vec<bool>,
-    /// The rows that are in it.
-    rows: Range<usize>,
-    /// The distance of the farthest.
-    farthest: f32,
-    /// [`Band::sides`] of all.
-    sides: u32,
-}
-
-impl Glowing {
-    fn of(table: &ObjectTable, band: &Band) -> Self {
-        let mut all = Self::default();
-        for object in table.objects().iter().filter(|o| table.glows(o)) {
-            all.add(object, table.half_sides(object), band);
-        }
-        let mut behind = Vec::new();
-        let hidden = all.large.iter().copied();
-        let hidden = hidden.filter(|&row| all.hides_large(row, band));
-        for row in rows_behind(&all.small).chain(hidden) {
-            behind.resize(all.enlarged.len(), false);
-            behind[row] = true;
-        }
-        all.behind = behind;
-        all
-    }
-
-    /// Adds a body that glows, if it reaches into the band.
-    fn add(&mut self, object: &DrawObject, half_sides: [Vec3; 3], band: &Band) {
-        let (row, middle, ball) = (
-            object.row as usize,
-            object.bounds.center,
-            object.bounds.radius,
-        );
-        let sight = |beside: Vec3| Sight {
-            ahead: band.ahead(middle + beside),
-            pixel: band.pixel(middle + beside),
-        };
-        let least = LEAST_WIDTH / 2.0 * band.pixel(middle);
-        let wider = Wider::of(half_sides, ball, least, sight);
-        if !band.has(middle, wider.radius) {
-            return;
-        }
-        self.write(row, Enlarged::new(&object.bounds, &wider));
-        if wider.is_any() {
-            self.small
-                .push(band.small(row, middle, ball, wider.is_long(ball)));
-        } else {
-            self.large.push(row);
-        }
-        self.farthest = self.farthest.max(middle.distance(band.eye) + wider.radius);
-        self.sides |= band.sides(middle, wider.radius);
-    }
-
-    fn write(&mut self, row: usize, enlarged: Enlarged) {
-        if self.enlarged.len() <= row {
-            self.enlarged.resize(row + 1, Enlarged::default());
-        }
-        self.enlarged[row] = enlarged;
-        self.rows = if self.rows.is_empty() {
-            row..row + 1
-        } else {
-            self.rows.start.min(row)..self.rows.end.max(row + 1)
-        };
-    }
-
-    /// Whether a small one may hide the one in a row, which is drawn as wide as it is.
-    fn hides_large(&self, row: usize, band: &Band) -> bool {
-        let mut small = self.small.iter().map(|small| &self.enlarged[small.row]);
-        small.any(|small| band.hides(small, &self.enlarged[row]))
-    }
-
-    fn has(&self, object: &DrawObject) -> bool {
-        let row = self.enlarged.get(object.row as usize);
-        row.is_some_and(|row| row.wider > 0.0)
-    }
-
-    /// Whether a body is one of these that a small one may hide.
-    fn is_behind(&self, object: &DrawObject) -> bool {
-        self.behind.get(object.row as usize) == Some(&true)
-    }
-
-    /// Whether a body is one of these and is drawn wider than it is.
-    fn widens(&self, object: &DrawObject) -> bool {
-        let row = self.enlarged.get(object.row as usize);
-        row.is_some_and(|row| row.wider.max(row.wider_narrow) > 1.0)
-    }
-
-    /// Whether a body may hide one of these from the camera, in the band. One that glows hides
-    /// others too, where it is drawn as wide as it is.
-    fn may_be_hidden_by(&self, object: &DrawObject, band: &Band) -> bool {
-        let bounds = &object.bounds;
-        object.kind != SurfaceKind::Transparent
-            && !self.widens(object)
-            && bounds.center.distance(band.eye) - bounds.radius < self.farthest
-            && band.has(bounds.center, bounds.radius)
-    }
-}
-
 /// The small picture, and what draws it.
 pub(super) struct Beside {
     canvas: Canvas,
@@ -183,6 +84,8 @@ pub(super) struct Beside {
     /// The matrix of the wide picture.
     wide_view_proj: Buffer,
     enlarged: Buffer,
+    sun: SunPass,
+    over: Over,
     /// The sides of the picture that have a lamp in this frame. The small picture is read only
     /// there. Without one it is not drawn, and what an earlier frame has left does not matter.
     sides: u32,
@@ -191,9 +94,12 @@ pub(super) struct Beside {
 impl Beside {
     pub fn new(device: &Device, canvas: Canvas) -> Self {
         let [view, samples, depth, small_depth] = textures(device, canvas);
+        let pipelines = BesidePipelines::new(device);
         Self {
             canvas,
-            pipelines: BesidePipelines::new(device),
+            over: Over::new(pipelines.shader.clone()),
+            pipelines,
+            sun: SunPass::default(),
             view,
             samples,
             depth,
@@ -224,7 +130,24 @@ impl Beside {
         if self.canvas != canvas {
             self.canvas = canvas;
             [self.view, self.samples, self.depth, self.small_depth] = textures(device, canvas);
+            self.over.forget_size();
         }
+    }
+
+    /// The pipelines that a frame needs for something that no frame had before.
+    pub fn unmade(&self, resources: &PassResources) -> Option<Unmade> {
+        let has_sprites = resources.sprites.is_some();
+        let table = resources.object_table().ok();
+        let is_seen_through = |o: &DrawObject| o.kind == SurfaceKind::Transparent;
+        let has_glass = || table.is_some_and(|table| table.objects().iter().any(is_seen_through));
+        if let Some(make) = self.over.unmade(has_sprites) {
+            if has_sprites || has_glass() {
+                return Some(Unmade::new("glow seen through", |gpu| make(gpu.device)));
+            }
+        }
+        let sun = resources.air.as_ref().and_then(|air| air.sun);
+        let make = self.sun.unmade().filter(|_| sun.is_some())?;
+        Some(Unmade::new("glow of the sun", |gpu| make(gpu.device)))
     }
 
     /// Draws what glows beside the picture of this frame.
@@ -240,56 +163,144 @@ impl Beside {
             resources.camera_view,
             resources.camera_position,
         );
-        // Without a table of objects, nothing glows.
         let table = resources.object_table().ok();
-        let glowing = table.as_ref().map(|table| Glowing::of(table, &band));
-        let glowing = glowing.filter(|glowing| !glowing.rows.is_empty());
-        let (Some(table), Some(glowing)) = (table, glowing) else {
+        let table = table.as_deref();
+        let sprites = resources.sprites.as_ref();
+        let sprites = sprites.filter(|sprites| !sprites.runs.is_empty());
+        let sun = SunDisc::of(resources, &band);
+        let glowing = glowing(table, (sprites, brightest(resources)), sun.as_ref(), &band);
+        if glowing.sides == 0 {
             self.sides = 0;
             return Ok(());
+        }
+        let has_over = glowing.is_seen_through || sprites.is_some();
+        let lists = table.map(|table| Lists::of(ctx, table, (&glowing, has_over), &band));
+        let scene = table.zip(lists.as_ref());
+        let groups = self.write(ctx, resources, &glowing, exposure)?;
+        let sun = match &sun {
+            Some(disc) => {
+                let read = (&self.wide_view_proj, exposure, &self.depth);
+                Some(self.sun.write(ctx, resources, disc, read)?)
+            }
+            None => None,
         };
-        let hiding = table.list(ctx.queue, Some(band.eye), |object| {
-            glowing.may_be_hidden_by(object, &band)
-        });
-        let some_behind = !glowing.behind.is_empty();
-        let small =
-            some_behind.then(|| table.list(ctx.queue, None, |object| glowing.widens(object)));
-        let behind =
-            some_behind.then(|| table.list(ctx.queue, None, |object| glowing.is_behind(object)));
-        let shining = table.list(ctx.queue, None, |object| {
-            glowing.has(object) && !glowing.is_behind(object)
-        });
-        let [group, hide_group] = self.write(ctx, resources, &glowing, exposure)?;
+        let sprites = match sprites.filter(|_| has_over) {
+            Some(sprites) => Some((sprites, self.write_sprites(ctx, resources, sprites)?)),
+            None => None,
+        };
         // Nothing fails from here on, so whoever compares the sides sees each change.
         self.sides = glowing.sides;
         self.pipelines.need_untextured(ctx.device, ctx.queue);
-        let material = self.pipelines.untextured().map(|group| (2, group));
-        let depths = [(Some(hiding), &self.depth), (small, &self.small_depth)];
-        for (hiding, depth) in depths {
-            let Some(hiding) = hiding else { continue };
-            let mut pass = start_hiding(ctx, depth);
-            pass.set_bind_group(0, &hide_group, &[]);
-            table.draw(&mut pass, &hiding, 1, material, |o| self.pipelines.hide(o));
-        }
-        let mut pass = self.start(ctx);
-        pass.set_bind_group(0, &group, &[]);
-        for (list, behind) in [(Some(shining), false), (behind, true)] {
-            let Some(list) = list else { continue };
-            let pipeline = |object: &DrawObject| self.pipelines.glow(object, behind);
-            table.draw(&mut pass, &list, 1, material, pipeline);
+        self.draw_depths(ctx, scene, &groups);
+        self.draw_light(ctx, scene, &groups, sun.as_ref());
+        if has_over {
+            let size = small_size(self.canvas);
+            self.over.need_samples(ctx.device, size);
+            self.draw_over(ctx, scene, &groups, sprites.as_ref())?;
+            self.over.lay(ctx, &self.samples, exposure, &self.view);
         }
         Ok(())
     }
 
-    /// Writes what the shader reads of this frame, and binds it for what glows and for what hides.
+    /// The textures of a material without any, as a group for [`ObjectTable::draw`].
+    fn material(&self) -> Option<(u32, &BindGroup)> {
+        self.pipelines.untextured().map(|group| (2, group))
+    }
+
+    /// Draws what hides the bodies that glow. Also without any, the depth of an earlier frame goes.
+    fn draw_depths(&self, ctx: &mut NodeContext<'_>, scene: Scene<'_>, groups: &Groups) {
+        let hiding = scene.map(|(table, lists)| (table, &lists.hiding));
+        let small = scene.and_then(|(table, lists)| Some((table, lists.small.as_ref()?)));
+        let mut passes = vec![(hiding, &self.depth)];
+        if small.is_some() {
+            passes.push((small, &self.small_depth));
+        }
+        for (list, depth) in passes {
+            let mut pass = start_hiding(ctx, depth, LoadOp::Clear(1.0));
+            let Some((table, list)) = list else { continue };
+            pass.set_bind_group(0, &groups.hide, &[]);
+            table.draw(&mut pass, list, 1, self.material(), |o| {
+                self.pipelines.hide(o)
+            });
+        }
+    }
+
+    /// Draws the light of the solid bodies and of the sun.
+    fn draw_light(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        scene: Scene<'_>,
+        groups: &Groups,
+        sun: Option<&BindGroup>,
+    ) {
+        let mut pass = self.start(ctx);
+        if let Some(sun) = sun {
+            self.sun.draw(&mut pass, sun);
+        }
+        let Some((table, lists)) = scene else { return };
+        pass.set_bind_group(0, &groups.glow, &[]);
+        for (list, behind) in [(Some(&lists.shining), false), (lists.behind.as_ref(), true)] {
+            let Some(list) = list else { continue };
+            let pipeline = |object: &DrawObject| self.pipelines.glow(object, behind);
+            table.draw(&mut pass, list, 1, self.material(), pipeline);
+        }
+    }
+
+    /// Draws what is seen through, from the back to the front.
+    fn draw_over(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        scene: Scene<'_>,
+        groups: &Groups,
+        sprites: Option<&(&SpriteFrame, SpriteGroups)>,
+    ) -> Result<(), NodeError> {
+        let pipelines = self.over.pipelines(ctx.device);
+        let fronts = scene.and_then(|(table, lists)| Some((table, lists.fronts.as_ref()?)));
+        if let Some((table, list)) = fronts.filter(|(_, list)| !list.is_empty()) {
+            let mut pass = start_hiding(ctx, &self.depth, LoadOp::Load);
+            pass.set_bind_group(0, &groups.front, &[]);
+            table.draw(&mut pass, list, 1, self.material(), |o| pipelines.front(o));
+        }
+        let glow = sprites.map(|_| self.over.sprites(ctx.device));
+        let mut pass = self.over.start(ctx, &self.samples, &self.depth);
+        let bodies = scene.and_then(|(table, lists)| Some((table, lists.over.as_ref()?)));
+        if let Some((table, list)) = bodies {
+            pass.set_bind_group(0, &groups.glow, &[]);
+            table.draw(&mut pass, list, 1, self.material(), |o| pipelines.body(o));
+        }
+        if let (Some(glow), Some((sprites, groups))) = (glow, sprites) {
+            glow.draw(&mut pass, sprites, groups)?;
+        }
+        Ok(())
+    }
+
+    /// Writes what the shader of the sprites reads of this frame.
+    fn write_sprites(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+        sprites: &SpriteFrame,
+    ) -> Result<SpriteGroups, NodeError> {
+        let camera = (self.wide(resources), small_size(self.canvas));
+        let mut glow = self.over.sprites(ctx.device);
+        glow.write(ctx, resources, sprites, camera, &self.depth)
+    }
+
+    /// The camera of the wide picture.
     #[allow(clippy::cast_precision_loss)]
+    fn wide(&self, resources: &PassResources) -> Mat4 {
+        let seen = resources.camera_projection_unjittered * resources.camera_view;
+        self.canvas.widened(seen, self.canvas.border as f32)
+    }
+
+    /// Writes what the shader reads of this frame, and binds it.
     fn write(
         &mut self,
         ctx: &mut NodeContext<'_>,
         resources: &PassResources,
         glowing: &Glowing,
         exposure: &Buffer,
-    ) -> Result<[BindGroup; 2], NodeError> {
+    ) -> Result<Groups, NodeError> {
         let rows = glowing.enlarged.len();
         if self.enlarged.size() < (rows * ROW) as u64 {
             self.enlarged = rows_buffer(ctx.device, rows.next_power_of_two());
@@ -297,21 +308,28 @@ impl Beside {
         let first = (glowing.rows.start * ROW) as u64;
         let bytes = bytemuck::cast_slice(&glowing.enlarged[glowing.rows.clone()]);
         ctx.queue.upload_buffer(&self.enlarged, first, bytes);
-        let seen = resources.camera_projection_unjittered * resources.camera_view;
-        let wide = self.canvas.widened(seen, self.canvas.border as f32);
-        let bytes = wide.to_cols_array();
+        let bytes = self.wide(resources).to_cols_array();
         ctx.queue
             .upload_buffer(&self.wide_view_proj, 0, bytemuck::cast_slice(&bytes));
-        let read = [
-            self.wide_view_proj.as_entire_binding(),
-            resources.view()?.camera.as_entire_binding(),
-            self.enlarged.as_entire_binding(),
-            resources.scene()?.fog.as_entire_binding(),
-            exposure.as_entire_binding(),
-            wgpu::BindingResource::TextureView(&self.depth),
-            wgpu::BindingResource::TextureView(&self.small_depth),
-        ];
-        Ok([&read[..], &read[..1]].map(|read| self.pipelines.bind_group(ctx.bind_groups, read)))
+        let (camera, fog) = (&resources.view()?.camera, &resources.scene()?.fog);
+        let (rows, exposure) = (&self.enlarged, exposure.as_entire_binding());
+        let read = |depth| {
+            [
+                self.wide_view_proj.as_entire_binding(),
+                camera.as_entire_binding(),
+                rows.as_entire_binding(),
+                fog.as_entire_binding(),
+                exposure.clone(),
+                wgpu::BindingResource::TextureView(depth),
+                wgpu::BindingResource::TextureView(&self.small_depth),
+            ]
+        };
+        let mut group = |read: &[_]| self.pipelines.bind_group(ctx.bind_groups, read);
+        Ok(Groups {
+            glow: group(&read(&self.depth)),
+            hide: group(&read(&self.depth)[..1]),
+            front: group(&read(&self.small_depth)),
+        })
     }
 
     /// Begins the pass for the light, with nothing in the small picture. It only reads the depth.
@@ -339,15 +357,52 @@ impl Beside {
     }
 }
 
-/// Begins the pass for the depth of what hides.
-fn start_hiding<'a>(ctx: &'a mut NodeContext<'_>, depth: &TextureView) -> wgpu::RenderPass<'a> {
+/// The groups 0 of glow_beside.wgsl in a frame.
+struct Groups {
+    glow: BindGroup,
+    hide: BindGroup,
+    /// As `glow`, for a pass that draws into the depth of what hides, and so cannot read it.
+    front: BindGroup,
+}
+
+/// What glows in the band in a frame. `sprites` come with the highest exposure that it can have.
+fn glowing(
+    table: Option<&ObjectTable>,
+    (sprites, exposure): (Option<&SpriteFrame>, f32),
+    sun: Option<&SunDisc>,
+    band: &Band,
+) -> Glowing {
+    let mut all = table.map_or_else(Glowing::default, |table| Glowing::of(table, band));
+    if let Some(sprites) = sprites {
+        all.add_sprites(sprites, exposure, band);
+    }
+    if let Some((middle, radius)) = sun.map(SunDisc::ball) {
+        all.add_ball(middle, radius, band);
+    }
+    all
+}
+
+/// The highest factor that the exposure of a frame can have.
+fn brightest(resources: &PassResources) -> f32 {
+    match resources.settings.config.exposure {
+        Exposure::Adapting(limits) => limits.highest.max(limits.lowest).exp2(),
+        Exposure::Fixed => 1.0,
+    }
+}
+
+/// Begins a pass for the depth of what hides.
+fn start_hiding<'a>(
+    ctx: &'a mut NodeContext<'_>,
+    depth: &TextureView,
+    load: LoadOp<f32>,
+) -> wgpu::RenderPass<'a> {
     ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("Glow Beside Depth Pass"),
         color_attachments: &[],
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
             view: depth,
             depth_ops: Some(wgpu::Operations {
-                load: LoadOp::Clear(1.0),
+                load,
                 store: StoreOp::Store,
             }),
             stencil_ops: None,
@@ -358,10 +413,15 @@ fn start_hiding<'a>(ctx: &'a mut NodeContext<'_>, depth: &TextureView) -> wgpu::
     })
 }
 
+/// The size of the small picture.
+fn small_size(canvas: Canvas) -> (u32, u32) {
+    let (width, height) = canvas.wide();
+    ((width / SMALLER).max(1), (height / SMALLER).max(1))
+}
+
 /// The small picture, its samples, and the two depths.
 fn textures(device: &Device, canvas: Canvas) -> [TextureView; 4] {
-    let (width, height) = canvas.wide();
-    let small = ((width / SMALLER).max(1), (height / SMALLER).max(1));
+    let small = small_size(canvas);
     let light = wgpu::TextureFormat::Rgba16Float;
     let depth = wgpu::TextureFormat::Depth32Float;
     [
@@ -372,17 +432,14 @@ fn textures(device: &Device, canvas: Canvas) -> [TextureView; 4] {
     ]
 }
 
-/// A texture to draw into, and to read if it is a depth or has no samples.
+/// A texture to draw into and to read.
 pub(super) fn texture(
     device: &Device,
     (width, height): (u32, u32),
     format: wgpu::TextureFormat,
     samples: u32,
 ) -> TextureView {
-    let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-    if samples == 1 || format.is_depth_stencil_format() {
-        usage |= wgpu::TextureUsages::TEXTURE_BINDING;
-    }
+    let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
     let texture = device.make_texture(&wgpu::TextureDescriptor {
         label: Some("Glow Beside Texture"),
         size: wgpu::Extent3d {

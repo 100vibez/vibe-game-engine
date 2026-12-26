@@ -246,6 +246,18 @@ fn req_scene_025_every_setting_of_a_scene_can_be_taken_back() {
     assert_eq!(held::count(&world), SCENE_SETTINGS.len());
 }
 
+/// A setting that the edits do not know would change nothing in a running game (#1478).
+#[test]
+fn req_scene_025_an_edit_can_change_every_setting_of_a_scene() {
+    let (mut world, spawn, _) = spawn_with_handle(SceneDocument::new("Empty"));
+    let all = SCENE_SETTINGS.map(|name| (name.to_owned(), json!({})));
+
+    let warnings = apply_edited_settings(&mut world, &BTreeMap::from(all), spawn);
+
+    assert_eq!(warnings, []);
+    assert_eq!(held::count(&world), SCENE_SETTINGS.len());
+}
+
 #[test]
 fn req_rnd_032_known_readable_settings_give_no_warning() {
     let mut scene = scene_with(

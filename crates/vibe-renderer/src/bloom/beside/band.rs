@@ -17,7 +17,7 @@ pub(in crate::bloom) struct Band {
     outer: Frustum,
     inner: Frustum,
     pub eye: Vec3,
-    view: Mat4,
+    pub view: Mat4,
     /// Pixels of the small picture that a metre has at a distance of one, or at every distance.
     pixels: f32,
     perspective: bool,

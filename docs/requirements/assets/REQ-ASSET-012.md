@@ -39,7 +39,7 @@ Whether scenes and assets are in one pack or in two is left to the design.
 
 **To decide: the form of a picture in the pack.** This requirement carries the bytes of the file, so the game still decodes and compresses each picture when it loads. The renderer keeps compressed textures in a folder between runs; a pack could carry that form, for one stated GPU format. That is a larger piece and would be its own requirement.
 
-Which component fields name an asset is known to the engine for its own types (decision 1 of ADR-0013). A type of a game that names an asset is not seen by criterion 2; the game adds such names to the list.
+Which component fields name an asset is known to the engine for its own types (decision 1 of ADR-0013). A type of a game that names an asset is not seen by criterion 2. `Game::build_packs` finds the fields that the game declares as assets (REQ-ASSET-024, criterion 9); the game adds other names to the list.
 
 ### As built (issue #449)
 

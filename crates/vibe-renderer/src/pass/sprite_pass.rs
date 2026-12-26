@@ -3,6 +3,7 @@
 //! After transparent objects and before the texts in the world, from back to front. Sprites
 //! that follow each other with up to eight pictures together are one draw call.
 
+mod glow;
 mod pipeline;
 mod shifts;
 
@@ -21,6 +22,8 @@ use crate::timing::TimedEncoder;
 use crate::work::CountedPass;
 use pipeline::{frame_layout, no_sky, Pipelines};
 use shifts::{Shifts, SHIFT_SIZE};
+
+pub(crate) use glow::{SpriteGlow, SpriteGroups};
 
 /// What the pass is made for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

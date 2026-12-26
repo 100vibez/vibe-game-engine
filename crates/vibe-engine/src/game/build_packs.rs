@@ -12,7 +12,7 @@ use vibe_scene::SceneSources;
 use crate::asset_identities::read_scene_of;
 
 use super::Game;
-use crate::scene_assets::{assets_of_scenes, ListOfTheGame, SceneAssetsError};
+use crate::scene_assets::{assets_of_project, ListOfTheGame, SceneAssetsError, TypesOfTheGame};
 use crate::scene_pack::{self, ScenePackError, ScenePackReport, ScenePackSettings};
 
 /// The environment variable that makes [`Game::run`] write the packs of its project into
@@ -113,9 +113,10 @@ impl Game {
     /// Names assets that only the code of the game names, so that a build has them
     /// ([`Game::build_packs`]).
     ///
-    /// A build finds the assets that the scenes of the project name. It cannot find a model
-    /// that a system spawns, a sound that the code plays by its name, or an asset that a
-    /// component type of the game names: the game says them here. Each name is the path of
+    /// A build finds the assets that the scenes of the project name, also in a field that a
+    /// component type of the game declares as an asset ([`Game::describe_component`]). It cannot
+    /// find a model that a system spawns, a sound that the code plays by its name, or an asset
+    /// in a field that is not declared: the game says them here. Each name is the path of
     /// the file against the folder of the project, as the code gives it to the engine. The
     /// names of every call are kept. They change nothing in a game that does not build.
     ///
@@ -160,7 +161,8 @@ impl Game {
     ///   the component types of this game, under its path against the folder of the
     ///   project, such as `Content/Scenes/Main.vscene`.
     /// - The pack of assets has every asset that these scenes name
-    ///   ([`assets_of_scenes`]), and every asset that the game named with
+    ///   ([`assets_of_scenes`](crate::assets_of_scenes)), also in a field that a component
+    ///   type of this game declares as an asset, and every asset that the game named with
     ///   [`Game::assets_named_by_code`], under its path against the folder of the project.
     ///   An asset that a scene names by an absolute path is under that path, with a warning
     ///   in the report: it is a path of the computer that builds.
@@ -208,7 +210,8 @@ impl Game {
         // Everything is built, read and checked first, and the packs are written last.
         let scenes = scene_pack::build(&names, &sources, &self.components, &settings)
             .map_err(BuildPacksError::Scenes)?;
-        let assets = assets_of_scenes(&names, &sources, &root, &reader);
+        let game = TypesOfTheGame::among(self.components.component_types());
+        let assets = assets_of_project(&names, &sources, (&root, &reader), &game);
         let assets = assets.map_err(BuildPacksError::Assets)?;
         let listed = ListOfTheGame::read(&self.named_assets, &root, &reader)
             .map_err(BuildPacksError::Assets)?;

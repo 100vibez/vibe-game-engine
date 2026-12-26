@@ -32,6 +32,7 @@ mod kept_picture;
 mod material_textures;
 mod ray_snapshot;
 mod reflection_probes;
+mod sample;
 mod scene_objects;
 mod shader_making;
 mod sky;
@@ -42,6 +43,7 @@ mod world_text;
 pub(crate) use self::focus::ExtractedLens;
 use self::graph_resources::{frame_settings, sync_graph_frame_resources};
 pub(super) use self::kept_picture::PictureUse;
+use self::sample::sample_in_pixels;
 use self::targets::Targets;
 use super::camera_view::view_size;
 
@@ -345,9 +347,6 @@ impl RenderState {
         delta_time: f32,
     ) -> PassResources {
         use super::extraction::{find_shadow_casting_light, FrameBuffers, FrameData};
-        use vibe_renderer::{
-            apply_jitter_to_projection, get_jitter_offset, sample_place, SAMPLE_PLACES,
-        };
 
         let (width, height) = self.pipeline_config.render_size(self.dimensions());
 
@@ -382,19 +381,9 @@ impl RenderState {
         // Create scene data buffers
         let mut camera_for_buffer = scene_data.camera;
         if self.mixes_frames() {
-            let place = sample_place(self.taa_frame_index);
-            let jitter_px = get_jitter_offset(place, SAMPLE_PLACES);
-            apply_jitter_to_projection(
-                &mut camera_for_buffer.projection,
-                jitter_px,
-                width as f32,
-                height as f32,
-            );
-            let jitter_ndc = [
-                2.0 * jitter_px[0] / width as f32,
-                2.0 * jitter_px[1] / height as f32,
-            ];
-            pass_resources.set_taa_jitter(jitter_ndc, place);
+            let size = [width as f32, height as f32];
+            let projection = &mut camera_for_buffer.projection;
+            sample_in_pixels(self.taa_frame_index, projection, size, &mut pass_resources);
         }
 
         let mut lighting = scene_data.lighting.clone();
