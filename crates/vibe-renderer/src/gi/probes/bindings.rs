@@ -111,6 +111,7 @@ pub(super) fn update_layout(device: &Device) -> BindGroupLayout {
         picture(),
         picture(),
         buffer(wgpu::BufferBindingType::Storage { read_only: true }),
+        picture(),
     ];
     let entries: Vec<_> = (0..)
         .zip(types)
@@ -154,6 +155,7 @@ pub(super) fn create_update_group(
         wgpu::BindingResource::TextureView(&resources.measured_light),
         wgpu::BindingResource::TextureView(&resources.measured_depth),
         resources.volumes.as_entire_binding(),
+        wgpu::BindingResource::TextureView(&resources.last_light),
     ];
     group(device, layout, bindings)
 }

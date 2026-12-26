@@ -50,7 +50,9 @@ fn every_probe_is_measured_and_then_the_grid_rests() {
             measured[((frame.first_probe + slot) % grid.probes()) as usize] += 1;
         }
     }
-    assert!(measured.iter().all(|count| *count >= ROUNDS - 1));
+    assert!(measured
+        .iter()
+        .all(|count| *count >= Rounds::default().0 - 1));
     assert_eq!(
         schedule
             .next_frame(&grid, &VolumeLayout::default())
@@ -66,16 +68,16 @@ fn after_a_move_only_the_new_cells_begin_anew() {
     let mut grid = ProbeGrid::for_scene(-far, far, ViewLine::at(Vec3::ZERO));
     let mut schedule = Schedule::default();
     schedule.restart(grid.probes());
-    let before = schedule.next_frame(&grid, &VolumeLayout::default()).epoch;
+    let before = schedule.next_frame(&grid, &VolumeLayout::default()).light;
     while !schedule.rests() {
         schedule.next_frame(&grid, &VolumeLayout::default());
     }
     assert!(grid.follow(ViewLine::at(Vec3::X * 10.0)));
     schedule.resume(grid.probes());
     assert!(!schedule.rests());
-    // The probes keep what they measured: the epoch is the same.
+    // The probes keep what they measured: the number of the scene is the same.
     assert_eq!(
-        schedule.next_frame(&grid, &VolumeLayout::default()).epoch,
+        schedule.next_frame(&grid, &VolumeLayout::default()).light,
         before
     );
 }
@@ -141,13 +143,14 @@ fn measurements_are_counted_from_the_change_of_the_scene() {
     let after_light = schedule.next_frame(&grid, &VolumeLayout::default());
     assert_eq!(after_light.measured, 3 * PROBES_PER_FRAME);
     assert_eq!(after_light.scene_first, 0);
-    assert_ne!(after_light.epoch, after_light.scene_epoch);
+    let known = (after_light.light, after_light.scene);
 
     schedule.begin_anew(grid.probes(), false);
     let after_scene = schedule.next_frame(&grid, &VolumeLayout::default());
     assert_eq!(after_scene.measured, 0);
     assert_eq!(after_scene.scene_first, after_scene.first_probe);
-    assert_eq!(after_scene.epoch, after_scene.scene_epoch);
+    assert_ne!(after_scene.light, known.0);
+    assert_ne!(after_scene.scene, known.1);
 }
 
 /// A grid as large as the room of REQ-RND-080, whose probes do not fill whole frames.
@@ -253,15 +256,12 @@ fn a_change_of_the_volumes_begins_with_them() {
     let changed = schedule.next_frame(&grid, &volumes);
     assert_eq!((changed.scene_first, changed.first_probe), (0, 0));
     for _ in 0..3 * probes.div_ceil(PROBES_PER_FRAME) {
-        assert_eq!(
-            schedule.next_frame(&grid, &volumes).scene_epoch,
-            changed.scene_epoch
-        );
+        assert_eq!(schedule.next_frame(&grid, &volumes).scene, changed.scene);
     }
     schedule.begin_anew(probes, false);
     let next = schedule.next_frame(&grid, &volumes);
     assert_eq!(next.first_probe, schedule.scene_first);
-    assert_ne!(next.scene_epoch, changed.scene_epoch);
+    assert_ne!(next.scene, changed.scene);
 }
 
 // ADR-0140, part 1: once each probe was measured after the last arrival, the scene begins
@@ -282,7 +282,7 @@ fn the_last_beginning_anew_starts_from_the_first_probe() {
         .map(|_| schedule.next_frame(&grid, &none))
         .collect();
     let anew: Vec<_> = (1..=3 * round)
-        .filter(|k| frames[*k as usize - 1].scene_epoch != arrival.scene_epoch)
+        .filter(|k| frames[*k as usize - 1].scene != arrival.scene)
         .collect();
     // Counted from the frame of the arrival, which is frame 0.
     assert_eq!(anew.first(), Some(&round));
@@ -293,7 +293,7 @@ fn the_last_beginning_anew_starts_from_the_first_probe() {
     );
     assert!(frames[round as usize..]
         .iter()
-        .all(|frame| frame.scene_epoch == again.scene_epoch));
+        .all(|frame| frame.scene == again.scene));
 }
 
 #[test]
@@ -308,7 +308,7 @@ fn a_beginning_from_the_first_probe_or_after_a_change_of_the_volumes_is_not_repe
     let with_volumes = schedule.next_frame(&grid, &VolumeLayout::default());
     for _ in 0..3 * probes.div_ceil(PROBES_PER_FRAME) {
         let frame = schedule.next_frame(&grid, &VolumeLayout::default());
-        assert_eq!(frame.scene_epoch, with_volumes.scene_epoch);
+        assert_eq!(frame.scene, with_volumes.scene);
     }
     assert_eq!((first.scene_first, with_volumes.scene_first), (0, 0));
 }
@@ -330,8 +330,8 @@ fn with_fewer_probes_the_next_in_turn_exists() {
 #[test]
 fn the_uniform_has_the_layout_of_the_shader() {
     assert_eq!(std::mem::size_of::<ProbeGridUniform>(), 64);
-    assert_eq!(std::mem::offset_of!(ProbeGridUniform, scene_epoch), 28);
-    assert_eq!(std::mem::offset_of!(ProbeGridUniform, epoch), 44);
+    assert_eq!(std::mem::offset_of!(ProbeGridUniform, scene), 28);
+    assert_eq!(std::mem::offset_of!(ProbeGridUniform, light), 44);
     assert_eq!(std::mem::offset_of!(ProbeGridUniform, measured), 48);
 }
 
@@ -349,20 +349,20 @@ fn a_huge_scene_has_a_grid_that_follows_the_camera() {
 }
 
 // ADR-0140: only a beginning anew starts a transition. A change of the light, or a move of a
-// grid that follows the view, keeps the epoch of the scene, by which the pass tells.
+// grid that follows the view, keeps the number of the scene, by which the pass tells.
 #[test]
-fn only_a_beginning_anew_changes_the_epoch_of_the_scene() {
+fn only_a_beginning_anew_changes_the_number_of_the_scene() {
     let far = Vec3::splat(1000.0);
     let mut grid = ProbeGrid::for_scene(-far, far, ViewLine::at(Vec3::ZERO));
     let none = VolumeLayout::default();
     let mut schedule = Schedule::default();
     schedule.begin_anew(grid.probes(), false);
-    let first = schedule.next_frame(&grid, &none).scene_epoch;
+    let first = schedule.next_frame(&grid, &none).scene;
     schedule.restart(grid.probes());
-    assert_eq!(schedule.next_frame(&grid, &none).scene_epoch, first);
+    assert_eq!(schedule.next_frame(&grid, &none).scene, first);
     assert!(grid.follow(ViewLine::at(Vec3::X * 10.0)));
     schedule.resume(grid.probes());
-    assert_eq!(schedule.next_frame(&grid, &none).scene_epoch, first);
+    assert_eq!(schedule.next_frame(&grid, &none).scene, first);
     schedule.begin_anew(grid.probes(), false);
-    assert_ne!(schedule.next_frame(&grid, &none).scene_epoch, first);
+    assert_ne!(schedule.next_frame(&grid, &none).scene, first);
 }

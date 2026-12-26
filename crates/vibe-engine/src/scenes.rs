@@ -413,12 +413,7 @@ pub(crate) fn do_scene_requests(world: &mut World) {
                 scenes.load_in_background_now(world, request, from, true);
             }
             Ask::Remove => scenes.remove_now(world, request),
-            Ask::Gradual => {
-                if let SceneState::Loaded(handle) = scenes.state(request) {
-                    scenes.note(request, SceneState::Removing(handle));
-                    crate::open_worlds::queue_scene(world, request, handle);
-                }
-            }
+            Ask::Gradual => scenes.start_removal(world, request),
         }
     }
     world.insert_resource(scenes);

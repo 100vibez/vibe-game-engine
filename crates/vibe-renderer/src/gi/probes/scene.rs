@@ -5,21 +5,23 @@ use std::sync::Arc;
 
 use vibe_core::ecs::Entity;
 use wgpu::util::BufferInitDescriptor;
-use wgpu::{BindingResource, Buffer, BufferUsages, Device};
+use wgpu::{BindingResource, Buffer, BufferUsages, Device, Queue};
 
-use crate::gi::Bvh;
-use crate::work::CountedDevice;
+use crate::gi::{Bvh, GlowTree};
+use crate::work::{CountedDevice, CountedQueue};
 
 /// The buffers of a scene of the rays.
 pub(super) struct TracedScene {
     boxes: Buffer,
     triangles: Buffer,
     skipped: Buffer,
+    glows: Buffer,
+    glow: GlowTree,
 }
 
 impl TracedScene {
     /// `None` for a scene without surfaces.
-    pub fn new(device: &Device, bvh: &Bvh) -> Option<Self> {
+    pub fn new(device: &Device, bvh: &Bvh, glow: GlowTree) -> Option<Self> {
         if bvh.triangles.is_empty() {
             return None;
         }
@@ -28,6 +30,8 @@ impl TracedScene {
             boxes: create("Trace Boxes", bytemuck::cast_slice(&bvh.nodes)),
             triangles: create("Trace Triangles", bytemuck::cast_slice(&bvh.triangles)),
             skipped: create("Trace Skipped", bytemuck::cast_slice(&skip_table(&[], &[]))),
+            glows: create("Trace Glows", bytemuck::cast_slice(glow.rows())),
+            glow,
         })
     }
 
@@ -36,12 +40,26 @@ impl TracedScene {
         self.skipped = create(device, "Trace Skipped", bytemuck::cast_slice(table));
     }
 
+    /// Leaves out the glow of the objects for which `dark` says so. Returns whether others glow
+    /// than before.
+    pub fn leave_out_glow(&mut self, queue: &Queue, dark: impl Fn(u32) -> bool) -> bool {
+        let changed = self.glow.leave_out(dark);
+        if changed {
+            queue.upload_buffer(&self.glows, 0, bytemuck::cast_slice(self.glow.rows()));
+        }
+        changed
+    }
+
     pub fn boxes(&self) -> BindingResource<'_> {
         self.boxes.as_entire_binding()
     }
 
     pub fn triangles(&self) -> BindingResource<'_> {
         self.triangles.as_entire_binding()
+    }
+
+    pub fn glows(&self) -> BindingResource<'_> {
+        self.glows.as_entire_binding()
     }
 
     pub fn skipped(&self) -> BindingResource<'_> {
@@ -53,7 +71,7 @@ fn create(device: &Device, label: &str, contents: &[u8]) -> Buffer {
     device.make_buffer_init(&BufferInitDescriptor {
         label: Some(label),
         contents,
-        usage: BufferUsages::STORAGE,
+        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
     })
 }
 

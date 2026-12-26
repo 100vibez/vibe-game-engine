@@ -9,13 +9,13 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use vibe_core::ecs::{Resource, World};
 use vibe_renderer::fog::FogSettings;
-use vibe_renderer::{AmbientLight, SceneBloom, SceneFilm, SceneGrade};
+use vibe_renderer::{AmbientLight, SceneBloom, SceneBouncedLight, SceneFilm, SceneGrade};
 use vibe_scene::{
     read_edited_setting, read_setting, EntityData, EntityIdMap, RuntimeEntity, RuntimeScene,
     SceneDocument, SceneHandle, SettingProblem, SettingWarning, SpawnWarning, SCENE_SETTINGS,
 };
 
-pub(crate) use held::{settle, SettingsOf};
+pub(crate) use held::{note_leaving, settle, SettingsOf};
 
 /// An entity of a scene that carries settings: of a text scene, or of a runtime scene.
 trait WithSettings {
@@ -71,7 +71,7 @@ pub(crate) fn insert_scene_settings(
 }
 
 /// The names of the settings of a scene that become resources.
-const SETTINGS: [&str; 5] = SCENE_SETTINGS;
+const SETTINGS: [&str; 6] = SCENE_SETTINGS;
 
 /// The entities of a runtime scene that carry a setting of the scene, in their order:
 /// a thread that reads a scene
@@ -130,6 +130,11 @@ fn insert_settings<E: WithSettings>(
         log::info!("Inserting SceneFilm as resource: {film:?}");
         held::put(world, film, of);
     }
+    if let Some(light) = first_setting::<SceneBouncedLight, E>(spawned, SETTINGS[5], &mut warnings)
+    {
+        log::info!("Inserting SceneBouncedLight as resource: {light:?}");
+        held::put(world, light, of);
+    }
     held::note_load(world);
     warnings
 }
@@ -153,6 +158,9 @@ pub(crate) fn apply_edited_settings(
             "SceneBloom" => put::<SceneBloom>(world, (name, data), spawn, &mut warnings),
             "SceneGrade" => put::<SceneGrade>(world, (name, data), spawn, &mut warnings),
             "SceneFilm" => put::<SceneFilm>(world, (name, data), spawn, &mut warnings),
+            "SceneBouncedLight" => {
+                put::<SceneBouncedLight>(world, (name, data), spawn, &mut warnings);
+            }
             _ => warnings.push(SettingWarning {
                 setting: name.clone(),
                 problem: SettingProblem::Unknown,
@@ -285,6 +293,22 @@ mod tests {
 
         apply_edited_settings(&mut world, &edit(Value::Null), spawn);
         assert!(world.get_resource::<SceneBloom>().is_none());
+    }
+
+    #[test]
+    fn req_rnd_105_a_scene_says_how_evenly_bounced_light_changes() {
+        let step = |world: &World| {
+            let light = world.get_resource::<SceneBouncedLight>();
+            light.map(|light| light.largest_step)
+        };
+        let (mut world, spawn, warnings) =
+            spawn_with_handle(scene_with("SceneBouncedLight", json!({})));
+        assert_eq!((step(&world), warnings), (Some(2.0), Vec::new()));
+        let edit = |data: Value| BTreeMap::from([("SceneBouncedLight".to_owned(), data)]);
+        apply_edited_settings(&mut world, &edit(json!({ "largest_step": 0.5 })), spawn);
+        assert_eq!(step(&world), Some(0.5));
+        apply_edited_settings(&mut world, &edit(Value::Null), spawn);
+        assert_eq!(step(&world), None);
     }
 
     // REQ-RND-098, criterion 7

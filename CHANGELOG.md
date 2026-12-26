@@ -23,6 +23,14 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- Light that bounces changes in steps that the eye does not see, from the first picture of
+  a scene on. By default 90 % of the light of a lamp that is switched has arrived after
+  1.2 to 2 seconds at 60 frames a second, where it took 0.6 to 1.5. Set
+  `SceneBouncedLight::largest_step` higher, or to 0 for light at once. See
+  [REQ-RND-105](docs/requirements/rendering/REQ-RND-105.md).
+- A lamp and its glowing body light a room once. If a candle beside a lamp loses its
+  light, or a lamp with two bulbs is too bright, say whose glow it is with `GlowOfLamp`.
+  See [REQ-RND-102](docs/requirements/rendering/REQ-RND-102.md).
 - A normal map from a file with 16 bits for each channel keeps them, so a highlight on
   a nearly flat surface no longer shows the lines of 8 bits. In a browser, which keeps
   such a map as floats, faint steps remain (issue #1437). Such a map is not compressed; `"normal_bits": "eight"`
@@ -38,8 +46,8 @@ carry no commitment to ship a particular feature.
   good. A used asset with a file that a game takes out of its store is read again from
   the file. See [REQ-ASSET-030](docs/requirements/assets/REQ-ASSET-030.md).
 
-- A scene has the same settings (ambient light, fog, bloom, grading, film) whichever
-  scene came before it. A setting that the new scene does not have goes back to what the
+- A scene has the same settings (ambient light, fog, bloom, grading, film,
+  bounced light) whichever scene came before it. A setting that the new scene does not have goes back to what the
   program had set, or its resource goes away; before, that of the scene before stayed.
   A system that reads such a resource takes `OptionalRes`. See
   [REQ-SCENE-025](docs/requirements/scene/REQ-SCENE-025.md) and

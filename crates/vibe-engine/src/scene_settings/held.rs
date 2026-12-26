@@ -27,10 +27,11 @@ pub(crate) enum SettingsOf {
 }
 
 impl SettingsOf {
-    /// Whether the scene or the world is still there. A world that is being closed is not.
-    fn stays(self, world: &World) -> bool {
+    /// Whether the scene or the world is still there. A world that is being closed is not, and
+    /// neither is a scene of `leaving`.
+    fn stays(self, world: &World, leaving: &[SceneHandle]) -> bool {
         match self {
-            Self::Scene(scene) => SceneSpawner::is_spawned(world, scene),
+            Self::Scene(scene) => !leaving.contains(&scene) && is_spawned(world, scene),
             Self::World(request) => {
                 let worlds = world.get_resource::<Worlds>();
                 debug_assert!(
@@ -41,6 +42,10 @@ impl SettingsOf {
             }
         }
     }
+}
+
+fn is_spawned(world: &World, scene: SceneHandle) -> bool {
+    SceneSpawner::entities(world, scene).is_ok()
 }
 
 /// Beside the setting `T` in the world: whose it is, and what it took the place of.
@@ -54,15 +59,23 @@ struct Held<T> {
 }
 vibe_core::resource!(<T> Held<T>);
 
-/// Settles one setting. The flag is whether a scene or a world was loaded.
-type Settle = fn(&mut World, bool);
+/// What happened to the scenes and worlds.
+#[derive(Default)]
+struct Changes {
+    /// Whether a scene or a world was loaded since the last call of [`settle`].
+    loaded: bool,
+    /// The scenes that are removed unit by unit, and still have units.
+    leaving: Vec<SceneHandle>,
+}
+
+/// Settles one setting.
+type Settle = fn(&mut World, &Changes);
 
 /// The settings that a scene has put into this world: the one list of them, filled by [`put`].
 #[derive(Default)]
 struct HeldSettings {
     settings: Vec<(TypeId, Settle)>,
-    /// Whether a scene or a world was loaded since the last call of [`settle`].
-    loaded: bool,
+    changes: Changes,
 }
 vibe_core::resource!(HeldSettings);
 
@@ -99,7 +112,15 @@ fn note_setting<T: Resource>(world: &mut World) {
 /// Notes that a scene or a world was loaded, with a setting or without one.
 pub(super) fn note_load(world: &mut World) {
     if let Some(mut list) = world.get_resource_mut::<HeldSettings>() {
-        list.loaded = true;
+        list.changes.loaded = true;
+    }
+}
+
+/// Notes that a scene is being removed unit by unit. Its settings are those of a scene that
+/// has left from now on, however long its last unit takes.
+pub(crate) fn note_leaving(world: &mut World, scene: SceneHandle) {
+    if let Some(mut list) = world.get_resource_mut::<HeldSettings>() {
+        list.changes.leaving.push(scene);
     }
 }
 
@@ -136,24 +157,27 @@ pub(crate) fn settle(world: &mut World) {
     let Some(mut list) = world.remove_resource::<HeldSettings>() else {
         return;
     };
-    let loaded = std::mem::take(&mut list.loaded);
     for (_, settle) in &list.settings {
-        settle(world, loaded);
+        settle(world, &list.changes);
     }
+    list.changes.loaded = false;
+    let leaving = &mut list.changes.leaving;
+    leaving.retain(|scene| is_spawned(world, *scene));
     world.insert_resource(list);
 }
 
-fn settle_one<T: Resource>(world: &mut World, loaded: bool) {
+fn settle_one<T: Resource>(world: &mut World, changes: &Changes) {
+    let Changes { loaded, leaving } = changes;
     let held = world.get_resource::<Held<T>>();
-    if !held.is_some_and(|held| loaded || !held.under.is_empty()) {
+    if !held.is_some_and(|held| *loaded || !held.under.is_empty()) {
         return;
     }
     let Some(mut held) = world.remove_resource::<Held<T>>() else {
         return;
     };
-    held.under.retain(|(of, _)| of.stays(world));
-    let is_left = loaded || !held.under.is_empty();
-    if is_left && !held.of.stays(world) {
+    held.under.retain(|(of, _)| of.stays(world, leaving));
+    let is_left = *loaded || !held.under.is_empty();
+    if is_left && !held.of.stays(world, leaving) {
         fall_back(world, held);
     } else {
         world.insert_resource(held);

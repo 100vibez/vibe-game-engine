@@ -1,16 +1,17 @@
 //! The decisions of the pass that need no GPU (ADR-0140).
 
 use super::*;
-use crate::gi::{Bvh, ViewLine};
+use crate::gi::ViewLine;
 
 /// A scene being prepared that is ready, or that fails.
 fn prepared(fails: bool) -> Option<JoinHandle<Traced>> {
     let handle = std::thread::spawn(move || {
         assert!(!fails, "a preparation that fails, for the test");
-        Traced {
-            bvh: Bvh::default(),
+        ToTrace {
+            triangles: Vec::new(),
             owners: Vec::new(),
         }
+        .build()
     });
     while !handle.is_finished() {
         std::thread::yield_now();
@@ -93,7 +94,7 @@ fn measured(frames: u32, scenes: &[u32]) -> Vec<Measured> {
             let planned = (&mut schedule, &mut arrivals);
             plan(planned, (grid.probes(), 0), running, changes);
             let frame = schedule.next_frame(&grid, &volumes);
-            let began = before.is_some_and(|(last, _)| last.scene_epoch != frame.scene_epoch);
+            let began = before.is_some_and(|(last, _)| last.scene != frame.scene);
             transition.next_frame(began, before.as_ref());
             before = Some((frame, volumes.uniform()));
             let following = arrivals.following();
@@ -133,9 +134,9 @@ fn req_rnd_080_a_first_arrival_begins_anew_once_more_from_the_first_probe() {
 fn req_rnd_080_a_following_arrival_keeps_the_history_and_begins_once_from_the_first_probe() {
     let seen = measured(200, &[0, 40, 41]);
     let (first, next) = (seen[40].frame, seen[41].frame);
-    assert_eq!(next.scene_epoch, first.scene_epoch, "the history is kept");
+    assert_eq!(next.scene, first.scene, "the history is kept");
     assert_ne!(
-        next.epoch, first.epoch,
+        next.light, first.light,
         "and measured again, as for the light"
     );
     // The transition of frame 40 is read in frames 40 to 157.
@@ -143,6 +144,32 @@ fn req_rnd_080_a_following_arrival_keeps_the_history_and_begins_once_from_the_fi
     assert_eq!(seen[159].frame.first_probe, 0);
     assert!(seen[41..159].iter().all(|measured| measured.following));
     assert!(!seen[159].following);
+}
+
+// REQ-RND-105, issue #1427: a new scene of the rays can have other rounds. Each probe has to count
+// its measurements from the change on then (`averaged`, `probe_update.wgsl`), whatever else
+// changes in the frame, and whether or not the scene is followed.
+#[test]
+fn req_rnd_105_a_new_scene_always_has_a_new_number_of_the_light() {
+    let grid = ProbeGrid::for_scene(-Vec3::ONE, Vec3::ONE, ViewLine::at(Vec3::ZERO));
+    let volumes = VolumeLayout::default();
+    // Arrivals one soon after another, and after a long quiet time.
+    for quiet in [1, 7, 500] {
+        for others in 0..16 {
+            let [volume, light, moved, transition] = [1, 2, 4, 8].map(|bit| others & bit != 0);
+            let (mut schedule, mut arrivals) = (Schedule::default(), Arrivals::default());
+            let mut last = schedule.next_frame(&grid, &volumes).light;
+            for frame in 0..1_100 {
+                let scene = frame % quiet == 0;
+                let changes = (scene, scene && volume, scene && light, scene && moved);
+                let planned = (&mut schedule, &mut arrivals);
+                plan(planned, (grid.probes(), 0), transition, changes);
+                let now = schedule.next_frame(&grid, &volumes).light;
+                assert!(!scene || now != last, "{quiet}, {others}: frame {frame}");
+                last = now;
+            }
+        }
+    }
 }
 
 // REQ-RND-080, ADR-0140 amended: probes that follow arrivals do not rest, even when the rest

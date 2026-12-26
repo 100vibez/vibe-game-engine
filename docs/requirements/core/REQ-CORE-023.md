@@ -20,7 +20,7 @@ The ambient light and the fog of a scene are resources of the game's world (`Amb
 ## Acceptance criteria
 
 1. A change of the fog's density and of the ambient light's colour and intensity is in the game's resources after its next frame; a field that the data leaves out has its default, as when the scene is spawned.
-2. An edit whose setting is `null` takes the setting of the scene back: the resource has the value of another loaded scene or open world with the setting, else what the program had set before, or is removed when the program had set none (REQ-SCENE-025, criterion 8). Undo puts the setting back. While the scene of Play is not loaded, an edit of a setting is a warning and changes nothing.
+2. An edit with a value is in force, also over a scene that was loaded later with the same setting; the value of that scene comes back when the edit is taken back. An edit whose setting is `null` takes the setting of the scene back: the resource has the value of another loaded scene or open world with the setting, else what the program had set before, or is removed when the program had set none (REQ-SCENE-025, criterion 8). Undo puts the setting back. While the scene of Play is not loaded, an edit of a setting is a warning and changes nothing.
 3. A setting that the game does not know, data that its type cannot read, and a field that its type does not have are each a warning, beginning "An edit of the scene", and the other settings apply.
 4. A setting of an edit that comes before the first frame is put over the scene's after that frame.
 5. Bloom and contact shadows turned off and on are in `RenderConfigResource` after the next frame; the output that the game set in code stays.

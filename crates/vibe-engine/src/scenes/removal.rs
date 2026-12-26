@@ -26,6 +26,15 @@ impl Scenes {
         true
     }
 
+    /// Starts a gradual removal of a scene that is loaded.
+    pub(super) fn start_removal(&mut self, world: &mut World, request: SceneRequest) {
+        if let SceneState::Loaded(handle) = self.state(request) {
+            self.note(request, SceneState::Removing(handle));
+            crate::scene_settings::note_leaving(world, handle);
+            crate::open_worlds::queue_scene(world, request, handle);
+        }
+    }
+
     /// The spawns of the scenes that a change asked for as `request` removes at its
     /// handover: those loaded or draining that were asked for before it.
     pub(crate) fn replaced_by(

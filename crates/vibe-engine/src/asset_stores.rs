@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use vibe_assets::{
-    AssetId, Assets, EncodedImage, Handle, HdrImage, LoadState, Model, Sheet, TileGrid,
+    AssetId, Assets, EncodedImage, Handle, HdrImage, LoadState, Model, Sheet, StoreVersion,
+    TileGrid,
 };
 use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::World;
@@ -26,10 +27,10 @@ pub(crate) enum Found<T> {
 /// While it is the same, every copy is up to date (REQ-ASSET-030).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Outdated {
-    pub models: u64,
-    pub images: u64,
-    pub skies: u64,
-    pub fonts: u64,
+    pub models: StoreVersion,
+    pub images: StoreVersion,
+    pub skies: StoreVersion,
+    pub fonts: StoreVersion,
 }
 
 /// The stores of a world, as the renderer reads them.
@@ -221,11 +222,14 @@ impl<'a> Stores<'a> {
     /// picture or a font can be out of date: the data left its store or is no longer what
     /// it was, whoever did it (REQ-ASSET-030).
     pub fn outdated(&self) -> Outdated {
+        fn version<T>(store: Option<&Assets<T>>) -> StoreVersion {
+            store.map(Assets::outdated).unwrap_or_default()
+        }
         Outdated {
-            models: self.models.map_or(0, Assets::outdated),
-            images: self.images.map_or(0, Assets::outdated),
-            skies: self.skies.map_or(0, Assets::outdated),
-            fonts: self.fonts.map_or(0, Assets::outdated),
+            models: version(self.models),
+            images: version(self.images),
+            skies: version(self.skies),
+            fonts: version(self.fonts),
         }
     }
 
@@ -233,7 +237,7 @@ impl<'a> Stores<'a> {
     /// store had while [`Self::outdated`] answered `seen`. A copy of an asset without data
     /// is out of date. The renderer makes no copies from the other stores.
     pub fn is_outdated(&self, named: Named, seen: Outdated) -> bool {
-        fn old<T>(store: Option<&Assets<T>>, id: AssetId, seen: u64) -> bool {
+        fn old<T>(store: Option<&Assets<T>>, id: AssetId, seen: StoreVersion) -> bool {
             store.is_none_or(|store| store.is_outdated(id, seen))
         }
         match named {

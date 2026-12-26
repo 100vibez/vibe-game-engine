@@ -87,6 +87,25 @@ fn req_phys_027_colliders_follow_a_model_that_a_game_replaces() {
     assert_eq!(height(&app, 0.0), Some(HEIGHT), "one that was there");
 }
 
+// A game prepares a store of models at its start and puts it in the place of the engine's
+// later, after the engine has looked at newer changes of the first (issue #1435).
+#[test]
+fn req_phys_027_colliders_follow_a_store_that_was_filled_before() {
+    let (mut app, floor, handle, high) = low_floor(HIGH);
+    let mut prepared = Assets::<Model>::new();
+    prepared.insert_with_id(handle.id(), high);
+    // The engine sees a change that is newer than the prepared store.
+    let (_, low) = drawn(&app, floor);
+    put(&mut app, &handle, low);
+    settle(&mut app);
+    assert_eq!(height(&app, 0.0), Some(0.0));
+
+    app.insert_resource(prepared);
+    settle(&mut app);
+
+    assert_eq!(height(&app, 0.0), Some(HEIGHT));
+}
+
 #[test]
 fn req_phys_027_colliders_follow_a_model_that_a_game_changes_in_place() {
     let (mut app, _, handle, high) = low_floor(HIGH);

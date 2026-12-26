@@ -304,6 +304,8 @@ fn move_entity(world: &mut World, data: &EntityData) {
 }
 
 mod depth;
+mod glowing;
+pub use glowing::GlowingEntity;
 mod missing;
 mod settle;
 use settle::Still;

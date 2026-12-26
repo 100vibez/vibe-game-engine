@@ -4,7 +4,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-use vibe_assets::{AssetId, Model};
+use vibe_assets::{AssetId, Model, StoreVersion};
 use vibe_physics::{CookedShape, MeshOfModel};
 
 use super::geometry;
@@ -23,7 +23,7 @@ pub(super) struct Key {
 pub(super) struct Job {
     pub key: Key,
     /// What `Assets::outdated` of the models answered when the data was taken.
-    pub seen: u64,
+    pub seen: StoreVersion,
     pub model: Arc<Model>,
 }
 
@@ -31,7 +31,7 @@ pub(super) struct Job {
 pub(super) struct Done {
     pub key: Key,
     /// That of the [`Job`].
-    pub seen: u64,
+    pub seen: StoreVersion,
     pub result: Result<CookedShape, String>,
 }
 
