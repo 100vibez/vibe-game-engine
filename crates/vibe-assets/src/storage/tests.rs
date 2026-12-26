@@ -425,3 +425,23 @@ fn req_asset_030_a_store_in_the_place_of_another_repeats_no_number() {
     second.insert_with_id(handle.id(), 3);
     assert!(second.is_outdated(handle.id(), seen), "a copy of the 2");
 }
+
+// REQ-ASSET-030, criterion 7
+#[test]
+fn req_asset_030_a_store_that_was_filled_before_is_new_for_a_reader_of_another() {
+    let (mut shown, mut prepared) = (Assets::new(), Assets::new());
+    let handle = prepared.add(2);
+    shown.insert_with_id(handle.id(), 1);
+    let seen = shown.outdated();
+
+    std::mem::swap(&mut shown, &mut prepared);
+    assert_ne!(shown.outdated(), seen);
+    assert!(shown.is_outdated(handle.id(), seen), "a copy of the 1");
+    let seen_then = shown.outdated();
+    assert!(!shown.is_outdated(handle.id(), seen_then));
+
+    // The first store comes back, unchanged: the copy of the 2 is out of date there.
+    std::mem::swap(&mut shown, &mut prepared);
+    assert!(shown.is_outdated(handle.id(), seen_then));
+    assert!(!shown.is_outdated(handle.id(), seen), "a copy of the 1");
+}
