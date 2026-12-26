@@ -42,6 +42,10 @@ are exact and then stop, and rays use a software BVH (`gi/mod.rs:9-13`).
   by 5% until at most 4096 probes fit. A larger scene gets a 22×8×22 grid at 2.5 m that follows
   the camera (`gi/grid.rs:62-94`; `gi/follow.rs:40-95`; ADR-0100). Cells keep their buffer slot
   while the grid moves (`shaders/probe_common.wgsl:97-105`).
+- **Probes at surfaces.** Added on 27 December 2026: where the grid follows the camera, rays from
+  the camera find the surfaces around it, and cells there get up to 7,744 probes, shared with the
+  volumes (`gi/surfaces.rs`, `shaders/probe_look.wgsl`, `shaders/probes_surfaces.wgsl`;
+  REQ-RND-110, ADR-0191).
 - **Rays.** 1024 probes a frame, 96 rays each (`gi/grid.rs:10`, `:12`), in spherical Fibonacci
   directions turned by the probe's own count of measurements (`shaders/probe_common.wgsl:181-221`;
   ADR-0138). A miss reads the sky cube. A hit gives emission plus albedo times direct and bounced

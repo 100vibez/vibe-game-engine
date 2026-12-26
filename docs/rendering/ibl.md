@@ -49,6 +49,13 @@ A scene that needs more than 4096 probes 2.5 m apart gets a grid of 22 × 8 × 2
 - The grid always covers as much of the scene as it can: all of its height when the scene is flatter than the grid, as the floor of a new scene of the editor is, so the ground keeps its light from the probes from any height.
 - The grid moves in whole cells, once the view is more than a cell away. Only the probes of the cells that come in are measured anew; the others keep what they measured.
 
+Such a scene also has probes at the surfaces around the camera, so that a room is lit by the light of its place at every distance ([REQ-RND-110](../requirements/rendering/REQ-RND-110.md), [ADR-0191](../decisions/ADR-0191-probes-at-the-surfaces-around-the-camera.md)):
+
+- They are about 1 m apart near the camera and farther apart with the distance, but in a room not farther than about a third of its width, or 1 m. There is nothing to set.
+- They share 7,744 probes with the volumes placed by hand, which count first. A scene that needs more, such as a town of covered streets, gets wider cells in its far rooms.
+- When the camera comes to a new place, most of it has its light at once. The probes rest after about 1,000 to 1,500 frames.
+- They take 54 MB of the memory of the GPU, and 0.3 to 0.5 ms of a frame at 2560 × 1440 on an Apple M5.
+
 ### How fast bounced light changes
 
 What the probes know can change at once, for example when a lamp is switched. The picture goes towards it in small steps, so that no part of it jumps ([REQ-RND-105](../requirements/rendering/REQ-RND-105.md), [ADR-0184](../decisions/ADR-0184-bounced-light-changes-in-small-steps.md)). `SceneBouncedLight` on an entity of the scene sets the largest step:
@@ -86,7 +93,7 @@ Only the brightness depends on this rule. The light is steady either way.
 
 ### Volumes of probes
 
-The grid of a scene has at most 4096 probes. A room in a large scene gets the spacing of the whole scene: in a scene 40 m long, about 2 m. Light through a window then fills about one cell instead of falling off from the window, and a ceiling thinner than the spacing lets some of the sky above it through along its edges. A `ProbeVolume` gives the room probes of its own, closer together:
+The grid of a scene has at most 4096 probes. A room gets the spacing of the whole scene: in a scene 40 m long, about 2 m. Light through a window then fills about one cell instead of falling off from the window, and a ceiling thinner than the spacing lets some of the sky above it through along its edges. A `ProbeVolume` gives the room probes of its own, closer together:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -162,4 +169,4 @@ The path is read against the [asset root](basics.md#where-files-are-read-from). 
 - A reflection probe's box is aligned with the axes of the world. A box that reaches through a wall shows the next room. The editor does not draw the boxes yet.
 - A reflection probe far from the camera gets no shadows of the sun: they are drawn around the camera.
 - A volume of probes is aligned with the axes of the world, and the editor does not draw its box yet.
-- The grid of probes of a large scene is 52.5 m wide. A view from high up at a slant shows more ground than that; the ground outside the grid gets the light of the sky alone, without the shade of objects near it or light that bounces from them.
+- The probes at the surfaces of a large scene are found from where the camera is. A small bright window far away leaves the walls of its room a little blotchy.

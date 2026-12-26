@@ -5,7 +5,7 @@
 | Status | Accepted on 2026-12-15: the pull request that added this record (#842) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | REQ-RND-066, REQ-RND-020. Issue #838, found in #835 (pull request #837) |
-| Superseded in part | By [ADR-0190](ADR-0190-the-light-around-the-air.md): the grid of a camera near the floor or the top of a high scene, and how far a flat view takes the grid ahead |
+| Superseded in part | By [ADR-0190](ADR-0190-the-light-around-the-air.md): the grid of a camera near the floor or the top of a high scene, and how far a flat view takes the grid ahead. By [ADR-0191](ADR-0191-probes-at-the-surfaces-around-the-camera.md): surfaces outside of the grid have probes of their own |
 
 ## Context
 
