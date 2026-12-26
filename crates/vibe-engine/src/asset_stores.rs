@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use vibe_assets::{
-    AssetId, Assets, EncodedImage, Handle, HdrImage, LoadState, Model, Sheet, StoreVersion,
-    TileGrid,
+    AssetId, AssetNames, Assets, EncodedImage, Handle, HdrImage, LoadState, Model, Sheet,
+    StoreVersion, TileGrid,
 };
 use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::World;
@@ -12,6 +12,8 @@ use vibe_text::FontFile;
 
 use crate::asset_loading::{ModelImages, Named};
 use crate::asset_reload::AssetReloads;
+use crate::game_fonts::{FontSet, GameFonts};
+use crate::ui::MenuTexts;
 
 /// What the renderer finds for an asset in the stores.
 pub(crate) enum Found<T> {
@@ -49,6 +51,10 @@ pub(crate) struct Stores<'a> {
     model_images: Option<&'a ModelImages>,
     /// The assets read again because their files changed (REQ-ASSET-029).
     reloads: Option<&'a AssetReloads>,
+    /// The names of the handles, for the order of the fonts.
+    names: Option<&'a AssetNames>,
+    /// What measures the menus of the world, with its fonts.
+    menu_texts: Option<&'a MenuTexts>,
 }
 
 impl<'a> Stores<'a> {
@@ -75,6 +81,8 @@ impl<'a> Stores<'a> {
             descriptions: None,
             model_images: None,
             reloads: None,
+            names: None,
+            menu_texts: None,
         }
     }
 
@@ -128,7 +136,20 @@ impl<'a> Stores<'a> {
             descriptions: world.get_resource(),
             model_images: world.get_resource(),
             reloads: world.get_resource(),
+            names: world.get_resource(),
+            menu_texts: world.get_resource(),
         }
+    }
+
+    /// The fonts that the menus of the world are measured with. `None` for a world
+    /// without menus.
+    pub fn game_fonts(&self) -> Option<&'a GameFonts> {
+        self.menu_texts.map(MenuTexts::fonts)
+    }
+
+    /// Brings a set of fonts to the loaded fonts of these stores, in their order.
+    pub fn follow_fonts(&self, fonts: &mut FontSet) {
+        fonts.follow(self.names, self.fonts);
     }
 
     /// A model.

@@ -87,6 +87,7 @@
 //! | [`equirect`] | Equirectangular to cubemap conversion |
 
 // Module declarations
+mod asset_folders;
 mod encoded_image;
 pub mod equirect;
 pub mod gltf_loader;
