@@ -91,6 +91,7 @@ pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
 pub use project::{ProjectTemplate, NEW_PROJECT_START_SCENE};
 pub use rendering::{viewport_config, RenderSource};
+pub(crate) use saving::replace_text;
 pub use scenes::{SaveOutcome, UnsavedScene};
 pub(crate) use tasks::clock;
 pub use tasks::{Share, TaskId, TaskStatus, QUIET_TIME};

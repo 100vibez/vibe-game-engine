@@ -1,5 +1,6 @@
 //! The build step that writes the files of assets into a pack (REQ-ASSET-012).
 
+mod entry;
 mod old;
 mod settings;
 
@@ -12,14 +13,14 @@ use thiserror::Error;
 use uuid::Uuid;
 use xxhash_rust::xxh64::xxh64;
 
-use crate::identities::TABLE_IN_A_PACK;
 use crate::model::pack_form;
 use crate::pack::{ChunkHeader, CompressionCodec, PackError, PackWriter};
 use crate::{
-    AssetGuid, AssetIdentities, AssetPath, AssetReader, AssetRoot, AssetType, AssetTypeId,
-    IdentityError, IndexWriter, ModelError,
+    AssetGuid, AssetPath, AssetReader, AssetRoot, AssetType, AssetTypeId, IdentityError,
+    IndexWriter, ModelError,
 };
 
+use entry::Entry;
 use old::OldPack;
 use settings::metadata_of;
 
@@ -133,51 +134,6 @@ pub struct LeftOut {
     pub what: Vec<String>,
 }
 
-/// One asset of a build: its name, its GUID in the pack, the file that is read for it, the
-/// size and the hash of its content at the first reading, and for a model what its form leaves
-/// out. The content of a model is its form; that of any other asset, its file.
-struct Entry {
-    name: AssetPath,
-    guid: AssetGuid,
-    file: String,
-    size: u64,
-    hash: u64,
-    left_out: Vec<String>,
-    /// The form of a model, made once at the first reading and written as it is.
-    form: Option<Vec<u8>>,
-}
-
-impl Entry {
-    fn name(&self) -> String {
-        self.name.as_str().to_owned()
-    }
-
-    /// The table of the identities of the assets of the pack. It has no file.
-    fn table(identities: &AssetIdentities) -> Self {
-        let table = identities.to_table();
-        Self {
-            name: AssetPath::new(TABLE_IN_A_PACK),
-            guid: guid_of_name(TABLE_IN_A_PACK),
-            file: String::new(),
-            size: table.len() as u64,
-            hash: xxh64(&table, 0),
-            left_out: Vec::new(),
-            form: Some(table),
-        }
-    }
-
-    /// Whether the entry is an asset, and not the table of the identities.
-    fn is_asset(&self) -> bool {
-        self.name.as_str() != TABLE_IN_A_PACK
-    }
-
-    /// The size and the hash of the content, by which a build tells whether two contents are
-    /// the same.
-    fn content(&self) -> (u64, u64) {
-        (self.size, self.hash)
-    }
-}
-
 /// Where a pack that is being written has the content of an asset.
 #[derive(Clone, Copy)]
 struct Place {
@@ -224,7 +180,7 @@ pub fn build_asset_pack<N: AsRef<str>>(
     pack: impl Write + Seek,
     index: impl Write,
 ) -> Result<AssetPackReport, AssetPackError> {
-    let entries = entries(root, reader, names)?;
+    let entries = entries(root, reader, names, &[])?;
     let build_id = build_id(&entries);
     let kept = write(&entries, reader, build_id, None, pack, index)?;
     Ok(report(&entries, build_id, true, kept))
@@ -255,7 +211,25 @@ pub fn build_asset_pack_files<N: AsRef<str>>(
     pack: &Path,
     index: &Path,
 ) -> Result<AssetPackReport, AssetPackError> {
-    let entries = entries(root, reader, names)?;
+    build_asset_pack_files_of_project(root, reader, names, &[], pack, index)
+}
+
+/// Writes a pack as [`build_asset_pack_files`] does, for a project whose scenes are in a pack
+/// of their own. The identities of `scenes` are in this pack with those of its assets, so that
+/// a game finds a scene by its identity too (REQ-EDITOR-299). Their content is not.
+///
+/// # Errors
+///
+/// Those of [`build_asset_pack_files`].
+pub fn build_asset_pack_files_of_project<N: AsRef<str>>(
+    root: &AssetRoot,
+    reader: &AssetReader,
+    names: &[N],
+    scenes: &[String],
+    pack: &Path,
+    index: &Path,
+) -> Result<AssetPackReport, AssetPackError> {
+    let entries = entries(root, reader, names, scenes)?;
     let build_id = build_id(&entries);
     let mut old = OldPack::open(pack, index);
     if old
@@ -395,10 +369,11 @@ fn entries<N: AsRef<str>>(
     root: &AssetRoot,
     reader: &AssetReader,
     names: &[N],
+    scenes: &[String],
 ) -> Result<Vec<Entry>, AssetPackError> {
     let paths = names.iter().map(|name| root.path_of(name.as_ref()));
     let mut paths = paths.collect::<Result<Vec<AssetPath>, _>>()?;
-    let metadata = metadata_of(root, reader, &paths)?;
+    let metadata = metadata_of(root, reader, &paths, scenes)?;
     paths.extend(metadata.settings);
     paths.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     paths.dedup_by(|a, b| a.as_str() == b.as_str());

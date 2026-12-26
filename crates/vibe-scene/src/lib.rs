@@ -8,6 +8,7 @@
 //! - High-level entity builder API
 //! - Extensible component registry
 
+mod asset_names;
 mod boxes;
 mod builder;
 mod component_types;

@@ -221,7 +221,7 @@ impl Game {
         // it, only the writing of the pack of scenes is left.
         let (pack, index) = (&packs.assets, &packs.asset_index);
         let assets = assets
-            .write_pack_files(&root, &reader, &listed, pack, index)
+            .write_pack_files(&root, &reader, (&listed, &names), pack, index)
             .map_err(BuildPacksError::Assets)?;
         let scenes = scenes
             .write_files(&packs.scenes, &packs.scene_index)

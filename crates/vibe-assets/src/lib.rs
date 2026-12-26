@@ -139,8 +139,8 @@ pub use pack::{
     CHUNK_MAGIC, CHUNK_VERSION, DEFAULT_ALIGNMENT, PACK_MAGIC, PACK_VERSION,
 };
 pub use pack_build::{
-    build_asset_pack, build_asset_pack_files, guid_of_name, AssetPackError, AssetPackReport,
-    LeftOut,
+    build_asset_pack, build_asset_pack_files, build_asset_pack_files_of_project, guid_of_name,
+    AssetPackError, AssetPackReport, LeftOut,
 };
 pub use packer::{PackResult, Packer, PackerConfig};
 pub use path::{AssetMeta, AssetPath, AssetType, AssetTypeId};

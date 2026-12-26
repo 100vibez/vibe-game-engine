@@ -66,7 +66,7 @@ pub use start_scene::START_SCENE;
 /// Source of scene data.
 #[derive(Clone)]
 pub enum SceneSource {
-    /// Load from a file path at runtime.
+    /// Load from a file path at runtime, or by the identity of the scene (REQ-ASSET-014).
     File(PathBuf),
     /// Embedded JSON string (compiled into binary).
     Embedded(&'static str),

@@ -3,7 +3,9 @@
 //! The [`AssetRoot`] of the world has the table of the identities. The table of names and the
 //! sources of the instances of scenes find an identity by it.
 
-use vibe_assets::{AssetNames, AssetRoot, IdentityName};
+use std::path::{Path, PathBuf};
+
+use vibe_assets::{AssetNames, AssetPath, AssetRoot, IdentityName};
 use vibe_core::ecs::{OptionalRes, ResMut, World};
 use vibe_scene::{SceneDocument, SceneSources};
 
@@ -53,15 +55,45 @@ fn add_scene_sources(world: &mut World) {
     }));
 }
 
+/// Where a scene is that a game asks for by `scene`. A path is given as it is. For an identity
+/// it is the name of the scene in the pack of scenes of the game, or without a pack its file.
+///
+/// # Errors
+///
+/// When the identity gives no scene.
+pub(crate) fn place_of_scene(
+    world: &World,
+    scene: PathBuf,
+    from_pack: bool,
+) -> Result<PathBuf, vibe_scene::SceneError> {
+    let name = match scene.to_str() {
+        Some(name) if IdentityName::parse(name).is_some() => name,
+        _ => return Ok(scene),
+    };
+    let none = AssetRoot::default();
+    let root = world.get_resource::<AssetRoot>().unwrap_or(&none);
+    let path = path_of_scene(root, name)?;
+    let folder = if from_pack {
+        Path::new("")
+    } else {
+        root.folder()
+    };
+    Ok(folder.join(path.as_str()))
+}
+
+fn path_of_scene(root: &AssetRoot, name: &str) -> Result<AssetPath, vibe_scene::SceneError> {
+    root.path_of(name).map_err(|problem| {
+        let error = std::io::Error::new(std::io::ErrorKind::NotFound, problem);
+        vibe_scene::SceneError::Io(error)
+    })
+}
+
 /// Reads the scene that a name gives against a root. An identity that gives no scene is an error
 /// that says so.
 pub(crate) fn read_scene_of(
     root: &AssetRoot,
     name: &str,
 ) -> Result<SceneDocument, vibe_scene::SceneError> {
-    let path = root.path_of(name).map_err(|problem| {
-        let error = std::io::Error::new(std::io::ErrorKind::NotFound, problem);
-        vibe_scene::SceneError::Io(error)
-    })?;
+    let path = path_of_scene(root, name)?;
     SceneDocument::load(root.file_of(path.as_str()))
 }

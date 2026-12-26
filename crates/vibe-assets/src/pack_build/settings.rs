@@ -19,14 +19,20 @@ pub(super) struct Metadata {
     pub identities: AssetIdentities,
 }
 
-/// Reads the `.vmeta` beside each of the assets `names`.
+/// Reads the `.vmeta` beside each of the assets `names`, and for their identities only those
+/// beside `scenes`.
 pub(super) fn metadata_of(
     root: &AssetRoot,
     reader: &AssetReader,
     names: &[AssetPath],
+    scenes: &[String],
 ) -> Result<Metadata, AssetPackError> {
     let mut found = Metadata::default();
-    for name in names {
+    let scenes = scenes
+        .iter()
+        .map(|name| (AssetPath::new(name.as_str()), false));
+    let names = names.iter().map(|name| (name.clone(), true));
+    for (name, is_packed) in names.chain(scenes) {
         let file = root.file_of(name.as_str());
         let settings_name = vmeta_path_for(name.as_str());
         let settings_name = AssetPath::new(settings_name.to_string_lossy());
@@ -39,7 +45,7 @@ pub(super) fn metadata_of(
             continue;
         };
         found.identities.add(metadata.guid, name.as_str());
-        if metadata.import.picture() != PictureSettings::default() {
+        if is_packed && metadata.import.picture() != PictureSettings::default() {
             found.settings.push(settings_name);
         }
     }

@@ -314,3 +314,85 @@ fn req_asset_014_a_build_with_an_identity_that_gives_no_asset_fails() {
         .expect("a GUID");
     assert!(unknown.contains(guid), "{unknown}");
 }
+
+/// The names of the entities after the game changed to the scene `name`, or why it did not.
+fn after_change(folder: &Path, name: &str, in_background: bool) -> Result<Vec<String>, String> {
+    let mut app = game_on(folder).into_app();
+    app.update();
+    let scene = SceneSource::File(name.into());
+    let mut scenes = app.world_mut().resource_mut::<Scenes>();
+    let request = if in_background {
+        scenes.change_to_in_background(scene)
+    } else {
+        scenes.change_to(scene)
+    };
+    for _ in 0..500 {
+        app.update();
+        match app.world().resource::<Scenes>().state(request) {
+            SceneState::Loaded(_) => return Ok(names_of(&mut app)),
+            SceneState::Failed(error) => return Err(error.to_string()),
+            _ => std::thread::sleep(std::time::Duration::from_millis(2)),
+        }
+    }
+    Err("not loaded in time".to_owned())
+}
+
+/// REQ-EDITOR-299, criterion 7: a game asks for a scene by its identity, as a component of the
+/// game can name it. The scene is found after a move, from its file and from a build.
+#[test]
+fn req_editor_299_a_game_changes_to_a_scene_by_its_identity() {
+    let folder = Folder::new("change");
+    let (root, out) = (folder.path().join("Game"), folder.path().join("Build"));
+    fs::create_dir_all(&root).expect("the folder is made");
+    make_project(&root);
+    let lamp = with("Lamp", "Material", &Material::default());
+    let tower = save(&root, "Content/Scenes/Tower.vscene", vec![lamp]);
+    move_asset(
+        &root,
+        "Content/Scenes/Tower.vscene",
+        "Content/Levels/High #1.vscene",
+    );
+    game_on(&root)
+        .build_packs(&out)
+        .expect("the packs are built");
+    fs::copy(root.join("Game.vproject"), out.join("Game.vproject")).expect("copied");
+    let unknown = identity(AssetGuid::new(), "Content/Scenes/Gone.vscene");
+
+    for folder in [&root, &out] {
+        for in_background in [false, true] {
+            let place = format!("{} {in_background}", folder.display());
+            let names = after_change(folder, &tower, in_background);
+            assert_eq!(names, Ok(vec!["Lamp".to_owned()]), "{place}");
+            let error = after_change(folder, &unknown, in_background).expect_err("no scene");
+            assert!(error.contains("no asset has the GUID"), "{error}");
+            assert!(error.contains("Content/Scenes/Gone.vscene"), "{error}");
+        }
+    }
+}
+
+/// REQ-EDITOR-299, criterion 7, for a world: it is opened by the identity of its scene.
+#[test]
+fn req_editor_299_a_game_opens_a_world_by_its_identity() {
+    let folder = Folder::new("world");
+    let root = folder.path();
+    let lamp = with("Lamp", "Material", &Material::default());
+    let town = save(root, "worlds/town.vscene", vec![lamp]);
+    move_asset(root, "worlds/town.vscene", "worlds/city.vscene");
+    let open = |name: &str| {
+        let mut app = game(root);
+        app.update();
+        let world = app.world_mut().resource_mut::<Worlds>().open(name);
+        settle(&mut app);
+        (
+            app.world().resource::<Worlds>().state(world),
+            names_of(&mut app),
+        )
+    };
+
+    let (state, names) = open(&town);
+    let (unknown, _) = open(&identity(AssetGuid::new(), "worlds/gone.vscene"));
+
+    assert!(state.is_open());
+    assert_eq!(names, ["Lamp"]);
+    assert!(unknown.is_failed());
+}
