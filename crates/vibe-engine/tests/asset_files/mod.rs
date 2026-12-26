@@ -30,11 +30,12 @@ pub struct Files {
 }
 
 impl Files {
-    /// A model, a picture that the model names, a second picture and a sky picture.
+    /// A model, a picture that the model names, a second picture and a sky picture. No two
+    /// have the same content, which a pack would hold once.
     pub fn good() -> Self {
         let files = Self::default();
         files.write(MODEL, triangle("../textures/wood.png").into_bytes());
-        files.write(WOOD, png());
+        files.write(WOOD, one_colour_png([90, 60, 30, 255]));
         files.write("textures/stone.png", png());
         files.write(DAY, hdr());
         files
@@ -91,8 +92,13 @@ impl Files {
 }
 
 pub fn png() -> Vec<u8> {
+    one_colour_png([200, 30, 30, 255])
+}
+
+/// A picture of one colour.
+pub fn one_colour_png(colour: [u8; 4]) -> Vec<u8> {
     let mut bytes = Vec::new();
-    image::RgbaImage::from_pixel(4, 2, image::Rgba([200, 30, 30, 255]))
+    image::RgbaImage::from_pixel(4, 2, image::Rgba(colour))
         .write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png)
         .expect("a PNG in memory");
     bytes

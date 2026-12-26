@@ -2,7 +2,7 @@
 
 This page records why each test that `cargo test` skips does not run by default: what it needs, how to run it and where the decision came from. The policy is in [CONTRIBUTING.md, section 7.8](../../CONTRIBUTING.md#78-ignored-tests).
 
-`python3 scripts/ignored_tests.py` checks this page against the code:
+`python3 scripts/ignored_tests.py` checks this page against the code. CI runs it for every pull request, in the job "Requirements and book":
 
 - every `#[ignore]` and `#[cfg_attr(miri, ignore)]` gives a reason and is listed here, also when the attribute spans several lines;
 - every documentation example marked `ignore` is listed, under its heading or item;
@@ -37,7 +37,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 - **Exceptions:**
   - The four measurements of `vibe-audio` run with `--test-threads 1`. `processor_time_of_computing_a_step_on_the_game_thread` prints the time to compute one step of each shipped surface (REQ-AUDIO-024, ADR-0162).
   - `time_of_the_steps` prints the time of each of the four steps that make the tile of the film grain (ADR-0180). Its source gives no command; the row follows its reason, "in a release build".
-  - `tile_collider_cost` has no `--release` in its instructions; the row gives them as written.
+  - `tile_collider_cost` and `measure_req_phys_022_the_cost_of_the_ground_under_a_character` have no `--release` in their instructions; the rows give them as written.
   - `req_asset_012` writes 32 files of 1 MiB and their pack under `CARGO_TARGET_TMPDIR/asset_012_time`, and removes them at the end.
   - `req_scene_030` writes its scenes under `CARGO_TARGET_TMPDIR`.
   - `req_scene_039` takes about a minute, as its reason says.
@@ -65,6 +65,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `time_of_ten_thousand_playing_sprites` | `crates/vibe-engine/tests/sprite_animation.rs` | `cargo test --release -p vibe-engine --all-features --test sprite_animation time_of_ten_thousand_playing_sprites -- --ignored --nocapture` | #690 |
 | `req_demo_005_no_frame_of_a_change_takes_longer_than_a_thirtieth_of_a_second` | `demo/game/tests/frame_limit.rs` | `cargo test --release -p vibe-demo --test frame_limit -- --ignored --nocapture` | #1234 |
 | `tile_collider_cost` | `crates/vibe-engine/src/tile_colliders/tests/cost.rs` | `cargo test -p vibe-engine --features physics-2d --lib tile_collider_cost -- --ignored --nocapture` | #884 |
+| `measure_req_phys_022_the_cost_of_the_ground_under_a_character` | `crates/vibe-physics/tests/character_ground_cost.rs` | `cargo test -p vibe-physics --test character_ground_cost measure_req_phys_022_the_cost_of_the_ground_under_a_character -- --ignored --nocapture` | #1411 |
 | `time_of_the_steps` | `crates/vibe-renderer/src/film/tile.rs` | `cargo test -p vibe-renderer --release --lib time_of_the_steps -- --ignored --nocapture` | #1352 |
 
 ### Retained lamp shadow maps
@@ -221,29 +222,16 @@ Each row gives the command that runs the test alone. It is the one written in th
 - **Why:** they time 300 frames of each view at 2560×1440, of the Archive (REQ-DEMO-016, criterion 9) and of the showcase scene next to the Archive. The times depend on the machine. The showcase also writes its pictures to look at.
 - **Needs:**
   - the fetched content (`python3 scripts/fetch_demo_content.py`), a GPU and a release build;
-  - for `req_demo_016_measure_archive_frames`, `VIBE_MEASURE_ARCHIVE=1` and an Apple M5. Without the variable it does nothing and passes. With it, a debug build fails, and so does another GPU;
-  - for `the_showcase_next_to_the_archive`, `VIBE_SHOWCASE_OUT` naming a folder. Without it the test does nothing and passes. It writes a picture of each view, lit and dark, a picture of the changes between frames and `times.txt` there.
+  - for `req_demo_016_measure_archive_frames`, `VIBE_MEASURE_ARCHIVE=1` and an Apple M5. Without the variable it fails at once, and so do a debug build and another GPU;
+  - for `the_showcase_next_to_the_archive`, `VIBE_SHOWCASE_OUT` naming a folder. Without it the test fails at once. It writes a picture of each view, lit and dark, a picture of the changes between frames and `times.txt` there.
 - **Asserts:** the Archive measurement checks which lamps are active and own shadow maps in each view. The showcase checks only that each view settles.
-- **Decision:** #1219 and REQ-DEMO-016 for the Archive; #1261 for the showcase.
+- **Decision:** #1219 and REQ-DEMO-016 for the Archive; #1261 for the showcase; #1368 for the failure when nothing is measured.
 - **Revisit:** when criterion 9 of REQ-DEMO-016 is measured, and when the showcase scene changes.
 
 | Test | Source | Command | Added |
 |---|---|---|---|
 | `req_demo_016_measure_archive_frames` | `demo/game/tests/pictures/archive.rs` | `VIBE_MEASURE_ARCHIVE=1 cargo test -p vibe-demo --release --test pictures req_demo_016_measure_archive_frames -- --ignored --nocapture` | #1219 |
 | `the_showcase_next_to_the_archive` | `demo/game/tests/pictures/showcase.rs` | `VIBE_SHOWCASE_OUT=<folder> cargo test -p vibe-demo --release --test pictures the_showcase_next_to_the_archive -- --ignored --nocapture` | #1261 |
-
-### `needs-gpu`: pictures of the lamps that a lever powers
-
-- **Why:** they draw with a GPU, and they panic without one (`HeadlessRenderer::new(...).expect("GPU for the lamp picture test")`). The other tests that draw skip themselves without a GPU (`gpu_driver::open`) and are not ignored, so they run in "Full tests" on the software driver. These two are ignored instead. **No run checks them:** no workflow runs ignored tests, and REQ-DEMO-014 names them as the tests of its criteria 5, 6 and 8.
-- **Needs:** a GPU. No fetched files and no window (the top of `power_pictures.rs`).
-- **Asserts:** the first frame of a lamp that a lever turns on is the frame of a lamp spawned then, and the fixtures glow, light the scene and own their shadow maps.
-- **Decision:** #1219. A need for a GPU alone is not among the reasons of CONTRIBUTING.md, 7.8: reported in #1365.
-- **Revisit:** now. If they skipped themselves without a GPU as the other tests that draw do, they could run in every run with a driver.
-
-| Test | Source | Command | Added |
-|---|---|---|---|
-| `req_demo_014_first_visible_frame_matches_a_freshly_spawned_lamp` | `demo/game/tests/power_pictures.rs` | `cargo test -p vibe-demo --test power_pictures req_demo_014_first_visible_frame_matches_a_freshly_spawned_lamp -- --ignored` | #1219 |
-| `req_demo_014_fixtures_glow_light_and_allocated_shadows_are_visible` | `demo/game/tests/power_pictures.rs` | `cargo test -p vibe-demo --test power_pictures req_demo_014_fixtures_glow_light_and_allocated_shadows_are_visible -- --ignored` | #1219 |
 
 ### `built-demo`: the program of a build of the demo
 
@@ -449,6 +437,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `crates/vibe-renderer/src/pass/mod.rs` | `module` | 56af34e4 |
 | `crates/vibe-scene/src/builder.rs` | `module` | 4a7e17d1 |
 | `crates/vibe-scene/src/registry.rs` | `module` | 4a7e17d1 |
+| `docs/rendering/basics.md` | `When a game changes a store itself` | #1430 |
 | `docs/rendering/basics.md` | `When an asset is removed #1` | #407 |
 | `docs/rendering/basics.md` | `When an asset is removed #2` | #407 |
 | `docs/rendering/basics.md` | `Whether an asset is loaded` | #386 |

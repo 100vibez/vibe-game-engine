@@ -117,7 +117,8 @@ impl Game {
     /// - The kind of an asset is told by the ending of its name only. A model comes with
     ///   the pictures that it shows, and a sheet (`.vsheet`) with its picture. Every other
     ///   name is the bytes of its file: what such a file names is not followed.
-    /// - A name that is absolute, or that leaves the folder of the project, fails the build
+    /// - A name that is absolute, that begins with a drive of Windows (`C:`), or that leaves
+    ///   the folder of the project, fails the build
     ///   ([`SceneAssetsError::OutsideTheRoot`]), also when its file is in the folder. A
     ///   build finds an asset by the text of its name, and only the path against the folder
     ///   is the same name wherever the build is. The check reads the text of the name and

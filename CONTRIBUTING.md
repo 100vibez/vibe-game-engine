@@ -497,9 +497,10 @@ A slow test is not ignored: it runs in "Full tests" (section 7.7).
   - the issue or pull request of the decision;
   - when to look at it again.
 - **The pull request that ignores a test adds it there.** The one that removes the ignore removes the entry.
-- **`python3 scripts/ignored_tests.py` checks the page against the code.**
+- **`python3 scripts/ignored_tests.py` checks the page against the code.** CI runs it for every pull request.
   - With `--find '<test name, file or log line>'` it shows the decision for a test.
   - With `--log <file>` it checks a saved test log.
+- **An ignored test that was started without what it needs fails.** It does not return early and pass.
 - **A run of an ignored measurement is not a passed check.** Its numbers are read against the notes of the requirement that asked for them.
 
 ---
