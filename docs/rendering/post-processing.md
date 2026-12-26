@@ -200,7 +200,7 @@ In code the choice of the project is `config.output.dithering`, a `Dithering`, a
 
 **A test that compares exact colours turns it off.** The noise moves a colour by up to a step and a half.
 
-Black stays black and white stays white, and a grey stays grey in every pixel: its three colours get the same noise. A target of 10 bits gets noise of its own, finer steps. Menus and texts on the screen and [debug views](#debug-views) have none. The method and the measurements are in [ADR-0188](../decisions/ADR-0188-noise-before-the-rounding.md).
+Black stays black and white stays white, and a grey stays grey in every pixel: its three colours get the same noise. A target of 10 bits gets noise of its own, finer steps. Menus and texts on the screen and [debug views](#debug-views) have none ([ADR-0188](../decisions/ADR-0188-noise-before-the-rounding.md)).
 
 Dithering does not replace film grain: it is one step high and takes away bands, and grain is a look.
 
