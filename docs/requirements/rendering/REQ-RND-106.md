@@ -27,6 +27,12 @@ A jump is what the tool `vibe-benchmark stability` counts as one: the mean of a 
 4. A body beside the picture glows as it does in the picture: not through a wall, not where its texture is dark or has holes, as weakly through fog, and by what the automatic exposure shows as white. A wall hides a lamp of a few pixels at slants up to 60 degrees to both sides, and takes nothing from a lamp that is on it. A body hides a small lamp behind it whether it glows or not, and goes on hiding it as it gets small. A small lamp does not hide itself. When a wall uncovers such a lamp, no frame changes the light in the picture by more than the same lamp in the picture does.
 5. The width of the border is a setting, in percent of the height of the picture. At 0 nothing is drawn beside the picture. A lamp in the middle of the picture has the same glow with and without a border. An even bright place that goes on over the edge, such as the sky, a sunlit wall or a glowing wall in the sun, has the same glow within 3 %. The glow of a bright place that ends just inside the edge no longer piles up at the rim; the decision record has by how much the rim gets darker.
 6. A scene sets the width. It survives saving and loading.
+7. At 2560 × 1440 on an RTX 2080 SUPER, the default border adds to the time of bloom on the GPU at most:
+   - 0.04 ms when nothing glows beside the edge;
+   - 0.13 ms with 30 small lamps at one side;
+   - 0.25 ms with 1,000 bodies there, one of them a lamp;
+   - 0.5 ms with 1,000 small round lamps at three sides, of 384 triangles each, and 0.7 ms when about half of them have another one before them;
+   - 3.5 and 6.5 ms with 10,000 of them, at the clock of 1650 MHz. The time grows with the lamps and their triangles and has no upper limit; the decision record has how.
 
 ## What is covered
 
@@ -44,6 +50,7 @@ The plain step of the glow of a near and bright lamp that moves by many pixels i
 | 4 | `req_rnd_106_a_lamp_behind_a_wall_*`, `*_only_the_parts_of_a_body_that_glow_*`, `*_fog_hides_a_lamp_*` and `*_the_exposure_decides_*` in `glow_at_the_edge/still.rs`; walls at both slants, a post and a lamp on a wall in `glow_at_the_edge/behind.rs`; small bodies that glow, before a lamp, in `glow_at_the_edge/bodies.rs`; and the unit test `req_rnd_106_each_small_body_that_another_may_hide_is_found` |
 | 5 | `req_rnd_106_a_lamp_in_the_middle_*`, `*_bright_places_that_are_no_lamps_*`, `*_a_glowing_wall_in_the_sun_*`, `*_at_an_edge_of_0_*` and `*_the_edge_can_change_*` there, and the unit tests of the border in `crates/vibe-renderer/src/bloom/tests.rs` |
 | 6 | The test of the described components in `crates/vibe-scene/src/registry/described.rs`, and `both_ways` in `crates/vibe-engine/tests` |
+| 7 | `time_of_the_glow_beside_the_picture` in `glow_at_the_edge/cost.rs`, an ignored test that measures on a quiet machine. The limits are the measured times with a margin of 10 to 48 %. At 10,000 lamps they depend on the clock of the GPU, so look at the clock first when it fails |
 
 ## Notes
 

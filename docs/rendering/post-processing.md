@@ -62,6 +62,8 @@ In a scene file, this has an effect only while the project's switch **Bloom** is
 | `width` | `4.5` | How far the glow reaches, in percent of the height of the picture. Nine tenths of the glow of a small lamp are nearer to it than this. It is the same at every resolution |
 | `edge` | `6.0` | How far beside the picture a glowing body still glows into it, in percent of the height of the picture. At `0.0` the glow of a lamp disappears at once when the lamp leaves the picture |
 
+**Many lamps beside the picture.** Their glow takes time for each lamp and for each of its triangles, so make a lamp that is seen from far away a body of few triangles ([ADR-0187](../decisions/ADR-0187-glow-of-what-is-beside-the-picture.md#the-time-and-the-memory)).
+
 **Which strength to choose.** About 5 looks like a clean lens and about 10 suits a scene at night. This is our own judgement, from looking at one night scene. The default of 20 is a strong glow: a dark thing in front of a bright one loses contrast.
 
 A scene without `SceneBloom` has the values of `BloomSettings` in `Bloom::Glow`. Two more values are there for a game that wants a look and not a lens:

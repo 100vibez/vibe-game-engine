@@ -94,20 +94,48 @@ Pictures that change with the default, `edge` 0 against 6:
 
 ## The time and the memory
 
-Bloom at 2560 × 1440, the median of 200 frames, two runs.
+Bloom at 2560 × 1440, the median of 200 frames, two runs on a quiet machine, with the clock of the GPU at 1980 MHz.
 
 | Scene | `edge` 0 | `edge` 6 | More |
 |---|---|---|---|
-| Nothing glows beside the edge | 0.132 ms | 0.162 ms | 0.030 |
-| The street, small lamps in the band | 0.134 ms | 0.265 ms | **0.131** |
-| 1,000 bodies in the band that hide, one that glows | 0.135 ms | 0.293 ms | **0.158** |
-| 1,000 glowing bodies in the band | 0.135 ms | 0.312 ms | **0.177** |
+| Nothing glows beside the edge | 0.133 ms | 0.157 ms | 0.024 |
+| The street, small lamps in the band at one side | 0.135 ms | 0.228 ms | 0.093 |
+| 1,000 bodies in the band that hide, one that glows | 0.135 ms | 0.272 ms | **0.137** |
+| 1,000 glowing bodies in the band that overlap for the camera | 0.135 ms | 0.460 ms | **0.325** |
 
-**The bold ones are over the limit of 0.1 ms.** This is a known excess: the small picture must be drawn when a lamp is near the edge, and half its size is what keeps small lamps even. The processor needs 0.05 to 0.08 ms more in the street, and up to 0.13 ms with 1,000 bodies.
+**The bold ones are over the limit of 0.1 ms.** This is a known excess: the small picture must be drawn when a lamp is near the edge, and half its size is what keeps small lamps even. The processor needs 0.05 to 0.07 ms more in the street, 0.1 ms with 1,000 bodies that hide, and 0.27 ms with 1,000 glowing ones that overlap. Before the small ones had a depth of their own, the last took 0.13 ms more.
 
-The filter of the first level reads the picture at 13 places. Near the edge it goes into the mirror once, with its middle, and it reads the small picture at 4 places, which give each of its pixels the weight that 13 would. With all 13 in the mirror and in the small picture, they took 0.218, 0.315, 0.345 and 0.362 ms.
+The test `time_of_the_glow_beside_the_picture` holds the times of REQ-RND-106, criterion 7, with scenes of its own. Its lamps are 5 pixels wide, have 384 triangles and stand in the band at three sides. At one depth, none has another before it. At seven depths, 470 of 1,000 have, and ask a second time whether they are seen. "Before" is the form in which small glowing bodies did not hide each other. More than without a border:
 
-The second depth costs only where small lamps overlap for the camera. With 1,000 lamps of 5 pixels at one depth, bloom takes as long as before. At seven depths, where 470 of them have another before them, it takes 0.2 ms more: 0.10 to draw all of them once more, and 0.09 to ask. In the street none asks.
+| Lamps | Before | Now | Clock of the GPU |
+|---|---|---|---|
+| 1,000 at one depth | 0.416 ms | 0.416 to 0.420 ms | 1650 MHz |
+| 1,000 at seven depths | 0.408 ms | 0.590 to 0.620 ms | 1650 MHz |
+| 10,000 at one depth | 2.45 ms | 2.45 ms | 1995 MHz |
+| 10,000 at one depth | not measured | 3.00 ms | 1650 MHz |
+| 10,000 at seven depths | 2.48 ms | 4.84 ms | 1995 MHz |
+| 10,000 at seven depths | not measured | about 5.9 ms, from the ratio of the clocks | 1650 MHz |
+
+**The clock decides at 10,000 lamps.** On a quiet machine the GPU goes up to 1995 MHz there. When the processor is busy it stays at 1650, and the same work takes a fifth longer. The limits are for the lower clock. When the test fails, look at the clock first.
+
+Of the 0.60 ms with 1,000 lamps at seven depths, 0.25 are for clearing, drawing and reading the small picture, 0.16 for the question whether a wall or a large body hides a lamp, 0.10 for drawing all of them once more into the second depth, and 0.09 for the second question. Each question reads 36 samples at each point of a lamp. The excess needs hundreds of small lamps beside the picture that overlap for the camera. In the street none asks twice, and it takes 0.093 ms as before.
+
+**The time has no upper limit.** It grows with the lamps in the band, and with their triangles. More than without a border, in milliseconds, with lamps of 5 pixels at three sides and at one depth, 5,000 and more at the higher clock:
+
+| Lamps in the band | Round, 384 triangles each | Box, 12 triangles each |
+|---|---|---|
+| 100 | 0.17 | 0.15 |
+| 300 | 0.23 | 0.15 |
+| 1,000 | 0.40 | 0.18 |
+| 2,000 | 0.71 | 0.21 |
+| 5,000 | 1.28 | 0.31 |
+| 10,000 | 2.46 | 0.45 |
+
+So each further thousand takes 0.19 to 0.31 ms with round lamps and about 0.03 with boxes. 10,000 is the most that was measured. Half of the time of the round ones is the test whether they are seen (#1492). 5,000 bodies that hide one lamp take 0.64 ms. A scene with thousands of lamps can set a smaller `edge`, or 0. There is no switch to a cheaper way at a number of lamps, as the picture would change at once when one more comes.
+
+- The filter of the first level reads the picture at 13 places. Near the edge it goes into the mirror once, with its middle, and it reads the small picture at 4 places, which give each of its pixels the weight that 13 would.
+- To look for lamps only at the sides that have one saves 0.047 ms in the street, 0.03 with 1,000 bodies that hide and 0.013 with 1,000 lamps.
+- To draw the small picture takes 0.048 ms in the street, also when nothing reads it. To clear, draw and resolve only the band would save a part of that, 0.035 ms at most, and three quarters of the memory. Issue #1491 has it.
 
 By the sizes of the textures, the border takes 43 MiB at 1080 lines, 79 MiB at 1440 and 174 MiB at 2160. 38, 69 and 151 MiB of it are the 4 samples of the small picture and their two depths. They are there also when nothing ever glows. Issue #1459 is about making them when the first lamp comes near the edge.
 

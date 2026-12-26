@@ -11,6 +11,7 @@ use vibe_engine::scene::SceneBuilderExt;
 
 mod behind;
 mod bodies;
+mod cost;
 mod sides;
 mod still;
 mod thin;
