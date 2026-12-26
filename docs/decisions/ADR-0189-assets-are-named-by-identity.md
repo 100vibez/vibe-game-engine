@@ -94,7 +94,7 @@ A `.vmeta` has no path of its asset. It had one, `source_path`, that nothing rea
 - A `.vmeta` that is lost is worse than before: the asset gets a new GUID, and the scenes that name the old one do not find it. The error gives the path from the hint, so it can be found by hand.
 - A scene is harder to write by hand with identities. Paths work, and the hint can be read.
 - A copy of an asset outside the editor must be made without its `.vmeta`.
-- **Fonts.** When a font has no glyph for a character, the other loaded fonts are tried in turn. With one list of the fonts of a game (#1440), that turn follows the asset name of each font, which is its path against the asset root also for a font named by identity, and then its id. So a move or a rename of a font can change which font stands in.
+- **Fonts.** The order in which loaded fonts give a character that the asked font lacks (ADR-0029) is by the path of each font's file, as the table of names holds it, whether the font was named by that path or by its identity. Naming a font by its identity therefore does not change the order; moving or renaming the font file can.
 
 ## Limits
 

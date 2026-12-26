@@ -137,7 +137,8 @@ impl FrameText {
             .iter()
             .map(|line| {
                 let text = Text::new(line, style.clone());
-                self.overlay_layouts.get(&mut self.fonts, &text)
+                self.overlay_layouts
+                    .get(&mut self.fonts.lock().fonts, &text)
             })
             .collect();
         self.overlay_layouts.end_frame();

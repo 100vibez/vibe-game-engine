@@ -7,14 +7,14 @@ use std::sync::Arc;
 use vibe_assets::{Assets, Handle};
 use vibe_core::ecs::World;
 use vibe_renderer::{RenderContext, ScreenPlace, TextLook};
-use vibe_text::BUILTIN_FONT;
+use vibe_text::{FontFile, Fonts, BUILTIN_FONT};
 
 use super::*;
 use crate::render::capture::read_texture;
 use crate::render::extraction::collect_texts;
 use crate::render::test_gpu::headless;
 use crate::render::DisplayScale;
-use crate::ui::{BoxLook, Menu, MenuItem, MenuState};
+use crate::ui::{BoxLook, Menu, MenuItem, MenuLayout, MenuLook, MenuState, MenuTexts};
 
 const SIZE: u32 = 128;
 /// A font that is not the built-in one, from the tests of the text crate.
@@ -145,7 +145,7 @@ fn req_text_005_a_text_waits_for_its_font() {
     let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
     fonts.insert_with_id(font, file);
     assert!(is_seen(&target.draw()));
-    assert_eq!(target.text.loaded.len(), 1);
+    assert_eq!(target.text.fonts.lock().ids().len(), 1);
 
     // The font is removed, as it is some time after its last use.
     let failed = vibe_assets::LoadState::Failed("gone".to_string());
@@ -170,17 +170,20 @@ fn req_asset_030_a_text_does_not_keep_a_font_that_left_its_store() {
     let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
     fonts.insert_with_id(font, file());
     assert!(is_seen(&target.draw()));
-    assert_eq!(target.text.loaded.len(), 1);
+    assert_eq!(target.text.fonts.lock().ids().len(), 1);
 
     let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
     assert!(fonts.remove(&Handle::new(font)).is_some());
     assert!(!is_seen(&target.draw()), "the store has no such font");
-    assert!(target.text.loaded.is_empty(), "its glyphs are dropped");
+    assert!(
+        target.text.fonts.lock().ids().is_empty(),
+        "its glyphs are dropped"
+    );
 
     let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
     fonts.insert_with_id(font, file());
     assert!(is_seen(&target.draw()), "with the font that is there now");
-    assert_eq!(target.text.loaded.len(), 1);
+    assert_eq!(target.text.fonts.lock().ids().len(), 1);
 
     // Another font under the handle, without a removal before it: the letters change.
     let builtin = target.draw();
@@ -384,4 +387,66 @@ fn req_ui_005_the_focused_and_the_pressed_button_have_their_looks() {
     };
     target.world.insert(entity, pressed);
     assert_eq!(colours(&target.draw()), [true, false, true]);
+}
+
+// REQ-UI-002, criterion 8: a world has one set of fonts. A font that arrives, and that no
+// text names, changes the rows of a shown menu and its picture in the same frame.
+#[test]
+fn req_ui_002_a_font_that_arrives_changes_the_rows_and_the_picture_in_one_frame() {
+    let Some(mut target) = target() else { return };
+    target.world.insert_resource(MenuTexts::new());
+    let mut look = MenuLook::default();
+    look.text = TextLook::new(16.0).with_color([1.0; 4]);
+    look.label_size = 16.0;
+    look.button = [20.0, 20.0];
+    look.widest_row = 1.0;
+    // Four characters that the built-in font lacks and the other font has.
+    let menu = Menu::new().with_look(look).without_panel();
+    let menu = menu.label("\u{203b}\u{203b}\u{203b}\u{203b}");
+    target.world.spawn(menu.clone());
+    let area = ScreenArea {
+        size: [SIZE, SIZE],
+        scale: 1.0,
+    };
+    let row = |target: &mut Target| {
+        let mut texts = target.world.resource_mut::<MenuTexts>();
+        MenuLayout::of(&menu, area, &mut texts).items[0]
+    };
+    // The columns of the picture that the text reaches, from the first to the last.
+    let reach = |picture: &image::RgbaImage| {
+        let lit = picture.enumerate_pixels();
+        let lit = lit.filter(|(.., pixel)| pixel.0[..3] != [0, 0, 0]);
+        let columns: Vec<f32> = lit.map(|(x, ..)| x as f32).collect();
+        let first = columns.iter().copied().fold(f32::INFINITY, f32::min);
+        (
+            first,
+            columns.iter().copied().fold(f32::NEG_INFINITY, f32::max),
+        )
+    };
+    let inside = |row: crate::ui::Rect, (first, last): (f32, f32)| {
+        first >= row.x - 1.0 && last <= row.x + row.width + 1.0 && last - first > row.width - 8.0
+    };
+
+    let (picture, boxes) = (target.draw(), row(&mut target));
+    assert!(
+        inside(boxes, reach(&picture)),
+        "{boxes:?} {:?}",
+        reach(&picture)
+    );
+
+    let other = std::fs::read(OTHER_FONT).expect("the other font");
+    let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
+    fonts.add(FontFile::new(other).expect("a font"));
+    let (picture, letters) = (target.draw(), row(&mut target));
+    assert!(
+        (letters.width - boxes.width).abs() > 5.0,
+        "{boxes:?} {letters:?}"
+    );
+    assert!(
+        inside(letters, reach(&picture)),
+        "{letters:?} {:?}",
+        reach(&picture)
+    );
+    let of_menus = target.world.resource::<MenuTexts>().fonts();
+    assert!(target.text.fonts.is(of_menus), "one set of fonts");
 }

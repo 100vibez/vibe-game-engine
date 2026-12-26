@@ -115,7 +115,7 @@ To let a name follow a character, make its entity a child of the character.
 - `Fonts::load(name, bytes)` adds a font file and returns the families in it. A `Text` refers to a font by family, weight and style.
 - `FontFile` is the content of a font file that was read and checked; the engine keeps the fonts of a game as such. `Fonts::add_as(family, &file)` adds one under a family name of the caller, whatever names, weight and style the file states.
 - The fonts of the operating system are used only after `Fonts::load_system_fonts()`. They differ between machines and do not exist on the web.
-- When a font has no glyph for a character, the next font is tried: the family the text asks for, then the built-in font, then the other loaded fonts in the order of loading. The order is the same on every machine, so the same text has the same size everywhere.
+- When a font has no glyph for a character, the next font is tried: the family the text asks for, then the built-in font, then the other fonts in the order in which they were added, whatever their names are. The order is the same on every machine, so the same text has the same size everywhere. The engine adds the loaded fonts of a game in the order of the paths of their files, not in the order in which the files were read.
 - A font that cannot be loaded, a family that no font has, and a character that no font has are each reported once: to the log as a warning, and to `Fonts::take_reports`. A character that no font has is drawn as the empty box of the font.
 
 ## Layout

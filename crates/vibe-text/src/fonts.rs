@@ -7,7 +7,7 @@ use std::sync::Arc;
 use cosmic_text::fontdb::{self, Language, Source, Stretch, Style, Weight};
 use cosmic_text::{FontSystem, SwashCache};
 
-use crate::fallback::EngineFallback;
+use crate::fallback::{kept, EngineFallback};
 use crate::{BUILTIN_FAMILY, BUILTIN_FONT};
 
 /// The locale for choosing between forms of characters. It is fixed, so that the same text
@@ -103,12 +103,16 @@ impl FontFile {
 /// [`Self::load_system_fonts`].
 ///
 /// When a font has no glyph for a character, the next one in the order of replacements is
-/// used: first the family the text asks for, then the built-in font, then the other loaded
-/// fonts in the order in which they were loaded.
+/// used: first the family the text asks for, then the built-in font, then the other fonts in
+/// the order in which they were added, whatever their names are. Only a font with a face in
+/// the weight of the text is taken so; when none of them has the character, the faces of
+/// other weights follow in the order of the shaping library.
 pub struct Fonts {
     pub(crate) system: FontSystem,
     pub(crate) scaler: SwashCache,
     families: HashSet<String>,
+    /// The families of the fonts that were added, each once, in the order of adding.
+    added: Vec<&'static str>,
     reported: HashSet<TextReport>,
     reports: Vec<TextReport>,
 }
@@ -119,15 +123,11 @@ impl Fonts {
     pub fn new() -> Self {
         let mut database = fontdb::Database::new();
         database.load_font_source(Source::Binary(Arc::new(BUILTIN_FONT)));
-        let system = FontSystem::new_with_locale_and_db_and_fallback(
-            LOCALE.to_string(),
-            database,
-            EngineFallback,
-        );
         let mut fonts = Self {
-            system,
+            system: system_of(database, &[]),
             scaler: SwashCache::new(),
             families: HashSet::new(),
+            added: Vec::new(),
             reported: HashSet::new(),
             reports: Vec::new(),
         };
@@ -164,6 +164,9 @@ impl Fonts {
                 name: name.to_string(),
             });
         }
+        for family in &families {
+            self.replaces_after_the_others(family);
+        }
         self.update_families();
         Ok(families)
     }
@@ -187,6 +190,7 @@ impl Fonts {
         face.style = Style::Normal;
         face.stretch = Stretch::Normal;
         database.push_face_info(face);
+        self.replaces_after_the_others(family);
         self.update_families();
     }
 
@@ -233,6 +237,26 @@ impl Fonts {
             .flat_map(|face| face.families.iter().map(|(family, _)| family.clone()))
             .collect();
     }
+
+    /// Puts a family that is new at the end of the order of replacements. The shaping
+    /// library takes that order when it is made, so it is made again around the same faces;
+    /// what it had worked out for the texts so far is worked out again when they are laid out.
+    fn replaces_after_the_others(&mut self, family: &str) {
+        if self.added.iter().any(|added| *added == family) {
+            return;
+        }
+        self.added.push(kept(family));
+        let empty = system_of(fontdb::Database::new(), &[]);
+        let (_, database) = std::mem::replace(&mut self.system, empty).into_locale_and_db();
+        self.system = system_of(database, &self.added);
+    }
+}
+
+/// The shaping library around these faces, with the families of the added fonts in the order
+/// of adding.
+fn system_of(database: fontdb::Database, added: &[&'static str]) -> FontSystem {
+    let order = EngineFallback::new(added);
+    FontSystem::new_with_locale_and_db_and_fallback(LOCALE.to_string(), database, order)
 }
 
 impl Default for Fonts {
