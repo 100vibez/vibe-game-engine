@@ -11,7 +11,7 @@
 use vibe_engine::core::{EndRequest, WindowReport};
 use vibe_engine::ecs::EventReader;
 use vibe_engine::prelude::*;
-use vibe_engine::ui::{MenuInputFrom, MenuItem};
+use vibe_engine::ui::{MenuInputFrom, MenuItem, MenuLook};
 
 use crate::change::{quit, Destination, SceneChanges, FIRST_LEVEL};
 use crate::mode::Mode;
@@ -62,6 +62,21 @@ pub fn title_menu() -> Menu {
         .button(QUIT, "Quit")
 }
 
+/// The line that says how to pause, hidden: one small line at the bottom of the screen, on a
+/// box that is as wide as the line. It takes no input.
+#[must_use]
+pub fn pause_hint() -> Menu {
+    let mut look = MenuLook::default();
+    look.label_size = 18.0;
+    look.padding = 10.0;
+    Menu::new()
+        .with_look(look)
+        .label(PAUSE_HINT)
+        .at(ScreenPlace::Bottom, [0.0, -24.0])
+        .with_modal(false)
+        .with_visible(false)
+}
+
 /// Puts the menus into the world, each hidden until its mode.
 pub(crate) fn spawn_menus(mut commands: Commands) {
     commands.spawn((ShownIn(Mode::Title), title_menu().with_visible(false)));
@@ -75,12 +90,7 @@ pub(crate) fn spawn_menus(mut commands: Commands) {
         .with_order(1)
         .with_visible(false);
     commands.spawn((ShownIn(Mode::Paused), pause));
-    let hint = Menu::new()
-        .label(PAUSE_HINT)
-        .at(ScreenPlace::Bottom, [0.0, -24.0])
-        .with_modal(false)
-        .with_visible(false);
-    commands.spawn((ShownIn(Mode::Playing), hint));
+    commands.spawn((ShownIn(Mode::Playing), pause_hint()));
     let loading = Menu::new()
         .label("Loading")
         .button(QUIT, "Quit")
