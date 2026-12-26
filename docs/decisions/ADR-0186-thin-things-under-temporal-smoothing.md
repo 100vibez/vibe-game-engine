@@ -114,7 +114,7 @@ This holds for the years ahead because it depends only on the samples having a s
 
 Apple M5 at 1920 × 1080 where nothing else is said. "Fixed" is the first form of this change with 17 places in a fixed order.
 
-Three kinds of numbers here and under Limits were taken when any touch of the limits still gave a mark, and not with the bound of 1.25: all from the RTX 2080 SUPER and the software driver, the times of both machines, and all that are said to be from the model. All others are from the shader as it is.
+Three kinds of numbers here and under Limits were taken when any touch of the limits still gave a mark, and not with the bound of 1.25: the times on both machines, those of the moving text from the software driver, and all that are said to be from the model. All others are from the shader as it is, also those of #1424 on the RTX 2080 SUPER, which are the same with both bounds.
 
 **The still street:**
 
@@ -135,7 +135,7 @@ The changing order gives a little back. A pixel with marks averages about 12 fra
 | Steps above 2 of 255 in 20 seconds | 162 (148 to 181) | 571 (515 to 669) | 51 (43 to 61) |
 | Parts with such a step, of 2,932 | 8 (7 to 8) | 177 (159 to 201) | 5 (5 to 6) |
 
-The same on an RTX 2080 SUPER with Vulkan. The parts that are quiet without the lamp are 2,935 there:
+The same on an RTX 2080 SUPER with Vulkan. The parts that are quiet without the lamp are 2,935 there, and without any smoothing the largest step is 1.16:
 
 | | Before | Fixed | Now |
 |---|---|---|---|
