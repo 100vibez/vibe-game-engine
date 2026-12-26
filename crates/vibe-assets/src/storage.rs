@@ -197,8 +197,9 @@ impl<T> Assets<T> {
     ///
     /// The answer is a number that only grows, and all stores of a process take their
     /// numbers from one count. So the answer also changes when another store value takes
-    /// the place of this one, and what is in that store is out of date for a reader of this
-    /// one.
+    /// the place of this one, and what was put into that store after the reader looked is
+    /// out of date for a reader of this one. Data that was put into the other store before
+    /// the reader looked has a smaller number: [`Assets::is_outdated`] does not report it.
     pub fn outdated(&self) -> u64 {
         self.outdated
     }
