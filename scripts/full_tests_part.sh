@@ -27,15 +27,17 @@ SLOW=(
   'test(/^probe_material::/)'
   'test(/^(probe_exposure|probe_small_moves)::/)'
   'test(/^camera_lens::/)'
-  'test(/^probe_material_volumes::/)'
+  'test(/^(probe_material_volumes|glowing_shapes)::/)'
   'test(/^probe_/)'
-  'test(/^(even_light_limits|light_over_time)::/)'
-  'test(/^(even_light|glowing_shapes|glowing_bulbs|light_before_the_picture)::/)'
+  'test(/^(light_over_time::|even_light_limits::req_rnd_105_steps_stay_small)/)'
+  'test(/^(even_light|glowing_bulbs|light_before_the_picture)::/)'
+  'test(/^even_light_limits::/)'
 )
 parts=${#SLOW[@]}
 # The parts that share the other tests. Part 1 takes none: its group has the longest tests,
-# and it is the longest part without them. Parts 6 and 7 take none: their groups, the tests of
-# bounced light that changes evenly, take longer still.
+# and it is the longest part without them. Parts 6 to 8 take none: their groups, the tests of
+# bounced light that changes evenly, take longer still. Together they need 215 minutes of a
+# core, and in two parts one of them took 46 minutes with its build (run 51921314847).
 OTHERS=(2 3 4 5)
 # The part that runs the editor's window test.
 WINDOW=5
