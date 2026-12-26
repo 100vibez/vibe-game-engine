@@ -204,7 +204,7 @@ Black stays black and white stays white, and a grey stays grey in every pixel: i
 
 Dithering does not replace film grain: it is one step high and takes away bands, and grain is a look.
 
-It costs 0.045 ms at 2560 × 1440 on an RTX 2080 SUPER with temporal smoothing and about 0.06 ms without smoothing. Off, it costs nothing.
+It costs 0.045 ms at 2560 × 1440 on an RTX 2080 SUPER with temporal smoothing and 0.055 ms without smoothing, which is four fifths of the time of tone mapping before it. Off, it costs nothing.
 
 ## Depth of field
 

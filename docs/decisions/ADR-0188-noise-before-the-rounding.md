@@ -59,7 +59,7 @@ The tile is not the cheapest. The plan of this work said that reading one texel 
 
 In the means the two are even. But nearly all the error of the lattice is one wave, at 0.246 and 0.430 cycles for each pixel, in every picture, eight to nine times the largest wave of the tile. A wave that fine is hard to see at full size; a picture that is scaled, in a window of another size or in a film, turns one strong wave into slow bands, and the error of the tile has no wave to turn. And a new pattern of a lattice can only be the old one moved by a few pixels: in each of 15 pairs of frames, 97 to 100 % of the pixels were those of the frame before, moved by at most 8 pixels, so a new pattern in every frame is one pattern that jumps about, or streams where the shifts are even. The tile is read from a place chosen by chance among its 4096. The lattice was rejected for the wave; it was not measured in motion.
 
-**The tile as data of the pass, without a texture: measured and not taken.** The 4096 numbers as an array in a uniform buffer give the same bytes as the texture in all 72 pictures, and added 0.041 ms where the texture added 0.048 to 0.050 ms in the same hour. As an array of constants in the shader they added the same as the texture. A gain of less than 0.01 ms does not pay for a second way to hold a table that no other pass uses, and whose cost on other GPUs we do not know.
+**The tile as data of the pass, without a texture: measured and not taken.** The 4096 numbers as an array in a uniform buffer give the same bytes as the texture in all 72 pictures, and added 0.041 ms where the texture added 0.047 to 0.050 ms in the same hour. As an array of constants in the shader they added the same as the texture. A gain of less than 0.01 ms does not pay for a second way to hold a table that no other pass uses, and whose cost on other GPUs we do not know.
 
 **A pattern that stays, or a new one in every frame.** The first source changes the pattern in every frame: the eye then takes the mean of the frames too. Measured with the stability tool on three walks along the street: the mean change of a pixel from one frame to the next, in steps of 255, and the same for the mean of a part of 24 × 24 pixels.
 
@@ -118,7 +118,7 @@ The editor has both: the row Dithering among the post-processing rows of the Pro
 
 ## Consequences
 
-**Time.** The change adds **0.045 ms** to tone mapping at 2560 × 1440 on the RTX 2080 SUPER where temporal smoothing is on, and 0.055 to 0.063 ms where no smoothing is, with either pattern. The budget of 0.02 ms is not met, and the requirement states the measured numbers as its limit (criterion 13). The parts, with temporal smoothing:
+**Time.** On a machine that does no other work, the change adds **0.045 ms** to tone mapping at 2560 × 1440 on the RTX 2080 SUPER where temporal smoothing is on, and 0.055 ms where no smoothing is, with either pattern. That is four fifths of the time of tone mapping before it. The budget of 0.02 ms is not met, and the requirement states the measured numbers as its limit (criterion 13). The parts, with temporal smoothing:
 
 | Part | Time |
 |---|---|
@@ -128,7 +128,7 @@ The editor has both: the row Dithering among the post-processing rows of the Pro
 | The shape of the noise and its two zones | the rest, about 0.005 ms |
 | The whole change | 0.045 ms (0.043 to 0.047 between the turns of one run) |
 
-**Without smoothing**, which is what a project has until it chooses, every part takes about a fifth more, and so does tone mapping before the change (0.072 ms in place of 0.057): the rounding with no noise 0.016 ms in place of 0.014, the lattice 0.035 in place of 0.028, the whole change 0.055 to 0.063 in place of 0.045 to 0.050 in the same runs. No single part grows: the pass as a whole is slower there, with the same shader and the same picture size. We did not find why. Two causes that we did not test: the card runs at a lower clock when a frame gives it less work, and after temporal smoothing the picture that tone mapping reads was just written and read.
+**Without smoothing**, which is what a project has until it chooses, every part takes about a fifth more, and so does tone mapping before the change (0.072 ms in place of 0.057): the rounding with no noise 0.016 ms in place of 0.014, the lattice 0.035 in place of 0.028, the whole change 0.055 in place of 0.045. No single part grows: the pass as a whole is slower there, with the same shader and the same picture size. We did not find why. Two causes that we did not test: the card runs at a lower clock when a frame gives it less work, and after temporal smoothing the picture that tone mapping reads was just written and read.
 
 What of it can go:
 
@@ -136,7 +136,9 @@ What of it can go:
 - The read cannot without the lattice, which was rejected, and holding the tile otherwise gained less than 0.01 ms.
 - Most of the rounding in the shader, 0.010 ms, is the way back from the stored value to light, which a target that encodes on write needs. A view of the target that does not encode would save it: the lattice without the way back added 0.018 ms in place of 0.028 with temporal smoothing, and 0.021 in place of 0.035 without smoothing. That changes how every pass after tone mapping sees the target, and is a matter of its own (#1517).
 
-How it was measured: three renderers, with no noise, the pattern that stays and a new pattern, draw the night street of the stability tool in turns in one program, 300 frames, with GPU timestamps of the tone mapping pass; the number is the median over the frames of the difference to the renderer with no noise in the same turn. One renderer after the other, as we measured first, gave numbers that moved by 0.01 to 0.04 ms with the load of the machine. On a second day, with the card shared with other work, the same measure gave 0.048 and 0.050 ms with temporal smoothing and 0.055 to 0.063 ms without.
+How it was measured: three renderers, with no noise, the pattern that stays and a new pattern, draw the night street of the stability tool in turns in one program, 300 frames, with GPU timestamps of the tone mapping pass; the number is the median over the frames of the difference to the renderer with no noise in the same turn. One renderer after the other, as we measured first, gave numbers that moved by 0.01 to 0.04 ms with the load of the machine.
+
+**On a machine that other work loads**, tone mapping takes longer and the change with it, by the same part. On a second day, with other programs building and drawing on the same machine, eight runs gave 0.047 to 0.065 ms with temporal smoothing (tone mapping before the change 0.060 to 0.082) and 0.055 to 0.070 ms without smoothing (0.072 to 0.090). In every run, loaded or not, the change was 0.76 to 0.80 of the time of tone mapping before it. The limits of the requirement are those of the machine without other work.
 
 **The tile** takes about 50 ms to make in a test build on an Intel Core i7-9700K, once in a program.
 

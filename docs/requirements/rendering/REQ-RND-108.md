@@ -35,7 +35,7 @@ Measured on the night street of the stability tool at 2560 × 1440, a dark house
 10. In the editor, the row Dithering of the Project Settings shows and changes the choice of the project, and writes it to the file of the render settings at once. The row Dithering of the film in the Environment pane shows and changes the choice of the scene, as one undo step for each change.
 11. Red, green and blue of a pixel get the same noise: a grey is grey in every pixel, between two steps too.
 12. Where the picture itself changes a little from frame to frame, as the glow of small still lamps under temporal smoothing, the pattern that stays adds no change of its own: over 64 frames the mean change of the mean of 8 × 8 pixels is at most 1.1 times that without noise, and the largest such change is at most 0.1 of a step above that without noise.
-13. It adds at most 0.05 ms to tone mapping at 2560 × 1440 on an RTX 2080 SUPER where temporal smoothing is on, and at most 0.065 ms where no smoothing is.
+13. On a machine that does no other work, it adds at most 0.05 ms to tone mapping at 2560 × 1440 on an RTX 2080 SUPER where temporal smoothing is on, and at most 0.06 ms where no smoothing is.
 
 ## Verification
 
