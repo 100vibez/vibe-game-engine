@@ -82,7 +82,7 @@ The rule of this decision: a glowing solid body keeps its glow over the edge, an
 
 The means of the sprite are 4 and 8 % above those of before, and all others are the same within their ranges.
 
-- They are work, and not limits: each can be drawn into the small picture as well. Issue #1442 has the sprites, #1443 the sun, and #1458 the transparent bodies.
+- The sun, sprites and transparent bodies are work, and not limits: each can be drawn into the small picture as well. Issue #1442 has all three.
 - **The first form of this change** let all light above white fade out of the glow towards the edge, whatever it came from. Reflections and transparent bodies then had no jump. But a bright sky, a sunlit wall or a bright window lost its glow at the edge too, with a still camera: an even place 3.65 times white had 38 % of its glow at the rim, 66 % at 8 pixels and 98 % at 32, at 540 lines. That is why only the light that the small picture gives back is taken out.
 
 ## Limits

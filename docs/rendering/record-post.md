@@ -443,7 +443,7 @@ lamps beside the edge, 0.290 ms with 1,000 glowing bodies there (ADR-0187).
 
 Without temporal smoothing, the sun mirrored in water loses most of its glow, and fine glints flicker
 more than with the weighting before (ADR-0177). The disc of the sun, sprites, transparent bodies and
-bright reflections lose their glow at once at the edge of the picture (#1442, #1443, #1458, ADR-0187).
+bright reflections lose their glow at once at the edge of the picture (#1442, ADR-0187).
 
 ### Research
 

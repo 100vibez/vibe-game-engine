@@ -30,7 +30,7 @@ A jump is what the tool `vibe-benchmark stability` counts as one: the mean of a 
 
 ## What is covered
 
-Solid and masked bodies with an `emissive` material. The glow of the disc of the sun, of sprites, of transparent bodies and of bright reflections goes and comes at the edge as it did before this requirement. #1442, #1443 and #1458 are to cover the first three.
+Solid and masked bodies with an `emissive` material. The glow of the disc of the sun, of sprites, of transparent bodies and of bright reflections goes and comes at the edge as it did before this requirement. #1442 is to cover the first three.
 
 ## What this does not limit
 
