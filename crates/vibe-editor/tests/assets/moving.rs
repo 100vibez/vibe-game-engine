@@ -209,7 +209,7 @@ fn req_editor_276_a_refused_drop_is_a_toast() {
 
 /// How the dialogs look: a name that cannot be, and a list longer than its room.
 #[test]
-fn req_editor_276_the_dialogs_match_their_snapshots() {
+fn req_editor_276_the_dialogs_match_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let (session, content) = session(&dir);
     let line = "load(\"Textures/brick.png\");\n";
