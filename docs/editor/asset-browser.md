@@ -94,7 +94,7 @@ Copy Path puts the full path on the system clipboard. Show in File Manager opens
 
 ## Dropping assets into the viewport
 
-Drag a model or a scene from the grid and release it over the viewport. Folders, images and other files cannot be dragged.
+Drag a model or a scene from the grid and release it over the viewport. The viewport takes no other files.
 
 | File | Result |
 |---|---|

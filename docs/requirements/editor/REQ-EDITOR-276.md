@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-276 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | [Issue #932](https://github.com/100vibez/vibe-game-engine/issues/932), [maintainer acceptance, 20 December 2026](https://github.com/100vibez/vibe-game-engine/issues/932#issuecomment-7880487472) |
 | Crates | `vibe-editor`, `vibe-assets`, `vibe-scene`, `vibe-engine` |
 
