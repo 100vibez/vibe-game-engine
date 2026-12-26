@@ -46,6 +46,7 @@ mod save;
 mod saving;
 mod scene_views;
 mod scenes;
+mod shared_identity;
 mod surface;
 mod task_toasts;
 mod tasks;

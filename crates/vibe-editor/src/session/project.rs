@@ -2,14 +2,16 @@
 
 mod program;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use vibe_assets::project::{has_project_file, ResolvedPaths};
-use vibe_assets::{AssetRegistry, RegistryError};
+use vibe_assets::project::has_project_file;
+use vibe_assets::AssetRegistry;
 
 use crate::project::{ProjectError, ProjectState};
 use crate::scene::{starter, OpenScene};
 
+use super::shared_identity::{read_content, Found};
 use super::{EditorSession, NoticeLevel};
 
 /// What the start scene of a new project holds (REQ-EDITOR-203).
@@ -244,7 +246,7 @@ impl EditorSession {
         let LoadedProject {
             project,
             registry,
-            problems,
+            found,
         } = loaded;
         let name = project.name().to_string();
 
@@ -271,7 +273,7 @@ impl EditorSession {
         let total = registry.len();
         self.asset_registry = Some(registry);
         self.notify(NoticeLevel::Info, format!("Scanned {total} assets"));
-        self.tell_asset_problems(&problems);
+        self.tell_found(&found);
         self.read_game_component_types();
         self.notify(NoticeLevel::Info, format!("Opened project: {name}"));
 
@@ -310,18 +312,11 @@ impl EditorSession {
             self.asset_registry = None;
             return;
         };
-        let (registry, problems) = scan_registry(&project.paths);
+        let (registry, found) = scan_registry(project);
         let total = registry.len();
         self.asset_registry = Some(registry);
         self.notify(NoticeLevel::Info, format!("Scanned {total} assets"));
-        self.tell_asset_problems(&problems);
-    }
-
-    /// Writes what a scan of the content found wrong into the Console, one line for each.
-    pub(super) fn tell_asset_problems(&mut self, problems: &[RegistryError]) {
-        for problem in problems {
-            self.notify(NoticeLevel::Error, format!("Asset identities: {problem}"));
-        }
+        self.tell_found(&found);
     }
 
     /// Saves the asset registry to the project's cache. Does nothing without a registry.
@@ -356,33 +351,35 @@ impl EditorSession {
 pub(super) struct LoadedProject {
     pub(super) project: ProjectState,
     pub(super) registry: AssetRegistry,
-    /// What the scan of its content found wrong.
-    problems: Vec<RegistryError>,
+    /// What the reading of its content came upon.
+    found: Found,
 }
 
 impl LoadedProject {
     /// `project` with its registry, read and scanned here.
     pub(super) fn scan(project: ProjectState) -> Self {
-        let (registry, problems) = scan_registry(&project.paths);
+        let (registry, found) = scan_registry(&project);
         Self {
             project,
             registry,
-            problems,
+            found,
         }
     }
 }
 
 /// The asset registry of a project with `paths`: the cached registry if there is one,
-/// updated by a scan of every content directory, and what the scan found wrong.
-fn scan_registry(paths: &ResolvedPaths) -> (AssetRegistry, Vec<RegistryError>) {
+/// updated by a scan of every content directory, and what the scan came upon. The cache is from
+/// another time, so it does not say which file an identity belongs to.
+fn scan_registry(project: &ProjectState) -> (AssetRegistry, Found) {
+    let paths = &project.paths;
     let mut registry = load_cached_registry(&paths.asset_db_dir.join(REGISTRY_CACHE_FILE));
     let (folders, missing): (Vec<_>, Vec<_>) =
         (paths.content_dirs.iter().cloned()).partition(|folder| folder.exists());
     for folder in missing {
         log::warn!("Content directory does not exist: {}", folder.display());
     }
-    let problems = registry.scan_folders(&folders);
-    (registry, problems)
+    let found = read_content(&mut registry, &project.root, &folders, &BTreeMap::new());
+    (registry, found)
 }
 
 /// Loads the cached registry, or an empty one when there is no usable cache.
