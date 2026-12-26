@@ -34,11 +34,8 @@ impl NameField {
     pub(super) fn show(&mut self, ui: &mut egui::Ui, label: &str, ending: &str) -> egui::Response {
         let id = ui.scope_id().with("name_field");
         let response = ui.horizontal(|ui| {
-            let ending = RichText::new(ending).color(tokens::TEXT_SECONDARY);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if !ending.is_empty() {
-                    ui.add(egui::Label::new(ending).selectable(false));
-                }
+                show_ending(ui, ending);
                 theme::TextField::new(&mut self.text).id(id).show(ui)
             })
             .inner
@@ -79,6 +76,14 @@ impl NameField {
         }
         let is_asked = clicked.is_some() || entered;
         (is_asked && !self.text.is_empty()).then_some(Chosen::Take)
+    }
+}
+
+/// Draws what stands after the field. Nothing takes no room, so that the field has all of it.
+fn show_ending(ui: &mut egui::Ui, ending: &str) {
+    if !ending.is_empty() {
+        let ending = RichText::new(ending).color(tokens::TEXT_SECONDARY);
+        ui.add(egui::Label::new(ending).selectable(false));
     }
 }
 

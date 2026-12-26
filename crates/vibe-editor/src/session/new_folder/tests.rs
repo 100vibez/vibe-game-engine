@@ -82,6 +82,8 @@ fn req_editor_300_a_folder_that_is_refused_changes_nothing() {
         ("Content", ".git", "begin with a dot"),
         ("Content", "walls ", "end with a dot or a space"),
         ("Content", "CON", "for a device"),
+        // The pane would not show it.
+        ("Content", "walls.vmeta", "for import settings"),
         ("Content", "Art", "Art exists already"),
         ("Content", "ART", "Art exists already"),
         ("Content", "Hero.png", "hero.png exists already"),
