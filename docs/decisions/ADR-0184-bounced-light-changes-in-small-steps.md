@@ -29,36 +29,48 @@ Four causes were found, each with a test or a measurement of its own:
 
 Both work on the average that the probes read and the picture shows. We separate the two.
 
+## Options considered
+
+| Way | Result |
+|---|---|
+| **A slower average**: each measurement counts less, for all light | Steady, and light arrives after many seconds at every change, also where nobody would see a step. Old light stays longer still. Majercik et al. (2021) name this lag as the weakness of the method |
+| **Smooth the finished picture over time** | It cannot tell bounced light from a lamp's own, a shadow or an object that moves, so it smears them |
+| **A window that grows** after a change, in the average | The first repair. 9 % of the old light stayed for good, see below |
+| **Quick rounds with a fixed part** after a change | Old light leaves. A wall rose 9 % above its light at rest from the noise; the limit is 3 |
+| **A shown set that goes to the measured one in small steps, and rays that read the last measurement** | Chosen |
+
 ## Decision
 
 ### The picture goes towards the measured light in small steps
 
-A shown set of probes lies between the measured ones and the picture. In each frame a compute pass moves its light towards the measured light, by no more than the largest step. The step is counted as the eye sees it: in a picture with a gamma of 2.2 at the exposure of the camera. Half of it is used, because the tone curve makes steps in the dark up to twice as large. All colours arrive together.
+A shown set of probes lies between the measured ones and the picture. In each frame a compute pass moves its light towards the measured light, by no more than the largest step. The step is counted as the eye sees it: in a picture with a gamma of 2.2, after everything that multiplies light until then. That is the exposure of the camera and of the output, the automatic exposure of the frame before, and the contrast of the colour grading. Half of it is used, because the tone curve makes steps in the dark up to twice as large. All colours arrive together. The tints, the saturation and the white balance of the grading are not counted.
 
-**Above half of white the step grows with the light.** With one step for all light, a wall that was far brighter than white fell for seconds before the picture showed any change: it stayed white, and then dropped alone in a dark room. Light above white may not fall to white at once either. A dark surface shows it: light of 5 times white, on a wall that gives back 10 %, is a middle grey. A surface that gives back a part of the light shows only that part of a step, and the light is below white on it only when the part is small. So above half of white the step is as many times larger as the light is, and no surface shows more than the largest step. For the six tone curves of the engine and surfaces that give back 2 to 100 %, the most is .96 of it. The wall now takes 4.2 s until the last part of it is under 1 of 255, where it took 6.0 s; the largest step is 1.6.
+**The pass goes on until everything has arrived.** Only the GPU knows how bright the light was that has to go. So after the last measurement the pass says whether any pixel is still on its way, and the frame reads the answer four frames later, always the same number, so that a scene rests in the same frame each time. The first form counted frames for light up to about 50 times white; brighter light would have stayed in the picture for good. Where no answer comes, a count for the brightest light that a probe can hold ends the pass.
+
+**The shown light is kept in 32-bit floats**, three for each pixel. In the 16-bit floats of the picture, a small step is lost on a GPU that cuts and does not round ([ADR-0179](ADR-0179-the-lens-of-the-camera.md)).
+
+**Above half of white the step grows with the light.** With one step for all light, a wall that was far brighter than white fell for seconds before the picture showed any change: it stayed white, and then dropped alone in a dark room. Light above white may not fall to white at once either. A dark surface shows it: light of 5 times white, on a wall that gives back 10 %, is a middle grey. A surface that gives back a part of the light shows only that part of a step, and the light is below white on it only when the part is small. So above half of white the step is as many times larger as the light is, and no surface shows more than the largest step. For the six tone curves of the engine and surfaces that give back 2 to 100 %, the most is .96 of it. The wall takes 4.2 s until the last part of it is under 1 of 255, where it took 6.0 s; the largest step is 1.6.
 
 How much a probe counts also changes in steps, over 30 frames.
 
 **A probe that comes into use** starts from the shown light of the up to 26 probes around it that see it. One behind a wall is not asked: a closed room would start with the light of the sky outside.
 
-**While the picture passes from older probes** (ADR-0140), it starts from what was shown, not from what was measured. When a scene or a volume of probes changes, each probe looks for its place anew, and is of no use while it is in a wall. Until then it is shown where it was, with the distances from there. Without these two, a volume that appeared while a lamp went dark made a step of 50 of 255; now the largest is 1.2.
+**While the picture passes from older probes** (ADR-0140), it starts from what was shown, not from what was measured. When a scene or a volume of probes changes, each probe looks for its place anew, and is of no use while it is in a wall. Until then it is shown where it was, with the distances from there. Without these two, a volume that appeared while a lamp went dark made a step of 50 of 255; now the largest is 1.3. A probe that an object covers falls out of use over 30 frames, and is read with the distances that it had: with those from its place in the object, a wall stepped by 7.6.
 
 A probe of a new volume starts from the light that the grid shows at its place. When the grid itself is another than before, its probes start from the light that the old one showed there.
 
 ### The largest step is a setting of the scene
 
-`SceneBouncedLight::largest_step`, 2 of 255 by default. **Smaller steps are seen less, and the light arrives later.** Up to 60 frames a second, a frame takes a whole step. Above, the step follows the time. So light takes as long at 120 frames a second as at 60, and twice as long at 30. No frame takes more than a step, however long it was.
+`SceneBouncedLight::largest_step`, 2 of 255 by default. **Smaller steps are seen less, and the light arrives later.** Up to 60 frames a second, a frame takes a whole step. Above, the step follows the time. So light takes as long at 120 frames a second as at 60, twice as long at 30 and three times as long at 20. No frame takes more than a step, however long it was. While a game is paused, each frame takes a whole step. In slow motion, light arrives as slowly as everything else. Steps above 0 and below 0.1 count as 0.1.
 
 Seconds until the light of a lamp that is switched has arrived, in a room with grey walls (albedo .5) and one with white walls (.8), 90 % of the way:
 
-| | 30 a second | 60 | 120 | at once, 60 |
-|---|---|---|---|---|
-| Grey, on | 3.5 | 1.7 | 1.7 | 0.6 |
-| Grey, off | 2.4 | 1.2 | 1.2 | 0.7 |
-| White, on | 4.2 | 2.0 | 2.1 | 1.0 |
-| White, off | 3.5 | 1.7 | 1.6 | 1.6 |
-
-The times at 30 and at 120 were measured before the step grew with the light. At 60 that made the white room faster by .1 s, and the grey one not at all. With a lamp five times as bright in the white room, whose walls are then far above white: on 3.2 s, off 3.0 s, where it was 3.5 and 3.8.
+| | 20 a second | 30 | 60 | 120 | at once, 60 |
+|---|---|---|---|---|---|
+| Grey, on | 5.2 | 3.4 | 1.7 | 1.7 | 0.6 |
+| Grey, off | 3.6 | 2.4 | 1.2 | 1.2 | 0.7 |
+| White, on | 6.1 | 4.0 | 2.0 | 2.0 | 1.0 |
+| White, off | 5.1 | 3.4 | 1.7 | 1.6 | 1.5 |
 
 ### The rays read the last measurement, the picture reads the average
 
@@ -72,11 +84,29 @@ The times at 30 and at 120 were measured before the step grew with the light. At
 
 9 % sounds small. In a dark room it is a grey glow that never leaves. So the first repair fell.
 
-**Now the rays take what the others measured last.** Old light then loses the part that the walls swallow in every round. The picture reads the average of the measurements, which keeps the noise low. The white room is under 1 of 255 after 180 frames, 3 seconds at 60 frames a second.
+**Now the rays take what the others measured last.** Old light then loses the part that the walls swallow in every round. The picture reads the average of the measurements, which keeps the noise low. In the white room every part of the picture is under 1 of 255 after 240, 4 seconds at 60 frames a second, and at 0 after 360 frames.
 
-The last measurement is a layer of its own in the picture of the probes: 2 MB for each 4,096 probes.
+The last measurement is a layer of its own in the picture of the probes, 2.1 MB for each 4,096 probes. With the shown light, 3.1 MB, the change takes 5.2 MB.
 
 **The weights.** A new measurement counts 4 / (n + 8) after n others, and after a change of the light a probe goes on as if it had 4.
+
+**What is far from the light at rest is forgotten once.** When what is measured has arrived, the average of a pixel begins again if it is more than twice or less than half of the last measurement. The average alone keeps a hundred thousandth of the old light. After light that was a thousand times brighter than white, that was 23 of 255.
+
+**How often the probes are measured** depends on the walls. It is 140 times, where it was 100, and up to 400 in a scene with white surfaces: 20 / (1 − the part that the whitest hundredth of the area gives back). What is left of the light of a lamp that went off, by a model of the loop, and the brightest part of the picture then:
+
+| Walls give back | Measured | Left | Of 255 |
+|---|---|---|---|
+| 80 % | 140 times | less than a millionth | 0 |
+| 90 % | 200 | .002 % | 0 |
+| 95 % | 400 | .002 % | 0 |
+
+### A probe knows its scene and its light by numbers
+
+A probe keeps 15 bits for the scene of the rays and 5 for the light, and compares them with those of the frame for equality. Before, one count held both and was compared by size. After 524,288 changes of the light, two and a half hours with a torch that flickers, every probe would have begun anew in each frame.
+
+### A lamp that is switched changes the light, not the scene
+
+The body of a lamp counts only while the lamp is dark (ADR-0181). Switching it changes a small table of the glowing triangles. The scene of the rays, and the tree over its glowing triangles, are built on another thread, and only when objects change. A sign that blinks makes no jump.
 
 ### Distances are kept when the light changes
 
@@ -107,36 +137,44 @@ In the first scene of a program, the first held frame took 2.1 s in this measure
 
 ## Consequences
 
-**The street of the stability tool**, 1920 × 1080. A jump is a step of a part that its neighbours in time do not have; the largest step and the flicker of the parts are in steps of 255. Before is the state without this record and ADR-0181:
+**The street of the stability tool**, 1920 × 1080. A jump is a step of a part that its neighbours in time do not have; the largest step and the flicker of the parts are in steps of 255. Before is the first form of ADR-0181 alone, which looked at glowing surfaces and had none of the steps of this record:
 
 | Walk | Jumps | Largest step | Flicker |
 |---|---|---|---|
 | Camera stands still | 66 → 0 | 12.3 → 0.5 | .046 → .003 |
 | First frames | 172 → 0 | 13.0 → 0.8 | .084 → .005 |
 | Change of the scene | 173 → 0 | 12.4 → 0.8 | .085 → .006 |
-| Camera is set elsewhere | 71 → 6 | 10.9 → 4.7 | .023 → .005 |
-| Camera turns | 176 → 11 | 201.9 → 33.5 | .101 → .030 |
-| Camera walks | 349 → 57 | 184.3 → 235.7 | .149 → .095 |
+| Camera is set elsewhere | 71 → 5 | 10.9 → 5.0 | .023 → .005 |
+| Camera turns | 176 → 12 | 201.9 → 45.0 | .101 → .030 |
+| Camera walks | 349 → 52 | 184.3 → 235.2 | .149 → .096 |
 | First frames without the wait | 456 → 26 | 158.8 → 66.3 | .370 → .071 |
 
 What is left while the camera turns and walks is mostly at the upper edge of the picture, where the glow of a lamp goes out when the lamp leaves it (#1362). When the camera is set elsewhere, places outside the old grid have no probe in the first frame: that frame keeps a step (#1399). The last row shows the small steps without the wait: they alone do not make the first frames steady.
 
-**Time** of the pass that measures, 2560 × 1440, RTX 2080 SUPER, median, all probes measuring, with the looking at glowing surfaces of ADR-0181:
+**Time** of the whole node, measuring and the passes that move the shown light, 2560 × 1440, RTX 2080 SUPER, median, all probes measuring, with the looking at glowing surfaces of ADR-0181:
 
-| Glowing bodies | Before | Now |
+| Glowing bodies | `develop` | Now |
 |---|---|---|
-| 0 | .451 ms | .389 ms |
-| 1 | .459 ms | .409 ms |
-| 100 | .517 ms | .483 ms |
-| 1,000 | .651 ms | .637 ms |
+| 0 | .451 ms | .393 ms |
+| 1 | .456 ms | .412 ms |
+| 100 | .512 ms | .476 ms |
+| 1,000 | .647 ms | .647 ms |
 
-The new work takes .07 ms, .12 ms with 1,000 bodies. It is paid by another repair: each pixel of a probe computed the directions of all its rays again. Now they are computed once for each probe, which saves .14 ms.
+The passes that move the shown light take .05 ms of it with 4,096 probes. They run in each frame while light changes and until it has arrived. The new work is paid by another repair: each pixel of a probe computed the directions of all its rays again. Now they are computed once for each probe, which saves .14 ms.
 
-**The editor draws longer after a change**: at most 613 frames, 10 seconds at 60 frames a second, where it was 430. Then it rests.
+**The editor draws longer after a change**: a new scene for 595 pictures, where it was at most 430. Then it rests.
 
 ## Limits
 
 - **A place that only one probe sees** still changes at once when that probe comes into use without a wait: there is no light around it to start from.
 - **The camera set far away**, and how long a change of the scene may be held, are not settings yet (#1399).
 - The glow of a lamp still goes out when the lamp leaves the picture (#1362).
+- **`Scenes::change_to` and `Scenes::load` do not wait** for the light, and neither does the Viewport of the editor. Their first pictures may step as those of the row "without the wait" (#1420). `change_to_in_background` and the first scene of a program wait.
+- **A scene without the setting keeps the one of the scene before it** in a game, as all settings of scenes do (#1421).
+- **Walls that give back more than 95 %** of the light keep some of it when a lamp goes off: at 97 %, about .07 % of it. Only the freshest snow is as white.
+- **A lamp that flickers in every frame** shows it. In the street, one far lamp that changed between 500 and 1,100 cd from frame to frame made no jump. The flicker of the parts was .041 of 255, and .016 from its direct light alone.
 - Light that falls straight from a lamp changes at once. It is not bounced light.
+
+## New public items
+
+`vibe-renderer`: `gi::SceneBouncedLight`, and `PassResources::even_light` with `pass::EvenLight`, which hand the setting, the grading and the automatic exposure to the pass. `vibe-engine`: `HeadlessRenderer::probe_rounds`, `measure_light`, which waits as a game does but without the limit of 2 seconds, and `set_frame_seconds`, for tests and tools. `SCENE_SETTINGS` has a sixth name.

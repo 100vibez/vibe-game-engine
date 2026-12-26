@@ -77,13 +77,13 @@ The probes count the lamp and leave out its body while the lamp is lit. The rule
 
 **It is close to the light that can be computed.** For a closed room of matt walls, the light on each of 3,456 patches follows from the body and from what the patches give each other. The sum over four places against that:
 
-| Body | Difference |
-|---|---|
-| Ball, radius 5 cm | +9 % |
-| Tube, 1 m × 4 cm | +4 % |
-| Panel, 1 × 1.5 m | +9 % |
+| | Probes 0.5 m apart, by the grid | 0.25 m apart |
+|---|---|---|
+| Ball, radius 5 cm | +11 % | +5 % |
+| Tube, 1 m × 4 cm | +10 % | +6 % |
+| Panel, 1 × 1.5 m | +9 % | +4 % |
 
-Where the rest comes from was not looked for. It is the same for shapes that chance rays find and for those that they do not.
+Half of the rest or more comes from where a surface reads the probes: 0.225 of their distance in front of it, and so nearer to the body. With a volume of probes 0.25 m apart the difference is about half as large. It is the same for shapes that chance rays find and for those that they do not, so it is no light that counts twice.
 
 **Time** of the pass that measures, 2560 × 1440, RTX 2080 SUPER, median, all probes measuring:
 
@@ -95,7 +95,17 @@ Where the rest comes from was not looked for. It is the same for shapes that cha
 | 100 | .519 ms | .545 ms | .026 |
 | 1,000 | .653 ms | .709 ms | .056 |
 
+**With the real brightness of its bulbs the street is as steady.** The public street holds its bulbs at 8,000 cd/m². With the 45,300 cd/m² that the light of their lamps asks for, at 1504abf8: camera still, 0 jumps, largest step .5, flicker .003; first frames 0, .8, .006.
+
+## New public items
+
+`GlowOfLamp`, a component. For the editor: `render::Why`, `render::GlowingEntity`, `SceneRenderer::glowing_entities` and `SceneRenderer::set_edited`. Between the crates: `ObjectTable::leave_out_glow` and `TraceTriangle::glow`.
+
 ## Limits
+
+- **The whole glow of a body is left out, whatever the power of its lamp.** A lamp of 1 cd in a body of 60 cd takes 60 cd from the room.
+- **A body has one lamp.** With three lamps along one tube, the tube counts again when its own lamp is off and the others are lit.
+- A lamp that moves away from its body keeps it, and the body stays dark for the probes.
 
 - **A candle beside a lamp that has no body of its own** is taken for its bulb and loses its bounced light. `GlowOfLamp` with no lamp sets it right.
 - **A lamp with two bulbs** leaves out one, and the other counts beside the lamp. `GlowOfLamp` on both sets it right.

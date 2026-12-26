@@ -21,6 +21,17 @@ carry no commitment to ship a particular feature.
   together. See [REQ-EDITOR-262](docs/requirements/editor/REQ-EDITOR-262.md) and
   [PR #952](https://github.com/100vibez/vibe-game-engine/pull/952).
 
+### Rendering
+
+- Light that bounces changes in steps that the eye does not see, from the first picture of
+  a scene on. By default 90 % of the light of a lamp that is switched has arrived after
+  1.2 to 2 seconds at 60 frames a second, where it took 0.6 to 1.5. Set
+  `SceneBouncedLight::largest_step` higher, or to 0 for light at once. See
+  [REQ-RND-105](docs/requirements/rendering/REQ-RND-105.md).
+- A lamp and its glowing body light a room once. If a candle beside a lamp loses its
+  light, or a lamp with two bulbs is too bright, say whose glow it is with `GlowOfLamp`.
+  See [REQ-RND-102](docs/requirements/rendering/REQ-RND-102.md).
+
 ### Game systems
 
 - A game can set a simultaneous voice limit and per-source priorities. See
