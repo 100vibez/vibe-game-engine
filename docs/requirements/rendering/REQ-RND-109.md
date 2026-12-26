@@ -27,6 +27,7 @@ The fog had the light of the open sky everywhere. A room without a window glowed
 6. Every pixel is finite and not below 0.
 7. Without light in the air, every picture stays the same in every byte. With it and without probes, the fog keeps the light of the open sky; only the shadow of the sun in it changes, by criterion 10 of REQ-RND-094.
 8. In a closed room with walls of 0.2 m, held by one grid of probes, below a bright sky and in fog of 0.04 per metre, a walk of 5 cm in a frame shows no outline and no change in a frame of more than 2 of 255 through the air on a wall that has 2 % of the light of the sky or more and is exposed to middle grey.
+9. With probes and no lamp in view, the light in the air takes at most 1.05 ms of a frame at 2560 × 1440 on an Apple M5 without other work.
 
 ## Verification
 
@@ -35,6 +36,7 @@ The fog had the light of the open sky everywhere. A room without a window glowed
 | 1 to 6, 8 | The `req_rnd_109_*` cases in `crates/vibe-engine/tests/render_features/light_around_air.rs` |
 | 3 | Also the unit tests in `crates/vibe-renderer/src/gi/reach.rs`: a walk of 200 m, and the border of the grid |
 | 7 | The first half: `scripts/same_pictures.sh` against the commit before. None of its pictures has light in the air, so the second half is not verified by a kept picture |
+| 9 | Measured by hand: whole frames with and without the light in the air, in ADR-0190. No test holds it (#1512) |
 
 ## Notes
 

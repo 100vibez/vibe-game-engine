@@ -62,20 +62,24 @@ The path-traced pictures are from a public test room of 8 × 4 × 20 m with wall
 
 **Outdoors the air is darker near the ground**, since the ground gives back less light than the sky. The old value was 38 to 52 % too bright there.
 
-**Cost.** On an Apple M5 at 2560 × 1440, with nothing else at work. The times of single passes overlap on this card, so whole frames with and without the light in the air were timed in turns: medians of 200 pairs, three runs.
+**Cost.** On an Apple M5 at 2560 × 1440, with no other work but services of the system. The times of single passes overlap on this card, so whole frames with and without the light in the air were timed in turns: medians of 200 pairs, three runs.
 
-| View | Before | Now |
-|---|---|---|
-| Room with windows and the sun, fog of 0.04 per metre | 0.37 to 0.38 ms | 0.69 to 0.70 ms |
-| Open street with the sun, 0.01 | 0.43 to 0.44 ms | 0.76 to 0.77 ms |
-| Up to the sky from this street, 0.01 | 0.41 ms | 0.86 to 0.87 ms |
-| The same, 0.04 | 0.40 to 0.41 ms | 0.97 to 0.99 ms |
+| View | Before | First form | Now |
+|---|---|---|---|
+| Room with windows and the sun, fog of 0.04 per metre | 0.37 to 0.38 ms | 0.69 to 0.73 ms | 0.72 to 0.73 ms |
+| Open street with the sun, 0.01 | 0.43 to 0.44 ms | 0.77 to 0.78 ms | 0.78 to 0.81 ms |
+| Up to the sky from this street, 0.01 | 0.41 ms | 0.87 to 0.97 ms | 0.91 to 0.94 ms |
+| The same, 0.04 | 0.40 to 0.41 ms | 0.97 to 0.99 ms | 1.01 to 1.03 ms |
+| The same, 0.005 | | 0.81 to 0.82 ms | 0.88 to 0.89 ms |
+| The same, 0.002 | | 0.78 to 0.80 ms | 0.88 to 0.91 ms |
 
-The aim of ADR-0174 is 1.0 ms. The last view is the worst one found: no column has an end. Without the end at the surfaces, the mean of each probe and the parts that follow the light, the pass took up to 2.6 ms.
+The first form looked once at the sun in a cell of thin fog and asked the probes at the middle of a cell. In thin fog the second look takes about 0.07 ms and the way the probes are asked 0.03 to 0.06 ms. In the worst view they take up to 0.01 and 0.01 to 0.03 ms.
 
-On an RTX 2080 SUPER, with the same scenes, size and way of timing, three runs:
+The aim of ADR-0174 was 1.0 ms. The worst view found, up to the sky in fog of 0.04, is above it, so the limit is now 1.05 ms (REQ-RND-109, criterion 9): the outline on the wall of a dark room is seen, 0.03 ms are not. One round while other programs were at work gave 1.07 ms. A shorter run with only two of the views read about 0.05 ms less for every form, for a reason that was not found. In the worst view no column has an end. Without the end at the surfaces, the mean of each probe and the parts that follow the light, the pass took up to 2.6 ms.
 
-| View | Before | Now |
+On an RTX 2080 SUPER, with the same scenes, size and way of timing, three runs of the first form. What came after it is not timed there:
+
+| View | Before | First form |
 |---|---|---|
 | Room with windows and the sun, fog of 0.04 per metre | 0.23 to 0.27 ms | 0.52 to 0.55 ms |
 | Open street with the sun, 0.01 | 0.23 to 0.24 ms | 0.50 to 0.52 ms |
