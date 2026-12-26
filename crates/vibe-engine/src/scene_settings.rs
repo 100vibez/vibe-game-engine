@@ -4,6 +4,7 @@
 mod held;
 
 use std::collections::BTreeMap;
+use std::fmt::Debug;
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -72,16 +73,13 @@ pub(crate) fn insert_scene_settings(
     insert_settings(world, &spawned, of)
 }
 
-/// The names of the settings of a scene that become resources.
-const SETTINGS: [&str; 7] = SCENE_SETTINGS;
-
 /// The entities of a runtime scene that carry a setting of the scene, in their order:
 /// a thread that reads a scene
 /// and gives it on in pieces keeps these, for [`insert_settings_of`].
 pub(crate) fn carriers_of_settings(scene: &RuntimeScene) -> Vec<RuntimeEntity> {
     let carries = |entity: &&RuntimeEntity| {
         let names = entity.components.iter().map(|(name, _)| name.as_str());
-        entity.source_ids.is_empty() && names.into_iter().any(|name| SETTINGS.contains(&name))
+        entity.source_ids.is_empty() && names.into_iter().any(|name| SCENE_SETTINGS.contains(&name))
     };
     scene.entities.iter().filter(carries).cloned().collect()
 }
@@ -103,47 +101,30 @@ fn insert_settings<E: WithSettings>(
     of: SettingsOf,
 ) -> Vec<SpawnWarning> {
     let mut warnings = Vec::new();
-    if let Some(ambient) = first_setting::<AmbientLight, E>(spawned, SETTINGS[0], &mut warnings) {
-        log::info!(
-            "Inserting AmbientLight as resource: color={:?}, intensity={}",
-            ambient.color,
-            ambient.intensity
-        );
-        held::put(world, ambient, of);
-    }
-    if let Some(fog) = first_setting::<FogSettings, E>(spawned, SETTINGS[1], &mut warnings) {
-        log::info!(
-            "Inserting FogSettings as resource: enabled={}, mode={:?}, density={}",
-            fog.enabled,
-            fog.mode,
-            fog.density
-        );
-        held::put(world, fog, of);
-    }
-    if let Some(bloom) = first_setting::<SceneBloom, E>(spawned, SETTINGS[2], &mut warnings) {
-        log::info!("Inserting SceneBloom as resource: {bloom:?}");
-        held::put(world, bloom, of);
-    }
-    if let Some(grade) = first_setting::<SceneGrade, E>(spawned, SETTINGS[3], &mut warnings) {
-        log::info!("Inserting SceneGrade as resource: {grade:?}");
-        held::put(world, grade, of);
-    }
-    if let Some(film) = first_setting::<SceneFilm, E>(spawned, SETTINGS[4], &mut warnings) {
-        log::info!("Inserting SceneFilm as resource: {film:?}");
-        held::put(world, film, of);
-    }
-    if let Some(light) = first_setting::<SceneBouncedLight, E>(spawned, SETTINGS[5], &mut warnings)
-    {
-        log::info!("Inserting SceneBouncedLight as resource: {light:?}");
-        held::put(world, light, of);
-    }
-    if let Some(smoothing) = first_setting::<SceneSmoothing, E>(spawned, SETTINGS[6], &mut warnings)
-    {
-        log::info!("Inserting SceneSmoothing as resource: {smoothing:?}");
-        held::put(world, smoothing, of);
-    }
+    let all = &mut warnings;
+    insert::<AmbientLight, E>(world, spawned, "AmbientLight", of, all);
+    insert::<FogSettings, E>(world, spawned, "FogSettings", of, all);
+    insert::<SceneBloom, E>(world, spawned, "SceneBloom", of, all);
+    insert::<SceneGrade, E>(world, spawned, "SceneGrade", of, all);
+    insert::<SceneFilm, E>(world, spawned, "SceneFilm", of, all);
+    insert::<SceneBouncedLight, E>(world, spawned, "SceneBouncedLight", of, all);
+    insert::<SceneSmoothing, E>(world, spawned, "SceneSmoothing", of, all);
     held::note_load(world);
     warnings
+}
+
+/// Inserts the setting `name` of the first of `spawned` on which it reads.
+fn insert<T: Resource + DeserializeOwned + Debug, E: WithSettings>(
+    world: &mut World,
+    spawned: &[&E],
+    name: &str,
+    of: SettingsOf,
+    warnings: &mut Vec<SpawnWarning>,
+) {
+    if let Some(setting) = first_setting::<T, E>(spawned, name, warnings) {
+        log::info!("Inserting {name} as resource: {setting:?}");
+        held::put(world, setting, of);
+    }
 }
 
 /// Puts the settings of an edit of the scene into the resources of the world, as the
