@@ -133,7 +133,9 @@ fn req_editor_276_an_asset_keeps_its_identity_and_no_scene_is_written() {
         let found = session.asset_root().path_of(&name).expect("the asset");
         assert_eq!(found.as_str(), new);
         let registry = session.asset_registry.as_ref().expect("a registry");
-        let entry = registry.get_by_path("Art/king.png").expect("an entry");
+        let entry = registry
+            .get_by_path("Content/Art/king.png")
+            .expect("an entry");
         assert!(name.contains(&entry.guid.to_string()), "{name}");
     }
 }

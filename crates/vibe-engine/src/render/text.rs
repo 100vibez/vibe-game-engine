@@ -2,9 +2,10 @@
 //! the debug overlay over them ([`super::overlay`]). And the texts in the world, which a pass of
 //! the render graph draws ([`world`]).
 //!
-//! The first two use the same pipeline and the same atlas of glyphs, and all use the same fonts.
+//! The first two use the same pipeline and the same atlas of glyphs, and all use the same fonts:
+//! those of the world that is drawn, which its menus are measured with too
+//! ([`crate::game_fonts`]).
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use vibe_assets::AssetId;
@@ -12,14 +13,15 @@ use vibe_renderer::{
     FixedView, ScreenBoxes, ScreenText, TextDraw, TextLook, TextOnScreen, TextOutline,
     TEXT_ATLAS_SIZE,
 };
-use vibe_text::{FontFile, Fonts, LayoutCache, Text, TextLayout, TextStyle};
+use vibe_text::{LayoutCache, Text, TextLayout, TextStyle};
 
 use self::menus::menu_draws;
 use self::view_menus::ViewMenus;
 use self::world::WorldTexts;
 use super::extraction::{ExtractedMenu, ExtractedText, ExtractedTexts, SceneText};
 use super::RenderState;
-use crate::asset_loading::{Found, Named, Outdated, Stores};
+use crate::asset_loading::{Found, Stores};
+use crate::game_fonts::{FontsSeen, GameFonts};
 use crate::ui::{MenuArea, MenuUnits, ScreenArea};
 
 mod menus;
@@ -35,7 +37,9 @@ type Prepared = (ExtractedTexts, [u32; 2], Option<FixedView>);
 
 /// What the texts are drawn with.
 pub(crate) struct FrameText {
-    pub(super) fonts: Fonts,
+    /// The fonts of the world that is drawn. Until the first frame, and for a world without
+    /// menus, they are fonts of this renderer alone.
+    pub(super) fonts: GameFonts,
     pub(super) overlay_layouts: LayoutCache,
     screen: ScreenText,
     /// What draws the boxes of menus, made with the first menu.
@@ -47,11 +51,8 @@ pub(crate) struct FrameText {
     format: wgpu::TextureFormat,
     scene_layouts: LayoutCache,
     world: WorldTexts,
-    /// The fonts of the game that `fonts` has.
-    loaded: HashSet<AssetId>,
-    /// What the store of the fonts answered when the fonts were last looked at
-    /// ([`Stores::outdated`]).
-    seen: Outdated,
+    /// What `fonts` were when the layouts and the glyphs were made.
+    seen: FontsSeen,
     /// The texts of the scene whose glyphs `screen` has, the size of their target and the
     /// fixed view. `None` when `screen` has something else.
     prepared: Option<Prepared>,
@@ -60,8 +61,14 @@ pub(crate) struct FrameText {
 impl FrameText {
     /// Makes what is needed to draw on targets of `format`.
     pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+        Self::with_fonts(device, format, GameFonts::new())
+    }
+
+    /// The same, with these fonts, of which nothing is laid out or drawn yet.
+    fn with_fonts(device: &wgpu::Device, format: wgpu::TextureFormat, fonts: GameFonts) -> Self {
+        let seen = fonts.lock().seen();
         Self {
-            fonts: Fonts::new(),
+            fonts,
             overlay_layouts: LayoutCache::new(),
             screen: ScreenText::new(device, format),
             boxes: None,
@@ -70,8 +77,7 @@ impl FrameText {
             format,
             scene_layouts: LayoutCache::new(),
             world: WorldTexts::default(),
-            loaded: HashSet::new(),
-            seen: Outdated::default(),
+            seen,
             prepared: None,
         }
     }
@@ -87,11 +93,11 @@ impl FrameText {
         texts: &ExtractedTexts,
         stores: Stores<'_>,
     ) {
-        self.forget_removed_fonts(gpu.0, stores);
+        self.follow_fonts(gpu.0, stores);
         if texts.is_empty() {
             return;
         }
-        let texts = self.with_fonts(texts, stores);
+        let texts = Self::ready(texts, stores);
         if texts.is_empty() {
             return;
         }
@@ -103,35 +109,43 @@ impl FrameText {
         self.render(gpu, target.0, "Screen Text Encoder");
     }
 
-    /// Starts again without any font when a font of the game left its store, or has other
-    /// data there than the glyphs were made from (REQ-ASSET-030). The fonts that are still
-    /// used are added again from the store. A removal waits for the end of the uses, so this
-    /// is seldom.
-    fn forget_removed_fonts(&mut self, device: &wgpu::Device, stores: Stores<'_>) {
-        let now = stores.outdated();
-        let seen = std::mem::replace(&mut self.seen, now);
-        if now.fonts == seen.fonts {
-            return;
+    /// Takes the fonts of the world that is drawn, and brings them to the loaded fonts of
+    /// its store, in their order (REQ-UI-002, criterion 8). The menus of the world are
+    /// measured with the same fonts, so they have what is added here at once.
+    ///
+    /// When the fonts were made again, because a font left its store, has other data there
+    /// than the glyphs were made from (REQ-ASSET-030), or has its place before another, this
+    /// starts again without any glyph. A removal waits for the end of the uses, so this is
+    /// seldom. When a font was added, all texts are laid out again: it can have a character
+    /// that a text did not find before.
+    pub(super) fn follow_fonts(&mut self, device: &wgpu::Device, stores: Stores<'_>) {
+        let of_world = stores.game_fonts().filter(|fonts| !fonts.is(&self.fonts));
+        if let Some(fonts) = of_world {
+            *self = Self::with_fonts(device, self.format, fonts.clone());
         }
-        let is_old = |font: &AssetId| stores.is_outdated(Named::Font(*font), seen);
-        if self.loaded.iter().any(is_old) {
-            *self = Self {
-                seen: now,
-                ..Self::new(device, self.format)
-            };
+        stores.follow_fonts(&mut self.fonts.lock());
+        let now = self.fonts.lock().seen();
+        if now.made != self.seen.made {
+            *self = Self::with_fonts(device, self.format, self.fonts.clone());
+        } else if now != self.seen {
+            self.seen = now;
+            self.scene_layouts = LayoutCache::new();
+            self.prepared = None;
+            self.world.layouts = LayoutCache::new();
+            self.world.shown.clear();
         }
     }
 
     /// The texts and menus that can be drawn now, with the font that each is drawn in:
     /// without those whose font is still loading, and with the built-in font for those whose
-    /// font failed. Fonts that are new are added.
-    fn with_fonts(&mut self, texts: &ExtractedTexts, stores: Stores<'_>) -> ExtractedTexts {
+    /// font failed.
+    fn ready(texts: &ExtractedTexts, stores: Stores<'_>) -> ExtractedTexts {
         let ready = texts.texts.iter();
         let ready = ready
-            .filter_map(|text| self.with_font(text, stores))
+            .filter_map(|text| Self::with_font(text, stores))
             .collect();
         let menu = |shown: &ExtractedMenu| {
-            let menu = self.with_font(&shown.menu, stores)?;
+            let menu = Self::with_font(&shown.menu, stores)?;
             Some(ExtractedMenu {
                 menu,
                 state: shown.state,
@@ -145,34 +159,19 @@ impl FrameText {
         }
     }
 
-    /// The same for one text. `None` while its font is loading.
-    fn with_font<T: SceneText>(
-        &mut self,
+    /// The same for one text. `None` while its font is loading. A font that is loaded is
+    /// among the fonts: [`Self::follow_fonts`] ran with the same stores.
+    pub(super) fn with_font<T: SceneText>(
         text: &ExtractedText<T>,
         stores: Stores<'_>,
     ) -> Option<ExtractedText<T>> {
         let font = match text.font.map(|id| (id, stores.font(id))) {
             Some((_, Found::Waiting)) => return None,
             None | Some((_, Found::Failed)) => None,
-            Some((id, Found::Loaded(file))) => {
-                self.add_font(id, file);
-                Some(id)
-            }
+            Some((id, Found::Loaded(_))) => Some(id),
         };
         let text = Arc::clone(&text.text);
         Some(ExtractedText { text, font })
-    }
-
-    /// Adds a font that is loaded, if it is new. All texts are laid out again then: the font
-    /// can have a character that a text did not find before.
-    fn add_font(&mut self, id: AssetId, file: &FontFile) {
-        if self.loaded.insert(id) {
-            self.fonts.add_as(&family_of(id), file);
-            self.scene_layouts = LayoutCache::new();
-            self.prepared = None;
-            self.world.layouts = LayoutCache::new();
-            self.world.shown.clear();
-        }
     }
 
     /// Lays out the texts and the menus that changed, and sends all glyphs and boxes to the
@@ -182,7 +181,8 @@ impl FrameText {
         let mut laid_out = Vec::with_capacity(texts.texts.len());
         for ExtractedText { text, font } in &texts.texts {
             if let Some(described) = describe(&text.text, &text.look, *font, scale) {
-                let layout = self.scene_layouts.get(&mut self.fonts, &described);
+                let fonts = &mut self.fonts.lock().fonts;
+                let layout = self.scene_layouts.get(fonts, &described);
                 laid_out.push((text, layout));
             }
         }
@@ -215,8 +215,10 @@ impl FrameText {
         let (menu_draws, boxes) = menu_draws(&menus, encode);
         let mut parts: Vec<&[TextDraw<'_>]> = vec![&draws];
         parts.extend(menu_draws.iter().map(Vec::as_slice));
+        let mut set = self.fonts.lock();
         self.screen
-            .prepare_parts(gpu.0, gpu.1, &mut self.fonts, *target, &parts);
+            .prepare_parts(gpu.0, gpu.1, &mut set.fonts, *target, &parts);
+        drop(set);
         self.prepare_boxes(gpu, *target, &boxes);
         self.prepare_view_menus(gpu, (in_view, *target), &on_view, encode);
     }
@@ -228,8 +230,8 @@ impl FrameText {
         if let Some(view) = &mut self.view_menus {
             view.hide();
         }
-        self.screen
-            .prepare(gpu.0, gpu.1, &mut self.fonts, target, draws);
+        let fonts = &mut self.fonts.lock().fonts;
+        self.screen.prepare(gpu.0, gpu.1, fonts, target, draws);
     }
 }
 

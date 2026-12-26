@@ -58,6 +58,7 @@ mod asset_stores;
 mod asset_uses;
 mod convenience;
 mod footsteps;
+mod game_fonts;
 pub use convenience::DefaultPlugins;
 mod model_colliders;
 

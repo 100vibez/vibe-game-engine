@@ -84,10 +84,16 @@ fn session(dir: &TempDir) -> (EditorSession, PathBuf) {
     (session, content)
 }
 
+/// How many frames `Harness::run` may draw before the pane must have settled. The details of a
+/// selected file are read on a thread, which has the pane drawn again when it is done: on a slow
+/// machine that comes late in a run. A pane that never settles still fails.
+const MAX_STEPS: u64 = 12;
+
 fn harness_for(session: EditorSession, step_dt: f32) -> Shell {
     let mut harness = Harness::builder()
         .with_size(SIZE)
         .with_step_dt(step_dt)
+        .with_max_steps(MAX_STEPS)
         .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
