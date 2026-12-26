@@ -46,7 +46,21 @@ On a flat wall, one pixel for each texel, over six places:
 
 They gain on two textures of four, and lose on plaster, which the option is mostly for. So the plain weights stay, and there is no second setting.
 
-With the plain weights 0.89 to 0.93 of the contrast is left, and the mean brightness moves by at most 0.002.
+With the plain weights the mean brightness moves by at most 0.002. In this view 0.89 to 0.93 of the contrast is left. That is less than in a game: with the option off every pixel lies exactly on a texel here, and copies with an offset lie between texels, which softens them.
+
+## Highlights on a lit wall
+
+Mixed normals are flatter where copies meet, so a highlight could differ there. Measured on a grey wall with the normal map of rock, plaster and concrete, at a roughness of 0.9 and 0.3, in grazing and in steep light, at a scale at which no pixel lies on a texel:
+
+| | Result |
+|---|---|
+| Mean light, on against off | -0.5 to +0.2 % |
+| Light where copies meet, against one copy alone | 0.990 to 1.010, and 0.995 to 1.017 with the option off |
+| Contrast that is left, whole wall | 0.93 to 1.00 |
+| Contrast that is left, one copy alone | 0.97 to 1.02 |
+| Contrast that is left where copies meet | 0.61 to 0.87 |
+
+So no highlight gets brighter or darker as a whole. What is lost is fine relief where copies meet.
 
 ## Cost
 
