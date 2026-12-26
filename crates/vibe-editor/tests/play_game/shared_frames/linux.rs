@@ -17,6 +17,61 @@ fn assert_path(session: &EditorSession) {
     }
 }
 
+/// The open descriptors of the process `pid`, each with its number and what it is: a file, a
+/// pipe or a socket. Folders are left out, and what closes meanwhile: the threads that look at
+/// the content of the project open its folders for a moment, at any time.
+fn open_descriptors(pid: u32) -> Vec<String> {
+    let entries = std::fs::read_dir(format!("/proc/{pid}/fd")).expect("descriptors");
+    let named = entries.flatten().filter_map(|entry| {
+        let target = std::fs::read_link(entry.path()).ok()?;
+        // Asked last, and an error when the descriptor was closed since its name was read.
+        let is_folder = std::fs::metadata(entry.path()).ok()?.is_dir();
+        let number = entry.file_name();
+        (!is_folder).then(|| format!("{} {}", number.to_string_lossy(), target.display()))
+    });
+    named.collect()
+}
+
+/// The open descriptors of this process before Play, once the project that `session` opened is
+/// read.
+fn descriptors_before_play(session: &mut EditorSession) -> Vec<String> {
+    let start = std::time::Instant::now();
+    while session.background_work_runs() {
+        assert!(start.elapsed() < PATIENCE, "the project is read");
+        session.update_background_work();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    open_descriptors(std::process::id())
+}
+
+/// The names of the threads of this process.
+fn threads() -> Vec<String> {
+    let tasks = std::fs::read_dir("/proc/self/task").expect("threads");
+    let names = tasks.flatten().map(|task| {
+        let name = std::fs::read_to_string(task.path().join("comm"));
+        name.unwrap_or_default().trim().to_owned()
+    });
+    names.collect()
+}
+
+/// Checks that this process has as many open descriptors as `before`. When it has not, the
+/// message names them, and those that are still open half a second later (#1474).
+fn assert_descriptors(before: &[String], when: &str) {
+    let now = open_descriptors(std::process::id());
+    if now.len() == before.len() {
+        return;
+    }
+    let threads = threads();
+    std::thread::sleep(Duration::from_millis(500));
+    let later = open_descriptors(std::process::id());
+    panic!(
+        "editor descriptors {when}: {} and not {}\nbefore: {before:?}\nnow: {now:?}\n\
+         half a second later: {later:?}\nthreads: {threads:?}",
+        now.len(),
+        before.len()
+    );
+}
+
 fn start_session(dir: &TempDir, device: &wgpu::Device) -> EditorSession {
     let mut session = session_playing_with(dir, Some("shared_frames::program_engine_game"));
     session.set_game_gpu(FrameGpu::of(device));

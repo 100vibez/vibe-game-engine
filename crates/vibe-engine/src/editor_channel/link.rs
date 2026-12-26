@@ -5,7 +5,7 @@ use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::marker::PhantomData;
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -14,6 +14,10 @@ use super::{ToEditor, ToGame, CHANNEL_VERSION, EDITOR_CHANNEL};
 
 /// How long a game tries to reach the editor.
 const CONNECT_TIME: Duration = Duration::from_secs(10);
+
+/// How long a link that is dropped waits for its thread to close the connection. The thread
+/// does so at once, since no more can come.
+const CLOSE_WAIT: Duration = Duration::from_millis(250);
 
 /// What [`Link::receive`] found.
 #[derive(Debug, PartialEq)]
@@ -30,7 +34,8 @@ pub enum Received<T> {
 ///
 /// A thread of its own reads the messages as they come, so receiving never waits longer than
 /// asked. A line that is not a message of `In` is written to the log and skipped. Dropping the
-/// link closes the channel.
+/// link closes the channel, and waits until the thread has closed its end too, for at most a
+/// quarter of a second.
 pub struct Link<Out, In> {
     writer: BufWriter<TcpStream>,
     incoming: mpsc::Receiver<In>,
@@ -89,6 +94,10 @@ impl<Out, In> Drop for Link<Out, In> {
     /// Closes the channel for both ends, also for the thread that reads it.
     fn drop(&mut self) {
         let _ = self.writer.get_ref().shutdown(Shutdown::Both);
+        // The thread closes the stream before its end of `incoming`.
+        let until = Instant::now() + CLOSE_WAIT;
+        let left = || until.saturating_duration_since(Instant::now());
+        while self.incoming.recv_timeout(left()).is_ok() {}
     }
 }
 
@@ -235,5 +244,39 @@ impl GameListener {
             ));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::connected;
+    use super::*;
+
+    /// Whoever drops a link has no descriptor of it left .
+    #[test]
+    fn req_editor_291_a_dropped_link_waits_until_its_thread_has_closed_the_stream() {
+        let (mut editor, _game) = connected();
+        let (sender, incoming) = mpsc::channel();
+        editor.incoming = incoming;
+        let time = Duration::from_millis(60);
+        let start = Instant::now();
+        let reader = std::thread::spawn(move || {
+            std::thread::sleep(time);
+            drop(sender);
+        });
+        drop(editor);
+        let took = start.elapsed();
+        assert!(took >= time && took < CLOSE_WAIT * 4, "{took:?}");
+        reader.join().expect("the thread ends");
+    }
+
+    /// Dropping a link does not take the time that it waits at most.
+    #[test]
+    fn req_editor_291_a_dropped_link_is_closed_at_once() {
+        let links: Vec<_> = (0..20).map(|_| connected()).collect();
+        let start = Instant::now();
+        drop(links);
+        let took = start.elapsed();
+        assert!(took < CLOSE_WAIT * 10, "{took:?}");
     }
 }
