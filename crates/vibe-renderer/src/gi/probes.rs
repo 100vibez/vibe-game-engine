@@ -1,6 +1,6 @@
 //! The probes on the GPU, and the passes that measure them.
 
-use crate::pass::{KeptBindGroups, LightBuffers};
+use crate::pass::{create_exposure_buffer, KeptBindGroups, LightBuffers, NO_EXPOSURE};
 
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, CommandEncoder, ComputePipeline, Device, Queue, Sampler,
@@ -12,12 +12,13 @@ use crate::shader;
 use super::grid::{ProbeGridUniform, MAX_PROBES, PROBES_PER_FRAME, RAYS_PER_PROBE};
 use super::transition::{ProbeGrids, Transition};
 use super::volumes::VolumeLayout;
-use super::{Bvh, Steps};
+use super::{Bvh, GlowTree, Steps};
 use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 mod bindings;
 mod mixed;
+mod report;
 mod resources;
 mod scene;
 
@@ -26,6 +27,7 @@ use bindings::{
     update_layout,
 };
 use mixed::{MixedProbes, Shown};
+use report::Report;
 pub use resources::ProbeResources;
 use resources::{COPY, SHOWN};
 pub(crate) use scene::skip_table;
@@ -37,19 +39,50 @@ const VOLUME_STEP: u32 = 1024;
 /// The least factor of an exposure that the probes divide by.
 const LEAST_EXPOSURE: f32 = 1e-30;
 
+/// The largest light that a probe can hold, before the exposure (`PROBE_LIGHT_UNIT`).
+const LARGEST_LIGHT: f32 = 65504.0 * 16.0;
+
+/// What happens to the light of the probes until it is in the picture. A step of the light is a
+/// step of the picture only when all of it is counted.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Picture {
+    /// The factor of the exposure of the camera, by which the light was multiplied.
+    pub exposure: f32,
+    /// The factor after the probes were read, without the automatic exposure.
+    pub after: f32,
+    /// The largest factor that the automatic exposure can have.
+    pub brightest: f32,
+    /// The contrast of the colour grading.
+    pub contrast: f32,
+}
+
+impl Picture {
+    /// Nothing happens to it.
+    #[cfg(test)]
+    pub const PLAIN: Self = Self {
+        exposure: 1.0,
+        after: 1.0,
+        brightest: 1.0,
+        contrast: 1.0,
+    };
+}
+
 /// Where the light of a frame comes from.
 pub struct LightSources<'a> {
     pub light: &'a LightBuffers,
     /// Cube map.
     pub sky: &'a TextureView,
     pub sky_sampler: &'a Sampler,
-    /// The factor of the exposure of the camera, by which the light was multiplied.
-    pub exposure: f32,
+    pub(crate) picture: Picture,
+    /// The factor of the automatic exposure in the frame before, if there is one.
+    pub(crate) automatic: Option<&'a Buffer>,
     /// Whether a covered place without a probe of use is dark, rather than lit by the sky.
     pub dark: bool,
     /// The most that the shown light may change, or `None` when it may change at once, as
     /// while nobody sees the picture.
     pub(crate) steps: Option<Steps>,
+    /// How often a probe counts as measured when what it measures has arrived.
+    pub(crate) arrived: f32,
     /// Whether what is measured can still be far from the light at rest.
     pub(crate) arrives: bool,
 }
@@ -69,6 +102,10 @@ pub struct Probes {
     update_group: BindGroup,
     mixed: MixedProbes,
     shown: Shown,
+    report: Report,
+    /// A copy of the factor of the automatic exposure, and whether it has one. The buffer of
+    /// the exposure itself is there only from the second frame on.
+    automatic: (Buffer, bool),
     scene: Option<TracedScene>,
     /// What the buffer of the grids holds after the grid being measured (ADR-0140).
     written: [u8; REST],
@@ -136,6 +173,8 @@ impl Probes {
             rays,
             mixed: MixedProbes::new(device),
             shown: Shown::default(),
+            report: Report::new(device),
+            automatic: (create_exposure_buffer(device), false),
             scene: None,
             written: rest_of(&ProbeGrids::none()),
         }
@@ -152,8 +191,15 @@ impl Probes {
     }
 
     /// Replaces the scene that the rays go through. All its objects stop the light of lamps.
-    pub fn set_scene(&mut self, device: &Device, bvh: &Bvh) {
-        self.scene = TracedScene::new(device, bvh);
+    pub(crate) fn set_scene(&mut self, device: &Device, bvh: &Bvh, glow: GlowTree) {
+        self.scene = TracedScene::new(device, bvh, glow);
+    }
+
+    /// Leaves out the glow of the objects of the scene of the rays for which `dark` says so, by
+    /// their numbers in the triangles. Returns whether others glow than before.
+    pub(crate) fn leave_out_glow(&mut self, queue: &Queue, dark: impl Fn(u32) -> bool) -> bool {
+        let scene = self.scene.as_mut();
+        scene.is_some_and(|scene| scene.leave_out_glow(queue, dark))
     }
 
     /// Tells the rays which objects of their scene each lamp shines through ([`skip_table`]).
@@ -265,13 +311,16 @@ impl Probes {
     pub(crate) fn measure(
         &mut self,
         groups: &mut KeptBindGroups,
-        (queue, encoder): (&Queue, &mut CommandEncoder),
+        (device, queue, encoder): (&Device, &Queue, &mut CommandEncoder),
         (frame, transition): (&ProbeGridUniform, &Transition),
         sources: &LightSources<'_>,
     ) {
         let mut grids = transition.grids(frame, self.resources.capacity);
         // An exposure can be too small for a number that is divided by.
-        grids.exposure = sources.exposure.max(LEAST_EXPOSURE);
+        grids.exposure = sources.picture.exposure.max(LEAST_EXPOSURE);
+        grids.picture = sources.picture.after.max(LEAST_EXPOSURE);
+        grids.contrast = sources.picture.contrast;
+        grids.arrived = sources.arrived;
         grids.dark = u32::from(sources.dark);
         grids.at_once = u32::from(sources.steps.is_none());
         if let Some(steps) = sources.steps {
@@ -282,15 +331,46 @@ impl Probes {
         self.write_grids(queue, &grids);
         self.measure_turn(groups, encoder, frame, sources);
         let changes = sources.arrives || transition.copy().is_some();
-        let (changes, forgotten) = self.shown.next_frame(frame, changes, sources.steps);
+        if changes || frame.update_count > 0 {
+            self.report.forget();
+        }
+        let changes = (changes, self.report.next_frame(device));
+        let picture = (sources.steps, &sources.picture);
+        let (goes_on, forgotten) = self.shown.next_frame(frame, changes, picture);
         if let Some(first) = forgotten {
             let first = 2 * self.resources.capacity + first;
             let from = u64::from(first) * resources::STATE_SIZE;
             encoder.clear_buffer(&self.resources.states, from, None);
+            self.report.forget();
         }
-        if changes {
-            self.mixed.mix(groups, encoder, &self.resources, frame);
+        if goes_on {
+            self.take_exposure(queue, encoder, sources.automatic);
+            let automatic = &self.automatic.0;
+            let (mixed, resources) = (&self.mixed, &self.resources);
+            let what = (frame, automatic, &self.report.flag.clone());
+            let mut mix = |encoder: &mut _| mixed.mix(groups, encoder, resources, what);
+            if frame.update_count > 0 {
+                mix(encoder);
+            } else {
+                self.report.ask(encoder, mix);
+            }
         }
+    }
+
+    /// Copies the factor of the automatic exposure, which is 1 without one.
+    fn take_exposure(
+        &mut self,
+        queue: &Queue,
+        encoder: &mut CommandEncoder,
+        automatic: Option<&Buffer>,
+    ) {
+        let (own, had) = &mut self.automatic;
+        if let Some(automatic) = automatic {
+            encoder.copy_buffer_to_buffer(automatic, 0, own, 0, own.size());
+        } else if *had {
+            queue.upload_buffer(own, 0, bytemuck::bytes_of(&NO_EXPOSURE));
+        }
+        *had = automatic.is_some();
     }
 
     /// Whether surfaces read what was measured, and no light on its way to it.
@@ -379,6 +459,8 @@ fn trace_source() -> String {
 
 #[cfg(test)]
 mod mix_tests;
+#[cfg(test)]
+mod stamp_tests;
 #[cfg(test)]
 mod tests {
     use wgpu::naga;

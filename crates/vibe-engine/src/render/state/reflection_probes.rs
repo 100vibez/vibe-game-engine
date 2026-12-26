@@ -28,7 +28,8 @@ impl RenderState {
         let lens = focus.follow(data.lens.as_ref(), passes.delta_time);
         passes.lens = lens.map(|lens| lens.blur(&data.camera.projection));
         let seconds = self.over_time.elapsed_seconds;
-        passes.bounced_light = data.bounced_light;
+        passes.even_light.scene = data.bounced_light;
+        passes.even_light.grade = data.grade;
         passes.film = data.film.map(|film| film.frame(seconds));
         let look_changed = self.features.set_scene_look(SceneLook {
             bloom: data.bloom,

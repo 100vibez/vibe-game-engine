@@ -99,7 +99,7 @@ impl ProbeResources {
             last_light: view(&light, SETS..LIGHT_SETS),
             both_light: view(&light, 0..2),
             mixed_light: view(&light, SHOWN..SETS),
-            shown: super::storage(device, "Shown Light", probes * LIGHT_PIXELS.pow(2), 8),
+            shown: super::storage(device, "Shown Light", probes * LIGHT_PIXELS.pow(2), 12),
             pictures: Arc::new([light, depth]),
         }
     }

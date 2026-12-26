@@ -16,11 +16,16 @@
 @group(0) @binding(2) var light_sets: texture_2d_array<f32>;
 @group(0) @binding(3) var light_picture: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(4) var<storage, read> probe_volumes: array<ProbeVolume>;
-// The shown light, as in the picture, which cannot be read here: four 16-bit floats a pixel.
-@group(0) @binding(5) var<storage, read_write> shown_light: array<vec2<u32>>;
+// The shown light, as in the picture, which cannot be read here: three numbers a pixel. They are
+// whole floats: a small step would be lost in those of the picture.
+@group(0) @binding(5) var<storage, read_write> shown_light: array<f32>;
 
 // The depths of the probes being measured and of the copy.
 @group(0) @binding(6) var probe_depth: texture_2d_array<f32>;
+// The factor of the automatic exposure of the frame before (x).
+@group(0) @binding(7) var<uniform> automatic: vec4<f32>;
+// Not 0 when something that is shown is still on its way after the pass (`report.rs`).
+@group(0) @binding(8) var<storage, read_write> on_its_way: atomic<u32>;
 
 const PIXELS: u32 = 64u;
 
@@ -75,14 +80,23 @@ fn goes_on(before: ProbeState, cell: vec3<i32>) -> bool {
     return probe_grids.at_once == 0u && before.samples > 0.0 && all(before.cell == cell);
 }
 
+/// The light around which contrast changes nothing, as in `tonemapping.wgsl`.
+const MIDDLE_GREY: f32 = 0.18;
+
+/// What a stored light is multiplied by until it is in the picture.
+fn exposure_of_picture() -> f32 {
+    return PROBE_LIGHT_UNIT * probe_grids.exposure * probe_grids.picture * automatic.x;
+}
+
 /// What a picture without a tone curve holds for a light.
 fn as_seen(light: vec3<f32>) -> vec3<f32> {
-    let exposed = max(light, vec3<f32>(0.0)) * PROBE_LIGHT_UNIT * probe_grids.exposure;
-    return pow(exposed, vec3<f32>(1.0 / 2.2));
+    let from_grey = max(light, vec3<f32>(0.0)) * exposure_of_picture() / MIDDLE_GREY;
+    return pow(MIDDLE_GREY * pow(from_grey, vec3<f32>(probe_grids.contrast)), vec3<f32>(1.0 / 2.2));
 }
 
 fn from_seen(seen: vec3<f32>) -> vec3<f32> {
-    return pow(seen, vec3<f32>(2.2)) / (PROBE_LIGHT_UNIT * probe_grids.exposure);
+    let from_grey = pow(seen, vec3<f32>(2.2)) / MIDDLE_GREY;
+    return pow(from_grey, vec3<f32>(1.0 / probe_grids.contrast)) * MIDDLE_GREY / exposure_of_picture();
 }
 
 /// How much larger a step may be for a light. A light above white can be seen on a dark surface,
@@ -106,7 +120,7 @@ fn step_towards(shown: vec3<f32>, measured: vec3<f32>) -> vec3<f32> {
 
 /// Where the shown light of a pixel is stored.
 fn stored(index: u32, inside: vec2<u32>) -> u32 {
-    return index * PIXELS + inside.y * u32(PROBE_LIGHT_SIZE) + inside.x;
+    return 3u * (index * PIXELS + inside.y * u32(PROBE_LIGHT_SIZE) + inside.x);
 }
 
 struct Way {
@@ -265,12 +279,13 @@ fn light_around(index: u32, inside: vec2<u32>, which: u32) -> vec3<f32> {
 }
 
 fn kept_light(place: u32) -> vec3<f32> {
-    let kept = shown_light[place];
-    return vec3<f32>(unpack2x16float(kept.x), unpack2x16float(kept.y).x);
+    return vec3<f32>(shown_light[place], shown_light[place + 1u], shown_light[place + 2u]);
 }
 
 fn keep_light(place: u32, light: vec3<f32>) {
-    shown_light[place] = vec2<u32>(pack2x16float(light.rg), pack2x16float(vec2<f32>(light.b, 1.0)));
+    shown_light[place] = light.r;
+    shown_light[place + 1u] = light.g;
+    shown_light[place + 2u] = light.b;
 }
 
 /// The probes that a probe starts from which comes into use in this frame, or 0.
@@ -334,13 +349,16 @@ fn mix_light(
     let pixel = pixel_of(index, inside.xy);
     let now = textureLoad(light_sets, pixel, 0, 0).rgb;
     let old = textureLoad(light_sets, pixel, 1, 0).rgb;
-    var light = mix(old, now, probe.new_part);
+    let measured = min(mix(old, now, probe.new_part), vec3<f32>(65504.0));
+    var light = measured;
     let place = stored(index, inside.xy);
     if probe.shown != 0u {
         let shown = kept_light(place);
-        light = select(shown, step_towards(shown, light), probe.measured != 0u);
+        light = select(shown, step_towards(shown, measured), probe.measured != 0u);
+        if probe.measured != 0u && any(light != measured) {
+            atomicStore(&on_its_way, 1u);
+        }
     }
-    light = min(light, vec3<f32>(65504.0));
     keep_light(place, light);
     textureStore(light_picture, pixel, vec4<f32>(light, 1.0));
 }
@@ -368,7 +386,12 @@ fn mix_states(@builtin(global_invocation_id) id: vec3<u32>) {
         next.offset = probe_states[probe_grids.old_states + index].offset;
         next.flags = READS_OLD_DEPTHS;
     } else if !now_of_use {
+        // It still counts for a while, with what it saw from there.
         next.offset = before.offset;
+        next.flags = before.flags & READS_OLD_DEPTHS;
+    }
+    if next.samples != shares.whole {
+        atomicStore(&on_its_way, 1u);
     }
     next.flags |= select(0u, 1u, next.samples > 0.0);
     probe_states[2u * probe_grids.old_states + index] = next;

@@ -141,8 +141,8 @@ pub struct PassResources {
     pub lens: Option<crate::LensBlur>,
     /// The film grain and the vignette of this frame, if the scene has them.
     pub film: Option<crate::FilmFrame>,
-    /// How evenly the light that bounces changes in the scene.
-    pub bounced_light: crate::SceneBouncedLight,
+    /// How evenly bounced light changes, and what is done to it until it is in the picture.
+    pub even_light: super::EvenLight,
     /// Camera near plane distance.
     pub camera_near: f32,
     /// Camera far plane distance.
@@ -223,7 +223,7 @@ impl Default for PassResources {
             camera_projection_unjittered: glam::Mat4::IDENTITY,
             lens: None,
             film: None,
-            bounced_light: crate::SceneBouncedLight::default(),
+            even_light: super::EvenLight::default(),
             camera_near: 0.1,
             camera_far: 1000.0,
             shadow_light_direction: None,

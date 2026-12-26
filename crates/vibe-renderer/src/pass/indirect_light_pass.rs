@@ -17,8 +17,12 @@ use crate::objects::ObjectTable;
 
 use super::node::{LightBuffers, Node, NodeContext, NodeError, PassResources};
 
+mod fresh;
+mod picture;
 mod traced;
 
+use fresh::Fresh;
+use picture::picture_of;
 use traced::{take_prepared, Skipped, ToTrace, Traced};
 
 struct State {
@@ -55,40 +59,9 @@ struct State {
     steps: Option<Steps>,
 }
 
-/// How far the probes are after those of another scene were forgotten (ADR-0140).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Fresh {
-    /// So many probes have been measured since the places of the probes changed last, in turn:
-    /// not enough for each to be of use. Until the rays have the new scene there is no grid,
-    /// and nothing is measured.
-    Measuring(u32),
-    /// Nothing is missing.
-    Done,
-}
-
-/// How often each probe is measured until it is of use: it can be moved out of a wall five
-/// times, and forgets each time what it measured (`MAX_MOVES`, `probe_update.wgsl`).
-const ROUNDS_TO_USE: u32 = 6;
-
 /// How often a frame that nobody sees measures, with 1024 probes each time: such a frame may
 /// take up to about 30 ms, as only the menus have to answer (issue #1259).
 const UNSEEN_TURNS: u32 = 12;
-
-impl Fresh {
-    /// Goes on by a frame that measures `measured` of `probes`. `moved` is whether the grid or
-    /// the volumes are others than in the frame before.
-    fn next_frame(&mut self, measured: u32, probes: u32, moved: bool) {
-        let Self::Measuring(so_far) = self else {
-            return;
-        };
-        let before = if moved { 0 } else { *so_far };
-        *self = if before >= ROUNDS_TO_USE * probes {
-            Self::Done
-        } else {
-            Self::Measuring(before + measured)
-        };
-    }
-}
 
 /// Keeps the probes up to date with the light and the scene.
 pub struct IndirectLightPass {
@@ -203,10 +176,17 @@ impl State {
                 ready = Some(scene.build());
             }
         }
-        let Some(Traced { bvh, owners }) = ready else {
+        let Some(Traced {
+            bvh,
+            glow,
+            owners,
+            rounds,
+        }) = ready
+        else {
             return false;
         };
-        self.probes.set_scene(device, &bvh);
+        self.probes.set_scene(device, &bvh, glow);
+        self.schedule.set_rounds(rounds);
         self.skipped.new_scene(owners);
         // A grid that follows the view keeps its place while the corners stay (ADR-0140).
         let corners = bvh.corners();
@@ -266,11 +246,17 @@ impl State {
 
     /// Whether the lamps, the sky, or the objects that lamps shine through are others than in
     /// the frame before.
-    fn follow_light(&mut self, device: &Device, resources: &PassResources) -> bool {
+    fn follow_light(
+        &mut self,
+        (device, queue): (&Device, &wgpu::Queue),
+        (resources, table): (&PassResources, &ObjectTable),
+    ) -> bool {
         let sets = &resources.lamp_exclusions;
+        let bodies = table.left_out_glow();
+        let glow = (self.skipped).leave_out_glow(queue, &mut self.probes, bodies);
         let others = self.skipped.update(device, &mut self.probes, sets);
         let before = std::mem::replace(&mut self.light, resources.light_version);
-        others || before != self.light
+        others || glow || before != self.light
     }
 
     /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
@@ -298,9 +284,11 @@ impl State {
             light,
             sky,
             sky_sampler,
-            exposure: resources.reflection_probes.exposure,
+            picture: picture_of(resources),
+            automatic: resources.even_light.last_exposure.as_deref(),
             dark: self.fresh != Fresh::Done,
             steps: self.steps,
+            arrived: self.schedule.arrived(),
             arrives,
         };
         self.measure(ctx, &frame, replaced, &sources);
@@ -320,7 +308,7 @@ impl State {
         // first probe.
         let began_anew = self
             .before
-            .is_some_and(|(last, _)| last.scene_epoch != frame.scene_epoch);
+            .is_some_and(|(last, _)| last.scene != frame.scene);
         let before = self.before.as_ref();
         let started = self.transition.next_frame(began_anew, before);
         let volumes = self.volumes.uniform();
@@ -329,7 +317,7 @@ impl State {
         let kept = (started || parted, replaced);
         self.probes
             .keep_copy(ctx.queue, ctx.encoder, transition, kept);
-        let encoding = (ctx.queue, &mut *ctx.encoder);
+        let encoding = (ctx.device, ctx.queue, &mut *ctx.encoder);
         self.probes
             .measure(ctx.bind_groups, encoding, (frame, transition), sources);
         self.before = Some((*frame, volumes));
@@ -459,7 +447,7 @@ impl Node for IndirectLightPass {
         let table = resources.object_table()?;
         let mut state = self.state.lock().expect("probes lock poisoned");
         let unseen = self.unseen.load(Ordering::Relaxed);
-        let steps = resources.bounced_light.steps(ctx.delta_time);
+        let steps = resources.even_light.scene.steps(ctx.delta_time);
         state.steps = steps.filter(|_| !unseen);
 
         let handovers = resources.reflection_probes.handovers;
@@ -470,7 +458,7 @@ impl Node for IndirectLightPass {
         let scene_changed = state.update_scene(ctx.device, &table, view, held);
         let (volumes_changed, replaced) =
             state.update_volumes(ctx.device, ctx.queue, resources, view.from);
-        let light_changed = state.follow_light(ctx.device, resources);
+        let light_changed = state.follow_light((ctx.device, ctx.queue), (resources, &table));
         if let Some(mut grid) = state.grid {
             let moved = grid.follow(view);
             state.grid = Some(grid);

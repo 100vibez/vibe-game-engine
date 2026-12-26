@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 const TONE_CURVE: f32 = 2.0;
 /// Up to this many frames in a second each may take a whole step.
 const WHOLE_STEPS: f32 = 60.0;
+/// The least step above 0. With it, black to white takes more than a minute. Smaller ones would
+/// keep the picture changing, and the editor drawing, for longer than anybody waits.
+const LEAST_STEP: f32 = 0.1;
 /// Whole steps of the default size in which a probe comes into use or falls out of it.
 const FRAMES_OF_A_SHARE: f32 = 30.0;
 
@@ -21,13 +24,13 @@ pub struct SceneBouncedLight {
     /// The most that bounced light may change a part of the picture in one frame, in steps of
     /// the 255 between black and white. At more than 60 frames a second each frame takes a
     /// smaller part, so that the light arrives as fast as at 60. 0 shows at once what was
-    /// measured.
+    /// measured. Steps above 0 and below 0.1 count as 0.1.
     ///
     /// Default: 2
     pub largest_step: f32,
     /// How often each probe measures the light before the scene is shown, for at most 2 seconds.
     /// Fewer show the scene sooner, and its light is less exact in the first pictures. 0 shows
-    /// it at once.
+    /// it at once. The probes rest after 140, and in scenes with white walls after up to 400.
     ///
     /// Default: 40
     pub rounds_before_picture: u32,
@@ -62,9 +65,10 @@ impl SceneBouncedLight {
             1.0
         };
         let default = Self::default().largest_step;
+        let step = self.largest_step.max(LEAST_STEP) * part;
         (self.largest_step > 0.0).then(|| Steps {
-            light: self.largest_step * part / 255.0 / TONE_CURVE,
-            share: self.largest_step * part / default / FRAMES_OF_A_SHARE,
+            light: step / 255.0 / TONE_CURVE,
+            share: step / default / FRAMES_OF_A_SHARE,
         })
     }
 }
@@ -92,6 +96,20 @@ mod tests {
         let (at_60, at_120) = (default_steps(1.0 / 60.0), default_steps(1.0 / 120.0));
         assert!((2.0 * at_120.light - at_60.light).abs() < 1e-6);
         assert!((2.0 * at_120.share - at_60.share).abs() < 1e-6);
+    }
+
+    // With a step near 0 the picture would go on changing, and the editor drawing, for minutes.
+    #[test]
+    fn req_rnd_105_a_step_is_never_smaller_than_the_least() {
+        let steps = |largest_step| {
+            let light = SceneBouncedLight {
+                largest_step,
+                ..Default::default()
+            };
+            light.steps(1.0 / 60.0).expect("light changes evenly")
+        };
+        assert_eq!(steps(0.001), steps(0.1));
+        assert!(steps(0.2).light > steps(0.1).light);
     }
 
     #[test]

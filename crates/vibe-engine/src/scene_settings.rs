@@ -284,6 +284,19 @@ mod tests {
         assert_eq!(step(&world), None);
     }
 
+    // REQ-RND-105, criterion 9: a scene that does not carry the setting keeps that of the scene
+    // loaded before it, as with the other settings.
+    #[test]
+    fn req_rnd_105_a_scene_without_the_setting_keeps_the_one_before() {
+        let title = json!({ "largest_step": 0.5, "rounds_before_picture": 7 });
+        let (mut world, warnings) = spawn(scene_with("SceneBouncedLight", title));
+        assert_eq!(warnings, []);
+        let level = scene_with("SceneBloom", json!({}));
+        spawn_scene_document(&mut world, level).expect("the scene spawns");
+        let light = *world.get_resource::<SceneBouncedLight>().expect("kept");
+        assert_eq!((light.largest_step, light.rounds_before_picture), (0.5, 7));
+    }
+
     // REQ-RND-098, criterion 7
     #[test]
     fn req_rnd_098_an_edit_changes_and_removes_the_grading_of_a_running_game() {
