@@ -68,7 +68,7 @@ pub(super) struct Setting {
     /// Copies its value from the first choices into the second.
     pub(super) copy: fn(&RenderChoices, &mut RenderChoices),
     /// Whether it is shown for the choices: the colour of the background only without a
-    /// surface.
+    /// surface, and thin things only with temporal smoothing.
     pub(super) shown: fn(&RenderChoices) -> bool,
 }
 
@@ -118,6 +118,7 @@ pub(super) fn categories() -> Vec<Category> {
             icon: icons::CAMERA,
             settings: vec![
                 smoothing(),
+                keep_thin_things(),
                 exposure(),
                 local_exposure(),
                 bloom(),
@@ -276,6 +277,17 @@ fn smoothing() -> Setting {
         draw: |ui, name, choices| pick(ui, name, &mut choices.smoothing, &SMOOTHING),
         copy: |from, to| to.smoothing = from.smoothing,
         shown: always,
+    }
+}
+
+fn keep_thin_things() -> Setting {
+    Setting {
+        name: "Keep thin things",
+        hint: "Temporal smoothing keeps things thinner than a pixel, such as wires far away, \
+               calm. They follow changed light later: turn it off for strobes.",
+        draw: |ui, name, choices| switch(ui, name, &mut choices.keep_thin_things),
+        copy: |from, to| to.keep_thin_things = from.keep_thin_things,
+        shown: |choices| choices.smoothing == SmoothingChoice::Temporal,
     }
 }
 

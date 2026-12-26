@@ -29,10 +29,11 @@ The test character is a capsule 1.8 m tall with a radius of 0.3 m, with the defa
 6. A character passes through a sensor without a body, and the sensor sends one `CollisionStarted` with the character.
 7. A character without `CharacterMotion` or `CharacterState` is given both after its first step, the motion with its default.
 8. A `CharacterController` on an entity whose body is not kinematic by position, or that has no collider, moves nothing and gets no `CharacterState`.
+9. At a wall of 6 to 100 m and on a floor of 1 km, of a box and of a mesh of two triangles, no cast of the controller misses, and none lets the character go more than 1 mm too far. That holds for moves of 5 cm to 5 m that go into the wall by 1 mm to 7 cm.
 
 ## Verification
 
-Tests named `req_phys_020_*` in `crates/vibe-physics/tests/character_walk.rs` (criteria 1 to 5, 7 and 8) and `crates/vibe-physics/tests/character_push.rs` (criterion 6). They run an `App` with `PhysicsPlugin` frame by frame, one fixed step a frame, and read the `Transform`, `CharacterState` and `StepPoses` of the character.
+Tests named `req_phys_020_*` in `crates/vibe-physics/tests/character_walk.rs` (criteria 1 to 5 and 7 to 9) and `crates/vibe-physics/tests/character_push.rs` (criterion 6). They run an `App` with `PhysicsPlugin` frame by frame, one fixed step a frame, and read the `Transform`, `CharacterState` and `StepPoses` of the character. For criterion 9 a character walks 84 m along the wall; the tests of the same name in `crates/vibe-physics/src/cast/tests/walls.rs` check single casts of 4 shapes on both kinds of wall, 12 moves from 800 places each at a wall of 100 m, and `tests_2d.rs` does so in 2D.
 
 ## Notes
 

@@ -17,6 +17,8 @@ struct Params {
     has_history: u32,
     // Which of the `PLACES` sample places this frame has.
     place: u32,
+    // 0 if a still pixel remembers nothing of the things that the samples miss.
+    keeps_thin_things: u32,
 }
 
 // Frames that a pixel remembers while nothing moves.
@@ -370,7 +372,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // samples miss the thing. Light above white is cut in any case: bloom has its true brightness.
     var memory = 0u;
     var stays = false;
-    if !moves {
+    if !moves && params.keeps_thin_things != 0u {
         let judged = judge(
             memory_of(was.nearest.rgb),
             farthest,

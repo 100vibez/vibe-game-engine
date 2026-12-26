@@ -14,15 +14,16 @@ use crate::SceneDocument;
 
 /// The settings of a scene that the engine reads when it spawns a scene and puts into
 /// resources of the world: the ambient light, the fog, the bloom, the colour
-/// grading, the film grain and how evenly bounced light changes. The built-in registry has
+/// grading, the film grain, how evenly bounced light changes and what temporal smoothing keeps. The built-in registry has
 /// them as settings ([`ComponentRegistry::register_builtins`](crate::ComponentRegistry)).
-pub const SCENE_SETTINGS: [&str; 6] = [
+pub const SCENE_SETTINGS: [&str; 7] = [
     "AmbientLight",
     "FogSettings",
     "SceneBloom",
     "SceneGrade",
     "SceneFilm",
     "SceneBouncedLight",
+    "SceneSmoothing",
 ];
 
 /// The settings of [`SCENE_SETTINGS`] that `scene` gives, by name: for each, the data of the

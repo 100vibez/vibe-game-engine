@@ -225,6 +225,11 @@ pub struct RenderConfig {
     pub lit_air: LitAir,
     /// How edges are smoothed.
     pub smoothing: Smoothing,
+    /// Whether things thinner than a pixel keep their light under [`Smoothing::Temporal`] in the
+    /// frames whose samples miss them. They are calm then, and follow changed light later: turn
+    /// it off for strobes and flashes of a single frame. A [`SceneSmoothing`](crate::SceneSmoothing)
+    /// takes its place.
+    pub keep_thin_things: bool,
     /// How bright the picture is made.
     pub exposure: Exposure,
     /// An exposure of their own for parts far brighter than the rest.
@@ -258,6 +263,7 @@ impl Default for RenderConfig {
             aerial_perspective: AerialPerspective::default(),
             lit_air: LitAir::None,
             smoothing: Smoothing::None,
+            keep_thin_things: true,
             exposure: Exposure::Fixed,
             local_exposure: LocalExposure::None,
             bloom: Bloom::None,

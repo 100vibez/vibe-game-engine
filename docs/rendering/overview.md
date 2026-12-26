@@ -72,6 +72,7 @@ The last column shows what those choices produce.
 | `indirect_light` — `Probes` or `SkyOnly` | `SkyOnly` | `Probes` |
 | `reflections` — `ScreenSpace(SsrSettings)` or `SkyOnly` | `SkyOnly` | Medium SSR |
 | `smoothing` — `Temporal`, `Fast(FxaaSettings)`, `FixedView(FixedView)` or `None` | `None` | `Temporal` |
+| `keep_thin_things` — [things thinner than a pixel](post-processing.md#anti-aliasing) stay calm under `Temporal` | On | On |
 | `exposure` — `Adapting(AutoExposure)` or `Fixed` | `Fixed` | `Fixed` |
 | `local_exposure` — `BilateralGrid(LocalExposureSettings)` or `None` | `None` | `BilateralGrid` |
 | `bloom` — `Glow(BloomSettings)` or `None` | `None` | `Glow` |

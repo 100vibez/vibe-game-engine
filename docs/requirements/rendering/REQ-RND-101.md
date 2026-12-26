@@ -36,7 +36,7 @@ A drawn picture is perfectly even: a clear sky has no texture at all, and the co
 | 1 to 7, 9 | The `req_rnd_101_*` cases in `crates/vibe-engine/tests/render_features/scene_film/`, on the GPU |
 | 1, 4, 5 | Also the unit tests in `crates/vibe-renderer/src/film/` |
 | 6 | The view of the editor: `req_rnd_101_*` in `crates/vibe-engine/src/render/extraction/parallax/tests.rs` |
-| 8 | `req_rnd_101_*` in `crates/vibe-engine/src/scene_settings.rs` (reading), and in `crates/vibe-editor/tests/environment/film.rs` (the editor, saving and loading) |
+| 8 | `req_rnd_101_*` in `crates/vibe-engine/src/scene_settings/tests.rs` (reading), and in `crates/vibe-editor/tests/environment/film.rs` (the editor, saving and loading) |
 | 9 | Also `req_rnd_101_*` in `crates/vibe-engine/tests/render_features/settling.rs` |
 
 ## Notes
