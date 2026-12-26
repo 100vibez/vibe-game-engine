@@ -255,6 +255,17 @@
       }
     },
     {
+      "name": "GlowOfLamp",
+      "default": {
+        "lamp": null
+      },
+      "fields": {
+        "lamp": {
+          "kind": "entity"
+        }
+      }
+    },
+    {
       "name": "InLayer",
       "default": {
         "name": ""
