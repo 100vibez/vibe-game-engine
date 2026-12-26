@@ -49,7 +49,7 @@ No frame waits for a copy (REQ-ASSET-009), and a thing that is missing from one 
 | 5 | `req_asset_030_*` in `crates/vibe-engine/tests/asset_removal.rs` |
 | 6 | `req_asset_030_a_text_does_not_keep_a_font_that_left_its_store` in `crates/vibe-engine/src/render/text/tests.rs` |
 | 7 | `req_asset_030_a_model_that_changes_in_every_frame_is_drawn_in_every_frame` in `running.rs`; `req_asset_030_a_model_that_changes_in_every_frame_costs_its_own_copy_only` and `req_asset_030_many_removals_in_a_frame_free_their_copies_and_no_other` in `store_changes.rs`, which prints the time; `req_asset_030_a_store_in_the_place_of_another_repeats_no_number` in `crates/vibe-assets/src/storage/tests.rs` |
-| 8 | `req_asset_030_*` in `crates/vibe-engine/tests/asset_store_changes.rs`: a picture whose file is read, one whose file cannot be read, and a model that waits for its pictures |
+| 8 | `req_asset_030_*` in `crates/vibe-engine/tests/asset_store_changes.rs`: a picture whose file is read, one whose file cannot be read, and a model that waits for its pictures. For the renderer's report, `req_asset_030_a_picture_is_not_reported_for_data_that_it_no_longer_has` in `running.rs` |
 
 ## Notes
 
