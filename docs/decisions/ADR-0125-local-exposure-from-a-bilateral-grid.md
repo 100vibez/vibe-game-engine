@@ -65,7 +65,7 @@ A slot `local_exposure`, `LocalExposure::BilateralGrid(LocalExposureSettings)` o
 
 ## Addition (issue #999): a bright region keeps the contrast inside it, and its glow is compressed with it
 
-Status: proposed with the pull request of issue #999; merging it is the maintainer's acceptance.
+Status: accepted with the merge of #1010, the pull request of issue #999, on 2026-12-16.
 
 ### Context
 

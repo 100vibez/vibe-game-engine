@@ -89,7 +89,7 @@ Sources: [Web Audio API, PannerNode](https://www.w3.org/TR/webaudio/#PannerNode)
 
 ## Addition (issue #578): sounds are assets of the stores
 
-Status: proposed with the pull request of issue #578; merging it is the maintainer's acceptance.
+Status: accepted with the merge of #610, the pull request of issue #578, on 2026-12-13.
 
 ### Context
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1414 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-105](../requirements/rendering/REQ-RND-105.md), issues #1330 and #1322, tracker #1353 |
 | Supersedes | In [ADR-0166](ADR-0166-scene-changes-staged-off-the-frame.md), decision 3: 15 rounds before the picture of a scene. In [ADR-0140](ADR-0140-the-picture-passes-from-the-old-probes-to-the-new-ones.md): that surfaces read what was measured |

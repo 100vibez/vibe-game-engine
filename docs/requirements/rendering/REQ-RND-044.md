@@ -41,7 +41,7 @@ Tests of pictures are in `crates/vibe-engine/tests/render_features/sprites/`.
 | 5 | `req_rnd_044_a_part_of_a_picture_shows_nothing_beside_it`, `req_rnd_044_a_cell_on_a_grid_is_read_from_the_smaller_versions` and `req_rnd_044_the_part_can_change_every_frame` |
 | 6 | `req_rnd_044_without_its_picture_a_sprite_shows_its_colour`, and the tests in `crates/vibe-engine/src/render/state/sprites/tests.rs` |
 | 7 | `req_rnd_044_a_sprite_with_a_wrong_number_is_not_drawn_and_the_others_are`, `req_rnd_044_outside_the_picture_its_edge_goes_on`, and the tests of the rows. The lines in the log are read in the code |
-| 8 | The tests in `crates/vibe-engine/tests/sprite_scene.rs`, `req_scene_006_the_built_in_names_spawn_with_no_registration` in `crates/vibe-scene/tests/spawner_registry.rs`, `every_built_in_component_is_described` in `crates/vibe-scene/src/registry/described.rs`, and `req_editor_067_every_added_component_is_read_by_a_game` in the editor |
+| 8 | The tests in `crates/vibe-engine/tests/sprite_scene.rs`, `req_scene_006_the_built_in_names_spawn_with_no_registration` in `crates/vibe-scene/tests/spawner_registry.rs`, `every_built_in_component_and_setting_is_described` in `crates/vibe-scene/src/registry/described.rs`, and `req_editor_067_every_added_component_is_read_by_a_game` in the editor |
 
 ## Notes
 

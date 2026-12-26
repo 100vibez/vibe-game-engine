@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1381 on 2026-12-25 |
 | Date | 2026-12-25 |
 | Serves | [REQ-CORE-033](../requirements/core/REQ-CORE-033.md) (criterion 2), issue #1264 |
 | Supersedes | Nothing |

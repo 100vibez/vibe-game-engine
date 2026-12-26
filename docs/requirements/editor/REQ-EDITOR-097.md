@@ -38,7 +38,7 @@ Tests in `crates/vibe-editor/tests/new_scene.rs`, except where named.
 
 | Criterion | Test |
 |---|---|
-| 1 | `req_editor_097_a_new_scene_has_a_sun_a_sky_an_exposed_camera_and_a_floor` in `crates/vibe-editor/src/scene/starter.rs`; `req_editor_098_the_file_menu_offers_an_empty_scene`; `req_editor_097_a_new_project_has_a_scene_in_daylight`; `req_editor_035_start_shows_a_new_scene_and_the_project_browser` in `crates/vibe-editor/tests/dialogs.rs`; `req_editor_031_switching_project_replaces_the_scenes_unless_it_fails` in `crates/vibe-editor/tests/session/projects.rs`; the shortcut is `Action::NewScene`, as the menu item (REQ-EDITOR-041) |
+| 1 | `req_editor_097_a_new_scene_has_a_sun_a_sky_an_exposed_camera_and_a_floor` in `crates/vibe-editor/src/scene/starter.rs`; `req_editor_098_the_file_menu_offers_an_empty_scene`; `req_editor_097_a_new_project_has_a_scene_in_daylight`; no test for the start of the editor without a project: its test was removed with #822, since when the editor starts with the project browser alone ([REQ-EDITOR-200](REQ-EDITOR-200.md)); `req_editor_031_switching_project_replaces_the_scenes_unless_it_fails` in `crates/vibe-editor/tests/session/projects.rs`; the shortcut is `Action::NewScene`, as the menu item (REQ-EDITOR-041) |
 | 2, 3 | `req_editor_097_a_new_scene_is_lit_by_a_clear_day` |
 | 4 | `req_editor_097_the_viewport_draws_a_new_scene_exposed_for_its_sun` |
 | 5 | `req_editor_034_a_new_scene_in_daylight_is_asked_about_only_once_changed` in `crates/vibe-editor/tests/session/projects.rs` |
