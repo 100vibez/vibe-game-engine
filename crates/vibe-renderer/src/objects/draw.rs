@@ -10,6 +10,16 @@ impl ObjectTable {
         &self.rows_buffer
     }
 
+    /// Whether an object that hides what is behind it sends out light.
+    pub(crate) fn glows(&self, object: &DrawObject) -> bool {
+        let row = &self.rows[object.row as usize];
+        let strength = row.metallic_roughness[2];
+        let sent = row.emissive_color[..3]
+            .iter()
+            .any(|part| *part * strength > 0.0);
+        sent && object.kind != SurfaceKind::Transparent
+    }
+
     /// Whether light goes through the object channel by channel, as through a thin pane.
     fn is_thin_glass(&self, object: &DrawObject) -> bool {
         self.rows[object.row as usize].emissive_color[3] != 0.

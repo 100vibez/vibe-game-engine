@@ -45,13 +45,17 @@ use std::sync::Arc;
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Buffer, Device, RenderPipeline, Sampler, Texture, TextureView};
 
-use crate::pass::KeptBindGroups;
+use crate::pass::{KeptBindGroups, NodeContext, NodeError, PassResources};
 use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 
+mod beside;
+mod beside_pipelines;
 mod settings;
 
-use settings::level_weights;
+pub use beside::GLOW_LISTS;
+use beside::{Beside, Canvas};
+use settings::{border, level_weights};
 pub use settings::{BloomSettings, SceneBloom};
 
 /// Embedded bloom shader source.
@@ -82,6 +86,11 @@ struct BloomParams {
     limit: f32,
     /// What the pass multiplies its result by.
     weight: f32,
+    /// Pixels around the picture that count, on each side.
+    border: f32,
+    /// Pixels inside the picture over which what is beside it takes over.
+    inside: f32,
+    _padding: [f32; 2],
 }
 
 fn create_params_buffer(device: &Device, params: &BloomParams) -> Buffer {
@@ -136,6 +145,12 @@ pub struct BloomPipeline {
     upsample_params: Vec<Buffer>,
     /// The weight of each level in the glow.
     weights: Vec<f32>,
+    /// What glows beside the picture, when the settings have an edge.
+    beside: Option<Beside>,
+    /// Stands for it when they have none: black.
+    nothing_beside: TextureView,
+    /// The size that the textures were made for.
+    canvas: Canvas,
     /// Current bloom settings.
     settings: BloomSettings,
     /// Whether the picture was smoothed over time before it gets here.
@@ -207,6 +222,17 @@ impl BloomPipeline {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
                         min_binding_size: None,
+                    },
+                    count: None,
+                },
+                // What glows beside the picture
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
                     },
                     count: None,
                 },
@@ -329,6 +355,9 @@ impl BloomPipeline {
             downsample_params: Vec::new(),
             upsample_params: Vec::new(),
             weights: level_weights(height, settings.width),
+            beside: None,
+            nothing_beside: beside::texture(device, (1, 1), wgpu::TextureFormat::Rgba16Float, 1),
+            canvas: Canvas::default(),
             settings: *settings,
             smoothed,
             width,
@@ -340,6 +369,14 @@ impl BloomPipeline {
 
     /// Creates intermediate textures for bloom mip chain.
     fn create_textures(&mut self, device: &Device) {
+        self.canvas = self.wanted_canvas();
+        if self.canvas.border == 0 {
+            self.beside = None;
+        } else if let Some(beside) = &mut self.beside {
+            beside.fit(device, self.canvas);
+        } else {
+            self.beside = Some(Beside::new(device, self.canvas));
+        }
         self.mip_textures.clear();
         self.mip_views.clear();
         self.downsample_params.clear();
@@ -348,8 +385,9 @@ impl BloomPipeline {
         let mip_count = self.weights.len();
 
         // Create textures for each mip level
-        let mut mip_width = self.width / 2;
-        let mut mip_height = self.height / 2;
+        let (width, height) = self.canvas.wide();
+        let mut mip_width = width / 2;
+        let mut mip_height = height / 2;
 
         for i in 0..mip_count {
             // Ensure minimum size
@@ -380,6 +418,35 @@ impl BloomPipeline {
 
             mip_width /= 2;
             mip_height /= 2;
+        }
+    }
+
+    /// The size that the settings and the picture ask for.
+    fn wanted_canvas(&self) -> Canvas {
+        Canvas {
+            width: self.width,
+            height: self.height,
+            border: border(self.height, self.settings.edge),
+        }
+    }
+
+    /// Makes the textures again when the settings ask for others.
+    fn fit_textures(&mut self, device: &Device) {
+        if self.mip_views.len() != self.weights.len() || self.canvas != self.wanted_canvas() {
+            self.create_textures(device);
+        }
+    }
+
+    /// Draws what glows beside the picture of this frame, for the next [`Self::render`].
+    pub(crate) fn draw_beside(
+        &mut self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+    ) -> Result<(), NodeError> {
+        self.fit_textures(ctx.device);
+        match &mut self.beside {
+            Some(beside) => beside.draw(ctx, resources),
+            None => Ok(()),
         }
     }
 
@@ -423,8 +490,13 @@ impl BloomPipeline {
 
     /// Creates the parameters of each pass, which depend only on the settings and the size.
     /// Each pass has a buffer of its own, as they all run in one submission.
+    #[allow(clippy::cast_precision_loss)]
     fn create_params(&mut self, device: &Device) {
+        let canvas = self.wanted_canvas();
         let first = BloomParams {
+            border: canvas.border as f32,
+            inside: canvas.inside() as f32,
+            _padding: [0.0; 2],
             threshold: self.settings.threshold,
             knee: self.settings.knee,
             limit: if self.smoothed { 0.0 } else { LIGHT_LIMIT },
@@ -443,6 +515,33 @@ impl BloomPipeline {
         self.upsample_params = up
             .map(|weight| create_params_buffer(device, &plain(weight)))
             .collect();
+    }
+
+    /// What a pass reads: its source, its parameters and the exposure.
+    fn bind_group(
+        &self,
+        groups: &mut KeptBindGroups,
+        label: &str,
+        (source, params, exposure): (&TextureView, &Buffer, &Buffer),
+    ) -> wgpu::BindGroup {
+        let beside = self.beside.as_ref().map(Beside::view);
+        let beside = beside.unwrap_or(&self.nothing_beside);
+        let resources = [
+            wgpu::BindingResource::TextureView(source),
+            wgpu::BindingResource::Sampler(&self.sampler),
+            params.as_entire_binding(),
+            exposure.as_entire_binding(),
+            wgpu::BindingResource::TextureView(beside),
+        ];
+        let entries: Vec<_> = (0..)
+            .zip(resources)
+            .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+            .collect();
+        groups.get(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout: &self.bind_group_layout,
+            entries: &entries,
+        })
     }
 
     /// Renders the bloom effect.
@@ -469,9 +568,7 @@ impl BloomPipeline {
         exposure: &Buffer,
     ) -> &'a TextureView {
         let mip_count = self.weights.len();
-        if self.mip_views.len() != mip_count {
-            self.create_textures(device);
-        }
+        self.fit_textures(device);
         if self.downsample_params.is_empty() {
             self.create_params(device);
         }
@@ -486,28 +583,9 @@ impl BloomPipeline {
 
             let params_buffer = &self.downsample_params[i];
 
-            let bind_group = groups.get(&wgpu::BindGroupDescriptor {
-                label: Some(&format!("Bloom Downsample Bind Group {i}")),
-                layout: &self.bind_group_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(source_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&self.sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: params_buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: exposure.as_entire_binding(),
-                    },
-                ],
-            });
+            let label = format!("Bloom Downsample Bind Group {i}");
+            let inputs = (source_view, params_buffer, exposure);
+            let bind_group = self.bind_group(groups, &label, inputs);
 
             // Run downsample pass
             {
@@ -536,32 +614,13 @@ impl BloomPipeline {
 
         // Upsample pass - progressively upsample from smallest mip back up
         for i in (0..mip_count - 1).rev() {
-            let source_view = &self.mip_views[i + 1];
+            let source_view = self.mip_views[i + 1].as_ref();
 
             let params_buffer = &self.upsample_params[i];
 
-            let bind_group = groups.get(&wgpu::BindGroupDescriptor {
-                label: Some(&format!("Bloom Upsample Bind Group {i}")),
-                layout: &self.bind_group_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(source_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&self.sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: params_buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: exposure.as_entire_binding(),
-                    },
-                ],
-            });
+            let label = format!("Bloom Upsample Bind Group {i}");
+            let inputs = (source_view, params_buffer, exposure);
+            let bind_group = self.bind_group(groups, &label, inputs);
 
             // Run upsample pass (added to the target, which gets its weight)
             {

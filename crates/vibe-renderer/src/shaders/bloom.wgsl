@@ -22,10 +22,17 @@ struct BloomParams {
     limit: f32,
     // What the result is multiplied by.
     weight: f32,
+    // Pixels around the picture that count, on each side. The levels have none of their own.
+    border: f32,
+    // Pixels inside the picture over which what is beside it takes over.
+    inside: f32,
 }
 
 // Factor for the light from the automatic exposure (x)
 @group(0) @binding(3) var<uniform> exposure: vec4<f32>;
+
+// The light above white of what glows beside the picture (REQ-RND-106), with the border
+@group(0) @binding(4) var beside_texture: texture_2d<f32>;
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -85,14 +92,52 @@ fn soft_threshold(color: vec3<f32>, threshold: f32, knee_wanted: f32) -> vec3<f3
 //
 // Without a limit, temporal smoothing has worked on the picture. Its alpha is then the brightness
 // that a small lamp has more than the picture shows (REQ-RND-103). The levels of bloom have none.
-fn light_at(uv: vec2<f32>) -> vec3<f32> {
-    let source = textureSample(source_texture, source_sampler, uv);
+fn light_in_picture(uv: vec2<f32>) -> vec3<f32> {
+    // Read by its level, as some places are read only beside the edge.
+    let source = textureSampleLevel(source_texture, source_sampler, uv, 0.0);
     let light = source.rgb;
     if params.limit <= 0.0 {
         let seen = max(light.r, max(light.g, light.b));
         return light * (max(seen + source.a, 0.0) / max(seen, 0.000001));
     }
+    return limited(light);
+}
+
+fn limited(light: vec3<f32>) -> vec3<f32> {
     return light * min(1.0, params.limit / max(luminance(light) * exposure.x, 0.0001));
+}
+
+// The light at a place near the edge or beside the picture, in pixels of the picture.
+//
+// Light above white comes from what was drawn beside the picture. Inside, that takes over from the
+// picture little by little, and outside it fades, so that a lamp on its way out loses its glow over
+// a distance. Light up to white, that of surfaces, goes on beside the edge as in a mirror there.
+fn light_near_edge(place: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
+    let light = light_in_picture((size - abs(size - abs(place))) / size);
+    let away = max(-place, place - size);
+    // Pixels from the edge, less than 0 inside.
+    let far = max(away.x, away.y);
+    if far <= -params.inside {
+        return light;
+    }
+    let wide_uv = (place + params.border) / (size + 2.0 * params.border);
+    var beside = textureSampleLevel(beside_texture, source_sampler, wide_uv, 0.0).rgb;
+    if params.limit > 0.0 {
+        beside = limited(beside);
+    }
+    let of_picture = smoothstep(0.0, 1.0, -far / params.inside);
+    let near = smoothstep(0.0, 1.0, 1.0 - max(far, 0.0) / params.border);
+    let most = max(light.r, max(light.g, light.b));
+    let kept = min(most, 1.0) + of_picture * max(most - 1.0, 0.0);
+    return light * (kept / max(most, 0.000001)) + beside * near * (1.0 - of_picture);
+}
+
+// The light at a place in pixels of a picture of `size`.
+fn light_at(place: vec2<f32>, size: vec2<f32>, near_edge: bool) -> vec3<f32> {
+    if near_edge {
+        return light_near_edge(place, size);
+    }
+    return light_in_picture(place / size);
 }
 
 // 13-tap downsampling filter
@@ -103,24 +148,24 @@ fn light_at(uv: vec2<f32>) -> vec3<f32> {
 //   d - e - f
 //   - l - m -
 //   g - h - i
-fn downsample_13tap(uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
+fn downsample_13tap(place: vec2<f32>, size: vec2<f32>, near_edge: bool) -> vec3<f32> {
     // Sample offsets
-    let a = light_at(uv + texel * vec2<f32>(-2.0, -2.0));
-    let b = light_at(uv + texel * vec2<f32>(0.0, -2.0));
-    let c = light_at(uv + texel * vec2<f32>(2.0, -2.0));
+    let a = light_at(place + vec2<f32>(-2.0, -2.0), size, near_edge);
+    let b = light_at(place + vec2<f32>(0.0, -2.0), size, near_edge);
+    let c = light_at(place + vec2<f32>(2.0, -2.0), size, near_edge);
 
-    let d = light_at(uv + texel * vec2<f32>(-2.0, 0.0));
-    let e = light_at(uv);
-    let f = light_at(uv + texel * vec2<f32>(2.0, 0.0));
+    let d = light_at(place + vec2<f32>(-2.0, 0.0), size, near_edge);
+    let e = light_at(place, size, near_edge);
+    let f = light_at(place + vec2<f32>(2.0, 0.0), size, near_edge);
 
-    let g = light_at(uv + texel * vec2<f32>(-2.0, 2.0));
-    let h = light_at(uv + texel * vec2<f32>(0.0, 2.0));
-    let i = light_at(uv + texel * vec2<f32>(2.0, 2.0));
+    let g = light_at(place + vec2<f32>(-2.0, 2.0), size, near_edge);
+    let h = light_at(place + vec2<f32>(0.0, 2.0), size, near_edge);
+    let i = light_at(place + vec2<f32>(2.0, 2.0), size, near_edge);
 
-    let j = light_at(uv + texel * vec2<f32>(-1.0, -1.0));
-    let k = light_at(uv + texel * vec2<f32>(1.0, -1.0));
-    let l = light_at(uv + texel * vec2<f32>(-1.0, 1.0));
-    let m = light_at(uv + texel * vec2<f32>(1.0, 1.0));
+    let j = light_at(place + vec2<f32>(-1.0, -1.0), size, near_edge);
+    let k = light_at(place + vec2<f32>(1.0, -1.0), size, near_edge);
+    let l = light_at(place + vec2<f32>(-1.0, 1.0), size, near_edge);
+    let m = light_at(place + vec2<f32>(1.0, 1.0), size, near_edge);
 
     // Apply weighted average
     // Center (e) 0.125, corners (a, c, g, i) 0.125, edges (b, d, f, h) 0.25 and
@@ -169,8 +214,16 @@ fn upsample_9tap(uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
 // Downsample fragment shader. Only the first pass has a threshold and a limit.
 @fragment
 fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
-    let texel = 1.0 / vec2<f32>(textureDimensions(source_texture));
-    let light = downsample_13tap(in.uv, texel);
+    let size = vec2<f32>(textureDimensions(source_texture));
+    let place = in.uv * (size + 2.0 * params.border) - params.border;
+    let from_edge = min(place, size - place);
+    var light: vec3<f32>;
+    // Where all 13 places are far from the edge, only the picture counts, for half the time.
+    if params.border <= 0.0 || min(from_edge.x, from_edge.y) > params.inside + 4.0 {
+        light = downsample_13tap(place, size, false);
+    } else {
+        light = downsample_13tap(place, size, true);
+    }
     if params.threshold <= 0.0 {
         return vec4<f32>(light, 0.0);
     }

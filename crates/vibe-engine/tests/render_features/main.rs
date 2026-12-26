@@ -25,6 +25,7 @@ mod debug_views;
 mod exposure;
 mod fixed_view;
 mod game_features;
+mod glow_at_the_edge;
 #[path = "../gpu_driver/mod.rs"]
 mod gpu_driver;
 mod highlights;

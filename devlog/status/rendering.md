@@ -53,7 +53,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Contact shadows | Same light as the directional shadows | `shadows::contact_shadows_…` |
 | SSAO | Close to a path tracer, see below. Dims indirect light only. Computed at half the resolution | `post_processing::ssao_…`, `ambient_occlusion::*` |
 | SSR | Four quality tiers | `post_processing::ssr_*`, `post_processing::reflections_*` |
-| Bloom | A part of all light, without a threshold by default, and it adds no light (REQ-RND-076, ADR-0126). A scene sets its strength and width, equal at every resolution (REQ-RND-097, ADR-0177) | `post_processing::bloom_…`, `bloom::*`, `scene_bloom::*`, `settings::every_setting_of_bloom_…` |
+| Bloom | A part of all light, without a threshold by default, and it adds no light (REQ-RND-076, ADR-0126). A scene sets its strength and width, equal at every resolution (REQ-RND-097, ADR-0177). Lamps just beside the picture glow into it, so that their glow does not end at once at the edge (REQ-RND-106, ADR-0187) | `post_processing::bloom_…`, `bloom::*`, `scene_bloom::*`, `settings::every_setting_of_bloom_…` |
 | Tone mapping | ACES, AgX, Filmic, Reinhard, none | `post_processing::tone_mapping_…`, `post_processing::colours_stay_neutral`, `post_processing::agx_…` |
 | Colour grading | A scene sets its white balance, tints, contrast and saturation, before the tone curve (REQ-RND-098, ADR-0178) | `scene_grade::*` |
 | Film grain and vignette | A scene sets both, off by default. The grain is the same part of the picture at every height (REQ-RND-101, ADR-0180) | `scene_film::*` |

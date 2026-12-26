@@ -259,12 +259,24 @@ fn apply_tonemapping(hdr: vec3<f32>, mode: u32, white_point: f32) -> vec3<f32> {
 // Fragment Shader
 // ============================================================================
 
+/// The place in the glow of a place in the picture. The glow has half the pixels, and with an edge
+/// (REQ-RND-106) it has a border around the picture, of an even number of them.
+fn in_glow(uv: vec2<f32>) -> vec2<f32> {
+    let size = vec2<f32>(textureDimensions(hdr_texture));
+    let wide = 2.0 * vec2<f32>(textureDimensions(bloom_texture));
+    let border = 2.0 * round((wide - size) / 4.0);
+    if border.x <= 0.0 {
+        return uv;
+    }
+    return (uv * size + border) / (size + 2.0 * border);
+}
+
 /// The light of a pixel with bloom, before the exposure.
 fn glowing(in: VertexOutput) -> vec3<f32> {
     // The picture has the size of the target. Its pixel is read as it is, because a filter may
     // add a little of the pixels beside it, which shows next to a hard edge.
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
-    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
+    let bloom = textureSample(bloom_texture, hdr_sampler, in_glow(in.uv)).rgb;
     // The glow is a part of the light that is spread around, so it adds none (ADR-0126). Under
     // temporal smoothing it also has what the smoothing took from small lamps (REQ-RND-103).
     return mix(scene, bloom, params.bloom_intensity);
@@ -452,7 +464,7 @@ fn fs_local(in: VertexOutput) -> @location(0) vec4<f32> {
     let grain = grain_here(in.position);
     let exposure = params.exposure * automatic.x;
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
-    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
+    let bloom = textureSample(bloom_texture, hdr_sampler, in_glow(in.uv)).rgb;
     let sharp = scene * exp2(local_stops(luminance(scene), in.uv, exposure));
     let glow = bloom * exp2(glow_stops(luminance(bloom), exposure));
     let light = mix(sharp, glow, params.bloom_intensity) * exposure;
