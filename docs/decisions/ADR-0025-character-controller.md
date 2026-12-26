@@ -221,7 +221,7 @@ The rule for "beside" of the measure (case 3) and the older one of the sweep (a 
 
 **A character that is in the ground.** Before the first part, a character in the ground came out by one skin in a step. A capsule or a ball now comes out in one step, because its overlap is measured (down to an overlap of its radius), also on a mesh with parts of different slopes (the test with the kerb, above). A box or a cylinder deeper than its skin comes out by one skin in a step, as before. `req_phys_022_a_round_character_in_the_ground_is_out_of_it_after_one_step` starts 50 mm deep, more than two skins, and reads the place after the first step; `req_phys_022_a_character_that_starts_in_the_ground_comes_out_and_stands_still` reads it after it settled.
 
-**A part with far corners that is not level (#1418), measured in the review of this part and not repaired here.** Over one triangle that is turned by 0.6°, 10° or 30°, the closest points of the library are rough when its corners are far: the answer of the measure is off by up to 0.13 mm for a cylinder on a triangle of 20 m, by 2.5 to 2.7 mm for a box and a cylinder on one of 80 m, and for a capsule on one of 400 m the search does not end at up to 84 of 200 places. A whole character then moves from step to step at some places: a cylinder by 1 mm on a triangle of 20 m, a capsule by 20 mm on one of 400 m. On a level triangle of any size tried every shape is exact, and on triangles of 4 m no character moved. The tables are in #1418.
+**A part with far corners that is not level (#1418), measured in the review of this part and repaired in the third part, below.** Over one triangle that is turned by 0.6°, 10° or 30°, the closest points of the library are rough when its corners are far: the answer of the measure is off by up to 0.13 mm for a cylinder on a triangle of 20 m, by 2.5 to 2.7 mm for a box and a cylinder on one of 80 m, and for a capsule on one of 400 m the search does not end at up to 84 of 200 places. A whole character then moves from step to step at some places: a cylinder by 1 mm on a triangle of 20 m, a capsule by 20 mm on one of 400 m. On a level triangle of any size tried every shape is exact, and on triangles of 4 m no character moved. The tables are in #1418.
 
 **Cost.** *Counted.* `req_phys_022_on_a_dense_mesh_few_of_the_near_triangles_are_searched` counts the searches of closest points that the ground of one shape asks for on a mesh of squares of 10 cm, as the mean of 25 places, beside the searches that a measure of every near triangle asks for there, as the first part did it:
 
@@ -260,3 +260,27 @@ What the times bear. The rows of one box run the same code in both forms and dif
 Over all runs of both parts (four sessions, with earlier forms of this part among them), a step with standing capsules on the level squares of 10 cm took 162 to 220 ms before the first part, 274 to 397 ms with the first part as merged, and 175 to 269 ms with a form of this part.
 
 **Not measured.** A walking character at 200 m and higher; a whole character higher than 200 m, or far out on a slope; a ground with a round side (a cylinder on its side, a cone); stairs on a dense mesh, where the ground is looked for up to four times in a step; the shape casts that a game asks of `PhysicsWorld`; a second platform.
+
+## Amendment of 26 December 2026, third part: triangles and boxes with far corners
+
+**Serves** criterion 4 of [REQ-PHYS-022](../requirements/physics/REQ-PHYS-022.md) (#1418).
+
+**The fault.** The search of the library for closest points works with the numbers of the corners, and ends by a tolerance that grows with them. Over a triangle with corners tens of metres away that is not level, the answer is off by millimetres or does not come. Boxes have the same fault when they are tilted, which #1418 did not say: over a box of 80 m at 0.6° a box was off by up to 3.2 mm, and over one of 400 m at 30° a capsule had no answer at 161 of 200 places.
+
+**Choices looked at.**
+
+1. *Cut large shapes into small ones when a collider is made.* It costs memory for every large collider, and gives a floor inner edges on which sweeps can catch.
+2. *Give the library another tolerance.* It is fixed in the library.
+3. *Do not ask the library where a plane answers, and ask it over a small piece otherwise.* It needs code of its own, and only for triangles and boxes.
+
+**Decision.** Option 3, in `exact/faces.rs`, in 3D.
+
+1. *The plane.* No point of a triangle is nearer to a shape than its plane. So where the lowest point of the shape against the plane comes down inside the triangle, the distance to the plane is the answer. It is computed in `f64` with the corners taken against the place of the character. A box is measured by its sides that look up.
+2. *A piece.* Where the shape gets onto an edge, and a corner is further away than 8 times the size of what the shape can touch, the library searches as before, over the piece of the triangle that the shape can touch on its way down. A nearer triangle or box is searched whole.
+3. *A graze is not ground.* Where the measure gives nothing, the answer of the sweep stays, but no longer when its contact is as steep as a wall (the 5 % of case 3). Such a contact came from a character that passed the side of a deck by less than the tolerance of the sweep: it was reported as standing on the deck and went down beside it by 0.29 m in one step. This fault is older; a test for platforms (REQ-PHYS-033) met it when the measure changed the place of a character by less than a micrometre. That test compares the controller with a sweep, and no longer does so within 0.5 mm of the place where the character leaves the deck.
+
+**What was measured**, on an Apple M5. The measure alone, at 200 places for each of 4 shapes, on triangles and boxes of 4, 20, 80 and 400 m, level and at 0.6°, 10° and 30°: every place has an answer, off by at most 0.2 µm. At the side of a large triangle a capsule, a ball and a box get the answer that they get at the side of one of 3 m, within 1 µm. A whole character, at 40 places for each shape on triangles and boxes of 20, 80 and 400 m at the three tilts, does not move. Before, the largest moves were 66 mm (a capsule on a triangle of 400 m at 30°) and 18 mm (a cylinder on a box of 400 m at 0.6°).
+
+**Cost.** The plane answers without a search, so fewer searches are left. At rest on level squares of 10 cm a capsule asks for 1.5 and not 3.5, a ball for 1.4 and not 3.4; on the slope of 20° a capsule for 60 and not 62. The time of a step was not compared with the form before.
+
+**What stays.** At the edge of a triangle the closest points of the library are rough for a cylinder also when the triangle is small: between a triangle of 20 m and one of 3 m the answers differ by up to 18 µm on slopes of up to 30° and by 0.18 mm on a face of 80°, there by 0.3 m between one of 80 m and one of 3 m, and at some places only one of the two gives an answer. In 2D nothing changed; the tests there have no large ground that is tilted. A convex hull, a cylinder or a cone as a large ground is searched whole, as before.

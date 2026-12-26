@@ -14,6 +14,9 @@
 //! a wall beside the character. Of the parts, only those are measured that the shape can
 //! reach first (issue #1405).
 
+#[cfg(dim3)]
+mod faces;
+
 use std::cell::RefCell;
 
 use crate::rapier::geometry::{Ball, Collider, ColliderHandle, Shape};
@@ -25,6 +28,8 @@ use crate::rapier::pipeline::QueryPipeline;
 
 use super::ground::Ground;
 use super::Vector;
+#[cfg(dim3)]
+use faces::{Faces, Plane};
 
 /// The most rounds of the search for one part. On flat ground the first round is exact.
 const ROUNDS: usize = 8;
@@ -42,7 +47,7 @@ const SPACING: f32 = 2.0 * f32::EPSILON;
 const SURE: f32 = 4.0;
 /// The least part of a move down that comes off the distance to a part, for the part to be
 /// under the shape. A part that is steeper is beside it, as a wall.
-const LEAST_FALL: f32 = 0.05;
+pub(super) const LEAST_FALL: f32 = 0.05;
 
 /// The shape of a character at its pose, the skin that it keeps, and how far down the
 /// ground is looked for.
@@ -207,13 +212,49 @@ impl<'a> Pair<'a> {
         start + gap - self.keep + rounding
     }
 
+    /// Where the shape gets onto the part. A triangle and a box are measured by the planes of
+    /// their sides where that is the answer, and by the pieces of them near the shape when
+    /// they have far corners.
+    #[cfg(dim3)]
+    fn ground(&self, dispatcher: &dyn QueryDispatcher, collider: ColliderHandle) -> Option<Ground> {
+        let faces = Faces::of(self.its, &self.pose, self.probe);
+        let place = self.probe.pose.translation;
+        match faces.plane(self.probe, self.mine, self.keep) {
+            Plane::Ground(distance, normal, point) => {
+                return Some(Ground {
+                    collider,
+                    distance,
+                    normal,
+                    point: place + point,
+                })
+            }
+            Plane::TooFar => return None,
+            Plane::Beside => {}
+        }
+        let Some(pieces) = faces.near(self.probe, self.mine, self.keep) else {
+            return self.search(dispatcher, collider);
+        };
+        let pose = Pose::from_translation(place);
+        let grounds = pieces.iter().map(|piece| {
+            let pair = Pair::new(self.probe, &pose, piece);
+            pair.search(dispatcher, collider)
+        });
+        grounds.fold(None, first_of)
+    }
+
+    /// Where the shape gets onto the part.
+    #[cfg(dim2)]
+    fn ground(&self, dispatcher: &dyn QueryDispatcher, collider: ColliderHandle) -> Option<Ground> {
+        self.search(dispatcher, collider)
+    }
+
     /// Where the shape gets onto the part, by Newton's method on the distance of the two.
     /// The distance of two convex shapes is convex along a straight move, so a search that
     /// is over the place never passes it; one that starts in the skin goes up past it
     /// first. `None` when the part is beside the shape or further down than the reach,
     /// when the library gives no closest points (the two intersect, or it does not support
     /// the pair), and when the search does not end in its rounds.
-    fn ground(&self, dispatcher: &dyn QueryDispatcher, collider: ColliderHandle) -> Option<Ground> {
+    fn search(&self, dispatcher: &dyn QueryDispatcher, collider: ColliderHandle) -> Option<Ground> {
         let pose = &self.pose;
         // The cast starts higher by the skin too.
         let mut down = -self.probe.skin;

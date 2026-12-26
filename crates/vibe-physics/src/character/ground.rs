@@ -5,7 +5,7 @@ use crate::rapier::math::Pose;
 use crate::rapier::parry::query::{Ray, ShapeCastOptions};
 use crate::rapier::pipeline::QueryPipeline;
 
-use super::exact::Probe;
+use super::exact::{Probe, LEAST_FALL};
 use super::{across, Vector};
 
 /// How far to the side of the point of contact, in metres, the normal of the ground is
@@ -34,7 +34,8 @@ pub(super) struct Ground {
 ///
 /// The cast finds a ground. How far it is comes from the closest points of the two shapes
 /// where the library gives them, because the answer of a cast is too rough for a character
-/// to stand by (`exact`).
+/// to stand by (`exact`). Where they give none, the answer of the cast stays, unless its
+/// contact is as steep as a wall: a shape that grazes the side of a deck does not stand on it.
 pub(super) fn ground_under(
     queries: &QueryPipeline,
     (shape, pose): (&dyn Shape, &Pose),
@@ -75,8 +76,12 @@ pub(super) fn ground_under(
         reach,
     };
     let under = |found: &Ground| thin.is_some() || !beside(shape, pose, found.point, skin);
-    if let Some(exact) = probe.lowest(queries, (collider, ground.distance), under) {
-        ground = exact;
+    let is_wall = ground.normal.y <= LEAST_FALL;
+    let limit = if is_wall { f32::MAX } else { ground.distance };
+    match probe.lowest(queries, (collider, limit), under) {
+        Some(exact) => ground = exact,
+        None if is_wall => return None,
+        None => {}
     }
     let normal = surface_normal(queries, ground.collider, ground.point, pose.translation);
     ground.normal = normal.unwrap_or(ground.normal);
