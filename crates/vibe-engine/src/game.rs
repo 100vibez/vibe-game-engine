@@ -41,7 +41,7 @@ use crate::scene::{
     ComponentRegistry, SceneDocument, SceneError, SceneHandle, SceneSpawner, SpawnWarning,
 };
 use crate::scene_settings::{insert_scene_settings, SettingsOf};
-use crate::scenes::{load_initial_scene, Scenes};
+use crate::scenes::{do_scene_requests, Scenes};
 use std::path::PathBuf;
 use std::sync::Arc;
 use vibe_assets::AssetReader;
@@ -365,7 +365,7 @@ impl Game {
 
         if let Some(scene_source) = scene {
             scenes.load_initial(scene_source);
-            self.app.add_pre_startup_system(load_initial_scene);
+            self.app.add_pre_startup_system(do_scene_requests);
         }
         self.app.insert_resource(scenes);
         self.app.add_system_in(
@@ -397,6 +397,10 @@ impl Game {
 /// [`Game::scene_embedded`] or [`Game::scene_document`] cannot be read or spawned. It tries
 /// once, before the first system of the game runs, and writes the error to the log once. The
 /// game goes on with a world that has no entity of the scene.
+///
+/// The person is told too: a panel over the picture has the name of the scene and the error,
+/// until a scene or a world is loaded. A game that shows something of its own removes this
+/// resource, and the panel goes. Without a logger the error is also on the error output.
 ///
 /// It is also the failure of the world given to [`Game::world`] (REQ-SCENE-053). The engine
 /// inserts it in the frame in which the request [`Worlds::initial`](crate::Worlds::initial)

@@ -253,6 +253,12 @@ impl Scenes {
         self.states.insert(request, state);
     }
 
+    /// Whether a scene is loaded.
+    pub(crate) fn has_loaded(&self) -> bool {
+        let mut states = self.states.values();
+        states.any(|state| matches!(state, SceneState::Loaded(_)))
+    }
+
     /// Notes the scene of `Game` as the first request.
     pub(crate) fn load_initial(&mut self, scene: SceneSource) {
         self.initial = Some(self.load(scene));
@@ -351,6 +357,8 @@ impl Scenes {
         from: SceneSource,
         alone: bool,
     ) {
+        let is_first = self.initial == Some(request);
+        let name = name_of(&from);
         let loaded = self.read(world, from).and_then(|scene| {
             if !alone {
                 return scene.spawn(world);
@@ -362,13 +370,13 @@ impl Scenes {
         let state = match loaded {
             Ok(handle) => SceneState::Loaded(handle),
             Err(error) => {
-                let which = if self.initial == Some(request) {
-                    "initial "
-                } else {
-                    ""
-                };
+                let which = if is_first { "initial " } else { "" };
                 log::error!("The {which}scene is not loaded: {error}");
-                SceneState::Failed(Arc::new(error))
+                let error = Arc::new(error);
+                if is_first {
+                    crate::first_scene::failed(world, &name, Arc::clone(&error));
+                }
+                SceneState::Failed(error)
             }
         };
         self.note(request, state);
@@ -458,16 +466,6 @@ pub(crate) fn restart_initial_scene(
         world.remove_resource::<InitialSceneError>();
     }
     spawned
-}
-
-/// Loads the scene of `Game`, and gives its failure as the resource [`InitialSceneError`].
-pub(crate) fn load_initial_scene(world: &mut World) {
-    do_scene_requests(world);
-    let scenes = world.get_resource::<Scenes>();
-    let state = scenes.and_then(|scenes| Some(scenes.state(scenes.initial()?)));
-    if let Some(SceneState::Failed(error)) = state {
-        world.insert_resource(InitialSceneError { error });
-    }
 }
 
 /// What the reader thread needs to read a text scene: copies of the registry, the sources of
