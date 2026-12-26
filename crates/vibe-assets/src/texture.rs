@@ -124,6 +124,51 @@ pub enum TextureError {
     UnsupportedFormat(String),
 }
 
+/// A decoded picture.
+pub(crate) struct Decoded {
+    /// The pixels with 8 bits for each channel.
+    pub texture: Texture,
+    /// Red, green, blue and alpha of each pixel with 16 bits each, when they were asked for
+    /// and the file has more than 8 bits for a channel that hold more than 8 bits.
+    pub wide: Option<Vec<u16>>,
+    /// Whether the 16 bits were asked for and the file has them, but every value in it is one
+    /// of 8 bits written with 16, as some programs write them.
+    pub is_widened: bool,
+}
+
+/// Decodes a picture, such as the content of a PNG file. With `with_wide`, a picture whose
+/// file has more than 8 bits for a channel also comes with 16 bits.
+pub(crate) fn decode(bytes: &[u8], with_wide: bool) -> Result<Decoded, TextureError> {
+    let image =
+        image::load_from_memory(bytes).map_err(|e| TextureError::DecodeError(e.to_string()))?;
+    let wide = (with_wide && is_wide(image.color())).then(|| image.to_rgba16().into_raw());
+    // A value of 8 bits that is written with 16 is that value times 257.
+    let is_of_8 = |wide: &Vec<u16>| wide.iter().all(|value| value % 257 == 0);
+    let is_widened = wide.as_ref().is_some_and(is_of_8);
+    let wide = wide.filter(|_| !is_widened);
+    let rgba = image.into_rgba8();
+    let (width, height) = rgba.dimensions();
+    let texture = Texture::new(width, height, TextureFormat::Rgba8, rgba.into_raw());
+    Ok(Decoded {
+        texture,
+        wide,
+        is_widened,
+    })
+}
+
+/// Whether the file of a picture has more than 8 bits for a channel. Only the start of the
+/// file is read. A file that cannot be read has not.
+pub(crate) fn has_wide_channels(bytes: &[u8]) -> bool {
+    use image::ImageDecoder;
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format();
+    let decoder = reader.ok().and_then(|reader| reader.into_decoder().ok());
+    decoder.is_some_and(|decoder| is_wide(decoder.color_type()))
+}
+
+fn is_wide(color: image::ColorType) -> bool {
+    color.bytes_per_pixel() > color.channel_count()
+}
+
 /// Texture loader for loading textures from files and byte arrays.
 pub struct TextureLoader;
 
@@ -140,20 +185,7 @@ impl TextureLoader {
     ///
     /// Returns `TextureError::DecodeError` if the image cannot be decoded.
     pub fn load_from_bytes(bytes: &[u8]) -> Result<Texture, TextureError> {
-        // Load and decode the image
-        let img =
-            image::load_from_memory(bytes).map_err(|e| TextureError::DecodeError(e.to_string()))?;
-
-        // Convert to RGBA8
-        let rgba = img.to_rgba8();
-        let (width, height) = rgba.dimensions();
-
-        Ok(Texture::new(
-            width,
-            height,
-            TextureFormat::Rgba8,
-            rgba.into_raw(),
-        ))
+        Ok(decode(bytes, false)?.texture)
     }
 
     /// Loads a texture from a file path.

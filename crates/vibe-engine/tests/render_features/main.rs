@@ -45,6 +45,7 @@ mod materials;
 mod menus;
 mod models;
 mod neighbour_lamp_cost;
+mod normal_bits;
 mod normal_green;
 mod orthographic;
 mod orthographic_view;

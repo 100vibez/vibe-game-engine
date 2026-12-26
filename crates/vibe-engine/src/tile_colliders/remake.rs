@@ -36,6 +36,9 @@ struct Basis {
 /// outline, with those pieces.
 struct Made {
     basis: Basis,
+    /// The tiles that the colliders were made from. A game can put others under the same
+    /// handle, or change them in place; the store then holds other data than this.
+    data: Arc<TileGrid>,
     /// The changes of the game that the colliders show. A clone of the list of the layer,
     /// so that the first change after it makes a list of its own.
     changes: Changes,
@@ -51,7 +54,7 @@ vibe_core::resource!(MadeColliders);
 struct Layer<'a> {
     entity: Entity,
     tiles: &'a TileLayer,
-    grid: &'a TileGrid,
+    grid: &'a Arc<TileGrid>,
 }
 
 impl Layer<'_> {
@@ -60,14 +63,15 @@ impl Layer<'_> {
         Grid {
             columns: self.grid.columns(),
             rows: self.grid.rows(),
-            solid: |column, row| self.tiles.tile(self.grid, column, row).is_some(),
+            solid: |column, row| self.tiles.tile(self.grid.as_ref(), column, row).is_some(),
         }
     }
 }
 
 /// Makes the colliders of a layer with [`TileColliders`] once its tiles are loaded, all of
 /// them again when its tiles, the size of a tile, its friction or its `Transform` change,
-/// and those on the four lines around each tile that the game made solid or empty. Removes
+/// and those on the four lines around each tile that the game made solid or empty. When the
+/// game puts other tiles under the handle, those on the lines whose outline differs. Removes
 /// them when the layer loses the component or is removed.
 pub(crate) fn make_tile_colliders(
     mut commands: Commands,
@@ -86,7 +90,7 @@ pub(crate) fn make_tile_colliders(
         present.insert(entity);
         let place = place.map_or(Mat4::IDENTITY, Transform::to_matrix);
         let map = files.map();
-        let grid = map.and_then(|map| grids.get(&map));
+        let grid = map.and_then(|map| grids.share(map.id()));
         let basis = map.and_then(|map| basis(map.id(), tiles, colliders, place));
         let (Some(grid), Some(basis)) = (grid, basis) else {
             // Kept while the tiles that they show are loaded again; removed when the layer
@@ -101,7 +105,7 @@ pub(crate) fn make_tile_colliders(
         let layer = Layer {
             entity,
             tiles,
-            grid,
+            grid: &grid,
         };
         match made.0.get_mut(&entity) {
             Some(old) if old.basis == basis => old.follow_changes(&mut commands, &layer),
@@ -157,6 +161,7 @@ impl Made {
     fn new(commands: &mut Commands, layer: &Layer, basis: Basis) -> Self {
         let mut made = Self {
             basis,
+            data: Arc::clone(layer.grid),
             changes: Arc::clone(layer.tiles.changes()),
             lines: BTreeMap::new(),
         };
@@ -173,8 +178,13 @@ impl Made {
         made
     }
 
-    /// Makes again the colliders of the lines around the tiles that became solid or empty.
+    /// Makes again the colliders of the lines whose outline differs: around the tiles that
+    /// the game set in the layer, or on any line when the store holds another grid.
     fn follow_changes(&mut self, commands: &mut Commands, layer: &Layer) {
+        if !Arc::ptr_eq(&self.data, layer.grid) {
+            self.follow_grid(commands, layer);
+            return;
+        }
         let now = layer.tiles.changes();
         if Arc::ptr_eq(&self.changes, now) {
             return;
@@ -184,7 +194,20 @@ impl Made {
             .into_iter()
             .flat_map(|[column, row]| lines_around(column, row))
             .collect();
-        self.changes = Arc::clone(now);
+        self.remake_lines(commands, layer, lines);
+    }
+
+    /// Follows another grid under the handle of the layer, which can have another size.
+    fn follow_grid(&mut self, commands: &mut Commands, layer: &Layer) {
+        let mut lines: BTreeSet<Line> = self.lines.keys().copied().collect();
+        lines.extend(layer.solid().lines());
+        self.data = Arc::clone(layer.grid);
+        self.remake_lines(commands, layer, lines);
+    }
+
+    /// Makes again the colliders of those of the lines whose pieces differ.
+    fn remake_lines(&mut self, commands: &mut Commands, layer: &Layer, lines: BTreeSet<Line>) {
+        self.changes = Arc::clone(layer.tiles.changes());
         let solid = layer.solid();
         for line in lines {
             let pieces = self.pieces(&solid, line);

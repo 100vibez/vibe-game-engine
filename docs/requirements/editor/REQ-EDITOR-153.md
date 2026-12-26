@@ -21,7 +21,7 @@ What went well needs no answer; what went wrong must not disappear before it was
 
 1. A toast of success or of information closes `TOAST_LIFE` (5 seconds) after it was posted, fading out over its last 300 ms. While the pointer is over it, its time starts again.
 2. A toast of a warning or an error stays open until its close button is clicked.
-3. Posting a warning or an error writes "<title>: <line>" to the Console at its level. The toast of a failed task writes nothing more: the task's own lines, with its first error and its reason, are there already (REQ-EDITOR-087).
+3. Posting a warning or an error writes "\<title>: \<line>" to the Console at its level. The toast of a failed task writes nothing more: the task's own lines, with its first error and its reason, are there already (REQ-EDITOR-087).
 4. A closed toast stays in the list of the bell (REQ-EDITOR-154).
 
 ## Verification
