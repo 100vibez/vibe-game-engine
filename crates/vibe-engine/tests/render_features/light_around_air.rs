@@ -101,14 +101,19 @@ fn parts(renderer: &mut HeadlessRenderer) -> Vec<f32> {
 
 /// The mean light of each of the same parts, before tone mapping.
 fn light_of_parts(renderer: &mut HeadlessRenderer) -> Vec<f32> {
+    light_of_parts_of(renderer, WIDTH / 16)
+}
+
+/// The mean light of square parts so many pixels wide.
+fn light_of_parts_of(renderer: &mut HeadlessRenderer, size: u32) -> Vec<f32> {
     let light = renderer.render_hdr(1).expect("a frame should render");
-    let (wide, high) = (WIDTH / 16, HEIGHT / 9);
+    let across = WIDTH / size;
     let mean_of = |part: u32| {
-        let (left, top) = (part % 16 * wide, part / 16 * high);
-        let places = (0..wide * high).map(|i| (left + i % wide, top + i / wide));
-        places.map(|(x, y)| light.get_pixel(x, y).0[0]).sum::<f32>() / (wide * high) as f32
+        let (left, top) = (part % across * size, part / across * size);
+        let places = (0..size * size).map(|i| (left + i % size, top + i / size));
+        places.map(|(x, y)| light.get_pixel(x, y).0[0]).sum::<f32>() / (size * size) as f32
     };
-    (0..16 * 9).map(mean_of).collect()
+    (0..across * (HEIGHT / size)).map(mean_of).collect()
 }
 
 /// The same parts as a screen without a tone curve shows them, from 0 to 255, not rounded.
@@ -176,6 +181,75 @@ fn req_rnd_109_the_air_over_the_ground_has_the_light_of_the_ground() {
         println!("over ground of {ground}: {share}, not {right}");
         assert!((share / right - 1.0).abs() < 0.05, "{share}, not {right}");
     }
+}
+
+/// A room of 8 x 4 x 30 m without a window, with walls of 0.2 m, seen along its length.
+fn long_room() -> TestScene {
+    let eye = Vec3::new(1.5, 1.6, 5.0);
+    let mut scene = TestScene::new(eye, eye - Vec3::Z);
+    scene.exposed(0.0);
+    scene.sun(sun_light().with_intensity(0.0));
+    let paint = || matte(0.5, 0.5, 0.5);
+    // Not so wide that the probes need a grid that follows the camera.
+    scene.cube(Vec3::Y * -0.9, Vec3::new(40.0, 1.0, 40.0), paint());
+    for side in [-1.0, 1.0] {
+        for (outward, size) in [
+            (Vec3::X * 4.1, Vec3::new(0.2, 4.4, 30.4)),
+            (Vec3::Y * 2.1, Vec3::new(8.4, 0.2, 30.4)),
+            (Vec3::Z * 15.1, Vec3::new(8.4, 4.4, 0.2)),
+        ] {
+            scene.cube(Vec3::Y * 2.0 + outward * side, size, paint());
+        }
+    }
+    scene
+}
+
+/// Criterion 8: the daylight outside does not come into the air before the walls of a dark room,
+/// as bands that crawl when the camera walks.
+#[test]
+fn req_rnd_109_the_walls_of_a_dark_room_have_no_bands() {
+    let mut lit = require_gpu!(in_fog(&long_room(), LitAir::Volume, 0.04));
+    // Fog that takes light and gives none: what is left is the light of the walls themselves.
+    let mut black = before_the_light(&long_room(), LitAir::Volume, 0.0).expect("the same GPU");
+    let color = [0.0; 3];
+    black.world_mut().spawn((FogSettings {
+        color,
+        ..haze(0.04)
+    },));
+    settle(&mut black);
+    let mut light = |step: u32| {
+        let eye = Vec3::new(1.5, 1.6, 5.0 - 0.05 * step as f32);
+        let [lit, black] = [&mut lit, &mut black].map(|renderer| {
+            renderer.move_camera(eye, Quat::IDENTITY);
+            light_of_parts_of(renderer, WIDTH / 80)
+        });
+        // Where the walls themselves leak, at their seams, they are far brighter than elsewhere.
+        let mut sorted = black.clone();
+        sorted.sort_by(f32::total_cmp);
+        let leaks = 4.0 * sorted[sorted.len() / 2];
+        let air = |(lit, black): (&f32, &f32)| (*black < leaks).then_some(lit - black);
+        lit.iter().zip(&black).map(air).collect::<Vec<_>>()
+    };
+    let (mut outline, mut change) = (0.0_f32, 0.0_f32);
+    let mut before: Option<Vec<Option<f32>>> = None;
+    let apart = |a: Option<f32>, b: Option<f32>| a.zip(b).map_or(0.0, |(a, b)| (a - b).abs());
+    for step in 0..12 {
+        let now = light(step);
+        for row in now.chunks(80) {
+            outline = row
+                .windows(2)
+                .fold(outline, |most, two| most.max(apart(two[0], two[1])));
+        }
+        if let Some(before) = &before {
+            let pairs = now.iter().zip(before);
+            change = pairs.fold(change, |most, (a, b)| most.max(apart(*a, *b)));
+        }
+        before = Some(now);
+    }
+    // Two steps of 255 at middle grey are 3.8 % of a light.
+    let [outline, change] = [outline, change].map(|light| light / 0.038);
+    println!("2 of 255 on a wall as bright as {outline} of the sky, in a frame {change}");
+    assert!(outline < 0.02 && change < 0.02, "{outline}, {change}");
 }
 
 /// The eye of the walk, in the middle of a dark hall 60 m wide, 30 m high and 240 m long.

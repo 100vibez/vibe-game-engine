@@ -3,3 +3,7 @@
 fn seen_until(column: vec2<u32>) -> f32 {
     return 1e30;
 }
+
+fn surface_in(column: vec2<u32>) -> f32 {
+    return 1e30;
+}

@@ -27,6 +27,11 @@ struct CameraUniform {
 // The light from all sides of each probe (`lit_air_probe_means.wgsl`)
 @group(0) @binding(10) var probe_means: texture_2d_array<f32>;
 
+// A place asks the probes from so much nearer to the eye, as a share of the distance between two
+// probes. Surfaces do the same (`light_in_cage`): right at a wall the depths of the probes are
+// least certain, and the light of the other side comes through.
+const TO_VIEWER: f32 = 0.18;
+
 /// How far the air takes its light from the grid at a place (`ProbeReach`, gi/reach.rs).
 fn grid_reaches(place: vec3<f32>) -> f32 {
     let fade = lit_air.around_fade.xyz;
@@ -37,11 +42,13 @@ fn grid_reaches(place: vec3<f32>) -> f32 {
 
 /// The light from all sides at a place in a cage. As `light_in_cage` (probes.wgsl), but with the
 /// mean of each probe.
-fn light_from_all_sides(cage: ProbeCage, position: vec3<f32>) -> ProbeLight {
+fn light_from_all_sides(cage: ProbeCage, place_in_air: vec3<f32>, to_eye: vec3<f32>) -> ProbeLight {
     let none = vec3<f32>(0.0);
     if probe_grids.dark == 2u {
         return ProbeLight(none, none, 1.0);
     }
+    let way = length(to_eye);
+    let position = place_in_air + to_eye * min(TO_VIEWER * cage.spacing / max(way, 1e-3), 1.0);
     var place = (position - cage.origin) / cage.spacing;
     if !cage.wraps {
         let first = vec3<f32>(cage.first_cell);
@@ -70,7 +77,7 @@ fn light_from_all_sides(cage: ProbeCage, position: vec3<f32>) -> ProbeLight {
 
 /// The light around a place from one set of probes, the mean of all directions. As `light_of_set`
 /// (probes_volumes.wgsl), but the grid counts only as far as the air reaches.
-fn around_from(which: ProbeSet, place: vec3<f32>, grid_share: f32) -> ProbeLight {
+fn around_from(which: ProbeSet, place: vec3<f32>, to_eye: vec3<f32>, grid_share: f32) -> ProbeLight {
     let count = min(which.grid.volume_count, MAX_PROBE_VOLUMES);
     let covering = covering_volumes(place, which);
     let none = vec3<f32>(0.0);
@@ -82,7 +89,7 @@ fn around_from(which: ProbeSet, place: vec3<f32>, grid_share: f32) -> ProbeLight
         if covers > 0.0 {
             // The air has no side, so no probe is behind it.
             let cage = cage_of(covering.chosen[i], which);
-            let near = light_from_all_sides(cage, place);
+            let near = light_from_all_sides(cage, place, to_eye);
             let share = (1.0 - trust) * covers * near.trust;
             light += share * near.first;
             trust += share;
@@ -97,11 +104,11 @@ fn around_from(which: ProbeSet, place: vec3<f32>, grid_share: f32) -> ProbeLight
 
 /// What the light around a place in the air has more than that of the open sky, which the closed
 /// form of the fog gives it everywhere. Below 0 in a room.
-fn around_air(place: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {
+fn around_air(place: vec3<f32>, to_eye: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {
     let grid_share = grid_reaches(place);
-    var around = around_from(probes_now(), place, grid_share);
+    var around = around_from(probes_now(), place, to_eye, grid_share);
     if reads_old_probes() {
-        let old = around_from(probes_old(), place, grid_share);
+        let old = around_from(probes_old(), place, to_eye, grid_share);
         around = mix_probe_light(old, around, probe_grids.weight);
     }
     return around.trust * (around.first - sky);
@@ -122,15 +129,20 @@ fn fill_around(@builtin(global_invocation_id) id: vec3<u32>) {
     let ray = air_ray((vec2<f32>(id.xy) + 0.5) / LIT_AIR_CELLS.xy);
     let sky = sky_around_air();
     let seen = seen_until(id.xy);
+    let surface = surface_in(id.xy);
     for (var slice = 0u; slice < u32(LIT_AIR_CELLS.z); slice++) {
-        let begin = f32(slice) / LIT_AIR_CELLS.z;
+        // The slices grow with the square of their number, as those of the volume.
+        let part = f32(slice) / LIT_AIR_CELLS.z;
+        let begin = lit_air.state.y * part * part;
         // `fill_volume` reads none of the cells after this one.
-        if lit_air.state.y * begin * begin > seen {
+        if begin > seen {
             break;
         }
-        // The slices grow with the square of their number, as those of the volume.
-        let part = (f32(slice) + 0.5) / LIT_AIR_CELLS.z;
-        let place = ray.start + ray.direction * (lit_air.state.y * part * part);
-        textureStore(around_out, vec3<u32>(id.xy, slice), vec4<f32>(around_air(place, sky), 0.0));
+        // The begin of a cell is never behind the surface that a reader of the cell is on. Its
+        // middle can be, and brings the light behind a wall to the front of it. Readers mix the
+        // columns side by side, so one that has met a wall goes on with the light before it.
+        let way = ray.direction * min(begin, surface);
+        let place = ray.start + way;
+        textureStore(around_out, vec3<u32>(id.xy, slice), vec4<f32>(around_air(place, -way, sky), 0.0));
     }
 }

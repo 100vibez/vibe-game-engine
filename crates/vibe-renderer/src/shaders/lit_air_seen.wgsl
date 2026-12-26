@@ -2,6 +2,11 @@
 
 @group(0) @binding(14) var air_seen: texture_2d<f32>;
 
+/// Metres along a column to the farthest surface in it.
+fn surface_in(column: vec2<u32>) -> f32 {
+    return textureLoad(air_seen, vec2<i32>(column), 0).r;
+}
+
 /// Metres along a column beyond which nothing reads it. Readers mix a column with those beside
 /// it, so the farthest of all nine counts.
 fn seen_until(column: vec2<u32>) -> f32 {
