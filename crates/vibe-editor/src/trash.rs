@@ -80,8 +80,14 @@ fn put(file: &Path) -> io::Result<Trashed> {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn put(file: &Path) -> io::Result<Trashed> {
-    let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
-    freedesktop::put(file, freedesktop::home_trash().as_deref(), &now)
+    freedesktop::put(file, freedesktop::home_trash().as_deref(), &local_time())
+}
+
+/// The local time as the record of a deleted file has it.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn local_time() -> String {
+    let now = jiff::ZonedDateTime::now();
+    now.strftime("%Y-%m-%dT%H:%M:%S").to_string()
 }
 
 #[cfg(not(unix))]
@@ -109,5 +115,16 @@ mod tests {
         assert!(file.is_file() && !trashed.is.exists());
         let gone = dir.path().join("gone.txt");
         assert!(SystemTrash.put(&gone).is_err());
+    }
+}
+
+#[cfg(all(test, unix, not(target_os = "macos")))]
+mod tests {
+    /// Such as `2026-12-26T21:38:48`, as the specification has it.
+    #[test]
+    fn req_editor_302_the_record_has_the_time_in_the_form_of_the_specification() {
+        let time = super::local_time();
+        let form = time.replace(|c: char| c.is_ascii_digit(), "0");
+        assert_eq!(form, "0000-00-00T00:00:00", "{time}");
     }
 }
