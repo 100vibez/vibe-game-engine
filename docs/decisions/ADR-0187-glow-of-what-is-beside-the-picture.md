@@ -62,7 +62,15 @@ The largest jump beside the edge by the tool's measure, in steps of 255, as the 
 
 Bloom at 2560 × 1440, the median of 200 frames, two runs.
 
-@TIMES@
+| Scene | `edge` 0 | `edge` 6 | More |
+|---|---|---|---|
+| Nothing glows beside the edge | 0.133 ms | 0.162 ms | 0.029 |
+| The street, small lamps in the band | 0.135 ms | 0.264 ms | **0.129** |
+| 1,000 glowing bodies in the band | 0.136 ms | 0.311 ms | **0.175** |
+
+**The bold ones are over the limit of 0.1 ms.** This is a known excess: the small picture must be drawn when a lamp is near the edge, and half its size is what keeps small lamps even. The processor needs 0.07 ms more in the street, and 0.12 ms with 1,000 glowing bodies.
+
+The filter of the first level reads the picture at 13 places. Near the edge it goes into the mirror once, with its middle, and it reads the small picture at 4 places, which give each of its pixels the weight that 13 would. With all 13 in the mirror and in the small picture, the same three scenes took 0.217, 0.315 and 0.361 ms.
 
 By the sizes of the textures, the border takes 34 MiB at 1080 lines, 62 MiB at 1440 and 136 MiB at 2160. 28, 51 and 113 MiB of it are the 4 samples of the small picture and their depth. They are there also when nothing ever glows. Issue #1459 is about making them when the first lamp comes near the edge.
 

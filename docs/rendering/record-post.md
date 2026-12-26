@@ -436,8 +436,8 @@ Three tests `req_rnd_076_*` (`crates/vibe-engine/tests/render_features/bloom.rs:
 the M5 in the same table 0.57 / 0.60 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:99`,
 `:168`). M5, 1920×1080, 20 December 2026: 0.48 ms (`devlog/measurements/2026-12-m5-lamps/README.md:125`).
 RTX 2080 Super, 2560×1440, 24 December 2026: 0.145 ms, and 0.137 ms before the weights (ADR-0177).
-The same on 26 December 2026: 0.135 ms without the border, 0.203 ms with it, 0.245 ms in a street with small
-lamps beside the edge, 0.290 ms with 1,000 glowing bodies there (ADR-0187).
+The same on 26 December 2026: 0.135 ms without the border, 0.162 ms with it, 0.264 ms in a street with small
+lamps beside the edge, 0.311 ms with 1,000 glowing bodies there (ADR-0187).
 
 ### Known limits
 
