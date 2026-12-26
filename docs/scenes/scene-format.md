@@ -606,7 +606,7 @@ When a registered component has a field that its type does not have, the compone
 Scene 'Level': entity 'Crate': the component Material has no field 'color'; it is not read
 ```
 
-This is usually a typing error, or a name from an older shape of the format. The fields of a component whose name is not registered are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)). The fields of `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm` and `SceneBouncedLight` are checked by the same rules when the settings are read ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)), as [AmbientLight, FogSettings, SceneBloom, SceneGrade, SceneFilm and SceneBouncedLight](#ambientlight-fogsettings-scenebloom-scenegrade-scenefilm-and-scenebouncedlight) describes.
+This is usually a typing error, or a name from an older shape of the format. The fields of a component whose name is not registered are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)). The fields of `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm` and `SceneBouncedLight` are checked by the same rules when the settings are read ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)), as [AmbientLight, FogSettings, SceneBloom, SceneGrade, SceneFilm and SceneBouncedLight](#ambientlight-fogsettings-scenebloom-scenegrade-scenefilm-scenebouncedlight-and-scenesmoothing) describes.
 
 ## Scenes from the editor
 
