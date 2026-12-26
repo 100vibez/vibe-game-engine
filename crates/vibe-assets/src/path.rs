@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+use crate::IdentityName;
+
 /// The name of an asset: the path of its file, relative to the asset root, in one spelling.
 ///
 /// Two texts that differ only in spelling give the same path, so that one file is one asset
@@ -25,8 +27,15 @@ pub struct AssetPath(String);
 
 impl AssetPath {
     /// Creates the path of a text, in its one spelling.
+    ///
+    /// A name with an identity ([`IdentityName`](crate::IdentityName)) is not a path, and is
+    /// kept as it is without its hint, so that one identity has one spelling.
     pub fn new(path: impl Into<String>) -> Self {
-        let text = path.into().replace('\\', "/");
+        let text = path.into();
+        if let Some(Ok(identity)) = IdentityName::parse(&text) {
+            return Self(identity.without_hint().to_string());
+        }
+        let text = text.replace('\\', "/");
         let rooted = text.starts_with('/');
         let mut parts: Vec<&str> = Vec::new();
         for part in text.split('/') {

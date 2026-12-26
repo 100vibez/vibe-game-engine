@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use super::*;
-use crate::{vmeta_path_for, AssetTypeId, VMeta};
+use crate::{vmeta_path_for, AssetNames, AssetTypeId, VMeta};
 
 const KING: u8 = 1;
 const QUEEN: u8 = 2;
@@ -109,15 +109,9 @@ fn req_asset_014_the_table_of_a_pack_gives_back_the_same_names() {
     let mut table = AssetIdentities::default();
     table.add(guid(QUEEN), "models/the white queen.glb");
     table.add(guid(KING), "models/king.glb");
-    let bytes = table.to_table(|_| true);
+    let bytes = table.to_table();
     assert_eq!(AssetIdentities::from_table(&bytes).expect("read"), table);
 
-    let bytes = table.to_table(|name| name == "models/king.glb");
-    let one = AssetIdentities::from_table(&bytes).expect("read");
-    assert_eq!(
-        (one.len(), path_of(&one, KING)),
-        (1, "models/king.glb".into())
-    );
     assert!(AssetIdentities::from_table(b"no guid here").is_err());
 }
 
@@ -146,4 +140,34 @@ fn req_asset_014_a_name_is_an_identity_only_with_its_beginning() {
         matches!(wrong, Err(IdentityError::NotAGuid(_))),
         "{wrong:?}"
     );
+}
+
+#[test]
+fn req_asset_014_a_path_and_an_identity_of_one_file_have_one_handle() {
+    let folder = tempfile::tempdir().expect("a folder");
+    write_metadata(folder.path(), "models/king.glb", KING);
+    let root = AssetRoot::new(folder.path());
+    let mut names = AssetNames::default();
+    names.use_identities_of(&root);
+    let by_identity = names.handle::<()>(&name(KING).to_string());
+    assert_eq!(by_identity, names.handle::<()>("./models/king.glb"));
+    assert_eq!(names.find(&name(KING).to_string()), Some(by_identity));
+    let path = names.name_of(by_identity.id()).expect("it has a name");
+    assert_eq!(path.as_str(), "models/king.glb");
+    assert_eq!(names.problem_of(by_identity.id()), None);
+    let file = root.file_of(&name(KING).to_string());
+    assert_eq!(file, root.file_of("models/king.glb"));
+
+    let unknown = names.handle::<()>(&name(QUEEN).to_string());
+    let without_hint = name(QUEEN).without_hint().to_string();
+    assert_eq!(unknown, names.handle::<()>(&without_hint));
+    let problem = names.problem_of(unknown.id()).expect("nothing has it");
+    assert!(matches!(problem, IdentityError::Unknown { .. }));
+}
+
+#[test]
+fn req_asset_014_paths_read_no_metadata() {
+    let root = AssetRoot::new("/no/such/folder");
+    assert_eq!(root.path_of("a/../b.png"), Ok(AssetPath::new("b.png")));
+    assert!(format!("{root:?}").contains("None"), "{root:?}");
 }

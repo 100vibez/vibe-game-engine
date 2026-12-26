@@ -114,6 +114,34 @@ pub struct ImportSettings {
     pub channels: Option<u32>,
 }
 
+impl VMeta {
+    /// Reads the metadata beside the file of an asset through `reader`. `None` when there is
+    /// none.
+    ///
+    /// # Errors
+    ///
+    /// When the file is there and cannot be read, or is not a valid `.vmeta`. The error names
+    /// the file.
+    pub fn beside(
+        reader: &AssetReader,
+        file: impl AsRef<Path>,
+    ) -> Result<Option<Self>, VMetaError> {
+        let path = vmeta_path_for(file);
+        let failed = |source| VMetaError::ReadFailed {
+            path: path.clone(),
+            source,
+        };
+        let bytes = match reader.read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(failed(error)),
+        };
+        let text = String::from_utf8(bytes)
+            .map_err(|error| failed(io::Error::new(io::ErrorKind::InvalidData, error)))?;
+        Self::read(&text, &path).map(Some)
+    }
+}
+
 impl ImportSettings {
     /// Reads the settings in the `.vmeta` file beside the file of an asset, through `reader`.
     /// `None` when there is no such file.
@@ -147,19 +175,7 @@ impl ImportSettings {
         reader: &AssetReader,
         file: impl AsRef<Path>,
     ) -> Result<Option<Self>, VMetaError> {
-        let path = vmeta_path_for(file);
-        let failed = |source| VMetaError::ReadFailed {
-            path: path.clone(),
-            source,
-        };
-        let bytes = match reader.read(&path) {
-            Ok(bytes) => bytes,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(failed(error)),
-        };
-        let text = String::from_utf8(bytes)
-            .map_err(|error| failed(io::Error::new(io::ErrorKind::InvalidData, error)))?;
-        Ok(Some(VMeta::read(&text, &path)?.import))
+        Ok(VMeta::beside(reader, file)?.map(|metadata| metadata.import))
     }
 
     /// Create default texture import settings.

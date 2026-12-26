@@ -252,7 +252,8 @@ type Assets<'a> = (&'a AssetRoot, &'a mut AssetNames, &'a mut Vec<Named>);
 /// Runs `read` with the table of asset names of the world. A world without one gets one.
 fn with_names<T>(world: &mut World, read: impl FnOnce(&mut World, &mut AssetNames) -> T) -> T {
     if !world.contains_resource::<AssetNames>() {
-        world.insert_resource(AssetNames::default());
+        let names = crate::asset_identities::take_names(world);
+        world.insert_resource(names);
     }
     world.resource_scope(|world, mut names: Mut<AssetNames>| read(world, &mut names))
 }

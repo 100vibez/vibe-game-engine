@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 
 use vibe_assets::project::{Project, ProjectPacks};
 use vibe_assets::{AssetPackReport, AssetReader};
-use vibe_scene::{SceneDocument, SceneSources};
+use vibe_scene::SceneSources;
+
+use crate::asset_identities::read_scene_of;
 
 use super::Game;
 use crate::scene_assets::{assets_of_scenes, ListOfTheGame, SceneAssetsError};
@@ -195,7 +197,7 @@ impl Game {
         let root = project.asset_root();
         let sources = {
             let root = root.clone();
-            SceneSources::new(move |path| SceneDocument::load(root.file_of(path)))
+            SceneSources::new(move |name| read_scene_of(&root, name))
         };
         let reader = AssetReader::default();
         let settings = ScenePackSettings {

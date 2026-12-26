@@ -333,9 +333,9 @@ impl Game {
         }
 
         // The assets come from the pack, read against the root that the game named
-        if let Some(pack) = self.asset_pack.take() {
-            crate::asset_pack::read_from(&mut self.app, pack);
-        }
+        let pack = self.asset_pack.take();
+        pack.map(|pack| crate::asset_pack::read_from(&mut self.app, pack));
+        crate::asset_identities::add_scene_sources(self.app.world_mut());
 
         // Add default plugins (Core, Render, Physics)
         self.app.add_plugin(DefaultPlugins);

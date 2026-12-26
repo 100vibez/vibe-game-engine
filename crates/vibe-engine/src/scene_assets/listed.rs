@@ -35,6 +35,9 @@ impl ListOfTheGame {
         let mut shown_by = BTreeMap::new();
         for given in more {
             let given = given.as_ref();
+            let path = root.path_of(given);
+            let path = path.map_err(|problem| unread(given, given, problem.to_string()))?;
+            let given = path.as_str();
             // A scene is told first, wherever its file is.
             if AssetType::from_path(&AssetPath::new(given)) == AssetType::Scene {
                 return Err(SceneAssetsError::ListedScene {

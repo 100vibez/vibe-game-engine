@@ -264,8 +264,12 @@ impl Work<'_> {
 }
 
 /// The path with `.` and `..` taken out and `/` between its parts, so that two ways to
-/// write one file are one scene.
+/// write one file are one scene. A name that is not a path, such as `asset://guid/<GUID>`, is
+/// for the sources to read, and stays as it is.
 fn normal_path(path: &str) -> String {
+    if path.contains("://") {
+        return path.to_owned();
+    }
     let mut parts: Vec<&str> = Vec::new();
     for part in path.split(['/', '\\']) {
         match part {
@@ -294,5 +298,7 @@ mod tests {
             "../shared/tree.vscene"
         );
         assert_eq!(normal_path("/abs/./x.vscene"), "/abs/x.vscene");
+        let identity = "asset://guid/550e8400-e29b-41d4-a716-446655440000#a/b.vscene";
+        assert_eq!(normal_path(identity), identity);
     }
 }

@@ -5,6 +5,7 @@
 //! `asset://guid/<GUID>#<path>`: the GUID is the reference, and the path after the `#` says
 //! to a person which asset is meant. It can be left out, and is never used to find the asset.
 
+mod lazy;
 mod scan;
 
 use std::collections::BTreeMap;
@@ -12,6 +13,8 @@ use std::io;
 use std::path::Path;
 
 use crate::{AssetGuid, AssetPath, AssetReader, AssetRoot};
+
+pub(crate) use lazy::SharedIdentities;
 
 const START: &str = "asset://guid/";
 
@@ -53,6 +56,12 @@ impl IdentityName {
         let guid = guid.parse::<AssetGuid>();
         let name = || IdentityError::NotAGuid(name.to_owned());
         Some(guid.map(|guid| Self { guid, hint }).map_err(|_| name()))
+    }
+
+    /// The same name without its hint.
+    #[must_use]
+    pub fn without_hint(self) -> Self {
+        Self { hint: None, ..self }
     }
 }
 
@@ -102,27 +111,25 @@ pub struct AssetIdentities {
 }
 
 impl AssetIdentities {
-    /// The table of the assets that `reader` reads: that of its pack, or, when it has none, one
-    /// made from the `.vmeta` files under `root`.
-    ///
-    /// A `.vmeta` whose asset is not there counts: its identity gives the name that the asset
-    /// should have, and loading it says that the file is missing. A `.vmeta` that cannot be read
-    /// is a warning. Hidden folders are left out.
+    /// The table of the pack that `reader` reads. A pack without one has no asset with an
+    /// identity.
     ///
     /// # Errors
     ///
-    /// When the table of a pack is damaged, and when the folder of the root cannot be read.
-    pub fn read(root: &AssetRoot, reader: &AssetReader) -> io::Result<Self> {
+    /// When the table is damaged.
+    pub fn of_pack(root: &AssetRoot, reader: &AssetReader) -> io::Result<Self> {
         match reader.read(root.file_of(TABLE_IN_A_PACK)) {
             Ok(bytes) => Self::from_table(&bytes),
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            // A pack without the table has no asset with an identity.
-            Err(_) if reader.reads_a_pack() => Ok(Self::default()),
-            Err(_) => Self::scan(root.folder()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(error),
         }
     }
 
     /// The table of the `.vmeta` files under a folder, with names relative to it.
+    ///
+    /// A `.vmeta` whose asset is not there counts: its identity gives the name that the asset
+    /// should have, and loading it says that the file is missing. A `.vmeta` that cannot be read
+    /// is a warning. Hidden folders are left out.
     ///
     /// # Errors
     ///
@@ -180,12 +187,12 @@ impl AssetIdentities {
         self.names.is_empty()
     }
 
-    /// The part of the table for the assets that `keep` takes, as a pack has it: a line for
-    /// each asset with its GUID, a space and its name. The same assets give the same bytes.
-    pub(crate) fn to_table(&self, keep: impl Fn(&str) -> bool) -> Vec<u8> {
+    /// The table as a pack has it: a line for each asset with its GUID, a space and its name.
+    /// The same assets give the same bytes.
+    pub(crate) fn to_table(&self) -> Vec<u8> {
         let mut table = String::new();
         for (guid, names) in &self.names {
-            for name in names.iter().filter(|name| keep(name)) {
+            for name in names {
                 table.push_str(&format!("{guid} {name}\n"));
             }
         }

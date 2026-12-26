@@ -92,7 +92,7 @@ impl SceneRenderer {
     ) -> Result<Self, String> {
         let mut world = World::new();
         let folder = root.clone();
-        let read = move |path: &str| SceneDocument::load(folder.file_of(path));
+        let read = move |name: &str| crate::asset_identities::read_scene_of(&folder, name);
         world.insert_resource(SceneSources::new(read));
         world.insert_resource(root);
         Self::with_world(context, config, textures, world)

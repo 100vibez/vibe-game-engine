@@ -249,15 +249,11 @@ impl AudioSource {
     }
 
     /// Whether the source names a `.vsound` file, a sound that the engine computes, by the
-    /// ending of [`sound`](Self::sound); case is ignored.
+    /// ending of [`sound`](Self::sound); case is ignored. For a sound that is named by its
+    /// identity, ask [`is_computed_file`] with the path that `AssetNames::path_of` gives.
     #[must_use]
     pub fn is_computed(&self) -> bool {
-        let ending = self
-            .sound
-            .trim_end()
-            .rsplit_once('.')
-            .map(|(_, ending)| ending);
-        ending.is_some_and(|ending| ending.eq_ignore_ascii_case("vsound"))
+        is_computed_file(&self.sound)
     }
 
     /// Starts the sound from its beginning in the next active frame. A sound that plays already
@@ -310,6 +306,14 @@ vibe_core::component!(AudioListener);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SoundWaits;
 vibe_core::component!(SoundWaits);
+
+/// Whether a path is that of a `.vsound` file, a sound that the engine computes, by its ending;
+/// case is ignored.
+#[must_use]
+pub fn is_computed_file(path: &str) -> bool {
+    let ending = path.trim_end().rsplit_once('.').map(|(_, ending)| ending);
+    ending.is_some_and(|ending| ending.eq_ignore_ascii_case("vsound"))
+}
 
 #[cfg(test)]
 mod tests {
