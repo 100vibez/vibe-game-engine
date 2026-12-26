@@ -369,10 +369,11 @@ fn req_editor_170_the_viewport_shows_the_sky_of_a_new_scene() {
 }
 
 /// The pictures within which the viewport settles on a new scene: the probes measure at most
-/// 4096 probes 100 times, 1024 in a picture, so for at most 400 pictures when the new scene has
-/// surfaces; then the 32 of temporal smoothing, and room for the scene of the probes' rays,
-/// which is prepared on another thread.
-const SETTLES_WITHIN: u32 = 480;
+/// 4096 probes 140 times, 1024 in a picture, so for at most 560 pictures when the new scene has
+/// surfaces. After 200 of them the measured light arrived, and the shown light goes to it in at
+/// most 383 small steps (ADR-0184). Then come the 32 of temporal smoothing, and room for the
+/// scene of the probes' rays, which is prepared on another thread.
+const SETTLES_WITHIN: u32 = 660;
 
 /// REQ-EDITOR-095, criterion 3: File > New Scene while the probes of the scene before still
 /// measure gives a picture that settles within [`SETTLES_WITHIN`] pictures and stays settled,
