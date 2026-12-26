@@ -45,7 +45,7 @@ Tests named `req_editor_299_*`:
 | Criterion | How |
 |---|---|
 | 1 | `crates/vibe-scene/src/asset_names.rs`: one field of each place, and a text equal to a path in a field that is no asset. `crates/vibe-engine/tests/declared_assets.rs` compares the declared fields with those that a build follows |
-| 2, 3, 5 | `crates/vibe-editor/src/session/asset_root/tests.rs`: a session on a temporary project, with the file read back; a file that is moved between two saves; undo |
+| 2, 3, 5 | `crates/vibe-editor/src/session/asset_root/tests.rs`: a session on a temporary project, with the file read back; a file that is moved between two saves; undo. A drop on a field: `crates/vibe-editor/tests/assets/fields.rs` |
 | 4 | The picture of the Viewport by path, by identity while the `.vmeta` cannot be read, and after a move: `crates/vibe-editor/tests/viewport_renderer/identities.rs`. A click, the preview of a collider and the size of a sprite: `crates/vibe-editor/src/session/asset_root/tests.rs`. The outline, the sun of a sky picture and the pictures of scenes in the Assets pane by inspection: they ask the same root (`EditorSession::asset_root`) |
 | 6 | `crates/vibe-editor/tests/asset_names.rs`: the option on a project with a scene in a format of its own, a missing file and a scene that cannot be read; two runs; a linked folder and a linked scene |
 | 7 | `crates/vibe-engine/tests/asset_identity.rs`, from files and from packs |

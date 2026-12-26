@@ -29,7 +29,7 @@ ADR-0115 decided that the editor looks at the times of the files of the project'
 
 | Criterion | Verification |
 |---|---|
-| 1, 2, 3, 5 | `req_editor_269_a_changed_file_of_the_content_is_told_to_the_game_once_it_settled` in `crates/vibe-editor/tests/play_game/changed_files.rs`, with a game that writes what it gets; `req_editor_269_a_file_is_named_by_its_path_in_the_project` in `crates/vibe-editor/src/session/content_watch.rs` |
+| 1, 2, 3, 5 | `req_editor_269_a_changed_file_of_the_content_is_told_to_the_game_once_it_settled` in `crates/vibe-editor/tests/play_game/changed_files.rs`, with a game that writes what it gets; `req_editor_269_a_file_is_named_by_its_path_in_the_project` and `req_editor_269_the_files_of_a_linked_folder_are_seen` in `crates/vibe-editor/src/session/content_watch.rs` |
 | 4 | By inspection of `ViewportGame` in `crates/vibe-editor/src/session/viewport_game.rs`, which owns the watch, and of `ContentWatch`, whose thread ends when it is dropped |
 
 The game's side is REQ-CORE-026 and REQ-ASSET-029.

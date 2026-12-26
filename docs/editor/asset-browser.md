@@ -147,6 +147,8 @@ The viewport draws the model as a game does. The entity gets one component, whic
 "Mesh": { "source": { "Asset": "asset://guid/550e8400-e29b-41d4-a716-446655440000?path=Content/Models/robot.glb" } }
 ```
 
+Choose the file from the list of a field in the Inspector, or drag it from the Assets pane onto the field. A field that takes the kind of file gets an outline while you hold it there.
+
 The Inspector shows the path that the file has now. A file with no `.vmeta` beside it is named by its path until you save the scene.
 
 It gets no `Material`, so the model is drawn with the materials of its file. A game finds the file when it is started in the project folder. See [Scenes in a game](projects-and-scenes.md#scenes-in-a-game).
