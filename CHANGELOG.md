@@ -23,6 +23,14 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- Light that bounces changes in steps that the eye does not see, from the first picture of
+  a scene on. By default 90 % of the light of a lamp that is switched has arrived after
+  1.2 to 2 seconds at 60 frames a second, where it took 0.6 to 1.5. Set
+  `SceneBouncedLight::largest_step` higher, or to 0 for light at once. See
+  [REQ-RND-105](docs/requirements/rendering/REQ-RND-105.md).
+- A lamp and its glowing body light a room once. If a candle beside a lamp loses its
+  light, or a lamp with two bulbs is too bright, say whose glow it is with `GlowOfLamp`.
+  See [REQ-RND-102](docs/requirements/rendering/REQ-RND-102.md).
 - A normal map from a file with 16 bits for each channel keeps them, so a highlight on
   a nearly flat surface no longer shows the lines of 8 bits. In a browser, which keeps
   such a map as floats, faint steps remain (issue #1437). Such a map is not compressed; `"normal_bits": "eight"`
@@ -41,6 +49,12 @@ carry no commitment to ship a particular feature.
 - A game can set a simultaneous voice limit and per-source priorities. See
   [REQ-AUDIO-012](docs/requirements/audio/REQ-AUDIO-012.md) and
   [PR #1043](https://github.com/100vibez/vibe-game-engine/pull/1043).
+- A menu is as wide as its texts need: a label or a button text that is wider than a
+  button of the look widens every row, and a text wider than a share of the screen
+  (`MenuLook::widest_row`, 0.8 by default) is broken into lines. `MenuLayout::of` takes
+  the new `MenuTexts` as a third argument, and a `MenuLook { .. }` that names every field
+  needs the new one or `..MenuLook::default()`. See
+  [REQ-UI-002](docs/requirements/ui/REQ-UI-002.md) and [the menu guide](docs/systems/ui.md).
 - Menus report focus changes and accept game-defined key bindings. See
   [REQ-UI-009](docs/requirements/ui/REQ-UI-009.md) and
   [PR #1042](https://github.com/100vibez/vibe-game-engine/pull/1042).

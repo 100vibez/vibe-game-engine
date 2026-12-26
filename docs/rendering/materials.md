@@ -35,7 +35,7 @@ let lamp = Material {
 };
 ```
 
-An emissive surface lights other objects only with `indirect_light`, and only softly. Add a light next to it for more.
+An emissive surface lights other objects only with `indirect_light`, and then with all the light that it gives off, whatever its size ([Surfaces that glow](ibl.md#surfaces-that-glow)). It throws no shadows. Add a light next to it for that.
 
 ## Textures
 

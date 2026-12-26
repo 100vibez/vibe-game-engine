@@ -8,64 +8,64 @@
     {
       "scene": "objects-2500",
       "first_frame": {
-        "draw_calls": 132,
-        "triangles": 2453711,
-        "buffers": 77,
-        "textures": 65,
-        "bind_groups": 95,
-        "pipelines": 40,
-        "uploaded_bytes": 38636708
+        "draw_calls": 128,
+        "triangles": 2453707,
+        "buffers": 79,
+        "textures": 63,
+        "bind_groups": 92,
+        "pipelines": 43,
+        "uploaded_bytes": 38636920
       },
       "frames": {
-        "draw_calls": 1098,
-        "triangles": 55300126,
+        "draw_calls": 978,
+        "triangles": 55300006,
         "buffers": 0,
         "textures": 0,
         "bind_groups": 0,
         "pipelines": 0,
-        "uploaded_bytes": 488896
+        "uploaded_bytes": 492256
       }
     },
     {
       "scene": "lights-64",
       "first_frame": {
-        "draw_calls": 132,
-        "triangles": 2453711,
-        "buffers": 77,
-        "textures": 65,
-        "bind_groups": 95,
-        "pipelines": 40,
-        "uploaded_bytes": 38678964
+        "draw_calls": 128,
+        "triangles": 2453707,
+        "buffers": 79,
+        "textures": 63,
+        "bind_groups": 92,
+        "pipelines": 43,
+        "uploaded_bytes": 38679176
       },
       "frames": {
-        "draw_calls": 1098,
-        "triangles": 55300126,
+        "draw_calls": 978,
+        "triangles": 55300006,
         "buffers": 0,
         "textures": 0,
         "bind_groups": 0,
         "pipelines": 0,
-        "uploaded_bytes": 2758828
+        "uploaded_bytes": 2762188
       }
     },
     {
       "scene": "materials-64",
       "first_frame": {
-        "draw_calls": 399,
-        "triangles": 2453711,
-        "buffers": 269,
-        "textures": 257,
-        "bind_groups": 159,
-        "pipelines": 40,
-        "uploaded_bytes": 53267620
+        "draw_calls": 395,
+        "triangles": 2453707,
+        "buffers": 271,
+        "textures": 255,
+        "bind_groups": 156,
+        "pipelines": 43,
+        "uploaded_bytes": 53267832
       },
       "frames": {
-        "draw_calls": 8769,
-        "triangles": 55300126,
+        "draw_calls": 8649,
+        "triangles": 55300006,
         "buffers": 0,
         "textures": 0,
         "bind_groups": 0,
         "pipelines": 0,
-        "uploaded_bytes": 488896
+        "uploaded_bytes": 492256
       }
     }
   ]

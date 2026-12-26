@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use vibe_renderer::{pass::PassResources, ProbeScene, SceneLook, VolumePlace};
+use vibe_renderer::pass::{EvenLight, PassResources};
+use vibe_renderer::{ProbeScene, SceneLook, VolumePlace};
 
 use super::super::extraction::ExtractedSceneData;
 use super::RenderState;
@@ -44,6 +45,11 @@ impl RenderState {
             places: Arc::from(data.reflection_probes.as_slice()),
             exposure: data.exposure,
             handovers: data.handovers,
+            even_light: EvenLight {
+                scene: data.bounced_light,
+                grade: data.grade,
+                last_exposure: None,
+            },
         };
     }
 

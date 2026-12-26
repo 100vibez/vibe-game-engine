@@ -32,7 +32,17 @@ pub struct TraceTriangle {
     pub primitive: u32,
     /// Light that the surface sends out.
     pub emissive: [f32; 3],
-    pub _padding3: u32,
+    /// Its leaf in the tree of the glowing triangles (`glow_table`), or 0.
+    pub glow: u32,
+}
+
+/// A light that a surface can send out: one that is no number, or has no end, is none.
+fn light_of(value: f32) -> f32 {
+    if value.is_finite() {
+        value.max(0.0)
+    } else {
+        0.0
+    }
 }
 
 impl TraceTriangle {
@@ -47,8 +57,8 @@ impl TraceTriangle {
             instance: 0,
             edge2: (c - a).to_array(),
             primitive: 0,
-            emissive: emissive.to_array(),
-            _padding3: 0,
+            emissive: emissive.to_array().map(light_of),
+            glow: 0,
         }
     }
 

@@ -6,7 +6,7 @@
 //! that a player can see (ADR-0138, amendment of 2026-12-22). Rays that need exact places
 //! must not use this list.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use glam::Mat4;
@@ -62,13 +62,25 @@ type Look = (*const ProxyMesh, [u32; 16], [u32; 6]);
 impl ObjectTable {
     /// Simplified copies of the objects that the rays of the probes meet, and their places
     /// there. An object that moved by less than 2 cm is where it was.
-    pub fn trace_objects(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> {
+    pub fn trace_objects(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> + '_ {
         self.traced.placed()
     }
 
     /// The entities of [`ObjectTable::trace_objects`], in the same order.
     pub(crate) fn trace_owners(&self) -> impl Iterator<Item = Entity> + '_ {
         self.traced.owners()
+    }
+
+    /// Leaves out the glow of these entities from the light of the probes: the light of each is
+    /// counted as a lamp already (REQ-RND-102). It holds until other ones are named.
+    pub fn leave_out_glow(&mut self, bodies: HashSet<Entity>) {
+        self.traced.dark = bodies;
+    }
+
+    /// The entities whose glow is left out. They are in [`ObjectTable::trace_objects`] with their
+    /// glow: the scene of the rays stays the same when a lamp is switched.
+    pub(crate) fn left_out_glow(&self) -> &HashSet<Entity> {
+        &self.traced.dark
     }
 
     /// Whether [`ObjectTable::trace_objects`] has other objects, places or light than in the
@@ -86,6 +98,8 @@ pub(super) struct RayObjects {
     /// The number of the object of each row.
     by_row: Vec<Option<usize>>,
     changed: bool,
+    /// The entities whose glow is left out.
+    dark: HashSet<Entity>,
 }
 
 impl RayObjects {
@@ -104,7 +118,7 @@ impl RayObjects {
     }
 
     /// The copies that are part of the scene of the rays, and their places in it.
-    pub fn placed(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> {
+    pub fn placed(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> + '_ {
         let all = self.all.iter();
         all.filter_map(|known| known.place.map(|place| (&known.object, place)))
     }

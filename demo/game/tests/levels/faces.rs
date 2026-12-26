@@ -266,3 +266,55 @@ fn req_demo_003_no_boxes_of_a_level_are_joined_only_by_an_edge() {
     let count: usize = found.iter().map(|(_, pairs)| pairs.len()).sum();
     assert_eq!(count, 0, "joints that let light through: {found:#?}");
 }
+
+/// Criterion 6: seen from the hall of the Archive, the wall to the first room is one plane
+/// with a door in it. A look goes from the hall towards the room every 10 cm; it meets the
+/// face of the wall, or goes through the door. The scene of the showcase is a copy of the
+/// Archive with the same entry.
+#[test]
+fn req_demo_003_the_wall_at_the_entry_of_the_archive_is_flat_from_the_hall() {
+    for scene in [
+        "Content/Scenes/Archive.vscene",
+        "Content/Showcase/SunlitArchive.vscene",
+    ] {
+        expect_a_flat_entry(scene);
+    }
+}
+
+fn expect_a_flat_entry(scene: &str) {
+    let blocks = blocks(&level(scene));
+    let wall = blocks.iter().find(|block| block.name == "WallFrontLeft");
+    let (low, high) = wall
+        .and_then(Block::corners)
+        .expect("the wall beside the door");
+    let (face, room) = (low.z, high.z);
+    let from = face - 0.5;
+    // Where a look at this place of the hall's inside first meets a box.
+    let first = |x: f32, y: f32| {
+        let on_the_way = blocks.iter().filter_map(|block| {
+            let (low, high) = block.corners()?;
+            let is_in_front = low.x < x && x < high.x && low.y < y && y < high.y && high.z > from;
+            (is_in_front && !block.moves).then_some(low.z.max(from))
+        });
+        on_the_way.fold(f32::INFINITY, f32::min)
+    };
+    // The inside of the hall is 10 m wide and 5 m high. The looks are 3 cm beside the round
+    // numbers, so that none goes along the seam of two boxes.
+    let places = (0..100u8).flat_map(|i| (0..50u8).map(move |j| (i, j)));
+    let places = places.map(|(i, j)| (-4.97 + 0.1 * f32::from(i), 0.03 + 0.1 * f32::from(j)));
+    let met: Vec<(f32, f32, f32)> = places.map(|(x, y)| (x, y, first(x, y))).collect();
+    let wrong: Vec<_> = met
+        .iter()
+        .filter(|(.., z)| *z <= room && (z - face).abs() > 1e-3)
+        .map(|(x, y, z)| format!("at x {x:.1}, y {y:.1} the first box is at z {z:.2}"))
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "{scene}: the face is at z {face}: {wrong:#?}"
+    );
+    let door = met.iter().filter(|(.., z)| *z > room).count();
+    assert!(
+        (400..700).contains(&door),
+        "{scene}: a door of about 2 x 3 m: {door}"
+    );
+}

@@ -468,7 +468,7 @@ impl RenderState {
 
         self.ask_for_sprite_pictures(&scene_data.sprites, stores);
         self.rays.note_request(&self.context, &self.settings.config);
-        self.bring_objects_up_to_date(&scene_data.entities, stores);
+        self.bring_objects_up_to_date(scene_data, stores);
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
             // Camera and mover lists, both sun lists per cascade, all local maps, one probe side.

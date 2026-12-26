@@ -14,20 +14,27 @@
 
 mod arrivals;
 mod bvh;
+mod even;
 mod follow;
+mod glow;
 mod grid;
 mod probes;
 mod proxy;
+mod rounds;
 mod transition;
 mod volumes;
 
 pub(crate) use arrivals::{Arrival, Arrivals};
 pub use bvh::{Bvh, BvhNode, TraceTriangle};
+pub use even::SceneBouncedLight;
+pub(crate) use even::Steps;
 pub use follow::ViewLine;
+pub(crate) use glow::GlowTree;
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
-pub(crate) use probes::skip_table;
+pub(crate) use probes::{skip_table, Picture};
 pub use probes::{LightSources, ProbeResources, Probes};
 pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
+pub(crate) use rounds::Rounds;
 pub(crate) use transition::Transition;
 pub use volumes::{
     LaidVolume, ProbeVolume, ProbeVolumeUniform, VolumeLayout, VolumePlace, MAX_VOLUMES,

@@ -7,7 +7,7 @@ use vibe_engine::assets::project::Project;
 use vibe_engine::core::{Clock, FixedTime, MouseButton, WindowReport};
 use vibe_engine::ecs::{Entity, With, Without};
 use vibe_engine::prelude::*;
-use vibe_engine::ui::{MenuLayout, ScreenArea};
+use vibe_engine::ui::{MenuLayout, MenuTexts, ScreenArea};
 
 use super::menu::{button, SIZE};
 use super::{Act, Run};
@@ -80,7 +80,8 @@ pub fn over_end(run: &mut Run, name: &str) -> WindowReport {
         scale: 1.0,
     };
     let item = menu.button_index(name).expect("the button");
-    let rect = MenuLayout::of(&menu, area).items[item];
+    let mut texts = run.app.world_mut().resource_mut::<MenuTexts>();
+    let rect = MenuLayout::of(&menu, area, &mut texts).items[item];
     WindowReport::PointerMoved {
         x: rect.x + rect.width / 2.0,
         y: rect.y + rect.height / 2.0,
