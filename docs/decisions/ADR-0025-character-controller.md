@@ -309,7 +309,7 @@ The time of a step with 1,024 characters, measured with `crates/vibe-physics/tes
 
 No row is much slower or faster. Walking capsules on the slope of squares of 10 cm took 3 to 11 % more.
 
-**What stays.** At the edge of a triangle the closest points of the library are rough for a cylinder also when the triangle is small: between a triangle of 20 m and one of 3 m the answers differ by up to 18 µm on slopes of up to 30° and by 0.18 mm on a face of 80°, there by 0.3 m between one of 80 m and one of 3 m, and at some places only one of the two gives an answer (#1463). A convex hull, a cylinder or a cone as a large ground is searched whole, as before. In 2D there are no triangles and boxes are searched whole; its tests have no large ground that is tilted. Walking over edges was not measured. A capsule that starts half a metre deep in a mesh is not brought out, as before this part (#1467). A character that walks at 5 mm/s does not climb a step, also as before; at 10 mm/s and faster it does (#1468).
+**What stays.** At the edge of a triangle the closest points of the library are rough for a cylinder also when the triangle is small: between a triangle of 20 m and one of 3 m the answers differ by up to 18 µm on slopes of up to 30° and by 0.18 mm on a face of 80°, there by 0.3 m between one of 80 m and one of 3 m, and at some places only one of the two gives an answer (#1463). A convex hull, a cylinder or a cone as a large ground is searched whole, as before. In 2D there are no triangles and boxes are searched whole; its tests have no large ground that is tilted. Walking over edges was not measured. A capsule that starts half a metre deep in a mesh is not brought out, as before this part (#1467; the last part of this amendment does it). A character that walks at 5 mm/s does not climb a step, also as before; at 10 mm/s and faster it does (#1468).
 
 ## Amendment of 26 December 2026, fourth part: casts against large colliders and from far away
 
@@ -414,3 +414,28 @@ The ball onto a ball is dearer since the library has a formula for it, which is 
 The rows are those of `crates/vibe-physics/tests/character_ground_cost.rs` with fewer characters, and grounds of boxes, hulls and cylinders and rows of walls that are not in it. At the walls the characters walk along and lean on them a little. The grounds have no round side of a collider and no ball, the colliders on which a cast is dearest. The steps were timed before a last change that only ends a search that cannot go on. No row is dearer by more than 4 %, which is within what one row differs between two runs.
 
 **What stays.** A shape that starts deep in a large collider has the rough answer of the library: a cylinder 20 cm in the top of a cylinder of 100 m, that moves up and out, is given a hit where there is none in 13 of 500 casts (#1497). On boxes and hulls of up to 100 m that was not seen. Far from the origin of the world the place of a collider is itself rounded. Rays and the closest points of the library are not touched (#1463). Shapes that turn while they move (the nonlinear casts of the library) go to the library; the engine makes none.
+
+## Amendment of 26 December 2026, fifth part: out of a mesh from any depth
+
+**Status of this amendment.** Proposed. Merging the pull request that adds it is the maintainer's acceptance.
+
+**Serves** criterion 4 of [REQ-PHYS-022](../requirements/physics/REQ-PHYS-022.md) (#1467).
+
+**The fault.** A capsule of 1.8 m that started 0.5 m deep in a mesh of triangles stayed there, and from 1.4 m it fell through. A ball of 0.4 m fell through from 0.5 m. A mesh has no inside, so the measure had nothing to say: a triangle that crosses the segment of a capsule has no closest point, and one over the centre of a ball counts as no ground. The library made it worse. It pushes a character at rest out of what it is in, by the shortest way, and that is down when the character is deep.
+
+**Choices looked at.**
+
+1. *A ray down from the head.* It costs a ray for each character in each step, and takes the floor of the storey above for the ground when the head is in a ceiling.
+2. *Give each mesh an inside*, as the library can by the normals of its edges. It holds for closed meshes, and the ground of a scene is often open.
+3. *Ask the triangles near the character, which the measure lists already, where they cross its upright axis.*
+
+**Decision.** Option 3, in `exact/sunk.rs`, in 3D.
+
+1. A triangle that crosses the axis between the middle of the round bottom and the middle of the character is ground, whichever side it shows. Most of the character is over it.
+2. Over the middle, the first triangle tells. When its front looks up, by the order of its corners, the character is in the ground under it. When its front looks down it is a ceiling, and the character stays.
+3. The character comes out in one step, as a round shape does that is less deep than its radius. A ground that is too steep to stand on does not lift it.
+4. When the library pushes a character at rest down, the same question is asked first, and the push is not taken when the character is in a mesh.
+
+**What was measured.** On two triangles, on a closed mesh of 1 m and with 80 steps, a capsule comes out from 0.2 to 1.78 m, a ball from 0.3 to 0.78 m, a box and a cylinder from 0.2 to 1.78 m. The time of a step with 1,024 characters, by `character_ground_cost.rs` on an Apple M5 in turn with the code before, is the same within the spread of the runs: capsules standing on squares of 1 m take 7.1 to 7.4 ms and before 7.5 to 8.9 ms, on squares of 10 cm 78 to 94 ms and before 80 to 124 ms. The rows after boxes that stand on squares of 10 cm, the slopes among them, were not measured. The other machine: measured in the final pass.
+
+**What stays.** A character that is deeper than its height is not found and falls, as in a box from 1.5 m. A mesh that shows its back, as one that was mirrored, lets a character out only while its middle is over the ground. A ground of heights and compound shapes are not asked, and 2D has no triangles.

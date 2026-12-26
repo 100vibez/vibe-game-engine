@@ -313,11 +313,12 @@ config.occlusion = Occlusion::Custom(GameFeature::new(ConstantOcclusion(0.5)));
 |---|---|---|---|
 | `AfterSolid` | The light of solid objects and the sky (`SurfaceLight`) | Reflections, transparent objects | `targets.hdr`, at the render size |
 | `BeforeToneMapping` | Transparent objects and texts in the world | Smoothing, exposure, bloom and tone mapping | `targets.hdr`, at the render size |
-| `AfterToneMapping` | Tone mapping | Fast smoothing (FXAA) | `targets.ldr_output`, for the display |
+| `AfterToneMapping` | Tone mapping | Fast smoothing (FXAA) | `targets.ldr_output`, at the display size: light after the tone curve, as floats |
 
 - **"Before tone mapping" is before all of post-processing,** as in three of the four engines. An effect there is smoothed by temporal anti-aliasing and measured by the exposure, like the rest of the scene.
 - **A feature that changes the picture** makes a texture (`FrameBuilder::create_texture`), draws into it from the picture, and puts it in the place of the picture (`FrameTargets::replace_picture`). The features after it read the new one. `replace_picture` keeps `display_hdr` in step where it is the same handle as `hdr`.
 - **A feature after tone mapping** asks for the tone mapped picture (`Reads::tone_mapped`), as FXAA does. When no fast smoothing writes the output after it, the frame ends with a copy of the picture into the output. That pass is there only then.
+- **The tone mapped picture holds light, as floats of 16 bits,** from 0 to 1 and not encoded for a display: a feature blends and filters in it as it does before tone mapping, and makes a texture for it from `FrameBuilder::tone_mapped_desc`. The pass that writes the output adds the film grain, then the noise of the display's steps, and rounds once ([ADR-0188](../decisions/ADR-0188-noise-before-the-rounding.md)). What a feature draws there is therefore under the grain and gets the same noise as the rest of the picture.
 
 ### A game's version of a slot
 

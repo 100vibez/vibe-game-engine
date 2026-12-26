@@ -15,11 +15,11 @@ flowchart TD
   dhdr(["display_hdr"]):::res ==> tonemap["tonemap"]
   ins(["exposure buffer, local-exposure grid,<br/>bloom (previous page)"]):::res --> tonemap
   tonemap ==> out(["output<br/>swapchain"]):::res
-  tonemap -.-> ldr(["ldr_output<br/>surface format"]):::res --> aa["aa (FXAA)<br/>or to_display"]:::optional --> out
+  tonemap -.-> ldr(["ldr_output<br/>Rgba16Float"]):::res --> aa["aa (FXAA)<br/>or to_display"]:::optional --> out
 ```
 
 The dashed box is added by a setting. The dotted arrow is taken only when FXAA or a game feature
-after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:244-367`). The
+after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:252-404`). The
 [frame page](record-frame.md#passes-in-frame-order) gives the order of all features.
 
 ## Tone mapping
@@ -40,11 +40,13 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:244-367`). The
 - **Vignette.** With one in the scene, `vignette.wgsl` multiplies the exposed light by the fourth power
   of the cosine of the angle to the middle of the view, before the grading. Without it
   `vignette_none.wgsl` stands in its place (ADR-0180).
-- **Film grain.** `grain.wgsl` belongs to the last pass that draws the picture: tone mapping, or else
+- **Film grain.** `grain.wgsl` belongs to the pass that writes the output: tone mapping, or else
   `aa` or `to_display`. It reads one texel of a 256 × 256 `Rgba8Snorm` tile per pixel, in blocks of 128
   from random places, and adds it to the root of the light. The tile is made on the processor for the
   height of the display, in four steps over four frames (`film/tile.rs`, `film/grain.rs`, ADR-0180).
-- **Dithering.** `rounding.wgsl` is the last step of tone mapping, after the grain of that pass: it
+- **Dithering.** `rounding.wgsl` is the last step of the pass that writes the output, after the
+  grain: of tone mapping, or else of `aa` or `to_display`, and tone mapping then writes light as
+  floats without it (`rounding/last.rs`, ADR-0188, amendment of 2026-12-26). It
   adds triangular noise of one step of the target to each side to the encoded colour, and rounds
   the colour to a whole step itself, so that the rounding of the target changes nothing. The noise is one
   texel of a 64 × 64 `R8Unorm` tile per pixel, the same for red, green and blue; the tile was made by
@@ -54,7 +56,8 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:244-367`). The
 - **Encode.** `linear_to_srgb` runs only for a target without the sRGB suffix
   (`pass/tonemap_pass.rs:99-103`, `shaders/tonemapping.wgsl:261-275`).
 - **Target.** `ldr_output` when FXAA or a late game feature follows, else the output
-  (`pipeline_builder/post.rs:244-277`).
+  (`pipeline_builder/post.rs:257-300`). Into `ldr_output` it writes light after the curve, from 0 to
+  1, not encoded and not rounded (`pass/tonemap_pass.rs`, `before_a_last_pass`).
 
 ### Defaults and settings
 
@@ -149,13 +152,15 @@ table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`
 
 ### How it works
 
-`aa` runs last; it reads `ldr_output` (surface format, display size) with a linear sampler and writes
-the output (`pipeline_builder/post.rs:348-367`). The shader takes the centre and 4 diagonal taps in
+`aa` runs last; it reads `ldr_output` (`Rgba16Float`, light, display size) with a linear sampler and
+writes the output (`pipeline_builder/post.rs:366-404`). After the smoothing it adds the film grain,
+then the noise of the output's steps, and rounds (`shown` in `shaders/rounding.wgsl`). The shader takes the centre and 4 diagonal taps in
 Rec.709 luma, exits below `max(min, max·threshold)`, takes a direction from the diagonal luma,
 reduced by `luma_sum · 0.125 · subpixel` and clamped to `span_max`, and keeps a four-tap blend only
 if its luma stays in range, else a two-tap one (`shaders/fxaa.wgsl:78-80`, `:107-172`). There is no
-search for the end of the edge. Without FXAA, a late game feature's `ldr_output` is copied by
-`to_display` with a blit (`pipeline_builder/post.rs:279-326`, `pass/aa_pass.rs:74-75`).
+search for the end of the edge. Without FXAA, a late game feature's `ldr_output` is taken to the
+output by `to_display`: the same pass without the smoothing (`fs_unsmoothed`), with the grain, the
+noise and the rounding (`pipeline_builder/post.rs:321-345`, `pass/aa_pass.rs:82-100`).
 
 ### Defaults and settings
 
@@ -169,27 +174,31 @@ Quality sets only `span_max`: 6, 8, 10, 12 (`shaders/fxaa.wgsl:93-101`).
 ### Inputs, outputs and limits
 
 `ldr_output` exists only when FXAA or a late feature needs it (`pipeline_builder/frame.rs:375`,
-`feature.rs:38-39`; FXAA asks for it at `pipeline_builder/post.rs:341-346`; made at
-`pipeline_builder/frame.rs:426-433`).
+`feature.rs:38-39`; FXAA asks for it at `pipeline_builder/post.rs:359-364`; made at
+`pipeline_builder/frame.rs:432-445`). It takes 8 bytes a pixel, 29.5 MB at 2560 × 1440.
 
 ### Requirements and decisions
 
-None found.
+REQ-RND-108, criterion 8, and REQ-RND-101, criterion 10: the pass that writes the output rounds
+the picture once, after the grain (ADR-0188 and ADR-0180, amendments of 2026-12-26, #1452).
 
 ### Tests and measured costs
 
 `fxaa_softens_edges` (`crates/vibe-engine/tests/render_features/post_processing.rs:214`),
-`anti_aliasing_pass_exists_only_when_enabled` (`pipeline_builder.rs:266`), unit tests in `fxaa.rs`.
-No measurement was found.
+`anti_aliasing_pass_exists_only_when_enabled` (`pipeline_builder.rs:266`), unit tests in `fxaa.rs`;
+the one rounding: `rounding/tests/last_pass.rs`. Tone mapping and `aa` together took 0.30 to 0.34 ms
+at 2560×1440 on an RTX 2080 Super on the night street of the stability tool, on a machine that
+other work loaded (26 December 2026, ADR-0188).
 
 ### Known limits
 
 - The code claims "Timothy Lottes' FXAA 3.11" (`fxaa.rs:3-4`), but has no edge-end search;
   `FxaaQuality::iterations()` is used only in a test (`fxaa.rs:80-87`). The shader comments give
   other defaults, 0.125 and 0.0312 (`shaders/fxaa.wgsl:19-24`).
-- Graph textures get a default view with no other view formats (`graph/executor.rs:611`). With the
-  preferred `Bgra8UnormSrgb` surface, FXAA reads decoded linear values; the whitepaper asks for
+- FXAA reads light, on every kind of output; the whitepaper asks for
   perceptually encoded input [Lottes 2009](record-sources-e-l.md#lottes2009). The effect is not measured.
+  Before the amendment of ADR-0188 it read light with the preferred `Bgra8UnormSrgb` surface and
+  encoded values with an output that does not encode on write.
 
 ### Research
 

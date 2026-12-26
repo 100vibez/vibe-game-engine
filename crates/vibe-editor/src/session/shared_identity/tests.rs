@@ -141,6 +141,21 @@ fn req_asset_014_the_file_that_the_project_knew_keeps_its_identity() {
     assert_eq!(desk.told(), [vec![], Vec::<String>::new()], "all is well");
 }
 
+/// A copy that is made while the thread of the opening still reads: the table that the project
+/// has is that with the copy, and the next reading finds nothing new.
+#[test]
+fn req_asset_014_a_copy_made_while_the_project_is_read_gets_its_own_identity() {
+    let mut desk = Desk::new();
+    let guid = desk.guid(HERO);
+    desk.open();
+    desk.copy(HERO, COPY);
+    crate::asset_names::read_again(desk.session.asset_root());
+    desk.come_back();
+    assert_eq!(desk.guid(HERO), guid);
+    assert_ne!(desk.guid(COPY), guid);
+    assert_eq!(desk.found(guid).as_deref(), Some(HERO));
+}
+
 /// When a project opens, the file whose path the scenes name keeps the identity.
 #[test]
 fn req_asset_014_the_file_that_the_scenes_name_keeps_its_identity() {

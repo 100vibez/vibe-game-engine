@@ -2,7 +2,7 @@
 
 use super::{set, FrameFeatures};
 use crate::film::{FilmOfPass, FilmParts};
-use crate::pipeline_builder::post::ToneSettings;
+use crate::pipeline_builder::post::{LastSettings, ToneSettings};
 use crate::pipeline_config::RenderConfig;
 use crate::rounding::Dithering;
 use crate::slots::{Bloom, Exposure, LocalExposure, Smoothing};
@@ -96,15 +96,19 @@ impl FrameFeatures {
 
     /// What brings the finished picture to the display, and the features of the game.
     fn update_display(&mut self, config: &RenderConfig) {
+        let last = LastSettings {
+            grain: self.grain.clone(),
+            dithering: self.dithering(config),
+        };
         set(
             &mut self.fast_smoothing,
             match config.smoothing {
-                Smoothing::Fast(settings) => Some((settings, self.grain.clone())),
+                Smoothing::Fast(settings) => Some((settings, last.clone())),
                 Smoothing::Temporal | Smoothing::None | Smoothing::FixedView(_) => None,
             },
         );
         let to_display = self.fast_smoothing.is_none();
-        set(&mut self.to_display, to_display.then(|| self.grain.clone()));
+        set(&mut self.to_display, to_display.then_some(last));
         self.added.clone_from(&config.added);
     }
 }
