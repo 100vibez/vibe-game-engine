@@ -248,7 +248,9 @@ impl QueryDispatcher for Near {
             shape: g2,
             options,
         };
-        if is_convex {
+        // Without a piece, a long cast in two searches is not better than that of the library,
+        // and at some places worse.
+        if pieces::can_be_cut(g1) && g2.as_support_map().is_some() {
             cast.against(g1)
         } else {
             cast.whole(g1)

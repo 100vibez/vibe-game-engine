@@ -4,7 +4,9 @@
 use glam::{DVec3, Quat, Vec3};
 
 use super::*;
-use crate::rapier::parry::shape::{Ball, Capsule, Cuboid, Cylinder, TriMesh};
+use crate::rapier::parry::shape::{
+    Ball, Capsule, Cone, ConvexPolyhedron, Cuboid, Cylinder, TriMesh,
+};
 
 /// The shapes that move, each with the depth of its lowest point along a direction in its own
 /// frame.
@@ -222,4 +224,49 @@ fn too_far(ground: &Ground, shape: &dyn Shape, depth: f64, numbers: &mut Numbers
     let hit = NEAR.cast_shapes(&pose, to, &*ground.shape, shape, options);
     let hit = hit.expect("a pair that the library knows")?;
     Some(f64::from(hit.time_of_impact) * 0.05 - gap.max(0.0))
+}
+
+/// A cast onto a collider that is not cut gives what the library gives, in every bit: there it
+/// is no better than before, and no worse.
+#[test]
+fn req_phys_018_a_cast_onto_a_collider_that_is_not_cut_is_that_of_the_library() {
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+    let at = |half: f32, y: f32| corners.map(|(x, z)| Vec3::new(x * half, y, z * half));
+    let hull = [at(60.0, -20.0), at(50.0, 0.5)].concat();
+    let hull = ConvexPolyhedron::from_convex_hull(&hull).expect("a hull");
+    let colliders: [(&str, Box<dyn Shape>); 5] = [
+        ("cylinder", Box::new(Cylinder::new(25.0, 25.0))),
+        ("capsule", Box::new(Capsule::new_y(25.0, 25.0))),
+        ("hull", Box::new(hull)),
+        ("cone", Box::new(Cone::new(25.0, 25.0))),
+        ("ball", Box::new(Ball::new(50.0))),
+    ];
+    for (name, collider) in &colliders {
+        for (moved, shape, _) in &shapes() {
+            let hits = same_hits(&**collider, &**shape, &format!("{name} {moved}"));
+            assert!(hits > 200, "{name} {moved}: only {hits} casts hit");
+        }
+    }
+}
+
+/// Compares 400 casts of `shape` onto `collider` with those of the library. Gives how many hit.
+fn same_hits(collider: &dyn Shape, shape: &dyn Shape, name: &str) -> usize {
+    let mut numbers = Numbers(3);
+    let mut hits = 0;
+    for index in 0..400 {
+        let length = [0.1, 1.0, 10.0, 400.0][index % 4];
+        let to = numbers.turn() * Vec3::X;
+        let start = to * -(length + 24.0) + numbers.turn() * Vec3::X;
+        let pose = Pose::from_parts(start, numbers.turn());
+        let options = ShapeCastOptions::with_max_time_of_impact(length + 60.0);
+        let cast = |by: &dyn QueryDispatcher| {
+            let hit = by.cast_shapes(&pose, to, collider, shape, options);
+            let hit = hit.expect("a pair that the library knows")?;
+            Some((hit.time_of_impact, hit.normal1, hit.witness1))
+        };
+        let ours = cast(&NEAR);
+        assert_eq!(ours, cast(&DefaultQueryDispatcher), "{name} {index}");
+        hits += usize::from(ours.is_some());
+    }
+    hits
 }

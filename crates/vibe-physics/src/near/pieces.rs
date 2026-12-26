@@ -6,7 +6,7 @@ use crate::rapier::parry::bounding_volume::Aabb;
 use crate::rapier::parry::shape::Segment;
 #[cfg(dim3)]
 use crate::rapier::parry::shape::Triangle;
-use crate::rapier::parry::shape::{Cuboid, SupportMap};
+use crate::rapier::parry::shape::{Cuboid, Shape, SupportMap};
 
 #[cfg(dim2)]
 type Exact = glam::DVec2;
@@ -15,6 +15,15 @@ type Exact = glam::DVec3;
 
 /// The dimensions of the world.
 const AXES: usize = if cfg!(dim2) { 2 } else { 3 };
+
+/// Whether a collider is one of which this module makes pieces.
+pub(super) fn can_be_cut(collider: &dyn Shape) -> bool {
+    #[cfg(dim2)]
+    let is_flat = collider.as_segment().is_some();
+    #[cfg(dim3)]
+    let is_flat = collider.as_triangle().is_some();
+    is_flat || collider.as_cuboid().is_some()
+}
 
 /// A piece of a collider in a frame of its own, near which the numbers are small.
 pub(super) trait Piece: SupportMap {
