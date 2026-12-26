@@ -1,0 +1,114 @@
+//! The files that move together: the asset, and what only a moving glTF model uses.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use vibe_assets::AssetType;
+
+use super::files::Step;
+use super::models::{is_model, models_in, Model};
+use super::plan::{check_free, moving};
+use super::users::PathUser;
+
+/// What moves with an asset, and the changes on the disk for it.
+pub(super) struct Group {
+    /// The asset, and the pictures and buffers that come along, each with its new path.
+    pub(super) assets: Vec<(PathBuf, PathBuf)>,
+    pub(super) steps: Vec<Step>,
+    /// The models that cannot be read, which may name what moves.
+    pub(super) unreadable: Vec<PathUser>,
+}
+
+impl Group {
+    /// The group of the move of an asset in one of the folders `contents`.
+    pub(super) fn of(contents: &[PathBuf], asset: (PathBuf, PathBuf)) -> Result<Self, String> {
+        let (from, to) = asset.clone();
+        let mut group = Self {
+            assets: vec![asset],
+            steps: Vec::new(),
+            unreadable: Vec::new(),
+        };
+        let mut models = Vec::new();
+        if is_model(&from) || is_picture(&from) {
+            (models, group.unreadable) = models_in(contents);
+        }
+        if is_model(&from) && from.parent() != to.parent() {
+            group.add_companions(&models, &from, &to)?;
+        }
+        group.add_renames()?;
+        group.add_links(&models)?;
+        Ok(group)
+    }
+
+    /// Adds the files under the folder of the model `from` that no other model uses. They keep
+    /// their places beside it.
+    fn add_companions(&mut self, models: &[Model], from: &Path, to: &Path) -> Result<(), String> {
+        let model = models.iter().find(|model| model.file == from);
+        // It would lose its files without a word.
+        let model = model.ok_or("The links of the model cannot be read")?;
+        let others = models.iter().filter(|other| other.file != from);
+        let shared: BTreeSet<_> = others
+            .flat_map(Model::files)
+            .filter_map(|file| fs::canonicalize(file).ok())
+            .collect();
+        let (old, new) = (folder_of(from), folder_of(to));
+        for file in model.files() {
+            let is_shared = fs::canonicalize(file).is_ok_and(|real| shared.contains(&real));
+            if let (false, Ok(inside)) = (is_shared, file.strip_prefix(old)) {
+                self.assets.push((file.to_owned(), new.join(inside)));
+            }
+        }
+        Ok(())
+    }
+
+    fn add_renames(&mut self) -> Result<(), String> {
+        let mut made = BTreeSet::new();
+        let mut renames = Vec::new();
+        for (from, to) in &self.assets {
+            let folders = to.ancestors().skip(1);
+            made.extend(folders.take_while(|f| !f.exists()).map(Path::to_owned));
+            for (from, to) in moving(from, to)? {
+                check_free(&from, &to)?;
+                renames.push(Step::Rename { from, to });
+            }
+        }
+        // Sorted, so a folder comes before those in it.
+        self.steps.extend(made.into_iter().map(Step::MakeFolder));
+        self.steps.extend(renames);
+        Ok(())
+    }
+
+    /// Adds the new links of the models that move or name what moves.
+    fn add_links(&mut self, models: &[Model]) -> Result<(), String> {
+        let real = |file: &Path| fs::canonicalize(file).unwrap_or_else(|_| file.to_owned());
+        let moves: Vec<_> = (self.assets.iter())
+            .map(|(from, to)| (real(from), to.clone()))
+            .collect();
+        let place_of = |file: &Path| {
+            let file_now = real(file);
+            let moved = moves.iter().find(|(from, _)| *from == file_now);
+            moved.map_or_else(|| file.to_owned(), |(_, to)| to.clone())
+        };
+        for model in models {
+            let path = place_of(&model.file);
+            if let Some(text) = model.text_in(folder_of(&path), &place_of)? {
+                self.steps.push(Step::Write {
+                    before: model.text().as_bytes().to_vec(),
+                    after: text.into_bytes(),
+                    path,
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+fn is_picture(file: &Path) -> bool {
+    let ending = file.extension().and_then(|ending| ending.to_str());
+    ending.is_some_and(|ending| AssetType::from_extension(ending) == AssetType::Texture)
+}
+
+fn folder_of(file: &Path) -> &Path {
+    file.parent().unwrap_or(file)
+}

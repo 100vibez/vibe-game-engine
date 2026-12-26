@@ -14,9 +14,9 @@ use crate::scene::is_scene_file;
 const MAX_TEXT_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The endings of the files besides scenes in which a path can be: the descriptions of assets,
-/// models as text, and the code and the settings of the game.
-const TEXT_ENDINGS: [&str; 9] = [
-    "gltf", "json", "ron", "rs", "toml", "vsheet", "vsound", "vsurface", "vtiles",
+/// and the code and the settings of the game. The links of models are in `models.rs`.
+const TEXT_ENDINGS: [&str; 8] = [
+    "json", "ron", "rs", "toml", "vsheet", "vsound", "vsurface", "vtiles",
 ];
 
 /// A place that names an asset by its path.
@@ -84,14 +84,22 @@ fn count(value: &Value, text: &str) -> usize {
     }
 }
 
-/// Looks for the names in the files under `folders`. Hidden folders are left out, and those with
-/// the output of Cargo.
+/// Looks for the names in the files under `folders`.
 pub(super) fn in_folders(
     folders: &[PathBuf],
     types: &ComponentTypes,
     names: &Names<'_>,
 ) -> Vec<PathUser> {
-    let mut found = BTreeSet::new();
+    let mut found = Vec::new();
+    each_file(folders, &mut |file| {
+        found.extend(in_file(file, types, names))
+    });
+    found
+}
+
+/// Gives every file under `folders` to `with`, once. Hidden files and folders are left out, and
+/// folders with the output of Cargo.
+pub(super) fn each_file(folders: &[PathBuf], with: &mut dyn FnMut(&Path)) {
     let mut folders = folders.to_vec();
     let mut seen = BTreeSet::new();
     while let Some(folder) = folders.pop() {
@@ -99,22 +107,16 @@ pub(super) fn in_folders(
         if !is_new || folder.join("CACHEDIR.TAG").exists() {
             continue;
         }
-        let Ok(entries) = fs::read_dir(&folder) else {
-            continue;
-        };
-        for entry in entries.flatten() {
+        let entries = fs::read_dir(&folder).into_iter().flatten().flatten();
+        for entry in entries.filter(|entry| !entry.file_name().to_string_lossy().starts_with('.')) {
             let path = entry.path();
-            if entry.file_name().to_string_lossy().starts_with('.') {
-                continue;
-            }
             if path.is_dir() {
                 folders.push(path);
             } else {
-                found.extend(in_file(&path, types, names));
+                with(&path);
             }
         }
     }
-    found.into_iter().collect()
 }
 
 fn in_file(file: &Path, types: &ComponentTypes, names: &Names<'_>) -> Vec<PathUser> {

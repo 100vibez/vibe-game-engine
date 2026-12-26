@@ -62,7 +62,7 @@ fn relative_file(folder: &Path, uri: &str) -> Option<PathBuf> {
 
 /// `uri` with its `%XX` escapes decoded, as glTF URIs may have them (RFC 3986). An escape that
 /// does not decode to UTF-8 is kept as written.
-fn percent_decode(uri: &str) -> String {
+pub(crate) fn percent_decode(uri: &str) -> String {
     let bytes = uri.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;

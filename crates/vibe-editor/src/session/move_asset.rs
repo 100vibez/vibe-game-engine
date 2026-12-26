@@ -7,6 +7,8 @@
 
 mod files;
 mod follow;
+mod group;
+mod models;
 pub mod names;
 mod plan;
 mod users;

@@ -15,6 +15,7 @@ use super::{Disk, MoveDisk, MoveError, MovePlan, UserPlace};
 use crate::project::ProjectState;
 use crate::session::{EditorSession, PlayState};
 
+mod models;
 mod scenes;
 
 const HERO: &str = "Content/hero.png";

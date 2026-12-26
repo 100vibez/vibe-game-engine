@@ -46,6 +46,8 @@ impl MoveDisk for Disk {
 /// One change of a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Step {
+    /// A folder is made, for a file that comes next.
+    MakeFolder(PathBuf),
     /// The file gets another path.
     Rename { from: PathBuf, to: PathBuf },
     /// The file gets another content.
@@ -59,6 +61,7 @@ pub(super) enum Step {
 impl Step {
     fn take(&self, disk: &dyn MoveDisk) -> io::Result<()> {
         match self {
+            Self::MakeFolder(folder) => fs::create_dir(folder),
             Self::Rename { from, to } => disk.rename(from, to),
             Self::Write { path, after, .. } => disk.write(path, after),
         }
@@ -66,6 +69,7 @@ impl Step {
 
     fn take_back(&self, disk: &dyn MoveDisk) -> io::Result<()> {
         match self {
+            Self::MakeFolder(folder) => fs::remove_dir(folder),
             Self::Rename { from, to } => disk.rename(to, from),
             Self::Write { path, before, .. } => disk.write(path, before),
         }
@@ -75,7 +79,7 @@ impl Step {
     fn file(&self) -> &Path {
         match self {
             Self::Rename { from, .. } => from,
-            Self::Write { path, .. } => path,
+            Self::MakeFolder(path) | Self::Write { path, .. } => path,
         }
     }
 }
@@ -114,7 +118,7 @@ pub(super) fn take_all(steps: &[Step], disk: &dyn MoveDisk) -> Result<(), MoveFa
             let error = step.take_back(disk).err()?;
             let is = match step {
                 Step::Rename { to, .. } => to,
-                Step::Write { path, .. } => path,
+                Step::MakeFolder(path) | Step::Write { path, .. } => path,
             };
             Some(LeftFile {
                 was: step.file().to_owned(),

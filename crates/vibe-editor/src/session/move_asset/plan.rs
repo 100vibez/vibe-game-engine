@@ -8,6 +8,7 @@ use vibe_assets::{vmeta_path_for, AssetType, VMeta};
 
 use super::files::Step;
 use super::follow::is_same_file;
+use super::group::Group;
 use super::names::{check_file_name, NameError};
 use super::users::{in_folders, in_scene, Names, PathUser};
 use super::MovePlan;
@@ -98,14 +99,20 @@ impl EditorSession {
         check_source(from)?;
         let old = InContent::of(&project.paths, from)?;
         let new = InContent::of(&project.paths, to)?;
-        let mut steps = Vec::new();
-        for (from, to) in moving(&old.path(), &new.path())? {
-            check_free(&from, &to)?;
-            steps.push(Step::Rename { from, to });
-        }
+        let Group {
+            assets,
+            mut steps,
+            unreadable,
+        } = Group::of(&project.paths.content_dirs, (old.path(), new.path()))?;
         steps.extend(start_scene_step(project, &old, &new)?);
+        let mut by_path = unreadable;
+        for (asset, _) in &assets {
+            by_path.extend(self.users_of(project, &InContent::of(&project.paths, asset)?)?);
+        }
+        by_path.sort();
+        by_path.dedup();
         Ok(MovePlan {
-            by_path: self.users_of(project, &old)?,
+            by_path,
             from: from.to_owned(),
             to: to.to_owned(),
             steps,
@@ -149,8 +156,6 @@ impl EditorSession {
             let types = &self.component_types;
             users.extend(in_scene(&file, scene.document(), types, &names));
         }
-        users.sort();
-        users.dedup();
         Ok(users)
     }
 }
@@ -181,8 +186,8 @@ fn shown_name(file: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 
-/// The files that belong to the asset, each with its new path.
-fn moving(from: &Path, to: &Path) -> Result<Vec<(PathBuf, PathBuf)>, String> {
+/// The files that belong to one asset, each with its new path.
+pub(super) fn moving(from: &Path, to: &Path) -> Result<Vec<(PathBuf, PathBuf)>, String> {
     let mut files = vec![(from.to_owned(), to.to_owned())];
     let mut beside = vec![(vmeta_path_for(from), vmeta_path_for(to))];
     if is_scene_file(from) {
@@ -201,9 +206,13 @@ fn moving(from: &Path, to: &Path) -> Result<Vec<(PathBuf, PathBuf)>, String> {
 
 /// Checks that no file has the new name, on this system or on one that takes capital and small
 /// letters for the same.
-fn check_free(from: &Path, to: &Path) -> Result<(), String> {
+pub(super) fn check_free(from: &Path, to: &Path) -> Result<(), String> {
     let name = |path: &Path| shown_name(path).to_lowercase();
     let folder = to.parent().unwrap_or(to);
+    // A folder that the move makes is empty.
+    if !folder.exists() {
+        return Ok(());
+    }
     let entries = fs::read_dir(folder);
     let entries = entries.map_err(|error| format!("{}: {error}", folder.display()))?;
     let new = name(to);

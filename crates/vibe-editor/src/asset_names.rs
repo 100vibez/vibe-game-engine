@@ -16,6 +16,7 @@ use vibe_scene::{ComponentTypes, SceneDocument};
 use crate::session::guid_of;
 
 pub use convert::{convert_project, Converted, ConvertedScene};
+pub(crate) use in_text::with_texts;
 
 /// A name of an asset that stays as it is, since no identity can be written for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
