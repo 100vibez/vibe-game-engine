@@ -93,6 +93,7 @@ mod text_on_screen;
 mod texture_mapping;
 mod texture_settings;
 mod textures;
+mod thin_edges;
 mod thin_floor;
 mod view_menus;
 mod without_surface;
