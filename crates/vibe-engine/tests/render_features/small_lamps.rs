@@ -6,7 +6,8 @@ use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    Bloom, BloomSettings, DirectionalLight, RenderConfig, Smoothing, Tonemapping, SAMPLE_PLACES,
+    Bloom, BloomSettings, DirectionalLight, Dithering, RenderConfig, Smoothing, Tonemapping,
+    SAMPLE_PLACES,
 };
 
 const WIDTH: u32 = 960;
@@ -45,11 +46,19 @@ fn renderer() -> Option<HeadlessRenderer> {
 }
 
 fn renderer_with(bloom: Bloom, smoothing: Smoothing) -> Option<HeadlessRenderer> {
+    renderer_of(config(bloom, smoothing))
+}
+
+fn config(bloom: Bloom, smoothing: Smoothing) -> RenderConfig {
     let mut config = RenderConfig::default();
     config.debug.uniform_sky = Some(0.0);
     config.tonemapping = Tonemapping::None;
     config.bloom = bloom;
     config.smoothing = smoothing;
+    config
+}
+
+fn renderer_of(config: RenderConfig) -> Option<HeadlessRenderer> {
     let new = || HeadlessRenderer::new(scene().doc, config.clone(), WIDTH, HEIGHT);
     gpu_driver::open(new)
 }
@@ -125,8 +134,13 @@ fn glow(picture: &image::RgbaImage) -> Vec<f32> {
 // REQ-RND-103, criterion 2
 #[test]
 fn req_rnd_103_the_glow_of_still_lamps_does_not_flicker() {
-    let bloom = Bloom::Glow(BloomSettings::default());
-    let mut renderer = require_gpu!(renderer_with(bloom, Smoothing::Temporal));
+    let mut config = config(Bloom::Glow(BloomSettings::default()), Smoothing::Temporal);
+    // Without dithering (#1516). This glow changes by about half a step in its worst part, and
+    // with the pattern that stays a part of 8 x 8 pixels reads a change of its light as that
+    // change plus or minus about a tenth of a step, because its 64 thresholds are not exactly
+    // even. What the pattern may add has its own limit (REQ-RND-108, criterion 12).
+    config.output.dithering = Dithering::Off;
+    let mut renderer = require_gpu!(renderer_of(config));
     renderer.run(64).expect("frames should render");
     let mut picture = || glow(&renderer.render(1).expect("frame should render"));
     let mut before = picture();

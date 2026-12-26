@@ -3,6 +3,8 @@
 use glam::Mat4;
 use serde::{Deserialize, Serialize};
 
+use crate::rounding::SceneDithering;
+
 mod grain;
 mod tile;
 
@@ -28,6 +30,9 @@ pub struct SceneFilm {
     /// How much of the natural darkening of a lens towards the corners the picture has, from
     /// 0, none, to 1. It follows from the field of view of the camera.
     pub vignette: f32,
+    /// The noise before the picture is rounded to the steps of its target: that of the
+    /// project, or another that the scene chooses (REQ-RND-108).
+    pub dithering: SceneDithering,
 }
 vibe_core::resource!(SceneFilm);
 
@@ -37,6 +42,7 @@ impl Default for SceneFilm {
             grain: 0.0,
             grain_size: 1.0,
             vignette: 0.0,
+            dithering: SceneDithering::AsProject,
         }
     }
 }
@@ -57,6 +63,8 @@ pub struct FilmParts {
     pub grain: bool,
     /// Whether tone mapping darkens the corners.
     pub vignette: bool,
+    /// The noise before the rounding that the scene chooses.
+    pub dithering: SceneDithering,
 }
 
 /// The film of one frame.
@@ -84,6 +92,7 @@ impl SceneFilm {
                 *SIZES.end(),
             ),
             vignette: within(self.vignette, default.vignette, 0.0, 1.0),
+            dithering: self.dithering,
         }
     }
 
@@ -94,6 +103,7 @@ impl SceneFilm {
         FilmParts {
             grain: film.grain > 0.0,
             vignette: film.vignette > 0.0,
+            dithering: film.dithering,
         }
     }
 

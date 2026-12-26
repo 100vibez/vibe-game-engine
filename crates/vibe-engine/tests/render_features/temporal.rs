@@ -7,7 +7,7 @@ use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    sample_place, Bloom, BloomSettings, RenderConfig, Smoothing, SAMPLE_PLACES,
+    sample_place, Bloom, BloomSettings, Dithering, RenderConfig, Smoothing, SAMPLE_PLACES,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -22,12 +22,20 @@ fn config(taa: bool) -> RenderConfig {
     }
 }
 
-/// The picture with 16 samples for each pixel.
+/// As [`config`] and without dithering, for a test that compares a picture with the mean of many
+/// samples to less than a step of 8 bits, which is what dithering adds (REQ-RND-108).
+fn to_the_step(taa: bool) -> RenderConfig {
+    let mut config = config(taa);
+    config.output.dithering = Dithering::Off;
+    config
+}
+
+/// The picture with 16 samples for each pixel, each rounded to the nearest step.
 fn many_samples(scene: &TestScene) -> Option<image::RgbaImage> {
     const TIMES: u32 = 4;
     let size = (WIDTH * TIMES, HEIGHT * TIMES);
     crate::gpu_driver::keep_driver_loaded();
-    let config = scene.with_light(&config(false));
+    let config = scene.with_light(&to_the_step(false));
     let renderer = HeadlessRenderer::new(scene.doc.clone(), config, size.0, size.1);
     let large = renderer.ok()?.render(1).expect("frame should render");
     let linear = |v: u8| (f32::from(v) / 255.0).powf(2.2);
@@ -78,8 +86,9 @@ fn taa_softens_edges_and_settles() {
 #[test]
 fn taa_is_close_to_many_samples_for_each_pixel() {
     let scene = edge_scene(0.0);
-    let without = require_gpu!(scene.shoot("taa_samples_off", &config(false), 1));
-    let with = require_gpu!(scene.shoot("taa_samples_on", &config(true), 64));
+    // The differences are under a step of 8 bits, and dithering moves a pixel by up to a step.
+    let without = require_gpu!(scene.shoot("taa_samples_off", &to_the_step(false), 1));
+    let with = require_gpu!(scene.shoot("taa_samples_on", &to_the_step(true), 64));
     let exact = many_samples(&scene).expect("there is a GPU");
     let before = difference(&without.image, &exact);
     let after = difference(&with.image, &exact);
@@ -271,8 +280,9 @@ fn req_rnd_021_a_still_picture_without_perspective_is_smooth_at_every_distance()
     for distance in [7.0, 300.0] {
         let scene = flat_edge_scene(0.0, distance);
         let name = |what: &str| format!("taa_flat_{distance}_{what}");
-        let without = require_gpu!(scene.shoot(&name("off"), &config(false), 1));
-        let mut renderer = require_gpu!(scene.renderer(&config(true)));
+        // The differences are under a step of 8 bits, and dithering moves a pixel by up to a step.
+        let without = require_gpu!(scene.shoot(&name("off"), &to_the_step(false), 1));
+        let mut renderer = require_gpu!(scene.renderer(&to_the_step(true)));
         let with = scene.shoot_with(&mut renderer, &name("on"), 64);
         let next = scene.shoot_with(&mut renderer, &name("next"), 1);
         let exact = many_samples(&scene).expect("there is a GPU");

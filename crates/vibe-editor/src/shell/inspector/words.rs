@@ -9,9 +9,11 @@
 const ABBREVIATIONS: [&str; 8] = ["ao", "ev100", "fov", "hdr", "id", "rgb", "ui", "uv"];
 
 /// Choices whose words alone would not say what they are, or would be long: the kinds of a
-/// rigid body, the shapes of a collider made from a model or from points, and the falloff
-/// of fog.
-const CHOICES: [(&str, &str); 7] = [
+/// rigid body, the shapes of a collider made from a model or from points, the falloff
+/// of fog, and the noise before the rounding that a scene takes from its project.
+const CHOICES: [(&str, &str); 9] = [
+    ("AsProject", "As the project"),
+    ("NewEachFrame", "New each frame"),
     ("KinematicPositionBased", "Kinematic (position)"),
     ("KinematicVelocityBased", "Kinematic (velocity)"),
     ("ModelTriMesh", "Model (triangles)"),

@@ -10,7 +10,7 @@ use vibe_editor::shell::EditorShell;
 use vibe_editor::viewport::AxisView;
 use vibe_scene::{SceneBuilderExt, SceneDocument};
 
-use super::{matte, shell};
+use super::{matte, shell, without_dithering};
 use crate::support::viewport::{save, Viewport, SIZE};
 
 /// The pitch of the view that the editor starts with (REQ-EDITOR-170): the horizon a
@@ -151,6 +151,8 @@ fn req_editor_180_nothing_shimmers_near_the_horizon() {
     let mut viewport = Viewport::new();
     for (view, pitch) in [("start", None), ("grazing", Some(1.0_f32.to_radians()))] {
         let mut shell = start_view(&dir);
+        // A turn by a tenth of a pixel changes a colour by less than the noise of dithering.
+        without_dithering(&mut shell);
         if let Some(pitch) = pitch {
             shell.session.camera.pitch = pitch;
         }
@@ -371,6 +373,8 @@ fn req_editor_289_the_grid_still_reaches_the_horizon_and_turns_smoothly() {
             let mut shell = start_view(&dir);
             let scene = shell.session.active_document_mut().expect("scene");
             vibe_editor::scene::starter::add_daylight(scene);
+            // A turn by a tenth of a pixel changes a colour by less than the noise of dithering.
+            without_dithering(&mut shell);
             if grazing {
                 shell.session.camera.pitch = 1.0_f32.to_radians();
             }

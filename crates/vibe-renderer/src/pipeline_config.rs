@@ -8,6 +8,7 @@ use thiserror::Error;
 
 use crate::csm::CsmConfig;
 use crate::game_feature::Added;
+use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
     LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
@@ -142,6 +143,9 @@ pub struct OutputSettings {
     /// Exposure in stops. Each step doubles the brightness. With [`Exposure::Adapting`], it is
     /// added to the one that was found.
     pub exposure: f32,
+    /// The noise before the picture is rounded to the steps of its target (REQ-RND-108). A
+    /// scene can choose another ([`SceneFilm::dithering`](crate::SceneFilm)).
+    pub dithering: Dithering,
 }
 
 /// How the exposure follows the brightness of the picture.
@@ -175,6 +179,7 @@ impl Default for OutputSettings {
             scale: 1.0,
             depth_format: wgpu::TextureFormat::Depth32Float,
             exposure: 0.0,
+            dithering: Dithering::default(),
         }
     }
 }
@@ -318,11 +323,13 @@ pub enum ConfigError {
 }
 
 impl RenderConfig {
-    /// The frame of a 2D game: no solid objects, no transparent ones, no sky, no air, no light
-    /// and no tone mapping.
+    /// The frame of a 2D game: no solid objects, no transparent ones, no sky, no air, no light,
+    /// no tone mapping and no noise before the rounding.
     ///
     /// A colour that is drawn over [`RenderConfig::background`] reaches the screen as it is
-    /// stored in its picture. Smoothing, bloom and the features of the game can be chosen as in
+    /// stored in its picture. That is why this frame has no [`Dithering`]: the noise moves
+    /// a colour that is exactly on a step, and the pictures of a 2D game hold only such
+    /// colours. Smoothing, bloom and the features of the game can be chosen as in
     /// every frame.
     ///
     /// ```
@@ -338,6 +345,10 @@ impl RenderConfig {
             transparent: Transparent::None,
             aerial_perspective: AerialPerspective::None,
             tonemapping: Tonemapping::None,
+            output: OutputSettings {
+                dithering: Dithering::Off,
+                ..OutputSettings::default()
+            },
             ..Self::default()
         }
     }
