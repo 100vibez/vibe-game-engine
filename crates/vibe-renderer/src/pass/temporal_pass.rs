@@ -20,6 +20,9 @@ struct Params {
     sample_place: [f32; 2],
     has_history: u32,
     place: u32,
+    keeps_thin_things: u32,
+    /// The size of a uniform is a multiple of its widest field.
+    unused: u32,
 }
 
 /// The format of the history. With 16-bit floats, the history loses a part of a step in every
@@ -199,6 +202,8 @@ impl Node for TemporalPass {
             sample_place: [x * size[0] * 0.5, -y * size[1] * 0.5],
             has_history: u32::from(history.frames > 0 && follows),
             place: resources.taa_frame_index,
+            keeps_thin_things: u32::from(resources.settings.config.keep_thin_things),
+            unused: 0,
         };
         params.write(ctx.queue, bytemuck::bytes_of(&values));
         // The groups of both turns, so that the second frame makes none.

@@ -30,7 +30,7 @@ A system of a game SHALL be able to ask for a scene to be loaded and for a loade
 
 ## Verification
 
-Tests named `req_scene_025_*` in `crates/vibe-engine/tests/`, on a `Game` turned into an app and updated frame by frame, with systems that count the entities they see. That a failed load is written to the log once (criterion 5) is `req_scene_025_a_failed_load_is_written_to_the_log_once` in `crates/vibe-engine/tests/scene_requests.rs`, which collects the log of the test program. Criterion 8: the tests in `crates/vibe-engine/tests/scene_settings_order.rs` and, with a pack, open worlds and gradual removals, `scene_settings_packs.rs` beside it, and `req_scene_025_an_edit_without_the_setting_gives_back_what_the_program_set` in `crates/vibe-engine/src/scene_settings.rs` for an edit in the editor's Play.
+Tests named `req_scene_025_*` in `crates/vibe-engine/tests/`, on a `Game` turned into an app and updated frame by frame, with systems that count the entities they see. That a failed load is written to the log once (criterion 5) is `req_scene_025_a_failed_load_is_written_to_the_log_once` in `crates/vibe-engine/tests/scene_requests.rs`, which collects the log of the test program. Criterion 8: the tests in `crates/vibe-engine/tests/scene_settings_order.rs` and, with a pack, open worlds and gradual removals, `scene_settings_packs.rs` beside it, and `req_scene_025_an_edit_without_the_setting_gives_back_what_the_program_set` in `crates/vibe-engine/src/scene_settings/tests.rs` for an edit in the editor's Play.
 
 ## Notes
 

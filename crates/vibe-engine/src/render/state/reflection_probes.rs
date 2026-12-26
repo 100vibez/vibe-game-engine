@@ -28,6 +28,9 @@ impl RenderState {
         let focus = &mut self.over_time.focus;
         let lens = focus.follow(data.lens.as_ref(), passes.delta_time);
         passes.lens = lens.map(|lens| lens.blur(&data.camera.projection));
+        if let Some(smoothing) = data.smoothing {
+            passes.settings.config.keep_thin_things = smoothing.keep_thin_things;
+        }
         let seconds = self.over_time.elapsed_seconds;
         passes.film = data.film.map(|film| film.frame(seconds));
         let look_changed = self.features.set_scene_look(SceneLook {
