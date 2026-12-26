@@ -306,7 +306,8 @@ impl RenderContext {
     }
 
     /// Requests a device that the renderer can draw with: it has the limits that the passes
-    /// need, and compressed textures and GPU timers where the adapter has them.
+    /// need, and compressed textures, GPU timers, unclipped depth and textures of whole
+    /// numbers with 16 bits where the adapter has them.
     ///
     /// # Errors
     ///
@@ -342,7 +343,7 @@ impl RenderContext {
             required_features: adapter.features()
                 & (wgpu::Features::TEXTURE_COMPRESSION_BC
                     | wgpu::Features::DEPTH_CLIP_CONTROL
-                    | wgpu::Features::TEXTURE_FORMAT_16BIT_NORM
+                    | fine_numbers(adapter)
                     | crate::timing::GPU_TIMER_FEATURES),
             required_limits,
             memory_hints: Default::default(),
@@ -350,6 +351,24 @@ impl RenderContext {
             experimental_features: Default::default(),
             default_queue: Default::default(),
         }
+    }
+}
+
+/// The feature of textures of whole numbers with 16 bits, if the adapter has it and can mix
+/// the pixels of such a texture, as a normal map needs (REQ-ASSET-031). A driver may have the
+/// formats without that; the engine then keeps such maps as floats.
+fn fine_numbers(adapter: &Adapter) -> wgpu::Features {
+    let numbers = wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
+    // The format is asked about only where the feature is: a browser has neither.
+    let mixes = adapter.features().contains(numbers)
+        && adapter
+            .get_texture_format_features(wgpu::TextureFormat::Rg16Unorm)
+            .flags
+            .contains(wgpu::TextureFormatFeatureFlags::FILTERABLE);
+    if mixes {
+        numbers
+    } else {
+        wgpu::Features::empty()
     }
 }
 

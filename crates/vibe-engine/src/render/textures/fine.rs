@@ -43,14 +43,18 @@ impl Fine {
         }
     }
 
-    /// The texture with its numbers as floats, if this device keeps it so. The shader reads
-    /// the same value from both: a number from 0 to 1.
-    pub fn as_floats(self, texture: &GpuTexture) -> Option<GpuTexture> {
-        let is_changed = self == Self::Floats && texture.channel_bytes == 2;
-        is_changed.then(|| GpuTexture {
-            levels: texture.levels.iter().map(|level| floats(level)).collect(),
-            ..texture.clone()
-        })
+    /// The texture as this device keeps it: with its numbers of 16 bits as floats, if the
+    /// device keeps them so. The shader reads the same value from both: a number from 0 to 1.
+    ///
+    /// A thread that makes textures calls it, so the thread that draws only sends the bytes
+    /// to the GPU.
+    pub fn in_form(self, mut texture: GpuTexture) -> GpuTexture {
+        if self == Self::Floats && texture.channel_bytes == 2 {
+            for level in &mut texture.levels {
+                *level = floats(level);
+            }
+        }
+        texture
     }
 }
 
@@ -122,15 +126,40 @@ mod tests {
         assert_eq!(bytes, [0, 0, 0x00, 0x3c, 0x00, 0x38]);
     }
 
+    // REQ-ASSET-031, criteria 6 and 7: a texture gets the form of the device where it is made,
+    // and only a map of 16 bits on a device that keeps floats is changed.
+    #[test]
+    fn req_asset_031_a_texture_is_given_the_form_of_the_device() {
+        let texture = |channel_bytes| GpuTexture {
+            content: TextureContent::Normal,
+            is_compressed: false,
+            channel_bytes,
+            width: 1,
+            height: 1,
+            average_color: [1.0; 3],
+            levels: vec![vec![0, 0, 255, 255]],
+        };
+        assert_eq!(Fine::Numbers.in_form(texture(2)), texture(2));
+        assert_eq!(Fine::Floats.in_form(texture(1)), texture(1));
+        let floats = Fine::Floats.in_form(texture(2));
+        assert_eq!(floats.levels, [[0, 0, 0x00, 0x3c]]);
+        assert_eq!(floats.channel_bytes, 2);
+    }
+
     // REQ-ASSET-031, criteria 6 and 7
     #[test]
     fn req_asset_031_the_device_decides_the_form_and_a_game_can_ask_for_floats() {
         let Some(gpu) = crate::render::test_gpu::headless(4, 4) else {
             return;
         };
-        // The format is asked of every device whose adapter has it.
+        // The format is asked of every device whose adapter has it and mixes its pixels.
         let numbers = wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
-        let has_numbers = gpu.adapter.features().contains(numbers);
+        let mixes = wgpu::TextureFormatFeatureFlags::FILTERABLE;
+        let has_numbers = gpu.adapter.features().contains(numbers) && {
+            let format = wgpu::TextureFormat::Rg16Unorm;
+            let flags = gpu.adapter.get_texture_format_features(format).flags;
+            flags.contains(mixes)
+        };
         assert_eq!(gpu.device.features().contains(numbers), has_numbers);
 
         let best = Fine::of(&gpu.device, FineNormals::Best);

@@ -27,16 +27,19 @@ pub(super) fn levels(
         let [x, y] = stored_direction([x, y, z]);
         [x, y * green]
     });
-    let mut sizes = vec![Directions {
+    let mut size = Directions {
         width,
         height,
         xy: xy.collect(),
-    }];
-    let smaller = width.max(height).max(1).ilog2() as usize;
-    for size in 0..if with_smaller { smaller } else { 0 } {
-        sizes.push(half_size(&sizes[size]));
+    };
+    // Each size becomes bytes at once, so only one size is kept as numbers with a point.
+    let mut levels = vec![to_bytes(&size)];
+    let smaller = width.max(height).max(1).ilog2();
+    for _ in 0..if with_smaller { smaller } else { 0 } {
+        size = half_size(&size);
+        levels.push(to_bytes(&size));
     }
-    sizes.iter().map(to_bytes).collect()
+    levels
 }
 
 /// X and Y of a direction that a file stores with all three parts.

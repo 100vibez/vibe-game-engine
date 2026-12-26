@@ -67,7 +67,8 @@ fn req_asset_031_the_bits_of_a_normal_map_are_a_setting_of_its_picture() {
     assert_eq!(bits(r#"{"normal_bits": "file"}"#), NormalBits::File);
     assert_eq!(bits("{}"), NormalBits::File);
     assert_eq!(PictureSettings::default().normal_bits, NormalBits::File);
-    assert!(read(r#"{"normal_bits": "twelve"}"#).is_err());
+    let error = read(r#"{"normal_bits": "twelve"}"#).expect_err("there is no third value");
+    assert!(error.to_string().contains(WALL_SETTINGS), "{error}");
 
     let mut vmeta = VMeta::generate(WALL, AssetTypeId::Texture2D);
     let json = vmeta.to_json().expect("the metadata is written");

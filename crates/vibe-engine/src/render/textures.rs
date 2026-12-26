@@ -218,7 +218,7 @@ impl Textures {
             .extend(contents.iter().map(|content| (id, *content)));
         let settings = source.settings();
         self.set_sampling(id, settings);
-        let (importer, counter) = (self.importer(), WorkCounter::current());
+        let (importer, counter, fine) = (self.importer(), WorkCounter::current(), self.fine);
         let made = move |textures, name: &str, contents: &[TextureContent]| Made::Textures {
             id,
             name: name.to_owned(),
@@ -234,7 +234,9 @@ impl Textures {
         let work = move || {
             let _work = counter.as_ref().map(WorkCounter::enter);
             let textures = importer.import_with(&name, source.bytes(), &contents, settings);
-            made(textures.map_err(|err| err.to_string()), &name, &contents)
+            let in_form = |made: Vec<_>| made.into_iter().map(|one| fine.in_form(one)).collect();
+            let textures = textures.map(in_form).map_err(|err| err.to_string());
+            made(textures, &name, &contents)
         };
         makers.make(work, lost);
     }
@@ -297,8 +299,6 @@ impl Textures {
         if let Some(error) = self.refusal(texture) {
             return Err(error);
         }
-        let floats = self.fine.as_floats(texture);
-        let texture = floats.as_ref().unwrap_or(texture);
         let on_gpu = make(&self.device, name, texture, self.fine)?;
         let levels: Vec<_> = (0..texture.levels.len())
             .map(|level| LevelData {

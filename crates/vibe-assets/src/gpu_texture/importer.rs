@@ -117,6 +117,12 @@ impl TextureImporter {
             .as_ref()
             .filter(|_| keeps_bits(&[content], settings));
         let Some(wide) = wide else {
+            if image.is_widened && keeps_bits(&[content], settings) {
+                log::info!(
+                    "Normal map '{name}' has a file of 16 bits in which every value is one \
+                     of 8 bits, so it is made as a map of 8 bits."
+                );
+            }
             let chain = chain(&image.texture, content, settings.normal_green);
             return self.compress(name, chain, settings);
         };
@@ -131,20 +137,9 @@ impl TextureImporter {
             average_color: [1.0; 3],
             levels: fine_normals::levels((width, height), wide, is_turned, settings.generate_mips),
         };
-        let megabytes = |bytes: usize| bytes as f64 / (1024.0 * 1024.0);
-        let other = texture.bytes()
-            / if self.encoder(settings).is_some() {
-                4
-            } else {
-                2
-            };
-        log::info!(
-            "Normal map '{name}' keeps the 16 bits of its file, so it is not compressed and \
-             needs {:.1} MB. With \"normal_bits\": \"eight\" in the import settings of its \
-             .vmeta file it needs {:.1} MB.",
-            megabytes(texture.bytes()),
-            megabytes(other)
-        );
+        // With 8 bits it is compressed where an encoder is set and its sides are whole blocks.
+        let in_blocks = self.encoder(settings).is_some() && width % 4 == 0 && height % 4 == 0;
+        report_bits(name, texture.bytes(), if in_blocks { 4 } else { 2 });
         (texture, true)
     }
 
@@ -293,6 +288,20 @@ impl TextureImporter {
             }
         }
     }
+}
+
+/// Says in the log that a normal map keeps its 16 bits, what memory it needs so, and what it
+/// would need with 8 bits, which is its memory divided by `less`. The megabytes are those of
+/// the message for a texture that does not fit: a million bytes.
+fn report_bits(name: &str, bytes: usize, less: usize) {
+    let megabytes = |bytes: usize| bytes as f64 / 1e6;
+    log::info!(
+        "Normal map '{name}' keeps the 16 bits of its file, so it is not compressed and needs \
+         {:.1} MB. With \"normal_bits\": \"eight\" in the import settings of its .vmeta file \
+         it needs {:.1} MB.",
+        megabytes(bytes),
+        megabytes(bytes / less)
+    );
 }
 
 /// Whether one of the contents keeps the bits of a file that has 16 for each channel: a

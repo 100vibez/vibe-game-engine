@@ -208,10 +208,45 @@ fn req_asset_031_a_map_with_16_bits_is_not_compressed_and_is_kept_once() {
     assert_eq!(normal(&importer, &source, PictureSettings::default()), fine);
     assert_eq!(files(folder.path()), 1);
 
+    // The second time it was read from the file, not made again: another map that is put
+    // under that name is the one that comes.
+    let kept = std::fs::read_dir(folder.path()).expect("the folder");
+    let kept = kept.flatten().next().expect("one file").path();
+    let mut other = fine.clone();
+    other.levels[0][..4].copy_from_slice(&[1, 2, 3, 4]);
+    let bytes = ktx2_file::write(&other).expect("a map of 16 bits is written");
+    std::fs::write(&kept, bytes).expect("the file is replaced");
+    assert_eq!(
+        normal(&importer, &source, PictureSettings::default()),
+        other
+    );
+    std::fs::write(&kept, ktx2_file::write(&fine).expect("written")).expect("put back");
+
     // With 8 bits it is another texture, which the encoder gets, in another file.
     let coarse = normal(&importer, &source, eight_bits());
     assert_eq!(coarse.channel_bytes, 1);
     assert_eq!(encoder.calls.load(Ordering::Relaxed), 1);
     assert_eq!(files(folder.path()), 2);
     assert_eq!(normal(&importer, &source, PictureSettings::default()), fine);
+}
+
+// Criterion 1: a file of 16 bits in which every value is one of 8 bits gains nothing from 16.
+#[test]
+fn req_asset_031_a_file_of_16_bits_with_values_of_8_bits_is_a_map_of_8_bits() {
+    let widened = |one_more: u16| {
+        encoded(&image::ImageBuffer::from_fn(WIDTH, HEIGHT, |x, y| {
+            let of_8 = direction(x).map(|part| ((part + 1.0) * 127.5).round() as u16 * 257);
+            let extra = if (x, y) == (3, 2) { one_more } else { 0 };
+            image::Rgb([of_8[0] + extra, of_8[1], of_8[2]])
+        }))
+    };
+    let importer = TextureImporter::new(None, None);
+    let from_16 = normal(&importer, &widened(0), PictureSettings::default());
+    assert_eq!(from_16.channel_bytes, 1);
+    let from_8 = normal(&importer, &ramp_8(), PictureSettings::default());
+    assert_eq!(from_16, from_8);
+
+    // One value that is no value of 8 bits, and the map keeps the 16 bits of its file.
+    let fine = normal(&importer, &widened(1), PictureSettings::default());
+    assert_eq!(fine.channel_bytes, 2);
 }
