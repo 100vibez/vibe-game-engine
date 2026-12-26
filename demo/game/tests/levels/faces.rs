@@ -269,10 +269,20 @@ fn req_demo_003_no_boxes_of_a_level_are_joined_only_by_an_edge() {
 
 /// Criterion 6: seen from the hall of the Archive, the wall to the first room is one plane
 /// with a door in it. A look goes from the hall towards the room every 10 cm; it meets the
-/// face of the wall, or goes through the door.
+/// face of the wall, or goes through the door. The scene of the showcase is a copy of the
+/// Archive with the same entry.
 #[test]
 fn req_demo_003_the_wall_at_the_entry_of_the_archive_is_flat_from_the_hall() {
-    let blocks = blocks(&level("Content/Scenes/Archive.vscene"));
+    for scene in [
+        "Content/Scenes/Archive.vscene",
+        "Content/Showcase/SunlitArchive.vscene",
+    ] {
+        expect_a_flat_entry(scene);
+    }
+}
+
+fn expect_a_flat_entry(scene: &str) {
+    let blocks = blocks(&level(scene));
     let wall = blocks.iter().find(|block| block.name == "WallFrontLeft");
     let (low, high) = wall
         .and_then(Block::corners)
@@ -298,10 +308,13 @@ fn req_demo_003_the_wall_at_the_entry_of_the_archive_is_flat_from_the_hall() {
         .filter(|(.., z)| *z <= room && (z - face).abs() > 1e-3)
         .map(|(x, y, z)| format!("at x {x:.1}, y {y:.1} the first box is at z {z:.2}"))
         .collect();
-    assert!(wrong.is_empty(), "the face is at z {face}: {wrong:#?}");
+    assert!(
+        wrong.is_empty(),
+        "{scene}: the face is at z {face}: {wrong:#?}"
+    );
     let door = met.iter().filter(|(.., z)| *z > room).count();
     assert!(
         (400..700).contains(&door),
-        "a door of about 2 x 3 m: {door}"
+        "{scene}: a door of about 2 x 3 m: {door}"
     );
 }

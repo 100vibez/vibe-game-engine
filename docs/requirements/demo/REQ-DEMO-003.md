@@ -37,7 +37,7 @@ Tests in `demo/game/tests/levels.rs`, which read the scenes and the manifest and
 | 3 | `req_demo_003_a_material_of_a_level_shows_its_pictures_at_their_size` |
 | 4 | `req_demo_003_no_visible_place_of_a_level_has_two_faces_in_one_plane` |
 | 5 | `req_demo_003_no_boxes_of_a_level_are_joined_only_by_an_edge` |
-| 6 | `req_demo_003_the_wall_at_the_entry_of_the_archive_is_flat_from_the_hall`, which looks from the hall towards the room every 10 cm |
+| 6 | `req_demo_003_the_wall_at_the_entry_of_the_archive_is_flat_from_the_hall`, which looks from the hall towards the room every 10 cm, in `Archive.vscene` and in its copy for the showcase, `Showcase/SunlitArchive.vscene` |
 
 ## Notes
 
