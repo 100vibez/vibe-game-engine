@@ -10,13 +10,14 @@
 #
 # The tests are split by how long they take, not by chance. A few tests of the renderer
 # take most of the time on the software driver: the 51 tests of the light probes and of the
-# lens take 64 % of it, the longest 14 minutes (run 51879583971 of 26 December 2026, #1419).
-# A split by the hash of the name put most of them into one part, which then did not end.
+# lens take about 64 % of it, and the longest takes 12 to 21 minutes, by the runner (runs
+# 51879583971 and 51883588988 of 26 December 2026, #1419). A split by the hash of the name
+# put most of them into one part, which then did not end.
 #
-# So each part has a slow group, given to it by name below, and a share of every other test,
-# by the hash of its name. A test is in the first slow group that names it, so every test
-# runs in exactly one part, also one that is new or renamed. CONTRIBUTING.md, section 7.7,
-# has the times of the parts and says when to change this split.
+# So each part has a slow group, given to it by name below, and the parts in OTHERS share
+# every other test by the hash of its name. A test is in the first slow group that names it,
+# so every test runs in exactly one part, also one that is new or renamed. CONTRIBUTING.md,
+# section 7.7, has the times of the parts and says when to change this split.
 set -uo pipefail
 
 FEATURES='binary_id(=vibe-engine::render_features)'
@@ -24,11 +25,17 @@ FEATURES='binary_id(=vibe-engine::render_features)'
 # takes the modules of the light probes that no group before it names.
 SLOW=(
   'test(/^probe_material::/)'
-  'test(/^(probe_exposure|probe_small_moves|camera_lens)::/)'
+  'test(/^(probe_exposure|probe_small_moves)::/)'
+  'test(/^camera_lens::/)'
   'test(/^probe_material_volumes::/)'
   'test(/^probe_/)'
 )
 parts=${#SLOW[@]}
+# The parts that share the other tests. Part 1 takes none: its group has the longest tests,
+# and it is the longest part without them.
+OTHERS=(2 3 4 5)
+# The part that runs the editor's window test.
+WINDOW=5
 
 case ${1:-} in
   --parts)
@@ -69,12 +76,22 @@ if [ "$part" -gt 1 ]; then
 fi
 # Every test that no slow group names, and the share of this part of them.
 others="not ($FEATURES & ($(any_of "${SLOW[@]}")))"
-share="hash:$part/$parts"
+share=
+for index in "${!OTHERS[@]}"; do
+  if [ "${OTHERS[index]}" = "$part" ]; then
+    share="hash:$((index + 1))/${#OTHERS[@]}"
+  fi
+done
 
 if [ "$show" = yes ]; then
   echo "slow: $slow"
-  echo "others: $others"
-  echo "share: $share"
+  if [ -n "$share" ]; then
+    echo "others: $others"
+    echo "share: $share"
+  fi
+  if [ "$part" = "$WINDOW" ]; then
+    echo "and the editor's window test"
+  fi
   exit 0
 fi
 
@@ -82,17 +99,31 @@ run() {
   "$(dirname "$0")/full_tests_run.sh" "$@"
 }
 
-run "the slow tests of part $part" "${log:?the log}" \
+# Runs a step unless one before it was cut off, which has used the time of the job: a later
+# step would only hide it. The part fails if a step fails.
+status=0
+step() {
+  if [ "$status" = 124 ] || [ "$status" = 137 ]; then
+    return
+  fi
+  run "$@"
+  local ended=$?
+  if [ "$status" = 0 ] || [ "$ended" = 124 ] || [ "$ended" = 137 ]; then
+    status=$ended
+  fi
+}
+
+step "the slow tests of part $part" "${log:?the log}" \
   cargo nextest run --all-features -E "$slow"
-status=$?
-# A step that was cut off has used the time of the job: the next one would only hide it.
-if [ "$status" = 124 ] || [ "$status" = 137 ]; then
-  exit "$status"
+if [ -n "$share" ]; then
+  step "the other tests of part $part" "$log" \
+    cargo nextest run --all-features -E "$others" --partition "$share"
 fi
-run "the other tests of part $part" "$log" \
-  cargo nextest run --all-features -E "$others" --partition "$share"
-other_status=$?
-if [ "$status" = 0 ]; then
-  status=$other_status
+# The editor's window test (REQ-EDITOR-005) is reported as ignored without a display. It gets
+# a virtual one here, so that no other test sees a display. The build is that of the steps
+# before: selecting the package would build again.
+if [ "$part" = "$WINDOW" ]; then
+  step "editor window test" "$log" \
+    xvfb-run -a cargo nextest run --all-features -E 'package(vibe-editor) & binary(=window)'
 fi
 exit "$status"

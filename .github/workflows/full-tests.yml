@@ -107,17 +107,6 @@ jobs:
           VIBE_REQUIRE_GPU: "1"
         run: scripts/full_tests_part.sh "${{ matrix.part }}" "$LOG"
 
-      # The editor's window test (REQ-EDITOR-005) is reported as ignored without a display.
-      # It gets a virtual one here, so that no other test sees a display. One part runs it.
-      - name: Editor window test on a virtual display
-        if: ${{ matrix.part == 1 }}
-        env:
-          VIBE_REQUIRE_GPU: "1"
-        # The same build as the step before: selecting the package would build again.
-        run: >-
-          scripts/full_tests_run.sh "editor window test" "$LOG"
-          xvfb-run -a cargo nextest run --all-features -E 'package(vibe-editor) & binary(=window)'
-
       # For the job that writes the issue.
       - name: Upload the log
         if: always()
