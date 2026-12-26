@@ -392,12 +392,12 @@ Halos: "a large bright region is a little brighter along its edges than in its m
 - **Up.** A 9-tap 1-2-1 tent over one source texel (`upsample_9tap` in `shaders/bloom.wgsl`), added into the next
   larger level, which the blend multiplies by its own weight (`bloom.rs:72`). The weights add up to 1
   (`level_weights` in `bloom/settings.rs`), so level 0 ends as the finished glow.
-- **Beside the picture.** One pass draws the solid and masked bodies that glow just outside the picture,
-  and the depth of what hides them, into a picture of half the size with 4 samples
+- **Beside the picture.** One pass draws the depth of what hides others, and a second one the solid and
+  masked bodies that glow just outside the picture, into a picture of half the size with 4 samples
   (`bloom/beside.rs`, `shaders/glow_beside.wgsl`). In the last half border inside the edge it takes
-  over the light above white of these bodies, and outside that fades (`light_near_edge` in
+  over the light above white of these bodies, and outside that fades (`light_with_border` in
   `shaders/bloom.wgsl`). All other light goes on outside as in a mirror at the edge. When nothing glows
-  there, the pass is not drawn and a black pixel stands for its picture (REQ-RND-106, ADR-0187).
+  there, the passes are not drawn and a black pixel stands for its picture (REQ-RND-106, ADR-0187).
 - **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none
   (`shaders/tonemapping.wgsl:282`, ADR-0126), except what the smoothing took from small lamps
   (REQ-RND-103).
