@@ -14,7 +14,7 @@ use super::reading::{Read, ReadId, ReadWorld, What};
 use super::{settings_of, WorldRequest, WorldState, Worlds};
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, RuntimeEntity, SceneError};
-use crate::scene_settings::insert_settings_of;
+use crate::scene_settings::{insert_settings_of, SettingsOf};
 use crate::scenes::SceneRequest;
 
 /// Something whose units wait to be put into the running world.
@@ -74,7 +74,8 @@ impl Worlds {
             let name = open.name.clone();
             return self.fail(world, request, &name, error);
         }
-        for warning in insert_settings_of(world, &packed.settings) {
+        let of = SettingsOf::World(request);
+        for warning in insert_settings_of(world, &packed.settings, of) {
             log::warn!("World '{}': {warning}", open.name);
         }
         open.cells = packed.cells.into_iter().map(OpenCell::new).collect();

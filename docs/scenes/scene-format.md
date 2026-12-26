@@ -344,7 +344,7 @@ A point or spot light shines from the position of its entity. `direction` is rel
 
 ### AmbientLight, FogSettings, SceneBloom, SceneGrade, SceneFilm and SceneBouncedLight
 
-These six are not components. `Game`, `SceneRenderer` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. `SceneSpawner::spawn` alone does not; `vibe_scene::read_setting` reads one entry.
+These six are not components. `Game`, `SceneRenderer` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. A scene without an entry has what the program itself had set, or the default, and nothing of the scene before it. `SceneSpawner::spawn` alone does not insert them; `vibe_scene::read_setting` reads one entry.
 
 They are read with the rules of a component that the spawner knows ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)). A field that is left out takes its default, the value in the example below. A field that the setting does not have gives a warning, and the setting is read from its other fields. Data that cannot be read gives a warning, and the entry is left out. The entries of every spawned entity are checked, not only the one that is used. A warning names the entity and the setting; the engine writes it to the log, as it does for components.
 

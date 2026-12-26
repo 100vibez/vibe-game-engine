@@ -33,14 +33,14 @@
 use crate::asset_pack::AssetPack;
 use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig, WindowTheme};
-use crate::open_worlds::{add_worlds, do_scene_and_world_requests};
+use crate::open_worlds::{add_worlds, do_scene_and_world_requests, WorldRequest};
 use crate::packed_scenes::{PackedScenes, ScenePackSource};
 use crate::render::setup_renderer;
 use crate::render::{RenderConfigResource, TextureSettings};
 use crate::scene::{
     ComponentRegistry, SceneDocument, SceneError, SceneHandle, SceneSpawner, SpawnWarning,
 };
-use crate::scene_settings::insert_scene_settings;
+use crate::scene_settings::{insert_scene_settings, SettingsOf};
 use crate::scenes::{load_initial_scene, Scenes};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -459,16 +459,17 @@ pub(crate) fn spawn_document(
 pub(crate) fn spawn_world_document(
     world: &mut World,
     scene_doc: SceneDocument,
+    request: WorldRequest,
 ) -> Result<SceneHandle, SceneError> {
     let spawn = SceneSpawner::spawn_without_layers_reporting;
-    spawn_document_with(world, scene_doc, spawn).map(|(handle, _)| handle)
+    spawn_document_with(world, scene_doc, spawn, Some(request)).map(|(handle, _)| handle)
 }
 
-fn spawn_document_reporting(
+pub(crate) fn spawn_document_reporting(
     world: &mut World,
     scene_doc: SceneDocument,
 ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
-    spawn_document_with(world, scene_doc, SceneSpawner::spawn_reporting)
+    spawn_document_with(world, scene_doc, SceneSpawner::spawn_reporting, None)
 }
 
 type Spawned = (SceneHandle, Vec<SpawnWarning>);
@@ -477,20 +478,19 @@ fn spawn_document_with(
     world: &mut World,
     scene_doc: SceneDocument,
     spawn: fn(&mut World, &SceneDocument) -> Result<Spawned, SceneError>,
+    of: Option<WorldRequest>,
 ) -> Result<Spawned, SceneError> {
-    // Spawn the entities from the scene into the ECS world
     let (handle, mut warnings) = spawn(world, &scene_doc)?;
     log::info!(
         "Spawned {} entities from scene '{}'",
         SceneSpawner::entities(world, handle).map_or(0, |entities| entities.len()),
         scene_doc.name
     );
-    warnings.extend(insert_scene_settings(world, &scene_doc));
+    let of = of.map_or(SettingsOf::Scene(handle), SettingsOf::World);
+    warnings.extend(insert_scene_settings(world, &scene_doc, of));
     for warning in &warnings {
         log::warn!("Scene '{}': {warning}", scene_doc.name);
     }
-
-    // Store scene document as resource for later access
     world.insert_resource(scene_doc);
     Ok((handle, warnings))
 }
