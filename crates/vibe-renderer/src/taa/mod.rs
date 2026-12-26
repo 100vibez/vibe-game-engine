@@ -3,4 +3,6 @@
 
 mod jitter;
 
-pub use jitter::{apply_jitter_to_projection, get_jitter_offset, halton, SAMPLE_PLACES};
+pub use jitter::{
+    apply_jitter_to_projection, get_jitter_offset, halton, sample_place, SAMPLE_PLACES,
+};

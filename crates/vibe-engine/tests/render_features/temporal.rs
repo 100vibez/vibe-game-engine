@@ -6,7 +6,9 @@ use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Bloom, BloomSettings, RenderConfig, Smoothing, SAMPLE_PLACES};
+use vibe_engine::renderer::{
+    sample_place, Bloom, BloomSettings, RenderConfig, Smoothing, SAMPLE_PLACES,
+};
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 fn config(taa: bool) -> RenderConfig {
@@ -219,13 +221,14 @@ fn req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping() {
 // REQ-RND-021, criterion 6
 #[test]
 fn req_rnd_021_no_old_picture_is_mixed_in_after_a_pause() {
-    // The places of the samples repeat, so the next frame of this renderer has the same one as
-    // the first frame of another.
-    const ROUND: u32 = SAMPLE_PLACES;
+    // After so many frames, the next frame of this renderer has the same sample place as the first
+    // frame of another.
+    let same = |frame: &u32| sample_place(*frame) == sample_place(0);
+    let round = (SAMPLE_PLACES..).find(same).expect("places repeat");
     let (before, after) = (edge_scene(-1.0), edge_scene(1.0));
     let picture = |pause: bool| {
         let mut renderer = before.renderer(&config(true))?;
-        renderer.run(ROUND).expect("frames should render");
+        renderer.run(round).expect("frames should render");
         if pause {
             renderer.set_config(before.with_light(&config(false)));
         }

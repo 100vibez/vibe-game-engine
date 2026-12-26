@@ -7,12 +7,41 @@
 use glam::Mat4;
 
 /// How many places inside a pixel temporal smoothing samples, one in each frame, before they repeat.
+/// `shaders/temporal.wgsl` has the same number.
+pub const SAMPLE_PLACES: u32 = 16;
+
+/// The place that temporal smoothing samples in a frame, from 0 to `SAMPLE_PLACES - 1`.
 ///
-/// A prime number: smoothing takes a difference that comes back after exactly one round for a
-/// thing that the samples miss. Lights that blink, and pictures that change, often repeat after 2,
-/// 4, 8 or 16 frames, and must not be taken for that (ADR-0186). `shaders/temporal.wgsl` has the
-/// same number.
-pub const SAMPLE_PLACES: u32 = 17;
+/// Each round of `SAMPLE_PLACES` frames has every place once, and another order than the round
+/// before. A thing that the samples miss is therefore missed at the same places, but not at the same
+/// times, and a light that blinks is dark at the same times, but not at the same places. That is
+/// how smoothing tells the two apart (ADR-0186).
+///
+/// Only the halves of blocks of 2 and of 4 frames change places. So the places of each block stay
+/// spread over the whole pixel, as in a Halton sequence, and a place comes back after 13 to 19
+/// frames. In a wholly random order it can take 31, and what smoothing remembers of a thin thing
+/// would go up and down more in between.
+#[must_use]
+pub fn sample_place(frame: u32) -> u32 {
+    // Blocks of 2 frames, and of 4.
+    const TURNED: u32 = 2;
+    let (round, step) = (frame / SAMPLE_PLACES, frame % SAMPLE_PLACES);
+    let turns = scattered(round);
+    // One bit for each block says whether its two halves change places.
+    let place = (0..TURNED).fold(step, |place, bit| {
+        let block = (step | SAMPLE_PLACES) >> (bit + 1);
+        place ^ ((turns >> block) & 1) << bit
+    });
+    // The Halton sequence starts at 1, so its blocks start one place earlier.
+    (place + SAMPLE_PLACES - 1) % SAMPLE_PLACES
+}
+
+/// Bits that look random, and are the same for the same number (Jarzynski and Olano 2020, PCG).
+fn scattered(number: u32) -> u32 {
+    let state = number.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
+    let word = ((state >> ((state >> 28) + 4)) ^ state).wrapping_mul(277_803_737);
+    (word >> 22) ^ word
+}
 
 /// Generates a Halton sequence value for low-discrepancy sampling.
 ///
@@ -115,6 +144,67 @@ mod tests {
         assert!((halton(1, 3) - 1.0 / 3.0).abs() < 0.0001);
         // Halton(2, 3) = 2/3 ~ 0.667
         assert!((halton(2, 3) - 2.0 / 3.0).abs() < 0.0001);
+    }
+
+    #[test]
+    fn each_round_has_every_place_once_in_another_order() {
+        let round = |round: u32| -> Vec<u32> {
+            let first = round * SAMPLE_PLACES;
+            (first..first + SAMPLE_PLACES).map(sample_place).collect()
+        };
+        let mut same = 0;
+        for i in 0..1000 {
+            let mut places = round(i);
+            same += u32::from(places == round(i + 1));
+            places.sort_unstable();
+            assert!(places.into_iter().eq(0..SAMPLE_PLACES), "round {i}");
+        }
+        assert!(
+            same < 5,
+            "{same} of 1000 rounds repeat the order before them"
+        );
+    }
+
+    #[test]
+    fn a_place_comes_back_after_about_a_round() {
+        let mut last = [0; SAMPLE_PLACES as usize];
+        for frame in 0..16_000 {
+            let before = std::mem::replace(&mut last[sample_place(frame) as usize], frame);
+            let gap = frame - before;
+            assert!(
+                frame < 16 || (13..=19).contains(&gap),
+                "frame {frame}: {gap}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_light_that_blinks_does_not_follow_the_places() {
+        for period in [2, 4, 8, 16, 17, 32] {
+            // Whether the last frame at a place was the first one of a blink.
+            let mut was_first = [false; SAMPLE_PLACES as usize];
+            let mut again = 0.0;
+            for frame in 0..16_000 {
+                let is_first = frame % period == 0;
+                let was_first = &mut was_first[sample_place(frame) as usize];
+                again += f32::from(u8::from(is_first && *was_first));
+                *was_first = is_first;
+            }
+            let part = again * period as f32 / 16_000.0;
+            assert!(
+                part < 0.55,
+                "{period} frames: {part} of the blinks meet their place again"
+            );
+        }
+    }
+
+    #[test]
+    fn any_two_frames_of_a_pair_sample_both_halves_of_a_pixel() {
+        for pair in 0..4000 {
+            let [first, second] = [0, 1]
+                .map(|i| get_jitter_offset(sample_place(2 * pair + i), SAMPLE_PLACES)[0] < 0.0);
+            assert_ne!(first, second, "pair {pair}");
+        }
     }
 
     #[test]
