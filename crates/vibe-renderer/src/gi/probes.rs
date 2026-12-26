@@ -17,21 +17,26 @@ use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 mod bindings;
+mod look;
 mod mixed;
+mod picture;
 mod report;
 mod resources;
 mod scene;
+mod surfaces;
 
 use bindings::{
     compute_with, compute_with_constants, create_read_group, create_update_group, entries,
     update_layout,
 };
 use mixed::{MixedProbes, Shown};
+pub(crate) use picture::Picture;
 use report::Report;
 pub use resources::ProbeResources;
 use resources::{COPY, SHOWN};
 pub(crate) use scene::skip_table;
 use scene::TracedScene;
+use surfaces::OnSurfaces;
 
 /// The buffers grow for the probes of volumes by this many probes at a time.
 const VOLUME_STEP: u32 = 1024;
@@ -41,31 +46,6 @@ const LEAST_EXPOSURE: f32 = 1e-30;
 
 /// The largest light that a probe can hold, before the exposure (`PROBE_LIGHT_UNIT`).
 const LARGEST_LIGHT: f32 = 65504.0 * 16.0;
-
-/// What happens to the light of the probes until it is in the picture. A step of the light is a
-/// step of the picture only when all of it is counted.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Picture {
-    /// The factor of the exposure of the camera, by which the light was multiplied.
-    pub exposure: f32,
-    /// The factor after the probes were read, without the automatic exposure.
-    pub after: f32,
-    /// The largest factor that the automatic exposure can have.
-    pub brightest: f32,
-    /// The contrast of the colour grading.
-    pub contrast: f32,
-}
-
-impl Picture {
-    /// Nothing happens to it.
-    #[cfg(test)]
-    pub const PLAIN: Self = Self {
-        exposure: 1.0,
-        after: 1.0,
-        brightest: 1.0,
-        contrast: 1.0,
-    };
-}
 
 /// Where the light of a frame comes from.
 pub struct LightSources<'a> {
@@ -87,6 +67,8 @@ pub struct LightSources<'a> {
     pub(crate) passage: f32,
     /// Whether what is measured can still be far from the light at rest.
     pub(crate) arrives: bool,
+    /// All probes: those of the grid, of the volumes and at surfaces.
+    pub(crate) probes: u32,
 }
 
 /// Measures the light at the probes of a grid and of its volumes.
@@ -109,6 +91,7 @@ pub struct Probes {
     /// the exposure itself is there only from the second frame on.
     automatic: (Buffer, bool),
     scene: Option<TracedScene>,
+    on_surfaces: OnSurfaces,
     /// What the buffer of the grids holds after the grid being measured (ADR-0140).
     written: [u8; REST],
 }
@@ -147,13 +130,7 @@ impl Probes {
 
         let trace_module = shader::create_shader_module(device, &trace_source(), "Probe Trace");
         let trace = compute_with_constants(device, &trace_module, &[("PROBE_RAYS", 1.0)]);
-        let update = [
-            shader_file!("probe_update.wgsl"),
-            shader_file!("probe_common.wgsl"),
-            shader_file!("octahedral.wgsl"),
-        ]
-        .concat();
-        let update_module = shader::create_shader_module(device, &update, "Probe Update");
+        let update_module = shader::create_shader_module(device, &update_source(), "Probe Update");
         let update_layout = update_layout(device);
         let update = |entry| compute_with(device, &update_module, entry, Some(&update_layout));
         let (update_light, update_depth, update_state) = (
@@ -178,6 +155,7 @@ impl Probes {
             report: Report::new(device),
             automatic: (create_exposure_buffer(device), false),
             scene: None,
+            on_surfaces: OnSurfaces::default(),
             written: rest_of(&ProbeGrids::none()),
         }
     }
@@ -226,20 +204,26 @@ impl Probes {
         volumes: &VolumeLayout,
     ) -> Option<ProbeResources> {
         let needed = MAX_PROBES + volumes.probes().next_multiple_of(VOLUME_STEP);
-        let mut replaced = None;
-        if needed > self.resources.capacity {
-            let grown = ProbeResources::new(device, needed);
-            replaced = Some(std::mem::replace(&mut self.resources, grown));
-            self.written = rest_of(&ProbeGrids::none());
-            self.read_group =
-                create_read_group(device, &self.trace, &self.resources, &self.sampler);
-            self.update_group =
-                create_update_group(device, &self.update_layout, &self.resources, &self.rays);
-        }
+        let replaced = self.grow(device, needed);
         self.shown.volumes_changed();
         let uniform = volumes.uniform();
         queue.upload_buffer(&self.resources.volumes, 0, bytemuck::cast_slice(&uniform));
         replaced
+    }
+
+    /// Makes room for `needed` probes. Returns the buffers that were too small.
+    fn grow(&mut self, device: &Device, needed: u32) -> Option<ProbeResources> {
+        if needed <= self.resources.capacity {
+            return None;
+        }
+        let grown = ProbeResources::new(device, needed);
+        let replaced = std::mem::replace(&mut self.resources, grown);
+        self.written = rest_of(&ProbeGrids::none());
+        self.on_surfaces = OnSurfaces::default();
+        self.read_group = create_read_group(device, &self.trace, &self.resources, &self.sampler);
+        self.update_group =
+            create_update_group(device, &self.update_layout, &self.resources, &self.rays);
+        Some(replaced)
     }
 
     /// Keeps what the picture passes from (ADR-0140). When a transition starts in this
@@ -349,7 +333,7 @@ impl Probes {
             self.take_exposure(queue, encoder, sources.automatic);
             let automatic = &self.automatic.0;
             let (mixed, resources) = (&self.mixed, &self.resources);
-            let what = (frame, automatic, &self.report.flag.clone());
+            let what = (sources.probes, automatic, &self.report.flag.clone());
             let mut mix = |encoder: &mut _| mixed.mix(groups, encoder, resources, what);
             if frame.update_count > 0 {
                 mix(encoder);
@@ -446,12 +430,27 @@ fn storage(device: &Device, label: &str, count: u32, size: u64) -> Buffer {
     })
 }
 
+/// The shader that adds what the rays found to the probes.
+fn update_source() -> String {
+    [
+        shader_file!("probe_update.wgsl"),
+        shader_file!("probe_common.wgsl"),
+        shader_file!("probe_volume_list.wgsl"),
+        shader_file!("probe_tables.wgsl"),
+        shader_file!("octahedral.wgsl"),
+    ]
+    .concat()
+}
+
 /// The shader that measures the light at the probes.
 fn trace_source() -> String {
     [
         shader_file!("rays/bvh.wgsl"),
         shader_file!("probe_trace.wgsl"),
         shader_file!("probes_volumes.wgsl"),
+        shader_file!("probes_surfaces.wgsl"),
+        shader_file!("probe_volume_list.wgsl"),
+        shader_file!("probe_tables.wgsl"),
         shader_file!("probes.wgsl"),
         shader_file!("probe_common.wgsl"),
         shader_file!("octahedral.wgsl"),
@@ -461,6 +460,8 @@ fn trace_source() -> String {
 
 #[cfg(test)]
 mod mix_tests;
+#[cfg(test)]
+pub(super) use mix_tests::read_back;
 #[cfg(test)]
 mod stamp_tests;
 #[cfg(test)]

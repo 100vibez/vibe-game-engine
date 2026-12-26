@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use wgpu::{Buffer, CommandEncoder, Device, Queue, Texture, TextureView};
 
+use super::super::surfaces::TABLES_SIZE;
 use super::super::transition::ProbeGrids;
 use super::super::volumes::{ProbeVolumeUniform, MAX_VOLUMES};
 use crate::work::{CountedDevice, CountedQueue};
@@ -39,10 +40,13 @@ pub struct ProbeResources {
     pub states: Arc<Buffer>,
     pub light: Arc<TextureView>,
     pub depth: Arc<TextureView>,
-    /// The volumes, in the order in which they are read (`ProbeVolumeUniform`, ADR-0119).
+    /// The volumes, in the order in which they are read (`ProbeVolumeUniform`, ADR-0119), and
+    /// after them the probes at surfaces with their cells (ADR-0191).
     pub volumes: Arc<Buffer>,
     /// Whether the copy is read in this frame, apart from the probes being measured.
     pub(crate) passing: bool,
+    /// Whether the scene has probes at its surfaces, in the same buffer as the volumes.
+    pub(crate) at_surfaces: bool,
     /// Probes that they hold, in each set.
     pub(super) capacity: u32,
     /// The pictures, and views of their layer 0 for the passes that measure.
@@ -69,7 +73,7 @@ impl ProbeResources {
         // Zeros, as every new buffer, until volumes are set.
         let volumes = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Probe Volumes"),
-            size: (2 * MAX_VOLUMES * size_of::<ProbeVolumeUniform>()) as u64,
+            size: TABLES_SIZE,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -93,6 +97,7 @@ impl ProbeResources {
             depth: Arc::new(view(&depth, 0..DEPTH_SETS)),
             volumes: Arc::new(volumes),
             passing: false,
+            at_surfaces: false,
             capacity: probes,
             measured_light: Arc::new(view(&light, 0..1)),
             measured_depth: Arc::new(view(&depth, 0..1)),

@@ -5,12 +5,21 @@
 //! corners; cells next to each other share theirs. Rays go in all directions, so a turn of the
 //! camera needs no other probes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use glam::{IVec3, Vec3};
 
+mod fade;
+mod live;
+mod tables;
+
+use fade::Fade;
+pub(crate) use live::{LiveSurfaces, LOOK_RAYS};
+use tables::MOST_CELLS;
+pub(crate) use tables::{Header, HEADER_AT, PLACES_AT, SURFACE_PROBES, TABLES_SIZE};
+
 /// The width of a cell of level 0, in metres.
-pub const FIRST_SPACING: f32 = 1.0;
+const FIRST_SPACING: f32 = 1.0;
 /// The width of a cell as a part of its distance from the camera.
 const PART_OF_DISTANCE: f32 = 0.06;
 /// The coarsest level.
@@ -28,8 +37,13 @@ const GIVEN_UP_AFTER: f32 = 0.02;
 /// How far from a surface the light is read, towards the viewer and along the normal, in widths of
 /// a cell: as `light_in_cage` in `probes.wgsl` does.
 const READ_FROM: (f32, f32) = (0.18, 0.045);
-/// A place of the table without a cell.
-const EMPTY: u32 = u32::MAX;
+/// How often the probes of a cell are measured before it counts: a probe can be moved out of a wall
+/// five times, and forgets each time what it measured (`MAX_MOVES`, `probe_update.wgsl`).
+const ROUNDS_TO_USE: f32 = 6.0;
+/// How much farther away a cell has to be than a new one to make room for it.
+const MAKES_ROOM: f32 = 1.5;
+/// The number of the probe beside one that has none.
+const NOTHING_BESIDE: u32 = (1 << 13) - 1;
 
 /// A cell, or the corner of cells where a probe stands: its level, and its place in widths of a
 /// cell of this level.
@@ -96,15 +110,39 @@ struct Seen {
     /// Looks around since one found it, and where the camera was then.
     missed: u32,
     from: Vec3,
-    /// Whether it has its probes.
-    placed: bool,
+    /// Its probes, once it has them.
+    placed: Option<Placed>,
+}
+
+/// A cell with its probes.
+#[derive(Debug, Clone, Copy)]
+struct Placed {
+    slots: [u32; 8],
+    fade: Fade,
+    /// The round of measuring from which it counts.
+    ready: f32,
+    /// Whether it goes to make room for a nearer one, and so does not come back when it is found.
+    makes_room: bool,
 }
 
 /// A probe, and how many cells use it.
 #[derive(Debug, Clone, Copy)]
 struct Used {
-    index: u32,
+    slot: u32,
     cells: u32,
+    /// The round of measuring in which it was new.
+    since: f32,
+    /// The probe beside it that it starts from, or [`NOTHING_BESIDE`].
+    beside: u32,
+}
+
+/// When something happens to the cells.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Moment {
+    /// The clock of the shares ([`fade`]).
+    pub clock: u32,
+    /// How often all probes have been measured.
+    pub rounds: f32,
 }
 
 /// The probes at the surfaces, and the cells that they are for.
@@ -114,21 +152,38 @@ pub struct SurfaceProbes {
     probes: BTreeMap<Place, Used>,
     /// Places in the buffers that no probe has, the next one last.
     free: Vec<u32>,
+    /// Cells with probes.
+    placed: usize,
 }
 
 impl SurfaceProbes {
-    /// At most `most` probes.
+    /// Probes with the places in the buffers from `first` to [`SURFACE_PROBES`]. The last ones are
+    /// taken first: the volumes have those before `first`, and may need more.
     #[must_use]
-    pub fn new(most: u32) -> Self {
+    pub fn new(first: u32) -> Self {
         Self {
             cells: BTreeMap::new(),
             probes: BTreeMap::new(),
-            free: (0..most).rev().collect(),
+            free: (first..SURFACE_PROBES).collect(),
+            placed: 0,
         }
+    }
+
+    /// The places before `first` belong to the volumes from now on. The cells with probes there
+    /// lose them at once.
+    pub fn start_from(&mut self, first: u32) {
+        let taken = |slots: &[u32; 8]| slots.iter().any(|slot| *slot < first);
+        let lost = |seen: &Seen| seen.placed.is_some_and(|placed| taken(&placed.slots));
+        self.remove(lost);
+        let used: BTreeSet<_> = self.probes.values().map(|probe| probe.slot).collect();
+        self.free = (first..SURFACE_PROBES)
+            .filter(|slot| !used.contains(slot))
+            .collect();
     }
 
     /// Takes in what rays from `eye` found: places of surfaces, with their normals.
     pub fn see(&mut self, eye: Vec3, found: impl IntoIterator<Item = (Vec3, Vec3)>) {
+        let mut cells = Vec::new();
         for (point, normal) in found {
             let (level, next) = levels_at(eye.distance(point));
             let to_eye = (eye - point).normalize_or_zero();
@@ -136,81 +191,146 @@ impl SurfaceProbes {
                 // The cell that the picture reads, and not the one of the surface: a floor can
                 // lie on the border of two.
                 let away = to_eye * READ_FROM.0 + normal * READ_FROM.1;
-                let read = point + away * spacing(level);
-                let seen = self.cells.entry(Place::around(read, level)).or_default();
-                (seen.found, seen.from) = (true, eye);
+                cells.push(Place::around(point + away * spacing(level), level));
             }
+        }
+        // Many rays find the same cell.
+        cells.sort_unstable();
+        cells.dedup();
+        for cell in cells {
+            let seen = self.cells.entry(cell).or_default();
+            (seen.found, seen.from) = (true, eye);
         }
     }
 
     /// Ends a look around: gives up cells that were not found for long, and gives new ones their
-    /// probes, nearest `eye` first. Returns the probes that are new, with their places in the
-    /// buffers. A probe keeps its place in the buffers for as long as a cell uses it.
-    pub fn end_look(&mut self, eye: Vec3) -> Vec<(u32, Place)> {
-        for seen in self.cells.values_mut() {
+    /// probes, nearest `eye` first. A probe keeps its place in the buffers for as long as a cell
+    /// uses it, and a cell keeps its probes until it does not count any more. Returns how many
+    /// probes are new.
+    pub fn end_look(&mut self, eye: Vec3, now: Moment) -> u32 {
+        for (cell, seen) in &mut self.cells {
             seen.missed = if seen.found { 0 } else { seen.missed + 1 };
-        }
-        self.give_up(|cell, seen| {
             let away = eye.distance(seen.from) > GIVEN_UP_AFTER * eye.distance(cell.position());
-            seen.missed > 0 && (!seen.placed || (away && seen.missed > KEPT_LOOKS))
-        });
-        let mut wanted: Vec<_> = self.cells.iter().filter(|(_, seen)| !seen.placed).collect();
-        wanted.sort_by(|(a, _), (b, _)| nearness(**a, eye).total_cmp(&nearness(**b, eye)));
-        let wanted: Vec<_> = wanted.into_iter().map(|(place, _)| *place).collect();
-        let mut new = Vec::new();
-        for cell in wanted {
-            if !self.place(cell, &mut new) {
-                // Cells that were not found this time make room for one that was.
-                self.give_up(|_, seen| seen.placed && seen.missed > 0);
-                if !self.place(cell, &mut new) {
-                    break;
-                }
+            let given_up = away && seen.missed > KEPT_LOOKS;
+            if let Some(placed) = &mut seen.placed {
+                placed.go_on(given_up, seen.found, now);
             }
+        }
+        self.remove(|seen| match seen.placed {
+            Some(placed) => placed.is_gone(now.clock),
+            None => !seen.found,
+        });
+        let away = |cell: &Place| eye.distance(cell.position() + 0.5 * spacing(cell.level));
+        let mut wanted: Vec<_> = (self.cells.iter())
+            .filter(|(_, seen)| seen.placed.is_none())
+            .map(|(cell, _)| (away(cell), *cell))
+            .collect();
+        wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut new = 0;
+        for (number, (distance, cell)) in wanted.iter().enumerate() {
+            let Some(added) = self.place(*cell, now) else {
+                self.make_room((*distance, wanted.len() - number), now, away);
+                break;
+            };
+            new += added;
         }
         for seen in self.cells.values_mut() {
             seen.found = false;
         }
-        // One that was placed and given up again in the same look is not new.
-        new.retain(|(index, place)| self.probes.get(place).is_some_and(|p| p.index == *index));
         new
     }
 
-    /// Gives a cell its probes, unless there are too few left.
-    fn place(&mut self, cell: Place, new: &mut Vec<(u32, Place)>) -> bool {
-        let corners = cell.corners();
-        let missing = corners.iter().filter(|c| !self.probes.contains_key(c));
-        if missing.count() > self.free.len() {
-            return false;
-        }
-        for corner in corners {
-            if let Some(used) = self.probes.get_mut(&corner) {
-                used.cells += 1;
-            } else if let Some(index) = self.free.pop() {
-                self.probes.insert(corner, Used { index, cells: 1 });
-                new.push((index, corner));
+    /// Lets cells go for `count` that have no probes, the nearest of them `distance` away: those
+    /// that were not found this time, and the farthest ones.
+    fn make_room(
+        &mut self,
+        (distance, count): (f32, usize),
+        now: Moment,
+        away: impl Fn(&Place) -> f32,
+    ) {
+        let mut others: Vec<_> = (self.cells.iter())
+            .filter(|(_, seen)| seen.placed.is_some_and(|placed| !placed.goes()))
+            .map(|(cell, seen)| (seen.missed == 0, -away(cell), *cell))
+            .filter(|(found, near, _)| !found || -near > MAKES_ROOM * distance)
+            .collect();
+        others.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        for (_, _, cell) in others.into_iter().take(count) {
+            let placed = self.cells.get_mut(&cell).and_then(|s| s.placed.as_mut());
+            if let Some(placed) = placed {
+                placed.fade = placed.fade.leave(now.clock);
+                placed.makes_room = true;
             }
         }
-        if let Some(seen) = self.cells.get_mut(&cell) {
-            seen.placed = true;
-        }
-        true
     }
 
-    fn give_up(&mut self, which: impl Fn(&Place, &Seen) -> bool) {
+    /// Gives a cell its probes and returns how many of them are new, unless there are too few
+    /// left.
+    fn place(&mut self, cell: Place, now: Moment) -> Option<u32> {
+        let corners = cell.corners();
+        let missing = corners.iter().filter(|c| !self.probes.contains_key(c));
+        let missing = missing.count();
+        if missing > self.free.len() || self.placed >= MOST_CELLS {
+            return None;
+        }
+        let mut ready = f32::MIN;
+        let slots = corners.map(|corner| {
+            let beside = self.beside(corner, now);
+            let free = &mut self.free;
+            let probe = self.probes.entry(corner).or_insert_with(|| Used {
+                slot: free.pop().unwrap_or_default(),
+                cells: 0,
+                since: now.rounds,
+                beside,
+            });
+            probe.cells += 1;
+            ready = ready.max(probe.since + ROUNDS_TO_USE);
+            probe.slot
+        });
+        let seen = self.cells.entry(cell).or_default();
+        seen.placed = Some(Placed {
+            slots,
+            fade: Fade::Waiting,
+            ready,
+            makes_room: false,
+        });
+        self.placed += 1;
+        Some(missing as u32)
+    }
+
+    /// The probe nearest a new one that has been measured: of the same level, or of the next.
+    fn beside(&self, place: Place, now: Moment) -> u32 {
+        if self.probes.contains_key(&place) {
+            return NOTHING_BESIDE;
+        }
+        let at = IVec3::from(place.at);
+        let steps = [IVec3::X, IVec3::Z, IVec3::Y].map(|step| [step, -step]);
+        let same = steps.as_flattened().iter();
+        let same = same.map(|step| (place.level, at + *step));
+        let coarser = (place.level + 1, at.div_euclid(IVec3::splat(2)));
+        let finer = (place.level.wrapping_sub(1), at * 2);
+        same.chain([coarser, finer])
+            .filter_map(|(level, at)| {
+                let at = at.to_array();
+                self.probes.get(&Place { level, at })
+            })
+            .find(|probe| probe.since + 1.0 < now.rounds)
+            .map_or(NOTHING_BESIDE, |probe| probe.slot)
+    }
+
+    /// Forgets cells, and the probes that no other cell uses.
+    fn remove(&mut self, which: impl Fn(&Seen) -> bool) {
         let (probes, free) = (&mut self.probes, &mut self.free);
+        let placed = &mut self.placed;
         self.cells.retain(|cell, seen| {
-            if !which(cell, seen) {
+            if !which(seen) {
                 return true;
             }
-            for corner in cell.corners().iter().filter(|_| seen.placed) {
-                let Some(used) = probes.get_mut(corner) else {
-                    continue;
-                };
-                used.cells -= 1;
-                if used.cells == 0 {
-                    free.push(used.index);
-                    probes.remove(corner);
-                }
+            if seen.placed.is_none() {
+                return false;
+            }
+            *placed -= 1;
+            for corner in cell.corners() {
+                free.extend(let_go(probes, corner));
             }
             false
         });
@@ -222,60 +342,47 @@ impl SurfaceProbes {
         self.probes.len() as u32
     }
 
-    /// The cells with their probes as the shaders find them: a table of `rows` rows, a power of
-    /// two. The row of a cell is the first free one from [`row_of`] on.
+    /// Whether a cell waits, comes or goes.
     #[must_use]
-    pub fn table(&self, rows: u32) -> Vec<Row> {
-        let mut table = vec![Row::NONE; rows as usize];
-        for (cell, _) in self.cells.iter().filter(|(_, seen)| seen.placed) {
-            let first = row_of(*cell, rows);
-            let free = (0..rows)
-                .map(|step| ((first + step) & (rows - 1)) as usize)
-                .find(|row| table[*row].level == EMPTY);
-            if let Some(row) = free {
-                let probes = cell.corners().map(|c| self.probes[&c].index as u16);
-                table[row] = Row {
-                    at: cell.at,
-                    level: cell.level,
-                    probes,
-                };
+    pub fn changes(&self) -> bool {
+        let changes = |placed: Placed| placed.fade != Fade::Whole;
+        (self.cells.values()).any(|seen| seen.placed.is_some_and(changes))
+    }
+}
+
+/// A cell does not use a probe any more. Returns its place in the buffers when no other does.
+fn let_go(probes: &mut BTreeMap<Place, Used>, corner: Place) -> Option<u32> {
+    let used = probes.get_mut(&corner)?;
+    used.cells -= 1;
+    let last = (used.cells == 0).then_some(used.slot);
+    if last.is_some() {
+        probes.remove(&corner);
+    }
+    last
+}
+
+impl Placed {
+    /// Goes on by a look: it goes when it is `given_up`, and comes when its probes are ready or
+    /// when it was `found` again.
+    fn go_on(&mut self, given_up: bool, found: bool, now: Moment) {
+        self.fade = match self.fade {
+            Fade::Waiting | Fade::Whole | Fade::Coming(_) if given_up => self.fade.leave(now.clock),
+            Fade::Waiting if now.rounds >= self.ready => self.fade.come(now.clock),
+            Fade::Leaving(_) if found && !self.makes_room && !self.is_gone(now.clock) => {
+                self.fade.come(now.clock)
             }
-        }
-        table
+            Fade::Coming(_) if self.fade.share(now.clock) == fade::WHOLE_SHARE => Fade::Whole,
+            fade => fade,
+        };
     }
-}
 
-fn nearness(cell: Place, eye: Vec3) -> f32 {
-    eye.distance(cell.position() + 0.5 * spacing(cell.level)) / spacing(cell.level)
-}
-
-/// A cell in the table, as the shaders read it.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct Row {
-    pub at: [i32; 3],
-    /// `u32::MAX` for a row without a cell.
-    pub level: u32,
-    pub probes: [u16; 8],
-}
-
-impl Row {
-    const NONE: Self = Self {
-        at: [0; 3],
-        level: EMPTY,
-        probes: [0; 8],
-    };
-}
-
-/// The first row in which a cell can be, of a table of `rows`, a power of two.
-#[must_use]
-pub fn row_of(cell: Place, rows: u32) -> u32 {
-    let mut hash = cell.level.wrapping_mul(0x9e37_79b9);
-    for at in cell.at {
-        hash = (hash ^ at as u32).wrapping_mul(0x85eb_ca6b);
-        hash ^= hash >> 15;
+    fn goes(&self) -> bool {
+        matches!(self.fade, Fade::Leaving(_))
     }
-    hash & (rows - 1)
+
+    fn is_gone(&self, clock: u32) -> bool {
+        self.goes() && self.fade.share(clock) == 0
+    }
 }
 
 #[cfg(test)]

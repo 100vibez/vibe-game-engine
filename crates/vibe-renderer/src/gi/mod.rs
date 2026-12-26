@@ -12,6 +12,16 @@
 //! until they are exact and then stop, so that a still scene costs nothing, and the rays
 //! use a software structure instead of the one of a GPU driver.
 
+/// Shaders for tests whose buffer holds volumes alone: no probes at surfaces.
+#[cfg(test)]
+pub(crate) const ONLY_VOLUMES: &str = "
+fn volume_at(v: u32) -> ProbeVolume { return probe_volumes[v]; }
+fn surface_probes() -> u32 { return 0u; }
+fn surface_place(_slot: u32) -> ProbePlace { return ProbePlace(vec3<f32>(0.0), 1.0, vec3<i32>(0), vec3<i32>(0)); }
+fn surface_in_order(order: u32) -> u32 { return order; }
+fn order_of_surface(slot: u32) -> u32 { return slot; }
+";
+
 mod arrivals;
 mod bvh;
 mod even;
@@ -33,11 +43,14 @@ pub(crate) use even::Steps;
 pub use follow::ViewLine;
 pub(crate) use glow::GlowTree;
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
+#[cfg(test)]
+use probes::read_back as probes_read_back;
 pub(crate) use probes::{skip_table, Picture};
 pub use probes::{LightSources, ProbeResources, Probes};
 pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
 pub use reach::ProbeReach;
 pub(crate) use rounds::Rounds;
+pub(crate) use surfaces::LiveSurfaces;
 pub(crate) use transition::Transition;
 pub use volumes::{
     LaidVolume, ProbeVolume, ProbeVolumeUniform, VolumeLayout, VolumePlace, MAX_VOLUMES,

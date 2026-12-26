@@ -15,7 +15,7 @@ const MAX_OFFSET: f32 = 0.45;
 @group(0) @binding(4) var<storage, read_write> depth_memory: array<vec2<f32>>;
 @group(0) @binding(5) var light_picture: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(6) var depth_picture: texture_storage_2d<rgba16float, write>;
-@group(0) @binding(7) var<storage, read> probe_volumes: array<ProbeVolume>;
+@group(0) @binding(7) var<storage, read> probe_tables: ProbeTables;
 @group(0) @binding(8) var last_light: texture_storage_2d<rgba16float, write>;
 
 // What a pixel of a probe keeps: the average of its light, and that of the measurements until what
@@ -201,14 +201,13 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let index = probe_in_slot(id.x);
     let place = probe_place(index);
-    let cell = place.cell;
     let spacing = place.spacing;
     var state = probe_states[index];
     let samples = valid_samples(state, index);
     var distances = min(valid_distances(state, index) + 1.0, 255.0);
     let turn = turn_of_probe(index);
     if begins_anew(state, index) {
-        state = ProbeState(vec3<f32>(0.0), 0.0, cell, 0u);
+        state = ProbeState(vec3<f32>(0.0), 0.0, place.name, 0u);
     }
     state.samples = samples + 1.0;
     var moves = (state.flags >> 1u) & 7u;

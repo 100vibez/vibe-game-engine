@@ -15,7 +15,7 @@
 // Layer 0 for the probes being measured, layer 1 for the copy.
 @group(0) @binding(2) var light_sets: texture_2d_array<f32>;
 @group(0) @binding(3) var light_picture: texture_storage_2d<rgba16float, write>;
-@group(0) @binding(4) var<storage, read> probe_volumes: array<ProbeVolume>;
+@group(0) @binding(4) var<storage, read> probe_tables: ProbeTables;
 // The shown light, as in the picture, which cannot be read here: three numbers a pixel. They are
 // whole floats: a small step would be lost in those of the picture.
 @group(0) @binding(5) var<storage, read_write> shown_light: array<f32>;
@@ -57,7 +57,7 @@ fn share_of_copy(index: u32, cell: vec3<i32>) -> f32 {
 
 /// The shares of a probe: each set counts by its weight, if the probe is of use in it.
 fn shares_of(index: u32) -> Shares {
-    let cell = probe_place(index).cell;
+    let cell = probe_place(index).name;
     let copied = share_of_copy(index, cell);
     // When the scene changed, a probe looks for its place anew, and is of no use while it is in
     // a wall. Until then it is shown where it was.
@@ -140,6 +140,8 @@ var<workgroup> around: u32;
 const FROM_GRID: u32 = 0x08000000u;
 // When the grid is another than before, its probes start from the one of the copy.
 const FROM_COPY: u32 = 0x10000000u;
+// A probe at a surface starts from the one beside it that `surface_beside` names, or the grid.
+const FROM_BESIDE: u32 = 0x20000000u;
 
 fn place_around(i: u32) -> vec3<i32> {
     return vec3<i32>(vec3<u32>(i % 3u, (i / 3u) % 3u, i / 9u)) - 1;
@@ -156,7 +158,7 @@ fn probe_beside(index: u32, cell: vec3<i32>) -> u32 {
         first_cell = vec3<i32>(0);
         wrapped = cell;
         for (var v = 0u; v < min(probe_grids.now.volume_count, MAX_PROBE_VOLUMES); v = v + 1u) {
-            let volume = probe_volumes[v];
+            let volume = volume_at(v);
             let probes = u32(volume.count.x * volume.count.y * volume.count.z);
             if index >= volume.first_probe && index < volume.first_probe + probes {
                 first = volume.first_probe;
@@ -186,7 +188,7 @@ fn new_place(index: u32) -> vec3<f32> {
     let now = probe_states[index];
     let place = probe_place(index);
     let old = probe_states[probe_grids.old_states + index];
-    return probe_position(place, select(old.offset, now.offset, of_use(now, place.cell)));
+    return probe_position(place, select(old.offset, now.offset, of_use(now, place.name)));
 }
 
 /// The cell of a grid whose probe is nearest to a place.
@@ -248,6 +250,9 @@ fn copied_around(place: vec3<f32>) -> u32 {
 
 /// The light at a place from the probes that were found there. Close ones count more.
 fn light_around(index: u32, inside: vec2<u32>, which: u32) -> vec3<f32> {
+    if which == FROM_BESIDE {
+        return kept_light(stored(beside_surface(index), inside));
+    }
     let place = new_place(index);
     let from_copy = (which & FROM_COPY) != 0u;
     let from_grid = (which & FROM_GRID) != 0u;
@@ -288,10 +293,32 @@ fn keep_light(place: u32, light: vec3<f32>) {
     shown_light[place + 2u] = light.b;
 }
 
+/// Whether a probe is one of those at surfaces.
+fn is_at_surface(index: u32) -> bool {
+    return surface_probes() > 0u && index >= VOLUME_PROBES_FROM + probe_grids.now.volume_probes;
+}
+
+/// The probe beside one at a surface. Without one, the number after the last.
+fn beside_surface(index: u32) -> u32 {
+    let beside = surface_beside(index - VOLUME_PROBES_FROM);
+    return select(probe_grids.old_states, VOLUME_PROBES_FROM + beside, beside < SURFACE_PROBES);
+}
+
+/// Whether the probe beside one at a surface is shown, and sees `place`.
+fn starts_beside(index: u32, place: vec3<f32>) -> bool {
+    let beside = beside_surface(index);
+    if beside >= probe_grids.old_states {
+        return false;
+    }
+    let state = shown_before(beside);
+    let layer = select(0, 1, (state.flags & READS_OLD_DEPTHS) != 0u);
+    return goes_on(state, probe_place(beside).name) && sees(beside, layer, way_from(beside, place));
+}
+
 /// The probes that a probe starts from which comes into use in this frame, or 0.
 fn comes_into_use(index: u32) -> u32 {
-    let cell = probe_place(index).cell;
-    let shown = goes_on(shown_before(index), cell);
+    let probe = probe_place(index);
+    let shown = goes_on(shown_before(index), probe.name);
     if shown || probe_grids.at_once != 0u || shares_of(index).whole <= 0.0 {
         return 0u;
     }
@@ -302,7 +329,14 @@ fn comes_into_use(index: u32) -> u32 {
             return copied | FROM_COPY;
         }
     }
-    let beside = shown_around(index, cell, place);
+    let at_surface = is_at_surface(index);
+    if at_surface && starts_beside(index, place) {
+        return FROM_BESIDE;
+    }
+    var beside = 0u;
+    if !at_surface {
+        beside = shown_around(index, probe.cell, place);
+    }
     if beside != 0u || index < VOLUME_PROBES_FROM {
         return beside;
     }
@@ -342,7 +376,7 @@ fn mix_light(
     let index = probe_in_order(group.x);
     if local == 0u {
         let shares = shares_of(index);
-        let shown = goes_on(shown_before(index), probe_place(index).cell) || comes_into_use(index) != 0u;
+        let shown = goes_on(shown_before(index), probe_place(index).name) || comes_into_use(index) != 0u;
         way = Way(shares.new_part, u32(shares.whole > 0.0), u32(shown));
     }
     let probe = workgroupUniformLoad(&way);
@@ -373,7 +407,7 @@ fn mix_states(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let index = probe_in_order(id.x);
     let shares = shares_of(index);
-    let cell = probe_place(index).cell;
+    let cell = probe_place(index).name;
     let before = shown_before(index);
     let now = probe_states[index];
     let now_of_use = of_use(now, cell);

@@ -7,7 +7,7 @@
 @group(0) @binding(5) var probe_light: texture_2d_array<f32>;
 @group(0) @binding(6) var probe_depth: texture_2d_array<f32>;
 @group(0) @binding(7) var probe_sampler: sampler;
-@group(0) @binding(8) var<storage, read> probe_volumes: array<ProbeVolume>;
+@group(0) @binding(8) var<storage, read> probe_tables: ProbeTables;
 
 /// The light on a matt surface at a probe, that faces a corner of a tetrahedron.
 fn light_on_side(index: u32, side: vec3<f32>, layer: u32) -> vec3<f32> {

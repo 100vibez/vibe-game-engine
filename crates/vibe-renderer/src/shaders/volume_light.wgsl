@@ -9,11 +9,12 @@
 //
 // Three entry points read the samples one after the other, and each reads at most one set of
 // eight probes with a cage that the compiler knows: the first volume of a sample, the second
-// one, and the grid for what the volumes leave. One kernel that could read either needs so
+// one, and the grid for what the volumes leave. In a scene with probes at its surfaces
+// (ADR-0191), `surfaces` reads them before the grid. One kernel that could read either needs so
 // many registers that it runs a third slower, also for a sample that reads the grid alone.
 //
-// `probes_volumes.wgsl`, `probes.wgsl`, `probe_common.wgsl` and `octahedral.wgsl` are added
-// to the end.
+// `probes_volumes.wgsl`, `probes_surfaces.wgsl`, `probe_tables.wgsl`, `probes.wgsl`,
+// `probe_common.wgsl` and `octahedral.wgsl` are added to the end.
 
 // The same as `CameraUniform` of `lights.wgsl`.
 struct CameraUniform {
@@ -47,10 +48,14 @@ struct VolumeLight {
 @group(1) @binding(2) var probe_light: texture_2d_array<f32>;
 @group(1) @binding(3) var probe_depth: texture_2d_array<f32>;
 @group(1) @binding(4) var probe_sampler: sampler;
-@group(1) @binding(5) var<storage, read> volume_buffer: array<ProbeVolume>;
+@group(1) @binding(5) var<storage, read> probe_tables: ProbeTables;
 // The volumes, read once for each workgroup: from a buffer, each pixel would wait for them.
 // Those of the probes being measured, then those of the copy (ADR-0140).
 var<workgroup> probe_volumes: array<ProbeVolume, 16>;
+
+fn volume_at(v: u32) -> ProbeVolume {
+    return probe_volumes[v];
+}
 
 // Whether the entry points read the copy that the picture passes from, into the second half
 // of the samples, rather than the probes being measured (ADR-0140). `upsample` mixes the two.
@@ -136,7 +141,7 @@ fn add_light(pixel: u32, so_far: SoFar, light: ProbeLight, share: f32) {
 fn read_volumes(local: u32) {
     let at = reading().volumes + local;
     if local < MAX_PROBE_VOLUMES {
-        probe_volumes[at] = volume_buffer[at];
+        probe_volumes[at] = probe_tables.volumes[at];
     }
     workgroupBarrier();
 }
@@ -211,6 +216,23 @@ fn second_volume(
     let cage = volume_cage(probe_volumes[which.volumes + covering.chosen.y], which);
     let light = light_in_cage(cage, asked.position, asked.flat_normal, asked.viewer, asked.first, asked.second, asked.both);
     add_light(taken.index, so_far, light, (1.0 - so_far.light.trust) * covering.weights.y * light.trust);
+}
+
+/// The probes at surfaces, for what the volumes leave of a sample.
+@compute @workgroup_size(8, 8)
+fn surfaces(@builtin(global_invocation_id) id: vec3<u32>) {
+    let taken = sample_of(id);
+    if !taken.inside {
+        return;
+    }
+    let so_far = read_light(taken.index);
+    let depth = textureLoad(gbuffer_depth, vec2<i32>(taken.pixel), 0);
+    if so_far.light.trust >= 1.0 || depth >= 1.0 {
+        return;
+    }
+    let asked = asked_at(taken.pixel, depth);
+    let light = AskedLight(asked.position, asked.flat_normal, asked.viewer, asked.first, asked.second, asked.both);
+    write_light(taken.index, add_surface_light(so_far.light, reading(), light), so_far.second);
 }
 
 /// The grid, for what the volumes leave of a sample that no second volume covers.

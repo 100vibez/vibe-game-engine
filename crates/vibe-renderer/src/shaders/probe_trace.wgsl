@@ -40,7 +40,7 @@ const MAX_LAMPS_PER_RAY: u32 = 64u;
 @group(0) @binding(2) var probe_light: texture_2d_array<f32>;
 @group(0) @binding(3) var probe_depth: texture_2d_array<f32>;
 @group(0) @binding(4) var probe_sampler: sampler;
-@group(0) @binding(5) var<storage, read> probe_volumes: array<ProbeVolume>;
+@group(0) @binding(5) var<storage, read> probe_tables: ProbeTables;
 @group(1) @binding(0) var<storage, read> nodes: array<Node>;
 @group(1) @binding(1) var<storage, read> triangles: array<Triangle>;
 // Light that arrives, as the probes store it (rgb), and distance (a). The distance is negative for a back.

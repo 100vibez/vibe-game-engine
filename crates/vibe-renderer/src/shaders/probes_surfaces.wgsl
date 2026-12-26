@@ -1,0 +1,205 @@
+// Reading the light of the probes at the surfaces around the camera (ADR-0191). Joined with
+// probe_tables.wgsl and probes.wgsl.
+
+// The width of a cell as a part of its distance from the camera, the coarsest level, and the last
+// part of a level over which the light passes to the next one (`gi/surfaces.rs`).
+const PART_OF_DISTANCE: f32 = 0.06;
+const LAST_LEVEL: u32 = 10u;
+const LEVEL_OVERLAP: f32 = 0.2;
+// A share of the clock of the cells (`gi/surfaces/fade.rs`), and the bits of a time.
+const WHOLE_SHARE: f32 = 1024.0;
+const TIME_MASK: u32 = 0x3ffffffu;
+const CELL_COMES: u32 = 1u;
+const CELL_LEAVES: u32 = 2u;
+
+/// The level of a place, and how much the next one counts there.
+struct SurfaceLevel {
+    level: u32,
+    next: f32,
+}
+
+fn surface_level(position: vec3<f32>) -> SurfaceLevel {
+    let away = distance(probe_tables.eye, position) * PART_OF_DISTANCE / FIRST_SPACING;
+    let level = min(u32(ceil(log2(max(away, 1.0)))), LAST_LEVEL);
+    if level == LAST_LEVEL {
+        return SurfaceLevel(level, 0.0);
+    }
+    let part = away / f32(1u << level);
+    return SurfaceLevel(level, clamp((part - 1.0 + LEVEL_OVERLAP) / LEVEL_OVERLAP, 0.0, 1.0));
+}
+
+/// The first row in which a cell can be, as `row_of` in `gi/surfaces/tables.rs`.
+fn first_surface_row(level: u32, at: vec3<i32>) -> u32 {
+    var hash = level * 0x9e3779b9u;
+    for (var i = 0u; i < 3u; i = i + 1u) {
+        hash = (hash ^ bitcast<u32>(at[i])) * 0x85ebca6bu;
+        hash ^= hash >> 15u;
+    }
+    return hash & (SURFACE_ROWS - 1u);
+}
+
+/// The row of a cell, or `SURFACE_ROWS` when it has no probes.
+fn surface_row(level: u32, at: vec3<i32>) -> u32 {
+    var row = first_surface_row(level, at);
+    // The table is at most half full, and has a free row long before the end.
+    for (var step = 0u; step < SURFACE_ROWS; step = step + 1u) {
+        let state = probe_tables.rows[row].state;
+        if state == NO_CELL {
+            break;
+        }
+        if (state & ((1u << LEVEL_BITS) - 1u)) == level && all(probe_tables.rows[row].at == at) {
+            return row;
+        }
+        row = (row + 1u) & (SURFACE_ROWS - 1u);
+    }
+    return SURFACE_ROWS;
+}
+
+/// How much a cell counts, from 0 to 1. One that comes or goes counts more or less in each frame,
+/// so that the picture does not change at once (ADR-0184).
+fn surface_share(row: u32) -> f32 {
+    if row >= SURFACE_ROWS {
+        return 0.0;
+    }
+    let state = probe_tables.rows[row].state;
+    let kind = (state >> LEVEL_BITS) & 3u;
+    let time = state >> (LEVEL_BITS + 2u);
+    if kind == CELL_COMES {
+        return min(f32((probe_tables.clock - time) & TIME_MASK) / WHOLE_SHARE, 1.0);
+    }
+    if kind == CELL_LEAVES {
+        let left = (time - probe_tables.clock) & TIME_MASK;
+        return select(min(f32(left) / WHOLE_SHARE, 1.0), 0.0, left > TIME_MASK / 2u);
+    }
+    return 1.0;
+}
+
+/// A place in a cell of probes at surfaces.
+struct SurfaceCell {
+    row: u32,
+    level: u32,
+    // The cell, and the place in it.
+    at: vec3<i32>,
+    between: vec3<f32>,
+}
+
+/// The cell of `level` around a place.
+fn surface_cell(level: u32, place: vec3<f32>) -> SurfaceCell {
+    let scaled = place / surface_spacing(level);
+    let at = vec3<i32>(floor(scaled));
+    return SurfaceCell(surface_row(level, at), level, at, scaled - floor(scaled));
+}
+
+/// The probe at corner `i` of a cell, and how much it counts, as `probe_of_corner` (probes.wgsl).
+fn probe_of_surface(
+    which: ProbeSet,
+    cell: SurfaceCell,
+    position: vec3<f32>,
+    biased: vec3<f32>,
+    normal: vec3<f32>,
+    i: u32,
+    depth_size: vec2<f32>,
+) -> ProbeOfCorner {
+    let corner = vec3<u32>(i & 1u, (i >> 1u) & 1u, i >> 2u);
+    let index = (probe_tables.rows[cell.row].probes[i >> 1u] >> (16u * (i & 1u))) & 0xffffu;
+    let at = cell.at + vec3<i32>(corner);
+    let state = probe_states[which.states + index];
+    let current = !PROBE_RAYS || !begins_anew(state, index);
+    let share = select(state.samples, 1.0, which.layer == 0);
+    let measured = which.layer != 0 || state.samples >= 1.0;
+    let named = all(state.cell == surface_name(cell.level, at));
+    let used = measured && (state.flags & 1u) != 0u && named && current;
+    let probe = (vec3<f32>(at) + state.offset) * surface_spacing(cell.level);
+    let close = max(mix(1.0 - cell.between, cell.between, vec3<f32>(corner)), vec3<f32>(0.001));
+    let kept = i32((state.flags & READS_OLD_DEPTHS) / READS_OLD_DEPTHS);
+    let depth_layer = select(which.layer, kept, which.layer == SHOWN_LAYER);
+    let seen = probe_visibility(index, depth_layer, probe, position, biased, normal, depth_size);
+    return ProbeOfCorner(index, select(0.0, share * seen * close.x * close.y * close.z, used));
+}
+
+/// What a surface asks the probes for: its place, its normal, where the viewer is, and two
+/// directions, unfolded.
+struct AskedLight {
+    position: vec3<f32>,
+    normal: vec3<f32>,
+    to_viewer: vec3<f32>,
+    first: vec2<f32>,
+    second: vec2<f32>,
+    both: bool,
+}
+
+/// The light from the cell of `level` around a place, as `light_in_cage` (probes.wgsl). It is
+/// trusted as far as the cell counts.
+fn light_in_surface_cell(which: ProbeSet, level: u32, asked: AskedLight) -> ProbeLight {
+    var sum = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+    let away = (asked.normal * 0.2 + asked.to_viewer * 0.8) * 0.225 * surface_spacing(level);
+    let biased = asked.position + away;
+    let cell = surface_cell(level, biased);
+    let trust = surface_share(cell.row);
+    if trust <= 0.0 {
+        return sum;
+    }
+    let light_size = vec2<f32>(textureDimensions(probe_light));
+    let depth_size = vec2<f32>(textureDimensions(probe_depth));
+    let layer = select(which.layer, LAST_LAYER, PROBE_RAYS);
+    var weights = 0.0;
+    for (var i = 0u; i < 8u; i = i + 1u) {
+        let near = probe_of_surface(which, cell, asked.position, biased, asked.normal, i, depth_size);
+        let first_uv = probe_uv(near.index, asked.first, PROBE_LIGHT_SIZE, light_size);
+        sum.first += near.weight * textureSampleLevel(probe_light, probe_sampler, first_uv, layer, 0.0).rgb;
+        if asked.both {
+            let second_uv = probe_uv(near.index, asked.second, PROBE_LIGHT_SIZE, light_size);
+            sum.second += near.weight * textureSampleLevel(probe_light, probe_sampler, second_uv, layer, 0.0).rgb;
+        }
+        weights += near.weight;
+    }
+    if weights <= 0.0 {
+        return ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+    }
+    let scale = PROBE_LIGHT_UNIT * probe_grids.exposure / weights;
+    let first = sum.first * scale;
+    return ProbeLight(first, select(first, sum.second * scale, asked.both), trust);
+}
+
+/// Adds a light to a sum of lights times their shares, as far as `sum` leaves room.
+fn add_shared(sum: ProbeLight, light: ProbeLight, weight: f32) -> ProbeLight {
+    let share = (1.0 - sum.trust) * weight * light.trust;
+    return ProbeLight(sum.first + share * light.first, sum.second + share * light.second, sum.trust + share);
+}
+
+/// Adds the light of the probes at surfaces: of the level of the place, and of the next one as far
+/// as the light passes to it there or the first has no probes.
+fn add_surface_light(so_far: ProbeLight, which: ProbeSet, asked: AskedLight) -> ProbeLight {
+    var sum = so_far;
+    let level = surface_level(asked.position);
+    for (var i = 0u; i < 2u; i = i + 1u) {
+        let weight = select(1.0, 1.0 - level.next, i == 0u);
+        if weight <= 0.0 || sum.trust >= 1.0 {
+            continue;
+        }
+        let light = light_in_surface_cell(which, min(level.level + i, LAST_LEVEL), asked);
+        sum = add_shared(sum, light, weight);
+    }
+    return sum;
+}
+
+/// `light_of_set` (probes_volumes.wgsl) in a scene with probes at its surfaces: the volumes count
+/// first, then these probes, and the grid for what they leave.
+fn light_with_surfaces(which: ProbeSet, asked: AskedLight) -> ProbeLight {
+    let count = min(which.grid.volume_count, MAX_PROBE_VOLUMES);
+    let covering = covering_volumes(asked.position, which);
+    var sum = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+    for (var i = 0u; i < 3u; i = i + 1u) {
+        if i == 2u {
+            sum = add_surface_light(sum, which, asked);
+        }
+        let chosen = select(count, covering.chosen[min(i, 1u)], i < 2u);
+        if sum.trust >= 1.0 || (i < 2u && chosen == count) {
+            continue;
+        }
+        let near = light_in_cage(cage_of(chosen, which), asked.position, asked.normal, asked.to_viewer, asked.first, asked.second, asked.both);
+        sum = add_shared(sum, near, select(1.0, covering.weights[min(i, 1u)], i < 2u));
+    }
+    let scale = 1.0 / max(sum.trust, 1e-6);
+    return ProbeLight(sum.first * scale, sum.second * scale, sum.trust);
+}

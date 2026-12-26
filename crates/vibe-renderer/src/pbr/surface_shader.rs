@@ -165,6 +165,9 @@ impl SurfaceShader {
             parts.extend([
                 shader_file!("surface/indirect_probe_volumes.wgsl"),
                 shader_file!("probes_volumes.wgsl"),
+                shader_file!("probes_surfaces.wgsl"),
+                shader_file!("probe_volume_list.wgsl"),
+                shader_file!("probe_tables.wgsl"),
             ]);
         } else {
             parts.push(shader_file!("probes_grid.wgsl"));

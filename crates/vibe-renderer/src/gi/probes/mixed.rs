@@ -124,13 +124,13 @@ impl MixedProbes {
         }
     }
 
-    /// Mixes the probes of the grid and of the volumes of `frame`.
+    /// Mixes all `probes`: those of the grid, of the volumes and at surfaces.
     pub fn mix(
         &self,
         groups: &mut KeptBindGroups,
         encoder: &mut wgpu::CommandEncoder,
         resources: &ProbeResources,
-        (frame, automatic, on_its_way): (&ProbeGridUniform, &wgpu::Buffer, &wgpu::Buffer),
+        (probes, automatic, on_its_way): (u32, &wgpu::Buffer, &wgpu::Buffer),
     ) {
         let picture = |view| wgpu::BindingResource::TextureView(view);
         let group = groups.get(&wgpu::BindGroupDescriptor {
@@ -148,7 +148,6 @@ impl MixedProbes {
                 on_its_way.as_entire_binding(),
             ]),
         });
-        let probes = frame.count.iter().product::<i32>().unsigned_abs() + frame.volume_probes;
         let mut pass = encoder.start_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Mixed Probes"),
             timestamp_writes: None,
@@ -167,6 +166,8 @@ fn source() -> String {
     [
         shader_file!("probe_mix.wgsl"),
         shader_file!("probe_common.wgsl"),
+        shader_file!("probe_volume_list.wgsl"),
+        shader_file!("probe_tables.wgsl"),
         shader_file!("octahedral.wgsl"),
     ]
     .concat()
