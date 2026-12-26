@@ -4,10 +4,11 @@
 use vibe_assets::Handle;
 use vibe_core::App;
 use vibe_input::InputPlugin;
+use vibe_renderer::FixedView;
 use vibe_text::TextStyle;
 
 use super::*;
-use crate::ui::{MenuLook, UiPlugin};
+use crate::ui::{MenuArea, MenuLook, MenuUnits, UiPlugin};
 
 const SCREEN: ScreenArea = ScreenArea {
     size: [800, 600],
@@ -156,6 +157,35 @@ fn req_ui_002_rows_follow_the_text_at_the_scale_of_the_display() {
     assert_eq!(two.items[0].width, width_of(HINT, 40.0));
     assert!((two.items[0].width - 2.0 * one.items[0].width).abs() <= 1.0);
     assert_eq!(two.items[0].height, 2.0 * one.items[0].height);
+}
+
+/// A menu in the pixels of a fixed view: the share is of the width of the view, whatever the
+/// window is.
+#[test]
+fn req_ui_002_the_share_is_of_the_view_for_a_menu_in_view_pixels() {
+    let mut look = look();
+    look.text = TextLook::new(6.0);
+    look.label_size = 8.0;
+    look.button = [60.0, 10.0];
+    let menu = with_label(&look, HINT).with_units(MenuUnits::ViewPixels);
+    let text = width_of(HINT, 8.0);
+    assert!(text > 128.0 && text < 256.0, "{text}");
+    for window in [[1280, 720], [1920, 1080]] {
+        let window = ScreenArea {
+            size: window,
+            scale: 1.0,
+        };
+        let area = MenuArea::of(menu.units, window, Some(FixedView::new(160, 90)));
+        let layout = MenuLayout::of(&menu, area.screen, &mut MenuTexts::new());
+        // 80 % of the 160 pixels of the view, and two lines of 8 x 1.3.
+        for item in &layout.items {
+            assert_eq!(item.width, 128.0, "{window:?}");
+        }
+        assert_eq!(layout.items[0].height, 21.0, "{window:?}");
+        // In the window that is the same share of the picture of the view.
+        let shown = area.to_window(layout.items[0]);
+        assert_eq!(shown.width, 0.8 * window.size[0] as f32, "{window:?}");
+    }
 }
 
 /// A font of a game that is not the built-in one.

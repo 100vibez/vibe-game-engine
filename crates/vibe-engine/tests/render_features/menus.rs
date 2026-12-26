@@ -7,12 +7,16 @@
 use image::{Rgba, RgbaImage};
 
 use crate::common::*;
+use vibe_engine::assets::{AssetNames, Assets, Handle};
+use vibe_engine::core::App;
 use vibe_engine::ecs::Entity;
+use vibe_engine::input::InputPlugin;
 use vibe_engine::math::Vec3;
+use vibe_engine::prelude::FontFile;
 use vibe_engine::render::{DisplayScale, HeadlessRenderer};
 use vibe_engine::renderer::{RenderConfig, ScreenPlace, TextLook, TextOnScreen};
 use vibe_engine::ui::{
-    BoxLook, Menu, MenuLayout, MenuLook, MenuState, MenuTexts, Rect, ScreenArea,
+    BoxLook, Menu, MenuLayout, MenuLook, MenuState, MenuTexts, Rect, ScreenArea, UiPlugin,
 };
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
@@ -241,17 +245,7 @@ fn req_ui_002_a_long_text_is_inside_its_panel() {
         assert_eq!(label.height, (lines as f32 * 16.0 * 1.3).round(), "{name}");
         assert!(panel.x >= 0.0 && panel.x + panel.width <= WIDTH as f32);
 
-        // The panel is drawn from corner to corner of the layout, and nothing outside it.
-        let far = (panel.x + panel.width - 2.0, panel.y + panel.height - 2.0);
-        assert!(is(&picture, corner(panel), RED) && is(&picture, far, RED));
-        let inside = |x: u32, y: u32| panel.contains([x as f32, y as f32]);
-        let mut outside = picture
-            .enumerate_pixels()
-            .filter(|(x, y, _)| !inside(*x, *y));
-        assert!(
-            outside.all(|(x, y, p)| p == screen.empty.get_pixel(x, y)),
-            "{name}: a text or a box is outside the panel"
-        );
+        expect_panel(&screen, &picture, panel, name);
 
         // The text is there, in each line of the label.
         let ink = |line: usize| {
@@ -267,4 +261,88 @@ fn req_ui_002_a_long_text_is_inside_its_panel() {
         }
         screen.clear(&[entity]);
     }
+}
+
+/// Checks that the panel is drawn from corner to corner of a layout, and nothing outside it.
+fn expect_panel(screen: &Screen, picture: &RgbaImage, panel: Rect, name: &str) {
+    let far = (panel.x + panel.width - 2.0, panel.y + panel.height - 2.0);
+    assert!(
+        is(picture, corner(panel), RED) && is(picture, far, RED),
+        "{name}: the panel is not at {panel:?}"
+    );
+    let inside = |x: u32, y: u32| panel.contains([x as f32, y as f32]);
+    let mut outside = picture
+        .enumerate_pixels()
+        .filter(|(x, y, _)| !inside(*x, *y));
+    assert!(
+        outside.all(|(x, y, p)| p == screen.empty.get_pixel(x, y)),
+        "{name}: a text or a box is outside the panel"
+    );
+}
+
+/// A font of a game, whose characters have different widths, unlike those of the built-in one.
+const OTHER_FONT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../vibe-editor/assets/fonts/Inter-Regular.ttf"
+);
+
+/// The layout of a menu as the system that finds the cursor makes it: in a world with the
+/// plugin of the menus, where the font of the menu is loaded. No renderer is in that world.
+fn layout_of_the_input(menu: &Menu) -> MenuLayout {
+    let mut app = App::new();
+    app.add_plugin(InputPlugin);
+    app.add_plugin(UiPlugin);
+    let mut names = AssetNames::default();
+    let font: Handle<FontFile> = names.handle(OTHER_FONT);
+    let bytes = std::fs::read(OTHER_FONT).expect("the file of the font");
+    let mut fonts = Assets::<FontFile>::default();
+    fonts.insert_with_id(font.id(), FontFile::new(bytes).expect("a font"));
+    app.insert_resource(names);
+    app.insert_resource(fonts);
+    app.world_mut().spawn(menu.clone());
+    app.update();
+    let area = ScreenArea {
+        size: [WIDTH, HEIGHT],
+        scale: 1.0,
+    };
+    let mut texts = app.world_mut().resource_mut::<MenuTexts>();
+    MenuLayout::of(menu, area, &mut texts)
+}
+
+/// REQ-UI-002, criterion 7: a menu in a font of the game whose text widens its rows is drawn
+/// where the system that finds the cursor measures it. The two have their own sets of fonts.
+#[test]
+fn req_ui_002_a_menu_in_a_font_of_the_game_is_drawn_as_it_is_measured() {
+    let mut screen = require_gpu!(Screen::new());
+    let mut look = menu().look;
+    look.text = look.text.with_font(OTHER_FONT);
+    let menu = Menu::new()
+        .with_look(look)
+        .label("Scroll down or press Esc to pause")
+        .button("resume", "Resume");
+    screen.add(menu.clone());
+    let picture = screen.picture("font_of_the_game");
+    let measured = layout_of_the_input(&menu);
+    let (panel, label) = (measured.panel, measured.items[0]);
+    assert!(label.width > 160.0, "wider than a button: {label:?}");
+    // In the built-in font, which a measurer without the fonts of the game has, the same text
+    // is much wider: a renderer with another font than the input would draw another panel.
+    let built_in = layout(&menu, 1.0).items[0];
+    assert!(
+        built_in.width - label.width > 20.0,
+        "{built_in:?} {label:?}"
+    );
+
+    expect_panel(&screen, &picture, panel, "font_of_the_game");
+    // The row is as wide as the text: the letters reach from one edge of the label to the
+    // other, give or take the empty sides of the first and the last glyph.
+    let white = rgba(WHITE);
+    let in_label = |x: &u32, y: &u32| label.contains([*x as f32, *y as f32]);
+    let letters = picture.enumerate_pixels();
+    let letters = letters.filter(|(x, y, p)| in_label(x, y) && **p == white);
+    let columns: Vec<f32> = letters.map(|(x, ..)| x as f32).collect();
+    let left = columns.iter().copied().fold(f32::INFINITY, f32::min);
+    let right = columns.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    assert!(left - label.x < 4.0, "{left} in {label:?}");
+    assert!(label.x + label.width - right < 5.0, "{right} in {label:?}");
 }
