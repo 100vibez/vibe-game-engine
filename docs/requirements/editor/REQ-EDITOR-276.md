@@ -30,11 +30,13 @@ A person tidies a project after it has grown. A file that is moved outside the e
 7. **When it is refused.** While a game plays or its program runs, a save, an import or a build runs, or a project opens. The build in the background is no reason. The checks are made again at the move. When something else names the asset by its path by then, the move is refused and the person looks again.
 8. A refusal gives the reason and writes nothing.
 9. **When a write fails**, the changes before it are taken back, the last one first. The message names the file and the reason. A file that cannot go back is named with the place where it is now. When an asset and its `.vmeta` are apart then, no new `.vmeta` is made, and the message says where the old one is and that the two have to be put together before the next move, import or start of the editor, which would give the asset a new identity. There is no recovery after a crash in the middle of a move.
-10. **The controls.** The menu of a file in the Assets pane has Rename, which F2 opens too. Dragging an asset onto a folder moves it: in the grid or the list, in the tree, or in the path over the grid. The pane stays at its folder. A name that cannot be is said in the dialog while it is typed, and Rename cannot be used then, and a move that is refused as a toast.
+10. **The controls.** The menu of a file in the Assets pane has Rename, which F2 opens too. Dragging an asset onto a folder moves it: in the grid or the list, in the tree, or in the path over the grid. The pane stays at its folder. A name that cannot be is said in the dialog while it is typed, and Rename cannot be used then. A move or a rename that is refused is a toast, which says which of the two it was.
 
 ## Names
 
-A name is refused when it is empty, begins with a dot, ends with a dot or a space, has a control character or one of `< > : " / \ | ? *`, ends in `.vmeta`, or has another extension than the file. So are the names of devices, `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9` and `LPT1` to `LPT9`, with any extension and in capital or small letters.
+A new name is refused when it is empty, begins with a dot or a space, ends with a dot or a space, has a control character or one of `< > : " / \ | ? *`, ends in `.vmeta`, or has another extension than the file. So are the names of devices, `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9` and `LPT1` to `LPT9`, also with a raised `¹`, `²` or `³`, with any extension and in capital or small letters. These are the names that [Windows keeps](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file). `COM0` and `LPT0` are none of them.
+
+A file whose present name breaks these rules can move to another folder with that name, and can be renamed to one that keeps them.
 
 A name is taken when a file in the folder has the same one in small letters, or when the disk finds a file under it. A change of capital and small letters alone is refused for that reason. Two spellings of one accented letter count as two names, unless the disk takes them for one.
 

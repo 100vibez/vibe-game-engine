@@ -99,9 +99,12 @@ impl EditorSession {
         if is_there && file.file_name().is_some_and(|now| now == name) {
             return Ok(None);
         }
-        // Checked here too: a name with a `/` would become a folder of the path.
         let old = file.file_name().unwrap_or_default().to_string_lossy();
-        check_file_name(&old, name).map_err(|error: NameError| error.to_string())?;
+        // A file that is only moved keeps its name, also one that breaks a rule for new names.
+        if old != name {
+            // Checked here too: a name with a `/` would become a folder of the path.
+            check_file_name(&old, name).map_err(|error: NameError| error.to_string())?;
+        }
         self.plan_of(file, &to).map(Some)
     }
 

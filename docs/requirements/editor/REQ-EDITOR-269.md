@@ -21,7 +21,7 @@ ADR-0115 decided that the editor looks at the times of the files of the project'
 
 1. A file of a content folder that is changed or added during Play is told to the game by its name in the project's folder, with `/` between the folders (`Content/Textures/wall.png`), within about a second.
 2. A change of the import settings beside a file (`wall.png.vmeta`) tells the game the file that they are the settings of.
-3. Files outside the content folders, and hidden files and folders, are not told; a file is told once for each change.
+3. Files outside the content folders, and hidden files and folders, are not told; a file is told once for each change. The folders are those in which the engine finds assets (REQ-ASSET-014, criterion 14), so a linked folder is one of them, and its files have the name with the link in it.
 4. The look ends with Play; with the game in a window of its own nothing is looked at.
 5. A `.vmeta` file of the content that is made, changed, moved or removed during Play has the game read the identities again (REQ-CORE-026, criterion 5), once for each look that finds such a change, and before the files of that look are told.
 

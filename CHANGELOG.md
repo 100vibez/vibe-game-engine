@@ -23,6 +23,10 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- Drop a picture, a sound or a scene from the Assets pane on a field of the Inspector that takes
+  it, as a model. See [REQ-EDITOR-299](docs/requirements/editor/REQ-EDITOR-299.md).
+- A file that changes in a linked folder reaches the game that plays in the Viewport, and
+  `--name-assets-by-identity` converts the scenes in linked folders too.
 - Delete an asset in the Assets pane on macOS and Linux. It goes to the trash of the system
   after a question that lists what uses it. See [the guide](docs/editor/asset-browser.md#delete)
   and [REQ-EDITOR-302](docs/requirements/editor/REQ-EDITOR-302.md).

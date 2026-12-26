@@ -30,6 +30,7 @@ The engine finds an asset by its identity after its file moved (REQ-ASSET-014). 
    - The save adds no undo step, and the scene has no unsaved changes after it.
 6. **Converting a project.** The program of the editor has an option that converts the scenes of a project without a window.
    - It changes the names of assets, as criterion 5 does, and no other byte of a file.
+   - It finds the scenes in the folders of the content as the engine finds assets (REQ-ASSET-014, criterion 14), so also those that a link leads to. A link to a scene stays a link.
    - It can be run twice. The second run changes no file.
    - It says for each scene how many names it changed, and names each one that it could not resolve, with its scene and entity. When there is one, the exit code is not zero.
    - A scene that cannot be read is reported and stays as it is. The others are converted.
@@ -46,7 +47,7 @@ Tests named `req_editor_299_*`:
 | 1 | `crates/vibe-scene/src/asset_names.rs`: one field of each place, and a text equal to a path in a field that is no asset. `crates/vibe-engine/tests/declared_assets.rs` compares the declared fields with those that a build follows |
 | 2, 3, 5 | `crates/vibe-editor/src/session/asset_root/tests.rs`: a session on a temporary project, with the file read back; a file that is moved between two saves; undo |
 | 4 | The picture of the Viewport by path, by identity while the `.vmeta` cannot be read, and after a move: `crates/vibe-editor/tests/viewport_renderer/identities.rs`. A click, the preview of a collider and the size of a sprite: `crates/vibe-editor/src/session/asset_root/tests.rs`. The outline, the sun of a sky picture and the pictures of scenes in the Assets pane by inspection: they ask the same root (`EditorSession::asset_root`) |
-| 6 | `crates/vibe-editor/tests/asset_names.rs`: the option on a project with a scene in a format of its own, a missing file and a scene that cannot be read; two runs |
+| 6 | `crates/vibe-editor/tests/asset_names.rs`: the option on a project with a scene in a format of its own, a missing file and a scene that cannot be read; two runs; a linked folder and a linked scene |
 | 7 | `crates/vibe-engine/tests/asset_identity.rs`, from files and from packs |
 | 8 | The tests of the demo |
 | 9 | Read in the pull request |

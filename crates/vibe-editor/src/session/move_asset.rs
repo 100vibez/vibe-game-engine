@@ -30,6 +30,11 @@ pub(super) use plan::{check_source, taken, InContent};
 use super::toasts::{Toast, ToastLevel, ToastLink};
 use super::{EditorSession, NoticeLevel};
 
+/// Said of an asset that stays in its folder.
+pub const DID_NOT_MOVE: &str = "did not move";
+/// Said of an asset that keeps its name.
+pub const WAS_NOT_RENAMED: &str = "was not renamed";
+
 /// A move that passed its checks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovePlan {
@@ -43,6 +48,15 @@ pub struct MovePlan {
 }
 
 impl MovePlan {
+    /// What did not come about when this move is refused.
+    fn refusal(&self) -> &'static str {
+        if self.from.parent() == self.to.parent() {
+            WAS_NOT_RENAMED
+        } else {
+            DID_NOT_MOVE
+        }
+    }
+
     /// The file as it is named now.
     #[must_use]
     pub fn from(&self) -> &Path {
@@ -121,19 +135,22 @@ impl EditorSession {
                 self.notify(NoticeLevel::Info, message);
             }
             Err(MoveError::Refused(reason)) => {
-                self.tell_refused_move(&plan.from, reason);
+                self.tell_refused_move(&plan.from, plan.refusal(), reason);
             }
-            Err(MoveError::Failed(failure)) => self.tell_failed_move(&from, failure),
+            Err(MoveError::Failed(failure)) => {
+                self.tell_failed_move((&from, plan.refusal()), failure);
+            }
         }
         moved
     }
 
-    /// Says that `file` did not move for `reason`, in the Console and as a toast.
-    pub fn tell_refused_move(&mut self, file: &Path, reason: &str) {
+    /// Says that `file` stays as it is for `reason`, in the Console and as a toast. `what` is
+    /// what did not come about: [`DID_NOT_MOVE`] or [`WAS_NOT_RENAMED`].
+    pub fn tell_refused_move(&mut self, file: &Path, what: &str, reason: &str) {
         let shown = self.shown_path(file);
-        self.notify(NoticeLevel::Warn, format!("{shown} did not move: {reason}"));
+        self.notify(NoticeLevel::Warn, format!("{shown} {what}: {reason}"));
         let name = file.file_name().unwrap_or_default().to_string_lossy();
-        let title = format!("{name} did not move");
+        let title = format!("{name} {what}");
         self.push_toast(Toast::new(ToastLevel::Warning, title, reason));
     }
 
@@ -176,10 +193,10 @@ impl EditorSession {
         self.read_identities_now();
     }
 
-    fn tell_failed_move(&mut self, from: &str, failure: &MoveFailure) {
+    fn tell_failed_move(&mut self, (from, what): (&str, &str), failure: &MoveFailure) {
         let file = self.shown_path(&failure.file);
         let reason = &failure.reason;
-        let message = format!("{from} did not move. {file}: {reason}");
+        let message = format!("{from} {what}. {file}: {reason}");
         self.notify(NoticeLevel::Error, message.clone());
         let state = if failure.left.is_empty() {
             "All files are where they were"
