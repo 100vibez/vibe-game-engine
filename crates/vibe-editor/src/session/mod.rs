@@ -229,6 +229,7 @@ pub struct EditorSession {
 struct Disks {
     autosave: Arc<dyn AutosaveDisk>,
     moves: Arc<dyn move_asset::MoveDisk>,
+    trash: Arc<dyn crate::trash::Trash>,
 }
 
 impl Default for Disks {
@@ -236,6 +237,7 @@ impl Default for Disks {
         Self {
             autosave: Arc::new(autosave_round::Disk),
             moves: Arc::new(move_asset::Disk),
+            trash: Arc::new(crate::trash::SystemTrash),
         }
     }
 }

@@ -188,6 +188,8 @@ fn in_words(places: &[&UserPlace]) -> String {
             UserPlace::Line(line) => lines.push(*line),
             UserPlace::Entity(name) => entities.push(name.as_str()),
             UserPlace::OtherField => words.push("a field that is not known as an asset".to_owned()),
+            UserPlace::Link => words.push("a link of the model".to_owned()),
+            UserPlace::StartScene => words.push("the project starts with it".to_owned()),
             UserPlace::Unreadable(reason) => words.push(reason.clone()),
         }
     }

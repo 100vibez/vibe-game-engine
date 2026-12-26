@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use vibe_assets::AssetPath;
+use vibe_assets::{AssetGuid, AssetPath, IdentityName};
 use vibe_scene::{ComponentTypes, SceneDocument};
 
 use crate::scene::is_scene_file;
@@ -41,6 +41,10 @@ pub enum UserPlace {
     Line(usize),
     /// A field of a scene that no component type declares as an asset.
     OtherField,
+    /// A link of a model.
+    Link,
+    /// The scene with which the project starts.
+    StartScene,
     /// The file cannot be read, so what it names is not known. The text says why.
     Unreadable(String),
 }
@@ -52,6 +56,15 @@ pub(super) struct Named {
     pub(super) in_project: String,
     /// The path from the content folder, as the project file and code can name it.
     pub(super) in_content: String,
+    /// The identity, when a name by it counts too: a move keeps it, and a deletion does not.
+    pub(super) identity: Option<AssetGuid>,
+}
+
+impl Named {
+    fn has_identity(&self, name: &str) -> bool {
+        let guid = IdentityName::parse(name).and_then(Result::ok);
+        self.identity.is_some() && guid.map(|name| name.guid) == self.identity
+    }
 }
 
 /// Looks in a scene for the names of the files `named`.
@@ -64,7 +77,8 @@ pub(super) fn in_scene(
     // A scene loads an asset by any spelling of its path (REQ-ASSET-002).
     let place_of = |text: &str| {
         let path = AssetPath::new(text);
-        named.iter().position(|one| one.in_project == path.as_str())
+        let is_it = |one: &Named| one.in_project == path.as_str() || one.has_identity(text);
+        named.iter().position(is_it)
     };
     let mut scene = scene.clone();
     let mut found = BTreeSet::new();
@@ -176,8 +190,12 @@ fn in_file(file: &Path, types: &ComponentTypes, named: &[Named]) -> Vec<PathUser
     found
 }
 
-/// Whether a line has one of the names as a whole text between quotes.
+/// Whether a line has the identity or one of the names as a whole text between quotes.
 fn line_names(line: &str, named: &Named) -> bool {
+    let mut texts = line.split(['"', '\'']);
+    if texts.any(|text| named.has_identity(text)) {
+        return true;
+    }
     [&named.in_project, &named.in_content].iter().any(|name| {
         line.match_indices(name.as_str()).any(|(at, _)| {
             let is_quote = |c: char| c == '"' || c == '\'';

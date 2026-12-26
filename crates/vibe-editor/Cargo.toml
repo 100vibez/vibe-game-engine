@@ -85,6 +85,15 @@ vibe-renderer = { path = "../vibe-renderer" }
 vibe-scene = { path = "../vibe-scene" }
 vibe-text = { path = "../vibe-text" }
 
+# The trash of the system (ADR-0209, issue #1379). Each is in `Cargo.lock` already, through
+# `rfd` and `env_logger`; only edges from this crate are new.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
+
+# The local time, which the record of a deleted file has.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+
 [dev-dependencies]
 tempfile = "3"
 # Picture snapshots are drawn by `tests/support/painter.rs` with the editor's painter.
