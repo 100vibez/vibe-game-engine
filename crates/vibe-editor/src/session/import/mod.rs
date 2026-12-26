@@ -199,7 +199,8 @@ impl EditorSession {
         let (Some(project), Some(registry)) = (&self.project, &mut self.asset_registry) else {
             return;
         };
-        let problems = registry.scan_folders(&project.paths.content_dirs);
+        let paths = &project.paths;
+        let problems = registry.scan_folders(&paths.project_root, &paths.content_dirs);
         self.tell_asset_problems(&problems);
         self.read_identities_again();
     }

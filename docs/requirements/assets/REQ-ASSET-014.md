@@ -31,10 +31,11 @@ A component names an asset by its path. When a file is renamed, every scene that
 10. The editor's registry has no entry for a file that is gone.
 11. A name can hold the path that the file had when it was written, whatever characters the path has. It is not used to find the file. When the file has another path, one message in the log for each asset says so. It is no warning: the asset is found.
 12. The identities under an asset root can be read again while a program runs. All that share the root then find the assets where they are now, and an asset that moved keeps its handle. Nothing reads them again unless it is told to.
+14. The editor's registry and the engine read the same folders and give each asset the same path, that against the folder of the project. Hidden files and folders and folders with a `CACHEDIR.TAG` are left out. Links are followed, each folder is read once, by its own path before that of a link, and a link to a folder that holds the project is not followed.
 
 ## Verification
 
-Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, with a game on a temporary folder: criteria 1 to 7, and the second sentence of 9; a project is moved about and runs from its files and from its packs. In `crates/vibe-assets/tests/vmeta_files.rs`: criteria 6, 9 and 10 for the scan. In `crates/vibe-assets/src/identities/tests.rs`: criteria 11 and 12, and the form of a name.
+Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, with a game on a temporary folder: criteria 1 to 7, and the second sentence of 9; a project is moved about and runs from its files and from its packs. In `crates/vibe-assets/tests/vmeta_files.rs`: criteria 6, 9 and 10 for the scan. In `crates/vibe-assets/src/identities/tests.rs`: criteria 11 and 12, and the form of a name. In `crates/vibe-assets/src/asset_folders/tests.rs`: criterion 14; its links are tested on macOS and Linux.
 
 ## Notes
 

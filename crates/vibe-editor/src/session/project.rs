@@ -382,7 +382,7 @@ fn scan_registry(paths: &ResolvedPaths) -> (AssetRegistry, Vec<RegistryError>) {
     for folder in missing {
         log::warn!("Content directory does not exist: {}", folder.display());
     }
-    let problems = registry.scan_folders(&folders);
+    let problems = registry.scan_folders(&paths.project_root, &folders);
     (registry, problems)
 }
 

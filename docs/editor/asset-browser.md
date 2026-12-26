@@ -12,6 +12,8 @@ The GUID in the `.vmeta` is the identity of the asset. A scene can [name the ass
 
 On the left is a tree of the folders. On the right is a grid with the folders and files of the folder chosen in the tree, and above the grid a line with its path, such as "Content / Textures".
 
+A link to a file or a folder is shown like the file or the folder. The editor makes the `.vmeta` files in a linked folder too, also when it is outside the project. It leaves out folders that hold the project, and folders that a program marks as its cache with a `CACHEDIR.TAG`.
+
 The pane hides names beginning with a dot, `.vmeta` files and companion buffers of glTF models. The filter uses the filename extension. A listed kind does not guarantee that the game can decode the file.
 
 | Extension | Kind | Filter |
