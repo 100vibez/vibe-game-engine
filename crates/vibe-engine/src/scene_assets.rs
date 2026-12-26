@@ -1,6 +1,7 @@
 //! The assets that scenes name, for the build step that writes them into a pack
 //! (REQ-ASSET-012, criterion 2).
 
+mod find;
 mod listed;
 
 use std::collections::BTreeMap;
@@ -22,6 +23,8 @@ use crate::sprite_animation::SpriteAnimation;
 use crate::tile_layer::TileLayer;
 use crate::ui::Menu;
 
+use find::Search;
+pub(crate) use find::TypesOfTheGame;
 pub(crate) use listed::ListOfTheGame;
 
 /// Why the assets of scenes could not be listed or written into a pack.
@@ -324,7 +327,7 @@ impl SceneAssets {
 /// sheet is read through `reader` against `root`, to find its files.
 ///
 /// Not found: an asset that a component type of the game names, and one that only the
-/// code of the game names. The game gives these to [`SceneAssets::build_pack_files`] as its
+/// code of the game names. [`Game::build_packs`](crate::Game::build_packs) finds the first. The game gives these to [`SceneAssets::build_pack_files`] as its
 /// list `more`. Data of a component that its type cannot read is passed over; the spawner
 /// gives a warning for it.
 ///
@@ -338,9 +341,26 @@ pub fn assets_of_scenes<S: AsRef<str>>(
     root: &AssetRoot,
     reader: &AssetReader,
 ) -> Result<SceneAssets, SceneAssetsError> {
-    let mut assets = SceneAssets::default();
-    let mut models: BTreeMap<String, NamedBy> = BTreeMap::new();
-    let mut sheets: BTreeMap<String, NamedBy> = BTreeMap::new();
+    let nothing = TypesOfTheGame::default();
+    assets_of_project(scenes, sources, (root, reader), &nothing)
+}
+
+/// [`assets_of_scenes`] for a game, whose component types `game` name assets too.
+pub(crate) fn assets_of_project<S: AsRef<str>>(
+    scenes: &[S],
+    sources: &SceneSources,
+    (root, reader): (&AssetRoot, &AssetReader),
+    game: &TypesOfTheGame,
+) -> Result<SceneAssets, SceneAssetsError> {
+    let spelled = scenes.iter().map(|scene| AssetPath::new(scene.as_ref()));
+    let mut search = Search {
+        root,
+        game,
+        scenes: spelled.collect(),
+        assets: SceneAssets::default(),
+        models: BTreeMap::new(),
+        sheets: BTreeMap::new(),
+    };
     for scene in scenes {
         let scene = scene.as_ref();
         let failed = |error| SceneAssetsError::Scene {
@@ -358,24 +378,11 @@ pub fn assets_of_scenes<S: AsRef<str>>(
                 entity: entity.id,
                 entity_name: entity.name.clone(),
             };
-            for model in [model_of(entity), collider_model_of(entity)]
-                .into_iter()
-                .flatten()
-            {
-                let model = assets.spelled(&model, &from, root)?;
-                models.entry(model).or_insert_with(|| from.clone());
-            }
-            for sheet in sheets_of(entity) {
-                let sheet = assets.spelled(&sheet, &from, root)?;
-                sheets.entry(sheet).or_insert_with(|| from.clone());
-            }
-            for file in files_named_by(entity) {
-                let file = assets.spelled(&file, &from, root)?;
-                assets.add(&file, &from);
-            }
+            search.entity(entity, &from)?;
         }
     }
-    assets.add_with_pictures(models, sheets, root, reader)?;
+    let mut assets = search.assets;
+    assets.add_with_pictures(search.models, search.sheets, root, reader)?;
     Ok(assets)
 }
 

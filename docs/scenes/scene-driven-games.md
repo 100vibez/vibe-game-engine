@@ -90,7 +90,7 @@ The editor's File > Build makes the folder `Build/` of the project ([Build and R
 
 A scene that names an asset by an absolute path is built too, with a warning in the Console that names the scene, the entity and the asset. The path is one of the computer that builds: it goes into the build, and on a computer without that path the build fails. Name the asset by its path against the folder of the project.
 
-The pack of assets has the assets that the scenes name: the build reads the components of the engine in every scene. It cannot find an asset that only the code names, such as a model that a system spawns or a sound that the code plays by its name, or one that a component type of the game names. The game says these with `assets_named_by_code`, by their paths against the folder of the project, as the code gives them to the engine:
+The pack of assets has the assets that the scenes name: the build reads the components of the engine in every scene, and the fields that your own component types [declare as an asset](../editor/entity-operations.md#components-of-the-game). If the file of such a field is missing, the build fails and names the scene and the entity. It cannot find an asset that only the code names, such as a model that a system spawns or a sound that the code plays by its name, or one in a field of your component that is not declared. The game says these with `assets_named_by_code`, by their paths against the folder of the project, as the code gives them to the engine:
 
 ```rust,no_run
 # use std::path::Path;
