@@ -317,62 +317,66 @@ No row is much slower or faster. Walking capsules on the slope of squares of 10 
 
 **Serves** criterion 7 of [REQ-PHYS-018](../requirements/physics/REQ-PHYS-018.md) and criterion 9 of [REQ-PHYS-020](../requirements/physics/REQ-PHYS-020.md) (#1401).
 
-**The fault.** The first part of this amendment left the casts of the library as they were. They move a character along walls and up steps, and answer `PhysicsWorld::shape_cast`. The search of a cast works with the corners of both shapes in `f32`, and with the distance between them. So the error grows with the size of the collider and with the length of the cast. At a wall of 100 m, up to 4 of 10,000 casts found no wall.
+**The fault.** The first part of this amendment left the casts of the library as they were. They move a character along walls and up steps, and answer `PhysicsWorld::shape_cast`. The search of a cast multiplies the corners of both shapes and the length of the way with each other in `f32`. So the error grows with the size of the collider and with the length of the cast. At a wall of 100 m, up to 4 of 10,000 casts of 5 cm straight into it found no wall; of moves that lean on the wall by a millimetre, about a fifth.
 
 **Choices looked at.**
 
 1. *State a largest size of a collider.* A floor of one box of 100 m is what most scenes start with.
 2. *Cut large colliders into small ones when they are made.* Rejected in the third part, for the memory and the inner edges.
-3. *Cast in `f64`.* The library has a build for it, which would be a second copy of it beside the first. The numbers below show that a cast of 400 m does not need it.
-4. *Give the library the piece of the collider that is near the way of the cast.*
+3. *The build of the library in `f64`.* A second copy of it beside the first, with shapes of its own.
+4. *Give the library the piece of the collider that is near the way of the cast*, and search twice. This was built first. It repairs boxes and triangles only. By a model of the search that a review made, it still misses a wall that a character leans on, and stops a shape too early at the seam of two triangles. A hull, a cylinder, a capsule and a cone have no pieces and stay off by millimetres to centimetres (#1489).
+5. *Search in `f64`, on the shapes of the library.*
 
-**Decision.** Option 4, in `near.rs`, for 3D and 2D.
+**Decision.** Option 5, in `cast.rs`, for 3D and 2D.
 
-1. *One place.* The queries of the library take a dispatcher, which is asked for each pair of shapes. The engine passes its own (`Near`), so the casts of the library's character controller, those of the engine's system and those of a game all go through it, also for each triangle of a mesh. Everything but a cast goes on to the dispatcher of the library.
-2. *A long cast begins near the collider.* The boxes around the two shapes say when the shape can meet the collider. The search begins 8 m before that.
-3. *A piece.* A box is cut to a box, a triangle to a flat outline, both at 8 m around the way of the shape. The cuts are computed in `f64`, and the piece is searched in a frame at its own centre, where the numbers are small.
-4. *A second search.* After a hit, the last 0.25 m before it are searched again, with a piece cut at 0.25 m around the shape. When that search says that the shapes touch where it begins, or finds nothing, the answer of the first stays. A cast of at most 0.5 m, as those of a walking character, is searched once, over the small piece; when the collider is under 16 m too, the library gets it whole, as before.
-5. *The side.* The search ends within about a millimetre also on a small piece. Where its normal is within a quarter of a degree of a side of the piece, the normal is that of the side, and the distance is that of the lowest point of the shape to it. That holds only where this point is over the side: a plate that leans over an edge has its lowest corner beside it, and touches the edge.
-6. *Deep in a box.* A shape that is deep in a large box can be nearer to a cut than to a side. Then the library searches the whole box, as before.
+1. *One place.* The queries of the library take a dispatcher, which is asked for each pair of shapes. The engine passes its own (`cast::DISPATCHER`), so the casts of the library's character controller, those of the engine's system and those of a game all go through it, also for each triangle of a mesh. Everything but a cast goes on to the dispatcher of the library.
+2. *One search for all convex shapes.* It is the method that the library uses too, a ray cast against the difference of the two shapes (van den Bergen, 2004). The shapes still give their furthest point along a direction in `f32`. A corner is exact so, and a point on the round side of a cylinder of 50 m is good to some micrometres. All that is computed with these points is in `f64`.
+3. *Flat sides first.* A box, a triangle and a segment lie behind the plane of each of their sides. So the shape first goes to where its lowest point is at the plane. When that point is over the side, they touch there, and there is no search. When it is not, the search begins from there, so that the triangle beside the one that is hit cannot stop the shape before their plane.
+4. *Radii apart.* A ball is searched as a point and a capsule as a segment.
+5. *Along a side.* A way that comes nearer to a side by less than 0.5 µm for each metre goes along it. After a slide the way of a character is parallel to the side only as far as `f32` goes; without this rule a character stopped at the seam of two level boxes.
+6. *What the library still does.* A shape that is so deep in a collider that the two overlap without their radii, a mesh that is cast, and a search that does not end in 100 steps. In 504,000 casts of random hulls, triangles, plates, cylinders and cones of 0.4 m to 1 km no search was left without an end, and none missed; the largest error was 0.3 mm, on cones of 1 km (`crates/vibe-physics/src/cast/tests/random.rs`; 42,000 of them run by default).
 
-**What was measured**, on an Apple M5, for a ball, a capsule, a box and a cylinder, straight, at a slant and turned, 500 casts for each case, against the plane of the side in `f64`. The largest error over all four shapes and casts of 1, 10, 100 and 400 m:
+**What was measured**, on an Apple M5, for a ball, a capsule, a box and a cylinder, casts of 1 to 400 m, straight, at a slant and turned, and casts of 7 cm at the skin of a character. The largest error:
 
-| Length of the side | Box, before | Box, now | Mesh, before | Mesh, now |
-|---|---|---|---|---|
-| 4 m | 1.1 mm | 0.06 mm | 4.4 mm | 0.76 mm |
-| 16 m | 3.4 mm | 0.06 mm | 13 mm | 0.20 mm |
-| 100 m | 23 mm | 0.06 mm | 22 mm | 0.04 mm |
-| 1000 m | 249 mm, 1 miss | 0.06 mm | 249 mm | 0.04 mm |
-
-The 0.06 mm is the rounding of a distance of 400 m. The 0.76 mm was not looked into. At a wall of 100 m, at 10,000 places for each shape on a box and on a mesh, no cast misses, and none goes more than 0.04 mm too far.
-
-**Cost.** One cast that hits, against one box or a mesh of two triangles, in the test profile: a cast of 5 cm on a side of 4 m costs what it did (0.5 to 1.6 µs), one on a side of 100 m 1.2 to 2.7 times that (0.6 to 2.8 µs), and a cast of 10 or 100 m 2.2 to 5.5 times (1.2 to 5.5 µs). These numbers were taken before the check of point 5 that the lowest point is over the side, and other programs ran.
-
-The time of a step with 1,024 characters, measured with `crates/vibe-physics/tests/character_ground_cost.rs` as the smallest and the largest of five medians, first with the dispatcher of the library in the character system, then with that of the engine (Apple M5; other programs ran on the computer, with a load of about 8 at the start). Its characters walk on open ground and meet no wall:
-
-| Ground and characters | Before the fourth part | With it |
+| Collider | Library alone | Now |
 |---|---|---|
-| One box, capsules standing | 3.1 to 3.3 ms | 2.9 to 3.1 ms |
-| One box, capsules walking | 4.9 to 7.1 ms | 4.3 ms |
-| One box, boxes standing | 2.8 to 3.2 ms | 2.5 ms |
-| One box, boxes walking | 3.6 to 3.9 ms | 3.2 to 3.4 ms |
-| A mesh of squares of 1 m, capsules standing | 11.5 to 12.1 ms | 10.9 ms |
-| A mesh of squares of 1 m, capsules walking | 12.0 to 13.3 ms | 11.7 to 12.6 ms |
-| A mesh of squares of 1 m, boxes standing | 8.1 ms | 7.8 to 8.2 ms |
-| A mesh of squares of 1 m, boxes walking | 12.6 to 14.9 ms | 12.3 to 14.3 ms |
-| A mesh of squares of 10 cm, capsules standing | 110 to 116 ms | 103 ms |
-| A mesh of squares of 10 cm, capsules walking | 168 to 191 ms | 173 to 211 ms |
-| A mesh of squares of 10 cm, boxes standing | 89 to 90 ms | 89 to 91 ms |
-| A mesh of squares of 10 cm, boxes walking | 156 to 246 ms | 165 to 245 ms |
-| A slope of 20 degrees of squares of 10 cm, capsules standing | 183 to 193 ms | 180 to 181 ms |
-| A slope of 20 degrees of squares of 10 cm, capsules walking | 414 to 440 ms | 393 to 447 ms |
-| A slope of 20 degrees of squares of 10 cm, boxes standing | 81 to 82 ms | 76 to 78 ms |
-| A slope of 20 degrees of squares of 10 cm, boxes walking | 196 to 486 ms | 160 to 197 ms |
-| A slope of 20 degrees of squares of 5 m, capsules standing | 8.2 to 11.0 ms | 7.4 to 7.5 ms |
-| A slope of 20 degrees of squares of 5 m, capsules walking | 24 to 25 ms | 19.8 to 20.0 ms |
-| A slope of 20 degrees of squares of 5 m, boxes standing | 6.2 to 6.9 ms | 6.0 to 6.1 ms |
-| A slope of 20 degrees of squares of 5 m, boxes walking | 16.5 to 21 ms | 15.8 to 16.3 ms |
+| Box, 4 / 100 / 1000 m | 1.1 / 23 / 249 mm, 1 miss | 0.02 mm |
+| Mesh of two triangles, 4 / 100 / 1000 m | 4.4 / 22 / 249 mm | 0.04 mm |
+| Capsule, 10 / 100 m | 1.4 / 12 mm | 0.02 mm |
+| Cylinder, 10 / 100 m, its side | 1.8 / 18 mm, 1 miss | 0.05 mm |
+| Cylinder, 10 / 100 m, its top | 0.9 / 6.4 mm | 0.03 mm |
+| Convex hull, 10 / 100 m, its top | 0.9 / 11 mm | 0.02 mm |
+| Cone, 10 / 50 m, a ball onto its side | 2.7 / 133 mm | 0.02 mm |
+| Ball, 2 to 100 m | 19 mm, a ball from 400 m | 0.02 mm |
 
-No row shows a cost that is larger than the difference between two runs. A crowd that walks along large walls was not timed.
+Of these, 0.015 mm is the rounding of a distance of 400 m. At the seams of meshes, up to 75° from the normal, the error is at most 0.004 mm. No move of 5 cm to 5 m that goes 1 mm to 7 cm into a wall of 6 to 100 m, or down by 0.5 mm to 2 cm over a floor of 1 km, misses or goes too far.
 
-**What stays.** A cast onto a convex hull, a cylinder, a cone, a ball or a capsule goes to the library, and its answer is the same in every bit as before. A form of this part began those casts near the collider and searched twice too; without a piece that was no better, and for single pairs worse (a box onto the side of a cylinder of 50 m: 5.9 and not 3.4 mm). Balls of up to 1 km are exact to 0.5 mm. The others are not: 3 to 19 mm on capsules and cylinders of 50 m and a hull of 100 m, 275 mm on a cone of 50 m, and 3 of 9,600 short casts at the side of the cylinder and at the hull found nothing. They are a finding of their own (#1489). A hull that is cast onto a box or a mesh is searched like the other shapes but was not measured, and a mesh that is cast goes to the library as before. Far from the origin of the world the place of a collider is itself rounded. Shapes that turn while they move (the nonlinear casts of the library) go to the library; the engine makes none.
+**Cost of a cast** that hits, in the test profile, for the four shapes and ways of 5 cm to 100 m, on colliders of 4 and 100 m:
+
+| Collider | Library alone | Now |
+|---|---|---|
+| Box | 0.25 to 1.31 µs | 0.08 to 0.26 µs |
+| Mesh of two triangles | 0.31 to 1.64 µs | 0.29 to 0.63 µs |
+| Cylinder | 0.23 to 0.84 µs | 0.45 to 0.65 µs |
+| Convex hull | 0.26 to 0.90 µs | 0.39 to 0.71 µs |
+
+A box or a cylinder that is cast onto a hull or a cylinder takes 1.5 to 2.2 times as long as before, a ball or a capsule 0.5 to 0.9 times.
+
+**Cost of a step** with 100 characters in ms, library alone / now, the median of 200 steps, both in one process in turn, on an Apple M5 on which other programs were being built:
+
+| Ground | Capsules standing | Capsules walking | Boxes standing | Boxes walking |
+|---|---|---|---|---|
+| One box of 100 m | 0.35 / 0.30 | 0.54 / 0.35 | 0.34 / 0.32 | 0.43 / 0.32 |
+| Boxes of 4 m | 0.39 / 0.34 | 0.79 / 0.50 | 0.35 / 0.33 | 0.70 / 0.59 |
+| Hulls of 4 m | 0.48 / 0.45 | 0.95 / 0.74 | 0.55 / 0.57 | 0.87 / 0.79 |
+| Cylinders of 4 m | 1.22 / 0.97 | 1.94 / 1.34 | 1.18 / 1.15 | 2.18 / 1.76 |
+| A mesh of squares of 1 m | 1.28 / 0.73 | 1.22 / 1.07 | 0.87 / 0.86 | 1.38 / 1.24 |
+| A mesh of squares of 10 cm | 9.83 / 8.02 | 19.64 / 15.10 | 9.34 / 9.21 | 25.03 / 20.05 |
+| A slope of 20 degrees of squares of 10 cm | 19.27 / 12.58 | 42.60 / 22.22 | 7.74 / 7.48 | 17.96 / 16.88 |
+| A slope of 20 degrees of squares of 5 m | 0.71 / 0.62 | 1.92 / 1.10 | 0.56 / 0.53 | 1.65 / 1.25 |
+| Walls of 100 m, boxes | 0.80 / 0.67 | 1.56 / 0.79 | 0.71 / 0.65 | 1.12 / 0.77 |
+| Walls of 100 m, two triangles each | 1.55 / 1.07 | 2.36 / 1.69 | 1.17 / 1.15 | 1.72 / 1.47 |
+
+The rows are those of `crates/vibe-physics/tests/character_ground_cost.rs` with fewer characters, and grounds of boxes, hulls and cylinders and rows of walls that are not in it. At the walls the characters walk along and lean on them a little. No row is dearer by more than 4 %, which is within what one row differs between two runs.
+
+**What stays.** A shape that starts deep in a large collider has the rough answer of the library: a cylinder 20 cm in the top of a cylinder of 100 m, that moves up and out, is given a hit where there is none in 13 of 500 casts (#1497). On boxes and hulls of up to 100 m that was not seen. Far from the origin of the world the place of a collider is itself rounded. Rays and the closest points of the library are not touched (#1463). Shapes that turn while they move (the nonlinear casts of the library) go to the library; the engine makes none.

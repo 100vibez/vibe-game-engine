@@ -25,13 +25,18 @@ There was no shape cast. A ray is a line; a character is a capsule. To find the 
 4. A box turned 45° about z and moved down onto a floor hits it at the distance of its lowest corner, so the rotation is used.
 5. A shape that touches or overlaps a collider where it starts hits that collider at distance 0.
 6. A shape that the library cannot build (REQ-PHYS-012) and a direction that is zero give no hit. The length of a direction that is not zero does not change the distance.
-7. Onto a side of a box, or of a mesh of triangles, that is 4, 16, 100 or 1000 m long, a cast of 1, 10, 100 or 400 m gives the distance to 1 mm, and none misses. That holds for a sphere, a capsule, a box and a cylinder, moved straight at the side or at a slant, turned or not, near the origin of the world, and for a plate that comes down over the edge of the side, level or leaning by a part of a degree. In 2D it holds for a circle and a box onto a box and onto a line.
+7. A cast of 1, 10, 100 or 400 m gives the distance to 1 mm, and none misses, near the origin of the world, for a sphere, a capsule, a box and a cylinder that are moved straight at the collider or at a slant, turned or not:
+   - onto a side of a box or of a mesh of two triangles that is 4 to 1000 m long, also at the seam of the triangles and of squares of 1 m, up to 75° from the normal;
+   - onto a sphere, the round side of a capsule and of a cylinder, and the flat top of a cylinder and of a convex hull, 2, 10 and 100 m across;
+   - for a sphere, onto the side of a cone 2, 10 and 50 m across, and onto the edges and corners of a box of 4, 100 and 1000 m, also where the cast keeps a distance.
+   A plate that comes down over the edge of a side, level or leaning by a part of a degree, touches the edge. In 2D the criterion holds for a circle and a box onto a box and onto a line, and at the end of a line that slopes by up to 30°.
+8. No hit is farther than the cast may go. The point of the hit is on the collider, and the normal is that of the collider there.
 
 ## Verification
 
 Tests named `req_phys_018_*` in `crates/vibe-physics/tests/shape_casts.rs`, one for each criterion. Each builds colliders without bodies in a `vibe_core::App` with `PhysicsPlugin`, runs one step and compares the hit with the value computed from the shapes. The filters of a shape cast are tested with REQ-PHYS-017.
 
-Criterion 7: tests named `req_phys_018_*` in `crates/vibe-physics/src/near/tests.rs` and `tests_2d.rs`, which compare with the distance computed in `f64` from the plane of the side, at 500 places for each case; and `req_phys_018_a_long_cast_onto_a_large_side_is_exact_to_a_millimetre` in `shape_casts.rs`, which casts a sphere through `PhysicsWorld`.
+Criteria 7 and 8: tests named `req_phys_018_*` in `crates/vibe-physics/src/cast/tests.rs`, in the files beside it in `tests/`, and in `tests_2d.rs`. They compare with the distance computed in `f64` without the search. Those onto round sides and hulls (`tests/uncut.rs`) measure the library alone in the same casts and print both. `tests/random.rs` casts 42,000 random pairs, and 504,000 in a test that is ignored by default. `shape_casts.rs` casts a sphere through `PhysicsWorld` onto sides of 100 m, and onto a box, a mesh and a hull that are turned and scaled, at the origin and 1.3 km from it.
 
 ## Notes
 
@@ -39,4 +44,4 @@ A shape that starts in a collider hits it at distance 0, as in two of the three 
 
 The shape is built for each call. For a sphere, a capsule or a box this is small; a convex hull is computed again each time.
 
-Criterion 7 is about colliders and casts with flat sides near the origin. A place in the world is itself an `f32`, which has steps of 0.06 mm at 1 km. A cast onto a convex hull, a cylinder, a cone, a sphere or a capsule is that of the library, in every bit (`req_phys_018_a_cast_onto_a_collider_that_is_not_cut_is_that_of_the_library`). On a sphere of 1 km it is exact to 0.5 mm; on the others, from 50 m on, it is off by 3 to 19 mm and on a cone of 50 m by 275 mm (#1489). A hull or a mesh that is cast was not measured. [ADR-0025](../../decisions/ADR-0025-character-controller.md), fourth amendment of 26 December 2026, has the reasons and the numbers.
+Criterion 7 is for places near the origin. A place in the world is itself an `f32`, which has steps of 0.06 mm at 1 km. A shape that starts deep in a collider, so that the two overlap by more than their radii, gets the answer of the library, as before (#1497); so does a mesh that is cast. [ADR-0025](../../decisions/ADR-0025-character-controller.md), fourth amendment of 26 December 2026, has the reasons and the numbers.

@@ -30,6 +30,7 @@ pub mod advanced {
 }
 
 mod activation;
+mod cast;
 mod changes;
 mod character;
 mod components;
@@ -37,7 +38,6 @@ mod config;
 mod events;
 mod impacts;
 mod modifiers;
-mod near;
 #[cfg(dim2)]
 mod one_way;
 mod order;

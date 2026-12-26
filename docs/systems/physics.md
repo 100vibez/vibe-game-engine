@@ -443,20 +443,23 @@ A `RayHit` has the `entity`, the `point`, the `distance` from the origin and the
 
 Distances are in world units; the length of `direction` does not matter, and a zero direction gives no hit. With `solid` set, a ray that starts inside a shape hits it at distance 0 with a zero normal; without, it hits the surface on its way out. A shape that starts touching or overlapping a collider hits it at distance 0.
 
-A shape cast onto a flat side of a box or of a mesh gives the distance to 1 mm, for casts of up to 400 m and sides of up to 1 km, near the origin of the world. Farther out the steps of an `f32` add to that: 0.06 mm at 1 km.
-
-Large colliders of other shapes are less exact. The largest errors measured ([issue #1489](https://github.com/100vibez/vibe-game-engine/issues/1489)):
+A shape cast gives the distance to 1 mm, for casts of up to 400 m, near the origin of the world. Farther out the steps of an `f32` add to that: 0.06 mm at 1 km. The largest errors measured, over casts of a ball, a capsule, a box and a cylinder:
 
 | Collider | Cast of 1 to 400 m | Cast of 7 cm of a character |
 |---|---|---|
-| Ball, 100 m and 1 km across | 0.5 mm | 0.1 mm |
-| Capsule, 50 m across | 5 mm | 11 mm |
-| Cylinder, 50 m, its side | 6 mm | 9 mm, 1 of 4,800 misses |
-| Cylinder, 50 m, its end | 3 mm | 6 mm |
-| Convex hull, 100 m, its flat top | 9 mm | 19 mm, 2 of 4,800 miss |
-| Cone, 10 m / 50 m | 3 mm / 275 mm | not measured |
+| Box, 4 m to 1 km | 0.02 mm | 0.01 mm |
+| Mesh of triangles, 4 m to 1 km | 0.04 mm | 0.01 mm |
+| Ball, 2 to 100 m across | 0.02 mm | 0.01 mm |
+| Capsule, 2 to 100 m across | 0.02 mm | 0.01 mm |
+| Cylinder, 2 to 100 m across | 0.05 mm | 0.04 mm |
+| Convex hull, 2 to 100 m across | 0.02 mm | 0.01 mm |
+| Cone, 2 to 50 m across, a ball onto its side | 0.02 mm | not measured |
 
-A large ball needs no care. For large ground and walls use boxes and meshes rather than hulls, cylinders, capsules and cones. How exact a cast of a hull or a mesh is was not measured.
+A cylinder or a cone of 1 km is less exact than that, by up to 0.3 mm.
+
+A cast that hits takes 0.1 to 0.3 µs on a box and 0.3 to 0.7 µs on a triangle, a hull or a cylinder, on an Apple M5; its length hardly matters. On boxes that is a sixth to a half of what the search of the collision library takes. The other way round, a box or a cylinder that is cast onto a hull or a cylinder takes up to 2.2 times as long as with the library, at most 0.7 µs. A step with characters is not slower on any ground that was measured.
+
+**Limits.** A shape that starts deep in a collider, and a mesh that is cast, get the answer of the collision library, which can be off by centimetres on large colliders. A shape that is deep in a cylinder of 100 m and moves out of it is sometimes stopped where nothing is in its way ([issue #1497](https://github.com/100vibez/vibe-game-engine/issues/1497)).
 
 A `QueryFilter` says what a query passes through. The default passes through nothing, so `ray_cast` is `ray_cast_filtered` with `QueryFilter::default()`.
 

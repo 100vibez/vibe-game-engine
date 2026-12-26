@@ -46,9 +46,10 @@ carry no commitment to ship a particular feature.
 
 ### Game systems
 
-- A shape cast is exact to 1 mm on flat sides of up to 1 km and over up to 400 m, where it
-  was off by up to 25 cm, and a character no longer misses a large wall. A long cast that
-  hits costs two to six times as much. See
+- A shape cast is exact to 1 mm on colliders of every shape of up to 1 km and over up to
+  400 m, where it was off by up to 25 cm, and a character no longer misses a large wall. A
+  step with characters takes as long as before or less. A cast of a box, a cylinder or a hull
+  onto a hull, a cylinder or a cone takes up to twice as long. See
   [REQ-PHYS-018](docs/requirements/physics/REQ-PHYS-018.md).
 - The renderer follows a store of assets that a game changes itself. After
   `Assets::get_mut` or `insert_with_id` over an asset, the asset is drawn with the copy
