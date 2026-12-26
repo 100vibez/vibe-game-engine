@@ -1,0 +1,69 @@
+# ADR-0192: A material hides the repeats of its textures
+
+| Field | Value |
+|---|---|
+| Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
+| Date | 2026-12-26 |
+| Serves | [REQ-RND-085](../requirements/rendering/REQ-RND-085.md), issue #765 |
+
+## Context
+
+- On a long wall the same stain comes back every metre. A larger scale makes the grain larger too.
+- The [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-texture-repeats.md) compared two ways on a prototype. The maintainer accepted candidate A on 22 December 2026: a grid of triangles with an offset for each corner, and weights to the power 8.
+- The [review of the state of the art](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/review-texture-repeats-and-decals.md) kept it, and asked for one comparison: weights that also depend on what the textures show.
+
+## Decision
+
+**The setting.** `Material::hide_repeats`, off by default, "Hide Repeats" in the Inspector.
+
+**How a texture is read with it:**
+
+- A grid of triangles lies over the texture coordinates, 2√3 of them along one repeat. Each corner has its own offset into the textures, a hash of its place in whole numbers.
+- A pixel mixes the copies of the three corners around it. The weight of each is its share in the triangle to the power 8. A corner with less than 1/64 is not read, and the others share its part.
+- All five textures use the same offsets and weights, computed once for a pixel.
+- Smaller versions are chosen from the coordinates before the offsets, so nothing jumps at an edge of the grid.
+- Normals are mixed as slopes.
+
+**Materials without it do not pay.** Reading the textures is a shader file of its own in two versions, `material_reads.wgsl` and `material_reads_varied.wgsl`. Materials with the option have their own pipelines in the G-buffer pass, the forward pass and the capture of reflection probes. These are made when the first such object is drawn, so a project that never uses the option makes none.
+
+**Where it has no effect.** The CPU decides for each object: the material is opaque, has no `alpha_cutoff`, and all of its textures are loaded, repeat, are filtered and have smaller versions. Otherwise the object is drawn with the ordinary pipeline.
+
+## Weights by content: measured, and left out
+
+The brighter copy is put in front where copies meet, in three strengths. The measure and its bar were fixed before the run:
+
+- **EDGE** is the mean step of brightness between neighbouring pixels where copies meet (the largest weight is under 0.75, on 12 % of the surface), divided by the same where one copy stands alone (over 0.99). At 1, nothing is lost where copies meet.
+- **The bar:** at least 0.05 more on three of four textures, with the mean brightness within 0.02.
+
+On a flat wall, one pixel for each texel, over six places:
+
+| Texture | Off (control) | Plain weights | Content, strength 2 | 4 | 8 |
+|---|---|---|---|---|---|
+| Rock | 0.99 | 0.76 | 0.95 | 1.06 | 1.11 |
+| Grass | 1.05 | 0.85 | 0.95 | 1.05 | 1.21 |
+| Plaster | 1.01 | 0.75 | 0.73 | 0.70 | 0.68 |
+| Concrete | 1.00 | 0.76 | 0.76 | 0.76 | 0.79 |
+
+They gain on two textures of four, and lose on plaster, which the option is mostly for. So the plain weights stay, and there is no second setting.
+
+With the plain weights 0.89 to 0.93 of the contrast is left, and the mean brightness moves by at most 0.002.
+
+## Cost
+
+**Reads.** With the option, a pixel reads each texture once on 61 % of the surface, twice on 34 % and three times on 5 %. That is 1.44 reads for each texture and 7.2 for five, in place of 5, and never more than 15. The grid and the three offsets are computed once. It is the same in the G-buffer pass and in the forward pass. No binding, texture or byte is added.
+
+**Time on an Apple M5.** Whole frames by the clock, because the times of passes overlap there. One plane with five textures fills the picture, which is the worst case. Medians of 12 pairs of 40 frames, in turns:
+
+| More with the option | Deferred, compressed | Deferred, uncompressed | Forward, compressed | Forward, uncompressed |
+|---|---|---|---|---|
+| 1920 × 1080 | 0.63 ms | 0.67 ms | 0.44 ms | 0.56 ms |
+| 2560 × 1440 | 1.15 ms | 1.21 ms | 0.79 ms | 0.97 ms |
+| 3840 × 2160 | 2.87 ms | 2.95 ms | 1.92 ms | 2.01 ms |
+
+## Limits
+
+- **Fine detail is softer where copies meet:** about a quarter of the sharpness is gone there (EDGE above).
+- **Lines break.** Bricks, tiles, planks and long veins do not meet across copies. The option is off by default for that reason.
+- Models with the materials of their file do not have the setting.
+- The view "Unlit" of the editor, the light that bounces and rays show the textures with their repeats.
+- When a developer changes a shader while the program runs, a pipeline for this option that is made afterwards has the shader of the program, not the changed one.
