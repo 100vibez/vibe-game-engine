@@ -19,7 +19,7 @@
 | A lit room of the demo, with textures | 0.03 to 0.04: no bands |
 
 - Film grain ([ADR-0180](ADR-0180-film-grain-and-vignette.md)) is a look that a scene chooses, and at a strength of 0.25 it left 0.130 on the dark wall. It is not an answer to the rounding.
-- The budget was set before the work: 0.02 ms at 2560 × 1440 on the RTX 2080 SUPER. No form that we measured meets it; the time, its parts and the reason are under Consequences.
+- The budget was set before the work: 0.02 ms at 2560 × 1440 on the RTX 2080 SUPER. No form that we could take meets it; the time, its parts and the reason are under Consequences.
 
 ## Sources
 
@@ -61,7 +61,7 @@ In the means the two are even. But nearly all the error of the lattice is one wa
 
 **The tile as data of the pass, without a texture: measured and not taken.** The 4096 numbers as an array in a uniform buffer give the same bytes as the texture in all 72 pictures, and added 0.041 ms where the texture added 0.047 to 0.050 ms in the same hour. As an array of constants in the shader they added the same as the texture. A gain of less than 0.01 ms does not pay for a second way to hold a table that no other pass uses, and whose cost on other GPUs we do not know.
 
-**A pattern that stays, or a new one in every frame.** The first source changes the pattern in every frame: the eye then takes the mean of the frames too. Measured with the stability tool on three walks along the street: the mean change of a pixel from one frame to the next, in steps of 255, and the same for the mean of a part of 24 × 24 pixels.
+**A pattern that stays, or a new one in every frame.** The first source changes the pattern in every frame: the eye then takes the mean of the frames too. Measured with the stability tool on three walks along the street: the mean change of a pixel from one frame to the next, in steps of 255, and the same for the mean of a part of 24 × 24 pixels. The change of a pixel is the largest of the changes of its three colours.
 
 | | Standing still | Walking | Turning |
 |---|---|---|---|
@@ -86,7 +86,7 @@ A scene chooses with `dithering` of its `SceneFilm`, where the film grain lives 
 
 The editor has both: the row Dithering among the post-processing rows of the Project Settings, and the row Dithering of the film in the Environment pane.
 
-**The tile** has 64 × 64 texels with one number each, 4 KB. It is made once in a program, with whole numbers only, so that it is the same on every machine:
+**The tile** has 64 × 64 texels with one number each, 4 KB. It was made with whole numbers only, so that the method gives the same tile on every machine, and is kept in the code as its 4096 bytes:
 
 1. A tenth of the places is taken at random, and then, one at a time, the place in the tightest group moves into the emptiest gap, until the place that was given back is itself the emptiest gap.
 2. These places get the lowest numbers: the tightest of them the highest of these, then the tightest of the rest, down to 0.
@@ -140,11 +140,11 @@ How it was measured: three renderers, with no noise, the pattern that stays and 
 
 **On a machine that other work loads**, tone mapping takes longer and the change with it, by the same part. On a second day, with other programs building and drawing on the same machine, eight runs gave 0.047 to 0.065 ms with temporal smoothing (tone mapping before the change 0.060 to 0.082) and 0.055 to 0.070 ms without smoothing (0.072 to 0.090). In every run, loaded or not, the change was 0.76 to 0.80 of the time of tone mapping before it. The limits of the requirement are those of the machine without other work.
 
-**The tile** takes about 50 ms to make in a test build on an Intel Core i7-9700K, once in a program.
+**The tile** is kept as its bytes and not made when a program starts: making it takes about 50 ms at the optimisation of our test builds on an Intel Core i7-9700K and half a second without optimisation, as the checks of a pull request build, and each test file is a program of its own. A test makes it again and compares every byte.
 
 **The tests.** With the noise on by default, seven tests turn it off, each with its reason: four of the editor's viewport and two of temporal smoothing, which compare colours or the mean of many samples to less than a step, and the test of the glow of still lamps ([REQ-RND-103](../requirements/rendering/REQ-RND-103.md)).
 
-**Between frames.** With the pattern that stays, nothing of the noise changes from one frame to the next. Where the picture itself changes a little, as the glow of small still lamps under temporal smoothing, the mean of 8 × 8 pixels then changes as much as without noise in the mean over the picture (0.00094 and 0.00095 of a step), and its largest change over 64 frames is 0.547 against 0.547 on the software driver and 0.531 against 0.484 on the RTX 2080 SUPER. The noise shows a change of the light in the mean of a part as it is; plain rounding shows it unevenly, so the largest change is a little higher with the noise. That glow changes by about half a step in its worst part, which is the limit of its own test: finding #1516.
+**Between frames.** With the pattern that stays, nothing of the noise changes from one frame to the next. Where the picture itself changes a little, as the glow of small still lamps under temporal smoothing, the mean of 8 × 8 pixels then changes as much as without noise in the mean over the picture (0.00094 and 0.00095 of a step), and its largest change over 64 frames is 0.547 against 0.547 on the software driver and 0.531 against 0.484 on the RTX 2080 SUPER. The mean is the same because the noise keeps the mean of a colour. The largest is a little higher because the 64 numbers of a part of 8 × 8 pixels are not exactly even: such a part reads a change of its light by half a step as 0.41 to 0.59 of a step where the light is flat, and as 0.27 to 0.73 where it falls by three steps across the part (computed from the tile for 8000 parts; with plain rounding a sloped part reads exactly the change, and a flat one all of a step or nothing). That glow changes by about half a step in its worst part, which is the limit of its own test: finding #1516.
 
 ## Limits
 

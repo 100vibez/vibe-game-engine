@@ -47,8 +47,8 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:233-356`). The
 - **Dithering.** `rounding.wgsl` is the last step of tone mapping, after the grain of that pass: it
   adds triangular noise of one step of the target to each side to the encoded colour, and rounds
   the colour to a whole step itself, so that the rounding of the target changes nothing. The noise is one
-  texel of a 64 × 64 `R8Unorm` tile per pixel, the same for red, green and blue; the tile is made once
-  in a program by the void-and-cluster method, with whole numbers only (`rounding/mask.rs`). `Still`
+  texel of a 64 × 64 `R8Unorm` tile per pixel, the same for red, green and blue; the tile was made by
+  the void-and-cluster method and is kept as its 4096 bytes (`rounding/mask.rs`). `Still`
   reads the tile at the same place in every frame, `NewEachFrame` at another, `Off` rounds to the
   nearest step. A target of floats and a debug view have none (`rounding.rs`, ADR-0188).
 - **Encode.** `linear_to_srgb` runs only for a target without the sRGB suffix
@@ -61,7 +61,6 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:233-356`). The
 | Setting | Code default | New project | Tiers |
 |---|---|---|---|
 | `tonemapping` | `ACES` (`pipeline_config.rs:249`); `for_2d()`: `None` (`:324`) | `ACES` (`render_choices.rs:140`) | none |
-
 | `dithering` | `Still` (`rounding.rs`, the mark `#[default]`); `for_2d()`: `Off` | `Still` | none |
 
 `SceneGrade` and `SceneFilm` (grain, vignette, and a dithering other than the project's) are settings

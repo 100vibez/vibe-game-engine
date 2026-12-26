@@ -42,7 +42,7 @@ Measured on the night street of the stability tool at 2560 × 1440, a dark house
 | Criterion | How |
 |---|---|
 | 1 to 5, 11 | The `req_rnd_108_*` cases in `crates/vibe-renderer/src/rounding/tests/pictures.rs`, drawn by the tone mapping pass on the GPU |
-| 1, 2 | Also the numbers of the tile: `req_rnd_108_*` in `crates/vibe-renderer/src/rounding/mask/tests.rs` |
+| 1, 2 | Also the numbers of the tile, and that the kept bytes are those that the method gives: `req_rnd_108_*` in `crates/vibe-renderer/src/rounding/mask/tests.rs` and `mask/tests/construction.rs` |
 | 3, 6, 7, 8 | The `req_rnd_108_*` cases in `crates/vibe-engine/tests/render_features/dithering.rs`, through the whole renderer |
 | 5, 6 | Also `req_rnd_108_*` in `crates/vibe-renderer/src/rounding/tests.rs` (the steps of each kind of target, the choice of a project) and in `crates/vibe-renderer/src/film/tests.rs` (the file of a scene) |
 | 7 | Also the cases of REQ-RND-043, REQ-RND-044, REQ-RND-051 and REQ-RND-064 that compare the bytes of a picture's file in the 2D configuration |
