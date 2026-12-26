@@ -24,8 +24,13 @@ pub struct MenuLook {
     pub text: TextLook,
     /// The size of the font of a label, such as a title.
     pub label_size: f32,
-    /// The width and the height of a button.
+    /// The width and the height of a button. A row of the menu is as wide as this, or as the
+    /// widest text of the menu if that is wider.
     pub button: [f32; 2],
+    /// The largest width of a row, as a share of the width of the screen, from 0 to 1. A text
+    /// that is wider is broken into lines of that width. A button of the look that is wider
+    /// keeps its width.
+    pub widest_row: f32,
     /// The space between two items.
     pub gap: f32,
     /// The space between the items and the edge of the panel.
@@ -49,6 +54,7 @@ impl Default for MenuLook {
             text,
             label_size: 32.0,
             button: [280.0, 52.0],
+            widest_row: 0.8,
             gap: 12.0,
             padding: 24.0,
             panel: BoxLook::new([0.01, 0.01, 0.015, 0.85]).with_corner(12.0),

@@ -131,7 +131,7 @@ fn middle_of(menu: &Menu, item: usize) -> WindowReport {
         size: [SIZE.width, SIZE.height],
         scale: 1.0,
     };
-    let rect = MenuLayout::of(menu, area).items[item];
+    let rect = MenuLayout::of(menu, area, &mut MenuTexts::new()).items[item];
     WindowReport::PointerMoved {
         x: rect.x + rect.width / 2.0,
         y: rect.y + rect.height / 2.0,
@@ -182,7 +182,7 @@ fn in_view_pixels() -> (Menu, Vec<Rect>) {
         scale: 1.0,
     };
     let area = MenuArea::of(MenuUnits::ViewPixels, window, Some(FixedView::new(160, 90)));
-    let items = MenuLayout::of(&menu, area.screen).items;
+    let items = MenuLayout::of(&menu, area.screen, &mut MenuTexts::new()).items;
     (
         menu,
         items.into_iter().map(|item| area.to_window(item)).collect(),

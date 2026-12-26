@@ -11,7 +11,9 @@ use vibe_engine::ecs::Entity;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::{DisplayScale, HeadlessRenderer};
 use vibe_engine::renderer::{RenderConfig, ScreenPlace, TextLook, TextOnScreen};
-use vibe_engine::ui::{BoxLook, Menu, MenuLayout, MenuLook, MenuState, Rect, ScreenArea};
+use vibe_engine::ui::{
+    BoxLook, Menu, MenuLayout, MenuLook, MenuState, MenuTexts, Rect, ScreenArea,
+};
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
@@ -76,7 +78,7 @@ fn layout(menu: &Menu, scale: f32) -> MenuLayout {
         size: [WIDTH, HEIGHT],
         scale,
     };
-    MenuLayout::of(menu, area)
+    MenuLayout::of(menu, area, &mut MenuTexts::new())
 }
 
 fn rgba(color: [f32; 4]) -> Rgba<u8> {

@@ -247,13 +247,18 @@ impl RenderState {
 }
 
 /// The name under which `Fonts` has a font of the game.
-fn family_of(font: AssetId) -> String {
+pub(crate) fn family_of(font: AssetId) -> String {
     format!("asset {}", font.id())
 }
 
 /// The text as `vibe-text` lays it out, in pixels, of which a length of the look has `scale`.
 /// `None` for a size that cannot be drawn.
-fn describe(text: &str, look: &TextLook, font: Option<AssetId>, scale: f32) -> Option<Text> {
+pub(crate) fn describe(
+    text: &str,
+    look: &TextLook,
+    font: Option<AssetId>,
+    scale: f32,
+) -> Option<Text> {
     let size = look.size * scale;
     if !(size.is_finite() && size > 0.0) {
         return None;
