@@ -83,8 +83,8 @@ blurred. The M5 is not measured.
 - **Pass.** `taa` is a compute pass with 8×8 workgroups that reads `hdr`, `depth` and
   `motion_vectors` and writes `hdr` (`pipeline_builder/post.rs:53-66`, `main` in `shaders/temporal.wgsl`).
 - **Jitter.** Halton(2,3), 16 phases, whose order changes in each round (`sample_place`), offsets in [-0.5, 0.5) pixel, scaled by clip w so that
-  orthographic projections work (`taa/jitter.rs:24-53`, `:75-89`,
-  `crates/vibe-engine/src/render/state.rs:366-379`). Motion vectors use the unjittered matrices
+  orthographic projections work (`taa/jitter.rs:26-41`, `:65-94`, `:116-130`,
+  `crates/vibe-engine/src/render/state.rs:383-398`). Motion vectors use the unjittered matrices
   (`crates/vibe-engine/src/render/state.rs:468-472`).
 - **Neighbourhood.** The 3×3 pixels are clamped to 65504, squeezed as `light/(1+max channel)`, turned
   into YCoCg and weighted by `exp(-3 d²)` around the sample place; mean and standard deviation make
@@ -100,7 +100,7 @@ blurred. The M5 is not measured.
   A colour outside goes to the limit on a line toward the mean, and the frame count drops to
   `32/farthest`. The blend is `1/(frames+1)` with at most 32 frames still and 6 moving.
 - **Thin things.** A still pixel has a mark for each sample place whose last frame found the history past
-  the limit. Where the marks were right for 15 frames, at no more than 14 places, and the history
+  the limit by more than a quarter. Where the marks were right for 15 frames, at no more than 14 places, and the history
   differs by 15 % or more, a sample has missed a thin thing, and the history stays (`judge`,
   REQ-RND-021, ADR-0186). A pixel with marks mixes at most 12 frames. The memory is in the last 7 bits
   of red and blue and the last 6 of green in the history.
