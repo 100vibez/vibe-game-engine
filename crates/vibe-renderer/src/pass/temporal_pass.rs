@@ -8,6 +8,7 @@ use wgpu::{BindGroupLayout, ComputePipeline, Device, TextureView};
 use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
+use crate::shader::create_shader_module;
 use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
@@ -63,7 +64,12 @@ impl TemporalPass {
     /// Creates the pass for pictures of a size.
     #[must_use]
     pub fn new(device: &Device, width: u32, height: u32) -> Self {
-        let module = shader_module!(device, "temporal.wgsl", "Temporal Anti-Aliasing");
+        let source = [
+            shader_file!("temporal.wgsl"),
+            shader_file!("temporal_glow.wgsl"),
+        ]
+        .concat();
+        let module = create_shader_module(device, &source, "Temporal Anti-Aliasing");
         let layout = create_layout(device);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Temporal Anti-Aliasing"),

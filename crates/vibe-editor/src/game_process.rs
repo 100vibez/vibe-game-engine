@@ -14,7 +14,7 @@
 use std::io::Read;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
 /// How long Stop lets the program end after it was asked to, before it is killed.
@@ -24,6 +24,10 @@ const STOP_GRACE: Duration = Duration::from_millis(250);
 /// How long the output of a program that has ended is waited for. A program that leaves
 /// another one behind with its output open would keep it open for longer.
 const OUTPUT_WAIT: Duration = Duration::from_secs(1);
+
+/// How long Stop waits for the threads that read the output to close it. They do so at once,
+/// unless a program that left the group keeps the output open.
+const CLOSE_WAIT: Duration = Duration::from_millis(250);
 
 /// The stream of the program that a line came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +95,8 @@ pub fn program_command(root: &Path, program: &Path, arguments: &[String]) -> Com
 pub struct GameProcess {
     child: Child,
     lines: Receiver<GameLine>,
+    /// The lines that came while Stop waited for the end of the output.
+    last_lines: Vec<GameLine>,
     status: Option<ExitStatus>,
     ended_at: Option<Instant>,
     output_closed: bool,
@@ -122,6 +128,7 @@ impl GameProcess {
         Ok(Self {
             child,
             lines,
+            last_lines: Vec::new(),
             status: None,
             ended_at: None,
             output_closed: false,
@@ -137,7 +144,7 @@ impl GameProcess {
     /// The lines written since the last call, in the order in which they arrived. Never
     /// waits.
     pub fn take_lines(&mut self) -> Vec<GameLine> {
-        let mut taken = Vec::new();
+        let mut taken = std::mem::take(&mut self.last_lines);
         loop {
             match self.lines.try_recv() {
                 Ok(line) => taken.push(line),
@@ -173,10 +180,34 @@ impl GameProcess {
     /// gives its exit status. On Unix the process group of the program is asked to end,
     /// and killed when it has not ended after a quarter of a second.
     ///
+    /// The pipes of its output are closed then too, unless another program keeps them open
+    /// for more than a quarter of a second.
+    ///
     /// # Errors
     ///
     /// When the process cannot be ended or its state cannot be read.
     pub fn stop(&mut self) -> std::io::Result<ExitStatus> {
+        let status = self.end()?;
+        self.wait_for_the_output();
+        Ok(status)
+    }
+
+    /// Takes the lines until the threads that read them have ended, for at most [`CLOSE_WAIT`].
+    /// A thread closes its pipe before its end of the channel.
+    fn wait_for_the_output(&mut self) {
+        let until = Instant::now() + CLOSE_WAIT;
+        while !self.output_closed {
+            let left = until.saturating_duration_since(Instant::now());
+            match self.lines.recv_timeout(left) {
+                Ok(line) => self.last_lines.push(line),
+                Err(RecvTimeoutError::Disconnected) => self.output_closed = true,
+                Err(RecvTimeoutError::Timeout) => return,
+            }
+        }
+    }
+
+    /// Ends the program and its group.
+    fn end(&mut self) -> std::io::Result<ExitStatus> {
         if self.status.is_none() {
             self.status = self.child.try_wait()?;
         }
@@ -348,6 +379,43 @@ mod tests {
         let command = program_command(Path::new("games/one"), Path::new("/one"), &[]);
         assert_eq!(command.get_current_dir(), Some(root().as_path()));
         assert_eq!(arguments(&command), [text(&root())]);
+    }
+
+    /// A program that ends at once, whose output is `lines`.
+    fn program_with(lines: Receiver<GameLine>) -> GameProcess {
+        let mut command = Command::new(std::env::current_exe().expect("this program"));
+        command.arg("--help");
+        let mut process = GameProcess::start(command).expect("it starts");
+        process.lines = lines;
+        process
+    }
+
+    /// Stop gives back only when the threads have closed the output, and loses no line.
+    #[test]
+    fn req_editor_291_stop_waits_until_the_output_is_closed() {
+        let (send, lines) = mpsc::channel();
+        let mut process = program_with(lines);
+        let reader = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(60));
+            send.send(GameLine::new(GameStream::Output, "the last"))
+        });
+        process.stop().expect("it stops");
+        assert!(process.output_closed);
+        let taken = process.take_lines();
+        assert_eq!(taken, [GameLine::new(GameStream::Output, "the last")]);
+        assert!(reader.join().expect("the thread ends").is_ok());
+    }
+
+    /// A program that left the group and keeps the output open does not hold Stop up.
+    #[test]
+    fn req_editor_291_stop_does_not_wait_for_an_output_that_stays_open() {
+        let (send, lines) = mpsc::channel();
+        let mut process = program_with(lines);
+        let start = Instant::now();
+        process.stop().expect("it stops");
+        assert!(start.elapsed() >= CLOSE_WAIT);
+        assert!(!process.output_closed);
+        drop(send);
     }
 
     fn pieces(bytes: &[u8]) -> (Vec<(String, LineEnd)>, Vec<u8>) {

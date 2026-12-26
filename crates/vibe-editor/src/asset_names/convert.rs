@@ -5,7 +5,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use vibe_assets::AssetRoot;
+use vibe_assets::{each_asset_file, AssetRoot};
 use vibe_scene::{ComponentTypes, SceneDocument, COMPONENT_TYPES_FILE};
 
 use super::{in_text, KeptName, NewNames, RepairedName};
@@ -113,13 +113,7 @@ type Find = fn(&SceneDocument, &ComponentTypes, &AssetRoot) -> NewNames;
 fn convert_with(project: &Path, find: Find) -> Result<Converted, String> {
     let project = ProjectState::load(project).map_err(|error| error.to_string())?;
     let types = types_of(&project.root)?;
-    let mut files = Vec::new();
-    for folder in &project.paths.content_dirs {
-        scenes_in(folder, &mut files)
-            .map_err(|error| format!("cannot read {}: {error}", folder.display()))?;
-    }
-    files.sort();
-    files.dedup();
+    let files = scenes_in(&project.paths.content_dirs)?;
     let mut converted = Converted {
         looked_at: files.len(),
         ..Converted::default()
@@ -150,21 +144,20 @@ fn types_of(root: &Path) -> Result<ComponentTypes, String> {
     Ok(engine.and_missing_from(&game))
 }
 
-/// Adds the scene files under a folder. Hidden folders are left out, and links to folders.
-fn scenes_in(folder: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
-    for entry in fs::read_dir(folder)? {
-        let entry = entry?;
-        if entry.file_name().to_string_lossy().starts_with('.') {
-            continue;
-        }
-        let path = entry.path();
-        if entry.file_type()?.is_dir() {
-            scenes_in(&path, files)?;
-        } else if is_scene_file(&path) {
-            files.push(path);
-        }
+/// The scenes in the folders of the content, also those that a link leads to.
+fn scenes_in(folders: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    let mut scenes = Vec::new();
+    let mut failure = None;
+    each_asset_file(folders, &mut |file| match file {
+        Ok(file) if is_scene_file(file) => scenes.push(file.to_owned()),
+        Ok(_) => {}
+        Err(error) => failure = failure.take().or(Some(error)),
+    });
+    scenes.sort();
+    match failure {
+        None => Ok(scenes),
+        Some(error) => Err(format!("cannot read {error}")),
     }
-    Ok(())
 }
 
 fn convert_scene(
@@ -213,5 +206,7 @@ fn convert_file(
     }
     let text = in_text::with_texts(&text, &places)
         .ok_or("a name of an asset was not found at its place in the text, or is there twice")?;
-    crate::session::replace_text(file, text).map_err(|error| error.to_string())
+    // A link to a scene stays a link, and the scene that it leads to gets the text.
+    let file = fs::canonicalize(file).map_err(|error| error.to_string())?;
+    crate::session::replace_text(&file, text).map_err(|error| error.to_string())
 }

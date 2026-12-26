@@ -270,12 +270,13 @@ pub(super) enum DraggedAsset {
     Model(PathBuf),
     /// A scene file, which the viewport opens.
     Scene(PathBuf),
-    /// Another asset, which only a folder accepts.
+    /// Another asset, which a folder accepts, and a field of the Inspector that takes its
+    /// ending.
     Other(PathBuf),
 }
 
 impl DraggedAsset {
-    fn path(&self) -> &Path {
+    pub(super) fn path(&self) -> &Path {
         let (Self::Model(path) | Self::Scene(path) | Self::Other(path)) = self;
         path
     }

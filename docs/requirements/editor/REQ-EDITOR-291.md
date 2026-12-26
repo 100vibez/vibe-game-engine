@@ -46,7 +46,7 @@ REQ-EDITOR-256 shows the frames in place on macOS, where the editor's `show` of 
 | 3, 4 | A change of size while frames are queued and one is shown: the Viewport shows a frame in each of the editor's frames, and the view of each shown frame is its own. The tests of REQ-CORE-029 and REQ-CORE-030, criteria 4 and 5. |
 | 5 | A session whose import is made to fail |
 | 6 | A session whose `show` is made to fail after a successful open, as a test of its own |
-| 7 | The cases of the criterion, with the count of descriptors (Linux) or handles (Windows) of the surviving editor compared with its value before the first Play. A set replaced, and one refused, while one of its frames is shown and the GPU still reads another: neither is released before the next frame is shown and the GPU finished. |
+| 7 | The cases of the criterion, with the count of descriptors (Linux) or handles (Windows) of the surviving editor compared with its value before the first Play. A set replaced, and one refused, while one of its frames is shown and the GPU still reads another: neither is released before the next frame is shown and the GPU finished. Stop waits for the threads that hold the output and the channel of the game: `req_editor_291_stop_*` in `crates/vibe-editor/src/game_process.rs` and `req_editor_291_a_dropped_link_*` in `crates/vibe-engine/src/editor_channel/link.rs`. |
 | 8 | The tests of REQ-CORE-029 and REQ-CORE-030, criterion 6, on each system |
 | 9 | The existing tests of REQ-EDITOR-256, on the M5 |
 

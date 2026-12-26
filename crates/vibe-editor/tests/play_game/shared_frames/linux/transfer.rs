@@ -11,9 +11,7 @@ use vibe_engine::editor_channel::{GameListener, StoreKind, CHANNEL_VERSION};
 use super::*;
 
 fn fd_count(pid: u32) -> usize {
-    std::fs::read_dir(format!("/proc/{pid}/fd"))
-        .expect("descriptors")
-        .count()
+    open_descriptors(pid).len()
 }
 
 /// The private listener created by this editor process, discovered by its socket inode.
@@ -119,7 +117,7 @@ fn cutoff_play(device: &wgpu::Device, queue: &wgpu::Queue, gpu: FrameGpu, phase:
     let mut session = session_playing_with(&dir, Some(&program));
     session.set_game_gpu(gpu);
     session.set_build_in_background(false);
-    let baseline = fd_count(std::process::id());
+    let baseline = descriptors_before_play(&mut session);
     assert!(session.play());
     wait_until(&mut session, |_, notices| {
         notices
@@ -146,11 +144,7 @@ fn cutoff_play(device: &wgpu::Device, queue: &wgpu::Queue, gpu: FrameGpu, phase:
             .all(|path| !path.exists() && !path.parent().expect("directory").exists()),
         "cutoff socket paths {paths:?}"
     );
-    assert_eq!(
-        fd_count(std::process::id()),
-        baseline,
-        "editor descriptor count after cutoff {phase}"
-    );
+    assert_descriptors(&baseline, &format!("after cutoff {phase}"));
 }
 
 struct FdProbe;
@@ -159,9 +153,8 @@ impl Plugin for FdProbe {
         let mut reported = false;
         app.add_system_in(Phase::Update, move |world: &mut World| {
             if !reported && world.contains_resource::<vibe_engine::RenderState>() {
-                // The renderer exists, but no frame store has been allocated yet. read_dir
-                // counts its own enumeration descriptor, unlike the parent's /proc/<pid>/fd.
-                println!("\nVGE_GAME_FDS_BEFORE={}", fd_count(std::process::id()) - 1);
+                // The renderer exists, but no frame store has been allocated yet.
+                println!("\nVGE_GAME_FDS_BEFORE={}", fd_count(std::process::id()));
                 reported = true;
             }
         });
@@ -212,7 +205,8 @@ fn run_file_play(
     );
     session.set_game_gpu(gpu);
     session.set_build_in_background(false);
-    let editor_before = fd_count(std::process::id());
+    let descriptors = descriptors_before_play(&mut session);
+    let editor_before = descriptors.len();
     assert!(session.play());
     let missing = if fail {
         Some(remove_own_socket(&mut session))
@@ -237,11 +231,7 @@ fn run_file_play(
     device
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("GPU finishes");
-    assert_eq!(
-        fd_count(std::process::id()),
-        editor_before,
-        "editor descriptors after Stop"
-    );
+    assert_descriptors(&descriptors, "after Stop");
     (
         editor_after as isize - editor_before as isize,
         game_after as isize - game_before as isize,

@@ -25,6 +25,39 @@ fn light(x: f32, y: f32) -> Vec3 {
     from_xyz * Vec3::new(x / y, 1.0, (1.0 - x - y) / y)
 }
 
+// REQ-RND-119, criteria 1 and 4
+#[test]
+fn req_rnd_119_a_scene_has_the_curve_of_its_project_unless_it_chooses_one() {
+    let read = |file: &str| serde_json::from_str::<SceneGrade>(file).expect("read");
+    let old = read(r#"{ "contrast": 1.2 }"#);
+    assert_eq!(old.tone_curve, SceneToneCurve::AsProject);
+    let projects = [
+        Tonemapping::None,
+        Tonemapping::Reinhard,
+        Tonemapping::ACES,
+        Tonemapping::Filmic,
+        Tonemapping::AgX,
+    ];
+    for project in projects {
+        assert_eq!(old.tone_curve.in_project(project), project);
+    }
+    let names = ["None", "Reinhard", "ACES", "Filmic", "AgX"];
+    for (name, curve) in names.into_iter().zip(projects) {
+        let grade = read(&format!(r#"{{ "tone_curve": "{name}" }}"#));
+        let written = serde_json::to_string(&grade).expect("written");
+        assert_eq!(read(&written), grade);
+        for project in projects {
+            assert_eq!(grade.tone_curve.in_project(project), curve, "{name}");
+        }
+        // The choice of a curve is no grading.
+        assert_eq!(grade.uniform(), GradeUniform::default(), "{name}");
+    }
+    let written = serde_json::to_string(&SceneGrade::default()).expect("written");
+    assert!(written.contains(r#""tone_curve":"AsProject""#), "{written}");
+    assert_eq!(SceneToneCurve::ALL.len(), 6);
+    assert_eq!(SceneToneCurve::ALL[0], SceneToneCurve::default());
+}
+
 // REQ-RND-098, criterion 1
 #[test]
 fn req_rnd_098_neutral_settings_are_no_grading() {

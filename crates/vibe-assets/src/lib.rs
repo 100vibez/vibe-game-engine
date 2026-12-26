@@ -119,6 +119,7 @@ mod toml_text;
 pub mod vmeta;
 
 // Re-exports
+pub use asset_folders::each_asset_file;
 pub use encoded_image::EncodedImage;
 pub use equirect::{equirect_to_cubemap, CubeFace, Cubemap};
 pub use gltf_loader::GltfLoader;

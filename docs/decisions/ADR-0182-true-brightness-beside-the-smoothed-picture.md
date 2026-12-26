@@ -3,6 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Accepted with the merge of #1371 on 2026-12-25 |
+| Changed by | [ADR-0206](ADR-0206-a-lamp-under-a-pixel-is-waited-for.md): lamps under a pixel are waited for, what the alpha of the history holds, and the first and third limit |
 | Date | 2026-12-25 |
 | Serves | [REQ-RND-103](../requirements/rendering/REQ-RND-103.md), issue #1338, tracker #1353 |
 | Supersedes | In [ADR-0177](ADR-0177-bloom-of-a-scene.md): the limit "the smoothing itself takes light from small lamps" |
