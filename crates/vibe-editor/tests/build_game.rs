@@ -236,6 +236,25 @@ fn req_editor_082_a_build_has_the_program_the_packs_and_the_project_file() {
     assert!(root.join("Content").is_dir());
 }
 
+// REQ-ASSET-024, criterion 8
+#[test]
+fn req_asset_024_the_console_shows_the_absolute_names_of_a_build_as_warnings() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session_building(&dir, game_of("program_that_builds"));
+    let root = dir.path().join("Game");
+    let stone = root.join(STONE).to_string_lossy().replace('\\', "/");
+    let start = root.join("Content/Scenes/Start.vscene");
+    let scene = std::fs::read_to_string(&start).expect("the scene is there");
+    std::fs::write(&start, scene.replace(STONE, &stone)).expect("the scene is written");
+
+    let notices = build(&mut session);
+
+    let line = "game: warning: scene 'Content/Scenes/Start.vscene': the entity 'Floor'";
+    assert!(has(&notices, NoticeLevel::Warn, line), "{notices:#?}");
+    assert!(has(&notices, NoticeLevel::Warn, &stone), "{notices:#?}");
+    assert!(has(&notices, NoticeLevel::Info, "Built the project into"));
+}
+
 #[test]
 fn req_editor_083_run_starts_the_build_on_its_start_scene_from_the_packs() {
     let dir = TempDir::new().expect("temp dir");
