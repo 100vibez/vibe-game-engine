@@ -104,6 +104,7 @@ impl Browse<'_> {
 
 /// The breadcrumbs, then the grid or the list or an empty state.
 fn right_side(ui: &mut Ui, content: &mut Content, browse: &Browse<'_>, actions: &mut Vec<Action>) {
+    let reveal = content.reveal_entry.take();
     let tree = &content.tree;
     let root = &tree.entry.path;
     let root_name = &tree.entry.name;
@@ -132,6 +133,7 @@ fn right_side(ui: &mut Ui, content: &mut Content, browse: &Browse<'_>, actions: 
         entries,
         root,
         selected: browse.selected,
+        reveal: reveal.as_deref(),
         card: browse.card,
     };
     let current = content.current.clone();

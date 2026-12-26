@@ -265,6 +265,7 @@ impl EditorSession {
         self.project = Some(project);
         self.read_render_choices();
         self.remembered_scenes = None;
+        self.imports.duplicates.leave();
         if !self.importing() {
             self.remove_left_imports();
         }

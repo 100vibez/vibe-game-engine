@@ -238,6 +238,7 @@ fn every_setting_of_bloom_changes_the_picture() {
         ("strength", |c| bloom(c).strength = 100.0),
         ("knee", |c| bloom(c).knee = 0.9),
         ("width", |c| bloom(c).width = 1.0),
+        ("edge", |c| bloom(c).edge = 0.0),
     ];
     let same = require_gpu!(without_effect("bloom", base, changes));
     assert!(same.is_empty(), "without effect: {same:?}");

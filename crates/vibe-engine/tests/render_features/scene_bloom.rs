@@ -229,6 +229,7 @@ fn req_rnd_097_the_scene_sets_the_bloom_that_the_project_has_on() {
     let bloom = SceneBloom {
         strength: 60.0,
         width: 12.0,
+        ..SceneBloom::default()
     };
     let plain = lamp(0.4, 20.0, 0.0);
     let scene = with_bloom(lamp(0.4, 20.0, 0.0), bloom);
@@ -259,6 +260,7 @@ fn req_rnd_097_a_change_while_the_game_runs_is_in_the_next_frame() {
     let wide = SceneBloom {
         strength: 60.0,
         width: 12.0,
+        ..SceneBloom::default()
     };
     let scene = lamp(0.4, 20.0, 0.0);
     let mut renderer = require_gpu!(scene.renderer(&project));

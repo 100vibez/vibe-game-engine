@@ -320,7 +320,7 @@ The maintainer decides.
   Its history is dropped after a pause (`pass/temporal_pass.rs:189-200`). Motion vectors are
   Rg32Float from unjittered matrices (`pass/motion_vectors_pass.rs:40`;
   `crates/vibe-engine/src/render/state.rs:466-472`). Depth is standard (`pass/gbuffer_pass.rs:135`).
-  Adapting exposure writes a buffer, but after TAA (`pipeline_builder/post.rs:130-141`).
+  Adapting exposure writes a buffer, but after TAA (`pipeline_builder/post.rs:137-148`).
 - There is no upscaler: `scale` resamples linearly (`pass/scale_pass.rs:27-49`). The texture LOD
   bias is 0, and its comment says temporal upscaling "needs log2 of the render scale"
   (`crates/vibe-engine/src/render/extraction.rs:206-212`). The study of temporal upscaling is a
