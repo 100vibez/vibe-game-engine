@@ -8,7 +8,7 @@ use glam::{Mat4, Vec3};
 use wgpu::{BindingResource, Buffer, Device, RenderPipeline, TextureFormat, TextureView};
 
 use super::{small_size, texture, Canvas};
-use crate::bloom::light_limit;
+use crate::bloom::settings::light_limit;
 use crate::pass::{NodeContext, PassResources, WideViews};
 use crate::taa::get_jitter_offset;
 use crate::work::prelude::*;

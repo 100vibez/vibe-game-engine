@@ -25,6 +25,15 @@ pub(crate) struct WideViews {
     pub limit: f32,
 }
 
+/// The pass that the sprites are drawn in there.
+pub(crate) struct GlowSettings<'a> {
+    pub targets: &'a [Option<wgpu::ColorTargetState>],
+    pub depth_stencil: wgpu::DepthStencilState,
+    pub samples: u32,
+    /// Whether the frame knows where the sprites were in the one before.
+    pub moves: bool,
+}
+
 /// What the sprites are drawn with there.
 pub(crate) struct SpriteGlow {
     frame_layout: BindGroupLayout,
@@ -45,17 +54,7 @@ pub(crate) struct SpriteGroups {
 }
 
 impl SpriteGlow {
-    /// For a pass with these targets, depth and samples. `moves` is whether the frame knows where the
-    /// sprites were in the one before.
-    pub(crate) fn new(
-        device: &Device,
-        (targets, depth_stencil, samples): (
-            &[Option<wgpu::ColorTargetState>],
-            wgpu::DepthStencilState,
-            u32,
-        ),
-        moves: bool,
-    ) -> Self {
+    pub(crate) fn new(device: &Device, settings: &GlowSettings<'_>) -> Self {
         let (frame_layout, hiding_layout) = (frame_layout(device, false), hiding_layout(device));
         let source = [
             shader_file!("fog.wgsl"),
@@ -74,33 +73,7 @@ impl SpriteGlow {
             bind_group_layouts: &groups,
             immediate_size: 0,
         });
-        let make = |before| {
-            device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("Sprites Beside"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some(if moves { "vs_glow_moving" } else { "vs_glow" }),
-                    buffers: &[Some(ROW_LAYOUT), Some(before)][..=usize::from(moves)],
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some("fs_glow"),
-                    targets,
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                }),
-                // Seen from both sides.
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: Some(depth_stencil.clone()),
-                multisample: wgpu::MultisampleState {
-                    count: samples,
-                    ..Default::default()
-                },
-                multiview_mask: None,
-                cache: None,
-            })
-        };
+        let make = |before| pipeline(device, (&layout, &module), settings, before);
         Self {
             no_sky: no_sky(device),
             views: KeptUniform::new(device, "Sprite Views Beside", std::mem::size_of::<Views>()),
@@ -108,7 +81,7 @@ impl SpriteGlow {
             frame_layout,
             hiding_layout,
             pipeline: make(PLACE_LAYOUT),
-            block_pipeline: moves.then(|| make(BLOCK_PLACE_LAYOUT)),
+            block_pipeline: settings.moves.then(|| make(BLOCK_PLACE_LAYOUT)),
         }
     }
 
@@ -178,6 +151,44 @@ impl SpriteGlow {
         };
         draw(pass, &sources)
     }
+}
+
+/// The pipeline, which reads the places of the frame before from `before` if the sprites move.
+fn pipeline(
+    device: &Device,
+    (layout, module): (&wgpu::PipelineLayout, &wgpu::ShaderModule),
+    settings: &GlowSettings<'_>,
+    before: wgpu::VertexBufferLayout<'static>,
+) -> RenderPipeline {
+    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Sprites Beside"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some(if settings.moves {
+                "vs_glow_moving"
+            } else {
+                "vs_glow"
+            }),
+            buffers: &[Some(ROW_LAYOUT), Some(before)][..=usize::from(settings.moves)],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_glow"),
+            targets: settings.targets,
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        // Seen from both sides.
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(settings.depth_stencil.clone()),
+        multisample: wgpu::MultisampleState {
+            count: settings.samples,
+            ..Default::default()
+        },
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 fn group(

@@ -14,7 +14,7 @@ use crate::bloom::beside_pipelines::{
     create_sides, place_target, read_depth, write_depth, Sides, SAMPLES,
 };
 use crate::objects::DrawObject;
-use crate::pass::{NodeContext, SpriteGlow};
+use crate::pass::{GlowSettings, NodeContext, SpriteGlow};
 use crate::shader;
 use crate::work::prelude::*;
 
@@ -68,7 +68,13 @@ pub(super) struct Over {
 }
 
 fn sprite_glow(device: &Device, moves: bool) -> std::sync::Mutex<SpriteGlow> {
-    SpriteGlow::new(device, (&targets(), read_depth(), SAMPLES), moves).into()
+    let settings = GlowSettings {
+        targets: &targets(),
+        depth_stencil: read_depth(),
+        samples: SAMPLES,
+        moves,
+    };
+    SpriteGlow::new(device, &settings).into()
 }
 
 impl Over {

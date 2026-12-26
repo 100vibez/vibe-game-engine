@@ -24,10 +24,11 @@ fn req_rnd_106_the_same_at_1440_lines() {
 // middle.
 #[test]
 fn req_rnd_106_the_same_in_a_narrow_view() {
-    goes_evenly(Way {
+    let way = Way {
         view: 15.0,
         ..SMALL
-    });
+    };
+    views_go_evenly(way, way.renderer(only_glow()), HARDER);
 }
 
 // REQ-RND-106, criteria 1 and 2: bloom then reads the picture of the frame itself.

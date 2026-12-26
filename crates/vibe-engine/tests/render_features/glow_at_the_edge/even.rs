@@ -71,6 +71,17 @@ fn req_rnd_106_a_slow_lamp_does_not_waver_beside_the_picture() {
     assert!(worse.is_empty(), "at once: {worse:?}");
 }
 
+/// Puts what is as far away as the lamp `up` metres above the middle.
+fn lift(views: &mut [HeadlessRenderer], up: f32) {
+    for view in views {
+        let mut all = view.world_mut().query::<&mut Transform>();
+        let all = all.iter_mut(view.world_mut());
+        for mut place in all.filter(|place| place.position.z < -0.5 * DISTANCE) {
+            place.position.y = up;
+        }
+    }
+}
+
 // REQ-RND-106, criterion 10: the light over time goes with what glows. A lamp that moves by many
 // pixels in a frame keeps its glow, whatever it is.
 #[test]
@@ -87,26 +98,17 @@ fn req_rnd_106_a_fast_lamp_beside_the_picture_keeps_its_glow() {
     ] {
         let mut views = require_gpu!(WAY.renderer_of(&scene, only_glow()));
         turn(&mut views, WAY.turned(12.0));
-        let up = |view: &mut HeadlessRenderer, up: f32| {
-            let mut all = view.world_mut().query::<&mut Transform>();
-            for mut place in all.iter_mut(view.world_mut()) {
-                if place.position.z < -0.5 * DISTANCE {
-                    place.position.y = up * pixel;
-                }
-            }
-        };
         for view in &mut views {
             view.run(40).expect("frames should render");
         }
         let still = sum(&mut views);
         // Along the edge, six pixels in each frame.
         let light = (-20..=20).map(|frame| {
-            views
-                .iter_mut()
-                .for_each(|view| up(view, frame as f32 * 6.0));
+            lift(&mut views, frame as f32 * 6.0 * pixel);
             sum(&mut views)
         });
         let light: Vec<f32> = light.collect();
+        // It begins with a leap, so not the first frames.
         let least = light[8..].iter().copied().fold(f32::MAX, f32::min) / still;
         println!("{what}: at least {least:.3} of its glow");
         assert!(least > 0.9, "{what}: {least} of its glow");

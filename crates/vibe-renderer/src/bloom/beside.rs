@@ -182,31 +182,16 @@ impl Beside {
         let make = || Pictures::new(ctx.device, self.canvas);
         let pictures = self.pictures.get_or_insert_with(make).clone();
         let pictures = &pictures;
-        let frame = resources.frame_index;
-        let time = (is_smoothed, self.smooth.before(frame));
-        let wide = Wide::of(resources, self.canvas, time);
-        ctx.queue
-            .upload_buffer(&self.wide_view_proj, 0, bytemuck::bytes_of(&wide));
+        let wide = self.write_wide(ctx, resources);
         let groups = self.write(ctx, resources, &glowing, (exposure, pictures))?;
-        let sun = match &sun {
-            Some(disc) => {
-                let read = (&self.wide_view_proj, exposure, &pictures.depth);
-                Some(self.sun.write(ctx, resources, disc, read)?)
-            }
-            None => None,
-        };
-        let sprites = match sprites.filter(|_| has_over) {
-            Some(sprites) => Some((
-                sprites,
-                self.write_sprites(
-                    ctx,
-                    resources,
-                    (sprites, &wide),
-                    (&pictures.depth, exposure),
-                )?,
-            )),
-            None => None,
-        };
+        let read = (&self.wide_view_proj, exposure, &pictures.depth);
+        let sun = sun.map(|disc| self.sun.write(ctx, resources, &disc, read));
+        let sun = sun.transpose()?;
+        let sprites = sprites.filter(|_| has_over);
+        let read = (&pictures.depth, exposure);
+        let written =
+            sprites.map(|sprites| self.write_sprites(ctx, resources, (sprites, &wide), read));
+        let sprites = sprites.zip(written.transpose()?);
         // Nothing fails from here on, so whoever compares the sides sees each change.
         self.sides = glowing.sides;
         self.pipelines.need_untextured(ctx.device, ctx.queue);
@@ -220,8 +205,18 @@ impl Beside {
                 .lay(ctx, &pictures.samples, exposure, &pictures.view);
         }
         let read = (&self.wide_view_proj, &pictures.view, &pictures.places);
-        self.smooth.run(ctx, frame, read, &pictures.kept);
+        self.smooth
+            .run(ctx, resources.frame_index, read, &pictures.kept);
         Ok(())
+    }
+
+    /// Writes the cameras of the small picture.
+    fn write_wide(&self, ctx: &NodeContext<'_>, resources: &PassResources) -> Wide {
+        let last = self.smooth.before(resources.frame_index);
+        let wide = Wide::of(resources, self.canvas, (self.is_smoothed, last));
+        ctx.queue
+            .upload_buffer(&self.wide_view_proj, 0, bytemuck::bytes_of(&wide));
+        wide
     }
 
     /// The textures of a material without any, as a group for [`ObjectTable::draw`].
