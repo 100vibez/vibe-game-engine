@@ -118,6 +118,16 @@ impl Waits {
     }
 }
 
+/// The textures of a material, bound for the passes that draw it.
+#[derive(Clone)]
+pub(super) struct BoundTextures {
+    pub group: Arc<wgpu::BindGroup>,
+    /// Whether the normal map among them holds directions with a sign, as floats of 16 bits
+    /// do (REQ-ASSET-031, criterion 8). The row of an object that is drawn with the group
+    /// says so to its shader, so the two are kept together.
+    pub normal_has_sign: bool,
+}
+
 /// Everything about the copies that are not there yet.
 pub(super) struct Copies {
     pub makers: Makers,
@@ -127,7 +137,7 @@ pub(super) struct Copies {
     pub models: HashSet<AssetId>,
     /// The bind groups of materials that wait for a texture. They show the default texture
     /// in its place, and are forgotten when the table is made again.
-    pub bind_groups: HashMap<MaterialTextures, Arc<wgpu::BindGroup>>,
+    pub bind_groups: HashMap<MaterialTextures, BoundTextures>,
     /// What the stores answered when the renderer last looked for copies that are out of
     /// date (`Stores::outdated`).
     pub seen: Outdated,

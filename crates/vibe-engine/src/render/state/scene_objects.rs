@@ -9,7 +9,7 @@ use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{DrawObject, SurfaceKind};
-use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr};
+use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr, TextureFlags};
 
 use super::{
     ray_snapshot::{RasterPiece, RasterRays},
@@ -273,14 +273,9 @@ impl RenderState {
         stores: Stores<'_>,
     ) -> (u32, Range<usize>) {
         let row = new.rows.len() as u32;
-        let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
-        values.emissive_color[3] = piece.glass[0];
-        values.texture_mapping[3] = piece.glass[1];
-        values.move_to(transform);
+        let (values, material) = self.row_and_textures((before, transform), &piece, stores);
         new.rows.push(values);
         let moving = before.moving || before.transform != transform;
-        let material =
-            self.get_or_create_material_bind_group(piece.material, &piece.textures, stores);
         let first = new.objects.len();
         if piece.kind != SurfaceKind::Transparent {
             new.traced.push(TraceObject {
@@ -321,6 +316,28 @@ impl RenderState {
             moving,
         }));
         (row, first..new.objects.len())
+    }
+
+    /// The row of a piece, and its textures bound for the passes that draw it. The row says
+    /// what the bound normal map holds, because the map decides it and not the material: a map
+    /// of floats holds directions with a sign (REQ-ASSET-031, criterion 8). The table is made
+    /// again when a texture arrives or is made again, and the row with it.
+    fn row_and_textures(
+        &mut self,
+        (before, transform): (Former, Mat4),
+        piece: &Piece<'_>,
+        stores: Stores<'_>,
+    ) -> (ModelUniformPbr, Option<Arc<wgpu::BindGroup>>) {
+        let bound = self.get_or_create_material_bind_group(piece.material, &piece.textures, stores);
+        let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
+        values.emissive_color[3] = piece.glass[0];
+        values.texture_mapping[3] = piece.glass[1];
+        values.move_to(transform);
+        if bound.as_ref().is_some_and(|bound| bound.normal_has_sign) {
+            let flags = values.texture_params[0] as u32 | TextureFlags::NORMAL_HAS_SIGN;
+            values.set_texture_flags(flags);
+        }
+        (values, bound.map(|bound| bound.group))
     }
 
     /// The colour of a surface from far away. `texture` is its colour texture.

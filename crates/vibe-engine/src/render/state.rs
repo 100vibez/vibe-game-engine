@@ -95,7 +95,7 @@ pub struct RenderState {
     textures: Textures,
 
     /// Cached material bind groups, by the textures that they show.
-    material_bind_group_cache: HashMap<MaterialTextures, Arc<wgpu::BindGroup>>,
+    material_bind_group_cache: HashMap<MaterialTextures, super::copies::BoundTextures>,
 
     /// Material bind group layout (group 4) for creating material bind groups.
     pub material_bind_group_layout: wgpu::BindGroupLayout,

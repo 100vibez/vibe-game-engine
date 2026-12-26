@@ -142,7 +142,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
         let tangent = normalize(in.world_tangent);
         let bitangent = cross(normal, tangent) * in.bitangent_sign;
         // Z is not stored, because the length is always 1.
-        let mapped = normal_sample * 2.0 - 1.0;
+        let mapped = normal_xy(normal_sample, flags);
         let z = sqrt(max(1.0 - dot(mapped, mapped), 0.0));
         let scaled = vec3<f32>(mapped * model.metallic_roughness.w, z);
         normal = normalize(mat3x3<f32>(tangent, bitangent, normal) * scaled);

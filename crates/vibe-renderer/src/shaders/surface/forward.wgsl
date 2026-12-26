@@ -147,9 +147,10 @@ fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec
         normalize(N)
     );
 
-    // Sample normal map and convert from [0, 1] to [-1, 1]. Z is not stored,
-    // because the length is always 1.
-    let mapped = textureSampleBias(normal_texture, normal_sampler, uv, camera.camera_position.w).xy * 2.0 - 1.0;
+    // X and Y of the normal map, from -1 to 1. Z is not stored, because the length is
+    // always 1.
+    let stored = textureSampleBias(normal_texture, normal_sampler, uv, camera.camera_position.w).xy;
+    let mapped = normal_xy(stored, get_texture_flags());
     let z = sqrt(max(1.0 - dot(mapped, mapped), 0.0));
 
     // Apply normal scale (strength)
