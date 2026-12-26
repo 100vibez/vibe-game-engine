@@ -10,6 +10,7 @@
 mod activation;
 mod active_camera;
 mod aerial_perspective;
+mod air_beside_a_door;
 mod air_model;
 mod ambient_occlusion;
 mod beams;

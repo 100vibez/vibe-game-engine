@@ -129,7 +129,6 @@ fn fill_around(@builtin(global_invocation_id) id: vec3<u32>) {
     let ray = air_ray((vec2<f32>(id.xy) + 0.5) / LIT_AIR_CELLS.xy);
     let sky = sky_around_air();
     let seen = seen_until(id.xy);
-    let surface = surface_in(id.xy);
     for (var slice = 0u; slice < u32(LIT_AIR_CELLS.z); slice++) {
         // The slices grow with the square of their number, as those of the volume.
         let part = f32(slice) / LIT_AIR_CELLS.z;
@@ -139,9 +138,10 @@ fn fill_around(@builtin(global_invocation_id) id: vec3<u32>) {
             break;
         }
         // The begin of a cell is never behind the surface that a reader of the cell is on. Its
-        // middle can be, and brings the light behind a wall to the front of it. Readers mix the
-        // columns side by side, so one that has met a wall goes on with the light before it.
-        let way = ray.direction * min(begin, surface);
+        // middle can be, and brings the light behind a wall to the front of it. A column does not
+        // stop at its own surface: readers mix the columns side by side, and beside the outline of
+        // a door the dark of the room would come into the bright air behind it, all at once.
+        let way = ray.direction * begin;
         let place = ray.start + way;
         textureStore(around_out, vec3<u32>(id.xy, slice), vec4<f32>(around_air(place, -way, sky), 0.0));
     }

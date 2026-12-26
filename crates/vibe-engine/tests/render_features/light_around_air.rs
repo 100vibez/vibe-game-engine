@@ -4,11 +4,12 @@
 //! mapping is the light of the air. An even sky has a brightness of 1.
 
 use crate::common::*;
+use crate::gpu_driver;
 use crate::indirect_light::room;
 use vibe_engine::core::Transform;
 use vibe_engine::ecs::Entity;
 use vibe_engine::math::{Quat, Vec3};
-use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::render::{HeadlessRenderer, TextureSettings};
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
     AmbientLight, IndirectLight, LitAir, PointLight, RenderConfig, SceneBouncedLight, Sprite,
@@ -40,14 +41,27 @@ fn in_fog(scene: &TestScene, lit_air: LitAir, density: f32) -> Option<HeadlessRe
 
 /// `scene` in fog under the even sky, before its first frame.
 fn before_the_light(scene: &TestScene, lit_air: LitAir, density: f32) -> Option<HeadlessRenderer> {
+    in_fog_under(Some(1.0), scene, (lit_air, density), (WIDTH, HEIGHT))
+}
+
+/// The same for a picture so many pixels wide and high, under an even sky of this brightness
+/// that is not seen itself, or under the sky of the scene.
+pub(crate) fn in_fog_under(
+    even_sky: Option<f32>,
+    scene: &TestScene,
+    (lit_air, density): (LitAir, f32),
+    (width, height): (u32, u32),
+) -> Option<HeadlessRenderer> {
     let mut config = RenderConfig {
         indirect_light: IndirectLight::Probes,
         sun_shadows: SunShadows::None,
         lit_air,
         ..screen_effects(false)
     };
-    config.debug.uniform_sky = Some(1.0);
-    let mut renderer = scene.renderer(&config)?;
+    config.debug.uniform_sky = even_sky;
+    let (doc, textures) = (scene.doc.clone(), TextureSettings::default());
+    let open = || HeadlessRenderer::with_textures(doc, config, &textures, width, height);
+    let mut renderer = gpu_driver::open(open)?;
     let world = renderer.world_mut();
     world.insert_resource(AmbientLight {
         color: Vec3::ZERO,
@@ -57,7 +71,7 @@ fn before_the_light(scene: &TestScene, lit_air: LitAir, density: f32) -> Option<
     Some(renderer)
 }
 
-fn settle(renderer: &mut HeadlessRenderer) {
+pub(crate) fn settle(renderer: &mut HeadlessRenderer) {
     renderer.run(2).expect("frames should render");
     let mut frames = 2;
     while renderer.probes_rest() == Some(false) {
@@ -346,8 +360,8 @@ fn req_rnd_109_a_turn_past_the_horizon_has_no_step() {
         let hides = distance.map(|distance| card(&mut renderer, eye, distance));
         let mut before: Option<Vec<f32>> = None;
         let mut step = 0.0_f32;
-        for frame in 0..=100 {
-            let up = Quat::from_rotation_x((0.5 + 0.01 * frame as f32).to_radians());
+        for frame in 0..=250 {
+            let up = Quat::from_rotation_x((-1.0 + 0.01 * frame as f32).to_radians());
             renderer.move_camera(eye, up);
             if let Some((card, distance)) = hides.zip(distance) {
                 let world = renderer.world_mut();
