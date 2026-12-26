@@ -267,7 +267,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 
 - **Why:** it makes 504,000 random casts, which takes 7 seconds. The same check with 42,000 of them, `req_phys_018_random_casts_end_where_they_should`, runs by default.
 - **Needs:** nothing.
-- **Asserts:** that no cast misses, that each ends within 0.5 mm of where it should, and that no search is left without an end.
+- **Asserts:** that no cast misses, that each stops within 0.5 mm of the surface or of the distance it keeps, and that no search is left without an end.
 - **Decision:** #1488.
 - **Revisit:** none; run it after a change of `crates/vibe-physics/src/cast/search.rs`.
 

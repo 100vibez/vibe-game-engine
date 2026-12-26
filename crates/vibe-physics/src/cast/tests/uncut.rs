@@ -61,14 +61,14 @@ struct Cast<'a> {
 }
 
 /// Where a shape is to meet a collider: a point of it and its normal there.
-type Place = fn(&mut Numbers) -> (Vec3, Vec3);
+pub(super) type Place = fn(&mut Numbers) -> (Vec3, Vec3);
 
-struct Collider {
-    name: &'static str,
-    shape: Box<dyn Shape>,
-    place: Place,
+pub(super) struct Collider {
+    pub(super) name: &'static str,
+    pub(super) shape: Box<dyn Shape>,
+    pub(super) place: Place,
     /// Half the length of the axis and the radius, for a round side. `None` for a flat one.
-    round: Option<(f32, f32)>,
+    pub(super) round: Option<(f32, f32)>,
 }
 
 fn on_ball(numbers: &mut Numbers) -> (Vec3, Vec3) {
@@ -88,7 +88,7 @@ fn on_top(numbers: &mut Numbers) -> (Vec3, Vec3) {
 }
 
 /// Colliders that reach `half` metres from their centre, with a flat top at that height.
-fn colliders(half: f32) -> [Collider; 5] {
+pub(super) fn colliders(half: f32) -> [Collider; 5] {
     let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
     let level = |width: f32, y: f32| corners.map(|(x, z)| Vec3::new(x * width, y, z * width));
     let hull = [level(1.2 * half, -half), level(half, half)].concat();

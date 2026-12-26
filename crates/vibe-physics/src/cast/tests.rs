@@ -1,6 +1,7 @@
 //! How far off a cast is, against the plane of the side that the shape meets, in `f64`
 //! (REQ-PHYS-018, criterion 7; REQ-PHYS-020, criterion 9; issue #1401).
 
+mod grazing;
 mod random;
 mod seams;
 mod starts;

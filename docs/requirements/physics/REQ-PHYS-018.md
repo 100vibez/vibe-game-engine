@@ -27,21 +27,25 @@ There was no shape cast. A ray is a line; a character is a capsule. To find the 
 6. A shape that the library cannot build (REQ-PHYS-012) and a direction that is zero give no hit. The length of a direction that is not zero does not change the distance.
 7. A cast of 1, 10, 100 or 400 m gives the distance to 1 mm, and none misses, near the origin of the world, for a sphere, a capsule, a box and a cylinder that are moved straight at the collider or at a slant, turned or not:
    - onto a side of a box or of a mesh of two triangles that is 4 to 1000 m long, also at the seam of the triangles and of squares of 1 m, up to 75° from the normal;
-   - onto a sphere, the round side of a capsule and of a cylinder, and the flat top of a cylinder and of a convex hull, 2, 10 and 100 m across;
+   - onto a sphere, the round side of a capsule and of a cylinder, and the flat top of a cylinder and of a convex hull, 2, 10 and 100 m across, up to 45° from the normal;
+   - for a sphere of 0.2 or 0.8 m, onto a sphere of 0.8 m to 1 km, up to a hit that only grazes it;
    - for a sphere, onto the side of a cone 2, 10 and 50 m across, and onto the edges and corners of a box of 4, 100 and 1000 m, also where the cast keeps a distance.
+   A way that nearly goes along a round side, or along the top of a cylinder or a hull, 80° to 89.9° from the normal, ends no more than 0.03 mm before the surface and 0.01 mm past it on colliders of up to 100 m, and 0.3 mm before and 0.06 mm past it at 1 km, measured across the surface. Along the way it is that divided by the sine of the angle between the way and the surface.
    A plate that comes down over the edge of a side, level or leaning by a part of a degree, touches the edge. In 2D the criterion holds for a circle and a box onto a box and onto a line, and at the end of a line that slopes by up to 30°.
-8. No hit is farther than the cast may go. The point of the hit is on the collider, and the normal is that of the collider there.
+8. No hit is farther than the cast may go. The point of the hit is on the collider, and the normal is that of the collider there: to 1° for a shape that keeps 2 cm, as a character does. On the round side of a cylinder it is to 2° at 100 m across (1.6° measured) and to 5° at 1 km (4.3° measured).
 
 ## Verification
 
 Tests named `req_phys_018_*` in `crates/vibe-physics/tests/shape_casts.rs`, one for each criterion. Each builds colliders without bodies in a `vibe_core::App` with `PhysicsPlugin`, runs one step and compares the hit with the value computed from the shapes. The filters of a shape cast are tested with REQ-PHYS-017.
 
-Criteria 7 and 8: tests named `req_phys_018_*` in `crates/vibe-physics/src/cast/tests.rs`, in the files beside it in `tests/`, and in `tests_2d.rs`. They compare with the distance computed in `f64` without the search. Those onto round sides and hulls (`tests/uncut.rs`) measure the library alone in the same casts and print both. `tests/random.rs` casts 42,000 random pairs, and 504,000 in a test that is ignored by default. `shape_casts.rs` casts a sphere through `PhysicsWorld` onto sides of 100 m, and onto a box, a mesh and a hull that are turned and scaled, at the origin and 1.3 km from it.
+Criteria 7 and 8: tests named `req_phys_018_*` in `crates/vibe-physics/src/cast/tests.rs`, in the files beside it in `tests/`, and in `tests_2d.rs`. They compare with the distance computed in `f64` without the search. `tests/grazing.rs` has the ways that nearly go along a surface. Those onto round sides and hulls (`tests/uncut.rs`) measure the library alone in the same casts and print both. `tests/random.rs` casts 42,000 random pairs, and 504,000 in a test that is ignored by default. It is no independent check: the distance at the stop is searched by the same code. `shape_casts.rs` casts a sphere through `PhysicsWorld` onto sides of 100 m, and onto a box, a mesh and a hull that are turned and scaled, at the origin and 1.3 km from it.
 
 ## Notes
 
 A shape that starts in a collider hits it at distance 0, as in two of the three engines that were looked at. The third leaves such a collider out instead. A character that stands on the ground and casts its capsule down therefore gets the ground at distance 0.
 
 The shape is built for each call. For a sphere, a capsule or a box this is small; a convex hull is computed again each time.
+
+A cast onto a round side, or onto the top of a cylinder or a hull, stops within a tolerance of the surface: 0.001 mm, and for a cylinder or a cone 0.024 mm more at 100 m and 0.24 mm at 1 km. Past the surface it goes only by the rounding of the points of the collider in `f32`: by 0.003 mm at 100 m and 0.03 mm at 1 km. Along a way at 1° to the top of a cylinder of 100 m that is up to 1.2 mm early, and at 0.1° 11 mm. On its round side it is 1.5 and 13 mm early, and 0.1 and 1.6 mm late. Onto a box or a mesh the distance is exact at any angle.
 
 Criterion 7 is for places near the origin. A place in the world is itself an `f32`, which has steps of 0.06 mm at 1 km. A shape that starts deep in a collider, so that the two overlap by more than their radii, gets the answer of the library, as before (#1497); so does a mesh that is cast. [ADR-0025](../../decisions/ADR-0025-character-controller.md), fourth amendment of 26 December 2026, has the reasons and the numbers.

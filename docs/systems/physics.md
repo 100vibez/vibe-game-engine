@@ -443,7 +443,7 @@ A `RayHit` has the `entity`, the `point`, the `distance` from the origin and the
 
 Distances are in world units; the length of `direction` does not matter, and a zero direction gives no hit. With `solid` set, a ray that starts inside a shape hits it at distance 0 with a zero normal; without, it hits the surface on its way out. A shape that starts touching or overlapping a collider hits it at distance 0.
 
-A shape cast gives the distance to 1 mm, for casts of up to 400 m, near the origin of the world. Farther out the steps of an `f32` add to that: 0.06 mm at 1 km. The largest errors measured, over casts of a ball, a capsule, a box and a cylinder:
+A shape cast gives the distance to 1 mm, for casts of up to 400 m, near the origin of the world, unless it nearly goes along a round side or the top of a cylinder or a hull (see Limits). Farther out the steps of an `f32` add to that: 0.06 mm at 1 km. The largest errors measured, over casts of a ball, a capsule, a box and a cylinder, up to 45° from the normal of the surface:
 
 | Collider | Cast of 1 to 400 m | Cast of 7 cm of a character |
 |---|---|---|
@@ -455,11 +455,15 @@ A shape cast gives the distance to 1 mm, for casts of up to 400 m, near the orig
 | Convex hull, 2 to 100 m across | 0.02 mm | 0.01 mm |
 | Cone, 2 to 50 m across, a ball onto its side | 0.02 mm | not measured |
 
-A cylinder or a cone of 1 km is less exact than that, by up to 0.3 mm.
+On a cylinder or a cone of 1 km a cast stops up to 0.3 mm from the surface.
 
 A cast that hits takes 0.1 to 0.3 µs on a box and 0.3 to 0.7 µs on a triangle, a hull or a cylinder, on an Apple M5; its length hardly matters. On boxes that is a sixth to a half of what the search of the collision library takes. The other way round, a box or a cylinder that is cast onto a hull or a cylinder takes up to 2.2 times as long as with the library, at most 0.7 µs. A step with characters is not slower on any ground that was measured.
 
 **Limits.** A shape that starts deep in a collider, and a mesh that is cast, get the answer of the collision library, which can be off by centimetres on large colliders. A shape that is deep in a cylinder of 100 m and moves out of it is sometimes stopped where nothing is in its way ([issue #1497](https://github.com/100vibez/vibe-game-engine/issues/1497)).
+
+On a round side and on the top of a cylinder or a hull a cast stops within a tolerance before the surface: 0.03 mm on colliders of up to 100 m, and 0.3 mm on a cylinder or a cone of 1 km. It goes past the surface by no more than the rounding of the points of the collider: 0.003 mm at 100 m and 0.03 mm at 1 km. Along the way both are divided by the sine of the angle between the way and the surface. On a cylinder of 100 m a cast so ends up to 1.5 mm early at 1° to the surface and 13 mm at 0.1° ([issue #1518](https://github.com/100vibez/vibe-game-engine/issues/1518)). On its round side it can end late, by up to 0.1 mm at 1° and 1.6 mm at 0.1°. On boxes and meshes the angle does not matter.
+
+A shape that starts nearer to a mesh than the distance it is to keep, and slides on, is stopped at the edge of the next triangle with a normal that leans: with 2 cm to keep, a box or a cylinder that is 0.01 mm too near by 1.9°, and 0.1 mm too near by 5.8° ([issue #1520](https://github.com/100vibez/vibe-game-engine/issues/1520)). The character system keeps its distance closely enough near the origin. At 1 km from it the steps of a place are 0.06 mm.
 
 A `QueryFilter` says what a query passes through. The default passes through nothing, so `ray_cast` is `ray_cast_filtered` with `QueryFilter::default()`.
 

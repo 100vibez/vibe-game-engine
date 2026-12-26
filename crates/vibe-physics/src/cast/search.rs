@@ -189,7 +189,12 @@ impl<'a> Pair<'a> {
             }
             gap = known.reduce(DVec3::ZERO, false);
         }
+        // Over zero whenever a step ended the loop. Only a loop that used all its steps could get
+        // here with less, and no pair of shapes is known that does.
         let distance = gap.length();
+        if distance <= NEAR {
+            return None;
+        }
         let gap = (gap / distance, distance);
         Some(self.contact((0.0, DVec3::ZERO), gap, &known))
     }
@@ -229,6 +234,10 @@ impl<'a> Pair<'a> {
                 return Found::Nothing;
             }
             let is_new = way.known.push(point);
+            if !is_new && !has_moved && distance > way.keep + NEAR_AT_THE_END {
+                // Each step from here on would be this one again.
+                return Found::Unknown;
+            }
             if is_new || has_moved {
                 gap = way.known.reduce(way.moved(), has_moved);
             }
@@ -486,3 +495,6 @@ fn rounded_normal(normal: DVec3) -> Vector {
     const STEPS_OF_ONE: f64 = 16_777_216.0;
     rounded((normal * STEPS_OF_ONE).round() / STEPS_OF_ONE)
 }
+
+#[cfg(all(test, dim3))]
+mod tests;

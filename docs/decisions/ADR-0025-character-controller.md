@@ -335,7 +335,7 @@ No row is much slower or faster. Walking capsules on the slope of squares of 10 
 4. *Radii apart.* A ball is searched as a point and a capsule as a segment.
 5. *A ball onto a ball is searched too.* The library has a formula for this pair, which takes 0.01 µs. In `f32` it holds for short casts and for very large balls only: two balls of 0.8 m, one cast from 400 m, are off by up to 159 mm, and some miss. The other formula of the library, for a half-space, is used as before: a half-space is not a shape that is searched.
 6. *Along a side.* A way that comes nearer to a side by less than 0.5 µm for each metre goes along it. After a slide the way of a character is parallel to the side only as far as `f32` goes; without this rule a character stopped at the seam of two level boxes.
-7. *What the library still does.* A shape that is so deep in a collider that the two overlap without their radii, a mesh that is cast, and a search that does not end in 100 steps. In 504,000 casts of random hulls, triangles, plates, cylinders and cones of 0.4 m to 1 km no search was left without an end, and none missed; the largest error was 0.3 mm, on cones of 1 km (`crates/vibe-physics/src/cast/tests/random.rs`; 42,000 of them run by default).
+7. *What the library still does.* A shape that is so deep in a collider that the two overlap without their radii, a mesh that is cast, and a search that does not end in 100 steps. In 504,000 casts of random hulls, triangles, plates, cylinders and cones of 0.4 m to 1 km no search was left without an end, and none missed; the largest distance from the surface at the stop was 0.3 mm, on cones of 1 km (`crates/vibe-physics/src/cast/tests/random.rs`; 42,000 of them run by default). This is no independent check. The distance at the stop comes from the same code as the search, and a cast that keeps no distance and stops with the shapes touching or overlapping is not counted. The independent checks are the closed forms in `cast/tests/truth.rs`.
 
 **What was measured**, on an Apple M5, for a ball, a capsule, a box and a cylinder, casts of 1 to 400 m, straight, at a slant and turned, and casts of 7 cm at the skin of a character. The largest error:
 
@@ -351,7 +351,22 @@ No row is much slower or faster. Walking capsules on the slope of squares of 10 
 | Ball, 2 to 100 m | 19 mm, a ball from 400 m | 0.02 mm |
 | Ball, 0.8 m, a ball of 0.8 m from 10 / 100 / 400 m | 0.12 / 9.3 / 159 mm, misses at 400 m | 0.02 mm |
 
-Of these, 0.015 mm is the rounding of a distance of 400 m. At the seams of meshes, up to 75° from the normal, the error is at most 0.004 mm. No move of 5 cm to 5 m that goes 1 mm to 7 cm into a wall of 6 to 100 m, or down by 0.5 mm to 2 cm over a floor of 1 km, misses or goes too far.
+These are ways of up to 45° from the normal; on boxes and meshes the angle does not matter. Of the errors, 0.015 mm is the rounding of a distance of 400 m.
+
+*Ways that nearly go along a surface.* The search stops within a tolerance of a surface: 0.001 mm, and on a cylinder or a cone four steps of `f32` at its size more. Along the way that is the tolerance over the sine of the angle between the way and the surface. The largest found over 120 casts each of the four shapes, 80° to 89.9° from the normal, across the surface, and along the way at 1° and 0.1° to it:
+
+| Collider | Across, early | Across, late | Along the way, early, 1° / 0.1° |
+|---|---|---|---|
+| Ball and capsule, 2 m to 1 km | 0.002 mm | 0.001 mm | 0.08 / 0.9 mm |
+| Cylinder, 100 m, its side | 0.026 mm | 0.003 mm | 1.5 / 13 mm |
+| Cylinder, 1 km, its side | 0.27 mm | 0.03 mm | 13 / 134 mm |
+| Cylinder, 100 m, its top | 0.022 mm | 0.001 mm | 1.1 / 11 mm |
+| Cylinder, 1 km, its top | 0.13 mm | 0.001 mm | 2.5 / 78 mm |
+| Convex hull, 100 m, its top | 0.001 mm | 0.004 mm | 0.06 / 0.6 mm |
+
+A cast that ends early costs a character nothing: it goes on along the surface. What ends late is the rounding of the points of the collider. The normal of a hit with 2 cm to keep is within 1° on colliders of up to 10 m, 1.6° on the side of a cylinder of 100 m and 4.3° on one of 1 km.
+
+*Inside the skin.* A shape that starts nearer to a mesh than it is to keep meets the next triangle at the round edge of that distance, and the normal leans by the root of twice the depth over the distance: 1.9° for 0.01 mm of 2 cm, 5.8° for 0.1 mm. That is the geometry of a triangle with a distance to keep, and the search of the library had it too. At the seams of meshes, up to 75° from the normal, the error is at most 0.004 mm. No move of 5 cm to 5 m that goes 1 mm to 7 cm into a wall of 6 to 100 m, or down by 0.5 mm to 2 cm over a floor of 1 km, misses or goes too far.
 
 **Cost of a cast** that hits, in the test profile, for the four shapes and ways of 5 cm to 100 m, on colliders of 4 and 100 m:
 

@@ -46,8 +46,10 @@ carry no commitment to ship a particular feature.
 
 ### Game systems
 
-- A shape cast is exact to 1 mm on colliders of every shape of up to 1 km and over up to
-  400 m, where it was off by up to 25 cm, and a character no longer misses a large wall. A
+- A shape cast is exact to 1 mm over up to 400 m, on boxes and meshes of up to 1 km and on
+  round colliders and hulls of up to 100 m, where it was off by up to 25 cm. Only a cast that
+  nearly goes along a round side, or the top of a cylinder or a hull, ends early by more. A
+  character no longer misses a large wall. A
   step with characters takes as long as before or less. A cast of a box, a cylinder or a hull
   onto a hull, a cylinder or a cone takes up to twice as long. See
   [REQ-PHYS-018](docs/requirements/physics/REQ-PHYS-018.md).

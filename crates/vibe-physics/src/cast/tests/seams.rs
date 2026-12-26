@@ -5,7 +5,7 @@ use super::truth::first_time;
 use super::*;
 
 /// A level mesh of squares of 1 m, two triangles each, 20 m wide.
-fn squares() -> Box<dyn Shape> {
+pub(super) fn squares() -> Box<dyn Shape> {
     let corner = |index: u32| index as f32 - 10.0;
     let row = |z: u32| (0..=20).map(move |x| Vec3::new(corner(x), 0.0, corner(z)));
     let corners = (0..=20).flat_map(row).collect();
