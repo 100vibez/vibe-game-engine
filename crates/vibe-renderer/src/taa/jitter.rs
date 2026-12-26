@@ -6,6 +6,47 @@
 
 use glam::Mat4;
 
+/// How many places inside a pixel temporal smoothing samples, one in each frame, before they repeat.
+/// `shaders/temporal.wgsl` has the same number.
+pub const SAMPLE_PLACES: u32 = 16;
+
+/// The place that temporal smoothing samples in a frame, from 0 to `SAMPLE_PLACES - 1`.
+///
+/// Each round of `SAMPLE_PLACES` frames has every place once, and another order than the round
+/// before. A thing that the samples miss is therefore missed at the same places, but not at the same
+/// times, and a light that blinks is dark at the same times, but not at the same places. That is
+/// how smoothing tells the two apart (ADR-0186).
+///
+/// Two frames of a pair change places at random, and so do the pairs of a quarter. The quarters
+/// change places with the ones beside them: in one round the two in the middle, in the next the
+/// first two, the last two or both. So each quarter stays spread over the whole pixel, as in a
+/// Halton sequence, and a light that blinks does not keep meeting the same places. A place comes
+/// back after 5 to 27 frames.
+#[must_use]
+pub fn sample_place(frame: u32) -> u32 {
+    let (round, step) = (frame / SAMPLE_PLACES, frame % SAMPLE_PLACES);
+    let turns = scattered(round);
+    let quarter = step / 4;
+    let quarter = if round % 2 == 1 {
+        [0, 2, 1, 3][quarter as usize]
+    } else {
+        // Bit 0 says whether the first two change places, and bit 1 whether the last two do.
+        let turned = 1 + (turns >> 16) % 3;
+        quarter ^ (turned >> (quarter / 2) & 1)
+    };
+    let pair = step / 2;
+    let within = (step % 4) ^ (turns >> pair & 1) ^ (turns >> (8 + step / 4) & 1) << 1;
+    // The Halton sequence starts at 1, so its quarters start one place earlier.
+    (4 * quarter + within + SAMPLE_PLACES - 1) % SAMPLE_PLACES
+}
+
+/// Bits that look random, and are the same for the same number: PCG, as in `probe_trace.wgsl`.
+fn scattered(number: u32) -> u32 {
+    let state = number.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
+    let word = ((state >> ((state >> 28) + 4)) ^ state).wrapping_mul(277_803_737);
+    (word >> 22) ^ word
+}
+
 /// Generates a Halton sequence value for low-discrepancy sampling.
 ///
 /// The Halton sequence provides well-distributed samples that minimize
@@ -107,6 +148,74 @@ mod tests {
         assert!((halton(1, 3) - 1.0 / 3.0).abs() < 0.0001);
         // Halton(2, 3) = 2/3 ~ 0.667
         assert!((halton(2, 3) - 2.0 / 3.0).abs() < 0.0001);
+    }
+
+    #[test]
+    fn each_round_has_every_place_once_in_another_order() {
+        let round = |round: u32| -> Vec<u32> {
+            let first = round * SAMPLE_PLACES;
+            (first..first + SAMPLE_PLACES).map(sample_place).collect()
+        };
+        let mut same = 0;
+        for i in 0..1000 {
+            let mut places = round(i);
+            same += u32::from(places == round(i + 1));
+            places.sort_unstable();
+            assert!(places.into_iter().eq(0..SAMPLE_PLACES), "round {i}");
+        }
+        assert!(
+            same < 5,
+            "{same} of 1000 rounds repeat the order before them"
+        );
+    }
+
+    #[test]
+    fn a_place_comes_back_after_about_a_round() {
+        let mut last = [0; SAMPLE_PLACES as usize];
+        for frame in 0..16_000 {
+            let before = std::mem::replace(&mut last[sample_place(frame) as usize], frame);
+            let gap = frame - before;
+            assert!(
+                frame < 16 || (5..=27).contains(&gap),
+                "frame {frame}: {gap}"
+            );
+        }
+    }
+
+    /// For how many frames, at most, each place sees the same as the last time, if a light is on for
+    /// the first half of each period.
+    fn longest_alike(period: u32, start: u32) -> u32 {
+        let mut was_lit = [false; SAMPLE_PLACES as usize];
+        let (mut longest, mut alike) = (0, 0);
+        for frame in 0..16_000 {
+            let is_lit = (frame + start) % period < period / 2;
+            let was_lit = &mut was_lit[sample_place(frame) as usize];
+            alike = if is_lit == *was_lit { alike + 1 } else { 0 };
+            longest = longest.max(alike);
+            *was_lit = is_lit;
+        }
+        longest
+    }
+
+    /// Whatever the period, and wherever the light starts, some places that were in the dark in one
+    /// round soon see the light.
+    #[test]
+    fn a_light_that_blinks_does_not_follow_the_places() {
+        for period in [2, 4, 8, 16] {
+            for start in 0..period {
+                let longest = longest_alike(period, start);
+                assert!(longest < 64, "{start}, {period} frames: {longest} alike");
+            }
+        }
+    }
+
+    #[test]
+    fn any_two_frames_of_a_pair_sample_both_halves_of_a_pixel() {
+        for pair in 0..4000 {
+            let [first, second] = [0, 1]
+                .map(|i| get_jitter_offset(sample_place(2 * pair + i), SAMPLE_PLACES)[0] < 0.0);
+            assert_ne!(first, second, "pair {pair}");
+        }
     }
 
     #[test]

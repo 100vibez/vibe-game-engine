@@ -345,7 +345,9 @@ impl RenderState {
         delta_time: f32,
     ) -> PassResources {
         use super::extraction::{find_shadow_casting_light, FrameBuffers, FrameData};
-        use vibe_renderer::{apply_jitter_to_projection, get_jitter_offset};
+        use vibe_renderer::{
+            apply_jitter_to_projection, get_jitter_offset, sample_place, SAMPLE_PLACES,
+        };
 
         let (width, height) = self.pipeline_config.render_size(self.dimensions());
 
@@ -380,8 +382,8 @@ impl RenderState {
         // Create scene data buffers
         let mut camera_for_buffer = scene_data.camera;
         if self.mixes_frames() {
-            const TAA_SEQUENCE_LENGTH: u32 = 16;
-            let jitter_px = get_jitter_offset(self.taa_frame_index, TAA_SEQUENCE_LENGTH);
+            let place = sample_place(self.taa_frame_index);
+            let jitter_px = get_jitter_offset(place, SAMPLE_PLACES);
             apply_jitter_to_projection(
                 &mut camera_for_buffer.projection,
                 jitter_px,
@@ -392,7 +394,7 @@ impl RenderState {
                 2.0 * jitter_px[0] / width as f32,
                 2.0 * jitter_px[1] / height as f32,
             ];
-            pass_resources.set_taa_jitter(jitter_ndc, self.taa_frame_index);
+            pass_resources.set_taa_jitter(jitter_ndc, place);
         }
 
         let mut lighting = scene_data.lighting.clone();
@@ -495,9 +497,7 @@ impl RenderState {
 
         // Increment TAA frame index for next frame's jitter pattern
         if self.mixes_frames() {
-            // Halton sequence typically uses 8 or 16 samples
-            const TAA_SEQUENCE_LENGTH: u32 = 16;
-            self.taa_frame_index = (self.taa_frame_index + 1) % TAA_SEQUENCE_LENGTH;
+            self.taa_frame_index = self.taa_frame_index.wrapping_add(1);
         }
 
         pass_resources

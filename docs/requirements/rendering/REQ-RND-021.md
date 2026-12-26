@@ -27,6 +27,9 @@ The first version worked on the finished picture, where very bright samples have
 6. After a pause, such as a change of the settings, no old picture is mixed in.
 7. Criteria 1 to 3 hold for a camera without perspective too, at every distance: the samples of a frame are moved by the same part of a pixel at every depth.
 8. A line of three pixels that is 100 times brighter than white, on black, keeps its light and is not wider while the camera moves by 0.1 to 2.4 pixels in each frame: over 16 frames its light, squeezed as temporal anti-aliasing mixes it, is within 8 % of the light at rest, it is white for three pixels, within half a pixel, and no pixel is more than 2 % brighter than the line.
+9. Bright wires of about half a pixel over dark ground flicker little while nothing moves: at their edges, a pixel changes by less than 1.2 of 255 from one frame to the next, as the mean over one round of the sample places.
+10. Changed light reaches the same wires. When the sun falls to a tenth or rises to ten times its strength at once, the mean distance of their pixels to the settled picture is below 38 of 255 after 4 frames and below 4 after 64.
+11. Light that blinks goes on blinking, also when its period fits to a round of the samples. When a wide area or a line one pixel wide is on for half of every 2, 4, 8, 16, 16.5, 17 or 32 frames, at most 8 % of its light is left in the dark frames, and a wide area shows at least 90 % in the others. When a wide area is on for only one frame of 8 or 16, or dark for only one of 16 or 17, that frame shows at least 80 % of the change.
 
 ## Verification
 
@@ -45,12 +48,21 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 6 | `req_rnd_021_no_old_picture_is_mixed_in_after_a_pause`: the first frame after a pause is equal, bit by bit, to the first frame of a new renderer |
 | 7 | `req_rnd_021_the_offset_is_the_same_part_of_a_pixel_at_every_depth` in `crates/vibe-renderer/src/taa/jitter.rs`, `req_rnd_021_a_still_picture_without_perspective_is_smooth_at_every_distance` (from 7 and from 300 units away) and `req_rnd_021_an_object_that_moves_without_perspective_leaves_no_trail`. `req_rnd_021_a_perspective_projection_is_the_same_in_every_bit` shows that the pictures with perspective do not change |
 | 8 | `req_rnd_021_a_thin_bright_line_keeps_its_width_in_motion` |
+| 9 | `req_rnd_021_wires_thinner_than_a_pixel_flicker_little` in `thin_edges.rs`. `req_rnd_021_a_still_pixel_remembers_which_places_miss_a_thing`, `…_remembers_a_dark_thing_too` and `…_a_thing_that_half_of_the_samples_hit_is_calm` in `crates/vibe-renderer/src/pass/temporal_pass/tests/memory.rs` show that the memory in the history comes back bit by bit |
+| 10 | `req_rnd_021_changed_light_reaches_wires_thinner_than_a_pixel` in `thin_edges.rs`. `req_rnd_021_a_thing_that_goes_out_is_gone_with_the_first_place_that_saw_it` in `memory.rs`, from all 16 places |
+| 11 | `req_rnd_021_light_that_blinks_goes_on_blinking` in `memory.rs` |
 
 ## Notes
 
 Criterion 7 was added for 2D games ([ADR-0014](../../decisions/ADR-0014-2d-games.md), rule 1; issue #638). Before it, the offset of the samples was multiplied by the depth without perspective, and what was far away jumped by many pixels from frame to frame.
 
 Criterion 8 was added with issue #1297. Before it, the history was mixed between pixels as light and squeezed after that, so half of a very bright pixel counted as almost all of it, and the line had 24 to 34 % too much light in motion. The sharp filter also went past the brightest value beside the line, and single pixels got a light of 10,000. At rest, the same mixing let a little light of a bright pixel into the ones beside it, because the place that is read is off by the rounding of 32-bit floats. That is less now, so a settled picture is slightly darker beside very bright edges.
+
+Criteria 9 to 11 were added with issue #1398 ([ADR-0186](../../decisions/ADR-0186-thin-things-under-temporal-smoothing.md)). Criterion 2 looks at edges of things that are wider than a pixel, and did not notice the flicker of thinner ones. In the scene of the test, their pixels changed by 2.39 of 255 per frame before, and by 0.72 now, as the mean over all pixels at the wires.
+
+Criteria 9 and 10 pull against each other, and the change is a trade. A thin edge follows changed light more slowly for the first frames, and faster after that. When the sun falls to a tenth, it is 34.1 of 255 away from the settled picture after 4 frames, where it was 27.5 before. After 8 frames it is 25.0 (21.6 before), after 16 it is 15.0 (16.6), after 32 it is 6.8 (11.4), and after 64 it is 2.8 (5.7). These are means over eight starting places; the worst of them is at most 1.5 higher.
+
+Criterion 11 guards against the fault of the first forms of that change: they took a light that repeats with the sample places for a thing that the samples miss. The order of the places changes from round to round since then. What is left are flashes and dark frames of one single frame: the second of two can be lost if it meets the same place. The decision record says when.
 
 Transparent objects have no motion of their own. They are mixed with the motion of what is behind them.
 

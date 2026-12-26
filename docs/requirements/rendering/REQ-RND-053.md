@@ -46,4 +46,6 @@ Criterion 7, that the loaded models and pictures stay, is checked by inspection 
 
 The editor's use of it is REQ-EDITOR-095.
 
+Things thinner than a pixel need about 100 pictures until they hold still ([ADR-0186](../../decisions/ADR-0186-thin-things-under-temporal-smoothing.md)). Criterion 3 does not wait for them: a picture that is no longer drawn anew does not flicker.
+
 Criterion 8 came from issue #791: after File > New Scene while the probes of the scene before still measured, the probes kept the rest of that work, and a scene without surfaces has no grid of probes to measure it on, so the picture never settled and an idle editor kept the GPU busy. Measured with the editor drawn offscreen, the demo's courtyard open and File > New Scene right after: more than 3,000 pictures in 60 seconds without settling.

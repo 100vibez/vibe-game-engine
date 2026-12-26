@@ -25,7 +25,7 @@ FEATURES='binary_id(=vibe-engine::render_features)'
 # takes the modules `probe_*` that no group before it names.
 SLOW=(
   'test(/^probe_material::/)'
-  'test(/^(probe_exposure|probe_small_moves|glowing_shapes)::/)'
+  'test(/^(probe_exposure|probe_small_moves|glowing_shapes)::|^text_in_world::motion::.*_from_every_start$/)'
   'test(/^camera_lens::/)'
   'test(/^probe_material_volumes::/)'
   'test(/^probe_/)'

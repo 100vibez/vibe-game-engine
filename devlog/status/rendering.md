@@ -63,7 +63,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Exposure | By hand, or adapted to the brightness of the picture as a light meter gives it (REQ-RND-023) | `exposure::*`, `daylight::*` |
 | Local exposure | A region far brighter than middle grey, such as a daylit window seen from a room, keeps its detail (REQ-RND-075, ADR-0125) | `local_exposure::*` |
 | FXAA | Four quality levels and their settings (`FxaaSettings`) | `post_processing::fxaa_softens_edges`, `settings::every_setting_of_fxaa_changes_the_picture` |
-| TAA | Before bloom and tone mapping. Follows the camera and each object, and is steady with an orthographic camera. Small lamps give bloom all their light (REQ-RND-103, ADR-0182), except lamps of one pixel in motion and smaller ones | `temporal::*`, `small_lamps::*` |
+| TAA | Before bloom and tone mapping. Follows the camera and each object, and is steady with an orthographic camera. Small lamps give bloom all their light (REQ-RND-103, ADR-0182), except lamps of one pixel in motion and smaller ones. Things thinner than a pixel hold still (REQ-RND-021, ADR-0186), except in motion and above white | `temporal::*`, `small_lamps::*`, `thin_edges::*` |
 | Render scale | | `pipeline::render_scale_keeps_the_picture` |
 | Debug views | Depth, HiZ, overdraw, shadow cascades, shadow maps | `debug_views::*` |
 | Changes while the game runs | Materials, shadows that are switched off and on, objects that stop | `changes::*` |

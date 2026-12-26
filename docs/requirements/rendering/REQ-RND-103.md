@@ -45,7 +45,7 @@ The lamps are 1 to 2.8 pixels wide and 100 times brighter than white, before bla
 
 **Criterion 3 is not met for a lamp of one pixel** (#1383). It gives half of its light while the camera turns: 49 % as the mean over all 16 places of the samples, 20 to 70 % at single ones, and nothing at all in some frames. Lamps of 1.4 pixels and more give 94 to 98 %, and 70 to 132 % in single frames. The test holds what is reached, and this requirement stays Implemented until the rest is.
 
-**The test of criterion 5 guards the rule, not the repair:** it also passes with the shader from before.
+**The test of criterion 5 guards the rule, not the repair:** it also passes with the shader from before. It asks for the light of the lamp from the third frame on: at some sample places, a lamp that is switched on is almost dark for one or two frames, in the picture and in the glow (#1416).
 
 **Lamps smaller than a pixel are not part of it** (#1383). No sample hits them in some frames, and such a lamp cannot be told from one that is off. One of 0.8 pixels gives a few percent of its light.
 

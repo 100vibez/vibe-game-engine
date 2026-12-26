@@ -101,7 +101,9 @@ fn req_rnd_100_falling_snow_leaves_no_trail_and_keeps_its_light() {
     }
 }
 
-/// The light of the last frame in which `sprite` moves over a wall, and of the settled one.
+/// The light of the last frame in which `sprite` moves over a wall, and of the same frame if it was
+/// at its last place all the time. Two frames of a still picture are not the same: each has its own
+/// sample place and its own frames before it.
 /// `step` is how far it falls in a frame, in pixels.
 fn falling(
     (sprite, distance, step): (&Sprite, f32, f32),
@@ -119,27 +121,32 @@ fn falling(
         scene.cube(place, size, glowing(Vec3::ONE, 0.5));
     }
     let scene = seen_through(scene, &lens(1.6, 1.4));
-    let mut renderer = open(&scene, &config(Smoothing::Temporal), SIZE)?;
-    renderer.world_mut().insert_resource(reader(files));
     let place = |frame: f32| {
         let down = (FRAMES as f32 - frame) * step * pixel_at(distance, SIZE.1);
         Transform::from_position(Vec3::new(0.0, down, -distance))
     };
-    let entity = renderer.world_mut().spawn((sprite.clone(), place(0.0)));
-    renderer.run(16).expect("frames are drawn");
-    let mut moving = None;
-    for frame in 1..=FRAMES {
+    let last = |moves: bool| {
+        let place = |frame: u32| place(if moves { frame } else { FRAMES } as f32);
+        let mut renderer = open(&scene, &config(Smoothing::Temporal), SIZE)?;
+        renderer.world_mut().insert_resource(reader(files));
+        let entity = renderer.world_mut().spawn((sprite.clone(), place(0)));
+        renderer.run(16).expect("frames are drawn");
+        for frame in 1..FRAMES {
+            let world = renderer.world_mut();
+            *world.get_mut::<Transform>(entity).expect("a sprite") = place(frame);
+            renderer.run(1).expect("a frame is drawn");
+        }
         let world = renderer.world_mut();
-        *world.get_mut::<Transform>(entity).expect("a sprite") = place(frame as f32);
-        moving = Some(light_of(&mut renderer, 1));
-    }
-    Some([moving?, light_of(&mut renderer, 48)])
+        *world.get_mut::<Transform>(entity).expect("a sprite") = place(FRAMES);
+        Some(light_of(&mut renderer, 1))
+    };
+    Some([last(true)?, last(false)?])
 }
 
 /// The part of the light that is in the wrong place.
-fn wrong([moving, settled]: &[Light; 2]) -> f32 {
-    let pairs = moving.pixels.iter().zip(&settled.pixels);
-    pairs.map(|(a, b)| (a - b).abs()).sum::<f32>() / settled.sum()
+fn wrong([moving, still]: &[Light; 2]) -> f32 {
+    let pairs = moving.pixels.iter().zip(&still.pixels);
+    pairs.map(|(a, b)| (a - b).abs()).sum::<f32>() / still.sum()
 }
 
 // REQ-RND-100, criterion 4

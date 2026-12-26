@@ -316,7 +316,7 @@ The maintainer decides.
 ### Today
 
 - TAA runs at render size on HDR light, before exposure and tone mapping (ADR-0006 section 5), with
-  Halton(2, 3) jitter of 16 phases (`taa/jitter.rs:50-53`; `crates/vibe-engine/src/render/state.rs:365-379`).
+  Halton(2, 3) jitter of 16 phases, in another order in each round (`sample_place` and `get_jitter_offset` in `taa/jitter.rs`; `crates/vibe-engine/src/render/state.rs:365-379`).
   Its history is dropped after a pause (`pass/temporal_pass.rs:189-200`). Motion vectors are
   Rg32Float from unjittered matrices (`pass/motion_vectors_pass.rs:40`;
   `crates/vibe-engine/src/render/state.rs:466-472`). Depth is standard (`pass/gbuffer_pass.rs:135`).

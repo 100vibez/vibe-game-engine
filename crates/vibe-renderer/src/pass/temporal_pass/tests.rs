@@ -5,7 +5,10 @@ use std::sync::Arc;
 use super::*;
 use crate::brdf_lut::f32_to_f16;
 use crate::pass::{test_context, KeptBindGroups, TargetViews};
+use crate::taa::sample_place;
 use crate::work::CountedQueue;
+
+mod memory;
 
 /// Each light fills a square of this many pixels, so that the pixels in its middle have only
 /// the same light around them.
@@ -45,20 +48,25 @@ fn target(
 }
 
 /// Rows without a gap, so a width has to be a multiple of 32.
-fn layout(width: u32) -> wgpu::TexelCopyBufferLayout {
+fn layout(width: u32, pixel_bytes: u32) -> wgpu::TexelCopyBufferLayout {
     wgpu::TexelCopyBufferLayout {
         offset: 0,
-        bytes_per_row: Some(width * 8),
+        bytes_per_row: Some(width * pixel_bytes),
         rows_per_image: None,
     }
 }
 
-/// Reads the picture back as the bits of its 16-bit floats.
-fn read(device: &Device, queue: &wgpu::Queue, picture: &TextureView) -> Vec<[u16; 4]> {
+/// Reads the picture back as the bits of its floats.
+fn read<Pixel: bytemuck::AnyBitPattern>(
+    device: &Device,
+    queue: &wgpu::Queue,
+    picture: &TextureView,
+) -> Vec<Pixel> {
+    let pixel_bytes = std::mem::size_of::<Pixel>() as u32;
     let size = picture.texture().size();
     let buffer = device.make_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: u64::from(size.width * size.height * 8),
+        size: u64::from(size.width * size.height * pixel_bytes),
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -67,7 +75,7 @@ fn read(device: &Device, queue: &wgpu::Queue, picture: &TextureView) -> Vec<[u16
         picture.texture().as_image_copy(),
         wgpu::TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: layout(size.width),
+            layout: layout(size.width, pixel_bytes),
         },
         size,
     );
@@ -138,6 +146,14 @@ fn smoothed_frames(
     width: u32,
     motion: f32,
 ) -> Option<Vec<Vec<[u16; 4]>>> {
+    let frames = run_frames(pictures, width, motion)?;
+    Some(frames.into_iter().map(|frame| frame.0).collect())
+}
+
+/// The picture and the history, as the bits of their floats, after each of these pictures.
+type Written = (Vec<[u16; 4]>, Vec<[u32; 4]>);
+
+fn run_frames(pictures: &[&[[u16; 4]]], width: u32, motion: f32) -> Option<Vec<Written>> {
     let context = test_context()?;
     let (device, queue) = (context.device, context.queue);
     let size = [width, pictures[0].len() as u32 / width];
@@ -149,19 +165,28 @@ fn smoothed_frames(
     queue.upload_texture(
         moved.as_image_copy(),
         bytemuck::cast_slice(&vec![[motion, 0.0]; pictures[0].len()]),
-        layout(width),
+        layout(width, 8),
         moved.size(),
     );
     let pass = TemporalPass::new(&device, size[0], size[1]);
+    // Textures that can be read back.
+    let history_usage = wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC;
+    let histories = [0, 1].map(|_| target(&device, size, HISTORY_FORMAT, history_usage));
+    pass.state
+        .lock()
+        .expect("no test has failed")
+        .history
+        .pictures = histories.clone().map(|view| (*view).clone());
     let mut bind_groups = KeptBindGroups::new(&device);
     let run = |(frame, &pixels): (u64, &&[[u16; 4]])| {
         queue.upload_texture(
             hdr.texture().as_image_copy(),
             bytemuck::cast_slice(pixels),
-            layout(width),
+            layout(width, 8),
             hdr.texture().size(),
         );
         resources.frame_index = frame;
+        resources.taa_frame_index = sample_place(frame as u32);
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         let mut context = NodeContext {
             device: &device,
@@ -174,7 +199,8 @@ fn smoothed_frames(
         };
         pass.run(&mut context, &resources).expect("the pass runs");
         queue.submit([encoder.finish()]);
-        read(&device, &queue, &hdr)
+        let written = &histories[(frame % 2) as usize];
+        (read(&device, &queue, &hdr), read(&device, &queue, written))
     };
     Some((1..).zip(pictures).map(run).collect())
 }

@@ -15,7 +15,8 @@ struct Params {
     sample_place: vec2<f32>,
     // 0 if there is no frame before.
     has_history: u32,
-    _padding: u32,
+    // Which of the `PLACES` sample places this frame has.
+    place: u32,
 }
 
 // Frames that a pixel remembers while nothing moves.
@@ -32,6 +33,32 @@ const MOST_GROWTH: f32 = 16.0;
 // #290 and #297: 3.0 flickers less in motion than 5.0. The Blackman-Harris fit of Karis 2014
 // (2.29) flickers even less, but is too soft for a still picture (REQ-RND-021).
 const SAMPLE_FALLOFF: f32 = 3.0;
+
+// What a still pixel remembers about the limits that keep old light out of the history
+// (ADR-0186). One bit for each sample place says whether the history was past the limits when that
+// place was last sampled. The four bits above count for how many frames these marks have foretold
+// what came, up to `PROVEN`.
+// The number of places is `SAMPLE_PLACES` in `taa/jitter.rs`.
+const PLACES: u32 = 16u;
+const ALL_PLACES: u32 = (1u << PLACES) - 1u;
+const PROVEN: u32 = 15u;
+// With more marks than this, the light itself changes.
+const MOST_MARKS: u32 = PLACES - 2u;
+// A mark is wrong if the history is farther past the limits than this without one, or closer to
+// their middle than this with one, in parts of the limits.
+const CLEARLY_PAST: f32 = 3.0;
+const CLEARLY_INSIDE: f32 = 0.4;
+// What the samples miss differs from the history by at least this part of the brighter of the two.
+// Where light rises or falls on a wall, the history trails by a few percent.
+const CLEAR_DIFFERENCE: f32 = 0.15;
+// After a cut, the history is like the frame that cut it. For so many frames, its being inside the
+// limits says nothing about a place.
+const LEARNING_FRAMES: f32 = 8.0;
+// Frames that a pixel with marks remembers. More follow a change of the light too slowly.
+const MAX_MARKED_FRAMES: f32 = 12.0;
+// The memory is in the last seven bits of red and blue and the last six of green in the history.
+const MEMORY_BITS: vec3<u32> = vec3<u32>(127u, 63u, 127u);
+const MEMORY_PLACES: vec3<u32> = vec3<u32>(0u, 7u, 13u);
 
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var current: texture_2d<f32>;
@@ -86,18 +113,45 @@ fn kept(number: f32) -> vec2<f32> {
     return unpack2x16float(bitcast<u32>(number));
 }
 
+/// Light with the memory of its pixel in the last bits. At least 16 of the 23 bits of each
+/// colour behind the point are left, where a 16-bit float has 10, and they are rounded. A colour
+/// without light is stored as very little: a GPU may take a number that has nothing but these bits
+/// for 0.
+fn with_memory(light: vec3<f32>, memory: u32) -> vec3<f32> {
+    let parts = (vec3<u32>(memory) >> MEMORY_PLACES) & MEMORY_BITS;
+    let some = max(light, vec3<f32>(1e-30));
+    let rounded = bitcast<vec3<u32>>(some) + (MEMORY_BITS + 1u) / 2u;
+    return bitcast<vec3<f32>>((rounded & ~MEMORY_BITS) | parts);
+}
+
+fn memory_of(light: vec3<f32>) -> u32 {
+    let parts = (bitcast<vec3<u32>>(light) & MEMORY_BITS) << MEMORY_PLACES;
+    return parts.x | parts.y | parts.z;
+}
+
 /// What the history has at a place.
 struct Old {
     // The squeezed light (rgb) and the true brightness (a).
     light: vec4<f32>,
     // The most of the true brightnesses in the four nearest pixels.
     brightest: f32,
+    // The nearest pixel as it is stored. Only it has a memory that can be read: the light that
+    // is mixed from several pixels has none.
+    nearest: vec4<f32>,
 }
 
-/// A pixel of the history: its squeezed light (rgb) and its true brightness (a).
-fn old_at(place: vec2<i32>, last: vec2<i32>) -> vec4<f32> {
-    let old = textureLoad(history, clamp(place, vec2<i32>(0), last), 0);
+fn stored_at(place: vec2<i32>, last: vec2<i32>) -> vec4<f32> {
+    return textureLoad(history, clamp(place, vec2<i32>(0), last), 0);
+}
+
+/// A stored pixel of the history as its squeezed light (rgb) and its true brightness (a).
+fn squeezed(old: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(squeeze(old.rgb), kept(old.a).x);
+}
+
+/// The pixel of the history at a place.
+fn old_at(place: vec2<i32>, last: vec2<i32>) -> vec4<f32> {
+    return squeezed(stored_at(place, last));
 }
 
 /// Reads the history with a sharp filter (Catmull-Rom), at a place counted in pixels, whose
@@ -128,12 +182,16 @@ fn read_history(place: vec2<f32>) -> Old {
     let p10 = old_at(at + vec2<i32>(0, -1), last);
     let p20 = old_at(at + vec2<i32>(1, -1), last);
     let p01 = old_at(at + vec2<i32>(-1, 0), last);
-    let p11 = old_at(at, last);
-    let p21 = old_at(at + vec2<i32>(1, 0), last);
+    let s11 = stored_at(at, last);
+    let p11 = squeezed(s11);
+    let s21 = stored_at(at + vec2<i32>(1, 0), last);
+    let p21 = squeezed(s21);
     let p31 = old_at(at + vec2<i32>(2, 0), last);
     let p02 = old_at(at + vec2<i32>(-1, 1), last);
-    let p12 = old_at(at + vec2<i32>(0, 1), last);
-    let p22 = old_at(at + vec2<i32>(1, 1), last);
+    let s12 = stored_at(at + vec2<i32>(0, 1), last);
+    let p12 = squeezed(s12);
+    let s22 = stored_at(at + vec2<i32>(1, 1), last);
+    let p22 = squeezed(s22);
     let p32 = old_at(at + vec2<i32>(2, 1), last);
     let p13 = old_at(at + vec2<i32>(0, 2), last);
     let p23 = old_at(at + vec2<i32>(1, 2), last);
@@ -149,8 +207,14 @@ fn read_history(place: vec2<f32>) -> Old {
     let beside = max(max(p01.rgb, p31.rgb), max(p02.rgb, p32.rgb));
     let most = max(inner.rgb, max(above_below, beside));
     let light = max(sum / weights, vec4<f32>(0.0));
+    let above = select(s11, s21, f.x >= 0.5);
+    let below = select(s12, s22, f.x >= 0.5);
     // The limit for the true brightness is in `main`: the brightest light of this frame.
-    return Old(vec4<f32>(min(light.rgb, most), light.a), inner.a);
+    return Old(
+        vec4<f32>(min(light.rgb, most), light.a),
+        inner.a,
+        select(above, below, f.y >= 0.5),
+    );
 }
 
 /// The 16-bit floats that are closest to some light. WebGPU leaves open how a write into them
@@ -163,8 +227,8 @@ fn round_to_half(light: vec3<f32>) -> vec3<f32> {
     return select(rounded, small, light < vec3<f32>(0.00006103515625));
 }
 
-fn store(pixel: vec2<i32>, light: vec3<f32>, bright: f32, frames: f32) {
-    textureStore(new_history, pixel, vec4<f32>(light, keep(bright, frames)));
+fn store(pixel: vec2<i32>, light: vec3<f32>, bright: f32, frames: f32, memory: u32) {
+    textureStore(new_history, pixel, vec4<f32>(with_memory(light, memory), keep(bright, frames)));
     // What the true brightness has more than the picture. Below 2 % of it that is noise, and from
     // 4 % on all of it counts. Between them it grows without a step.
     let more = bright - brightness(light);
@@ -226,6 +290,34 @@ fn look_around(pixel: vec2<i32>, last: vec2<i32>) -> Around {
     return around;
 }
 
+/// What the pixel remembers from now on, and whether the history stays as it is although it is
+/// past the limits.
+struct Judged {
+    memory: u32,
+    stays: bool,
+}
+
+/// Tells a thing that the samples of some places miss from light that has changed. The places have
+/// another order in each round, so only what the samples miss comes back at the same places.
+/// `past` says how far the history is past the limits, in parts of them, and `frames` how many it
+/// has. `is_clear` says whether it differs clearly from what the frame shows around the pixel.
+fn judge(memory: u32, past: f32, frames: f32, is_clear: bool) -> Judged {
+    let here = 1u << params.place;
+    let marks = memory & ALL_PLACES;
+    let is_marked = (marks & here) != 0u;
+    let is_past = past > 1.0;
+    if !is_past && frames < LEARNING_FRAMES {
+        return Judged(memory, false);
+    }
+    let is_wrong = select(past > CLEARLY_PAST, past < CLEARLY_INSIDE, is_marked);
+    let proof = select(min((memory >> PLACES) + 1u, PROVEN), 0u, is_wrong);
+    let is_missed = is_marked && proof == PROVEN && countOneBits(marks) <= MOST_MARKS;
+    return Judged(
+        (proof << PLACES) | select(marks & ~here, marks | here, is_past),
+        is_past && is_missed && is_clear,
+    );
+}
+
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let pixel = vec2<i32>(id.xy);
@@ -253,24 +345,38 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // In motion, the edge of the picture has such pixels in every frame. They glow as the
         // picture shows them, so that a single sparkle does not glow there either, and the next
         // frames let more in. In the first frame of a picture, all light counts at once.
-        store(pixel, light, select(brightness(light), bright, params.has_history == 0u), 1.0);
+        store(pixel, light, select(brightness(light), bright, params.has_history == 0u), 1.0, 0u);
         return;
     }
 
     let speed = length(motion * params.size);
     let moves = speed > 0.05;
-    let old_pixel = clamp(vec2<i32>(before * params.size), vec2<i32>(0), last);
-    var frames = kept(textureLoad(history, old_pixel, 0).a).y;
+    let was = read_history(vec2<f32>(pixel) + motion * params.size);
+    var frames = kept(was.nearest.a).y;
     frames = min(frames, select(MAX_FRAMES, MAX_MOVING_FRAMES, moves));
 
     // A colour that does not occur around the pixel comes from something that is gone. It
     // is brought back to the limits on a straight line.
-    let was = read_history(vec2<f32>(pixel) + motion * params.size);
     var old = to_ycocg(was.light.rgb);
     let limit = spread * select(1.5, 1.0, moves) + 1e-4;
     let distance = abs(old - mean) / limit;
     let farthest = max(distance.x, max(distance.y, distance.z));
-    if farthest > 1.0 {
+    // A still pixel that a thin bright thing covers in part keeps its light in the frames whose
+    // samples miss the thing. Light above white is cut in any case: bloom has its true brightness.
+    var memory = 0u;
+    var stays = false;
+    if !moves {
+        let judged = judge(
+            memory_of(was.nearest.rgb),
+            farthest,
+            kept(was.nearest.a).y,
+            abs(old.x - mean.x) > CLEAR_DIFFERENCE * max(old.x, mean.x),
+        );
+        memory = judged.memory;
+        stays = judged.stays && brightness(was.light.rgb) < 0.5;
+        frames = min(frames, select(MAX_FRAMES, MAX_MARKED_FRAMES, (memory & ALL_PLACES) != 0u));
+    }
+    if farthest > 1.0 && !stays {
         old = mean + (old - mean) / farthest;
         // What is left of the history is worth less.
         frames = min(frames, MAX_FRAMES / farthest);
@@ -288,5 +394,5 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let part = 1.0 / (select(BRIGHT_FRAMES, frames, moves) + 1.0);
     // A lamp that has just been turned on glows at least as the picture shows it.
     let new_bright = max(mix(old_bright, let_in, part), brightness(light));
-    store(pixel, light, new_bright, frames + 1.0);
+    store(pixel, light, new_bright, frames + 1.0, memory);
 }
