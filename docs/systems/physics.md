@@ -457,7 +457,33 @@ A shape cast gives the distance to 1 mm, for casts of up to 400 m, near the orig
 
 On a cylinder or a cone of 1 km a cast stops up to 0.3 mm from the surface.
 
-A cast that hits takes 0.1 to 0.3 µs on a box and 0.3 to 0.7 µs on a triangle, a hull or a cylinder, on an Apple M5; its length hardly matters. On boxes that is a sixth to a half of what the search of the collision library takes. The other way round, a box or a cylinder that is cast onto a hull or a cylinder takes up to 2.2 times as long as with the library, at most 0.7 µs. A step with characters is not slower on any ground that was measured.
+**Cost.** In a release build a cast that hits takes 0.07 to 0.7 µs on flat sides and up to 1.8 µs on the round side of a cylinder. A box or a cylinder that is cast onto a cylinder or a hull takes up to about a third longer than with the collision library, and a ball onto a ball about ten times as long, at most 0.3 µs. Every other cast is faster, but for some of a ball or a capsule onto the round side of a cylinder, which take up to 1.2 times as long. In a test build casts onto round sides and tops are up to 2.6 times as slow as with the library. A step with characters is not slower on any ground that was measured.
+
+Timed on an Apple M5 on 26 December 2026, with nothing being built and a load of 2.3 to 2.5 from other programs, one of which kept a core busy. The colliders are 0.8 to 100 m large, boxes and meshes 4 m to 1 km. The shapes are a ball, a capsule, a box and a cylinder.
+
+In a release build:
+
+| Collider | Library alone | Now | Times as long: a ball, a capsule | Times as long: a box, a cylinder |
+|---|---|---|---|---|
+| Box | 0.32 to 0.74 µs | 0.07 to 0.17 µs | 0.16 to 0.21 | 0.31 to 0.45 |
+| Mesh of two triangles | 0.46 to 1.43 µs | 0.15 to 0.55 µs | 0.20 to 0.32 | 0.42 to 0.69 |
+| Cylinder or convex hull, its flat top | 0.32 to 0.93 µs | 0.27 to 0.64 µs | 0.38 to 0.54 | 1.05 to 1.31 |
+| Capsule, its round side | 1.17 to 1.39 µs | 0.21 to 0.91 µs | 0.17 to 0.22 | 0.23 to 0.71 |
+| Cylinder, its round side | 1.03 to 1.50 µs | 0.76 to 1.76 µs | 0.65 to 1.16 | 1.16 to 1.34 |
+| Ball, a ball onto it | 0.01 to 0.03 µs | 0.11 to 0.29 µs | 9 to 10 | - |
+| Ball, another shape onto it | 1.49 to 2.22 µs | 0.20 to 0.49 µs | 0.09 to 0.16 | 0.10 to 0.28 |
+
+In a test build (`cargo test`, `cargo run`), which compiles the engine with `opt-level` 1 and the library with 2:
+
+| Collider | Library alone | Now | Times as long: a ball, a capsule | Times as long: a box, a cylinder |
+|---|---|---|---|---|
+| Box | 0.33 to 0.82 µs | 0.12 to 0.23 µs | 0.24 to 0.28 | 0.46 to 0.58 |
+| Mesh of two triangles | 0.47 to 1.60 µs | 0.28 to 1.06 µs | 0.36 to 0.52 | 0.65 to 1.29 |
+| Cylinder or convex hull, its flat top | 0.33 to 1.08 µs | 0.48 to 1.14 µs | 0.55 to 0.94 | 1.73 to 2.24 |
+| Capsule, its round side | 1.23 to 1.59 µs | 0.38 to 1.72 µs | 0.30 to 0.33 | 0.39 to 1.26 |
+| Cylinder, its round side | 1.08 to 1.70 µs | 1.58 to 3.33 µs | 1.11 to 2.30 | 2.15 to 2.61 |
+| Ball, a ball onto it | 0.01 µs | 0.23 to 0.25 µs | 23 to 24 | - |
+| Ball, another shape onto it | 1.62 to 2.51 µs | 0.33 to 0.83 µs | 0.14 to 0.23 | 0.16 to 0.44 |
 
 **Limits.** A shape that starts deep in a collider, and a mesh that is cast, get the answer of the collision library, which can be off by centimetres on large colliders. A shape that is deep in a cylinder of 100 m and moves out of it is sometimes stopped where nothing is in its way ([issue #1497](https://github.com/100vibez/vibe-game-engine/issues/1497)).
 

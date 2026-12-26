@@ -50,8 +50,9 @@ carry no commitment to ship a particular feature.
   round colliders and hulls of up to 100 m, where it was off by up to 25 cm. Only a cast that
   nearly goes along a round side, or the top of a cylinder or a hull, ends early by more. A
   character no longer misses a large wall. A
-  step with characters takes as long as before or less. A cast of a box, a cylinder or a hull
-  onto a hull, a cylinder or a cone takes up to twice as long. See
+  step with characters takes as long as before or less. In a release build a cast of a
+  box or a cylinder onto a cylinder or a hull takes up to about a third longer, and one of a
+  ball onto a ball 0.1 to 0.3 µs, about ten times as long. Most others are faster. See
   [REQ-PHYS-018](docs/requirements/physics/REQ-PHYS-018.md).
 - The renderer follows a store of assets that a game changes itself. After
   `Assets::get_mut` or `insert_with_id` over an asset, the asset is drawn with the copy

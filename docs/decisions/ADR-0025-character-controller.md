@@ -368,16 +368,33 @@ A cast that ends early costs a character nothing: it goes on along the surface. 
 
 *Inside the skin.* A shape that starts nearer to a mesh than it is to keep meets the next triangle at the round edge of that distance, and the normal leans by the root of twice the depth over the distance: 1.9° for 0.01 mm of 2 cm, 5.8° for 0.1 mm. That is the geometry of a triangle with a distance to keep, and the search of the library had it too. At the seams of meshes, up to 75° from the normal, the error is at most 0.004 mm. No move of 5 cm to 5 m that goes 1 mm to 7 cm into a wall of 6 to 100 m, or down by 0.5 mm to 2 cm over a floor of 1 km, misses or goes too far.
 
-**Cost of a cast** that hits, in the test profile, for the four shapes and ways of 5 cm to 100 m, on colliders of 4 and 100 m:
+**Cost of a cast** that hits, on an Apple M5 on 26 December 2026, with nothing being built and a load of 2.3 to 2.5 from other programs, one of which kept a core busy. The colliders are 0.8 to 100 m large, boxes and meshes 4 m to 1 km. The shapes are a ball, a capsule, a box and a cylinder. Each program timed 112 cases, the library and the search in one process.
 
-| Collider | Library alone | Now |
-|---|---|---|
-| Box | 0.25 to 1.31 µs | 0.08 to 0.26 µs |
-| Mesh of two triangles | 0.31 to 1.64 µs | 0.29 to 0.63 µs |
-| Cylinder | 0.23 to 0.84 µs | 0.45 to 0.65 µs |
-| Convex hull | 0.26 to 0.90 µs | 0.39 to 0.71 µs |
+In a release build:
 
-A box or a cylinder that is cast onto a hull or a cylinder takes 1.5 to 2.2 times as long as before, a ball or a capsule 0.5 to 0.9 times.
+| Collider | Library alone | Now | Times as long: a ball, a capsule | Times as long: a box, a cylinder |
+|---|---|---|---|---|
+| Box | 0.32 to 0.74 µs | 0.07 to 0.17 µs | 0.16 to 0.21 | 0.31 to 0.45 |
+| Mesh of two triangles | 0.46 to 1.43 µs | 0.15 to 0.55 µs | 0.20 to 0.32 | 0.42 to 0.69 |
+| Cylinder or convex hull, its flat top | 0.32 to 0.93 µs | 0.27 to 0.64 µs | 0.38 to 0.54 | 1.05 to 1.31 |
+| Capsule, its round side | 1.17 to 1.39 µs | 0.21 to 0.91 µs | 0.17 to 0.22 | 0.23 to 0.71 |
+| Cylinder, its round side | 1.03 to 1.50 µs | 0.76 to 1.76 µs | 0.65 to 1.16 | 1.16 to 1.34 |
+| Ball, a ball onto it | 0.01 to 0.03 µs | 0.11 to 0.29 µs | 9 to 10 | - |
+| Ball, another shape onto it | 1.49 to 2.22 µs | 0.20 to 0.49 µs | 0.09 to 0.16 | 0.10 to 0.28 |
+
+In a test build (`cargo test`, `cargo run`), which compiles the engine with `opt-level` 1 and the library with 2:
+
+| Collider | Library alone | Now | Times as long: a ball, a capsule | Times as long: a box, a cylinder |
+|---|---|---|---|---|
+| Box | 0.33 to 0.82 µs | 0.12 to 0.23 µs | 0.24 to 0.28 | 0.46 to 0.58 |
+| Mesh of two triangles | 0.47 to 1.60 µs | 0.28 to 1.06 µs | 0.36 to 0.52 | 0.65 to 1.29 |
+| Cylinder or convex hull, its flat top | 0.33 to 1.08 µs | 0.48 to 1.14 µs | 0.55 to 0.94 | 1.73 to 2.24 |
+| Capsule, its round side | 1.23 to 1.59 µs | 0.38 to 1.72 µs | 0.30 to 0.33 | 0.39 to 1.26 |
+| Cylinder, its round side | 1.08 to 1.70 µs | 1.58 to 3.33 µs | 1.11 to 2.30 | 2.15 to 2.61 |
+| Ball, a ball onto it | 0.01 µs | 0.23 to 0.25 µs | 23 to 24 | - |
+| Ball, another shape onto it | 1.62 to 2.51 µs | 0.33 to 0.83 µs | 0.14 to 0.23 | 0.16 to 0.44 |
+
+The ball onto a ball is dearer since the library has a formula for it, which is not exact enough on large balls. It stays with the search.
 
 **Cost of a step** with 100 characters in ms, library alone / now, the median of 200 steps, both in one process in turn, on an Apple M5 on which other programs were being built:
 
@@ -394,6 +411,6 @@ A box or a cylinder that is cast onto a hull or a cylinder takes 1.5 to 2.2 time
 | Walls of 100 m, boxes | 0.80 / 0.67 | 1.56 / 0.79 | 0.71 / 0.65 | 1.12 / 0.77 |
 | Walls of 100 m, two triangles each | 1.55 / 1.07 | 2.36 / 1.69 | 1.17 / 1.15 | 1.72 / 1.47 |
 
-The rows are those of `crates/vibe-physics/tests/character_ground_cost.rs` with fewer characters, and grounds of boxes, hulls and cylinders and rows of walls that are not in it. At the walls the characters walk along and lean on them a little. No row is dearer by more than 4 %, which is within what one row differs between two runs.
+The rows are those of `crates/vibe-physics/tests/character_ground_cost.rs` with fewer characters, and grounds of boxes, hulls and cylinders and rows of walls that are not in it. At the walls the characters walk along and lean on them a little. The grounds have no round side of a collider and no ball, the colliders on which a cast is dearest. The steps were timed before a last change that only ends a search that cannot go on. No row is dearer by more than 4 %, which is within what one row differs between two runs.
 
 **What stays.** A shape that starts deep in a large collider has the rough answer of the library: a cylinder 20 cm in the top of a cylinder of 100 m, that moves up and out, is given a hit where there is none in 13 of 500 casts (#1497). On boxes and hulls of up to 100 m that was not seen. Far from the origin of the world the place of a collider is itself rounded. Rays and the closest points of the library are not touched (#1463). Shapes that turn while they move (the nonlinear casts of the library) go to the library; the engine makes none.
