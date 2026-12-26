@@ -5,7 +5,7 @@
 | Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-103](../requirements/rendering/REQ-RND-103.md), criteria 3, 9 and 11 to 14; issue #1383, tracker #1353 |
-| Supersedes | In [ADR-0182](ADR-0182-true-brightness-beside-the-smoothed-picture.md): the rule "never above the brightest of the nine pixels of this frame" for lamps under a pixel, what the alpha of the history holds, and the first and third limit |
+| Supersedes | In [ADR-0194](ADR-0194-true-brightness-of-lamps-in-motion.md): the limit "a lamp of one pixel still goes on and off". In [ADR-0182](ADR-0182-true-brightness-beside-the-smoothed-picture.md): the rule "never above the brightest of the nine pixels of this frame" for lamps under a pixel, what the alpha of the history holds, and the first and third limit |
 
 ## Context
 
@@ -30,7 +30,9 @@ The samples of a frame are a pixel apart. A lamp smaller than that lies between 
 
 This is our own method, and not one from a paper.
 
-**Where it is kept.** Eight bits: for how long the light is missed now (3), for how long it may be (2), and in how many frames more than one sample had it (3). The number of frames in the alpha of the history had 16 bits and needs 8. The true brightness is now in the upper half of that number, so the largest number of some pixels is that of the brightest one, with what it has learnt.
+**Where it is kept.** Six bits: for how long the light is missed now, or in how many frames more than one sample had it (4 for both, as only one of them can be at a time), and for how long it may be missed (2). The number of frames and the age of [ADR-0194](ADR-0194-true-brightness-of-lamps-in-motion.md) had 16 bits in the alpha of the history and need 10. The true brightness is now in the upper half of that number, so the largest number of some pixels is that of the brightest one, with what it has learnt.
+
+**Together with ADR-0194.** A light is missed only if the look at the pixels two away does not find it either. In motion, the frames above take the place of the 15 of ADR-0194 for a lamp under a pixel. With 15 at least, the lamp of 0.9 pixels has 88 % of its light in the turn and not 90 %.
 
 ## Consequences
 
@@ -38,30 +40,32 @@ This is our own method, and not one from a paper.
 
 | Lamp, in pixels | Still, before | Still, now | Fast turn, before | Fast turn, now | Slow turn, before | Slow turn, now |
 |---|---|---|---|---|---|---|
-| 1.4 | 96 (94 to 97) | 96 (94 to 97) | 93 (79 to 111) | 95 (77 to 114) | 94 (77 to 116) | 96 (77 to 118) |
-| 1.0 | 90 (89 to 90) | 90 (89 to 90) | 89 (74 to 112) | 91 (73 to 117) | 96 (87 to 103) | 95 (87 to 102) |
-| 0.7 | 2 (1 to 2) | 90 (83 to 94) | 8 (0 to 61) | 82 (63 to 105) | 12 (0 to 75) | 100 (43 to 133) |
-| 0.5 | 0 (0 to 1) | 78 (69 to 87) | 2 (0 to 10) | 30 (4 to 78) | 5 (0 to 21) | 104 (30 to 172) |
+| 1.4 | 96 (95 to 97) | 96 (95 to 97) | 100 (89 to 110) | 99 (89 to 110) | 100 (88 to 111) | 100 (88 to 111) |
+| 1.0 | 100 | 100 | 102 (89 to 118) | 102 (89 to 118) | 105 (103 to 109) | 105 (103 to 109) |
+| 0.7 | 1 (1 to 2) | 90 (83 to 95) | 9 (0 to 80) | 83 (65 to 105) | 14 (0 to 76) | 100 (43 to 133) |
+| 0.5 | 0 (0 to 2) | 78 (69 to 87) | 1 (0 to 6) | 30 (4 to 78) | 11 (0 to 90) | 105 (32 to 172) |
+
+"Before" is with ADR-0194, here and below.
 
 **A road at night** with eight lamps of 0.4 to 1 pixel before black, 1920 × 1080, with `vibe-benchmark stability`, in steps of 255:
 
 | Camera | Jumps, before | Jumps, now | Largest, before | Largest, now |
 |---|---|---|---|---|
 | Still | 0 | 0 | 1.1 | 0.8 |
-| Driving ahead | 0 | 0 | 1.6 | 1.3 |
-| Slow turn | 68 | 1 | 14.6 | 3.2 |
-| Fast turn | 102 | 11 | 17.9 | 3.1 |
+| Driving ahead | 0 | 0 | 1.6 | 1.8 |
+| Slow turn | 74 | 2 | 14.1 | 3.5 |
+| Fast turn | 107 | 13 | 21.0 | 3.1 |
 
-**The street of the tool**, whose lamps are larger, is as before: 0 jumps still, 2 in the turn (3 before), 30 along the street (32 before) and 5 after a change of the scene, with the same largest steps.
+**The street of the tool**, whose lamps are larger, is as before: 0 jumps still and in the turn, 14 along the street and 6 after a change of the scene (7 before), with the same largest steps.
 
 **Time** of the smoothing at 2560 × 1440, an artificial picture with bright points, medians of three runs each, taken in turn:
 
 | Apple M5 | Before | Now |
 |---|---|---|
-| Still | 1.76 ms | 1.82 ms |
-| Turning | 1.52 ms | 1.60 ms |
+| Still | 1.95 ms | 2.00 ms |
+| Turning | 1.65 ms | 1.70 ms |
 
-This adds 0.07 ms with a still camera and 0.08 ms while it turns, and ADR-0182 had added 0.02 ms. **Criterion 9 of REQ-RND-103 allowed 0.05 ms and now allows 0.1 ms.** The rules run only where a lamp under a pixel can be. What is left is the packing and the numbers that each pixel carries through the filter to find such places. Reading them again only at those places took 1.87 ms still and 2.03 ms turning. The RTX 2080 SUPER is measured in the final pass.
+This adds 0.05 ms, with a still camera and while it turns, and ADR-0182 had added 0.02 ms. **Criterion 9 of REQ-RND-103 allowed 0.05 ms and now allows 0.1 ms.** The rules run only where a lamp under a pixel can be. What is left is the packing and the numbers that each pixel carries through the filter to find such places. Reading them again only at those places added 0.11 ms still and 0.44 ms turning. The RTX 2080 SUPER is measured in the final pass.
 
 ## Options considered
 

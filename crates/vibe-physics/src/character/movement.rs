@@ -16,6 +16,8 @@ use vibe_core::ecs::{Active, Commands, DetectChanges, Entity, Mut, Query, Ref, R
 use vibe_core::Time;
 
 use super::components::{CharacterController, CharacterMotion, CharacterState};
+#[cfg(dim3)]
+use super::exact::sunk_in;
 use super::ground::{ground_under, Ground};
 use super::push::push;
 use super::stairs::step_up;
@@ -258,6 +260,15 @@ impl Step<'_> {
                 hits.push(hit);
             })
             .translation;
+        #[cfg(dim3)]
+        if wanted == Vector::ZERO && moved.y < 0.0 {
+            // The library pushes a character at rest out of what it is in, by the shortest way.
+            // Out of a mesh that is down when the character is deep in it.
+            let ground = sunk_in(queries, (shape, &body.start), self.skin());
+            if let Some(ground) = ground.filter(|ground| self.walkable(ground.normal)) {
+                return (Vector::ZERO, Some(ground));
+            }
+        }
         if let Some(climbed) = self.climb(queries, body, (across(walk), rise), before, moved) {
             return climbed;
         }

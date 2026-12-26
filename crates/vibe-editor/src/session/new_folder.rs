@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::jobs::io_reason;
 use super::move_asset::names::check_name;
-use super::move_asset::{taken, InContent};
+use super::move_asset::{taken, FileStep, InContent};
 use super::{EditorSession, NoticeLevel};
 
 /// The name that is proposed, with a number after it when it is taken.
@@ -47,6 +47,15 @@ impl EditorSession {
     ///
     /// The reason why it cannot be made, for the person; nothing is written then.
     pub fn make_folder(&mut self, parent: &Path, name: &str) -> Result<PathBuf, String> {
+        let folder = self.create_folder(parent, name)?;
+        let made = format!("Made the folder {}", self.shown_path(&folder));
+        self.notify(NoticeLevel::Info, made);
+        self.note_file_step(FileStep::Folder(folder.clone()));
+        Ok(folder)
+    }
+
+    /// Makes the folder and nothing else.
+    pub(super) fn create_folder(&self, parent: &Path, name: &str) -> Result<PathBuf, String> {
         self.check_new_folder(parent, name)?;
         let folder = parent.join(name);
         // Fails when something has the name by now, and makes no parent.
@@ -54,8 +63,6 @@ impl EditorSession {
             io::ErrorKind::AlreadyExists => exists(&folder),
             _ => io_reason(&error),
         })?;
-        let made = format!("Made the folder {}", self.shown_path(&folder));
-        self.notify(NoticeLevel::Info, made);
         Ok(folder)
     }
 }

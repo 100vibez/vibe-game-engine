@@ -286,6 +286,24 @@ impl EditorSession {
         self.scenes.active_scene().is_some_and(OpenScene::can_redo)
     }
 
+    /// What [`Self::undo`] would take back.
+    #[must_use]
+    pub fn step_to_undo(&self) -> Option<&str> {
+        self.scenes
+            .active_scene()?
+            .command_history()
+            .undo_description()
+    }
+
+    /// What [`Self::redo`] would do again.
+    #[must_use]
+    pub fn step_to_redo(&self) -> Option<&str> {
+        self.scenes
+            .active_scene()?
+            .command_history()
+            .redo_description()
+    }
+
     /// The document of the active scene.
     #[must_use]
     pub fn active_document(&self) -> Option<&SceneDocument> {

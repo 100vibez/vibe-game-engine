@@ -49,11 +49,11 @@ This is why we think that it is right for the years ahead. It needs no learned m
 
 | Rule | Why |
 |---|---|
-| Never above the brightest of the nine pixels of this frame | A lamp that is off, hidden or gone is out of the glow with the next frame |
+| Never above the brightest of the nine pixels of this frame. Since [ADR-0194](ADR-0194-true-brightness-of-lamps-in-motion.md), 16 more pixels count that move with it | A lamp that is off, hidden or gone is out of the glow with the next frame |
 | At most 16 times the brightest old pixel around, or the picture | A sparkle of one frame does not glow. Without this rule, 363 of a sparkle of 4000 reach bloom |
 | Without a former place in the picture, as the picture shows it | A turning camera has such pixels at its leading edge in every frame. Until #1384 all light counted there, and 3999 of a sparkle of 4000 reached bloom. With the limit of 16 times it is 101, and now less than 40. In the first frame of a picture all light still counts, so that a new picture has its glow at once |
 | Never below the picture | A lamp that is turned on glows at once. Without this rule, the largest lamp starts at 1 % where the picture shows 60 % |
-| 64 frames for a still pixel, the frames of the picture for one that moves | With 32, the glow beside small lamps jumps by 0.9 of 255. A long memory in motion takes light from a lamp of one pixel |
+| 64 frames for a still pixel, the frames of the picture for one that moves. Since [ADR-0194](ADR-0194-true-brightness-of-lamps-in-motion.md), 15 for one that moves | With 32, the glow beside small lamps jumps by 0.9 of 255. A long memory in motion takes light from a lamp of one pixel |
 | Read with the sharp filter of the picture | Mixed from four pixels, the light spreads in motion and the first rule cuts it off: a lamp of two pixels keeps 83 % instead of 98 % |
 
 ## Consequences
@@ -116,7 +116,7 @@ So the compiler for this GPU makes a slower program when such a value has to wai
 ## Limits
 
 - **A lamp of one pixel keeps half of its light while the camera turns** (#1383): 49 % as the mean over all 16 places of the samples, 20 to 70 % at single ones, and nothing in some frames. At the one place where both were measured, it is 43 % with the rule for sparkles and 72 % without it.
-- **The glow is not steady in each frame of a turn.** Lamps of 1.4 to 2.8 pixels have 94 to 98 % of their light on average, and between 70 and 132 % in single frames.
+- **The glow is not steady in each frame of a turn.** [ADR-0194](ADR-0194-true-brightness-of-lamps-in-motion.md) makes it steadier, and has the numbers of now. Before it, lamps of 1.4 to 2.8 pixels have 94 to 98 % of their light on average, and between 70 and 132 % in single frames.
 - **A lamp smaller than a pixel keeps almost nothing** (#1383), still or in motion. In some frames no sample hits it, and the first rule then takes it for a lamp that is off. It is as weak as before this change.
 - **A small lamp that is turned on needs time for its full glow**, because a still pixel remembers 64 frames. Lamps of 1 to 2.8 pixels have 41 to 63 % of it after 60 frames and 82 to 92 % after 180. A lamp that something hides for a single frame, such as a snowflake, starts again in the same way: 49 to 68 % and 83 to 93 %. How that looks in falling snow is not measured. The glow is never weaker than before this change, but a lamp that blinks fast does not get all of its light into it.
 - Fine bright edges in the picture itself still flicker, because the limit of the history cuts them. That is not the glow, and is the next step of #1353.

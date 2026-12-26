@@ -15,13 +15,23 @@ use crate::trash::{Trash, Trashed};
 
 /// A trash in a folder.
 #[derive(Default)]
-struct Folder {
+pub(super) struct Folder {
     folder: PathBuf,
     puts: AtomicUsize,
     /// The number of the file that cannot go, from 1.
     fails_at: Option<usize>,
     /// Whether no file can come back.
     keeps: bool,
+}
+
+impl Folder {
+    /// One from which no file can come back.
+    pub(super) fn that_keeps() -> Self {
+        Self {
+            keeps: true,
+            ..Self::default()
+        }
+    }
 }
 
 impl Trash for Folder {
@@ -50,18 +60,18 @@ impl Trash for Folder {
 
 impl Desk {
     /// Has deleted files go to a folder beside the project, as `trash` does it.
-    fn use_trash(&mut self, trash: Folder) {
+    pub(super) fn use_trash(&mut self, trash: Folder) {
         let folder = self.folder.path().join("Trash");
         fs::create_dir_all(&folder).expect("a folder");
         self.session.set_trash(Arc::new(Folder { folder, ..trash }));
     }
 
-    fn plan_delete(&self, file: &str) -> Result<DeletePlan, String> {
+    pub(super) fn plan_delete(&self, file: &str) -> Result<DeletePlan, String> {
         self.session.plan_delete(&self.path(file))
     }
 
     /// The names in the trash, with the number of each, in order.
-    fn trash(&self) -> Vec<String> {
+    pub(super) fn trash(&self) -> Vec<String> {
         let files = fs::read_dir(self.folder.path().join("Trash")).expect("the trash");
         let name = |file: fs::DirEntry| file.file_name().to_string_lossy().into_owned();
         let mut names: Vec<_> = files.flatten().map(name).collect();

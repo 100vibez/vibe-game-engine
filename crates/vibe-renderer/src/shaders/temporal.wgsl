@@ -225,7 +225,8 @@ fn read_history(place: vec2<f32>) -> Old {
     );
     // The limit for the true brightness is in `main`: the brightest light of this frame.
     return Old(
-        vec4<f32>(min(light.rgb, most), light.a),
+        // The filter can give less than nothing beside a lamp. No kept brightness is below `LEAST`.
+        vec4<f32>(min(light.rgb, most), max(light.a, LEAST)),
         select(four, s11.a, all(f < vec2<f32>(0.05))),
         max(four, others),
         select(above, below, f.y >= 0.5),
@@ -371,14 +372,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // picture shows them, so that a single sparkle does not glow there either, and the next
         // frames let more in. In the first frame of a picture, all light counts at once.
         let glows = select(brightness(light), bright, params.has_history == 0u);
-        store(pixel, light, glows, keep(glows, 1.0, 0u), 0u);
+        store(pixel, light, glows, keep(glows, with_age(1.0, 1.0), 0u), 0u);
         return;
     }
 
     let speed = length(motion * params.size);
     let moves = speed > 0.05;
     let was = read_history(vec2<f32>(pixel) + motion * params.size);
-    var frames = frames_of(was.nearest.a);
+    let kept_frames = frames_and_age(was.nearest.a);
+    var frames = kept_frames.x;
     frames = min(frames, select(MAX_FRAMES, MAX_MOVING_FRAMES, moves));
 
     // A colour that does not occur around the pixel comes from something that is gone. It
@@ -395,7 +397,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let judged = judge(
             memory_of(was.nearest.rgb),
             farthest,
-            frames_of(was.nearest.a),
+            kept_frames.x,
             abs(old.x - mean.x) > CLEAR_DIFFERENCE * max(old.x, mean.x),
         );
         memory = judged.memory;
@@ -417,14 +419,19 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let let_in = min(bright, MOST_GROWTH * max(bright_of(was.near), shown));
     // It is never above the brightest light around: a lamp that is off, or behind something, is
     // gone with this frame.
-    var kept = Kept(
-        min(was.light.a, around.brightest),
-        select(BRIGHT_FRAMES, frames, moves),
-        0u,
-    );
-    if can_be_small(was, around.brightest) {
+    // The samples of a frame can miss the rim of a lamp that is two pixels away. Without a look
+    // there, its light would go and come back.
+    var brightest = max(around.brightest, LEAST);
+    if was.light.a > 1.02 * brightest {
+        brightest = max(brightest, brightest_two_away(pixel, last, motion));
+    }
+    let old_bright = min(was.light.a, brightest);
+    // What was cut begins again.
+    let age = kept_frames.y * old_bright / was.light.a;
+    var kept = Kept(old_bright, select(BRIGHT_FRAMES, age, moves), age, 0u);
+    if can_be_small(was, brightest) {
         let is_one = around.total < ONE_SAMPLE * around.brightest;
-        kept = keep_small_lamp(was, around.brightest, kept, is_one, moves);
+        kept = keep_small_lamp(was, brightest, kept, is_one, moves);
     }
     // A lamp that has just been turned on glows at least as the picture shows it.
     let glows = max(mix(kept.bright, let_in, 1.0 / (kept.frames + 1.0)), shown);
@@ -434,5 +441,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let hue = was.light.rgb / max(brightness(was.light.rgb), 1e-6);
         light = mix(hue * shown, light, shown / max(glows, 1e-6));
     }
-    store(pixel, light, glows, keep(glows, frames + 1.0, kept.sight), memory);
+    let new_age = min(kept.age + 1.0, BRIGHT_MOVING_FRAMES);
+    let new_frames = select(still_frames(frames + 1.0), with_age(frames + 1.0, new_age), moves);
+    store(pixel, light, glows, keep(glows, new_frames, kept.sight), memory);
 }
