@@ -242,7 +242,7 @@ impl Fonts {
     /// library takes that order when it is made, so it is made again around the same faces;
     /// what it had worked out for the texts so far is worked out again when they are laid out.
     fn replaces_after_the_others(&mut self, family: &str) {
-        if self.added.iter().any(|added| *added == family) {
+        if self.added.contains(&family) {
             return;
         }
         self.added.push(kept(family));

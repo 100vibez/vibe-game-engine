@@ -389,6 +389,21 @@ fn req_ui_005_the_focused_and_the_pressed_button_have_their_looks() {
     assert_eq!(colours(&target.draw()), [true, false, true]);
 }
 
+/// The columns of the picture that a text reaches, from the first to the last.
+fn reach(picture: &image::RgbaImage) -> (f32, f32) {
+    let lit = picture.enumerate_pixels();
+    let lit = lit.filter(|(.., pixel)| pixel.0[..3] != [0, 0, 0]);
+    let columns: Vec<f32> = lit.map(|(x, ..)| x as f32).collect();
+    let first = columns.iter().copied().fold(f32::INFINITY, f32::min);
+    let last = columns.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    (first, last)
+}
+
+/// Whether a text that reaches these columns fills the row and stays in it.
+fn inside(row: crate::ui::Rect, (first, last): (f32, f32)) -> bool {
+    first >= row.x - 1.0 && last <= row.x + row.width + 1.0 && last - first > row.width - 8.0
+}
+
 // REQ-UI-002, criterion 8: a world has one set of fonts. A font that arrives, and that no
 // text names, changes the rows of a shown menu and its picture in the same frame.
 #[test]
@@ -411,20 +426,6 @@ fn req_ui_002_a_font_that_arrives_changes_the_rows_and_the_picture_in_one_frame(
     let row = |target: &mut Target| {
         let mut texts = target.world.resource_mut::<MenuTexts>();
         MenuLayout::of(&menu, area, &mut texts).items[0]
-    };
-    // The columns of the picture that the text reaches, from the first to the last.
-    let reach = |picture: &image::RgbaImage| {
-        let lit = picture.enumerate_pixels();
-        let lit = lit.filter(|(.., pixel)| pixel.0[..3] != [0, 0, 0]);
-        let columns: Vec<f32> = lit.map(|(x, ..)| x as f32).collect();
-        let first = columns.iter().copied().fold(f32::INFINITY, f32::min);
-        (
-            first,
-            columns.iter().copied().fold(f32::NEG_INFINITY, f32::max),
-        )
-    };
-    let inside = |row: crate::ui::Rect, (first, last): (f32, f32)| {
-        first >= row.x - 1.0 && last <= row.x + row.width + 1.0 && last - first > row.width - 8.0
     };
 
     let (picture, boxes) = (target.draw(), row(&mut target));
