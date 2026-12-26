@@ -118,17 +118,17 @@ The editor has both: the row Dithering among the post-processing rows of the Pro
 
 ## Consequences
 
-**Time.** On a machine that does no other work, the change adds **0.045 ms** to tone mapping at 2560 × 1440 on the RTX 2080 SUPER where temporal smoothing is on, and 0.055 ms where no smoothing is, with either pattern. That is four fifths of the time of tone mapping before it. The budget of 0.02 ms is not met, and the requirement states the measured numbers as its limit (criterion 13). The parts, with temporal smoothing:
+**Time.** On a machine that does no other work, the change adds **0.045 ms** to tone mapping at 2560 × 1440 on the RTX 2080 SUPER where temporal smoothing is on, and 0.055 ms where no smoothing is, with either pattern. That is four fifths of the time of tone mapping with dithering off. The budget of 0.02 ms is not met, and the requirement states the measured numbers as its limit (criterion 13). The parts, with temporal smoothing:
 
 | Part | Time |
 |---|---|
-| Tone mapping before the change | 0.057 ms |
+| Tone mapping with dithering off | 0.057 ms |
 | The rounding in the shader, with no noise: the colour as the target stores it, and back | 0.014 ms |
 | The read of the texel | 0.02 to 0.027 ms |
 | The shape of the noise and its two zones | the rest, about 0.005 ms |
 | The whole change | 0.045 ms (0.043 to 0.047 between the turns of one run) |
 
-**Without smoothing**, which is what a project has until it chooses, every part takes about a fifth more, and so does tone mapping before the change (0.072 ms in place of 0.057): the rounding with no noise 0.016 ms in place of 0.014, the lattice 0.035 in place of 0.028, the whole change 0.055 in place of 0.045. No single part grows: the pass as a whole is slower there, with the same shader and the same picture size. We did not find why. Two causes that we did not test: the card runs at a lower clock when a frame gives it less work, and after temporal smoothing the picture that tone mapping reads was just written and read.
+**Without smoothing**, which is what a project has until it chooses, every part takes about a fifth more, and so does tone mapping with dithering off (0.072 ms in place of 0.057): the rounding with no noise 0.016 ms in place of 0.014, the lattice 0.035 in place of 0.028, the whole change 0.055 in place of 0.045. No single part grows: the pass as a whole is slower there, with the same shader and the same picture size. We did not find why. Two causes that we did not test: the card runs at a lower clock when a frame gives it less work, and after temporal smoothing the picture that tone mapping reads was just written and read.
 
 What of it can go:
 
@@ -138,7 +138,9 @@ What of it can go:
 
 How it was measured: three renderers, with no noise, the pattern that stays and a new pattern, draw the night street of the stability tool in turns in one program, 300 frames, with GPU timestamps of the tone mapping pass; the number is the median over the frames of the difference to the renderer with no noise in the same turn. One renderer after the other, as we measured first, gave numbers that moved by 0.01 to 0.04 ms with the load of the machine.
 
-**On a machine that other work loads**, tone mapping takes longer and the change with it, by the same part. On a second day, with other programs building and drawing on the same machine, eight runs gave 0.047 to 0.065 ms with temporal smoothing (tone mapping before the change 0.060 to 0.082) and 0.055 to 0.070 ms without smoothing (0.072 to 0.090). In every run, loaded or not, the change was 0.76 to 0.80 of the time of tone mapping before it. The limits of the requirement are those of the machine without other work.
+Every number is against the renderer with dithering off in the same program, not against the shader from before the change. Off, the shader runs the lines from before behind one test of a number of the pass, and the tile is bound and not read. Whether that costs anything was tried with programs of both kinds in turns, four of each, on a machine that other work loaded: at rest tone mapping took 0.0550, 0.0571, 0.0592 and 0.0755 ms before the change and 0.0556, 0.0573, 0.0594 and 0.1044 ms with dithering off. The least of each differ by 0.0006 ms; the load moved the same pass by far more than that from one program to the next. No cost of off is shown, and one under about 0.001 ms would not be seen this way.
+
+**On a machine that other work loads**, tone mapping takes longer and the change with it, by the same part. On a second day, with other programs building and drawing on the same machine, eight runs gave 0.047 to 0.065 ms with temporal smoothing (tone mapping with dithering off 0.060 to 0.082) and 0.055 to 0.070 ms without smoothing (0.072 to 0.090). In every run, loaded or not, the change was 0.76 to 0.80 of the time of tone mapping with dithering off. The limits of the requirement are those of the machine without other work.
 
 **The tile** is kept as its bytes and not made when a program starts: making it takes about 50 ms at the optimisation of our test builds on an Intel Core i7-9700K and half a second without optimisation, as the checks of a pull request build, and each test file is a program of its own. A test makes it again and compares every byte.
 
