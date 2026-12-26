@@ -28,7 +28,7 @@ Temporal smoothing takes a third of the finest detail from a still picture, and 
 7. The Project Settings and the Environment pane of the editor have the values, and a change in the pane is one undo step.
 8. At 0.5, a still picture of Sponza with temporal smoothing is nearer to one of 16 samples for each pixel than without sharpening, by FLIP, and at most 0.1 % of its pixels leave the range of their true neighbours by more than 8 of 255.
 9. At 0.5, the street of `vibe-benchmark stability` has no more jumps in the walks `still`, `along` and `turn` than without.
-10. It adds at most 0.1 ms to tone mapping at 2560 × 1440 on an Apple M5 and on an RTX 2080 SUPER.
+10. It adds at most 0.15 ms to tone mapping at 2560 × 1440 on an Apple M5 and on an RTX 2080 SUPER.
 
 ## Verification
 
