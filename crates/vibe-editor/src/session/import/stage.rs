@@ -3,7 +3,7 @@
 //! piece at a time, so that a cancel stops it within a moment. Nothing reaches the folder of
 //! the import before every file of a source is copied; a cancelled import leaves nothing.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -11,43 +11,43 @@ use std::path::{Path, PathBuf};
 use super::super::jobs::{io_reason, Outcome, Reporter};
 
 /// The stage while the files of the sources are counted.
-pub(super) const COUNTING: &str = "Counting the files";
+pub(in crate::session) const COUNTING: &str = "Counting the files";
 
 /// The stage while the files are copied.
-pub(super) const COPYING: &str = "Copying the files";
+pub(in crate::session) const COPYING: &str = "Copying the files";
 
 /// How much of a file is copied between two checks for a cancel.
 const PIECE: usize = 1024 * 1024;
 
 /// A source copied into the staging folder, whole.
 #[derive(Debug)]
-pub(super) struct Staged {
+pub(in crate::session) struct Staged {
     /// What was imported.
-    pub(super) source: PathBuf,
+    pub(in crate::session) source: PathBuf,
     /// The name it takes in the folder of the import, before a number makes it free.
-    pub(super) name: OsString,
+    pub(in crate::session) name: OsString,
     /// Its copy in the staging folder.
-    pub(super) path: PathBuf,
+    pub(in crate::session) path: PathBuf,
 }
 
 /// A source that could not be copied, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Failure {
+pub(in crate::session) struct Failure {
     /// What was to be imported.
-    pub(super) source: PathBuf,
+    pub(in crate::session) source: PathBuf,
     /// Why it was not, in words.
-    pub(super) reason: String,
+    pub(in crate::session) reason: String,
 }
 
 /// What the thread of an import did.
 #[derive(Debug, Default)]
-pub(super) struct StageResult {
+pub(in crate::session) struct StageResult {
     /// The sources copied whole into the staging folder, in the order of the sources.
-    pub(super) staged: Vec<Staged>,
+    pub(in crate::session) staged: Vec<Staged>,
     /// The sources that could not be copied.
-    pub(super) failures: Vec<Failure>,
+    pub(in crate::session) failures: Vec<Failure>,
     /// Whether the import was cancelled; nothing is staged then.
-    pub(super) cancelled: bool,
+    pub(in crate::session) cancelled: bool,
 }
 
 impl Outcome for StageResult {
@@ -60,7 +60,7 @@ impl Outcome for StageResult {
 }
 
 /// What the copying reports, and whether it goes on.
-pub(super) trait Watch {
+pub(in crate::session) trait Watch {
     /// The import is at `stage`.
     fn stage(&mut self, stage: &'static str);
     /// The file `name` is copied now; an empty name once the files of a source are copied.
@@ -98,7 +98,7 @@ impl Watch for &Reporter<StageResult> {
 /// with the size counted for it, when it is copied or when its source fails; the file in
 /// work is credited with what is copied of it, never more than its size.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Tally {
+pub(in crate::session) struct Tally {
     files: usize,
     planned_files: usize,
     bytes: u64,
@@ -146,6 +146,19 @@ struct Plan {
     files: Vec<PlannedFile>,
 }
 
+impl Plan {
+    /// The one file `source` with the name `name`.
+    fn of_file(source: &Path, name: &OsStr) -> Self {
+        Self {
+            source: source.to_path_buf(),
+            name: name.to_os_string(),
+            single: true,
+            folders: Vec::new(),
+            files: vec![PlannedFile::new(source.to_path_buf(), PathBuf::from(name))],
+        }
+    }
+}
+
 /// A file to copy.
 struct PlannedFile {
     from: PathBuf,
@@ -169,7 +182,7 @@ impl PlannedFile {
 
 /// Copies each of `sources`, meant for `folder`, into a folder of its own in `staging`.
 /// When the import is cancelled, `staging` is removed and nothing is staged.
-pub(super) fn stage_all(
+pub(in crate::session) fn stage_all(
     sources: &[PathBuf],
     folder: &Path,
     staging: &Path,
@@ -187,6 +200,28 @@ pub(super) fn stage_all(
             Err(error) => result.failures.push(failure(source, &error)),
         }
     }
+    copy_plans(plans, staging, result, watch)
+}
+
+/// Copies the file `source`, without the files that it names, into `staging`, as
+/// [`stage_all`] does.
+pub(in crate::session) fn stage_file(
+    source: &Path,
+    staging: &Path,
+    watch: &mut impl Watch,
+) -> StageResult {
+    let name = source.file_name().unwrap_or_default();
+    let plan = Plan::of_file(source, name);
+    copy_plans(vec![plan], staging, StageResult::default(), watch)
+}
+
+/// Copies the files of `plans` into `staging`, and adds what came of each to `result`.
+fn copy_plans(
+    plans: Vec<Plan>,
+    staging: &Path,
+    mut result: StageResult,
+    watch: &mut impl Watch,
+) -> StageResult {
     let all = plans.iter().flat_map(|plan| &plan.files);
     let mut tally = Tally {
         planned_files: plans.iter().map(|plan| plan.files.len()).sum(),
@@ -219,7 +254,7 @@ fn cancelled(staging: &Path) -> StageResult {
 }
 
 /// Removes the staging folder and what is in it.
-pub(super) fn remove_staging(staging: &Path) {
+pub(in crate::session) fn remove_staging(staging: &Path) {
     match fs::remove_dir_all(staging) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
             log::warn!("Cannot remove {}: {error}", staging.display());
@@ -262,10 +297,7 @@ fn plan(source: &Path, folder: &Path) -> io::Result<Plan> {
     };
     let companions: Vec<PathBuf> = companions.into_iter().filter(|c| c.is_file()).collect();
     if companions.is_empty() {
-        plan.single = true;
-        let file = PlannedFile::new(source.to_path_buf(), PathBuf::from(name));
-        plan.files.push(file);
-        return Ok(plan);
+        return Ok(Plan::of_file(source, name));
     }
     // A model with the files it names goes into a folder named after it (ADR-0050).
     plan.name = source.file_stem().unwrap_or(name).to_os_string();

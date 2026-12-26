@@ -73,6 +73,9 @@ pub(super) fn show(
         let rect = Rect::from_min_size(origin + offset, tile);
         let selected = listing.selected == Some(entry.path.as_path());
         let response = entry_response(ui, rect, entry, selected);
+        if listing.reveal == Some(entry.path.as_path()) {
+            response.reveal();
+        }
         if ui.is_rect_visible(rect) {
             paint(ui, rect, entry, metrics, selected, &response, thumbnails);
         }

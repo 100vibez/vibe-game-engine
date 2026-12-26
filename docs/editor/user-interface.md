@@ -58,7 +58,7 @@ See [Projects and Scenes](projects-and-scenes.md) for how these behave.
 | Undo Changes Made During Play | Reverts the edits kept after [Stop](projects-and-scenes.md#play-pause-and-stop) before the next scene change |
 | Undo, Redo | Disabled when there is nothing to undo or redo |
 | Copy, Paste | Copy the selected entities, paste them into the active scene |
-| Duplicate | Copy followed by paste |
+| Duplicate | Copy followed by paste. With an asset selected in the Assets pane, [a copy of the asset](asset-browser.md#duplicate) |
 | Delete | Deletes the selected entities |
 | Select All | Selects every entity in the active scene |
 | Autosave | Turns [autosave](projects-and-scenes.md#autosave) on or off. Marked while it is on |

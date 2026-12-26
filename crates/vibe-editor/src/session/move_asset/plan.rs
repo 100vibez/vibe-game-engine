@@ -142,6 +142,8 @@ impl EditorSession {
             "Wait until the save is done"
         } else if self.importing() {
             "Wait until the import is done"
+        } else if self.duplicating() {
+            "Wait until the copy is made"
         } else if self.opening.is_some() {
             "Wait until the project is open"
         } else if self.task.is_some() {
@@ -177,13 +179,13 @@ pub fn is_asset(file: &Path) -> bool {
 }
 
 /// Checks that `file` is an asset, and that its `.vmeta` can be read.
-fn check_source(file: &Path) -> Result<(), String> {
+pub(in crate::session) fn check_source(file: &Path) -> Result<(), String> {
     let kind = fs::symlink_metadata(file).map_err(|_| "The file is gone".to_owned())?;
     if kind.is_dir() {
-        return Err("A folder cannot move yet".to_owned());
+        return Err("It is a folder".to_owned());
     }
     if !kind.is_file() {
-        return Err("It is a link to a file. Move the file itself".to_owned());
+        return Err("It is a link to a file. Choose the file itself".to_owned());
     }
     if !is_asset(file) {
         return Err("The file is not an asset".to_owned());
