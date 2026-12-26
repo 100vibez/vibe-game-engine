@@ -2,9 +2,9 @@
 
 use egui_kittest::kittest::Queryable;
 use tempfile::TempDir;
-use vibe_editor::session::EditorSession;
+use vibe_editor::session::{EditorSession, SceneSetting};
 use vibe_engine::read_render_choices;
-use vibe_engine::renderer::{Quality, RenderChoices};
+use vibe_engine::renderer::{Quality, RenderChoices, SmoothingChoice};
 
 use crate::support::*;
 
@@ -214,4 +214,39 @@ fn req_editor_217_the_window_matches_the_snapshot() {
     harness.state_mut().show_project_settings();
     harness.run();
     harness.snapshot("project_settings");
+}
+
+/// REQ-RND-021, criterion 12: "Keep thin things" does something only with temporal smoothing. The
+/// window hides it without, and the Environment pane says it at the setting of the scene.
+#[test]
+fn req_rnd_021_keeping_thin_things_needs_temporal_smoothing() {
+    const NOTE: &str = "No effect: the smoothing of this project is not temporal.";
+    let dir = TempDir::new().expect("temp dir");
+    let root = project(&dir, "game", "Game");
+    for (smoothing, works) in [
+        (SmoothingChoice::Temporal, true),
+        (SmoothingChoice::Fast, false),
+        (SmoothingChoice::Off, false),
+    ] {
+        let mut session = session(&dir);
+        session.open_project(&root).expect("the project opens");
+        session.new_scene();
+        let choices = RenderChoices {
+            smoothing,
+            ..RenderChoices::for_new_project()
+        };
+        assert!(session.set_render_choices(choices));
+        let (mut harness, _) = shell_with_picker(session);
+        click(&mut harness, "Environment");
+        let session = &mut harness.state_mut().session;
+        session.add_scene_setting(SceneSetting::Smoothing);
+        harness.run();
+        assert!(harness.query_all_by_label("Keep Thin Things").count() > 0);
+        let is_noted = harness.query_by_label(NOTE).is_some();
+        assert_eq!(is_noted, !works, "{smoothing:?}: the note");
+
+        click_menu(&mut harness, "Edit", "Project Settings...");
+        let is_shown = harness.query_all_by_label("Keep thin things").count() > 0;
+        assert_eq!(is_shown, works, "{smoothing:?}: the choice of the project");
+    }
 }

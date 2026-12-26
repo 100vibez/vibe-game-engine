@@ -20,10 +20,14 @@ struct Params {
     sample_place: [f32; 2],
     has_history: u32,
     place: u32,
-    keeps_thin_things: u32,
+    /// How much of the thin things is held, from 0 to 1.
+    holds: f32,
     /// The size of a uniform is a multiple of its widest field.
     unused: u32,
 }
+
+/// For how many frames the thin things fade when the project or the scene lets go of them.
+const FADE_FRAMES: u8 = 32;
 
 /// The format of the history. With 16-bit floats, the history loses a part of a step in every
 /// frame, and gets darker the more frames it keeps.
@@ -38,6 +42,8 @@ struct History {
     frames: u32,
     /// Number of the frame that was mixed last.
     last_frame: u64,
+    /// For how many more frames the thin things are held if they are not kept.
+    held_frames: u8,
 }
 
 /// What the pass keeps from frame to frame.
@@ -120,6 +126,7 @@ impl History {
             output,
             frames: 0,
             last_frame: 0,
+            held_frames: 0,
         }
     }
 }
@@ -193,6 +200,13 @@ impl Node for TemporalPass {
         // After a pause, the old picture is of no use.
         let follows = resources.frame_index == history.last_frame.wrapping_add(1);
 
+        let is_mixed = history.frames > 0 && follows;
+        history.held_frames = match history.held_frames {
+            _ if resources.settings.config.keep_thin_things => FADE_FRAMES,
+            left if is_mixed => left.saturating_sub(1),
+            _ => 0,
+        };
+
         let size = [width as f32, height as f32];
         // The picture is moved against the offset. Its y axis points down.
         let [x, y] = resources.jitter_offset;
@@ -200,9 +214,9 @@ impl Node for TemporalPass {
             size,
             inverse_size: size.map(f32::recip),
             sample_place: [x * size[0] * 0.5, -y * size[1] * 0.5],
-            has_history: u32::from(history.frames > 0 && follows),
+            has_history: u32::from(is_mixed),
             place: resources.taa_frame_index,
-            keeps_thin_things: u32::from(resources.settings.config.keep_thin_things),
+            holds: f32::from(history.held_frames) / f32::from(FADE_FRAMES),
             unused: 0,
         };
         params.write(ctx.queue, bytemuck::bytes_of(&values));
