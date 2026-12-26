@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use vibe_assets::vmeta_path_for;
 
+use super::follow::is_same_file;
 use crate::session::jobs::io_reason;
 use crate::session::saving::replace;
 
@@ -31,10 +32,25 @@ pub(in crate::session) struct Disk;
 
 impl MoveDisk for Disk {
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        // A rename would replace the file that is there.
-        if to.symlink_metadata().is_ok() {
+        if is_one_file(from, to) {
+            return fs::rename(from, to);
+        }
+        let exists = || {
             let reason = "A file with the new name exists";
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, reason));
+            Err(io::Error::new(io::ErrorKind::AlreadyExists, reason))
+        };
+        // A rename would replace a file that is there, also one that another program made a
+        // moment ago. A second link to the file cannot.
+        if !from.is_symlink() {
+            match fs::hard_link(from, to) {
+                Ok(()) => return take_first_link(from, to),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return exists(),
+                // Not every disk has them, and a system can refuse one to a file of another user.
+                Err(_) => {}
+            }
+        }
+        if to.symlink_metadata().is_ok() {
+            return exists();
         }
         fs::rename(from, to)
     }
@@ -43,6 +59,23 @@ impl MoveDisk for Disk {
         let bytes = bytes.to_vec();
         replace(path, Box::new(move |to: &Path| fs::write(to, bytes)))
     }
+}
+
+/// Whether the two names, which differ in capital and small letters only, are one file on a disk
+/// that takes them for the same.
+fn is_one_file(from: &Path, to: &Path) -> bool {
+    let small = |path: &Path| path.to_string_lossy().to_lowercase();
+    small(from) == small(to) && is_same_file(from, to)
+}
+
+/// Removes the link `from` of a file that has the link `to` now. When that fails the file is as
+/// it was.
+fn take_first_link(from: &Path, to: &Path) -> io::Result<()> {
+    fs::remove_file(from).inspect_err(|_| {
+        if let Err(error) = fs::remove_file(to) {
+            log::warn!("{} is there twice: {error}", to.display());
+        }
+    })
 }
 
 /// One change of a file.

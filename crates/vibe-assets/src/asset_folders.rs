@@ -17,6 +17,22 @@ pub(crate) enum Met<'a> {
     Problem { folder: &'a Path, error: io::Error },
 }
 
+/// Gives `with` each file under `folders` that can be an asset of a project, with those in the
+/// folders inside: the files that the engine finds by their identity. `Err` is for a folder that
+/// cannot be read, and names it.
+///
+/// Hidden files and folders are left out, and folders with a `CACHEDIR.TAG`. Links are followed,
+/// and each folder is read once.
+pub fn each_asset_file(folders: &[PathBuf], with: &mut dyn FnMut(io::Result<&Path>)) {
+    each_file(folders, true, &mut |met| match met {
+        Met::File { path, .. } => with(Ok(path)),
+        Met::Problem { folder, error } => {
+            let text = format!("{}: {error}", folder.display());
+            with(Err(io::Error::new(error.kind(), text)));
+        }
+    });
+}
+
 /// Gives `with` every file under `folders`, and with `recursive` those in the folders inside.
 ///
 /// Left out are files and folders whose name begins with a dot, since the editor keeps caches in

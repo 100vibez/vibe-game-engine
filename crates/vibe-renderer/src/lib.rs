@@ -124,7 +124,7 @@ pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use film::{FilmFrame, FilmParts, SceneFilm};
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
-pub use grading::SceneGrade;
+pub use grading::{SceneGrade, SceneToneCurve};
 pub use lens::{LensBlur, LensSettings};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,

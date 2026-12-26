@@ -23,6 +23,11 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- Drop a picture, a sound or a scene from the Assets pane on a field of the Inspector that takes
+  it, as a model. See [REQ-EDITOR-299](docs/requirements/editor/REQ-EDITOR-299.md).
+- A file that changes in a linked folder reaches the game that plays in the Viewport, and
+  `--name-assets-by-identity` converts the scenes in linked folders too.
+- Change only the capital and small letters of an asset's name, as from `hero.png` to `Hero.png`.
 - Undo and redo a rename, a move, a new folder, a copy or a deletion in the Assets pane.
   Ctrl+Z (Cmd+Z on macOS) is for files after a click in that pane, else for the scene, and the
   Edit menu says which step it takes back. See
@@ -65,6 +70,12 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- A scene can choose its tone curve in place of that of the project: `tone_curve` of
+  `SceneGrade`, or the row Tone Curve of Color Grading in the Environment pane. `AgX`
+  brings bright warm light towards white where the default turns it yellow. A scene
+  that names no curve keeps its picture. See
+  [the guide](docs/rendering/post-processing.md#the-tone-curve-of-a-scene) and
+  [REQ-RND-119](docs/requirements/rendering/REQ-RND-119.md).
 - Dithering: the picture gets noise of one step before it is rounded to 8 bits, so a
   slow change of a dark colour no longer shows as bands. It is on by default with a
   pattern that stays, so a picture that asserts exact bytes changes by a step: set

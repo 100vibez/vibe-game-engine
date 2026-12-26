@@ -91,7 +91,7 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | `Tonemapping::None` | The default of `Tonemapping` itself. Cuts off everything above 1.0, and changes nothing below. For [2D games](overview.md#a-2d-game) |
 | `Tonemapping::AgX` | Soft. Very bright colours fade to white without changing their hue |
 
-`config.tonemapping` chooses the curve. `config.output.exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it. It comes on top of the exposure of the camera, `CameraExposure`, which is applied to the light where it is made ([Light Units and Exposure](light-units.md#exposure)).
+`config.tonemapping` chooses the curve of the project, and [a scene can choose another](#the-tone-curve-of-a-scene). `config.output.exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it. It comes on top of the exposure of the camera, `CameraExposure`, which is applied to the light where it is made ([Light Units and Exposure](light-units.md#exposure)).
 
 ## Colour grading
 
@@ -112,6 +112,26 @@ A scene can set the colours of its picture. In the editor, press **Add Color Gra
 **Temperature works like the white balance of a camera.** Lamps in the evening have about 3000 K: with `temperature` at 3000 they look white. Everything that they do not light then turns blue. In a scene lit by lamps and the moon, 3000 makes the moonlit part strongly blue.
 
 **Look at the dark parts and at small lights when you raise the contrast.** At 1.5 dark places can lose all detail, and glints flicker more: a fifth more in our test.
+
+### The tone curve of a scene
+
+`tone_curve` of `SceneGrade` is the curve of this scene, in place of that of the project: `"AsProject"`, the default, or `"None"`, `"Reinhard"`, `"ACES"`, `"Filmic"` or `"AgX"`. In the editor it is the row **Tone Curve** of Color Grading. A scene that sets only the curve has no grading.
+
+```json
+"SceneGrade": { "tone_curve": "AgX" }
+```
+
+**Choose `AgX` for a scene whose light comes from warm or coloured lamps**: a street at night, fire, neon. Where such light is brighter than the display can show, `ACES` turns it towards yellow and `AgX` brings it towards white:
+
+| | `ACES` | `AgX` |
+|---|---|---|
+| Turn of the hue of warm lamps, at their own light and at four times that | 25° and 38° | 4° and 10° |
+| The same for skin under a street lamp | 12° and 29° | 3° and 7° |
+| The same for a colour chart in the sun | 5° and 12° | 3° and 4° |
+| Contrast of the mid tones (1 is that of the light itself) | 1.13 | 0.80 |
+| Strength of colours | 1 | 0.6 to 0.75 |
+
+**`AgX` is flatter and paler.** A `contrast` of 1.41 gives the mid tones of `ACES` back. `saturation` gives a part of the colour of surfaces back, and none of the colour of bright lamps. For a scene in daylight at the right exposure, `ACES` is the better choice: the hues of most surfaces differ little there, and it keeps the contrast and the colours. Skin is the exception: in the sun it turns by 9° with `ACES` and by 1° with `AgX` ([ADR-0197](../decisions/ADR-0197-a-scene-chooses-its-tone-curve.md) has the comparison and the limits).
 
 Grading works on the light just before the tone curve, after the exposure and bloom. The curve still turns very bright colours by itself, so look at the picture again when you change the curve. It costs about 0.01 to 0.02 ms at 2560 × 1440 on an RTX 2080 SUPER ([ADR-0178](../decisions/ADR-0178-colour-grading-of-a-scene.md)).
 

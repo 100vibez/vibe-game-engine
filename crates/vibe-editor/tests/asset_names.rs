@@ -159,3 +159,38 @@ fn req_editor_303_the_program_finds_assets_by_their_old_paths() {
     assert_eq!(second.status.code(), Some(0), "every name has an identity");
     assert_eq!(files(&content), before, "a second run");
 }
+
+/// Criterion 6: the scenes that a link leads to are scenes of the project too, and the link stays.
+#[cfg(unix)]
+#[test]
+fn req_editor_299_the_program_converts_the_scenes_behind_a_link() {
+    use std::os::unix::fs::symlink;
+
+    let folder = tempfile::tempdir().expect("a folder");
+    let root = folder.path().join("Shop");
+    let project = ProjectState::create(&root, "Shop").expect("a project");
+    let content = project.paths.content_dirs[0].clone();
+    let shared = folder.path().join("shared");
+    fs::create_dir(&shared).expect("a folder");
+    fs::write(content.join("a.png"), "a picture").expect("the picture");
+    let relative = content.strip_prefix(&root).expect("inside");
+    let picture = format!("{}/a.png", relative.display());
+    for name in ["in_folder.vscene", "alone.vscene"] {
+        let at = if name == "alone.vscene" { folder.path() } else { &shared };
+        fs::write(at.join(name), scene("Shared", &picture)).expect("a scene");
+    }
+    symlink(&shared, content.join("Common")).expect("a link");
+    let alone = content.join("alone.vscene");
+    symlink(folder.path().join("alone.vscene"), &alone).expect("a link");
+
+    let said = run(&root);
+
+    let text = String::from_utf8_lossy(&said.stdout).into_owned();
+    assert_eq!(said.status.code(), Some(0), "{text}");
+    assert!(text.contains("Common/in_folder.vscene: 1 names changed"), "{text}");
+    assert!(alone.is_symlink(), "the link stays");
+    for file in [shared.join("in_folder.vscene"), folder.path().join("alone.vscene")] {
+        let scene = fs::read_to_string(file).expect("the scene");
+        assert!(scene.contains("asset://guid/"), "{scene}");
+    }
+}
