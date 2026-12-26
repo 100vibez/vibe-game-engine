@@ -65,10 +65,11 @@ struct ProbeGrids {
     // exposure, and its contrast (`as_seen`, `probe_mix.wgsl`).
     picture: f32,
     contrast: f32,
-    // How often a probe counts as measured when what it measures has arrived (`forgets`,
-    // `probe_update.wgsl`).
+    // How often a probe counts as measured when what it measures has arrived (`averaged`,
+    // `probe_update.wgsl`), and in how many measurements after that the average until then gives way
+    // to a new one.
     arrived: f32,
-    _padding: f32,
+    passage: f32,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).

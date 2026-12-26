@@ -225,6 +225,11 @@ impl Schedule {
         SAMPLES_AFTER_CHANGE + self.rounds.to_arrive() as f32
     }
 
+    /// In how many measurements after that the average until then gives way to a new one.
+    pub(crate) fn passage(&self) -> f32 {
+        self.rounds.of_passage() as f32
+    }
+
     /// Whether the light of `probes` can still be far from that at rest.
     pub(crate) fn arrives(&self, probes: u32) -> bool {
         self.left > (self.rounds.0 - self.rounds.to_arrive()) * probes.div_ceil(PROBES_PER_FRAME)

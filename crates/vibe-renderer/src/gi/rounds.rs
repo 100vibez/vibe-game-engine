@@ -7,7 +7,7 @@ const LEAST: u32 = 140;
 /// The most, for walls that give back 95 % of the light and more.
 const MOST: u32 = 400;
 /// The rounds of a wall that swallows all light. One that swallows a part needs as many times
-/// more as that part is smaller: after them, a fifty thousandth of the light before is left
+/// more as that part is smaller: after them, a twenty thousandth of the light before is left
 /// (`tests::old_light_leaves_the_probes_and_the_noise_stays_low`).
 const FOR_ALL: f32 = 20.0;
 /// The part of the rounds after which what a probe measures is close to its light at rest.
@@ -53,6 +53,13 @@ impl Rounds {
         (self.0 as f32 * PART_TO_ARRIVE) as u32
     }
 
+    /// The rounds after that in which the average until then gives way to that of the later
+    /// measurements. In half of those that are left, a dark room is dark sooner, and as many
+    /// measurements count then as in the average before.
+    pub fn of_passage(self) -> u32 {
+        (self.0 - self.to_arrive()) / 2
+    }
+
     fn for_walls(gives: f32) -> Self {
         let rounds = FOR_ALL / (1.0 - gives).max(1e-3);
         Self((rounds.ceil() as u32).clamp(LEAST, MOST))
@@ -73,15 +80,28 @@ mod tests {
         let (mut samples, mut read) = (4.0_f32, 1.0_f32);
         let (mut average, mut variance) = (1.0_f32, 0.0_f32);
         let rounds = Rounds::for_walls(back);
+        let passage = rounds.of_passage() as f32;
+        let (mut before, mut noise_before) = (0.0, 0.0);
         for round in 0..rounds.0 {
             let measured = back * read;
-            // `forgets` in the shader: where nothing of the old light is left, it changes nothing.
-            if last && round == rounds.to_arrive() && average > 2.0 * measured {
-                average = measured;
+            // `averaged` in the shader.
+            let since = round as f32 - rounds.to_arrive() as f32;
+            if since == 0.0 {
+                (before, noise_before) = (average, variance);
             }
-            let part = 4.0 / (samples + 8.0);
-            average += part * (measured - average);
-            variance = (1.0 - part) * (1.0 - part) * variance + part * part;
+            if since < 0.0 {
+                let part = 4.0 / (samples + 8.0);
+                average += part * (measured - average);
+                variance = (1.0 - part) * (1.0 - part) * variance + part * part;
+            } else if since < passage {
+                average += (measured - before) / passage;
+                let (new, old) = ((since + 1.0) / passage, 1.0 - (since + 1.0) / passage);
+                variance = old * old * noise_before + new / passage;
+            } else {
+                let part = 1.0 / (since + 1.0);
+                average += part * (measured - average);
+                variance = (1.0 - part) * (1.0 - part) * variance + part * part;
+            }
             read = if last { measured } else { average };
             samples += 1.0;
         }
@@ -98,7 +118,7 @@ mod tests {
         for back in [0.2, 0.5, 0.8, 0.9, 0.95] {
             let (left, noise) = left_at_rest(back, true);
             println!("walls of {back}: {left} left, noise {noise}");
-            assert!(left < 3e-5 && noise < 0.13, "{back}: {left}, {noise}");
+            assert!(left < 5e-5 && noise < 0.11, "{back}: {left}, {noise}");
         }
     }
 

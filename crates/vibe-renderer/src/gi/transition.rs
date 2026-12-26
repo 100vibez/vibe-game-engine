@@ -64,7 +64,8 @@ pub(crate) struct ProbeGrids {
     pub contrast: f32,
     /// How often a probe counts as measured when what it measures has arrived.
     pub arrived: f32,
-    pub _padding: f32,
+    /// In how many measurements after that the average until then gives way to a new one.
+    pub passage: f32,
 }
 
 impl ProbeGrids {

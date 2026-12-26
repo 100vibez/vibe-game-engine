@@ -15,8 +15,8 @@ use crate::common::*;
 
 /// The most that a part of the picture may change from a frame to the next, of 255. Pictures hold
 /// whole steps: a part that changes by 1.2 everywhere is found to change by 2, and one by more
-/// than 2 by 3.
-pub(crate) const LARGEST_STEP: f32 = 2.0;
+/// than 2 by 3. The mean of a part is rounded, so 2 can come out as 2.000004.
+pub(crate) const LARGEST_STEP: f32 = 2.001;
 /// The side of a part, in pixels.
 const PART: u32 = 24;
 pub(crate) const POWER: f32 = 60.0;

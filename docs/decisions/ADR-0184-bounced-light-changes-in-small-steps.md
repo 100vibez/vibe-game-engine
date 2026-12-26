@@ -84,21 +84,31 @@ Seconds until the light of a lamp that is switched has arrived, in a room with g
 
 9 % sounds small. In a dark room it is a grey glow that never leaves. So the first repair fell.
 
-**Now the rays take what the others measured last.** Old light then loses the part that the walls swallow in every round. The picture reads the average of the measurements, which keeps the noise low. In the white room every part of the picture is at 0 of 255 after 240 frames, 4 seconds at 60 frames a second.
+**Now the rays take what the others measured last.** Old light then loses the part that the walls swallow in every round. The picture reads the average of the measurements, which keeps the noise low. In the white room every part of the picture is at 1 of 255 or less after 240 frames, 4 seconds at 60 frames a second, and at 0 after 360.
 
 The last measurement is a layer of its own in the picture of the probes, 2.1 MB for each 4,096 probes. With the shown light, 3.1 MB, the change takes 5.2 MB.
 
 **The weights.** A new measurement counts 4 / (n + 8) after n others, and after a change of the light a probe goes on as if it had 4.
 
-**What is far from the light at rest is forgotten once.** When what is measured has arrived, the average of a pixel begins again if it is more than twice or less than half of the last measurement. The average alone keeps a hundred thousandth of the old light. After light that was a thousand times brighter than white, that was 23 of 255.
+**The average until the light arrived gives way to the average since.** An average keeps a hundred thousandth of the old light. After light that was a thousand times brighter than white, that was 23 of 255. So once the measurements have arrived, after 36 % of the rounds, the average is kept apart. In the first half of the rounds that are left, each measurement takes an equal part of it away and puts itself in its place. After that the picture holds the mean of the later measurements only. With all of the rounds, a wall far brighter than white was dark after 357 frames; with half it is after 281.
+
+The first form began the average again from one measurement, where it was more than twice or less than half of it. That cannot tell old light from noise. In the grey room, a narrow spot lamp on a small patch of the floor that the camera does not see, from 200 frames after it goes on (#1427):
+
+| | Farthest part from its light at rest, of 255 | Largest step | With `largest_step` 0 |
+|---|---|---|---|
+| Begins again from one measurement | 50 | 1.4 | 77 |
+| Nothing is forgotten | 15 | 1.3 | 8 |
+| **Gives way evenly** | 14 | 1.2 | 2.9 |
+
+The noise at rest is lower too: .105 of that of one measurement. The kept average takes no memory: it is packed into a number of each pixel that was free.
 
 **How often the probes are measured** depends on the walls. It is 140 times, where it was 100, and up to 400 in a scene with white surfaces: 20 / (1 − the part that the whitest hundredth of the area gives back). What is left of the light of a lamp that went off, by a model of the loop, and the brightest part of the picture then:
 
 | Walls give back | Measured | Left | Of 255 |
 |---|---|---|---|
 | 80 % | 140 times | less than a millionth | 0 |
-| 90 % | 200 | .002 % | 0 |
-| 95 % | 400 | .002 % | 0 |
+| 90 % | 200 | .004 % | 0 |
+| 95 % | 400 | .005 % | 0 |
 
 A scene with 4,096 probes is measured in four frames. If one hundredth of its area gives back 95 % or more in any colour, 400 times take 1,600 frames after each change of the light: 27 seconds at 60 frames a second, in which the editor goes on drawing.
 
@@ -176,7 +186,6 @@ The passes that move the shown light take .05 ms of it with 4,096 probes. They r
 - **Walls that give back more than 95 %** of the light keep some of it when a lamp goes off: at 97 %, about .07 % of it. Only the freshest snow is as white.
 - **A lamp that flickers in every frame** shows it. In the street, one far lamp that changed between 500 and 1,100 cd from frame to frame made no jump. The flicker of the parts was .041 of 255, and .016 from its direct light alone.
 - **A contrast above 2.2** makes steps larger where light also falls straight on the same surface: 4.3 of 255 at a contrast of 4 (#1426). The slider of the editor ends at 1.5.
-- **Forgetting can hit a good average**, where few rays of a probe reach a small bright patch. A part of the picture then wanders by up to 50 of 255 from its light and back within about 150 frames, in small steps (#1427).
 - **The temporal smoothing** can catch up in one frame with light that changes. A step of 1.2 was 2.8 in the smoothed picture (#1424).
 - The time on an Apple M5 is not measured (#1428).
 - Light that falls straight from a lamp changes at once. It is not bounced light.

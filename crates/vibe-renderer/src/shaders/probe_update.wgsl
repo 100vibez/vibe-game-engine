@@ -11,12 +11,19 @@ const MAX_OFFSET: f32 = 0.45;
 @group(0) @binding(0) var<uniform> probe_grids: ProbeGrids;
 @group(0) @binding(1) var<storage, read_write> probe_states: array<ProbeState>;
 @group(0) @binding(2) var<storage, read> rays: array<vec4<f32>>;
-@group(0) @binding(3) var<storage, read_write> light_memory: array<vec4<f32>>;
+@group(0) @binding(3) var<storage, read_write> light_memory: array<LightMemory>;
 @group(0) @binding(4) var<storage, read_write> depth_memory: array<vec2<f32>>;
 @group(0) @binding(5) var light_picture: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(6) var depth_picture: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(7) var<storage, read> probe_volumes: array<ProbeVolume>;
 @group(0) @binding(8) var last_light: texture_storage_2d<rgba16float, write>;
+
+// What a pixel of a probe keeps: the average of its light, and that of the measurements until what
+// they find had arrived, `packed`.
+struct LightMemory {
+    light: vec3<f32>,
+    before: u32,
+}
 
 // Rays of a probe at most, as `RAYS_PER_PROBE` in `gi/grid.rs`.
 const MOST_RAYS: u32 = 96u;
@@ -36,14 +43,45 @@ fn new_light_part(samples: f32) -> f32 {
     return select(4.0 / (samples + 8.0), 1.0, samples < 1.0);
 }
 
-/// Whether the average of a pixel begins again with this measurement. That happens once, when
-/// what is measured has arrived at the light as it is now, and only where the average is still
-/// far from it: something of the light before is left in it. After light that was a thousand times
-/// brighter than white, that little would stay in the picture for good.
-fn forgets(samples: f32, average: vec3<f32>, measured: vec3<f32>) -> bool {
-    let known = average.r + average.g + average.b;
-    let now = measured.r + measured.g + measured.b;
-    return samples == probe_grids.arrived && (known > 2.0 * now || known < 0.5 * now);
+/// The average of a pixel with a new measurement of its light. Once the measurements have
+/// arrived at the light as it is now, the average until then is kept apart and gives way evenly to
+/// that of the measurements since. Nothing of the light before is left then: of light that was a
+/// thousand times brighter than white, a little would stay in the picture for good. No single
+/// measurement counts much, however few rays found the light (issue #1427).
+fn averaged(memory: LightMemory, samples: f32, measured: vec3<f32>) -> LightMemory {
+    let late = samples - probe_grids.arrived;
+    if late < 0.0 {
+        let part = new_light_part(samples);
+        // Not a mix at the first measurement: what was there may not even be a number.
+        return LightMemory(select(mix(memory.light, measured, part), measured, part >= 1.0), 0u);
+    }
+    if late >= probe_grids.passage {
+        return LightMemory(mix(memory.light, measured, 1.0 / (late + 1.0)), memory.before);
+    }
+    var light = memory.light;
+    var before = memory.before;
+    if late < 1.0 {
+        before = packed(light);
+        // As it is taken away again, without what the packing rounded.
+        light = unpacked(before);
+    }
+    light += (measured - unpacked(before)) / probe_grids.passage;
+    return LightMemory(max(light, vec3<f32>(0.0)), before);
+}
+
+/// Three numbers with 9 bits each and one exponent for all.
+fn packed(light: vec3<f32>) -> u32 {
+    let most = min(max(light.r, max(light.g, light.b)), 65000.0);
+    // A power of 2 above the largest, and at least that of the smallest exponent.
+    let exponent = max(i32(floor(log2(max(most, 1e-9)))) + 1, -15);
+    let steps = exp2(f32(9 - exponent));
+    let parts = vec3<u32>(min(round(max(light, vec3<f32>(0.0)) * steps), vec3<f32>(511.0)));
+    return parts.r | (parts.g << 9u) | (parts.b << 18u) | (u32(exponent + 15) << 27u);
+}
+
+fn unpacked(number: u32) -> vec3<f32> {
+    let parts = vec3<f32>(vec3<u32>(number, number >> 9u, number >> 18u) & vec3<u32>(511u));
+    return parts * exp2(f32(number >> 27u) - 24.0);
 }
 
 /// Part that the new measurement of the distances has.
@@ -104,17 +142,12 @@ fn update_light(
         let facing = max(dot(direction, rays[glows + 2u * i + 1u].xyz), 0.0);
         measured += facing / 3.14159265359 * rays[glows + 2u * i].rgb;
     }
-    var part = new_light_part(samples);
-    if forgets(samples, light_memory[place].rgb, measured) {
-        part = 1.0;
-    }
-    // Not a mix at the first measurement: what was there may not even be a number.
-    let value = select(mix(light_memory[place].rgb, measured, part), measured, part >= 1.0);
-    light_memory[place] = vec4<f32>(value, 1.0);
+    let memory = averaged(light_memory[place], samples, measured);
+    light_memory[place] = memory;
     // Not more than the picture can store.
     let most = vec3<f32>(65504.0);
     let to = tile_origin(index, LIGHT_PIXELS) + pixel.xy;
-    textureStore(light_picture, to, vec4<f32>(min(value, most), 1.0));
+    textureStore(light_picture, to, vec4<f32>(min(memory.light, most), 1.0));
     // The rays take what was measured last, and not the average. Probes read each other: with the
     // average, they would give each other the light of a lamp that is off for good (issue #1322).
     textureStore(last_light, to, vec4<f32>(min(measured, most), 1.0));

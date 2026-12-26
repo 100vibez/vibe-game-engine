@@ -289,6 +289,7 @@ impl State {
             dark: self.fresh != Fresh::Done,
             steps: self.steps,
             arrived: self.schedule.arrived(),
+            passage: self.schedule.passage(),
             arrives,
         };
         self.measure(ctx, &frame, replaced, &sources);

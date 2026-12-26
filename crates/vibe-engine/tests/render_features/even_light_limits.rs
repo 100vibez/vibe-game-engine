@@ -6,7 +6,7 @@ use vibe_engine::prelude::{Entity, Transform};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
     AmbientLight, AutoExposure, Exposure, IndirectLight, Material, Mesh, PointLight, RenderConfig,
-    SceneGrade, Tonemapping,
+    SceneBouncedLight, SceneGrade, SpotLight, Tonemapping,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -135,5 +135,56 @@ fn req_rnd_105_the_whitest_rooms_go_dark_when_their_lamp_goes_off() {
         let left = brightest(&mut renderer, 1);
         println!("walls of {albedo}: {lit}, then {left}");
         assert!(lit > 100.0 && left <= 1.0, "{albedo}: {lit}, then {left}");
+    }
+}
+
+/// Lights a small patch of the floor in the half that the camera does not see, and returns the
+/// parts of each of the next 600 pictures. The light rests before the last of them.
+fn after_a_narrow_lamp_goes_on(renderer: &mut HeadlessRenderer) -> Vec<Vec<f32>> {
+    settled(renderer);
+    let place = Vec3::new(-1.8, 5.0, -1.5);
+    let lamp = SpotLight {
+        direction: (Vec3::new(-2.2, 0.0, -2.2) - place).normalize(),
+        color: Vec3::ONE,
+        intensity: 1_500.0,
+        range: 1_000.0,
+        inner_angle: 0.18,
+        outer_angle: 0.2,
+        cast_shadows: true,
+        ..Default::default()
+    };
+    let world = renderer.world_mut();
+    world.spawn((Transform::from_position(place), lamp));
+    let pictures = (0..600).map(|_| parts(&renderer.render(1).expect("a frame should render")));
+    let pictures = pictures.collect();
+    assert_eq!(renderer.probes_rest(), Some(true));
+    pictures
+}
+
+// Issue #1427. Few rays of a probe reach the patch, so one measurement says little: a picture that
+// goes by a single one leaves its light and comes back.
+#[test]
+fn req_rnd_105_the_light_of_a_narrow_lamp_does_not_wander() {
+    // The second scene lets light change at once.
+    for (largest_step, limit) in [(2.0, LARGEST_STEP), (0.0, 4.0)] {
+        let mut renderer = require_gpu!(room(0.0, false));
+        renderer.world_mut().insert_resource(SceneBouncedLight {
+            largest_step,
+            ..Default::default()
+        });
+        let pictures = after_a_narrow_lamp_goes_on(&mut renderer);
+        let most = |a: &[f32], b: &[f32]| {
+            let apart = a.iter().zip(b).map(|(a, b)| (a - b).abs());
+            apart.fold(0.0, f32::max)
+        };
+        // Until then the light is still arriving.
+        let late = &pictures[200..];
+        let rest = late.last().expect("pictures");
+        let from_rest = late.iter().map(|now| most(now, rest)).fold(0.0, f32::max);
+        let steps = late.windows(2).map(|two| most(&two[0], &two[1]));
+        let step = steps.fold(0.0, f32::max);
+        println!("narrow lamp, steps of {largest_step}: {from_rest} from rest, step {step}");
+        assert!(from_rest <= 15.0, "{from_rest} from rest");
+        assert!(step <= limit, "{step}");
     }
 }

@@ -35,7 +35,7 @@ A part is a square of 24 × 24 pixels, and a step is counted in the 255 between 
 
 1. When a lamp is switched on or off, with or without a glowing body, no part changes by more than 2 between two frames through bounced light. The exposure of the camera and of the output, the automatic exposure, and a contrast of the colour grading up to 2.2 are counted (above: #1426).
 2. The light arrives where it would have arrived at once, within 1 % of the mean of the picture.
-3. In a closed room whose only lamp is turned off, nothing is left of its light once the probes rest: at most 1 of 255 in any part of the picture. This holds for walls that give back up to 95 % of the light, and after light that was a thousand times brighter than white. A lamp that is turned on late gives the same picture as one that was on from the start, within 1 % of the mean.
+3. In a closed room whose only lamp is turned off, nothing is left of its light once the probes rest: at most 1 of 255 in any part of the picture. This holds for walls that give back up to 95 % of the light, and after light that was a thousand times brighter than white. A lamp that is turned on late gives the same picture as one that was on from the start, within 1 % of the mean. A lamp that lights a small patch, which few rays of a probe find, does not make the picture wander: once its light has arrived, no part is farther than 15 from where it rests.
 4. `SceneBouncedLight::largest_step` sets the largest step. The default is 2. At 0 the picture shows at once what was measured. Steps above 0 and below 0.1 count as 0.1.
 5. Up to 60 frames a second, each frame takes a whole step. Above, the step gets smaller, so that light takes as long as at 60.
 6. The first scene of a program, and a scene that a game changes to with `Scenes::change_to_in_background`, is shown only when each probe has measured its light `SceneBouncedLight::rounds_before_picture` times, or after 2 seconds. The default is 40. `Scenes::change_to` and `Scenes::load` show the scene at once, and its first pictures may step (#1420).
@@ -52,7 +52,7 @@ A part is a square of 24 × 24 pixels, and a step is counted in the 255 between 
 |---|---|
 | 1 to 4 | The `req_rnd_105_*` tests in `even_light.rs`, on the GPU. This file and the others without a folder are in `crates/vibe-engine/tests/render_features` |
 | 1 | Also `req_rnd_105_steps_stay_small_when_the_picture_gets_a_higher_exposure` and `req_rnd_105_steps_stay_small_with_another_contrast` in `even_light_limits.rs` |
-| 3 | Also `req_rnd_105_the_whitest_rooms_go_dark_when_their_lamp_goes_off` and `req_rnd_105_light_a_thousand_times_white_leaves_nothing_behind` in `even_light_limits.rs`, and `old_light_leaves_the_probes_and_the_noise_stays_low` in `crates/vibe-renderer/src/gi/rounds.rs` |
+| 3 | Also `req_rnd_105_the_whitest_rooms_go_dark_when_their_lamp_goes_off`, `req_rnd_105_light_a_thousand_times_white_leaves_nothing_behind` and `req_rnd_105_the_light_of_a_narrow_lamp_does_not_wander` in `even_light_limits.rs`, and `old_light_leaves_the_probes_and_the_noise_stays_low` in `crates/vibe-renderer/src/gi/rounds.rs` |
 | 4 | Also `req_rnd_105_a_larger_step_shows_light_sooner` in `light_over_time.rs` |
 | 4, 5 | The unit tests in `crates/vibe-renderer/src/gi/even.rs` |
 | 5 | `req_rnd_105_at_120_frames_a_second_light_takes_twice_the_frames` in `light_over_time.rs` |

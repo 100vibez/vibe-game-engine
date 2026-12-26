@@ -83,6 +83,8 @@ pub struct LightSources<'a> {
     pub(crate) steps: Option<Steps>,
     /// How often a probe counts as measured when what it measures has arrived.
     pub(crate) arrived: f32,
+    /// In how many measurements after that the average until then gives way to a new one.
+    pub(crate) passage: f32,
     /// Whether what is measured can still be far from the light at rest.
     pub(crate) arrives: bool,
 }
@@ -320,7 +322,7 @@ impl Probes {
         grids.exposure = sources.picture.exposure.max(LEAST_EXPOSURE);
         grids.picture = sources.picture.after.max(LEAST_EXPOSURE);
         grids.contrast = sources.picture.contrast;
-        grids.arrived = sources.arrived;
+        (grids.arrived, grids.passage) = (sources.arrived, sources.passage);
         grids.dark = u32::from(sources.dark);
         grids.at_once = u32::from(sources.steps.is_none());
         if let Some(steps) = sources.steps {
