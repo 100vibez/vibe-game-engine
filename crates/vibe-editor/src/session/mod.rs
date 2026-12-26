@@ -216,6 +216,8 @@ pub struct EditorSession {
     /// The round of autosave that writes its copies (REQ-EDITOR-285).
     autosave_round: Option<autosave_round::Round>,
     disks: Disks,
+    /// What was done to files in the Assets pane, for Undo.
+    file_history: move_asset::FileHistory,
     /// The tab ids of the open scenes whose autosaved copy waits for the user's answer.
     autosave_offers: Vec<u64>,
     /// The open scenes last written for the loaded project.
@@ -311,6 +313,7 @@ impl EditorSession {
             autosave_restart: false,
             autosave_round: None,
             disks: Disks::default(),
+            file_history: move_asset::FileHistory::default(),
             autosave_offers: Vec::new(),
             remembered_scenes: None,
             notices: Vec::new(),

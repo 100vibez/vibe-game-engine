@@ -13,6 +13,7 @@ mod inspection;
 mod moving;
 mod new_folder;
 mod thumbnails;
+mod undo;
 mod views;
 
 use std::path::{Path, PathBuf};

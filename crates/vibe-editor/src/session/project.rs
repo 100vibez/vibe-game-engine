@@ -268,6 +268,7 @@ impl EditorSession {
         self.read_render_choices();
         self.remembered_scenes = None;
         self.imports.duplicates.leave();
+        self.file_history = super::move_asset::FileHistory::default();
         if !self.importing() {
             self.remove_left_imports();
         }

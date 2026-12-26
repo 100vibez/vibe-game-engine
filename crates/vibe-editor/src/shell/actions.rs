@@ -12,6 +12,7 @@ use crate::session::move_asset::is_asset;
 use crate::session::{EditorSession, Notice, NoticeLevel};
 
 use super::layout::LayoutPreset;
+use super::undo_place::UndoPlace;
 use super::{layout, EditorShell, Pane};
 
 /// Something the user can ask for from a menu or with a shortcut.
@@ -178,8 +179,8 @@ impl EditorShell {
             Action::PauseOrResume => !editing && !session.game_running(),
             Action::Stop => !editing || session.game_running(),
             Action::RestartScene => session.can_restart_scene(),
-            Action::Undo => session.can_undo() && editable,
-            Action::Redo => session.can_redo() && editable,
+            Action::Undo => self.has_step(false),
+            Action::Redo => self.has_step(true),
             Action::UndoPlayChanges => session.can_undo_play_changes(),
             Action::Copy => has_selection,
             Action::Duplicate => self.selected_asset().is_some() || (has_selection && editable),
@@ -234,9 +235,11 @@ impl EditorShell {
     fn duplicate(&mut self) {
         match self.selected_asset().map(Path::to_owned) {
             Some(file) => {
+                self.undo_place = UndoPlace::Files;
                 self.session.duplicate_asset(&file);
             }
             None => {
+                self.undo_place = UndoPlace::Scene;
                 self.session.duplicate_selected();
             }
         }
@@ -246,8 +249,12 @@ impl EditorShell {
     /// entities.
     fn delete(&mut self) {
         match self.selected_asset().map(Path::to_owned) {
-            Some(file) => self.ask_delete(&file),
+            Some(file) => {
+                self.undo_place = UndoPlace::Files;
+                self.ask_delete(&file);
+            }
             None => {
+                self.undo_place = UndoPlace::Scene;
                 self.session.delete_selected();
             }
         }
@@ -256,17 +263,15 @@ impl EditorShell {
     /// The actions of the Edit, Entity, Window and Help menus.
     fn perform_edit(&mut self, ctx: &egui::Context, action: Action) {
         match action {
-            Action::Undo => {
-                self.session.undo();
-            }
-            Action::Redo => {
-                self.session.redo();
-            }
+            Action::Undo => self.take_step(false),
+            Action::Redo => self.take_step(true),
             Action::UndoPlayChanges => {
+                self.undo_place = UndoPlace::Scene;
                 self.session.undo_play_changes();
             }
             Action::Copy => copy_entities(&mut self.session, ctx),
             Action::Paste => {
+                self.undo_place = UndoPlace::Scene;
                 self.session.paste();
             }
             Action::Duplicate => self.duplicate(),
@@ -275,6 +280,7 @@ impl EditorShell {
                 self.session.select_all();
             }
             Action::CreateEmpty => {
+                self.undo_place = UndoPlace::Scene;
                 self.session.create_entity("Empty");
             }
             Action::ToggleAutosave => {

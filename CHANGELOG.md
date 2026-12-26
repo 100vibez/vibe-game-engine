@@ -23,6 +23,11 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- Undo and redo a rename, a move, a new folder, a copy or a deletion in the Assets pane.
+  Ctrl+Z (Cmd+Z on macOS) is for files after a click in that pane, else for the scene, and the
+  Edit menu says which step it takes back. See
+  [the guide](docs/editor/asset-browser.md#undo-and-redo) and
+  [REQ-EDITOR-304](docs/requirements/editor/REQ-EDITOR-304.md).
 - Delete an asset in the Assets pane on macOS and Linux. It goes to the trash of the system
   after a question that lists what uses it. See [the guide](docs/editor/asset-browser.md#delete)
   and [REQ-EDITOR-302](docs/requirements/editor/REQ-EDITOR-302.md).

@@ -88,7 +88,7 @@ The editor looks in the content folders and in the source folder of the project.
 
 A move is refused while a game plays, and while a save, an import or a build runs. It is refused too when a file with the new name exists. A name that differs only in capital and small letters counts as the same, since some systems do not tell them apart. Characters and names that Windows does not allow are refused on every system.
 
-When a file cannot be written, the editor puts back what it changed. If a file cannot go back either, the Console says where each file is. It can then be that an asset is in one folder and its `.vmeta` in the other. Put the `.vmeta` beside the asset, with the name of the asset before `.vmeta`, before the next move, import or start of the editor. If one of these came first, the asset has a new `.vmeta` with a new identity, and scenes do not find it: delete the new `.vmeta`, put the old one in its place, and start the editor again. A move is no step of Undo: move the file back instead. If the editor crashes in the middle of a move, nothing is put back.
+When a file cannot be written, the editor puts back what it changed. If a file cannot go back either, the Console says where each file is. It can then be that an asset is in one folder and its `.vmeta` in the other. Put the `.vmeta` beside the asset, with the name of the asset before `.vmeta`, before the next move, import or start of the editor. If one of these came first, the asset has a new `.vmeta` with a new identity, and scenes do not find it: delete the new `.vmeta`, put the old one in its place, and start the editor again. If the editor crashes in the middle of a move, nothing is put back.
 
 ## Duplicate
 
@@ -106,11 +106,19 @@ Select an asset and press Delete or Backspace, or choose **Delete...** in its me
 
 The file goes to the trash of your system together with its `.vmeta`. With a glTF model go the buffers and pictures under its folder that nothing else uses.
 
-To bring an asset back, restore the file **and its `.vmeta`** from the trash, then choose **Refresh** in the pane. Without the `.vmeta` the file is a new asset, and scenes do not find it. Delete is no step of Undo.
+To bring an asset back, restore the file **and its `.vmeta`** from the trash, then choose **Refresh** in the pane. Without the `.vmeta` the file is a new asset, and scenes do not find it. While the project is open, [Undo](#undo-and-redo) does it for you.
 
 Close a scene before you delete it. While a game plays, and while a save, an import or a build runs, nothing can be deleted.
 
 On Linux a file on another disk goes to the trash of that disk. If the editor cannot make one there, the file stays and the editor says so. On Windows the editor cannot delete files yet: use the file manager, and delete the `.vmeta` too.
+
+## Undo and redo
+
+After a click in the Assets pane, Ctrl+Z takes back the last rename, move, new folder, copy or deletion, and Ctrl+Y does it again (Cmd+Z and Cmd+Y on macOS). After a click in another pane the same keys are for the [active scene](entity-operations.md#undo-and-redo). The **Edit** menu says what each of them would do, such as "Undo Rename brick.png".
+
+An asset keeps its identity, so scenes find it after Undo and Redo. The editor keeps the last 50 steps while the project is open. An import is no step: delete the file instead.
+
+A step that cannot go says why, and changes nothing. That is so when another file has taken the place, when a file of the step is gone or is another asset, when a new folder has files in it, when a scene or your code names the file and would not find it, and while a game plays. You can try again after you have changed that. When the trash was emptied, a deleted file cannot come back.
 
 ## Context menu
 

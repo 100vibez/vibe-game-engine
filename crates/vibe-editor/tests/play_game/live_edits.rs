@@ -239,7 +239,10 @@ fn req_editor_262_the_edit_menu_takes_back_the_changes_of_the_play() {
     harness.run();
     harness.get_by_label("Edit").click();
     harness.run();
-    assert!(!is_disabled(&harness, "Undo"), "Undo during Play");
+    assert!(
+        !is_disabled(&harness, "Undo Change PointLight of 'Cube'"),
+        "Undo during Play"
+    );
     assert!(is_disabled(&harness, UNDO_PLAY_CHANGES), "not during Play");
     harness.key_press(egui::Key::Escape);
     harness.run();
