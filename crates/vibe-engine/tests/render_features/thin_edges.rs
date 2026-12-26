@@ -5,7 +5,9 @@ use crate::common::*;
 use crate::gpu_driver;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Bloom, DirectionalLight, RenderConfig, Smoothing, SAMPLE_PLACES};
+use vibe_engine::renderer::{
+    Bloom, DirectionalLight, RenderConfig, Smoothing, Tonemapping, SAMPLE_PLACES,
+};
 
 const WIDTH: u32 = 480;
 const HEIGHT: u32 = 270;
@@ -119,4 +121,53 @@ fn req_rnd_021_changed_light_reaches_wires_thinner_than_a_pixel() {
         assert!(early < 38.0, "{from} to {to}: {early} off after 4 frames");
         assert!(late < 4.0, "{from} to {to}: {late} off after 64 frames");
     }
+}
+
+/// A lamp of one pixel, exactly on a pixel, of 0.8 of white before a ground of 0.1.
+fn small_lamp() -> Option<HeadlessRenderer> {
+    const DISTANCE: f32 = 20.0;
+    let pixel = 2.0 * DISTANCE * 30f32.to_radians().tan() / HEIGHT as f32;
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, DISTANCE), Vec3::ZERO);
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
+    // The middle of the picture is a corner of four pixels.
+    let place = Vec3::new(0.5, -0.5, 0.0) * pixel;
+    scene.cube(
+        place,
+        Vec3::new(pixel, pixel, 0.001),
+        glowing(Vec3::ONE, 0.8),
+    );
+    let wide = Vec3::new(
+        2.0 * WIDTH as f32 * pixel,
+        2.0 * HEIGHT as f32 * pixel,
+        0.001,
+    );
+    scene.cube(Vec3::NEG_Z * 0.05, wide, glowing(Vec3::ONE, 0.1));
+    let mut config = RenderConfig::default();
+    config.bloom = Bloom::None;
+    config.smoothing = Smoothing::Temporal;
+    config.tonemapping = Tonemapping::None;
+    config.debug.uniform_sky = Some(0.0);
+    gpu_driver::open(|| HeadlessRenderer::new(scene.doc.clone(), config.clone(), WIDTH, HEIGHT))
+}
+
+// REQ-RND-021, criterion 9: what makes thin things calm does not make the middle of a small lamp less
+// calm. Its history only touches the limits, so no sample has missed it (ADR-0186).
+#[test]
+fn req_rnd_021_the_middle_of_a_small_lamp_stays_calm() {
+    let mut renderer = require_gpu!(small_lamp());
+    renderer.run(2 * SETTLED).expect("frames should render");
+    let mut light = || {
+        let picture = renderer.render_hdr(1).expect("frame should render");
+        let light = picture.get_pixel(WIDTH / 2, HEIGHT / 2).0[1];
+        255.0 * light.min(1.0).powf(1.0 / 2.2)
+    };
+    let mut before = light();
+    assert!(before > 150.0, "the lamp has a brightness of {before}");
+    let mut step = 0.0;
+    for _ in 0..SETTLED {
+        let now = light();
+        step += (now - before).abs() / SETTLED as f32;
+        before = now;
+    }
+    assert!(step < 0.8, "the lamp changes by {step} of 255 in a frame");
 }

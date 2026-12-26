@@ -44,6 +44,11 @@ const ALL_PLACES: u32 = (1u << PLACES) - 1u;
 const PROVEN: u32 = 15u;
 // With more marks than this, the light itself changes.
 const MOST_MARKS: u32 = PLACES - 2u;
+// A place gets a mark only if the history is farther past the limits than this, in parts of them.
+// The middle of a still lamp of about a pixel only touches them: with 1.0 it changes by 1.2 of 255 in a
+// frame, with 1.25 by 0.5, as without marks. 2.0 is no better for lamps, and changed light reaches
+// thin things later: 64 frames after it they are up to 4.1 of 255 off, with 1.25 up to 3.5.
+const MARKED_PAST: f32 = 1.25;
 // A mark is wrong if the history is farther past the limits than this without one, or closer to
 // their middle than this with one, in parts of the limits.
 const CLEARLY_PAST: f32 = 3.0;
@@ -313,7 +318,7 @@ fn judge(memory: u32, past: f32, frames: f32, is_clear: bool) -> Judged {
     let proof = select(min((memory >> PLACES) + 1u, PROVEN), 0u, is_wrong);
     let is_missed = is_marked && proof == PROVEN && countOneBits(marks) <= MOST_MARKS;
     return Judged(
-        (proof << PLACES) | select(marks & ~here, marks | here, is_past),
+        (proof << PLACES) | select(marks & ~here, marks | here, past > MARKED_PAST),
         is_past && is_missed && is_clear,
     );
 }
