@@ -102,6 +102,9 @@ carry no commitment to ship a particular feature.
   file was left out without a word. A build now fails when the file is missing, and names the
   scene and the entity. See [the guide](docs/scenes/scene-driven-games.md#a-build-of-a-project)
   and [REQ-ASSET-024](docs/requirements/assets/REQ-ASSET-024.md).
+- A character that starts or is put too low in a mesh of triangles comes out of it, from any
+  depth less than its height. It stayed in the ground from 0.5 m and fell through from 1.4 m.
+  See [REQ-PHYS-022](docs/requirements/physics/REQ-PHYS-022.md).
 - A shape cast is exact to 1 mm over up to 400 m, on boxes and meshes of up to 1 km and on
   round colliders and hulls of up to 100 m, where it was off by up to 25 cm. Only a cast that
   nearly goes along a round side, or the top of a cylinder or a hull, ends early by more. A
