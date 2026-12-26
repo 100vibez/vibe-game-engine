@@ -122,12 +122,14 @@ fn req_rnd_021_wires_thinner_than_a_pixel_flicker_little() {
 // it to the project.
 #[test]
 fn req_rnd_021_a_scene_or_a_project_can_let_go_of_thin_things() {
-    let mut renderers = [
-        require_gpu!(settled(3.0)),
-        settled_with(3.0, false).expect("a GPU"),
-    ];
+    let mut keeping = require_gpu!(settled(3.0));
+    let mut letting_go = settled_with(3.0, false).expect("a GPU");
     let mut with = |project: bool, scene: Option<bool>| {
-        let renderer = &mut renderers[usize::from(!project)];
+        let renderer = if project {
+            &mut keeping
+        } else {
+            &mut letting_go
+        };
         let world = renderer.world_mut();
         world.remove_resource::<SceneSmoothing>();
         if let Some(keep_thin_things) = scene {
