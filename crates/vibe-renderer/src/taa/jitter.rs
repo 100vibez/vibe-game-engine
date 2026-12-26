@@ -182,22 +182,28 @@ mod tests {
         }
     }
 
+    /// For how many frames, at most, each place sees the same as the last time, if a light is on for
+    /// the first half of each period.
+    fn longest_alike(period: u32, start: u32) -> u32 {
+        let mut was_lit = [false; SAMPLE_PLACES as usize];
+        let (mut longest, mut alike) = (0, 0);
+        for frame in 0..16_000 {
+            let is_lit = (frame + start) % period < period / 2;
+            let was_lit = &mut was_lit[sample_place(frame) as usize];
+            alike = if is_lit == *was_lit { alike + 1 } else { 0 };
+            longest = longest.max(alike);
+            *was_lit = is_lit;
+        }
+        longest
+    }
+
     /// Whatever the period, and wherever the light starts, some places that were in the dark in one
-    /// round see the light in the next.
+    /// round soon see the light.
     #[test]
     fn a_light_that_blinks_does_not_follow_the_places() {
         for period in [2, 4, 8, 16] {
             for start in 0..period {
-                let mut was_lit = [false; SAMPLE_PLACES as usize];
-                let mut longest = 0;
-                let mut same = 0;
-                for frame in 0..16_000 {
-                    let is_lit = (frame + start) % period < period / 2;
-                    let was_lit = &mut was_lit[sample_place(frame) as usize];
-                    same = if is_lit == *was_lit { same + 1 } else { 0 };
-                    longest = longest.max(same);
-                    *was_lit = is_lit;
-                }
+                let longest = longest_alike(period, start);
                 assert!(longest < 64, "{start}, {period} frames: {longest} alike");
             }
         }
