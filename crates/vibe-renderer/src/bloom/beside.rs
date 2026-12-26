@@ -4,6 +4,7 @@
 //! side. It holds the light above white of the glowing bodies that reach out of the picture, so
 //! that their glow does not end where the picture ends. It is not drawn when nothing glows there.
 
+mod band;
 pub(super) mod hidden;
 pub(super) mod wider;
 
@@ -12,10 +13,10 @@ use std::ops::Range;
 use glam::{Mat4, Vec3};
 use wgpu::{BindGroup, Buffer, BufferUsages, Color, Device, LoadOp, StoreOp, TextureView};
 
+pub(super) use self::band::Band;
 use self::hidden::{rows_behind, Small};
-use self::wider::{Enlarged, Wider};
+use self::wider::{Enlarged, Sight, Wider};
 use super::beside_pipelines::{BesidePipelines, SAMPLES};
-use crate::culling::Frustum;
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
 use crate::pass::{NodeContext, NodeError, PassResources};
 use crate::timing::TimedEncoder;
@@ -26,10 +27,6 @@ const SMALLER: u32 = 2;
 /// How wide a glowing body is drawn at least, in pixels of the small picture, with the light that
 /// it has. A narrower one lies between the samples of some frames, and its glow would flicker.
 pub(super) const LEAST_WIDTH: f32 = 6.0;
-/// How far from a pixel the filter of bloom reads this picture, in its own pixels: one for the
-/// place in the filter, one for the four pixels that are read there, and one for a body that
-/// covers a part of a pixel.
-const REACH: f32 = 3.0;
 /// Bytes of a row of [`Beside::enlarged`].
 const ROW: usize = std::mem::size_of::<Enlarged>();
 
@@ -63,94 +60,6 @@ impl Canvas {
     }
 }
 
-/// The band around the edge of the picture, as the camera sees it.
-pub(super) struct Band {
-    outer: Frustum,
-    inner: Frustum,
-    eye: Vec3,
-    view: Mat4,
-    /// Pixels of the small picture that a metre has at a distance of one, or at every distance.
-    pixels: f32,
-    perspective: bool,
-}
-
-impl Band {
-    /// The band of a camera with a projection and a view, which stands at `eye`.
-    #[allow(clippy::cast_precision_loss)]
-    pub fn new(canvas: Canvas, projection: Mat4, view: Mat4, eye: Vec3) -> Self {
-        let seen = projection * view;
-        let inside = canvas.inside() as f32;
-        Self {
-            outer: Frustum::from_view_proj(&canvas.widened(seen, canvas.border as f32)),
-            inner: Frustum::from_view_proj(&canvas.widened(seen, -inside)),
-            eye,
-            view,
-            pixels: projection.y_axis.y.abs() * canvas.height as f32 / 2.0 / SMALLER as f32,
-            perspective: projection.w_axis.w == 0.0,
-        }
-    }
-
-    /// How large a pixel of the small picture is at a place, in metres.
-    pub fn pixel(&self, place: Vec3) -> f32 {
-        let away = place.distance(self.eye).max(0.01);
-        if self.perspective {
-            away / self.pixels
-        } else {
-            1.0 / self.pixels
-        }
-    }
-
-    /// The direction in which the camera looks at a place.
-    fn ahead(&self, place: Vec3) -> Vec3 {
-        if self.perspective {
-            (place - self.eye).try_normalize().unwrap_or(Vec3::NEG_Z)
-        } else {
-            -self.view.row(2).truncate()
-        }
-    }
-
-    /// The sides of the picture at which bloom may read the light of a sphere that is drawn into
-    /// the small picture, a bit for each: left, right, bottom and top. At a corner there are two.
-    ///
-    /// This is the test of [`Self::has`] with [`REACH`] more, so each sphere in the band has a side.
-    pub fn sides(&self, middle: Vec3, radius: f32) -> u32 {
-        let reach = radius + REACH * self.pixel(middle);
-        let sides = self.inner.as_vec4_array().into_iter().take(4).enumerate();
-        let near = sides.filter(|(_, side)| side.dot(middle.extend(1.0)) < reach);
-        near.fold(0, |all, (side, _)| all | 1 << side)
-    }
-
-    /// Where the camera sees a sphere of a few pixels, in pixels of the small picture.
-    fn small(&self, row: usize, middle: Vec3, radius: f32) -> Small {
-        let seen = self.view.transform_point3(middle);
-        let deep = -seen.z;
-        // A sphere beside the line of sight is seen longer than wide.
-        let (nearer, longer) = if self.perspective {
-            let deep = deep.max(1e-3);
-            (self.pixels / deep, seen.length() / deep)
-        } else {
-            (self.pixels, 1.0)
-        };
-        Small {
-            row,
-            place: seen.truncate() * nearer,
-            // The shader reads the depth up to one pixel and a half from a point.
-            reach: radius * nearer * longer + 1.5,
-            front: deep - radius,
-        }
-    }
-
-    /// Whether a sphere reaches into the band: it is in the wide picture, and not whole in the
-    /// inner part, which does without the small one.
-    pub fn has(&self, middle: Vec3, radius: f32) -> bool {
-        let sides = &self.inner.as_vec4_array()[..4];
-        self.outer.intersects_sphere(middle, radius)
-            && sides
-                .iter()
-                .any(|side| side.dot(middle.extend(1.0)) < radius)
-    }
-}
-
 /// The bodies that glow in the band.
 #[derive(Default)]
 struct Glowing {
@@ -158,7 +67,9 @@ struct Glowing {
     enlarged: Vec<Enlarged>,
     /// Those that are drawn wider than they are.
     small: Vec<Small>,
-    /// By row, whether another small one may hide it. Empty when that is so for none.
+    /// The rows of those that are drawn as wide as they are.
+    large: Vec<usize>,
+    /// By row, whether a small one may hide it. Empty when that is so for none.
     behind: Vec<bool>,
     /// The rows that are in it.
     rows: Range<usize>,
@@ -172,29 +83,47 @@ impl Glowing {
     fn of(table: &ObjectTable, band: &Band) -> Self {
         let mut all = Self::default();
         for object in table.objects().iter().filter(|o| table.glows(o)) {
-            let middle = object.bounds.center;
-            let pixel = band.pixel(middle);
-            let least = LEAST_WIDTH / 2.0 * pixel;
-            let ahead = || band.ahead(middle);
-            let wider = Wider::of(table.half_sides(object), object.bounds.radius, least, ahead);
-            let radius = wider.radius;
-            if band.has(middle, radius) {
-                let enlarged = Enlarged::new(&object.bounds, &wider, pixel);
-                all.add(object.row as usize, enlarged);
-                let small = band.small(object.row as usize, middle, object.bounds.radius);
-                all.small.extend(wider.is_any().then_some(small));
-                all.farthest = all.farthest.max(middle.distance(band.eye) + radius);
-                all.sides |= band.sides(middle, radius);
-            }
+            all.add(object, table.half_sides(object), band);
         }
-        for row in rows_behind(&all.small) {
-            all.behind.resize(all.enlarged.len(), false);
-            all.behind[row] = true;
+        let mut behind = Vec::new();
+        let hidden = all.large.iter().copied();
+        let hidden = hidden.filter(|&row| all.hides_large(row, band));
+        for row in rows_behind(&all.small).chain(hidden) {
+            behind.resize(all.enlarged.len(), false);
+            behind[row] = true;
         }
+        all.behind = behind;
         all
     }
 
-    fn add(&mut self, row: usize, enlarged: Enlarged) {
+    /// Adds a body that glows, if it reaches into the band.
+    fn add(&mut self, object: &DrawObject, half_sides: [Vec3; 3], band: &Band) {
+        let (row, middle, ball) = (
+            object.row as usize,
+            object.bounds.center,
+            object.bounds.radius,
+        );
+        let sight = |beside: Vec3| Sight {
+            ahead: band.ahead(middle + beside),
+            pixel: band.pixel(middle + beside),
+        };
+        let least = LEAST_WIDTH / 2.0 * band.pixel(middle);
+        let wider = Wider::of(half_sides, ball, least, sight);
+        if !band.has(middle, wider.radius) {
+            return;
+        }
+        self.write(row, Enlarged::new(&object.bounds, &wider));
+        if wider.is_any() {
+            self.small
+                .push(band.small(row, middle, ball, wider.is_long(ball)));
+        } else {
+            self.large.push(row);
+        }
+        self.farthest = self.farthest.max(middle.distance(band.eye) + wider.radius);
+        self.sides |= band.sides(middle, wider.radius);
+    }
+
+    fn write(&mut self, row: usize, enlarged: Enlarged) {
         if self.enlarged.len() <= row {
             self.enlarged.resize(row + 1, Enlarged::default());
         }
@@ -206,12 +135,18 @@ impl Glowing {
         };
     }
 
+    /// Whether a small one may hide the one in a row, which is drawn as wide as it is.
+    fn hides_large(&self, row: usize, band: &Band) -> bool {
+        let mut small = self.small.iter().map(|small| &self.enlarged[small.row]);
+        small.any(|small| band.hides(small, &self.enlarged[row]))
+    }
+
     fn has(&self, object: &DrawObject) -> bool {
         let row = self.enlarged.get(object.row as usize);
         row.is_some_and(|row| row.wider > 0.0)
     }
 
-    /// Whether a body is one of these that another small one may hide.
+    /// Whether a body is one of these that a small one may hide.
     fn is_behind(&self, object: &DrawObject) -> bool {
         self.behind.get(object.row as usize) == Some(&true)
     }
@@ -243,7 +178,7 @@ pub(super) struct Beside {
     /// The nearest of the bodies that hide.
     depth: TextureView,
     /// The nearest of the bodies that are drawn wider than they are, where they are. They hide
-    /// each other, and are not in `depth`, so that none hides itself.
+    /// each other and the larger ones, and are not in `depth`, so that none hides itself.
     small_depth: TextureView,
     /// The matrix of the wide picture.
     wide_view_proj: Buffer,
@@ -309,8 +244,8 @@ impl Beside {
         let table = resources.object_table().ok();
         let glowing = table.as_ref().map(|table| Glowing::of(table, &band));
         let glowing = glowing.filter(|glowing| !glowing.rows.is_empty());
-        self.sides = glowing.as_ref().map_or(0, |glowing| glowing.sides);
         let (Some(table), Some(glowing)) = (table, glowing) else {
+            self.sides = 0;
             return Ok(());
         };
         let hiding = table.list(ctx.queue, Some(band.eye), |object| {
@@ -325,6 +260,8 @@ impl Beside {
             glowing.has(object) && !glowing.is_behind(object)
         });
         let [group, hide_group] = self.write(ctx, resources, &glowing, exposure)?;
+        // Nothing fails from here on, so whoever compares the sides sees each change.
+        self.sides = glowing.sides;
         self.pipelines.need_untextured(ctx.device, ctx.queue);
         let material = self.pipelines.untextured().map(|group| (2, group));
         let depths = [(Some(hiding), &self.depth), (small, &self.small_depth)];

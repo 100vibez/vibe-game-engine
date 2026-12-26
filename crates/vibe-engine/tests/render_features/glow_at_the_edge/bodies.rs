@@ -47,13 +47,28 @@ fn parts(picture: &RgbaImage) -> Vec<f32> {
 
 /// The largest change of a part of the picture from one frame to the next, in steps of 255, while a
 /// body before the lamp shrinks by 1 % a frame, from 13 pixels to 10. At 12 it begins to be drawn
-/// wider than it is. All of it is outside the picture.
-fn largest_step_behind_a_shrinking_body(way: Way, own: f32, lamp: Material) -> Option<f32> {
+/// wider than it is. All of it is outside the picture. The body is a ball, or a bar that is `long`
+/// pixels long and gets only thinner. It is slanted, as an upright edge uncovers the lamp in stairs
+/// at any width (ADR-0187, "Limits").
+fn largest_step_behind_a_shrinking_body(
+    way: Way,
+    own: f32,
+    long: Option<f32>,
+    lamp: Material,
+) -> Option<f32> {
     let pixel = (DISTANCE - BEFORE) / way.focal();
-    let sizes = (0..26).map(|frame| 13.0 * pixel * 0.99f32.powi(frame));
+    let size = |frame: i32| {
+        let wide = Vec3::splat(13.0 * pixel * 0.99f32.powi(frame));
+        long.map_or(wide, |long| wide.with_y(long * pixel))
+    };
     let mut scene = way.scene(lamp);
     let front = Vec3::NEG_Z * (DISTANCE - BEFORE);
-    scene.sphere(front, 13.0 * pixel, glowing(Vec3::ONE, own));
+    let slant = if long.is_some() { 0.5 } else { 0.0 };
+    let own = glowing(Vec3::ONE, own);
+    match long {
+        Some(_) => scene.cube(front, size(0), own),
+        None => scene.sphere(front, size(0).x, own),
+    };
     let mut config = RenderConfig::default();
     config.debug.uniform_sky = Some(0.0);
     config.bloom = Bloom::Glow(BloomSettings::default());
@@ -64,11 +79,12 @@ fn largest_step_behind_a_shrinking_body(way: Way, own: f32, lamp: Material) -> O
     })?;
     view.move_camera(Vec3::ZERO, way.turned(20.0));
     view.run(40).expect("frames should render");
-    let pictures = sizes.map(|size| {
+    let pictures = (0..26).map(size).map(|size| {
         let mut all = view.world_mut().query::<&mut Transform>();
         for mut place in all.iter_mut(view.world_mut()) {
             if place.position == front {
-                place.scale = Vec3::splat(size);
+                place.scale = size;
+                place.rotation = Quat::from_rotation_z(slant);
             }
         }
         parts(&view.render(1).expect("a frame should render"))
@@ -88,12 +104,31 @@ fn req_rnd_106_a_body_that_gets_small_goes_on_hiding_a_lamp() {
     for (lines, size) in [(540, 3.0), (540, 6.0), (1080, 3.0), (1080, 6.0)] {
         for own in [0.5, 2.0, 5.0] {
             let way = Way { lines, size, ..WAY };
-            let behind = |lamp| largest_step_behind_a_shrinking_body(way, own, lamp);
+            let behind = |lamp| largest_step_behind_a_shrinking_body(way, own, None, lamp);
             let step = require_gpu!(behind(glowing(Vec3::ONE, LIGHT)));
             let alone = behind(matte(0.0, 0.0, 0.0)).expect("a GPU");
             println!("{lines} lines, a lamp of {size} pixels behind {own}: {step:.2} of 255, without it {alone:.2}");
             if step > 2.0 {
                 jumps.push((lines, size, own, step));
+            }
+        }
+    }
+    assert!(jumps.is_empty(), "at once: {jumps:?}");
+}
+
+// REQ-RND-106, criteria 1 and 4: the same before a lamp of 24 pixels, which is not drawn wider.
+#[test]
+fn req_rnd_106_a_body_that_gets_small_goes_on_hiding_a_large_lamp() {
+    let mut jumps = Vec::new();
+    for lines in [540, 1080] {
+        for (name, long) in [("a ball", None), ("a bar", Some(60.0))] {
+            let size = 24.0;
+            let way = Way { lines, size, ..WAY };
+            let behind = |lamp| largest_step_behind_a_shrinking_body(way, 0.5, long, lamp);
+            let step = require_gpu!(behind(glowing(Vec3::ONE, LIGHT)));
+            println!("{lines} lines, a lamp of {size} pixels behind {name}: {step:.2} of 255");
+            if step > 2.0 {
+                jumps.push((lines, name, step));
             }
         }
     }

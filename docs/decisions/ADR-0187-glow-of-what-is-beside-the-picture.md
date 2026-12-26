@@ -32,8 +32,10 @@ All were built as a trial and measured with the tool and the timers of the GPU, 
 - **A long thin body**, such as a tube or the line of a sign, is drawn wider only across its narrow side, as the camera sees its box. The first form went by the ball around the body, so a thin one stayed as thin as it was: a bar 1.3 pixels thick changed its glow by 20 % at once when it moved by 0.1 pixels, and by 29 % when it lay level at the upper edge. Now it is 11 and 7 %, the same as for a bar of 12 pixels, which nothing makes wider.
 - **What hides such a body is decided where it is, and not where it is drawn.** Each point of the wider body asks the depth at the place of the same point of the true one. The first form tested the wider body itself against the depth. Then a wall that gets farther away towards the picture, as a house along the way of the camera does, let a hidden lamp through: a lamp 3 pixels wide with a wall 0.1 m before it had 33 % of its glow at a slant of 20 degrees, 77 % at 45 and 81 % at 60. And a lamp on a wall that is slanted the other way lost up to 72 % of its glow, as its wider body went into the wall. Now nothing comes through, and a lamp on a wall has all of its glow, at slants from 0 to 60 degrees to both sides. Steeper walls were not measured (see Limits).
 - A wall is flat, so its depth at a point follows from the four samples of the pixel there. A sample alone would have the depth of another place of the wall, and a lamp on a slanted wall would be partly behind it. Where the samples step from one body to another, each counts for itself, by how near it is, over 2 pixels of the picture.
-- **Small glowing bodies have a depth of their own**, where they are and as wide as they are. A widened lamp asks both depths, and in the second one its own nearest point counts as its place, so that it does not hide itself. The first form left the small glowing bodies out of the depth. Then a body with any `emissive` colour, however dark, stopped hiding what is behind it when it became smaller than 12 pixels: a lamp behind it appeared at once, with up to 122 of 255 in a part. Now the same way has no step above 0.7, which is the step without a lamp behind it, and a lamp of 0.3 to 11.5 pixels keeps all of its own light.
-- The processor finds the lamps that have another small body before them, and only these ask twice. When there is none, the second depth is not drawn.
+- **Small glowing bodies have a depth of their own**, where they are and as wide as they are. A lamp asks both depths. A widened one is in the second itself, so there only what is nearer than its own nearest point hides it. The first form left the small glowing bodies out of the depth. Then a body with any `emissive` colour, however dark, stopped hiding what is behind it when it became smaller than 12 pixels: a lamp behind it appeared at once, with up to 122 of 255 in a part. Now the same way has no step above 0.7, which is the step without a lamp behind it, and a lamp of 0.3 to 11.5 pixels keeps all of its own light.
+- **A larger lamp asks the second depth as well** when a widened body is before it. Without that, a ball or a bar stopped hiding a lamp of 24 pixels when it became narrower than 12: parts of the picture changed at once by up to 64 of 255. Now the same way has no step above 1.5.
+- **A long thin lamp** may run away from the camera, and then something can be before its far half and behind its near end. So each of its points asks with its own depth, less the most by which another point of its box can be nearer within the pixel to each side that is read. No body hides itself this way, whatever its form in the box: strips of 5 to 30 cm by 10 m along a ceiling and a floor, 20 to 60 m away, keep all of their light.
+- The processor finds the lamps that have a small body before them, and only these ask twice, and the long thin ones, which ask in every frame. In an earlier form those asked only when some small body was nearer than the ball around them. Then a third body that came near, and hid nothing, made a part of a tube go dark at once: 6 % of its glow. When no lamp asks, the second depth is not drawn.
 
 **The way over the edge.** On the last half border inside the picture, the light above white of these bodies is handed over from the picture to the small picture. Outside, it fades to nothing over the border. So a lamp that leaves loses its glow over a distance, and one that comes gains it over the same. White is what the automatic exposure shows as white. The fixed exposure of the project, in stops, does not count.
 
@@ -52,7 +54,7 @@ All were built as a trial and measured with the tool and the timers of the GPU, 
 
 ## Result
 
-The largest jump beside the edge by the tool's measure, in steps of 255, as the mean of eight starting places. "None" is none above 2.
+The largest jump beside the edge by the tool's measure, in steps of 255, as the mean of eight starting places, at 1920 × 1080. "Beside the edge" is up to 240 pixels from the left and right edge and 216 from the upper and lower one. "None" is none above 2.
 
 | Walk | Before | Now |
 |---|---|---|
@@ -60,11 +62,12 @@ The largest jump beside the edge by the tool's measure, in steps of 255, as the 
 | The same backwards, lamps come in | 124.4 | 3.6, a lit wall |
 | Turn | 20.0 | none |
 | Turn backwards | 44.8 | none |
-| Small distant lamps go out, 3 degrees a second | 100.1 | none in six places, 2.1 and 2.2 in two |
-| Small distant lamps come in, 3 degrees a second | 73.8 | none in seven places, 2.2 in one |
+| Small distant lamps go out, 3 degrees a second | 100.1 | none in six places, 2.1 and 2.2 in two, see below |
+| Small distant lamps come in, 3 degrees a second | 73.8 | none in seven places, 2.2 in one, see below |
 | Still camera, small distant lamps in the band | none | none |
 
 - **The wall** is a lit house wall that passes the right edge. It is no lamp, and it jumped as much before: 2.7 to 4.2 along the street and 3.4 to 4.4 backwards. Now it is 2.7 to 4.1 and 3.4 to 4.3.
+- **What is not met: three jumps of 2.1 and 2.2 with the small distant lamps**, in 3 of 16 walks. The goal is none above 2. They are not from the edge. Develop has two of them in the same frame and place, where the jump of 100 hides them in the table. For the third, the same walk was drawn 2400 pixels wide, so that the edge of the picture became a line inside it: without a border, the jump is there as well. These are lamps of about a pixel that get darker for a frame under temporal smoothing. Which starting place shows one depends on the order of the sample places. The memory for thin things has no part in it. Issue #1383 has them.
 - **The plain step**, reported and not limited: 26 along the street, before 236; at most 3.7 in the turns, before 87; 5.7 with the small lamps, before 195.
 - **Flicker with a still camera** did not grow: 0.0010, before 0.0020.
 
@@ -94,7 +97,7 @@ Pictures that change with the default, `edge` 0 against 6:
 
 ## The time and the memory
 
-Bloom at 2560 × 1440, the median of 200 frames, two runs on a quiet machine, with the clock of the GPU at 1980 MHz.
+Bloom at 2560 × 1440, the median of 200 frames, two runs on a quiet machine, with the clock of the GPU at about 1980 MHz.
 
 | Scene | `edge` 0 | `edge` 6 | More |
 |---|---|---|---|
@@ -103,22 +106,36 @@ Bloom at 2560 × 1440, the median of 200 frames, two runs on a quiet machine, wi
 | 1,000 bodies in the band that hide, one that glows | 0.135 ms | 0.272 ms | **0.137** |
 | 1,000 glowing bodies in the band that overlap for the camera | 0.135 ms | 0.460 ms | **0.325** |
 
-**The bold ones are over the limit of 0.1 ms.** This is a known excess: the small picture must be drawn when a lamp is near the edge, and half its size is what keeps small lamps even. The processor needs 0.05 to 0.07 ms more in the street, 0.1 ms with 1,000 bodies that hide, and 0.27 ms with 1,000 glowing ones that overlap. Before the small ones had a depth of their own, the last took 0.13 ms more.
+**The bold ones are over the limit of 0.1 ms.** This is a known excess: the small picture must be drawn when a lamp is near the edge, and half its size is what keeps small lamps even. The processor needs 0.05 to 0.07 ms more in the street, 0.1 ms with 1,000 bodies that hide, and with 1,000 glowing ones that overlap 0.29 to 0.32 ms in all, where it was 0.15 before the small ones had a depth of their own. A long tube among them adds 0.03 ms.
 
-The test `time_of_the_glow_beside_the_picture` holds the times of REQ-RND-106, criterion 7, with scenes of its own. Its lamps are 5 pixels wide, have 384 triangles and stand in the band at three sides. At one depth, none has another before it. At seven depths, 470 of 1,000 have, and ask a second time whether they are seen. "Before" is the form in which small glowing bodies did not hide each other. More than without a border:
+The test `time_of_the_glow_beside_the_picture` holds the times of REQ-RND-106, criterion 7, with scenes of its own. Its lamps are 5 pixels wide, have 384 triangles and stand in the band at three sides. At one depth, none has another before it. At seven depths, 470 of 1,000 and about 8,500 of 10,000 have, and ask a second time whether they are seen. "Before" is the form in which small glowing bodies did not hide each other. More than without a border:
 
 | Lamps | Before | Now | Clock of the GPU |
 |---|---|---|---|
 | 1,000 at one depth | 0.416 ms | 0.416 to 0.420 ms | 1650 MHz |
 | 1,000 at seven depths | 0.408 ms | 0.590 to 0.620 ms | 1650 MHz |
-| 10,000 at one depth | 2.45 ms | 2.45 ms | 1995 MHz |
+| 10,000 at one depth | 2.45 ms | 2.45 to 2.55 ms | 1995 MHz |
 | 10,000 at one depth | not measured | 3.00 ms | 1650 MHz |
-| 10,000 at seven depths | 2.48 ms | 4.84 ms | 1995 MHz |
+| 10,000 at seven depths | 2.48 ms | 4.84 to 4.89 ms | 1995 MHz |
 | 10,000 at seven depths | not measured | about 5.9 ms, from the ratio of the clocks | 1650 MHz |
 
 **The clock decides at 10,000 lamps.** On a quiet machine the GPU goes up to 1995 MHz there. When the processor is busy it stays at 1650, and the same work takes a fifth longer. The limits are for the lower clock. When the test fails, look at the clock first.
 
 Of the 0.60 ms with 1,000 lamps at seven depths, 0.25 are for clearing, drawing and reading the small picture, 0.16 for the question whether a wall or a large body hides a lamp, 0.10 for drawing all of them once more into the second depth, and 0.09 for the second question. Each question reads 36 samples at each point of a lamp. The excess needs hundreds of small lamps beside the picture that overlap for the camera. In the street none asks twice, and it takes 0.093 ms as before.
+
+**On an Apple M5** the many small lamps cost far more. The same test there, two runs beside other programs:
+
+| Scene | More than without a border |
+|---|---|
+| Nothing glows beside the edge | 0.032 and 0.042 ms |
+| 30 lamps at one side | 0.189 and 0.193 ms |
+| 1,000 bodies, one is a lamp | 0.202 and 0.221 ms |
+| 1,000 lamps at one depth | 1.08 and 1.12 ms |
+| 1,000 at seven depths | 1.45 and 1.55 ms |
+| 10,000 at one depth | 12.9 ms |
+| 10,000 at seven depths | 22.5 and 22.7 ms |
+
+These are the times of the passes of bloom. They can overlap on that GPU, so they are not the cost of a whole frame. Bloom without a border takes 0.36 ms there. The limits of criterion 7 are for the RTX 2080 SUPER. Against them, the M5 takes 1.5 times as long with 30 lamps, twice with 1,000 and 3.5 times with 10,000. Issue #1492 is about a cheaper way.
 
 **The time has no upper limit.** It grows with the lamps in the band, and with their triangles. More than without a border, in milliseconds, with lamps of 5 pixels at three sides and at one depth, 5,000 and more at the higher clock:
 
@@ -138,8 +155,6 @@ So each further thousand takes 0.19 to 0.31 ms with round lamps and about 0.03 w
 - To draw the small picture takes 0.048 ms in the street, also when nothing reads it. To clear, draw and resolve only the band would save a part of that, 0.035 ms at most, and three quarters of the memory. Issue #1491 has it.
 
 By the sizes of the textures, the border takes 43 MiB at 1080 lines, 79 MiB at 1440 and 174 MiB at 2160. 38, 69 and 151 MiB of it are the 4 samples of the small picture and their two depths. They are there also when nothing ever glows. Issue #1459 is about making them when the first lamp comes near the edge.
-
-- The Apple M5 is not measured. Issue #1428 has it.
 
 ## What is not drawn beside the picture
 
@@ -167,6 +182,7 @@ The means of the sprite are 4 and 8 % above those of before, and all others are 
 - **A very steep wall.** Past about 80 degrees between a wall and the plane of the picture, its depth counts as a step from one body to another. By a model of the shader, a lamp on such a wall keeps 0.6 to 1 of its glow, and a lamp of 0.3 pixels that lies on the floor changes by up to 0.20 of its glow in a frame, some 9 m ahead of a camera at the height of the eyes.
 - **Stairs in the fading.** The glow falls with the distance of a body from the edge, and an exactly upright or level edge of a body crosses the samples of a pixel all at once, every half pixel of the picture. When it moves slower than that, its glow beside the picture falls in stairs of 7 to 11 %, where it changes by 1 to 2 % in the picture. Slanted edges have none. Without a border such a bar, 1.3 pixels thick, lost 32 to 48 % of its glow at once. Issue #1522 has it.
 - **Small bodies that are close together and far away.** So that a small lamp does not hide itself, what hides it must be nearer by 0.00000024 of the depth. With a near plane at 0.1 m that is 2 cm at a distance of 100 m, and 2.4 m at 1 km. A small glowing body that is less than that before a small lamp does not hide it. The depth itself has steps of a quarter of that.
+- **What hides a long thin lamp must be nearer than its neighbouring points.** For a tube of 4 m across the view, 20 m away, that is 0.1 m at 1080 lines, and 0.2 m when it runs away at 45 degrees. For a strip of 10 m along a ceiling 1 m above the eyes, it is 1 m at a distance of 10 m, 2.5 m at 20 and 4.5 m at 30. A small body that is less than that before it does not hide it.
 - **A thin body that does not fill its box**, such as a bent tube or a thin frame, is as wide as its box, and is not drawn wider.
 - A transparent body before a lamp does not dim it beside the picture.
 - The small picture knows the fog, and not the air between the camera and a distant body, nor the light that the air scatters. A lamp in thick lit air is a little too bright while it is beside the picture.

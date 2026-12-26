@@ -404,6 +404,12 @@ Halos: "a large bright region is a little brighter along its edges than in its m
   over the light above white of these bodies, and outside that fades (`light_with_border` in
   `shaders/bloom.wgsl`). All other light goes on outside as in a mirror at the edge. When nothing glows
   there, the passes are not drawn and a black pixel stands for its picture (REQ-RND-106, ADR-0187).
+  - Bodies under 12 pixels are drawn wider with the same light, and thin ones only across their
+    narrow side (`bloom/beside/wider.rs`). They are in a second depth, where they are and as wide as
+    they are, so that they hide each other and larger lamps. It is drawn, and asked, only for lamps
+    that may have one before them (`bloom/beside/hidden.rs`).
+  - The first level reads the small picture only at the sides that have a lamp in this frame
+    (`Band::sides` in `bloom/beside/band.rs`).
 - **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none
   (`shaders/tonemapping.wgsl:282`, ADR-0126), except what the smoothing took from small lamps
   (REQ-RND-103).
@@ -443,7 +449,8 @@ the M5 in the same table 0.57 / 0.60 ms (`devlog/measurements/2026-12-rtx-2080-s
 `:168`). M5, 1920×1080, 20 December 2026: 0.48 ms (`devlog/measurements/2026-12-m5-lamps/README.md:125`).
 RTX 2080 Super, 2560×1440, 24 December 2026: 0.145 ms, and 0.137 ms before the weights (ADR-0177).
 The same on 26 December 2026: 0.135 ms without the border, 0.157 ms with it, 0.228 ms in a street with small
-lamps beside the edge, 0.460 ms with 1,000 glowing bodies there (ADR-0187).
+lamps beside the edge, 0.460 ms with 1,000 glowing bodies there (ADR-0187). On an M5 the border adds
+0.19 ms with 30 lamps and 1.1 ms with 1,000.
 
 ### Known limits
 

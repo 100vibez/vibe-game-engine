@@ -43,7 +43,8 @@ struct Enlarged {
     wider_narrow: f32,
     // The radius of the ball around it.
     radius: f32,
-    // How far before a point of it another of its points may be that is read for the first.
+    // How far before a point of it another of its points may be that is read for the first. 0 if
+    // it is not drawn wider, as it is not in the depth that is read.
     ahead: f32,
 }
 
@@ -107,9 +108,9 @@ fn in_the_world(position: vec3<f32>, row: u32) -> vec3<f32> {
     return (objects[row].model * vec4<f32>(position, 1.0)).xyz;
 }
 
-// The depth before which something hides a point of a body that is drawn wider: what is nearer than
-// the body can be there. It is a little less, so that the body does not hide itself where the depth
-// has no finer steps.
+// The depth before which a small body hides a point of a body: what is nearer than the body itself
+// can be there. It is a little less, so that the body does not hide itself where the depth has no
+// finer steps.
 fn front_of(row: u32, own: vec4<f32>) -> f32 {
     let last = camera.projection[3];
     let steep = camera.projection[2].z;
@@ -232,7 +233,7 @@ fn part_seen(
 }
 
 // The light of a body at a pixel, and how much brighter than white it is there. `small_hide` is
-// whether another small body may hide it.
+// whether a body that is drawn wider may hide it: those are not in the depth of the pass.
 fn glow_of(in: VertexOutput, small_hide: bool) -> vec4<f32> {
     // Sampled unconditionally, as derivatives need uniform control flow.
     let sampled = textureSample(base_color_texture, base_color_sampler, in.uv).a;
@@ -262,7 +263,7 @@ fn fs_glow(in: VertexOutput) -> @location(0) vec4<f32> {
     return glow_of(in, false);
 }
 
-// For the bodies that another small one may hide. Apart, as the others take longer to draw with a
+// For the bodies that a small one may hide. Apart, as the others take longer to draw with a
 // shader that can do both.
 @fragment
 fn fs_glow_behind(in: VertexOutput) -> @location(0) vec4<f32> {

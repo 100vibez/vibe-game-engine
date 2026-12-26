@@ -243,10 +243,21 @@ fn req_rnd_106_each_small_body_that_another_may_hide_is_found() {
             place: Vec2::new(part(i, 12.989_8) - 0.5, part(i, 78.233)) * width,
             reach: 1.5 + 6.0 * part(i, 39.346),
             front: part(i, 11.135),
+            is_long: i % 50 == 7,
+        };
+        // Some reach much farther than the others.
+        let body = |i: usize| match body(i) {
+            long if i % 20 == 3 => Small {
+                reach: 60.0,
+                is_long: i % 40 == 3,
+                ..long
+            },
+            body => body,
         };
         let bodies: Vec<Small> = (0..count).map(body).collect();
         let reached = |a: &Small, b: &Small| a.place.distance(b.place) < a.reach + b.reach;
-        let hidden = |a: &&Small| bodies.iter().any(|b| b.front < a.front && reached(a, b));
+        let hidden =
+            |a: &&Small| a.is_long || bodies.iter().any(|b| b.front < a.front && reached(a, b));
         let all: Vec<usize> = bodies.iter().filter(hidden).map(|body| body.row).collect();
         let found: Vec<usize> = rows_behind(&bodies).collect();
         assert_eq!(found, all, "{count} bodies in {width} pixels");
@@ -257,20 +268,61 @@ fn req_rnd_106_each_small_body_that_another_may_hide_is_found() {
 // Only the narrow side of a thin body gets wider, whichever way it lies.
 #[test]
 fn req_rnd_106_a_thin_body_gets_wider_only_across() {
-    use super::beside::wider::Wider;
+    use super::beside::wider::{Sight, Wider};
+    let sight = |_| Sight {
+        ahead: Vec3::NEG_Z,
+        pixel: 0.01,
+    };
     for degrees in [0.0, 30.0, 45.0, 90.0, 140.0_f32] {
         let long = Vec3::from(glam::Quat::from_rotation_z(degrees.to_radians()) * Vec3::Y);
         let thin = long.cross(Vec3::Z);
         let half_sides = [thin * 0.01, long * 2.0, Vec3::Z * 0.01];
-        let wider = Wider::of(half_sides, 2.0, 0.05, || Vec3::NEG_Z);
+        let wider = Wider::of(half_sides, 2.0, 0.05, sight);
         assert!(wider.narrow.dot(thin).abs() > 0.9999, "{degrees} degrees");
         assert!(
             (wider.times - Vec2::new(5.0, 1.0)).length() < 1e-3,
             "{wider:?}"
         );
     }
-    let ball = Wider::of([Vec3::X, Vec3::Y, Vec3::Z], 1.0, 3.0, || Vec3::NEG_Z);
+    let ball = Wider::of([Vec3::X, Vec3::Y, Vec3::Z], 1.0, 3.0, sight);
     assert!((ball.times - Vec2::splat(3.0)).length() < 1e-5, "{ball:?}");
-    let large = Wider::of([Vec3::X, Vec3::Y, Vec3::Z], 1.0, 0.5, || Vec3::NEG_Z);
+    let large = Wider::of([Vec3::X, Vec3::Y, Vec3::Z], 1.0, 0.5, sight);
     assert!(!large.is_any());
+}
+
+// No point of a box is farther before another one than the bound, if the shader may read it there.
+#[test]
+fn req_rnd_106_no_point_of_a_body_hides_another_one_of_it() {
+    use super::beside::wider::{deepest, Sight};
+    let part = |i: usize, step: f32| ((i as f32 * step).sin() * 4_375.85).fract();
+    let sight = Sight {
+        ahead: Vec3::NEG_Z,
+        pixel: 0.05,
+    };
+    let sizes = [
+        Vec3::new(0.02, 0.02, 2.0),
+        Vec3::new(0.02, 1.0, 2.0),
+        Vec3::new(0.02, 0.3, 5.0),
+        Vec3::new(0.1, 0.1, 0.4),
+    ];
+    let mut tightest = 0.0_f32;
+    for (i, size) in (0..400).map(|i| (i, sizes[i % 4])) {
+        let turned = [part(i, 12.989_8), part(i, 78.233), part(i, 39.346)].map(|part| part * 3.2);
+        let turned = glam::Quat::from_euler(glam::EulerRot::XYZ, turned[0], turned[1], turned[2]);
+        let half_sides = [Vec3::X, Vec3::Y, Vec3::Z].map(|side| turned * (side * size.dot(side)));
+        let bound = deepest(half_sides, sight);
+        for j in 0..4_000 {
+            let n = 7 * (i * 4_000 + j);
+            // From one point to the other. Half of the ways go mostly along the longest side.
+            let less = if j % 2 == 0 { 1.0 } else { 0.05 };
+            let way = half_sides[0] * 2.0 * part(n, 11.135)
+                + half_sides[1] * 2.0 * less * part(n + 1, 11.135)
+                + half_sides[2] * 2.0 * less * part(n + 2, 11.135);
+            if way.x.abs().max(way.y.abs()) <= sight.pixel {
+                assert!(-way.z <= bound, "{size}, {turned}: {way} and {bound}");
+                tightest = tightest.max(-way.z / bound);
+            }
+        }
+    }
+    assert!(tightest > 0.5, "far too much: {tightest}");
 }

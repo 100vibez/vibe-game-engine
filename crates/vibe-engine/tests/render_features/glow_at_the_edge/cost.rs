@@ -9,7 +9,8 @@ const COUNTED: u32 = 200;
 /// Balls in rows just over the upper edge of the picture, 10 m away. A row of 100 reaches from one
 /// corner to the other, so its lamps are at three sides. The first `glow` of them are lamps, and the
 /// others hide what is behind them. They stand at one depth, or at seven depths, `deeper` metres
-/// apart: then about half of the lamps have another one before them.
+/// apart: then many of the lamps have another one
+/// before them: 470 of 1,000, and about 8,500 of 10,000.
 fn balls(count: usize, glow: usize, deeper: f32) -> TestScene {
     let mut scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
     scene.cube(
@@ -86,6 +87,7 @@ fn time_of_the_glow_beside_the_picture() {
     let mut over = Vec::new();
     for (name, scene, limit) in cases {
         let without = time_of_bloom(&scene, 0.0).expect("a GPU");
+        assert!(without > 0.0, "the GPU gives no times");
         let with = time_of_bloom(&scene, 6.0).expect("a GPU");
         let more = with - without;
         println!("{name}: {without:.3} ms, with the border {with:.3} ms, {more:.3} ms more");
