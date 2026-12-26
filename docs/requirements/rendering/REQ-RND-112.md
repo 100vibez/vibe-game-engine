@@ -31,7 +31,7 @@ A jump is what the tool `vibe-benchmark stability` counts as one: the mean of a 
 
 - Faster turns and walks. They are measured in the decision record. A turn of 20 degrees a second has 6 jumps of up to 3.6, where bright walls come in at the upper edge, and a walk along the street has 3 or 4, of a lit wall at the right edge.
 - A turn of 3 degrees a second has up to 2 jumps of 2.2.
-- Lamps of a pixel and less (#1383).
+- Lamps of less than a pixel. [REQ-RND-103](REQ-RND-103.md) has them, from criterion 11 on.
 
 ## Verification
 
