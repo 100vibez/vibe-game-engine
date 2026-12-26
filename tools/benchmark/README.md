@@ -84,7 +84,7 @@ It compares each pixel with the same point of the surface in the frame before, w
 | In the picture | What it does to the numbers |
 |---|---|
 | Mirror images, highlights, and light in the air, while the camera moves | They move over the surface, so they count as changes of it |
-| The glow round a lamp, while the camera moves | It counts as paint on what is behind the lamp. The nearer the lamp, the more it changes. A lamp that leaves the picture takes its glow with it |
+| The glow round a lamp, while the camera moves | It counts as paint on what is behind the lamp. The nearer the lamp, the more it changes. When a sprite, the sun or a transparent body leaves the picture, its glow goes at once (REQ-RND-106 has the lamps that do not) |
 | Glass, water and other transparent things, while the camera moves | They are compared as the surface behind them |
 | Light that changes evenly, a little in each frame | In the flicker it looks like noise of the same size. The steps of the whole picture have a sign and tell the two apart |
 | Moving shadows and objects | They count as changes, so a scene should stand still |

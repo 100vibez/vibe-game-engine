@@ -10,13 +10,14 @@
 //! whole is moved into the folder of the import. A cancelled import, or one that the editor
 //! leaves when it closes, leaves nothing in the content. A toast says how it ended.
 
-mod stage;
+pub(super) mod stage;
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::duplicate::Duplicates;
 use super::jobs::{io_reason, Job};
 use super::toasts::{Toast, ToastLevel, ToastLink};
 use super::{EditorSession, NoticeLevel, TaskId};
@@ -51,6 +52,8 @@ pub(super) struct Imports {
     running: Vec<ImportRun>,
     /// What the imports that ended made, for the Assets pane.
     made: Vec<Imported>,
+    /// The copies of assets, which use the staging folder too.
+    pub(super) duplicates: Duplicates,
 }
 
 /// An import that runs.
@@ -128,9 +131,9 @@ impl EditorSession {
         !self.imports.running.is_empty()
     }
 
-    /// A new folder for the copies of an import into `folder`: in the project's `.vibe`
+    /// A new folder for the copies of an import into `folder`, or of a duplicate: in the project's `.vibe`
     /// folder, or without a project in a hidden folder of `folder`.
-    fn staging_folder(&self, folder: &Path) -> PathBuf {
+    pub(super) fn staging_folder(&self, folder: &Path) -> PathBuf {
         let number = STAGINGS.fetch_add(1, Ordering::Relaxed);
         let name = format!("{}-{number}", std::process::id());
         match &self.project {

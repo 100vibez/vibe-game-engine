@@ -1,6 +1,7 @@
 //! Draw each visible batch in order, including all three channels of each pane.
 use super::{DrawList, DrawObject, ObjectTable, SurfaceKind};
 use crate::work::CountedPass;
+use glam::{Mat4, Vec3};
 use std::sync::Arc;
 use wgpu::{BindGroup, RenderPass, RenderPipeline};
 
@@ -8,6 +9,24 @@ impl ObjectTable {
     /// Model and material rows for an indexed draw of a water mesh.
     pub(crate) fn model_buffer(&self) -> &wgpu::Buffer {
         &self.rows_buffer
+    }
+
+    /// Whether an object that hides what is behind it sends out light.
+    pub(crate) fn glows(&self, object: &DrawObject) -> bool {
+        let row = &self.rows[object.row as usize];
+        let strength = row.metallic_roughness[2];
+        let sent = row.emissive_color[..3]
+            .iter()
+            .any(|part| *part * strength > 0.0);
+        sent && object.kind != SurfaceKind::Transparent
+    }
+
+    /// From the middle of the box around the mesh of an object to its sides, in the world.
+    pub(crate) fn half_sides(&self, object: &DrawObject) -> [Vec3; 3] {
+        let model = Mat4::from_cols_array_2d(&self.rows[object.row as usize].model);
+        let half = object.local.half_size;
+        [Vec3::X * half.x, Vec3::Y * half.y, Vec3::Z * half.z]
+            .map(|side| model.transform_vector3(side))
     }
 
     /// Whether light goes through the object channel by channel, as through a thin pane.

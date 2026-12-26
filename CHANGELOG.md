@@ -23,6 +23,10 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- Duplicate an asset in the Assets pane with Ctrl+D (Cmd+D on macOS). The copy keeps the
+  import settings and gets an identity of its own. See
+  [the guide](docs/editor/asset-browser.md#duplicate) and
+  [REQ-EDITOR-301](docs/requirements/editor/REQ-EDITOR-301.md).
 - Make a folder in the Assets pane: right-click a folder or the empty space and choose
   **New Folder...**. See [the guide](docs/editor/asset-browser.md#make-a-folder) and
   [REQ-EDITOR-300](docs/requirements/editor/REQ-EDITOR-300.md).

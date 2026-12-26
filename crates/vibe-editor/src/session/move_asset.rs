@@ -23,7 +23,7 @@ pub use users::{PathUser, UserPlace};
 
 pub(super) use files::Disk;
 use files::Step;
-pub(super) use plan::{taken, InContent};
+pub(super) use plan::{check_source, taken, InContent};
 
 use super::toasts::{Toast, ToastLevel, ToastLink};
 use super::{EditorSession, NoticeLevel};

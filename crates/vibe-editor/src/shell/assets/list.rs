@@ -86,6 +86,9 @@ pub(super) fn show(
         );
         let selected = listing.selected == Some(entry.path.as_path());
         let response = entry_response(ui, rect, entry, selected);
+        if listing.reveal == Some(entry.path.as_path()) {
+            response.reveal();
+        }
         if ui.is_rect_visible(rect) {
             paint_background(ui, rect, index, selected, response.hovered());
             paint_row(ui, rect, entry, columns, now, thumbnails);

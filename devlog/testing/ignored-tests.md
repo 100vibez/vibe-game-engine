@@ -131,6 +131,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `time_of_a_large_map` | `crates/vibe-engine/tests/render_features/sprites/tile_cost.rs` | `cargo test --release -p vibe-engine --all-features --test render_features -- --ignored --nocapture large_map` | #813 |
 | `time_of_measuring_with_glowing_bodies` | `crates/vibe-engine/tests/render_features/glowing_cost.rs` | `cargo test --release -p vibe-engine --all-features --test render_features time_of_measuring_with_glowing_bodies -- --ignored --nocapture` | #1414 |
 
+### `measure-glow-beside`: the glow beside the picture
+
+- **Why:** it measures what the border around the picture costs bloom at 2560×1440, for criterion 7 of REQ-RND-106: without a lamp beside the edge, with 30, with 1,000 bodies that may hide one lamp, and with 1,000 and 10,000 lamps, each at one depth and at seven, where they are before each other. The times depend on the GPU and its clocks: with 10,000 lamps an RTX 2080 SUPER is a fifth slower while the processor is busy.
+- **Needs:** a GPU with timestamps, all features, and a quiet machine. It measures the GPU alone, so a release build is not needed. Without a GPU the test passes and prints "skipped"; with `VIBE_REQUIRE_GPU=1` it panics.
+- **Asserts:** the limits of criterion 7, which are those of an RTX 2080 SUPER. It fails when the GPU gives no times. On another GPU the test prints its times and may fail.
+- **Decision:** ADR-0187, REQ-RND-106.
+- **Revisit:** when bloom or the small picture beside it changes.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `time_of_the_glow_beside_the_picture` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_glow_beside_the_picture -- --ignored --nocapture` | #1445 |
+
 ### `measure-memory`: the memory of a large world
 
 - **Why:** they print the memory in use for REQ-SCENE-041. The test program has an allocator that counts for the whole program, so its tests run one at a time (`world_memory/main.rs`).

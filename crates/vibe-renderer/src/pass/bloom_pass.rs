@@ -6,9 +6,10 @@
 //!
 //! # Algorithm
 //!
-//! 1. **Extraction**: Pixels above the brightness threshold are extracted
-//! 2. **Downsample**: Progressive downsampling with 13-tap Karis filter
-//! 3. **Upsample**: Progressive upsampling with 9-tap tent filter and additive blend
+//! 1. **Beside the picture**: Bodies that glow just outside it are drawn into a small picture
+//! 2. **Extraction**: Pixels above the brightness threshold are extracted
+//! 3. **Downsample**: Progressive downsampling with 13-tap Karis filter
+//! 4. **Upsample**: Progressive upsampling with 9-tap tent filter and additive blend
 //!
 //! # Usage
 //!
@@ -106,6 +107,7 @@ impl Node for BloomPass {
         let mut pipeline = self.pipeline.write().expect("bloom pipeline lock poisoned");
         let automatic = resources.outputs.borrow().exposure.clone();
         let exposure = automatic.as_deref().unwrap_or(&self.no_exposure);
+        pipeline.draw_beside(ctx, resources, exposure)?;
         pipeline.render(ctx.device, ctx.bind_groups, ctx.encoder, hdr_view, exposure);
 
         // Get the bloom result as an Arc and register it with PassResources
