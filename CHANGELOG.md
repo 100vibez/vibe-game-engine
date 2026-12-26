@@ -125,6 +125,10 @@ carry no commitment to ship a particular feature.
 
 ### Game systems
 
+- A game whose first scene or world cannot be loaded says so on the screen, with its name and the
+  reason. It showed an empty world and nothing else. See
+  [the guide](docs/scenes/scene-driven-games.md) and
+  [REQ-SCENE-002](docs/requirements/scene/REQ-SCENE-002.md).
 - A build has the assets in the fields that your component types declare as assets. Such a
   file was left out without a word. A build now fails when the file is missing, and names the
   scene and the entity. See [the guide](docs/scenes/scene-driven-games.md#a-build-of-a-project)
