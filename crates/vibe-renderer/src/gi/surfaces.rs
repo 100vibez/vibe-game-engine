@@ -72,6 +72,11 @@ impl Place {
         })
     }
 
+    /// How far the middle of the cell is from `eye`.
+    fn distance(self, eye: Vec3) -> f32 {
+        eye.distance(self.position() + 0.5 * spacing(self.level))
+    }
+
     /// Where it is in the world: the lower corner of a cell, or the probe.
     #[must_use]
     pub fn position(self) -> Vec3 {
@@ -220,19 +225,9 @@ impl SurfaceProbes {
             Some(placed) => placed.is_gone(now.clock),
             None => !seen.found,
         });
-        let away = |cell: &Place| eye.distance(cell.position() + 0.5 * spacing(cell.level));
-        let mut wanted: Vec<_> = (self.cells.iter())
-            .filter(|(_, seen)| seen.placed.is_none())
-            .map(|(cell, _)| (away(cell), *cell))
-            .collect();
-        wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut new = 0;
-        for (number, (distance, cell)) in wanted.iter().enumerate() {
-            let Some(added) = self.place(*cell, now) else {
-                self.make_room((*distance, wanted.len() - number), now, away);
-                break;
-            };
-            new += added;
+        let (new, missing) = self.place_wanted(eye, now);
+        if let Some(missing) = missing {
+            self.make_room(missing, now, eye);
         }
         for seen in self.cells.values_mut() {
             seen.found = false;
@@ -240,17 +235,40 @@ impl SurfaceProbes {
         new
     }
 
+    /// Goes on without a look: cells come and go to the end, and those that were found but have no
+    /// probes get those that are free by now. Returns how many probes are new.
+    pub fn settle(&mut self, eye: Vec3, now: Moment) -> u32 {
+        for placed in self.cells.values_mut().filter_map(|s| s.placed.as_mut()) {
+            placed.go_on(false, false, now);
+        }
+        self.remove(|seen| seen.placed.is_some_and(|placed| placed.is_gone(now.clock)));
+        self.place_wanted(eye, now).0
+    }
+
+    /// Gives cells without probes theirs, nearest `eye` first. Returns how many probes are new,
+    /// and how far away the first cell is that gets none, with their number.
+    fn place_wanted(&mut self, eye: Vec3, now: Moment) -> (u32, Option<(f32, usize)>) {
+        let mut wanted: Vec<_> = (self.cells.iter())
+            .filter(|(_, seen)| seen.placed.is_none())
+            .map(|(cell, _)| (cell.distance(eye), *cell))
+            .collect();
+        wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut new = 0;
+        for (number, (distance, cell)) in wanted.iter().enumerate() {
+            let Some(added) = self.place(*cell, now) else {
+                return (new, Some((*distance, wanted.len() - number)));
+            };
+            new += added;
+        }
+        (new, None)
+    }
+
     /// Lets cells go for `count` that have no probes, the nearest of them `distance` away: those
     /// that were not found this time, and the farthest ones.
-    fn make_room(
-        &mut self,
-        (distance, count): (f32, usize),
-        now: Moment,
-        away: impl Fn(&Place) -> f32,
-    ) {
+    fn make_room(&mut self, (distance, count): (f32, usize), now: Moment, eye: Vec3) {
         let mut others: Vec<_> = (self.cells.iter())
             .filter(|(_, seen)| seen.placed.is_some_and(|placed| !placed.goes()))
-            .map(|(cell, seen)| (seen.missed == 0, -away(cell), *cell))
+            .map(|(cell, seen)| (seen.missed == 0, -cell.distance(eye), *cell))
             .filter(|(found, near, _)| !found || -near > MAKES_ROOM * distance)
             .collect();
         others.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));

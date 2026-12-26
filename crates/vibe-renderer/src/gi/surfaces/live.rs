@@ -10,6 +10,8 @@ pub const LOOK_RAYS: u32 = 16_384;
 /// Looks around after the camera moved or the scene changed. Each has other rays. After so many,
 /// what is not found yet is too small in the picture to wait for.
 const LOOKS: u32 = 48;
+/// Frames from one time that cells go on without a look to the next, as many as a look takes.
+const SETTLES_EVERY: u32 = 5;
 /// How far the camera moves until it looks around again, in metres.
 const MOVED: f32 = 0.01;
 
@@ -27,6 +29,8 @@ pub struct LiveSurfaces {
     eye: Vec3,
     /// Whether cells wait, come or go.
     changes: bool,
+    /// Frames since the cells went on without a look.
+    frame: u32,
     /// The tables that the shaders do not have yet.
     tables: Option<Vec<u8>>,
 }
@@ -44,13 +48,19 @@ impl LiveSurfaces {
             number: 0,
             eye: Vec3::ZERO,
             changes: false,
+            frame: 0,
         }
     }
 
     /// Goes on by a frame, seen from `eye`. `anew` is whether the scene of the rays changed, `first`
     /// how many places belong to the volumes, and `share` the most that a cell may count more or
-    /// less, or `None` when it may change at once.
-    pub fn next_frame(&mut self, eye: Vec3, (anew, first): (bool, u32), share: Option<f32>) {
+    /// less, or `None` when it may change at once. Returns whether probes are new.
+    pub fn next_frame(
+        &mut self,
+        eye: Vec3,
+        (anew, first): (bool, u32),
+        share: Option<f32>,
+    ) -> bool {
         if first != self.first {
             self.first = first;
             self.probes.start_from(first);
@@ -63,6 +73,20 @@ impl LiveSurfaces {
             let step = share.map_or(2.0, |share| share.min(1.0)) * WHOLE_SHARE as f32;
             self.now.clock = later(self.now.clock, (step as u32).max(1));
         }
+        self.frame = (self.frame + 1) % SETTLES_EVERY;
+        if self.looks > 0 || !self.changes || self.frame > 0 {
+            return false;
+        }
+        // Without another look: it would find other small cells each time, and never rest.
+        let new = self.probes.settle(eye, self.now);
+        self.show();
+        new > 0
+    }
+
+    /// Notes what the shaders have to know after the cells changed.
+    fn show(&mut self) {
+        self.changes = self.probes.changes();
+        self.tables = Some(self.probes.tables());
     }
 
     /// So many of `all` probes are measured.
@@ -72,7 +96,7 @@ impl LiveSurfaces {
 
     /// The number of the next look around, if there is one to do.
     pub fn next_look(&self) -> Option<u32> {
-        (self.looks > 0 || self.changes).then_some(self.number)
+        (self.looks > 0).then_some(self.number)
     }
 
     /// Takes in what a look around from `eye` found. Returns whether probes are new.
@@ -80,14 +104,13 @@ impl LiveSurfaces {
         self.probes.see(eye, found);
         let new = self.probes.end_look(eye, self.now);
         (self.looks, self.number) = (self.looks.saturating_sub(1), self.number.wrapping_add(1));
-        self.changes = self.probes.changes();
-        self.tables = Some(self.probes.tables());
+        self.show();
         new > 0
     }
 
     /// Whether nothing comes or goes any more.
     pub fn rests(&self) -> bool {
-        self.next_look().is_none()
+        self.looks == 0 && !self.changes
     }
 
     pub fn count(&self) -> u32 {

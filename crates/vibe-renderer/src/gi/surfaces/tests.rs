@@ -128,8 +128,12 @@ fn a_long_walk_never_needs_more_probes_than_there_are() {
 fn a_camera_that_stays_comes_to_rest_with_too_few_probes() {
     let mut probes = SurfaceProbes::new(SURFACE_PROBES - 600);
     look(&mut probes, EYE, 0..60);
-    let new = look(&mut probes, EYE, 60..80);
-    assert!(new < 30, "{new} new probes in 20 looks at rest");
+    let settled = (60..100).find(|number| {
+        probes.settle(EYE, moment(*number));
+        !probes.changes()
+    });
+    assert!(settled.is_some(), "cells still come and go");
+    assert_eq!(probes.settle(EYE, moment(100)), 0);
 }
 
 #[test]

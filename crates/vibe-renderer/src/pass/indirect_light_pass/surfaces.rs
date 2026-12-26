@@ -50,11 +50,11 @@ impl State {
         let first = self.volumes.probes();
         let surfaces = (self.surfaces).get_or_insert_with(|| LiveSurfaces::new(first));
         let share = self.steps.map(|steps| steps.share);
-        surfaces.next_frame(eye, (scene_changed, first), share);
+        let settled = surfaces.next_frame(eye, (scene_changed, first), share);
         let encoding = (ctx.device, ctx.queue, &mut *ctx.encoder);
         let new = (self.probes).look_around(ctx.bind_groups, encoding, surfaces, eye);
         self.probes.set_surfaces(ctx.queue, surfaces, eye);
-        new
+        new || settled
     }
 
     /// The scene has no probes at its surfaces.
