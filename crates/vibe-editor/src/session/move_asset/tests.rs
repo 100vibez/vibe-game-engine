@@ -16,6 +16,7 @@ use super::{Disk, MoveDisk, MoveError, MovePlan, UserPlace};
 use crate::project::ProjectState;
 use crate::session::{autosave_path, EditorSession, PlayState};
 
+mod capitals;
 mod delete;
 mod models;
 mod scenes;
@@ -155,7 +156,6 @@ fn req_editor_276_a_move_that_is_refused_changes_nothing() {
     let cases = [
         (HERO, "Content", "hero.jpg", "end in .png"),
         (HERO, "Content", "../hero.png", "the character /"),
-        (HERO, "Content", "Hero.png", "capital and small letters"),
         (HERO, "Content/Art", "king.png", "exists already"),
         (
             HERO,

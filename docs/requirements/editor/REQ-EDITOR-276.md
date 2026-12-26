@@ -38,7 +38,7 @@ A new name is refused when it is empty, begins with a dot or a space, ends with 
 
 A file whose present name breaks these rules can move to another folder with that name, and can be renamed to one that keeps them.
 
-A name is taken when a file in the folder has the same one in small letters, or when the disk finds a file under it. A change of capital and small letters alone is refused for that reason. Two spellings of one accented letter count as two names, unless the disk takes them for one.
+A name is taken when a file in the folder has the same one in small letters, or when the disk finds a file under it. The file itself does not count, so capital and small letters alone can change. A rename never replaces a file, also not one that another program made after the check; a disk without hard links has that check only. Two spellings of one accented letter count as two names, unless the disk takes them for one.
 
 ## Verification
 
@@ -50,7 +50,7 @@ Tests named `req_editor_276_*`, in sessions without a window on projects of thei
 | 2 | `…/move_asset/tests/models.rs`: two models that share a buffer and a picture, with an escaped link, a link out of the folder and data in a link; the data that each model names is read after the move of a model and of a shared picture; what comes along and who names it (3); a write that fails (9) |
 | 4, 5 | `…/move_asset/tests/scenes.rs`: an open scene with an unsaved change, a recovery copy and undo, saved and opened again; views of an open and of a closed scene, with others kept at the new path; a project file with a comment |
 | 5 | `crates/vibe-assets/src/project/startup_text.rs`: only the two values change |
-| Names | `…/move_asset/names.rs` |
+| Names | `…/move_asset/names.rs`; `…/move_asset/tests/capitals.rs`: a change of capital letters with undo and with an open start scene, another file in other letters, and a name that was taken after the check |
 | 10 | `crates/vibe-editor/tests/assets/moving.rs`: the menu, F2, a drop on each kind of folder, the list with both answers, a file that cannot be read, and a refused drop. `crates/vibe-editor/src/shell/dialogs/move_asset/users.rs`: the words of the rows |
 
 ## Notes
