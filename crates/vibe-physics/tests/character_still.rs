@@ -19,7 +19,8 @@ const SKIN: f32 = 0.02;
 const BAND: f32 = 1.0e-4;
 
 /// What is allowed over the band at the height `height`: 2 µm for the rounding of the
-/// measure, and the spacing of `f32` numbers at that height (15 µm at 200 m).
+/// measure, and `f32::EPSILON` of the height, which is not less than the spacing of `f32`
+/// numbers there (24 µm at 200 m).
 fn margin(height: f32) -> f32 {
     2.0e-6 + f32::EPSILON * height.abs()
 }
@@ -140,7 +141,8 @@ fn heights(make: fn(&mut App), collider: Collider, at: Vec3) -> Vec<f32> {
 }
 
 /// Puts a character with `collider` at `at`, lets it settle for `settle` steps, gives its
-/// height in each of the next six steps, and takes it away again.
+/// height in each of the next six steps, and takes it away again. Along X and Z it must not
+/// move in these steps at all.
 fn heights_in(app: &mut App, collider: Collider, at: Vec3, settle: u32) -> Vec<f32> {
     let walker = app.world_mut().spawn((
         Transform::from_position(at),
@@ -152,6 +154,11 @@ fn heights_in(app: &mut App, collider: Collider, at: Vec3, settle: u32) -> Vec<f
     steps(app, settle);
     let path = character::track(app, walker, 6);
     app.world_mut().despawn(walker);
+    let level = |place: &Vec3| (place.x, place.z);
+    assert!(
+        path.iter().all(|place| level(place) == level(&path[0])),
+        "{path:?}"
+    );
     path.iter().map(|place| place.y).collect()
 }
 
@@ -282,7 +289,8 @@ fn req_phys_022_a_character_that_starts_in_the_ground_comes_out_and_stands_still
 
 // A capsule or a ball that is in the ground is out of it after one step: its overlap is
 // measured, where the cast of the library only said that there is one. (A box or a
-// cylinder deeper than its skin comes out by one skin in a step, as before.)
+// cylinder deeper than its skin comes out by one skin in a step, as before.) It starts
+// 50 mm deep, more than two skins, and its place is read after its first step.
 #[test]
 fn req_phys_022_a_round_character_in_the_ground_is_out_of_it_after_one_step() {
     let round = shapes()
@@ -294,8 +302,8 @@ fn req_phys_022_a_round_character_in_the_ground_is_out_of_it_after_one_step() {
         // The first step of a world does not see its colliders yet.
         steps(&mut app, 1);
         let rest = bottom + SKIN;
-        let at = Vec3::new(5.5, rest - 0.03, -9.4);
-        let found = heights_in(&mut app, collider, at, 1);
+        let at = Vec3::new(5.5, rest - 0.05, -9.4);
+        let found = heights_in(&mut app, collider, at, 0);
         let off = found[0] - rest;
         assert!(off.abs() <= BAND + margin(rest), "a {shape}: {off}");
     }
