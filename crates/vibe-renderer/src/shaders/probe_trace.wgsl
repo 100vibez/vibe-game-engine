@@ -53,7 +53,7 @@ const MAX_LAMPS_PER_RAY: u32 = 64u;
 @group(1) @binding(7) var<storage, read> skipped: array<u32>;
 
 // The tree of the glowing triangles (`glow_table`, gi/glow.rs).
-@group(1) @binding(8) var<storage, read> glows: array<vec4<f32>>;
+@group(1) @binding(8) var<storage, read> glows: array<vec4<u32>>;
 
 struct Hit {
     distance: f32,
@@ -80,10 +80,20 @@ fn trace(origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool, ski
 }
 
 /// Numbers that look random (PCG, Jarzynski and Olano 2020).
-fn random(seed: u32) -> f32 {
+fn random_bits(seed: u32) -> u32 {
     let state = seed * 747796405u + 2891336453u;
     let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
-    return f32((word >> 22u) ^ word) / 4294967296.0;
+    return (word >> 22u) ^ word;
+}
+
+fn random(seed: u32) -> f32 {
+    return f32(random_bits(seed)) / 4294967296.0;
+}
+
+/// Number `turn` of a row that fills the space from 0 to 1 evenly, in steps of `step` 2^-32. The
+/// row starts anywhere, by `seed`. In whole numbers it stays exact however large `turn` is.
+fn evenly(seed: u32, turn: u32, step: u32) -> f32 {
+    return f32((random_bits(seed) + turn * step) >> 8u) / 16777216.0;
 }
 
 /// Weakening of a lamp with the distance, the same as in the picture.
@@ -153,15 +163,15 @@ fn by_chance() -> f32 {
 /// How much a node of the tree of glowing triangles counts in the choice: about the light
 /// that it sends to a place.
 fn glow_weight(place: vec3<f32>, node: u32) -> f32 {
-    let about = glows[2u * node];
+    let about = bitcast<vec4<f32>>(glows[2u * node]);
     let away = about.xyz - place;
-    return about.w / (dot(away, away) + glows[2u * node + 1u].x);
+    return about.w / (dot(away, away) + bitcast<f32>(glows[2u * node + 1u].x));
 }
 
 /// The chance that the choice falls on a leaf.
 fn glow_chance(place: vec3<f32>, leaf: u32) -> f32 {
     var chance = 1.0;
-    for (var node = leaf; node > 1u; node = bitcast<u32>(glows[2u * node + 1u].w)) {
+    for (var node = leaf; node > 1u; node = glows[2u * node + 1u].w) {
         let weight = glow_weight(place, node);
         chance *= weight / (weight + glow_weight(place, node ^ 1u));
     }
@@ -178,7 +188,7 @@ fn look_at_glow(slot: u32, total: u32) {
     let row = total + 2u * slot;
     rays[row] = vec4<f32>(0.0);
     rays[row + 1u] = vec4<f32>(0.0);
-    if glows[0].x == 0.0 {
+    if glows[0].x == 0u {
         return;
     }
     let index = probe_in_order((probe_grids.now.first_probe + probe) % measured_probes());
@@ -186,16 +196,19 @@ fn look_at_glow(slot: u32, total: u32) {
     let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
     let origin = probe_position(probe_place(index), offset);
     // Numbers that fill the space evenly from one measurement to the next (R3, Roberts 2018).
-    let turn = f32((measurement(index) * GLOW_RAYS + slot % GLOW_RAYS) % 65536u);
-    let start = vec3<f32>(random(index * 3u), random(index * 3u + 1u), random(index * 3u + 2u));
-    let u = fract(start + turn * vec3<f32>(0.8191725, 0.6710436, 0.5497005));
+    let turn = measurement(index) * GLOW_RAYS + slot % GLOW_RAYS;
+    let u = vec3<f32>(
+        evenly(index * 3u, turn, 3518319097u),
+        evenly(index * 3u + 1u, turn, 2882110316u),
+        evenly(index * 3u + 2u, turn, 2360945670u),
+    );
 
     // Down the tree. What is left of the number after a choice chooses again.
     var left = u.x;
     var node = 1u;
     var chosen = 1.0;
     loop {
-        let half = bitcast<u32>(glows[2u * node + 1u].y);
+        let half = glows[2u * node + 1u].y;
         if half == 0u {
             break;
         }
@@ -211,7 +224,7 @@ fn look_at_glow(slot: u32, total: u32) {
             chosen *= 1.0 - part;
         }
     }
-    let t = triangles[bitcast<u32>(glows[2u * node + 1u].z)];
+    let t = triangles[glows[2u * node + 1u].z];
     let across = cross(t.edge1, t.edge2);
     let area = 0.5 * length(across);
     let side = sqrt(u.y);
@@ -220,13 +233,15 @@ fn look_at_glow(slot: u32, total: u32) {
     let distance = length(away);
     let direction = away / max(distance, 1e-6);
     let facing = -dot(direction, normalize(across));
-    if facing <= 0.0 || trace(origin, direction, distance * 0.999, true, 0u).distance < FAR {
+    // Also false for a number that is none.
+    if !(facing > 0.0) || trace(origin, direction, distance * 0.999, true, 0u).distance < FAR {
         return;
     }
     let chance = chosen / area * distance * distance / max(facing, 1e-4);
     let light = t.emissive * lighting.exposure / (by_chance() + f32(GLOW_RAYS) * chance);
     let stored = 1.0 / (PROBE_LIGHT_UNIT * probe_grids.exposure);
-    rays[row] = vec4<f32>(light * stored, 0.0);
+    // Not more than the probes can store.
+    rays[row] = vec4<f32>(min(light * stored, vec3<f32>(65504.0)), 0.0);
     rays[row + 1u] = vec4<f32>(direction, 0.0);
 }
 
@@ -272,7 +287,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // What the probes measured before brings light that has bounced more often.
     let bounced = light_from_probes(position, normal, -direction, normal, normal);
     var glow = t.emissive * lighting.exposure;
-    if t.glow > 0u {
+    if t.glow > 0u && glows[2u * t.glow].w == 0u {
+        // The body of a lamp that is lit: the lamp is counted.
+        glow = vec3<f32>(0.0);
+    } else if t.glow > 0u {
         let area = 0.5 * length(cross(t.edge1, t.edge2));
         let facing = max(-dot(direction, normal), 1e-4);
         let chance = glow_chance(origin, t.glow) / area * hit.distance * hit.distance / facing;

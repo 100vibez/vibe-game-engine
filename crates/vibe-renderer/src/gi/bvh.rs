@@ -36,6 +36,15 @@ pub struct TraceTriangle {
     pub glow: u32,
 }
 
+/// A light that a surface can send out: one that is no number, or has no end, is none.
+fn light_of(value: f32) -> f32 {
+    if value.is_finite() {
+        value.max(0.0)
+    } else {
+        0.0
+    }
+}
+
 impl TraceTriangle {
     #[must_use]
     pub fn new([a, b, c]: [Vec3; 3], albedo: Vec3, emissive: Vec3) -> Self {
@@ -48,7 +57,7 @@ impl TraceTriangle {
             instance: 0,
             edge2: (c - a).to_array(),
             primitive: 0,
-            emissive: emissive.to_array(),
+            emissive: emissive.to_array().map(light_of),
             glow: 0,
         }
     }

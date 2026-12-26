@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use vibe_core::ecs::Entity;
 
 use super::{DrawObject, ObjectTable};
@@ -62,7 +62,7 @@ type Look = (*const ProxyMesh, [u32; 16], [u32; 6]);
 impl ObjectTable {
     /// Simplified copies of the objects that the rays of the probes meet, and their places
     /// there. An object that moved by less than 2 cm is where it was.
-    pub fn trace_objects(&self) -> impl Iterator<Item = (TraceObject, Mat4)> + '_ {
+    pub fn trace_objects(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> + '_ {
         self.traced.placed()
     }
 
@@ -71,10 +71,16 @@ impl ObjectTable {
         self.traced.owners()
     }
 
-    /// Leaves out the glow of these entities from the scene of the rays: the light of each is
+    /// Leaves out the glow of these entities from the light of the probes: the light of each is
     /// counted as a lamp already (REQ-RND-102). It holds until other ones are named.
     pub fn leave_out_glow(&mut self, bodies: HashSet<Entity>) {
-        self.traced.leave_out_glow(bodies);
+        self.traced.dark = bodies;
+    }
+
+    /// The entities whose glow is left out. They are in [`ObjectTable::trace_objects`] with their
+    /// glow: the scene of the rays stays the same when a lamp is switched.
+    pub(crate) fn left_out_glow(&self) -> &HashSet<Entity> {
+        &self.traced.dark
     }
 
     /// Whether [`ObjectTable::trace_objects`] has other objects, places or light than in the
@@ -97,19 +103,6 @@ pub(super) struct RayObjects {
 }
 
 impl RayObjects {
-    /// Names the entities whose glow is left out.
-    fn leave_out_glow(&mut self, bodies: HashSet<Entity>) {
-        let other = self.dark.symmetric_difference(&bodies);
-        let other: HashSet<Entity> = other.copied().collect();
-        let met = |known: &InRays| {
-            known.place.is_some()
-                && known.object.emissive != Vec3::ZERO
-                && other.contains(&known.owner)
-        };
-        self.changed |= !other.is_empty() && self.all.iter().any(met);
-        self.dark = bodies;
-    }
-
     /// Whether the scene of the rays is another one since this frame.
     pub fn changed(&self) -> bool {
         self.changed
@@ -125,15 +118,9 @@ impl RayObjects {
     }
 
     /// The copies that are part of the scene of the rays, and their places in it.
-    pub fn placed(&self) -> impl Iterator<Item = (TraceObject, Mat4)> + '_ {
+    pub fn placed(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> + '_ {
         let all = self.all.iter();
-        all.filter_map(|known| {
-            let mut object = known.object.clone();
-            if self.dark.contains(&known.owner) {
-                object.emissive = Vec3::ZERO;
-            }
-            known.place.map(|place| (object, place))
-        })
+        all.filter_map(|known| known.place.map(|place| (&known.object, place)))
     }
 
     /// The entities of [`Self::placed`], in the same order.

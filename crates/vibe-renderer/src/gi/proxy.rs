@@ -1,6 +1,5 @@
 //! Simplified meshes for rays.
 
-use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 
 use glam::{IVec3, Mat4, Vec3};
@@ -87,27 +86,27 @@ impl ProxyMesh {
 /// The triangles of all objects, each with the number of its object in the order of `objects`.
 /// Large objects get as much detail as there is room for.
 #[must_use]
-pub fn scene_triangles<O: Borrow<TraceObject>>(
-    objects: impl Iterator<Item = (O, Mat4)>,
+pub fn scene_triangles<'a>(
+    objects: impl Iterator<Item = (&'a TraceObject, Mat4)>,
 ) -> Vec<TraceTriangle> {
     let coarsest = LEVEL_TRIANGLES.len() - 1;
     let mut objects: Vec<_> = (0..)
         .zip(objects)
         .map(|(number, (object, transform))| {
             let scale = transform.x_axis.length().max(transform.y_axis.length());
-            let size = object.borrow().size * scale.max(transform.z_axis.length());
+            let size = object.size * scale.max(transform.z_axis.length());
             (object, transform, size, coarsest, number)
         })
         .collect();
     objects.sort_by(|a, b| b.2.total_cmp(&a.2));
-    let count = |object: &O, level| object.borrow().mesh.level(level).len();
+    let count = |object: &TraceObject, level| object.mesh.level(level).len();
 
     let mut total = 0;
     objects.retain(|(object, ..)| {
         total += count(object, coarsest);
         total <= SCENE_TRIANGLES
     });
-    let mut total: usize = objects.iter().map(|o| count(&o.0, coarsest)).sum();
+    let mut total: usize = objects.iter().map(|o| count(o.0, coarsest)).sum();
     for (object, _, _, chosen, _) in &mut objects {
         let rest = total - count(object, coarsest);
         let fits = |level: &usize| rest + count(object, *level) <= SCENE_TRIANGLES;
@@ -117,7 +116,7 @@ pub fn scene_triangles<O: Borrow<TraceObject>>(
     let triangles = objects.iter();
     triangles
         .flat_map(|(object, transform, _, level, number)| {
-            let triangles = object.borrow().triangles(*transform, *level);
+            let triangles = object.triangles(*transform, *level);
             triangles.map(|triangle| TraceTriangle {
                 instance: *number,
                 ..triangle

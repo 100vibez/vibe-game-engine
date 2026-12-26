@@ -16,9 +16,14 @@ const SLICES: usize = 16;
 /// Below this depth a node is split into halves of one size, so that no choice takes long.
 const FREE_DEPTH: u32 = 24;
 
+/// The smallest area of a triangle that is chosen, in square metres: a thousandth of a millimetre
+/// squared. The shader divides by it.
+const LEAST_AREA: f32 = 1e-12;
+
 /// A glowing triangle that still has to be put into the tree.
 struct Glow {
     middle: Vec3,
+    area: f32,
     /// The mean distance squared of its corners from its middle.
     spread: f32,
     /// Its area times what it sends out.
@@ -32,12 +37,19 @@ impl Glow {
         let [a, u, v] = [triangle.corner, triangle.edge1, triangle.edge2].map(Vec3::from);
         let middle = a + (u + v) / 3.0;
         let corners = [a, a + u, a + v].map(|corner| corner.distance_squared(middle));
+        let area = 0.5 * u.cross(v).length();
         Self {
             middle,
+            area,
             spread: corners.iter().sum::<f32>() / 3.0,
-            power: 0.5 * u.cross(v).length() * triangle.emissive.iter().sum::<f32>(),
+            power: area * triangle.emissive.iter().sum::<f32>(),
             triangle: index,
         }
+    }
+
+    /// Whether it can be chosen: a triangle without an area has no side that it lights.
+    fn counts(&self) -> bool {
+        self.power > 0.0 && self.power.is_finite() && self.area > LEAST_AREA
     }
 }
 
@@ -78,50 +90,92 @@ impl Sum {
     }
 }
 
-/// The table of the glowing triangles: two empty rows, or two rows for each node of a tree.
-/// Node 1 is the root and node 0 is none. The first row has the middle of a node and its
-/// power, the second its mean spread squared, the first of its two halves, its triangle and
-/// the node above it. The halves of a node are `n` and `n + 1`, and `n` is even. A leaf has 0
-/// for its halves. The first number of the table is 0 when nothing glows.
+/// What a leaf of the tree has, for when its glow is left out and comes back.
+struct Leaf {
+    node: usize,
+    /// The number of its object.
+    object: u32,
+    power: f32,
+}
+
+/// The table of the glowing triangles as the shader reads it: two empty rows, or two rows for
+/// each node of a tree. Node 1 is the root and node 0 is none. The first row has the middle of a
+/// node and its power, the second its mean spread squared, the first of its two halves, its
+/// triangle and the node above it, the last three as whole numbers. The halves of a node are `n`
+/// and `n + 1`, and `n` is even and larger than the node. A leaf has 0 for its halves. The first
+/// row of the table is empty when nothing glows.
 ///
-/// Writes the node of its leaf into each glowing triangle, and 0 into the others.
-pub(super) fn glow_table(triangles: &mut [TraceTriangle]) -> Vec<Row> {
-    let glows = (0..).zip(triangles.iter()).map(|(i, t)| Glow::new(t, i));
-    let mut glows: Vec<Glow> = glows.filter(|glow| glow.power > 0.0).collect();
-    let mut rows = vec![[0.0; 4]; 2];
-    if glows.is_empty() {
-        return rows;
-    }
-    rows[0][0] = 1.0;
-    rows.reserve(4 * glows.len());
-    rows.extend([[0.0; 4]; 2]);
-    let mut tree = Tree { rows, triangles };
-    tree.put(&mut glows, 1, 0);
-    tree.rows
-}
-
-struct Tree<'a> {
+/// A lamp stands for its bulb while it is lit. The bulb then keeps its place in the tree with a
+/// power of 0, so a lamp that blinks changes only the numbers of the tree (REQ-RND-102).
+pub(crate) struct GlowTree {
     rows: Vec<Row>,
-    triangles: &'a mut [TraceTriangle],
+    leaves: Vec<Leaf>,
 }
 
-impl Tree<'_> {
+impl GlowTree {
+    /// Puts the glowing triangles into a tree. Writes the node of its leaf into each of them, and
+    /// 0 into the others.
+    pub fn new(triangles: &mut [TraceTriangle]) -> Self {
+        let glows = (0..).zip(triangles.iter()).map(|(i, t)| Glow::new(t, i));
+        let mut glows: Vec<Glow> = glows.filter(Glow::counts).collect();
+        let mut tree = Self {
+            rows: vec![[0.0; 4]; 2],
+            leaves: Vec::with_capacity(glows.len()),
+        };
+        if glows.is_empty() {
+            return tree;
+        }
+        tree.rows.reserve(4 * glows.len());
+        tree.rows.extend([[0.0; 4]; 2]);
+        tree.put(&mut glows, 1, 0);
+        for leaf in &mut tree.leaves {
+            let triangle = tree.rows[2 * leaf.node + 1][2].to_bits() as usize;
+            triangles[triangle].glow = leaf.node as u32;
+            leaf.object = triangles[triangle].instance;
+        }
+        tree.sum_up();
+        tree
+    }
+
+    /// The table for the shader.
+    pub fn rows(&self) -> &[Row] {
+        &self.rows
+    }
+
+    /// Leaves out the glow of the objects for which `dark` says so, and only of these. Returns
+    /// whether others glow than before.
+    pub fn leave_out(&mut self, dark: impl Fn(u32) -> bool) -> bool {
+        let mut changed = false;
+        for leaf in &self.leaves {
+            let power = if dark(leaf.object) { 0.0 } else { leaf.power };
+            let row = &mut self.rows[2 * leaf.node];
+            changed |= row[3].to_bits() != power.to_bits();
+            row[3] = power;
+        }
+        if changed {
+            self.sum_up();
+        }
+        changed
+    }
+
     /// Puts the glows, at least one, into a node that has its rows already.
     fn put(&mut self, glows: &mut [Glow], node: usize, depth: u32) {
-        let power: f32 = glows.iter().map(|glow| glow.power).sum();
-        let weighted = glows.iter().map(|glow| glow.middle * glow.power);
-        let middle = weighted.sum::<Vec3>() / power;
-        // The mean, not the largest: a far piece with little power must not hide a near one.
-        let all = glows.iter().map(|glow| Sum::of(glow, middle));
-        let spread = all.fold(Sum::default(), Sum::and).spread() / power;
-        self.rows[2 * node] = middle.extend(power).into();
-        // Never 0, since the shader divides by it at the middle of the node.
-        self.rows[2 * node + 1][0] = spread.max(1e-9);
         if let [glow] = glows {
-            self.rows[2 * node + 1][2] = f32::from_bits(glow.triangle);
-            self.triangles[glow.triangle as usize].glow = node as u32;
+            self.rows[2 * node] = glow.middle.extend(glow.power).into();
+            let second = &mut self.rows[2 * node + 1];
+            // Never 0, since the shader divides by it at the middle of the node.
+            second[0] = glow.spread.max(1e-9);
+            second[2] = f32::from_bits(glow.triangle);
+            self.leaves.push(Leaf {
+                node,
+                object: 0,
+                power: glow.power,
+            });
             return;
         }
+        let power: f32 = glows.iter().map(|glow| glow.power).sum();
+        let weighted = glows.iter().map(|glow| glow.middle * (glow.power / power));
+        let middle = weighted.sum::<Vec3>();
         let first = self.rows.len() / 2;
         self.rows[2 * node + 1][1] = f32::from_bits(first as u32);
         let above = [0.0, 0.0, 0.0, f32::from_bits(node as u32)];
@@ -130,6 +184,30 @@ impl Tree<'_> {
         let (left, right) = glows.split_at_mut(count);
         self.put(left, first, depth + 1);
         self.put(right, first + 1, depth + 1);
+    }
+
+    /// Gives each node the power of its halves, the middle of it and its mean spread around that,
+    /// from the leaves up. The mean, not the largest: a far piece with little power must not hide
+    /// a near one.
+    fn sum_up(&mut self) {
+        for node in (1..self.rows.len() / 2).rev() {
+            let first = self.rows[2 * node + 1][1].to_bits() as usize;
+            if first == 0 {
+                continue;
+            }
+            let [a, b] = [first, first + 1].map(|half| {
+                let [x, y, z, power] = self.rows[2 * half];
+                (Vec3::new(x, y, z), power, self.rows[2 * half + 1][0])
+            });
+            let power = a.1 + b.1;
+            let part = if power > 0.0 { b.1 / power } else { 0.5 };
+            let middle = a.0.lerp(b.0, part);
+            let around = |half: (Vec3, f32, f32)| half.2 + half.0.distance_squared(middle);
+            let spread = (1.0 - part) * around(a) + part * around(b);
+            self.rows[2 * node] = middle.extend(power).into();
+            self.rows[2 * node + 1][0] = spread.max(1e-9);
+        }
+        self.rows[0][0] = f32::from(u8::from(self.rows[2][3] > 0.0));
     }
 }
 
@@ -199,14 +277,15 @@ mod tests {
     fn every_glowing_triangle_has_a_leaf_and_the_others_have_none() {
         let light = |i: u32| if i.is_multiple_of(3) { 2.0 } else { 0.0 };
         let mut triangles: Vec<_> = (0..40).map(|i| triangle(i as f32, light(i))).collect();
-        let rows = glow_table(&mut triangles);
+        let tree = GlowTree::new(&mut triangles);
+        let rows = tree.rows();
         // 14 of them glow: 27 nodes, and none.
         assert_eq!(rows.len(), 2 * 28);
         for (index, triangle) in (0..).zip(&triangles) {
             let node = triangle.glow as usize;
             assert_eq!(node > 0, light(index) > 0.0, "{index}");
             if node > 0 {
-                assert_eq!(half(&rows, node), 0);
+                assert_eq!(half(rows, node), 0);
                 assert_eq!(rows[2 * node + 1][2].to_bits(), index);
             }
         }
@@ -217,13 +296,14 @@ mod tests {
     #[test]
     fn a_node_has_the_power_of_its_halves_and_a_spread() {
         let mut triangles: Vec<_> = (0..11).map(|i| triangle(i as f32, i as f32)).collect();
-        let rows = glow_table(&mut triangles);
+        let tree = GlowTree::new(&mut triangles);
+        let rows = tree.rows();
         let power = |node: usize| rows[2 * node][3];
         // Half a square metre for each, and 0 + 1 + … + 10.
         assert!((power(1) - 27.5).abs() < 1e-4);
         for node in 1..rows.len() / 2 {
             assert!(rows[2 * node + 1][0] > 0.0, "{node}");
-            let first = half(&rows, node);
+            let first = half(rows, node);
             if first == 0 {
                 continue;
             }
@@ -243,7 +323,8 @@ mod tests {
         let same: Vec<_> = (0..500).map(|_| triangle(3.0, 1.0)).collect();
         let halving = |i| triangle(1000.0 * 0.5_f32.powi(i), 4.0_f32.powi(i));
         for mut triangles in [same, (0..60).map(halving).collect()] {
-            let rows = glow_table(&mut triangles);
+            let tree = GlowTree::new(&mut triangles);
+            let rows = tree.rows();
             for triangle in &triangles {
                 let above = |&node: &usize| Some(rows[2 * node + 1][3].to_bits() as usize);
                 let way = std::iter::successors(Some(triangle.glow as usize), above);
@@ -262,7 +343,11 @@ mod tests {
         let mut chances = vec![1.0; rows.len() / 2];
         for node in 2..chances.len() {
             let above = rows[2 * node + 1][3].to_bits() as usize;
-            chances[node] = chances[above] * weight(node) / (weight(node) + weight(node ^ 1));
+            let both = weight(node) + weight(node ^ 1);
+            chances[node] = match both {
+                0.0 => 0.0,
+                both => chances[above] * weight(node) / both,
+            };
         }
         chances
     }
@@ -289,11 +374,12 @@ mod tests {
                 triangles.push(TraceTriangle::new(corners, Vec3::ZERO, Vec3::ONE));
             }
         }
-        let rows = glow_table(&mut triangles);
+        let tree = GlowTree::new(&mut triangles);
+        let rows = tree.rows();
         let mut most = 0.0_f32;
         for i in 0..200 {
             let place = Vec3::new(along(i, 0.618, 14.0) - 7.0, 1.5, along(i, 0.7549, 40.0));
-            let chances = chances(&rows, place);
+            let chances = chances(rows, place);
             let light = lamps
                 .iter()
                 .map(|l| 1.0 / (l.distance_squared(place) + 0.02));
@@ -309,7 +395,64 @@ mod tests {
     #[test]
     fn a_scene_without_glow_has_an_empty_table() {
         let mut triangles = vec![triangle(0.0, 0.0)];
-        assert_eq!(glow_table(&mut triangles), [[0.0; 4]; 2]);
-        assert_eq!(glow_table(&mut []), [[0.0; 4]; 2]);
+        assert_eq!(GlowTree::new(&mut triangles).rows(), [[0.0; 4]; 2]);
+        assert_eq!(GlowTree::new(&mut []).rows(), [[0.0; 4]; 2]);
+    }
+
+    /// Light without an end, or that is no number, would never leave the probes again.
+    #[test]
+    fn what_is_no_light_does_not_glow() {
+        let mut triangles = vec![
+            triangle(0.0, f32::NAN),
+            triangle(1.0, f32::INFINITY),
+            triangle(2.0, f32::MAX),
+            triangle(3.0, -1.0),
+            TraceTriangle::new([Vec3::ZERO, Vec3::X, 2.0 * Vec3::X], Vec3::ZERO, Vec3::ONE),
+            triangle(4.0, 1.0),
+        ];
+        assert!(triangles.iter().all(|t| t.emissive[0].is_finite()));
+        triangles[2].emissive = [f32::MAX; 3];
+        let tree = GlowTree::new(&mut triangles);
+        assert_eq!(tree.rows().len(), 4);
+        assert_eq!(tree.rows()[3][2].to_bits(), 5);
+    }
+
+    /// A lamp that blinks must not build the tree again.
+    #[test]
+    fn a_tree_without_some_objects_is_as_if_they_did_not_glow() {
+        let mut triangles: Vec<_> = (0..12_u32)
+            .map(|i| TraceTriangle {
+                instance: i / 4,
+                ..triangle(i as f32, 1.0 + i as f32)
+            })
+            .collect();
+        let mut tree = GlowTree::new(&mut triangles);
+        let all = tree.rows().to_vec();
+        assert!(!tree.leave_out(|_| false));
+        assert!(tree.leave_out(|object| object == 1));
+        assert!(!tree.leave_out(|object| object == 1));
+        let place = Vec3::new(5.0, 1.0, 2.0);
+        let chosen = chances(tree.rows(), place);
+        let of = |object: usize| -> f32 {
+            let triangles = triangles[4 * object..][..4].iter();
+            triangles.map(|t| chosen[t.glow as usize]).sum()
+        };
+        assert_eq!(of(1), 0.0);
+        assert!(
+            (of(0) + of(2) - 1.0).abs() < 1e-5,
+            "{} and {}",
+            of(0),
+            of(2)
+        );
+        // The power of the whole tree is that of the others: half of each light.
+        assert!(
+            (tree.rows()[2][3] - 26.0).abs() < 1e-4,
+            "{}",
+            tree.rows()[2][3]
+        );
+        assert!(tree.leave_out(|_| true));
+        assert_eq!(tree.rows()[0], [0.0; 4]);
+        assert!(tree.leave_out(|_| false));
+        assert_eq!(tree.rows(), all);
     }
 }
