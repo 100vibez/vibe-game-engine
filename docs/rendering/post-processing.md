@@ -277,6 +277,14 @@ Glow (bloom) is compressed as light of its own brightness, so that the glow of a
 
 With TAA, things thinner than a pixel, such as wires and far railings, flicker about a third as much once the picture has stood still for about two seconds. They then also show more of their light, often twice as much. When the light changes, they follow within one to two seconds. They flicker as before in every motion, also a very slow one such as a camera that sways, where they are brighter than white, where they differ little from what is behind them, and where they are so thin that most samples miss them ([ADR-0186](../decisions/ADR-0186-thin-things-under-temporal-smoothing.md#limits)).
 
+This is on by default. Turn it off where light changes for a single frame, such as a strobe or the flash of a gun: one of several such flashes can be lost with it. In a project, that is "Keep thin things" in the Project Settings, or `keep_thin_things` in `RenderConfig`. A scene can say it for itself, and counts more than the project:
+
+```json
+"SceneSmoothing": { "keep_thin_things": false }
+```
+
+A game can change it while it runs, with the resource `SceneSmoothing`. The passes are not built again. When it goes off in a running picture, thin things lose the added light within a few frames, most of it in the first, which can be seen. When it goes on, they flicker for two to three seconds more. Change it together with the scene, or while the camera moves.
+
 TAA does not know how transparent objects moved. It knows it of [sprites](sprites.md#motion) and of [texts in the world](../systems/text.md#text-in-the-world).
 
 ## Fog

@@ -32,7 +32,7 @@ A night street and a clean white room need different glows, and a scene could on
 |---|---|
 | 1 to 6 | The `req_rnd_097_*` cases in `crates/vibe-engine/tests/render_features/scene_bloom.rs`, on the GPU |
 | 1 | Also the unit tests of the weights in `crates/vibe-renderer/src/bloom/tests.rs` |
-| 6 | `req_rnd_097_*` in `crates/vibe-engine/src/scene_settings.rs` (reading), and in `crates/vibe-editor/tests/environment/bloom.rs` (the editor, saving and loading) |
+| 6 | `req_rnd_097_*` in `crates/vibe-engine/src/scene_settings/tests.rs` (reading), and in `crates/vibe-editor/tests/environment/bloom.rs` (the editor, saving and loading) |
 
 ## Notes
 

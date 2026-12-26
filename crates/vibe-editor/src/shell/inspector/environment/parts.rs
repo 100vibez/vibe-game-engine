@@ -35,12 +35,13 @@ pub(super) enum Part {
     Bloom,
     Grade,
     Film,
+    Smoothing,
 }
 
 impl Part {
     /// Every part, in the order of the pane: what is seen first, then what lights it, then
-    /// the air and the camera, and last how evenly light changes.
-    const ALL: [Self; 9] = [
+    /// the air and the camera, and last how evenly light changes and what smoothing keeps.
+    const ALL: [Self; 10] = [
         Self::Sky,
         Self::Sun,
         Self::AmbientLight,
@@ -50,6 +51,7 @@ impl Part {
         Self::Grade,
         Self::Film,
         Self::BouncedLight,
+        Self::Smoothing,
     ];
 
     /// The title of the section.
@@ -64,6 +66,7 @@ impl Part {
             Self::Bloom => "Bloom",
             Self::Grade => "Color Grading",
             Self::Film => "Film",
+            Self::Smoothing => "Smoothing",
         }
     }
 
@@ -79,6 +82,7 @@ impl Part {
             Self::Bloom => SceneSetting::Bloom.name(),
             Self::Grade => SceneSetting::Grade.name(),
             Self::Film => SceneSetting::Film.name(),
+            Self::Smoothing => SceneSetting::Smoothing.name(),
         }
     }
 
@@ -253,6 +257,7 @@ fn rows(
         }
         Part::Grade => super::slider::grade(component, fields, ui),
         Part::Film => super::slider::film(component, fields, ui),
+        Part::Smoothing => row("keep_thin_things", "Keep Thin Things"),
     }
 }
 
