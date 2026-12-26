@@ -392,7 +392,7 @@ fn req_asset_030_a_store_that_is_cleared_notes_it_and_what_was_never_there_is_no
     assert_eq!(assets.outdated(), seen, "nothing left the store");
 }
 
-// REQ-ASSET-030, criterion 4
+// REQ-ASSET-030, criterion 5
 #[test]
 fn req_asset_030_removing_an_asset_is_a_change_of_its_state() {
     let mut assets = Assets::new();
@@ -402,4 +402,26 @@ fn req_asset_030_removing_an_asset_is_a_change_of_its_state() {
     assert_eq!(assets.take_changes(), vec![first.id()]);
     assets.clear();
     assert_eq!(assets.take_changes(), vec![second.id()]);
+}
+
+// REQ-ASSET-030, criterion 7
+#[test]
+fn req_asset_030_a_store_in_the_place_of_another_repeats_no_number() {
+    let mut first = Assets::new();
+    let handle = first.add(1);
+    let seen = first.outdated();
+    assert!(!first.is_outdated(handle.id(), seen));
+
+    // A game puts a new store in the place of the first, and fills the same handle.
+    let mut second = Assets::new();
+    second.insert_with_id(handle.id(), 2);
+    assert_ne!(second.outdated(), seen);
+    assert!(second.is_outdated(handle.id(), seen), "a copy of the 1");
+
+    // Or it takes the store out and leaves an empty one.
+    let seen = second.outdated();
+    let taken = std::mem::take(&mut second);
+    assert_eq!(taken.len(), 1);
+    second.insert_with_id(handle.id(), 3);
+    assert!(second.is_outdated(handle.id(), seen), "a copy of the 2");
 }

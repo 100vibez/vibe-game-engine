@@ -3,7 +3,18 @@
 use crate::handle::{AssetId, Handle};
 use crate::load_state::LoadState;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+
+/// The last number that a store of this process gave to a change. Every store counts on
+/// from it: a store that takes the place of another, as a resource that is inserted anew,
+/// never repeats a number that a reader got from the one before (REQ-ASSET-030).
+static CHANGES: AtomicU64 = AtomicU64::new(0);
+
+/// The next number for a change in a store.
+fn next_change() -> u64 {
+    CHANGES.fetch_add(1, Ordering::Relaxed) + 1
+}
 
 /// A resource for storing and managing assets of type T.
 ///
@@ -24,8 +35,9 @@ pub struct Assets<T> {
     load_states: HashMap<AssetId, LoadState>,
     /// The assets whose state changed since the last call of `take_changes`.
     changed: Vec<AssetId>,
-    /// How often the data of an asset left the store, other data took its place, or a
-    /// caller got the data to change it.
+    /// The number of the last time that the data of an asset left the store, other data
+    /// took its place, or a caller got the data to change it; before the first, the number
+    /// that the store began with.
     outdated: u64,
 }
 
@@ -44,7 +56,7 @@ impl<T> Assets<T> {
             assets: HashMap::new(),
             load_states: HashMap::new(),
             changed: Vec::new(),
-            outdated: 0,
+            outdated: next_change(),
         }
     }
 
@@ -66,7 +78,7 @@ impl<T> Assets<T> {
         // Data under a handle that has none makes no copy out of date: if the handle had
         // data before, that was noted when it left.
         if self.assets.contains_key(&id) {
-            self.outdated += 1;
+            self.outdated = next_change();
         }
         let kept = Kept {
             data: Arc::new(asset),
@@ -168,7 +180,7 @@ impl<T> Assets<T> {
     /// knew has changed its state by this.
     pub fn clear(&mut self) {
         if !self.assets.is_empty() {
-            self.outdated += 1;
+            self.outdated = next_change();
         }
         let mut known: Vec<AssetId> = self.load_states.keys().copied().collect();
         known.sort_unstable_by_key(AssetId::id);
@@ -182,6 +194,11 @@ impl<T> Assets<T> {
     /// [`Assets::clear`], a state other than `Loaded`), other data was put under a handle
     /// ([`Assets::insert_with_id`]), or a caller got the data to change it
     /// ([`Assets::get_mut`]). While the answer is the same, every such copy is up to date.
+    ///
+    /// The answer is a number that only grows, and all stores of a process take their
+    /// numbers from one count. So the answer also changes when another store value takes
+    /// the place of this one, and what is in that store is out of date for a reader of this
+    /// one.
     pub fn outdated(&self) -> u64 {
         self.outdated
     }
@@ -196,7 +213,7 @@ impl<T> Assets<T> {
     /// Takes the data of an asset out of the store, and notes that it left.
     fn take_data(&mut self, id: AssetId) -> Option<Arc<T>> {
         let kept = self.assets.remove(&id)?;
-        self.outdated += 1;
+        self.outdated = next_change();
         Some(kept.data)
     }
 
@@ -216,7 +233,7 @@ impl<T: Clone> Assets<T> {
     /// now on ([`Assets::is_outdated`]): the renderer makes its copy of the asset again.
     pub fn get_mut_by_id(&mut self, id: AssetId) -> Option<&mut T> {
         let kept = self.assets.get_mut(&id)?;
-        self.outdated += 1;
+        self.outdated = next_change();
         kept.since = self.outdated;
         Some(Arc::make_mut(&mut kept.data))
     }
