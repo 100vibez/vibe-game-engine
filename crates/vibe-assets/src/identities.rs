@@ -1,12 +1,11 @@
 //! The one table from the identity of an asset to its name (REQ-ASSET-014, ADR-0189).
 //!
 //! An identity is the GUID in the `.vmeta` file beside an asset. It stays when the two files
-//! are moved or renamed together. A name with an identity is
-//! `asset://guid/<GUID>#<path>`: the GUID is the reference, and the path after the `#` says
-//! to a person which asset is meant. It can be left out, and is never used to find the asset.
+//! are moved or renamed together. [`IdentityName`] is the form of a name with one.
 
-mod lazy;
+mod name;
 mod scan;
+mod shared;
 
 use std::collections::BTreeMap;
 use std::io;
@@ -14,65 +13,11 @@ use std::path::Path;
 
 use crate::{AssetGuid, AssetPath, AssetReader, AssetRoot};
 
-pub(crate) use lazy::SharedIdentities;
-
-const START: &str = "asset://guid/";
+pub use name::IdentityName;
+pub(crate) use shared::SharedIdentities;
 
 /// The name under which a pack has its table. No file of a game can have it.
 pub(crate) const TABLE_IN_A_PACK: &str = "asset:/identities";
-
-/// A name that names an asset by its identity: `asset://guid/<GUID>#<path>`.
-///
-/// ```
-/// use vibe_assets::IdentityName;
-///
-/// let text = "asset://guid/550e8400-e29b-41d4-a716-446655440000#models/king.glb";
-/// let name = IdentityName::parse(text).expect("a name with an identity").expect("a GUID");
-/// assert_eq!(name.hint.as_deref(), Some("models/king.glb"));
-/// assert_eq!(name.to_string(), text);
-/// assert!(IdentityName::parse("models/king.glb").is_none(), "a path");
-/// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IdentityName {
-    /// The identity: the GUID of the `.vmeta` beside the asset.
-    pub guid: AssetGuid,
-    /// The path that the asset had when the name was written. Only for a person who reads it.
-    pub hint: Option<String>,
-}
-
-impl IdentityName {
-    /// Reads a name. `None` for a name that is not of this form, which is a path.
-    ///
-    /// # Errors
-    ///
-    /// [`IdentityError::NotAGuid`] when the name is of this form and has no valid GUID.
-    #[must_use]
-    pub fn parse(name: &str) -> Option<Result<Self, IdentityError>> {
-        let rest = name.trim().strip_prefix(START)?;
-        let (guid, hint) = match rest.split_once('#') {
-            Some((guid, hint)) => (guid, Some(hint.to_owned())),
-            None => (rest, None),
-        };
-        let guid = guid.parse::<AssetGuid>();
-        let name = || IdentityError::NotAGuid(name.to_owned());
-        Some(guid.map(|guid| Self { guid, hint }).map_err(|_| name()))
-    }
-
-    /// The same name without its hint.
-    #[must_use]
-    pub fn without_hint(self) -> Self {
-        Self { hint: None, ..self }
-    }
-}
-
-impl std::fmt::Display for IdentityName {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{START}{}", self.guid)?;
-        self.hint
-            .as_ref()
-            .map_or(Ok(()), |hint| write!(f, "#{hint}"))
-    }
-}
 
 /// Why an identity gives no asset.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -80,6 +25,10 @@ pub enum IdentityError {
     /// The name begins as one with an identity, and what follows is not a GUID.
     #[error("'{0}' has no valid GUID")]
     NotAGuid(String),
+    /// The name says something of the asset that this version of the engine does not know, such as
+    /// a part of it.
+    #[error("'{0}' says more than the engine can read: '{1}'")]
+    NotKnown(String, String),
     /// No `.vmeta` under the asset root has the GUID, or the pack does not have the asset.
     #[error("no asset has the GUID {guid}{}", was(.hint.as_deref()))]
     Unknown {

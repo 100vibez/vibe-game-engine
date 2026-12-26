@@ -20,13 +20,26 @@ pub(crate) fn take_names(world: &mut World) -> AssetNames {
 /// Keeps the table of names with the root, which a game can replace.
 pub(crate) fn follow_root(mut names: ResMut<AssetNames>, root: OptionalRes<AssetRoot>) {
     if let Some(root) = root.get().filter(|root| !names.uses_identities_of(root)) {
+        root.read_identities();
         names.use_identities_of(root);
     }
 }
 
+/// Has the identities of the assets read from the start of a game on, and gives its world the
+/// sources of instances ([`add_scene_sources`]).
+pub(crate) fn start(world: &mut World) {
+    if !world.contains_resource::<AssetRoot>() {
+        world.insert_resource(AssetRoot::default());
+    }
+    if let Some(root) = world.get_resource::<AssetRoot>() {
+        root.read_identities();
+    }
+    add_scene_sources(world);
+}
+
 /// Sources of instances for a world that has none: scene files, as [`SceneSources::files`]
 /// gives them, and for a name with an identity the file that the root of the world has for it.
-pub(crate) fn add_scene_sources(world: &mut World) {
+fn add_scene_sources(world: &mut World) {
     if world.contains_resource::<SceneSources>() {
         return;
     }

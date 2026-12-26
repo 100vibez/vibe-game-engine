@@ -131,10 +131,6 @@ fn req_asset_014_a_name_is_an_identity_only_with_its_beginning() {
         .expect("a GUID");
     assert_eq!((parsed.guid, &parsed.hint), (guid(KING), &None));
     assert_eq!(parsed.to_string(), text);
-    let hint = "a#b.png";
-    let parsed = IdentityName::parse(&format!("{text}#{hint}"));
-    let parsed = parsed.expect("an identity").expect("a GUID");
-    assert_eq!(parsed.hint.as_deref(), Some(hint));
     let wrong = IdentityName::parse("asset://guid/king").expect("an identity");
     assert!(
         matches!(wrong, Err(IdentityError::NotAGuid(_))),
@@ -170,4 +166,85 @@ fn req_asset_014_paths_read_no_metadata() {
     let root = AssetRoot::new("/no/such/folder");
     assert_eq!(root.path_of("a/../b.png"), Ok(AssetPath::new("b.png")));
     assert!(format!("{root:?}").contains("None"), "{root:?}");
+}
+
+#[test]
+fn req_asset_014_a_hint_holds_every_name_that_a_file_can_have() {
+    let written = [
+        ("models/king.glb", "models/king.glb"),
+        ("a#b.png", "a%23b.png"),
+        ("what?.png", "what%3F.png"),
+        ("100%25&more.png", "100%2525%26more.png"),
+        ("the white king.glb", "the%20white%20king.glb"),
+        ("Bäume/älter/王.png", "Bäume/älter/王.png"),
+        (" ends with a tab\t", "%20ends%20with%20a%20tab%09"),
+        ("", ""),
+    ];
+    for (path, form) in written {
+        let guid = guid(KING);
+        let hint = Some(path.to_owned());
+        let text = IdentityName { guid, hint }.to_string();
+        assert_eq!(text, format!("asset://guid/{guid}?path={form}"));
+        let parsed = IdentityName::parse(&text).expect("an identity");
+        assert_eq!(parsed.expect("a GUID").hint.as_deref(), Some(path));
+    }
+}
+
+#[test]
+fn req_asset_014_an_asset_whose_file_name_has_signs_is_found() {
+    let folder = tempfile::tempdir().expect("a folder");
+    // Windows has no file with a question mark in its name.
+    let sign = if cfg!(windows) { "" } else { "?" };
+    let file = format!("Bäume #1/the {sign}王 & 100%.glb");
+    write_metadata(folder.path(), &file, KING);
+    let root = AssetRoot::new(folder.path());
+    let path = root.path_of(&name(KING).to_string());
+    assert_eq!(path.expect("one asset has it").as_str(), file);
+}
+
+// A part of an asset is not built. The place for it is kept: it is not read as something else.
+#[test]
+fn req_asset_014_a_name_with_a_part_is_an_error() {
+    let guid = guid(KING);
+    for more in [
+        "#node=Crown",
+        "?path=king.glb#node=Crown",
+        "?part=1",
+        "?path=a&b=1",
+    ] {
+        let parsed = IdentityName::parse(&format!("asset://guid/{guid}{more}"));
+        let error = parsed.expect("an identity").expect_err("a part");
+        assert!(matches!(&error, IdentityError::NotKnown(..)), "{error}");
+    }
+}
+
+#[test]
+fn req_asset_014_an_old_hint_does_not_count_and_is_told_once_for_each_asset() {
+    let folder = tempfile::tempdir().expect("a folder");
+    write_metadata(folder.path(), "king.glb", KING);
+    write_metadata(folder.path(), "queen.glb", QUEEN);
+    // Another asset has the old path now.
+    write_metadata(folder.path(), "models/old.glb", 3);
+    let root = AssetRoot::new(folder.path());
+    for _ in 0..3 {
+        for (number, path) in [
+            (KING, "king.glb"),
+            (QUEEN, "queen.glb"),
+            (3, "models/old.glb"),
+        ] {
+            let found = root.path_of(&name(number).to_string());
+            assert_eq!(found.expect("one asset has it").as_str(), path);
+        }
+    }
+    assert_eq!(root.identities().warnings(), 2);
+}
+
+#[test]
+fn req_asset_014_a_name_waits_for_the_table_that_a_thread_reads() {
+    let folder = tempfile::tempdir().expect("a folder");
+    write_metadata(folder.path(), "king.glb", KING);
+    let root = AssetRoot::new(folder.path());
+    root.read_identities();
+    let path = root.path_of(&name(KING).to_string());
+    assert_eq!(path.expect("one asset has it").as_str(), "king.glb");
 }

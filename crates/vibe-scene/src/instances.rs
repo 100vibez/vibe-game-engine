@@ -298,7 +298,7 @@ mod tests {
             "../shared/tree.vscene"
         );
         assert_eq!(normal_path("/abs/./x.vscene"), "/abs/x.vscene");
-        let identity = "asset://guid/550e8400-e29b-41d4-a716-446655440000#a/b.vscene";
+        let identity = "asset://guid/550e8400-e29b-41d4-a716-446655440000?path=a/b.vscene";
         assert_eq!(normal_path(identity), identity);
     }
 }

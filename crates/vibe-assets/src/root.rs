@@ -11,9 +11,10 @@ use crate::{AssetIdentities, AssetPath, IdentityError};
 /// working directory of the process.
 ///
 /// The root also finds the asset of a name with an identity
-/// ([`IdentityName`](crate::IdentityName)). It reads the `.vmeta` files under its folder when
-/// the first such name is asked for, once for the root and its copies. A new root reads them
-/// again.
+/// ([`IdentityName`](crate::IdentityName)). It reads the `.vmeta` files under its folder once,
+/// for itself and its copies: on a thread after [`AssetRoot::read_identities`], as the engine
+/// does at the start of a game, or else when the first such name is asked for. A new root reads
+/// them again.
 ///
 /// ```
 /// use vibe_assets::AssetRoot;
@@ -62,6 +63,12 @@ impl AssetRoot {
     /// When no asset has the identity, or several have it.
     pub fn path_of(&self, name: &str) -> Result<AssetPath, IdentityError> {
         self.identities.path_of(name)
+    }
+
+    /// Reads the identities of the assets on a thread of its own, so that no frame has to. Who
+    /// asks for an identity before they are read waits for the thread.
+    pub fn read_identities(&self) {
+        self.identities.read_ahead();
     }
 
     pub(crate) fn identities(&self) -> &SharedIdentities {
