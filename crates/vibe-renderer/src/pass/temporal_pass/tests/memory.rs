@@ -314,3 +314,40 @@ fn req_rnd_021_motion_a_pause_and_a_new_size_empty_the_memory() {
         assert_eq!(is_held, what == "nothing", "after {what}: {most}");
     }
 }
+
+// REQ-RND-021, criterion 12: without the memory, a still pixel remembers nothing and holds nothing, from the
+// first frame on. With it again, it learns as a new pixel does.
+#[test]
+fn req_rnd_021_without_the_memory_nothing_is_held() {
+    let [dark, bright] = [false, true].map(|lit| picture(in_line, lit, true));
+    let Some(mut bench) = Bench::new([WIDTH as u32; 2], 0.0) else {
+        return;
+    };
+    let keep = |bench: &mut Bench, keep| bench.resources.settings.config.keep_thin_things = keep;
+    let mut frame = 0;
+    let mut run = |bench: &mut Bench| {
+        let pixels = if half_misses(frame) { &dark } else { &bright };
+        frame += 1;
+        let shown = shown(&bench.run(frame as u64, pixels));
+        (
+            half_misses(frame - 1),
+            shown,
+            memory(bench.history()[MIDDLE]),
+        )
+    };
+    for _ in 0..240 {
+        run(&mut bench);
+    }
+    assert_eq!(run(&mut bench).2 .1, PROVEN, "the memory is on by default");
+    keep(&mut bench, false);
+    for _ in 0..64 {
+        let (is_missed, light, memory) = run(&mut bench);
+        assert_eq!(memory, (0, 0));
+        assert!(!is_missed || light < 0.01, "{light} is held");
+    }
+    keep(&mut bench, true);
+    for _ in 0..240 {
+        run(&mut bench);
+    }
+    assert_eq!(run(&mut bench).2 .1, PROVEN, "it learns again");
+}

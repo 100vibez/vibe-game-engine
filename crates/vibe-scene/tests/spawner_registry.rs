@@ -242,6 +242,7 @@ fn req_scene_006_the_settings_of_a_scene_are_not_reported() {
         ("SceneGrade", json!({ "contrast": 1.2 })),
         ("SceneFilm", json!({ "grain": 0.2 })),
         ("SceneBouncedLight", json!({ "largest_step": 1.0 })),
+        ("SceneSmoothing", json!({ "keep_thin_things": false })),
     ]);
     let mut world = World::new();
 

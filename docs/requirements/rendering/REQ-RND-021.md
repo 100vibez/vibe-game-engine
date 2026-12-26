@@ -30,6 +30,7 @@ The first version worked on the finished picture, where very bright samples have
 9. Bright wires of about half a pixel over dark ground flicker little while nothing moves: at their edges, a pixel changes by less than 1.2 of 255 from one frame to the next, as the mean over one round of the sample places.
 10. Changed light reaches the same wires. When the sun falls to a tenth or rises to ten times its strength at once, the mean distance of their pixels to the settled picture is below 38 of 255 after 4 frames and below 4 after 64.
 11. Light that blinks goes on blinking, also when its period fits to a round of the samples. When a wide area or a line one pixel wide is on for half of every 2, 4, 8, 16, 16.5, 17 or 32 frames, at most 8 % of its light is left in the dark frames, and a wide area shows at least 90 % in the others. When a wide area is on for only one frame of 8 or 16, or dark for only one of 16 or 17, those frames show at least 80 % of the change on average.
+12. A project can turn the memory of criterion 9 off, and so can a scene, whose word counts more than the project's. The memory is on by default. Without it a still pixel remembers nothing from the next frame on. A scene that says nothing leaves it to the project.
 
 ## Verification
 
@@ -53,6 +54,7 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 9, for what is not a thin thing | `req_rnd_021_the_middle_of_a_small_lamp_stays_calm` in `thin_edges.rs`: the middle of a still lamp of about a pixel changes by less than 0.8 of 255 from frame to frame, on the mean. `req_rnd_021_light_above_white_and_faint_differences_are_not_held` in `memory.rs` |
 | 10 | `req_rnd_021_changed_light_reaches_wires_thinner_than_a_pixel` in `thin_edges.rs`. `req_rnd_021_a_thing_that_goes_out_is_gone_with_the_first_place_that_saw_it` in `memory.rs`, from all 16 places |
 | 11 | `req_rnd_021_light_that_blinks_goes_on_blinking` in `memory.rs` |
+| 12 | `req_rnd_021_without_the_memory_nothing_is_held` in `memory.rs`, `req_rnd_021_a_scene_or_a_project_can_let_go_of_thin_things` in `thin_edges.rs`, `req_rnd_021_a_project_can_let_go_of_thin_things` in `crates/vibe-renderer/src/render_choices.rs`, `req_rnd_021_keeping_thin_things_is_a_setting_of_the_scene` in `crates/vibe-editor/tests/environment/bounced_light.rs`. The tests of [REQ-SCENE-025](../scene/REQ-SCENE-025.md) go through every setting of a scene, this one too |
 
 ## Notes
 

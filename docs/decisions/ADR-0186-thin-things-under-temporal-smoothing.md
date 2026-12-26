@@ -114,7 +114,7 @@ This holds for the years ahead because it depends only on the samples having a s
 
 Apple M5 at 1920 × 1080 where nothing else is said. "Fixed" is the first form of this change with 17 places in a fixed order.
 
-Three kinds of numbers here and under Limits were taken when any touch of the limits still gave a mark, and not with the bound of 1.25: the times on both machines, those of the moving text from the software driver, and all that are said to be from the model. All others are from the shader as it is, also those of #1424 on the RTX 2080 SUPER, which are the same with both bounds.
+Three kinds of numbers here and under Limits were taken when any touch of the limits still gave a mark, and not with the bound of 1.25: the times on both machines, those of the moving text from the software driver, and all that are said to be from the model. Those about flashes, late switches, and thin things that go out or stand at rest were taken again in the shader for #1475. All others are from the shader as it is, also those of #1424 on the RTX 2080 SUPER, which are the same with both bounds.
 
 **The still street:**
 
@@ -200,15 +200,22 @@ On an RTX 2080 SUPER with Vulkan it takes 0.79 to 0.86 ms before and now. In twe
 
 ## Limits
 
-- **A flash or a dark frame can be lost. This is worse than before,** when a wide area always showed all of it. If light changes for one single frame, does so again, and meets the same sample place, it looks like a thing that the samples miss. The picture then shows about a twentieth of the change in that frame, and after it is right again.
-  - **Which light:** one that is on, or off, for exactly one frame, 17 ms at 60 frames a second and 7 ms at 144. A strobe, a broken tube or the flash of a gun can do that. Light that is on for two frames in 16 loses 2 % of its light in the model, and longer light less.
-  - **How often:** two single flashes are only lost if they are 24 to 34 frames apart, 0.4 to 0.6 seconds at 60 frames a second and 0.17 to 0.24 at 144, and then at most one in ten. In the model, no flash more than 34 frames after the last one is lost. If they repeat, it happens at some shorter distances too: with a flash in every 16 frames, 3.75 a second at 60, one in 35 is lost.
-  - **What a player sees:** of such a strobe, one flash missing in about ten seconds on average, and every three seconds if it meets the worst step of the round. Of a tube that is dark for one frame in 16, about one dark frame in 30 that does not come.
-  - **A switch that is one frame late.** In the model, 14 of 2,560 switches of a wide light that is on for 8 of 16 frames came one frame late, and were right in the next. Of two plain switches 22 to 33 frames apart, the second is late in at most one case in 16.
+- **A flash or a dark frame can be lost. This is worse than before,** when a wide area always showed all of it. If light changes for one single frame, does so again, and meets the same sample place, it looks like a thing that the samples miss. The picture then shows about a twentieth of the change in that frame, and after it is right again. With the memory off, none of the cases below is ever lost or late ([amendment](#amendment-of-26-december-2026-the-memory-can-be-turned-off)).
+  - **Which light:** one that is on, or off, for a frame or a few, 17 ms each at 60 frames a second and 7 ms at 144. A strobe, a broken tube or the flash of a gun can do that. Light that is on for one frame in 16 loses 1.9 % of its light, and for two or three frames in 16 0.5 to 0.6 %. The worst measured is two frames in 24, with 2.3 %.
+  - **How often:** of two single flashes 1 to 60 frames apart, 12 pairs of 4,800 lost the second one. All were 23 to 35 frames apart, 0.4 to 0.6 seconds at 60 frames a second, and at the worst distance it was 3 of 80. If flashes repeat, it happens at shorter distances too:
+
+    | One lit frame in | 8 to 15 | 16 | 17 to 20 | 23 | 24 | 25 to 31 | 32 | 33 to 35 | 2 to 7, 21, 22, 36 to 40 |
+    |---|---|---|---|---|---|---|---|---|---|
+    | Lost, of 3,840 flashes | 0 to 3 | 89 | 0 to 7 | 86 | 254 | 5 to 73 | 106 | 13 to 65 | 0 |
+
+    One dark frame is lost as often, but 137 times in 16 frames and 35 times in 8.
+  - **What a player sees:** of a strobe with a flash in every 16 frames, 3.75 a second at 60, one flash missing in about 11 seconds on average, and every three seconds if it meets the worst step of the round. With a flash in every 24 frames it is one in six seconds. Of a tube that is dark for one frame in 16, one dark frame in 28 does not come.
+  - **A switch that is late.** Of 5,120 switches of a wide light that is on for 8 of 16 frames, 4 came late, by up to three frames. A light that is on for only two to four frames can be missed whole: 10 of 5,120 switches with four frames in 16 were late, 33 with two. Of two plain switches 22 to 33 frames apart, the second is late in at most 4 cases of 80, and at other distances never.
 - **Light that comes and goes on a wall still makes steps** (#1424). The largest step of a part is 2.46 of 255, where the picture without smoothing has 1.15. Steps above 2 come 51 times in 20 seconds, and without smoothing never. Before this change they came 162 times.
 - **The repair is for a picture at rest only** (#1476). In the model, a line of half a pixel that drifts by 0.002 pixels or more in each frame flickers exactly as before. A camera that sways a little, or a wire in the wind, is enough.
-- **Thin things change their brightness when the picture comes to rest** (#1477). About two seconds after the last motion they get brighter within 8 to 20 frames: in the model, a line of half a pixel shows twice the light of before, and one of a quarter of a pixel three times. That is closer to what the samples see on average. When motion starts, the added light is gone at once, and the flicker is back. A dark thing before a bright ground gets darker in the same way.
-- **A thin thing that goes out can stay for up to seven frames,** where it was gone in the next frame before. In the model it is two frames for a thing that 14 of the 16 places hit, four for 8 and seven for 4, at the worst start. The mean over the starts is 0.2 to 2.2 frames.
+- **Thin things change their brightness when the picture comes to rest** (#1477). About two seconds after the last motion they get brighter, in the model within 8 to 20 frames. At rest, in the shader, a line that 8 of the 16 places hit shows 0.34 of its light, and 0.16 without the memory; one that 4 hit 0.13 and 0.05; one that 14 hit 0.70 and 0.51. That is closer to what the samples see on average, which is 0.50, 0.25 and 0.88. When motion starts, the added light is gone at once, and the flicker is back. A dark thing before a bright ground gets darker in the same way.
+- **A thin thing that goes out can stay for up to nine frames,** where it is gone in the next frame without the memory. At the worst start it is two frames for a thing that 14 of the 16 places hit, seven for 8 and nine for 4 or 3. The mean over the starts is 0.2 to 1.9 frames.
+- **Thin things are up to three frames later when the light changes, and exact sooner.** The wires are half way to the new light after two to five frames, and after one or two without the memory. When the sun goes out, they are within a tenth of the way after 24 to 31 frames, and 36 to 38 without it. When it goes on, both need 33 to 35.
 - **Things of half a pixel need about 100 frames to become calm, and thinner ones several hundred.** In the model it is 130 to 172 frames where 5 to 12 of the 16 places hit the thing, about 470 where 4 do, and about 1,200 where 3 do. Things that only one or two places hit are not held at all. The count starts again after every motion, and after the first frame, a cut and a change of the light. Until then thin things flicker as before. A picture counts as settled after 32 frames as before (REQ-RND-053), so an editor that stops drawing then stops before that. A picture that is not drawn anew does not flicker.
 - **A thin edge above white still flickers.** What counts is the light of the smoothed pixel, not that of the thing. Its light is cut as before.
 - **Faint things still flicker.** What counts is again the smoothed pixel, which has only a part of the thing's light: if it differs by less than 15 % from what is around it, its light is cut as before. In the model, a line of light 0.8 before a ground of 0.5 is held only if at least 10 of the 16 places hit it, although the line itself is 60 % brighter.
@@ -216,5 +223,44 @@ On an RTX 2080 SUPER with Vulkan it takes 0.79 to 0.86 ms before and now. In twe
 - **Beside a small lamp, single steps are larger than before.** Where a still lamp of about a pixel lies between pixels, the largest step of a pixel beside it is 11 to 17 of 255, where it was 7 to 9. That comes once or twice a second. It is the changing order, not the memory: the shader from before shows the same steps when it gets the new order. The mean step around such a lamp is as before, and before black it is a third. The order stays all the same, because without it blinking light is nearly lost (see "Options considered"), and the walk of #1424 has 114 large steps and not 51. #1383 holds the lamps.
 - **In motion nothing changes** but the order of the places.
 - **Thin edges are not exact for long after a change** (#1403).
-- **The memory cannot be turned off alone.** A scene with strobes or gunfire that wants every flash can only leave temporal smoothing. A setting for it is #1475.
 - The number of places is in the code (`SAMPLE_PLACES`) and in the shader. A test without a GPU fails if only one is changed.
+
+## Amendment of 26 December 2026: the memory can be turned off
+
+**Status of this amendment.** Proposed. Merging the pull request that adds it is the maintainer's acceptance.
+
+**Serves** [REQ-RND-021](../requirements/rendering/REQ-RND-021.md), criterion 12 (#1475). It replaces the limit "the memory cannot be turned off alone".
+
+- A project has "Keep thin things", `keep_thin_things` in `RenderConfig`. It is on by default.
+- A scene can have the setting `SceneSmoothing { keep_thin_things }`. It counts more than the project. A scene without it leaves the choice to the project.
+- Off means that a still pixel takes no marks, keeps none and holds no light because of them. The marks that were there are gone in the next frame, and after the memory is on again it starts anew.
+- It is a number that the shader reads, not another shader. So it can change in any frame, and no pass is built again.
+
+**Why a scene and not only a project.** It is the light of a scene that decides: one scene of a game has strobes, and the next one has wires against the sky.
+
+**Off is not the engine from before this record.** The changing order of the sample places stays, because everything that uses the round shares it. What is gone is the memory: thin things flicker about as before, and light that lasts one frame is always shown.
+
+**With the memory on, the picture is the same as before this amendment,** bit for bit: 400 of 400 frames of the pass alone, with thin lines, a flash in every 16 frames and noise.
+
+**What a switch shows.** Changing the scene is a cut, and nothing of the switch is seen. In a running picture it can be:
+
+- **From on to off, a thin thing jumps as a whole, once.** Its added light is gone in one frame. A line of light 0.8 before 0.1 that 8 of the 16 places hit goes from 0.34 of its light to 0.16, one that 14 hit from 0.70 to 0.51. That is no larger than a step of the flicker that begins then, but all thin things take it in the same frame.
+- **From off to on, nothing jumps as a whole.** The flicker goes on until the memory has learnt, for about 130 to 200 frames, and then ends.
+
+The largest steps from one frame to the next, in steps of 255, at 36 wires (960 × 540, three starting places) and in the still street (1920 × 1080). "All thin things" is the mean of all their pixels with its sign, "a part" has 24 × 24 pixels:
+
+| | All thin things: wires | Street | The worst part: wires | Street | The worst pixel: wires | Street |
+|---|---|---|---|---|---|---|
+| At rest, on | 0.15 | 0.15 | 0.32 | 0.46 | 46 | 52 |
+| The first frame after on to off | 1.05 to 1.19 | 0.96 | 2.06 to 2.49 | 1.10 | 61 to 65 | 74 |
+| The next 200 frames | 0.59 | 0.51 | 2.36 | 2.32 | 72 | 95 |
+| At rest, off | 0.52 | 0.37 | 2.13 | 1.89 | 72 | 92 |
+| The first frame after off to on | 0.11 to 0.19 | 0.00 | 0.90 to 1.33 | 1.35 | 54 to 67 | 40 |
+| The next 200 frames | 0.58 | 0.34 | 2.29 | 1.77 | 72 | 85 |
+
+**Time** of the smoothing on an Apple M5 at 2560 × 1440, two medians each, taken in turn in one run. A tenth of a millisecond is within the spread of a run:
+
+| | Before | On | Off |
+|---|---|---|---|
+| At rest | 1.98, 2.00 ms | 2.00, 2.04 ms | 1.92, 1.95 ms |
+| In motion | 1.69, 1.71 ms | 1.72, 1.71 ms | 1.71, 1.71 ms |

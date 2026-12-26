@@ -7,7 +7,7 @@ use serde_json::json;
 use vibe_engine::ecs::{Resource, World};
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::FogSettings;
-use vibe_engine::renderer::{SceneBloom, SceneBouncedLight, SceneFilm, SceneGrade};
+use vibe_engine::renderer::{SceneBloom, SceneBouncedLight, SceneFilm, SceneGrade, SceneSmoothing};
 use vibe_engine::scene::ComponentData;
 use vibe_engine::{SceneRequest, SceneState};
 
@@ -32,6 +32,7 @@ pub fn title() -> SceneDocument {
         ("SceneGrade", json!({ "temperature": 4000.0 })),
         ("SceneFilm", json!({ "vignette": 0.3 })),
         ("SceneBouncedLight", json!({ "largest_step": 0.5 })),
+        ("SceneSmoothing", json!({ "keep_thin_things": false })),
     ];
     scene("Title", &settings)
 }
@@ -42,7 +43,7 @@ pub fn plain() -> SceneDocument {
 }
 
 /// What the picture is made with.
-pub fn settings(world: &World) -> [String; 6] {
+pub fn settings(world: &World) -> [String; 7] {
     fn of<T: Resource + Debug>(world: &World) -> String {
         format!("{:?}", world.get_resource::<T>())
     }
@@ -53,6 +54,7 @@ pub fn settings(world: &World) -> [String; 6] {
         of::<SceneGrade>(world),
         of::<SceneFilm>(world),
         of::<SceneBouncedLight>(world),
+        of::<SceneSmoothing>(world),
     ]
 }
 

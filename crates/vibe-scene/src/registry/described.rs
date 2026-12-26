@@ -158,6 +158,8 @@ impl ComponentRegistry {
         self.describe(ComponentType::of::<vibe_renderer::SceneFilm>("SceneFilm"));
         let bounced = ComponentType::of::<vibe_renderer::SceneBouncedLight>("SceneBouncedLight");
         self.describe(bounced.unit("largest_step", "of 255"));
+        let smoothing = ComponentType::of::<vibe_renderer::SceneSmoothing>("SceneSmoothing");
+        self.describe(smoothing);
     }
 }
 
@@ -381,6 +383,9 @@ mod tests {
             bounced.default,
             json!({ "largest_step": 2.0, "rounds_before_picture": 40 })
         );
+        // REQ-RND-021, criterion 12
+        let smoothing = types.get("SceneSmoothing").expect("the smoothing");
+        assert_eq!(smoothing.default, json!({ "keep_thin_things": true }));
     }
 
     // REQ-RND-046, criterion 7

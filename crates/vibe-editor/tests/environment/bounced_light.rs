@@ -1,7 +1,8 @@
-//! How evenly bounced light changes, in the Environment pane (REQ-RND-105).
+//! How evenly bounced light changes (REQ-RND-105) and what temporal smoothing keeps (REQ-RND-021),
+//! in the Environment pane.
 
 use super::*;
-use vibe_renderer::SceneBouncedLight;
+use vibe_renderer::{SceneBouncedLight, SceneSmoothing};
 
 #[test]
 fn req_rnd_105_the_largest_step_of_bounced_light_is_a_setting_of_the_scene() {
@@ -46,4 +47,24 @@ fn req_rnd_105_the_pane_takes_only_numbers_that_the_game_reads() {
         let light = &entity(&harness, ENVIRONMENT_ENTITY).components["SceneBouncedLight"];
         serde_json::from_value::<SceneBouncedLight>(light.as_json().clone()).expect("read");
     }
+}
+
+// Criterion 12
+#[test]
+fn req_rnd_021_keeping_thin_things_is_a_setting_of_the_scene() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = new_scene_shell(&dir);
+    let steps = undo_count(&harness);
+    click(&mut harness, "Add Smoothing");
+    assert_eq!(undo_count(&harness), steps + 1, "one undo step");
+    let kept = |harness: &Shell| {
+        let data = &entity(harness, ENVIRONMENT_ENTITY).components["SceneSmoothing"];
+        let read: SceneSmoothing = serde_json::from_value(data.as_json().clone()).expect("read");
+        read.keep_thin_things
+    };
+    assert!(kept(&harness), "a new setting changes nothing");
+    click(&mut harness, "Scene Smoothing Keep Thin Things");
+    assert!(!kept(&harness));
+    undo(&mut harness);
+    assert!(kept(&harness));
 }

@@ -9,7 +9,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use vibe_core::ecs::{Resource, World};
 use vibe_renderer::fog::FogSettings;
-use vibe_renderer::{AmbientLight, SceneBloom, SceneBouncedLight, SceneFilm, SceneGrade};
+use vibe_renderer::{
+    AmbientLight, SceneBloom, SceneBouncedLight, SceneFilm, SceneGrade, SceneSmoothing,
+};
 use vibe_scene::{
     read_edited_setting, read_setting, EntityData, EntityIdMap, RuntimeEntity, RuntimeScene,
     SceneDocument, SceneHandle, SettingProblem, SettingWarning, SpawnWarning, SCENE_SETTINGS,
@@ -71,7 +73,7 @@ pub(crate) fn insert_scene_settings(
 }
 
 /// The names of the settings of a scene that become resources.
-const SETTINGS: [&str; 6] = SCENE_SETTINGS;
+const SETTINGS: [&str; 7] = SCENE_SETTINGS;
 
 /// The entities of a runtime scene that carry a setting of the scene, in their order:
 /// a thread that reads a scene
@@ -135,6 +137,11 @@ fn insert_settings<E: WithSettings>(
         log::info!("Inserting SceneBouncedLight as resource: {light:?}");
         held::put(world, light, of);
     }
+    if let Some(smoothing) = first_setting::<SceneSmoothing, E>(spawned, SETTINGS[6], &mut warnings)
+    {
+        log::info!("Inserting SceneSmoothing as resource: {smoothing:?}");
+        held::put(world, smoothing, of);
+    }
     held::note_load(world);
     warnings
 }
@@ -161,6 +168,7 @@ pub(crate) fn apply_edited_settings(
             "SceneBouncedLight" => {
                 put::<SceneBouncedLight>(world, (name, data), spawn, &mut warnings);
             }
+            "SceneSmoothing" => put::<SceneSmoothing>(world, (name, data), spawn, &mut warnings),
             _ => warnings.push(SettingWarning {
                 setting: name.clone(),
                 problem: SettingProblem::Unknown,
