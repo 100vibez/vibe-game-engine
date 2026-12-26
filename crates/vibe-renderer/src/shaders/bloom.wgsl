@@ -138,6 +138,21 @@ fn past_edge(place: vec2<f32>, size: vec2<f32>) -> f32 {
     return max(away.x, away.y);
 }
 
+// How much brighter than white a body in the small picture is by its own light. Only that is taken
+// out of the picture, as only that comes back: not the light of the sun on the same body.
+//
+// A pixel at the rim of the body has a part of it there, and counts as whole from a quarter on. The
+// whole is the most of the four pixels around.
+fn light_of_body(place: vec2<f32>, size: vec2<f32>) -> f32 {
+    let wide = size + 2.0 * params.border;
+    let around = textureGather(3, beside_texture, source_sampler, (place + params.border) / wide);
+    let most = max(max(around.x, around.y), max(around.z, around.w));
+    let between = fract((place + params.border) * 0.5 - 0.5);
+    let upper = mix(around.w, around.z, between.x);
+    let lower = mix(around.x, around.y, between.x);
+    return min(4.0 * mix(upper, lower, between.y), most);
+}
+
 // The light of the picture without `taken` of what glowing bodies have above white, as
 // `glow_beside` gives that.
 fn light_without_bodies(uv: vec2<f32>, size: vec2<f32>, taken: f32) -> vec3<f32> {
@@ -147,9 +162,7 @@ fn light_without_bodies(uv: vec2<f32>, size: vec2<f32>, taken: f32) -> vec3<f32>
     if above_white <= 0.0 {
         return light;
     }
-    // Only the light of a body in the small picture is taken out, as only that comes back. A pixel
-    // at the rim of the body has a part of it there, and counts as whole from a quarter on.
-    let of_body = min(above_white, 4.0 * beside_at(uv * size, size).a);
+    let of_body = min(above_white, light_of_body(uv * size, size));
     return light * (1.0 - taken * of_body / most);
 }
 

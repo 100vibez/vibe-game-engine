@@ -199,6 +199,46 @@ fn req_rnd_106_bright_places_that_are_no_lamps_do_not_get_darker_at_the_edge() {
     }
 }
 
+// REQ-RND-106, criterion 5: only its own light comes back from beside the picture, so only that is
+// taken out of the picture, and not the light that falls on it.
+#[test]
+fn req_rnd_106_a_glowing_wall_in_the_sun_keeps_the_light_of_the_sun_at_the_edge() {
+    let rim = |own: f32, sun: f32, edge: f32| {
+        let mut scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
+        // A sun of 14 gives a wall of this colour 3.65 times white.
+        let light = DirectionalLight::new(Vec3::NEG_Z, Vec3::ONE).with_intensity(sun / 3.65 * 14.0);
+        scene.sun(light);
+        let wall = Material {
+            base_color: matte(0.8, 0.8, 0.8).base_color,
+            roughness: 0.9,
+            ..glowing(Vec3::ONE, own)
+        };
+        // Half of it is past the right edge.
+        scene.cube(Vec3::new(10.3, 0.0, -10.0), Vec3::new(8.0, 40.0, 1.0), wall);
+        let bloom = BloomSettings {
+            edge,
+            ..BloomSettings::default()
+        };
+        let mut views = WAY.renderer_of(&scene, bloom)?;
+        let picture = views[1].render(40).expect("frame should render");
+        let (width, line) = (picture.width(), picture.height() / 2);
+        let at = |away: u32| linear(picture.get_pixel(width - 1 - away, line).0[1]);
+        Some([0, 4, 8, 16].map(|away| at(away) / STOPS[1].exp2()))
+    };
+    let mut lost = Vec::new();
+    for (own, sun) in [(3.0, 0.0), (3.0, 2.0), (1.5, 2.0), (5.0, 1.0)] {
+        let before = require_gpu!(rim(own, sun, 0.0));
+        let now = rim(own, sun, 6.0).expect("a GPU");
+        let parts = [0, 1, 2, 3].map(|i| now[i] / before[i]);
+        println!("own light {own}, of the sun {sun}: {before:?}, {parts:?}");
+        assert!(before[0] > 0.9 * (own + sun), "the wall is bright");
+        if parts.iter().any(|part| (part - 1.0).abs() > 0.03) {
+            lost.push((own, sun, parts));
+        }
+    }
+    assert!(lost.is_empty(), "not the same light at the edge: {lost:?}");
+}
+
 // REQ-RND-106, criterion 4: white is what the picture shows as white, also in a dark or a bright
 // place where the exposure adapts. A lamp that is shown as bright glows as much.
 #[test]
