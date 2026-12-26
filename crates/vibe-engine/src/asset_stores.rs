@@ -299,7 +299,9 @@ impl<'a> Stores<'a> {
 
     /// The picture file of a texture of a model, if the texture is a file of its own.
     pub fn image_of(&self, model: AssetId, texture: usize) -> Option<AssetId> {
-        self.model_images?.get(model, texture)
+        let data = self.models?.get_by_id(model)?;
+        let named = data.textures.get(texture)?.path.as_deref();
+        self.model_images?.get(model, texture, named)
     }
 }
 
@@ -313,3 +315,6 @@ fn find<T>(store: Option<&Assets<T>>, id: AssetId) -> Found<&T> {
         None => Found::Waiting,
     }
 }
+
+#[cfg(test)]
+mod tests;

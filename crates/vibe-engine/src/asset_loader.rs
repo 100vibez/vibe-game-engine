@@ -3,7 +3,7 @@
 //! Reading and decoding need no part of the world, so any thread can do them ([`read`]).
 //! Everything else happens where the stores are ([`Loader`]).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use vibe_assets::{
     read_model, AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle,
@@ -341,7 +341,8 @@ impl Loader<'_> {
             }
             Ok(Content::Sheet(sheet)) => {
                 let picture = self.names.handle::<EncodedImage>(sheet.picture()).id();
-                self.model_images.insert(named.id(), vec![Some(picture)]);
+                let noted = (PathBuf::from(sheet.picture()), picture);
+                self.model_images.insert(named.id(), vec![Some(noted)]);
                 return Some((WithPictures::Sheet(sheet), vec![picture]));
             }
         }
@@ -390,9 +391,13 @@ impl Loader<'_> {
         for (index, texture) in scene.textures.iter().enumerate() {
             let file = texture.path.as_deref().filter(|_| used.contains(&index));
             let name = file.map(|file| name_under(&self.root, file));
-            images.push(name.map(|name| self.names.handle::<EncodedImage>(&name).id()));
+            let image = name.map(|name| self.names.handle::<EncodedImage>(&name).id());
+            images.push(
+                file.zip(image)
+                    .map(|(file, image)| (file.to_path_buf(), image)),
+            );
         }
-        let files = images.iter().flatten().copied().collect();
+        let files = images.iter().flatten().map(|(_, image)| *image).collect();
         self.model_images.insert(model, images);
         files
     }

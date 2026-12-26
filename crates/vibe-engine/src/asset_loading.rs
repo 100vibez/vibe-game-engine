@@ -15,6 +15,7 @@
 
 use std::any::TypeId;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use vibe_assets::{
@@ -107,27 +108,39 @@ pub struct AssetFailed {
 }
 vibe_core::event!(AssetFailed);
 
+/// A picture that a model or a sheet names as a file of its own: the path as the model or
+/// the sheet names it, and the handle of that file.
+pub(crate) type FilePicture = (PathBuf, AssetId);
+
 /// For each model, the pictures that its file names as files of their own: one place for each
 /// texture of the file, in its order. For each sheet, its one picture.
 #[derive(Default)]
-pub(crate) struct ModelImages(HashMap<AssetId, Vec<Option<AssetId>>>);
+pub(crate) struct ModelImages(HashMap<AssetId, Vec<Option<FilePicture>>>);
 vibe_core::resource!(ModelImages);
 
 impl ModelImages {
     /// Notes the pictures of a model or a sheet.
-    pub fn insert(&mut self, model: AssetId, images: Vec<Option<AssetId>>) {
+    pub fn insert(&mut self, model: AssetId, images: Vec<Option<FilePicture>>) {
         self.0.insert(model, images);
     }
 
     /// Forgets a model or a sheet, and returns the pictures that its file names as files of their own.
     pub fn remove(&mut self, model: AssetId) -> Vec<AssetId> {
         let images = self.0.remove(&model).unwrap_or_default();
-        images.into_iter().flatten().collect()
+        images
+            .into_iter()
+            .flatten()
+            .map(|(_, image)| image)
+            .collect()
     }
 
     /// The picture file of a texture of a model, if the texture is a file of its own.
-    pub fn get(&self, model: AssetId, texture: usize) -> Option<AssetId> {
-        self.0.get(&model)?.get(texture).copied().flatten()
+    /// `named` is the path that the model in its store has for the texture now: a game may
+    /// have put another model under the handle, and that one does not show the picture files
+    /// of the model before (REQ-ASSET-030).
+    pub fn get(&self, model: AssetId, texture: usize, named: Option<&Path>) -> Option<AssetId> {
+        let (path, image) = self.0.get(&model)?.get(texture)?.as_ref()?;
+        (named == Some(path.as_path())).then_some(*image)
     }
 }
 
