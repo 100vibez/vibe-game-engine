@@ -32,21 +32,20 @@ impl FilmOfPass {
         }
     }
 
-    /// The bind group of the grain, if this pass adds it, for a target of `height` lines whose
-    /// colours are light, or `encoded` values of the display.
+    /// The bind group of the grain, if this pass adds it, for a target of `height` lines. The
+    /// colours of the pass are light until its shader ends.
     pub fn grain_group(
         &self,
         ctx: &mut NodeContext<'_>,
         resources: &PassResources,
         height: u32,
-        encoded: bool,
     ) -> Result<Option<BindGroup>, NodeError> {
         let Some(grain) = &self.grain else {
             return Ok(None);
         };
         let frame = resources.film;
         let frame = frame.ok_or_else(|| NodeError::MissingResource("film".into()))?;
-        Ok(Some(grain.bind_group(ctx, &frame, height, encoded)))
+        Ok(Some(grain.bind_group(ctx, &frame, height)))
     }
 }
 
@@ -82,13 +81,11 @@ pub(super) struct GrainParams {
     pub strength: f32,
     pub fade: f32,
     pub first_block: [u32; 2],
-    pub encoded: u32,
-    padding: [u32; 3],
 }
 
 impl GrainParams {
     /// The numbers for grains that are `pixels` wide.
-    pub fn new(frame: &FilmFrame, pixels: f32, encoded: bool) -> Self {
+    pub fn new(frame: &FilmFrame, pixels: f32) -> Self {
         // The pattern is mixed, so that no pattern is a neighbour's moved by a block.
         let mut bits = frame.pattern.wrapping_add(1);
         bits = (bits ^ (bits >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -98,8 +95,6 @@ impl GrainParams {
             strength: frame.film.grain * GRAIN_SPREAD * 4.0 / SPREAD,
             fade: (5.0 * pixels).ceil().clamp(1.0, 64.0).recip(),
             first_block: [(bits >> 32) as u32, bits as u32],
-            encoded: u32::from(encoded),
-            padding: [0; 3],
         }
     }
 }
@@ -122,19 +117,12 @@ impl Grain {
             .clone()
     }
 
-    /// The bind group for `frame` in a picture of `height` lines, for a pass whose colours are
-    /// light, or `encoded` values of the display.
-    fn bind_group(
-        &self,
-        ctx: &mut NodeContext<'_>,
-        frame: &FilmFrame,
-        height: u32,
-        encoded: bool,
-    ) -> BindGroup {
+    /// The bind group for `frame` in a picture of `height` lines.
+    fn bind_group(&self, ctx: &mut NodeContext<'_>, frame: &FilmFrame, height: u32) -> BindGroup {
         let mut source = self.0.lock().expect("grain lock poisoned");
         let source = source.get_or_insert_with(|| Source::new(ctx.device));
         let pixels = source.follow(ctx.queue, frame.film.grain_size * height as f32 / LINES);
-        let params = GrainParams::new(frame, pixels, encoded);
+        let params = GrainParams::new(frame, pixels);
         ctx.queue
             .upload_buffer(&source.params, 0, bytemuck::bytes_of(&params));
         ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
