@@ -1,11 +1,11 @@
 //! A character in 2D that stands does not move, on any ground and with any shape
 //! (REQ-PHYS-030, with criterion 4 of REQ-PHYS-022; issue #1307).
 
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use vibe_core::{App, Transform};
 
 use super::super::{app as new_app, steps};
-use super::{block, track};
+use super::{block, character, place, state, track, RADIUS, STANDING};
 use crate::{CharacterController, CharacterMotion, Collider, ColliderShape, RigidBodyType};
 
 /// The skin of the default character.
@@ -129,4 +129,29 @@ fn fault(found: &[f32], rest: f32) -> Option<f32> {
     let high = found.iter().copied().fold(f32::MIN, f32::max);
     let off = (low - rest).abs().max((high - rest).abs());
     (high != low || off > band(rest)).then_some((high - low).max(off))
+}
+
+// The rule for a graze is in the code that both controllers share (REQ-PHYS-022, criterion 4;
+// issue #1418): a contact of the sweep that is as steep as a wall is not ground.
+#[test]
+fn req_phys_030_a_character_that_grazes_the_side_of_a_deck_does_not_stand_on_it() {
+    let mut app = new_app();
+    block(&mut app, Vec2::ZERO, Vec2::new(1.0, 0.1));
+    for index in 0..180 {
+        let past = 0.00001 * (index / 3 + 1) as f32;
+        let down = [0.03, 0.1, 0.1386][index % 3];
+        let stands = Vec2::new(0.0, 0.1 + STANDING);
+        let walker = character(&mut app, stands);
+        steps(&mut app, 10);
+        assert!(state(&app, walker).grounded);
+        let at = stands + Vec2::new(1.0 + RADIUS + SKIN + past, -down);
+        let transform = app.world_mut().get_mut::<Transform>(walker);
+        transform.expect("a character").position = Vec3::new(at.x, at.y, 0.0);
+        steps(&mut app, 1);
+        let (fell, state) = (at.y - place(&app, walker).y, state(&app, walker));
+        app.world_mut().despawn(walker);
+        let what = format!("{past} m past the edge: {fell} m, {state:?}");
+        assert!(!state.grounded && state.ground.is_none(), "{what}");
+        assert!(fell.abs() <= 0.001, "{what}");
+    }
 }

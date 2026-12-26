@@ -33,7 +33,7 @@ fn answers(shape: &dyn Shape, collider: &Collider, centre: Vec3) -> (Option<f32>
     };
     let found = probe.onto(&DefaultQueryDispatcher, ColliderHandle::invalid(), collider);
     let every = by_every_part(&probe, collider);
-    (found.map(|g| g.distance), every.map(|g| g.distance))
+    (known(found).map(|g| g.distance), every.map(|g| g.distance))
 }
 
 // REQ-PHYS-022, criterion 4

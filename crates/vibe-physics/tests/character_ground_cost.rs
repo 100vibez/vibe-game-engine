@@ -65,6 +65,10 @@ fn slope_of_ten_centimetres(app: &mut App) {
     mesh(app, 0.1, SLOPE_OF_20);
 }
 
+fn slope_of_five_metres(app: &mut App) {
+    mesh(app, 5.0, SLOPE_OF_20);
+}
+
 /// A ground, how much it rises for each metre along X, and the shape of the characters.
 struct Scene {
     make: fn(&mut App),
@@ -121,13 +125,18 @@ fn cuboid() -> Collider {
 #[test]
 #[ignore = "a measurement: it prints times and checks nothing"]
 fn measure_req_phys_022_the_cost_of_the_ground_under_a_character() {
-    let grounds: [(&str, fn(&mut App), f32); 4] = [
+    let grounds: [(&str, fn(&mut App), f32); 5] = [
         ("one box", floor_of_one_box, 0.0),
         ("a mesh of squares of 1 m", mesh_of_one_metre, 0.0),
         ("a mesh of squares of 10 cm", mesh_of_ten_centimetres, 0.0),
         (
             "a slope of 20 degrees of squares of 10 cm",
             slope_of_ten_centimetres,
+            SLOPE_OF_20,
+        ),
+        (
+            "a slope of 20 degrees of squares of 5 m",
+            slope_of_five_metres,
             SLOPE_OF_20,
         ),
     ];

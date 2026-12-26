@@ -8,9 +8,9 @@ use crate::rapier::pipeline::QueryFilter;
 use crate::world::PhysicsWorld;
 
 /// A world with one collider that its queries see.
-fn world_with(collider: Collider) -> (PhysicsWorld, ColliderHandle) {
+fn world_with(collider: Collider) -> PhysicsWorld {
     let mut world = PhysicsWorld::new();
-    let handle = world.colliders.insert(collider);
+    world.colliders.insert(collider);
     let PhysicsWorld {
         physics_pipeline,
         integration_parameters,
@@ -41,7 +41,7 @@ fn world_with(collider: Collider) -> (PhysicsWorld, ColliderHandle) {
         &(),
         &(),
     );
-    (world, handle)
+    world
 }
 
 /// Level grounds with their top at `top`: a box of 2 m, a box of 400 m whose top is 200 m
@@ -67,7 +67,6 @@ fn level_grounds(top: f32) -> [(&'static str, Collider); 3] {
 /// for a shape whose bottom is `over` metres over level ground at `top`.
 fn off(
     queries: &QueryPipeline,
-    handle: ColliderHandle,
     (shape, bottom): (&dyn Shape, f32),
     (top, over): (f32, f32),
 ) -> Option<f32> {
@@ -81,7 +80,7 @@ fn off(
     // The place is a number of `f32`: the gap is what it really has.
     let gap = f64::from(pose.translation.y) - f64::from(bottom) - f64::from(top);
     let known = (gap - f64::from(SKIN)) as f32;
-    let found = probe.lowest(queries, (handle, 0.0), |_| true)?;
+    let found = probe.lowest(queries, None)?;
     Some((found.distance - known).abs() / (f32::EPSILON * top.max(1.0)))
 }
 
@@ -90,7 +89,7 @@ fn off(
 fn worst_over(top: f32) -> f32 {
     let mut worst = 0.0_f32;
     for (ground, collider) in level_grounds(top) {
-        let (world, handle) = world_with(collider);
+        let world = world_with(collider);
         let queries = world.broad_phase.as_query_pipeline(
             world.narrow_phase.query_dispatcher(),
             &world.bodies,
@@ -100,7 +99,7 @@ fn worst_over(top: f32) -> f32 {
         for (name, shape, bottom) in &shapes() {
             // In its skin, at rest, a little over it, and in a fall.
             for over in [0.01_f32, 0.02, 0.05, 0.3] {
-                let off = off(&queries, handle, (shape.as_ref(), *bottom), (top, over));
+                let off = off(&queries, (shape.as_ref(), *bottom), (top, over));
                 let case = format!("a {name} {over} m over {ground} at {top} m");
                 let off = off.unwrap_or_else(|| panic!("no answer for {case}"));
                 assert!(off <= 4.0, "{case}: off by {off} spacings");
