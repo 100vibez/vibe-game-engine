@@ -91,6 +91,17 @@ So no highlight gets brighter or darker as a whole. What is lost is fine relief 
 | 2560 × 1440 | 1.15 ms | 1.21 ms | 0.79 ms | 0.97 ms |
 | 3840 × 2160 | 2.87 ms | 2.95 ms | 1.92 ms | 2.01 ms |
 
+**Time on an RTX 2080 SUPER.** The same scene. GPU time of the pass that draws the surface, which is what REQ-RND-085 limits, from two runs of the program:
+
+| More with the option | Deferred, compressed | Deferred, uncompressed | Forward, compressed | Forward, uncompressed | Limit |
+|---|---|---|---|---|---|
+| 1920 × 1080 | 0.33, 0.36 ms | 0.42, 0.47 ms | 0.34, 0.40 ms | 0.37, 0.33 ms | 0.5 ms |
+| 2560 × 1440 | 0.56, 0.57 ms | 0.57, 0.46 ms | 0.50, 0.60 ms | 0.37, 0.40 ms | none |
+| 3840 × 2160 | 0.67, 0.68 ms | 0.93, 0.93 ms | 0.65, 0.60 ms | 0.75, 0.75 ms | 2.0 ms |
+
+- Whole frames take 0.00 to 0.18 ms more at 1080, 0.23 to 0.56 at 1440 and 0.60 to 0.88 at 2160.
+- The card changes its speed with the load. The ordinary plane at 1080 took 0.22 to 0.30 ms in these runs, and up to 0.40 ms in a program with a lighter load. The time that the option adds would grow in the same way, to about 0.6 ms (calculated, not measured). So the limit at 1080 is met at the speed the card has under this load, not at every speed. At 2160 it is met at each.
+
 ## Limits
 
 - **Fine detail is softer where copies meet:** about a quarter of the sharpness is gone there (EDGE above).
