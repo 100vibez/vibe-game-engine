@@ -62,6 +62,23 @@ Mixed normals are flatter where copies meet, so a highlight could differ there. 
 
 So no highlight gets brighter or darker as a whole. What is lost is fine relief where copies meet.
 
+## In motion
+
+`vibe-benchmark stability` walked over each surface for 240 frames at 1920 × 1080, with the option off and on. The numbers are steps of 255 between two frames, with the motion of the camera taken out:
+
+| Walk | Pixels, off | on | Worst hundredth of the parts, off | on | Jumps, off | on |
+|---|---|---|---|---|---|---|
+| Rock floor, 1.4 m/s | 1.580 | 1.535 | 0.098 | 0.148 | 0 | 0 |
+| Plaster wall, 1.4 m/s | 0.425 | 0.415 | 0.144 | 0.145 | 1 | 1 |
+| Concrete road, 14 m/s | 0.349 | 0.345 | 0.848 | 0.840 | 0 | 0 |
+| Wet floor, 1.4 m/s | 0.682 | 0.713 | 0.142 | 0.236 | 0 | 0 |
+| Tiled floor, 1.4 m/s | 0.903 | 0.905 | 0.078 | 0.178 | 0 | 0 |
+| Tiled wall, 1.4 m/s | 0.837 | 0.812 | 0.163 | 0.153 | 2 | 1 |
+
+- No edge of the grid jumps. The jumps are the same single parts of the picture with the option off.
+- On the three floors the worst parts, far away near the horizon, change a little more. It stays under a quarter of one step.
+- The tiles are there to show what the option is not for: their joints do not meet any more, and the band of dirt on the wall breaks into patches.
+
 ## Cost
 
 **Reads.** With the option, a pixel reads each texture once on 61 % of the surface, twice on 34 % and three times on 5 %. That is 1.44 reads for each texture and 7.2 for five, in place of 5, and never more than 15. The grid and the three offsets are computed once. It is the same in the G-buffer pass and in the forward pass. No binding, texture or byte is added.

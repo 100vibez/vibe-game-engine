@@ -33,6 +33,7 @@ Tests named `req_rnd_085_*`:
 
 | Criterion | Test |
 |---|---|
+| 1 | `req_rnd_085_the_choice_to_hide_repeats_is_kept_in_text_and_in_bytes` in `crates/vibe-scene/tests/encoding.rs`; `scripts/same_pictures.sh` with the option off |
 | 1, 2 | `req_rnd_085_the_inspector_offers_to_hide_the_repeats_of_a_material` in `crates/vibe-editor/tests/inspector/grid.rs`; `req_rnd_085_excluded_materials_are_drawn_as_before` and `req_rnd_085_one_map_with_other_settings_excludes_the_material` in `crates/vibe-engine/tests/render_features/hidden_repeats.rs` |
 | 3 | `req_rnd_085_all_maps_stay_together` in `hidden_repeats.rs` |
 | 4 | `req_rnd_085_a_mark_does_not_come_back_one_repeat_further` in `hidden_repeats.rs` |
