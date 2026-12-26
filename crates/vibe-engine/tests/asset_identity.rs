@@ -112,7 +112,7 @@ fn req_asset_014_a_path_and_an_identity_are_one_asset() {
         .resource(AssetRoot::new(folder.path()))
         .resource(AssetReader::new({
             let (files, root) = (files.reader(), folder.path().to_owned());
-            move |file: &Path| files.read(file.strip_prefix(&root).unwrap_or(file).to_owned())
+            move |file: &Path| files.read(file.strip_prefix(&root).unwrap_or(file))
         }))
         .into_app();
     let bare = stone.split('?').next().expect("a name").to_owned();

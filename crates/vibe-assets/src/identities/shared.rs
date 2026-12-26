@@ -46,9 +46,10 @@ impl SharedIdentities {
     }
 
     /// Reads the table on a thread of its own. Who asks for an identity before it is read waits
-    /// for it. Where no thread can be made, the first name reads it.
+    /// for it. Where no thread can be made, the first name reads it, and so for the working
+    /// directory: no game named it, and it can be the root of the disk.
     pub(crate) fn read_ahead(&self) {
-        if self.0.known.get().is_some() {
+        if self.0.known.get().is_some() || self.0.folder.as_os_str().is_empty() {
             return;
         }
         let table = self.clone();

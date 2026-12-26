@@ -87,7 +87,7 @@ Without `AssetRoot`, the root is the working directory of the process.
 
 A path breaks when the file moves. Every field that takes a path of an asset also takes its identity, the GUID in the `.vmeta` file beside it, which the editor makes:
 
-```
+```text
 asset://guid/550e8400-e29b-41d4-a716-446655440000?path=models/white%20king.glb
 ```
 
@@ -96,7 +96,7 @@ asset://guid/550e8400-e29b-41d4-a716-446655440000?path=models/white%20king.glb
 - A path and an identity of the same file are one asset, which is read once.
 - An identity that no asset has, or that two assets have, makes the asset [failed](#whether-an-asset-is-loaded), with an error that names it.
 - A build has the identities in its pack. In a browser, identities work with a pack only.
-- Set `AssetRoot` before the game starts. The engine reads the `.vmeta` files under it on a thread while the game starts. 10,000 of them take about 0.2 s ([ADR-0189](../decisions/ADR-0189-assets-are-named-by-identity.md)).
+- Set `AssetRoot` before the game starts. The engine reads the `.vmeta` files under it on a thread while the game starts. Without `AssetRoot`, the first frame that uses an identity waits for them. Hidden folders, and those with a file `CACHEDIR.TAG` such as Cargo's `target`, are left out. 10,000 of them take about 0.2 s ([ADR-0189](../decisions/ADR-0189-assets-are-named-by-identity.md)).
 - Set the root once, before the first frame. A change later does not reach the entities that exist.
 
 ### The handle of an asset

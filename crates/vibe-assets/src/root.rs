@@ -66,7 +66,8 @@ impl AssetRoot {
     }
 
     /// Reads the identities of the assets on a thread of its own, so that no frame has to. Who
-    /// asks for an identity before they are read waits for the thread.
+    /// asks for an identity before they are read waits for the thread. For a root without a
+    /// folder, the working directory, nothing is read until an identity is asked for.
     pub fn read_identities(&self) {
         self.identities.read_ahead();
     }

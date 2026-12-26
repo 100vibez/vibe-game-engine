@@ -6,11 +6,15 @@ use std::{fs, io};
 
 use crate::{AssetGuid, VMeta, VMETA_EXTENSION};
 
+/// The file by which a program marks a folder as its cache (<https://bford.info/cachedir/>).
+const CACHE: &str = "CACHEDIR.TAG";
+
 /// Calls `found` with the identity and the name of each asset under `folder` that has a
 /// `.vmeta`. The names are relative to the folder, with `/` between their parts.
 ///
-/// Folders whose name begins with a dot are left out: the editor keeps caches in them. A link
-/// to a folder is followed, and each folder is read once.
+/// Folders whose name begins with a dot are left out: the editor keeps caches in them. So are
+/// folders with the file [`CACHE`]: that of Cargo can have 100,000 files. A link to a folder is
+/// followed, and each folder is read once. A folder inside that cannot be read is left out.
 pub(super) fn each_identity(
     folder: &Path,
     found: &mut dyn FnMut(AssetGuid, String),
@@ -21,11 +25,14 @@ pub(super) fn each_identity(
     } else {
         folder
     };
+    fs::read_dir(start)?;
     let mut seen = HashSet::from([fs::canonicalize(start)?]);
     let mut folders = vec![(start.to_owned(), String::new())];
     while let Some((folder, name)) = folders.pop() {
-        for entry in fs::read_dir(&folder)? {
-            let entry = entry?;
+        if folder.join(CACHE).exists() {
+            continue;
+        }
+        for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
             let file = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path();
             if let Some(asset) = asset_of(&file).filter(|_| !is_folder(&entry, &path)) {

@@ -25,7 +25,7 @@ It comes in three steps, each good alone:
 
 ### The form of a name
 
-```
+```text
 asset://guid/550e8400-e29b-41d4-a716-446655440000?path=models/white%20king.glb
 ```
 
@@ -53,7 +53,9 @@ Errors, each on the asset that failed:
 
 There is no file with a table. The `.vmeta` files are the truth, and the engine reads all of them under the asset root into memory, once.
 
-**It does so on a thread of its own, from the start of the game.** The first scene is loaded before the first frame. If it names an asset by identity, it waits for the thread. So no played frame reads the table. A game that sets another `AssetRoot` while it plays can make one frame wait: the first that resolves an identity against the new root. Set the root before the game starts.
+**It does so on a thread of its own, from the start of the game.** The first scene is loaded before the first frame. If it names an asset by identity, it waits for the thread. So no played frame reads the table. A game that sets another `AssetRoot` while it plays can make one frame wait: the first that resolves an identity against the new root. Set the root before the game starts. For a game that sets no root, nothing is read ahead: its root is the working directory, which can be the root of the disk. The first identity that it names reads the table then.
+
+Hidden folders are left out, and so are folders that a program marked as its cache with `CACHEDIR.TAG`, as Cargo does: the folder of a project can have one with 100,000 files.
 
 Measured on an Apple M5, a program built without optimisation, with other programs at work (load 6 to 11): **10,000 `.vmeta` files in 100 folders take 0.17 to 0.20 s**. The files were in the memory of the system. The first reading after the start of a computer, a slow disk, Windows and Linux were not measured.
 

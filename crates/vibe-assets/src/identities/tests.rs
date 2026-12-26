@@ -248,3 +248,15 @@ fn req_asset_014_a_name_waits_for_the_table_that_a_thread_reads() {
     let path = root.path_of(&name(KING).to_string());
     assert_eq!(path.expect("one asset has it").as_str(), "king.glb");
 }
+
+#[test]
+fn req_asset_014_a_folder_that_is_a_cache_is_left_out() {
+    let folder = tempfile::tempdir().expect("a folder");
+    write_metadata(folder.path(), "king.glb", KING);
+    write_metadata(folder.path(), "target/king.glb", KING);
+    let tag = folder.path().join("target/CACHEDIR.TAG");
+    std::fs::write(tag, "Signature: 8a477f597d28d172789f06886806bc55").expect("written");
+    let root = AssetRoot::new(folder.path());
+    let path = root.path_of(&name(KING).to_string());
+    assert_eq!(path.expect("one asset has it").as_str(), "king.glb");
+}
