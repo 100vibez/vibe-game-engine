@@ -127,7 +127,7 @@ fn req_asset_031_the_smaller_sizes_and_a_turned_green_keep_the_bits() {
     let (full, half) = (directions(&fine, 0), directions(&fine, 1));
     assert_eq!(half.len(), (WIDTH / 2 * HEIGHT / 2) as usize);
     for x in 0..WIDTH as usize / 2 {
-        let mean = (full[2 * x][0] + full[2 * x + 1][0]) / 2.0;
+        let mean = f32::midpoint(full[2 * x][0], full[2 * x + 1][0]);
         assert!((half[x][0] - mean).abs() <= 1.0 / 32767.5, "pixel {x}");
     }
     let last = directions(&fine, 8);

@@ -131,31 +131,38 @@ fn largest_step(columns: &[f32]) -> (f32, f32) {
     (steps.fold(0.0, f32::max) / (high - low), high - low)
 }
 
-/// Criteria 6 and 7.
+/// Criteria 6 and 7. The numbers are parts of the range of the highlight. On an even ramp of
+/// 116 columns the steepest part of the highlight changes by about 4 % of it from one column
+/// to the next; a map with 8 bits has two or three directions in all, so the highlight is a
+/// few flat bands with jumps of more than half the range between them.
 #[test]
 fn req_asset_031_a_highlight_on_a_gentle_surface_has_no_steps() {
     let fine = [(WATER, map())];
     let coarse = [(WATER, map()), ("water_normal.png.vmeta", eight_bits())];
-    let numbers = require_gpu!(water("normal_bits_16", &fine, FineNormals::Best));
+    let best = require_gpu!(water("normal_bits_16", &fine, FineNormals::Best));
     let floats = require_gpu!(water("normal_bits_floats", &fine, FineNormals::Floats));
     let eight = require_gpu!(water("normal_bits_8", &coarse, FineNormals::Best));
-    for (name, shot) in [
-        ("16 bits", &numbers),
-        ("floats", &floats),
-        ("8 bits", &eight),
-    ] {
-        let columns = columns(shot);
-        let (step, range) = largest_step(&columns);
+    let step = |name: &str, shot: &Shot| {
+        let (step, range) = largest_step(&columns(shot));
         println!(
             "{name}: largest step {:.1} % of the range of {range:.1}",
             step * 100.0
         );
-        println!(
-            "{:?}",
-            columns
-                .iter()
-                .map(|value| value.round() as u32)
-                .collect::<Vec<_>>()
-        );
+        assert!(range > 10.0, "{name}: the highlight has a range of {range}");
+        (step, range)
+    };
+    let ((of_best, range), (of_floats, _)) = (step("best", &best), step("floats", &floats));
+    let (of_eight, coarse_range) = step("8 bits", &eight);
+
+    // With 8 bits no pixel has the direction that mirrors the light into the lens, so the
+    // top of the highlight is missing too.
+    assert!(of_eight >= 0.5, "8 bits: {of_eight}");
+    assert!(coarse_range < 0.6 * range, "{coarse_range} of {range}");
+    assert!(of_floats <= 0.22, "floats: {of_floats}");
+    assert!(of_best <= of_floats, "{of_best} > {of_floats}");
+    // A device that has whole numbers of 16 bits shows another picture with them than with
+    // floats, and a smoother one. Which devices have them is the test of `Fine::of`.
+    if best.image != floats.image {
+        assert!(of_best <= 0.08, "16 bits: {of_best}");
     }
 }

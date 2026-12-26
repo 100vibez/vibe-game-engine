@@ -58,24 +58,28 @@ impl Fine {
 fn floats(numbers: &[u8]) -> Vec<u8> {
     let numbers = numbers.as_chunks::<2>().0.iter();
     numbers
-        .flat_map(|&number| half(f32::from(u16::from_le_bytes(number)) / 65535.0).to_le_bytes())
+        .flat_map(|&number| half(f64::from(u16::from_le_bytes(number)) / 65535.0).to_le_bytes())
         .collect()
 }
 
 /// The float of 16 bits that is nearest to a value from 0 to 1.
-fn half(value: f32) -> u16 {
+///
+/// The value has 64 bits, so that it is rounded once: a value with 32 bits is itself rounded,
+/// and near the middle between two floats that sent it to the farther one.
+fn half(value: f64) -> u16 {
     let bits = value.to_bits();
-    let exponent = (bits >> 23) as i32 - 127;
+    let exponent = (bits >> 52) as i32 - 1023;
     if exponent < -14 {
         // Below the smallest float with a whole mantissa, the steps are all 2^-24.
         return (value * 16_777_216.0).round_ties_even() as u16;
     }
-    let (kept, rest) = ((bits & 0x7f_ffff) >> 13, bits & 0x1fff);
-    let half = (((exponent + 15) as u32) << 10) | kept;
+    let (kept, rest) = ((bits >> 42) & 0x3ff, bits & 0x3ff_ffff_ffff);
+    let half = (((exponent + 15) as u64) << 10) | kept;
     // A value in the middle goes to the even neighbour. A mantissa that runs over makes
     // the exponent one higher, which is the next float.
-    let up = rest > 0x1000 || (rest == 0x1000 && half & 1 == 1);
-    (half + u32::from(up)) as u16
+    let middle = 1 << 41;
+    let up = rest > middle || (rest == middle && half & 1 == 1);
+    (half + u64::from(up)) as u16
 }
 
 #[cfg(test)]
@@ -99,7 +103,7 @@ mod tests {
         let mut worst: f64 = 0.0;
         for number in 0..=u16::MAX {
             let exact = f64::from(number) / 65535.0;
-            let half = half(exact as f32);
+            let half = half(exact);
             assert!(half >= before, "{number}");
             before = half;
             // The nearest float is at most half a step away: steps are 2^-11 from a half on.
@@ -116,5 +120,32 @@ mod tests {
         assert!(2.0 * worst <= 2.0 / 2048.0 / 2.0 + 1e-9, "{worst}");
         let bytes = floats(&[0, 0, 255, 255, 0, 128]);
         assert_eq!(bytes, [0, 0, 0x00, 0x3c, 0x00, 0x38]);
+    }
+
+    // REQ-ASSET-031, criteria 6 and 7
+    #[test]
+    fn req_asset_031_the_device_decides_the_form_and_a_game_can_ask_for_floats() {
+        let Some(gpu) = crate::render::test_gpu::headless(4, 4) else {
+            return;
+        };
+        // The format is asked of every device whose adapter has it.
+        let numbers = wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
+        let has_numbers = gpu.adapter.features().contains(numbers);
+        assert_eq!(gpu.device.features().contains(numbers), has_numbers);
+
+        let best = Fine::of(&gpu.device, FineNormals::Best);
+        let expected = if has_numbers {
+            Fine::Numbers
+        } else {
+            Fine::Floats
+        };
+        assert_eq!(best, expected);
+        assert_eq!(Fine::of(&gpu.device, FineNormals::Floats), Fine::Floats);
+
+        let fine = (TextureContent::Normal, false, 2);
+        assert_eq!(Fine::Numbers.format(fine), wgpu::TextureFormat::Rg16Unorm);
+        assert_eq!(Fine::Floats.format(fine), wgpu::TextureFormat::Rg16Float);
+        let coarse = (TextureContent::Normal, false, 1);
+        assert_eq!(Fine::Floats.format(coarse), wgpu::TextureFormat::Rg8Unorm);
     }
 }

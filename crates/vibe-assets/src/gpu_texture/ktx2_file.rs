@@ -32,12 +32,9 @@ fn format(content: TextureContent, is_compressed: bool, channel_bytes: usize) ->
 
 /// Writes a texture.
 pub fn write(texture: &GpuTexture) -> Result<Vec<u8>, String> {
-    let format = format(
-        texture.content,
-        texture.is_compressed,
-        texture.channel_bytes,
-    )
-    .ok_or("the engine makes no texture of this kind")?;
+    let (content, bytes) = (texture.content, texture.channel_bytes);
+    let unknown = "the engine makes no texture of this kind";
+    let format = format(content, texture.is_compressed, bytes).ok_or(unknown)?;
     let (description, type_size) = Basic::from_format(format).map_err(|err| err.to_string())?;
     let description = Block::Basic(description).to_vec();
     let entries = entries(texture.average_color);
