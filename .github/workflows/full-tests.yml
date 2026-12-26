@@ -108,8 +108,7 @@ jobs:
         run: scripts/full_tests_part.sh "${{ matrix.part }}" "$LOG"
 
       # The editor's window test (REQ-EDITOR-005) is reported as ignored without a display.
-      # It gets a virtual one here, so that no other test sees a display. One part runs it:
-      # the first, which has the fewest tests.
+      # It gets a virtual one here, so that no other test sees a display. One part runs it.
       - name: Editor window test on a virtual display
         if: ${{ matrix.part == 1 }}
         env:
