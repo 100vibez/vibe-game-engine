@@ -51,8 +51,8 @@ The path-traced pictures are from a public test room of 8 × 4 × 20 m with wall
 | | 10 m | 2.32 | 95.39 | 2.56 (+10 %) | 2.43 (+5 %) |
 | | 17 m | 3.30 | 156.16 | 3.91 (+18 %) | 3.84 (+16 %) |
 | The same with the sun | 4 m | 3.20 | 45.64 | 3.00 (−6 %) | 2.64 (−18 %) |
-| | 10 m | 24.01 | 109.05 | 22.86 (−5 %) | 22.01 (−8 %) |
-| | 17 m | 49.85 | 179.39 | 44.65 (−10 %) | 42.93 (−14 %) |
+| | 10 m | 24.01 | 109.05 | 22.86 (−5 %) | 22.02 (−8 %) |
+| | 17 m | 49.85 | 179.39 | 44.65 (−10 %) | 42.98 (−14 %) |
 | No windows | 4, 10 and 17 m | 0 | 45.7, 95.4, 156.2 | 0.02, 0.08, 0.15 | 0.02, 0.08, 0.15 |
 | No room, only the ground | 4 m | 30.00 | 45.61 | 34.20 (+14 %) | 34.31 (+14 %) |
 | | 10 m | 67.45 | 95.39 | 71.38 (+6 %) | 71.58 (+6 %) |
@@ -106,7 +106,7 @@ The first two rows are from an earlier form, with probes read in larger cells. P
 - Beyond the reach of the probes the air has the light of the open sky, also in a closed hall (#1462).
 - **The reach.** Where the grid follows the camera, the air has all of the probes' light up to 17.5 m to each side of the grid's middle and none from 22.5 m on. Up and down, in a scene higher than 12.5 m, it has all of it only at the height of the middle and none 5 m above or below. Near the floor of the hall above, stairs of 5 cm in a frame change a part of the picture by up to 2.1 of 255 in a frame, and a jump of 1.2 m by up to 1.2 (#1511). At half its height the jump changes it by 0.01.
 - **A camera outside the scene** still moves the grid when it turns. In a model of a land 2,000 m wide, a turn of a quarter of a degree moves it by up to about 0.3 of the height of the camera above the scene: 5 m from 20 m above, 17 m from 60 m, 149 m from 500 m. Before, it was up to 1,698 m (#1510).
-- **A room with hardly any light.** The volume keeps small differences of large numbers in half floats. At middle grey, a wall needs 1.3 % of the light of the sky outside for the rounding to stay below 2 of 255 in fog of 0.04 per metre, and 0.5 % in fog of 0.01. What is left below that moves with the camera (#1514).
+- **A room with hardly any light.** The volume keeps small differences of large numbers in half floats. At middle grey, a wall needs 1.3 % of the light of the sky outside for the rounding to stay below 2 of 255 in fog of 0.04 per metre, and 0.6 % in fog of 0.01. What is left below that moves with the camera (#1514).
 - The light around the air comes evenly from all sides: the fog does not turn light from a window forward.
 - A beam that a ray crosses for less than one part can fall between two looks. In the test of the flicker above, 53 pixels of 921,600 still change by more than 2 of 255 in a frame, all of them in the beam of the nearest window (#1389).
 - Fog in other modes and unlit fog are as they were. Without probes the fog keeps the light of the open sky; the shadow of the sun in it changes there too.
