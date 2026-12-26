@@ -60,9 +60,10 @@ impl FrameText {
     pub(super) fn lay_out_menu(&mut self, shown: &ExtractedMenu, area: ScreenArea) -> MenuPart {
         let menu: &Menu = &shown.menu.text;
         let scale = area.scale;
-        let (fonts, layouts) = (&mut self.fonts, &mut self.scene_layouts);
-        let mut lay_out = |text: &_| layouts.get(fonts, text);
+        let (mut set, layouts) = (self.fonts.lock(), &mut self.scene_layouts);
+        let mut lay_out = |text: &_| layouts.get(&mut set.fonts, text);
         let laid_out = measured(menu, shown.menu.font, area, &mut lay_out);
+        drop(set);
         let layout = laid_out.layout;
         let mut boxes = vec![box_of(layout.panel, &menu.look.panel, scale)];
         let mut texts = Vec::with_capacity(menu.items.len());
@@ -106,7 +107,8 @@ impl FrameText {
         let view = self
             .view_menus
             .get_or_insert_with(|| ViewMenus::new(gpu.0, format));
-        view.prepare(gpu, &mut self.fonts, (area, window), (&texts, &boxes));
+        let fonts = &mut self.fonts.lock().fonts;
+        view.prepare(gpu, fonts, (area, window), (&texts, &boxes));
     }
 
     /// Sends the boxes of the menus to the GPU, one part for each menu. The object that draws

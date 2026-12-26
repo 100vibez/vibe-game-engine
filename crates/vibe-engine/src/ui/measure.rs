@@ -1,19 +1,20 @@
 //! The texts of a menu, measured without a GPU, and the rows that they need (REQ-UI-002).
 //!
 //! The system that finds the cursor and the renderer lay out a menu with the same function,
-//! [`measured`], each with fonts of its own that are made from the same font files.
+//! [`measured`], and with the same fonts: those of the world ([`crate::game_fonts`]).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use vibe_assets::{AssetId, AssetNames, Assets, StoreVersion};
+use vibe_assets::{AssetId, AssetNames, Assets};
 use vibe_core::ecs::{OptionalRes, Query, ResMut};
 use vibe_renderer::TextLook;
-use vibe_text::{FontFile, Fonts, LayoutCache, Text, TextLayout};
+use vibe_text::{FontFile, LayoutCache, Text, TextLayout};
 
 use super::layout::{place, units_of};
 use super::{Menu, MenuItem, MenuLayout, ScreenArea};
-use crate::render::{describe_text, family_of_font};
+use crate::game_fonts::{FontsSeen, GameFonts};
+use crate::render::describe_text;
 
 /// The height of a line, as a multiple of the size of the font. It is that of `vibe-text`.
 const LINE_HEIGHT: f32 = 1.3;
@@ -103,8 +104,10 @@ fn row_width(menu: &Menu, screen: ScreenArea, widest: f32) -> f32 {
 /// What measures the texts of menus for [`MenuLayout::of`]: fonts, and the layouts of the
 /// texts that were measured in the last frame.
 ///
-/// It has the built-in font. The engine adds the fonts of the game that the menus name when
-/// they are loaded, and measures a menu in the built-in font until its own font is there.
+/// It has the built-in font. The engine adds every font of the game when it is loaded, in
+/// the order of the paths of the font files, and measures a menu in the built-in font until
+/// its own font is there. The renderer draws with the same fonts, so a character that the
+/// font of a menu lacks is measured in the font that it is drawn in.
 ///
 /// A program that lays out a menu itself, such as a test that clicks a button, uses the one of
 /// the world (`world.resource_mut::<MenuTexts>()`): it has the fonts of the game. One that a
@@ -123,13 +126,13 @@ fn row_width(menu: &Menu, screen: ScreenArea, widest: f32) -> f32 {
 /// assert!(layout.items[0].height > 42.0);
 /// ```
 pub struct MenuTexts {
-    fonts: Fonts,
+    /// The fonts of the world, which its renderer draws with too.
+    fonts: GameFonts,
     layouts: LayoutCache,
-    /// The fonts of the game that `fonts` has, by the name that a look gives them.
+    /// The fonts that the menus of the world name, by the name that a look gives them.
     named: HashMap<String, AssetId>,
-    /// What the store of the fonts answered when the fonts of the game were last looked at
-    /// ([`Assets::outdated`]).
-    seen: StoreVersion,
+    /// What `fonts` were when `layouts` were made.
+    seen: FontsSeen,
 }
 vibe_core::resource!(MenuTexts);
 
@@ -143,45 +146,37 @@ impl MenuTexts {
     /// With the built-in font only.
     #[must_use]
     pub fn new() -> Self {
+        let fonts = GameFonts::new();
+        let seen = fonts.lock().seen();
         Self {
-            fonts: Fonts::new(),
+            fonts,
             layouts: LayoutCache::new(),
             named: HashMap::new(),
-            seen: StoreVersion::default(),
+            seen,
         }
     }
 
-    /// Lays out a menu on a screen, in its font if that was added.
+    /// The fonts that the menus are measured with, for the renderer of the same world.
+    pub(crate) fn fonts(&self) -> &GameFonts {
+        &self.fonts
+    }
+
+    /// Lays out a menu on a screen, in its font if that is among the fonts.
     pub(crate) fn lay_out(&mut self, menu: &Menu, screen: ScreenArea) -> Measured {
+        let mut set = self.fonts.lock();
+        if set.seen() != self.seen {
+            // A font that came can have a character that a text did not find before, and
+            // one that left or changed gave glyphs that are no longer its own.
+            self.seen = set.seen();
+            self.layouts = LayoutCache::new();
+        }
         let font = menu.look.text.font.as_ref();
         let font = font.and_then(|name| self.named.get(name)).copied();
-        let (fonts, layouts) = (&mut self.fonts, &mut self.layouts);
-        measured(menu, font, screen, &mut |text| layouts.get(fonts, text))
-    }
-
-    /// Adds a font of the game under the name that a look gives it.
-    fn add(&mut self, name: &str, id: AssetId, file: &FontFile) {
-        self.fonts.add_as(&family_of_font(id), file);
-        self.named.insert(name.to_string(), id);
-        // The font can have a character that a text did not find before.
-        self.layouts = LayoutCache::new();
-    }
-
-    /// Starts again without the fonts of the game when one of them left its store, or has
-    /// other data there than it was added with (REQ-ASSET-030), as the renderer does with
-    /// its fonts. Those that are still named are added again from the store.
-    fn forget_outdated(&mut self, fonts: &Assets<FontFile>) {
-        let now = fonts.outdated();
-        let seen = std::mem::replace(&mut self.seen, now);
-        if now == seen {
-            return;
-        }
-        if self.named.values().any(|id| fonts.is_outdated(*id, seen)) {
-            *self = Self {
-                seen: now,
-                ..Self::new()
-            };
-        }
+        let font = font.filter(|id| set.has(*id));
+        let layouts = &mut self.layouts;
+        measured(menu, font, screen, &mut |text| {
+            layouts.get(&mut set.fonts, text)
+        })
     }
 }
 
@@ -191,28 +186,35 @@ type FontsOfGame<'w> = (
     OptionalRes<'w, Assets<FontFile>>,
 );
 
-/// Ends the frame of the kept layouts, and adds the fonts that menus name and that are
-/// loaded, before the menus react to the input.
-pub(crate) fn know_fonts(
+/// Ends the frame of the kept layouts, before the menus react to the input.
+pub(crate) fn end_frame(mut texts: ResMut<MenuTexts>) {
+    texts.layouts.end_frame();
+}
+
+/// Brings the fonts of the world to the loaded fonts of its store, in their order, and notes
+/// the font that each menu names (REQ-UI-002, criterion 8). It runs after the assets of the
+/// frame are loaded and removed, which is before the frame is drawn: the menus that react to
+/// the input of the next frame are measured with the fonts that this frame is drawn with.
+pub(crate) fn follow_fonts(
     menus: Query<&Menu>,
     (names, fonts): FontsOfGame<'_>,
     mut texts: ResMut<MenuTexts>,
 ) {
-    texts.layouts.end_frame();
-    let (Some(names), Some(fonts)) = (names.get(), fonts.get()) else {
+    let texts = &mut *texts;
+    texts.fonts.lock().follow(names.get(), fonts.get());
+    let Some(names) = names.get() else {
         return;
     };
-    texts.forget_outdated(fonts);
     for menu in menus.iter() {
         let Some(name) = menu.look.text.font.as_deref() else {
             continue;
         };
-        if texts.named.contains_key(name) {
-            continue;
-        }
         let id = names.find::<FontFile>(name).map(|handle| handle.id());
-        if let Some((id, file)) = id.and_then(|id| Some((id, fonts.get_by_id(id)?))) {
-            texts.add(name, id, file);
+        match id {
+            Some(id) if texts.named.get(name) != Some(&id) => {
+                texts.named.insert(name.to_string(), id);
+            }
+            _ => {}
         }
     }
 }
