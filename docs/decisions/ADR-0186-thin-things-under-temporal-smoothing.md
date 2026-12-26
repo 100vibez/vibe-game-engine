@@ -24,33 +24,40 @@ That the flicker has the period of the sample places, and can be told from a cha
 
 ## Decision
 
-**Sample places.** A round still has 16 places, and each round has every place once. **New is the order:** in every block of 2 frames and of 4, the halves may change places, as bits that look random say. A place comes back after 13 to 19 frames.
+**Sample places.** A round still has 16 places, and each round has every place once. **New is the order, which changes from round to round:**
+
+- The two frames of a pair change places at random, and so do the two pairs of a quarter.
+- Quarters change places with the ones beside them: in one round the two in the middle, in the next the first two, the last two or both.
+
+A place comes back after 5 to 27 frames. Each quarter stays spread over the whole pixel, as before.
 
 **The memory.** A still pixel has one mark for each place: was the history past its limits when this place was last sampled? The history stays although it is past the limits if all of this is true:
 
 1. **This place has a mark.** It was the same the last time.
-2. **The marks have been right for 16 frames.** A clear difference without a mark, or none where a mark is, starts the count again.
-3. **The difference is always to the same side.** What the samples miss is always darker than the history, or always brighter. Light that comes and goes is both.
+2. **The marks have been right for 15 frames.** A mark is wrong if the history is more than three times as far out as the limits without one, or closer to the middle than 0.4 of them with one. Then the count starts again.
+3. **The difference is clear:** at least 15 % of the brighter of the two, the history or what is around the pixel now.
 4. **At most 14 of the 16 places have a mark.** With more, the light itself changes.
 
 In the first 7 frames after a cut, a history inside its limits says nothing about a place: it is still like the frame that cut it. Such a frame changes neither the marks nor the count.
 
 Pixels that move are cut as before, and so are pixels whose smoothed light is above white. Bloom has the true brightness of such light (ADR-0182). A pixel with marks averages 12 frames instead of 32, so that changed light reaches it sooner.
 
-**Where the memory is.** 22 bits: in the last 7 of the 23 bits behind the point of red and green in the history, and in the last 8 of blue. There is no new texture and no new pass.
+**Where the memory is.** 20 bits: in the last 7 of the 23 bits behind the point of red and blue in the history, and in the last 6 of green. There is no new texture and no new pass.
 
-- **What the colours lose.** 15 or 16 bits behind the point are left, and they are rounded, not cut off. The picture itself has 10. The history feeds itself, so cutting off would make a colour settle up to a whole step too dark.
+- **What the colours lose.** 16 or 17 bits behind the point are left, and they are rounded, not cut off. The picture itself has 10. The history feeds itself, so cutting off would make a colour settle up to a whole step too dark.
 - **Colours without light.** A GPU may take a number that has nothing but these bits for 0. A colour of 0 is therefore stored as 1e-30, and its memory stays too. In the picture it is 0 again.
-- **Filtered reads.** A pixel in motion mixes the history from 12 pixels. The memory changes each of them by less than 1/32,768 of its light, and the mixture has no memory that could be read. That cannot reach a still pixel: it takes its memory from the one stored pixel at its own place, as whole bits. A pixel that moves stores an empty memory.
+- **Filtered reads.** A pixel in motion mixes the history from 12 pixels. The memory changes each of them by less than 1/65,536 of its light, and the mixture has no memory that could be read. That cannot reach a still pixel: it takes its memory from the one stored pixel at its own place, as whole bits. A pixel that moves stores an empty memory.
 - **A new history** has an empty memory: the first frame, a pause, a new size, and what comes from outside the picture.
 
-## Why the order changes and the side counts
+## Why it is so
 
-**With a fixed order, place and time are the same.** The first form of this change remembered in which of the last 16 frames the history was past the limits. A light that repeats after 2, 4, 8 or 16 frames looks exactly like a thing that is missed, and almost stopped blinking. With 17 places, a prime number, that was left for periods of 16.5 to 17.5 frames: 3.4 to 3.6 blinks a second at 60 frames a second, 1.8 at 30 and 8.5 at 144. When the order changes, only what the samples miss stays at its places.
+**The order changes, because with a fixed one, place and time are the same.** The first form of this change remembered in which of the last 16 frames the history was past the limits. A light that repeats after 2, 4, 8 or 16 frames looks exactly like a thing that is missed, and almost stopped blinking. With 17 places, a prime number, that was left for periods of 16.5 to 17.5 frames: 3.4 to 3.6 blinks a second at 60 frames a second, 1.8 at 30 and 8.5 at 144. When the order changes, only what the samples miss stays at its places.
 
-**Marks alone are not enough.** On a smooth wall, light that comes and goes slowly puts the history past its limits at almost every place. A rule that holds as soon as a place has a mark holds this light for about ten frames, and then lets it go in one jump (#1424). A whole round without a mistake, and the side, tell it apart.
+**Quarters change places, because pairs alone are not enough.** If only the frames inside a quarter change places, a light that is on for 4 of 8 or for 8 of 16 frames, in step with the round, still meets the same places. A line of one pixel then had up to 30 % of its light left in the dark.
 
-**Why only blocks of 2 and 4.** In a wholly random order, a place can stay away for 31 frames, and slow averages go up and down more. The glow of small lamps then changed by 0.55 of 255 between two frames, where REQ-RND-103 allows 0.5. With blocks of 2 and 4 the tests of small lamps pass.
+**The marks have to be right for 15 frames and the difference has to be clear, because light can come and go slowly.** On a smooth wall it puts the history past its narrow limits at almost every place. A rule that holds wherever there is a mark holds this light for about ten frames, and then lets it go in one jump (#1424). There, the history trails by a few percent. What the samples miss differs by far more.
+
+**A mark is wrong only if it is clearly wrong,** because the history of a thin thing goes up and down a little with the order. With narrower bounds, two parts of the still street never became calm.
 
 **What else changed with the order.** Every picture with temporal smoothing has the same samples as before, in another order, and differs a little. Two tests rested on the fixed order:
 
@@ -61,17 +68,19 @@ A lamp that is switched on can stay almost dark for up to two frames at some pla
 
 ## Options considered
 
-The numbers of the first four are from a model of the pass for still grey pixels, with a line half a pixel wide, 21 ways to blink, and walls whose light rises and falls. The model gives the results of the real pass for the old shader and for the first forms.
+The ways to change the order and the rule were first tried in a model of the pass: grey pixels with thin lines, 35 ways to blink from 16 starts, walls whose light rises and falls, and the real input of five parts of the street. What the model chose was then measured in the renderer.
 
 | Way | Result |
 |---|---|
 | A fixed order of 16 or 17 places | Takes light that repeats with the round for a missed thing. 13 places do the same at 13, and a still picture is further from one with 16 samples |
-| A mark for each place in a changing order, and hold wherever there is one | Blinks well. On the street of #1424 as many large steps as with 17 places |
-| The same, and hold after 8 or 12 right frames | Light that rises and falls in 60 frames still jumps |
-| Hold after 24 or 31 right frames | A thin line needs 130 to 200 frames to become calm, and not about 100. Blinks no better |
+| One mark for each place in a changing order, and hold wherever there is one | Blinks well. On the street of #1424 as many large steps as with 17 places |
+| The same, and what is missed must always differ to the same side | Good on the walls. But where half of the samples hit a thin thing, the history is in between, and past the limits to both sides although nothing changes. Two parts of the still street stayed at 0.85 and 0.78 |
+| No bound for a clear difference | With tolerant marks the walls jump, with strict ones thin things flicker. No bounds in between were good at both |
+| Marks right for 8 frames | A lamp that is dark for one frame in 16 loses an eighth of the difference. Calm after about 60 frames, and not 90 |
+| A wholly random order | A place can stay away for 31 frames. The glow of small lamps changed by 0.55 of 255 between two frames, where REQ-RND-103 allows 0.5 |
 | A wider limit for thin things | Trails. The survey above describes that conflict |
-| More samples, or filtering before sampling | Cost of a multiple of the shading, or a softer picture |
-| A texture of its own for the memory | Leaves the colours all their bits. 4 bytes more for each pixel to read and write. The bits in the colours cost nothing that could be measured |
+| More samples, or filtering before sampling | Shading costs a multiple, or the picture is softer |
+| A texture of its own for the memory | Leaves the colours all their bits, for 4 bytes more in each pixel to read and write |
 | **All four rules above** | Chosen |
 
 This holds for the years ahead because it depends only on the samples having a set of places that is known. It needs no learned model, no data from the scene and no special hardware. More places need more bits.

@@ -20,8 +20,8 @@ pub const SAMPLE_PLACES: u32 = 16;
 /// Two frames of a pair change places at random, and so do the pairs of a quarter. The quarters
 /// change places with the ones beside them: in one round the two in the middle, in the next the
 /// first two, the last two or both. So each quarter stays spread over the whole pixel, as in a
-/// Halton sequence, and no period of a light has the same places in two rounds. A place comes back
-/// after 5 to 27 frames.
+/// Halton sequence, and a light that blinks does not keep meeting the same places. A place comes
+/// back after 5 to 27 frames.
 #[must_use]
 pub fn sample_place(frame: u32) -> u32 {
     let (round, step) = (frame / SAMPLE_PLACES, frame % SAMPLE_PLACES);

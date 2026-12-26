@@ -28,8 +28,8 @@ The first version worked on the finished picture, where very bright samples have
 7. Criteria 1 to 3 hold for a camera without perspective too, at every distance: the samples of a frame are moved by the same part of a pixel at every depth.
 8. A line of three pixels that is 100 times brighter than white, on black, keeps its light and is not wider while the camera moves by 0.1 to 2.4 pixels in each frame: over 16 frames its light, squeezed as temporal anti-aliasing mixes it, is within 8 % of the light at rest, it is white for three pixels, within half a pixel, and no pixel is more than 2 % brighter than the line.
 9. Bright wires of about half a pixel over dark ground flicker little while nothing moves: at their edges, a pixel changes by less than 1.2 of 255 from one frame to the next, as the mean over one round of the sample places.
-10. Changed light reaches the same wires. When the sun falls to a tenth or rises to ten times its strength at once, the mean distance of their pixels to the settled picture is below 40 of 255 after 4 frames and below 4 after 64.
-11. Light that blinks goes on blinking, also when its period fits to a round of the samples. When a wide area or a line one pixel wide is on for half of every 2, 4, 8, 16, 16.5, 17 or 32 frames, at most 8 % of its light is left in the dark frames. A wide area shows at least 90 % of a flash of one frame, and at most 8 % in a single dark frame.
+10. Changed light reaches the same wires. When the sun falls to a tenth or rises to ten times its strength at once, the mean distance of their pixels to the settled picture is below 38 of 255 after 4 frames and below 4 after 64.
+11. Light that blinks goes on blinking, also when its period fits to a round of the samples. When a wide area or a line one pixel wide is on for half of every 2, 4, 8, 16, 16.5, 17 or 32 frames, at most 8 % of its light is left in the dark frames, and a wide area shows at least 90 % in the others. When a wide area is on for only one frame of 8 or 16, or dark for only one of 16 or 17, that frame shows at least 80 % of the change.
 
 ## Verification
 
@@ -48,7 +48,7 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 6 | `req_rnd_021_no_old_picture_is_mixed_in_after_a_pause`: the first frame after a pause is equal, bit by bit, to the first frame of a new renderer |
 | 7 | `req_rnd_021_the_offset_is_the_same_part_of_a_pixel_at_every_depth` in `crates/vibe-renderer/src/taa/jitter.rs`, `req_rnd_021_a_still_picture_without_perspective_is_smooth_at_every_distance` (from 7 and from 300 units away) and `req_rnd_021_an_object_that_moves_without_perspective_leaves_no_trail`. `req_rnd_021_a_perspective_projection_is_the_same_in_every_bit` shows that the pictures with perspective do not change |
 | 8 | `req_rnd_021_a_thin_bright_line_keeps_its_width_in_motion` |
-| 9 | `req_rnd_021_wires_thinner_than_a_pixel_flicker_little` in `thin_edges.rs`. `req_rnd_021_a_still_pixel_remembers_which_places_miss_a_thing` and `…_remembers_a_dark_thing_too` in `crates/vibe-renderer/src/pass/temporal_pass/tests/memory.rs` show that the memory in the history comes back bit by bit |
+| 9 | `req_rnd_021_wires_thinner_than_a_pixel_flicker_little` in `thin_edges.rs`. `req_rnd_021_a_still_pixel_remembers_which_places_miss_a_thing`, `…_remembers_a_dark_thing_too` and `…_a_thing_that_half_of_the_samples_hit_is_calm` in `crates/vibe-renderer/src/pass/temporal_pass/tests/memory.rs` show that the memory in the history comes back bit by bit |
 | 10 | `req_rnd_021_changed_light_reaches_wires_thinner_than_a_pixel` in `thin_edges.rs`. `req_rnd_021_a_thing_that_goes_out_is_gone_with_the_first_place_that_saw_it` in `memory.rs`, from all 16 places |
 | 11 | `req_rnd_021_light_that_blinks_goes_on_blinking` in `memory.rs` |
 

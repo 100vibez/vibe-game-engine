@@ -116,7 +116,7 @@ fn req_rnd_021_changed_light_reaches_wires_thinner_than_a_pixel() {
             .map(|_| apart(&next(&mut renderer), &goal, &edges))
             .collect();
         let (early, late) = (off[3], off[63]);
-        assert!(early < 40.0, "{from} to {to}: {early} off after 4 frames");
+        assert!(early < 38.0, "{from} to {to}: {early} off after 4 frames");
         assert!(late < 4.0, "{from} to {to}: {late} off after 64 frames");
     }
 }

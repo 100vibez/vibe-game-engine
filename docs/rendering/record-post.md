@@ -100,10 +100,10 @@ blurred. The M5 is not measured.
   A colour outside goes to the limit on a line toward the mean, and the frame count drops to
   `32/farthest`. The blend is `1/(frames+1)` with at most 32 frames still and 6 moving.
 - **Thin things.** A still pixel has a mark for each sample place whose last frame found the history past
-  the limit. Where the marks were right for 16 frames, always to the same side and at no more than 14
-  places, a sample has missed a thin thing, and the history stays (`judge`, REQ-RND-021, ADR-0186). A
-  pixel with marks mixes at most 12 frames. The memory is in the last 7 bits of red and green and the
-  last 8 of blue in the history.
+  the limit. Where the marks were right for 15 frames, at no more than 14 places, and the history
+  differs by 15 % or more, a sample has missed a thin thing, and the history stays (`judge`,
+  REQ-RND-021, ADR-0186). A pixel with marks mixes at most 12 frames. The memory is in the last 7 bits
+  of red and blue and the last 6 of green in the history.
 - **True brightness.** Beside the picture, the pass averages the brightest channel in light that is
   not squeezed, over 64 frames still and 6 moving. The alpha of the history packs it with the frame
   count as two 16-bit floats (`keep`). What it has more than the picture goes to bloom in the alpha of
