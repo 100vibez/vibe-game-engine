@@ -249,7 +249,10 @@ fn req_editor_045_redo_and_create_empty_are_disabled_in_play_mode() {
     harness.run();
     harness.get_by_label("Edit").click();
     harness.run();
-    assert!(!is_disabled(&harness, "Redo"), "editing again");
+    assert!(
+        !is_disabled(&harness, "Redo Create entity 'Sphere'"),
+        "editing again"
+    );
 }
 
 // REQ-EDITOR-046: autosave waits for its interval.

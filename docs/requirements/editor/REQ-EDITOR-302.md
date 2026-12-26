@@ -40,4 +40,4 @@ Tests named `req_editor_302_*`:
 
 - What used the file is not repaired. A scene shows the missing asset with its path.
 - The asset and its `.vmeta` are two files in the trash. Without its `.vmeta` an asset that comes back gets a new identity, and scenes do not find it.
-- Folders and several files at once are not in it. Undo is #1380.
+- Folders and several files at once are not in it. Undo is REQ-EDITOR-304.

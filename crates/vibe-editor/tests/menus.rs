@@ -60,7 +60,7 @@ fn req_editor_040_an_item_is_disabled_while_it_can_do_nothing() {
 
     let (mut harness, _) = shell_with_picker(session_with_entities(&dir));
     open_menu(&mut harness, "Edit");
-    for item in ["Undo", "Copy", "Duplicate", "Delete"] {
+    for item in ["Undo Create entity 'Sphere'", "Copy", "Duplicate", "Delete"] {
         assert!(!is_disabled(&harness, item), "{item}");
     }
     assert!(is_disabled(&harness, "Paste"), "nothing is copied");
@@ -80,9 +80,9 @@ fn req_editor_040_the_edit_menu_changes_the_selected_entities() {
     click_menu(&mut harness, "Edit", "Copy");
     click_menu(&mut harness, "Edit", "Paste");
     assert_eq!(entity_names(&harness), ["Cube", "Sphere", "Cube (Copy)"]);
-    click_menu(&mut harness, "Edit", "Undo");
+    click_menu(&mut harness, "Edit", "Undo Paste 1 entity");
     assert_eq!(entity_names(&harness), ["Cube", "Sphere"]);
-    click_menu(&mut harness, "Edit", "Redo");
+    click_menu(&mut harness, "Edit", "Redo Paste 1 entity");
     assert_eq!(entity_names(&harness).len(), 3);
 
     click_menu(&mut harness, "Edit", "Select All");

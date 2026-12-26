@@ -10,6 +10,7 @@ use super::inspector::{self, EnvironmentState, InspectorState};
 use super::pane_tabs::{self, TabContent};
 use super::play_frame;
 use super::theme::tokens;
+use super::undo_place::UndoPlace;
 use super::viewport::{self, ViewportState};
 use super::{console, ConsoleLog, Pane, ViewportLink};
 
@@ -22,6 +23,7 @@ pub(super) struct PaneBehavior<'a> {
     pub inspector: &'a mut InspectorState,
     pub environment: &'a mut EnvironmentState,
     pub console: &'a mut ConsoleLog,
+    pub undo_place: &'a mut UndoPlace,
 }
 
 impl Behavior<Pane> for PaneBehavior<'_> {
@@ -94,6 +96,7 @@ impl Behavior<Pane> for PaneBehavior<'_> {
             egui::Margin::symmetric(tokens::PANE_MARGIN_X as i8, tokens::PANE_MARGIN_Y as i8)
         };
         let body = ui.max_rect();
+        self.undo_place.follow(ui, *pane);
         egui::Frame::new()
             .inner_margin(margin)
             .show(ui, |ui| self.contents(ui, *pane));

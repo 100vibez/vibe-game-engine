@@ -261,7 +261,7 @@ Press Delete or Backspace, or use Edit > Delete or Delete in the Hierarchy's con
 
 ## Undo and redo
 
-Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history of up to 100 steps.
+Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history of up to 100 steps. After a click in the Assets pane the keys are for [files](asset-browser.md#undo-and-redo).
 
 | Action | Undo steps |
 |---|---|

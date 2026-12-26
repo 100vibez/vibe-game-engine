@@ -102,10 +102,10 @@ fn req_editor_002_menu_creates_an_entity_and_undoes_it() {
     assert_eq!(entity_count(&harness), 1);
     assert!(harness.state().session.is_active_scene_dirty());
 
-    click_menu(&mut harness, "Edit", "Undo");
+    click_menu(&mut harness, "Edit", "Undo Create entity 'Empty'");
     assert_eq!(entity_count(&harness), 0);
 
-    click_menu(&mut harness, "Edit", "Redo");
+    click_menu(&mut harness, "Edit", "Redo Create entity 'Empty'");
     assert_eq!(entity_count(&harness), 1);
 }
 
