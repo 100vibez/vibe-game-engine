@@ -48,6 +48,8 @@ The lamps are 100 times brighter than white, before black. In criteria 1 to 6 an
 
 **The lamp of one pixel in criterion 3 is one of 0.9 pixels** at the end of the turn, because the turn takes it farther away. The samples of some frames miss it. It gave half of its light until lamps under a pixel were waited for ([ADR-0206](../../decisions/ADR-0206-a-lamp-under-a-pixel-is-waited-for.md)).
 
+**Criterion 9 is not met on the Apple M5 with a still camera.** Waiting for lamps under a pixel adds 0.09 ms there, and 0.05 ms while the camera turns. ADR-0206 has the numbers and what was tried. The RTX 2080 SUPER is measured in the final pass.
+
 **The test of criterion 2 measures with dithering off** ([REQ-RND-108](REQ-RND-108.md)), which is not what a project has until it chooses. With the pattern that stays, the default, the largest change in the 16 frames of the test is 0.516 on an RTX 2080 SUPER and 0.547 on the software driver, and over 64 frames 0.531 and 0.547: over the limit. The glow itself changes by about half a step in its worst part, with and without the pattern, and the test passes by where its 16 frames end; #1516 decides the measure. What the pattern may add to the change is criterion 12 of REQ-RND-108.
 
 **The test of criterion 5 guards the rule, not the repair:** it also passes with the shader from before. It asks for the light of the lamp from the third frame on: at some sample places, a lamp that is switched on is almost dark for one to three frames, in the picture and in the glow (#1383). At the place where the test starts it is two at most.

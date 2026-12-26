@@ -34,17 +34,34 @@ This is our own method, and not one from a paper.
 
 **Light of the lamps** in the glow, in percent, as the mean and as the range of nine tenths of the frames. Apple M5, 1080 lines:
 
-@LIGHT@
+| Lamp, in pixels | Still, before | Still, now | Fast turn, before | Fast turn, now | Slow turn, before | Slow turn, now |
+|---|---|---|---|---|---|---|
+| 1.4 | 96 (94 to 97) | 96 (94 to 97) | 93 (79 to 111) | 95 (77 to 114) | 94 (77 to 116) | 96 (77 to 118) |
+| 1.0 | 90 (89 to 90) | 90 (89 to 90) | 89 (74 to 112) | 91 (73 to 117) | 96 (87 to 103) | 95 (87 to 102) |
+| 0.7 | 2 (1 to 2) | 90 (83 to 94) | 8 (0 to 61) | 82 (63 to 105) | 12 (0 to 75) | 100 (43 to 133) |
+| 0.5 | 0 (0 to 1) | 78 (69 to 87) | 2 (0 to 10) | 30 (4 to 78) | 5 (0 to 21) | 104 (30 to 172) |
 
 **A road at night** with eight lamps of 0.4 to 1 pixel before black, 1920 × 1080, with `vibe-benchmark stability`, in steps of 255:
 
-@ROAD@
+| Camera | Jumps, before | Jumps, now | Largest, before | Largest, now |
+|---|---|---|---|---|
+| Still | 0 | 0 | 1.1 | 0.8 |
+| Driving ahead | 0 | 7 | 1.6 | 3.4 |
+| Slow turn | 68 | 3 | 14.6 | 4.0 |
+| Fast turn | 102 | 47 | 17.9 | 15.8 |
 
-@STREET@
+**Driving ahead is a little less steady than before**, because there is now a glow that can change.
+
+**The street of the tool**, whose lamps are larger, is as before: 0 jumps still, 2 in the turn (3 before), 30 along the street (32 before) and 5 after a change of the scene, with the same largest steps.
 
 **Time** of the smoothing at 2560 × 1440, an artificial picture with bright points, medians of three runs each, taken in turn:
 
-@TIME@
+| Apple M5 | Before | Now |
+|---|---|---|
+| Still | 1.78 ms | 1.87 ms |
+| Turning | 1.55 ms | 1.59 ms |
+
+**The still camera is over the limit** of 0.05 ms in criterion 9 of REQ-RND-103: this adds 0.09 ms, and ADR-0182 had added 0.02 ms. About half of it is the new packing and the numbers that are carried through the filter, the other half the rules. No single rule is the expensive one: left out alone, each changed the time by 0.02 ms or less. Weights that are worked out once for each frame and read from the uniform were slower. The RTX 2080 SUPER is measured in the final pass.
 
 ## Options considered
 
@@ -59,8 +76,9 @@ This is our own method, and not one from a paper.
 
 ## Limits
 
-- **A lamp under a pixel that is turned off glows on:** @OFF@
-- **A lamp of half a pixel in a fast turn** keeps @HALF@ of its light, and its glow is not steady. Most of its samples miss it before a pixel has learnt anything.
+- **A lamp under a pixel that is turned off glows on:** of 0.7 pixels, 71 % is left in the next frame, 24 % after 8 frames, and less than 1 % after 40. A lamp of a pixel or more is off in the next frame, as before.
+- **A lamp of half a pixel in a fast turn** keeps 30 % of its light, and its glow is not steady. Most of its samples miss it before a pixel has learnt anything.
 - **A small lamp that is turned on still needs time for its glow**, as in ADR-0182: a pixel remembers 64 frames.
 - **The picture itself is as before.** The lamp's own pixels are still squeezed, so faint points are still lost there (17 of 21 were counted with smoothing).
+- **Driving towards small lamps**, their glow makes some small jumps (up to 3.4 of 255) where there were none.
 - A lamp under a pixel that something hides glows on for the same time.

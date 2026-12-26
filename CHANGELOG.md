@@ -60,6 +60,11 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- A lamp smaller than a pixel keeps its glow under temporal smoothing, down to half a pixel. When
+  it is turned off, its glow fades within 40 frames and is not gone at once. See
+  [the guide](docs/rendering/post-processing.md),
+  [REQ-RND-103](docs/requirements/rendering/REQ-RND-103.md) and
+  [ADR-0206](docs/decisions/ADR-0206-a-lamp-under-a-pixel-is-waited-for.md).
 - Dithering: the picture gets noise of one step before it is rounded to 8 bits, so a
   slow change of a dark colour no longer shows as bands. It is on by default with a
   pattern that stays, so a picture that asserts exact bytes changes by a step: set
