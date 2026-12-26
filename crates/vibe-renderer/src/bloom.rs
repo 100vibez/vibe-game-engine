@@ -68,6 +68,15 @@ pub const BLOOM_SHADER: &str = include_str!("shaders/bloom.wgsl");
 /// than this (ADR-0177).
 const LIGHT_LIMIT: f32 = 128.0;
 
+/// The most light that bloom reads. 0 is no limit, when the picture is smoothed over time.
+fn light_limit(is_smoothed: bool) -> f32 {
+    if is_smoothed {
+        0.0
+    } else {
+        LIGHT_LIMIT
+    }
+}
+
 /// The result of a pass, and what the target has times the blend constant.
 const WEIGHTED_SUM: wgpu::BlendComponent = wgpu::BlendComponent {
     src_factor: wgpu::BlendFactor::One,
@@ -423,7 +432,7 @@ impl BloomPipeline {
             sides: self.beside.as_ref().map_or(0, Beside::sides),
             threshold: self.settings.threshold,
             knee: self.settings.knee,
-            limit: if self.smoothed { 0.0 } else { LIGHT_LIMIT },
+            limit: light_limit(self.smoothed),
             ..plain(1.0)
         };
         let levels = self.weights.len();

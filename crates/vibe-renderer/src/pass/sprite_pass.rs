@@ -23,7 +23,7 @@ use crate::work::CountedPass;
 use pipeline::{frame_layout, no_sky, Pipelines};
 use shifts::{Shifts, SHIFT_SIZE};
 
-pub(crate) use glow::{SpriteGlow, SpriteGroups};
+pub(crate) use glow::{SpriteGlow, SpriteGroups, WideViews};
 
 /// What the pass is made for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

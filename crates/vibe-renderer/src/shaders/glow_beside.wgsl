@@ -1,7 +1,7 @@
 // What glows just beside the picture, for bloom (REQ-RND-106, ADR-0187): the light above white
 // of glowing bodies in a small picture that is wider than the one of the camera, and before it the
-// depth of the bodies that hide them. It follows texture_mapping.wgsl, curvature.wgsl, fog.wgsl
-// and glow_beside_seen.wgsl.
+// depth of the bodies that hide them. It follows texture_mapping.wgsl, curvature.wgsl, fog.wgsl,
+// glow_beside_seen.wgsl and glow_beside_wide.wgsl.
 
 // NOTE: This struct must match ModelUniformPbr in uniforms.rs exactly!
 struct ModelUniform {
@@ -20,8 +20,7 @@ struct ModelUniform {
 const HAS_BASE_COLOR_TEXTURE: u32 = 1u;
 const HAS_EMISSIVE_TEXTURE: u32 = 8u;
 
-// From the world to the picture with what is beside it, without the jitter of the smoothing.
-@group(0) @binding(0) var<uniform> wide_view_proj: mat4x4<f32>;
+@group(0) @binding(0) var<uniform> wide: Wide;
 @group(0) @binding(1) var<uniform> camera: CameraUniform;
 // NOTE: This struct must match Enlarged in bloom/beside.rs exactly!
 struct Enlarged {
@@ -73,6 +72,9 @@ struct VertexOutput {
     // Where the point is that an enlarged body shows here, in the clip space of the wide picture.
     // Taken inside the triangle, as the smallest ones may stand steep to the camera.
     @location(4) @interpolate(perspective, centroid) own: vec4<f32>,
+    // The same point without the shift of the frame, and where it was in the frame before.
+    @location(5) @interpolate(perspective, centroid) now: vec4<f32>,
+    @location(6) @interpolate(perspective, centroid) before: vec4<f32>,
 }
 
 // Only the part of the fog that hides a light counts here, not the light of the fog itself.
@@ -126,12 +128,14 @@ fn glowing_vertex(in: VertexInput, instance: u32) -> VertexOutput {
     let across = off - ahead * dot(off, ahead) - narrow;
 
     var out: VertexOutput;
-    out.own = wide_view_proj * vec4<f32>(world, 1.0);
+    out.own = wide.drawn * vec4<f32>(world, 1.0);
+    out.now = wide.now * vec4<f32>(world, 1.0);
+    out.before = wide.before * (objects[row].previous_model * vec4<f32>(in.position, 1.0));
     out.clip_position = out.own;
     if max(wider, wider_narrow) > 1.0 {
         // Nothing hides it where it is drawn, as `part_seen` finds that where it is.
         let drawn = world + across * (wider - 1.0) + narrow * (wider_narrow - 1.0);
-        out.clip_position = wide_view_proj * vec4<f32>(drawn, 1.0);
+        out.clip_position = wide.drawn * vec4<f32>(drawn, 1.0);
         out.clip_position.z = 0.0;
     }
     out.uv = mapped_uv(in, row);
@@ -150,7 +154,7 @@ fn vs_glow(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
 fn vs_hide(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     let row = visible_rows[instance];
     var out: VertexOutput;
-    out.clip_position = wide_view_proj * vec4<f32>(in_the_world(in.position, row), 1.0);
+    out.clip_position = wide.drawn * vec4<f32>(in_the_world(in.position, row), 1.0);
     out.uv = mapped_uv(in, row);
     out.row = row;
     return out;
@@ -166,9 +170,15 @@ fn is_hole(row: u32, sampled: f32) -> bool {
     return cutoff > 0.0 && alpha < cutoff;
 }
 
+struct Glow {
+    @location(0) light: vec4<f32>,
+    // See `place_of_light`.
+    @location(1) place: vec4<f32>,
+}
+
 // The light of a body at a pixel, and how much brighter than white it is there. `small_hide` is
 // whether a body that is drawn wider may hide it: those are not in the depth of the pass.
-fn glow_of(in: VertexOutput, small_hide: bool) -> vec4<f32> {
+fn glow_of(in: VertexOutput, small_hide: bool) -> Glow {
     // Sampled unconditionally, as derivatives need uniform control flow.
     let sampled = textureSample(base_color_texture, base_color_sampler, in.uv).a;
     let picture = textureSample(emissive_texture, emissive_sampler, in.uv).rgb;
@@ -186,10 +196,12 @@ fn glow_of(in: VertexOutput, small_hide: bool) -> vec4<f32> {
     if (u32(objects[in.row].texture_params.x) & HAS_EMISSIVE_TEXTURE) != 0u {
         light *= picture;
     }
+    light = as_bloom_reads(light, wide.most.x, exposure.x);
     let most = max(light.r, max(light.g, light.b));
     let above_white = max(most - 1.0 / exposure.x, 0.0);
     let shown = light * (above_white / max(most, 0.000001));
-    return vec4<f32>(shown * in.spread, above_white) * seen;
+    let place = place_of_light(in.now, in.before, above_white * in.spread * seen, wide.canvas);
+    return Glow(vec4<f32>(shown * in.spread, above_white) * seen, place);
 }
 
 // Where a solid body is that glows, for the depth of what is seen through: only what is nearer lies
@@ -198,9 +210,9 @@ fn glow_of(in: VertexOutput, small_hide: bool) -> vec4<f32> {
 @vertex
 fn vs_front(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     var out = glowing_vertex(in, instance);
-    let middle = wide_view_proj * vec4<f32>(enlarged[out.row].middle, 1.0);
+    let middle = wide.drawn * vec4<f32>(enlarged[out.row].middle, 1.0);
     let place = out.clip_position.xy / out.clip_position.w;
-    let up = vec3<f32>(wide_view_proj[0].y, wide_view_proj[1].y, wide_view_proj[2].y);
+    let up = vec3<f32>(wide.drawn[0].y, wide.drawn[1].y, wide.drawn[2].y);
     let radius = length(up) * enlarged[out.row].radius / middle.w;
     // From its middle to its side, in pixels. It is drawn at least 6 wide.
     let pixels = max(radius * f32(textureDimensions(small).y) / 2.0, 3.0);
@@ -216,6 +228,8 @@ struct Over {
     @location(0) light: vec4<f32>,
     // How bright the picture shows it (r), also where it is drawn wider.
     @location(1) brightness: vec4<f32>,
+    // See `place_of_light`.
+    @location(2) place: vec4<f32>,
 }
 
 // The light of a transparent body at a pixel, as surface/forward.wgsl blends it. White is taken off
@@ -245,20 +259,25 @@ fn fs_over(in: VertexOutput) -> Over {
     if in.spread < 1.0 {
         seen = part_seen(hiding, in.own, in.own.z / in.own.w, true);
     }
+    light = as_bloom_reads(light, wide.most.x, exposure.x);
     let cover = color.a * (1.0 - through_pane) * in.spread * seen;
     let most = max(light.r, max(light.g, light.b));
-    return Over(vec4<f32>(light * in.spread * seen, cover), vec4<f32>(most * seen, 0.0, 0.0, cover));
+    let glows = most * in.spread * seen;
+    let place = place_of_light(in.now, in.before, glows, wide.canvas);
+    return Over(
+        vec4<f32>(light * in.spread * seen, cover), vec4<f32>(most * seen, 0.0, 0.0, cover), place
+    );
 }
 
 @fragment
-fn fs_glow(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_glow(in: VertexOutput) -> Glow {
     return glow_of(in, false);
 }
 
 // For the bodies that a small one may hide. Apart, as the others take longer to draw with a
 // shader that can do both.
 @fragment
-fn fs_glow_behind(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_glow_behind(in: VertexOutput) -> Glow {
     return glow_of(in, true);
 }
 

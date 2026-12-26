@@ -10,7 +10,9 @@ use wgpu::{BindGroup, BindingResource, BlendFactor, Buffer, Device, RenderPipeli
 use wgpu::{BlendComponent, BlendOperation, BlendState, ColorTargetState, TextureFormat};
 
 use super::texture;
-use crate::bloom::beside_pipelines::{create_sides, read_depth, write_depth, Sides, SAMPLES};
+use crate::bloom::beside_pipelines::{
+    create_sides, place_target, read_depth, write_depth, Sides, SAMPLES,
+};
 use crate::objects::DrawObject;
 use crate::pass::{NodeContext, SpriteGlow};
 use crate::shader;
@@ -59,13 +61,14 @@ impl OverPipelines {
 pub(super) struct Over {
     shader: BodyShader,
     pipelines: Arc<OnceLock<OverPipelines>>,
-    sprites: Arc<OnceLock<std::sync::Mutex<SpriteGlow>>>,
+    /// Without and with their motion.
+    sprites: [Arc<OnceLock<std::sync::Mutex<SpriteGlow>>>; 2],
     /// The samples of the brightness, of the size of the small picture.
     brightness: Option<TextureView>,
 }
 
-fn sprite_glow(device: &Device) -> std::sync::Mutex<SpriteGlow> {
-    SpriteGlow::new(device, &targets(), read_depth(), SAMPLES).into()
+fn sprite_glow(device: &Device, moves: bool) -> std::sync::Mutex<SpriteGlow> {
+    SpriteGlow::new(device, (&targets(), read_depth(), SAMPLES), moves).into()
 }
 
 impl Over {
@@ -73,7 +76,7 @@ impl Over {
         Self {
             shader,
             pipelines: Arc::default(),
-            sprites: Arc::default(),
+            sprites: Default::default(),
             brightness: None,
         }
     }
@@ -84,8 +87,14 @@ impl Over {
     }
 
     /// What makes the pipelines that a frame needs, until they are made.
-    pub fn unmade(&self, has_sprites: bool) -> Option<impl FnOnce(&Device) + Send + 'static> {
-        let (pipelines, sprites) = (Arc::clone(&self.pipelines), Arc::clone(&self.sprites));
+    /// `moves` is whether the sprites are drawn with their motion.
+    pub fn unmade(
+        &self,
+        has_sprites: bool,
+        moves: bool,
+    ) -> Option<impl FnOnce(&Device) + Send + 'static> {
+        let pipelines = Arc::clone(&self.pipelines);
+        let sprites = Arc::clone(&self.sprites[usize::from(moves)]);
         let waits = has_sprites && sprites.get().is_none();
         if !waits && pipelines.get().is_some() {
             return None;
@@ -94,7 +103,7 @@ impl Over {
         Some(move |device: &Device| {
             pipelines.get_or_init(|| OverPipelines::new(device, &shader));
             if has_sprites {
-                sprites.get_or_init(|| sprite_glow(device));
+                sprites.get_or_init(|| sprite_glow(device, moves));
             }
         })
     }
@@ -104,8 +113,9 @@ impl Over {
         self.pipelines.get_or_init(make)
     }
 
-    pub fn sprites(&self, device: &Device) -> std::sync::MutexGuard<'_, SpriteGlow> {
-        let sprites = self.sprites.get_or_init(|| sprite_glow(device));
+    pub fn sprites(&self, device: &Device, moves: bool) -> std::sync::MutexGuard<'_, SpriteGlow> {
+        let sprites = &self.sprites[usize::from(moves)];
+        let sprites = sprites.get_or_init(|| sprite_glow(device, moves));
         sprites.lock().expect("sprites lock poisoned")
     }
 
@@ -120,6 +130,7 @@ impl Over {
         &self,
         ctx: &'a mut NodeContext<'_>,
         light: &TextureView,
+        (place_samples, places): (&TextureView, &TextureView),
         depth: &TextureView,
     ) -> wgpu::RenderPass<'a> {
         let target = |view| {
@@ -134,9 +145,19 @@ impl Over {
             })
         };
         let brightness = self.brightness.as_ref().expect("made before the pass");
+        // On top of what the solid bodies have written.
+        let place = Some(wgpu::RenderPassColorAttachment {
+            view: place_samples,
+            resolve_target: Some(places),
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Load,
+                store: wgpu::StoreOp::Discard,
+            },
+            depth_slice: None,
+        });
         ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Glow Beside Over Pass"),
-            color_attachments: &[target(light), target(brightness)],
+            color_attachments: &[target(light), target(brightness), place],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: depth,
                 depth_ops: None,
@@ -224,10 +245,11 @@ fn target(format: TextureFormat, blend: BlendState) -> Option<ColorTargetState> 
     })
 }
 
-/// The targets of what is seen through: the light with its cover, and the brightness.
-fn targets() -> [Option<ColorTargetState>; 2] {
+/// The targets of what is seen through: the light with its cover, the brightness, and the places.
+fn targets() -> [Option<ColorTargetState>; 3] {
     let over = blend(BlendFactor::One, BlendFactor::OneMinusSrcAlpha);
-    [TextureFormat::Rgba16Float, BRIGHTNESS].map(|format| target(format, over))
+    let [light, brightness] = [TextureFormat::Rgba16Float, BRIGHTNESS].map(|f| target(f, over));
+    [light, brightness, Some(place_target())]
 }
 
 fn lay_layout(device: &Device) -> wgpu::BindGroupLayout {

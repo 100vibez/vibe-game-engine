@@ -11,8 +11,11 @@ use vibe_engine::scene::SceneBuilderExt;
 
 mod behind;
 mod bodies;
+mod cases;
 mod cost;
+mod even;
 mod kept;
+mod limit;
 mod long;
 mod sides;
 mod still;
@@ -43,6 +46,8 @@ struct Way {
     step: f32,
     /// Over the upper edge, and not the right one.
     up: bool,
+    /// The vertical field of view, in degrees.
+    view: f32,
 }
 
 /// A lamp that is large enough to cover all samples of its pixels.
@@ -51,6 +56,7 @@ const WAY: Way = Way {
     size: 12.0,
     step: 1.0,
     up: false,
+    view: 60.0,
 };
 
 /// A lamp that goes out within a few frames where nothing beside the picture counts.
@@ -59,7 +65,7 @@ const SMALL: Way = Way { size: 4.0, ..WAY };
 impl Way {
     /// Pixels between the middle of the picture and a place at an angle of 45 degrees.
     fn focal(self) -> f32 {
-        self.lines as f32 / 2.0 / 30f32.to_radians().tan()
+        self.lines as f32 / 2.0 / (self.view / 2.0).to_radians().tan()
     }
 
     fn half(self) -> f32 {
@@ -91,6 +97,10 @@ impl Way {
     /// The lamp straight ahead in the dark. The camera turns, and the lamp stays.
     fn scene(self, lamp: Material) -> TestScene {
         let mut scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
+        scene.doc.entities.clear();
+        let camera = scene.doc.spawn("Camera").position_vec(Vec3::ZERO);
+        let camera = camera.looking_at(Vec3::NEG_Z);
+        camera.camera_perspective(self.view).build();
         scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
         let size = self.size / self.focal() * DISTANCE;
         scene.sphere(Vec3::NEG_Z * DISTANCE, size, lamp);
@@ -191,13 +201,12 @@ fn largest_step(light: &[f32]) -> f32 {
 }
 
 /// The light of the glow on the way out and on the way in, each with the places of the lamp.
-fn both_ways(way: Way) -> Option<[(&'static str, Vec<f32>, Vec<f32>); 2]> {
-    let mut renderer = way.renderer(only_glow())?;
+fn both_ways(way: Way, renderer: &mut Views) -> [(&'static str, Vec<f32>, Vec<f32>); 2] {
     let places = way.places();
-    let out = glow(way, &mut renderer, &places);
+    let out = glow(way, renderer, &places);
     let back: Vec<f32> = places.iter().rev().copied().collect();
-    let into = glow(way, &mut renderer, &back);
-    Some([("out", places, out), ("in", back, into)])
+    let into = glow(way, renderer, &back);
+    [("out", places, out), ("in", back, into)]
 }
 
 /// The light while the lamp is nearest to a place, `outside` pixels past the edge.
@@ -214,18 +223,24 @@ const MOST_AT_ONCE: f32 = 0.08;
 /// No frame changes more than [`MOST_AT_ONCE`] of the glow, a lamp that has just left still glows into
 /// the picture, and one that is far outside does not.
 fn goes_evenly(way: Way) {
-    for (name, places, light) in require_gpu!(both_ways(way)) {
+    views_go_evenly(way, way.renderer(only_glow()), (MOST_AT_ONCE, 0.3));
+}
+
+/// The same with the renderers of `way`. The glow changes by at most `most` of it in a frame, and
+/// at least `left` of it stays when the lamp has just left.
+fn views_go_evenly(way: Way, views: Option<Views>, (most, least): (f32, f32)) {
+    let mut views = require_gpu!(views);
+    for (name, places, light) in both_ways(way, &mut views) {
         let step = largest_step(&light);
         // At the side of the picture, a ball is seen wider than in the middle.
         let past = way.size + 1.0;
         let [inside, just_out] = [-past, past].map(|place| at(&places, &light, place));
         let far = at(&places, &light, 1e6);
+        let left = just_out / inside;
+        println!("{way:?}, {name}: at once {step:.3}, just out {left:.3}");
+        assert!(step <= most, "{way:?}, {name}: {step} of the glow at once");
         assert!(
-            step <= MOST_AT_ONCE,
-            "{way:?}, {name}: {step} of the glow at once"
-        );
-        assert!(
-            just_out >= 0.3 * inside,
+            left >= least,
             "{way:?}, {name}: {just_out} of {inside} is left just outside"
         );
         assert!(far <= 0.01 * inside, "{way:?}, {name}: {far} of {inside}");
@@ -265,7 +280,8 @@ fn req_rnd_106_a_large_lamp_goes_over_the_edge_evenly() {
         step: 4.0,
         ..WAY
     };
-    let [(name, places, light), _] = require_gpu!(both_ways(large));
+    let mut views = require_gpu!(large.renderer(only_glow()));
+    let [(name, places, light), _] = both_ways(large, &mut views);
     let step = largest_step(&light);
     assert!(
         step <= 1.5 * 4.0 / 60.0,

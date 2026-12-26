@@ -8,7 +8,7 @@ use wgpu::{BindingResource, Buffer, Device, RenderPipeline, TextureView};
 
 use super::band::Band;
 use super::LEAST_WIDTH;
-use crate::bloom::beside_pipelines::{light_target, read_depth, SAMPLES};
+use crate::bloom::beside_pipelines::{light_targets, read_depth, SAMPLES};
 use crate::pass::kept_uniform::KeptUniform;
 use crate::pass::{NodeContext, NodeError, PassResources};
 use crate::shader;
@@ -169,6 +169,7 @@ fn create(device: &Device) -> (wgpu::BindGroupLayout, RenderPipeline) {
         shader_file!("fog.wgsl"),
         shader_file!("sun_disc.wgsl"),
         shader_file!("glow_beside_seen.wgsl"),
+        shader_file!("glow_beside_wide.wgsl"),
         shader_file!("glow_beside_sun.wgsl"),
     ]
     .concat();
@@ -190,7 +191,7 @@ fn create(device: &Device) -> (wgpu::BindGroupLayout, RenderPipeline) {
         fragment: Some(wgpu::FragmentState {
             module: &module,
             entry_point: Some("fs_sun"),
-            targets: &[Some(light_target())],
+            targets: &light_targets(false),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         }),
         primitive: wgpu::PrimitiveState::default(),
