@@ -144,8 +144,9 @@ impl EditorSession {
         }
     }
 
-    /// Whether a thread reads the identities of the assets.
-    pub(super) fn reads_identities(&self) -> bool {
+    /// Whether a thread reads the identities of the assets, as after a project was opened.
+    #[must_use]
+    pub fn reads_identities(&self) -> bool {
         self.asset_root.reading.is_some()
     }
 

@@ -18,15 +18,24 @@ fn assert_path(session: &EditorSession) {
 }
 
 /// The open descriptors of the process `pid`, each with its number and what it is: a file, a
-/// pipe or a socket.
+/// pipe or a socket. Folders are left out, and what closes meanwhile: the threads that look at
+/// the content of the project open its folders for a moment, at any time.
 fn open_descriptors(pid: u32) -> Vec<String> {
     let entries = std::fs::read_dir(format!("/proc/{pid}/fd")).expect("descriptors");
-    let named = entries.flatten().map(|entry| {
-        let target = std::fs::read_link(entry.path());
-        let target = target.map_or_else(|error| error.to_string(), |t| t.display().to_string());
-        format!("{} {target}", entry.file_name().to_string_lossy())
+    let named = entries.flatten().filter_map(|entry| {
+        let target = std::fs::read_link(entry.path()).ok()?;
+        let number = entry.file_name();
+        (!entry.path().is_dir())
+            .then(|| format!("{} {}", number.to_string_lossy(), target.display()))
     });
     named.collect()
+}
+
+/// The open descriptors of this process before Play, once the project that `session` opened is
+/// read.
+fn descriptors_before_play(session: &mut EditorSession) -> Vec<String> {
+    wait_until(session, |session, _| !session.reads_identities());
+    open_descriptors(std::process::id())
 }
 
 /// The names of the threads of this process.

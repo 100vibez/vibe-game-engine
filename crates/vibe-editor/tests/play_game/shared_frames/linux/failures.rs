@@ -126,7 +126,7 @@ fn check_play_descriptors() {
     let mut session = session_playing_with(&dir, Some("shared_frames::program_engine_game"));
     session.set_game_gpu(FrameGpu::of(&device));
     session.set_build_in_background(false);
-    let baseline = open_descriptors(std::process::id());
+    let baseline = descriptors_before_play(&mut session);
     for ending in 0..3 {
         assert!(session.play());
         wait_until(&mut session, |s, _| s.game_in_viewport());
