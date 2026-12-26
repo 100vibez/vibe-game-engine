@@ -54,9 +54,17 @@ The largest jump of a part of 24 × 24 pixels at 1920 × 1080, in steps of 255, 
 
 What the border adds to bloom at 2560 × 1440, the median of 200 frames, on an RTX 2080 SUPER at a clock of 1650 MHz. "30 lamps" are small solid ones at one side.
 
-@COSTTABLE
+| Beside the picture | `edge` 0 | `edge` 6 | More |
+|---|---|---|---|
+| 30 lamps, nothing seen through | 0.153 ms | 0.255 ms | 0.102 |
+| 1,000 sparks of 5 pixels | 0.154 ms | 0.413 ms | 0.260 |
+| 30 lamps and 1,000 dark sprites | 0.154 ms | 0.391 ms | 0.238 |
+| 30 lamps behind a pane over the whole picture | 0.152 ms | 0.434 ms | 0.282 |
+| The sun alone | 0.131 ms | 0.178 ms | 0.047 |
 
-@CPU
+So the second pass takes 0.14 to 0.18 ms, and only in frames that have a light beside the picture and something that is seen through. Solid lamps alone take as long as before.
+
+The processor looks at the colour of each sprite only when bloom has a border: 0.06 ms for 10,000 sprites that are not brighter than white, in a development build. For 10,000 brighter ones it takes 0.5 ms, as each gets a ball. A first form made the balls in every frame, also without bloom, and is gone.
 
 The one new texture has 4 samples of 2 bytes: 4.7 MiB at 1080 lines, 8.6 MiB at 1440 and 18.9 MiB at 2160. It is made when something that is seen through first comes into the band beside a light.
 

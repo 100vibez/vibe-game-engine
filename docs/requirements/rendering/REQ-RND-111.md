@@ -26,7 +26,9 @@ A jump is counted as in REQ-RND-106.
 3. What is before a light hides the same part of it beside the picture as in the picture, within 3 % of its glow: a solid wall, a wall sprite, and a sprite or a transparent body that lets half of the light through. What is behind a light takes nothing from it, also when the light is a few pixels wide.
 4. With `edge` at 0, nothing of this is drawn.
 5. At 2560 × 1440 on an RTX 2080 SUPER, the default border adds to the time of bloom on the GPU at most:
-@CRIT5
+   - 0.35 ms with 1,000 small bright sprites, and with 1,000 dark ones beside 30 lamps;
+   - 0.4 ms with 30 lamps behind a transparent body over the whole picture;
+   - 0.08 ms with the sun.
 
 ## What is not covered
 
@@ -40,7 +42,7 @@ Texts in the world, bright reflections, and the colour that thin glass gives to 
 | 2 | `req_rnd_111_a_sprite_*`, `*_thin_sprites_*`, `*_a_transparent_body_goes_*` and `*_a_layer_of_tiles_*` in `glow_at_the_edge/through.rs`, and `*_the_sun_goes_*` in `glow_at_the_edge/sun.rs` |
 | 3 | `req_rnd_111_what_is_before_a_lamp_*`, `*_a_transparent_body_hides_*` and `*_what_is_behind_a_lamp_*` in `glow_at_the_edge/through.rs`, and `*_a_wall_hides_the_sun_*` in `glow_at_the_edge/sun.rs` |
 | 4 | `req_rnd_106_*_at_an_edge_of_0_*` in `glow_at_the_edge/still.rs` |
-| 5 | `time_of_the_glow_of_what_is_seen_through_beside_the_picture` in `glow_at_the_edge/cost.rs`, an ignored test that measures on a quiet machine |
+| 5 | `time_of_the_glow_of_what_is_seen_through_beside_the_picture` in `glow_at_the_edge/cost.rs`, an ignored test that measures on a quiet machine. The limits are the measured times with a margin of 35 to 70 % |
 
 The unit tests `req_rnd_111_*` in `crates/vibe-renderer/src/sprite/balls.rs` hold that no part of a sprite or of a block of tiles is outside the ball by which it is chosen.
 
