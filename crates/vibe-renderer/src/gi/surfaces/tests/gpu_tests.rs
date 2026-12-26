@@ -20,7 +20,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let cell = cells[id.x];
     let row = surface_row(u32(cell.w), cell.xyz);
     let share = u32(round(surface_share(row) * WHOLE_SHARE));
-    let level = surface_level(vec3<f32>(cell.xyz) * surface_spacing(u32(cell.w)));
+    let level = surface_level(LATTICE_AT + vec3<f32>(cell.xyz) * surface_spacing(u32(cell.w)));
     var slot = 0u;
     if row < SURFACE_ROWS {
         slot = (probe_tables.rows[row].probes[3] >> 16u) - VOLUME_PROBES_FROM;

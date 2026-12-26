@@ -10,6 +10,8 @@ const SURFACE_ROWS: u32 = 16384u;
 const NO_CELL: u32 = 0xffffffffu;
 // The width of a cell of level 0, in metres (`FIRST_SPACING`, `gi/surfaces.rs`).
 const FIRST_SPACING: f32 = 1.0;
+// Where the corners of the cells begin, in metres (`LATTICE_AT`, `gi/surfaces.rs`).
+const LATTICE_AT: vec3<f32> = vec3<f32>(0.37, 0.41, 0.33);
 // The bits of a level, in a row and in the place of a probe.
 const LEVEL_BITS: u32 = 4u;
 // The bits of the place of a probe in the order of measuring.
@@ -63,7 +65,7 @@ fn surface_name(level: u32, at: vec3<i32>) -> vec3<i32> {
 fn surface_place(slot: u32) -> ProbePlace {
     let place = probe_tables.places[slot];
     let level = u32(place.w) & ((1u << LEVEL_BITS) - 1u);
-    return ProbePlace(vec3<f32>(0.0), surface_spacing(level), place.xyz, surface_name(level, place.xyz));
+    return ProbePlace(LATTICE_AT, surface_spacing(level), place.xyz, surface_name(level, place.xyz));
 }
 
 fn surface_in_order(order: u32) -> u32 {

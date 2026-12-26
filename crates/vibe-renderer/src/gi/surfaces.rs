@@ -24,6 +24,9 @@ pub(crate) use tables::{Header, HEADER_AT, PLACES_AT, SURFACE_PROBES, TABLES_SIZ
 
 /// The width of a cell of level 0, in metres.
 const FIRST_SPACING: f32 = 1.0;
+/// Where the corners of the cells begin, in metres. Floors and walls often stand at whole and half
+/// metres. A probe right on one has no side of it, and can come to stand behind it.
+const LATTICE_AT: Vec3 = Vec3::new(0.37, 0.41, 0.33);
 /// The width of a cell as a part of its distance from the camera.
 const PART_OF_DISTANCE: f32 = 0.08;
 /// The width of a cell under a roof as a part of the width of the room.
@@ -66,7 +69,7 @@ pub struct Place {
 
 impl Place {
     fn around(point: Vec3, level: u32) -> Self {
-        let at = (point / spacing(level)).floor().as_ivec3();
+        let at = ((point - LATTICE_AT) / spacing(level)).floor().as_ivec3();
         Self {
             level,
             at: at.to_array(),
@@ -91,7 +94,7 @@ impl Place {
     /// Where it is in the world: the lower corner of a cell, or the probe.
     #[must_use]
     pub fn position(self) -> Vec3 {
-        IVec3::from(self.at).as_vec3() * spacing(self.level)
+        LATTICE_AT + IVec3::from(self.at).as_vec3() * spacing(self.level)
     }
 }
 

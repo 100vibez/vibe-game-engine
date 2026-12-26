@@ -92,7 +92,7 @@ struct SurfaceCell {
 
 /// The cell of `level` around a place.
 fn surface_cell(level: u32, place: vec3<f32>) -> SurfaceCell {
-    let scaled = place / surface_spacing(level);
+    let scaled = (place - LATTICE_AT) / surface_spacing(level);
     let at = vec3<i32>(floor(scaled));
     return SurfaceCell(surface_row(level, at), level, at, scaled - floor(scaled));
 }
@@ -134,7 +134,7 @@ fn probe_of_surface(
     let measured = which.layer != 0 || state.samples >= 1.0;
     let named = all(state.cell == surface_name(cell.level, at));
     let used = measured && (state.flags & 1u) != 0u && named && current;
-    let probe = (vec3<f32>(at) + state.offset) * surface_spacing(cell.level);
+    let probe = LATTICE_AT + (vec3<f32>(at) + state.offset) * surface_spacing(cell.level);
     let close = max(mix(1.0 - cell.between, cell.between, vec3<f32>(corner)), vec3<f32>(0.001));
     let kept = i32((state.flags & READS_OLD_DEPTHS) / READS_OLD_DEPTHS);
     let depth_layer = select(which.layer, kept, which.layer == SHOWN_LAYER);
