@@ -50,7 +50,7 @@ fn error((name, shape): (&str, &dyn Shape), collider: &Collider, tilt: f32) -> (
         };
         let right = (centre.dot(normal) - depth(name, normal) - SKIN) / normal.y;
         let handle = ColliderHandle::invalid();
-        match probe.onto(&DefaultQueryDispatcher, handle, collider) {
+        match known(probe.onto(&DefaultQueryDispatcher, handle, collider)) {
             Some(found) => largest = largest.max((found.distance - right).abs()),
             None => without += 1,
         }
@@ -62,7 +62,7 @@ fn error((name, shape): (&str, &dyn Shape), collider: &Collider, tilt: f32) -> (
 /// no answer at a place.
 fn inexact(make: fn(f32, Quat) -> Collider) -> Vec<String> {
     let grounds =
-        [2.0, 10.0, 40.0, 200.0].map(|half| [0.0, 0.6, 10.0, 30.0].map(|tilt| (half, tilt)));
+        [2.0, 10.0, 40.0, 200.0, 500.0].map(|half| [0.0, 0.6, 10.0, 30.0].map(|tilt| (half, tilt)));
     let mut wrong = Vec::new();
     for (half, tilt) in grounds.into_iter().flatten() {
         let collider = make(half, Quat::from_rotation_z(f32::to_radians(tilt)));
@@ -118,7 +118,7 @@ fn difference(shape: &dyn Shape, half: f32, turn: Quat) -> (f32, usize) {
         };
         let onto = |collider| {
             let found = probe.onto(&DefaultQueryDispatcher, ColliderHandle::invalid(), collider);
-            found.map(|ground| ground.distance)
+            known(found).map(|ground| ground.distance)
         };
         match (onto(&large), onto(&small)) {
             (Some(one), Some(other)) => largest = largest.max((one - other).abs()),

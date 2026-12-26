@@ -77,24 +77,20 @@ impl Faces {
     /// The triangles that cover what the shape can touch of the part on its way down, when a
     /// corner of the part is far. `None` when none is. `mine` and `keep` as in
     /// [`Self::plane`].
-    pub(super) fn near(
-        &self,
+    pub(super) fn near<'a>(
+        &'a self,
         probe: &Probe<'_>,
         mine: &dyn Shape,
         keep: f32,
-    ) -> Option<Vec<Triangle>> {
-        let touched = |face: &Face| face.touched(probe, mine, keep);
-        let is_far = self
-            .0
-            .iter()
-            .flatten()
-            .any(|face| face.is_far(touched(face)));
-        let pieces = self
-            .0
-            .iter()
-            .flatten()
-            .flat_map(|face| face.piece(touched(face)));
-        is_far.then(|| pieces.collect())
+    ) -> Option<impl Iterator<Item = Triangle> + 'a> {
+        let touched = self.0.each_ref().map(|face| {
+            let face = face.as_ref()?;
+            Some((face, face.touched(probe, mine, keep)))
+        });
+        let is_far = |(face, touched): &(&Face, Circle)| face.is_far(*touched);
+        let pieces = touched.iter().flatten().any(is_far).then_some(touched)?;
+        let pieces = pieces.into_iter().flatten();
+        Some(pieces.flat_map(|(face, touched)| face.piece(touched)))
     }
 }
 
@@ -174,13 +170,13 @@ impl Face {
     }
 
     /// Whether a corner is far from the circle that [`Self::touched`] gives.
-    fn is_far(&self, (centre, radius): (DVec3, f64)) -> bool {
+    fn is_far(&self, (centre, radius): Circle) -> bool {
         let is_far = |corner: &DVec3| corner.distance(centre) > FAR * radius;
         self.corners.iter().any(is_far)
     }
 
     /// The triangles that cover what is in a circle on the plane.
-    fn piece(&self, (centre, radius): (DVec3, f64)) -> Vec<Triangle> {
+    fn piece(&self, (centre, radius): Circle) -> impl Iterator<Item = Triangle> {
         // Two directions along the plane.
         let right = self.normal.any_orthonormal_vector();
         let back = self.normal.cross(right);
@@ -188,23 +184,27 @@ impl Face {
         let middle = flat(centre);
         // A triangle around the circle with the radius, cut along the sides of this one.
         let around = [(0.0, 2.0), (-3.0_f64.sqrt(), -1.0), (3.0_f64.sqrt(), -1.0)];
-        let around = around.map(|(x, y)| middle + DVec2::new(x, y) * radius);
-        let mut piece = around.to_vec();
+        let mut piece = Outline::default();
+        for (x, y) in around {
+            piece.push(middle + DVec2::new(x, y) * radius);
+        }
         let [a, b, c] = self.corners.map(flat);
         let turn = (b - a).perp_dot(c - a).signum();
         for (from, to) in [(a, b), (b, c), (c, a)] {
-            piece = cut(&piece, from, (to - from) * turn);
+            piece = piece.cut(from, (to - from) * turn);
         }
-        let height = self.corners[0].dot(self.normal);
-        let place = |p: DVec2| (right * p.x + back * p.y + self.normal * height).as_vec3();
-        let fan = (2..piece.len()).map(|last| [0, last - 1, last].map(|at| place(piece[at])));
-        fan.map(|[a, b, c]| Triangle::new(a, b, c)).collect()
+        let height = self.normal * self.corners[0].dot(self.normal);
+        let place = move |p: DVec2| (right * p.x + back * p.y + height).as_vec3();
+        (2..piece.count).map(move |last| {
+            let [a, b, c] = [0, last - 1, last].map(|at| place(piece.points[at]));
+            Triangle::new(a, b, c)
+        })
     }
 
     /// A circle on the plane with every point of the triangle that the shape can touch, by
     /// its centre and radius: the points beside the way down of the shape on a plane that is
     /// not steep, and near the whole way on one that is.
-    fn touched(&self, probe: &Probe<'_>, mine: &dyn Shape, keep: f32) -> (DVec3, f64) {
+    fn touched(&self, probe: &Probe<'_>, mine: &dyn Shape, keep: f32) -> Circle {
         let turned = Pose::from_parts(Vec3::ZERO, probe.pose.rotation);
         let bounds = mine.compute_aabb(&turned);
         let half = DVec3::from(bounds.mins.abs().max(bounds.maxs.abs()));
@@ -221,19 +221,43 @@ impl Face {
     }
 }
 
-/// The part of a flat piece without dents that is to the left of a line.
-fn cut(piece: &[DVec2], from: DVec2, along: DVec2) -> Vec<DVec2> {
-    let side = |point: DVec2| along.perp_dot(point - from);
-    let mut kept = Vec::with_capacity(piece.len() + 1);
-    for (index, &point) in piece.iter().enumerate() {
-        let next = piece[(index + 1) % piece.len()];
-        let (here, there) = (side(point), side(next));
-        if here >= 0.0 {
-            kept.push(point);
-        }
-        if (here >= 0.0) != (there >= 0.0) {
-            kept.push(point.lerp(next, here / (here - there)));
-        }
+/// A circle on a plane: its centre and its radius.
+type Circle = (DVec3, f64);
+
+/// The most corners of an outline. A cut adds a corner for each two that it finds on its two
+/// sides in turn, so a triangle has at most 4, 6 and 9 after three cuts. More than 6 come only
+/// from rounding, where corners lie in a line.
+const CORNERS: usize = 9;
+
+/// The corners of a flat piece without dents, in their order. They are kept in place, because
+/// a character asks for pieces in every step.
+#[derive(Clone, Copy, Default)]
+struct Outline {
+    points: [DVec2; CORNERS],
+    count: usize,
+}
+
+impl Outline {
+    fn push(&mut self, point: DVec2) {
+        self.points[self.count] = point;
+        self.count += 1;
     }
-    kept
+
+    /// The part to the left of a line.
+    fn cut(&self, from: DVec2, along: DVec2) -> Self {
+        let side = |point: DVec2| along.perp_dot(point - from);
+        let mut kept = Self::default();
+        for index in 0..self.count {
+            let point = self.points[index];
+            let next = self.points[(index + 1) % self.count];
+            let (here, there) = (side(point), side(next));
+            if here >= 0.0 {
+                kept.push(point);
+            }
+            if (here >= 0.0) != (there >= 0.0) {
+                kept.push(point.lerp(next, here / (here - there)));
+            }
+        }
+        kept
+    }
 }

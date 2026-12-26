@@ -289,10 +289,11 @@ fn req_phys_033_a_moving_sensor_cannot_carry_the_character() {
 }
 
 fn wall(rig: &mut Ride) {
-    // Wall starts at x=0.8, above the deck. A sensor before it is ignored.
+    // The wall starts at x = 0.805, above the deck, so that no step of a deck that leaves a
+    // character at it ends with the two just apart. A sensor before it is ignored.
     block(
         &mut rig.app,
-        Vec3::new(0.9, 4.2, 0.0),
+        Vec3::new(0.905, 4.2, 0.0),
         Vec3::new(0.1, 1.0, 5.0),
     );
     rig.app.world_mut().spawn((
@@ -312,10 +313,10 @@ fn req_phys_033_wall_blocks_carry_but_preserves_the_tangent() {
             for _ in 0..hz {
                 let moved = rig.step(speed);
                 assert!((moved.z - tangent).abs() <= bound, "{moved}");
-                assert!(rig.at().x <= 0.481);
+                assert!(rig.at().x <= 0.486);
                 on_deck(rig.state(), rig.deck, rig.at() - rig.deck_at());
             }
-            assert!((rig.at().x - 0.48).abs() <= 0.001);
+            assert!((rig.at().x - 0.485).abs() <= 0.001);
             assert!(rig.step(-speed).distance(-speed * rig.dt) <= EPS);
         }
     }
@@ -418,20 +419,16 @@ fn follow_until_landing(
         };
         let moved = rig.step(travel);
         let relative = (rig.at() - rig.deck_at()).x.abs();
-        // Where the shape only grazes the side of the deck, the cast can say that it is on it.
-        // The contact is as steep as a wall there, and holds no character.
-        if (relative - (1.0 + RADIUS + 0.02)).abs() > 0.0005 {
-            assert_eq!(
-                rig.state().ground == Some(rig.deck),
-                still_over_deck(&rig),
-                "x={relative}"
-            );
-        }
+        assert_eq!(
+            rig.state().ground == Some(rig.deck),
+            still_over_deck(&rig),
+            "x={relative}"
+        );
         if let Some(edge) = lost {
             assert!(moved.z.abs() <= EPS);
             if walk_speed == 0.0 {
                 // Still touching the wall. Bound total drift from the skin.
-                assert!((rig.at().x - 0.48).abs() <= 0.001);
+                assert!((rig.at().x - 0.485).abs() <= 0.001);
             } else {
                 assert!((moved.x - walk_speed * rig.dt).abs() <= EPS);
             }
