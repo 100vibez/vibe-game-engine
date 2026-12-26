@@ -21,18 +21,21 @@
 set -uo pipefail
 
 FEATURES='binary_id(=vibe-engine::render_features)'
-# One slow group for each part, by the modules of the tests of `render_features`. The last one
-# takes the modules of the light probes that no group before it names.
+# One slow group for each part, by the modules of the tests of `render_features`. The fifth one
+# takes the modules `probe_*` that no group before it names.
 SLOW=(
   'test(/^probe_material::/)'
   'test(/^(probe_exposure|probe_small_moves)::/)'
   'test(/^camera_lens::/)'
   'test(/^probe_material_volumes::/)'
   'test(/^probe_/)'
+  'test(/^(even_light_limits|light_over_time)::/)'
+  'test(/^(even_light|glowing_shapes|glowing_bulbs|light_before_the_picture)::/)'
 )
 parts=${#SLOW[@]}
 # The parts that share the other tests. Part 1 takes none: its group has the longest tests,
-# and it is the longest part without them.
+# and it is the longest part without them. Parts 6 and 7 take none: their groups, the tests of
+# bounced light that changes evenly, take longer still.
 OTHERS=(2 3 4 5)
 # The part that runs the editor's window test.
 WINDOW=5
