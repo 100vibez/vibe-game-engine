@@ -128,9 +128,13 @@ The editor has both: the row Dithering among the post-processing rows of the Pro
 | The shape of the noise and its two zones | the rest, about 0.005 ms |
 | The whole change | 0.045 ms (0.043 to 0.047 between the turns of one run) |
 
-- The rounding in the shader cannot go: without it a target that encodes on write rounds otherwise than one that does not (above).
-- The read cannot go without the lattice, which was rejected, and holding the tile otherwise gained less than 0.01 ms.
-- Most of the rounding in the shader, 0.010 ms, is the way back from the stored value to light, which a target that encodes on write needs. A view of the target that does not encode would save it: the lattice without the way back added 0.018 ms in place of 0.028. That changes how every pass after tone mapping sees the target, and is a matter of its own.
+**Without smoothing**, which is what a project has until it chooses, every part takes about a fifth more, and so does tone mapping before the change (0.072 ms in place of 0.057): the rounding with no noise 0.016 ms in place of 0.014, the lattice 0.035 in place of 0.028, the whole change 0.055 to 0.063 in place of 0.045 to 0.050 in the same runs. No single part grows: the pass as a whole is slower there, with the same shader and the same picture size. We did not find why. Two causes that we did not test: the card runs at a lower clock when a frame gives it less work, and after temporal smoothing the picture that tone mapping reads was just written and read.
+
+What of it can go:
+
+- The rounding in the shader cannot: without it a target that encodes on write rounds otherwise than one that does not (above).
+- The read cannot without the lattice, which was rejected, and holding the tile otherwise gained less than 0.01 ms.
+- Most of the rounding in the shader, 0.010 ms, is the way back from the stored value to light, which a target that encodes on write needs. A view of the target that does not encode would save it: the lattice without the way back added 0.018 ms in place of 0.028 with temporal smoothing, and 0.021 in place of 0.035 without smoothing. That changes how every pass after tone mapping sees the target, and is a matter of its own (#1517).
 
 How it was measured: three renderers, with no noise, the pattern that stays and a new pattern, draw the night street of the stability tool in turns in one program, 300 frames, with GPU timestamps of the tone mapping pass; the number is the median over the frames of the difference to the renderer with no noise in the same turn. One renderer after the other, as we measured first, gave numbers that moved by 0.01 to 0.04 ms with the load of the machine. On a second day, with the card shared with other work, the same measure gave 0.048 and 0.050 ms with temporal smoothing and 0.055 to 0.063 ms without.
 
