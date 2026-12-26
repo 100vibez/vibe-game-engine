@@ -10,7 +10,7 @@
 #
 # The tests are split by how long they take, not by chance. A few tests of the renderer
 # take most of the time on the software driver: the 51 tests of the light probes and of the
-# lens take about 64 % of it, and the longest takes 12 to 21 minutes, by the runner (runs
+# lens take about 64 % of it, and the longest takes 14 to 21 minutes, by the runner (runs
 # 51879583971 and 51883588988 of 26 December 2026, #1419). A split by the hash of the name
 # put most of them into one part, which then did not end.
 #
