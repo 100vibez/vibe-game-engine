@@ -76,6 +76,7 @@ The ways to change the order and the rule were first tried in a model of the pas
 | Way | Result |
 |---|---|
 | A fixed order of 16 or 17 places | Takes light that repeats with the round for a missed thing. 13 places do the same at 13, and a still picture is further from one with 16 samples |
+| All four rules, but a fixed order of 16 places | The still street is a little better: largest step 0.76 and not 0.86, worst part 0.40 and not 0.41. On the street of #1424 there are twice as many steps above 2 of 255: 114 (99 to 128) and not 51, the largest 2.62 and not 2.46. In the model, light that repeats with the round is nearly lost: a line that is lit in every other frame keeps 3 of its 28 steps of contrast, and one that is lit for 8 of 16 frames 5 of 18. The changing order keeps all of them |
 | One mark for each place in a changing order, and hold wherever there is one | Blinks well. On the street of #1424 as many large steps as with 17 places |
 | The same, and what is missed must always differ to the same side | Good on the walls. But where half of the samples hit a thin thing, the history is in between, and past the limits to both sides although nothing changes. Two parts of the still street stayed at 0.85 and 0.78 |
 | No bound for a clear difference | With tolerant marks the walls jump, with strict ones thin things flicker. No bounds in between were good at both |
