@@ -201,8 +201,8 @@ fn width_in(file: &FontFile, text: &str, size: f32) -> f32 {
     fonts.layout(&text).size().0.ceil()
 }
 
-#[test]
-fn req_ui_002_a_menu_is_measured_in_its_font_when_that_is_loaded() {
+/// An app with the menu of one label in a font of the game that is not loaded.
+fn app_with_a_font() -> (App, Handle<FontFile>, Menu) {
     let mut app = App::new();
     app.add_plugin(InputPlugin);
     app.add_plugin(UiPlugin);
@@ -214,11 +214,41 @@ fn req_ui_002_a_menu_is_measured_in_its_font_when_that_is_loaded() {
     look.text = look.text.with_font("label.ttf");
     let menu = with_label(&look, HINT);
     app.world_mut().spawn(menu.clone());
-    let width = |app: &mut App| {
-        app.update();
-        let mut texts = app.world_mut().resource_mut::<MenuTexts>();
-        MenuLayout::of(&menu, SCREEN, &mut texts).items[0].width
-    };
+    (app, font, menu)
+}
+
+/// The width of the label after a frame.
+fn width_after_a_frame(app: &mut App, menu: &Menu) -> f32 {
+    app.update();
+    let mut texts = app.world_mut().resource_mut::<MenuTexts>();
+    MenuLayout::of(menu, SCREEN, &mut texts).items[0].width
+}
+
+// A game fills a store at its start and puts it in the place of the first later, after the
+// menu has seen a newer change of that (REQ-ASSET-030, criterion 7).
+#[test]
+fn req_asset_030_a_menu_follows_a_store_of_fonts_that_was_filled_before() {
+    let (mut app, font, menu) = app_with_a_font();
+    let mut prepared = Assets::<FontFile>::default();
+    prepared.insert_with_id(font.id(), other_font());
+    let bytes = include_bytes!("../../../../vibe-text/tests/fonts/Inter-Italic.ttf");
+    let file = FontFile::new(bytes.to_vec()).expect("a font");
+    let first = width_in(&file, HINT, 20.0);
+    let mut fonts = app.world_mut().resource_mut::<Assets<FontFile>>();
+    fonts.insert_with_id(font.id(), file);
+    assert_eq!(width_after_a_frame(&mut app, &menu), first);
+
+    app.insert_resource(prepared);
+
+    let second = width_in(&other_font(), HINT, 20.0);
+    assert!((first - second).abs() > 5.0, "{first} {second}");
+    assert_eq!(width_after_a_frame(&mut app, &menu), second);
+}
+
+#[test]
+fn req_ui_002_a_menu_is_measured_in_its_font_when_that_is_loaded() {
+    let (mut app, font, menu) = app_with_a_font();
+    let width = |app: &mut App| width_after_a_frame(app, &menu);
     let built_in = width_of(HINT, 20.0);
     assert_eq!(width(&mut app), built_in, "until the font is there");
 
