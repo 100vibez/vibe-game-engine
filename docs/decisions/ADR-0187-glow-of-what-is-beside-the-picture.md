@@ -64,13 +64,14 @@ Bloom at 2560 × 1440, the median of 200 frames, two runs.
 
 | Scene | `edge` 0 | `edge` 6 | More |
 |---|---|---|---|
-| Nothing glows beside the edge | 0.133 ms | 0.162 ms | 0.029 |
-| The street, small lamps in the band | 0.135 ms | 0.264 ms | **0.129** |
-| 1,000 glowing bodies in the band | 0.136 ms | 0.311 ms | **0.175** |
+| Nothing glows beside the edge | 0.132 ms | 0.162 ms | 0.030 |
+| The street, small lamps in the band | 0.134 ms | 0.265 ms | **0.131** |
+| 1,000 bodies in the band that hide, one that glows | 0.135 ms | 0.293 ms | **0.158** |
+| 1,000 glowing bodies in the band | 0.135 ms | 0.312 ms | **0.177** |
 
-**The bold ones are over the limit of 0.1 ms.** This is a known excess: the small picture must be drawn when a lamp is near the edge, and half its size is what keeps small lamps even. The processor needs 0.07 ms more in the street, and 0.12 ms with 1,000 glowing bodies.
+**The bold ones are over the limit of 0.1 ms.** This is a known excess: the small picture must be drawn when a lamp is near the edge, and half its size is what keeps small lamps even. The processor needs 0.05 to 0.08 ms more in the street, and up to 0.13 ms with 1,000 bodies.
 
-The filter of the first level reads the picture at 13 places. Near the edge it goes into the mirror once, with its middle, and it reads the small picture at 4 places, which give each of its pixels the weight that 13 would. With all 13 in the mirror and in the small picture, the same three scenes took 0.217, 0.315 and 0.361 ms.
+The filter of the first level reads the picture at 13 places. Near the edge it goes into the mirror once, with its middle, and it reads the small picture at 4 places, which give each of its pixels the weight that 13 would. With all 13 in the mirror and in the small picture, they took 0.218, 0.315, 0.345 and 0.362 ms.
 
 By the sizes of the textures, the border takes 34 MiB at 1080 lines, 62 MiB at 1440 and 136 MiB at 2160. 28, 51 and 113 MiB of it are the 4 samples of the small picture and their depth. They are there also when nothing ever glows. Issue #1459 is about making them when the first lamp comes near the edge.
 
@@ -82,10 +83,10 @@ The rule of this decision: a glowing solid body keeps its glow over the edge, an
 
 | Light | Out, before | Out, now | In, before | In, now |
 |---|---|---|---|---|
-| Disc of the sun | 4.5 (3.9 to 4.8) | 4.1 (3.6 to 4.5) | 3.5 (3.4 to 3.8) | 3.8 (3.3 to 4.6) |
-| Bright reflection | 28.5 (25 to 37) | 25.7 (18 to 37) | 25.3 (18 to 40) | 23.4 (15 to 36) |
-| Transparent body | 104 (85 to 113) | 99 (84 to 116) | 100 (83 to 111) | 98 (88 to 111) |
-| Sprite | 129 (120 to 147) | 134 (130 to 142) | 122 (115 to 127) | 132 (122 to 139) |
+| Disc of the sun | 4.5 (3.9 to 4.8) | 4.2 (3.8 to 4.6) | 3.5 (3.4 to 3.8) | 3.5 (3.3 to 3.9) |
+| Bright reflection | 28.5 (25 to 37) | 25.7 (18 to 38) | 25.3 (18 to 40) | 23.9 (16 to 37) |
+| Transparent body | 104 (85 to 113) | 101 (84 to 117) | 100 (83 to 111) | 99 (88 to 111) |
+| Sprite | 129 (120 to 147) | 134 (130 to 142) | 122 (115 to 127) | 132 (122 to 141) |
 | Solid body, one starting place | 111 | none | 92 | none |
 
 The means of the sprite are 4 and 8 % above those of before, and all others are the same within their ranges.
