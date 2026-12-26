@@ -95,20 +95,24 @@ impl Walk {
                 Vec::new()
             });
             for (file, kind) in entries {
-                let path = folder.join(&file);
-                let name = format!("{name}{file}");
-                match kind {
-                    Kind::File => with(Met::File {
-                        path: &path,
-                        name: &name,
-                    }),
-                    _ if !self.recursive => {}
-                    Kind::Link => drop(self.links.insert(path, name + "/")),
-                    Kind::Folder if self.is_new(&path) => folders.push((path, name + "/")),
-                    Kind::Folder => {}
+                let (path, name) = (folder.join(&file), format!("{name}{file}"));
+                if let Kind::File = kind {
+                    let (path, name) = (&path, &name);
+                    with(Met::File { path, name });
+                } else if self.recursive {
+                    folders.extend(self.inner(path, name + "/", kind));
                 }
             }
         }
+    }
+
+    /// A folder inside, if it is to be read now. A link to one is noted for later.
+    fn inner(&mut self, folder: PathBuf, name: String, kind: Kind) -> Option<(PathBuf, String)> {
+        if let Kind::Link = kind {
+            self.links.insert(folder, name);
+            return None;
+        }
+        self.is_new(&folder).then_some((folder, name))
     }
 }
 
