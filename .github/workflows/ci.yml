@@ -31,6 +31,7 @@ jobs:
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
       dependencies: ${{ steps.filter.outputs.dependencies }}
+      renderer: ${{ steps.filter.outputs.renderer }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,6 +45,7 @@ jobs:
         run: |
           rust=true
           dependencies=false
+          renderer=true
           if [ "$EVENT" = "pull_request" ]; then
             # On its own line, so that a failing diff stops the script. Without
             # rename detection, a moved file counts at its old place too.
@@ -55,9 +57,14 @@ jobs:
             if ! grep -Eq "$pattern" <<< "$files"; then
               rust=false
             fi
+            # What can change the work that the renderer gives the GPU.
+            if ! grep -Eq '^(crates/vibe-(renderer|engine)/|tools/benchmark/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$files"; then
+              renderer=false
+            fi
           fi
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
           echo "dependencies=$dependencies" >> "$GITHUB_OUTPUT"
+          echo "renderer=$renderer" >> "$GITHUB_OUTPUT"
           echo "Rust jobs needed: $rust"
 
   fmt:
@@ -185,11 +192,12 @@ jobs:
   # REQ-RND-015, criterion 8: draws the smallest generated scenes on Mesa's software
   # driver and compares the work of the renderer (REQ-RND-013) with
   # tools/benchmark/counts.json. Counts do not depend on the speed of the machine;
-  # no time is judged. It runs after a merge: a pull request skips it, which counts as passed.
+  # no time is judged. A pull request that touches neither the renderer, the engine nor the
+  # benchmark skips it, which counts as passed; every push runs it (#1417).
   counts:
     name: Renderer counts
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'push' }}
+    if: ${{ !cancelled() && needs.changes.outputs.renderer != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -327,3 +335,24 @@ jobs:
 
       - name: cargo deny check
         run: cargo deny check
+
+  # Nobody waits for the checks of a merge, so a failure is written where it is seen (#1417).
+  report:
+    name: Report a failure of develop
+    needs: [changes, fmt, clippy, standards, test, counts, doctest, doc, requirements, security]
+    if: ${{ failure() && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/develop_failure.sh
