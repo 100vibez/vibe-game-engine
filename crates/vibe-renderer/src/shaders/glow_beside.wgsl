@@ -33,13 +33,24 @@ const HAS_EMISSIVE_TEXTURE: u32 = 8u;
 // From the world to the picture with what is beside it, without the jitter of the smoothing.
 @group(0) @binding(0) var<uniform> wide_view_proj: mat4x4<f32>;
 @group(0) @binding(1) var<uniform> camera: CameraUniform;
-// By the row of a glowing body: its middle (xyz), and how many times larger it is drawn (w).
-@group(0) @binding(2) var<storage, read> enlarged: array<vec4<f32>>;
+// NOTE: This struct must match Enlarged in bloom/beside.rs exactly!
+struct Enlarged {
+    middle: vec3<f32>,
+    // How many times larger the body is drawn.
+    larger: f32,
+    // The radius that it has.
+    radius: f32,
+}
+
+// By the row of a glowing body.
+@group(0) @binding(2) var<storage, read> enlarged: array<Enlarged>;
 @group(0) @binding(3) var<uniform> fog: FogParams;
 // Factor for the light from the automatic exposure (x)
 @group(0) @binding(4) var<uniform> exposure: vec4<f32>;
 // The nearest of all bodies that are drawn as wide as they are.
 @group(0) @binding(5) var hiding: texture_depth_multisampled_2d;
+// The nearest of those that are drawn wider, where they are and as wide as they are.
+@group(0) @binding(6) var small: texture_depth_multisampled_2d;
 @group(1) @binding(0) var<storage, read> objects: array<ModelUniform>;
 @group(1) @binding(1) var<storage, read> visible_rows: array<u32>;
 @group(2) @binding(0) var base_color_texture: texture_2d<f32>;
@@ -91,11 +102,19 @@ fn in_the_world(position: vec3<f32>, row: u32) -> vec3<f32> {
     return (objects[row].model * vec4<f32>(position, 1.0)).xyz;
 }
 
+// The depth of the nearest point of a sphere, and a little less, so that the body in it does not
+// hide itself where the depth has no finer steps.
+fn front_of(middle: vec3<f32>, radius: f32) -> f32 {
+    let back = vec3<f32>(camera.view[0].z, camera.view[1].z, camera.view[2].z);
+    let nearest = wide_view_proj * vec4<f32>(middle + back * radius, 1.0);
+    return nearest.z / nearest.w - 0.00000024;
+}
+
 @vertex
 fn vs_glow(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     let row = visible_rows[instance];
-    let middle = enlarged[row].xyz;
-    let larger = enlarged[row].w;
+    let middle = enlarged[row].middle;
+    let larger = enlarged[row].larger;
     let world = in_the_world(in.position, row);
     let sent = objects[row].emissive_color.xyz * objects[row].metallic_roughness.z;
     let seen = fog_between(middle, camera.camera_position.xyz).through;
@@ -160,12 +179,14 @@ fn steepest_wall(depth: f32, lines: f32) -> f32 {
 //
 // A wall is flat, so its depth at the point follows from the samples together. A sample alone would
 // be a slanted wall at another depth, and a lamp on it would be partly behind it.
-fn seen_past(pixel: vec2<f32>, place: vec2<f32>, depth: f32, lines: f32) -> vec2<f32> {
+fn seen_past(
+    hiders: texture_depth_multisampled_2d, pixel: vec2<f32>, place: vec2<f32>, depth: f32, lines: f32
+) -> vec2<f32> {
     let samples = vec4<f32>(
-        textureLoad(hiding, vec2<i32>(pixel), 0),
-        textureLoad(hiding, vec2<i32>(pixel), 1),
-        textureLoad(hiding, vec2<i32>(pixel), 2),
-        textureLoad(hiding, vec2<i32>(pixel), 3)
+        textureLoad(hiders, vec2<i32>(pixel), 0),
+        textureLoad(hiders, vec2<i32>(pixel), 1),
+        textureLoad(hiders, vec2<i32>(pixel), 2),
+        textureLoad(hiders, vec2<i32>(pixel), 3)
     );
     let right = place.x - pixel.x - 0.5 - ACROSS;
     let below = place.y - pixel.y - 0.5 - DOWN;
@@ -179,22 +200,28 @@ fn seen_past(pixel: vec2<f32>, place: vec2<f32>, depth: f32, lines: f32) -> vec2
     return vec2<f32>(dot(seen, vec4<f32>(1.0)), dot(near, vec4<f32>(1.0)));
 }
 
-// How much of a point is seen, in the clip space of the wide picture. At the edge of a wall it is a
-// part, so that a lamp comes out from behind it over a distance.
-fn part_seen(point: vec4<f32>) -> f32 {
-    let size = vec2<f32>(textureDimensions(hiding));
+// How much of a point at a depth is seen past the bodies of a picture. At the edge of a wall it is a
+// part, so that a lamp comes out from behind it over a distance. `flat_walls` is whether the bodies
+// may be walls; those of a few pixels are not.
+fn part_seen(
+    hiders: texture_depth_multisampled_2d, point: vec4<f32>, depth: f32, flat_walls: bool
+) -> f32 {
+    let size = vec2<f32>(textureDimensions(hiders));
+    // With so many lines every slope is a step. It costs less than to ask at each sample.
+    let lines = select(1e20, size.y, flat_walls);
     let place = (point.xy / point.w * vec2<f32>(0.5, -0.5) + 0.5) * size;
     var seen = vec2<f32>(0.0);
     for (var i = 0; i < 9; i++) {
         let pixel = floor(place) + vec2<f32>(f32(i % 3), f32(i / 3)) - 1.0;
         let inside = clamp(pixel, vec2<f32>(0.0), size - 1.0);
-        seen += seen_past(inside, place, point.z / point.w, size.y);
+        seen += seen_past(hiders, inside, place, depth, lines);
     }
     return seen.x / max(seen.y, 0.0001);
 }
 
-@fragment
-fn fs_glow(in: VertexOutput) -> @location(0) vec4<f32> {
+// The light of a body at a pixel, and how much brighter than white it is there. `small_hide` is
+// whether another small body may hide it.
+fn glow_of(in: VertexOutput, small_hide: bool) -> vec4<f32> {
     // Sampled unconditionally, as derivatives need uniform control flow.
     let sampled = textureSample(base_color_texture, base_color_sampler, in.uv).a;
     let picture = textureSample(emissive_texture, emissive_sampler, in.uv).rgb;
@@ -203,7 +230,11 @@ fn fs_glow(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     var seen = 1.0;
     if in.spread < 1.0 {
-        seen = part_seen(in.own);
+        seen = part_seen(hiding, in.own, in.own.z / in.own.w, true);
+    }
+    if small_hide {
+        let front = front_of(enlarged[in.row].middle, enlarged[in.row].radius);
+        seen = min(seen, part_seen(small, in.own, front, false));
     }
     var light = in.light;
     if (u32(objects[in.row].texture_params.x) & HAS_EMISSIVE_TEXTURE) != 0u {
@@ -213,6 +244,18 @@ fn fs_glow(in: VertexOutput) -> @location(0) vec4<f32> {
     let above_white = max(most - 1.0 / exposure.x, 0.0);
     let shown = light * (above_white / max(most, 0.000001));
     return vec4<f32>(shown * in.spread, above_white) * seen;
+}
+
+@fragment
+fn fs_glow(in: VertexOutput) -> @location(0) vec4<f32> {
+    return glow_of(in, false);
+}
+
+// For the bodies that another small one may hide. Apart, as the others take longer to draw with a
+// shader that can do both.
+@fragment
+fn fs_glow_behind(in: VertexOutput) -> @location(0) vec4<f32> {
+    return glow_of(in, true);
 }
 
 @fragment

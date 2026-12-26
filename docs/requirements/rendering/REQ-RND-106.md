@@ -24,7 +24,7 @@ A jump is what the tool `vibe-benchmark stability` counts as one: the mean of a 
 1. In a walk through the street of the tool and in a turn there, no part beside the edge jumps because of a lamp that goes out, at the default strength.
 2. The same for a lamp that comes in.
 3. The same for small and distant lamps in a slow turn of 3 degrees a second.
-4. A body beside the picture glows as it does in the picture: not through a wall, not where its texture is dark or has holes, as weakly through fog, and by what the automatic exposure shows as white. A wall hides a lamp of a few pixels at every slant, and takes nothing from a lamp that is on it. When a wall uncovers such a lamp, no frame changes the light in the picture by more than the same lamp in the picture does.
+4. A body beside the picture glows as it does in the picture: not through a wall, not where its texture is dark or has holes, as weakly through fog, and by what the automatic exposure shows as white. A wall hides a lamp of a few pixels at slants up to 60 degrees to both sides, and takes nothing from a lamp that is on it. A body hides a small lamp behind it whether it glows or not, and goes on hiding it as it gets small. A small lamp does not hide itself. When a wall uncovers such a lamp, no frame changes the light in the picture by more than the same lamp in the picture does.
 5. The width of the border is a setting, in percent of the height of the picture. At 0 nothing is drawn beside the picture. A lamp in the middle of the picture has the same glow with and without a border. An even bright place that goes on over the edge, such as the sky, a sunlit wall or a glowing wall in the sun, has the same glow within 3 %. The glow of a bright place that ends just inside the edge no longer piles up at the rim; the decision record has by how much the rim gets darker.
 6. A scene sets the width. It survives saving and loading.
 
@@ -41,7 +41,7 @@ The plain step of the glow of a near and bright lamp that moves by many pixels i
 | Criterion | How |
 |---|---|
 | 1 to 3 | Measured with the tool in eight places of the street; the numbers are in the decision record. `req_rnd_106_*` in `crates/vibe-engine/tests/render_features/glow_at_the_edge.rs`, on the GPU, hold the change of the whole glow in one frame, at two edges, for two sizes of the picture and for small and large lamps |
-| 4 | `req_rnd_106_a_lamp_behind_a_wall_*`, `*_only_the_parts_of_a_body_that_glow_*`, `*_fog_hides_a_lamp_*` and `*_the_exposure_decides_*` in `glow_at_the_edge/still.rs`; walls at both slants, a post and a lamp on a wall in `glow_at_the_edge/behind.rs` |
+| 4 | `req_rnd_106_a_lamp_behind_a_wall_*`, `*_only_the_parts_of_a_body_that_glow_*`, `*_fog_hides_a_lamp_*` and `*_the_exposure_decides_*` in `glow_at_the_edge/still.rs`; walls at both slants, a post and a lamp on a wall in `glow_at_the_edge/behind.rs`; small bodies that glow, before a lamp, in `glow_at_the_edge/bodies.rs`; and the unit test `req_rnd_106_each_small_body_that_another_may_hide_is_found` |
 | 5 | `req_rnd_106_a_lamp_in_the_middle_*`, `*_bright_places_that_are_no_lamps_*`, `*_a_glowing_wall_in_the_sun_*`, `*_at_an_edge_of_0_*` and `*_the_edge_can_change_*` there, and the unit tests of the border in `crates/vibe-renderer/src/bloom/tests.rs` |
 | 6 | The test of the described components in `crates/vibe-scene/src/registry/described.rs`, and `both_ways` in `crates/vibe-engine/tests` |
 

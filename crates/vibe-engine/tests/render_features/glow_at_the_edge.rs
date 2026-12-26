@@ -10,6 +10,7 @@ use vibe_engine::renderer::{
 use vibe_engine::scene::SceneBuilderExt;
 
 mod behind;
+mod bodies;
 mod still;
 
 /// How far the lamp is from the camera, in metres.

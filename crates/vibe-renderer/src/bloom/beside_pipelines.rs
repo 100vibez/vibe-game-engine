@@ -27,6 +27,8 @@ pub(super) struct BesidePipelines {
     /// For materials without textures. Made for the first picture.
     untextured: Option<BindGroup>,
     glow: Sides,
+    /// For bodies that another small one may hide.
+    glow_behind: Sides,
     hide: Sides,
     hide_masked: Sides,
 }
@@ -55,6 +57,7 @@ impl BesidePipelines {
         };
         Self {
             glow: sides("vs_glow", Some("fs_glow")),
+            glow_behind: sides("vs_glow", Some("fs_glow_behind")),
             hide: sides("vs_hide", None),
             hide_masked: sides("vs_hide", Some("fs_hide_masked")),
             layout,
@@ -64,9 +67,14 @@ impl BesidePipelines {
         }
     }
 
-    /// The pipeline for a body that glows.
-    pub fn glow(&self, object: &DrawObject) -> &RenderPipeline {
-        &self.glow[usize::from(object.double_sided)]
+    /// The pipeline for a body that glows. `behind` is whether another small one may hide it.
+    pub fn glow(&self, object: &DrawObject, behind: bool) -> &RenderPipeline {
+        let sides = if behind {
+            &self.glow_behind
+        } else {
+            &self.glow
+        };
+        &sides[usize::from(object.double_sided)]
     }
 
     /// The pipeline for a body that only hides others.
@@ -144,6 +152,7 @@ fn create_layout(device: &Device, glows: bool) -> BindGroupLayout {
         buffer(3, BufferBindingType::Uniform),
         buffer(4, BufferBindingType::Uniform),
         entry(5, ShaderStages::FRAGMENT, hiding),
+        entry(6, ShaderStages::FRAGMENT, hiding),
     ];
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Glow Beside Bind Group Layout"),
@@ -151,15 +160,15 @@ fn create_layout(device: &Device, glows: bool) -> BindGroupLayout {
     })
 }
 
-/// The most of two lights. All bodies that hide are in the depth before, so of two that reach the
-/// same pixel, one is drawn wider than it is, and none is before the other there.
+/// The most of two lights. What hides a body is in the depths that were drawn before, so of two that
+/// reach the same pixel here, none is behind the other: one of them is drawn wider than it is.
 const MOST: wgpu::BlendComponent = wgpu::BlendComponent {
     src_factor: wgpu::BlendFactor::One,
     dst_factor: wgpu::BlendFactor::One,
     operation: wgpu::BlendOperation::Max,
 };
 
-/// A pipeline that draws the light of bodies (`fs_glow`), or only their depth.
+/// A pipeline that draws the light of bodies (`vs_glow`), or only their depth.
 fn create_pipeline(
     device: &Device,
     (layout, module): (&PipelineLayout, &ShaderModule),
@@ -174,7 +183,7 @@ fn create_pipeline(
         }),
         write_mask: wgpu::ColorWrites::ALL,
     })];
-    let glows = fragment == Some("fs_glow");
+    let glows = vertex == "vs_glow";
     device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Glow Beside Pipeline"),
         layout: Some(layout),

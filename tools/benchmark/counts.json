@@ -11,9 +11,9 @@
         "draw_calls": 128,
         "triangles": 2453707,
         "buffers": 81,
-        "textures": 67,
+        "textures": 68,
         "bind_groups": 92,
-        "pipelines": 49,
+        "pipelines": 51,
         "uploaded_bytes": 38637000
       },
       "frames": {
@@ -32,9 +32,9 @@
         "draw_calls": 128,
         "triangles": 2453707,
         "buffers": 81,
-        "textures": 67,
+        "textures": 68,
         "bind_groups": 92,
-        "pipelines": 49,
+        "pipelines": 51,
         "uploaded_bytes": 38679256
       },
       "frames": {
@@ -53,9 +53,9 @@
         "draw_calls": 395,
         "triangles": 2453707,
         "buffers": 273,
-        "textures": 259,
+        "textures": 260,
         "bind_groups": 156,
-        "pipelines": 49,
+        "pipelines": 51,
         "uploaded_bytes": 53267912
       },
       "frames": {

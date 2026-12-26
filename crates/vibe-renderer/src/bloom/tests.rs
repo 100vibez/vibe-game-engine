@@ -1,3 +1,5 @@
+use glam::Vec2;
+
 use super::settings::{border, level_weights};
 use super::*;
 
@@ -123,4 +125,34 @@ fn the_part_of_the_light_is_between_none_and_all() {
         [part(-5.0), part(0.0), part(100.0), part(400.0)],
         [0.0, 0.0, 1.0, 1.0]
     );
+}
+
+// A small body asks whether another one hides it only when one is found here, so none may be missed.
+#[test]
+fn req_rnd_106_each_small_body_that_another_may_hide_is_found() {
+    use super::beside::hidden::{rows_behind, Small};
+    // Numbers from 0 to 1 without an order.
+    let part = |i: usize, step: f32| ((i as f32 * step).sin() * 4_375.85).fract().abs();
+    for (count, width) in [
+        (0, 9.0),
+        (1, 9.0),
+        (2, 9.0),
+        (700, 40.0),
+        (700, 700.0),
+        (700, 3_000.0),
+    ] {
+        let body = |i: usize| Small {
+            row: 3 * i,
+            place: Vec2::new(part(i, 12.989_8) - 0.5, part(i, 78.233)) * width,
+            reach: 1.5 + 6.0 * part(i, 39.346),
+            front: part(i, 11.135),
+        };
+        let bodies: Vec<Small> = (0..count).map(body).collect();
+        let reached = |a: &Small, b: &Small| a.place.distance(b.place) < a.reach + b.reach;
+        let hidden = |a: &&Small| bodies.iter().any(|b| b.front < a.front && reached(a, b));
+        let all: Vec<usize> = bodies.iter().filter(hidden).map(|body| body.row).collect();
+        let found: Vec<usize> = rows_behind(&bodies).collect();
+        assert_eq!(found, all, "{count} bodies in {width} pixels");
+        assert!(count < 3 || !all.is_empty());
+    }
 }
