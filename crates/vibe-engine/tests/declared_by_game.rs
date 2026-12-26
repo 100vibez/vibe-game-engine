@@ -144,6 +144,12 @@ fn req_asset_024_a_declared_field_brings_what_its_asset_shows() {
     let expected = ["Content/coins.vsheet", "Content/wood.png"].map(str::to_owned);
     assert_eq!(sheet, Ok(expected.to_vec()));
     assert_eq!(packed(&with("Content/Other.vscene")), Ok(Vec::new()));
+
+    let metadata = VMeta::generate(AssetTypeId::Scene);
+    let folder = with(&IdentityName::new(metadata.guid).to_string());
+    let beside = vmeta_path_for(folder.path().join("Content/Other.vscene"));
+    metadata.save(beside).expect("the .vmeta");
+    assert_eq!(packed(&folder), Ok(Vec::new()), "the scene by its identity");
 }
 
 /// What cannot be in the build fails it, with the scene and the entity.

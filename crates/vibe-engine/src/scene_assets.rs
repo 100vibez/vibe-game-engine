@@ -198,8 +198,8 @@ impl SceneAssets {
     /// file `index`, as `vibe_engine::assets::build_asset_pack_files` does.
     ///
     /// `more` is for the assets that no component of the engine names: those that the code
-    /// of the game names, or a field that no component type declares as an asset. Each name is the path of a file
-    /// against the asset root, and stays under it: an absolute name, one that begins with a
+    /// of the game names, or a field that no component type declares as an asset. Each name
+    /// is the path of a file against the asset root, and stays under it: an absolute name, one that begins with a
     /// drive of Windows and one that leaves the root are not taken, also when the file is under the root. The kind of
     /// a name is told by its ending only, as the build step tells a model: a model comes
     /// with the picture files that its materials show, and a sheet (a name that ends in
