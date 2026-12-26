@@ -297,8 +297,15 @@ fn req_asset_031_both_ways_of_reading_take_a_map_with_a_sign() {
             };
             for [x, y, ..] in draw(&context, std::slice::from_ref(&map), &look) {
                 let length = x.hypot(y);
-                assert_eq!(length < 0.01, is_level, "{flags}, {hides_repeats}: {x}, {y}");
-                assert!(is_level || length > 0.9, "{flags}, {hides_repeats}: {x}, {y}");
+                assert_eq!(
+                    length < 0.01,
+                    is_level,
+                    "{flags}, {hides_repeats}: {x}, {y}"
+                );
+                assert!(
+                    is_level || length > 0.9,
+                    "{flags}, {hides_repeats}: {x}, {y}"
+                );
             }
         }
     }
