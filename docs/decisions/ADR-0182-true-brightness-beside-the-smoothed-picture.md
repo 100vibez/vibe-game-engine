@@ -124,3 +124,20 @@ So the compiler for this GPU makes a slower program when such a value has to wai
 - Beside another bright thing, the brightness of a lamp that goes out is not cut off, and fades over about a second.
 - The alpha of the picture is taken between the smoothing and bloom. A later pass there must hand it on and not write it. A test guards this for the step to the size of the display.
 - The glow of a lamp still goes out when the lamp leaves the picture (#1362).
+
+## Amendment of 2026-12-27 (issue #1516): the flicker of the glow is measured before the rounding
+
+The limit of 0.5 of 255 for a jump of the glow of still lamps was read from the rounded picture, over 16 frames. That reading depends on where the 16 frames end, so the test passed without a margin and would have failed over 64 frames on one driver.
+
+The largest change of a part of 8 × 8 pixels from one frame to the next, of 255, in each span of 16 frames after the 64 of the start (the lowest and the highest of 16 spans, 256 frames):
+
+| | Before the rounding | Rounded, without noise |
+|---|---|---|
+| RTX 2080 SUPER | 0.417 to 0.457 | 0.391 to 0.594 |
+| Software driver | 0.412 to 0.451 | 0.422 to 0.563 |
+
+- **The glow changes by 0.41 to 0.46 of a step, and that does not move with the span.** The part is beside a lamp, where the glow stands at 42 of 255: about 2 % of its light. The mean change over all 8024 parts is under 0.002 of a step.
+- **The rounding adds up to 0.17 to the reading of a span and takes up to 0.06 away.** A part that is flat stands, as a whole, between the same two steps: a small change of its light turns all of its 64 pixels or none.
+- **The measure is now the picture before the rounding, over 64 frames, with the limit as it was.** Since [ADR-0188](ADR-0188-noise-before-the-rounding.md) keeps the picture as light where a pass follows tone mapping, a feature of a game after tone mapping reads it. The test adds such a feature, which hands the picture on unchanged, through the public interface. With it the picture is rounded by the last pass, after the feature.
+- **Not decided here:** whether a change of 2 % of the light beside a lamp of one to three pixels is seen. If it is, the glow has to become steadier, not the limit larger: that belongs to the lamps in motion (#1383).
+

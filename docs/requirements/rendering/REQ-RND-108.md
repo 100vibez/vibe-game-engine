@@ -63,6 +63,6 @@ A test whose subject is an exact colour, or how much a picture changes when the 
 
 The limit of criterion 13 is the measured time, not the 0.02 ms that was set before the work: the rounding in the shader alone takes 0.014 ms and the read of the tile 0.02 to 0.027 ms. A lattice computed in the shader would take 0.028 ms in all, and was measured and rejected for the single strong wave in its error (the decision record).
 
-The test of the glow of still lamps (REQ-RND-103, criterion 2) measures with dithering off: its limit of half a step is a limit on the picture as plain rounding stores it, and the glow changes by about that much with or without the noise (#1516). Criterion 12 is the limit on what the noise adds there.
+The test of the glow of still lamps (REQ-RND-103, criterion 2) measures the picture before the rounding, so neither the rounding nor the noise is in its number (#1516). Criterion 12 is the limit on what the noise adds there.
 
 The film grain that fast smoothing adds after the rounding is a matter of its own (#1452).

@@ -1,13 +1,13 @@
 //! The light that small lamps give to bloom under temporal smoothing (REQ-RND-103, ADR-0182).
 
+use crate::before_rounding::BeforeRounding;
 use crate::common::*;
 use crate::gpu_driver;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    Bloom, BloomSettings, DirectionalLight, Dithering, RenderConfig, Smoothing, Tonemapping,
-    SAMPLE_PLACES,
+    Bloom, BloomSettings, DirectionalLight, RenderConfig, Smoothing, Tonemapping, SAMPLE_PLACES,
 };
 
 const WIDTH: u32 = 960;
@@ -112,8 +112,8 @@ fn req_rnd_103_still_lamps_give_bloom_all_their_light() {
 /// The side of the parts of the picture that are compared.
 const PART: u32 = 8;
 
-/// The mean of the green values in each part of the picture that has no lamp in or beside it.
-fn glow(picture: &image::RgbaImage) -> Vec<f32> {
+/// The mean of `green` in each part of the picture that has no lamp in or beside it.
+fn glow(green: impl Fn(u32, u32) -> f32) -> Vec<f32> {
     let row = HEIGHT as f32 / 2.0 - place(0).y / pixel();
     let far = |x: u32, y: u32| {
         let middle = (x as f32 + PART as f32 / 2.0, y as f32 + PART as f32 / 2.0);
@@ -125,34 +125,62 @@ fn glow(picture: &image::RgbaImage) -> Vec<f32> {
     let corners =
         (0..HEIGHT / PART).flat_map(|y| (0..WIDTH / PART).map(move |x| (x * PART, y * PART)));
     let mean = |(x, y): (u32, u32)| {
-        let pixels = (0..PART * PART).map(|i| picture.get_pixel(x + i % PART, y + i / PART).0[1]);
-        pixels.map(f32::from).sum::<f32>() / (PART * PART) as f32
+        let pixels = (0..PART * PART).map(|i| green(x + i % PART, y + i / PART));
+        pixels.sum::<f32>() / (PART * PART) as f32
     };
     corners.filter(|(x, y)| far(*x, *y)).map(mean).collect()
+}
+
+/// The step of 255 that linear light is at, before it is rounded to a whole one.
+fn step(light: f32) -> f32 {
+    let light = light.clamp(0.0, 1.0);
+    let encoded = if light <= 0.003_130_8 {
+        light * 12.92
+    } else {
+        1.055 * light.powf(1.0 / 2.4) - 0.055
+    };
+    encoded * 255.0
+}
+
+/// The largest change of a part from one picture to the next.
+fn change(before: &[f32], now: &[f32]) -> f32 {
+    let steps = before.iter().zip(now).map(|(a, b)| (a - b).abs());
+    steps.fold(0.0, f32::max)
 }
 
 // REQ-RND-103, criterion 2
 #[test]
 fn req_rnd_103_the_glow_of_still_lamps_does_not_flicker() {
-    let mut config = config(Bloom::Glow(BloomSettings::default()), Smoothing::Temporal);
-    // Without dithering (#1516). This glow changes by about half a step in its worst part, and
-    // with the pattern that stays a part of 8 x 8 pixels reads a change of its light as that
-    // change plus or minus about a tenth of a step, because its 64 thresholds are not exactly
-    // even. What the pattern may add has its own limit (REQ-RND-108, criterion 12).
-    config.output.dithering = Dithering::Off;
-    let mut renderer = require_gpu!(renderer_of(config));
+    let config = config(Bloom::Glow(BloomSettings::default()), Smoothing::Temporal);
+    // The glow is measured as light, before the picture is rounded to the steps of the display
+    // (#1516). It changes by 0.41 to 0.46 of a step in its worst part, which is beside a lamp.
+    // Rounded, the same part reads 0.39 to 0.59 by where its light stands between two steps,
+    // so the rounded picture is only printed here. What the noise before the rounding may add
+    // between frames has its own limit (REQ-RND-108, criterion 12).
+    let kept = BeforeRounding::new();
+    let mut renderer = require_gpu!(renderer_of(kept.added_to(&config)));
     renderer.run(64).expect("frames should render");
-    let mut picture = || glow(&renderer.render(1).expect("frame should render"));
-    let mut before = picture();
-    let brightest = before.iter().copied().fold(0.0, f32::max);
+    let mut pictures = || {
+        let rounded = renderer.render(1).expect("frame should render");
+        let light = kept.light();
+        let at = |x: u32, y: u32| (y * WIDTH + x) as usize * 4 + 1;
+        let light = glow(|x, y| step(light[at(x, y)]));
+        (light, glow(|x, y| f32::from(rounded.get_pixel(x, y).0[1])))
+    };
+    let mut before = pictures();
+    let brightest = before.0.iter().copied().fold(0.0, f32::max);
     assert!(brightest > 5.0, "there is a glow: {brightest}");
-    let mut most: f32 = 0.0;
-    for _ in 0..SAMPLE_PLACES {
-        let now = picture();
-        let steps = before.iter().zip(&now).map(|(a, b)| (a - b).abs());
-        most = steps.fold(most, f32::max);
+    let (mut most, mut rounded) = ([0.0_f32; 4], [0.0_f32; 4]);
+    for frame in 0..4 * SAMPLE_PLACES as usize {
+        let now = pictures();
+        let span = frame / SAMPLE_PLACES as usize;
+        most[span] = most[span].max(change(&before.0, &now.0));
+        rounded[span] = rounded[span].max(change(&before.1, &now.1));
         before = now;
     }
+    println!("largest change of a part in four spans of frames, of 255: {most:?}");
+    println!("the same in the rounded picture: {rounded:?}");
+    let most = most.into_iter().fold(0.0, f32::max);
     assert!(most <= 0.5, "a part of the glow jumps by {most} of 255");
 }
 

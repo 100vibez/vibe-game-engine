@@ -14,6 +14,7 @@ mod air_beside_a_door;
 mod air_model;
 mod ambient_occlusion;
 mod beams;
+mod before_rounding;
 mod blended_order;
 mod bloom;
 mod camera_and_meshes;
