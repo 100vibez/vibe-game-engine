@@ -105,8 +105,10 @@ blurred. The M5 is not measured.
   REQ-RND-021, ADR-0186). A pixel with marks mixes at most 12 frames. The memory is in the last 7 bits
   of red and blue and the last 6 of green in the history.
 - **True brightness.** Beside the picture, the pass averages the brightest channel in light that is
-  not squeezed, over 64 frames still and 6 moving. The alpha of the history packs it with the frame
-  count as two 16-bit floats (`keep`). What it has more than the picture goes to bloom in the alpha of
+  not squeezed, over 64 frames still and 15 moving. The alpha of the history packs it with the frame
+  count as two 16-bit floats (`keep`). A moving pixel also has the age of this mean there
+  (`with_age`). Old light is cut at the brightest of the nine pixels around, and of the 16 around
+  those that move with it (`brightest_two_away`, REQ-RND-112, ADR-0194). What it has more than the picture goes to bloom in the alpha of
   the result (REQ-RND-103, ADR-0182).
 - **Output.** Rounded to the nearest 16-bit float and copied back into `hdr` (`store` in
   `shaders/temporal.wgsl`, `pass/temporal_pass.rs:237-243`).
@@ -128,7 +130,8 @@ off unless the view is fixed (`pipeline_builder/features.rs:148-150`).
 ### Requirements and decisions
 
 REQ-RND-021 "Temporal anti-aliasing is smooth in motion", Verified. REQ-RND-103 and ADR-0182 have
-the true brightness of small lamps, which the smoothing keeps for bloom. ADR-0186 has the
+the true brightness of small lamps, which the smoothing keeps for bloom, and REQ-RND-112 and ADR-0194
+keep it steady while the camera turns. ADR-0186 has the
 memory of a pixel for thin things. ADR-0006 section 5, "Frames are
 mixed before tone mapping"; its table lists Karis 2014, Salvi 2016 and Jimenez 2016 as "Named in the
 code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59-63`, `:73-79`).
@@ -413,6 +416,8 @@ Halos: "a large bright region is a little brighter along its edges than in its m
     result is laid over the small picture (`bloom/beside/over.rs`, `pass/sprite_pass/glow.rs`,
     `shaders/glow_beside_over.wgsl`). The sun is a disc at the far plane (`bloom/beside/sun.rs`)
     (REQ-RND-111, ADR-0193).
+  - The small picture, its samples and its depths are made in the first frame of a size that has a light
+    beside the edge: 77 MiB at 2560×1440 (`Pictures` in `bloom/beside.rs`, REQ-RND-106).
   - The first level reads the small picture only at the sides that have a lamp in this frame
     (`Band::sides` in `bloom/beside/band.rs`).
 - **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none

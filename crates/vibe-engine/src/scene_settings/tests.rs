@@ -142,6 +142,24 @@ fn req_rnd_098_an_edit_changes_and_removes_the_grading_of_a_running_game() {
     assert!(world.get_resource::<SceneGrade>().is_none());
 }
 
+// REQ-RND-119, criterion 4
+#[test]
+fn req_rnd_119_the_tone_curve_of_a_scene_is_read_and_follows_an_edit() {
+    use vibe_renderer::SceneToneCurve;
+    let grade = scene_with("SceneGrade", json!({ "tone_curve": "AgX" }));
+    let (mut world, spawn, warnings) = spawn_with_handle(grade);
+    assert_eq!(warnings, []);
+    let curve = |world: &World| world.get_resource::<SceneGrade>().map(|g| g.tone_curve);
+    assert_eq!(curve(&world), Some(SceneToneCurve::AgX));
+
+    let edit = |data: Value| BTreeMap::from([("SceneGrade".to_owned(), data)]);
+    let warnings = apply_edited_settings(&mut world, &edit(json!({ "contrast": 1.1 })), spawn);
+    assert_eq!(warnings, []);
+    assert_eq!(curve(&world), Some(SceneToneCurve::AsProject));
+    let warnings = apply_edited_settings(&mut world, &edit(json!({ "tone_curve": "Soft" })), spawn);
+    assert_ne!(warnings, [], "a curve that does not exist is reported");
+}
+
 // REQ-RND-101, criterion 8
 #[test]
 fn req_rnd_101_an_edit_changes_and_removes_the_grain_of_a_running_game() {

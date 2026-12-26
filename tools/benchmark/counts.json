@@ -11,7 +11,7 @@
         "draw_calls": 128,
         "triangles": 2452683,
         "buffers": 81,
-        "textures": 69,
+        "textures": 65,
         "bind_groups": 92,
         "pipelines": 51,
         "uploaded_bytes": 38641100
@@ -32,7 +32,7 @@
         "draw_calls": 128,
         "triangles": 2452683,
         "buffers": 81,
-        "textures": 69,
+        "textures": 65,
         "bind_groups": 92,
         "pipelines": 51,
         "uploaded_bytes": 38683376
@@ -53,7 +53,7 @@
         "draw_calls": 395,
         "triangles": 2452683,
         "buffers": 273,
-        "textures": 261,
+        "textures": 257,
         "bind_groups": 156,
         "pipelines": 51,
         "uploaded_bytes": 53272012

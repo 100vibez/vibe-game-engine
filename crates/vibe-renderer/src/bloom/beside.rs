@@ -69,10 +69,9 @@ impl Canvas {
     }
 }
 
-/// The small picture, and what draws it.
-pub(super) struct Beside {
-    canvas: Canvas,
-    pipelines: BesidePipelines,
+/// The textures of the small picture.
+#[derive(Clone)]
+struct Pictures {
     /// What bloom reads.
     view: TextureView,
     samples: TextureView,
@@ -81,6 +80,29 @@ pub(super) struct Beside {
     /// The nearest of the bodies that are drawn wider than they are, where they are. They hide
     /// each other and the larger ones, and are not in `depth`, so that none hides itself.
     small_depth: TextureView,
+}
+
+impl Pictures {
+    fn new(device: &Device, canvas: Canvas) -> Self {
+        let small = small_size(canvas);
+        let light = wgpu::TextureFormat::Rgba16Float;
+        let depth = wgpu::TextureFormat::Depth32Float;
+        Self {
+            view: texture(device, small, light, 1),
+            samples: texture(device, small, light, SAMPLES),
+            depth: texture(device, small, depth, SAMPLES),
+            small_depth: texture(device, small, depth, SAMPLES),
+        }
+    }
+}
+
+/// The small picture, and what draws it.
+pub(super) struct Beside {
+    canvas: Canvas,
+    pipelines: BesidePipelines,
+    /// Made in the first frame of a size that has a light beside the picture. Most scenes by day
+    /// have none, and these are most of the memory of the border.
+    pictures: Option<Pictures>,
     /// The matrix of the wide picture.
     wide_view_proj: Buffer,
     enlarged: Buffer,
@@ -93,17 +115,13 @@ pub(super) struct Beside {
 
 impl Beside {
     pub fn new(device: &Device, canvas: Canvas) -> Self {
-        let [view, samples, depth, small_depth] = textures(device, canvas);
         let pipelines = BesidePipelines::new(device);
         Self {
             canvas,
             over: Over::new(pipelines.shader.clone()),
             pipelines,
             sun: SunPass::default(),
-            view,
-            samples,
-            depth,
-            small_depth,
+            pictures: None,
             wide_view_proj: device.make_buffer(&wgpu::BufferDescriptor {
                 label: Some("Glow Beside Camera Buffer"),
                 size: std::mem::size_of::<Mat4>() as u64,
@@ -117,7 +135,8 @@ impl Beside {
 
     /// The small picture, when this frame has drawn into it.
     pub fn view(&self) -> Option<&TextureView> {
-        (self.sides != 0).then_some(&self.view)
+        let pictures = self.pictures.as_ref().filter(|_| self.sides != 0);
+        pictures.map(|pictures| &pictures.view)
     }
 
     /// The sides of the picture at which this frame has lamps, as [`Band::sides`] gives them.
@@ -125,11 +144,11 @@ impl Beside {
         self.sides
     }
 
-    /// Makes the pictures again for another size, and keeps the pipelines.
-    pub fn fit(&mut self, device: &Device, canvas: Canvas) {
+    /// Forgets the pictures of another size, and keeps the pipelines.
+    pub fn fit(&mut self, canvas: Canvas) {
         if self.canvas != canvas {
             self.canvas = canvas;
-            [self.view, self.samples, self.depth, self.small_depth] = textures(device, canvas);
+            self.pictures = None;
             self.over.forget_size();
         }
     }
@@ -176,28 +195,35 @@ impl Beside {
         let has_over = glowing.is_seen_through || sprites.is_some();
         let lists = table.map(|table| Lists::of(ctx, table, (&glowing, has_over), &band));
         let scene = table.zip(lists.as_ref());
-        let groups = self.write(ctx, resources, &glowing, exposure)?;
+        let make = || Pictures::new(ctx.device, self.canvas);
+        let pictures = self.pictures.get_or_insert_with(make).clone();
+        let pictures = &pictures;
+        let groups = self.write(ctx, resources, &glowing, (exposure, pictures))?;
         let sun = match &sun {
             Some(disc) => {
-                let read = (&self.wide_view_proj, exposure, &self.depth);
+                let read = (&self.wide_view_proj, exposure, &pictures.depth);
                 Some(self.sun.write(ctx, resources, disc, read)?)
             }
             None => None,
         };
         let sprites = match sprites.filter(|_| has_over) {
-            Some(sprites) => Some((sprites, self.write_sprites(ctx, resources, sprites)?)),
+            Some(sprites) => Some((
+                sprites,
+                self.write_sprites(ctx, resources, (sprites, &pictures.depth))?,
+            )),
             None => None,
         };
         // Nothing fails from here on, so whoever compares the sides sees each change.
         self.sides = glowing.sides;
         self.pipelines.need_untextured(ctx.device, ctx.queue);
-        self.draw_depths(ctx, scene, &groups);
-        self.draw_light(ctx, scene, &groups, sun.as_ref());
+        self.draw_depths(ctx, scene, &groups, pictures);
+        self.draw_light(ctx, scene, (&groups, sun.as_ref()), pictures);
         if has_over {
             let size = small_size(self.canvas);
             self.over.need_samples(ctx.device, size);
-            self.draw_over(ctx, scene, &groups, sprites.as_ref())?;
-            self.over.lay(ctx, &self.samples, exposure, &self.view);
+            self.draw_over(ctx, scene, (&groups, sprites.as_ref()), pictures)?;
+            self.over
+                .lay(ctx, &pictures.samples, exposure, &pictures.view);
         }
         Ok(())
     }
@@ -208,12 +234,18 @@ impl Beside {
     }
 
     /// Draws what hides the bodies that glow. Also without any, the depth of an earlier frame goes.
-    fn draw_depths(&self, ctx: &mut NodeContext<'_>, scene: Scene<'_>, groups: &Groups) {
+    fn draw_depths(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        scene: Scene<'_>,
+        groups: &Groups,
+        pictures: &Pictures,
+    ) {
         let hiding = scene.map(|(table, lists)| (table, &lists.hiding));
         let small = scene.and_then(|(table, lists)| Some((table, lists.small.as_ref()?)));
-        let mut passes = vec![(hiding, &self.depth)];
+        let mut passes = vec![(hiding, &pictures.depth)];
         if small.is_some() {
-            passes.push((small, &self.small_depth));
+            passes.push((small, &pictures.small_depth));
         }
         for (list, depth) in passes {
             let mut pass = start_hiding(ctx, depth, LoadOp::Clear(1.0));
@@ -230,10 +262,10 @@ impl Beside {
         &self,
         ctx: &mut NodeContext<'_>,
         scene: Scene<'_>,
-        groups: &Groups,
-        sun: Option<&BindGroup>,
+        (groups, sun): (&Groups, Option<&BindGroup>),
+        pictures: &Pictures,
     ) {
-        let mut pass = self.start(ctx);
+        let mut pass = start_light(ctx, pictures);
         if let Some(sun) = sun {
             self.sun.draw(&mut pass, sun);
         }
@@ -251,18 +283,18 @@ impl Beside {
         &self,
         ctx: &mut NodeContext<'_>,
         scene: Scene<'_>,
-        groups: &Groups,
-        sprites: Option<&(&SpriteFrame, SpriteGroups)>,
+        (groups, sprites): (&Groups, Option<&(&SpriteFrame, SpriteGroups)>),
+        pictures: &Pictures,
     ) -> Result<(), NodeError> {
         let pipelines = self.over.pipelines(ctx.device);
         let fronts = scene.and_then(|(table, lists)| Some((table, lists.fronts.as_ref()?)));
         if let Some((table, list)) = fronts.filter(|(_, list)| !list.is_empty()) {
-            let mut pass = start_hiding(ctx, &self.depth, LoadOp::Load);
+            let mut pass = start_hiding(ctx, &pictures.depth, LoadOp::Load);
             pass.set_bind_group(0, &groups.front, &[]);
             table.draw(&mut pass, list, 1, self.material(), |o| pipelines.front(o));
         }
         let glow = sprites.map(|_| self.over.sprites(ctx.device));
-        let mut pass = self.over.start(ctx, &self.samples, &self.depth);
+        let mut pass = self.over.start(ctx, &pictures.samples, &pictures.depth);
         let bodies = scene.and_then(|(table, lists)| Some((table, lists.over.as_ref()?)));
         if let Some((table, list)) = bodies {
             pass.set_bind_group(0, &groups.glow, &[]);
@@ -279,11 +311,11 @@ impl Beside {
         &self,
         ctx: &mut NodeContext<'_>,
         resources: &PassResources,
-        sprites: &SpriteFrame,
+        (sprites, depth): (&SpriteFrame, &TextureView),
     ) -> Result<SpriteGroups, NodeError> {
         let camera = (self.wide(resources), small_size(self.canvas));
         let mut glow = self.over.sprites(ctx.device);
-        glow.write(ctx, resources, sprites, camera, &self.depth)
+        glow.write(ctx, resources, sprites, camera, depth)
     }
 
     /// The camera of the wide picture.
@@ -299,7 +331,7 @@ impl Beside {
         ctx: &mut NodeContext<'_>,
         resources: &PassResources,
         glowing: &Glowing,
-        exposure: &Buffer,
+        (exposure, pictures): (&Buffer, &Pictures),
     ) -> Result<Groups, NodeError> {
         let rows = glowing.enlarged.len();
         if self.enlarged.size() < (rows * ROW) as u64 {
@@ -321,38 +353,14 @@ impl Beside {
                 fog.as_entire_binding(),
                 exposure.clone(),
                 wgpu::BindingResource::TextureView(depth),
-                wgpu::BindingResource::TextureView(&self.small_depth),
+                wgpu::BindingResource::TextureView(&pictures.small_depth),
             ]
         };
         let mut group = |read: &[_]| self.pipelines.bind_group(ctx.bind_groups, read);
         Ok(Groups {
-            glow: group(&read(&self.depth)),
-            hide: group(&read(&self.depth)[..1]),
-            front: group(&read(&self.small_depth)),
-        })
-    }
-
-    /// Begins the pass for the light, with nothing in the small picture. It only reads the depth.
-    fn start<'a>(&self, ctx: &'a mut NodeContext<'_>) -> wgpu::RenderPass<'a> {
-        ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("Glow Beside Pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &self.samples,
-                resolve_target: Some(&self.view),
-                ops: wgpu::Operations {
-                    load: LoadOp::Clear(Color::TRANSPARENT),
-                    store: StoreOp::Discard,
-                },
-                depth_slice: None,
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.depth,
-                depth_ops: None,
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
+            glow: group(&read(&pictures.depth)),
+            hide: group(&read(&pictures.depth)[..1]),
+            front: group(&read(&pictures.small_depth)),
         })
     }
 }
@@ -390,6 +398,30 @@ fn brightest(resources: &PassResources) -> f32 {
     }
 }
 
+/// Begins the pass for the light, with nothing in the small picture. It only reads the depth.
+fn start_light<'a>(ctx: &'a mut NodeContext<'_>, pictures: &Pictures) -> wgpu::RenderPass<'a> {
+    ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("Glow Beside Pass"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: &pictures.samples,
+            resolve_target: Some(&pictures.view),
+            ops: wgpu::Operations {
+                load: LoadOp::Clear(Color::TRANSPARENT),
+                store: StoreOp::Discard,
+            },
+            depth_slice: None,
+        })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: &pictures.depth,
+            depth_ops: None,
+            stencil_ops: None,
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}
+
 /// Begins a pass for the depth of what hides.
 fn start_hiding<'a>(
     ctx: &'a mut NodeContext<'_>,
@@ -417,19 +449,6 @@ fn start_hiding<'a>(
 fn small_size(canvas: Canvas) -> (u32, u32) {
     let (width, height) = canvas.wide();
     ((width / SMALLER).max(1), (height / SMALLER).max(1))
-}
-
-/// The small picture, its samples, and the two depths.
-fn textures(device: &Device, canvas: Canvas) -> [TextureView; 4] {
-    let small = small_size(canvas);
-    let light = wgpu::TextureFormat::Rgba16Float;
-    let depth = wgpu::TextureFormat::Depth32Float;
-    [
-        texture(device, small, light, 1),
-        texture(device, small, light, SAMPLES),
-        texture(device, small, depth, SAMPLES),
-        texture(device, small, depth, SAMPLES),
-    ]
 }
 
 /// A texture to draw into and to read.

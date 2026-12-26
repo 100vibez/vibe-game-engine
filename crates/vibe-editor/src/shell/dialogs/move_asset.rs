@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::name_field::{Chosen, NameField};
 use crate::session::move_asset::names::check_file_name;
-use crate::session::move_asset::MovePlan;
+use crate::session::move_asset::{MovePlan, DID_NOT_MOVE, WAS_NOT_RENAMED};
 use crate::shell::assets::AssetRequest;
 use crate::shell::theme::{self, tokens};
 use crate::shell::{icons, EditorShell};
@@ -113,7 +113,8 @@ impl EditorShell {
         match self.assets.take_request() {
             Some(AssetRequest::Rename(file)) => {
                 if let Err(reason) = self.session.can_move_assets() {
-                    self.session.tell_refused_move(&file, &reason);
+                    self.session
+                        .tell_refused_move(&file, WAS_NOT_RENAMED, &reason);
                     return;
                 }
                 self.dialogs.moving = Some(MoveDialog::Name(NameDialog::new(file)));
@@ -121,7 +122,7 @@ impl EditorShell {
             Some(AssetRequest::Into(file, folder)) => {
                 let name = file.file_name().unwrap_or_default().to_string_lossy();
                 if let Err(reason) = self.plan_and_move(&file, &folder, &name, MOVE) {
-                    self.session.tell_refused_move(&file, &reason);
+                    self.session.tell_refused_move(&file, DID_NOT_MOVE, &reason);
                 }
             }
             Some(AssetRequest::NewFolder(parent)) => self.ask_new_folder(parent),

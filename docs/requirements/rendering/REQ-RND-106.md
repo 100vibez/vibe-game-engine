@@ -33,6 +33,7 @@ A jump is what the tool `vibe-benchmark stability` counts as one: the mean of a 
    - 0.25 ms with 1,000 bodies there, one of them a lamp;
    - 0.5 ms with 1,000 small round lamps at three sides, of 384 triangles each, and 0.7 ms when 470 of them have another one before them;
    - 3.5 ms with 10,000 of them, and 6.5 ms when about 8,500 have another one before them, at the clock of 1650 MHz. The time grows with the lamps and their triangles and has no upper limit; the decision record has how.
+8. The textures of the small picture of what is beside the picture are made in the first frame that has a light there, and not before. They stay until the size of the picture changes, and are then made again only when a light is there. The frame that makes them takes at most 4 ms longer than the next one, at 2560 × 1440 on an RTX 2080 SUPER.
 
 ## What is covered
 
@@ -51,6 +52,7 @@ The plain step of the glow of a near and bright lamp that moves by many pixels i
 | 5 | `req_rnd_106_a_lamp_in_the_middle_*`, `*_bright_places_that_are_no_lamps_*`, `*_a_glowing_wall_in_the_sun_*`, `*_at_an_edge_of_0_*` and `*_the_edge_can_change_*` there, and the unit tests of the border in `crates/vibe-renderer/src/bloom/tests.rs` |
 | 6 | The test of the described components in `crates/vibe-scene/src/registry/described.rs`, and `both_ways` in `crates/vibe-engine/tests` |
 | 7 | `time_of_the_glow_beside_the_picture` in `glow_at_the_edge/cost.rs`, an ignored test that measures on a quiet machine. The limits are the measured times with a margin of 10 to 48 %. At 10,000 lamps they depend on the clock of the GPU, so look at the clock first when it fails |
+| 8 | `req_rnd_106_the_small_picture_is_made_when_a_lamp_first_comes_near_the_edge` in `glow_at_the_edge/kept.rs`. `time_of_the_frame_with_the_first_lamp` there, an ignored test, measures that frame |
 
 ## Notes
 

@@ -7,6 +7,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::pipeline_config::Tonemapping;
+
 /// The temperature that changes nothing: that of the white of a display.
 const NEUTRAL_TEMPERATURE: f32 = 6500.0;
 /// The part of each channel in the brightness of a colour (Rec. 709).
@@ -41,8 +43,54 @@ pub struct SceneGrade {
     pub midtones: [f32; 3],
     /// The tint of the bright parts, in linear RGB.
     pub highlights: [f32; 3],
+    /// The tone curve: that of the project, or another that the scene chooses (REQ-RND-119).
+    pub tone_curve: SceneToneCurve,
 }
 vibe_core::resource!(SceneGrade);
+
+/// The tone curve that a scene has: that of its project, unless the scene chooses one of its
+/// own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum SceneToneCurve {
+    /// What the project has chosen.
+    #[default]
+    AsProject,
+    /// [`Tonemapping::None`], whatever the project has.
+    None,
+    /// [`Tonemapping::Reinhard`], whatever the project has.
+    Reinhard,
+    /// [`Tonemapping::ACES`], whatever the project has.
+    ACES,
+    /// [`Tonemapping::Filmic`], whatever the project has.
+    Filmic,
+    /// [`Tonemapping::AgX`], whatever the project has: bright coloured light keeps its hue.
+    AgX,
+}
+
+impl SceneToneCurve {
+    /// Every choice of a scene, in the order in which an editor offers them.
+    pub const ALL: [Self; 6] = [
+        Self::AsProject,
+        Self::None,
+        Self::Reinhard,
+        Self::ACES,
+        Self::Filmic,
+        Self::AgX,
+    ];
+
+    /// The curve of a scene with this choice in a project with the curve `project`.
+    #[must_use]
+    pub fn in_project(self, project: Tonemapping) -> Tonemapping {
+        match self {
+            Self::AsProject => project,
+            Self::None => Tonemapping::None,
+            Self::Reinhard => Tonemapping::Reinhard,
+            Self::ACES => Tonemapping::ACES,
+            Self::Filmic => Tonemapping::Filmic,
+            Self::AgX => Tonemapping::AgX,
+        }
+    }
+}
 
 impl Default for SceneGrade {
     fn default() -> Self {
@@ -54,6 +102,7 @@ impl Default for SceneGrade {
             shadows: [1.0; 3],
             midtones: [1.0; 3],
             highlights: [1.0; 3],
+            tone_curve: SceneToneCurve::AsProject,
         }
     }
 }

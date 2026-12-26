@@ -391,15 +391,17 @@ impl FxaaPipeline {
 
         // Create pipeline layout
         let grain = film.grain.as_ref().map(|grain| grain.layout(device));
-        let layouts = [Some(&bind_group_layout), None, grain.as_ref()];
+        let to_display = crate::rounding::to_display_layout(device);
+        let layouts = [Some(&bind_group_layout), Some(&to_display), grain.as_ref()];
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("FXAA Pipeline Layout"),
-            bind_group_layouts: &layouts[..if grain.is_some() { 3 } else { 1 }],
+            bind_group_layouts: &layouts[..if grain.is_some() { 3 } else { 2 }],
             immediate_size: 0,
         });
 
         // Compile the FXAA shader
-        let parts = [shader_file!("fxaa.wgsl"), film.grain_shader()];
+        let rounding = shader_file!("rounding.wgsl");
+        let parts = [shader_file!("fxaa.wgsl"), film.grain_shader(), rounding];
         let shader_module = create_shader_module(device, &parts.concat(), "FXAA Shader");
 
         // Create the render pipeline
@@ -531,7 +533,7 @@ impl FxaaPipeline {
         height: u32,
         queue: &Queue,
         groups: &mut KeptBindGroups,
-        grain: Option<&BindGroup>,
+        (to_display, grain): (&BindGroup, Option<&BindGroup>),
     ) {
         // Update params buffer with current resolution and settings
         let params = FxaaParams::new(&self.settings, width, height);
@@ -560,6 +562,7 @@ impl FxaaPipeline {
         // Set pipeline and bind group
         render_pass.set_pipeline(&self.pipeline);
         render_pass.set_bind_group(0, &bind_group, &[]);
+        render_pass.set_bind_group(1, to_display, &[]);
         if grain.is_some() {
             render_pass.set_bind_group(2, grain, &[]);
         }

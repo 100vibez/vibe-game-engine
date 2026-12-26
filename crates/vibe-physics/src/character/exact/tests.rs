@@ -146,19 +146,23 @@ fn known(found: Found) -> Option<Ground> {
     }
 }
 
-/// The ground on a mesh by a measure of every one of its triangles.
+/// The ground on a mesh by a measure of every one of its triangles. Where the shape is deep in
+/// the mesh, that is the triangle that it is under.
 fn by_every_part(probe: &Probe<'_>, collider: &Collider) -> Option<Ground> {
     let mesh = collider.shape().as_trimesh().expect("a mesh");
     let parts = collider.shape().as_composite_shape().expect("a mesh");
     let mut lowest = None;
+    let mut sunk = Sunk::new(probe);
     for part in 0..mesh.indices().len() as u32 {
         parts.map_part_at(part, &mut |_, shape, _| {
             let pair = Pair::new(probe, collider.position(), shape);
             let found = pair.ground(&DefaultQueryDispatcher, ColliderHandle::invalid());
             lowest = first_of(lowest.take(), known(found));
+            sunk.add(shape, collider.position());
         });
     }
-    lowest
+    sunk.ground(ColliderHandle::invalid(), probe.skin)
+        .or(lowest)
 }
 
 /// How many of the places over a mesh have a ground, after the comparison of each.

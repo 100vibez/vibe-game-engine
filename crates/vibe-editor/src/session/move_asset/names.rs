@@ -17,6 +17,8 @@ pub enum NameError {
     Empty,
     /// The name begins with a dot, which hides the file.
     LeadingDot,
+    /// The name begins with a space, which nobody sees.
+    LeadingSpace,
     /// The name ends with a dot or a space, which Windows takes off.
     TrailingDotOrSpace,
     /// The name has a character that a system refuses, or a control character.
@@ -37,6 +39,7 @@ impl fmt::Display for NameError {
         match self {
             Self::Empty => write!(out, "Give a name"),
             Self::LeadingDot => write!(out, "A name cannot begin with a dot"),
+            Self::LeadingSpace => write!(out, "A name cannot begin with a space"),
             Self::TrailingDotOrSpace => write!(out, "A name cannot end with a dot or a space"),
             Self::Character(refused) if refused.is_control() => {
                 write!(out, "A name cannot have a control character")
@@ -73,6 +76,9 @@ pub fn check_name(name: &str) -> Result<(), NameError> {
     if name.starts_with('.') {
         return Err(NameError::LeadingDot);
     }
+    if name.starts_with(' ') {
+        return Err(NameError::LeadingSpace);
+    }
     if name.ends_with(['.', ' ']) {
         return Err(NameError::TrailingDotOrSpace);
     }
@@ -107,13 +113,17 @@ fn extension(name: &str) -> &str {
     name.rsplit_once('.').map_or("", |(_, extension)| extension)
 }
 
+/// The names that Windows keeps, by <https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file>.
+/// `COM0` is none of them.
 fn is_device(stem: &str) -> bool {
     let stem = stem.to_ascii_uppercase();
     if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") {
         return true;
     }
     let port = stem.strip_prefix("COM").or(stem.strip_prefix("LPT"));
-    port.is_some_and(|port| matches!(port.as_bytes(), [b'1'..=b'9']))
+    port.is_some_and(|port| {
+        matches!(port, "¹" | "²" | "³") || matches!(port.as_bytes(), [b'1'..=b'9'])
+    })
 }
 
 #[cfg(test)]
@@ -125,12 +135,15 @@ mod tests {
         let cases = [
             ("", NameError::Empty),
             (".rock.png", NameError::LeadingDot),
+            (" rock.png", NameError::LeadingSpace),
             ("rock.", NameError::TrailingDotOrSpace),
             ("rock ", NameError::TrailingDotOrSpace),
             ("a\nb.png", NameError::Character('\n')),
             ("a/b.png", NameError::Character('/')),
             ("con.png", NameError::Device("con".to_owned())),
             ("Lpt9", NameError::Device("Lpt9".to_owned())),
+            ("com¹.png", NameError::Device("com¹".to_owned())),
+            ("LPT³", NameError::Device("LPT³".to_owned())),
             ("NUL .png", NameError::Device("NUL".to_owned())),
             ("rock.png.VMeta", NameError::Metadata),
         ];
@@ -144,6 +157,7 @@ mod tests {
         for name in [
             "rock.png",
             "com0.png",
+            "com⁴.png",
             "COM10",
             "console.png",
             "Stein ä.png",

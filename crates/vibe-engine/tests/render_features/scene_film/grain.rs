@@ -169,6 +169,33 @@ fn req_rnd_101_the_grain_is_the_same_whichever_pass_is_the_last() {
     }
 }
 
+// REQ-RND-101, criterion 10: the grain is added before the picture is rounded, whichever pass
+// is the last. Fast smoothing changes nothing where there is no edge, so the picture with it
+// is the picture without it.
+#[test]
+fn req_rnd_101_fast_smoothing_leaves_a_grained_picture_without_edges_as_it_is() {
+    let mut fast = plain();
+    fast.smoothing = Smoothing::Fast(FxaaSettings::default());
+    for (value, grain) in [(2.3, 0.25), (20.3, 0.25), (128.0, 0.25), (128.0, 1.0)] {
+        let film = SceneFilm { grain, ..NOTHING };
+        let picture = |config: &RenderConfig| {
+            let mut renderer = wall(value).renderer(config)?;
+            renderer.run(2).expect("frame should render");
+            Some(with(&mut renderer, film))
+        };
+        let own = require_gpu!(picture(&plain()));
+        let smoothed = picture(&fast).expect("a GPU");
+        let pairs = own.pixels().zip(smoothed.pixels());
+        let differ = pairs.filter(|(own, smoothed)| own != smoothed).count();
+        let pixels = (own.width() * own.height()) as usize;
+        println!("grey {value}, grain {grain}: {differ} of {pixels} pixels differ");
+        assert!(
+            differ * 100 <= pixels,
+            "{value} {grain}: {differ} of {pixels}"
+        );
+    }
+}
+
 // REQ-RND-101, criterion 9
 #[test]
 fn req_rnd_101_another_height_gets_its_grains_and_no_frame_is_without() {

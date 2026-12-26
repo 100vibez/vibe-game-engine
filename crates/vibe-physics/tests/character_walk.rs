@@ -4,10 +4,13 @@
 mod character;
 mod common;
 
+use std::time::Duration;
+
 use character::*;
 use common::*;
 use glam::Vec3;
-use vibe_core::{FixedTime, StepPoses, Transform};
+use vibe_core::ecs::Entity;
+use vibe_core::{App, FixedTime, StepPoses, Transform};
 use vibe_physics::prelude::*;
 
 // --- REQ-PHYS-020 ---
@@ -165,24 +168,57 @@ fn req_phys_021_a_character_climbs_a_step_lower_than_its_limit() {
     }
 }
 
-// In a step of the simulation it goes on by 0.17 mm at the least of these, which is less than
-// the part of a rim that gives no ground.
+/// As [`standing`], in a world with `rate` steps in a second.
+fn standing_at(rate: f32) -> (App, Entity) {
+    let mut app = common::app();
+    let step = Duration::from_secs_f32(1.0 / rate);
+    app.world_mut().resource_mut::<FixedTime>().set_step(step);
+    character::floor(&mut app);
+    let character = character::character(&mut app, Vec3::new(0.0, STANDING, 0.0));
+    steps(&mut app, 10);
+    (app, character)
+}
+
+/// How far a character that walks at `speed` has risen, after its middle is over the rim of a
+/// step of this height. The world makes `rate` steps in a second.
+fn slowly_up_a_step_of(height: f32, speed: f32, rate: f32) -> f32 {
+    let (mut app, character) = standing_at(rate);
+    let near = RADIUS + 0.025 + 2.5;
+    block(
+        &mut app,
+        Vec3::new(near, height / 2.0, 0.0),
+        Vec3::new(2.5, height / 2.0, 5.0),
+    );
+    walk(&mut app, character, Vec3::new(speed, 0.0, 0.0));
+    // Over its rim it has to go on by its radius.
+    steps(&mut app, (0.35 / speed * rate) as u32);
+    place(&app, character).y - STANDING
+}
+
+// The way in one step of the simulation decides: 0.02 mm at the least of these.
 #[test]
 fn req_phys_021_a_character_that_walks_slowly_climbs_a_step() {
-    for speed in [0.01, 0.02, 0.03] {
-        let (mut app, character) = standing();
-        let height = 0.28;
-        let near = RADIUS + 0.025 + 2.5;
-        block(
-            &mut app,
-            Vec3::new(near, height / 2.0, 0.0),
-            Vec3::new(2.5, height / 2.0, 5.0),
-        );
-        walk(&mut app, character, Vec3::new(speed, 0.0, 0.0));
-        // Over its rim it has to go on by its radius.
-        steps(&mut app, (0.35 / speed * 60.0) as u32);
-        let up = place(&app, character).y - STANDING;
-        assert!((up - height).abs() < 0.01, "{speed} m/s: {up}");
+    for (speed, rate) in [(0.002, 60.0), (0.005, 60.0), (0.03, 60.0), (0.005, 240.0)] {
+        for height in [0.1, 0.28] {
+            let up = slowly_up_a_step_of(height, speed, rate);
+            assert!(
+                (up - height).abs() < 0.01,
+                "{speed} m/s, {rate} steps, {height} m: {up}"
+            );
+        }
+    }
+}
+
+#[test]
+fn req_phys_021_a_character_that_walks_slowly_is_stopped_by_a_higher_step() {
+    for (speed, rate) in [(0.002, 60.0), (0.005, 60.0), (0.03, 60.0), (0.005, 240.0)] {
+        for height in [0.32, 2.5] {
+            let up = slowly_up_a_step_of(height, speed, rate);
+            assert!(
+                up.abs() < 0.01,
+                "{speed} m/s, {rate} steps, {height} m: {up}"
+            );
+        }
     }
 }
 

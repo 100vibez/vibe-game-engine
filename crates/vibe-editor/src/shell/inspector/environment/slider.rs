@@ -88,7 +88,8 @@ pub(super) fn film(component: &Component<'_>, fields: &mut Fields<'_>, ui: &mut 
     component.row_named(fields, ui, "dithering", "Dithering");
 }
 
-/// The rows of the colour grading.
+/// The rows of the colour grading, and after them the tone curve that the scene chooses: the
+/// curve is what the graded light goes through (REQ-RND-119).
 pub(super) fn grade(component: &Component<'_>, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
     for slid in &GRADE {
         row(component, fields, ui, slid);
@@ -96,6 +97,7 @@ pub(super) fn grade(component: &Component<'_>, fields: &mut Fields<'_>, ui: &mut
     component.row_named(fields, ui, "shadows", "Shadows");
     component.row_named(fields, ui, "midtones", "Midtones");
     component.row_named(fields, ui, "highlights", "Highlights");
+    component.row_named(fields, ui, "tone_curve", "Tone Curve");
 }
 
 /// The row of one number with its unit, and its slider under it.
