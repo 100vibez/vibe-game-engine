@@ -204,14 +204,14 @@ fn req_asset_031_a_highlight_on_a_gentle_surface_has_no_steps() {
     assert!(of_eight >= 0.5, "8 bits: {of_eight}");
     assert!(coarse_range < 0.6 * range, "{coarse_range} of {range}");
     // Floats that hold the direction with a sign are as smooth here as whole numbers of 16
-    // bits. Floats that held it from 0 to 1 had a step of 16 % of the range.
+    // bits. Floats that held it from 0 to 1 had steps of 14 to 17 % of the range.
     assert!(of_floats <= 0.08, "floats: {of_floats}");
     assert!(of_best <= 0.08, "the best form of the device: {of_best}");
 }
 
 /// Criterion 8. On a surface near a mirror the highlight is a third as wide, so a step of the
-/// directions is a larger part of it: floats that held the direction from 0 to 1 showed bands
-/// there, of about three quarters of the range.
+/// directions is a larger part of it: floats that held the direction from 0 to 1 showed steps
+/// there of 26 % of the range on the software driver and 31 % on an RTX 2080 SUPER.
 #[test]
 fn req_asset_031_floats_show_no_bands_on_a_mirror() {
     let fine = [(WATER, map())];
@@ -242,8 +242,8 @@ fn req_asset_031_floats_show_no_bands_on_a_mirror() {
 }
 
 /// The largest step of the highlight on the mirror, as a part of its range. The highlight
-/// itself is this steep there: the limit is set from what the whole numbers of 16 bits give.
-const MIRROR_STEP: f32 = 0.35;
+/// itself is steep there: whole numbers of 16 bits give 6.8 to 6.9 %.
+const MIRROR_STEP: f32 = 0.1;
 
 /// Criterion 8. The shader reads a map as the texture that is bound holds it. A map that a
 /// game replaces changes its form with its file: floats with a sign from a file of 16 bits,

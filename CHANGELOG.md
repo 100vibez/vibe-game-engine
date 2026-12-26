@@ -60,8 +60,8 @@ carry no commitment to ship a particular feature.
   light, or a lamp with two bulbs is too bright, say whose glow it is with `GlowOfLamp`.
   See [REQ-RND-102](docs/requirements/rendering/REQ-RND-102.md).
 - A normal map from a file with 16 bits for each channel keeps them, so a highlight on
-  a nearly flat surface no longer shows the lines of 8 bits. In a browser, which keeps
-  such a map as floats, faint steps remain (issue #1437). Such a map is not compressed; `"normal_bits": "eight"`
+  a nearly flat surface no longer shows the lines of 8 bits, in a browser as well, which keeps
+  such a map as floats. Such a map is not compressed; `"normal_bits": "eight"`
   in the picture's `.vmeta` file gives the compressed map of before. See
   [REQ-ASSET-031](docs/requirements/assets/REQ-ASSET-031.md) and
   [Materials](docs/rendering/materials.md).

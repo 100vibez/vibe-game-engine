@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-12-04 |
-| Serves | REQ-RND-025, REQ-RND-026, REQ-ASSET-031 (amendment of 2026-12-26) |
+| Serves | REQ-RND-025, REQ-RND-026, REQ-ASSET-031 (amendments of 2026-12-26) |
 
 ## Context
 
@@ -111,6 +111,36 @@ The floats were measured on the desktop with `FineNormals::Floats`, not in a bro
 - *A warning, and 8 bits as before.* The issue names it as the smaller repair. An artist who saves a map with 16 bits has done what the surface needs; the engine should use it.
 - *16 bits for every map.* Four times the memory for every normal map of a scene, where only gentle and shiny surfaces gain.
 - *A third value that keeps 16 bits and compresses.* No format of the table has more than 8 bits for a channel.
-- *Directions with a sign in the floats.* Floats are finest around zero, so X and Y stored from -1 to 1 would give a nearly flat surface more steps than 16 bits do. The shader would then have to know for each texture how its numbers are read: a flag of the object that comes from the texture that is bound, not from the material, because the form is known only when the map arrives. Every browser takes the floats, and the measurement above shows their steps, so this is work to be done, not a maybe: issue #1437.
+- *Directions with a sign in the floats.* Not taken in this amendment, and taken in the next one below (issue #1437).
 - *Floats of 32 bits.* They would show no steps. A device can mix their pixels only with an optional feature (`FLOAT32_FILTERABLE`), so they cannot be the form for every device, and they need twice the memory: 44.7 MB for a map of 2,048 x 2,048.
 
+## Further amendment of 2026-12-26 (issue #1437): the floats hold the direction with its sign
+
+**What was wrong.** The floats of the amendment above held the same numbers as the whole numbers, from 0 to 1. A float of 16 bits has 11 bits between a half and one, and that is where a level surface lies: half of the range, the coarsest part of it. Every browser takes the floats, and a shiny, gentle surface showed their steps.
+
+**Decision.** The floats hold X and Y of the direction themselves, from -1 to 1: twice the number of the file less one, which is what the shader made of the number before. The steps of a float are finest around zero, and zero is a level surface. Within 0.03 of zero the floats are finer than the whole numbers of 16 bits; nowhere are they coarser than 1/2,048, which is half the step that they had before above zero.
+
+**The shader has to know which form is bound.** A texture of whole numbers, of 8 or of 16 bits, compressed or not, still holds 0 to 1. The form is a property of the texture and not of the material, and is known only when the map arrives, so:
+
+- The row of an object has one more bit in its texture flags, `TextureFlags::NORMAL_HAS_SIGN` (bit 5). The surface shaders of both paths read the map through one function, `normal_xy` in `texture_mapping.wgsl`, which takes the stored value as it is when the bit is set and makes twice the value less one when it is not.
+- The engine sets the bit where it binds the textures of a material, from the format of the normal map that it binds, and keeps it with the bound textures in both of its caches. The bound textures of a material are dropped when one of its pictures arrives or is made again, and the rows are written again with them, so a row never says one form while the other is bound.
+- Only the format of the floats means a sign (`Fine::has_sign`). The default normal map and every packed map hold 0 to 1.
+
+**Measured.** The surface of the amendment above, and the same with a roughness of 0.03, which is near a mirror. The largest step of the highlight from one column to the next, as a part of its range:
+
+| Form | Roughness 0.07, RTX 2080 SUPER | Software driver | Roughness 0.03, RTX 2080 SUPER | Software driver |
+|---|---|---|---|---|
+| Whole numbers of 16 bits | 3.7 % | 3.6 % | 6.8 % | 6.9 % |
+| Floats from 0 to 1, as before | 16.6 % | 13.9 % | 30.8 % | 26.1 % |
+| Floats with a sign | 3.8 % | 3.6 % | 7.3 % | 6.9 % |
+
+The range of the highlight is about 54 of 255 levels with a roughness of 0.07 and about 100 with 0.03. The Apple M5 is measured in the final pass. No browser was used: the floats were asked for on the desktop with `FineNormals::Floats`.
+
+**Options that were not taken.**
+
+- *A second set of shaders for the floats.* The form would then choose the pipeline of an object, and a map that arrives would change it. One bit in a row that is written anyway costs one test in the shader.
+- *The sign as a property of the material.* The material does not know the form: the device decides it, and a picture can be replaced by one of another form.
+
+**Limits.**
+
+- The time of the test in the shader was not measured.
