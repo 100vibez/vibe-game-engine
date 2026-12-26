@@ -146,6 +146,32 @@ fn req_rnd_080_a_following_arrival_keeps_the_history_and_begins_once_from_the_fi
     assert!(!seen[159].following);
 }
 
+// REQ-RND-105, issue #1427: a new scene of the rays can have other rounds. Each probe has to count
+// its measurements from the change on then (`averaged`, `probe_update.wgsl`), whatever else
+// changes in the frame, and whether or not the scene is followed.
+#[test]
+fn req_rnd_105_a_new_scene_always_has_a_new_number_of_the_light() {
+    let grid = ProbeGrid::for_scene(-Vec3::ONE, Vec3::ONE, ViewLine::at(Vec3::ZERO));
+    let volumes = VolumeLayout::default();
+    // Arrivals one soon after another, and after a long quiet time.
+    for quiet in [1, 7, 500] {
+        for others in 0..16 {
+            let [volume, light, moved, transition] = [1, 2, 4, 8].map(|bit| others & bit != 0);
+            let (mut schedule, mut arrivals) = (Schedule::default(), Arrivals::default());
+            let mut last = schedule.next_frame(&grid, &volumes).light;
+            for frame in 0..1_100 {
+                let scene = frame % quiet == 0;
+                let changes = (scene, scene && volume, scene && light, scene && moved);
+                let planned = (&mut schedule, &mut arrivals);
+                plan(planned, (grid.probes(), 0), transition, changes);
+                let now = schedule.next_frame(&grid, &volumes).light;
+                assert!(!scene || now != last, "{quiet}, {others}: frame {frame}");
+                last = now;
+            }
+        }
+    }
+}
+
 // REQ-RND-080, ADR-0140 amended: probes that follow arrivals do not rest, even when the rest
 // of them would.
 #[test]

@@ -186,6 +186,7 @@ impl State {
             return false;
         };
         self.probes.set_scene(device, &bvh, glow);
+        // `plan` answers a new scene with a new number of the light, as this needs.
         self.schedule.set_rounds(rounds);
         self.skipped.new_scene(owners);
         // A grid that follows the view keeps its place while the corners stay (ADR-0140).

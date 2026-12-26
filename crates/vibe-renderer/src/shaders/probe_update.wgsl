@@ -48,6 +48,9 @@ fn new_light_part(samples: f32) -> f32 {
 /// that of the measurements since. Nothing of the light before is left then: of light that was a
 /// thousand times brighter than white, a little would stay in the picture for good. No single
 /// measurement counts much, however few rays found the light (issue #1427).
+///
+/// Each probe has to come by `late == 0` exactly once after a change of the light. So `arrived` may
+/// only change together with the number of the light (`Schedule::set_rounds`).
 fn averaged(memory: LightMemory, samples: f32, measured: vec3<f32>) -> LightMemory {
     let late = samples - probe_grids.arrived;
     if late < 0.0 {

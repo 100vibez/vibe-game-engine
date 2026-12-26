@@ -201,8 +201,11 @@ impl Schedule {
         self.left = self.rounds.0 * probes.div_ceil(PROBES_PER_FRAME);
     }
 
-    /// Says how often the probes of a scene are measured before they rest, from the next change
-    /// on.
+    /// Says how often the probes of a scene are measured before they rest. Only together with
+    /// [`Self::restart`], [`Self::follow`] or [`Self::begin_anew`] in the same frame: a probe
+    /// has to pass [`Self::arrived`] exactly once (`averaged`, `probe_update.wgsl`). One that
+    /// passed it by would add its light to an average that is never taken away, and be up to
+    /// twice as bright.
     pub(crate) fn set_rounds(&mut self, rounds: Rounds) {
         self.rounds = rounds;
     }
