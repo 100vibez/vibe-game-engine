@@ -19,7 +19,7 @@ Temporal smoothing averages squeezed light, so that a few very bright samples do
 
 ## Acceptance criteria
 
-The lamps are 1 to 2.8 pixels wide and 100 times brighter than white, before black.
+The lamps are 100 times brighter than white, before black; in criterion 14 they are red, before a dark blue wall. In criteria 1 to 6 and 10, they are 1 to 2.8 pixels wide. In criteria 11 to 14, they are 0.5 to 0.8 pixels wide, so that the samples of some frames miss them.
 
 1. Of a still lamp, bloom gets 90 to 110 % of its light, as the mean of 24 frames.
 2. The glow of still lamps, at the default strength, does not change by more than 0.5 of 255 from one frame to the next, as the mean of any 8 × 8 pixels without a lamp in or beside them. It is measured over 64 frames on the picture before it is rounded to the steps of the display.
@@ -29,26 +29,32 @@ The lamps are 1 to 2.8 pixels wide and 100 times brighter than white, before bla
 6. A lamp that moves by two pixels in each frame leaves less than 1 % of its light behind it.
 7. A single pixel that is 4000 times white for one frame gives bloom less than 1 % of its light, also where the camera turns and the pixel was outside the picture before. The first frame of a picture is left out: all its light counts at once.
 8. The picture before bloom is the one that REQ-RND-021 asks for.
-9. It adds at most 0.05 ms to the smoothing at 2560 × 1440 on an Apple M5 and on an RTX 2080 SUPER.
+9. It adds at most 0.1 ms to the smoothing at 2560 × 1440 on an Apple M5 and on an RTX 2080 SUPER.
 10. A still lamp that is turned on, or that was hidden for one frame, gives bloom at least 75 % of its light after 180 frames.
+11. Of a still lamp under a pixel, bloom gets 75 to 125 % of its light, as the mean of 64 frames.
+12. That light does not change by more than a tenth of itself from one frame to the next.
+13. A lamp under a pixel that goes out gives bloom less than 1 % of its light after 40 frames.
+14. The glow of a lamp under a pixel keeps the colour of the lamp in every frame, also in those that miss it: of the colour behind the lamp, bloom gets at most a tenth of the light of the lamp more than the wall gives by itself.
 
 ## Verification
 
 | Criterion | How |
 |---|---|
-| 1 to 6, 10 | The `req_rnd_103_*` cases in `crates/vibe-engine/tests/render_features/small_lamps.rs`, on the GPU; that of criterion 2 on the picture before the rounding, which a feature after tone mapping keeps for it (`before_rounding.rs`). That bloom gets the light when the picture is drawn at another size than that of the display: `req_rnd_103_the_light_for_bloom_goes_through_a_change_of_the_size` in `scene_bloom.rs` |
+| 1 to 6, 10 to 14 | The `req_rnd_103_*` cases in `crates/vibe-engine/tests/render_features/small_lamps.rs`, on the GPU; that of criterion 2 on the picture before the rounding, which a feature after tone mapping keeps for it (`before_rounding.rs`). That bloom gets the light when the picture is drawn at another size than that of the display: `req_rnd_103_the_light_for_bloom_goes_through_a_change_of_the_size` in `scene_bloom.rs` |
 | 7 | `req_rnd_103_a_single_sparkle_does_not_glow` in `crates/vibe-renderer/src/pass/temporal_pass/tests.rs` |
 | 8 | The tests of [REQ-RND-021](REQ-RND-021.md) |
 | 9 | Measured by hand; the numbers are in the decision record |
 
 ## Notes
 
-**Criterion 3 is not met for a lamp of one pixel** (#1383). It gives half of its light while the camera turns: 49 % as the mean over all 16 places of the samples, 20 to 70 % at single ones, and nothing at all in some frames. Lamps of 1.4 pixels and more give 94 to 98 %, and 70 to 132 % in single frames. The test holds what is reached, and this requirement stays Implemented until the rest is.
+**The lamp of one pixel in criterion 3 is one of 0.9 pixels** at the end of the turn, because the turn takes it farther away. The samples of some frames miss it. It gave half of its light until lamps under a pixel were waited for ([ADR-0206](../../decisions/ADR-0206-a-lamp-under-a-pixel-is-waited-for.md)).
 
-**Criterion 2 is measured before the rounding** (#1516). There the glow changes by 0.41 to 0.46 of a step in its worst part, over 256 frames, on an RTX 2080 SUPER and on the software driver. That part is beside a lamp, where the glow stands at 42 of 255, so the change is about 2 % of its light; the mean change over all parts is under 0.002 of a step. The rounded picture cannot say this: without noise, a flat part of 8 × 8 pixels shows a small change of its light as nothing or as a whole step, and the same frames read 0.39 to 0.59 by the span of 16 frames that is taken. What the noise before the rounding may add between frames is criterion 12 of [REQ-RND-108](REQ-RND-108.md).
+**Criterion 9 allowed 0.05 ms until lamps under a pixel were waited for.** That adds 0.05 ms on an Apple M5, to the 0.02 ms from before. ADR-0206 has the numbers and what was tried. The RTX 2080 SUPER is measured in the final pass.
+
+**Criterion 2 is measured before the rounding** (#1516). There the glow changes by 0.42 to 0.47 of a step in its worst part, over 256 frames, on an RTX 2080 SUPER and on the software driver. That part is beside a lamp, where the glow stands at 42 of 255, so the change is about 2 % of its light; the mean change over all parts is under 0.002 of a step. The rounded picture cannot say this: without noise, a flat part of 8 × 8 pixels shows a small change of its light as nothing or as a whole step, and the same frames read 0.38 to 0.59 by the span of 16 frames that is taken. What the noise before the rounding may add between frames is criterion 12 of [REQ-RND-108](REQ-RND-108.md).
 
 **The test of criterion 5 guards the rule, not the repair:** it also passes with the shader from before. It asks for the light of the lamp from the third frame on: at some sample places, a lamp that is switched on is almost dark for one to three frames, in the picture and in the glow (#1383). At the place where the test starts it is two at most.
 
-**Lamps smaller than a pixel are not part of it** (#1383). No sample hits them in some frames, and such a lamp cannot be told from one that is off. One of 0.8 pixels gives a few percent of its light.
+**A lamp under a pixel is not gone at once when it goes out** (criterion 13). It cannot be told from one that the samples miss, so it is waited for and then fades. In a fast turn, one of half a pixel keeps only a part of its light.
 
-[ADR-0182](../../decisions/ADR-0182-true-brightness-beside-the-smoothed-picture.md) has the method, the ways that were tried and the limits.
+[ADR-0182](../../decisions/ADR-0182-true-brightness-beside-the-smoothed-picture.md) has the method, the ways that were tried and the limits. ADR-0206 has what is different for lamps under a pixel.

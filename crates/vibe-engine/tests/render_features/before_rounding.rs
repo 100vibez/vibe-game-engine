@@ -262,3 +262,14 @@ impl BeforeRounding {
         values.map(|value| f32::from_le_bytes(*value)).collect()
     }
 }
+
+/// The step of 255 that linear light is at, before it is rounded to a whole one.
+pub fn step(light: f32) -> f32 {
+    let light = light.clamp(0.0, 1.0);
+    let encoded = if light <= 0.003_130_8 {
+        light * 12.92
+    } else {
+        1.055 * light.powf(1.0 / 2.4) - 0.055
+    };
+    encoded * 255.0
+}

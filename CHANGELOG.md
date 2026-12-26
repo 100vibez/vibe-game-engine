@@ -70,6 +70,11 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- A lamp smaller than a pixel keeps its glow under temporal smoothing, down to half a pixel. When
+  it is turned off, its glow fades within 40 frames and is not gone at once. See
+  [the guide](docs/rendering/post-processing.md),
+  [REQ-RND-103](docs/requirements/rendering/REQ-RND-103.md) and
+  [ADR-0206](docs/decisions/ADR-0206-a-lamp-under-a-pixel-is-waited-for.md).
 - A scene can choose its tone curve in place of that of the project: `tone_curve` of
   `SceneGrade`, or the row Tone Curve of Color Grading in the Environment pane. `AgX`
   brings bright warm light towards white where the default turns it yellow. A scene
