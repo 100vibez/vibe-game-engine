@@ -5,14 +5,15 @@
 //! that their glow does not end where the picture ends. It is not drawn when nothing glows there.
 
 pub(super) mod hidden;
+pub(super) mod wider;
 
 use std::ops::Range;
 
-use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use wgpu::{BindGroup, Buffer, BufferUsages, Color, Device, LoadOp, StoreOp, TextureView};
 
 use self::hidden::{rows_behind, Small};
+use self::wider::{Enlarged, Wider};
 use super::beside_pipelines::{BesidePipelines, SAMPLES};
 use crate::culling::Frustum;
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
@@ -24,7 +25,7 @@ use crate::work::{CountedDevice, CountedQueue};
 const SMALLER: u32 = 2;
 /// How wide a glowing body is drawn at least, in pixels of the small picture, with the light that
 /// it has. A narrower one lies between the samples of some frames, and its glow would flicker.
-const LEAST_WIDTH: f32 = 6.0;
+pub(super) const LEAST_WIDTH: f32 = 6.0;
 /// How far from a pixel the filter of bloom reads this picture, in its own pixels: one for the
 /// place in the filter, one for the four pixels that are read there, and one for a body that
 /// covers a part of a pixel.
@@ -90,7 +91,7 @@ impl Band {
     }
 
     /// How large a pixel of the small picture is at a place, in metres.
-    fn pixel(&self, place: Vec3) -> f32 {
+    pub fn pixel(&self, place: Vec3) -> f32 {
         let away = place.distance(self.eye).max(0.01);
         if self.perspective {
             away / self.pixels
@@ -99,9 +100,13 @@ impl Band {
         }
     }
 
-    /// The radius with which a glowing body is drawn.
-    pub fn radius(&self, middle: Vec3, radius: f32) -> f32 {
-        radius.max(LEAST_WIDTH / 2.0 * self.pixel(middle))
+    /// The direction in which the camera looks at a place.
+    fn ahead(&self, place: Vec3) -> Vec3 {
+        if self.perspective {
+            (place - self.eye).try_normalize().unwrap_or(Vec3::NEG_Z)
+        } else {
+            -self.view.row(2).truncate()
+        }
     }
 
     /// The sides of the picture at which bloom may read the light of a sphere that is drawn into
@@ -146,18 +151,6 @@ impl Band {
     }
 }
 
-/// How a glowing body is drawn, as the shader reads it.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Default, Pod, Zeroable)]
-struct Enlarged {
-    middle: [f32; 3],
-    /// How many times larger it is drawn. 0 for a body that is not among these.
-    larger: f32,
-    /// The radius that it has.
-    radius: f32,
-    _padding: [f32; 3],
-}
-
 /// The bodies that glow in the band.
 #[derive(Default)]
 struct Glowing {
@@ -165,8 +158,8 @@ struct Glowing {
     enlarged: Vec<Enlarged>,
     /// Those that are drawn wider than they are.
     small: Vec<Small>,
-    /// The rows of those that another small one may hide, from the first to the last.
-    behind: Vec<usize>,
+    /// By row, whether another small one may hide it. Empty when that is so for none.
+    behind: Vec<bool>,
     /// The rows that are in it.
     rows: Range<usize>,
     /// The distance of the farthest.
@@ -180,23 +173,24 @@ impl Glowing {
         let mut all = Self::default();
         for object in table.objects().iter().filter(|o| table.glows(o)) {
             let middle = object.bounds.center;
-            let radius = band.radius(middle, object.bounds.radius);
+            let pixel = band.pixel(middle);
+            let least = LEAST_WIDTH / 2.0 * pixel;
+            let ahead = || band.ahead(middle);
+            let wider = Wider::of(table.half_sides(object), object.bounds.radius, least, ahead);
+            let radius = wider.radius;
             if band.has(middle, radius) {
-                let enlarged = Enlarged {
-                    middle: middle.to_array(),
-                    larger: radius / object.bounds.radius.max(1e-6),
-                    radius: object.bounds.radius,
-                    ..Default::default()
-                };
+                let enlarged = Enlarged::new(&object.bounds, &wider, pixel);
                 all.add(object.row as usize, enlarged);
                 let small = band.small(object.row as usize, middle, object.bounds.radius);
-                all.small.extend((enlarged.larger > 1.0).then_some(small));
+                all.small.extend(wider.is_any().then_some(small));
                 all.farthest = all.farthest.max(middle.distance(band.eye) + radius);
                 all.sides |= band.sides(middle, radius);
             }
         }
-        all.behind = rows_behind(&all.small).collect();
-        all.behind.sort_unstable();
+        for row in rows_behind(&all.small) {
+            all.behind.resize(all.enlarged.len(), false);
+            all.behind[row] = true;
+        }
         all
     }
 
@@ -214,18 +208,18 @@ impl Glowing {
 
     fn has(&self, object: &DrawObject) -> bool {
         let row = self.enlarged.get(object.row as usize);
-        row.is_some_and(|row| row.larger > 0.0)
+        row.is_some_and(|row| row.wider > 0.0)
     }
 
     /// Whether a body is one of these that another small one may hide.
     fn is_behind(&self, object: &DrawObject) -> bool {
-        self.behind.binary_search(&(object.row as usize)).is_ok()
+        self.behind.get(object.row as usize) == Some(&true)
     }
 
     /// Whether a body is one of these and is drawn wider than it is.
     fn widens(&self, object: &DrawObject) -> bool {
         let row = self.enlarged.get(object.row as usize);
-        row.is_some_and(|row| row.larger > 1.0)
+        row.is_some_and(|row| row.wider.max(row.wider_narrow) > 1.0)
     }
 
     /// Whether a body may hide one of these from the camera, in the band. One that glows hides

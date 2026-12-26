@@ -36,10 +36,15 @@ const HAS_EMISSIVE_TEXTURE: u32 = 8u;
 // NOTE: This struct must match Enlarged in bloom/beside.rs exactly!
 struct Enlarged {
     middle: vec3<f32>,
-    // How many times larger the body is drawn.
-    larger: f32,
-    // The radius that it has.
+    // How many times wider the body is drawn, square to `narrow`.
+    wider: f32,
+    // The direction in which it is narrowest, and how many times wider it is drawn there.
+    narrow: vec3<f32>,
+    wider_narrow: f32,
+    // The radius of the ball around it.
     radius: f32,
+    // How far before a point of it another of its points may be that is read for the first.
+    ahead: f32,
 }
 
 // By the row of a glowing body.
@@ -102,19 +107,24 @@ fn in_the_world(position: vec3<f32>, row: u32) -> vec3<f32> {
     return (objects[row].model * vec4<f32>(position, 1.0)).xyz;
 }
 
-// The depth of the nearest point of a sphere, and a little less, so that the body in it does not
-// hide itself where the depth has no finer steps.
-fn front_of(middle: vec3<f32>, radius: f32) -> f32 {
-    let back = vec3<f32>(camera.view[0].z, camera.view[1].z, camera.view[2].z);
-    let nearest = wide_view_proj * vec4<f32>(middle + back * radius, 1.0);
-    return nearest.z / nearest.w - 0.00000024;
+// The depth before which something hides a point of a body that is drawn wider: what is nearer than
+// the body can be there. It is a little less, so that the body does not hide itself where the depth
+// has no finer steps.
+fn front_of(row: u32, own: vec4<f32>) -> f32 {
+    let last = camera.projection[3];
+    let steep = camera.projection[2].z;
+    let deep = select((last.z - own.z) / steep, own.w, last.w == 0.0);
+    let ball = -(camera.view * vec4<f32>(enlarged[row].middle, 1.0)).z - enlarged[row].radius;
+    let front = max(max(ball, deep - enlarged[row].ahead), 0.0001);
+    return (last.z - steep * front) / select(1.0, front, last.w == 0.0) - 0.00000024;
 }
 
 @vertex
 fn vs_glow(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     let row = visible_rows[instance];
     let middle = enlarged[row].middle;
-    let larger = enlarged[row].larger;
+    let wider = enlarged[row].wider;
+    let wider_narrow = enlarged[row].wider_narrow;
     let world = in_the_world(in.position, row);
     let sent = objects[row].emissive_color.xyz * objects[row].metallic_roughness.z;
     let seen = fog_between(middle, camera.camera_position.xyz).through;
@@ -122,19 +132,21 @@ fn vs_glow(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     // Across the line of sight, so that it is a larger picture of the same view of the body.
     let ahead = line_of_sight(middle);
     let off = world - middle;
-    let across = off - ahead * dot(off, ahead);
+    let narrow = enlarged[row].narrow * dot(off, enlarged[row].narrow);
+    let across = off - ahead * dot(off, ahead) - narrow;
 
     var out: VertexOutput;
     out.own = wide_view_proj * vec4<f32>(world, 1.0);
     out.clip_position = out.own;
-    if larger > 1.0 {
+    if max(wider, wider_narrow) > 1.0 {
         // Nothing hides it where it is drawn, as `part_seen` finds that where it is.
-        out.clip_position = wide_view_proj * vec4<f32>(world + across * (larger - 1.0), 1.0);
+        let drawn = world + across * (wider - 1.0) + narrow * (wider_narrow - 1.0);
+        out.clip_position = wide_view_proj * vec4<f32>(drawn, 1.0);
         out.clip_position.z = 0.0;
     }
     out.uv = mapped_uv(in, row);
     out.light = sent * camera.exposure.x * seen;
-    out.spread = 1.0 / (larger * larger);
+    out.spread = 1.0 / (wider * wider_narrow);
     out.row = row;
     return out;
 }
@@ -233,8 +245,7 @@ fn glow_of(in: VertexOutput, small_hide: bool) -> vec4<f32> {
         seen = part_seen(hiding, in.own, in.own.z / in.own.w, true);
     }
     if small_hide {
-        let front = front_of(enlarged[in.row].middle, enlarged[in.row].radius);
-        seen = min(seen, part_seen(small, in.own, front, false));
+        seen = min(seen, part_seen(small, in.own, front_of(in.row, in.own), false));
     }
     var light = in.light;
     if (u32(objects[in.row].texture_params.x) & HAS_EMISSIVE_TEXTURE) != 0u {

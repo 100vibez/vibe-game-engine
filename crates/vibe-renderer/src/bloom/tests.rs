@@ -1,6 +1,6 @@
 use glam::{Mat4, Vec2, Vec3};
 
-use super::beside::{Band, Canvas};
+use super::beside::{Band, Canvas, LEAST_WIDTH};
 use super::settings::{border, level_weights};
 use super::*;
 
@@ -175,7 +175,10 @@ fn req_rnd_106_no_lamp_of_the_small_picture_is_missed_at_a_side() {
         };
         let drawn = lamps.clone().map(|((across, up), size)| {
             let middle = seen.place(part(across, 200), part(up, 150), distance);
-            (middle, seen.band.radius(middle, size * distance))
+            (
+                middle,
+                (size * distance).max(LEAST_WIDTH / 2.0 * seen.band.pixel(middle)),
+            )
         });
         let drawn = drawn.filter(|(middle, radius)| seen.band.has(*middle, *radius));
         read += drawn
@@ -249,4 +252,25 @@ fn req_rnd_106_each_small_body_that_another_may_hide_is_found() {
         assert_eq!(found, all, "{count} bodies in {width} pixels");
         assert!(count < 3 || !all.is_empty());
     }
+}
+
+// Only the narrow side of a thin body gets wider, whichever way it lies.
+#[test]
+fn req_rnd_106_a_thin_body_gets_wider_only_across() {
+    use super::beside::wider::Wider;
+    for degrees in [0.0, 30.0, 45.0, 90.0, 140.0_f32] {
+        let long = Vec3::from(glam::Quat::from_rotation_z(degrees.to_radians()) * Vec3::Y);
+        let thin = long.cross(Vec3::Z);
+        let half_sides = [thin * 0.01, long * 2.0, Vec3::Z * 0.01];
+        let wider = Wider::of(half_sides, 2.0, 0.05, || Vec3::NEG_Z);
+        assert!(wider.narrow.dot(thin).abs() > 0.9999, "{degrees} degrees");
+        assert!(
+            (wider.times - Vec2::new(5.0, 1.0)).length() < 1e-3,
+            "{wider:?}"
+        );
+    }
+    let ball = Wider::of([Vec3::X, Vec3::Y, Vec3::Z], 1.0, 3.0, || Vec3::NEG_Z);
+    assert!((ball.times - Vec2::splat(3.0)).length() < 1e-5, "{ball:?}");
+    let large = Wider::of([Vec3::X, Vec3::Y, Vec3::Z], 1.0, 0.5, || Vec3::NEG_Z);
+    assert!(!large.is_any());
 }

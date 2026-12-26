@@ -13,6 +13,7 @@ mod behind;
 mod bodies;
 mod sides;
 mod still;
+mod thin;
 
 /// How far the lamp is from the camera, in metres.
 const DISTANCE: f32 = 20.0;
