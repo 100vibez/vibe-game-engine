@@ -15,7 +15,6 @@
 //! {
 //!   "schema_version": 1,
 //!   "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
-//!   "source_path": "Textures/wood.png",
 //!   "type": "texture2d",
 //!   "import": {
 //!     "importer": "texture",
@@ -32,7 +31,7 @@
 //! use vibe_assets::{VMeta, AssetGuid, AssetTypeId, ImportSettings};
 //!
 //! // Create VMeta with a generated GUID
-//! let mut vmeta = VMeta::generate("textures/brick.png", AssetTypeId::Texture2D);
+//! let mut vmeta = VMeta::generate(AssetTypeId::Texture2D);
 //!
 //! // Configure import settings
 //! vmeta.import = ImportSettings::texture();
@@ -50,12 +49,10 @@
 //! let json = r#"{
 //!   "schema_version": 1,
 //!   "guid": "550e8400-e29b-41d4-a716-446655440000",
-//!   "source_path": "models/hero.glb",
 //!   "type": "mesh"
 //! }"#;
 //!
 //! let vmeta = VMeta::from_json(json).expect("the metadata is read");
-//! assert_eq!(vmeta.source_path, "models/hero.glb");
 //! assert_eq!(vmeta.parsed_asset_type_id(), AssetTypeId::Mesh);
 //! ```
 //!
@@ -71,10 +68,12 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use self::type_names::{asset_type_id_to_string, string_to_asset_type_id};
 use crate::guid::AssetGuid;
 use crate::path::{AssetType, AssetTypeId};
 
 mod import_settings;
+mod type_names;
 pub use import_settings::ImportSettings;
 
 /// Current schema version for .vmeta files.
@@ -150,11 +149,11 @@ pub enum VMetaError {
 ///
 /// // Create with explicit GUID
 /// let guid = AssetGuid::new();
-/// let vmeta = VMeta::new(guid, "textures/wood.png", AssetTypeId::Texture2D);
+/// let vmeta = VMeta::new(guid, AssetTypeId::Texture2D);
 /// assert_eq!(vmeta.guid, guid);
 ///
 /// // Create with auto-generated GUID
-/// let vmeta = VMeta::generate("models/hero.glb", AssetTypeId::Mesh);
+/// let vmeta = VMeta::generate(AssetTypeId::Mesh);
 /// assert!(!vmeta.guid.is_zero());
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -164,9 +163,6 @@ pub struct VMeta {
 
     /// Persistent GUID for this asset.
     pub guid: AssetGuid,
-
-    /// Source path. A registry scan writes it relative to the scanned content folder.
-    pub source_path: String,
 
     /// Asset type identifier.
     #[serde(rename = "type")]
@@ -180,15 +176,10 @@ pub struct VMeta {
 impl VMeta {
     /// Create a new `VMeta` with default import settings using `AssetTypeId`.
     #[must_use]
-    pub fn new(
-        guid: AssetGuid,
-        source_path: impl Into<String>,
-        asset_type_id: AssetTypeId,
-    ) -> Self {
+    pub fn new(guid: AssetGuid, asset_type_id: AssetTypeId) -> Self {
         Self {
             schema_version: VMETA_SCHEMA_VERSION,
             guid,
-            source_path: source_path.into(),
             asset_type: asset_type_id_to_string(asset_type_id),
             import: ImportSettings::default(),
         }
@@ -196,24 +187,20 @@ impl VMeta {
 
     /// Create a new `VMeta` from `AssetType` (less precise).
     #[must_use]
-    pub fn from_asset_type(
-        guid: AssetGuid,
-        source_path: impl Into<String>,
-        asset_type: AssetType,
-    ) -> Self {
-        Self::new(guid, source_path, AssetTypeId::from(asset_type))
+    pub fn from_asset_type(guid: AssetGuid, asset_type: AssetType) -> Self {
+        Self::new(guid, AssetTypeId::from(asset_type))
     }
 
     /// Create a new `VMeta` with a generated GUID.
     #[must_use]
-    pub fn generate(source_path: impl Into<String>, asset_type_id: AssetTypeId) -> Self {
-        Self::new(AssetGuid::new(), source_path, asset_type_id)
+    pub fn generate(asset_type_id: AssetTypeId) -> Self {
+        Self::new(AssetGuid::new(), asset_type_id)
     }
 
     /// Create a new `VMeta` with a generated GUID from `AssetType`.
     #[must_use]
-    pub fn generate_from_asset_type(source_path: impl Into<String>, asset_type: AssetType) -> Self {
-        Self::from_asset_type(AssetGuid::new(), source_path, asset_type)
+    pub fn generate_from_asset_type(asset_type: AssetType) -> Self {
+        Self::from_asset_type(AssetGuid::new(), asset_type)
     }
 
     /// Load a `VMeta` from a file.
@@ -328,7 +315,7 @@ pub fn vmeta_exists(asset_path: impl AsRef<Path>) -> bool {
     vmeta_path_for(asset_path).exists()
 }
 
-/// Load the asset's metadata or create it with a new GUID and `asset_path` as its source.
+/// Loads the metadata of an asset, or creates it with a new GUID when there is none.
 ///
 /// # Errors
 ///
@@ -337,21 +324,11 @@ pub fn load_or_create_vmeta(
     asset_path: impl AsRef<Path>,
     asset_type_id: AssetTypeId,
 ) -> Result<VMeta, VMetaError> {
-    let asset_path = asset_path.as_ref();
-    load_or_create_with_source(asset_path, asset_path.to_string_lossy(), asset_type_id)
-}
-
-/// Use `asset_path` on disk and `source_path` only when writing a new file.
-pub(crate) fn load_or_create_with_source(
-    asset_path: &Path,
-    source_path: impl Into<String>,
-    asset_type_id: AssetTypeId,
-) -> Result<VMeta, VMetaError> {
     let path = vmeta_path_for(asset_path);
     if path.exists() {
         return VMeta::load(path);
     }
-    let vmeta = VMeta::generate(source_path, asset_type_id);
+    let vmeta = VMeta::generate(asset_type_id);
     vmeta.save(path)?;
     Ok(vmeta)
 }
@@ -368,39 +345,6 @@ pub fn load_or_create_vmeta_from_asset_type(
     load_or_create_vmeta(asset_path, AssetTypeId::from(asset_type))
 }
 
-/// Convert an `AssetTypeId` to its string representation for .vmeta files.
-fn asset_type_id_to_string(asset_type_id: AssetTypeId) -> String {
-    match asset_type_id {
-        AssetTypeId::Texture2D => "texture2d",
-        AssetTypeId::TextureCube => "texturecube",
-        AssetTypeId::Mesh => "mesh",
-        AssetTypeId::Material => "material",
-        AssetTypeId::Shader => "shader",
-        AssetTypeId::Audio => "audio",
-        AssetTypeId::Scene => "scene",
-        AssetTypeId::Animation => "animation",
-        AssetTypeId::BufferBlob => "buffer",
-        AssetTypeId::Unknown => "unknown",
-    }
-    .to_string()
-}
-
-/// Parse an asset type string from a .vmeta file to `AssetTypeId`.
-fn string_to_asset_type_id(s: &str) -> AssetTypeId {
-    match s.to_lowercase().as_str() {
-        "texture2d" | "texture" => AssetTypeId::Texture2D,
-        "texturecube" | "cubemap" => AssetTypeId::TextureCube,
-        "mesh" | "model" => AssetTypeId::Mesh,
-        "material" => AssetTypeId::Material,
-        "shader" | "script" => AssetTypeId::Shader,
-        "audio" | "sound" => AssetTypeId::Audio,
-        "scene" => AssetTypeId::Scene,
-        "animation" | "anim" => AssetTypeId::Animation,
-        "buffer" | "blob" => AssetTypeId::BufferBlob,
-        _ => AssetTypeId::Unknown,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -409,42 +353,37 @@ mod tests {
     #[test]
     fn test_vmeta_new() {
         let guid = AssetGuid::new();
-        let vmeta = VMeta::new(guid, "Content/Textures/wood.png", AssetTypeId::Texture2D);
+        let vmeta = VMeta::new(guid, AssetTypeId::Texture2D);
 
         assert_eq!(vmeta.schema_version, VMETA_SCHEMA_VERSION);
         assert_eq!(vmeta.guid, guid);
-        assert_eq!(vmeta.source_path, "Content/Textures/wood.png");
         assert_eq!(vmeta.asset_type, "texture2d");
     }
 
     #[test]
     fn test_vmeta_generate() {
-        let vmeta = VMeta::generate("Content/Meshes/player.glb", AssetTypeId::Mesh);
+        let vmeta = VMeta::generate(AssetTypeId::Mesh);
 
         assert_eq!(vmeta.schema_version, VMETA_SCHEMA_VERSION);
-        assert_eq!(vmeta.source_path, "Content/Meshes/player.glb");
         assert_eq!(vmeta.asset_type, "mesh");
     }
 
     #[test]
     fn test_vmeta_from_asset_type() {
-        let vmeta =
-            VMeta::generate_from_asset_type("Content/Textures/wood.png", AssetType::Texture);
+        let vmeta = VMeta::generate_from_asset_type(AssetType::Texture);
 
         assert_eq!(vmeta.schema_version, VMETA_SCHEMA_VERSION);
-        assert_eq!(vmeta.source_path, "Content/Textures/wood.png");
         // AssetType::Texture maps to AssetTypeId::Texture2D
         assert_eq!(vmeta.asset_type, "texture2d");
     }
 
     #[test]
     fn test_vmeta_roundtrip_json() {
-        let vmeta = VMeta::generate("Content/Textures/wood.png", AssetTypeId::Texture2D);
+        let vmeta = VMeta::generate(AssetTypeId::Texture2D);
         let json = vmeta.to_json().expect("Failed to serialize");
         let restored = VMeta::from_json(&json).expect("Failed to parse");
 
         assert_eq!(vmeta.guid, restored.guid);
-        assert_eq!(vmeta.source_path, restored.source_path);
         assert_eq!(vmeta.asset_type, restored.asset_type);
     }
 
@@ -456,13 +395,12 @@ mod tests {
         // Close the file handle so we can write to it
         drop(temp_file);
 
-        let vmeta = VMeta::generate("Content/Audio/music.ogg", AssetTypeId::Audio);
+        let vmeta = VMeta::generate(AssetTypeId::Audio);
         vmeta.save(&path).expect("Failed to save");
 
         let loaded = VMeta::load(&path).expect("Failed to load");
 
         assert_eq!(vmeta.guid, loaded.guid);
-        assert_eq!(vmeta.source_path, loaded.source_path);
         assert_eq!(vmeta.asset_type, loaded.asset_type);
 
         // Cleanup
@@ -480,7 +418,6 @@ mod tests {
         let content = r#"{
   "schema_version": 999,
   "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
-  "source_path": "Content/test.png",
   "type": "texture2d"
 }"#;
         let result = VMeta::from_json(content);
@@ -547,7 +484,7 @@ mod tests {
 
     #[test]
     fn test_vmeta_with_import_settings() {
-        let mut vmeta = VMeta::generate("Content/Textures/wood.png", AssetTypeId::Texture2D);
+        let mut vmeta = VMeta::generate(AssetTypeId::Texture2D);
         vmeta.import = ImportSettings::texture();
 
         let json = vmeta.to_json().expect("Failed to serialize");
@@ -566,7 +503,6 @@ mod tests {
         let content = r#"{
   "schema_version": 1,
   "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
-  "source_path": "Content/Textures/wood.png",
   "type": "texture2d",
   "import": {
     "importer": "texture",
@@ -578,7 +514,6 @@ mod tests {
 }"#;
 
         let vmeta = VMeta::from_json(content).expect("Failed to parse");
-        assert_eq!(vmeta.source_path, "Content/Textures/wood.png");
         assert_eq!(vmeta.asset_type, "texture2d");
         assert_eq!(vmeta.import.importer, Some("texture".to_string()));
         assert_eq!(vmeta.import.srgb, Some(true));
@@ -589,7 +524,7 @@ mod tests {
 
     #[test]
     fn test_vmeta_parsed_asset_type_id() {
-        let vmeta = VMeta::generate("Content/Textures/wood.png", AssetTypeId::Texture2D);
+        let vmeta = VMeta::generate(AssetTypeId::Texture2D);
         assert_eq!(vmeta.parsed_asset_type_id(), AssetTypeId::Texture2D);
         // The coarse AssetType should be Texture (mapped from Texture2D)
         assert_eq!(vmeta.parsed_asset_type(), AssetType::Texture);
@@ -597,7 +532,7 @@ mod tests {
 
     #[test]
     fn test_vmeta_cubemap_type() {
-        let vmeta = VMeta::generate("Content/Textures/skybox.hdr", AssetTypeId::TextureCube);
+        let vmeta = VMeta::generate(AssetTypeId::TextureCube);
         assert_eq!(vmeta.asset_type, "texturecube");
         assert_eq!(vmeta.parsed_asset_type_id(), AssetTypeId::TextureCube);
         // Both Texture2D and TextureCube map to AssetType::Texture

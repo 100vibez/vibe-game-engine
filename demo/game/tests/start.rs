@@ -212,7 +212,13 @@ fn a_project_without_the_fetched_content_says_how_to_fetch_it() {
         "{missing}"
     );
 
-    std::fs::create_dir_all(folder.join(FETCHED_CONTENT)).expect("the folder is made");
+    // Git keeps the metadata of the content, in the folders of the content.
+    let models = folder.join(FETCHED_CONTENT).join("Models");
+    std::fs::create_dir_all(&models).expect("the folder is made");
+    std::fs::write(models.join("crate.gltf.vmeta"), "{}").expect("the metadata is written");
+    assert!(missing_content(&project).is_some());
+
+    std::fs::write(models.join("crate.gltf"), "{}").expect("the model is written");
     assert_eq!(missing_content(&project), None);
 }
 

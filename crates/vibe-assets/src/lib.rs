@@ -27,11 +27,10 @@
 //! requirements, and path configuration. The [`ProjectDescriptor`] type handles
 //! loading and validation.
 //!
-//! ## Asset URIs
+//! ## Names of assets
 //!
-//! Assets can be referenced using URIs in two forms:
-//! - `asset://guid/{uuid}` - Reference by stable GUID
-//! - `asset://path/{path}` - Reference by logical path
+//! An asset is named by its path under the [`AssetRoot`], or by its identity, the GUID in
+//! its `.vmeta` file, which stays when the two files are moved: see [`IdentityName`].
 //!
 //! ## `VMeta` Sidecar Files
 //!
@@ -81,7 +80,7 @@
 //! | [`registry`] | Asset database with dependency tracking |
 //! | [`vmeta`] | Sidecar metadata files |
 //! | [`guid`] | Persistent asset identifiers |
-//! | [`AssetUri`] | Asset URI parsing |
+//! | [`IdentityName`] | The name of an asset by its identity |
 //! | [`gltf_loader`] | The reader of glTF and GLB files |
 //! | [`texture`] | Texture loading |
 //! | [`hdr`] | HDR image loading |
@@ -95,6 +94,7 @@ pub mod gpu_texture;
 pub mod guid;
 mod handle;
 pub mod hdr;
+mod identities;
 pub mod index;
 mod load_state;
 mod model;
@@ -115,7 +115,6 @@ pub mod store;
 pub mod texture;
 mod tile_grid;
 mod toml_text;
-mod uri;
 pub mod vmeta;
 
 // Re-exports
@@ -125,13 +124,14 @@ pub use gltf_loader::GltfLoader;
 pub use guid::AssetGuid;
 pub use handle::{AssetId, Handle, HandleUntyped};
 pub use hdr::{HdrError, HdrImage, HdrLoader};
+pub use identities::{AssetIdentities, IdentityError, IdentityName};
 pub use index::{IndexEntry, IndexHeader, IndexReader, IndexWriter, INDEX_MAGIC, INDEX_VERSION};
 pub use load_state::LoadState;
 pub use model::{
     read_model, AlphaMode, MeshInModel, MeshPart, Model, ModelError, ModelMaterial, ModelNode,
     ModelTexture, MODEL_FORM_VERSION,
 };
-pub use names::AssetNames;
+pub use names::{AssetNames, NoFile};
 pub use pack::{
     ChunkHeader, CodecError, CompressionCodec, PackError, PackHeader, PackReader, PackWriter,
     CHUNK_MAGIC, CHUNK_VERSION, DEFAULT_ALIGNMENT, PACK_MAGIC, PACK_VERSION,
@@ -162,7 +162,6 @@ pub use store::AssetStore;
 pub use texture::{Texture, TextureError, TextureFormat, TextureLoader};
 pub use tile_grid::{Tile, TileGrid, TileGridError};
 pub use toml_text::{read_toml, TomlError};
-pub use uri::{AssetUri, UriError, ASSET_URI_SCHEME};
 pub use vmeta::{
     load_or_create_vmeta, load_or_create_vmeta_from_asset_type, vmeta_exists, vmeta_path_for,
     ImportSettings, VMeta, VMetaError, VMETA_EXTENSION, VMETA_SCHEMA_VERSION,

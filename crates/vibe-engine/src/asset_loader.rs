@@ -292,12 +292,9 @@ impl Loader<'_> {
             return None;
         }
         self.set_state(named, LoadState::Loading);
-        let name = self.names.name_of(named.id());
-        let file = name.map(|name| self.root.file_of(name.as_str()));
-        if file.is_none() {
-            self.fail(named, "without a name", "the asset has no name".to_string());
-        }
-        file
+        let file = self.names.file_of(named.id(), &self.root);
+        file.map_err(|none| self.fail(named, &none.name, none.reason))
+            .ok()
     }
 
     /// The stores, to ask about an asset of any kind.
