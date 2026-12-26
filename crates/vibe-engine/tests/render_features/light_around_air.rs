@@ -230,6 +230,72 @@ fn req_rnd_109_a_walk_past_the_reach_of_the_probes_has_no_step() {
     assert!(part < 0.5, "{part}");
 }
 
+/// The brightness of each pixel of the finished picture, from 0 to 255.
+fn brightness(renderer: &mut HeadlessRenderer) -> Vec<f32> {
+    let picture = renderer.render(1).expect("a frame should render");
+    picture
+        .pixels()
+        .map(|pixel| f32::from(pixel.0[0]))
+        .collect()
+}
+
+/// The largest change of a part of the picture that a turn up or down by less than a pixel does
+/// not explain. The turn brings an edge to the next row, so a pixel counts only as far as it
+/// leaves the range of itself and the pixels above and below it in the frame before.
+fn change_beyond_a_turn(before: &[f32], now: &[f32]) -> f32 {
+    let (wide, high) = (WIDTH as usize, HEIGHT as usize);
+    let mut parts = [0.0_f32; 16 * 9];
+    for (i, light) in now.iter().enumerate() {
+        let (x, y) = (i % wide, i / wide);
+        let near = [y.saturating_sub(1), y, (y + 1).min(high - 1)].map(|y| before[y * wide + x]);
+        let low = near.into_iter().fold(f32::MAX, f32::min);
+        let bright = near.into_iter().fold(f32::MIN, f32::max);
+        parts[y * 9 / high * 16 + x * 16 / wide] += light - light.clamp(low, bright);
+    }
+    let pixels = (wide * high / parts.len()) as f32;
+    parts
+        .iter()
+        .fold(0.0, |most, part| most.max(part.abs() / pixels))
+}
+
+/// Criterion 3, and REQ-RND-066, criterion 6: near the floor of a hall that is higher than the
+/// grid of the probes, a turn past the horizon leaves the grid where it is, and with it the
+/// light of the air and of the walls.
+///
+/// The grid once followed the view line, which comes to the height of the middle of the grid
+/// inside this hall from 0.8 degrees up on, more than 100 m ahead.
+#[test]
+fn req_rnd_109_a_turn_past_the_horizon_has_no_step() {
+    let eye = Vec3::new(0.0, 1.7, 60.0);
+    let turn = |lit_air: LitAir, density: f32, distance: Option<f32>| {
+        let mut renderer = in_fog(&hall(), lit_air, density)?;
+        let hides = distance.map(|distance| card(&mut renderer, eye, distance));
+        let mut before: Option<Vec<f32>> = None;
+        let mut step = 0.0_f32;
+        for frame in 0..=100 {
+            let up = Quat::from_rotation_x((0.5 + 0.01 * frame as f32).to_radians());
+            renderer.move_camera(eye, up);
+            if let Some((card, distance)) = hides.zip(distance) {
+                let world = renderer.world_mut();
+                let mut card = world.get_mut::<Transform>(card).expect("the card");
+                card.position = eye + up * Vec3::NEG_Z * distance;
+                card.rotation = up;
+            }
+            if frame == 0 {
+                settle(&mut renderer);
+            }
+            let now = brightness(&mut renderer);
+            step = before.map_or(step, |old| step.max(change_beyond_a_turn(&old, &now)));
+            before = Some(now);
+        }
+        Some(step)
+    };
+    let air = require_gpu!(turn(LitAir::Volume, 0.03, Some(17.0)));
+    let walls = turn(LitAir::None, 0.0, None).expect("the same GPU");
+    println!("in a frame of the turn: the air {air} of 255, the walls {walls}");
+    assert!(air < 0.5 && walls < 0.5, "{air}, {walls}");
+}
+
 /// Criterion 4: the bounced light of a lamp comes into the air of a closed room and leaves it
 /// as evenly as it does on the walls, and no more of it stays.
 #[test]
