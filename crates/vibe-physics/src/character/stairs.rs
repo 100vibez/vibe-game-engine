@@ -35,7 +35,8 @@ pub(super) fn step_up(
     }
     let raised = moved(start, Vector::Y * free);
     let forward = free_distance(queries, (shape, &raised), direction, length, skin);
-    if forward < SMALL {
+    // The way of a slow character in one step is less than what counts as a move elsewhere.
+    if forward < SMALL.min(0.5 * length) {
         return None;
     }
     let over = moved(&raised, direction * forward);

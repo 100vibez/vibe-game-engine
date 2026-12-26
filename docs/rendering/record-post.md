@@ -416,6 +416,8 @@ Halos: "a large bright region is a little brighter along its edges than in its m
     result is laid over the small picture (`bloom/beside/over.rs`, `pass/sprite_pass/glow.rs`,
     `shaders/glow_beside_over.wgsl`). The sun is a disc at the far plane (`bloom/beside/sun.rs`)
     (REQ-RND-111, ADR-0193).
+  - The small picture, its samples and its depths are made in the first frame of a size that has a light
+    beside the edge: 77 MiB at 2560×1440 (`Pictures` in `bloom/beside.rs`, REQ-RND-106).
   - The first level reads the small picture only at the sides that have a lamp in this frame
     (`Band::sides` in `bloom/beside/band.rs`).
 - **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none

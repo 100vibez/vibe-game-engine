@@ -88,6 +88,8 @@ carry no commitment to ship a particular feature.
   [Bloom](docs/rendering/post-processing.md#bloom),
   [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md) and
   [REQ-RND-111](docs/requirements/rendering/REQ-RND-111.md).
+- The border of bloom takes 77 MiB less at 2560 × 1440 until a light first comes near the edge of
+  the picture. See [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md).
 - The glow of distant lamps no longer flickers while the camera turns under temporal
   smoothing. See [REQ-RND-112](docs/requirements/rendering/REQ-RND-112.md).
 - Light that bounces changes in steps that the eye does not see, from the first picture of
@@ -111,6 +113,9 @@ carry no commitment to ship a particular feature.
   file was left out without a word. A build now fails when the file is missing, and names the
   scene and the entity. See [the guide](docs/scenes/scene-driven-games.md#a-build-of-a-project)
   and [REQ-ASSET-024](docs/requirements/assets/REQ-ASSET-024.md).
+- A character that walks very slowly climbs a step within its limit. With 60 steps of the
+  simulation in a second it did not under 0.006 m/s, with 240 not under 0.024 m/s. See
+  [REQ-PHYS-021](docs/requirements/physics/REQ-PHYS-021.md).
 - A character that starts or is put too low in a mesh of triangles comes out of it, from any
   depth less than its height. It stayed in the ground from 0.5 m and fell through from 1.4 m.
   See [REQ-PHYS-022](docs/requirements/physics/REQ-PHYS-022.md).
