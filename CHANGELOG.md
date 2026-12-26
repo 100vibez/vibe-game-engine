@@ -70,6 +70,8 @@ carry no commitment to ship a particular feature.
   [Bloom](docs/rendering/post-processing.md#bloom),
   [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md) and
   [REQ-RND-111](docs/requirements/rendering/REQ-RND-111.md).
+- The glow of distant lamps no longer flickers while the camera turns under temporal
+  smoothing. See [REQ-RND-112](docs/requirements/rendering/REQ-RND-112.md).
 - Light that bounces changes in steps that the eye does not see, from the first picture of
   a scene on. By default 90 % of the light of a lamp that is switched has arrived after
   1.2 to 2 seconds at 60 frames a second, where it took 0.6 to 1.5. Set
