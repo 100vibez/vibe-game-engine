@@ -11,6 +11,7 @@ use super::kind::AssetKind;
 use super::scan::{self, Entry};
 use super::{Action, AssetRequest, DraggedAsset};
 use crate::session::move_asset::is_asset;
+use crate::shell::actions::Action as MenuAction;
 use crate::shell::theme::tokens;
 
 /// The response of a tile or a row.
@@ -22,6 +23,11 @@ impl EntryResponse {
     /// Whether the pointer is over it.
     pub(super) fn hovered(&self) -> bool {
         self.response.hovered()
+    }
+
+    /// Scrolls it into view.
+    pub(super) fn reveal(&self) {
+        self.response.scroll_to_me(None);
     }
 
     /// Turns what the user did to `entry` into actions.
@@ -138,6 +144,12 @@ pub(super) fn entry_menu(ui: &mut Ui, entry: &Entry, actions: &mut Vec<Action>) 
         if ui.add(rename).clicked() {
             let request = AssetRequest::Rename(entry.path.clone());
             actions.push(Action::Ask(request));
+        }
+        let shortcut = MenuAction::Duplicate.shortcut();
+        let shortcut = shortcut.map(|shortcut| ui.ctx().format_shortcut(&shortcut));
+        let duplicate = egui::Button::new("Duplicate").shortcut_text(shortcut.unwrap_or_default());
+        if ui.add(duplicate).clicked() {
+            actions.push(Action::Duplicate(entry.path.clone()));
         }
     }
     if ui.button("Copy Path").clicked() {

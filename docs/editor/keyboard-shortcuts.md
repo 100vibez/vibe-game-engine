@@ -22,7 +22,7 @@ A disabled menu item has no active shortcut. While a dialog is open, its [own sh
 | Ctrl+Y or Ctrl+Shift+Z | Redo |
 | Ctrl+C | Copy the selected entities |
 | Ctrl+V | Paste |
-| Ctrl+D | Duplicate the selected entities |
+| Ctrl+D | Duplicate the selected entities, or the asset selected in the Assets pane |
 | Ctrl+A | Select every entity of the active scene |
 | Delete or Backspace | Delete the selected entities |
 | `` ` `` (backquote) | Show or hide the Console |

@@ -161,7 +161,7 @@ fn req_editor_276_a_move_that_is_refused_changes_nothing() {
         (HERO, "Content/.hidden", "hero.png", "is hidden"),
         (HERO, "Elsewhere", "hero.png", "outside of the content"),
         ("Content/gone.png", "Content", "b.png", "is gone"),
-        ("Content/Art", "Content", "Pictures", "A folder cannot move"),
+        ("Content/Art", "Content", "Pictures", "It is a folder"),
         ("Content/notes.txt", "Content", "b.txt", "not an asset"),
         ("Content/broken.png", "Content", "b.png", "is not the JSON"),
     ];

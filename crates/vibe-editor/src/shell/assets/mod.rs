@@ -138,6 +138,28 @@ impl AssetsState {
         for imported in session.take_imported() {
             import::imported(session, content, imported.made);
         }
+        for copy in session.take_duplicated() {
+            self.show_copy(session, copy);
+        }
+    }
+
+    /// Selects `copy`, which was just made, and scrolls to it. A search that does not find it
+    /// ends, since it would hide the copy.
+    fn show_copy(&mut self, session: &mut EditorSession, copy: PathBuf) {
+        let Some(content) = self.content.as_mut() else {
+            return;
+        };
+        content.refresh();
+        let is_searching = !self.search.is_empty() || self.filter != KindFilter::All;
+        let found = content.tree.search(&self.search, self.filter);
+        if !(is_searching && found.iter().any(|entry| entry.path == copy)) {
+            content.navigate(copy.parent().unwrap_or(&copy).to_owned());
+            self.clear_search();
+        }
+        if let Some(content) = self.content.as_mut() {
+            content.reveal_entry = Some(copy.clone());
+        }
+        session.select_asset(copy);
     }
 
     pub(super) fn take_request(&mut self) -> Option<AssetRequest> {
@@ -184,6 +206,8 @@ struct Content {
     expanded: HashSet<PathBuf>,
     /// Whether the tree scrolls the row of `current` into view in the next frame.
     reveal: bool,
+    /// The file whose tile or row scrolls into view in the next frame.
+    reveal_entry: Option<PathBuf>,
     thumbnails: Thumbnails,
     inspection: inspection::Inspection,
 }
@@ -195,6 +219,7 @@ impl Content {
             current: root.to_path_buf(),
             expanded: HashSet::from([root.to_path_buf()]),
             reveal: false,
+            reveal_entry: None,
             thumbnails: Thumbnails::new(cache_dir, project),
             inspection: inspection::Inspection::default(),
         }
@@ -231,6 +256,8 @@ struct Listing<'a> {
     /// The content folder.
     root: &'a Path,
     selected: Option<&'a Path>,
+    /// The file that scrolls into view.
+    reveal: Option<&'a Path>,
     /// The size of a tile's card, in points.
     card: f32,
 }
@@ -280,6 +307,8 @@ enum Action {
     CopyPath(PathBuf),
     /// Open the folder in the system's file manager.
     ShowInFileManager(PathBuf),
+    /// Make a copy of this file.
+    Duplicate(PathBuf),
     /// Rename or move a file, or make a folder.
     Ask(AssetRequest),
     /// Read the content folder again.
@@ -334,6 +363,9 @@ fn apply(action: Action, ctx: &egui::Context, session: &mut EditorSession, conte
             }
         }
         Action::Select(path) => session.select_asset(path),
+        Action::Duplicate(file) => {
+            session.duplicate_asset(&file);
+        }
         Action::ClearSelection => session.selected_asset_path = None,
         Action::Open(entry) => match entry.kind {
             AssetKind::Folder => content.navigate(entry.path),
