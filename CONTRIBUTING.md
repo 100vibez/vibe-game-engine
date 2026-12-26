@@ -342,11 +342,13 @@ Rules for a snapshot test:
 
 When a snapshot test fails, it writes `name.new.png` (what it got) and `name.diff.png` (the difference) next to the stored picture. In the workflow `Full tests` these are in the artifact `snapshot-failures` of the run. Git ignores them.
 
-To update a picture after an intended change of the interface:
+To update a picture after an intended change of the interface, on a Mac:
 
 ```bash
 UPDATE_SNAPSHOTS=1 cargo test -p vibe-editor
 ```
+
+The stored pictures are drawn on a Mac. Another driver shades the edges of letters a little differently. The tests allow for that on Linux only (`crates/vibe-editor/kittest.toml`), so a picture that was drawn on Linux passes there and in `Full tests`, and fails on every Mac. With `UPDATE_SNAPSHOTS` set, these tests therefore refuse to draw on any other system. Do not put a `name.new.png` of another system, or of `Full tests`, in the place of the stored picture either. If you have no Mac, ask in the pull request for the pictures.
 
 Then look at every changed picture before committing it, and name the changed pictures in the pull request. A picture that changed without an intended change of the interface is a defect, not a reason to update.
 
