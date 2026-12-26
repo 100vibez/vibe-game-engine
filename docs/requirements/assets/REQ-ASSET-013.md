@@ -49,7 +49,7 @@ One pack is enough here. Several packs, and one that replaces assets of another,
 
 **The setting** is `Game::asset_pack(pack, index)` for two files and `Game::asset_pack_bytes(pack, index)` for bytes in memory (criteria 1 and 7). When the game is put together, the engine opens the pack and inserts a reader of it as the resource `AssetReader`, in place of one that the game gave. A program without `Game` makes the reader itself, with `AssetReader::of_pack_files` or `AssetReader::of_pack_bytes`.
 
-**By the same names** (criteria 1, 2, 4 and 5). The systems of loading are not changed: they ask the reader for the file of an asset under the asset root. The reader of a pack takes the root off, brings the rest to its one spelling and finds the asset by `guid_of_name` (REQ-ASSET-012). So the root that the game named still counts, and a file that a model names is found in the same way. A name that the pack does not have is an error that names the asset and the pack, and the asset is failed with that reason. A path that is absolute and outside the root is not in a pack.
+**By the same names** (criteria 1, 2, 4 and 5). The systems of loading are not changed: they ask the reader for the file of an asset under the asset root. The reader of a pack takes the root off, brings the rest to its one spelling and finds the asset by `guid_of_name` (REQ-ASSET-012). So the root that the game named still counts, and a file that a model names is found in the same way. A name that the pack does not have is an error that names the asset and the pack, and the asset is failed with that reason. A file that a scene names by an absolute path is in the pack under that path (REQ-ASSET-012), and is found by it, also when the root of the game is a folder above the file: the reader looks for the name under the root first, and then for the whole path (issue #1370).
 
 **States, events, marks and the budget** (criteria 3 and 6) are those of files because the same systems and threads do the work; only the reader differs. One thread at a time reads from the pack; decompressing and checking run outside that lock.
 
@@ -59,4 +59,4 @@ One pack is enough here. Several packs, and one that replaces assets of another,
 
 Not built: a scene file is not read from this pack; a game reads its scenes from a pack of scenes, which is another pack with a setting of its own (REQ-SCENE-031). Nothing tells a game apart from the failed assets that its pack could not be opened.
 
-Tests: `crates/vibe-engine/tests/asset_pack.rs` and `crates/vibe-assets/tests/pack_read.rs`.
+Tests: `crates/vibe-engine/tests/asset_pack.rs` and `crates/vibe-assets/tests/pack_read.rs`. For an absolute path: `req_asset_013_an_absolute_name_is_found_when_the_build_is_above_the_file` in `crates/vibe-assets/tests/pack_shared_content.rs`.

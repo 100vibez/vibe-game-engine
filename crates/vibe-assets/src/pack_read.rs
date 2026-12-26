@@ -8,15 +8,16 @@ use std::sync::Mutex;
 use xxhash_rust::xxh64::xxh64;
 
 use crate::pack::{CompressionCodec, PackError, PackReader};
-use crate::{guid_of_name, AssetPath, AssetReader, AssetRoot, IndexReader};
+use crate::{guid_of_name, AssetPath, AssetReader, AssetRoot, IndexEntry, IndexReader};
 
 impl AssetReader {
     /// A reader that reads every asset from the pack file `pack` with the index file
     /// `index`, as [`build_asset_pack_files`](crate::build_asset_pack_files) writes them.
     ///
     /// `root` is the asset root of the game: the reader is asked for the file of an asset
-    /// against that root, and finds the asset in the pack by its name under it. No file
-    /// under the root is opened. A name that the pack does not have is an error of the
+    /// against that root, and finds the asset in the pack by its name under it, or, when the
+    /// pack has no such name, by the whole path, under which the pack has an asset that a
+    /// scene names by an absolute path. No file under the root is opened. A name that the pack does not have is an error of the
     /// kind [`io::ErrorKind::NotFound`] that names the asset and the pack.
     ///
     /// The bytes of each asset are checked against the hash that the pack has for them. An
@@ -90,8 +91,7 @@ impl<R: Read + Seek + Send + 'static> Pack<R> {
     fn read(&self, file: &Path) -> io::Result<Vec<u8>> {
         let name = file.strip_prefix(&self.root).unwrap_or(file);
         let name = AssetPath::new(name.to_string_lossy());
-        let entry = self.index.get(&guid_of_name(name.as_str()));
-        let entry = entry.ok_or_else(|| {
+        let entry = self.entry_of(&name, file).ok_or_else(|| {
             let reason = format!("the pack '{}' has no asset '{}'", self.label, name.as_str());
             io::Error::new(io::ErrorKind::NotFound, reason)
         })?;
@@ -102,6 +102,13 @@ impl<R: Read + Seek + Send + 'static> Pack<R> {
             let reason = format!("the asset '{name}' of the pack '{pack}' is damaged: {error}");
             io::Error::new(io::ErrorKind::InvalidData, reason)
         })
+    }
+
+    /// The entry of the asset `name`, whose file is `file`. A file under the root can also be
+    /// one that a scene names by its absolute path: the build then has it under that path.
+    fn entry_of(&self, name: &AssetPath, file: &Path) -> Option<&IndexEntry> {
+        let under_the_root = self.index.get(&guid_of_name(name.as_str()));
+        under_the_root.or_else(|| self.index.get(&guid_of_name(&file.to_string_lossy())))
     }
 
     /// Reads the chunk at `offset` and checks it: its sizes against those of the index, and

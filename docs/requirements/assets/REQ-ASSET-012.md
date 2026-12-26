@@ -6,7 +6,7 @@
 | Area | Assets |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md`; issues #1298 and #1366 for the list of more names |
+| Source | Issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md`; issues #1298 and #1366 for the list of more names; issue #1370 for a file of two names |
 | Crates | `vibe-assets` |
 
 ## Requirement
@@ -102,6 +102,12 @@ The last sentences of criteria 2 and 4. A review of the list found names that we
 **Errors.** `SceneAssetsError::Named { name, of, error }` is now `SceneAssetsError::Listed { name, from, error }`, beside `Asset { name, from, error }`. The list is read and checked before any file is read for the pack. A name of the build is of a scene or of the list, and the error says which: a name that both have keeps the error with the scene and the entity.
 
 Tests, in `crates/vibe-engine/tests/list_of_the_game.rs`: the two above, of which the second now has a sheet that is missing, a sheet that is not valid and a sheet whose picture is missing; `req_asset_012_settings_of_the_list_that_are_not_valid_say_that_the_code_names_them`; `req_asset_012_a_name_of_the_list_is_a_path_against_the_root`; `req_asset_012_a_name_of_the_list_that_is_not_a_path_under_the_root_is_refused`; `req_asset_012_a_scene_in_the_list_is_refused`. `req_asset_012_a_name_of_a_scene_and_of_the_list_keeps_the_error_of_the_scene` is in `crates/vibe-engine/tests/scene_assets.rs`.
+
+### As built (issue #1370): the same content is written once
+
+Two scenes can name one file in two ways that are not two spellings of one name: by its path against the root, and by its absolute path or a path that leaves the root. Each is a name of its own (criterion 3), and the bytes of the file were in the pack for each of them. Now each name has its entry in the index, and content of the same size and hash is written once: the entries have the same place in the pack. This holds for any two assets with the same content, and for a model by its form. `AssetPackReport::bytes` counts such content once. `PACK_BUILD_VERSION` is 3. What was weighed is in ADR-0034, amendment of 2026-12-26.
+
+Tests: `crates/vibe-assets/tests/pack_shared_content.rs`, and `crates/vibe-engine/tests/one_file_two_names.rs` with the build of a project and a game on it.
 
 ### As built (issue #537): only what changed
 
