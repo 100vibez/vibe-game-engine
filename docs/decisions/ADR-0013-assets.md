@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted on 2026-12-10: the pull request that added this record (#347) was merged, which this record named as the maintainer's acceptance |
+| Status | Accepted on 2026-12-10: the pull request that added this record (#347) was merged, which this record named as the maintainer's acceptance. Amended on 2026-12-26 (issue #1286): the store notes the data that leaves it or is replaced; see the amendment at the end |
 | Date | 2026-12-10 |
-| Serves | REQ-ASSET-001 to REQ-ASSET-011 |
+| Serves | REQ-ASSET-001 to REQ-ASSET-011, REQ-ASSET-030 |
 
 ## Context
 
@@ -104,3 +104,30 @@ Lines 3 to 5 change files under `vibe-engine/src/render`, which the rendering wo
 - **Packs at run time.** `AssetStore` stays as it is until the build step of ADR-0011 exists.
 - **Other kinds of asset**: sound, fonts, scenes. The store is generic; each kind is added when its part of the engine needs it.
 - **The numbers**: the budget of a frame and the wait before removal. Each is a setting with a default that is chosen from a measurement when its line is done.
+
+## Amendment of 2026-12-26 (issue #1286): the store notes the data that leaves it or is replaced
+
+Decision 5 says that the renderer keeps its copies by handle and builds them from the store. It did not say how the renderer learns that the store changed. The engine told it of its own removals (decision 12) and of files read again (REQ-ASSET-029) with counts of its own, and nothing told it when a game changed the store itself: `Assets::remove`, `insert_with_id` over an asset, `get_mut` and `clear` are public. A model that a game took out stayed on the GPU and in the scene for rays, and a mesh that a game shaped in place was drawn as it was first. REQ-ASSET-030 states what is wanted.
+
+**Decision.** The store notes it, and whoever keeps a copy asks the store.
+
+- `Assets::outdated()` is a count that goes up when data leaves the store, is replaced, or is given out to be changed: `remove`, `discard`, `clear` of a store that is not empty, a change of the state away from "loaded", `insert_with_id` over an asset that has data, and `get_mut`. Data under a handle that had none does not count.
+- Each asset in the store keeps the count at which its data was last put in or given out. `Assets::is_outdated(id, seen)` answers whether the data of `id` is gone, or is newer than the count `seen` that the asker read before it made its copy.
+- These two methods are the new public interface of `vibe-assets`. The engine's own count of removals is gone: its removal and its reading of a changed file go through the same store, so they need no way of their own.
+
+**Why the store and not the engine.** Only the store sees every change: a game needs nothing of the engine to call `get_mut`. A note kept beside the store would have to be told by each caller, which is the fault of the issue. The other choices were to take the methods from the public interface, which takes from a game the way to make and shape its own meshes and pictures, and to compare the data in each frame, which costs the size of the data.
+
+**A change in place.** Before, the renderer did nothing after `get_mut`: the copy of before stayed. Now the asset counts as changed whenever it is given out, whether the game writes to it or not, because the store cannot know. A game that shapes one mesh in every frame has that one copy made again in each frame, and no other: the renderer looks at each of its copies once in such a frame and drops those whose asset is out of date. The store keeps a count and one number for each asset, not a list of the assets that changed, so no number of changes in a frame can make it forget one. A frame before which 10,000 models were taken out, 100 of them with a copy, took the renderer 0.09 ms to look through its copies (an optimised test build, Intel Core i7-9700K). The cost follows the number of copies that the renderer holds, not the number of changes.
+
+**The order in a frame.** The game changes the store in its systems; the renderer looks at the stores before it takes or makes a copy for the frame, so the copies of before are freed before that frame is drawn. A removal and new data under the same handle in one frame give one out-of-date asset, and the copy is made from the new data. A copy that a thread is still making from the data of before is marked and dropped when it arrives. The scene for rays holds its meshes by weak references to the buffers of the renderer, so it gives a mesh up when the copy is freed and builds the new one when the copy is made. The table of objects names the buffers that it draws, so new buffers are a change of the place for the kept shadow maps of lamps. The sky looks at its own picture before it is drawn, and the texts at their fonts.
+
+**Other keepers of copies.** Sounds read the store when they start and keep nothing by handle; a sound that is playing keeps the data that it started with. The editor has no stores: its thumbnails and previews come from files and are kept by path. The note of the picture files of a model, which the loader keeps beside the store, is now valid only while the model in the store names the same file, so a model that a game puts under the handle shows its own textures.
+
+**Loading.** An asset with a file that a game takes out while something uses it is read again in the next frame, as one that is used again after its removal. An asset without a file becomes failed, with the reason that it has no name.
+
+**Limits.**
+
+- A sound that is playing, also a looped one, goes on with the data of before.
+- A text makes the glyphs of all its fonts again when one font changes. A font changes seldom.
+- A picture that a model no longer uses after it was read again is removed at the next point of removal, without the wait of decision 12.
+
