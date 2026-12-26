@@ -14,8 +14,8 @@ use vibe_core::Transform;
 use vibe_renderer::fog::FogSettings;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::{
-    AmbientLight, Camera, ObjectDepth, RenderConfig, RenderContext, SceneBloom, SceneFilm,
-    SceneGrade,
+    AmbientLight, Camera, ObjectDepth, RenderConfig, RenderContext, SceneBloom, SceneBouncedLight,
+    SceneFilm, SceneGrade,
 };
 use vibe_scene::{
     EntityData, EntityEdit, EntityIdMap, SceneDocument, SceneError, SceneHandle, SceneSources,
@@ -265,6 +265,7 @@ fn show(
     world.remove_resource::<SceneBloom>();
     world.remove_resource::<SceneGrade>();
     world.remove_resource::<SceneFilm>();
+    world.remove_resource::<SceneBouncedLight>();
     let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, scene)?;
     warnings.extend(insert_scene_settings(world, scene));
     *shown = Some((scene.clone(), handle));
@@ -308,6 +309,8 @@ fn move_entity(world: &mut World, data: &EntityData) {
 }
 
 mod depth;
+mod glowing;
+pub use glowing::GlowingEntity;
 mod missing;
 mod settle;
 use settle::Still;

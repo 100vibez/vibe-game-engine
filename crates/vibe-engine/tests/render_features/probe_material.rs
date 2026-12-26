@@ -240,9 +240,10 @@ pub(crate) fn record(
     }
 }
 
-/// A run of a change of the floor's colour or of the panel's glow.
+/// A change of the floor's colour or of the panel's glow, shown at once as criterion 3 asks.
 fn changed(scene: &TestScene, name: &'static str, to: Material) -> Option<Run> {
     let mut renderer = with_probes(scene)?;
+    show_bounced_light_at_once(&mut renderer);
     let change = |renderer: &mut HeadlessRenderer| edit(scene, renderer, name, &to);
     Some(record(scene, &mut renderer, change, |_, _| {}))
 }

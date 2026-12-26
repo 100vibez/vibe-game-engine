@@ -18,7 +18,8 @@ use std::path::{Path, PathBuf};
 use vibe_engine::core::World;
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
-    AmbientLight, Material, Mesh, MeshSource, PrimitiveType, SceneBloom, SceneFilm, SceneGrade,
+    AmbientLight, Material, Mesh, MeshSource, PrimitiveType, SceneBloom, SceneBouncedLight,
+    SceneFilm, SceneGrade,
 };
 use vibe_engine::scene::{read_setting, EntityIdMap, SceneDocument, SceneSpawner};
 use vibe_engine::{component_registry, register_physics_2d};
@@ -111,6 +112,8 @@ fn req_rnd_032_the_settings_of_the_repository_scenes_read_without_a_warning() {
             let _bloom = read_setting::<SceneBloom>(entity, "SceneBloom", &mut warnings);
             let _grade = read_setting::<SceneGrade>(entity, "SceneGrade", &mut warnings);
             let _film = read_setting::<SceneFilm>(entity, "SceneFilm", &mut warnings);
+            let _bounced =
+                read_setting::<SceneBouncedLight>(entity, "SceneBouncedLight", &mut warnings);
         }
         let warnings: Vec<String> = warnings.iter().map(ToString::to_string).collect();
         assert!(

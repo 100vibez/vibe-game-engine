@@ -74,6 +74,14 @@ pub(crate) struct GradeUniform {
 }
 
 impl SceneGrade {
+    /// The contrast that the shader gets.
+    pub(crate) fn contrast(&self) -> f32 {
+        if self.contrast.is_nan() {
+            return 1.0;
+        }
+        self.contrast.clamp(0.0, MOST)
+    }
+
     /// What the shader reads for these settings.
     pub(crate) fn uniform(&self) -> GradeUniform {
         let default = Self::default();
@@ -81,7 +89,7 @@ impl SceneGrade {
             let value = if value.is_nan() { neutral } else { value };
             value.clamp(low, high)
         };
-        let contrast = within(self.contrast, default.contrast, 0.0, MOST);
+        let contrast = self.contrast();
         let saturation = within(self.saturation, default.saturation, 0.0, MOST);
         let temperature = within(
             self.temperature,

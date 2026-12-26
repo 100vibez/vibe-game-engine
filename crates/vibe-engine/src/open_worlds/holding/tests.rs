@@ -58,6 +58,9 @@ fn until_held(app: &mut App, request: SceneRequest) {
     panic!("the change is handed over");
 }
 
+/// How often the light is measured before a scene is shown that does not say it.
+const ROUNDS: u32 = 40;
+
 fn state(app: &App, request: SceneRequest) -> SceneState {
     app.world().resource::<Scenes>().state(request)
 }
@@ -411,4 +414,26 @@ fn req_scene_045_the_first_picture_of_a_game_waits_too() {
     assert!(!app.world().contains_resource::<HeldScene>());
     app.update();
     assert_eq!(app.world().resource::<Time>().elapsed(), elapsed + FRAME);
+}
+
+// REQ-RND-105, criterion 6
+#[test]
+fn req_rnd_105_a_scene_says_how_often_its_light_is_measured_before_it_is_shown() {
+    for (rounds, seen) in [(15, 14), (0, 0)] {
+        let mut app = game();
+        app.world_mut().insert_resource(SceneBouncedLight {
+            rounds_before_picture: rounds,
+            ..Default::default()
+        });
+        let two = change(&mut app, "Two");
+        until_held(&mut app, two);
+        say(&mut app, &[], Some(seen));
+        app.update();
+        assert_eq!(shown(&app, two), rounds == 0);
+        if rounds > 0 {
+            say(&mut app, &[], Some(rounds));
+            app.update();
+            assert!(shown(&app, two));
+        }
+    }
 }
