@@ -99,7 +99,6 @@ When only the other version exists, say so in the `.vmeta` file beside the pictu
 {
   "schema_version": 1,
   "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
-  "source_path": "textures/wall_normal.png",
   "type": "texture2d",
   "import": {
     "normal_green": "down"

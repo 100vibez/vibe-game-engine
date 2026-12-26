@@ -255,10 +255,17 @@ impl SceneAssets {
         })
     }
 
-    /// The one spelling of a name that an entity has. An absolute name is noted, and on every
-    /// system also one that begins with a drive of Windows, such as `C:/logo.png`.
-    fn spelled(&mut self, name: &str, from: &NamedBy) -> String {
-        let name = AssetPath::new(name);
+    /// The one spelling of a name that an entity has; for an identity, the path of its asset. An
+    /// absolute name is noted, and on every system also one that begins with a drive of Windows,
+    /// such as `C:/logo.png`.
+    fn spelled(
+        &mut self,
+        given: &str,
+        from: &NamedBy,
+        root: &AssetRoot,
+    ) -> Result<String, SceneAssetsError> {
+        let name = root.path_of(given);
+        let name = name.map_err(|problem| unread(given, from, problem.to_string()))?;
         let spelled = name.as_str().to_owned();
         let has_drive =
             matches!(spelled.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
@@ -266,7 +273,7 @@ impl SceneAssets {
             let place = (from.scene.clone(), spelled.clone());
             self.absolute.entry(place).or_insert_with(|| from.clone());
         }
-        spelled
+        Ok(spelled)
     }
 
     fn add(&mut self, name: &str, from: &NamedBy) {
@@ -351,15 +358,15 @@ pub fn assets_of_scenes<S: AsRef<str>>(
                 .into_iter()
                 .flatten()
             {
-                let model = assets.spelled(&model, &from);
+                let model = assets.spelled(&model, &from, root)?;
                 models.entry(model).or_insert_with(|| from.clone());
             }
             for sheet in sheets_of(entity) {
-                let sheet = assets.spelled(&sheet, &from);
+                let sheet = assets.spelled(&sheet, &from, root)?;
                 sheets.entry(sheet).or_insert_with(|| from.clone());
             }
             for file in files_named_by(entity) {
-                let file = assets.spelled(&file, &from);
+                let file = assets.spelled(&file, &from, root)?;
                 assets.add(&file, &from);
             }
         }
@@ -412,7 +419,9 @@ fn picture_of_sheet(sheet: &str, root: &AssetRoot, reader: &AssetReader) -> Resu
     let bytes = reader.read(root.file_of(sheet));
     let read = bytes.map_err(|error| error.to_string());
     let read = read.and_then(|bytes| read_sheet(&bytes))?;
-    Ok(read.picture().to_owned())
+    let picture = root.path_of(read.picture());
+    let picture = picture.map_err(|problem| problem.to_string())?;
+    Ok(picture.as_str().to_owned())
 }
 
 /// The pictures that the `Material`, the `Sprite` and the `Skybox` of an entity name, the font

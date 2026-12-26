@@ -18,7 +18,7 @@
 //! | `FixedStep`, after physics | The plates find whether something is on them |
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use vibe_engine::assets::project::{project_beside_program, Project};
 use vibe_engine::physics::{sync_removed_bodies, sync_velocities_from_rapier};
@@ -59,7 +59,8 @@ pub use view::FixedView;
 pub const PROJECT_FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../project");
 
 /// The folder of the project where `scripts/fetch_demo_content.py` puts the CC0 content that
-/// the levels are made of: materials, models and the sky. It is not kept in git.
+/// the levels are made of: materials, models and the sky. Git keeps only their identities, the
+/// `.vmeta` files.
 pub const FETCHED_CONTENT: &str = "Content/Fetched";
 
 /// What a player is told when the project has no fetched content: the levels are then drawn
@@ -68,7 +69,7 @@ pub const FETCHED_CONTENT: &str = "Content/Fetched";
 #[must_use]
 pub fn missing_content(project: &Project) -> Option<String> {
     let folder = project.root().join(FETCHED_CONTENT);
-    if project.packs().is_some() || folder.is_dir() {
+    if project.packs().is_some() || has_content(&folder) {
         return None;
     }
     Some(format!(
@@ -76,6 +77,15 @@ pub fn missing_content(project: &Project) -> Option<String> {
          models and sky. Fetch it with `python3 scripts/fetch_demo_content.py`.",
         folder.display()
     ))
+}
+
+/// Whether a folder has a file that is not the metadata of another.
+fn has_content(folder: &Path) -> bool {
+    let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    entries.map(|entry| entry.path()).any(|path| {
+        let is_metadata = path.extension().is_some_and(|ending| ending == "vmeta");
+        !is_metadata && (path.is_file() || has_content(&path))
+    })
 }
 
 /// The folder of the project to run: the first argument when there is one, or else the

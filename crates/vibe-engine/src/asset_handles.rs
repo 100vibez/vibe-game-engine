@@ -32,6 +32,7 @@ use vibe_text::FontFile;
 use crate::ui::Menu;
 
 use crate::asset_holds::{count_holds, AssetHolds};
+use crate::asset_identities;
 use crate::asset_loading::{
     load_assets, note_changed, AssetFailed, AssetHandles, AssetLoaded, AssetWork, ModelImages,
     Named,
@@ -375,7 +376,8 @@ fn derive_handles<T: NamesAssets>(
 
 /// The table of names, the stores, the events and the notes of the systems.
 fn insert_resources(app: &mut App) {
-    app.insert_resource(AssetNames::default());
+    let names = asset_identities::take_names(app.world_mut());
+    app.insert_resource(names);
     app.insert_resource(Assets::<Model>::default());
     app.insert_resource(Assets::<EncodedImage>::default());
     app.insert_resource(Assets::<HdrImage>::default());
@@ -434,6 +436,7 @@ impl Plugin for AssetPlugin {
             Phase::Derive,
             (
                 (
+                    asset_identities::follow_root,
                     // The frames of the sheets decide what the sprites name.
                     derive_handles::<SpriteAnimation>,
                     play_sprites,

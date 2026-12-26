@@ -1,7 +1,7 @@
 //! The handles of the sound that an `AudioSource` names (REQ-AUDIO-006, REQ-AUDIO-011).
 
 use vibe_assets::{AssetNames, Handle};
-use vibe_audio::{AudioSource, Sound, SoundDescription, StreamedSound};
+use vibe_audio::{is_computed_file, AudioSource, Sound, SoundDescription, StreamedSound};
 
 use super::NamesAssets;
 use crate::asset_loading::{AssetHandles, Named};
@@ -73,7 +73,9 @@ impl NamesAssets for AudioSource {
         if self.sound.trim().is_empty() {
             return None;
         }
-        let sound = if self.is_computed() {
+        // An identity tells nothing of the kind of its file.
+        let file = names.path_of(&self.sound);
+        let sound = if is_computed_file(file.as_str()) {
             SoundHandle::Computed(names.handle(&self.sound))
         } else if self.streamed {
             SoundHandle::Streamed(names.handle(&self.sound))

@@ -16,8 +16,8 @@ fn demo_project() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo/project")
 }
 
-/// Copies a folder with what is in it, without what the editor makes (`.vibe`) and what a
-/// script fetches (`Content/Fetched`), as a clone of the repository has it.
+/// Copies a folder with what is in it, without what the editor makes (`.vibe`) and the
+/// folder of what a script fetches (`Content/Fetched`), of which a clone has only the `.vmeta`.
 fn copy_folder(from: &Path, to: &Path) {
     fs::create_dir_all(to).expect("the folder is made");
     for entry in fs::read_dir(from).expect("the folder is read") {
