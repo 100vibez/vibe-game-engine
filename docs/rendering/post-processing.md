@@ -306,15 +306,15 @@ Glow (bloom) is compressed as light of its own brightness, so that the glow of a
 
 `config.smoothing` chooses one: `Smoothing::Temporal` for TAA, `Smoothing::Fast(FxaaSettings)` for FXAA, or `Smoothing::None`. A fourth version, `Smoothing::FixedView`, smooths nothing: it draws a view of a fixed size and shows it by a whole factor, for pixel art ([A view of a fixed size](sprites.md#a-view-of-a-fixed-size)). To switch while the game runs, change `smoothing` in `RenderConfigResource`; the passes are then built again.
 
-With TAA, things thinner than a pixel, such as wires and far railings, flicker about a third as much once the picture has stood still for about two seconds. They then also show more of their light, often twice as much. When the light changes, they follow within one to two seconds. They flicker as before in every motion, also a very slow one such as a camera that sways, where they are brighter than white, where they differ little from what is behind them, and where they are so thin that most samples miss them ([ADR-0186](../decisions/ADR-0186-thin-things-under-temporal-smoothing.md#limits)).
+With TAA, things thinner than a pixel, such as wires and far railings, flicker about a third as much once the picture has stood still for about two seconds. They then also show more of their light, often twice as much. When the light changes, they follow within one to two seconds. They flicker as before in motion, and more the faster a slow drift is: from about 0.005 pixels a frame on as much as without this, where they are brighter than white, where they differ little from what is behind them, and where they are so thin that most samples miss them ([ADR-0186](../decisions/ADR-0186-thin-things-under-temporal-smoothing.md#limits)).
 
-This is on by default. Turn it off where light changes for a single frame, such as a strobe or the flash of a gun: one of several such flashes can be lost with it. In a project, that is "Keep thin things" in the Project Settings, or `keep_thin_things` in `RenderConfig`. A scene can say it for itself, and counts more than the project:
+This is on by default. Turn it off where light changes for a single frame, such as a strobe or the flash of a gun: one of several such flashes can be lost with it. In a project, that is "Keep thin things" in the Project Settings, which shows it only with temporal smoothing, or `keep_thin_things` in `RenderConfig`. A scene can say it for itself, and counts more than the project:
 
 ```json
 "SceneSmoothing": { "keep_thin_things": false }
 ```
 
-A game can change it while it runs, with the resource `SceneSmoothing`. The passes are not built again. When it goes off in a running picture, thin things lose the added light within a few frames, most of it in the first, which can be seen. When it goes on, they flicker for two to three seconds more. Change it together with the scene, or while the camera moves.
+A game can change it while it runs, with the resource `SceneSmoothing`. The passes are not built again. When it goes off in a running picture, thin things lose the added light over 32 frames ([ADR-0205](../decisions/ADR-0205-thin-things-come-and-go-step-by-step.md)). When it goes on, they flicker for two to three seconds more.
 
 TAA does not know how transparent objects moved. It knows it of [sprites](sprites.md#motion) and of [texts in the world](../systems/text.md#text-in-the-world).
 

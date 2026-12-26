@@ -20,13 +20,15 @@ pub(super) fn sample_in_pixels(
 
 #[cfg(test)]
 mod tests {
+    use glam::camera::rh::proj::directx::perspective;
+
     use super::*;
 
     // REQ-RND-021, criterion 9. Needs no GPU.
     #[test]
     fn req_rnd_021_the_passes_get_the_place_that_the_camera_samples() {
         let size = [1920.0, 1080.0];
-        let still = glam::Mat4::perspective_rh(1.0, size[0] / size[1], 0.1, 100.0);
+        let still = perspective(1.0, size[0] / size[1], 0.1, 100.0);
         for frame in 0..4 * SAMPLE_PLACES {
             let (mut projection, mut passes) = (still, PassResources::default());
             sample_in_pixels(frame, &mut projection, size, &mut passes);

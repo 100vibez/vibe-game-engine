@@ -112,16 +112,18 @@ fn req_rnd_021_one_place_that_changes_does_not_end_the_memory() {
     let [missed, seen] = [false, true].map(on_stripes);
     // A place that saw the line misses it from now on.
     let lost = 1 << (!HALF).trailing_zeros();
-    let mut least = PROVEN;
+    let (mut marks, mut least) = (0, PROVEN);
     for frame in 0..CHANGE + 32 {
         let misses = if frame < CHANGE { HALF } else { HALF | lost };
         let is_missed = misses >> place_of(frame) & 1 == 1;
         bench.run(frame as u64 + 1, if is_missed { &missed } else { &seen });
-        let (marks, proof) = memory(bench.history()[MIDDLE]);
+        let proof;
+        (marks, proof) = memory(bench.history()[MIDDLE]);
         if frame >= CHANGE {
             least = least.min(proof);
         }
     }
+    assert_eq!(marks, HALF | lost, "the new mark is learnt");
     assert!(
         (10..PROVEN).contains(&least),
         "the proof goes down to {least}"
