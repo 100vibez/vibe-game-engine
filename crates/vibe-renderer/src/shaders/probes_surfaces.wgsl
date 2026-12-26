@@ -160,13 +160,51 @@ fn read_from(asked: AskedLight) -> vec3<f32> {
 /// The light from the cell of `level` around a place, as `light_in_cage` (probes.wgsl). It is
 /// trusted as far as the cell counts.
 fn light_in_surface_cell(which: ProbeSet, level: u32, at: SurfaceLevel, asked: AskedLight) -> ProbeLight {
-    var sum = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     let biased = asked.position + read_from(asked) * surface_spacing(level);
     let cell = surface_cell(level, biased);
     let trust = weight_of_cell(at, cell);
     if trust <= 0.0 {
-        return sum;
+        return ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     }
+    let sum = sum_of_cell(which, cell, biased, asked);
+    if sum.trust <= 0.0 {
+        return ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+    }
+    let first = sum.first / sum.trust;
+    return ProbeLight(first, select(first, sum.second / sum.trust, asked.both), trust);
+}
+
+/// The light from the cells beside that of `level` around a place, for one whose own cell is not
+/// there yet or still comes: a wall that comes into view has about the light of the wall beside it,
+/// and a wide cell can have its probes at a window. It is trusted as far as the one that counts most.
+fn light_beside_surface_cell(which: ProbeSet, level: u32, asked: AskedLight) -> ProbeLight {
+    let biased = asked.position + read_from(asked) * surface_spacing(level);
+    let scaled = (biased - LATTICE_AT) / surface_spacing(level);
+    let own = vec3<i32>(floor(scaled));
+    var sum = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+    var trust = 0.0;
+    for (var i = 0u; i < 6u; i = i + 1u) {
+        let axis = vec3<u32>(i >> 1u) == vec3<u32>(0u, 1u, 2u);
+        let at = own + select(vec3<i32>(0), vec3<i32>(i32(i & 1u) * 2 - 1), axis);
+        let row = surface_row(level, at);
+        let share = surface_share(row);
+        if share <= 0.0 {
+            continue;
+        }
+        let between = clamp(scaled - vec3<f32>(at), vec3<f32>(0.0), vec3<f32>(1.0));
+        let light = sum_of_cell(which, SurfaceCell(row, level, at, between), biased, asked);
+        sum = ProbeLight(sum.first + share * light.first, sum.second + share * light.second, sum.trust + share * light.trust);
+        trust = max(trust, select(0.0, share, light.trust > 0.0));
+    }
+    let scale = 1.0 / max(sum.trust, 1e-9);
+    let first = sum.first * scale;
+    return ProbeLight(first, select(first, sum.second * scale, asked.both), trust);
+}
+
+/// The light of the probes of a cell times how much each counts, and the sum of these weights in
+/// place of the trust.
+fn sum_of_cell(which: ProbeSet, cell: SurfaceCell, biased: vec3<f32>, asked: AskedLight) -> ProbeLight {
+    var sum = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     let light_size = vec2<f32>(textureDimensions(probe_light));
     let depth_size = vec2<f32>(textureDimensions(probe_depth));
     let layer = select(which.layer, LAST_LAYER, PROBE_RAYS);
@@ -181,12 +219,8 @@ fn light_in_surface_cell(which: ProbeSet, level: u32, at: SurfaceLevel, asked: A
         }
         weights += near.weight;
     }
-    if weights <= 0.0 {
-        return ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
-    }
-    let scale = PROBE_LIGHT_UNIT * probe_grids.exposure / weights;
-    let first = sum.first * scale;
-    return ProbeLight(first, select(first, sum.second * scale, asked.both), trust);
+    let scale = PROBE_LIGHT_UNIT * probe_grids.exposure;
+    return ProbeLight(sum.first * scale, sum.second * scale, weights);
 }
 
 /// Adds a light to a sum of lights times their shares, as far as `sum` leaves room.
@@ -215,15 +249,18 @@ fn weight_of_cell(at: SurfaceLevel, cell: SurfaceCell) -> f32 {
     return select(share, share * (1.0 - at.next), passes);
 }
 
-/// Adds the light of the probes at surfaces: of the narrowest cells first, and of each wider one
-/// as far as the narrower ones have no probes, or the light passes to it there.
+/// Adds the light of the probes at surfaces: of the narrowest cells first, and under a roof of those
+/// beside them where one is not there yet; then of each wider one as far as the narrower ones have no probes, or the light passes to it there.
 fn add_surface_light(so_far: ProbeLight, which: ProbeSet, asked: AskedLight) -> ProbeLight {
     var sum = so_far;
     let at = surface_level(asked.position);
     let widest = min(at.level + 1u, LAST_LEVEL);
-    var level = narrowest_level(at.level, asked.position, read_from(asked), 1e9);
-    for (; level <= widest && sum.trust < 1.0; level = level + 1u) {
+    let narrowest = narrowest_level(at.level, asked.position, read_from(asked), 1e9);
+    for (var level = narrowest; level <= widest && sum.trust < 1.0; level = level + 1u) {
         sum = add_shared(sum, light_in_surface_cell(which, level, at, asked));
+        if !PROBE_RAYS && level == narrowest && level < at.level && sum.trust < 1.0 {
+            sum = add_shared(sum, light_beside_surface_cell(which, level, asked));
+        }
     }
     return sum;
 }

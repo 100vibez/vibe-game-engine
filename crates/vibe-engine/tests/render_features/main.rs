@@ -28,6 +28,7 @@ mod dithering;
 mod even_light;
 mod even_light_limits;
 mod exposure;
+mod far_rooms;
 mod fixed_view;
 mod game_features;
 mod glow_at_the_edge;

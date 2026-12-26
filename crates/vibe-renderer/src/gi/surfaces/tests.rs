@@ -200,3 +200,37 @@ fn volumes_take_their_places_from_the_surfaces() {
     let left = SURFACE_PROBES - 4096;
     assert_eq!(probes.count() + probes.free.len() as u32, left);
 }
+
+#[test]
+fn a_corner_that_no_surface_of_the_cell_sees_does_not_count() {
+    let mut probes = SurfaceProbes::new(0);
+    let place = EYE - Vec3::Y * EYE.y;
+    let below = |sight: u8| Surface {
+        place,
+        normal: Vec3::Y,
+        width: f32::MAX,
+        sight: (0, sight),
+    };
+    let hidden = |probes: &SurfaceProbes| {
+        let rows = probes.rows();
+        let row = rows.iter().find(|row| row.state != u32::MAX);
+        row.map(|row| row.probes.map(|probe| probe >> 15))
+    };
+    // Two places see one corner each.
+    for number in 0..8 {
+        probes.see(EYE, [below(0b1), below(0b1000)]);
+        probes.end_look(EYE, moment(number));
+    }
+    assert_eq!(hidden(&probes), Some([0, 1, 1, 0, 1, 1, 1, 1]));
+    // What is seen later does not change the light at once.
+    probes.see(EYE, [below(0b10)]);
+    probes.end_look(EYE, moment(8));
+    assert_eq!(hidden(&probes), Some([0, 1, 1, 0, 1, 1, 1, 1]));
+    // A wall came before the first corner: the cell goes, and comes again with what is seen now.
+    probes.look_anew();
+    for number in 9..60 {
+        probes.see(EYE, [below(0b1000), below(0b10)]);
+        probes.end_look(EYE, moment(number));
+    }
+    assert_eq!(hidden(&probes), Some([1, 0, 1, 0, 1, 1, 1, 1]));
+}
