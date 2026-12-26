@@ -9,6 +9,9 @@ use vibe_engine::renderer::Smoothing;
 
 /// How many frames a text moves.
 const FRAMES: u32 = 20;
+/// How many frames later the motion can start until the sample places of temporal smoothing
+/// begin a new round.
+const STARTS: u32 = 16;
 
 /// A black wall behind the texts. It stands still, so nothing but the text itself can tell how
 /// the text moves.
@@ -34,12 +37,20 @@ struct Trail {
     more: f32,
 }
 
-/// Measures a text in motion. `advance` moves the text or the camera to where it is in a frame.
-fn trail(text: &TextInWorld, advance: impl Fn(&mut Stage, Entity, u32)) -> Option<Trail> {
+/// Measures a text in motion that starts `start` frames into a round of the sample places.
+/// `advance` moves the text or the camera to where it is in a frame.
+fn trail(
+    text: &TextInWorld,
+    start: u32,
+    advance: &impl Fn(&mut Stage, Entity, u32),
+) -> Option<Trail> {
     let mut stage = stage()?;
     let entity = stage.add(text.clone(), Transform::default());
     advance(&mut stage, entity, 0);
-    stage.renderer.run(16).expect("frames should render");
+    stage
+        .renderer
+        .run(STARTS + start)
+        .expect("frames should render");
     for frame in 1..FRAMES {
         advance(&mut stage, entity, frame);
         stage.renderer.run(1).expect("a frame should render");
@@ -74,17 +85,35 @@ fn trail(text: &TextInWorld, advance: impl Fn(&mut Stage, Entity, u32)) -> Optio
     })
 }
 
-/// Checks the light of a text in motion. Measured: 0.0001 behind it, and 0.008 when the camera
-/// moves, as the wall then reflects another part of the sky; 0.02 to 0.062 lost; and in all 0.042
-/// less to 0.046 more light than at rest. When the pass does not draw the motion, the smoothing
-/// takes a black wall for the past of the letters, and
-/// 0.19 to 0.34 of their light is lost.
-fn check(name: &str, text: &TextInWorld, advance: impl Fn(&mut Stage, Entity, u32)) {
-    let Trail { behind, lost, more } = require_gpu!(trail(text, advance));
-    println!("{name}: {behind} behind, {lost} lost, {more} more");
+/// Checks the light of a text in motion, at the worst of the first `starts` starts. When the
+/// pass does not draw the motion, the smoothing takes a black wall for the past of the letters,
+/// and 0.19 to 0.34 of their light is lost.
+///
+/// Light behind the text or missing in it is a trail. Over all starts at most 0.009 is behind,
+/// when the camera moves, as the wall then reflects another part of the sky, and 0.067 is lost.
+///
+/// How much light one frame has in all depends on the start (#1464). For the text that moves to
+/// the side, on an Apple M5: 0.037 to 0.104 more than at rest, and 0.033 to 0.108 with the fixed
+/// order of the sample places before ADR-0186. The limit is just above both. It says that this
+/// does not get worse, and not that it is right.
+fn check(name: &str, text: &TextInWorld, starts: u32, advance: impl Fn(&mut Stage, Entity, u32)) {
+    let (mut behind, mut lost, mut more) = (0.0_f32, 0.0_f32, 0.0_f32);
+    for start in 0..starts {
+        let one = require_gpu!(trail(text, start, &advance));
+        println!(
+            "{name}, start {start}: {} behind, {} lost, {} more",
+            one.behind, one.lost, one.more
+        );
+        behind = behind.max(one.behind);
+        lost = lost.max(one.lost);
+        more = more.max(one.more.abs());
+    }
     assert!(behind < 0.01, "{name}: {behind} of the light is behind");
     assert!(lost < 0.08, "{name}: {lost} of the light is lost");
-    assert!(more.abs() < 0.07, "{name}: {more} more light than at rest");
+    assert!(
+        more < 0.12,
+        "{name}: {more} more or less light than at rest"
+    );
 }
 
 /// How far something moves in a frame: 2.3 pixels.
@@ -108,22 +137,42 @@ fn place(stage: &mut Stage, text: Entity, transform: Transform) {
 
 #[test]
 fn req_text_006_7_a_text_that_moves_leaves_no_trail() {
+    check_texts_that_move(1);
+}
+
+/// Every start takes minutes on a software driver: `scripts/full_tests_part.sh` names this test.
+#[test]
+fn req_text_006_7_a_text_that_moves_leaves_no_trail_from_every_start() {
+    check_texts_that_move(STARTS);
+}
+
+#[test]
+fn req_text_006_7_a_text_that_follows_the_camera_leaves_no_trail() {
+    check_texts_that_follow_the_camera(1);
+}
+
+/// Slow, as the one above.
+#[test]
+fn req_text_006_7_a_text_that_follows_the_camera_leaves_no_trail_from_every_start() {
+    check_texts_that_follow_the_camera(STARTS);
+}
+
+fn check_texts_that_move(starts: u32) {
     let text = white("Moving", 0.8);
-    check("to the side", &text, to_the_side);
-    check("turning", &text, |stage, text, frame| {
+    check("to the side", &text, starts, to_the_side);
+    check("turning", &text, starts, |stage, text, frame| {
         let turned = Quat::from_rotation_z((frame as f32 - 20.0) * 0.02);
         place(stage, text, Transform::default().with_rotation(turned));
     });
     let outlined = TextLook::new(0.8).with_outline(0.05, [0.0, 0.5, 0.0, 1.0]);
     let outlined = text.clone().with_look(outlined);
-    check("with an outline", &outlined, to_the_side);
-    check("over objects", &text.over_objects(), to_the_side);
+    check("with an outline", &outlined, starts, to_the_side);
+    check("over objects", &text.over_objects(), starts, to_the_side);
 }
 
 /// The engine turns and scales these texts itself when the camera moves. Two of them also move to
 /// the side, as they would stay at the middle of the picture otherwise.
-#[test]
-fn req_text_006_7_a_text_that_follows_the_camera_leaves_no_trail() {
+fn check_texts_that_follow_the_camera(starts: u32) {
     let around = |stage: &mut Stage, frame: u32| {
         let turned = Quat::from_rotation_y((frame as f32 - FRAMES as f32) * 0.02);
         stage.look_from(turned * Vec3::new(0.0, 0.0, DISTANCE));
@@ -132,19 +181,20 @@ fn req_text_006_7_a_text_that_follows_the_camera_leaves_no_trail() {
         stage.look_from(Vec3::new(0.0, 0.0, DISTANCE + 2.0 - frame as f32 * 0.1));
     };
     let text = white("Moving", 0.8);
-    check("standing still", &text, |stage, _, frame| {
+    check("standing still", &text, starts, |stage, _, frame| {
         around(stage, frame);
     });
     check(
         "facing",
         &text.clone().facing_camera(),
+        starts,
         |stage, text, frame| {
             around(stage, frame);
             to_the_side(stage, text, frame);
         },
     );
     let on_screen = white("Moving", 40.0).sized_on_screen();
-    check("of one size", &on_screen, |stage, text, frame| {
+    check("of one size", &on_screen, starts, |stage, text, frame| {
         nearer(stage, frame);
         to_the_side(stage, text, frame);
     });

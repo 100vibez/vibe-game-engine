@@ -59,10 +59,11 @@ Pixels that move are cut as before, and so are pixels whose smoothed light is ab
 
 **A mark is wrong only if it is clearly wrong,** because the history of a thin thing goes up and down a little with the order. With narrower bounds, two parts of the still street never became calm.
 
-**What else changed with the order.** Every picture with temporal smoothing has the same samples as before, in another order, and differs a little. Two tests rested on the fixed order:
+**What else changed with the order.** Every picture with temporal smoothing has the same samples as before, in another order, and differs a little. Three tests rested on the fixed order:
 
 - The first frame after a pause is compared with the first frame of a new renderer. The test now takes a pause after which both have the same place.
 - The veil of thin snow (REQ-RND-100) hung before a wall full of bright bars, 1.5 pixels wide. The test compared a frame in which it moves with one 48 frames later. With a fixed order of 16, these two have the same place and the same places before them, so the still bars were equal to the last bit. Now they have not, and the bars differ by 0.7 % of their light, with and without the veil. The limit is 0.5 %. The test now compares with the same frame of a renderer in which the veil hangs still, and its limit stays.
+- A text that moves (REQ-TEXT-006) has more light in one frame than at rest, by the place in the round at which the motion starts: 3.3 to 10.8 % before this change, 3.7 to 10.4 % after it, on an Apple M5. The test allowed 7 % and always started at a place below it. It now measures every start, and allows 12 %. The rule for thin things adds at most 0.5 %. The fault itself is #1464. What shows a trail, light behind the text and light missing in it, keeps its limits, and they hold at every start.
 
 In that scene, two still frames always differed if they were not 16 frames apart: by up to 5.2 % of the light before, and up to 4.0 % now. The change from frame to frame is under Limits.
 
