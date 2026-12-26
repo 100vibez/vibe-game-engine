@@ -9,6 +9,7 @@ use crate::RenderContext;
 
 const SIDE: u32 = 128;
 const TEXELS: u32 = 64;
+const PICTURE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
 
 /// What a pixel reads: `CALL` of the map at coordinates that grow by `STEP` for each pixel.
 const SOURCE: &str = "
@@ -35,7 +36,7 @@ struct Look {
     call: &'static str,
 }
 
-fn draw(context: &RenderContext, levels: &[Vec<[u8; 4]>], look: &Look) -> Vec<[f32; 4]> {
+fn pipeline(context: &RenderContext, look: &Look) -> wgpu::RenderPipeline {
     let device = &context.device;
     let [x, y] = look.start;
     let source = material_reads(look.hides_repeats).into_owned()
@@ -45,8 +46,7 @@ fn draw(context: &RenderContext, levels: &[Vec<[u8; 4]>], look: &Look) -> Vec<[f
             .replace("START", &format!("vec2<f32>({x:?}, {y:?})"))
             .replace("CALL", look.call);
     let module = create_shader_module(device, &source, "Reads of a map");
-    let format = wgpu::TextureFormat::Rgba32Float;
-    let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: None,
         layout: None,
         vertex: wgpu::VertexState {
@@ -58,7 +58,7 @@ fn draw(context: &RenderContext, levels: &[Vec<[u8; 4]>], look: &Look) -> Vec<[f
         fragment: Some(wgpu::FragmentState {
             module: &module,
             entry_point: Some("fs"),
-            targets: &[Some(format.into())],
+            targets: &[Some(PICTURE.into())],
             compilation_options: Default::default(),
         }),
         primitive: Default::default(),
@@ -66,7 +66,15 @@ fn draw(context: &RenderContext, levels: &[Vec<[u8; 4]>], look: &Look) -> Vec<[f
         multisample: Default::default(),
         multiview_mask: None,
         cache: None,
-    });
+    })
+}
+
+fn bind_group(
+    context: &RenderContext,
+    pipeline: &wgpu::RenderPipeline,
+    levels: &[Vec<[u8; 4]>],
+) -> wgpu::BindGroup {
+    let device = &context.device;
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         address_mode_u: wgpu::AddressMode::Repeat,
         address_mode_v: wgpu::AddressMode::Repeat,
@@ -75,7 +83,7 @@ fn draw(context: &RenderContext, levels: &[Vec<[u8; 4]>], look: &Look) -> Vec<[f
         mipmap_filter: wgpu::MipmapFilterMode::Linear,
         ..Default::default()
     });
-    let group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+    device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
         layout: &pipeline.get_bind_group_layout(0),
         entries: &[
@@ -88,9 +96,15 @@ fn draw(context: &RenderContext, levels: &[Vec<[u8; 4]>], look: &Look) -> Vec<[f
                 resource: wgpu::BindingResource::Sampler(&sampler),
             },
         ],
-    });
+    })
+}
+
+fn draw(context: &RenderContext, levels: &[Vec<[u8; 4]>], look: &Look) -> Vec<[f32; 4]> {
+    let device = &context.device;
+    let pipeline = pipeline(context, look);
+    let group = bind_group(context, &pipeline, levels);
     let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
-    let target = device.make_texture(&descriptor(SIDE, 1, format, usage));
+    let target = device.make_texture(&descriptor(SIDE, 1, PICTURE, usage));
     let view = target.create_view(&Default::default());
     let mut encoder = device.create_command_encoder(&Default::default());
     let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
@@ -206,26 +220,27 @@ fn req_rnd_085_the_smaller_version_of_a_map_is_the_same_at_every_boundary() {
         return;
     };
     let levels = numbered_levels();
-    for step in [1.0 / 64.0, 1.0 / 23.0, 1.0 / 8.0] {
-        for bias in [0.0, -1.0] {
-            for start in [[0.0, 0.0], [-7.3, 5.1], [1000.4, -1000.7]] {
-                let [ordinary, varied] = [false, true].map(|hides_repeats| {
-                    let look = Look {
-                        hides_repeats,
-                        step,
-                        start,
-                        bias,
-                        call: "read_map(map, map_sampler, uv)",
-                    };
-                    draw(&context, &levels, &look)
-                });
-                let apart = most_apart(&ordinary, &varied);
-                assert!(
-                    apart <= 1.0 / 255.0,
-                    "step {step}, bias {bias}, from {start:?}: {apart}"
-                );
-            }
-        }
+    let starts = [[0.0, 0.0], [-7.3, 5.1], [1000.4, -1000.7]];
+    let views = [1.0 / 64.0, 1.0 / 23.0, 1.0 / 8.0]
+        .into_iter()
+        .flat_map(|step| [0.0, -1.0].map(|bias| (step, bias)))
+        .flat_map(|(step, bias)| starts.map(|start| (step, bias, start)));
+    for (step, bias, start) in views {
+        let [ordinary, varied] = [false, true].map(|hides_repeats| {
+            let look = Look {
+                hides_repeats,
+                step,
+                start,
+                bias,
+                call: "read_map(map, map_sampler, uv)",
+            };
+            draw(&context, &levels, &look)
+        });
+        let apart = most_apart(&ordinary, &varied);
+        assert!(
+            apart <= 1.0 / 255.0,
+            "step {step}, bias {bias}, from {start:?}: {apart}"
+        );
     }
 }
 
