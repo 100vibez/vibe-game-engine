@@ -18,7 +18,7 @@ impl BloomPipeline {
         if self.canvas.border == 0 {
             self.beside = None;
         } else if let Some(beside) = &mut self.beside {
-            beside.fit(device, self.canvas);
+            beside.fit(self.canvas);
         } else {
             self.beside = Some(Beside::new(device, self.canvas));
         }
