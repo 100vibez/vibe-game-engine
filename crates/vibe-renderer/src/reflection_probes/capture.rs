@@ -13,7 +13,10 @@ use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPipeline, Sa
 use super::maps::{ProbeMaps, DEPTH_FORMAT};
 use super::ProbePlace;
 use crate::culling::Frustum;
-use crate::objects::{create_objects_layout, DrawObject, ObjectTable, SurfaceKind};
+use crate::objects::{
+    create_objects_layout, DrawObject, Drawing, ObjectPipelines, ObjectShaders, ObjectTable,
+    SurfaceKind,
+};
 use crate::pass::{
     surface_groups, KeptBindGroups, LightBuffers, NodeError, PassResources, SurfaceLayouts,
     SurfaceSamplers,
@@ -74,8 +77,8 @@ struct Layouts {
 pub(crate) struct Capture {
     shader: SurfaceShader,
     layouts: Layouts,
-    single_sided: RenderPipeline,
-    double_sided: RenderPipeline,
+    pipelines: ObjectPipelines,
+    source: SideSource,
     camera: Buffer,
     /// The lamps in order, as the list of every block: `ALL_LAMPS` reads the first ones.
     lamp_list: Buffer,
@@ -95,7 +98,12 @@ impl Capture {
         Self::with_entry(device, queue, frame, "fs_above_water")
     }
 
-    fn with_entry(device: &Device, queue: &Queue, frame: SurfaceShader, entry: &str) -> Self {
+    fn with_entry(
+        device: &Device,
+        queue: &Queue,
+        frame: SurfaceShader,
+        entry: &'static str,
+    ) -> Self {
         let shader = SurfaceShader {
             contact_shadows: false,
             occlusion: false,
@@ -110,7 +118,7 @@ impl Capture {
             effects: create_fog_bind_group_layout(device, "Reflection Probe Effects", shader),
         };
         let material = create_material_texture_bind_group_layout(device, "Reflection Probe");
-        let [single_sided, double_sided] = pipelines(device, shader, &layouts, &material, entry);
+        let source = SideSource::new(device, shader, &layouts, &material, entry);
         let default_textures = DefaultTextures::new(device, queue);
         let untextured = create_material_texture_bind_group(
             device,
@@ -134,8 +142,8 @@ impl Capture {
         Self {
             shader,
             layouts,
-            single_sided,
-            double_sided,
+            pipelines: ObjectPipelines::new(|drawing| source.create(device, drawing)),
+            source,
             camera,
             lamp_list: lamp_list(device, 1),
             untextured,
@@ -208,11 +216,8 @@ impl Capture {
         }
         let material = Some((4, &self.untextured));
         table.draw(pass, list, 2, material, |object| {
-            if object.double_sided {
-                &self.double_sided
-            } else {
-                &self.single_sided
-            }
+            self.pipelines
+                .choose(object, |drawing| self.source.create(device, drawing))
         });
         Ok(())
     }
@@ -314,80 +319,91 @@ fn lamp_list(device: &Device, lamps: u64) -> Buffer {
     })
 }
 
-/// The pipelines for objects of one side and of two.
-fn pipelines(
-    device: &Device,
+/// What all pipelines of a side have in common.
+struct SideSource {
     shader: SurfaceShader,
-    layouts: &Layouts,
-    material: &BindGroupLayout,
-    entry: &str,
-) -> [RenderPipeline; 2] {
-    let objects = create_objects_layout(device);
-    let ibl = create_ibl_bind_group_layout(device);
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("Reflection Probe Side"),
-        bind_group_layouts: &[
-            Some(&layouts.camera),
-            Some(&layouts.lighting),
-            Some(&objects),
-            Some(&layouts.shadows),
-            Some(material),
-            Some(&ibl),
-            Some(&layouts.effects),
-        ],
-        immediate_size: 0,
-    });
-    let source = shader.source(SurfaceEntry::Forward);
-    let module = shader::create_shader_module(device, &source, "Reflection Probe Side");
-    [Some(wgpu::Face::Back), None]
-        .map(|cull_mode| side_pipeline(device, (&layout, &module), cull_mode, entry))
+    shaders: ObjectShaders,
+    layout: wgpu::PipelineLayout,
+    entry: &'static str,
 }
 
-/// The pipeline that draws objects with `cull_mode` into a side.
-fn side_pipeline(
-    device: &Device,
-    (layout, module): (&wgpu::PipelineLayout, &wgpu::ShaderModule),
-    cull_mode: Option<wgpu::Face>,
-    entry: &str,
-) -> RenderPipeline {
-    let constants = [
-        ("ALL_LAMPS", 1.0),
-        ("FOG_FROM_WATER", f64::from(entry == "fs_above_water")),
-    ];
-    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Reflection Probe Side"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(Vertex::desc())],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module,
-            entry_point: Some(entry),
-            targets: &[Some(MAP_FORMAT.into())],
-            compilation_options: wgpu::PipelineCompilationOptions {
-                constants: &constants,
+impl SideSource {
+    fn new(
+        device: &Device,
+        shader: SurfaceShader,
+        layouts: &Layouts,
+        material: &BindGroupLayout,
+        entry: &'static str,
+    ) -> Self {
+        let objects = create_objects_layout(device);
+        let ibl = create_ibl_bind_group_layout(device);
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Reflection Probe Side"),
+            bind_group_layouts: &[
+                Some(&layouts.camera),
+                Some(&layouts.lighting),
+                Some(&objects),
+                Some(&layouts.shadows),
+                Some(material),
+                Some(&ibl),
+                Some(&layouts.effects),
+            ],
+            immediate_size: 0,
+        });
+        Self {
+            shader,
+            shaders: ObjectShaders::default(),
+            layout,
+            entry,
+        }
+    }
+
+    /// The pipeline that draws objects into a side.
+    fn create(&self, device: &Device, drawing: Drawing) -> RenderPipeline {
+        let module = self.shaders.get(drawing, || {
+            let entry = SurfaceEntry::objects(drawing.hides_repeats);
+            let source = self.shader.source(entry);
+            shader::create_shader_module(device, &source, "Reflection Probe Side")
+        });
+        let constants = [
+            ("ALL_LAMPS", 1.0),
+            ("FOG_FROM_WATER", f64::from(self.entry == "fs_above_water")),
+        ];
+        device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Reflection Probe Side"),
+            layout: Some(&self.layout),
+            vertex: wgpu::VertexState {
+                module,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(Vertex::desc())],
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module,
+                entry_point: Some(self.entry),
+                targets: &[Some(MAP_FORMAT.into())],
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &constants,
+                    ..Default::default()
+                },
+            }),
+            primitive: wgpu::PrimitiveState {
+                front_face: wgpu::FrontFace::Cw,
+                cull_mode: (!drawing.double_sided).then_some(wgpu::Face::Back),
                 ..Default::default()
             },
-        }),
-        primitive: wgpu::PrimitiveState {
-            front_face: wgpu::FrontFace::Cw,
-            cull_mode,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::Less),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    }
 }
 
 #[cfg(test)]

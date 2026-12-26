@@ -320,3 +320,22 @@ fn req_editor_214_a_component_of_the_game_names_the_kind() {
         );
     }
 }
+
+// REQ-RND-085, criterion 2: the option is a check box, off at first, and one undo step.
+#[test]
+fn req_rnd_085_the_inspector_offers_to_hide_the_repeats_of_a_material() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = entity_shell(&dir, "Wall", &[("Material", json!({}))]);
+    let hidden = |harness: &Shell| {
+        let material = &super::entity(harness, "Wall").components["Material"].0;
+        material.get("hide_repeats").cloned()
+    };
+    let label = "Material Hide Repeats";
+    assert!(!super::is_checked(&harness, label));
+    harness.get_by_label(label).click();
+    harness.run();
+    assert_eq!(hidden(&harness), Some(json!(true)));
+    harness.state_mut().session.undo();
+    harness.run();
+    assert!(!super::is_checked(&harness, label));
+}

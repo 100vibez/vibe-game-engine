@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{IVec3, Vec3};
 
 use super::follow::{first_cell, ViewLine};
+use super::reach::ProbeReach;
 use super::rounds::Rounds;
 use super::volumes::VolumeLayout;
 
@@ -114,6 +115,14 @@ impl ProbeGrid {
     #[must_use]
     pub fn follows(&self) -> bool {
         self.follows.is_some()
+    }
+
+    /// Where the air may read the probes of the grid, seen along `view`.
+    #[must_use]
+    pub fn reach(&self, view: ViewLine) -> ProbeReach {
+        self.follows.map_or(ProbeReach::EVERYWHERE, |scene| {
+            ProbeReach::following(scene, (self.count, self.spacing), view)
+        })
     }
 
     #[must_use]
