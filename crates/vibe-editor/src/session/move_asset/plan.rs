@@ -53,7 +53,7 @@ impl InContent {
         })
     }
 
-    fn path(&self) -> PathBuf {
+    pub(super) fn path(&self) -> PathBuf {
         self.content.join(&self.folder).join(&self.name)
     }
 
@@ -64,6 +64,19 @@ impl InContent {
         let inside = inside.map_err(|_| format!("{} is elsewhere", path.display()))?;
         let parts: Option<Vec<_>> = inside.iter().map(|part| part.to_str()).collect();
         Ok(parts.ok_or("Its path is not text")?.join("/"))
+    }
+}
+
+impl Named {
+    /// The paths by which `file`, which is in the content of the project, can be named.
+    pub(super) fn of(project: &ProjectState, file: &Path) -> Result<Self, String> {
+        let place = InContent::of(&project.paths, file)?;
+        Ok(Self {
+            file: file.to_owned(),
+            in_project: place.path_from(&project.root)?,
+            in_content: place.path_from(&place.content)?,
+            identity: None,
+        })
     }
 }
 
@@ -106,16 +119,8 @@ impl EditorSession {
             unreadable,
         } = Group::of(&project.paths.content_dirs, (old.path(), new.path()))?;
         steps.extend(start_scene_step(project, &old, &new)?);
-        let named: Result<Vec<_>, _> = (assets.iter())
-            .map(|(file, _)| {
-                let place = InContent::of(&project.paths, file)?;
-                Ok::<_, String>(Named {
-                    file: file.clone(),
-                    in_project: place.path_from(&project.root)?,
-                    in_content: place.path_from(&place.content)?,
-                })
-            })
-            .collect();
+        let named = assets.iter().map(|(file, _)| Named::of(project, file));
+        let named: Result<Vec<_>, _> = named.collect();
         let mut by_path = unreadable;
         by_path.extend(self.users_of(project, &named?));
         by_path.sort();
@@ -156,7 +161,7 @@ impl EditorSession {
 
     /// What names one of the files `named` by its path: files of the content and of the code, and
     /// the open scenes as they are now.
-    fn users_of(&self, project: &ProjectState, named: &[Named]) -> Vec<PathUser> {
+    pub(super) fn users_of(&self, project: &ProjectState, named: &[Named]) -> Vec<PathUser> {
         let mut folders = project.paths.content_dirs.clone();
         folders.push(project.paths.source_dir.clone());
         let mut users = in_folders(&folders, &self.component_types, named);

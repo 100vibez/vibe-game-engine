@@ -8,6 +8,7 @@ use vibe_renderer::{create_material_texture_bind_group, Material};
 
 use super::RenderState;
 use crate::asset_loading::{Found, Named, Stores};
+use crate::render::copies::BoundTextures;
 use crate::render::textures::{
     MaterialTextures, Picture, PictureSource, TextureId, MATERIAL_CONTENTS,
 };
@@ -111,20 +112,21 @@ impl RenderState {
     /// One in a file of its own is asked for on first use, and is the default texture until it
     /// is made.
     ///
-    /// Returns `Some(Arc<BindGroup>)` if the material has any textures specified,
-    /// or `None` if the material uses only default textures (no custom textures).
+    /// Returns the bind group if the material has any textures specified, with what a shader
+    /// must know of the textures in it, or `None` if the material uses only default textures
+    /// (no custom textures).
     pub(super) fn get_or_create_material_bind_group(
         &mut self,
         material: &Material,
         textures: &MaterialTextures,
         stores: Stores<'_>,
-    ) -> Option<Arc<wgpu::BindGroup>> {
+    ) -> Option<BoundTextures> {
         if textures.iter().all(Option::is_none) {
             return None;
         }
         let kept = self.material_bind_group_cache.get(textures);
-        if let Some(bind_group) = kept.or_else(|| self.copies.bind_groups.get(textures)) {
-            return Some(Arc::clone(bind_group));
+        if let Some(bound) = kept.or_else(|| self.copies.bind_groups.get(textures)) {
+            return Some(bound.clone());
         }
 
         let waits = self.make_textures(material, textures, stores);
@@ -139,23 +141,35 @@ impl RenderState {
             &mut views.emissive,
             &mut views.occlusion,
         ];
+        // The default normal map holds numbers from 0 to 1.
+        let mut normal_has_sign = false;
         for (slot, (id, content)) in slots.into_iter().zip(textures_of) {
-            let texture = id.and_then(|id| self.textures.sampled(id, content));
-            *slot = texture.unwrap_or(*slot);
+            let Some((id, texture)) =
+                id.and_then(|id| Some((id, self.textures.sampled(id, content)?)))
+            else {
+                continue;
+            };
+            *slot = texture;
+            normal_has_sign |=
+                content == TextureContent::Normal && self.textures.normal_has_sign(id);
         }
 
-        let bind_group = Arc::new(create_material_texture_bind_group(
+        let group = Arc::new(create_material_texture_bind_group(
             &self.context.device,
             &self.material_bind_group_layout,
             &views,
             "Entity Material Bind Group",
         ));
+        let bound = BoundTextures {
+            group,
+            normal_has_sign,
+        };
         let cache = if waits {
             &mut self.copies.bind_groups
         } else {
             &mut self.material_bind_group_cache
         };
-        cache.insert(*textures, Arc::clone(&bind_group));
-        Some(bind_group)
+        cache.insert(*textures, bound.clone());
+        Some(bound)
     }
 }

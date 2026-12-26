@@ -2,6 +2,7 @@
 
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent};
 
+use super::{TextureId, Textures};
 use crate::render::texture_settings::FineNormals;
 
 /// The form of such a map on this device.
@@ -9,8 +10,9 @@ use crate::render::texture_settings::FineNormals;
 pub(in crate::render) enum Fine {
     /// Whole numbers of 16 bits, as the map has them.
     Numbers,
-    /// Floats of 16 bits. Every GPU reads and mixes them, also in a browser. Between a half
-    /// and one they have 11 bits, and more below.
+    /// Floats of 16 bits, which every GPU reads and mixes, also in a browser. They hold the
+    /// direction itself, from -1 to 1, so that their finest steps are around a level surface:
+    /// under a slope of 0.03 they are finer than the whole numbers.
     Floats,
 }
 
@@ -44,7 +46,8 @@ impl Fine {
     }
 
     /// The texture as this device keeps it: with its numbers of 16 bits as floats, if the
-    /// device keeps them so. The shader reads the same value from both: a number from 0 to 1.
+    /// device keeps them so. The floats are directions with a sign, which the shader takes as
+    /// they are ([`Self::has_sign`]); the whole numbers go from 0 to 1.
     ///
     /// A thread that makes textures calls it, so the thread that draws only sends the bytes
     /// to the GPU.
@@ -56,21 +59,46 @@ impl Fine {
         }
         texture
     }
+
+    /// Whether a texture that the GPU keeps in `format` holds directions with a sign, and not
+    /// numbers from 0 to 1: the floats that [`Self::in_form`] makes, and nothing else.
+    pub fn has_sign(format: wgpu::TextureFormat) -> bool {
+        format == wgpu::TextureFormat::Rg16Float
+    }
 }
 
-/// Numbers of 16 bits, low byte first, as floats of 16 bits from 0 to 1.
+impl Textures {
+    /// Whether the loaded normal map of a picture holds directions with a sign. The shader
+    /// that reads the map has to know (REQ-ASSET-031, criterion 8).
+    pub fn normal_has_sign(&self, id: TextureId) -> bool {
+        let map = self.loaded.get(&(id, TextureContent::Normal));
+        map.is_some_and(|map| Fine::has_sign(map.texture.format()))
+    }
+}
+
+/// Numbers of 16 bits, low byte first, as floats of 16 bits from -1 to 1: twice the number
+/// less one, which is what the shader makes of a whole number.
 fn floats(numbers: &[u8]) -> Vec<u8> {
     let numbers = numbers.as_chunks::<2>().0.iter();
     numbers
-        .flat_map(|&number| half(f64::from(u16::from_le_bytes(number)) / 65535.0).to_le_bytes())
+        .flat_map(|&number| {
+            let direction = f64::from(u16::from_le_bytes(number)) / 65535.0 * 2.0 - 1.0;
+            half(direction).to_le_bytes()
+        })
         .collect()
 }
 
-/// The float of 16 bits that is nearest to a value from 0 to 1.
+/// The float of 16 bits that is nearest to a value from -1 to 1.
 ///
 /// The value has 64 bits, so that it is rounded once: a value with 32 bits is itself rounded,
 /// and near the middle between two floats that sent it to the farther one.
 fn half(value: f64) -> u16 {
+    let sign = u16::from(value.is_sign_negative()) << 15;
+    sign | half_of_size(value.abs())
+}
+
+/// The float of 16 bits without a sign that is nearest to a value from 0 to 1.
+fn half_of_size(value: f64) -> u16 {
     let bits = value.to_bits();
     let exponent = (bits >> 52) as i32 - 1023;
     if exponent < -14 {
@@ -90,40 +118,54 @@ fn half(value: f64) -> u16 {
 mod tests {
     use super::*;
 
-    /// The value of a float of 16 bits from 0 to 1.
+    /// The value of a float of 16 bits.
     fn value(half: u16) -> f64 {
-        let (exponent, mantissa) = (i32::from(half >> 10), f64::from(half & 0x3ff));
-        match exponent {
+        let (exponent, mantissa) = (i32::from((half >> 10) & 0x1f), f64::from(half & 0x3ff));
+        let size = match exponent {
             0 => mantissa * 2f64.powi(-24),
             _ => (1.0 + mantissa / 1024.0) * 2f64.powi(exponent - 15),
+        };
+        if half & 0x8000 == 0 {
+            size
+        } else {
+            -size
         }
     }
 
-    // REQ-ASSET-031, criterion 7
+    /// The step between two floats of 16 bits around a size.
+    fn step_at(size: f64) -> f64 {
+        let exponent = size.log2().floor().max(-14.0);
+        2f64.powf(exponent - 10.0)
+    }
+
+    // REQ-ASSET-031, criterion 8
     #[test]
-    fn req_asset_031_floats_of_16_bits_keep_at_least_11_bits_of_a_direction() {
-        assert_eq!([half(0.0), half(0.5), half(1.0)], [0, 0x3800, 0x3c00]);
-        let mut before = 0;
-        let mut worst: f64 = 0.0;
+    fn req_asset_031_floats_of_16_bits_hold_the_direction_with_a_sign() {
+        let known = [0.0, 0.5, 1.0, -0.5, -1.0].map(half);
+        assert_eq!(known, [0, 0x3800, 0x3c00, 0xb800, 0xbc00]);
+        let mut before = f64::MIN;
+        // The step of whole numbers of 16 bits, in parts of a direction.
+        let whole = 2.0 / 65535.0;
         for number in 0..=u16::MAX {
-            let exact = f64::from(number) / 65535.0;
-            let half = half(exact);
-            assert!(half >= before, "{number}");
-            before = half;
-            // The nearest float is at most half a step away: steps are 2^-11 from a half on.
-            let error = (value(half) - exact).abs();
-            let step = if exact >= 0.5 {
-                2f64.powi(-11)
-            } else {
-                2f64.powi(-12)
-            };
-            assert!(error <= step / 2.0 + 1e-9, "{number}: {error}");
-            worst = worst.max(error);
+            let exact = f64::from(number) / 65535.0 * 2.0 - 1.0;
+            let kept = value(half(exact));
+            assert!(kept >= before, "{number}");
+            before = kept;
+            // The nearest float is at most half a step away.
+            let step = step_at(exact.abs());
+            assert!((kept - exact).abs() <= step / 2.0 + 1e-12, "{number}");
+            // Around a level surface the floats are finer than the whole numbers, and they
+            // are never coarser than floats that hold 0 to 1, whose step is 1/1,024 of a
+            // direction above the middle.
+            if exact.abs() < 0.03 {
+                assert!(step < whole, "{number}: {step}");
+            }
+            assert!(step <= 1.0 / 1024.0, "{number}: {step}");
         }
-        // In parts of a direction, which is twice the value less one: a step of 11 bits.
-        assert!(2.0 * worst <= 2.0 / 2048.0 / 2.0 + 1e-9, "{worst}");
+        // The lowest number, the highest, and the first above the middle: 1/65,535.
         let bytes = floats(&[0, 0, 255, 255, 0, 128]);
-        assert_eq!(bytes, [0, 0, 0x00, 0x3c, 0x00, 0x38]);
+        assert_eq!(bytes, [0x00, 0xbc, 0x00, 0x3c, 0x00, 0x01]);
+        assert!((value(0x0100) - 1.0 / 65535.0).abs() < 2f64.powi(-25));
     }
 
     // REQ-ASSET-031, criteria 6 and 7: a texture gets the form of the device where it is made,
@@ -142,8 +184,13 @@ mod tests {
         assert_eq!(Fine::Numbers.in_form(texture(2)), texture(2));
         assert_eq!(Fine::Floats.in_form(texture(1)), texture(1));
         let floats = Fine::Floats.in_form(texture(2));
-        assert_eq!(floats.levels, [[0, 0, 0x00, 0x3c]]);
+        assert_eq!(floats.levels, [[0x00, 0xbc, 0x00, 0x3c]]);
         assert_eq!(floats.channel_bytes, 2);
+        // Only the format of the floats holds directions with a sign (criterion 8).
+        let normals = |bytes| (TextureContent::Normal, false, bytes);
+        assert!(Fine::has_sign(Fine::Floats.format(normals(2))));
+        assert!(!Fine::has_sign(Fine::Floats.format(normals(1))));
+        assert!(!Fine::has_sign(Fine::Numbers.format(normals(2))));
     }
 
     // REQ-ASSET-031, criteria 6 and 7

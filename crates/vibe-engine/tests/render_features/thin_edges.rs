@@ -149,20 +149,40 @@ fn req_rnd_021_a_scene_or_a_project_can_let_go_of_thin_things() {
     }
 }
 
-// REQ-RND-021, criterion 10
+/// How far pixels are from where they settle: the mean, and what 95 of 100 are below.
+fn off(picture: &[f32], goal: &[f32], pixels: &[usize]) -> (f32, f32) {
+    let mut off: Vec<f32> = pixels
+        .iter()
+        .map(|&i| (picture[i] - goal[i]).abs())
+        .collect();
+    off.sort_by(f32::total_cmp);
+    let mean = off.iter().sum::<f32>() / off.len() as f32;
+    (mean, off[off.len() * 95 / 100])
+}
+
+// REQ-RND-021, criterion 10, from three places in a round.
 #[test]
 fn req_rnd_021_changed_light_reaches_wires_thinner_than_a_pixel() {
     let edges = edges(&calm(&mut require_gpu!(settled(3.0))));
     for (from, to) in [(3.0, 0.3), (0.3, 3.0)] {
         let goal = calm(&mut settled(to).expect("a GPU"));
-        let mut renderer = settled(from).expect("a GPU");
-        shine(&mut renderer, to);
-        let off: Vec<f32> = (0..64)
-            .map(|_| apart(&next(&mut renderer), &goal, &edges))
-            .collect();
-        let (early, late) = (off[3], off[63]);
-        assert!(early < 38.0, "{from} to {to}: {early} off after 4 frames");
-        assert!(late < 4.0, "{from} to {to}: {late} off after 64 frames");
+        for start in [0, 5, 11] {
+            let mut renderer = settled(from).expect("a GPU");
+            renderer.run(start).expect("frames should render");
+            shine(&mut renderer, to);
+            let after: Vec<(f32, f32)> = (0..128)
+                .map(|_| off(&next(&mut renderer), &goal, &edges))
+                .collect();
+            let (early, late) = (after[3].0, after[63].0);
+            let (mean, most) = off(&calm(&mut renderer), &goal, &edges);
+            let name = format!("{from} to {to}, start {start}");
+            println!("{name}: {early} off after 4 frames, {late} after 64, then {mean}, {most}");
+            assert!(early < 38.0, "{name}: {early} off after 4 frames");
+            assert!(late < 4.0, "{name}: {late} off after 64 frames");
+            // A single frame at rest is up to 3 of 255 off at 5 of 100 pixels: a round is not.
+            assert!(mean < 1.0, "{name}: {mean} off after 128 frames");
+            assert!(most < 3.0, "{name}: 5 of 100 pixels are {most} off");
+        }
     }
 }
 

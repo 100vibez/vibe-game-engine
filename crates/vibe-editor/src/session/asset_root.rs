@@ -6,6 +6,7 @@
 //! a thread when the files can have changed: after an import, when the Assets pane is read
 //! again, when the window gets the focus, and when a `.vmeta` changes while a game plays.
 
+use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -26,6 +27,8 @@ pub(super) struct SessionRoot {
     reading: Option<Receiver<io::Result<Option<AssetIdentities>>>>,
     /// Whether the files changed again while a thread read them.
     again: bool,
+    /// The identities that several assets have, of which nothing says who keeps them.
+    pub(super) undecided: BTreeSet<AssetGuid>,
 }
 
 /// Without a project: the working directory, where an identity gives nothing. It can be the
@@ -37,6 +40,7 @@ impl Default for SessionRoot {
             changes: 0,
             reading: None,
             again: false,
+            undecided: BTreeSet::new(),
         }
     }
 }
@@ -131,6 +135,7 @@ impl EditorSession {
         self.asset_root.update();
         if self.asset_root.changes != before {
             self.picture.collider_previews.invalidate();
+            self.repair_shared_identities();
         }
     }
 

@@ -145,11 +145,12 @@ pub(super) fn entry_menu(ui: &mut Ui, entry: &Entry, actions: &mut Vec<Action>) 
             let request = AssetRequest::Rename(entry.path.clone());
             actions.push(Action::Ask(request));
         }
-        let shortcut = MenuAction::Duplicate.shortcut();
-        let shortcut = shortcut.map(|shortcut| ui.ctx().format_shortcut(&shortcut));
-        let duplicate = egui::Button::new("Duplicate").shortcut_text(shortcut.unwrap_or_default());
-        if ui.add(duplicate).clicked() {
+        if item(ui, "Duplicate", MenuAction::Duplicate) {
             actions.push(Action::Duplicate(entry.path.clone()));
+        }
+        if crate::trash::IS_SUPPORTED && item(ui, "Delete...", MenuAction::Delete) {
+            let request = AssetRequest::Delete(entry.path.clone());
+            actions.push(Action::Ask(request));
         }
     }
     if ui.button("Copy Path").clicked() {
@@ -167,4 +168,13 @@ pub(super) fn new_folder_item(ui: &mut Ui, parent: &Path, actions: &mut Vec<Acti
         let request = AssetRequest::NewFolder(parent.to_owned());
         actions.push(Action::Ask(request));
     }
+}
+
+/// An item of the menu that `action` of the menu bar does too for the file that is selected.
+/// Shows its key, and gives whether the item was clicked.
+fn item(ui: &mut Ui, text: &str, action: MenuAction) -> bool {
+    let shortcut = action.shortcut();
+    let shortcut = shortcut.map(|shortcut| ui.ctx().format_shortcut(&shortcut));
+    let button = egui::Button::new(text).shortcut_text(shortcut.unwrap_or_default());
+    ui.add(button).clicked()
 }

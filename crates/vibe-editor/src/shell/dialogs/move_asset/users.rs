@@ -10,14 +10,14 @@ use crate::shell::icons;
 use crate::shell::theme::{self, tokens, ButtonKind};
 
 /// The height of the list, in points: a longer one scrolls.
-const LIST_HEIGHT: f32 = 168.0;
+pub(in crate::shell::dialogs) const LIST_HEIGHT: f32 = 168.0;
 /// The height of the list of the files that cannot be read.
-const UNREAD_HEIGHT: f32 = 56.0;
+pub(in crate::shell::dialogs) const UNREAD_HEIGHT: f32 = 56.0;
 /// How many files are named in a sentence; more are counted.
 const IN_A_SENTENCE: usize = 3;
 
 /// The places in one file that name one file which moves.
-struct Row<'a> {
+pub(in crate::shell::dialogs) struct Row<'a> {
     file: &'a Path,
     named: &'a Path,
     places: Vec<&'a UserPlace>,
@@ -101,7 +101,7 @@ fn company(plan: &MovePlan) -> Vec<String> {
 }
 
 /// The names of the files, and after the first ones how many more there are.
-fn names_of(files: &[&Path]) -> String {
+pub(in crate::shell::dialogs) fn names_of(files: &[&Path]) -> String {
     let first = files.iter().take(IN_A_SENTENCE).map(|file| name_of(file));
     let names = first.collect::<Vec<_>>().join(", ");
     match files.len().saturating_sub(IN_A_SENTENCE) {
@@ -116,7 +116,12 @@ fn name_of(file: &Path) -> String {
 }
 
 /// A list, with a bar, and a fade at the edge where it goes on. `asset` is what moves.
-fn list(ui: &mut egui::Ui, rows: &[Row<'_>], asset: &Path, height: f32) {
+pub(in crate::shell::dialogs) fn list(
+    ui: &mut egui::Ui,
+    rows: &[Row<'_>],
+    asset: &Path,
+    height: f32,
+) {
     let frame = egui::Frame::new()
         .fill(tokens::BG_INPUT)
         .corner_radius(tokens::RADIUS_FIELD)
@@ -156,7 +161,7 @@ fn show_row(ui: &mut egui::Ui, row: &Row<'_>, asset: &Path) {
 }
 
 /// One row for each file and what it names. `users` has the places of one row together.
-fn rows_of(users: &[PathUser]) -> Vec<Row<'_>> {
+pub(in crate::shell::dialogs) fn rows_of(users: &[PathUser]) -> Vec<Row<'_>> {
     let rows = users.chunk_by(|a, b| a.file == b.file && a.named == b.named);
     rows.map(|users| Row {
         file: &users[0].file,
@@ -188,6 +193,8 @@ fn in_words(places: &[&UserPlace]) -> String {
             UserPlace::Line(line) => lines.push(*line),
             UserPlace::Entity(name) => entities.push(name.as_str()),
             UserPlace::OtherField => words.push("a field that is not known as an asset".to_owned()),
+            UserPlace::Link => words.push("a link of the model".to_owned()),
+            UserPlace::StartScene => words.push("the project starts with it".to_owned()),
             UserPlace::Unreadable(reason) => words.push(reason.clone()),
         }
     }

@@ -119,6 +119,6 @@ fn begins_with_a_drive(name: &str) -> bool {
 }
 
 /// Whether the ending of a name is that of a sheet file (`.vsheet`).
-fn is_sheet_ending(ending: &str) -> bool {
+pub(super) fn is_sheet_ending(ending: &str) -> bool {
     ending.eq_ignore_ascii_case("vsheet")
 }

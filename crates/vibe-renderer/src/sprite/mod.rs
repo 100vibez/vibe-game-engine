@@ -4,6 +4,7 @@
 //! [`Sprite`] is the component. [`SpriteRow`] is what the GPU gets for one, and [`Sprites`]
 //! holds the rows of a frame, which [`SpritePass`](crate::pass::SpritePass) draws.
 
+mod balls;
 mod facing;
 mod gpu;
 mod pictures;

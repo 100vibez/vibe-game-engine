@@ -51,6 +51,7 @@ fn plain(surface: Surface) -> RenderConfig {
 }
 
 /// A renderer that looks straight at a wall of `material`, `repeats` of which cross the picture.
+/// Without a `sun`, only the sky of `config` lights it.
 fn wall(
     config: &RenderConfig,
     material: Material,
@@ -62,12 +63,14 @@ fn wall(
         .position(0.0, 0.0, 10.0)
         .camera_orthographic(repeats)
         .build();
-    if let Some(direction) = sun {
-        let light = DirectionalLight::new(direction.normalize(), Vec3::ONE).with_intensity(2.0);
-        doc.spawn("Sun")
-            .component("DirectionalLight", &light)
-            .build();
-    }
+    // A scene without any light gets a sun, of which a black wall mirrors 0.008. With that, 0.2 was
+    // 0.2096 on an Apple M5, and 0.2106 on Mesa's software driver, which reads 124 of 255 as 0.2024
+    // and not as 0.2016. So a wall without a sun has one that gives no light.
+    let (direction, intensity) = sun.map_or((Vec3::NEG_Z, 0.0), |sun| (sun.normalize(), 2.0));
+    let light = DirectionalLight::new(direction, Vec3::ONE).with_intensity(intensity);
+    doc.spawn("Sun")
+        .component("DirectionalLight", &light)
+        .build();
     doc.spawn("Wall")
         .scale(repeats * 2.0, repeats * 2.0, 1.0)
         .mesh_cube()

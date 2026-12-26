@@ -24,7 +24,7 @@ A disabled menu item has no active shortcut. While a dialog is open, its [own sh
 | Ctrl+V | Paste |
 | Ctrl+D | Duplicate the selected entities, or the asset selected in the Assets pane |
 | Ctrl+A | Select every entity of the active scene |
-| Delete or Backspace | Delete the selected entities |
+| Delete or Backspace | Delete the selected entities, or ask whether to delete the asset selected in the Assets pane |
 | `` ` `` (backquote) | Show or hide the Console |
 | F5 | Play |
 | Shift+F1 | Switch input between the game and editor during [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop) (default) |

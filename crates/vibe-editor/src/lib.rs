@@ -33,6 +33,7 @@ pub mod session;
 mod shapes;
 pub mod shell;
 pub mod thumbnails;
+pub mod trash;
 pub mod viewport;
 pub mod window;
 mod world_transform;

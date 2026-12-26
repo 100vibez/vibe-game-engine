@@ -81,13 +81,15 @@ fn read_map(map: texture_2d<f32>, map_sampler: sampler, uv: vec2<f32>) -> vec4<f
 }
 
 // Across and up of the normal, from -1 to 1. Normals are mixed as slopes: a bump keeps its
-// height where a flat copy lies over it.
-fn read_normal(map: texture_2d<f32>, map_sampler: sampler, uv: vec2<f32>) -> vec2<f32> {
+// height where a flat copy lies over it. `flags` are the texture flags of the object, which
+// say what the map holds (`normal_xy` in `texture_mapping.wgsl`).
+fn read_normal(map: texture_2d<f32>, map_sampler: sampler, uv: vec2<f32>, flags: u32) -> vec2<f32> {
     var slope = vec2<f32>(0.0);
     for (var i = 0; i < 3; i++) {
         if reads.weights[i] > 0.0 {
             let at = uv + reads.offsets[i];
-            let normal = textureSampleGrad(map, map_sampler, at, reads.across, reads.down).xy * 2.0 - 1.0;
+            let stored = textureSampleGrad(map, map_sampler, at, reads.across, reads.down).xy;
+            let normal = normal_xy(stored, flags);
             let height = sqrt(max(1.0 - dot(normal, normal), 0.0));
             slope += normal / max(height, LEAST_HEIGHT) * reads.weights[i];
         }

@@ -30,4 +30,8 @@ impl TextureFlags {
     pub const HAS_EMISSIVE: u32 = 1 << 3;
     /// Ambient occlusion texture is present (bit 4).
     pub const HAS_OCCLUSION: u32 = 1 << 4;
+    /// The normal map that is bound holds X and Y of the direction with a sign, from -1 to 1,
+    /// and not from 0 to 1 (bit 5). It is a property of the texture, not of the material: who
+    /// binds the texture sets it (REQ-ASSET-031, criterion 8).
+    pub const NORMAL_HAS_SIGN: u32 = 1 << 5;
 }

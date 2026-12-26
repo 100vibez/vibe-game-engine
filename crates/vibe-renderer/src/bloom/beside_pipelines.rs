@@ -17,7 +17,7 @@ use crate::work::CountedDevice;
 pub(super) const SAMPLES: u32 = 4;
 
 /// A pipeline for surfaces with one visible side, and one for those with two.
-type Sides = [RenderPipeline; 2];
+pub(super) type Sides = [RenderPipeline; 2];
 
 pub(super) struct BesidePipelines {
     layout: BindGroupLayout,
@@ -31,6 +31,8 @@ pub(super) struct BesidePipelines {
     glow_behind: Sides,
     hide: Sides,
     hide_masked: Sides,
+    /// What the pipelines of [`super::beside::over`] are made of.
+    pub shader: (PipelineLayout, ShaderModule),
 }
 
 impl BesidePipelines {
@@ -48,18 +50,28 @@ impl BesidePipelines {
             })
         };
         let layouts = [&layout, &hide_layout].map(pipeline_layout);
-        let source = [shader_file!("fog.wgsl"), shader_file!("glow_beside.wgsl")].join("\n");
+        let source = [
+            shader_file!("fog.wgsl"),
+            shader_file!("glow_beside_seen.wgsl"),
+            shader_file!("glow_beside.wgsl"),
+        ]
+        .join("\n");
         let module = shader::create_material_shader(device, &source, "Glow Beside Shader");
         let sides = |vertex, fragment| {
             let entries = (vertex, fragment);
-            let layout = &layouts[usize::from(vertex == "vs_hide")];
-            [false, true].map(|both| create_pipeline(device, (layout, &module), entries, both))
+            let glows = vertex == "vs_glow";
+            let shader = (&layouts[usize::from(!glows)], &module);
+            let light = [Some(light_target())];
+            let targets: &[_] = if glows { &light } else { &[] };
+            let depth = if glows { read_depth() } else { write_depth() };
+            create_sides(device, shader, entries, (targets, &depth))
         };
         Self {
             glow: sides("vs_glow", Some("fs_glow")),
             glow_behind: sides("vs_glow", Some("fs_glow_behind")),
             hide: sides("vs_hide", None),
             hide_masked: sides("vs_hide", Some("fs_hide_masked")),
+            shader: (layouts[0].clone(), module.clone()),
             layout,
             hide_layout,
             material_layout,
@@ -152,7 +164,7 @@ fn create_layout(device: &Device, glows: bool) -> BindGroupLayout {
         buffer(3, BufferBindingType::Uniform),
         buffer(4, BufferBindingType::Uniform),
         entry(5, ShaderStages::FRAGMENT, hiding),
-        entry(6, ShaderStages::FRAGMENT, hiding),
+        entry(6, ShaderStages::VERTEX_FRAGMENT, hiding),
     ];
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Glow Beside Bind Group Layout"),
@@ -168,53 +180,71 @@ const MOST: wgpu::BlendComponent = wgpu::BlendComponent {
     operation: wgpu::BlendOperation::Max,
 };
 
-/// A pipeline that draws the light of bodies (`vs_glow`), or only their depth.
-fn create_pipeline(
-    device: &Device,
-    (layout, module): (&PipelineLayout, &ShaderModule),
-    (vertex, fragment): (&str, Option<&str>),
-    double_sided: bool,
-) -> RenderPipeline {
-    let light = [Some(wgpu::ColorTargetState {
+/// The target of what glows and is not seen through.
+pub(super) fn light_target() -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
         format: TextureFormat::Rgba16Float,
         blend: Some(wgpu::BlendState {
             color: MOST,
             alpha: MOST,
         }),
         write_mask: wgpu::ColorWrites::ALL,
-    })];
-    let glows = vertex == "vs_glow";
-    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Glow Beside Pipeline"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module,
-            entry_point: Some(vertex),
-            buffers: &[Some(Vertex::desc())],
-            compilation_options: Default::default(),
-        },
-        fragment: fragment.map(|entry_point| wgpu::FragmentState {
-            module,
-            entry_point: Some(entry_point),
-            targets: if glows { &light } else { &[] },
-            compilation_options: Default::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            cull_mode: (!double_sided).then_some(wgpu::Face::Back),
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: TextureFormat::Depth32Float,
-            depth_write_enabled: Some(!glows),
-            depth_compare: Some(CompareFunction::LessEqual),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState {
-            count: SAMPLES,
-            ..Default::default()
-        },
-        multiview_mask: None,
-        cache: None,
+    }
+}
+
+/// The depth of a pass that writes it.
+pub(super) fn write_depth() -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        format: TextureFormat::Depth32Float,
+        depth_write_enabled: Some(true),
+        depth_compare: Some(CompareFunction::LessEqual),
+        stencil: wgpu::StencilState::default(),
+        bias: wgpu::DepthBiasState::default(),
+    }
+}
+
+/// The depth of a pass that only asks it.
+pub(super) fn read_depth() -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        depth_write_enabled: Some(false),
+        ..write_depth()
+    }
+}
+
+/// The pipelines that draw bodies with these entry points of glow_beside.wgsl.
+pub(super) fn create_sides(
+    device: &Device,
+    (layout, module): (&PipelineLayout, &ShaderModule),
+    (vertex, fragment): (&str, Option<&str>),
+    (targets, depth): (&[Option<wgpu::ColorTargetState>], &wgpu::DepthStencilState),
+) -> Sides {
+    [Some(wgpu::Face::Back), None].map(|cull_mode| {
+        device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Glow Beside Pipeline"),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module,
+                entry_point: Some(vertex),
+                buffers: &[Some(Vertex::desc())],
+                compilation_options: Default::default(),
+            },
+            fragment: fragment.map(|entry_point| wgpu::FragmentState {
+                module,
+                entry_point: Some(entry_point),
+                targets,
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                cull_mode,
+                ..Default::default()
+            },
+            depth_stencil: Some(depth.clone()),
+            multisample: wgpu::MultisampleState {
+                count: SAMPLES,
+                ..Default::default()
+            },
+            multiview_mask: None,
+            cache: None,
+        })
     })
 }

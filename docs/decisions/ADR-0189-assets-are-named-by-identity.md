@@ -3,6 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Proposed. The maintainer decided on 26 December 2026 that assets are named by identity; merging the pull request that adds this record accepts the form below |
+| Status of the [amendment on copies](#amendment-the-editor-gives-a-copy-its-own-identity) | Proposed on 26 December 2026 with #1503; merging its pull request accepts it |
 | Date | 2026-12-26 |
 | Serves | [REQ-ASSET-014](../requirements/assets/REQ-ASSET-014.md), issue #1465; [REQ-EDITOR-276](../requirements/editor/REQ-EDITOR-276.md), issue #1376 |
 | Changes | [ADR-0142](ADR-0142-moving-an-asset-and-its-references.md), which is rewritten to its first option |
@@ -46,7 +47,7 @@ Errors, each on the asset that failed:
 | Case | What the error says |
 |---|---|
 | No `.vmeta` has the GUID | The GUID, and the hint |
-| Two assets have the GUID, as when a file is copied with its `.vmeta` | The GUID and both names. Neither is taken. |
+| Two assets have the GUID, as when a file is copied with its `.vmeta` | The GUID and both names. Neither is taken. The editor repairs it: see the [amendment](#amendment-the-editor-gives-a-copy-its-own-identity). |
 | The `.vmeta` is there and its file is not, as with content that is fetched | That the file is missing, and its path |
 
 ### When the table is read
@@ -93,7 +94,7 @@ A `.vmeta` has no path of its asset. It had one, `source_path`, that nothing rea
 - A move is one step on the disk, and closed scenes, other people's branches and old recovery copies follow it.
 - A `.vmeta` that is lost is worse than before: the asset gets a new GUID, and the scenes that name the old one do not find it. The error gives the path from the hint, so it can be found by hand.
 - A scene is harder to write by hand with identities. Paths work, and the hint can be read.
-- A copy of an asset outside the editor must be made without its `.vmeta`.
+- A copy of an asset outside the editor is best made without its `.vmeta`. The amendment says what the editor does with one that has it.
 - **Fonts.** When a font has no glyph for a character, the other loaded fonts are tried in turn. With one list of the fonts of a game (#1440), that turn follows the asset name of each font, which is its path against the asset root also for a font named by identity, and then its id. So a move or a rename of a font can change which font stands in.
 
 ## Limits
@@ -105,3 +106,28 @@ A `.vmeta` has no path of its asset. It had one, `source_path`, that nothing rea
 - A game with a reader of its own (`AssetReader::new`) finds identities by the `.vmeta` files on the disk under its asset root, not through its reader. From a pack it works as above.
 - A game in a browser has no folder to look through. It finds identities from a pack, and loose files by path only.
 - The scan of the editor has other rules than the engine for links and for `CACHEDIR.TAG` (#1480).
+
+## Amendment: the editor gives a copy its own identity
+
+Added with #1503. A file that is copied together with its `.vmeta` made the original missing in every scene that names it, though nobody had touched the original.
+
+**When the editor reads the content of a project and several files have one identity, one keeps it and the others get new ones.** It reads the content when a project opens, after an import or a move, and when it finds such an identity after its window got the focus or the Assets pane was read again.
+
+1. The file that the open project already knew under the identity keeps it.
+2. Or else the names in the scenes decide. Each has the path that the asset had when it was written. If they give the path of exactly one of the files, that file keeps the identity.
+3. When neither decides, nothing is written, and the error names the files as before.
+
+Only the GUID in the `.vmeta` of the copy changes, so its import settings stay. No scene changes. The Console names both files, and says which one keeps the identity and why.
+
+**The engine stays strict.** A game and the program that packs a project take neither file and write nothing. The path in a name is still never used to find an asset: it only helps the editor to repair the files.
+
+Options that were not taken:
+
+- *The time of the files.* A copy can have the time of its original, and a checkout gives any time.
+- *A question each time.* It stops the person where the answer is clear.
+- *The engine takes the file at the path in the name.* A file that moved would then be found or not, depending on when a scene was saved.
+
+Limits:
+
+- The registry that the editor keeps in its cache is from an earlier time, so it does not decide when a project opens.
+- Somebody who moves a file by a copy, comes back to the editor, and removes the first file only then has lost the identity: the copy has a new one. Scenes show the asset as missing, with its old path.

@@ -48,6 +48,7 @@ impl SkyboxPass {
         let mut parts = vec![
             shader_file!("sky_table.wgsl"),
             shader_file!("fog.wgsl"),
+            shader_file!("sun_disc.wgsl"),
             shader_file!("skybox.wgsl"),
         ];
         if lit_air {

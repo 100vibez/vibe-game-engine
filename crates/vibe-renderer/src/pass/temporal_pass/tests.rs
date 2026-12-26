@@ -8,6 +8,7 @@ use crate::pass::{test_context, KeptBindGroups, TargetViews};
 use crate::taa::sample_place;
 use crate::work::CountedQueue;
 
+mod held;
 mod memory;
 
 /// Each light fills a square of this many pixels, so that the pixels in its middle have only

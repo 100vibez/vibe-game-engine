@@ -1,5 +1,5 @@
 // Draws the sky behind everything, seen through the fog of the scene (ADR-0129).
-// `sky_table.wgsl` and `fog.wgsl` are put before this file.
+// `sky_table.wgsl`, `fog.wgsl` and `sun_disc.wgsl` are put before this file.
 
 struct SkyboxUniform {
     inv_view_proj: mat4x4<f32>,
@@ -10,11 +10,6 @@ struct SkyboxUniform {
     // With a sun, the sky is the sky without a picture, read from `sky_table`.
     sun: vec4<f32>,
 }
-
-// The angle from the middle of the sun to its edge, seen from the earth: 0.2666 degrees.
-const SUN_RADIUS: f32 = 0.004653;
-// Not more than the picture can hold.
-const MAX_LIGHT: f32 = 65504.0;
 
 @group(0) @binding(0) var<uniform> skybox: SkyboxUniform;
 @group(0) @binding(1) var sky: texture_cube<f32>;
@@ -73,8 +68,7 @@ fn sky_light(direction: vec3<f32>) -> vec3<f32> {
     return light + sun_disc(direction);
 }
 
-/// The light of the disc of the sun in a direction. Its edge is darker than its middle: the
-/// linear law of limb darkening, 1 - u (1 - mu), with u = 0.6 for visible light.
+/// The light of the disc of the sun in a direction.
 fn sun_disc(direction: vec3<f32>) -> vec3<f32> {
     if skybox.sun.w <= 0.0 || dot(direction, skybox.sun.xyz) <= 0.0 {
         return vec3<f32>(0.0);
@@ -84,12 +78,7 @@ fn sun_disc(direction: vec3<f32>) -> vec3<f32> {
     if angle >= SUN_RADIUS {
         return vec3<f32>(0.0);
     }
-    let solid_angle = 3.14159265 * SUN_RADIUS * SUN_RADIUS;
-    let edge = angle / SUN_RADIUS;
-    let mu = sqrt(max(1.0 - edge * edge, 0.0));
-    // The average of mu over the disc is 2/3, so that of the law is 1 - u / 3 = 0.8.
-    let darkening = (1.0 - 0.6 * (1.0 - mu)) / 0.8;
-    return vec3<f32>(skybox.sun.w / solid_angle * darkening);
+    return vec3<f32>(sun_radiance(angle / SUN_RADIUS, skybox.sun.w));
 }
 
 /// The average light of the sky around the fog (fog.wgsl): the mean of the light on a matt

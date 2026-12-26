@@ -35,6 +35,16 @@ pub(in crate::bloom) struct Wider {
 }
 
 impl Wider {
+    /// For a body with a ball of this radius around it, which is drawn as it is.
+    pub fn none(radius: f32) -> Self {
+        Self {
+            narrow: Vec3::ZERO,
+            times: Vec2::ONE,
+            radius,
+            ahead: 0.0,
+        }
+    }
+
     /// `half_sides` go from the middle of the box of the body to its sides, `radius` is that of the
     /// ball around it, and `sight` tells how the camera sees a place so far from the middle. A body
     /// that is seen at least two times `least` wide in every direction is drawn as it is.

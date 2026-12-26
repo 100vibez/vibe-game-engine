@@ -5,6 +5,7 @@
 | Status | Accepted with the merge of #1406 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-021](../requirements/rendering/REQ-RND-021.md), criteria 9 to 11, issue #1398, tracker #1353 |
+| Changed by | [ADR-0205](ADR-0205-thin-things-come-and-go-step-by-step.md): how marks are trusted, 23 bits and not 20, what is held grows and fades in steps, and with it the limits about a slow drift, the time after a motion, the switch and the lost flashes |
 | Supersedes | In [ADR-0182](ADR-0182-true-brightness-beside-the-smoothed-picture.md): the limit "fine bright edges in the picture itself still flicker" |
 
 ## Context
