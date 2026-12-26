@@ -247,3 +247,22 @@ fn req_phys_029_a_grid_with_the_same_outline_makes_nothing_again() {
     steps(&mut app, 1);
     assert_ne!(colliders(&mut app, layer), before);
 }
+
+#[test]
+fn req_phys_029_the_colliders_follow_the_tiles_that_a_game_changes_in_place() {
+    let mut app = app();
+    let layer = spawn_layer(&mut app, grid(FLOOR), Vec2::ZERO);
+    steps(&mut app, 1);
+    let other = "0 . . . . . . 0\n0 0 0 0 0 0 0 0";
+    let files = app.world().get::<TileLayerAssets>(layer).expect("a layer");
+    let map = files.map().expect("a handle");
+
+    let mut grids = app.world_mut().resource_mut::<Assets<TileGrid>>();
+    *grids.get_mut(&map).expect("tiles") = grid(other);
+    steps(&mut app, 1);
+
+    let mut fresh = super::app();
+    let fresh_layer = spawn_layer(&mut fresh, grid(other), Vec2::ZERO);
+    steps(&mut fresh, 1);
+    assert_eq!(segments(&mut app, layer), segments(&mut fresh, fresh_layer));
+}

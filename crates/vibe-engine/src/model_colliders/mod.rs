@@ -8,8 +8,9 @@
 //!
 //! The entities with the same model, mesh and kind share one cooked shape. A shape is kept
 //! while the store of models holds the data that it was cooked from. When a game puts other
-//! data under the handle of the model, the colliders keep the shape of before until the new
-//! one is cooked, so that no body falls through a floor in between.
+//! data under the handle of the model, or the file of the model is read again, the colliders
+//! keep the shape of before until the new one is cooked, so that no body falls through a
+//! floor in between. When no data is on its way they have no shape, until there is data.
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
@@ -38,8 +39,9 @@ use cook::{Cooks, Job, Key};
 pub struct ModelColliders {
     /// The entities whose collider waits for its model or for its shape.
     waiting: HashSet<Entity>,
-    /// The entities whose collider has the shape of data that the model no longer has. They
-    /// keep it until the shape of the new data is cooked.
+    /// The entities whose collider follows its model: it has the shape of data that the model
+    /// no longer has, or none because the model has no data. It gets a shape when the model
+    /// has data and the shape of it is cooked.
     renewing: HashSet<Entity>,
     /// The shapes that are cooked, or why they cannot be.
     cooked: HashMap<Key, Cooked>,
@@ -275,16 +277,22 @@ fn make(
         }
         Request::Wait => return false,
         Request::NoModel { convex } => {
+            work.renewing.remove(&entity);
             return fail(colliders, entity, convex, "the entity draws no model");
         }
         Request::Shape { model, key } => (model, key),
     };
     match models.load_state(&model) {
+        // New data is on its way, and a collider that has a shape keeps it. That is so also
+        // when a game took the data out: the collider uses the model, so its file is read
+        // again in the next frame (REQ-ASSET-030), and the model fails when there is none.
         LoadState::NotLoaded | LoadState::Loading => false,
-        // The collider has a shape, and keeps it until the model has data again.
-        LoadState::Failed(_) if renew => true,
-        // The loader has written why, once for the file.
-        LoadState::Failed(_) => give(colliders, entity, key.convex, None),
+        LoadState::Failed(_) if renew => follow::without_data(names, colliders, entity, &key),
+        // The loader has written why, once for the file. The game can still give data.
+        LoadState::Failed(_) => {
+            work.renewing.insert(entity);
+            give(colliders, entity, key.convex, None)
+        }
         LoadState::Loaded => {
             work.start(&key, models);
             give_cooked(work, names, colliders, entity, &key)
@@ -307,11 +315,16 @@ fn give_cooked(
     match &cooked.result {
         Ok(cooked) => give(colliders, entity, key.convex, Some(cooked.clone())),
         Err(reason) => {
-            let name = names.name_of(key.model).map(ToString::to_string);
-            let reason = format!("{reason}, in the model '{}'", name.unwrap_or_default());
+            let reason = format!("{reason}, in the model '{}'", name_of(names, key));
             fail(colliders, entity, key.convex, &reason)
         }
     }
+}
+
+/// The name of the model of a key, for the log.
+fn name_of(names: &AssetNames, key: &Key) -> String {
+    let name = names.name_of(key.model);
+    name.map(ToString::to_string).unwrap_or_default()
 }
 
 /// Notes that the collider of an entity has no shape, with a warning.
