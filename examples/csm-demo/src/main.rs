@@ -35,7 +35,7 @@ fn main() {
     log::info!("CSM Quality Presets:");
     log::info!("  - Low: 1 cascade, 50m distance, 1024px");
     log::info!("  - Medium: 2 cascades, 100m distance, 2048px");
-    log::info!("  - High: 3 cascades, 200m distance, 2048px");
+    log::info!("  - High: 4 cascades, 200m distance, 2048px");
     log::info!("  - Ultra: 4 cascades, 500m distance, 4096px");
 
     let scene = create_csm_scene();

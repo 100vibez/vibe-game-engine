@@ -171,6 +171,7 @@ fn small_images_are_not_kept() {
     feature = "encoder-texture-compressor"
 ))]
 mod quality;
+mod sixteen_bits;
 
 // REQ-RND-038, criteria 2 and 5
 #[test]
@@ -227,6 +228,7 @@ const ONE_SIZE: PictureSettings = PictureSettings {
     edges: TextureEdges::Repeat,
     generate_mips: false,
     compression: PictureCompression::Blocks,
+    normal_bits: NormalBits::File,
 };
 
 // REQ-RND-041, criterion 3

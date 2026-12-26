@@ -7,7 +7,7 @@ use vibe_engine::ecs::{Entity, EventReader, EventWriter, Res, ResMut};
 use vibe_engine::prelude::*;
 use vibe_engine::render::ScreenSize;
 use vibe_engine::resource;
-use vibe_engine::ui::{MenuArea, MenuInputFrom, MenuLayout, ScreenArea};
+use vibe_engine::ui::{MenuArea, MenuInputFrom, MenuLayout, MenuTexts, ScreenArea};
 
 /// What the menus told a system of `Update`, frame by frame.
 #[derive(Default)]
@@ -87,7 +87,7 @@ fn pointer_over(menu: &Menu, item: usize, nudge: f32) -> [WindowReport; 1] {
         scale: 1.0,
     };
     let area = MenuArea::of(menu.units, window, None);
-    let rect = area.to_window(MenuLayout::of(menu, area.screen).items[item]);
+    let rect = area.to_window(MenuLayout::of(menu, area.screen, &mut MenuTexts::new()).items[item]);
     let x = rect.x + rect.width / 2.0 + nudge;
     let y = rect.y + rect.height / 2.0;
     [WindowReport::PointerMoved { x, y }]

@@ -6,14 +6,28 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-/// The last number that a store of this process gave to a change. Every store counts on
-/// from it: a store that takes the place of another, as a resource that is inserted anew,
-/// never repeats a number that a reader got from the one before (REQ-ASSET-030).
+/// The last number that a store of this process gave to a change, or that a store was made
+/// with. Every store counts on from it, so no two stores have a number in common
+/// (REQ-ASSET-030).
 static CHANGES: AtomicU64 = AtomicU64::new(0);
 
 /// The next number for a change in a store.
 fn next_change() -> u64 {
     CHANGES.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+/// A store of assets as a reader saw it, from [`Assets::outdated`]: which store it was, and
+/// its last change. While a store gives an equal answer, what was made from its data is up
+/// to date.
+///
+/// The default is that of no store, which no store ever gives.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StoreVersion {
+    /// The number that the store was made with. It stays with the store when a game moves
+    /// it, for example into the place of another.
+    store: u64,
+    /// The number of the last change that made something out of date.
+    change: u64,
 }
 
 /// A resource for storing and managing assets of type T.
@@ -35,14 +49,14 @@ pub struct Assets<T> {
     load_states: HashMap<AssetId, LoadState>,
     /// The assets whose state changed since the last call of `take_changes`.
     changed: Vec<AssetId>,
-    /// The number of the last time that the data of an asset left the store, other data
+    /// Its change is the last time that the data of an asset left the store, other data
     /// took its place, or a caller got the data to change it; before the first, the number
-    /// that the store began with.
-    outdated: u64,
+    /// that the store was made with.
+    version: StoreVersion,
 }
 
-/// The data of an asset, and what [`Assets::outdated`] answered when the data was put in
-/// or last given out to be changed.
+/// The data of an asset, and the last change of the store when the data was put in or last
+/// given out to be changed.
 struct Kept<T> {
     data: Arc<T>,
     since: u64,
@@ -52,11 +66,15 @@ vibe_core::resource!(<T> Assets<T>);
 impl<T> Assets<T> {
     /// Creates a new empty asset storage.
     pub fn new() -> Self {
+        let store = next_change();
         Self {
             assets: HashMap::new(),
             load_states: HashMap::new(),
             changed: Vec::new(),
-            outdated: next_change(),
+            version: StoreVersion {
+                store,
+                change: store,
+            },
         }
     }
 
@@ -78,11 +96,11 @@ impl<T> Assets<T> {
         // Data under a handle that has none makes no copy out of date: if the handle had
         // data before, that was noted when it left.
         if self.assets.contains_key(&id) {
-            self.outdated = next_change();
+            self.version.change = next_change();
         }
         let kept = Kept {
             data: Arc::new(asset),
-            since: self.outdated,
+            since: self.version.change,
         };
         self.assets.insert(id, kept);
         self.load_states.insert(id, LoadState::Loaded);
@@ -180,7 +198,7 @@ impl<T> Assets<T> {
     /// knew has changed its state by this.
     pub fn clear(&mut self) {
         if !self.assets.is_empty() {
-            self.outdated = next_change();
+            self.version.change = next_change();
         }
         let mut known: Vec<AssetId> = self.load_states.keys().copied().collect();
         known.sort_unstable_by_key(AssetId::id);
@@ -195,26 +213,25 @@ impl<T> Assets<T> {
     /// ([`Assets::insert_with_id`]), or a caller got the data to change it
     /// ([`Assets::get_mut`]). While the answer is the same, every such copy is up to date.
     ///
-    /// The answer is a number that only grows, and all stores of a process take their
-    /// numbers from one count. So the answer also changes when another store value takes
-    /// the place of this one, and what was put into that store after the reader looked is
-    /// out of date for a reader of this one. Data that was put into the other store before
-    /// the reader looked has a smaller number: [`Assets::is_outdated`] does not report it.
-    pub fn outdated(&self) -> u64 {
-        self.outdated
+    /// The answer names the store too. So it also changes when another store value takes
+    /// the place of this one, and every copy made from this store is out of date there,
+    /// whenever the other store was filled. A reader needs to do nothing for that.
+    pub fn outdated(&self) -> StoreVersion {
+        self.version
     }
 
     /// Whether a copy of the data of an asset is out of date, when the copy was made while
     /// [`Assets::outdated`] answered `seen`: the asset has no data now, or its data was put
-    /// in, or given out to be changed, after that.
-    pub fn is_outdated(&self, id: AssetId, seen: u64) -> bool {
-        self.assets.get(&id).is_none_or(|kept| kept.since > seen)
+    /// in, or given out to be changed, after that, or `seen` is the answer of another store.
+    pub fn is_outdated(&self, id: AssetId, seen: StoreVersion) -> bool {
+        let is_newer = |kept: &Kept<T>| kept.since > seen.change;
+        seen.store != self.version.store || self.assets.get(&id).is_none_or(is_newer)
     }
 
     /// Takes the data of an asset out of the store, and notes that it left.
     fn take_data(&mut self, id: AssetId) -> Option<Arc<T>> {
         let kept = self.assets.remove(&id)?;
-        self.outdated = next_change();
+        self.version.change = next_change();
         Some(kept.data)
     }
 
@@ -234,8 +251,8 @@ impl<T: Clone> Assets<T> {
     /// now on ([`Assets::is_outdated`]): the renderer makes its copy of the asset again.
     pub fn get_mut_by_id(&mut self, id: AssetId) -> Option<&mut T> {
         let kept = self.assets.get_mut(&id)?;
-        self.outdated = next_change();
-        kept.since = self.outdated;
+        self.version.change = next_change();
+        kept.since = self.version.change;
         Some(Arc::make_mut(&mut kept.data))
     }
 

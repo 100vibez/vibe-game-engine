@@ -6,7 +6,9 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::{vmeta_path_for, VMeta, VMetaError};
-use crate::{AssetReader, NormalGreen, PictureCompression, TextureEdges, TextureFilter};
+use crate::{
+    AssetReader, NormalBits, NormalGreen, PictureCompression, TextureEdges, TextureFilter,
+};
 
 /// Import settings for the asset pipeline.
 ///
@@ -14,7 +16,8 @@ use crate::{AssetReader, NormalGreen, PictureCompression, TextureEdges, TextureF
 /// and processed. Different asset types use different subsets of these settings.
 ///
 /// When a game loads a picture or a model, the engine reads [`Self::normal_green`],
-/// [`Self::filter`], [`Self::edges`], [`Self::generate_mips`] and [`Self::compression`]. Those
+/// [`Self::normal_bits`], [`Self::filter`], [`Self::edges`], [`Self::generate_mips`] and
+/// [`Self::compression`]. Those
 /// of a model are for the pictures inside its file. Of a model, it also reads
 /// [`Self::emissive_luminance`]. The other settings have no effect there.
 ///
@@ -70,6 +73,10 @@ pub struct ImportSettings {
     /// Where green points in a normal map. Without it, up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normal_green: Option<NormalGreen>,
+
+    /// How many bits each channel of a normal map keeps. Without it, as many as the file has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_bits: Option<NormalBits>,
 
     // Mesh settings
     /// Whether to generate LOD levels.

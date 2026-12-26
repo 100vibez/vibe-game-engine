@@ -13,7 +13,9 @@ use vibe_renderer::{create_material_sampler, SampledView};
 use super::copies::{Made, Makers};
 use super::texture_upload::{LevelData, Uploads};
 use super::TextureSettings;
+use fine::Fine;
 
+mod fine;
 mod glass;
 mod pictures;
 mod renewal;
@@ -81,6 +83,8 @@ pub(super) struct Textures {
     samplers: HashMap<Sampling, wgpu::Sampler>,
     /// Memory that the textures need.
     bytes: usize,
+    /// How this device keeps a normal map with 16 bits for each channel.
+    fine: Fine,
     /// Time that loading has taken.
     time: Duration,
     /// Memory of the GPU that textures may use, in bytes, in place of what the GPU has: a
@@ -106,6 +110,7 @@ impl Textures {
             samplings: HashMap::new(),
             samplers: HashMap::new(),
             bytes: 0,
+            fine: Fine::of(device, settings.fine_normals),
             time: Duration::ZERO,
             #[cfg(test)]
             memory: None,
@@ -218,7 +223,7 @@ impl Textures {
             return;
         }
         let settings = source.settings();
-        let (importer, counter) = (self.importer(), WorkCounter::current());
+        let (importer, counter, fine) = (self.importer(), WorkCounter::current(), self.fine);
         let made = move |textures, name: &str, contents: &[TextureContent]| Made::Textures {
             id,
             name: name.to_owned(),
@@ -235,7 +240,9 @@ impl Textures {
         let work = move || {
             let _work = counter.as_ref().map(WorkCounter::enter);
             let textures = importer.import_with(&name, source.bytes(), &contents, settings);
-            made(textures.map_err(|err| err.to_string()), &name, &contents)
+            let in_form = |made: Vec<_>| made.into_iter().map(|one| fine.in_form(one)).collect();
+            let textures = textures.map(in_form).map_err(|err| err.to_string());
+            made(textures, &name, &contents)
         };
         makers.make(work, lost);
     }
@@ -297,7 +304,7 @@ impl Textures {
         if let Some(error) = self.refusal(texture) {
             return Err(error);
         }
-        let on_gpu = make(&self.device, name, texture)?;
+        let on_gpu = make(&self.device, name, texture, self.fine)?;
         let levels: Vec<_> = (0..texture.levels.len())
             .map(|level| LevelData {
                 bytes: &texture.levels[level],
@@ -385,20 +392,10 @@ fn sampling_modes((filter, edges): Sampling) -> (wgpu::FilterMode, wgpu::Address
     (filter, edges)
 }
 
+/// The format of a texture with one byte for each channel.
+#[cfg(test)]
 pub(super) fn format(content: TextureContent, is_compressed: bool) -> wgpu::TextureFormat {
-    use wgpu::TextureFormat as Format;
-    match (content, is_compressed) {
-        (TextureContent::Color | TextureContent::PremultipliedColor, true) => {
-            Format::Bc7RgbaUnormSrgb
-        }
-        (TextureContent::Color | TextureContent::PremultipliedColor, false) => {
-            Format::Rgba8UnormSrgb
-        }
-        (TextureContent::Normal | TextureContent::MetallicRoughness, true) => Format::Bc5RgUnorm,
-        (TextureContent::Normal | TextureContent::MetallicRoughness, false) => Format::Rg8Unorm,
-        (TextureContent::Occlusion, true) => Format::Bc4RUnorm,
-        (TextureContent::Occlusion, false) => Format::R8Unorm,
-    }
+    Fine::Numbers.format((content, is_compressed, 1))
 }
 
 /// Makes a texture without contents, or returns the error if the memory is not enough for it.
@@ -406,8 +403,9 @@ fn make(
     device: &wgpu::Device,
     name: &str,
     source: &GpuTexture,
+    fine: Fine,
 ) -> Result<wgpu::Texture, wgpu::Error> {
-    let format = format(source.content, source.is_compressed);
+    let format = fine.format((source.content, source.is_compressed, source.channel_bytes));
     let size = wgpu::Extent3d {
         width: source.width,
         height: source.height,
@@ -444,6 +442,7 @@ mod tests {
         let texture = GpuTexture {
             content: TextureContent::Color,
             is_compressed: false,
+            channel_bytes: 1,
             width: 1000,
             height: 500,
             levels: vec![vec![0; 2_000_000]],
@@ -473,6 +472,7 @@ mod tests {
         let pixel = GpuTexture {
             content: TextureContent::Color,
             is_compressed: false,
+            channel_bytes: 1,
             width: 1,
             height: 1,
             levels: vec![vec![255; 4]],

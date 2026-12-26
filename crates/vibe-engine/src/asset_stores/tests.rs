@@ -4,11 +4,15 @@
 use std::io::{self, Cursor};
 use std::path::Path;
 
-use vibe_assets::{AssetNames, AssetReader, Assets, EncodedImage, Handle, Model};
+use vibe_assets::{
+    AssetId, AssetNames, AssetReader, Assets, EncodedImage, Handle, HdrImage, Model,
+};
 use vibe_core::App;
 use vibe_renderer::Mesh;
+use vibe_text::FontFile;
 
 use super::Stores;
+use crate::asset_loading::Named;
 use crate::asset_queue::AssetQueue;
 
 const MODEL: &str = "models/crate.gltf";
@@ -108,4 +112,26 @@ fn req_asset_030_another_model_under_a_handle_does_not_show_the_picture_files_of
     // And one that names that file again.
     models(&mut app).insert_with_id(model.id(), from_file);
     assert_eq!(picture_of(&app), Some(wood.id()));
+}
+
+// REQ-ASSET-030, criterion 7
+#[test]
+fn req_asset_030_the_renderer_sees_a_store_that_a_game_filled_at_its_start() {
+    let id = AssetId::generate();
+    let picture = || EncodedImage::new(png()).expect("a picture");
+    let mut prepared = Assets::new();
+    prepared.insert_with_id(id, picture());
+    let mut shown = Assets::new();
+    shown.insert_with_id(id, picture());
+    let (models, skies, fonts) = (
+        Assets::<Model>::new(),
+        Assets::<HdrImage>::new(),
+        Assets::<FontFile>::new(),
+    );
+    let seen = Stores::new(&models, &shown, &skies, &fonts).outdated();
+    assert!(!Stores::new(&models, &shown, &skies, &fonts).is_outdated(Named::Image(id), seen));
+
+    let now = Stores::new(&models, &prepared, &skies, &fonts);
+    assert_ne!(now.outdated(), seen, "the renderer looks at its copies");
+    assert!(now.is_outdated(Named::Image(id), seen));
 }

@@ -158,6 +158,7 @@ pub fn menu_look(look: Look) -> MenuLook {
         normal: BoxLook::new(linear(PLUM, 1.0)).with_border(line, linear(LEAF, 1.0)),
         focused: lit(STAR),
         pressed: lit(AMBER),
+        ..MenuLook::default()
     }
 }
 

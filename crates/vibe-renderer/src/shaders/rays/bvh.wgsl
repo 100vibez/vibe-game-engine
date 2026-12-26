@@ -18,7 +18,7 @@ struct Triangle {
     edge2: vec3<f32>,
     primitive: u32,
     emissive: vec3<f32>,
-    _padding3: u32,
+    glow: u32,
 }
 
 struct BvhHit {

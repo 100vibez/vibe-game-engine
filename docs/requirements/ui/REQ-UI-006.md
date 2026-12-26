@@ -19,7 +19,7 @@ A game that looks like the engine's default is not a game. Shipped engines have 
 
 ## Acceptance criteria
 
-1. The look has the font, size, colour, outline and shadow of the text, the size of labels, the size of a button, the gap, the padding, and a look for the panel and for a button that is normal, has the focus, or is held down. Each of these four has a colour, a border with a width and a colour, a radius of the corners, and an optional colour of the text on it.
+1. The look has the font, size, colour, outline and shadow of the text, the size of labels, the size of a button, the widest row as a share of the screen (REQ-UI-002, criterion 6), the gap, the padding, and a look for the panel and for a button that is normal, has the focus, or is held down. Each of these four has a colour, a border with a width and a colour, a radius of the corners, and an optional colour of the text on it.
 2. The text of a button is drawn in the colour of the text of its box when that has one, and in that of the menu when not. A label is drawn at the size of labels.
 3. Widths of borders and radii of corners are multiplied by the scale of the display.
 4. The font is the path of a file, loaded as an asset: a scene lists it with its assets, the entity waits for it, a menu whose font is loading is not drawn, and a font that is missing marks the entity as failed.

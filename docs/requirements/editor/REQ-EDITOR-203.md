@@ -23,7 +23,7 @@ Every new project opened with the untitled scene of File > New Scene. A user who
 2. Create writes the scene `Content/Scenes/Main.vscene`: without entities for Empty, as File > New Empty Scene makes a scene (REQ-EDITOR-098); with a sun, a sky, a camera and a floor for Sun and Sky, as File > New Scene makes one (REQ-EDITOR-097).
 3. The project file names it as the start scene (`startup.default_scene = "Scenes/Main.vscene"`, REQ-ASSET-020), so that Play and a build find it without the user saving anything.
 4. The project opens with that scene as its only open scene, saved and unchanged; reopened later, the project opens it again.
-5. Under the fields the page says which folder Create makes ("Creates <folder>"), cut in its middle when it is too long; Create is the primary button.
+5. Under the fields the page says which folder Create makes ("Creates \<folder>"), cut in its middle when it is too long; Create is the primary button.
 
 ## Verification
 

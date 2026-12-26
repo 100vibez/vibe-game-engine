@@ -172,7 +172,8 @@ All scenes, with real content.
   kept in `demo/game/tests/pictures/`. The comparison needs the fetched content and a GPU.
   The `Full tests` workflow skips it because CI does not fetch the demo content. After a level or
   rendering change, run `python3 scripts/fetch_demo_content.py` and
-  `cargo test -p vibe-demo --test pictures -- --ignored`. Inspect the images in
+  `cargo test -p vibe-demo --test pictures each_level_looks_as_its_kept_picture -- --ignored`.
+  Inspect the images in
   `target/demo-pictures/`. For an intended change, set `VIBE_UPDATE_DEMO_PICTURE` to the view
   name (for example, `room`) for one run to replace only that picture. Run the comparison
   again with the variable unset.

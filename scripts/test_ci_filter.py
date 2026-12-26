@@ -29,26 +29,33 @@ def run_filter(paths, event="pull_request", diff_status=0):
 
 class FilterTests(unittest.TestCase):
     def test_pull_request(self):
-        for paths, rust, dependencies in [
-            ("demo/game/src/main.rs", "true", "false"),
-            ("demo/game/tests/pictures.rs", "true", "false"),
-            ("demo/game/Cargo.toml", "true", "false"),
-            ("demo/game/README.md", "true", "false"),
-            ("demo/game/tests/pictures.rs\ndevlog/roadmap/demo-game.md", "true", "false"),
-            ("devlog/roadmap/demo-game.md\ndemo/project/CREDITS.md", "false", "false"),
-            ("demo/gameplay/src/main.rs", "false", "false"),
-            ("tools/benchmark/src/main.rs", "true", "false"),
-            ("Cargo.lock", "true", "true"),
+        for paths, rust, dependencies, renderer in [
+            ("demo/game/src/main.rs", "true", "false", "false"),
+            ("demo/game/tests/pictures.rs", "true", "false", "false"),
+            ("demo/game/Cargo.toml", "true", "false", "false"),
+            ("demo/game/README.md", "true", "false", "false"),
+            ("demo/game/tests/pictures.rs\ndevlog/roadmap/demo-game.md", "true", "false", "false"),
+            ("devlog/roadmap/demo-game.md\ndocs/SUMMARY.md", "false", "false", "false"),
+            ("demo/project/CREDITS.md", "true", "false", "false"),
+            ("demo/gameplay/src/main.rs", "false", "false", "false"),
+            ("tools/benchmark/src/main.rs", "true", "false", "true"),
+            ("Cargo.lock", "true", "true", "true"),
+            ("crates/vibe-renderer/src/bloom.rs", "true", "false", "true"),
+            ("crates/vibe-engine/src/render/state.rs", "true", "false", "true"),
+            ("crates/vibe-physics/src/lib.rs", "true", "false", "false"),
+            (".github/workflows/ci.yml", "true", "false", "true"),
         ]:
             with self.subTest(paths=paths):
                 result, outputs = run_filter(paths)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertCountEqual(outputs, [f"rust={rust}", f"dependencies={dependencies}"])
+                self.assertCountEqual(outputs, [
+                    f"rust={rust}", f"dependencies={dependencies}", f"renderer={renderer}",
+                ])
 
     def test_push_skips_diff(self):
         result, outputs = run_filter("", event="push", diff_status=1)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertCountEqual(outputs, ["rust=true", "dependencies=false"])
+        self.assertCountEqual(outputs, ["rust=true", "dependencies=false", "renderer=true"])
 
     def test_failed_diff_leaves_outputs_unset(self):
         result, outputs = run_filter("", diff_status=1)

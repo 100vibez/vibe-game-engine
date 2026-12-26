@@ -258,7 +258,12 @@ fn req_demo_017_ending_every_page_fits_both_screens() {
         text.clone_from(&page);
         for size in [[1280, 720], [1920, 1080]] {
             let area = vibe_engine::ui::ScreenArea { size, scale: 1.0 };
-            let panel = vibe_engine::ui::MenuLayout::of(&menu, area).panel;
+            let panel = vibe_engine::ui::MenuLayout::of(
+                &menu,
+                area,
+                &mut vibe_engine::ui::MenuTexts::new(),
+            )
+            .panel;
             assert!(panel.x >= 0.0 && panel.y >= 16.0, "{size:?}: {panel:?}");
             assert!(
                 panel.x + panel.width <= size[0] as f32,

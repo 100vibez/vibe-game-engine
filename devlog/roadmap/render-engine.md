@@ -124,7 +124,9 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] Volumes of probes: boxes around a room, with probes closer together than the scene's grid, read at half resolution before the deferred lighting (#893, #1004, ADR-0119, REQ-RND-073).
 - [x] A change of the colour or glow of a surface passes from the light of the probes before to the new light over 118 frames, without a flash (#950, ADR-0140, REQ-RND-080).
 - [ ] Objects that move as part of the rays.
-- [ ] The bounced light of a lamp that moves. Measured on 2026-12-20; the repairs are part of the stability of the moving picture (#1353): #1322, #1324, #1325 and #1330.
+- [x] Glowing surfaces light their surroundings whatever their size, and a lamp and its bulb count once (#1330, ADR-0181, REQ-RND-102).
+- [x] Bounced light changes in steps that are not seen, from the first picture on, and old light leaves the probes (#1330, #1322, ADR-0184, REQ-RND-105). Open: how long a change of scene is held as a setting (#1399).
+- [ ] The bounced light of a lamp that moves. Measured on 2026-12-20; the rest of the repairs is part of the stability of the moving picture (#1353): #1324 and #1325.
 - [x] Reflection probes: boxes placed by hand, drawn when the scene changes (#763, ADR-0095, REQ-RND-060 to 062).
 - [x] A physical atmosphere: the sky without a picture is lit by the sun of the scene (#658, ADR-0040, REQ-RND-048), with the ground of the air below the horizon (#746, REQ-RND-054) and a table that is finer near the horizon (#769, REQ-RND-056). Surfaces are seen through its air (#756, ADR-0072, REQ-RND-055).
 - [ ] The air of aerial perspective is shadowed (#770).

@@ -16,14 +16,15 @@
 //! | Pass | Description |
 //! |------|-------------|
 //! | [`ShadowPass`] | Shadow map rendering (single + CSM) |
-//! | [`SkyboxPass`] | Procedural/cubemap skybox |
+//! | [`SkyboxPass`] | The sky, computed or from an HDR picture |
 //! | [`OpaquePass`] | PBR forward rendering for opaque geometry |
 //! | [`TransparentPass`] | Sorted transparent geometry |
 //! | [`SpritePass`] | Sprites in the world |
 //! | [`WorldTextPass`] | Text in the world |
 //! | [`BloomPass`] | Bloom extraction and blur |
 //! | [`TonemapPass`] | HDR to SDR conversion |
-//! | [`AAPass`] | Anti-aliasing (TAA/FXAA) |
+//! | [`TemporalPass`] | Temporal anti-aliasing (TAA), before bloom and tone mapping |
+//! | [`AAPass`] | FXAA in the finished picture, and the way to the surface |
 //!
 //! # Example
 //!
@@ -65,6 +66,7 @@ mod air_volume_pass;
 mod bloom_pass;
 mod depth_debug_pass;
 mod depth_prepass;
+mod even_light;
 mod exposure_pass;
 mod gbuffer_pass;
 mod hiz_debug_pass;
@@ -94,6 +96,7 @@ mod world_text_pass;
 pub(crate) use kept_bind_groups::KeptBindGroups;
 pub(crate) use kept_uniform::KeptUniform;
 // Re-export the Node trait and related types
+pub use even_light::EvenLight;
 pub use frame_buffers::{SceneBuffers, ViewBuffers};
 pub use frame_settings::FrameSettings;
 pub use node::{LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources};
@@ -108,6 +111,7 @@ pub use bloom_pass::BloomPass;
 pub use depth_debug_pass::DepthDebugPass;
 pub use depth_prepass::{DepthPrepass, DEPTH_PREPASS_FORMAT};
 pub use exposure_pass::ExposurePass;
+pub(crate) use exposure_pass::{create_exposure_buffer, NO_EXPOSURE};
 pub use gbuffer_pass::{GBufferPass, GBUFFER_DEPTH_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
 pub use hiz_debug_pass::HizDebugPass;
 pub use indirect_light_pass::IndirectLightPass;

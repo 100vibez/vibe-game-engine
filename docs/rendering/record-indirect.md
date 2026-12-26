@@ -52,17 +52,24 @@ are exact and then stop, and rays use a software BVH (`gi/mod.rs:9-13`).
   (`crates/vibe-engine/src/render/state/scene_objects.rs:261`, `objects.rs:428-435`), simplified
   by vertex clustering to 400,000 triangles in all (`gi/proxy.rs:14-24`). Binned SAH BVH, 12 bins, leaves of up to 4
   triangles, a stack of 32 in the shader (`gi/bvh.rs:7-11`; `shaders/probe_trace.wgsl:8`).
+- **Glowing surfaces.** Besides the 96, each probe sends 8 rays to points on glowing triangles, chosen
+  by a tree over them; both kinds share the light by the balance heuristic (`gi/glow.rs`,
+  `shaders/probe_trace.wgsl`; REQ-RND-102, ADR-0181). The glowing body of a lit lamp is left out
+  (`crates/vibe-engine/src/render/lamp_body.rs`).
 - **Bodies at a lamp.** The ray to a lamp passes the objects that `ExcludeFromLampShadow` leaves
   out of its shadow; every other ray meets them. Each such lamp has a set with one bit for each
   object of the ray scene, so a changed mark needs no new BVH (`gi/probes/scene.rs`; REQ-RND-090).
-- **Update.** A texel is the cosine-weighted mean of the rays, blended with weight `2/(samples+2)`:
-  a running average, not a fixed hysteresis (`shaders/probe_update.wgsl:25-29`, `:60-67`). After a
-  change of light the history counts as at most 4 samples (`shaders/probe_common.wgsl:93-95`).
+- **Update.** A texel is the cosine-weighted mean of the rays. The average that surfaces get takes it
+  with weight `4/(samples+8)`, and after a change of light goes on as if it had 4 samples. The
+  rays of the probes read only what was measured last, a layer of its own, so that old light does
+  not go round (`shaders/probe_update.wgsl`; ADR-0184). Distances have a count of their own.
+- **Shown set.** Surfaces read a third set, whose light goes towards the measured one by a small
+  step in each frame (`shaders/probe_mix.wgsl`, `gi/even.rs`; REQ-RND-105, ADR-0184).
 - **Out of walls.** A probe with more than 25% back-face hits is inside and moves through the
   closest back face; one too close to a front face moves away; offsets stay below 0.45 spacing,
   with at most 5 moves (`shaders/probe_update.wgsl:7-9`, `:155-185`; ADR-0107).
-- **Rest.** After 100 measurements per probe the grid rests and the compute pass is skipped
-  (`gi/grid.rs:17-18`, `:212-240`; `gi/probes.rs:253`).
+- **Rest.** After 140 measurements per probe the grid rests, and once the shown light arrived the
+  compute passes are skipped (`gi/grid.rs`, `gi/probes/mixed.rs`).
 - **Reading.** All 8 probes of the cell (ADR-0097), weighted by closeness, a backface term,
   Chebyshev visibility cubed and a crush of weights below 0.2, at a point moved by
   `(normal*0.2 + to_viewer*0.8) * 0.225 * spacing` (`shaders/probes.wgsl:35-68`, `:180`). A read
@@ -88,7 +95,7 @@ closed room without lamps becomes dark (`docs/decisions/ADR-0006-light-and-frame
 
 In: BVH, lighting uniform, sky cube, lamps (`gi/probes.rs:239-247`). Out: the graph texture
 `probes` (`pipeline_builder/scene.rs:128-129`), standing for grid uniform, states, and light and
-depth atlases in `Rgba16Float`, 64 probes a row, 2 layers (`gi/probes/resources.rs:13-41`, `:163`).
+depth atlases in `Rgba16Float`, 64 probes a row, 4 layers of light and 2 of depth (`gi/probes/resources.rs:13-41`, `:163`).
 Surfaces read group 6, bindings 4–8 (`shaders/surface/probe_bindings.wgsl:4-8`). Limits: 4096 grid
 probes (`gi/grid.rs:14`); 1024 probes × 96 rays a frame; 4 directional lights and 64 lamps a ray.
 
@@ -96,7 +103,7 @@ probes (`gi/grid.rs:14`); 1024 probes × 96 rays a frame; 4 directional lights a
 
 Verified: REQ-RND-020 (indirect light reaches only what it can reach), -053, -063, -066, -069, -071,
 -080. Proposed: REQ-RND-027 (rays by the hardware where it is there), ADR-0009 (two ray back ends).
-Rejected: REQ-RND-028. Accepted: ADR-0006 section 3, ADR-0097, -0100, -0107, -0138, -0140 with its
+Rejected: REQ-RND-028. REQ-RND-102 and -105 are implemented. Accepted: ADR-0006 section 3, ADR-0097, -0100, -0107, -0138, -0140 with its
 amendment.
 
 ### Tests and measured costs
@@ -118,8 +125,8 @@ GPU tests in `crates/vibe-engine/tests/render_features/`, such as
   (`docs/decisions/ADR-0006-light-and-frame.md:111`). Walls need a thickness (`docs/rendering/ibl.md:40-42`).
 - The following grid is 52.5 m wide; ground outside gets sky alone (`docs/rendering/ibl.md:130`).
   In Sponza the mean difference from the path tracer is 16% (`docs/decisions/ADR-0006-light-and-frame.md:44`).
-- **Code and docs.** `docs/rendering/ibl.md:73` says a probe takes 5.6 KB. The sizes in the code,
-  with two layers and two state sets, give 8,256 bytes; 5.6 KB matches one of each (inference).
+- **Memory.** 6,752 bytes for a probe: 4 layers of light with 64 texels of 8 bytes, 2 of depth with
+  256, 3 states of 32 bytes, and the shown light once more, 512 bytes (`gi/probes/resources.rs`).
 
 - **Against a path tracer in plain rooms** (2026-12-23, issue #1306, base colour 0.5, one lamp):
   bounced light is within 6% in a closed room, whatever the distance of the lamp to a surface

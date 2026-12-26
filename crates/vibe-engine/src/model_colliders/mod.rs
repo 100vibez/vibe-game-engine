@@ -7,18 +7,22 @@
 //! body of the entity does not move.
 //!
 //! The entities with the same model, mesh and kind share one cooked shape. A shape is kept
-//! while its model is loaded.
+//! while the store of models holds the data that it was cooked from. When a game puts other
+//! data under the handle of the model, or the file of the model is read again, the colliders
+//! keep the shape of before until the new one is cooked, so that no body falls through a
+//! floor in between. When no data is on its way they have no shape, until there is data.
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
 mod cook;
+mod follow;
 pub(crate) mod geometry;
 pub use geometry::cook_model_collider;
 
 use std::collections::{HashMap, HashSet};
 
-use vibe_assets::{AssetNames, Assets, Handle, LoadState, Model};
+use vibe_assets::{AssetNames, Assets, Handle, LoadState, Model, StoreVersion};
 use vibe_core::ecs::{Changed, Entity, Query, RemovedComponents, Res, ResMut};
 use vibe_physics::{Collider, CookedShape, ModelShapeState};
 
@@ -35,15 +39,28 @@ use cook::{Cooks, Job, Key};
 pub struct ModelColliders {
     /// The entities whose collider waits for its model or for its shape.
     waiting: HashSet<Entity>,
+    /// The entities whose collider follows its model: it has the shape of data that the model
+    /// no longer has, or none because the model has no data. It gets a shape when the model
+    /// has data and the shape of it is cooked.
+    renewing: HashSet<Entity>,
     /// The shapes that are cooked, or why they cannot be.
-    cooked: HashMap<Key, Result<CookedShape, String>>,
-    /// The shapes that are being cooked.
-    cooking: HashSet<Key>,
+    cooked: HashMap<Key, Cooked>,
+    /// The shapes that are being cooked, with the `seen` of their job.
+    cooking: HashMap<Key, StoreVersion>,
+    /// What `Assets::outdated` of the models answered when they were last looked at.
+    seen: StoreVersion,
     /// The entities that draw another model, or none, since the last frame.
     redrawn: Vec<Entity>,
     cooks: Cooks,
 }
 vibe_core::resource!(ModelColliders);
+
+/// A shape that was cooked, or why it could not be.
+struct Cooked {
+    /// The `seen` of the job that it was cooked in.
+    seen: StoreVersion,
+    result: Result<CookedShape, String>,
+}
 
 impl ModelColliders {
     /// The number of entities whose collider waits for its model to be loaded or for its
@@ -65,49 +82,29 @@ impl ModelColliders {
         self.waiting.is_empty() && self.cooking.is_empty()
     }
 
-    /// Takes the shapes that the thread has finished.
-    fn take_finished(&mut self) {
-        for done in self.cooks.finished() {
-            self.cooking.remove(&done.key);
-            self.cooked.insert(done.key, done.result);
-        }
-    }
-
-    /// Whether a shape is kept whose model is no longer loaded.
-    fn has_unloaded(&self, models: &Assets<Model>) -> bool {
-        !self.cooked.keys().all(|key| is_loaded(models, key))
-    }
-
-    /// Forgets the shapes of the models that are no longer loaded.
-    fn forget_unloaded(&mut self, models: &Assets<Model>) {
-        self.cooked.retain(|key, _| is_loaded(models, key));
-    }
-
     /// Starts to cook a shape, unless it is cooked or being cooked.
     fn start(&mut self, key: &Key, models: &Assets<Model>) {
-        if self.cooked.contains_key(key) || self.cooking.contains(key) {
+        if self.cooked.contains_key(key) || self.cooking.contains_key(key) {
             return;
         }
         let Some(model) = models.share(key.model) else {
             return;
         };
+        let seen = models.outdated();
         let job = Job {
             key: key.clone(),
+            seen,
             model,
         };
         match self.cooks.send(job) {
             Some(done) => {
-                self.cooked.insert(done.key, done.result);
+                self.keep(done);
             }
             None => {
-                self.cooking.insert(key.clone());
+                self.cooking.insert(key.clone(), seen);
             }
         }
     }
-}
-
-fn is_loaded(models: &Assets<Model>, key: &Key) -> bool {
-    models.load_state(&Handle::new(key.model)) == LoadState::Loaded
 }
 
 /// What the system reads: the models and their names.
@@ -118,6 +115,7 @@ type Colliders<'w, 's> = Query<
     'w,
     's,
     (
+        Entity,
         &'static mut Collider,
         Option<&'static MeshAssets>,
         Option<&'static ColliderAssets>,
@@ -170,20 +168,28 @@ pub(crate) fn make_model_colliders(
         work.waiting.extend(forgot);
     }
     // The resource is written only when there is something to do.
-    if work.cooks.pending() > 0 {
-        work.take_finished();
+    if work.seen != models.outdated() {
+        follow::look(&mut work, &models, &colliders);
     }
-    if work.has_unloaded(&models) {
-        work.forget_unloaded(&models);
+    let late = work.cooks.pending() > 0 && work.take_finished(&models);
+    if !work.waiting.is_empty() || !work.renewing.is_empty() {
+        make_all(&mut work, (&models, &names), &mut colliders);
     }
-    if work.waiting.is_empty() {
-        return;
+    if late {
+        follow::cook_again(&mut work, &models, &colliders);
     }
-    let mut waiting: Vec<Entity> = work.waiting.iter().copied().collect();
-    waiting.sort_unstable();
-    for entity in waiting {
-        let made = make(&mut work, (&models, &names), &mut colliders, entity);
-        if made {
+}
+
+/// Gives a shape to each collider that waits or is to be renewed, if its shape is cooked.
+fn make_all(
+    work: &mut ModelColliders,
+    assets: (&Assets<Model>, &AssetNames),
+    colliders: &mut Colliders<'_, '_>,
+) {
+    let mut entities: Vec<Entity> = work.waiting.union(&work.renewing).copied().collect();
+    entities.sort_unstable();
+    for entity in entities {
+        if make(work, assets, colliders, entity) {
             work.waiting.remove(&entity);
         }
     }
@@ -197,7 +203,7 @@ fn waits(collider: &Collider) -> bool {
 /// The entity draws another model, or none. A collider that is made from the model that
 /// the entity draws forgets its shape, and waits. Returns whether it does.
 fn forget_drawn_model(colliders: &mut Colliders<'_, '_>, entity: Entity) -> bool {
-    let Some((collider, _, _)) = colliders.get(entity) else {
+    let Some((_, collider, _, _)) = colliders.get(entity) else {
         return false;
     };
     let from_drawn = collider
@@ -208,7 +214,7 @@ fn forget_drawn_model(colliders: &mut Colliders<'_, '_>, entity: Entity) -> bool
         return false;
     }
     if !waits(collider) {
-        if let Some((mut collider, _, _)) = colliders.get_mut(entity) {
+        if let Some((_, mut collider, _, _)) = colliders.get_mut(entity) {
             if let Some((shape, _)) = collider.shape.model_shape_mut() {
                 shape.set_waiting();
             }
@@ -219,7 +225,7 @@ fn forget_drawn_model(colliders: &mut Colliders<'_, '_>, entity: Entity) -> bool
 
 /// What the collider of an entity asks for.
 enum Request {
-    /// Nothing: the entity has no collider made from a model, or it does not wait.
+    /// Nothing: the entity has no collider made from a model, or it has its shape.
     Nothing,
     /// The handle of its own model file is not there yet.
     Wait,
@@ -229,14 +235,16 @@ enum Request {
     Shape { model: Handle<Model>, key: Key },
 }
 
-fn request(colliders: &Colliders<'_, '_>, entity: Entity) -> Request {
-    let Some((collider, drawn, own)) = colliders.get(entity) else {
+/// What the collider of an entity asks for. `renew` is whether a shape that it has is of
+/// data that its model no longer has.
+fn request(colliders: &Colliders<'_, '_>, entity: Entity, renew: bool) -> Request {
+    let Some((_, collider, drawn, own)) = colliders.get(entity) else {
         return Request::Nothing;
     };
     let Some((shape, convex)) = collider.shape.model_shape() else {
         return Request::Nothing;
     };
-    if !matches!(shape.state(convex), ModelShapeState::Waiting) {
+    if !renew && !matches!(shape.state(convex), ModelShapeState::Waiting) {
         return Request::Nothing;
     }
     let model = match (&shape.model, own, drawn) {
@@ -261,18 +269,30 @@ fn make(
     colliders: &mut Colliders<'_, '_>,
     entity: Entity,
 ) -> bool {
-    let (model, key) = match request(colliders, entity) {
-        Request::Nothing => return true,
+    let renew = work.renewing.contains(&entity) && !work.waiting.contains(&entity);
+    let (model, key) = match request(colliders, entity, renew) {
+        Request::Nothing => {
+            work.renewing.remove(&entity);
+            return true;
+        }
         Request::Wait => return false,
         Request::NoModel { convex } => {
+            work.renewing.remove(&entity);
             return fail(colliders, entity, convex, "the entity draws no model");
         }
         Request::Shape { model, key } => (model, key),
     };
     match models.load_state(&model) {
+        // New data is on its way, and a collider that has a shape keeps it. That is so also
+        // when a game took the data out: the collider uses the model, so its file is read
+        // again in the next frame (REQ-ASSET-030), and the model fails when there is none.
         LoadState::NotLoaded | LoadState::Loading => false,
-        // The loader has written why, once for the file.
-        LoadState::Failed(_) => give(colliders, entity, key.convex, None),
+        LoadState::Failed(_) if renew => follow::without_data(names, colliders, entity, &key),
+        // The loader has written why, once for the file. The game can still give data.
+        LoadState::Failed(_) => {
+            work.renewing.insert(entity);
+            give(colliders, entity, key.convex, None)
+        }
         LoadState::Loaded => {
             work.start(&key, models);
             give_cooked(work, names, colliders, entity, &key)
@@ -282,21 +302,29 @@ fn make(
 
 /// Gives the shape of `key` when it is cooked. Returns `false` while it is being cooked.
 fn give_cooked(
-    work: &ModelColliders,
+    work: &mut ModelColliders,
     names: &AssetNames,
     colliders: &mut Colliders<'_, '_>,
     entity: Entity,
     key: &Key,
 ) -> bool {
-    match work.cooked.get(key) {
-        None => false,
-        Some(Ok(cooked)) => give(colliders, entity, key.convex, Some(cooked.clone())),
-        Some(Err(reason)) => {
-            let name = names.name_of(key.model).map(ToString::to_string);
-            let reason = format!("{reason}, in the model '{}'", name.unwrap_or_default());
+    let Some(cooked) = work.cooked.get(key) else {
+        return false;
+    };
+    work.renewing.remove(&entity);
+    match &cooked.result {
+        Ok(cooked) => give(colliders, entity, key.convex, Some(cooked.clone())),
+        Err(reason) => {
+            let reason = format!("{reason}, in the model '{}'", name_of(names, key));
             fail(colliders, entity, key.convex, &reason)
         }
     }
+}
+
+/// The name of the model of a key, for the log.
+fn name_of(names: &AssetNames, key: &Key) -> String {
+    let name = names.name_of(key.model);
+    name.map(ToString::to_string).unwrap_or_default()
 }
 
 /// Notes that the collider of an entity has no shape, with a warning.
@@ -312,7 +340,7 @@ fn give(
     convex: bool,
     cooked: Option<CookedShape>,
 ) -> bool {
-    let Some((mut collider, _, _)) = colliders.get_mut(entity) else {
+    let Some((_, mut collider, _, _)) = colliders.get_mut(entity) else {
         return true;
     };
     if let Some((shape, _)) = collider.shape.model_shape_mut() {

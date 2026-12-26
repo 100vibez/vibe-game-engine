@@ -6,7 +6,7 @@
 //!
 //! ```text
 //! python3 scripts/fetch_demo_content.py
-//! cargo test -p vibe-demo --test pictures -- --ignored
+//! cargo test -p vibe-demo --test pictures each_level_looks_as_its_kept_picture -- --ignored
 //! ```
 //!
 //! The kept pictures are small (160 by 90 pixels, each the average of 4 by 4 pixels of the
@@ -17,7 +17,7 @@
 //! replaces the Room picture.
 //!
 //! ```text
-//! VIBE_UPDATE_DEMO_PICTURE=room cargo test -p vibe-demo --test pictures -- --ignored
+//! VIBE_UPDATE_DEMO_PICTURE=room cargo test -p vibe-demo --test pictures each_level_looks_as_its_kept_picture -- --ignored
 //! ```
 //!
 //! For the Archive choose `archive_rooms_before`, `archive_rooms_after`,

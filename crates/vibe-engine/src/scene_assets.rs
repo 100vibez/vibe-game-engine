@@ -54,8 +54,8 @@ pub enum SceneAssetsError {
         error: String,
     },
     /// A name that the code of the game names is not a path against the asset root that
-    /// stays under it: it is absolute, or it leaves the root with `..`, also when it names a
-    /// file under the root. A pack finds an asset by the text of its name, and such a name
+    /// stays under it: it is absolute, it begins with a drive of Windows (`C:`), or it leaves
+    /// the root with `..`, also when it names a file under the root. A pack finds an asset by the text of its name, and such a name
     /// is another one than the path under the root, so a build cannot tell whether the game
     /// will ask for the asset by it.
     OutsideTheRoot {
@@ -101,7 +101,7 @@ impl fmt::Display for SceneAssetsError {
             Self::OutsideTheRoot { name, root } => write!(
                 out,
                 "The name '{name}', which the code of the game names for the build, is not a \
-                 path under {}: it is absolute, or it leaves the folder. A build finds an \
+                 path under {}: it is absolute, begins with a drive, or leaves the folder. A build finds an \
                  asset by the text of its name, so it takes only the path of a file against \
                  that folder, such as 'Content/Models/Coin.gltf', which is the same name \
                  wherever the build is",
@@ -159,6 +159,9 @@ pub struct NamedBy {
 pub struct SceneAssets {
     /// Each name in its one spelling, with the first entity that names it.
     names: BTreeMap<String, NamedBy>,
+    /// The absolute names that a scene has itself, by the scene and the name, with the first
+    /// entity of the scene that has the name.
+    absolute: BTreeMap<(String, String), NamedBy>,
 }
 
 impl SceneAssets {
@@ -174,13 +177,27 @@ impl SceneAssets {
         self.names.get(AssetPath::new(name).as_str())
     }
 
+    /// A warning for each absolute name that a scene has. The file is found on the computer
+    /// that builds. The build then carries a path of that computer, and the scene cannot be
+    /// built where the path is not there.
+    pub(crate) fn warnings(&self) -> impl Iterator<Item = String> + '_ {
+        self.absolute.iter().map(|((scene, name), from)| {
+            format!(
+                "scene '{scene}': the entity '{}' ({}) names the asset '{name}' by an absolute \
+                 path, which is a path of this computer and goes into the build. A path against \
+                 the folder of the project is the same on every computer.",
+                from.entity_name, from.entity
+            )
+        })
+    }
+
     /// Writes these assets, and those of `more`, into the pack file `pack` and the index
     /// file `index`, as `vibe_engine::assets::build_asset_pack_files` does.
     ///
     /// `more` is for the assets that no component of the engine names: those that the code
     /// of the game names, or a component type of the game. Each name is the path of a file
-    /// against the asset root, and stays under it: an absolute name and one that leaves the
-    /// root are not taken, also when the file is under the root. The kind of
+    /// against the asset root, and stays under it: an absolute name, one that begins with a
+    /// drive of Windows and one that leaves the root are not taken, also when the file is under the root. The kind of
     /// a name is told by its ending only, as the build step tells a model: a model comes
     /// with the picture files that its materials show, and a sheet (a name that ends in
     /// `.vsheet`) with its picture, as those that a scene names. Every other name is the
@@ -236,6 +253,20 @@ impl SceneAssets {
             }
             error => SceneAssetsError::Pack(error),
         })
+    }
+
+    /// The one spelling of a name that an entity has. An absolute name is noted, and on every
+    /// system also one that begins with a drive of Windows, such as `C:/logo.png`.
+    fn spelled(&mut self, name: &str, from: &NamedBy) -> String {
+        let name = AssetPath::new(name);
+        let spelled = name.as_str().to_owned();
+        let has_drive =
+            matches!(spelled.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+        if name.is_absolute() || has_drive {
+            let place = (from.scene.clone(), spelled.clone());
+            self.absolute.entry(place).or_insert_with(|| from.clone());
+        }
+        spelled
     }
 
     fn add(&mut self, name: &str, from: &NamedBy) {
@@ -320,14 +351,15 @@ pub fn assets_of_scenes<S: AsRef<str>>(
                 .into_iter()
                 .flatten()
             {
-                let model = AssetPath::new(model).as_str().to_owned();
+                let model = assets.spelled(&model, &from);
                 models.entry(model).or_insert_with(|| from.clone());
             }
             for sheet in sheets_of(entity) {
-                let sheet = AssetPath::new(sheet).as_str().to_owned();
+                let sheet = assets.spelled(&sheet, &from);
                 sheets.entry(sheet).or_insert_with(|| from.clone());
             }
             for file in files_named_by(entity) {
+                let file = assets.spelled(&file, &from);
                 assets.add(&file, &from);
             }
         }

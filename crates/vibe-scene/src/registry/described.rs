@@ -158,6 +158,8 @@ impl ComponentRegistry {
         let film = ComponentType::of::<vibe_renderer::SceneFilm>("SceneFilm");
         let noises = FieldKind::choice_of(&vibe_renderer::SceneDithering::ALL);
         self.describe(film.field("dithering", noises));
+        let bounced = ComponentType::of::<vibe_renderer::SceneBouncedLight>("SceneBouncedLight");
+        self.describe(bounced.unit("largest_step", "of 255"));
     }
 }
 
@@ -376,6 +378,11 @@ mod tests {
             choices: choices.to_vec(),
         };
         assert_eq!(film.kind_of("dithering"), Some(&choices));
+        let bounced = types.get("SceneBouncedLight").expect("the bounced light");
+        assert_eq!(
+            bounced.default,
+            json!({ "largest_step": 2.0, "rounds_before_picture": 40 })
+        );
     }
 
     // REQ-RND-046, criterion 7

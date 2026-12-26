@@ -68,6 +68,7 @@ mod tests {
         GpuTexture {
             content: TextureContent::Color,
             is_compressed: false,
+            channel_bytes: 1,
             width: size,
             height: size,
             levels: vec![vec![255; (size * size * 4) as usize]],

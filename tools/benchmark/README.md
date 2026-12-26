@@ -67,8 +67,8 @@ It compares each pixel with the same point of the surface in the frame before, w
 | Number | Meaning |
 |---|---|
 | compared | The share of the picture that was compared with the frame before: the mean, and the frame with the least. When it is small, the other numbers say little |
-| largest step of a part | The largest change of the mean colour of one part in one frame, with frame and place |
-| step of the whole picture | The mean change of all that was compared, for each frame, and the largest. An even change that is too small to see in one part shows here |
+| largest step of a part | The largest change of the mean colour of one part in one frame, with frame and place. Parts of which less than a quarter was compared are left out. A part is a mean over 24×24 pixels, so a small thing counts little: a lamp of 3×3 pixels that goes out in one frame is a step of 4, one of 5×5 of 11 |
+| step of the whole picture | The mean change of all parts that were compared, for each frame, and the largest. Each part counts the same, also one at the edge of the picture with fewer pixels. An even change that is too small to see in one part shows here |
 
 **The lists say where to look**, and not how good a picture is:
 
@@ -117,7 +117,7 @@ It names a scene and the render settings of its project, relative to the file. S
 | `from`, `turned` | Where it begins, and degrees that the camera is turned to the left | The camera of the scene |
 | `ahead`, `turning` | Metres per second in the direction of the first view, on the level, and degrees per second to the left | 0 |
 | `moves` | The frames between which the camera moves | It moves all the time |
-| `begin` | `"rested"`: once the light probes rest. `"first"`: with the first picture of the scene. `{"after": 90}`: after 90 frames | `"rested"` |
+| `begin` | `"rested"`: once the light probes rest. `"shown"`: with the first picture that a game shows, once the light was measured. `"first"`: with the very first picture, which no player of a game sees. `{"after": 90}`: after 90 frames | `"rested"` |
 | `set_from` | Where the camera waits, to be set to the beginning in one frame | It waits at the beginning |
 | `new_scene` | Whether the light probes forget what they measured with the first frame, as when another scene is handed over. The scene stays the same | `false` |
 | `change` | Render settings that are others, for example `{"bloom": false}` | None |
@@ -162,7 +162,7 @@ cargo run -p vibe-benchmark -- counts                                     # writ
 cargo run -p vibe-benchmark -- counts --check tools/benchmark/counts.json # fails when a count differs
 ```
 
-`counts` draws the smallest size of each generated scene (`objects-2500`, `lights-64`, `materials-64`) at 320×180 with deferred lighting, for one frame and then 30 frames along the path, and measures no time. Its textures are not compressed, because whether they are depends on the GPU. It takes a few seconds on a GPU. CI runs `counts --check` on every pull request that changes code, in the job `Renderer counts`, on Mesa's software driver; a failed run has the new `counts.json` in its artifact `renderer-counts`. When a change of the renderer changes the counts on purpose, copy `target/benchmark/counts.json` to `tools/benchmark/counts.json` in the same pull request.
+`counts` draws the smallest size of each generated scene (`objects-2500`, `lights-64`, `materials-64`) at 320×180 with deferred lighting, for one frame and then 30 frames along the path, and measures no time. Its textures are not compressed, because whether they are depends on the GPU. It takes a few seconds on a GPU. CI runs `counts --check` on every pull request that changes the renderer, the engine or the benchmark, and on every push to `develop`, in the job `Renderer counts`, on Mesa's software driver; a failed run has the new `counts.json` in its artifact `renderer-counts`. When a change of the renderer changes the counts on purpose, copy `target/benchmark/counts.json` to `tools/benchmark/counts.json` in the same pull request.
 
 ## Textures
 

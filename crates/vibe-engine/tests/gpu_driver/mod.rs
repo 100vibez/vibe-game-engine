@@ -1,6 +1,6 @@
 //! The GPU driver in the test programs that draw.
 
-use std::sync::OnceLock;
+use std::sync::Once;
 
 use vibe_engine::render::HeadlessRenderer;
 
@@ -12,9 +12,12 @@ use vibe_engine::render::HeadlessRenderer;
 /// tests opened and closed their instances at the same time (#523). While one instance stays
 /// open, the driver is not unloaded.
 pub fn keep_driver_loaded() {
-    static DRIVER: OnceLock<wgpu::Instance> = OnceLock::new();
-    DRIVER.get_or_init(|| {
-        vibe_engine::renderer::RenderContext::instance().unwrap_or_else(|error| panic!("{error}"))
+    static DRIVER: Once = Once::new();
+    DRIVER.call_once(|| {
+        let instance = vibe_engine::renderer::RenderContext::instance();
+        // Never dropped. Its type is not named, so that a test program of a crate that does
+        // not depend on `wgpu` can use this file.
+        std::mem::forget(instance.unwrap_or_else(|error| panic!("{error}")));
     });
 }
 

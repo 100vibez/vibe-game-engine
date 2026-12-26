@@ -2,6 +2,7 @@
 #
 # The pictures are drawn on a Mac. The CI draws them again on Linux with a software driver,
 # which shades the edges of letters one step apart: a few of those pixels pass the threshold,
-# and which picture fails changes with its text (#722). A Mac keeps no allowance.
+# and which picture fails changes with its text (#722). A Mac keeps no allowance,
+# and only a Mac may update the pictures (`tests/support/painter.rs`, #1372).
 [linux]
 max_failed_pixels = 16

@@ -244,7 +244,7 @@ fn wave_the_flag(mut models: ResMut<Assets<Model>>, flag: Res<Flag>) {
 - An asset with a file that is taken out while an entity still names it is read again from its file. If the game puts data of its own under the handle while the file is read, the game's data stays.
 - Data that the game made itself, under a name that is no file, is looked for as a file when it is taken out while an entity names it: the state of the asset becomes `Failed`. Data under the handle again makes it `Loaded`, but it is drawn only after something else changed what is drawn, for example an entity that is spawned (finding #1432).
 - A sound that is playing goes on with the data that it started with. A sound that starts later plays what the store holds.
-- The colliders that the engine makes from a model or from a tile layer do not follow such a change yet (finding #1431).
+- The colliders that the engine makes from a model or from a tile layer follow such a change too. A collider made from a model keeps its shape until the new one is cooked, which can take some frames (REQ-PHYS-027, REQ-PHYS-029).
 
 ## Parents and children
 

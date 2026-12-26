@@ -71,7 +71,11 @@ fn without_older_probes_or_a_beginning_nothing_passes() {
     assert!(!transition.next_frame(false, before(1).as_ref()));
     assert!(transition.copy().is_none());
     let grids = transition.grids(&Zeroable::zeroed(), 8192);
-    assert_eq!((grids.weight, grids.old_states), (1.0, 0));
+    // Surfaces read the shown set, whose states follow those of the copy.
+    assert_eq!(
+        (grids.weight, grids.old_states, grids.mixed),
+        (1.0, 8192, 1)
+    );
     assert!(transition.next_frame(true, before(1).as_ref()));
     transition.stop();
     assert!(transition.copy().is_none());
@@ -79,13 +83,19 @@ fn without_older_probes_or_a_beginning_nothing_passes() {
 
 #[test]
 fn the_grids_have_the_layout_of_the_shader() {
-    assert_eq!(std::mem::size_of::<ProbeGrids>(), 160);
+    assert_eq!(std::mem::size_of::<ProbeGrids>(), 176);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old), 64);
     assert_eq!(std::mem::offset_of!(ProbeGrids, weight), 128);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old_states), 132);
     assert_eq!(std::mem::offset_of!(ProbeGrids, exposure), 136);
     assert_eq!(std::mem::offset_of!(ProbeGrids, dark), 140);
     assert_eq!(std::mem::offset_of!(ProbeGrids, mixed), 144);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, at_once), 148);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, light_step), 152);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, share_step), 156);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, picture), 160);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, contrast), 164);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, arrived), 168);
 }
 
 // Issue #1324: probes that stand at the same places are read as one set; probes that do not
@@ -98,7 +108,7 @@ fn the_sets_are_mixed_only_where_their_probes_stand_at_the_same_places() {
         transition.next_frame(true, Some(&(grid, volumes)));
         let (mut now, mut there) = (grid, volumes);
         change(&mut now, &mut there);
-        transition.compare_places(&now, &there);
+        assert!(!transition.compare_places(&now, &there, Some(&(grid, volumes))));
         transition.grids(&now, 8192).mixed == 1
     };
     assert!(mixed(&|_, _| {}));
@@ -109,7 +119,31 @@ fn the_sets_are_mixed_only_where_their_probes_stand_at_the_same_places() {
     assert!(!mixed(&|_, there| there[0].spacing = 0.5));
 }
 
-// ADR-0140: a grid that follows the view and moves during a transition keeps the epoch of the
+// ADR-0184: what was shown is a mix of both sets, and neither of them alone. Volumes that change
+// again and again later do not start it anew: the passage has to end.
+#[test]
+fn a_transition_whose_sets_part_starts_anew_from_what_was_shown() {
+    let (grid, volumes) = before(1).expect("a grid");
+    let shown = Some((grid, volumes));
+    let mut transition = Transition::default();
+    transition.next_frame(true, shown.as_ref());
+    assert!(!transition.compare_places(&grid, &volumes, shown.as_ref()));
+    transition.next_frame(false, shown.as_ref());
+    let mut others = volumes;
+    others[0].spacing = 0.5;
+    assert!(transition.compare_places(&grid, &others, shown.as_ref()));
+    assert_eq!(transition.copy().expect("a copy").k, 0);
+    for frame in 1..TRANSITION_FRAMES {
+        transition.next_frame(false, shown.as_ref());
+        others[0].spacing += 0.1;
+        assert!(!transition.compare_places(&grid, &others, shown.as_ref()));
+        assert_eq!(transition.copy().expect("a copy").k, frame);
+    }
+    transition.next_frame(false, shown.as_ref());
+    assert!(transition.copy().is_none());
+}
+
+// ADR-0140: a grid that follows the view and moves during a transition keeps the number of the
 // scene, so the transition goes on with its copy, frame by frame, to its end.
 #[test]
 fn a_grid_that_moves_during_a_transition_lets_it_go_on() {
@@ -129,7 +163,7 @@ fn a_grid_that_moves_during_a_transition_lets_it_go_on() {
             schedule.resume(grid.probes());
         }
         let uniform = schedule.next_frame(&grid, &none);
-        let began = last.is_some_and(|(before, _)| before.scene_epoch != uniform.scene_epoch);
+        let began = last.is_some_and(|(before, _)| before.scene != uniform.scene);
         transition.next_frame(began, last.as_ref());
         seen.push(transition.copy().map(|copy| copy.k));
         last = Some((uniform, none.uniform()));

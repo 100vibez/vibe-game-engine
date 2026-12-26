@@ -83,6 +83,7 @@ impl ScenePicture {
         Ok(PictureReport {
             unreadable: self.unreadable(),
             left_out: self.renderer.left_out(),
+            glowing: self.renderer.glowing_entities(),
             problem,
         })
     }
@@ -137,7 +138,9 @@ fn create_renderer(
     let context = RenderContext::on_device(gpu, format, (1, 1));
     let textures = TextureSettings::default();
     let root = AssetRoot::new(folder);
-    SceneRenderer::new(context, viewport_config(), &textures, root)
+    let mut renderer = SceneRenderer::new(context, viewport_config(), &textures, root)?;
+    renderer.set_edited(true);
+    Ok(renderer)
 }
 
 /// The place and the lens of the editor's camera, as a camera of a scene has them: in

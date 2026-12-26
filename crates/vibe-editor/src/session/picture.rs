@@ -11,6 +11,7 @@ use glam::{Mat4, Vec3};
 use serde::Deserialize;
 use uuid::Uuid;
 use vibe_assets::AssetPath;
+use vibe_engine::render::GlowingEntity;
 use vibe_renderer::{Material, Mesh, MeshSource, Ray, Sprite};
 use vibe_scene::{EntityData, SceneDocument};
 
@@ -30,6 +31,8 @@ pub struct PictureReport {
     pub unreadable: Vec<UnreadableFile>,
     /// The entities that the renderer had no room for.
     pub left_out: Vec<Uuid>,
+    /// The entities that glow, and the lamp that each belongs to.
+    pub glowing: Vec<GlowingEntity>,
     /// Why the scene cannot be drawn as it is, when it has a mistake that a game refuses.
     pub problem: Option<String>,
 }
@@ -126,6 +129,11 @@ impl EditorSession {
     pub(crate) fn left_out_text(&self) -> Option<String> {
         let count = self.report()?.left_out.len();
         (count > 0).then(|| left_out_text(count))
+    }
+
+    /// The entities that the last picture of the active scene showed glowing.
+    pub(crate) fn glowing(&self) -> &[GlowingEntity] {
+        self.report().map_or(&[], |report| &report.glowing)
     }
 
     /// The last report, if it is about the active scene.

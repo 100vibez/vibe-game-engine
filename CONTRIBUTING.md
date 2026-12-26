@@ -342,11 +342,13 @@ Rules for a snapshot test:
 
 When a snapshot test fails, it writes `name.new.png` (what it got) and `name.diff.png` (the difference) next to the stored picture. In the workflow `Full tests` these are in the artifact `snapshot-failures` of the run. Git ignores them.
 
-To update a picture after an intended change of the interface:
+To update a picture after an intended change of the interface, on a Mac:
 
 ```bash
 UPDATE_SNAPSHOTS=1 cargo test -p vibe-editor
 ```
+
+The stored pictures are drawn on a Mac. Another driver shades the edges of letters a little differently. The tests allow for that on Linux only (`crates/vibe-editor/kittest.toml`), so a picture that was drawn on Linux passes there and in `Full tests`, and fails on every Mac. With `UPDATE_SNAPSHOTS` set, these tests therefore refuse to draw on any other system. Do not put a `name.new.png` of another system, or of `Full tests`, in the place of the stored picture either. If you have no Mac, ask in the pull request for the pictures.
 
 Then look at every changed picture before committing it, and name the changed pictures in the pull request. A picture that changed without an intended change of the interface is a defect, not a reason to update.
 
@@ -366,7 +368,7 @@ The test `window` opens a real window (REQ-EDITOR-005). It is reported as ignore
 
 **Tool:** `vibe-benchmark counts`, in `tools/benchmark/`
 
-The check draws the smallest size of each generated scene of the benchmark, at 320×180: one frame, then 30 frames along the camera path. It counts what the renderer gave the GPU (REQ-RND-013): draw calls, triangles, the buffers, textures, bind groups and pipelines it created, and the bytes it uploaded. It compares them with `tools/benchmark/counts.json` and fails naming each count that differs. It measures no time, and the counts do not depend on the GPU: CI runs it on Mesa's software Vulkan driver, in the job `Renderer counts`, after each merge to `develop`. Run it yourself before you push a change to the renderer.
+The check draws the smallest size of each generated scene of the benchmark, at 320×180: one frame, then 30 frames along the camera path. It counts what the renderer gave the GPU (REQ-RND-013): draw calls, triangles, the buffers, textures, bind groups and pipelines it created, and the bytes it uploaded. It compares them with `tools/benchmark/counts.json` and fails naming each count that differs. It measures no time, and the counts do not depend on the GPU: CI runs it on Mesa's software Vulkan driver, in the job `Renderer counts`, on each pull request that changes `vibe-renderer`, `vibe-engine`, the benchmark, the lock file or the workflow, and after each merge to `develop`.
 
 CI:
 
@@ -471,12 +473,13 @@ A pull request waits a few minutes, not for every test.
   - `vibe-demo --test playthrough`: about 70 s of tests, too long for a pull request.
 - A test of a pull request that takes 30 seconds is stopped and fails (`.config/nextest.toml`).
 - When `Full tests` fails, it opens the issue "Full tests: tests fail on develop", or comments on it. That issue comes before other work.
+- When a job of `CI` fails after a merge, it does the same with the issue "CI: the checks of develop fail".
 - When a run of `Full tests` is stopped before the limit of its job and no test failed, it opens "Full tests: a run on develop is cut off", or comments on it. That commit was not fully tested, and the schedule may not run it again: start a run with `gh workflow run full-tests.yml --ref develop`. If runs keep being cut off, a part has too many slow tests: change the split, as the next point says.
-- `Full tests` runs in five parts at the same time, each on a runner of its own with a limit of 60 minutes. `scripts/full_tests_part.sh` says which tests a part runs: one group of slow tests of `render_features`, given to it by the names of their modules, and, for all parts but the first, a quarter of every other test, by the hash of its name. `scripts/full_tests_part.sh --show <part>` prints the filters. The split is by time because a few tests take most of it: on the software driver, the 51 tests of the light probes (`probe_*`) and of the lens (`camera_lens`) take about 64 % of the time of all 5,147, and the longest takes 14 to 21 minutes. With this split the parts took 19 to 25 minutes on 26 December 2026 (run 51887951715).
+- `Full tests` runs in eight parts at the same time, each on a runner of its own with a limit of 60 minutes. `scripts/full_tests_part.sh` says which tests a part runs: one group of slow tests of `render_features`, given to it by the names of their modules, and, for parts 2 to 5 and 8, a fifth of every other test, by the hash of its name. `scripts/full_tests_part.sh --show <part>` prints the filters. The split is by time because a few tests take most of it: on the software driver, the 51 tests of the light probes (`probe_*`) and of the lens (`camera_lens`) take about 64 % of the time of all 5,147, and the longest takes 14 to 21 minutes. The first five parts took 19 to 25 minutes on 26 December 2026 (run 51887951715). Parts 6 and 7 have the tests of bounced light that changes evenly.
   - **The runners differ.** The same tests took 13 minutes in one run and 23 in another, and the build 4:44 and 7:35. A part that takes 25 minutes on one day can take 35 on another.
   - **A pull request that adds tests which draw many frames gives them their place itself.** It starts `Full tests` on its branch (`gh workflow run full-tests.yml --ref <branch>`) and reads the time of each new test from the logs. If the tests take minutes, it adds their modules to a slow group of that script, or adds a group, and names in its description the run that ended with every part well inside the limit. A module that is not named there is shared out by the hash of its tests' names, which can put all of them into one part. On a slow runner a frame with light probes takes about 0.6 seconds when four such tests run at once, and a frame of 1920 by 1080 pixels more than a second.
   - **When a part takes more than 40 minutes**, change the split in that script: move a module to the slow group of a shorter part, or add a group, which adds a part. The workflow asks the script which parts there are.
-  - A new module `probe_*` joins the last slow group. Every other new test is shared out by the hash of its name.
+  - A new module `probe_*` joins the slow group of part 5. Every other new test is shared out by the hash of its name.
 - To run every test on a branch, start the workflow by hand: `gh workflow run full-tests.yml --ref <branch>`.
 
 ### 7.8 Ignored Tests
@@ -497,9 +500,10 @@ A slow test is not ignored: it runs in "Full tests" (section 7.7).
   - the issue or pull request of the decision;
   - when to look at it again.
 - **The pull request that ignores a test adds it there.** The one that removes the ignore removes the entry.
-- **`python3 scripts/ignored_tests.py` checks the page against the code.**
+- **`python3 scripts/ignored_tests.py` checks the page against the code.** CI runs it for every pull request.
   - With `--find '<test name, file or log line>'` it shows the decision for a test.
   - With `--log <file>` it checks a saved test log.
+- **An ignored test that was started without what it needs fails.** It does not return early and pass.
 - **A run of an ignored measurement is not a passed check.** Its numbers are read against the notes of the requirement that asked for them.
 
 ---
@@ -531,7 +535,7 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 | Event | Checks |
 |---|---|
 | Pull request | [PR metadata](.github/workflows/pr-check.yml), requirements and book |
-| Pull request selected by the [CI path filter](.github/workflows/ci.yml) | Also format, lint, code limits, basic tests (section 7.7), rustdoc, security and licences |
+| Pull request selected by the [CI path filter](.github/workflows/ci.yml) | Also format, lint, code limits, basic tests (section 7.7), rustdoc, security and licences. With a change that can reach the renderer, also the renderer counts (section 7.6) |
 | Push to `develop` or `main` | Requirements and book, all the Rust checks above, doctests and renderer counts (section 7.6) |
 | Pull request or push to `develop` or `main` that changes `vibe-text`, the fonts of its tests or the build settings | [Text on every system](.github/workflows/text-platforms.yml): the test of REQ-TEXT-001 criterion 2 on Linux, macOS and Windows |
 | Pull request or push to `develop` or `main` that changes a crate, an example, a manifest, the lock file, the toolchain file or the Cargo settings | [Web target](.github/workflows/web-target.yml): the crates of the engine and one example compile for a browser (`wasm32-unknown-unknown`) without a warning (REQ-CORE-033) |

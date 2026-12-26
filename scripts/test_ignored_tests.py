@@ -313,12 +313,21 @@ class RepositoryTests(unittest.TestCase):
     def test_the_record_of_the_repository_matches_its_code(self):
         self.assertEqual(ignored_tests.check(REPOSITORY), [])
 
+    def example_of_physics(self, heading):
+        """The line of an ignored example of the page about physics, and the line of a log for
+        it. Read from the page, whose lines move with every change of it."""
+        _, docs, pages = ignored_tests.scan(REPOSITORY)
+        page, file, included_at = pages["systems_physics"]
+        line = next(line for line, key in docs[page] if key == heading)
+        place = f"book::systems_physics (line {included_at + line - 1})"
+        return line, f"test {file} - {place} ... ignored"
+
     def test_real_log_lines_find_their_decision(self):
+        two_d, two_d_log = self.example_of_physics("Physics in 2D")
+        _, groups_log = self.example_of_physics("Collision groups")
         cases = [
-            ("test crates/vibe-engine/src/lib.rs - book::systems_physics (line 817) ... ignored",
-             "docs/systems/physics.md:467, under `Physics in 2D`"),
-            ("test crates/vibe-engine/src/lib.rs - book::systems_physics (line 587) ... ignored",
-             "doc group `doc-fragment`"),
+            (two_d_log, f"docs/systems/physics.md:{two_d}, under `Physics in 2D`"),
+            (groups_log, "doc group `doc-fragment`"),
             ("test sprites::many::time_of_many_bullets ... ignored, a measurement",
              "CARGO_PROFILE_RELEASE_LTO=false"),
             ("test new_project_game::req_editor_275_first_and_repeat_play ... ignored, compiles "
@@ -331,8 +340,10 @@ class RepositoryTests(unittest.TestCase):
                 self.assertIn(text, found)
 
     def test_a_stale_real_log_line_finds_no_decision(self):
-        line = "test crates/vibe-engine/src/lib.rs - book::systems_physics (line 818) ... ignored"
-        self.assertEqual(ignored_tests.find(REPOSITORY, line), "")
+        _, log = self.example_of_physics("Physics in 2D")
+        at = int(log.split("(line ")[1].split(")")[0])
+        stale = log.replace(f"(line {at})", f"(line {at + 1})")
+        self.assertEqual(ignored_tests.find(REPOSITORY, stale), "")
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ mod environment;
 mod file_menu;
 #[path = "game_components/main.rs"]
 mod game_components;
+mod glow_of_lamp;
 #[path = "hierarchy/main.rs"]
 mod hierarchy;
 mod import_progress;

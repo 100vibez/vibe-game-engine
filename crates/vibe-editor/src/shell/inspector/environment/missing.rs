@@ -77,6 +77,11 @@ fn body(
     }
 }
 
+/// The button that adds a setting of the scene.
+fn add(label: &'static str, setting: SceneSetting) -> Option<(&'static str, Request)> {
+    Some((label, Request::AddSetting(setting)))
+}
+
 /// What the scene does without `part`, and the button that adds it with what it does: none
 /// for an exposure without a camera to carry it.
 fn what_is_missing(
@@ -94,14 +99,11 @@ fn what_is_missing(
         ),
         Part::AmbientLight => (
             "The scene has the default: white light of 0.1 cd/m² from every direction.",
-            Some((
-                "Add Ambient Light",
-                Request::AddSetting(SceneSetting::AmbientLight),
-            )),
+            add("Add Ambient Light", SceneSetting::AmbientLight),
         ),
         Part::Fog => (
             "No fog: the air is clear at every distance.",
-            Some(("Add Fog", Request::AddSetting(SceneSetting::Fog))),
+            add("Add Fog", SceneSetting::Fog),
         ),
         Part::Exposure if has_camera => (
             "The camera shows light as it is, without exposure: a sunlit scene is white.",
@@ -113,21 +115,19 @@ fn what_is_missing(
         ),
         Part::Bloom => (
             "The default, if the project has bloom: 20 % of the light, 4.5 % of the height wide.",
-            Some(("Add Bloom", Request::AddSetting(SceneSetting::Bloom))),
+            add("Add Bloom", SceneSetting::Bloom),
         ),
         Part::Grade => (
             "No grading: the colors are those of the light.",
-            Some((
-                "Add Color Grading",
-                Request::AddSetting(SceneSetting::Grade),
-            )),
+            add("Add Color Grading", SceneSetting::Grade),
+        ),
+        Part::BouncedLight => (
+            "The default, or in a game what the scene before it said: bounced light changes a part of the picture by at most 2 of 255 in a frame. It is measured 40 times before a game shows the scene; the Viewport does not wait.",
+            add("Add Bounced Light", SceneSetting::BouncedLight),
         ),
         Part::Film => (
             "No film grain and no vignette.",
-            Some((
-                "Add Film Grain and Vignette",
-                Request::AddSetting(SceneSetting::Film),
-            )),
+            add("Add Film Grain and Vignette", SceneSetting::Film),
         ),
     }
 }

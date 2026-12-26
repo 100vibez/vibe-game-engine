@@ -115,6 +115,7 @@ impl TestScene {
         let textures = TextureSettings {
             compression,
             folder: None,
+            ..Default::default()
         };
         let (doc, config) = (self.doc.clone(), self.with_light(config));
         gpu_driver::open(|| HeadlessRenderer::with_textures(doc, config, &textures, WIDTH, HEIGHT))
@@ -318,3 +319,13 @@ macro_rules! require_gpu {
     };
 }
 pub(crate) use require_gpu;
+
+/// Shows the light that bounces as it was measured, without the small steps of REQ-RND-105: for
+/// tests of what the probes have found after a number of frames.
+pub fn show_bounced_light_at_once(renderer: &mut HeadlessRenderer) {
+    let at_once = vibe_engine::renderer::SceneBouncedLight {
+        largest_step: 0.0,
+        ..Default::default()
+    };
+    renderer.world_mut().insert_resource(at_once);
+}

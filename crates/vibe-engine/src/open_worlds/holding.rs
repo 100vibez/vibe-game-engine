@@ -12,6 +12,7 @@ use vibe_audio::{AudioSource, RainSound, SoundWaits, WindSound};
 use vibe_core::ecs::{Commands, Entity, OptionalRes, Query, ResMut, With, Without, World};
 use vibe_core::{hold_time, Clock};
 use vibe_input::{Keyboard, Mouse, StepsWait, Touches};
+use vibe_renderer::SceneBouncedLight;
 
 use super::{SceneHandovers, Staged};
 use crate::frame_trace::{self, TraceEvent};
@@ -22,9 +23,6 @@ use crate::scenes::{SceneRequest, Scenes};
 const COPIES_WITHIN: Duration = Duration::from_secs(10);
 /// How long a change waits at most for its light after that.
 const LIGHT_WITHIN: Duration = Duration::from_secs(2);
-/// How often each probe is measured before the scene is shown. In the demo's levels the light
-/// changes little after that (issue #1259).
-const ROUNDS: u32 = 15;
 
 /// There is a renderer that can keep the picture of a scene while another one is prepared.
 /// Without this resource a change is shown at its handover.
@@ -101,12 +99,13 @@ impl HeldScene {
     }
 
     /// Whether the wait is over at `now`.
-    fn is_ready(&mut self, now: Instant) -> bool {
+    /// Its light has to be measured `rounds` times.
+    fn is_ready(&mut self, now: Instant, rounds: u32) -> bool {
         let Some(copied) = self.copied else {
             let missing = self.missing.as_ref();
             if missing.is_some_and(|m| m.copies.is_empty() && m.shaders.is_empty()) {
                 self.copied = Some(now);
-                return self.has_light();
+                return self.has_light(rounds);
             }
             let over = now.duration_since(self.since) >= COPIES_WITHIN;
             if over {
@@ -118,12 +117,12 @@ impl HeldScene {
             }
             return over;
         };
-        self.has_light() || now.duration_since(copied) >= LIGHT_WITHIN
+        self.has_light(rounds) || now.duration_since(copied) >= LIGHT_WITHIN
     }
 
-    fn has_light(&self) -> bool {
+    fn has_light(&self, wanted: u32) -> bool {
         let missing = self.missing.as_ref();
-        missing.is_some_and(|missing| missing.rounds.is_none_or(|rounds| rounds >= ROUNDS))
+        missing.is_some_and(|missing| missing.rounds.is_none_or(|rounds| rounds >= wanted))
     }
 }
 
@@ -206,12 +205,14 @@ pub(super) fn go_on(world: &mut World) {
 }
 
 fn go_on_at(world: &mut World, now: Instant) {
+    let light = world.get_resource::<SceneBouncedLight>();
+    let rounds = light.copied().unwrap_or_default().rounds_before_picture;
     let Some(mut held) = world.get_resource_mut::<HeldScene>() else {
         return;
     };
     let request = held.request;
     let was_copied = held.copied.is_some();
-    let mut ready = held.is_ready(now);
+    let mut ready = held.is_ready(now, rounds);
     if held.copied.is_some() && !was_copied && held.was_incomplete {
         // The light that was measured is that of a part of the scene: once, from the start.
         held.missing = None;

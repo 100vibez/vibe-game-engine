@@ -18,6 +18,8 @@ pub struct TextureSettings {
     ///
     /// The default is `.vibe/Cache/textures` in the folder in which the game runs.
     pub folder: Option<PathBuf>,
+    /// How the GPU keeps a normal map that has 16 bits for each channel.
+    pub fine_normals: FineNormals,
 }
 vibe_core::resource!(TextureSettings);
 
@@ -26,8 +28,21 @@ impl Default for TextureSettings {
         Self {
             compression: TextureCompression::default(),
             folder: Some(PathBuf::from(".vibe/Cache/textures")),
+            fine_normals: FineNormals::default(),
         }
     }
+}
+
+/// How the GPU keeps a normal map that has 16 bits for each channel (REQ-ASSET-031).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FineNormals {
+    /// As whole numbers of 16 bits where the GPU has that format, and as floats of 16 bits
+    /// where it has not, as in a browser.
+    #[default]
+    Best,
+    /// As floats of 16 bits on every GPU. They have 11 bits or more for a direction, so a
+    /// game shows on a desktop what it shows in a browser.
+    Floats,
 }
 
 /// What compresses textures.

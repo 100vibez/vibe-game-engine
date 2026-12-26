@@ -6,7 +6,7 @@
 | Area | Assets |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md`; issues #1298 and #1366 for the list of more names |
+| Source | Issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md`; issues #1298 and #1366 for the list of more names; issue #1370 for a file of two names |
 | Crates | `vibe-assets` |
 
 ## Requirement
@@ -24,7 +24,7 @@ The rationale describes the code before issue #449.
 1. A function of the engine takes the asset root, the names of assets and a place to write, and writes one pack with the bytes of each file. A model is written in the form of the engine, made from its file and its buffers (REQ-ASSET-018).
 2. The names can be given as a list, and as the scenes of REQ-SCENE-026: then every asset that a component of those scenes names is taken, and every picture file that such a model shows. The buffers of a model are inside its form in the pack (REQ-ASSET-018). With the scenes, a list of more names can be given, for the assets that only the code of the game names: a model or a sheet of that list is taken with the picture files that it shows, as one that a scene names. A name of that list is the path of a file against the asset root, in any spelling that stays under the root.
 3. An asset is found in the pack by its name in the one spelling of REQ-ASSET-002.
-4. A name whose file is missing stops the build with an error that names the asset and, when it came from a scene, the scene and the entity. When it came from the list of more names of criterion 2, the error says that the code of the game names it, and names the model or the sheet of the list that shows it. A name of that list that is absolute or that leaves the asset root, also when its file is under the root, or that is a scene, stops the build with an error that gives the name. After any of these errors nothing is written.
+4. A name whose file is missing stops the build with an error that names the asset and, when it came from a scene, the scene and the entity. When it came from the list of more names of criterion 2, the error says that the code of the game names it, and names the model or the sheet of the list that shows it. A name of that list that is absolute, that begins with a drive of Windows or that leaves the asset root, also when its file is under the root, or that is a scene, stops the build with an error that gives the name. After any of these errors nothing is written.
 5. The same input gives the same bytes.
 6. A second build with nothing changed writes nothing. An asset is written again when the content of its file changed, by the rules of REQ-SCENE-030, and the pack has the bytes of a build from nothing.
 7. The build step does not change a file under the asset root.
@@ -51,9 +51,9 @@ The functions are `build_asset_pack(root, reader, names, pack, index)`, which wr
 
 **By name** (criterion 3). The index of a pack is by GUID. The GUID of an asset is `guid_of_name(name)`: the UUID of version 5 of the name in its one spelling, in a fixed namespace. So no table of names is stored, and two spellings of one path find one asset. The pack does not hold the names themselves.
 
-**The same bytes** (criterion 5). The assets are written sorted by name, each name once. The id of the build is made from the GUID, the size and a hash of the content of each asset, so it is the same for the same input and changes with one byte of one file. The content of a model is its form (REQ-ASSET-018), made from the model file and its buffers: one byte of a buffer file changes it, and one that the form does not carry does not. Chunks are compressed with zstd at its default level.
+**The same bytes** (criterion 5). The assets are written in the order of their names, each name once in the index and each content once in the pack, at the place of its first name (since issue #1370). The id of the build is made from the GUID, the size and a hash of the content of each asset, so it is the same for the same input and changes with one byte of one file. The content of a model is its form (REQ-ASSET-018), made from the model file and its buffers: one byte of a buffer file changes it, and one that the form does not carry does not. Chunks are compressed with zstd at its default level.
 
-**Errors** (criterion 4). Every file is read once before anything is written. A file that cannot be read is `AssetPackError::Asset`, with the name and the file. Each file is read a second time when it is written; one that changed in between is `AssetPackError::Changed`. The files are written under other names and put in their places at the end, so a failed build leaves an earlier pack as it was.
+**Errors** (criterion 4). Every file is read once before anything is written. A file that cannot be read is `AssetPackError::Asset`, with the name and the file. The file of each content is read a second time when it is written, by its first name; one that changed in between is `AssetPackError::Changed`. The files are written under other names and put in their places at the end, so a failed build leaves an earlier pack as it was.
 
 One asset of a pack is smaller than 4 GiB, by the format of the pack.
 
@@ -102,6 +102,14 @@ The last sentences of criteria 2 and 4. A review of the list found names that we
 **Errors.** `SceneAssetsError::Named { name, of, error }` is now `SceneAssetsError::Listed { name, from, error }`, beside `Asset { name, from, error }`. The list is read and checked before any file is read for the pack. A name of the build is of a scene or of the list, and the error says which: a name that both have keeps the error with the scene and the entity.
 
 Tests, in `crates/vibe-engine/tests/list_of_the_game.rs`: the two above, of which the second now has a sheet that is missing, a sheet that is not valid and a sheet whose picture is missing; `req_asset_012_settings_of_the_list_that_are_not_valid_say_that_the_code_names_them`; `req_asset_012_a_name_of_the_list_is_a_path_against_the_root`; `req_asset_012_a_name_of_the_list_that_is_not_a_path_under_the_root_is_refused`; `req_asset_012_a_scene_in_the_list_is_refused`. `req_asset_012_a_name_of_a_scene_and_of_the_list_keeps_the_error_of_the_scene` is in `crates/vibe-engine/tests/scene_assets.rs`.
+
+### As built (issue #1370): the same content is written once
+
+Two scenes can name one file in two ways that are not two spellings of one name: by its path against the root, and by its absolute path or a path that leaves the root. Each is a name of its own (criterion 3), and the bytes of the file were in the pack for each of them. Now each name has its entry in the index, and content of the same size and hash is written once: the entries have the same place in the pack. This holds for any two assets with the same content, and for a model by its form. `AssetPackReport::bytes` counts such content once. `PACK_BUILD_VERSION` is 3. What was weighed is in ADR-0034, amendment of 2026-12-26.
+
+The list of the game refuses a name that begins with a drive of Windows (criterion 4), by its text and on every system: `C:coin.gltf` is not absolute, and Windows reads it from outside the root. Tests: `req_asset_012_a_name_of_the_list_that_is_not_a_path_under_the_root_is_refused` and `req_asset_012_a_name_of_the_list_with_a_colon_is_no_drive` in `crates/vibe-engine/tests/list_of_the_game.rs`.
+
+Tests: `crates/vibe-assets/tests/pack_shared_content.rs`, and `crates/vibe-engine/tests/one_file_two_names.rs` with the build of a project and a game on it.
 
 ### As built (issue #537): only what changed
 

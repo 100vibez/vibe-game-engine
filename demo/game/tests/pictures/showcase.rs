@@ -191,12 +191,13 @@ fn the_showcase_needs_no_content_that_the_archive_does_not() {
 /// VIBE_SHOWCASE_OUT=<folder> cargo test -p vibe-demo --release --test pictures \
 ///     the_showcase_next_to_the_archive -- --ignored --nocapture
 /// ```
+///
+/// Without the folder it fails, because a measurement that measured nothing must not pass.
 #[test]
 #[ignore = "needs the fetched content and a GPU, and a folder in VIBE_SHOWCASE_OUT"]
 fn the_showcase_next_to_the_archive() {
-    let Some(out) = std::env::var_os(OUT).map(PathBuf::from) else {
-        return;
-    };
+    let out = std::env::var_os(OUT).map(PathBuf::from);
+    let out = out.expect("nothing was measured: VIBE_SHOWCASE_OUT names the folder to write to");
     std::fs::create_dir_all(&out).expect("the folder is made");
     let mut report = String::new();
     for (view, lit) in VIEWS.iter().flat_map(|view| [(view, false), (view, true)]) {

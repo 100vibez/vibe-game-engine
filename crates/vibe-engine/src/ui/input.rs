@@ -10,7 +10,7 @@ use vibe_renderer::{FixedView, Smoothing};
 
 use super::react::{react, rest, Keys, Pointer};
 use super::{Menu, MenuArea, MenuCommand, MenuFocusMoved, MenuInputFrom, MenuLayout};
-use super::{MenuPressed, MenuState, MenuWantsCursor, ScreenArea};
+use super::{MenuPressed, MenuState, MenuTexts, MenuWantsCursor, ScreenArea};
 use crate::open_worlds::Staged;
 use crate::render::{DisplayScale, RenderConfigResource, ScreenSize};
 
@@ -60,7 +60,7 @@ pub(crate) fn take_menu_input(
     (mut menus, mut commands): (Menus<'_, '_>, Commands),
     mut asked: EventReader<MenuCommand>,
     mut told: Told<'_>,
-    mut cursor: ResMut<MenuWantsCursor>,
+    (mut cursor, mut texts): (ResMut<MenuWantsCursor>, ResMut<MenuTexts>),
 ) {
     let in_front = menus
         .iter()
@@ -84,7 +84,8 @@ pub(crate) fn take_menu_input(
         let before = state.as_deref().copied().unwrap_or_default();
         let after = if Some(entity) == in_front {
             let input = (&mut *keyboard, &mut *mouse);
-            in_front_reacts((entity, menu, before), &frame, input, &mut told)
+            let layout = frame.layout_of(menu, &mut texts);
+            in_front_reacts((entity, menu, before), (&frame, layout), input, &mut told)
         } else {
             rest(before)
         };
@@ -108,18 +109,23 @@ struct Frame {
     view: Option<FixedView>,
 }
 
+impl Frame {
+    /// What a menu is laid out in, and its layout there. `None` without a picture.
+    fn layout_of(&self, menu: &Menu, texts: &mut MenuTexts) -> Option<(MenuArea, MenuLayout)> {
+        let area = MenuArea::of(menu.units, self.window?, self.view);
+        Some((area, MenuLayout::of(menu, area.screen, texts)))
+    }
+}
+
 /// The menu in front reacts to the frame: it sends what it tells the game, takes what it used
 /// and gives its new state.
 fn in_front_reacts(
     (entity, menu, before): (Entity, &Menu, MenuState),
-    frame: &Frame,
+    (frame, laid_out): (&Frame, Option<(MenuArea, MenuLayout)>),
     (keyboard, mouse): (&mut Keyboard, &mut Mouse),
     (pressed, moved): &mut Told<'_>,
 ) -> MenuState {
-    let area = frame
-        .window
-        .map(|window| MenuArea::of(menu.units, window, frame.view));
-    let layout = area.map(|area| MenuLayout::of(menu, area.screen));
+    let (area, layout) = laid_out.unzip();
     let pointer = Pointer {
         at: frame
             .pointer

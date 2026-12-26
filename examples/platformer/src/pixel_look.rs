@@ -95,6 +95,7 @@ pub fn menu_look(look: Look) -> MenuLook {
         pressed: BoxLook::new(linear(DARK_CAP, 1.0))
             .with_border(line, linear(SKIN, 1.0))
             .with_text_color(linear(SKIN, 1.0)),
+        ..MenuLook::default()
     }
 }
 

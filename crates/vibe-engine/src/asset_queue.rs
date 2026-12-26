@@ -6,7 +6,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use vibe_assets::{AssetId, AssetReader};
+use vibe_assets::{AssetId, AssetReader, StoreVersion};
 
 use crate::asset_loader::{read, Content, WithPictures};
 use crate::asset_loading::Named;
@@ -55,7 +55,7 @@ pub(crate) struct Done {
     /// file that was read.
     ///
     /// [`Assets::outdated`]: vibe_assets::Assets::outdated
-    pub seen: Option<u64>,
+    pub seen: Option<StoreVersion>,
 }
 
 /// The threads, and the two ways to them.
@@ -158,7 +158,7 @@ impl AssetQueue {
         &mut self,
         id: AssetId,
         (file, reason): (String, String),
-        seen: u64,
+        seen: StoreVersion,
     ) {
         self.finished.push_back(Done {
             named: Named::Image(id),

@@ -164,10 +164,14 @@ fn print(name: &str, found: &Found) {
         plain.compared * 100.0,
         least * 100.0
     );
-    println!(
-        "  largest step of a part {:+.1} in frame {}, x {}, y {}; of the whole picture {all:+.2} in frame {all_at}",
-        one.step, one.frame, one.place.0, one.place.1
-    );
+    if one.step == 0.0 {
+        println!("  nothing changed");
+    } else {
+        println!(
+            "  largest step of a part {:+.1} in frame {}, x {}, y {}; of the whole picture {all:+.2} in frame {all_at}",
+            one.step, one.frame, one.place.0, one.place.1
+        );
+    }
     println!("  {} jumps", found.jumps.len());
     for jump in found.jumps.iter().take(PRINTED) {
         let [left, top, right, bottom] = jump.place;

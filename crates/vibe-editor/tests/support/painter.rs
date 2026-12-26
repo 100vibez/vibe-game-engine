@@ -21,9 +21,43 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// How long a frame may take on the GPU before the test fails.
 const WAIT: Duration = Duration::from_secs(10);
 
-/// A renderer for `HarnessBuilder::renderer`.
+/// A renderer for `HarnessBuilder::renderer`. Every stored picture is drawn with it, so it
+/// refuses to draw when the run would store pictures of another system than a Mac.
 pub fn renderer() -> PainterRenderer {
+    let update = std::env::var("UPDATE_SNAPSHOTS").ok();
+    if let Err(refusal) = may_draw(update.as_deref(), std::env::consts::OS) {
+        panic!("{refusal}");
+    }
     PainterRenderer::new()
+}
+
+/// Whether a run with this value of `UPDATE_SNAPSHOTS` may draw on this system. The stored
+/// pictures are those of a Mac, which allows no pixel to differ (`kittest.toml`). A picture of
+/// another system passes there and fails on every Mac (#1372).
+fn may_draw(update: Option<&str>, system: &str) -> Result<(), String> {
+    let only_compares = matches!(update, None | Some("0" | "false" | "no" | "off"));
+    if only_compares || system == "macos" {
+        return Ok(());
+    }
+    Err(format!(
+        "UPDATE_SNAPSHOTS is set on {system}, but the stored pictures are drawn on a Mac only: \
+         a picture of another system fails on every Mac. Nothing was written. Ask in the pull \
+         request for the pictures (CONTRIBUTING.md, 7.4)."
+    ))
+}
+
+#[test]
+fn stored_pictures_are_updated_on_a_mac_only() {
+    for update in ["1", "true", "yes", "on", "force"] {
+        assert_eq!(may_draw(Some(update), "macos"), Ok(()));
+        for system in ["linux", "windows"] {
+            let refusal = may_draw(Some(update), system).expect_err("refused");
+            assert!(refusal.contains(system), "{refusal}");
+        }
+    }
+    for compares in [None, Some("0"), Some("false"), Some("no"), Some("off")] {
+        assert_eq!(may_draw(compares, "linux"), Ok(()));
+    }
 }
 
 /// A device of its own and the editor's painter, with the options for pictures that are the

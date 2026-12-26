@@ -24,6 +24,7 @@ fn menu() -> Menu {
     look.text = look.text.with_font(FONT).with_color([0.1, 0.2, 0.3, 0.4]);
     look.label_size = 41.5;
     look.button = [123.0, 45.0];
+    look.widest_row = 0.55;
     look.gap = 3.0;
     look.padding = 4.5;
     look.panel = BoxLook::new([0.5, 0.5, 0.5, 0.5]).with_border(2.0, [1.0, 0.0, 0.0, 1.0]);

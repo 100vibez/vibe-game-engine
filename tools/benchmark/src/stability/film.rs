@@ -37,9 +37,12 @@ pub fn film(
     mut after: impl FnMut(usize, &RgbaImage) -> Result<(), String>,
 ) -> Result<Found, String> {
     let (place, camera) = take_camera(renderer)?;
-    let waited = wait(renderer, walk, place)?;
+    let mut waited = wait(renderer, walk, place)?;
     if walk.new_scene {
         renderer.hand_over_scene();
+        if walk.begin == Begin::Shown {
+            waited += renderer.measure_light()?;
+        }
     }
     let mut across = 0;
     let mut last: Option<Frame> = None;
@@ -115,6 +118,7 @@ fn wait(renderer: &mut HeadlessRenderer, walk: &Walk, scene: (Vec3, Quat)) -> Re
         Begin::First => return Ok(0),
         Begin::After(0) => return Ok(0),
         Begin::After(frames) => frames,
+        Begin::Shown => return renderer.measure_light(),
         Begin::Rested => SETTLED,
     };
     renderer.run(waited)?;
@@ -193,6 +197,28 @@ mod tests {
             found[0].plain
         );
         assert_eq!(found[0].waited, 0);
+    }
+
+    /// A game shows no picture before the light was measured, also after a change of scene.
+    #[test]
+    fn a_walk_can_begin_with_the_first_picture_that_a_game_shows() {
+        let mut steps = Vec::new();
+        for (begin, new_scene) in [
+            (Begin::First, false),
+            (Begin::Shown, false),
+            (Begin::Shown, true),
+        ] {
+            let Some(mut renderer) = renderer_of_the_file() else {
+                return;
+            };
+            let mut walk = walk();
+            (walk.begin, walk.new_scene, walk.ahead, walk.turning) = (begin, new_scene, 0.0, 0.0);
+            let found = film(&mut renderer, &walk, |_, _| {}, |_, _| Ok(())).expect("a film");
+            assert_eq!(found.waited > 0, begin == Begin::Shown);
+            steps.push(found.plain.largest_step_of_all.1.abs());
+        }
+        assert!(steps[0] > 2.0, "{steps:?}");
+        assert!(steps[1] < 0.5 && steps[2] < 0.5, "{steps:?}");
     }
 
     fn walk() -> Walk {

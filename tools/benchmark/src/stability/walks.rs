@@ -31,8 +31,11 @@ pub enum Begin {
     /// Once the probes of the indirect light rest.
     #[default]
     Rested,
-    /// With the first picture of the scene, as a player sees it.
+    /// With the first picture of the scene, before its light was measured. No player of a game
+    /// sees it.
     First,
+    /// With the first picture that a game shows: it waits until the light was measured.
+    Shown,
     /// After this many frames.
     After(u32),
 }

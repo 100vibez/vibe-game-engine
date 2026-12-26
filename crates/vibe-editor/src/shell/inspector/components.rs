@@ -48,11 +48,12 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
         "Camera" | "CameraLens" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
         "CameraExposure" => (icons::EXPOSURE, tokens::KIND_CAMERA),
         "DirectionalLight" => (icons::DIRECTIONAL_LIGHT, tokens::KIND_LIGHT),
-        "PointLight" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),
+        "PointLight" | "GlowOfLamp" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),
         "SpotLight" => (icons::SPOT_LIGHT, tokens::KIND_LIGHT),
         "Skybox" => (icons::SKY, tokens::KIND_SKY),
         "AmbientLight" => (icons::AMBIENT_LIGHT, tokens::KIND_LIGHT),
         "FogSettings" => (icons::FOG, tokens::KIND_SKY),
+        "SceneBouncedLight" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),
         "SceneBloom" => (icons::POINT_LIGHT, tokens::KIND_CAMERA),
         "SceneGrade" => (icons::MATERIAL, tokens::KIND_CAMERA),
         "SceneFilm" => (icons::CAMERA, tokens::KIND_CAMERA),
@@ -135,6 +136,9 @@ impl Component<'_> {
         };
         let choice = section(ui, &header, |ui| {
             self.show(fields, ui);
+            if self.glows_here() {
+                super::glow::note(ui, fields.session, self.entity);
+            }
             if !self.view.is_several() && matches!(self.name, "Skybox" | "DirectionalLight") {
                 super::alignment::buttons(fields, ui, self.name, self.entity);
             }
@@ -142,6 +146,14 @@ impl Component<'_> {
         if let Some(choice) = choice {
             self.choose(fields, choice);
         }
+    }
+
+    /// Whether the section is the one that says whose light a glow is: that of the material,
+    /// or of the mesh of an entity that has the materials of its file.
+    fn glows_here(&self) -> bool {
+        let has_material = self.view.shown.has_component("Material");
+        let here = if has_material { "Material" } else { mesh::MESH };
+        !self.view.is_several() && self.name == here
     }
 
     /// Does what was chosen from the menu of the section.

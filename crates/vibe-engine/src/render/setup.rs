@@ -380,8 +380,8 @@ fn note_display(world: &mut World, window: Option<&WindowHandle>) {
     }
 }
 
-/// The length of the frame for the renderer, in seconds. Only the exposure follows it. While
-/// nobody sees the scene, its exposure adapts at once.
+/// The length of the frame for the renderer, in seconds. The exposure and the steps of
+/// bounced light follow it. While nobody sees the scene, both arrive at once.
 fn frame_length(world: &World, picture: PictureUse) -> f32 {
     if picture == PictureUse::Covered {
         return ADAPTED;
@@ -416,7 +416,8 @@ fn note_undecoded(world: &mut World, pictures: Vec<(vibe_assets::AssetId, String
         return;
     }
     let images = world.get_resource::<vibe_assets::Assets<vibe_assets::EncodedImage>>();
-    let seen = images.map_or(0, vibe_assets::Assets::outdated);
+    let seen = images.map(vibe_assets::Assets::outdated);
+    let seen = seen.unwrap_or_default();
     let Some(mut queue) = world.get_resource_mut::<AssetQueue>() else {
         return;
     };

@@ -88,6 +88,8 @@ The editor's File > Build makes the folder `Build/` of the project ([Build and R
 
 `Game::project` on a folder that has all four pack and index files reads every scene and every asset from them, and no file of a content folder ([REQ-ASSET-025](../requirements/assets/REQ-ASSET-025.md)). A scene is in the pack under its path against the folder of the project, such as `Content/Scenes/Courtyard.vscene`; the start scene and `project.scene_file(...)` find it there, because a path in the folder of the asset root is looked up by its path against that folder. A game whose scenes name all its assets needs no code for a build.
 
+A scene that names an asset by an absolute path is built too, with a warning in the Console that names the scene, the entity and the asset. The path is one of the computer that builds: it goes into the build, and on a computer without that path the build fails. Name the asset by its path against the folder of the project.
+
 The pack of assets has the assets that the scenes name: the build reads the components of the engine in every scene. It cannot find an asset that only the code names, such as a model that a system spawns or a sound that the code plays by its name, or one that a component type of the game names. The game says these with `assets_named_by_code`, by their paths against the folder of the project, as the code gives them to the engine:
 
 ```rust,no_run
@@ -166,7 +168,7 @@ fn show_a_failure(scenes: Res<Scenes>, level: Res<Level>) {
 - A scene that cannot be read or spawned is written to the log once, and the world stays as it was. A change that fails removes nothing.
 - An entity that the game made in code stays. So does a scene that the game spawned itself with `SceneSpawner`.
 - Two loaded scenes cannot have an entity with the same id. So the same scene cannot be loaded two times next to itself; `change_to` the same scene loads it again.
-- The resource `SceneDocument` is the document of the scene that was loaded last. The resources `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade` and `SceneFilm` are those of the last loaded scene that has them: removing a scene does not take them back.
+- The resource `SceneDocument` is the document of the scene that was loaded last. The resources `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm` and `SceneBouncedLight` are those of the last loaded scene that has them: removing a scene does not take them back.
 
 `Game::into_app` puts the game together without opening a window. A test calls `App::update` on the result to run frames.
 
@@ -206,7 +208,7 @@ Game::new()
 - No scene file is opened. A scene that the pack does not have fails, with an error that names the scene and the pack.
 - A pack that cannot be opened, or that was built with other component types than the game has, is written to the log once. Every scene with a path then fails with that reason. Build the pack again when a component type changes.
 - A scene that the game carries itself, with `scene_embedded` or `scene_document`, is spawned from its text as before.
-- The resource `SceneDocument` is not there for a scene of the pack: its text is not in the pack. `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm` and `EntityIdMap` are the same.
+- The resource `SceneDocument` is not there for a scene of the pack: its text is not in the pack. `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm`, `SceneBouncedLight` and `EntityIdMap` are the same.
 - `scene_pack_bytes` takes the pack and the index as bytes, for example from `include_bytes!`, to embed them in a desktop executable.
 
 The pack of scenes is another pack than the one of `asset_pack`, which has the models and the pictures.

@@ -178,6 +178,7 @@ fn count(scene: Scene) -> Result<SceneCounts, String> {
     let textures = TextureSettings {
         compression: TextureCompression::Off,
         folder: None,
+        ..TextureSettings::default()
     };
     let config = crate::config(Surface::Deferred);
     let mut renderer =

@@ -189,6 +189,7 @@ fn a_panel_that_begins_to_glow_lights_the_scene() {
     config.indirect_light = IndirectLight::Probes;
     config.debug.uniform_sky = Some(0.0);
     let mut renderer = require_gpu!(scene.renderer(&config));
+    show_bounced_light_at_once(&mut renderer);
     let place = Vec3::new(0.0, 0.0, 0.5);
     let dark = scene.shoot_with(&mut renderer, "panel_off", 12).luma(place);
     let panel = highest(&mut renderer);

@@ -23,7 +23,7 @@ Import copied each file on the interface thread (ADR-0050, Consequences): the ed
 2. A source is moved into the folder of the import only once all its files are copied; until then its files are in a staging folder outside the content folders.
 3. Cancel stops the copy within a piece of 1 MiB; nothing of the import is in the folder of the import or in the staging folder afterwards, the Console says that nothing was copied, and the toast "Import cancelled" says after how long.
 4. When the editor closes while an import runs, the import stops, and nothing of it is left in the folder of the import or in the staging folder.
-5. An import that is done posts a toast: success, "Import complete", "<n> items copied into <folder>" with "Show in folder" to that folder when every source was copied; a warning, "Imported <n> of <m> items", with the name and the reason of the first source that failed, when some failed; an error, "Import failed", when all failed. A warning and an error lead to the line of that source in the Console.
+5. An import that is done posts a toast: success, "Import complete", "\<n> items copied into \<folder>" with "Show in folder" to that folder when every source was copied; a warning, "Imported \<n> of \<m> items", with the name and the reason of the first source that failed, when some failed; an error, "Import failed", when all failed. A warning and an error lead to the line of that source in the Console.
 6. After an import that made something, the asset registry knows the new files, and the Assets pane reads its folder again and selects the first file made (REQ-EDITOR-133).
 
 ## Verification

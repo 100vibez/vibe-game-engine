@@ -64,6 +64,7 @@ fn texture(content: TextureContent, side: u32) -> GpuTexture {
     let mut texture = GpuTexture {
         content,
         is_compressed: false,
+        channel_bytes: 1,
         width: side,
         height: side,
         levels: Vec::new(),

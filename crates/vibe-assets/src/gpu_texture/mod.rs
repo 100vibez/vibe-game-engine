@@ -13,6 +13,7 @@
 //! See ADR-0008 for the formats and their comparison.
 
 mod encoders;
+mod fine_normals;
 mod importer;
 mod ktx2_file;
 mod mipmaps;
@@ -91,8 +92,12 @@ pub struct GpuTexture {
     /// What the texture holds.
     pub content: TextureContent,
     /// Whether the levels are blocks of BC7, BC5 or BC4. If not, they are pixels with
-    /// 8 bits for each channel.
+    /// [`Self::channel_bytes`] bytes for each channel.
     pub is_compressed: bool,
+    /// Bytes of each channel of a pixel that is not compressed. 1, but for a normal map that
+    /// keeps the 16 bits of its file (REQ-ASSET-031): 2, a number from 0 to 65,535 with its
+    /// low byte first.
+    pub channel_bytes: usize,
     /// Width of the largest level in pixels.
     pub width: u32,
     /// Height of the largest level in pixels.
@@ -111,6 +116,12 @@ impl GpuTexture {
         self.levels.iter().map(Vec::len).sum()
     }
 
+    /// Bytes of a pixel that is not compressed.
+    #[must_use]
+    pub fn pixel_bytes(&self) -> usize {
+        self.content.channels() * self.channel_bytes
+    }
+
     /// Width and height of a level in pixels.
     #[must_use]
     pub fn level_size(&self, level: usize) -> (u32, u32) {
@@ -124,7 +135,7 @@ impl GpuTexture {
         if self.is_compressed {
             compressed_bytes(self.content, width, height)
         } else {
-            width as usize * height as usize * self.content.channels()
+            width as usize * height as usize * self.pixel_bytes()
         }
     }
 
@@ -136,7 +147,7 @@ impl GpuTexture {
         if self.is_compressed {
             width.div_ceil(4) * self.content.block_bytes() as u32
         } else {
-            width * self.content.channels() as u32
+            width * self.pixel_bytes() as u32
         }
     }
 }

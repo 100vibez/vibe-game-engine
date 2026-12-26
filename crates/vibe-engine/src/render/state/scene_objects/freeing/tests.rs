@@ -68,7 +68,7 @@ fn state() -> Option<RenderState> {
 fn update(state: &mut RenderState, world: &mut World) {
     compute_global_transforms(world);
     let scene = extract_scene_data(world, (1, 1));
-    state.bring_objects_up_to_date(&scene.entities, Stores::of(world));
+    state.bring_objects_up_to_date(&scene, Stores::of(world));
 }
 
 /// A model and a cube with a texture.

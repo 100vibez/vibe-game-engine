@@ -27,12 +27,18 @@ struct Params {
     _padding: u32,
 }
 
+/// What the buffer of an exposure holds without one: a factor of 1.
+pub(crate) const NO_EXPOSURE: [f32; 4] = [1.0, 0.0, 0.0, 0.0];
+
 /// Creates the buffer with the factor for the light, at first 1.
-pub(super) fn create_exposure_buffer(device: &Device) -> Buffer {
+pub(crate) fn create_exposure_buffer(device: &Device) -> Buffer {
     device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Exposure"),
-        contents: bytemuck::bytes_of(&[1.0_f32, 0.0, 0.0, 0.0]),
-        usage: BufferUsages::UNIFORM | BufferUsages::STORAGE,
+        contents: bytemuck::bytes_of(&NO_EXPOSURE),
+        usage: BufferUsages::UNIFORM
+            | BufferUsages::STORAGE
+            | BufferUsages::COPY_SRC
+            | BufferUsages::COPY_DST,
     })
 }
 

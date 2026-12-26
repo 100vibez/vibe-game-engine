@@ -20,7 +20,7 @@ A build that fails wrote its errors among hundreds of lines in the Console (REQ-
 ## Acceptance criteria
 
 1. The first error is the first line of the error output, among the lines that a terminal keeps, that starts with `error[` or `error:`, with the place of the `-->` line under it; or a line `thread '…' panicked at <place>:`, with the line under it as the message.
-2. A task that fails ends with the reason and the first error, when there is one. Its toast (REQ-EDITOR-155) says "<task> failed" with the icon of an error, the error in a box with its place under it, and the reason; it stays until it is closed, and the bell keeps it (REQ-EDITOR-154).
+2. A task that fails ends with the reason and the first error, when there is one. Its toast (REQ-EDITOR-155) says "\<task> failed" with the icon of an error, the error in a box with its place under it, and the reason; it stays until it is closed, and the bell keeps it (REQ-EDITOR-154).
 3. "Show in Console" on the toast brings the Console to the front, scrolled so that the entry of the first error is in view, and marks all its rows (REQ-EDITOR-089).
 4. Every line of the output that a terminal keeps is in the Console, as before (REQ-EDITOR-080).
 

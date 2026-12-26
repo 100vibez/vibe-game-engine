@@ -103,7 +103,7 @@ fn pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
 }
 
 /// The floats of `buffer`, after the work of `encoder`.
-fn read_back(
+pub(super) fn read_back(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     mut encoder: wgpu::CommandEncoder,

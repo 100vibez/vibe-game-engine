@@ -143,7 +143,7 @@ pub use pack_build::{
 pub use packer::{PackResult, Packer, PackerConfig};
 pub use path::{AssetMeta, AssetPath, AssetType, AssetTypeId};
 pub use picture_settings::{
-    NormalGreen, PictureCompression, PictureSettings, TextureEdges, TextureFilter,
+    NormalBits, NormalGreen, PictureCompression, PictureSettings, TextureEdges, TextureFilter,
 };
 pub use project::{
     has_project_file, is_project_file, project_file_in, project_file_name, start_scene_file,
@@ -157,7 +157,7 @@ pub use registry::{
 };
 pub use root::AssetRoot;
 pub use sheet::{FrameList, Sheet, SheetError, SheetFrame};
-pub use storage::Assets;
+pub use storage::{Assets, StoreVersion};
 pub use store::AssetStore;
 pub use texture::{Texture, TextureError, TextureFormat, TextureLoader};
 pub use tile_grid::{Tile, TileGrid, TileGridError};

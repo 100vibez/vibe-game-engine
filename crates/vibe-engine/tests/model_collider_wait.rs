@@ -10,6 +10,7 @@ mod model_files;
 use std::sync::{Mutex, MutexGuard, Once};
 
 use model_files::*;
+use vibe_engine::assets::{Assets, LoadState, Model};
 use vibe_engine::ecs::Entity;
 use vibe_engine::physics::{MeshOfModel, ModelShape};
 use vibe_engine::prelude::*;
@@ -231,4 +232,29 @@ fn req_phys_034_the_first_cooked_shape_uses_the_latest_offset() {
     settle(&mut app);
     assert_eq!(hit_from_above(&app, 5., 0.).expect("latest").0, at);
     assert!(hit_from_above(&app, 1., 0.).is_none());
+}
+
+#[test]
+fn req_phys_027_a_model_without_data_is_reported_once() {
+    let _turn = turn();
+    let mut app = app(&files());
+    let floor = (Mesh::asset(FLOOR), RigidBodyType::Static);
+    let floor = (Transform::default(), floor, Collider::model_trimesh());
+    let floor = app.world_mut().spawn(floor);
+    settle(&mut app);
+    lines();
+    let assets = app.world().get::<MeshAssets>(floor).expect("a model");
+    let handle = assets.model();
+
+    let mut models = app.world_mut().resource_mut::<Assets<Model>>();
+    models.set_load_state(&handle, LoadState::Failed("gone".to_owned()));
+    steps(&mut app, 30);
+
+    assert!(collider(&app, floor).is_none());
+    let named = format!("{floor:?}");
+    let lines = lines();
+    let about: Vec<_> = lines.iter().filter(|line| line.contains(&named)).collect();
+    assert_eq!(about.len(), 1, "{lines:?}");
+    assert!(about[0].contains(FLOOR), "{about:?}");
+    assert!(about[0].contains("has no data"), "{about:?}");
 }

@@ -29,6 +29,7 @@ pub(super) enum Part {
     Sky,
     Sun,
     AmbientLight,
+    BouncedLight,
     Fog,
     Exposure,
     Bloom,
@@ -38,8 +39,8 @@ pub(super) enum Part {
 
 impl Part {
     /// Every part, in the order of the pane: what is seen first, then what lights it, then
-    /// the air and the camera.
-    const ALL: [Self; 8] = [
+    /// the air and the camera, and last how evenly light changes.
+    const ALL: [Self; 9] = [
         Self::Sky,
         Self::Sun,
         Self::AmbientLight,
@@ -48,6 +49,7 @@ impl Part {
         Self::Bloom,
         Self::Grade,
         Self::Film,
+        Self::BouncedLight,
     ];
 
     /// The title of the section.
@@ -56,6 +58,7 @@ impl Part {
             Self::Sky => "Sky",
             Self::Sun => "Sun",
             Self::AmbientLight => "Ambient Light",
+            Self::BouncedLight => "Bounced Light",
             Self::Fog => "Fog",
             Self::Exposure => "Exposure",
             Self::Bloom => "Bloom",
@@ -70,6 +73,7 @@ impl Part {
             Self::Sky => "Skybox",
             Self::Sun => "DirectionalLight",
             Self::AmbientLight => SceneSetting::AmbientLight.name(),
+            Self::BouncedLight => SceneSetting::BouncedLight.name(),
             Self::Fog => SceneSetting::Fog.name(),
             Self::Exposure => "CameraExposure",
             Self::Bloom => SceneSetting::Bloom.name(),
@@ -100,6 +104,34 @@ impl Pane<'_> {
         for part in Part::ALL {
             self.part(ui, part);
         }
+        self.lamp_bodies(ui);
+    }
+
+    /// The glowing entities that the engine took for the bulb or the glass of a lamp. A click
+    /// on one selects it, and its Inspector says why.
+    fn lamp_bodies(&mut self, ui: &mut egui::Ui) {
+        let found = super::super::glow::found(self.session);
+        if found.is_empty() {
+            return;
+        }
+        let (icon, colour) = component_icon("GlowOfLamp");
+        let header = Header {
+            icon,
+            colour,
+            title: "Bodies of Lamps",
+            menu: Menu::default(),
+            link: None,
+        };
+        let _ = section(ui, &header, |ui| {
+            let hint = "Found by the engine. Each counts once in the light that bounces, as its \
+                lamp. Add Glow Of Lamp to one to change it.";
+            ui.add(egui::Label::new(hint).wrap());
+            let clicked = found
+                .into_iter()
+                .filter(|(_, line)| ui.link(line).clicked());
+            let selected = clicked.map(|(entity, _)| Request::Select(entity));
+            self.requests.extend(selected);
+        });
     }
 
     /// The section of `part`: its values, or what its absence means and the action that
@@ -212,6 +244,7 @@ fn rows(
             row("color", "Color");
             row("intensity", "Intensity");
         }
+        Part::BouncedLight => super::limited::bounced_light(component, fields, ui),
         Part::Fog => fog(component, &mut row),
         Part::Exposure => row("ev100", "EV100"),
         Part::Bloom => {

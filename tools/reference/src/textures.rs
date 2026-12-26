@@ -282,6 +282,7 @@ fn draw(views: &[Scene], compression: TextureCompression) -> Result<Vec<Rgba32FI
     let textures = TextureSettings {
         compression,
         folder: None,
+        ..TextureSettings::default()
     };
     let draw = |scene| engine::draw_as_game(scene, &textures);
     views.iter().map(draw).collect()

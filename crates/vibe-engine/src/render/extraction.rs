@@ -14,11 +14,12 @@ use vibe_core::ecs::Tick;
 use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
-    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, SceneFilm,
-    SceneGrade, Skybox,
+    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, SceneBouncedLight,
+    SceneFilm, SceneGrade, Skybox,
 };
 
 use super::asset_paths::{self, TextureIds};
+use super::lamp_body;
 use super::overlay::ExtractedOverlay;
 use super::state::ExtractedLens;
 use crate::asset_loading::Named;
@@ -296,6 +297,8 @@ pub(crate) struct ExtractedSceneData {
     pub lighting: Lighting,
     /// Shadow mapping settings.
     pub lights: CollectedLights,
+    /// The lamps that a glowing body can belong to.
+    pub glow: lamp_body::Glow,
     /// The debug overlay, if it has lines.
     pub overlay: Option<ExtractedOverlay>,
     /// All renderable entities with transforms and materials.
@@ -321,6 +324,8 @@ pub(crate) struct ExtractedSceneData {
     pub grade: Option<SceneGrade>,
     /// The film grain and the vignette of the scene, if it has them.
     pub film: Option<SceneFilm>,
+    /// How evenly the light that bounces changes.
+    pub bounced_light: SceneBouncedLight,
     /// The lens of the camera, if it has one and the frame is drawn from it.
     pub lens: Option<ExtractedLens>,
     /// The texts on the screen, from the back to the front.
@@ -380,6 +385,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         camera,
         lighting,
         lights,
+        glow: lamp_body::read(world),
         overlay: ExtractedOverlay::of(world),
         entities,
         skybox,
@@ -388,13 +394,11 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         reflection_probes: reflection_probes::collect_reflection_probes(world),
         probe_volumes: reflection_probes::collect_probe_volumes(world),
         named,
-        fog: world
-            .get_resource::<FogSettings>()
-            .copied()
-            .unwrap_or_default(),
+        fog: world.get_resource().copied().unwrap_or_default(),
         bloom: world.get_resource::<SceneBloom>().copied(),
         grade: world.get_resource::<SceneGrade>().copied(),
         film: world.get_resource::<SceneFilm>().copied(),
+        bounced_light: world.get_resource().copied().unwrap_or_default(),
         lens,
         texts,
         world_texts,

@@ -255,6 +255,17 @@
       }
     },
     {
+      "name": "GlowOfLamp",
+      "default": {
+        "lamp": null
+      },
+      "fields": {
+        "lamp": {
+          "kind": "entity"
+        }
+      }
+    },
+    {
       "name": "InLayer",
       "default": {
         "name": ""
@@ -524,6 +535,16 @@
       "units": {
         "strength": "%",
         "width": "%"
+      }
+    },
+    {
+      "name": "SceneBouncedLight",
+      "default": {
+        "largest_step": 2.0,
+        "rounds_before_picture": 40
+      },
+      "units": {
+        "largest_step": "of 255"
       }
     },
     {

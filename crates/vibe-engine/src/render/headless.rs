@@ -11,7 +11,7 @@ use vibe_core::Transform;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::timing::FrameTimes;
 use vibe_renderer::work::FrameCounts;
-use vibe_renderer::{Camera, RenderConfig, RenderContext, OBJECT_DEPTH_FORMAT};
+use vibe_renderer::{Camera, RenderConfig, RenderContext, SceneBouncedLight, OBJECT_DEPTH_FORMAT};
 use vibe_scene::SceneDocument;
 
 use super::capture::{read_depth_texture, read_hdr_texture, read_texture};
@@ -19,6 +19,8 @@ use super::scene_renderer::SceneRenderer;
 use super::TextureSettings;
 use crate::open_worlds::SceneHandovers;
 
+/// More frames than the light of any scene needs to be measured.
+const MEASURED_WITHIN: u32 = 2_000;
 /// Fixed time step, so that offscreen renders are reproducible.
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 
@@ -29,6 +31,8 @@ const FRAME_SECONDS: f32 = 1.0 / 60.0;
 pub struct HeadlessRenderer {
     frames: SceneRenderer,
     target: wgpu::Texture,
+    /// How long each frame is for what changes with time.
+    frame_seconds: f32,
 }
 
 impl HeadlessRenderer {
@@ -64,7 +68,11 @@ impl HeadlessRenderer {
         crate::game::spawn_scene_document(&mut frames.world, scene)
             .map_err(|err| err.to_string())?;
 
-        Ok(Self { frames, target })
+        Ok(Self {
+            frames,
+            target,
+            frame_seconds: FRAME_SECONDS,
+        })
     }
 
     /// Describes the GPU that draws, with its driver and the API below `wgpu`.
@@ -109,6 +117,12 @@ impl HeadlessRenderer {
     /// Returns the number of the next frame, the one that [`FrameTimes::frame`] counts.
     pub fn frame_index(&self) -> u64 {
         self.frames.state.frame_index()
+    }
+
+    /// Sets how long each frame is for what changes with time, such as the exposure and the
+    /// light that bounces. It is a sixtieth of a second at first.
+    pub fn set_frame_seconds(&mut self, seconds: f32) {
+        self.frame_seconds = seconds;
     }
 
     /// Returns the ECS world, for changing the scene between frames.
@@ -222,7 +236,7 @@ impl HeadlessRenderer {
         let view = self
             .target
             .create_view(&wgpu::TextureViewDescriptor::default());
-        self.frames.run(&view, FRAME_SECONDS, true)
+        self.frames.run(&view, self.frame_seconds, true)
     }
 
     /// Whether the probes of indirect light rest after the frames rendered so far: they have
@@ -231,6 +245,42 @@ impl HeadlessRenderer {
     #[must_use]
     pub fn probes_rest(&self) -> Option<bool> {
         self.frames.state.features.probes_rest()
+    }
+
+    /// How often each probe measured the scene as the last frame had it: `u32::MAX` once they
+    /// rest, 0 while a newer scene for their rays is being prepared. `None` when there are no
+    /// probes, or before the first frame.
+    #[must_use]
+    pub fn probe_rounds(&self) -> Option<u32> {
+        self.frames.state.features.probe_rounds()
+    }
+
+    /// Renders frames until the light that bounces was measured as often as the scene asks for
+    /// before it is shown (`SceneBouncedLight::rounds_before_picture`), and returns how many. It
+    /// is at least one, which tells whether there are probes. A game shows a scene after 2
+    /// seconds at most; this has no such limit.
+    ///
+    /// Without it, the first pictures show the light while it is being found.
+    pub fn measure_light(&mut self) -> Result<u32, String> {
+        self.frames.state.features.draw_unseen(true);
+        let measured = self.measure_rounds();
+        self.frames.state.features.draw_unseen(false);
+        measured
+    }
+
+    fn measure_rounds(&mut self) -> Result<u32, String> {
+        let light = self.frames.world.get_resource::<SceneBouncedLight>();
+        let wanted = light.copied().unwrap_or_default().rounds_before_picture;
+        for frames in 1..=MEASURED_WITHIN {
+            self.run(1)?;
+            let rounds = self.probe_rounds();
+            if rounds.is_none_or(|rounds| rounds >= wanted) {
+                return Ok(frames);
+            }
+        }
+        Err(format!(
+            "the light is not measured after {MEASURED_WITHIN} frames"
+        ))
     }
 
     /// Holds back the scenes of the rays of the probes that have been prepared, or lets
@@ -252,7 +302,7 @@ impl HeadlessRenderer {
             .target
             .create_view(&wgpu::TextureViewDescriptor::default());
         for _ in 0..frames.max(1) {
-            self.frames.draw(&view, FRAME_SECONDS)?;
+            self.frames.draw(&view, self.frame_seconds)?;
         }
         Ok(())
     }

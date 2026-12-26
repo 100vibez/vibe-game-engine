@@ -46,5 +46,5 @@ success-output = "final"
 # The tests of the light probes take minutes on the software driver of `Full tests`. They run
 # first: one that starts late holds up the end of the run.
 [[profile.default.overrides]]
-filter = 'binary_id(=vibe-engine::render_features) & test(/^probe_/)'
+filter = 'binary_id(=vibe-engine::render_features) & test(/^(probe_|even_light|glowing_|light_before_the_picture|light_over_time)/)'
 priority = 100

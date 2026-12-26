@@ -1,12 +1,11 @@
-// Allow dead code during renderer development - some fields are reserved for upcoming features
-
 //! WebGPU-based 3D rendering for Vibe.
 //!
 //! This crate provides rendering capabilities including:
 //! - WebGPU initialization and management
 //! - Camera and viewport handling
 //! - Mesh and material systems
-//! - Forward rendering pipeline
+//! - Deferred and forward shading of surfaces, chosen by [`RenderConfig`]
+//! - Shadows, indirect light, reflections and post-processing
 //! - Shader compilation and management
 //!
 //! # Low-Level API
@@ -93,7 +92,7 @@ pub use error::{RenderError, SurfaceError};
 pub use feature::{Reads, RenderFeature};
 pub use fixed_view::FixedView;
 pub use game_feature::{Added, GameFeature, Point};
-pub use gi::{ProbeVolume, VolumePlace};
+pub use gi::{ProbeVolume, SceneBouncedLight, VolumePlace};
 pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{
