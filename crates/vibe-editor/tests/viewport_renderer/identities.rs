@@ -7,6 +7,7 @@ use glam::Vec3;
 use tempfile::TempDir;
 use vibe_assets::{vmeta_path_for, AssetTypeId, VMeta};
 use vibe_editor::session::EditorSession;
+use vibe_editor::shell::EditorShell;
 use vibe_engine::renderer::{DirectionalLight, Mesh};
 use vibe_scene::{SceneBuilderExt, SceneDocument};
 
@@ -77,4 +78,35 @@ fn req_editor_299_the_picture_is_the_same_by_path_and_by_identity_and_after_a_mo
     follow_the_disk(&mut shell.session);
     let (moved, _) = viewport.settle(&mut shell);
     assert_same_picture(&moved, &by_path);
+}
+
+#[test]
+fn req_editor_299_the_outline_is_the_same_by_path_and_by_identity_and_after_a_move() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = demo::session(&dir);
+    session.show_grid = false;
+    let folder = session.asset_folder();
+    let made = VMeta::generate(AssetTypeId::Mesh);
+    let metadata = vmeta_path_for(folder.join(MODEL));
+    made.save(&metadata).expect("a .vmeta");
+    follow_the_disk(&mut session);
+    let name = session.name_of_asset(MODEL);
+    let mut shell = shell_with(session, scene_with(MODEL));
+    let plain = Viewport::new().render(&mut shell);
+    let outlined = |shell: &mut EditorShell, name: &str| {
+        let scene = scene_with(name);
+        let panel = scene.find_entity_by_name("Panel").expect("the model").id;
+        *shell.session.active_document_mut().expect("a scene") = scene;
+        shell.session.set_selection(vec![panel]);
+        Viewport::new().render(shell)
+    };
+    let by_path = outlined(&mut shell, MODEL);
+    assert!(differing(&by_path, &plain) > 100, "there is an outline");
+    assert_same_picture(&outlined(&mut shell, &name), &by_path);
+
+    fs::rename(folder.join(MODEL), folder.join("models/moved.gltf")).expect("moved");
+    let beside = vmeta_path_for(folder.join("models/moved.gltf"));
+    fs::rename(&metadata, beside).expect("moved");
+    follow_the_disk(&mut shell.session);
+    assert_same_picture(&outlined(&mut shell, &name), &by_path);
 }
