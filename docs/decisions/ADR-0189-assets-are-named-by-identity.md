@@ -74,7 +74,7 @@ A table as a file beside the project was considered. It would save the 0.2 s, an
 After a move the hints in the scenes are old. That is expected, and nothing is wrong with the scenes.
 
 - **The table wins, always**, also when another file has the old path now.
-- The engine writes one warning for each asset in a run, not one for each use.
+- The engine writes one message for each asset in a run, not one for each use. It is an information and no warning: the asset is found.
 - The editor writes the hint anew when it saves a scene (step 2). It does not open and save scenes for it.
 - The program that packs a project never changes the sources.
 

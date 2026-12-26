@@ -5,159 +5,57 @@
 | ID | REQ-EDITOR-276 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | [Issue #932](https://github.com/100vibez/vibe-game-engine/issues/932), [maintainer acceptance, 20 December 2026](https://github.com/100vibez/vibe-game-engine/issues/932#issuecomment-7880487472) |
 | Crates | `vibe-editor`, `vibe-assets`, `vibe-scene`, `vibe-engine` |
 
-ADR-0142 was rewritten on 26 December 2026 ([ADR-0189](../../decisions/ADR-0189-assets-are-named-by-identity.md)). Criteria 3 to 9 describe a design that is not built. This requirement is rewritten with step 3 (#1376).
+Rewritten on 26 December 2026 with [ADR-0142](../../decisions/ADR-0142-moving-an-asset-and-its-references.md), since scenes name assets by identity ([ADR-0189](../../decisions/ADR-0189-assets-are-named-by-identity.md)). The text before is in the history of this file.
 
 ## Requirement
 
-When asked to rename or move one registered asset file within a project's single content
-folder, `EditorSession` SHALL preserve its identity and every supported reference to it.
+When a person renames or moves an asset file in the Assets pane, the editor SHALL keep its identity, and with it every reference by identity. It SHALL say beforehand what names the file by its path.
 
 ## Rationale
 
-A GUID preserves registry identity. The runtime still loads assets by path. If an old
-path survives in a scene, a recovery copy or an undo step, the game can load a different
-picture placed there later.
+A person tidies a project after it has grown. A file that is moved outside the editor leaves its `.vmeta` behind, and with it its identity: the scenes lose the asset. Another file at the old path makes the mistake harder to see.
 
 ## Acceptance criteria
 
-1. The file and its `.vmeta` arrive together. Only the new path resolves to the original
-   GUID immediately, after restart with the registry cache and after a fresh scan. Type
-   and import settings survive. Metadata records the new content-relative path with
-   `/` separators even if the previous path was absolute.
-2. A moving glTF model takes its exclusive external buffers and images with it. A buffer
-   or image used elsewhere stays in place. Adjust model-relative URIs so all models
-   still load the original data, including when a shared image itself moves.
-   Apply criterion 1 to every moved registered image. An unregistered buffer
-   travels only as a companion and gains no GUID. Keep the [listing rules](REQ-EDITOR-130.md).
-3. The editor, Play and a new standalone build load the original data through the references
-   below, even after another file takes the old path. Preserve the values of unrelated
-   fields, including ordinary text equal to the old path. Rewriting a document may change
-   formatting or drop comments, except that a hand-written `.vsheet` must retain its
-   comments. Refuse the move before writing if a safe rewrite cannot preserve them.
-   Files outside the operation stay byte-identical.
-4. Saved scenes, unsaved edits in active and inactive tabs and recovery copies each follow
-   the move independently. Saving or discarding edits preserves criterion 3. Never save
-   unrelated edits as part of the move. A moved scene saves only at its new path. Move and
-   rename its `.Name.vscene.autosave` so reusing the old name cannot offer the wrong recovery.
-5. On restart, `open_scenes.json` restores tab order and selection using the new path. For
-   open and closed scenes, the [2D or 3D mode](REQ-EDITOR-148.md) in `scene_views.json`
-   and both views (REQ-EDITOR-282) follow the project-relative path. A new scene at the old path inherits no preference.
-   Compare a stale destination mode with the source's effective mode (kept mode,
-   then the mode named by the file, then 3D). Refuse different modes before writing
-   and explain the conflict. Otherwise discard both stale views and replace them with
-   the source's views if any. Differences in the views alone never refuse a move.
-   Recent entries and the current asset selection follow the original asset to its new
-   path. Reusing the old path must never redirect either to the replacement.
-   Resolve relative paths in both `startup.default_scene` and `startup.editor_startup_map`
-   from the content folder. Keep both pointing to their original scenes when set.
-   If no tabs reopen, the editor opens `startup.default_scene`. The stored
-   `startup.editor_startup_map` does not choose which scene opens.
-6. Refuse folders, unregistered sources and projects without exactly one content folder.
-   Resolve aliases before testing containment. Refuse ambiguous aliases, any source or
-   destination outside that folder, destinations in hidden folders omitted from builds,
-   invalid names and occupied targets, including sidecars, companions, recovery copies
-   and conflicting modes as defined in criterion 5. A move without a name or folder
-   change does nothing.
-7. Refuse a missing source, missing or damaged metadata, a source or sidecar changed since
-   the request began, or a potential referrer that cannot be read or safely updated.
-   Refuse if a stale path could return through either Undo or Redo in any tab, the scene
-   kept for [Undo Changes Made During Play](REQ-EDITOR-262.md) (`live_edits.kept`), or
-   any copied entity or descendant on the editor clipboard. Preserve those records.
-8. Refuse while [Save](REQ-EDITOR-191.md), [Open Project](REQ-EDITOR-192.md), Play, import,
-   Build or Run Build is in flight, even before a task appears. Background compilation
-   alone does not block the operation. For every refusal give the reason and relevant
-   paths before writing anything. Leave the session and files unchanged.
-9. On write failure report the failing path and restore the previous files, registry and
-   tabs. If recovery fails, report each unrestored path and the location of any recoverable
-   copy. Never report success or overwrite a conflicting file.
-
-## Supported references
-
-Check open and closed scenes, [nested scenes](../../scenes/scene-format.md#a-scene-inside-a-scene),
-instance overrides and [described asset fields](REQ-EDITOR-076.md). Keep model paths
-[project-relative with forward slashes](../scene/REQ-SCENE-011.md). Include inline material
-textures, sprite and skybox pictures, `AudioSource.sound` and the picture in a `.vsheet`
-even when no scene uses the sheet. Refuse an unsupported rewrite and name the referrer.
-
-The registry currently recognizes models, textures, scenes and audio. A sheet can refer
-to a movable picture without being movable itself. Sheet paths in `SpriteAnimation` and
-`TileLayer`, `TileLayer.map`, `Surface.file` and fonts in `TextOnScreen`, `TextInWorld` and
-`Menu` fall under this rule only if their targets become registered. Paths in game code
-are outside this contract.
+1. **The file.** The file and its `.vmeta` get the new path, and their bytes stay. The identity gives the new path at once, and after the project is opened again. Another file at the old path is another asset. No scene is written.
+2. **Models.** A `.gltf` model that moves to another folder takes along the buffers and pictures that lie under its folder and that no other model of the content names. They keep their places beside it. The links in a model are changed where a file or the model moved, and no other byte of it. A link inside a `.glb` is not changed: a move that needs that is refused.
+3. **What names it by path.** Before anything is written, the editor lists what names the asset, or a picture that comes along, by its path, in any spelling in a scene: entities of the saved scenes and of the open ones with unsaved changes, other fields of a scene with that text, and lines of descriptions of assets, settings and code. A scene or a model that cannot be read is listed apart. When the list is empty, the move goes on. Otherwise the dialog says the new name or the folder, how many files there are, in one row for each file where it names the asset, or which file that comes along, what comes along and which models change, and the person chooses to go on or to cancel. The move does not repair these names.
+4. **Open scenes.** A scene that moves keeps its tab, its unsaved changes and its undo history. A move saves no change. The scene saves at its new path. Its recovery copy gets the new name with it.
+5. **What the editor keeps by path** follows the scene or the asset: the open tabs and which is active, the kept mode and views (REQ-EDITOR-148, REQ-EDITOR-282), the recent files and the selection. What was kept for another scene at the new path goes. In the project file, `startup.default_scene` and `startup.editor_startup_map` get the new path when they name the scene. The rest of that file stays, comments too.
+6. **What is refused.** A folder, a link to a file, a file that is no asset, a place outside of the content folders or in a hidden folder, a `.vmeta` that cannot be read, a name that breaks the rules below, and a name that is taken, also that of a `.vmeta`, of a recovery copy or of a file that comes along. A start scene stays in the first content folder. A move to the same place does nothing.
+7. **When it is refused.** While a game plays or its program runs, a save, an import or a build runs, or a project opens. The build in the background is no reason. The checks are made again at the move. When something else names the asset by its path by then, the move is refused and the person looks again.
+8. A refusal gives the reason and writes nothing.
+9. **When a write fails**, the changes before it are taken back, the last one first. The message names the file and the reason. A file that cannot go back is named with the place where it is now. When an asset and its `.vmeta` are apart then, no new `.vmeta` is made, and the message says where the old one is and that the two have to be put together before the next move, import or start of the editor, which would give the asset a new identity. There is no recovery after a crash in the middle of a move.
+10. **The controls.** The menu of a file in the Assets pane has Rename, which F2 opens too. Dragging an asset onto a folder moves it: in the grid or the list, in the tree, or in the path over the grid. The pane stays at its folder. A name that cannot be is said in the dialog while it is typed, and Rename cannot be used then, and a move that is refused as a toast.
 
 ## Names
 
-Reject an empty name, leading dot, trailing dot or space, control characters, `< > : " / \ | ? *`,
-a `.vmeta` suffix, an extension change and names the host refuses. Reject device stems
-`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` and `LPT1`–`LPT9` regardless of extension or case.
-Treat names equal after Unicode canonical normalization and case folding as collisions,
-including a case-only rename. Give the reason and conflicting path where applicable.
+A name is refused when it is empty, begins with a dot, ends with a dot or a space, has a control character or one of `< > : " / \ | ? *`, ends in `.vmeta`, or has another extension than the file. So are the names of devices, `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9` and `LPT1` to `LPT9`, with any extension and in capital or small letters.
+
+A name is taken when a file in the folder has the same one in small letters, or when the disk finds a file under it. A change of capital and small letters alone is refused for that reason. Two spellings of one accented letter count as two names, unless the disk takes them for one.
 
 ## Verification
 
-Planned tests in `crates/vibe-editor/tests/assets/operations.rs` exercise rename and move in
-fresh disposable projects. The first four use a windowless `EditorSession`.
+Tests named `req_editor_276_*`, in sessions without a window on projects of their own:
 
-- `req_editor_276_identity` (1–3). Prime the cache. Use two models sharing a buffer and
-  image, a nested exclusive buffer with an escaped URI and an exclusive image. Move a
-  model and, separately, a shared image. Check both models, metadata, URI targets and
-  original bytes. Restart with and without the cache. Include a same-basename control.
-- `req_editor_276_reopen` (3–5). Edit text on nonreferring entities in two referring tabs.
-  Leave a third scene closed. Move the open start scene they reference with its recovery
-  copy. Check disk before saving. Save one tab, discard the other and reuse the old path.
-  Recover at the new location. Check tab order and active tab. Select the asset before
-  moving it and check the selection and recent entries after the move and after reuse.
-  Recheck recent entries after restart. Give the two startup fields distinct paths
-  relative to the content folder. Move each scene and verify both targets. Check that
-  remembered tabs take precedence and that the default scene opens without them.
-  Restart after moving open and closed scenes with explicit 2D and 3D modes. Include
-  a matching stale destination mode and verify one entry remains at the destination.
-  Check both views after a move with a saved mode, a file mode and the default.
-  Replace stale views even when the source has none. Verify a replacement at each
-  old path inherits neither mode nor views. Repeat with a texture used
-  in an autosave.
-- `req_editor_276_refuse` (6–8). Try a folder, an unregistered file and a project with two
-  content folders. Try a destination inside a hidden folder omitted from builds and
-  a hand-written `.vsheet` whose comments cannot be safely preserved. Check the
-  explanation for a conflict between the effective source mode and the destination
-  mode. Changing only a view must not cause a refusal. Check each name
-  and path boundary, autosave collisions, an unreadable scene, an unsupported rewrite
-  that names its referrer, changed sources, damaged or replaced sidecars, both history
-  stacks in inactive tabs, a kept Play scene and a copied child. Hold Save
-  and Open Project pending separately. Check each other busy state and compilation alone.
-  Compare bytes, registry, tabs, histories and clipboard, allowing only external changes.
-- `req_editor_276_recover` (9). Have a test file writer fail the first reference write after
-  the move. Compare tree, bytes, registry and tabs. Fail a restore too in a second run and
-  check the paths reported.
-- `req_editor_276_load_after_move` (1–5). Use a nested scene with an asset override, a game
-  component asset field, inline material textures, a sprite, a skybox, a sheet picture and
-  separate `.ogg`, `.wav` and `.vsound` sources. Put different data at the old path. After
-  save and discard, compare vertices, pixels, decoded audio samples and spawned entities
-  with the originals in the editor and as reported by one fixture game in Play and a
-  relocated [build](REQ-EDITOR-275.md) with the source unavailable at standalone launch.
-  Also move a picture referenced only by an unused hand-written `.vsheet`. Read it
-  back and check the new picture target and the original comments.
-
-Run the last test separately with a GPU and the build prerequisites. It is ignored by default.
-
-```bash
-cargo test -p vibe-editor --test editor req_editor_276_load_after_move -- --ignored --nocapture --test-threads=1
-```
+| Criterion | How |
+|---|---|
+| 1, 3, 6 to 9 | `crates/vibe-editor/src/session/move_asset/tests.rs`: the identity, the registry and the scene after a move and in a later session, with another file at the old path; the list with one place of each kind, and one that is new since; the refusals with the files compared; the game that plays; a disk that fails at the second rename, and one that fails on the way back too, with a later start before and after the repair. Not tested: a start scene that would leave the first content folder (6), and a move during a save, an import, a build or the opening of a project (7) |
+| 2 | `…/move_asset/tests/models.rs`: two models that share a buffer and a picture, with an escaped link, a link out of the folder and data in a link; the data that each model names is read after the move of a model and of a shared picture; what comes along and who names it (3); a write that fails (9) |
+| 4, 5 | `…/move_asset/tests/scenes.rs`: an open scene with an unsaved change, a recovery copy and undo, saved and opened again; views of an open and of a closed scene, with others kept at the new path; a project file with a comment |
+| 5 | `crates/vibe-assets/src/project/startup_text.rs`: only the two values change |
+| Names | `…/move_asset/names.rs` |
+| 10 | `crates/vibe-editor/tests/assets/moving.rs`: the menu, F2, a drop on each kind of folder, the list with both answers, a file that cannot be read, and a refused drop. `crates/vibe-editor/src/shell/dialogs/move_asset/users.rs`: the words of the rows |
 
 ## Notes
 
-A drag or Inspector edit can leave an old path in history. If blocked, save wanted edits
-and retry in a fresh session once the old undo and clipboard state is no longer needed.
-The operation never clears history to proceed.
-
-External renames and UI entry points, including cancellation, are outside this session
-contract. Issue #932 was split on 25 December 2026. #1376 builds this requirement, and
-with it the controls for Rename and Move and their visual checks. New folder is #1377,
-Duplicate #1378, Delete #1379, and Undo and Redo of file operations #1380; each has its own
-controls and needs a requirement of its own.
-[GUID lookup](../assets/REQ-ASSET-014.md) remains proposed.
-Review test-only fault injection and any new Unicode case-folding dependency at G3.
+- A move is no step of undo (#1380). A move back is a second move.
+- A path in an undo step, on the clipboard or in the history of a scene that names no identity stays a path. It finds nothing after the move, as in a scene that was not converted (REQ-EDITOR-299, criterion 6).
+- A folder that is empty after its files moved with a model stays.
+- The files are searched twice, before the dialog and after the answer: the second search makes sure that nothing changed meanwhile. Each search reads a file once.
+- What stays open is listed in #1526.
+- New folder is #1377, Duplicate #1378, Delete #1379.

@@ -56,6 +56,7 @@ mod game;
 mod open;
 mod packs;
 mod paths;
+mod startup_text;
 
 pub use descriptor::*;
 pub use file::*;
@@ -63,3 +64,4 @@ pub use game::*;
 pub use open::*;
 pub use packs::*;
 pub use paths::*;
+pub use startup_text::with_startup_scenes;

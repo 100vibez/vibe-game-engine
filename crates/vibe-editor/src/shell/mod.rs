@@ -204,6 +204,7 @@ impl EditorShell {
             self.tree.ui(&mut behavior, ui);
         });
         self.import_requested_assets();
+        self.take_move_request();
         self.assets.take_imported(&mut self.session);
         self.assets.sync(&self.session, ctx);
         self.assets.report_thumbnails(&mut self.session);

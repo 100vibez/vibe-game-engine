@@ -114,6 +114,14 @@ impl RecentFilesManager {
         self.files.retain(|p| p != path);
     }
 
+    /// Puts `new` in the place of `old`, for a file that moved. The other entry of `new` goes.
+    pub fn replace(&mut self, old: &Path, new: &Path) {
+        self.files.retain(|path| path != new);
+        for path in self.files.iter_mut().filter(|path| *path == old) {
+            path.clone_from(&new.to_path_buf());
+        }
+    }
+
     /// Clears all recent files.
     pub fn clear(&mut self) {
         self.files.clear();

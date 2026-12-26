@@ -344,6 +344,7 @@ fn drop_asset(response: &egui::Response, view: &View, session: &mut EditorSessio
         DraggedAsset::Scene(path) => {
             session.open_scene(path);
         }
+        DraggedAsset::Other(_) => {}
     }
 }
 

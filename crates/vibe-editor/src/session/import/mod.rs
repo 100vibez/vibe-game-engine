@@ -185,14 +185,14 @@ impl EditorSession {
     }
 
     /// `path` from the folder of the open project, or whole outside it.
-    pub(super) fn shown_path(&self, path: &Path) -> String {
+    pub(crate) fn shown_path(&self, path: &Path) -> String {
         let root = self.project.as_ref().map(|project| project.root.as_path());
         let inside = root.and_then(|root| path.strip_prefix(root).ok());
         inside.unwrap_or(path).display().to_string()
     }
 
     /// Makes the asset registry hold the files that are in the content folders now.
-    fn rescan_content(&mut self) {
+    pub(super) fn rescan_content(&mut self) {
         let (Some(project), Some(registry)) = (&self.project, &mut self.asset_registry) else {
             return;
         };

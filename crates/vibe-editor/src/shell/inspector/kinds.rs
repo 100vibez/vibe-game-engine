@@ -299,7 +299,7 @@ fn dropped_asset(
 ) -> Option<String> {
     let takes = |asset: &DraggedAsset| match asset {
         DraggedAsset::Model(path) => has_ending(path, extensions),
-        DraggedAsset::Scene(_) => false,
+        DraggedAsset::Scene(_) | DraggedAsset::Other(_) => false,
     };
     let hovered = response.dnd_hover_payload::<DraggedAsset>();
     if hovered.as_deref().is_some_and(takes) {
