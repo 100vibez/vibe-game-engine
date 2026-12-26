@@ -14,6 +14,8 @@ mod changes;
 mod corners;
 mod draw;
 mod in_rays;
+mod object;
+mod pipelines;
 mod settling;
 mod trace;
 
@@ -34,6 +36,10 @@ use in_rays::{row_states, RayObjects};
 
 pub use blended::BlendOrder;
 pub use bounds::Bounds;
+use object::BatchKey;
+pub use object::DrawObject;
+pub use pipelines::Drawing;
+pub(crate) use pipelines::{ObjectPipelines, ObjectShaders};
 
 /// Lists that fit into the buffer at first. It grows when a frame needs more.
 const FIRST_LISTS: usize = 8;
@@ -46,53 +52,6 @@ pub enum SurfaceKind {
     Masked,
     /// Blended with what is behind it.
     Transparent,
-}
-
-/// A part of a mesh that is drawn with one material.
-#[derive(Clone)]
-pub struct DrawObject {
-    /// The entity that it belongs to.
-    pub entity: Entity,
-    pub vertex_buffer: Arc<Buffer>,
-    pub index_buffer: Arc<Buffer>,
-    pub indices: Range<u32>,
-    /// Textures of the material, or `None` for none.
-    pub material: Option<Arc<BindGroup>>,
-    pub kind: SurfaceKind,
-    /// Whether the back of the triangles is visible.
-    pub double_sided: bool,
-    /// Row of the table with the transform and the values of the material.
-    pub row: u32,
-    /// Place in the mesh.
-    pub local: Bounds,
-    /// Place in the world.
-    pub bounds: Bounds,
-    /// Whether it moved in the last frames. Kept by the table, and carried over by whoever
-    /// replaces its contents.
-    pub moving: bool,
-}
-
-/// What has to be equal for objects to be drawn together.
-type BatchKey = (
-    *const Buffer,
-    *const Buffer,
-    Range<u32>,
-    *const BindGroup,
-    SurfaceKind,
-    bool,
-);
-
-impl DrawObject {
-    fn batch_key(&self) -> BatchKey {
-        (
-            Arc::as_ptr(&self.vertex_buffer),
-            Arc::as_ptr(&self.index_buffer),
-            self.indices.clone(),
-            self.material.as_ref().map_or(std::ptr::null(), Arc::as_ptr),
-            self.kind,
-            self.double_sided,
-        )
-    }
 }
 
 /// Instances that are drawn with one call.

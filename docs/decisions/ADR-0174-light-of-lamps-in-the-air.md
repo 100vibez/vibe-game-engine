@@ -26,7 +26,7 @@ The cells of any such volume are too coarse close to a lamp: at 12 m they are 16
 - **Volume.** 160 × 90 × 48 cells reach 64 m from the camera. The slices grow with the square of their number. Each cell holds the light that the fog sends to the eye on the way from the eye to the far end of the cell, so a reader needs one filtered read.
 - **What it holds.** The light of lamps (rgb), and the way through the fog on which shadows keep the sun away (alpha). The amount of fog, the light of the sky and the light of an open sun stay in closed form. Fog in the open sun is therefore as it was, and nothing is counted twice.
 - **The sun's share is turned into light by the reader**, with the phase function of its own ray. Stored as light, its peak around a low sun was interpolated between columns: behind a wall a quarter of the picture went below 0, down to -0.13 in a fog of brightness 20. Now the smallest sum was -0.002, and readers keep their sum at 0 or above.
-- **Integral.** On a ray that passes a lamp at the distance `d`, with `t = d tan(a)`, `dt / (d² + t²)` is `da / d`. Samples at equal steps of the angle `a` make the integral of the inverse square exact in each cell. Two samples of the cone, the shadow map, the phase function and the fog are enough; cells near a lamp take six. The radius of the lamp is added to `d²`, so a ray through the lamp stays finite.
+- **Integral.** On a ray that passes a lamp at the distance `d`, with `t = d tan(a)`, `dt / (d² + t²)` is `da / d`. Samples at equal steps of the angle `a` make the integral of the inverse square exact in each cell. Two samples of the cone, the shadow map of the lamp, the phase function and the fog are enough; cells near a lamp take six. The radius of the lamp is added to `d²`, so a ray through the lamp stays finite.
 - **Fog on the way.** The light is weakened from the lamp to the place and from the place to the eye, in closed form with the height falloff.
 - **Patches.** Up to 16 lamps have a patch: 64 × 64 × 8 cells around the lamp, with a radius of 0.08 of its distance. A patch covers the same part of the picture and costs the same at every distance. Patch and volume divide the light of the lamp by a smooth weight whose parts add to one.
 - **Which lamps.** Lamps are ordered by their light divided by their distance, times how far their patch has come into the picture. The share of a patch grows from 0 with its lead over the first lamp without one, so a lamp that gains or loses a patch does not pop. All patches have the same size in the picture, so the size cannot choose.
@@ -45,8 +45,8 @@ Measured on an RTX 2080 SUPER at 2560 × 1440 with GPU timestamps, median of 40 
 
 - Earlier the same day, with 2 samples in every cell, the pass took 0.34 ms from 3 m below a lamp and 0.16 ms for one lamp with a shade. The patches of 13 lamps took about 0.05 ms together.
 - Reading the light adds about 0.1 ms to the opaque pass and 0.02 to 0.03 ms to the sky.
-- The time on an Apple M5 is not measured. The aim there is 1.0 ms.
-- The texture takes 14.4 MB with the air of the sky and 12.2 MB without. 6.6 MB of it are for the 16 patches.
+- The aim on an Apple M5 is 1.0 ms, and 1.05 ms with probes. [ADR-0190](ADR-0190-the-light-around-the-air.md) has the times there.
+- The texture takes 14.4 MB with the air of the sky and 12.2 MB without. 6.6 MB of it are for the 16 patches. With probes there is one more, of 5.5 MB ([ADR-0190](ADR-0190-the-light-around-the-air.md)).
 - Off, there is no pass, texture or pipeline, and the pictures are the same in every byte.
 - There is no lag: a lamp that goes off is dark in the same frame.
 
@@ -56,7 +56,7 @@ Measured on an RTX 2080 SUPER at 2560 × 1440 with GPU timestamps, median of 40 
 - The other fog modes and unlit fog have no light of lamps in them.
 - Lamps light the air up to 64 m from the camera. Beyond the cascades of the sun its fog is unshadowed.
 - The first directional light gives the fog its sun. If another one casts the shadows, these are the wrong shadows.
-- The fog under a roof keeps the light of the sky.
+- Without probes, the fog under a roof keeps the light of the sky. With them it has the light of its place ([ADR-0190](ADR-0190-the-light-around-the-air.md)).
 - Captures of reflection probes and the objects in the mirror of level water are drawn without the light in the air. The water itself is seen through it.
 - Orthographic views have no patches, and lamps after the first 256 have none.
 - The shape of a shade comes from the shadow map of the lamp. An object that the lamp leaves out of its map does not cut the light.

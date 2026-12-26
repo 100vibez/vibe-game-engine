@@ -117,7 +117,7 @@ pub use hiz_debug_pass::HizDebugPass;
 pub use indirect_light_pass::IndirectLightPass;
 pub use lens_pass::LensPass;
 pub(crate) use lens_pass::{LensTextures, TILE as LENS_TILE};
-pub use lit_air_pass::{LitAirOutput, LitAirPass, LitAirShadows};
+pub use lit_air_pass::{LitAirOutput, LitAirPass, LitAirReads};
 pub use local_exposure_pass::LocalExposurePass;
 pub use local_shadow_pass::LocalShadowPass;
 pub use motion_vectors_pass::{MotionVectorsPass, MotionVectorsUniform, MOTION_VECTORS_FORMAT};

@@ -104,6 +104,14 @@ pub struct Material {
     /// shows 2.5 metres of a wall has 0.4 with `Box`. Default 1 and 1.
     pub uv_scale: Vec2,
 
+    /// Whether the repeats of the textures are hidden: copies of them with other offsets are
+    /// mixed over the surface, so that no stain comes back in rows (REQ-RND-085). For plaster,
+    /// earth, grass and concrete. The lines of bricks, tiles and planks would break. It costs up
+    /// to three reads of a texture in place of one. It has no effect on a surface that is
+    /// transparent or has an [`alpha_cutoff`](Self::alpha_cutoff), nor when a texture is clamped
+    /// at its edges, is drawn without a filter or has no mipmaps. Default off.
+    pub hide_repeats: bool,
+
     /// Whether the curvature of the surface from one pixel to the next widens its highlight,
     /// so that small or far curved objects do not sparkle (ADR-0098). It makes smooth curved
     /// surfaces a little blurrier than they are. Default off.
@@ -329,6 +337,7 @@ impl Default for Material {
             ao_texture: None,
             texture_mapping: TextureMapping::Mesh,
             uv_scale: Vec2::ONE,
+            hide_repeats: false,
             curvature_widens_highlights: false,
             color: base_color,
         }

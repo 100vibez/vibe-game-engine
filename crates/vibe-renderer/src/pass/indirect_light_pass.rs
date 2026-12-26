@@ -481,7 +481,9 @@ impl Node for IndirectLightPass {
             state.measure_nothing(ctx.queue, scene_changed);
         }
 
-        resources.outputs.borrow_mut().probes = Some(state.probes.resources().clone());
+        let mut outputs = resources.outputs.borrow_mut();
+        outputs.probes = Some(state.probes.resources().clone());
+        outputs.probe_reach = state.grid.map(|grid| grid.reach(view));
         Ok(())
     }
 }

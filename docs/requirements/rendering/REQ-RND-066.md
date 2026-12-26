@@ -26,6 +26,7 @@ Every move of that grid also started a new epoch of measuring, in which every pr
 3. An orthographic camera looking down has the same grid 20 m and 150 m above what it shows; an orthographic camera has the place where its view meets the scene inside the grid, at least one cell from its border.
 4. The grid moves only when the place that the view asks for is more than one cell from it on an axis. After a move, the probes that stay in the grid keep what they measured: the epoch of the measurements does not change.
 5. On the floor of a new scene of the editor (a slab of 2000 × 0.1 × 2000 m, top at 0, albedo 0.3) with a pillar of 4 × 6 × 4 m, under the sun and the sky, seen straight down, the light of 1 m² of floor in the shade of the pillar is the one seen from 8 m above within 5 %, and that of 1 m² in the sun within 2 %, from 15 m and 60 m in perspective and from an orthographic camera 150 m above; and in the shade, it differs from the light of the sky alone by more than 10 % in each view.
+6. Between two directions of the view a quarter of a degree apart, the grid does not move at all for a camera in the scene, also in a scene higher than the grid. For a camera 20 m above a flat scene it moves by less than 6 m.
 
 ## Verification
 
@@ -36,9 +37,15 @@ Every move of that grid also started a new epoch of measuring, in which every pr
 | 3 | `an_orthographic_view_far_back_has_the_grid_of_one_near` in `follow.rs`; inspection: `view_line` in `crates/vibe-renderer/src/pass/indirect_light_pass.rs` begins the line of an orthographic camera at `cascade_center` |
 | 4 | `the_grid_moves_only_when_the_view_is_more_than_a_cell_away` in `follow.rs`, `after_a_move_only_the_new_cells_begin_anew` in `crates/vibe-renderer/src/gi/grid.rs` |
 | 5 | Picture test `req_rnd_066_the_floor_below_a_high_view_has_the_light_of_the_probes` in `crates/vibe-engine/tests/render_features/probe_grid.rs`, on the GPU |
+| 1, 6 | `a_turn_past_the_horizon_does_not_throw_the_grid_ahead` in `follow.rs`; picture test `req_rnd_109_a_turn_past_the_horizon_has_no_step` in `light_around_air.rs`, on the GPU |
 
-Before the change, the picture test fails on an Apple M5: from 15 m above, the shade measures 0.0379, the light of the sky alone, against 0.0326 from 8 m.
+Before the change, the picture test of criterion 5 fails on an Apple M5: from 15 m above, the shade measures 0.0379, the light of the sky alone, against 0.0326 from 8 m.
 
 ## Notes
+
+Since criterion 6, some views no longer have the grid where they look:
+
+- A camera outside the scene that looks down less steeply than about 15 degrees. The grid is short of the place it looks at, and with a look half as steep it is at the camera.
+- A camera in a low scene, more than 3.75 m above its lowest point, that looks down, as in a low overview of the editor. The grid is around the camera (criterion 1).
 
 The grid is 52.5 m wide. An overview from high up at a slant shows more ground than that; the ground outside the grid has the light of the sky alone. Cascades of coarser grids would cover it (ADR-0100, option 4).

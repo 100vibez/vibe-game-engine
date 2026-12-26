@@ -122,7 +122,7 @@ The floats were measured on the desktop with `FineNormals::Floats`, not in a bro
 
 **The shader has to know which form is bound.** A texture of whole numbers, of 8 or of 16 bits, compressed or not, still holds 0 to 1. The form is a property of the texture and not of the material, and is known only when the map arrives, so:
 
-- The row of an object has one more bit in its texture flags, `TextureFlags::NORMAL_HAS_SIGN` (bit 5). The surface shaders of both paths read the map through one function, `normal_xy` in `texture_mapping.wgsl`, which takes the stored value as it is when the bit is set and makes twice the value less one when it is not.
+- The row of an object has one more bit in its texture flags, `TextureFlags::NORMAL_HAS_SIGN` (bit 5). The surface shaders of both paths read the map through one function, `normal_xy` in `texture_mapping.wgsl`, which takes the stored value as it is when the bit is set and makes twice the value less one when it is not. A material that hides the repeats of its maps mixes several reads of the normal map; each of them goes through the same function before they are mixed.
 - The engine sets the bit where it binds the textures of a material, from the format of the normal map that it binds, and keeps it with the bound textures in both of its caches. The bound textures of a material are dropped when one of its pictures arrives or is made again, and the rows are written again with them, so a row never says one form while the other is bound.
 - Only the format of the floats means a sign (`Fine::has_sign`). The default normal map and every packed map hold 0 to 1.
 

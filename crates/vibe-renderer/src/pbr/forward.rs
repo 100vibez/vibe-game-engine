@@ -3,15 +3,13 @@
 //! This module implements physically-based rendering using a traditional forward
 //! rendering approach with per-object uniform buffers.
 
-use std::sync::OnceLock;
-
 use crate::pass::{KeptBindGroups, LightBuffers};
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, ColorTargetState, Device, FragmentState, MultisampleState,
     PrimitiveState, RenderPipeline, TextureFormat, VertexState,
 };
 
-use crate::objects::create_objects_layout;
+use crate::objects::{create_objects_layout, Drawing, ObjectShaders};
 use crate::{shader, vertex::Vertex};
 
 use super::bindings;
@@ -46,7 +44,7 @@ use crate::work::CountedDevice;
 ///     Some(wgpu::TextureFormat::Depth32Float),
 ///     SurfaceShader::default(),
 /// );
-/// let solid = pipeline.variant(&device, true, false);
+/// let solid = pipeline.variant(&device, true, Drawing { double_sided: false, hides_repeats: false });
 ///
 /// // During rendering
 /// render_pass.set_pipeline(&solid);
@@ -84,8 +82,8 @@ pub struct PbrPipeline {
 /// What all variants of the pipeline have in common.
 struct PipelineSource {
     layout: wgpu::PipelineLayout,
-    /// The shader of `surface` for drawing objects, made with the first variant.
-    shader: OnceLock<wgpu::ShaderModule>,
+    /// The shaders of `surface` for drawing objects.
+    shaders: ObjectShaders,
     surface: SurfaceShader,
     color_format: TextureFormat,
     depth_format: Option<TextureFormat>,
@@ -107,22 +105,23 @@ impl PipelineSource {
         });
         Self {
             layout,
-            shader: OnceLock::new(),
+            shaders: Default::default(),
             surface,
             color_format,
             depth_format,
         }
     }
 
-    fn shader(&self, device: &Device) -> &wgpu::ShaderModule {
-        self.shader.get_or_init(|| {
-            let source = self.surface.source(SurfaceEntry::Forward);
+    fn shader(&self, device: &Device, drawing: Drawing) -> &wgpu::ShaderModule {
+        self.shaders.get(drawing, || {
+            let entry = SurfaceEntry::objects(drawing.hides_repeats);
+            let source = self.surface.source(entry);
             shader::create_shader_module(device, &source, "PBR Forward Shader")
         })
     }
 
-    fn create(&self, device: &Device, writes_depth: bool, double_sided: bool) -> RenderPipeline {
-        let shader = self.shader(device);
+    fn create(&self, device: &Device, writes_depth: bool, drawing: Drawing) -> RenderPipeline {
+        let shader = self.shader(device, drawing);
         let depth_stencil = self.depth_format.map(|format| wgpu::DepthStencilState {
             format,
             depth_write_enabled: Some(writes_depth),
@@ -154,7 +153,7 @@ impl PipelineSource {
                 topology: wgpu::PrimitiveTopology::TriangleList,
                 strip_index_format: None,
                 front_face: wgpu::FrontFace::Ccw,
-                cull_mode: (!double_sided).then_some(wgpu::Face::Back),
+                cull_mode: (!drawing.double_sided).then_some(wgpu::Face::Back),
                 polygon_mode: wgpu::PolygonMode::Fill,
                 unclipped_depth: false,
                 conservative: false,
@@ -174,13 +173,8 @@ impl PipelineSource {
 impl PbrPipeline {
     /// Creates another variant of the pipeline, for the same bind groups.
     #[must_use]
-    pub fn variant(
-        &self,
-        device: &Device,
-        writes_depth: bool,
-        double_sided: bool,
-    ) -> RenderPipeline {
-        self.source.create(device, writes_depth, double_sided)
+    pub fn variant(&self, device: &Device, writes_depth: bool, drawing: Drawing) -> RenderPipeline {
+        self.source.create(device, writes_depth, drawing)
     }
 
     /// Creates the bind group layouts of the PBR pipeline. Its variants are made by

@@ -55,7 +55,7 @@ The open issues of the renderer on 2026-12-16, checked with `gh`. The issues clo
 | ~~#705~~ | Unlit and Wireframe views for the editor | Done: ADR-0146, REQ-RND-082, REQ-RND-083 |
 | ~~#762~~ | Light and shadows in the fog | Done: ADR-0174, REQ-RND-094 |
 | ~~#764~~ | The bounced light of a lamp that moves | Measured. Closed on 2026-12-25 into #1353: #1322, #1324, #1325 and #1330 |
-| #765 | Hide the repeats of a texture on large surfaces | Backlog |
+| ~~#765~~ | Hide the repeats of a texture on large surfaces | Done: ADR-0192, REQ-RND-085. What it leaves open is #1528 |
 | #770 | The air of aerial perspective is shadowed | The volume of ADR-0174 holds the fog only |
 | #818 | Decals | Backlog |
 | #861 | Play in the Viewport: shared textures with DirectX 12 and Vulkan | Vulkan on Linux is built (#1251, ADR-0169). DirectX 12 waits for a Windows machine (#1373) |

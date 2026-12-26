@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use wgpu::{Buffer, Sampler, TextureView};
 
-use crate::gi::ProbeResources;
+use crate::gi::{ProbeReach, ProbeResources};
 use crate::graph::TextureHandle;
 use crate::reflection_probes::Reflections;
 
@@ -27,6 +27,8 @@ pub struct PassOutputs {
     pub ray_shadows: Option<Arc<Buffer>>,
     /// The probes with the indirect light. Made by the pass of indirect light.
     pub probes: Option<ProbeResources>,
+    /// Where the air may read [`Self::probes`]. Made by the same pass.
+    pub probe_reach: Option<ProbeReach>,
     /// The light of the probes at each pixel, for the deferred lighting of a scene with
     /// volumes of probes (ADR-0119). Made by the pass `volume_light`.
     pub volume_light: Option<Arc<Buffer>>,

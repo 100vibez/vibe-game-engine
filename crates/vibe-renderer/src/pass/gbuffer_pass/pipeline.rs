@@ -1,0 +1,198 @@
+//! The pipelines of the G-buffer pass.
+
+use wgpu::{
+    BindGroup, BindGroupLayout, ColorTargetState, Device, Queue, RenderPipeline, TextureFormat,
+};
+
+use super::{BASE_COLOR_FORMAT, EMISSIVE_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
+use crate::objects::{create_objects_layout, DrawObject, Drawing, ObjectPipelines, ObjectShaders};
+use crate::pass::kept_bind_groups::KeptBindGroups;
+use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
+use crate::texture_utils::DefaultTextures;
+use crate::vertex::Vertex;
+use crate::{shader, work::CountedDevice};
+
+pub(super) struct GBufferPipeline {
+    pipelines: ObjectPipelines,
+    source: Source,
+    camera_bind_group_layout: BindGroupLayout,
+    /// For materials without textures.
+    pub untextured: BindGroup,
+}
+
+impl GBufferPipeline {
+    pub fn new(
+        device: &Device,
+        queue: &Queue,
+        depth_format: TextureFormat,
+        deferred: bool,
+    ) -> Self {
+        let camera_bind_group_layout = camera_layout(device);
+        let objects_layout = create_objects_layout(device);
+
+        // Same layout as the opaque pass, so both use the same bind groups.
+        let material_bind_group_layout =
+            create_material_texture_bind_group_layout(device, "GBuffer Material Bind Group Layout");
+
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("GBuffer Pipeline Layout"),
+            bind_group_layouts: &[
+                Some(&camera_bind_group_layout),
+                Some(&objects_layout),
+                Some(&material_bind_group_layout),
+            ],
+            immediate_size: 0,
+        });
+
+        // Deferred lighting needs two more pictures.
+        let formats = [
+            NORMALS_FORMAT,
+            ROUGHNESS_FORMAT,
+            BASE_COLOR_FORMAT,
+            EMISSIVE_FORMAT,
+        ];
+        let targets: Vec<_> = formats
+            .into_iter()
+            .take(if deferred { 4 } else { 2 })
+            .map(|format| Some(ColorTargetState::from(format)))
+            .collect();
+        let source = Source {
+            shaders: ObjectShaders::default(),
+            layout: pipeline_layout,
+            targets,
+            depth_format,
+        };
+
+        let textures = DefaultTextures::new(device, queue);
+        Self {
+            pipelines: ObjectPipelines::new(|drawing| source.create(device, drawing)),
+            source,
+            camera_bind_group_layout,
+            untextured: create_material_texture_bind_group(
+                device,
+                &material_bind_group_layout,
+                &textures.material_views(),
+                "GBuffer Default Material Bind Group",
+            ),
+        }
+    }
+
+    /// The pipeline for an object.
+    pub fn choose(&self, device: &Device, object: &DrawObject) -> &RenderPipeline {
+        self.pipelines
+            .choose(object, |drawing| self.source.create(device, drawing))
+    }
+
+    pub fn camera_bind_group(
+        &self,
+        groups: &mut KeptBindGroups,
+        buffer: &wgpu::Buffer,
+    ) -> BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
+            label: Some("GBuffer Camera Bind Group"),
+            layout: &self.camera_bind_group_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        })
+    }
+}
+
+fn camera_layout(device: &Device) -> BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("GBuffer Camera Bind Group Layout"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    })
+}
+
+/// The shader of the pass, for objects that hide the repeats of their maps or for others.
+fn source(hides_repeats: bool) -> String {
+    [
+        shader::material_reads(hides_repeats),
+        shader_file!("gbuffer.wgsl"),
+    ]
+    .concat()
+}
+
+/// What all pipelines of the pass have in common.
+struct Source {
+    shaders: ObjectShaders,
+    layout: wgpu::PipelineLayout,
+    targets: Vec<Option<ColorTargetState>>,
+    depth_format: TextureFormat,
+}
+
+impl Source {
+    fn create(&self, device: &Device, drawing: Drawing) -> RenderPipeline {
+        let shader = self.shaders.get(drawing, || {
+            shader::create_material_shader(device, &source(drawing.hides_repeats), "GBuffer")
+        });
+        device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("GBuffer Pipeline"),
+            layout: Some(&self.layout),
+            vertex: wgpu::VertexState {
+                module: shader,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(Vertex::desc())],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: shader,
+                entry_point: Some("fs_main"),
+                targets: &self.targets,
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: (!drawing.double_sided).then_some(wgpu::Face::Back),
+                polygon_mode: wgpu::PolygonMode::Fill,
+                unclipped_depth: false,
+                conservative: false,
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: self.depth_format,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState {
+                count: 1,
+                mask: !0,
+                alpha_to_coverage_enabled: false,
+            },
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wgpu::naga::{front::wgsl, valid};
+
+    // Without a GPU, as the pass puts the shaders together.
+    #[test]
+    fn req_rnd_085_both_shaders_of_the_pass_are_valid() {
+        for hides_repeats in [false, true] {
+            let source = super::shader::material_shader_source(&super::source(hides_repeats));
+            let module = wgsl::parse_str(&source)
+                .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
+            let mut validator = valid::Validator::new(Default::default(), Default::default());
+            let checked = validator.validate(&module);
+            assert!(checked.is_ok(), "{hides_repeats}: {checked:?}");
+        }
+    }
+}

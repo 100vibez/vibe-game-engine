@@ -111,11 +111,12 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
 
     // Sampled unconditionally, as derivatives need uniform control flow.
     // Unset textures are 1x1 fallbacks.
-    let color_sample = textureSampleBias(base_color_texture, base_color_sampler, in.uv, camera.camera_position.w);
-    let surface_sample = textureSampleBias(metallic_roughness_texture, metallic_roughness_sampler, in.uv, camera.camera_position.w);
-    let normal_sample = textureSampleBias(normal_texture, normal_sampler, in.uv, camera.camera_position.w).xy;
-    let emissive_sample = textureSampleBias(emissive_texture, emissive_sampler, in.uv, camera.camera_position.w).rgb;
-    let occlusion_sample = textureSampleBias(occlusion_texture, occlusion_sampler, in.uv, camera.camera_position.w).r;
+    place_reads(in.uv);
+    let color_sample = read_map(base_color_texture, base_color_sampler, in.uv);
+    let surface_sample = read_map(metallic_roughness_texture, metallic_roughness_sampler, in.uv);
+    let mapped = read_normal(normal_texture, normal_sampler, in.uv, flags);
+    let emissive_sample = read_map(emissive_texture, emissive_sampler, in.uv).rgb;
+    let occlusion_sample = read_map(occlusion_texture, occlusion_sampler, in.uv).r;
     let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);
 
     let weight = ground_weight(in.uv);
@@ -141,8 +142,6 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     if (flags & HAS_NORMAL_TEXTURE) != 0u {
         let tangent = normalize(in.world_tangent);
         let bitangent = cross(normal, tangent) * in.bitangent_sign;
-        // Z is not stored, because the length is always 1.
-        let mapped = normal_xy(normal_sample, flags);
         let z = sqrt(max(1.0 - dot(mapped, mapped), 0.0));
         let scaled = vec3<f32>(mapped * model.metallic_roughness.w, z);
         normal = normalize(mat3x3<f32>(tangent, bitangent, normal) * scaled);

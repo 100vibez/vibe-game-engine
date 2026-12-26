@@ -20,7 +20,7 @@ use crate::render::asset_paths::TextureIds;
 use crate::render::extraction::RenderableEntity;
 use crate::render::lamp_body::LampBodies;
 use crate::render::model::{self, Model, ModelPart};
-use crate::render::textures::{of_files, MaterialTextures, TextureId};
+use crate::render::textures::{of_files, MaterialTextures, TextureId, MATERIAL_CONTENTS};
 
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
@@ -276,6 +276,7 @@ impl RenderState {
         let (values, material) = self.row_and_textures((before, transform), &piece, stores);
         new.rows.push(values);
         let moving = before.moving || before.transform != transform;
+        let hides_repeats = self.hides_repeats(&piece);
         let first = new.objects.len();
         if piece.kind != SurfaceKind::Transparent {
             new.traced.push(TraceObject {
@@ -286,21 +287,7 @@ impl RenderState {
                 emissive: self.average_emission(piece.material, piece.textures[3]),
             });
         }
-        if piece.kind != SurfaceKind::Transparent
-            && RasterRays::wants(&self.context, &self.settings.config)
-        {
-            let coverage = piece.textures[0]
-                .filter(|_| piece.material.base_color_texture.is_some())
-                .and_then(|id| self.textures.raster_coverage(id));
-            new.rays.push(RasterPiece {
-                entity: piece.entity,
-                piece: piece.piece,
-                row,
-                mesh: piece.mesh.clone(),
-                material: piece.material.clone(),
-                coverage,
-            });
-        }
+        self.add_ray_piece(new, &piece, row);
         let chunks = piece.mesh.chunks.iter();
         new.objects.extend(chunks.map(|chunk| DrawObject {
             entity: piece.entity,
@@ -310,6 +297,7 @@ impl RenderState {
             material: material.clone(),
             kind: piece.kind,
             double_sided: piece.double_sided,
+            hides_repeats,
             row,
             local: chunk.bounds,
             bounds: chunk.bounds.transformed(&transform),
@@ -338,6 +326,38 @@ impl RenderState {
             values.set_texture_flags(flags);
         }
         (values, bound.map(|bound| bound.group))
+    }
+
+    /// Adds what rays hit of a piece, if there are rays.
+    fn add_ray_piece(&self, new: &mut NewTable, piece: &Piece<'_>, row: u32) {
+        if piece.kind == SurfaceKind::Transparent
+            || !RasterRays::wants(&self.context, &self.settings.config)
+        {
+            return;
+        }
+        let coverage = piece.textures[0]
+            .filter(|_| piece.material.base_color_texture.is_some())
+            .and_then(|id| self.textures.raster_coverage(id));
+        new.rays.push(RasterPiece {
+            entity: piece.entity,
+            piece: piece.piece,
+            row,
+            mesh: piece.mesh.clone(),
+            material: piece.material.clone(),
+            coverage,
+        });
+    }
+
+    /// Whether a surface is drawn with its repeats hidden (REQ-RND-085). While one of its
+    /// textures is on its way it is not; the table is made again when that one is there.
+    fn hides_repeats(&self, piece: &Piece<'_>) -> bool {
+        let mut textures = piece.textures.iter().zip(MATERIAL_CONTENTS);
+        piece.material.hide_repeats
+            && piece.kind == SurfaceKind::Opaque
+            && piece.textures.iter().any(Option::is_some)
+            && textures.all(|(id, content)| {
+                id.is_none_or(|id| self.textures.repeats_smoothly(id, content))
+            })
     }
 
     /// The colour of a surface from far away. `texture` is its colour texture.
