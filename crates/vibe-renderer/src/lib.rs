@@ -177,7 +177,7 @@ pub use sprite::{
 };
 
 // Temporal anti-aliasing
-pub use taa::{apply_jitter_to_projection, get_jitter_offset, halton};
+pub use taa::{apply_jitter_to_projection, get_jitter_offset, halton, sample_place, SAMPLE_PLACES};
 
 // Depth prepass and HiZ exports
 pub use depth_prepass::{
