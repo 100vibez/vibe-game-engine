@@ -128,6 +128,7 @@ fn source(ends: bool) -> String {
         shader_file!("probes_volumes.wgsl"),
         shader_file!("probes_surfaces.wgsl"),
         shader_file!("probe_tables.wgsl"),
+        shader_file!("probe_cells.wgsl"),
         shader_file!("probe_volume_list.wgsl"),
         shader_file!("probes.wgsl"),
         shader_file!("probe_common.wgsl"),

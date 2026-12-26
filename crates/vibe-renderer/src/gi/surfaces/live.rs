@@ -66,6 +66,9 @@ impl LiveSurfaces {
             self.probes.start_from(first);
             self.tables = Some(self.probes.tables());
         }
+        if anew {
+            self.probes.look_anew();
+        }
         if anew || eye.distance(self.eye) > MOVED {
             (self.eye, self.looks) = (eye, LOOKS);
         }

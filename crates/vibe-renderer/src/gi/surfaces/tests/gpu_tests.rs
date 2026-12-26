@@ -23,7 +23,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let level = surface_level(LATTICE_AT + vec3<f32>(cell.xyz) * surface_spacing(u32(cell.w)));
     var slot = 0u;
     if row < SURFACE_ROWS {
-        slot = (probe_tables.rows[row].probes[3] >> 16u) - VOLUME_PROBES_FROM;
+        slot = ((probe_tables.rows[row].probes[3] >> 16u) & ~HIDDEN) - VOLUME_PROBES_FROM;
     }
     let order = order_of_surface(slot);
     let named = all(surface_place(slot).cell == cell.xyz + 1) && surface_in_order(order) == slot;
@@ -37,6 +37,7 @@ fn source() -> String {
         shader_file!("probes_volumes.wgsl"),
         shader_file!("probe_volume_list.wgsl"),
         shader_file!("probe_tables.wgsl"),
+        shader_file!("probe_cells.wgsl"),
         shader_file!("probes.wgsl"),
         shader_file!("probe_common.wgsl"),
         shader_file!("octahedral.wgsl"),

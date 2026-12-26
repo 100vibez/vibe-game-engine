@@ -1,5 +1,6 @@
 // Finds the surfaces around the camera, in all directions, with rays through the scene of the rays
-// of the probes (ADR-0191). `gi/probes/look.rs` reads the places back. Joined with rays/bvh.wgsl.
+// of the probes (ADR-0191). `gi/probes/look.rs` reads the places back. Joined with probe_cells.wgsl
+// and rays/bvh.wgsl.
 
 struct Look {
     eye: vec3<f32>,
@@ -16,6 +17,9 @@ struct Found {
     normal: u32,
     // The width of the room before it under a roof, and `FAR` in the open.
     width: f32,
+    // Which corners of a cell around it the place sees, a bit for each, and from bit 8 on the
+    // level of this cell.
+    sight: u32,
 }
 
 // No normal is stored as this (`pack2x16snorm` gives no -32768).
@@ -71,6 +75,35 @@ fn width_under_roof(place: vec3<f32>, normal: vec3<f32>, away: f32) -> f32 {
     return min(free_way(from_here, normal), min(first, second));
 }
 
+/// Which corners of the cell of `level` around a place it sees, a bit for each. The cell is the one
+/// that the picture reads there (`READ_FROM`, `gi/surfaces.rs`).
+fn corners_in_sight(place: vec3<f32>, normal: vec3<f32>, away: f32, level: u32) -> u32 {
+    let wide = surface_spacing(level);
+    let to_eye = (look.eye - place) / max(away, 1e-6);
+    let cell = floor((place + (to_eye * 0.18 + normal * 0.045) * wide - LATTICE_AT) / wide);
+    let from_here = place + normal * 1e-3 * max(away, 1.0);
+    var seen = 0u;
+    for (var i = 0u; i < 8u; i = i + 1u) {
+        let corner = LATTICE_AT + (cell + vec3<f32>(vec3<u32>(i & 1u, (i >> 1u) & 1u, i >> 2u))) * wide;
+        let way = corner - from_here;
+        let far = length(way);
+        let hit = walk_bvh(from_here, way / far, 0.0, far, 0u, true, false);
+        if hit.distance >= far {
+            seen |= 1u << i;
+        }
+    }
+    return seen;
+}
+
+/// The level of the cell whose corners a ray looks for: the narrowest one for every second ray, and
+/// for the others the one for the distance or the next.
+fn level_to_look_at(ray: u32, away: f32, width: f32) -> u32 {
+    let level = level_of_distance(away);
+    let of_room = u32(max(floor(log2(max(width * PART_OF_WIDTH / FIRST_SPACING, 1.0))), 0.0));
+    let wider = min(level + ((ray >> 2u) & 1u), LAST_LEVEL);
+    return select(min(level, of_room), wider, ((ray >> 1u) & 1u) == 1u);
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     if id.x >= look.rays {
@@ -79,7 +112,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let direction = direction_of(id.x);
     let hit = walk_bvh(look.eye, direction, 0.0, FAR, 0u, false, false);
     if hit.distance >= FAR {
-        found[id.x] = Found(vec3<f32>(0.0), NOTHING, FAR);
+        found[id.x] = Found(vec3<f32>(0.0), NOTHING, FAR, 0u);
         return;
     }
     let t = triangles[hit.triangle];
@@ -87,5 +120,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let toward = select(normal, -normal, dot(normal, direction) > 0.0);
     let place = look.eye + direction * hit.distance;
     let width = width_under_roof(place, toward, hit.distance);
-    found[id.x] = Found(place, pack2x16snorm(oct_encode(toward)), width);
+    let level = level_to_look_at(id.x, hit.distance, width);
+    let sight = corners_in_sight(place, toward, hit.distance, level) | (level << 8u);
+    found[id.x] = Found(place, pack2x16snorm(oct_encode(toward)), width, sight);
 }

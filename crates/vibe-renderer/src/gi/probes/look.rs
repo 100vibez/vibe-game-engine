@@ -19,8 +19,8 @@ use crate::work::{CountedDevice, CountedQueue};
 
 /// Frames from a question to its answer, as in `report.rs`.
 const FRAMES: u32 = 4;
-/// What the rays find: the place, the normal or [`NOTHING`], the width of the room, and three numbers
-/// without a use.
+/// What the rays find: the place, the normal or [`NOTHING`], the width of the room, what the place
+/// sees of a cell, and two numbers without a use.
 type Found = [u32; 8];
 /// As `NOTHING` in `probe_look.wgsl`.
 const NOTHING: u32 = 0x8000_8000;
@@ -198,12 +198,13 @@ fn part(number: u32, step: u32) -> f32 {
 
 /// The surface that a ray found.
 fn surface(found: &Found) -> Option<Surface> {
-    let [x, y, z, normal, width, ..] = *found;
+    let [x, y, z, normal, width, sight, ..] = *found;
     let place = Vec3::new(f32::from_bits(x), f32::from_bits(y), f32::from_bits(z));
     (normal != NOTHING && place.is_finite()).then(|| Surface {
         place,
         normal: unfolded(normal),
         width: f32::from_bits(width),
+        sight: (sight >> 8, sight as u8),
     })
 }
 
@@ -222,6 +223,7 @@ fn unfolded(number: u32) -> Vec3 {
 fn source() -> String {
     [
         shader_file!("probe_look.wgsl"),
+        shader_file!("probe_cells.wgsl"),
         shader_file!("rays/bvh.wgsl"),
         shader_file!("octahedral.wgsl"),
     ]

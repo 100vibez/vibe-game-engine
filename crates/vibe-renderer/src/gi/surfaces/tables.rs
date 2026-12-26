@@ -4,7 +4,7 @@ use bytemuck::{Pod, Zeroable};
 
 use super::super::grid::FOLLOWING_PROBES;
 use super::super::volumes::{ProbeVolumeUniform, MAX_VOLUMES, VOLUME_PROBES_FROM};
-use super::{Fade, Place, Seen, SurfaceProbes, NOTHING_BESIDE};
+use super::{Fade, Place, Placed, Seen, SurfaceProbes, NOTHING_BESIDE};
 
 /// Probes at most, with those of the grid and of the volumes.
 const MOST_PROBES: u32 = 11_616;
@@ -29,8 +29,13 @@ pub struct Row {
     pub at: [i32; 3],
     /// Its level and its share ([`Fade::state`]), or `u32::MAX` for a row without a cell.
     pub state: u32,
+    /// The probes of its corners, with [`HIDDEN`] for one that its surfaces do not see.
     pub probes: [u16; 8],
 }
+
+/// The bit of a probe in a row that does not count. The numbers of all probes are lower.
+const HIDDEN: u16 = 1 << 15;
+const _: () = assert!(VOLUME_PROBES_FROM + SURFACE_PROBES <= HIDDEN as u32);
 
 /// What goes before the places of the probes.
 #[repr(C)]
@@ -90,9 +95,7 @@ impl SurfaceProbes {
         };
         let shown = (self.cells.iter()).filter(|(_, seen)| counts(seen) || seen.role.leads_on);
         for (cell, seen) in shown.take(MOST_ROWS) {
-            let (slots, fade) = (seen.placed).map_or(([0; 8], Fade::Waiting), |placed| {
-                (placed.slots, placed.fade)
-            });
+            let fade = seen.placed.map_or(Fade::Waiting, |placed| placed.fade);
             let mut row = row_of(*cell) as usize;
             while rows[row].state != NO_CELL {
                 row = (row + 1) % ROWS as usize;
@@ -100,7 +103,7 @@ impl SurfaceProbes {
             rows[row] = Row {
                 at: cell.at,
                 state: fade.state(cell.level, seen.role.leads_on, seen.role.by_width),
-                probes: slots.map(|slot| (VOLUME_PROBES_FROM + slot) as u16),
+                probes: seen.placed.map_or([0; 8], numbers),
             };
         }
         rows
@@ -109,6 +112,19 @@ impl SurfaceProbes {
 
 const _: () = assert!(NOTHING_BESIDE < 1 << (32 - LEVEL_BITS - ORDER_BITS));
 const _: () = assert!(SURFACE_PROBES <= 1 << ORDER_BITS && SURFACE_PROBES <= NOTHING_BESIDE);
+
+/// The probes of a cell as its row has them.
+fn numbers(placed: Placed) -> [u16; 8] {
+    std::array::from_fn(|corner| {
+        let number = (VOLUME_PROBES_FROM + placed.slots[corner]) as u16;
+        let counts = placed.corners >> corner & 1 == 1;
+        if counts {
+            number
+        } else {
+            number | HIDDEN
+        }
+    })
+}
 
 /// The first row in which a cell can be. The shaders have the same (`first_surface_row`).
 pub fn row_of(cell: Place) -> u32 {

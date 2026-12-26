@@ -41,6 +41,7 @@ fn a_look_finds_the_places_and_normals_of_a_floor_after_four_frames() {
             place,
             normal,
             width,
+            ..
         } in &found
         {
             assert!(*width > 1e19, "{width} under the open sky");

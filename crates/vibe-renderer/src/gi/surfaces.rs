@@ -30,7 +30,7 @@ const LATTICE_AT: Vec3 = Vec3::new(0.37, 0.41, 0.33);
 /// The width of a cell as a part of its distance from the camera.
 const PART_OF_DISTANCE: f32 = 0.08;
 /// The width of a cell under a roof as a part of the width of the room.
-const PART_OF_WIDTH: f32 = 0.25;
+const PART_OF_WIDTH: f32 = 0.34;
 /// The coarsest level.
 const LAST_LEVEL: u32 = 10;
 /// Over this part of the distance at which a level ends, the next one is there too, so that the
@@ -52,6 +52,9 @@ const READ_FROM: (f32, f32) = (0.18, 0.045);
 /// How often the probes of a cell are measured before it counts: a probe can be moved out of a wall
 /// five times, and forgets each time what it measured (`MAX_MOVES`, `probe_update.wgsl`).
 const ROUNDS_TO_USE: f32 = 6.0;
+/// Places on the surfaces of a cell that have looked for its corners before one that none of them
+/// sees is taken for hidden.
+const SURE_AFTER: u32 = 32;
 /// How much farther away a cell has to be than a new one to make room for it.
 const MAKES_ROOM: f32 = 1.5;
 /// Cells at most into which the rays of one look are aimed.
@@ -136,6 +139,9 @@ pub struct Surface {
     pub normal: Vec3,
     /// The width of the room before it under a roof, and more than any level in the open.
     pub width: f32,
+    /// The level of a cell around it, and which of the eight corners of this cell it sees, a bit
+    /// for each.
+    pub sight: (u32, u8),
 }
 
 /// What a cell is for.
@@ -153,6 +159,9 @@ struct Role {
 #[derive(Debug, Clone, Copy, Default)]
 struct Seen {
     role: Role,
+    /// The corners that its surfaces see, a bit for each, and how many places on them looked.
+    sight: u8,
+    looked: u32,
     /// Whether a ray found it in the look around that goes on.
     found: bool,
     /// Looks around since one found it, and where the camera was then.
@@ -171,6 +180,9 @@ struct Placed {
     ready: f32,
     /// Whether it goes to make room for a nearer one, and so does not come back when it is found.
     makes_room: bool,
+    /// The corners that count, a bit for each: those that its surfaces saw when it began to count.
+    /// They stay the same, so that the light does not change at once.
+    corners: u8,
 }
 
 /// A probe, and how many cells use it.
@@ -248,21 +260,22 @@ impl SurfaceProbes {
                     // where the light begins to pass to it.
                     leads_on: wide > of_room,
                 };
-                cells.push((
-                    Place::around(surface.place + away * spacing(wide), wide),
-                    role,
-                ));
+                let sight = Some(surface.sight.1).filter(|_| surface.sight.0 == wide);
+                let cell = Place::around(surface.place + away * spacing(wide), wide);
+                cells.push((cell, role, sight));
             }
         }
         // Many rays find the same cell.
         cells.sort_unstable();
         cells.dedup();
-        for (cell, role) in cells {
+        for (cell, role, sight) in cells {
             let seen = self.cells.entry(cell).or_default();
             (seen.found, seen.from) = (true, eye);
             seen.role.by_distance |= role.by_distance;
             seen.role.by_width |= role.by_width;
             seen.role.leads_on |= role.leads_on;
+            seen.sight |= sight.unwrap_or(0);
+            seen.looked += u32::from(sight.is_some());
         }
     }
 
@@ -275,8 +288,12 @@ impl SurfaceProbes {
             seen.missed = if seen.found { 0 } else { seen.missed + 1 };
             let away = eye.distance(seen.from) > GIVEN_UP_AFTER * eye.distance(cell.position());
             let given_up = away && seen.missed > KEPT_LOOKS;
+            let corners = seen.corners();
+            let hidden = seen.looked >= SURE_AFTER;
             if let Some(placed) = &mut seen.placed {
-                placed.go_on(given_up, seen.found, now);
+                // Something came between the surfaces and a probe that counts.
+                let hidden = hidden && placed.corners & !corners != 0;
+                placed.go_on(given_up || hidden, seen.found && !hidden, corners, now);
             }
         }
         self.remove(|seen| match seen.placed {
@@ -294,11 +311,21 @@ impl SurfaceProbes {
         new
     }
 
+    /// The scene changed: what the surfaces see of the corners is found out again.
+    pub fn look_anew(&mut self) {
+        for seen in self.cells.values_mut() {
+            (seen.sight, seen.looked) = (0, 0);
+        }
+    }
+
     /// Goes on without a look: cells come and go to the end, and those that were found but have no
     /// probes get those that are free by now. Returns how many probes are new.
     pub fn settle(&mut self, eye: Vec3, now: Moment) -> u32 {
-        for placed in self.cells.values_mut().filter_map(|s| s.placed.as_mut()) {
-            placed.go_on(false, false, now);
+        for seen in self.cells.values_mut() {
+            let corners = seen.corners();
+            if let Some(placed) = &mut seen.placed {
+                placed.go_on(false, false, corners, now);
+            }
         }
         self.remove(|seen| seen.placed.is_some_and(|placed| placed.is_gone(now.clock)));
         self.place_wanted(eye, now).0
@@ -381,6 +408,7 @@ impl SurfaceProbes {
             fade: Fade::Waiting,
             ready,
             makes_room: false,
+            corners: u8::MAX,
         });
         self.placed += 1;
         Some(missing as u32)
@@ -481,10 +509,24 @@ fn let_go(probes: &mut BTreeMap<Place, Used>, corner: Place) -> Option<u32> {
     last
 }
 
+impl Seen {
+    /// The corners that its surfaces see. All of them while that is not known, or when none is
+    /// seen: a guess is better than no light.
+    fn corners(&self) -> u8 {
+        if self.sight == 0 {
+            return u8::MAX;
+        }
+        self.sight
+    }
+}
+
 impl Placed {
     /// Goes on by a look: it goes when it is `given_up`, and comes when its probes are ready or
-    /// when it was `found` again.
-    fn go_on(&mut self, given_up: bool, found: bool, now: Moment) {
+    /// when it was `found` again. From when it comes, these `corners` count.
+    fn go_on(&mut self, given_up: bool, found: bool, corners: u8, now: Moment) {
+        if self.fade == Fade::Waiting {
+            self.corners = corners;
+        }
         self.fade = match self.fade {
             Fade::Waiting | Fade::Whole | Fade::Coming(_) if given_up => self.fade.leave(now.clock),
             Fade::Waiting if now.rounds >= self.ready => self.fade.come(now.clock),

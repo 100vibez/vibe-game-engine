@@ -120,6 +120,7 @@ fn source() -> String {
         shader_file!("probe_common.wgsl"),
         shader_file!("probe_volume_list.wgsl"),
         shader_file!("probe_tables.wgsl"),
+        shader_file!("probe_cells.wgsl"),
         shader_file!("octahedral.wgsl"),
     ]
     .concat()

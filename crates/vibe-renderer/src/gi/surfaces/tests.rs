@@ -22,6 +22,7 @@ fn floor(eye: Vec3, look: u32) -> Vec<Surface> {
             place,
             normal: Vec3::Y,
             width: f32::MAX,
+            sight: (0, 0),
         })
         .collect()
 }

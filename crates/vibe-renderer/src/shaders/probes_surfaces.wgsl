@@ -1,10 +1,7 @@
 // Reading the light of the probes at the surfaces around the camera (ADR-0191). Joined with
 // probe_tables.wgsl and probes.wgsl.
 
-// The width of a cell as a part of its distance from the camera, the coarsest level, and the last
-// part of a level over which the light passes to the next one (`gi/surfaces.rs`).
-const PART_OF_DISTANCE: f32 = 0.08;
-const LAST_LEVEL: u32 = 10u;
+// The last part of a level over which the light passes to the next one (`gi/surfaces.rs`).
 const LEVEL_OVERLAP: f32 = 0.2;
 // A share of the clock of the cells (`gi/surfaces/fade.rs`), and the bits of a time.
 const WHOLE_SHARE: f32 = 1024.0;
@@ -23,12 +20,12 @@ struct SurfaceLevel {
 }
 
 fn surface_level(position: vec3<f32>) -> SurfaceLevel {
-    let away = distance(probe_tables.eye, position) * PART_OF_DISTANCE / FIRST_SPACING;
-    let level = min(u32(ceil(log2(max(away, 1.0)))), LAST_LEVEL);
+    let away = distance(probe_tables.eye, position);
+    let level = level_of_distance(away);
     if level == LAST_LEVEL {
         return SurfaceLevel(level, 0.0);
     }
-    let part = away / f32(1u << level);
+    let part = away * PART_OF_DISTANCE / surface_spacing(level);
     return SurfaceLevel(level, clamp((part - 1.0 + LEVEL_OVERLAP) / LEVEL_OVERLAP, 0.0, 1.0));
 }
 
@@ -126,14 +123,16 @@ fn probe_of_surface(
     depth_size: vec2<f32>,
 ) -> ProbeOfCorner {
     let corner = vec3<u32>(i & 1u, (i >> 1u) & 1u, i >> 2u);
-    let index = (probe_tables.rows[cell.row].probes[i >> 1u] >> (16u * (i & 1u))) & 0xffffu;
+    let number = (probe_tables.rows[cell.row].probes[i >> 1u] >> (16u * (i & 1u))) & 0xffffu;
+    let index = number & ~HIDDEN;
     let at = cell.at + vec3<i32>(corner);
     let state = probe_states[which.states + index];
     let current = !PROBE_RAYS || !begins_anew(state, index);
     let share = select(state.samples, 1.0, which.layer == 0);
     let measured = which.layer != 0 || state.samples >= 1.0;
     let named = all(state.cell == surface_name(cell.level, at));
-    let used = measured && (state.flags & 1u) != 0u && named && current;
+    let in_sight = number < HIDDEN;
+    let used = in_sight && measured && (state.flags & 1u) != 0u && named && current;
     let probe = LATTICE_AT + (vec3<f32>(at) + state.offset) * surface_spacing(cell.level);
     let close = max(mix(1.0 - cell.between, cell.between, vec3<f32>(corner)), vec3<f32>(0.001));
     let kept = i32((state.flags & READS_OLD_DEPTHS) / READS_OLD_DEPTHS);
