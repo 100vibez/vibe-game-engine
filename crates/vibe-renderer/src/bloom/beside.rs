@@ -139,11 +139,18 @@ impl Glowing {
         row.is_some_and(|row| row[3] > 0.0)
     }
 
-    /// Whether a body may hide one of these from the camera, in the band.
+    /// Whether a body is one of these and is drawn wider than it is.
+    fn widens(&self, object: &DrawObject) -> bool {
+        let row = self.enlarged.get(object.row as usize);
+        row.is_some_and(|row| row[3] > 1.0)
+    }
+
+    /// Whether a body may hide one of these from the camera, in the band. One that glows hides
+    /// others too, where it is drawn as wide as it is.
     fn may_be_hidden_by(&self, object: &DrawObject, band: &Band) -> bool {
         let bounds = &object.bounds;
         object.kind != SurfaceKind::Transparent
-            && !self.has(object)
+            && !self.widens(object)
             && bounds.center.distance(band.eye) - bounds.radius < self.farthest
             && band.has(bounds.center, bounds.radius)
     }
@@ -156,6 +163,7 @@ pub(super) struct Beside {
     /// What bloom reads.
     view: TextureView,
     samples: TextureView,
+    /// The nearest of the bodies that hide.
     depth: TextureView,
     /// The matrix of the wide picture.
     wide_view_proj: Buffer,
@@ -218,17 +226,20 @@ impl Beside {
             glowing.may_be_hidden_by(object, &band)
         });
         let shining = table.list(ctx.queue, None, |object| glowing.has(object));
-        let group = self.write(ctx, resources, &glowing, exposure)?;
+        let [group, hide_group] = self.write(ctx, resources, &glowing, exposure)?;
         self.pipelines.need_untextured(ctx.device, ctx.queue);
+        let material = self.pipelines.untextured().map(|group| (2, group));
+        let mut pass = self.start_hiding(ctx);
+        pass.set_bind_group(0, &hide_group, &[]);
+        table.draw(&mut pass, &hiding, 1, material, |o| self.pipelines.hide(o));
+        drop(pass);
         let mut pass = self.start(ctx);
         pass.set_bind_group(0, &group, &[]);
-        let material = self.pipelines.untextured().map(|group| (2, group));
-        table.draw(&mut pass, &hiding, 1, material, |o| self.pipelines.hide(o));
         table.draw(&mut pass, &shining, 1, material, |o| self.pipelines.glow(o));
         Ok(())
     }
 
-    /// Writes what the shader reads of this frame, and binds it.
+    /// Writes what the shader reads of this frame, and binds it for what glows and for what hides.
     #[allow(clippy::cast_precision_loss)]
     fn write(
         &mut self,
@@ -236,7 +247,7 @@ impl Beside {
         resources: &PassResources,
         glowing: &Glowing,
         exposure: &Buffer,
-    ) -> Result<BindGroup, NodeError> {
+    ) -> Result<[BindGroup; 2], NodeError> {
         let rows = glowing.enlarged.len();
         if self.enlarged.size() < (rows * ROW) as u64 {
             self.enlarged = rows_buffer(ctx.device, rows.next_power_of_two());
@@ -249,17 +260,37 @@ impl Beside {
         let bytes = wide.to_cols_array();
         ctx.queue
             .upload_buffer(&self.wide_view_proj, 0, bytemuck::cast_slice(&bytes));
-        let buffers = [
-            &self.wide_view_proj,
-            resources.view()?.camera.as_ref(),
-            &self.enlarged,
-            resources.scene()?.fog.as_ref(),
-            exposure,
+        let read = [
+            self.wide_view_proj.as_entire_binding(),
+            resources.view()?.camera.as_entire_binding(),
+            self.enlarged.as_entire_binding(),
+            resources.scene()?.fog.as_entire_binding(),
+            exposure.as_entire_binding(),
+            wgpu::BindingResource::TextureView(&self.depth),
         ];
-        Ok(self.pipelines.bind_group(ctx.bind_groups, buffers))
+        Ok([&read[..], &read[..1]].map(|read| self.pipelines.bind_group(ctx.bind_groups, read)))
     }
 
-    /// Begins the pass, with nothing in the small picture.
+    /// Begins the pass for the depth of what hides.
+    fn start_hiding<'a>(&self, ctx: &'a mut NodeContext<'_>) -> wgpu::RenderPass<'a> {
+        ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Glow Beside Depth Pass"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.depth,
+                depth_ops: Some(wgpu::Operations {
+                    load: LoadOp::Clear(1.0),
+                    store: StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        })
+    }
+
+    /// Begins the pass for the light, with nothing in the small picture. It only reads the depth.
     fn start<'a>(&self, ctx: &'a mut NodeContext<'_>) -> wgpu::RenderPass<'a> {
         ctx.encoder.start_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Glow Beside Pass"),
@@ -274,10 +305,7 @@ impl Beside {
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &self.depth,
-                depth_ops: Some(wgpu::Operations {
-                    load: LoadOp::Clear(1.0),
-                    store: StoreOp::Discard,
-                }),
+                depth_ops: None,
                 stencil_ops: None,
             }),
             timestamp_writes: None,
@@ -299,7 +327,7 @@ fn textures(device: &Device, canvas: Canvas) -> (TextureView, TextureView, Textu
     )
 }
 
-/// A texture to draw into. One without samples can be read.
+/// A texture to draw into, and to read if it is a depth or has no samples.
 pub(super) fn texture(
     device: &Device,
     (width, height): (u32, u32),
@@ -307,7 +335,7 @@ pub(super) fn texture(
     samples: u32,
 ) -> TextureView {
     let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-    if samples == 1 {
+    if samples == 1 || format.is_depth_stencil_format() {
         usage |= wgpu::TextureUsages::TEXTURE_BINDING;
     }
     let texture = device.make_texture(&wgpu::TextureDescriptor {

@@ -12,7 +12,11 @@ fn glow_of(scene: &TestScene, outside: f32) -> Option<f32> {
 
 impl Way {
     /// A lamp just outside the picture, as a part of the glow of a plain one there.
-    fn just_outside(self, change: impl FnOnce(&mut TestScene), lamp: Material) -> Option<f32> {
+    pub(super) fn just_outside(
+        self,
+        change: impl FnOnce(&mut TestScene),
+        lamp: Material,
+    ) -> Option<f32> {
         let glow = |scene: &TestScene| {
             let mut renderer = self.renderer_of(scene, only_glow())?;
             Some(glow(self, &mut renderer, &[WAY.size])[0])
@@ -157,7 +161,8 @@ fn req_rnd_106_at_an_edge_of_0_nothing_is_drawn_beside_the_picture() {
     };
     let without = require_gpu!(draws(0.0));
     let with = draws(BloomSettings::default().edge).expect("a GPU");
-    assert_eq!(with, without + 1);
+    // The lamp is wide enough to hide others, so it is drawn for the depth and for its light.
+    assert_eq!(with, without + 2);
 }
 
 // REQ-RND-106, criterion 5: light above white that is no glowing body, as that of the sky beside the

@@ -1,7 +1,7 @@
 //! What draws the small picture of [`Beside`](super::beside::Beside).
 
 use wgpu::{
-    BindGroup, BindGroupLayout, Buffer, BufferBindingType, ColorWrites, CompareFunction, Device,
+    BindGroup, BindGroupLayout, BindingResource, BufferBindingType, CompareFunction, Device,
     PipelineLayout, Queue, RenderPipeline, ShaderModule, ShaderStages, TextureFormat,
 };
 
@@ -21,6 +21,8 @@ type Sides = [RenderPipeline; 2];
 
 pub(super) struct BesidePipelines {
     layout: BindGroupLayout,
+    /// The group 0 of what hides, which does not read the depth that it draws.
+    hide_layout: BindGroupLayout,
     material_layout: BindGroupLayout,
     /// For materials without textures. Made for the first picture.
     untextured: Option<BindGroup>,
@@ -31,28 +33,32 @@ pub(super) struct BesidePipelines {
 
 impl BesidePipelines {
     pub fn new(device: &Device) -> Self {
-        let layout = create_layout(device);
+        let (layout, hide_layout) = (create_layout(device, true), create_layout(device, false));
         let material_layout =
             create_material_texture_bind_group_layout(device, "Glow Beside Material Layout");
         let objects_layout = create_objects_layout(device);
-        let groups = [&layout, &objects_layout, &material_layout].map(Some);
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Glow Beside Pipeline Layout"),
-            bind_group_layouts: &groups,
-            immediate_size: 0,
-        });
-        let source = [shader_file!("fog.wgsl"), shader_file!("glow_beside.wgsl")].join("\n");
-        let module = shader::create_material_shader(device, &source, "Glow Beside Shader");
-        let sides = |entries, writes| {
-            [false, true].map(|both| {
-                create_pipeline(device, (&pipeline_layout, &module), entries, writes, both)
+        let pipeline_layout = |first| {
+            let groups = [first, &objects_layout, &material_layout].map(Some);
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("Glow Beside Pipeline Layout"),
+                bind_group_layouts: &groups,
+                immediate_size: 0,
             })
         };
+        let layouts = [&layout, &hide_layout].map(pipeline_layout);
+        let source = [shader_file!("fog.wgsl"), shader_file!("glow_beside.wgsl")].join("\n");
+        let module = shader::create_material_shader(device, &source, "Glow Beside Shader");
+        let sides = |vertex, fragment| {
+            let entries = (vertex, fragment);
+            let layout = &layouts[usize::from(vertex == "vs_hide")];
+            [false, true].map(|both| create_pipeline(device, (layout, &module), entries, both))
+        };
         Self {
-            glow: sides(("vs_glow", "fs_glow"), ColorWrites::ALL),
-            hide: sides(("vs_hide", "fs_hide"), ColorWrites::empty()),
-            hide_masked: sides(("vs_hide", "fs_hide_masked"), ColorWrites::empty()),
+            glow: sides("vs_glow", Some("fs_glow")),
+            hide: sides("vs_hide", None),
+            hide_masked: sides("vs_hide", Some("fs_hide_masked")),
             layout,
+            hide_layout,
             material_layout,
             untextured: None,
         }
@@ -89,51 +95,86 @@ impl BesidePipelines {
         self.untextured.as_ref()
     }
 
-    /// The group 0 of the shader, with its buffers in the order of their bindings.
-    pub fn bind_group(&self, groups: &mut KeptBindGroups, buffers: [&Buffer; 5]) -> BindGroup {
+    /// The group 0 of the bodies that glow, with what they read in the order of the bindings, or
+    /// of those that hide, which read only the first.
+    pub fn bind_group(&self, groups: &mut KeptBindGroups, read: &[BindingResource]) -> BindGroup {
+        let layout = if read.len() == 1 {
+            &self.hide_layout
+        } else {
+            &self.layout
+        };
         let mut binding = 0..;
-        let entries = buffers.map(|buffer| wgpu::BindGroupEntry {
+        let entries = read.iter().map(|resource| wgpu::BindGroupEntry {
             binding: binding.next().expect("a range without an end"),
-            resource: buffer.as_entire_binding(),
+            resource: resource.clone(),
         });
         groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Glow Beside Bind Group"),
-            layout: &self.layout,
-            entries: &entries,
+            layout,
+            entries: &entries.collect::<Vec<_>>(),
         })
     }
 }
 
-fn create_layout(device: &Device) -> BindGroupLayout {
-    let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
+/// The group 0 of the bodies that glow, or of those that hide.
+fn create_layout(device: &Device, glows: bool) -> BindGroupLayout {
+    let entry = |binding, visibility, ty| wgpu::BindGroupLayoutEntry {
         binding,
-        visibility: ShaderStages::VERTEX_FRAGMENT,
-        ty: wgpu::BindingType::Buffer {
+        visibility,
+        ty,
+        count: None,
+    };
+    let buffer = |binding, ty| {
+        let ty = wgpu::BindingType::Buffer {
             ty,
             has_dynamic_offset: false,
             min_binding_size: None,
-        },
-        count: None,
+        };
+        entry(binding, ShaderStages::VERTEX_FRAGMENT, ty)
     };
+    let hiding = wgpu::BindingType::Texture {
+        sample_type: wgpu::TextureSampleType::Depth,
+        view_dimension: wgpu::TextureViewDimension::D2,
+        multisampled: true,
+    };
+    let entries = [
+        buffer(0, BufferBindingType::Uniform),
+        buffer(1, BufferBindingType::Uniform),
+        buffer(2, BufferBindingType::Storage { read_only: true }),
+        buffer(3, BufferBindingType::Uniform),
+        buffer(4, BufferBindingType::Uniform),
+        entry(5, ShaderStages::FRAGMENT, hiding),
+    ];
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Glow Beside Bind Group Layout"),
-        entries: &[
-            entry(0, BufferBindingType::Uniform),
-            entry(1, BufferBindingType::Uniform),
-            entry(2, BufferBindingType::Storage { read_only: true }),
-            entry(3, BufferBindingType::Uniform),
-            entry(4, BufferBindingType::Uniform),
-        ],
+        entries: if glows { &entries } else { &entries[..1] },
     })
 }
 
+/// The most of two lights. All bodies that hide are in the depth before, so of two that reach the
+/// same pixel, one is drawn wider than it is, and none is before the other there.
+const MOST: wgpu::BlendComponent = wgpu::BlendComponent {
+    src_factor: wgpu::BlendFactor::One,
+    dst_factor: wgpu::BlendFactor::One,
+    operation: wgpu::BlendOperation::Max,
+};
+
+/// A pipeline that draws the light of bodies (`fs_glow`), or only their depth.
 fn create_pipeline(
     device: &Device,
     (layout, module): (&PipelineLayout, &ShaderModule),
-    (vertex, fragment): (&str, &str),
-    write_mask: ColorWrites,
+    (vertex, fragment): (&str, Option<&str>),
     double_sided: bool,
 ) -> RenderPipeline {
+    let light = [Some(wgpu::ColorTargetState {
+        format: TextureFormat::Rgba16Float,
+        blend: Some(wgpu::BlendState {
+            color: MOST,
+            alpha: MOST,
+        }),
+        write_mask: wgpu::ColorWrites::ALL,
+    })];
+    let glows = fragment == Some("fs_glow");
     device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Glow Beside Pipeline"),
         layout: Some(layout),
@@ -143,14 +184,10 @@ fn create_pipeline(
             buffers: &[Some(Vertex::desc())],
             compilation_options: Default::default(),
         },
-        fragment: Some(wgpu::FragmentState {
+        fragment: fragment.map(|entry_point| wgpu::FragmentState {
             module,
-            entry_point: Some(fragment),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: TextureFormat::Rgba16Float,
-                blend: None,
-                write_mask,
-            })],
+            entry_point: Some(entry_point),
+            targets: if glows { &light } else { &[] },
             compilation_options: Default::default(),
         }),
         primitive: wgpu::PrimitiveState {
@@ -159,7 +196,7 @@ fn create_pipeline(
         },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: TextureFormat::Depth32Float,
-            depth_write_enabled: Some(true),
+            depth_write_enabled: Some(!glows),
             depth_compare: Some(CompareFunction::LessEqual),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
