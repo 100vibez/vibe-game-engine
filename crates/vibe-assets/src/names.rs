@@ -13,7 +13,7 @@ use crate::{AssetId, AssetPath, AssetRoot, Handle, IdentityError};
 ///
 /// A name with an identity ([`IdentityName`](crate::IdentityName)) has the handle of the path of
 /// its asset, by the identities of the root of [`AssetNames::use_identities_of`]. One that gives
-/// no asset has a handle of its own, and [`AssetNames::problem_of`] says why.
+/// no asset has a handle of its own, and [`AssetNames::file_of`] says why.
 ///
 /// ```
 /// use vibe_assets::{AssetNames, Handle, Texture};
@@ -32,6 +32,16 @@ pub struct AssetNames {
     problems: HashMap<AssetId, IdentityError>,
 }
 vibe_core::resource!(AssetNames);
+
+/// A handle for which there is no file to read.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("asset '{name}': {reason}")]
+pub struct NoFile {
+    /// The name of the asset, for a message.
+    pub name: String,
+    /// Why there is no file.
+    pub reason: String,
+}
 
 impl AssetNames {
     /// Finds the assets of identities as `root` does from now on.
@@ -55,7 +65,7 @@ impl AssetNames {
 
     /// Why the name of a handle gives no asset, for a name with an identity.
     #[must_use]
-    pub fn problem_of(&self, id: AssetId) -> Option<&IdentityError> {
+    pub(crate) fn problem_of(&self, id: AssetId) -> Option<&IdentityError> {
         self.problems.get(&id)
     }
 
@@ -88,19 +98,23 @@ impl AssetNames {
         self.names.get(&id)
     }
 
-    /// The file under `root` that a handle was made for, or the name that an error shows and
-    /// why there is no file.
+    /// The file under `root` that a handle was made for.
     ///
     /// # Errors
     ///
     /// When the handle has no name, and for a name with an identity that gives no asset.
-    pub fn file_of(&self, id: AssetId, root: &AssetRoot) -> Result<String, (String, String)> {
+    pub fn file_of(&self, id: AssetId, root: &AssetRoot) -> Result<String, NoFile> {
         let Some(name) = self.name_of(id).map(AssetPath::as_str) else {
-            let reason = "the asset has no name".to_owned();
-            return Err(("without a name".to_owned(), reason));
+            return Err(NoFile {
+                name: "without a name".to_owned(),
+                reason: "the asset has no name".to_owned(),
+            });
         };
         match self.problem_of(id) {
-            Some(problem) => Err((name.to_owned(), problem.to_string())),
+            Some(problem) => Err(NoFile {
+                name: name.to_owned(),
+                reason: problem.to_string(),
+            }),
             None => Ok(root.file_of(name)),
         }
     }

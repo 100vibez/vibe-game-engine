@@ -6,7 +6,7 @@
 | Area | Assets |
 | Priority | Low |
 | Status | Implemented |
-| Source | Accepted by the maintainer on 26 December 2026 (issue #1465); issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
+| Source | Criteria 1 to 8 accepted by the maintainer on 26 December 2026 (issue #1465). Criterion 6 as changed, and 9 to 11, are added by pull request #1472 and accepted with its merge; issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-assets`, `vibe-engine`, `vibe-editor` |
 
 ## Requirement

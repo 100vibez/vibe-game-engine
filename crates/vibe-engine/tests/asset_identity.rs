@@ -50,8 +50,7 @@ fn write(root: &Path, name: &str, bytes: &[u8]) -> String {
 }
 
 fn identity(guid: AssetGuid, hint: &str) -> String {
-    let hint = Some(hint.to_owned());
-    IdentityName { guid, hint }.to_string()
+    IdentityName::new(guid).with_hint(hint).to_string()
 }
 
 /// Moves an asset together with its `.vmeta`.
@@ -154,7 +153,8 @@ fn req_asset_014_an_identity_that_gives_no_asset_is_an_error_that_names_it() {
     let (folder, [_, stone, _]) = content("wrong");
     let root = folder.path();
     let unknown = AssetGuid::new();
-    let gone = identity(unknown, "textures/gone.png");
+    // The hint is the path of a file that is there. It must not be taken.
+    let gone = identity(unknown, WOOD);
     let missing = write(root, "textures/fetched.png", &png());
     fs::remove_file(root.join("textures/fetched.png")).expect("the file is removed");
     let (file, copy) = (root.join("textures/stone.png"), root.join("copy.png"));
@@ -168,10 +168,7 @@ fn req_asset_014_an_identity_that_gives_no_asset_is_an_error_that_names_it() {
     settle(&mut app);
 
     let parts = [
-        (
-            &gone,
-            vec![unknown.to_string(), "textures/gone.png".to_owned()],
-        ),
+        (&gone, vec![unknown.to_string(), WOOD.to_owned()]),
         (
             &missing,
             vec!["textures/fetched.png".to_owned(), "is missing".to_owned()],

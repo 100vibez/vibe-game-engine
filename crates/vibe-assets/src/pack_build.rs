@@ -27,7 +27,8 @@ use settings::metadata_of;
 /// the same files, for example with another compression. It is part of the id of a build,
 /// so a pack of an older build step is written again whole. Version 2 writes models in the form
 /// of the engine (REQ-ASSET-018). Version 3 writes the same content once.
-const PACK_BUILD_VERSION: u32 = 3;
+/// Version 4 gives more kinds of files their kind in the index.
+const PACK_BUILD_VERSION: u32 = 4;
 
 /// How the bytes of an asset are compressed in a pack.
 const CODEC: CompressionCodec = CompressionCodec::Zstd;

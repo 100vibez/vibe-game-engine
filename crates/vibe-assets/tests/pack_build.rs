@@ -7,8 +7,8 @@ use std::io::Cursor;
 use std::path::Path;
 
 use vibe_assets::{
-    build_asset_pack, build_asset_pack_files, guid_of_name, AssetPackError, AssetReader, AssetRoot,
-    AssetStore, AssetTypeId,
+    build_asset_pack, build_asset_pack_files, guid_of_name, vmeta_path_for, AssetPackError,
+    AssetReader, AssetRoot, AssetStore, AssetTypeId, VMeta,
 };
 
 /// An asset root with three files: a picture, a model and a text in a folder.
@@ -221,4 +221,34 @@ fn req_asset_012_the_files_are_read_through_the_reader() {
     let mut store = AssetStore::open(Cursor::new(pack.into_inner()), &index).expect("opens");
     let read = store.load_raw(&guid_of_name("memory/a.txt"));
     assert_eq!(read.expect("the asset"), b"from memory");
+}
+
+/// REQ-ASSET-014, criterion 6: of two assets with one GUID the pack could have only one under
+/// it, so there is no pack, also when both are named by path.
+#[test]
+fn req_asset_014_a_pack_of_two_assets_with_one_guid_is_an_error_that_names_both() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let names = ["wood.png", "copy of wood.png"];
+    let metadata = VMeta::generate(AssetTypeId::Texture2D);
+    for name in names {
+        let file = folder.path().join(name);
+        fs::write(&file, name).expect("the asset is written");
+        let beside = vmeta_path_for(&file);
+        metadata.save(beside).expect("the metadata is written");
+    }
+    let built = build_asset_pack_files(
+        &AssetRoot::new(folder.path()),
+        &AssetReader::default(),
+        &names.map(str::to_owned),
+        &folder.path().join("a.vpack"),
+        &folder.path().join("a.vindex"),
+    );
+    let error = built.expect_err("no pack").to_string();
+    for part in names
+        .into_iter()
+        .chain([metadata.guid.to_string().as_str()])
+    {
+        assert!(error.contains(part), "{part} is not in: {error}");
+    }
+    assert!(!folder.path().join("a.vpack").exists());
 }

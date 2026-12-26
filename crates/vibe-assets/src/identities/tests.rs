@@ -15,16 +15,14 @@ fn guid(number: u8) -> AssetGuid {
 
 /// A name with the identity `number`.
 fn name(number: u8) -> IdentityName {
-    let hint = Some("models/old.glb".to_owned());
-    let guid = guid(number);
-    IdentityName { guid, hint }
+    IdentityName::new(guid(number)).with_hint("models/old.glb")
 }
 
 /// Writes the `.vmeta` of an asset, without the asset.
 fn write_metadata(root: &Path, asset: &str, number: u8) {
     let file = root.join(asset);
     fs::create_dir_all(file.parent().expect("a folder")).expect("the folder is made");
-    let metadata = VMeta::new(guid(number), "somewhere/else.glb", AssetTypeId::Mesh);
+    let metadata = VMeta::new(guid(number), AssetTypeId::Mesh);
     metadata.save(vmeta_path_for(&file)).expect("written");
 }
 
@@ -102,6 +100,33 @@ fn req_asset_014_a_link_to_a_folder_is_followed_once() {
     link(folder.path(), "circle").expect("linked");
     let table = AssetIdentities::scan(folder.path()).expect("the folder is read");
     assert_eq!(path_of(&table, KING), "fetched/king.glb");
+}
+
+/// A folder that is also reached through a link has one name, the first in order, on every
+/// computer.
+#[cfg(unix)]
+#[test]
+fn req_asset_014_the_folders_are_read_in_the_order_of_their_names() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let elsewhere = tempfile::tempdir().expect("a folder");
+    write_metadata(elsewhere.path(), "king.glb", KING);
+    for name in ["c", "a", "d", "b"] {
+        let at = folder.path().join(name);
+        std::os::unix::fs::symlink(elsewhere.path(), at).expect("linked");
+    }
+    let table = AssetIdentities::scan(folder.path()).expect("the folder is read");
+    assert_eq!(path_of(&table, KING), "a/king.glb");
+}
+
+/// A GUID can be written in more than one way. All give one name.
+#[test]
+fn req_asset_014_each_way_to_write_a_guid_is_one_name() {
+    let guid = "550e8400-e29b-41d4-a716-446655440000";
+    let ways = [guid.to_uppercase(), guid.replace('-', "")];
+    for way in ways {
+        let name = AssetPath::new(format!("asset://guid/{way}"));
+        assert_eq!(name.as_str(), format!("asset://guid/{guid}"), "{way}");
+    }
 }
 
 #[test]
@@ -182,8 +207,7 @@ fn req_asset_014_a_hint_holds_every_name_that_a_file_can_have() {
     ];
     for (path, form) in written {
         let guid = guid(KING);
-        let hint = Some(path.to_owned());
-        let text = IdentityName { guid, hint }.to_string();
+        let text = IdentityName::new(guid).with_hint(path).to_string();
         assert_eq!(text, format!("asset://guid/{guid}?path={form}"));
         let parsed = IdentityName::parse(&text).expect("an identity");
         assert_eq!(parsed.expect("a GUID").hint.as_deref(), Some(path));

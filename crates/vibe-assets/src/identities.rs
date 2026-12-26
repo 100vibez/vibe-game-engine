@@ -16,7 +16,8 @@ use crate::{AssetGuid, AssetPath, AssetReader, AssetRoot};
 pub use name::IdentityName;
 pub(crate) use shared::SharedIdentities;
 
-/// The name under which a pack has its table. No file of a game can have it.
+/// The name under which a pack has its table. No name of an asset in
+/// its one spelling is expected to be it.
 pub(crate) const TABLE_IN_A_PACK: &str = "asset:/identities";
 
 /// Why an identity gives no asset.
@@ -83,14 +84,14 @@ impl AssetIdentities {
     /// # Errors
     ///
     /// When the folder cannot be read.
-    pub fn scan(folder: &Path) -> io::Result<Self> {
+    pub(crate) fn scan(folder: &Path) -> io::Result<Self> {
         let mut found = Self::default();
         scan::each_identity(folder, &mut |guid, name| found.add(guid, &name))?;
         Ok(found)
     }
 
     /// Adds an asset. A name that the GUID has already is not added again.
-    pub fn add(&mut self, guid: AssetGuid, name: &str) {
+    pub(crate) fn add(&mut self, guid: AssetGuid, name: &str) {
         let name = AssetPath::new(name).as_str().to_owned();
         let names = self.names.entry(guid).or_default();
         if let Err(place) = names.binary_search(&name) {
@@ -103,7 +104,7 @@ impl AssetIdentities {
     /// # Errors
     ///
     /// When no asset has the GUID, or several have it.
-    pub fn path_of(&self, name: &IdentityName) -> Result<AssetPath, IdentityError> {
+    pub(crate) fn path_of(&self, name: &IdentityName) -> Result<AssetPath, IdentityError> {
         let guid = name.guid;
         match self.names.get(&guid).map(Vec::as_slice) {
             Some([path]) => Ok(AssetPath::new(path.as_str())),
@@ -119,20 +120,20 @@ impl AssetIdentities {
     }
 
     /// The identities that several assets have, each with the names of these, sorted.
-    pub fn shared(&self) -> impl Iterator<Item = (AssetGuid, &[String])> {
+    pub(crate) fn shared(&self) -> impl Iterator<Item = (AssetGuid, &[String])> {
         let shared = self.names.iter().filter(|(_, names)| names.len() > 1);
         shared.map(|(guid, names)| (*guid, names.as_slice()))
     }
 
     /// The number of identities.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.names.len()
     }
 
     /// Whether no asset has an identity.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.names.is_empty()
     }
 
