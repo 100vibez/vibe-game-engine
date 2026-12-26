@@ -291,7 +291,7 @@ Over all runs of both parts (four sessions, with earlier forms of this part amon
 
 **Cost.** The plane answers without a search, so fewer searches are left. At rest on level squares of 10 cm a capsule asks for 1.5 and not 3.5, a ball for 1.4 and not 3.4; on the slope of 20° a capsule for 60 and not 62. On a slope of 20° made of squares of 5 m, where nearly every contact is inside a triangle, a capsule asks for 14 searches at rest, a ball for 15, a cylinder for 9 and a box for 5.
 
-The time of a step with 1,024 characters, measured with `crates/vibe-physics/tests/character_ground_cost.rs` as the smallest and the largest of five steps (Apple M5; other programs ran on the computer, with a load of 5 to 10):
+The time of a step with 1,024 characters, measured with `crates/vibe-physics/tests/character_ground_cost.rs` as the smallest and the largest of five steps (Apple M5; other programs ran on the computer, with a load of 3 to 10):
 
 | Ground and characters | Before the third part | With it |
 |---|---|---|
@@ -299,12 +299,13 @@ The time of a step with 1,024 characters, measured with `crates/vibe-physics/tes
 | One box, boxes standing / walking | 2.8 to 3.3 / 3.5 to 4.2 ms | 2.5 to 2.7 / 3.4 to 3.7 ms |
 | Squares of 1 m, capsules standing / walking | 11 to 14 / 13 to 14 ms | 11 / 12 ms |
 | Squares of 1 m, boxes standing / walking | 7.6 to 11 / 13 to 16 ms | 8.1 to 8.4 / 12 to 16 ms |
-| Squares of 10 cm, capsules standing | 103 to 121 ms | 105 to 110 ms |
+| Squares of 10 cm, capsules standing / walking | 101 to 103 / 164 to 188 ms | 100 / 159 to 178 ms |
+| Squares of 10 cm, boxes standing / walking | 89 to 105 / 163 to 255 ms | 89 to 99 / 149 to 234 ms |
 | Slope of squares of 10 cm, capsules standing / walking | 172 to 185 / 377 to 381 ms | 170 to 185 / 391 to 420 ms |
 | Slope of squares of 10 cm, boxes standing / walking | 72 to 79 / 156 to 166 ms | 75 to 79 / 160 to 216 ms |
 | Slope of squares of 5 m, capsules standing / walking | 7.4 to 7.5 / 19 to 20 ms | 7.0 to 7.1 / 19 to 23 ms |
 | Slope of squares of 5 m, boxes standing / walking | 6.0 to 6.4 / 16 to 17 ms | 5.6 to 5.8 / 15 ms |
 
-No row is much slower or faster. Walking capsules on the slope of squares of 10 cm took 3 to 11 % more. The other three rows of squares of 10 cm were measured before the change only while the computer was busy, and are left out.
+No row is much slower or faster. Walking capsules on the slope of squares of 10 cm took 3 to 11 % more.
 
 **What stays.** At the edge of a triangle the closest points of the library are rough for a cylinder also when the triangle is small: between a triangle of 20 m and one of 3 m the answers differ by up to 18 µm on slopes of up to 30° and by 0.18 mm on a face of 80°, there by 0.3 m between one of 80 m and one of 3 m, and at some places only one of the two gives an answer (#1463). A convex hull, a cylinder or a cone as a large ground is searched whole, as before. In 2D there are no triangles and boxes are searched whole; its tests have no large ground that is tilted. Walking over edges was not measured.
