@@ -1,5 +1,7 @@
 //! REQ-EDITOR-299, criteria 2 to 5: choosing, showing, finding and saving the assets of a scene.
 
+mod odd_names;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

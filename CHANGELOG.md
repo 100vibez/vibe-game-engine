@@ -77,6 +77,15 @@ carry no commitment to ship a particular feature.
   `SceneFilm`. The ready configuration for 2D games has none. See
   [Dithering](docs/rendering/post-processing.md#dithering) and
   [REQ-RND-108](docs/requirements/rendering/REQ-RND-108.md).
+- With fast smoothing, film grain is added before the picture is rounded to 8 bits, as it is
+  without: the picture stays light in floats until the last pass, which adds the grain and the
+  dithering and rounds once. A pass of a game at `Point::AfterToneMapping` now reads and writes
+  light in floats on every target, and is drawn under the grain: take the format of its texture
+  from `FrameBuilder::tone_mapped_desc`. Fast smoothing finds its edges in light on every
+  target; in a browser it read encoded values before. With fast smoothing the frame takes
+  14.7 MB more at 2560 × 1440. See
+  [the record](docs/decisions/ADR-0188-noise-before-the-rounding.md) and
+  [REQ-RND-108](docs/requirements/rendering/REQ-RND-108.md).
 - The glow of a lamp no longer disappears at once when the lamp leaves the picture: bloom also
   draws what glows just beside it. This holds for solid and transparent bodies, sprites, tiles
   and the sun. A picture with a bright place near its edge gets a little darker at the rim. Set
@@ -84,6 +93,8 @@ carry no commitment to ship a particular feature.
   [Bloom](docs/rendering/post-processing.md#bloom),
   [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md) and
   [REQ-RND-111](docs/requirements/rendering/REQ-RND-111.md).
+- The border of bloom takes 77 MiB less at 2560 × 1440 until a light first comes near the edge of
+  the picture. See [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md).
 - The glow of distant lamps no longer flickers while the camera turns under temporal
   smoothing. See [REQ-RND-112](docs/requirements/rendering/REQ-RND-112.md).
 - Light that bounces changes in steps that the eye does not see, from the first picture of
@@ -107,6 +118,9 @@ carry no commitment to ship a particular feature.
   file was left out without a word. A build now fails when the file is missing, and names the
   scene and the entity. See [the guide](docs/scenes/scene-driven-games.md#a-build-of-a-project)
   and [REQ-ASSET-024](docs/requirements/assets/REQ-ASSET-024.md).
+- A character that walks very slowly climbs a step within its limit. With 60 steps of the
+  simulation in a second it did not under 0.006 m/s, with 240 not under 0.024 m/s. See
+  [REQ-PHYS-021](docs/requirements/physics/REQ-PHYS-021.md).
 - A character that starts or is put too low in a mesh of triangles comes out of it, from any
   depth less than its height. It stayed in the ground from 0.5 m and fell through from 1.4 m.
   See [REQ-PHYS-022](docs/requirements/physics/REQ-PHYS-022.md).

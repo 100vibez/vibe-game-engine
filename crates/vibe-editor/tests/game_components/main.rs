@@ -8,6 +8,7 @@
 mod archive;
 mod assets;
 mod entities;
+mod identities;
 mod kinds;
 mod offered;
 mod tags;
