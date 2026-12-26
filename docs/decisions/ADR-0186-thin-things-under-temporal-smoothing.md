@@ -63,7 +63,7 @@ Pixels that move are cut as before, and so are pixels whose smoothed light is ab
 
 - The first frame after a pause is compared with the first frame of a new renderer. The test now takes a pause after which both have the same place.
 - The veil of thin snow (REQ-RND-100) hung before a wall full of bright bars, 1.5 pixels wide. The test compared a frame in which it moves with one 48 frames later. With a fixed order of 16, these two have the same place and the same places before them, so the still bars were equal to the last bit. Now they have not, and the bars differ by 0.7 % of their light, with and without the veil. The limit is 0.5 %. The test now compares with the same frame of a renderer in which the veil hangs still, and its limit stays.
-- A text that moves (REQ-TEXT-006) has more light in one frame than at rest, by the place in the round at which the motion starts: 3.3 to 10.8 % before this change, 3.7 to 10.4 % after it, on an Apple M5. The test allowed 7 % and always started at a place below it. It now measures every start, and allows 12 %. The rule for thin things adds at most 0.5 %. The fault itself is #1464. What shows a trail, light behind the text and light missing in it, keeps its limits, and they hold at every start.
+- A text that moves (REQ-TEXT-006) has more light in one frame than at rest, by the place in the round at which the motion starts: at worst 10.8 % before this change on an Apple M5, an RTX 2080 SUPER and the software driver, and 10.4, 10.4 and 10.7 % after it. The test allowed 7 % and always started at a place below it. It now measures every start, and allows 12 %. The rule for thin things adds at most 0.5 %. The fault itself is #1464. What shows a trail, light behind the text and light missing in it, keeps its limits, and they hold at every start.
 
 In that scene, two still frames always differed if they were not 16 frames apart: by up to 5.2 % of the light before, and up to 4.0 % now. The change from frame to frame is under Limits.
 
@@ -152,27 +152,19 @@ In the scene of the light tests, the thin edges are on the mean within 2 of 255 
 | A lamp goes on | 69 to 70 | 51 to 55 |
 | A lamp goes out | 139 to more than 150 | 37 to 85 |
 
-**The street of the measuring tool:**
+**The street of the measuring tool,** on top of #1414, from three starting places:
 
-| Walk | Largest step, before | Now | Jumps, before | Now | Parts that flicker, before | Now |
+| Walk | Largest step, before | Now | Jumps, before | Now | Steps above 2, before | Now |
 |---|---|---|---|---|---|---|
-| The camera stands still | 0.8 | 0.8 | 0 | 0 | 0 | 0 |
-| It turns | 58.8 | 42.8 | 10 | 12 | 28 | 28 |
-| It goes along the street | 235.1 | 235.5 | 69 | 70 | 224 | 222 |
-| The sun sets (three starts) | 3.9 to 6.6 | 3.1 to 5.4 | 3 to 14 | 3 to 8 | 0 | 0 |
-| A start (three starts) | 240 | 240 | 709 to 753 | 839 to 889 | 2,488 to 2,491 | 2,491 to 2,492 |
-| A new scene (three starts) | 240 | 240 | 716 to 739 | 908 to 979 | 2,497 to 2,498 | 2,499 to 2,566 |
+| The camera stands still | 0.5 | 0.6 | 0 | 0 | 0 | 0 |
+| The camera jumps to another place | 3.3 to 6.6 | 3.3 to 5.4 | 2 to 4 | 3 to 6 | 20 to 75 | 53 to 61 |
+| A start | 0.6 to 0.7 | 0.6 to 0.7 | 0 | 0 | 0 | 0 |
+| A new scene | 0.6 to 0.7 | 0.6 | 0 | 0 | 0 | 0 |
+| A start, from the very first frame | 66.2 | 66.2 | 24 to 29 | 24 to 27 | 1,152 to 1,159 | 1,151 to 1,157 |
 
-A jump is a step that stands out from the changes before and after it. All steps of the parts by size, after a start and after a new scene:
+A jump is a step of a part that stands out from the changes before and after it. After a start and after a new scene the picture is shown when its bounced light has arrived, and then nothing jumps, before this change and after it. On the state before #1414, where that light arrived in the picture shown, this change had about a fifth more jumps after a start and a third more after a new scene.
 
-| Steps of more than | 2 | 4 | 10 | 30 |
-|---|---|---|---|---|
-| Start, before | 63,904 to 64,157 | 31,348 to 31,460 | 11,063 to 11,064 | 4,892 to 4,898 |
-| Now | 64,764 to 65,366 | 31,952 to 32,342 | 11,300 to 11,412 | 4,814 to 4,900 |
-| New scene, before | 64,541 to 64,894 | 32,054 to 32,172 | 11,651 to 11,668 | 5,302 to 5,313 |
-| Now | 66,545 to 67,632 | 33,299 to 34,339 | 12,022 to 13,162 | 5,170 to 5,740 |
-
-After a start there are 1 to 3 % more steps, and after a new scene 3 to 13 % more. There are about a fifth and a third more jumps. These steps are bounced light that arrives while the picture is already shown (#1353). Both walks have to be measured again once #1414 has repaired that.
+On that state, two walks were also measured from one starting place each, which shows no more than that nothing is far off. When the camera turns, the largest step was 58.8 before and 42.8 now; along the street it was 235.1 and 235.5.
 
 **Time** of the smoothing at 2560 × 1440, medians of each run:
 
@@ -180,6 +172,8 @@ After a start there are 1 to 3 % more steps, and after a new scene 3 to 13 % mor
 |---|---|---|
 | At rest, four runs | 1.87 to 1.93 ms | 1.79 to 1.89 ms |
 | In motion, four runs | 1.62 to 1.68 ms | 1.57 to 1.63 ms |
+
+On an RTX 2080 SUPER with Vulkan it takes 0.79 to 0.86 ms before and now. In twelve pairs of runs, at rest and in motion, the difference is -0.019 to +0.026 ms, with a mean of +0.003. The ranges overlap in every pair.
 
 ## Limits
 

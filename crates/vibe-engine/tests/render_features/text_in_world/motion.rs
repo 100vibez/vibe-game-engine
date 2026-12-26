@@ -93,9 +93,10 @@ fn trail(
 /// when the camera moves, as the wall then reflects another part of the sky, and 0.067 is lost.
 ///
 /// How much light one frame has in all depends on the start (#1464). For the text that moves to
-/// the side, on an Apple M5: 0.037 to 0.104 more than at rest, and 0.033 to 0.108 with the fixed
-/// order of the sample places before ADR-0186. The limit is just above both. It says that this
-/// does not get worse, and not that it is right.
+/// the side it is 0.036 to 0.107 more than at rest on the software driver, and 0.037 to 0.104 on
+/// an Apple M5 and an RTX 2080 SUPER. With the fixed order of the sample places before ADR-0186
+/// it was 0.033 to 0.108 on all three. The limit is just above both. It says that this does not
+/// get worse, and not that it is right.
 fn check(name: &str, text: &TextInWorld, starts: u32, advance: impl Fn(&mut Stage, Entity, u32)) {
     let (mut behind, mut lost, mut more) = (0.0_f32, 0.0_f32, 0.0_f32);
     for start in 0..starts {
