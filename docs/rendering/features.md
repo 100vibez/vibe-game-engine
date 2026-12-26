@@ -117,7 +117,7 @@ config.smoothing = Smoothing::Temporal;
 ```
 
 - `RenderConfig` replaces `RenderPipelineConfig`. `FeatureToggles` and `PipelineTemplate` go. The settings that belong to one version move into its variant; `enabled` fields inside settings (`SsaoSettings::enabled`, `SsrSettings::enabled`, `ContactShadowSettings::enabled`) go, since the variant says it.
-- What stays outside the slots: the output (render scale, depth format, exposure in stops) and debugging.
+- What stays outside the slots: the output (render scale, depth format, exposure in stops, dithering) and debugging.
 - `QualityTier` keeps giving ready sets of settings for a version.
 - **The defaults are those of today**, in `RenderConfig::default()`: deferred surface, ACES, everything else "none", "sky only" or "fixed". The pictures of the tests that use the defaults stay the same. Which frame a game gets without saying anything is a separate question (the backlog, item 5 of "What stands in the way"), answered on its own with pictures.
 

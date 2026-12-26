@@ -53,3 +53,5 @@ Sprites are not part of this (#628). The tests draw their pictures with a featur
 The shadow maps and the probes of indirect light are made from all solid objects of the scene. With the surface "none" and shadows on, an object that is not drawn still casts its shadow on transparent ones.
 
 The renderer still describes a default sun and ambient light for a scene without lights. It costs a few bytes in a buffer, and nothing in a 2D frame reads it.
+
+The ready configuration for 2D games has no dithering ([REQ-RND-108](REQ-RND-108.md)): its noise moves a colour that is exactly on a step, and criterion 3 asks for the bytes of the file.

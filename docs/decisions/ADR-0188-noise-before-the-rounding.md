@@ -1,0 +1,117 @@
+# ADR-0188: Noise before the picture is rounded to the steps of its target
+
+| Field | Value |
+|---|---|
+| Status | Proposed |
+| Date | 2026-12-26 |
+| Serves | [REQ-RND-108](../requirements/rendering/REQ-RND-108.md), issue #1350 |
+| Supersedes | Nothing |
+
+## Context
+
+- Tone mapping is the first pass that writes the picture into a target of whole numbers, 8 bits for each colour on every display that we draw to today. It rounded each colour to the nearest step.
+- Dark and plain parts showed bands. Measured before any change, at 2560 × 1440 on an RTX 2080 SUPER, on the night street of the stability tool: what is left of the rounding in the mean of 13 × 13 pixels, in steps of 255, as the root of the mean square.
+
+| Place | Left of the rounding |
+|---|---|
+| A dark house wall, values 5 to 33 | 0.171, and 0.50 at the worst place |
+| The glow of a lamp on a wall | 0.066 |
+| A lit room of the demo, with textures | 0.03 to 0.04: no bands |
+
+- Film grain ([ADR-0180](ADR-0180-film-grain-and-vignette.md)) is a look that a scene chooses, and at a strength of 0.25 it left 0.130 on the dark wall. It is not an answer to the rounding.
+- The budget was set before the work: 0.02 ms at 2560 × 1440 on the RTX 2080 SUPER.
+
+## Sources
+
+- Gjøl, "Banding in Games", the slides, read in full: noise before the rounding, in the values that are rounded; triangular noise of one step to each side, so that the spread of the error does not follow the colour; even noise near black and white; a new pattern in every frame; noise whose neighbours differ is seen less.
+- Ulichney, "The void-and-cluster method for dither array generation", Proc. SPIE 1913 (1993), read in full: the tile.
+
+## Options considered
+
+**The shape of the noise.** Even noise of half a step to each side keeps the mean, but a colour on a whole step gets none and a colour between two steps the most, so a slow change shows as stripes of more and less noise. Triangular noise of one step to each side gives every colour the same spread. Chosen, as the first source advises.
+
+**Where the numbers come from.** Measured on the dark wall, with the same shape of noise:
+
+| Numbers | Left of the rounding | Time added to tone mapping |
+|---|---|---|
+| None | 0.171 | |
+| Random for each pixel, made in the shader | 0.038 | 0.055 ms |
+| The same, less the number of a neighbour | 0.025 | 0.075 ms |
+| A kept tile, made as the second source describes | 0.012 | TBD-COST ms |
+
+The tile is chosen: it leaves the least, and reading one texel is cheaper than making random numbers in the shader. The rows above it are from the street. The number of the tile is from the test of the requirement, a wall of the same kind drawn by the tone mapping pass alone, which leaves 0.253 without noise. With noise, what is left is a property of the numbers and not of the picture: a model of the same mean on plain greys gave 0.038 and 0.025 for the two rows above, as the street did, and 0.012 for the tile.
+
+**A pattern that stays, or a new one in every frame.** The first source changes the pattern in every frame: the eye then takes the mean of the frames too. Measured with the stability tool on three walks along the street: the mean change of a pixel from one frame to the next, in steps of 255, and the same for the mean of a part of 24 × 24 pixels.
+
+| | Standing still | Walking | Turning |
+|---|---|---|---|
+| No noise, pixels | 0.014 | 0.296 | 0.180 |
+| A pattern that stays | 0.014 | 0.752 | 0.577 |
+| A new pattern in every frame | 0.818 | 0.815 | 0.771 |
+| No noise, parts | 0.007 | 0.113 | 0.035 |
+| A pattern that stays | 0.006 | 0.121 | 0.041 |
+| A new pattern in every frame | 0.025 to 0.038 | 0.121 to 0.131 | 0.048 to 0.060 |
+
+No form adds a jump, and the parts above the tool's limit for flicker stay the same. In motion both read alike. Standing still, the pattern that stays changes nothing from frame to frame, and the new pattern changes a pixel by 0.82 of a step on average in every frame. Both are values of the setting. **The default is the pattern that stays**, because a picture that stands still then stays the same from frame to frame, which the project asks of every part of the renderer. Whether the new pattern looks better in motion is a judgement by eye on films; the default is one line of code (`Dithering`, the variant marked as the default).
+
+**Where the rounding happens.** A target that encodes on write rounds after its own conversion, and the conversion of the RTX 2080 SUPER rounds about 5 % of the pixels otherwise than the formula of the standard. The shader therefore rounds itself and writes a whole step, which every target stores as that step. The picture is then the same on every kind of target and on every driver that we tried.
+
+**Fast smoothing and other passes after tone mapping** read the rounded picture and write 8 bits again. Fast smoothing changes only pixels at an edge that is many steps high, and leaves the noise as it is. Keeping the picture as floats until the last pass would cost memory and time for no measured gain, and was not built.
+
+## Decision
+
+The noise is called dithering, and the settings have that name. `Dithering` has three values: `Off`, `Still` and `NewEachFrame`. A project chooses with `dithering` of its render settings (`RenderChoices`, `OutputSettings` of the configuration). The default is `Still`, and it is the one variant of `Dithering` that carries the mark of the default: to change it, move the mark.
+
+A scene chooses with `dithering` of its `SceneFilm`, where the film grain lives too. It is a `SceneDithering`: the three values and `AsProject`, which a scene without a film has and a film that does not name it. A value of its own for "as the project" lets the editor show the choice as one list, and a file says what it means.
+
+The editor has both: the row Dithering among the post-processing rows of the Project Settings, and the row Dithering of the film in the Environment pane.
+
+**The tile** has 64 × 64 texels with one number each, 4 KB. It is made once in a program, with whole numbers only, so that it is the same on every machine:
+
+1. A tenth of the places is taken at random, and then, one at a time, the place in the tightest group moves into the emptiest gap, until the place that was given back is itself the emptiest gap.
+2. These places get the lowest numbers: the tightest of them the highest of these, then the tightest of the rest, down to 0.
+3. Every later number goes to the emptiest gap that is left. The source looks for the tightest group of free places in the second half; with a weight that adds up, that is the same place.
+
+"Tight" and "empty" are the sum of a bell with a spread of 1.5 texels over the taken places, across the edges of the tile, as the source found best.
+
+**One number for the three colours of a pixel.** Red, green and blue get the same noise, so a grey is grey in every pixel. The first form of this change gave each colour a number of its own, from three places of the tile: the brightness of a pixel then has less noise, but a grey between two steps has pixels whose colours differ by a step, which is colour where the picture has none. The test of the soft edge of a white sprite (REQ-RND-044) found it. What is left of the rounding in the mean of a colour is the same in both forms.
+
+**The noise.** The colour is taken to the values that the target stores, in steps. The number of the pixel, even from −1 to 1, becomes triangular by `sign(x) · (1 − √(1 − |x|))`, which is the even number put through the inverse of the sum of a triangle. Within half a step of black and of white the noise is even and half a step to each side, so that it never leaves the range: black stays black, white stays white, and the mean stays in both zones. The sum is rounded to a whole step in the shader.
+
+**The steps** are those of the target: 255 for 8 bits, 1023 for 10 bits. A target of floats gets no noise, because it is not rounded to steps that an eye can see.
+
+**A new pattern** is the same tile read from another place, chosen by chance from the number of the frame.
+
+**Off** is a branch on one number of the uniform buffer. Without the noise the shader does what it did.
+
+## What follows from it
+
+| Case | What happens |
+|---|---|
+| A debug view | No noise: its colours are values to be read |
+| The ready configuration for 2D games | No noise. Triangular noise moves a colour that is exactly on a step in a quarter of the pixels, and the pictures of a 2D game hold only such colours: they must reach the screen with the bytes of their files ([REQ-RND-043](../requirements/rendering/REQ-RND-043.md)). A 2D game with lights or bloom can turn it on |
+| Menus, texts and the editor's own drawing | They are drawn later and have none |
+| Film grain | It is added before the noise where tone mapping is the last pass. With fast smoothing it is added after the rounding, which is a finding of its own (#1452) |
+| A vignette on a plain dark sky | The rings that [ADR-0180](ADR-0180-film-grain-and-vignette.md) named as a limit are gone with the noise |
+| A picture that is stored and compared | With `Still` it is the same in every run. A test whose subject is an exact colour turns the noise off |
+| Pictures sent as video | Fine noise costs data or is lost, as the grain |
+
+## Consequences
+
+**Time** of tone mapping at 2560 × 1440 (RTX 2080 SUPER, GPU timestamps, median of 60 frames, the night street):
+
+TBD-COST-TABLE
+
+**The tile** takes TBD-TILE ms to make in a test build on an Intel Core i7-9700K, once in a program.
+
+**The tests.** With the noise on by default, TBD-TESTS tests that compare exact colours turn it off, each with its reason.
+
+## Limits
+
+- The mean of a colour is right within 0.011 of a step, not exactly: the numbers of the tile have 256 values.
+- With one number for the three colours, the brightness of a pixel has the whole noise of a step, where numbers of their own would give it three quarters of that (the root of the sum of the squares of the weights 0.2126, 0.7152 and 0.0722 of the brightness is 0.75). We chose a grey that stays grey.
+- A render settings file of a project stands over the configuration of the code ([REQ-RND-052](../requirements/rendering/REQ-RND-052.md)), and a file that does not name the dithering has `Still`. A 2D game on a project therefore says `"dithering": "Off"` in that file, as it says there that it has no tone mapping.
+- The tile repeats every 64 pixels. We have not seen the repeat in a picture, and have not looked for it on a display with a strong gain.
+- A pass that writes 8 bits after tone mapping rounds a second time without noise. Fast smoothing is the only such pass of the engine; a feature of a game that draws into the tone mapped picture is another.
+- Not measured: the Apple M5, and a display of 10 bits (the engine draws to none today; the steps are tested in a target of 10 bits).
+- Not in this: noise in other targets of whole numbers (the textures of the surface, the maps of shadows), and noise that follows what the eye sees over time beyond a new place of the tile.
