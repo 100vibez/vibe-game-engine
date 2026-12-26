@@ -70,7 +70,7 @@ fn project_with(shop: &Shop) -> Folder {
     for file in [SIGN, NOTE, "Content/wood.png", "outside.vscene"] {
         fs::write(root.join(file), file).expect("a file");
     }
-    let sheet = r#"{"picture": "Content/wood.png", "cell": [8, 8], "animations": {}}"#;
+    let sheet = "picture = \"Content/wood.png\"\n[grid]\ncell = [8, 8]\ncolumns = 1\nrows = 1\n";
     fs::write(root.join("Content/coins.vsheet"), sheet).expect("a sheet");
     write_scene(&root.join("Content/Other.vscene"), Vec::new());
     let data = ComponentData::from_value(shop).expect("the component");
