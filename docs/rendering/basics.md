@@ -227,7 +227,7 @@ An asset that failed keeps its state when its last use ends.
 A game can also change a store of assets with its own hands: `Assets::get_mut` gives the data of an asset to be changed, `insert_with_id` puts other data under a handle, and `remove` and `clear` take data out. The next frame that is drawn shows what the store holds then, and the renderer frees the copies that it made from the data of before:
 
 ```rust,ignore
-fn wave_the_flag(mut models: ResMut<Assets<Model>>, flag: Res<Flag>, time: Res<Time>) {
+fn wave_the_flag(mut models: ResMut<Assets<Model>>, flag: Res<Flag>) {
     if let Some(cloth) = models.get_mut(&flag.0) {
         // Move the corners of the cloth. The renderer makes the copy of this one model
         // again in each frame in which the system asks for it.
@@ -236,7 +236,7 @@ fn wave_the_flag(mut models: ResMut<Assets<Model>>, flag: Res<Flag>, time: Res<T
 ```
 
 - `get_mut` counts as a change whenever it is called, also when nothing is written: ask for the data only in the frames in which it changes.
-- An asset with a file that is taken out while an entity still names it is read again from its file. One that the game made itself has no file: its state becomes `Failed` until the game puts data under its handle again.
+- An asset with a file that is taken out while an entity still names it is read again from its file. Data that the game made itself, under a name that is no file, is looked for as a file then: the state of the asset becomes `Failed` until the game puts data under its handle again.
 - A sound that is playing goes on with the data that it started with. A sound that starts later plays what the store holds.
 
 ## Parents and children

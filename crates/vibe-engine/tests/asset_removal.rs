@@ -422,3 +422,67 @@ fn req_asset_030_a_model_that_a_game_removed_uses_its_pictures_once() {
     assert_eq!(image_state(&app, WOOD), LoadState::NotLoaded);
     assert_eq!((files.reads_of(MODEL), files.reads_of(WOOD)), (2, 1));
 }
+
+/// REQ-ASSET-030, criterion 5, for data that a game made under a name that is no file: the
+/// engine reads nothing while the data is there. Taken out while an entity names it, the
+/// asset is looked for as a file and fails; the game's data under the handle loads it again.
+#[test]
+fn req_asset_030_data_that_a_game_made_fails_when_it_is_taken_out_while_used() {
+    const MADE: &str = "made/shape.gltf";
+    let files = Files::good();
+    let mut app = app_with_wait(&files, Duration::from_secs(3));
+    app.world_mut().spawn(Mesh::asset(MODEL));
+    settle(&mut app);
+    let shape = app.world().resource::<Assets<Model>>();
+    let shape = shape.get(&handle(&app, MODEL)).expect("a model").clone();
+    let made = app.world_mut().resource_mut::<AssetNames>().handle(MADE);
+    let put = |app: &mut App| {
+        let mut models = app.world_mut().resource_mut::<Assets<Model>>();
+        models.insert_with_id(made.id(), shape.clone());
+    };
+
+    put(&mut app);
+    app.world_mut().spawn(Mesh::asset(MADE));
+    settle(&mut app);
+    assert_eq!(model_state(&app, MADE), LoadState::Loaded);
+    assert_eq!(files.reads_of(MADE), 0);
+
+    let mut models = app.world_mut().resource_mut::<Assets<Model>>();
+    assert!(models.remove(&made).is_some());
+    pass(&mut app, 0);
+    settle(&mut app);
+    assert!(model_state(&app, MADE).is_failed());
+    assert_eq!(files.reads_of(MADE), 1);
+
+    put(&mut app);
+    pass(&mut app, 0);
+    settle(&mut app);
+    assert_eq!(model_state(&app, MADE), LoadState::Loaded);
+    assert_eq!(files.reads_of(MADE), 1);
+}
+
+/// REQ-ASSET-030, criterion 5: a model that is read again from a file that now names another
+/// picture gives up the picture of before, which stays for the wait from that point.
+#[test]
+fn req_asset_030_a_picture_that_a_model_names_no_longer_stays_for_the_wait() {
+    let files = Files::good();
+    let mut app = app_with_wait(&files, Duration::from_secs(3));
+    app.world_mut().spawn(Mesh::asset(MODEL));
+    settle(&mut app);
+    pass(&mut app, 10);
+    let states = |app: &App| (image_state(app, WOOD), image_state(app, STONE));
+    assert_eq!(image_state(&app, WOOD), LoadState::Loaded);
+
+    files.write(MODEL, triangle("../textures/stone.png").into_bytes());
+    let model = handle::<Model>(&app, MODEL);
+    let mut models = app.world_mut().resource_mut::<Assets<Model>>();
+    assert!(models.remove(&model).is_some());
+    pass(&mut app, 0);
+    settle(&mut app);
+    assert_eq!(states(&app), (LoadState::Loaded, LoadState::Loaded));
+    pass(&mut app, 2);
+    assert_eq!(states(&app), (LoadState::Loaded, LoadState::Loaded));
+    pass(&mut app, 1);
+    pass(&mut app, 0);
+    assert_eq!(states(&app), (LoadState::NotLoaded, LoadState::Loaded));
+}

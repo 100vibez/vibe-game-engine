@@ -123,11 +123,10 @@ Decision 5 says that the renderer keeps its copies by handle and builds them fro
 
 **Other keepers of copies.** Sounds read the store when they start and keep nothing by handle; a sound that is playing keeps the data that it started with. The editor has no stores: its thumbnails and previews come from files and are kept by path. The note of the picture files of a model, which the loader keeps beside the store, is now valid only while the model in the store names the same file, so a model that a game puts under the handle shows its own textures.
 
-**Loading.** An asset with a file that a game takes out while something uses it is read again in the next frame, as one that is used again after its removal. An asset without a file becomes failed, with the reason that it has no name.
+**Loading.** An asset with a file that a game takes out while something uses it is read again in the next frame, as one that is used again after its removal. Data that a game made under a name that is no file is looked for as a file then, and the asset becomes failed as for any missing file, until the game puts data under the handle again.
 
 **Limits.**
 
 - A sound that is playing, also a looped one, goes on with the data of before.
 - A text makes the glyphs of all its fonts again when one font changes. A font changes seldom.
-- A picture that a model no longer uses after it was read again is removed at the next point of removal, without the wait of decision 12.
 

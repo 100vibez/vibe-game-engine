@@ -25,7 +25,7 @@ REQ-ASSET-010 is about the wait after the last use. This is another statement: w
 2. The copies of an asset that a game takes out of its store are freed before the next frame is drawn: the meshes of a model, the textures of a picture, the bind groups of the materials that show them, and the mesh in the scene for rays. It is the same for a store that a game clears.
 3. Other data under a handle is shown in the next frame that is drawn, for a model, a picture of a material or a sprite and a sky picture, whether the game took the asset out and put it back in one frame, put the data over it or changed it in place. A copy that was still being made from the data of before is not taken. The kept shadow maps of lamps and the scene for rays follow the change.
 4. A model that a game puts under the handle of a model that was read from a file shows its own textures, not the picture files of the model before.
-5. An asset with a file that a game takes out while something still uses it is read again, as an asset that is used again after its removal (REQ-ASSET-010, criterion 4). A model that is read again uses the pictures of its file once, and a model that a game took out gives up its pictures when its last use ends.
+5. An asset with a file that a game takes out while something still uses it is read again, as an asset that is used again after its removal (REQ-ASSET-010, criterion 4). A model that is read again uses the pictures of its file once; a picture that its file no longer names stays for the wait of REQ-ASSET-010 from then. A model that a game took out gives up its pictures when its last use ends.
 6. A text does not keep the glyphs of a font that left its store or has other data there.
 7. The renderer looks at its copies only in a frame before which a store has noted a change. A model that a game changes in every frame costs the making of its own copy in each frame, and no other copy is made again. The store keeps no list of changes, so no number of changes in a frame makes it forget one.
 
@@ -42,7 +42,7 @@ REQ-ASSET-010 is about the wait after the last use. This is another statement: w
 
 ## Notes
 
-- **An asset without a file.** A game that takes out an asset that it made itself, while an entity still names its handle, gets the state "failed", with the reason that the asset has no name: there is no file to read it from. Putting data under the handle again makes it loaded.
+- **Data that a game made.** A game can put data of its own under the handle of a name that is no file. While the data is there, nothing is read. When the game takes it out while an entity still names it, the engine looks for a file of that name, and the asset becomes failed with the reason that the file is missing. Data under the handle again makes it loaded.
 - **Sounds.** A sound reads its store when it starts (`crates/vibe-audio/src/sounds.rs`), so a sound that starts after a change plays what the store holds. A sound that is playing keeps the data that it started with until it ends or is started again; a looped one too. The audio code keeps nothing by handle.
 - **The editor.** It has no stores of its own: its thumbnails and previews are made from files and kept by path. The game in its Viewport is this renderer.
 - **Not measured.** That the driver has less memory in use after the copies are freed (as in REQ-ASSET-010).

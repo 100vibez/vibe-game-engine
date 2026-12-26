@@ -326,9 +326,11 @@ fn req_asset_030_the_store_notes_data_that_leaves_or_is_replaced() {
     assert!(!assets.is_outdated(other.id(), seen));
 
     let steps: [(&str, fn(&mut Assets<i32>, &Handle<i32>)); 5] = [
-        ("remove", |assets, handle| drop(assets.remove(handle))),
+        ("remove", |assets, handle| {
+            assert!(assets.remove(handle).is_some());
+        }),
         ("discard", |assets, handle| {
-            drop(assets.discard(handle.id()))
+            assert!(assets.discard(handle.id()));
         }),
         ("insert_with_id", |assets, handle| {
             assets.insert_with_id(handle.id(), 3);
