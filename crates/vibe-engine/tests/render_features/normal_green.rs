@@ -31,7 +31,7 @@ fn map(green: u8) -> Vec<u8> {
 
 /// The `.vmeta` file of a file in which green points down.
 fn down() -> Vec<u8> {
-    let mut vmeta = VMeta::generate("file", AssetTypeId::Texture2D);
+    let mut vmeta = VMeta::generate(AssetTypeId::Texture2D);
     vmeta.import.normal_green = Some(NormalGreen::Down);
     let json = vmeta.to_json().expect("the metadata is written");
     json.into_bytes()

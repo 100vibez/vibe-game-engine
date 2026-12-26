@@ -12,8 +12,10 @@ use crate::common::steps;
 pub const RADIUS: f32 = 0.3;
 /// Half the length of the straight part of the capsule: the character is 1.8 m tall.
 pub const HALF_HEIGHT: f32 = 0.6;
+/// The skin of the default character.
+pub const SKIN: f32 = 0.02;
 /// The height of the centre of a character that stands on ground at height zero.
-pub const STANDING: f32 = HALF_HEIGHT + RADIUS + 0.02;
+pub const STANDING: f32 = HALF_HEIGHT + RADIUS + SKIN;
 
 /// A static floor whose top is at height zero.
 pub fn floor(app: &mut App) -> Entity {

@@ -95,7 +95,7 @@ Half of the rest or more comes from where a surface reads the probes: 0.225 of t
 | 100 | .519 ms | .545 ms | .026 |
 | 1,000 | .653 ms | .709 ms | .056 |
 
-**With the real brightness of its bulbs the street is as steady.** The public street holds its bulbs at 8,000 cd/m². With the 45,300 cd/m² that the light of their lamps asks for: camera still, 0 jumps, largest step .5, flicker .003; first frames 0, .8, .006.
+**With the real brightness of its bulbs the street is as steady.** The public street holds its bulbs at 8,000 cd/m². With the 45,300 cd/m² that the light of their lamps asks for: camera still, 0 jumps, largest step .5, flicker .003; first frames 0, .8, .006. With 140,000 and 240,000 cd/m² on an Apple M5, with ADR-0184: camera still, 0 jumps, .5, .004; a start, 0, .6, .005. While the camera turns, the flicker of the parts is .046 with the brightest bulbs, and .029 with those of 8,000 (ADR-0184 has the table and the time on an Apple M5).
 
 ## New public items
 

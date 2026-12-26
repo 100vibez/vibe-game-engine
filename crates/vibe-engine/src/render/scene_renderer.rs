@@ -11,12 +11,8 @@ use vibe_assets::AssetRoot;
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
-use vibe_renderer::fog::FogSettings;
 use vibe_renderer::graph::PassTime;
-use vibe_renderer::{
-    AmbientLight, Camera, ObjectDepth, RenderConfig, RenderContext, SceneBloom, SceneBouncedLight,
-    SceneFilm, SceneGrade,
-};
+use vibe_renderer::{Camera, ObjectDepth, RenderConfig, RenderContext};
 use vibe_scene::{
     EntityData, EntityEdit, EntityIdMap, SceneDocument, SceneError, SceneHandle, SceneSources,
     SceneSpawner, SpawnWarning,
@@ -29,7 +25,7 @@ use super::extraction::{
 use super::state::RenderState;
 use super::{ScreenSize, TextureSettings};
 use crate::asset_loading::{self, Named, Stores};
-use crate::scene_settings::insert_scene_settings;
+use crate::scene_settings::{insert_scene_settings, settle, SettingsOf};
 use crate::sprite_animation::show_first_frames;
 
 /// The scene that is shown, as it was given, and its spawn.
@@ -92,7 +88,7 @@ impl SceneRenderer {
     ) -> Result<Self, String> {
         let mut world = World::new();
         let folder = root.clone();
-        let read = move |path: &str| SceneDocument::load(folder.file_of(path));
+        let read = move |name: &str| crate::asset_identities::read_scene_of(&folder, name);
         world.insert_resource(SceneSources::new(read));
         world.insert_resource(root);
         Self::with_world(context, config, textures, world)
@@ -260,14 +256,13 @@ fn show(
     if let Some((_, handle)) = shown.take() {
         SceneSpawner::despawn(world, handle)?;
     }
-    world.remove_resource::<AmbientLight>();
-    world.remove_resource::<FogSettings>();
-    world.remove_resource::<SceneBloom>();
-    world.remove_resource::<SceneGrade>();
-    world.remove_resource::<SceneFilm>();
-    world.remove_resource::<SceneBouncedLight>();
     let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, scene)?;
-    warnings.extend(insert_scene_settings(world, scene));
+    warnings.extend(insert_scene_settings(
+        world,
+        scene,
+        SettingsOf::Scene(handle),
+    ));
+    settle(world);
     *shown = Some((scene.clone(), handle));
     Ok((warnings, true))
 }

@@ -4,6 +4,7 @@
 
 mod count;
 mod end;
+mod far;
 mod kerb;
 
 use glam::{Quat, Vec3};
@@ -137,6 +138,14 @@ fn mesh(pose: Pose) -> Collider {
     triangles.collider(pose)
 }
 
+/// The ground that the measure found, if it found one.
+fn known(found: Found) -> Option<Ground> {
+    match found {
+        Found::Ground(ground) => Some(ground),
+        Found::Nothing | Found::Unknown => None,
+    }
+}
+
 /// The ground on a mesh by a measure of every one of its triangles.
 fn by_every_part(probe: &Probe<'_>, collider: &Collider) -> Option<Ground> {
     let mesh = collider.shape().as_trimesh().expect("a mesh");
@@ -146,7 +155,7 @@ fn by_every_part(probe: &Probe<'_>, collider: &Collider) -> Option<Ground> {
         parts.map_part_at(part, &mut |_, shape, _| {
             let pair = Pair::new(probe, collider.position(), shape);
             let found = pair.ground(&DefaultQueryDispatcher, ColliderHandle::invalid());
-            lowest = first_of(lowest.take(), found);
+            lowest = first_of(lowest.take(), known(found));
         });
     }
     lowest
@@ -168,6 +177,7 @@ fn compare(shape: &dyn Shape, collider: &Collider, name: &str) -> usize {
         };
         let found = probe.onto(&DefaultQueryDispatcher, ColliderHandle::invalid(), collider);
         let every = by_every_part(&probe, collider);
+        let found = known(found);
         let (found, every) = (found.map(|g| g.distance), every.map(|g| g.distance));
         assert!(
             same(found, every, &pose),

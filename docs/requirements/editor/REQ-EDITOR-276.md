@@ -9,6 +9,8 @@
 | Source | [Issue #932](https://github.com/100vibez/vibe-game-engine/issues/932), [maintainer acceptance, 20 December 2026](https://github.com/100vibez/vibe-game-engine/issues/932#issuecomment-7880487472) |
 | Crates | `vibe-editor`, `vibe-assets`, `vibe-scene`, `vibe-engine` |
 
+ADR-0142 was rewritten on 26 December 2026 ([ADR-0189](../../decisions/ADR-0189-assets-are-named-by-identity.md)). Criteria 3 to 9 describe a design that is not built. This requirement is rewritten with step 3 (#1376).
+
 ## Requirement
 
 When asked to rename or move one registered asset file within a project's single content

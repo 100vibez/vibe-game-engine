@@ -129,6 +129,27 @@ fn req_phys_021_a_character_climbs_a_step_lower_than_its_limit() {
     }
 }
 
+// In a step of the simulation it goes on by 0.17 mm at the least of these, which is less than
+// the part of a rim that gives no ground.
+#[test]
+fn req_phys_021_a_character_that_walks_slowly_climbs_a_step() {
+    for speed in [0.01, 0.02, 0.03] {
+        let (mut app, character) = standing();
+        let height = 0.28;
+        let near = RADIUS + 0.025 + 2.5;
+        block(
+            &mut app,
+            Vec3::new(near, height / 2.0, 0.0),
+            Vec3::new(2.5, height / 2.0, 5.0),
+        );
+        walk(&mut app, character, Vec3::new(speed, 0.0, 0.0));
+        // Over its rim it has to go on by its radius.
+        steps(&mut app, (0.35 / speed * 60.0) as u32);
+        let up = place(&app, character).y - STANDING;
+        assert!((up - height).abs() < 0.01, "{speed} m/s: {up}");
+    }
+}
+
 #[test]
 fn req_phys_021_a_character_does_not_climb_a_step_higher_than_its_limit() {
     for height in [0.32, 0.5] {

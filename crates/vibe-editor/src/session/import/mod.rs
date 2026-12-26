@@ -183,16 +183,13 @@ impl EditorSession {
         inside.unwrap_or(path).display().to_string()
     }
 
-    /// Adds the files of the content folders that the asset registry lacks.
+    /// Makes the asset registry hold the files that are in the content folders now.
     fn rescan_content(&mut self) {
         let (Some(project), Some(registry)) = (&self.project, &mut self.asset_registry) else {
             return;
         };
-        for content_dir in &project.paths.content_dirs {
-            if let Err(e) = registry.scan_directory(content_dir, true) {
-                log::warn!("Failed to scan {}: {e}", content_dir.display());
-            }
-        }
+        let problems = registry.scan_folders(&project.paths.content_dirs);
+        self.tell_asset_problems(&problems);
     }
 
     /// Removes the copies of imports that an editor left when it stopped without ending

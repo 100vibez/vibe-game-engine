@@ -210,9 +210,10 @@ fn req_phys_034_character_queries_start_at_the_turned_capsule() {
         assert!((cb - body_position(&b, offset)).abs_diff_eq(Vec3::new(1., 0.5, 0.), 1e-4));
     }
     let final_position = collider_position(&b, offset);
+    // It lies on the low step, 0.1 m high, with its skin of 0.02 m under its radius.
     assert!(
-        final_position.y > 0.36,
-        "did not climb the low step: {final_position:?}"
+        (final_position.y - 0.42).abs() < 1.1e-4,
+        "does not lie on the low step: {final_position:?}"
     );
     assert!(final_position.x < 3., "passed the high wall");
 }

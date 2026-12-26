@@ -3,7 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use vibe_assets::{AssetReader, AssetRoot};
+use vibe_assets::{AssetIdentities, AssetReader, AssetRoot};
 use vibe_core::App;
 
 /// Where the pack of a game is.
@@ -15,7 +15,8 @@ pub(crate) enum AssetPack {
 }
 
 /// Makes the assets of the app come from the pack: the [`AssetReader`] of its world reads
-/// from the pack, against the [`AssetRoot`] that the world has by now.
+/// from the pack, against the [`AssetRoot`] that the world has by now, and the root finds the
+/// assets of the pack by their identities.
 ///
 /// A pack that cannot be opened is written to the log once. Every asset then fails with
 /// that reason, and no file is read in place of the pack.
@@ -37,5 +38,10 @@ pub(crate) fn read_from(app: &mut App, pack: AssetPack) {
         log::error!("No asset of the game can be loaded: {reason}");
         AssetReader::new(move |_| Err(io::Error::other(reason.clone())))
     });
+    let identities = AssetIdentities::of_pack(&root, &reader).unwrap_or_else(|error| {
+        log::error!("No asset of the game is found by its identity: {error}");
+        AssetIdentities::default()
+    });
+    app.insert_resource(root.with_identities(identities));
     app.insert_resource(reader);
 }

@@ -110,7 +110,7 @@ A scene can set the colours of its picture. In the editor, press **Add Color Gra
 
 Grading works on the light just before the tone curve, after the exposure and bloom. The curve still turns very bright colours by itself, so look at the picture again when you change the curve. It costs about 0.01 to 0.02 ms at 2560 × 1440 on an RTX 2080 SUPER ([ADR-0178](../decisions/ADR-0178-colour-grading-of-a-scene.md)).
 
-In a running game, insert or change the resource `SceneGrade`:
+In a running game, insert or change the resource `SceneGrade`. While a scene has the setting, what you write goes with that scene; [How long the settings of a scene last](../scenes/scene-driven-games.md#how-long-the-settings-of-a-scene-last) has the rule:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -155,7 +155,7 @@ The grain changes 24 times a second, also behind an open menu. Menus and texts o
 
 Both together cost 0.02 to 0.03 ms at 2560 × 1440 on an RTX 2080 SUPER, and 0.25 MB of graphics memory. Off, they cost nothing ([ADR-0180](../decisions/ADR-0180-film-grain-and-vignette.md)).
 
-In a running game, insert or change the resource `SceneFilm`:
+In a running game, insert or change the resource `SceneFilm`. While a scene has the setting, what you write goes with that scene; [How long the settings of a scene last](../scenes/scene-driven-games.md#how-long-the-settings-of-a-scene-last) has the rule:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -305,6 +305,8 @@ Glow (bloom) is compressed as light of its own brightness, so that the glow of a
 | Moving objects | No side effects | Follows the motion. Edges are a little softer |
 
 `config.smoothing` chooses one: `Smoothing::Temporal` for TAA, `Smoothing::Fast(FxaaSettings)` for FXAA, or `Smoothing::None`. A fourth version, `Smoothing::FixedView`, smooths nothing: it draws a view of a fixed size and shows it by a whole factor, for pixel art ([A view of a fixed size](sprites.md#a-view-of-a-fixed-size)). To switch while the game runs, change `smoothing` in `RenderConfigResource`; the passes are then built again.
+
+With TAA, things thinner than a pixel, such as wires and far railings, flicker about a third as much once the picture has stood still for about two seconds. They then also show more of their light, often twice as much. When the light changes, they follow within one to two seconds. They flicker as before in every motion, also a very slow one such as a camera that sways, where they are brighter than white, where they differ little from what is behind them, and where they are so thin that most samples miss them ([ADR-0186](../decisions/ADR-0186-thin-things-under-temporal-smoothing.md#limits)).
 
 TAA does not know how transparent objects moved. It knows it of [sprites](sprites.md#motion) and of [texts in the world](../systems/text.md#text-in-the-world).
 

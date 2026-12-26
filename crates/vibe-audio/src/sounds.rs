@@ -8,7 +8,7 @@
 use rodio::Source;
 use vibe_assets::{AssetNames, Assets, LoadState};
 
-use crate::components::AudioSource;
+use crate::components::{is_computed_file, AudioSource};
 use crate::sound::{stream, Sound, StreamedSound};
 use crate::voice::Samples;
 use crate::SoundDescription;
@@ -77,7 +77,7 @@ impl SoundStores<'_> {
             // source a handle; a name without one is loaded by nothing.
             return Found::Unplayable("no system of the assets loads its file");
         }
-        if source.is_computed() {
+        if is_computed_file(names.path_of(name).as_str()) {
             let (Some(descriptions), Some(handle)) = (self.descriptions, names.find(name)) else {
                 return Found::Waiting;
             };
