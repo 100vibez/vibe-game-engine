@@ -85,12 +85,7 @@ fn req_editor_304_a_drop_on_the_viewport_is_for_the_scene() {
     super::tree_row(&harness, "Scenes").click();
     harness.run();
     let scene = tile(&harness, "level.vscene").rect().center();
-    let viewport = harness
-        .state()
-        .viewport
-        .rect
-        .expect("the Viewport")
-        .center();
+    let viewport = harness.state().viewport.rect.center();
     super::moving::drag(&mut harness, scene, viewport);
     edit_menu_has(&mut harness, ["Undo Create entity 'Cube'", "Redo"]);
 }
