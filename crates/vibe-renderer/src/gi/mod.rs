@@ -22,6 +22,7 @@ mod probes;
 mod proxy;
 mod reach;
 mod rounds;
+mod surfaces;
 mod transition;
 mod volumes;
 
