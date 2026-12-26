@@ -16,14 +16,15 @@
 //! | Pass | Description |
 //! |------|-------------|
 //! | [`ShadowPass`] | Shadow map rendering (single + CSM) |
-//! | [`SkyboxPass`] | Procedural/cubemap skybox |
+//! | [`SkyboxPass`] | The sky, computed or from an HDR picture |
 //! | [`OpaquePass`] | PBR forward rendering for opaque geometry |
 //! | [`TransparentPass`] | Sorted transparent geometry |
 //! | [`SpritePass`] | Sprites in the world |
 //! | [`WorldTextPass`] | Text in the world |
 //! | [`BloomPass`] | Bloom extraction and blur |
 //! | [`TonemapPass`] | HDR to SDR conversion |
-//! | [`AAPass`] | Anti-aliasing (TAA/FXAA) |
+//! | [`TemporalPass`] | Temporal anti-aliasing (TAA), before bloom and tone mapping |
+//! | [`AAPass`] | FXAA in the finished picture, and the way to the surface |
 //!
 //! # Example
 //!

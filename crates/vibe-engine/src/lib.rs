@@ -36,6 +36,9 @@
 //!
 //! - [`prelude`] - Common imports for most games
 //! - [`math`] - Math types (Vec3, Quat, Color, etc.)
+//! - [`render`] - Draws the scenes of the engine with the renderer's render graph
+//! - [`ui`] - Menus of a game: buttons and labels on the screen
+//! - [`editor_channel`] - The channel between the editor and a game that it plays
 //! - [`advanced`] - Low-level access for power users
 
 // Math types under vibe namespace
