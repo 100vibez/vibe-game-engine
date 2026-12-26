@@ -34,6 +34,7 @@ impl Options {
             textures: TextureSettings {
                 compression: TextureCompression::default(),
                 folder: Some(PathBuf::from(FOLDER)),
+                ..TextureSettings::default()
             },
             encoder: "block_compression",
             first_start: false,

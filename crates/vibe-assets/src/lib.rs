@@ -143,7 +143,7 @@ pub use pack_build::{
 pub use packer::{PackResult, Packer, PackerConfig};
 pub use path::{AssetMeta, AssetPath, AssetType, AssetTypeId};
 pub use picture_settings::{
-    NormalGreen, PictureCompression, PictureSettings, TextureEdges, TextureFilter,
+    NormalBits, NormalGreen, PictureCompression, PictureSettings, TextureEdges, TextureFilter,
 };
 pub use project::{
     has_project_file, is_project_file, project_file_in, project_file_name, start_scene_file,
