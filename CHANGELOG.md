@@ -27,6 +27,11 @@ carry no commitment to ship a particular feature.
   it, as a model. See [REQ-EDITOR-299](docs/requirements/editor/REQ-EDITOR-299.md).
 - A file that changes in a linked folder reaches the game that plays in the Viewport, and
   `--name-assets-by-identity` converts the scenes in linked folders too.
+- Undo and redo a rename, a move, a new folder, a copy or a deletion in the Assets pane.
+  Ctrl+Z (Cmd+Z on macOS) is for files after a click in that pane, else for the scene, and the
+  Edit menu says which step it takes back. See
+  [the guide](docs/editor/asset-browser.md#undo-and-redo) and
+  [REQ-EDITOR-304](docs/requirements/editor/REQ-EDITOR-304.md).
 - Delete an asset in the Assets pane on macOS and Linux. It goes to the trash of the system
   after a question that lists what uses it. See [the guide](docs/editor/asset-browser.md#delete)
   and [REQ-EDITOR-302](docs/requirements/editor/REQ-EDITOR-302.md).
@@ -78,6 +83,8 @@ carry no commitment to ship a particular feature.
   [Bloom](docs/rendering/post-processing.md#bloom),
   [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md) and
   [REQ-RND-111](docs/requirements/rendering/REQ-RND-111.md).
+- The glow of distant lamps no longer flickers while the camera turns under temporal
+  smoothing. See [REQ-RND-112](docs/requirements/rendering/REQ-RND-112.md).
 - Light that bounces changes in steps that the eye does not see, from the first picture of
   a scene on. By default 90 % of the light of a lamp that is switched has arrived after
   1.2 to 2 seconds at 60 frames a second, where it took 0.6 to 1.5. Set
@@ -99,6 +106,9 @@ carry no commitment to ship a particular feature.
   file was left out without a word. A build now fails when the file is missing, and names the
   scene and the entity. See [the guide](docs/scenes/scene-driven-games.md#a-build-of-a-project)
   and [REQ-ASSET-024](docs/requirements/assets/REQ-ASSET-024.md).
+- A character that starts or is put too low in a mesh of triangles comes out of it, from any
+  depth less than its height. It stayed in the ground from 0.5 m and fell through from 1.4 m.
+  See [REQ-PHYS-022](docs/requirements/physics/REQ-PHYS-022.md).
 - A shape cast is exact to 1 mm over up to 400 m, on boxes and meshes of up to 1 km and on
   round colliders and hulls of up to 100 m, where it was off by up to 25 cm. Only a cast that
   nearly goes along a round side, or the top of a cylinder or a hull, ends early by more. A

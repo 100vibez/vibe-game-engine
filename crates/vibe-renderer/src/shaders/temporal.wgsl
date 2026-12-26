@@ -29,6 +29,9 @@ const MAX_MOVING_FRAMES: f32 = 6.0;
 // Frames that the true brightness of a still pixel remembers. With 32, the glow beside a lamp of
 // a pixel or two still jumps by 0.9 of 255 between two frames, with 64 by 0.4 (REQ-RND-103).
 const BRIGHT_FRAMES: f32 = 64.0;
+// The same for a pixel that moves. With 6 frames, the glow of a lamp 5 pixels wide changes by up to
+// 4 % in a frame while the camera turns, with this by about 1 % (#1496).
+const BRIGHT_MOVING_FRAMES: f32 = 15.0;
 // How many times brighter than the picture and its history the light of one frame can count.
 const MOST_GROWTH: f32 = 16.0;
 // How fast samples lose weight with the square of their distance from the middle of the
@@ -133,6 +136,27 @@ fn keep(bright: f32, frames: f32) -> f32 {
 /// The true brightness (x) and the number of frames (y) that `keep` has put into one number.
 fn kept(number: f32) -> vec2<f32> {
     return unpack2x16float(bitcast<u32>(number));
+}
+
+// A pixel that moves has at most 7 frames, and one that rests at most 33. So the number of frames
+// of a moving pixel has room for the age of its true brightness. A mean over its own age has no
+// more of the first frames than of the later ones, also where it was cut.
+const MOVED: f32 = 64.0;
+const AGE: f32 = 8.0;
+
+/// The frames of a pixel that moves or is new, with the `age` of its true brightness, in frames.
+fn with_age(frames: f32, age: f32) -> f32 {
+    return MOVED + AGE * round(age) + frames;
+}
+
+/// The frames (x) of a pixel and the age of its true brightness (y).
+fn frames_and_age(number: f32) -> vec2<f32> {
+    let both = kept(number).y;
+    if both < MOVED {
+        return vec2<f32>(both, BRIGHT_MOVING_FRAMES);
+    }
+    let age = floor((both - MOVED) / AGE);
+    return vec2<f32>(both - MOVED - AGE * age, age);
 }
 
 /// Light with the memory of its pixel in the last bits. At least 15 of the 23 bits of each
@@ -312,6 +336,28 @@ fn look_around(pixel: vec2<i32>, last: vec2<i32>) -> Around {
     return around;
 }
 
+/// The brightest of the 16 pixels that are two away from `pixel` and move as it does. One that moves
+/// by a quarter of a pixel more or less in a frame does not count: what the history has here is not
+/// its light. Without this, a lamp that passes a wall leaves light on it.
+fn brightest_two_away(pixel: vec2<i32>, last: vec2<i32>, motion: vec2<f32>) -> f32 {
+    var most = 0.0;
+    for (var i = 0; i < 16; i++) {
+        let along = i % 4 - 2;
+        var at = vec2<i32>(along, -2);
+        switch i / 4 {
+            case 1: { at = vec2<i32>(2, along); }
+            case 2: { at = vec2<i32>(-along, 2); }
+            case 3: { at = vec2<i32>(-2, -along); }
+            default: {}
+        }
+        let place = clamp(pixel + at, vec2<i32>(0), last);
+        let light = min(brightness(textureLoad(current, place, 0).rgb), 65504.0);
+        let other = textureLoad(motion_texture, place, 0).xy - motion;
+        most = max(most, light * clamp(1.0 - 4.0 * length(other * params.size), 0.0, 1.0));
+    }
+    return most;
+}
+
 /// What the pixel remembers from now on, and how much of the history stays although it is past the
 /// limits, from 0 to 1.
 struct Judged {
@@ -374,14 +420,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // In motion, the edge of the picture has such pixels in every frame. They glow as the
         // picture shows them, so that a single sparkle does not glow there either, and the next
         // frames let more in. In the first frame of a picture, all light counts at once.
-        store(pixel, light, select(brightness(light), bright, params.has_history == 0u), 1.0, 0u);
+        store(pixel, light, select(brightness(light), bright, params.has_history == 0u), with_age(1.0, 1.0), 0u);
         return;
     }
 
     let speed = length(motion * params.size);
     let moves = speed > 0.05;
     let was = read_history(vec2<f32>(pixel) + motion * params.size);
-    var frames = kept(was.nearest.a).y;
+    let kept_frames = frames_and_age(was.nearest.a);
+    var frames = kept_frames.x;
     frames = min(frames, select(MAX_FRAMES, MAX_MOVING_FRAMES, moves));
 
     // A colour that does not occur around the pixel comes from something that is gone. It
@@ -398,7 +445,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let judged = judge(
             memory_of(was.nearest.rgb),
             farthest,
-            kept(was.nearest.a).y,
+            kept_frames.x,
             abs(old.x - mean.x) > CLEAR_DIFFERENCE * max(old.x, mean.x),
         );
         memory = judged.memory;
@@ -417,11 +464,23 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // therefore kept beside the picture, for bloom.
     // It is never above the brightest light around: a lamp that is off, or behind something, is
     // gone with this frame.
-    let old_bright = min(was.light.a, around.brightest);
+    // The samples of a frame can miss the rim of a lamp that is two pixels away. Without a look
+    // there, its light would go and come back.
+    var limit_bright = around.brightest;
+    if was.light.a > 1.02 * limit_bright {
+        limit_bright = max(limit_bright, brightest_two_away(pixel, last, motion));
+    }
+    let old_bright = min(was.light.a, limit_bright);
+    // What was cut begins again.
+    let age = kept_frames.y * old_bright / max(was.light.a, 1e-6);
+    let has_none = was.light.a <= 1e-6;
+    let bright_age = select(age, kept_frames.y, has_none);
     // A single sparkle does not glow: what was not bright before is let in step by step.
     let let_in = min(bright, MOST_GROWTH * max(was.brightest, brightness(light)));
-    let part = 1.0 / (select(BRIGHT_FRAMES, frames, moves) + 1.0);
+    let part = 1.0 / (select(BRIGHT_FRAMES, bright_age, moves) + 1.0);
     // A lamp that has just been turned on glows at least as the picture shows it.
     let new_bright = max(mix(old_bright, let_in, part), brightness(light));
-    store(pixel, light, new_bright, frames + 1.0, memory);
+    let new_age = min(bright_age + 1.0, BRIGHT_MOVING_FRAMES);
+    let new_frames = select(frames + 1.0, with_age(frames + 1.0, new_age), moves);
+    store(pixel, light, new_bright, new_frames, memory);
 }

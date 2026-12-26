@@ -55,7 +55,7 @@ Tests named `req_editor_276_*`, in sessions without a window on projects of thei
 
 ## Notes
 
-- A move is no step of undo (#1380). A move back is a second move.
+- Undo of a move is REQ-EDITOR-304.
 - A path in an undo step, on the clipboard or in the history of a scene that names no identity stays a path. It finds nothing after the move, as in a scene that was not converted (REQ-EDITOR-299, criterion 6).
 - A folder that is empty after its files moved with a model stays.
 - The files are searched twice, before the dialog and after the answer: the second search makes sure that nothing changed meanwhile. Each search reads a file once.

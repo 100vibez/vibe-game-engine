@@ -110,6 +110,16 @@ impl EditorSession {
 
     /// The plan of the move of `from` to `to`, whose name is checked.
     pub(super) fn plan_of(&self, from: &Path, to: &Path) -> Result<MovePlan, String> {
+        self.plan_with(from, to, None)
+    }
+
+    /// [`Self::plan_of`] with exactly the files `along`, if they are given.
+    pub(super) fn plan_with(
+        &self,
+        from: &Path,
+        to: &Path,
+        along: Option<&[PathBuf]>,
+    ) -> Result<MovePlan, String> {
         self.can_move_assets()?;
         let project = self.project.as_ref().ok_or("No project is open")?;
         check_source(from)?;
@@ -120,7 +130,7 @@ impl EditorSession {
             mut steps,
             relinked,
             unreadable,
-        } = Group::of(&project.paths.content_dirs, (old.path(), new.path()))?;
+        } = Group::of(&project.paths.content_dirs, (old.path(), new.path()), along)?;
         steps.extend(start_scene_step(project, &old, &new)?);
         let named = assets.iter().map(|(file, _)| Named::of(project, file));
         let named: Result<Vec<_>, _> = named.collect();
