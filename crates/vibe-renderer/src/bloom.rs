@@ -91,14 +91,16 @@ struct BloomParams {
     border: f32,
     /// Pixels inside the picture over which what is beside it takes over.
     inside: f32,
-    _padding: [f32; 2],
+    /// The sides of the picture with a lamp ([`Beside::sides`]).
+    sides: u32,
+    _padding: f32,
 }
 
 fn create_params_buffer(device: &Device, params: &BloomParams) -> Buffer {
     device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("Bloom Params Buffer"),
         contents: bytemuck::bytes_of(params),
-        usage: wgpu::BufferUsages::UNIFORM,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
     })
 }
 
@@ -411,18 +413,18 @@ impl BloomPipeline {
     #[allow(clippy::cast_precision_loss)]
     fn create_params(&mut self, device: &Device) {
         let canvas = self.wanted_canvas();
-        let first = BloomParams {
-            border: canvas.border as f32,
-            inside: canvas.inside() as f32,
-            _padding: [0.0; 2],
-            threshold: self.settings.threshold,
-            knee: self.settings.knee,
-            limit: if self.smoothed { 0.0 } else { LIGHT_LIMIT },
-            weight: 1.0,
-        };
         let plain = |weight| BloomParams {
             weight,
             ..BloomParams::default()
+        };
+        let first = BloomParams {
+            border: canvas.border as f32,
+            inside: canvas.inside() as f32,
+            sides: self.beside.as_ref().map_or(0, Beside::sides),
+            threshold: self.settings.threshold,
+            knee: self.settings.knee,
+            limit: if self.smoothed { 0.0 } else { LIGHT_LIMIT },
+            ..plain(1.0)
         };
         let levels = self.weights.len();
         let down = (0..levels).map(|level| if level == 0 { first } else { plain(1.0) });
@@ -442,14 +444,12 @@ impl BloomPipeline {
         label: &str,
         (source, params, exposure): (&TextureView, &Buffer, &Buffer),
     ) -> wgpu::BindGroup {
-        let beside = self.beside.as_ref().and_then(Beside::view);
-        let beside = beside.unwrap_or(&self.nothing_beside);
         let resources = [
             wgpu::BindingResource::TextureView(source),
             wgpu::BindingResource::Sampler(&self.sampler),
             params.as_entire_binding(),
             exposure.as_entire_binding(),
-            wgpu::BindingResource::TextureView(beside),
+            wgpu::BindingResource::TextureView(self.small_picture()),
         ];
         let entries: Vec<_> = (0..)
             .zip(resources)

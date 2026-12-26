@@ -1,5 +1,6 @@
-use glam::Vec2;
+use glam::{Mat4, Vec2, Vec3};
 
+use super::beside::{Band, Canvas};
 use super::settings::{border, level_weights};
 use super::*;
 
@@ -89,6 +90,99 @@ fn req_rnd_106_the_border_is_a_whole_number_of_pixels_of_every_level() {
         assert!(border > 0, "{height} lines");
         assert!(border.is_multiple_of(1 << levels), "{height}: {border}");
     }
+}
+
+/// The sides near which a pixel of the picture lies, as the shader has them.
+fn sides_of_a_pixel(canvas: Canvas, (x, y): (f32, f32)) -> u32 {
+    let (width, height) = (canvas.width as f32, canvas.height as f32);
+    let inside = canvas.inside() as f32;
+    let near = [x, width - x, height - y, y].map(|away| away < inside);
+    (0..4)
+        .filter(|side| near[*side])
+        .map(|side| 1 << side)
+        .sum()
+}
+
+/// Points all around a sphere.
+fn around(middle: Vec3, radius: f32) -> impl Iterator<Item = Vec3> {
+    let turn = |i: u8| f32::from(i) * std::f32::consts::TAU / 16.0;
+    let points = (0..=8).flat_map(move |up| (0..16).map(move |along| (turn(up), turn(along))));
+    points.map(move |(up, along)| {
+        let ring = Vec3::new(along.cos(), 0.0, along.sin()) * up.sin();
+        middle + (ring + Vec3::Y * up.cos()) * radius
+    })
+}
+
+/// A camera that looks somewhere, with its band.
+struct Seen {
+    canvas: Canvas,
+    view_proj: Mat4,
+    band: Band,
+}
+
+impl Seen {
+    /// A place at a part of the picture, from -1 to 1 across and up, and at a distance.
+    fn place(&self, across: f32, up: f32, distance: f32) -> Vec3 {
+        let back = self.view_proj.inverse();
+        let [near, far] = [0.0, 1.0].map(|z| back.project_point3(Vec3::new(across, up, z)));
+        near + (far - near).normalize() * distance
+    }
+
+    /// How many of the places around a drawn lamp read the small picture. Each has to be at a side
+    /// that this lamp gives.
+    fn reads(&self, middle: Vec3, radius: f32) -> usize {
+        let sides = self.band.sides(middle, radius);
+        assert_ne!(sides, 0, "a lamp in the band has a side");
+        let pixels = around(middle, radius).map(|point| {
+            let seen = self.view_proj.project_point3(point);
+            let half = [self.canvas.width, self.canvas.height].map(|size| size as f32 / 2.0);
+            ((seen.x + 1.0) * half[0], (1.0 - seen.y) * half[1])
+        });
+        // The filter reads up to two pixels away, and the picture there has pixels of two.
+        let away = [(0.0, 0.0), (-5.0, 0.0), (5.0, 0.0), (0.0, -5.0), (0.0, 5.0)];
+        let places = pixels.flat_map(|(x, y)| away.map(|(right, down)| (x + right, y + down)));
+        let near = places.map(|place| sides_of_a_pixel(self.canvas, place));
+        let near = near.filter(|near| *near != 0);
+        near.inspect(|near| assert_ne!(near & sides, 0, "{middle} {radius}: {near:b} {sides:b}"))
+            .count()
+    }
+}
+
+// Bloom reads the small picture only at the sides that have a lamp. A side that is missed is a
+// glow that is missed, so each pixel that can read a part of a drawn lamp has to be at one.
+#[test]
+fn req_rnd_106_no_lamp_of_the_small_picture_is_missed_at_a_side() {
+    use glam::camera::rh::proj::directx;
+    let canvas = Canvas {
+        width: 960,
+        height: 540,
+        border: border(540, 6.0),
+    };
+    let view = Mat4::from_rotation_y(0.7) * Mat4::from_translation(Vec3::new(-3.0, -1.0, 2.0));
+    let eye = view.inverse().transform_point3(Vec3::ZERO);
+    let flat = directx::orthographic(-16.0, 16.0, -9.0, 9.0, 0.1, 500.0);
+    let deep = directx::perspective(1.0, 16.0 / 9.0, 0.1, 500.0);
+    // Places all over the wide picture and a little past it, for bodies of three sizes.
+    let part = |i: i32, all: i32| i as f32 / (all - 1) as f32 * 2.6 - 1.3;
+    let places = (0..150).flat_map(|up| (0..200).map(move |across| (across, up)));
+    let lamps = places.flat_map(|at| [0.001, 0.03, 0.3].map(|size| (at, size)));
+    let mut read = 0;
+    for (projection, distance) in [(deep, 2.0), (deep, 20.0), (deep, 200.0), (flat, 20.0)] {
+        let seen = Seen {
+            canvas,
+            view_proj: projection * view,
+            band: Band::new(canvas, projection, view, eye),
+        };
+        let drawn = lamps.clone().map(|((across, up), size)| {
+            let middle = seen.place(part(across, 200), part(up, 150), distance);
+            (middle, seen.band.radius(middle, size * distance))
+        });
+        let drawn = drawn.filter(|(middle, radius)| seen.band.has(*middle, *radius));
+        read += drawn
+            .map(|(middle, radius)| seen.reads(middle, radius))
+            .sum::<usize>();
+    }
+    assert!(read > 100_000, "the lamps reach the sides: {read}");
 }
 
 #[test]

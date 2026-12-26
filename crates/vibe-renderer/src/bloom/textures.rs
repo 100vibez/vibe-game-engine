@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use wgpu::{Buffer, Device};
+use wgpu::{Buffer, Device, TextureView};
 
 use super::beside::{Beside, Canvas};
 use super::settings::border;
-use super::BloomPipeline;
+use super::{BloomParams, BloomPipeline};
 use crate::pass::{NodeContext, NodeError, PassResources};
-use crate::work::CountedDevice;
+use crate::work::{CountedDevice, CountedQueue};
 
 impl BloomPipeline {
     /// Creates intermediate textures for bloom mip chain.
@@ -81,6 +81,12 @@ impl BloomPipeline {
         }
     }
 
+    /// What the passes read as the small picture beside the picture.
+    pub(super) fn small_picture(&self) -> &TextureView {
+        let beside = self.beside.as_ref().and_then(Beside::view);
+        beside.unwrap_or(&self.nothing_beside)
+    }
+
     /// Draws what glows beside the picture of this frame, for the next [`Self::render`].
     pub(crate) fn draw_beside(
         &mut self,
@@ -89,9 +95,19 @@ impl BloomPipeline {
         exposure: &Buffer,
     ) -> Result<(), NodeError> {
         self.fit_textures(ctx.device);
-        match &mut self.beside {
-            Some(beside) => beside.draw(ctx, resources, exposure),
-            None => Ok(()),
+        let Some(beside) = &mut self.beside else {
+            return Ok(());
+        };
+        let before = beside.sides();
+        beside.draw(ctx, resources, exposure)?;
+        // Parameters that are made later in this frame have the sides already.
+        let first = self.downsample_params.first();
+        if let Some(first) = first.filter(|_| beside.sides() != before) {
+            let place = std::mem::offset_of!(BloomParams, sides) as u64;
+            let sides = beside.sides();
+            ctx.queue
+                .upload_buffer(first, place, bytemuck::bytes_of(&sides));
         }
+        Ok(())
     }
 }

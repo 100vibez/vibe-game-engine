@@ -40,6 +40,11 @@ All were built as a trial and measured with the tool and the timers of the GPU, 
 
 **All other light beside the picture** is not known. It is taken as in a mirror at the edge. Without that, the picture would get darker towards its edge. The mirror shows only the last half border inside the edge, once there and once back, because only there the small picture knows which light is that of a lamp. A plain mirror that shows a whole border was tried: it needs the bodies of twice the band, and nothing jumped less.
 
+**Only at the sides that have a lamp.** The processor knows which bodies it draws into the small picture. For each it tests the four planes that lie half a border inside the edge: a lamp is at a side when its sphere, as wide as it is drawn and 6 pixels more, reaches over that plane. The shader looks into the small picture only near those sides. It is the test that chooses the bodies, with more reach, so a lamp that is drawn has a side, and a side too many costs only time. A lamp that is not drawn has no glow at any side: its body is past the border, where the glow has faded to nothing, or whole in the inner part, where the picture has all of it.
+
+- In 800 frames of four walks through the street, no pixel near a side without a lamp had any light in the small picture. The same check finds it when one side is left out on purpose.
+- The 60 pictures of five scenes are the same byte for byte as when the shader looks along all four sides. Of the 800 frames, 799 are, and in one two pixels differ by 1 of 255. The filter is there twice in the shader, once for each kind of side, and the two are rounded differently. With one filter for both, bloom takes 0.1 ms more.
+
 **The setting.** `edge` in `SceneBloom` and `BloomSettings`, 6 by default. So every scene with bloom that sets nothing has the border. At `0` the canvas is the picture, the pass is not there, and picture and time are those of before: 60 pictures of five scenes, with and without temporal smoothing, are the same byte for byte as before the change.
 
 **The public interface.** `BloomSettings::edge` and `SceneBloom::edge`. The constant `GLOW_LISTS` says how many draw lists bloom may need in a frame, for a program that makes its own table of objects.

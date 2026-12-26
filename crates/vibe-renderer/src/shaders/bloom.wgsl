@@ -26,6 +26,8 @@ struct BloomParams {
     border: f32,
     // Pixels inside the picture over which what is beside it takes over.
     inside: f32,
+    // The sides of the picture that have a glowing body near them: 1 left, 2 right, 4 bottom, 8 top.
+    sides: u32,
 }
 
 // Factor for the light from the automatic exposure (x)
@@ -117,9 +119,13 @@ fn mirrored(place: vec2<f32>, size: vec2<f32>) -> vec2<f32> {
     return select(select(place, size - deep, place > size), deep, place < vec2<f32>(0.0));
 }
 
-// Whether anything glows beside the picture. A texture of one pixel stands for nothing.
-fn anything_beside() -> bool {
-    return textureDimensions(beside_texture).x > 1u;
+// Whether a place is near a side of the picture that has a glowing body, or beside it.
+fn at_a_glowing_side(place: vec2<f32>, size: vec2<f32>) -> bool {
+    let low = place < vec2<f32>(params.inside);
+    let high = size - place < vec2<f32>(params.inside);
+    let sides = select(0u, 1u, low.x) | select(0u, 2u, high.x)
+        | select(0u, 4u, high.y) | select(0u, 8u, low.y);
+    return (sides & params.sides) != 0u;
 }
 
 fn beside_at(place: vec2<f32>, size: vec2<f32>) -> vec4<f32> {
@@ -276,9 +282,9 @@ fn upsample_9tap(uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
 fn light_with_border(uv: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let place = uv * (size + 2.0 * params.border) - params.border;
     let here = mirrored(place, size) / size;
-    let far = past_edge(place, size);
-    if far > -params.inside && anything_beside() {
-        return downsample_13tap(here, size, taken_over(far)) + glow_beside(place, size);
+    if at_a_glowing_side(place, size) {
+        let taken = taken_over(past_edge(place, size));
+        return downsample_13tap(here, size, taken) + glow_beside(place, size);
     }
     return downsample_13tap(here, size, 0.0);
 }

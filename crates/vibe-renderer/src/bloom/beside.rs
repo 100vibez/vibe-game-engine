@@ -25,6 +25,10 @@ const SMALLER: u32 = 2;
 /// How wide a glowing body is drawn at least, in pixels of the small picture, with the light that
 /// it has. A narrower one lies between the samples of some frames, and its glow would flicker.
 const LEAST_WIDTH: f32 = 6.0;
+/// How far from a pixel the filter of bloom reads this picture, in its own pixels: one for the
+/// place in the filter, one for the four pixels that are read there, and one for a body that
+/// covers a part of a pixel.
+const REACH: f32 = 3.0;
 /// Bytes of a row of [`Beside::enlarged`].
 const ROW: usize = std::mem::size_of::<Enlarged>();
 
@@ -59,7 +63,7 @@ impl Canvas {
 }
 
 /// The band around the edge of the picture, as the camera sees it.
-struct Band {
+pub(super) struct Band {
     outer: Frustum,
     inner: Frustum,
     eye: Vec3,
@@ -70,26 +74,45 @@ struct Band {
 }
 
 impl Band {
+    /// The band of a camera with a projection and a view, which stands at `eye`.
     #[allow(clippy::cast_precision_loss)]
-    fn new(canvas: Canvas, resources: &PassResources) -> Self {
-        let projection = resources.camera_projection_unjittered;
-        let seen = projection * resources.camera_view;
+    pub fn new(canvas: Canvas, projection: Mat4, view: Mat4, eye: Vec3) -> Self {
+        let seen = projection * view;
         let inside = canvas.inside() as f32;
         Self {
             outer: Frustum::from_view_proj(&canvas.widened(seen, canvas.border as f32)),
             inner: Frustum::from_view_proj(&canvas.widened(seen, -inside)),
-            eye: resources.camera_position,
-            view: resources.camera_view,
+            eye,
+            view,
             pixels: projection.y_axis.y.abs() * canvas.height as f32 / 2.0 / SMALLER as f32,
             perspective: projection.w_axis.w == 0.0,
         }
     }
 
+    /// How large a pixel of the small picture is at a place, in metres.
+    fn pixel(&self, place: Vec3) -> f32 {
+        let away = place.distance(self.eye).max(0.01);
+        if self.perspective {
+            away / self.pixels
+        } else {
+            1.0 / self.pixels
+        }
+    }
+
     /// The radius with which a glowing body is drawn.
-    fn radius(&self, object: &DrawObject) -> f32 {
-        let away = object.bounds.center.distance(self.eye).max(0.01);
-        let metre = self.pixels / if self.perspective { away } else { 1.0 };
-        object.bounds.radius.max(LEAST_WIDTH / 2.0 / metre)
+    pub fn radius(&self, middle: Vec3, radius: f32) -> f32 {
+        radius.max(LEAST_WIDTH / 2.0 * self.pixel(middle))
+    }
+
+    /// The sides of the picture at which bloom may read the light of a sphere that is drawn into
+    /// the small picture, a bit for each: left, right, bottom and top. At a corner there are two.
+    ///
+    /// This is the test of [`Self::has`] with [`REACH`] more, so each sphere in the band has a side.
+    pub fn sides(&self, middle: Vec3, radius: f32) -> u32 {
+        let reach = radius + REACH * self.pixel(middle);
+        let sides = self.inner.as_vec4_array().into_iter().take(4).enumerate();
+        let near = sides.filter(|(_, side)| side.dot(middle.extend(1.0)) < reach);
+        near.fold(0, |all, (side, _)| all | 1 << side)
     }
 
     /// Where the camera sees a sphere of a few pixels, in pixels of the small picture.
@@ -114,7 +137,7 @@ impl Band {
 
     /// Whether a sphere reaches into the band: it is in the wide picture, and not whole in the
     /// inner part, which does without the small one.
-    fn has(&self, middle: Vec3, radius: f32) -> bool {
+    pub fn has(&self, middle: Vec3, radius: f32) -> bool {
         let sides = &self.inner.as_vec4_array()[..4];
         self.outer.intersects_sphere(middle, radius)
             && sides
@@ -148,13 +171,16 @@ struct Glowing {
     rows: Range<usize>,
     /// The distance of the farthest.
     farthest: f32,
+    /// [`Band::sides`] of all.
+    sides: u32,
 }
 
 impl Glowing {
     fn of(table: &ObjectTable, band: &Band) -> Self {
         let mut all = Self::default();
         for object in table.objects().iter().filter(|o| table.glows(o)) {
-            let (middle, radius) = (object.bounds.center, band.radius(object));
+            let middle = object.bounds.center;
+            let radius = band.radius(middle, object.bounds.radius);
             if band.has(middle, radius) {
                 let enlarged = Enlarged {
                     middle: middle.to_array(),
@@ -166,6 +192,7 @@ impl Glowing {
                 let small = band.small(object.row as usize, middle, object.bounds.radius);
                 all.small.extend((enlarged.larger > 1.0).then_some(small));
                 all.farthest = all.farthest.max(middle.distance(band.eye) + radius);
+                all.sides |= band.sides(middle, radius);
             }
         }
         all.behind = rows_behind(&all.small).collect();
@@ -227,9 +254,9 @@ pub(super) struct Beside {
     /// The matrix of the wide picture.
     wide_view_proj: Buffer,
     enlarged: Buffer,
-    /// Whether this frame has drawn anything into the small picture. If not, nobody reads it, so
-    /// what an earlier frame has left there does not matter.
-    drawn: bool,
+    /// The sides of the picture that have a lamp in this frame. The small picture is read only
+    /// there. Without one it is not drawn, and what an earlier frame has left does not matter.
+    sides: u32,
 }
 
 impl Beside {
@@ -249,13 +276,18 @@ impl Beside {
                 mapped_at_creation: false,
             }),
             enlarged: rows_buffer(device, 1),
-            drawn: false,
+            sides: 0,
         }
     }
 
     /// The small picture, when this frame has drawn into it.
     pub fn view(&self) -> Option<&TextureView> {
-        self.drawn.then_some(&self.view)
+        (self.sides != 0).then_some(&self.view)
+    }
+
+    /// The sides of the picture at which this frame has lamps, as [`Band::sides`] gives them.
+    pub fn sides(&self) -> u32 {
+        self.sides
     }
 
     /// Makes the pictures again for another size, and keeps the pipelines.
@@ -273,12 +305,17 @@ impl Beside {
         resources: &PassResources,
         exposure: &Buffer,
     ) -> Result<(), NodeError> {
-        let band = Band::new(self.canvas, resources);
+        let band = Band::new(
+            self.canvas,
+            resources.camera_projection_unjittered,
+            resources.camera_view,
+            resources.camera_position,
+        );
         // Without a table of objects, nothing glows.
         let table = resources.object_table().ok();
         let glowing = table.as_ref().map(|table| Glowing::of(table, &band));
         let glowing = glowing.filter(|glowing| !glowing.rows.is_empty());
-        self.drawn = glowing.is_some();
+        self.sides = glowing.as_ref().map_or(0, |glowing| glowing.sides);
         let (Some(table), Some(glowing)) = (table, glowing) else {
             return Ok(());
         };
