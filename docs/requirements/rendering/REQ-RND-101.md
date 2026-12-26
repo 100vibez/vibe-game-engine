@@ -28,6 +28,7 @@ A drawn picture is perfectly even: a clear sky has no texture at all, and the co
 7. Menus and texts on the screen have neither.
 8. The values survive saving and loading, show in the Environment pane of the editor, and each change there is one undo step. A change while the game runs is in the next frame.
 9. When the height of the picture changes, each frame has grain, and after four frames it has the size for the new height. A picture that has settled (REQ-RND-053) has the right one.
+10. The grain is added before the picture is rounded to the steps of the display, whichever pass writes the display. With fast smoothing, or with a feature of the game after tone mapping, a grained picture without edges is the one without them, but for the pixels that [REQ-RND-108](REQ-RND-108.md) (criterion 8) allows.
 
 ## Verification
 
@@ -38,6 +39,7 @@ A drawn picture is perfectly even: a clear sky has no texture at all, and the co
 | 6 | The view of the editor: `req_rnd_101_*` in `crates/vibe-engine/src/render/extraction/parallax/tests.rs` |
 | 8 | `req_rnd_101_*` in `crates/vibe-engine/src/scene_settings/tests.rs` (reading), and in `crates/vibe-editor/tests/environment/film.rs` (the editor, saving and loading) |
 | 9 | Also `req_rnd_101_*` in `crates/vibe-engine/tests/render_features/settling.rs` |
+| 10 | `req_rnd_101_*` in `crates/vibe-renderer/src/rounding/tests/last_pass.rs` (tone mapping and the last pass) and in `crates/vibe-engine/tests/render_features/scene_film/grain.rs`; the feature of a game in `crates/vibe-engine/tests/render_features/game_features.rs` |
 
 ## Notes
 

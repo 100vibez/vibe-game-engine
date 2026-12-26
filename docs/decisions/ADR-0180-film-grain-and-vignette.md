@@ -92,3 +92,11 @@ These are the usual times of several runs. When the processor ran at a lower spe
 - The Apple M5 is not measured.
 - **Not read:** Newson and others (2017) on the simulation of grain, and the full text of Zhang and others (2023). Norkin and Birkbeck (2018) was read in part.
 - Not in this: dust, scratches, a vignette of another shape or colour, and grain measured from a film.
+
+## Amendment of 2026-12-26 (issue #1452): the grain is added before the one rounding
+
+The grain belongs to the pass that writes the display, as before. With fast smoothing, or with a feature of a game after tone mapping, that pass used to read a picture that tone mapping had already rounded to 8 bits, so the grain was added to whole steps and rounded again without noise. Now the picture between the two passes is light in floats, and the last pass adds the grain, then the noise of [ADR-0188](ADR-0188-noise-before-the-rounding.md), and rounds once. The amendment of that record has the rule, the measurements, the cost and the options that were not taken.
+
+- A grained picture without edges is the same with fast smoothing and without ([REQ-RND-101](../requirements/rendering/REQ-RND-101.md), criterion 10).
+- The grain is always added to the root of the light. The second way, for a pass that read encoded values on a target that does not encode on write, is gone with that case.
+- The times of the table above with fast smoothing are from before this amendment; ADR-0188 has the new ones.

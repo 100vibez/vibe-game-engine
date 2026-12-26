@@ -14,6 +14,7 @@ use super::follow::is_same_file;
 use super::group::own_files;
 use super::models::{is_model, models_in, Model};
 use super::plan::{check_source, InContent};
+use super::undo::FileStep;
 use super::users::{Named, PathUser, UserPlace};
 use crate::project::ProjectState;
 use crate::scene::is_scene_file;
@@ -25,9 +26,9 @@ use crate::trash::{self, Trash, Trashed};
 /// A deletion that passed its checks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeletePlan {
-    file: PathBuf,
-    along: Vec<PathBuf>,
-    users: Vec<PathUser>,
+    pub(super) file: PathBuf,
+    pub(super) along: Vec<PathBuf>,
+    pub(super) users: Vec<PathUser>,
 }
 
 impl DeletePlan {
@@ -50,7 +51,7 @@ impl DeletePlan {
     }
 
     /// Every file that goes: each asset with the files that belong to it.
-    fn files(&self) -> Vec<PathBuf> {
+    pub(super) fn files(&self) -> Vec<PathBuf> {
         let assets = std::iter::once(&self.file).chain(&self.along);
         let files = assets.flat_map(|asset| {
             let recovery = is_scene_file(asset).then(|| autosave_path(asset));
@@ -136,6 +137,10 @@ impl EditorSession {
             Ok(gone) => {
                 self.forget_deleted(&plan.file);
                 self.tell_deleted(plan);
+                self.note_file_step(FileStep::Delete {
+                    plan: plan.clone(),
+                    gone: gone.clone(),
+                });
                 Some(gone)
             }
             Err(reason) => {
@@ -157,7 +162,7 @@ impl EditorSession {
     }
 
     /// Puts `files` in the trash: all of them, or none.
-    fn put_in_trash(&mut self, files: &[PathBuf]) -> Result<Vec<Trashed>, String> {
+    pub(super) fn put_in_trash(&mut self, files: &[PathBuf]) -> Result<Vec<Trashed>, String> {
         let trash = Arc::clone(&self.disks.trash);
         let mut gone = Vec::new();
         for file in files {
@@ -189,7 +194,7 @@ impl EditorSession {
     }
 
     /// Has the editor know that `file` is gone.
-    fn forget_deleted(&mut self, file: &Path) {
+    pub(super) fn forget_deleted(&mut self, file: &Path) {
         if self.selected_asset_path.as_deref() == Some(file) {
             self.selected_asset_path = None;
         }

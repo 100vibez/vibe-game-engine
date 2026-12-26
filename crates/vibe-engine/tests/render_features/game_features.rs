@@ -12,7 +12,8 @@ use vibe_engine::renderer::graph::{RenderPassBuilder, TextureDesc};
 use vibe_engine::renderer::work::prelude::*;
 use vibe_engine::renderer::{
     Added, AmbientLight, FrameBuilder, FrameTargets, FxaaSettings, GameFeature, KeptPass,
-    NodeContext, Occlusion, PassGpu, Point, Reads, RenderConfig, RenderFeature, Smoothing,
+    NodeContext, Occlusion, PassGpu, Point, Reads, RenderConfig, RenderFeature, SceneFilm,
+    Smoothing,
 };
 
 use crate::common::*;
@@ -309,6 +310,37 @@ fn a_feature_of_the_game_changes_the_picture_at_each_point() {
             &with.expect("GPU"),
             &format!("{point:?}, {:?}", base.smoothing),
         );
+    }
+}
+
+// REQ-RND-108, criterion 8, and REQ-RND-101, criterion 10: a feature after tone mapping reads
+// and writes light. The grain and the noise of the display's steps come after it, and the
+// picture is rounded once.
+#[test]
+fn a_feature_after_tone_mapping_leaves_the_noise_and_the_grain_as_they_are() {
+    // The wall faces the camera, so the tint of what faces up changes no pixel of it.
+    let point = Point::AfterToneMapping;
+    for grain in [0.0, 0.25] {
+        let film = SceneFilm {
+            grain,
+            ..SceneFilm::default()
+        };
+        let picture = |config: &RenderConfig| {
+            let mut renderer = crate::scene_film::wall(20.3).renderer(config)?;
+            renderer.world_mut().insert_resource(film);
+            Some(renderer.render(3).expect("frame should render"))
+        };
+        let base = crate::scene_film::plain();
+        let own = require_gpu!(picture(&base));
+        let tint = GameFeature::new(Tint::new("tint", point, Vec3::new(1.0, 0.2, 0.2)));
+        let with = picture(&with_added(&base, &[(point, &tint)])).expect("GPU");
+        let moved = own.pixels().zip(with.pixels()).filter(|(a, b)| a != b);
+        let pixels = (own.width() * own.height()) as usize;
+        let moved = moved.count();
+        println!("grain {grain}: {moved} of {pixels} pixels differ");
+        assert!(moved * 100 <= pixels, "grain {grain}: {moved} of {pixels}");
+        let levels: std::collections::HashSet<u8> = with.pixels().map(|pixel| pixel[1]).collect();
+        assert!(levels.len() > 1, "grain {grain}: the wall has the noise");
     }
 }
 

@@ -290,17 +290,14 @@ fn paint_asset_icon(ui: &egui::Ui, response: &egui::Response, path: &str) {
     );
 }
 
-/// The path, as the scene names it, of a model dropped on the field from the Assets pane,
+/// The path, as the scene names it, of an asset dropped on the field from the Assets pane,
 /// when the field takes its ending. A drag over the field that it takes outlines it.
 fn dropped_asset(
     fields: &Fields<'_>,
     response: &egui::Response,
     extensions: &[String],
 ) -> Option<String> {
-    let takes = |asset: &DraggedAsset| match asset {
-        DraggedAsset::Model(path) => has_ending(path, extensions),
-        DraggedAsset::Scene(_) | DraggedAsset::Other(_) => false,
-    };
+    let takes = |asset: &DraggedAsset| has_ending(asset.path(), extensions);
     let hovered = response.dnd_hover_payload::<DraggedAsset>();
     if hovered.as_deref().is_some_and(takes) {
         let ring = egui::Stroke::new(tokens::FOCUS_RING_WIDTH, tokens::ACCENT);
@@ -313,14 +310,11 @@ fn dropped_asset(
         );
     }
     let dropped = response.dnd_release_payload::<DraggedAsset>()?;
-    let DraggedAsset::Model(path) = dropped.as_ref() else {
-        return None;
-    };
-    if !has_ending(path, extensions) {
+    if !takes(&dropped) {
         return None;
     }
     let project = fields.session.project.as_ref()?;
-    let inside = path.strip_prefix(&project.root).ok()?;
+    let inside = dropped.path().strip_prefix(&project.root).ok()?;
     let parts: Vec<String> = inside
         .components()
         .map(|part| part.as_os_str().to_string_lossy().into_owned())

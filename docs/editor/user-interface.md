@@ -56,7 +56,7 @@ See [Projects and Scenes](projects-and-scenes.md) for how these behave.
 | Item | Action |
 |---|---|
 | Undo Changes Made During Play | Reverts the edits kept after [Stop](projects-and-scenes.md#play-pause-and-stop) before the next scene change |
-| Undo, Redo | Disabled when there is nothing to undo or redo |
+| Undo, Redo | Each says what it acts on: the last step of the active scene, or [of files](asset-browser.md#undo-and-redo) after a click in the Assets pane. Disabled when there is none |
 | Copy, Paste | Copy the selected entities, paste them into the active scene |
 | Duplicate | Copy followed by paste. With an asset selected in the Assets pane, [a copy of the asset](asset-browser.md#duplicate) |
 | Delete | Deletes the selected entities. With an asset selected in the Assets pane, asks whether to [delete the asset](asset-browser.md#delete) |
@@ -244,7 +244,7 @@ The Environment pane shows the light and the air of the active scene, whatever i
 | Fog | Enabled, Falloff, Density (/m) or Start and End (m), Color, Height Falloff (/m), Base Height (m) | The scene's `FogSettings` setting |
 | Exposure | EV100 | The `CameraExposure` of the active camera |
 | Bloom | Strength (%), Width (% of the height of the picture) | The scene's `SceneBloom` setting. It shows where the project has [bloom](../rendering/post-processing.md#bloom) on |
-| Color Grading | Temperature (K), Tint, Contrast and Saturation, each with a slider; Shadows, Midtones and Highlights as colors | The scene's `SceneGrade` setting ([what each does](../rendering/post-processing.md#colour-grading)) |
+| Color Grading | Temperature (K), Tint, Contrast and Saturation, each with a slider; Shadows, Midtones and Highlights as colors; and Tone Curve: As the project, None, Reinhard, ACES, Filmic or AgX | The scene's `SceneGrade` setting ([what each does](../rendering/post-processing.md#colour-grading); [the tone curve](../rendering/post-processing.md#the-tone-curve-of-a-scene)) |
 | Film | Grain, Grain Size and Vignette, each with a slider, and Dithering: As the project, Off, Still or New each frame | The scene's `SceneFilm` setting ([what each does](../rendering/post-processing.md#film-grain-and-vignette); [dithering](../rendering/post-processing.md#dithering)) |
 | Bounced Light | Largest Step, Rounds Before Picture | The scene's `SceneBouncedLight` setting ([what it does](../rendering/ibl.md#how-fast-bounced-light-changes)) |
 | Smoothing | Keep Thin Things | The scene's `SceneSmoothing` setting, in place of the project's "Keep thin things" ([what it does](../rendering/post-processing.md#anti-aliasing)). A line under it says so when the smoothing of the project is not temporal, as it then has no effect |

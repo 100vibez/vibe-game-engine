@@ -5,10 +5,10 @@
 
 use wgpu::{Device, TextureFormat};
 
-use crate::blit::BlitPipeline;
 use crate::film::FilmOfPass;
 use crate::fxaa::{FxaaPipeline, FxaaSettings};
 use crate::pipeline_config::AntiAliasingMode;
+use crate::rounding::{Dithering, LastRounding};
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
 
@@ -31,14 +31,16 @@ impl From<AntiAliasingMode> for AAMode {
     }
 }
 
-/// Smooths edges, or only copies the picture when that is off.
+/// Takes the tone mapped picture, which holds light, to the display: smooths its edges, or
+/// leaves them when that is off, adds the film grain, and rounds the picture to the steps of
+/// the display, once, with the noise before (REQ-RND-108).
 pub struct AAPass {
     /// Current AA mode.
     mode: AAMode,
     /// FXAA pipeline.
     fxaa_pipeline: FxaaPipeline,
-    /// For pictures that are not changed.
-    blit_pipeline: BlitPipeline,
+    /// The same without smoothing, for a pass whose smoothing can be turned off.
+    unsmoothed: Option<FxaaPipeline>,
     /// FXAA settings.
     fxaa_settings: FxaaSettings,
     /// Current width.
@@ -49,6 +51,8 @@ pub struct AAPass {
     surface_format: TextureFormat,
     /// The film that the pass draws with: only the grain is read.
     film: FilmOfPass,
+    /// The noise before the rounding to the steps of the display.
+    rounding: LastRounding,
 }
 
 impl AAPass {
@@ -73,7 +77,13 @@ impl AAPass {
     ) -> Self {
         let size = (width, height);
         let film = FilmOfPass::default();
-        Self::with_film(device, size, surface_format, (mode, fxaa_settings), film)
+        let fast = (AntiAliasingMode::FXAA, fxaa_settings);
+        let mut pass = Self::with_film(device, size, surface_format, fast, film.clone());
+        let unsmoothed = ("fs_unsmoothed", &film);
+        let unsmoothed = FxaaPipeline::with_film(device, surface_format, fxaa_settings, unsmoothed);
+        pass.unsmoothed = Some(unsmoothed);
+        pass.set_mode(mode);
+        pass
     }
 
     /// The same with the grain of `film`, for a mode that does not change.
@@ -85,26 +95,29 @@ impl AAPass {
         film: FilmOfPass,
     ) -> Self {
         let aa_mode = AAMode::from(mode);
-        let entry = if aa_mode == AAMode::Off && film.grain.is_some() {
-            "fs_grain_only"
-        } else {
-            "fs_main"
+        let entry = match aa_mode {
+            AAMode::Off => "fs_unsmoothed",
+            AAMode::FXAA => "fs_main",
         };
         let fxaa_pipeline =
             FxaaPipeline::with_film(device, surface_format, fxaa_settings, (entry, &film));
-        let mut blit_pipeline = BlitPipeline::new(device, surface_format);
-        blit_pipeline.set_apply_tonemap(false);
-
         Self {
             mode: aa_mode,
             fxaa_pipeline,
-            blit_pipeline,
+            unsmoothed: None,
             fxaa_settings,
             width,
             height,
             surface_format,
             film,
+            rounding: LastRounding::new(device, surface_format),
         }
+    }
+
+    /// Chooses the noise that the picture gets before it is rounded to the steps of the
+    /// display. A new pass has the one that a project has by default.
+    pub fn set_dithering(&mut self, noise: Dithering) {
+        self.rounding.set(noise);
     }
 
     /// Sets the anti-aliasing mode.
@@ -146,9 +159,8 @@ impl Node for AAPass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
-        // Get the LDR input (produced by tonemap pass when AA is enabled)
-        // If ldr_output isn't available, tonemap is rendering directly to surface
-        // so we skip AA processing
+        // The tone mapped picture. Without it, tone mapping draws to the display itself and
+        // this pass has nothing to do.
         let ldr_arc = match resources.targets.ldr_output.clone() {
             Some(arc) => arc,
             None => {
@@ -165,37 +177,24 @@ impl Node for AAPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("surface_view".into()))?;
 
-        // The texture holds values of the display where the display does not encode them.
-        let encoded = !self.surface_format.has_srgb_suffix();
-        let grain = self
-            .film
-            .grain_group(ctx, resources, self.height, encoded)?;
-        match (self.mode, &grain) {
-            (AAMode::FXAA, _) | (AAMode::Off, Some(_)) => {
-                // One full-screen triangle: FXAA, with the grain, or the grain alone.
-                self.fxaa_pipeline.render(
-                    ctx.encoder,
-                    ldr_view,
-                    surface_view,
-                    self.width,
-                    self.height,
-                    ctx.queue,
-                    ctx.bind_groups,
-                    grain.as_ref(),
-                );
-            }
-            (AAMode::Off, None) => {
-                // Turned off at runtime: tone mapping still wrote to the
-                // intermediate texture, so copy it to the surface.
-                self.blit_pipeline.blit(
-                    ctx.encoder,
-                    ctx.queue,
-                    ctx.bind_groups,
-                    ldr_view,
-                    surface_view,
-                );
-            }
-        }
+        // The texture holds light, on every display.
+        let grain = self.film.grain_group(ctx, resources, self.height)?;
+        let to_display = self.rounding.group(ctx, resources.frame_index);
+        // One full-screen triangle. A pass that was made without smoothing has only that form.
+        let pipeline = match (self.mode, &self.unsmoothed) {
+            (AAMode::Off, Some(unsmoothed)) => unsmoothed,
+            (AAMode::FXAA | AAMode::Off, _) => &self.fxaa_pipeline,
+        };
+        pipeline.render(
+            ctx.encoder,
+            ldr_view,
+            surface_view,
+            self.width,
+            self.height,
+            ctx.queue,
+            ctx.bind_groups,
+            (&to_display, grain.as_ref()),
+        );
 
         Ok(())
     }

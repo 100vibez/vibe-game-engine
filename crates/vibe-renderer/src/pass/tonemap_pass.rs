@@ -140,6 +140,14 @@ impl TonemapPass {
         }
     }
 
+    /// The same for a frame in which a pass after this one takes the picture to the display:
+    /// the picture stays light, also where the display does not encode on write.
+    #[must_use]
+    pub(crate) fn before_a_last_pass(mut self) -> Self {
+        self.uniform.encode_srgb = 0.0;
+        self
+    }
+
     /// Creates a new tonemap pass with initial dimensions.
     ///
     /// # Arguments
@@ -386,7 +394,7 @@ impl Node for TonemapPass {
         );
 
         // Here the colours are light until the end of the shader.
-        let grain = self.film.grain_group(ctx, resources, self.height, false)?;
+        let grain = self.film.grain_group(ctx, resources, self.height)?;
         let Some((local, settings)) = self.local.as_ref() else {
             // Render tonemapping directly to surface
             let groups = [Some(&bind_group), None, grain.as_ref()];

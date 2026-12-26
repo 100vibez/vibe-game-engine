@@ -99,14 +99,27 @@ impl EditorSession {
         if is_there && file.file_name().is_some_and(|now| now == name) {
             return Ok(None);
         }
-        // Checked here too: a name with a `/` would become a folder of the path.
         let old = file.file_name().unwrap_or_default().to_string_lossy();
-        check_file_name(&old, name).map_err(|error: NameError| error.to_string())?;
+        // A file that is only moved keeps its name, also one that breaks a rule for new names.
+        if old != name {
+            // Checked here too: a name with a `/` would become a folder of the path.
+            check_file_name(&old, name).map_err(|error: NameError| error.to_string())?;
+        }
         self.plan_of(file, &to).map(Some)
     }
 
     /// The plan of the move of `from` to `to`, whose name is checked.
     pub(super) fn plan_of(&self, from: &Path, to: &Path) -> Result<MovePlan, String> {
+        self.plan_with(from, to, None)
+    }
+
+    /// [`Self::plan_of`] with exactly the files `along`, if they are given.
+    pub(super) fn plan_with(
+        &self,
+        from: &Path,
+        to: &Path,
+        along: Option<&[PathBuf]>,
+    ) -> Result<MovePlan, String> {
         self.can_move_assets()?;
         let project = self.project.as_ref().ok_or("No project is open")?;
         check_source(from)?;
@@ -117,7 +130,7 @@ impl EditorSession {
             mut steps,
             relinked,
             unreadable,
-        } = Group::of(&project.paths.content_dirs, (old.path(), new.path()))?;
+        } = Group::of(&project.paths.content_dirs, (old.path(), new.path()), along)?;
         steps.extend(start_scene_step(project, &old, &new)?);
         let named = assets.iter().map(|(file, _)| Named::of(project, file));
         let named: Result<Vec<_>, _> = named.collect();
@@ -232,12 +245,9 @@ pub(super) fn check_free(from: &Path, to: &Path) -> Result<(), String> {
     if !to.parent().is_some_and(Path::exists) {
         return Ok(());
     }
-    match taken(to)? {
+    // The file itself has the name when only capital and small letters change.
+    match taken_beside(to, Some(from))? {
         None => Ok(()),
-        Some(same) if is_same_file(&same, from) => Err(
-            "The new name is the same on systems that do not tell capital and small letters apart"
-                .to_owned(),
-        ),
         Some(same) => Err(format!("{} exists already", shown_name(&same))),
     }
 }
@@ -248,6 +258,12 @@ pub(super) fn check_free(from: &Path, to: &Path) -> Result<(), String> {
 ///
 /// When the folder cannot be read.
 pub(in crate::session) fn taken(to: &Path) -> Result<Option<PathBuf>, String> {
+    taken_beside(to, None)
+}
+
+/// [`taken`] by something else than `itself`.
+fn taken_beside(to: &Path, itself: Option<&Path>) -> Result<Option<PathBuf>, String> {
+    let is_other = |path: &Path| itself.is_none_or(|itself| !is_same_file(path, itself));
     let name = |path: &Path| shown_name(path).to_lowercase();
     let folder = to.parent().unwrap_or(to);
     let entries = fs::read_dir(folder);
@@ -256,9 +272,10 @@ pub(in crate::session) fn taken(to: &Path) -> Result<Option<PathBuf>, String> {
     let same = entries
         .flatten()
         .map(|entry| entry.path())
-        .find(|path| name(path) == new);
+        .find(|path| name(path) == new && is_other(path));
     // The disk can take two other spellings for one name as well.
-    Ok(same.or_else(|| to.symlink_metadata().is_ok().then(|| to.to_owned())))
+    let is_there = to.symlink_metadata().is_ok() && is_other(to);
+    Ok(same.or_else(|| is_there.then(|| to.to_owned())))
 }
 
 /// The change of the project file, when the project starts with the scene that moves.
