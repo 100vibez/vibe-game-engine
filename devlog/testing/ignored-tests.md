@@ -144,6 +144,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `time_of_the_glow_beside_the_picture` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_glow_beside_the_picture -- --ignored --nocapture` | #1445 |
 | `time_of_the_glow_of_what_is_seen_through_beside_the_picture` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_glow_of_what_is_seen_through -- --ignored --nocapture` | #1442 |
 
+### `measure-rounding`: what the rounding to the display leaves with film grain
+
+- **Why:** it prints what is left of the rounding on a dark wall with film grain when the picture is rounded once after the grain, as the engine does, and for the two forms that round twice and were not taken. The numbers are those of the amendment of ADR-0188 of 2026-12-26. The forms that round twice read a picture of 8 bits through a filter, and what that leaves differs from driver to driver, so the numbers cannot be a limit.
+- **Needs:** a GPU. Without one the test passes and draws nothing.
+- **Asserts:** none.
+- **Decision:** ADR-0188, the amendment of 2026-12-26; REQ-RND-108, criterion 8.
+- **Revisit:** when the pass that writes the display or the picture between it and tone mapping changes.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `left_of_the_rounding_with_grain_in_three_ways` | `crates/vibe-renderer/src/rounding/tests/last_pass.rs` | `cargo test -p vibe-renderer --all-features --lib left_of_the_rounding_with_grain_in_three_ways -- --ignored --nocapture` | #1560 |
+
 ### `measure-memory`: the memory of a large world
 
 - **Why:** they print the memory in use for REQ-SCENE-041. The test program has an allocator that counts for the whole program, so its tests run one at a time (`world_memory/main.rs`).
