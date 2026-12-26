@@ -165,7 +165,7 @@ Save the normal map of a nearly flat and shiny surface, such as calm water or po
 
 For a map that has 16 bits and does not need them, put `"normal_bits": "eight"` into `import` of its `.vmeta` file. It is then cut to 8 bits and compressed like every other normal map.
 
-A device without a texture format of whole numbers with 16 bits, and every browser, keeps the map as floats of 16 bits. They are about eight times finer than 8 bits, and not as fine as the numbers: on a mirror-like surface faint steps can remain. To see on a desktop what a browser shows, set `fine_normals` of `TextureSettings` to `FineNormals::Floats`.
+A device without a texture format of whole numbers with 16 bits, and every browser, keeps the map as floats of 16 bits. They hold the direction with its sign, which makes them finest where a surface is level, and a highlight is as smooth with them as with the numbers. To see on a desktop what a browser shows, set `fine_normals` of `TextureSettings` to `FineNormals::Floats`.
 
 ### Mipmaps and compression
 
