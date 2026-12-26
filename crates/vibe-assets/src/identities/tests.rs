@@ -261,7 +261,7 @@ fn req_asset_014_an_old_hint_does_not_count_and_is_told_once_for_each_asset() {
             assert_eq!(found.expect("one asset has it").as_str(), path);
         }
     }
-    assert_eq!(root.identities().warnings(), 2);
+    assert_eq!(root.identities().told(), 2);
 }
 
 #[test]

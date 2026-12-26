@@ -157,7 +157,7 @@ impl EditorSession {
         if writes.is_empty() {
             return false;
         }
-        match Round::start(writes, Arc::clone(&self.autosave_disk)) {
+        match Round::start(writes, Arc::clone(&self.disks.autosave)) {
             Ok(round) => {
                 self.autosave_round = Some(round);
                 true
@@ -193,7 +193,7 @@ impl EditorSession {
     /// Lets autosave write its copies with `disk`: for a test that holds a write back or
     /// makes it fail.
     pub fn set_autosave_disk(&mut self, disk: Arc<dyn AutosaveDisk>) {
-        self.autosave_disk = disk;
+        self.disks.autosave = disk;
     }
 
     /// Gives the messages of the copies whose write ended, and forgets the round once it

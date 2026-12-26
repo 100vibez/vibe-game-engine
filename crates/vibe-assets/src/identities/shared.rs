@@ -20,8 +20,8 @@ struct Table {
     folder: Option<PathBuf>,
     /// The table that counts now. It is replaced as a whole ([`SharedIdentities::renew`]).
     known: RwLock<Known>,
-    /// The assets whose old path a warning has named.
-    warned: Mutex<HashSet<AssetGuid>>,
+    /// The assets whose old path a message has named.
+    told: Mutex<HashSet<AssetGuid>>,
 }
 
 /// A table that is read when it is asked for.
@@ -33,7 +33,7 @@ impl Default for Table {
         Self {
             folder: Some(PathBuf::new()),
             known: RwLock::default(),
-            warned: Mutex::default(),
+            told: Mutex::default(),
         }
     }
 }
@@ -75,7 +75,8 @@ impl SharedIdentities {
         }
     }
 
-    /// Says once for each asset that a name was written when the asset had another path.
+    /// Says once for each asset that a name was written when the asset had another path. The
+    /// asset is found, so this is no warning.
     fn compare_hint(&self, identity: &IdentityName, path: &AssetPath) {
         let Some(hint) = identity
             .hint
@@ -84,21 +85,21 @@ impl SharedIdentities {
         else {
             return;
         };
-        let warned = self.0.warned.lock();
-        if warned
+        let told = self.0.told.lock();
+        if told
             .unwrap_or_else(PoisonError::into_inner)
             .insert(identity.guid)
         {
             let (guid, path) = (identity.guid, path.as_str());
-            log::warn!("The asset {guid} is '{path}' now. A name of it still says '{hint}'");
+            log::info!("The asset {guid} is '{path}' now. A name of it still says '{hint}'");
         }
     }
 
-    /// How many assets a warning has named for their old path.
+    /// How many assets a message has named for their old path.
     #[cfg(test)]
-    pub(crate) fn warnings(&self) -> usize {
-        let warned = self.0.warned.lock();
-        warned.unwrap_or_else(PoisonError::into_inner).len()
+    pub(crate) fn told(&self) -> usize {
+        let told = self.0.told.lock();
+        told.unwrap_or_else(PoisonError::into_inner).len()
     }
 
     /// Calls `with` with the table, which is read first when nobody asked for it before.
@@ -158,7 +159,7 @@ impl From<AssetIdentities> for SharedIdentities {
         Self(Arc::new(Table {
             folder: None,
             known: RwLock::new(Arc::new(OnceLock::from(table))),
-            warned: Mutex::default(),
+            told: Mutex::default(),
         }))
     }
 }
