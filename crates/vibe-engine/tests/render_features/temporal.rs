@@ -224,7 +224,7 @@ fn req_rnd_021_no_old_picture_is_mixed_in_after_a_pause() {
     // After so many frames, the next frame of this renderer has the same sample place as the first
     // frame of another.
     let same = |frame: &u32| sample_place(*frame) == sample_place(0);
-    let round = (SAMPLE_PLACES..).find(same).expect("places repeat");
+    let round = (SAMPLE_PLACES..1000).find(same).expect("places repeat");
     let (before, after) = (edge_scene(-1.0), edge_scene(1.0));
     let picture = |pause: bool| {
         let mut renderer = before.renderer(&config(true))?;

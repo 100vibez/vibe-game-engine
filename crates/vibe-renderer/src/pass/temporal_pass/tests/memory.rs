@@ -117,15 +117,18 @@ fn req_rnd_021_a_thing_that_goes_out_is_gone_with_the_first_place_that_saw_it() 
         let out = OUT + start;
         let is_missed = |frame: usize| 0xa5c3 >> place_of(frame) & 1 == 1;
         let pictures: Vec<&[[u16; 4]]> = (0..out + 32)
-            .map(|frame| match is_missed(frame) || frame >= out {
-                true => &dark[..],
-                false => &bright,
+            .map(|frame| {
+                if is_missed(frame) || frame >= out {
+                    &dark[..]
+                } else {
+                    &bright
+                }
             })
             .collect();
         let Some(frames) = run_frames(&pictures, WIDTH as u32, 0.0) else {
             return;
         };
-        let seen = (out..).find(|frame| !is_missed(*frame));
+        let seen = (out..out + 32).find(|frame| !is_missed(*frame));
         let seen = seen.expect("half of the places see the line");
         let (picture, history) = &frames[seen];
         assert_eq!(
@@ -181,8 +184,16 @@ fn req_rnd_021_light_that_blinks_goes_on_blinking() {
         let [lit, unlit] = blinking(in_line, period, on).expect("there is a GPU");
         // Smoothing shows only a part of a thin thing that has just come. One dark frame alone meets the
         // place of the last one about once in four times, and then the line stays for that frame.
-        let least = if on == 1.0 && period > 2.0 { 0.02 } else { 0.15 };
-        let most = if period - on == 1.0 && period > 2.0 { 0.2 } else { 0.08 };
+        let least = if on == 1.0 && period > 2.0 {
+            0.02
+        } else {
+            0.15
+        };
+        let most = if period - on == 1.0 && period > 2.0 {
+            0.2
+        } else {
+            0.08
+        };
         assert!(lit > least, "line, {name}: {lit} of the light is there");
         assert!(unlit < most, "line, {name}: {unlit} is left in the dark");
     }
