@@ -266,7 +266,7 @@ fn show(
     world.remove_resource::<SceneGrade>();
     world.remove_resource::<SceneFilm>();
     let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, scene)?;
-    warnings.extend(insert_scene_settings(world, scene));
+    warnings.extend(insert_scene_settings(world, scene, handle));
     *shown = Some((scene.clone(), handle));
     Ok((warnings, true))
 }

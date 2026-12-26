@@ -166,7 +166,7 @@ fn show_a_failure(scenes: Res<Scenes>, level: Res<Level>) {
 - A scene that cannot be read or spawned is written to the log once, and the world stays as it was. A change that fails removes nothing.
 - An entity that the game made in code stays. So does a scene that the game spawned itself with `SceneSpawner`.
 - Two loaded scenes cannot have an entity with the same id. So the same scene cannot be loaded two times next to itself; `change_to` the same scene loads it again.
-- The resource `SceneDocument` is the document of the scene that was loaded last. The resources `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade` and `SceneFilm` are those of the last loaded scene that has them: removing a scene does not take them back.
+- The resource `SceneDocument` is the document of the scene that was loaded last. The resources `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade` and `SceneFilm` are those of the last loaded scene that has them. Removing a scene does not take them back, but the next scene that is loaded does: a setting that it does not have, and whose scene is gone, goes back to what your program had set before the first scene, or to the default. So a scene looks the same whichever scene came before it. What your program writes into such a resource while the setting of a scene is in force goes with that scene ([REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md), criterion 8).
 
 `Game::into_app` puts the game together without opening a window. A test calls `App::update` on the result to run frames.
 

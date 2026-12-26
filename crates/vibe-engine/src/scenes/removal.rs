@@ -3,6 +3,7 @@
 use super::{name_in_pack, Ask, ReadScene, SceneRequest, SceneState, Scenes};
 use crate::game::SceneSource;
 use crate::scene::{EntityIdMap, SceneError, SceneHandle, SceneSpawner};
+use crate::scene_settings::{open_worlds, take_back_settings};
 use std::sync::Arc;
 use vibe_assets::AssetPath;
 use vibe_core::ecs::World;
@@ -77,6 +78,9 @@ impl Scenes {
             for (id, _) in draining {
                 self.remove_now(world, id);
             }
+            // The settings of the scenes that were still draining at the spawn.
+            let open = open_worlds(world);
+            take_back_settings(world, &open);
         } else if let Some(mut ids) = world.get_resource_mut::<EntityIdMap>() {
             ids.extend(released);
         }

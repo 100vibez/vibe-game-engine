@@ -26,10 +26,11 @@ A system of a game SHALL be able to ask for a scene to be loaded and for a loade
 5. Each request reports waiting, loading, loaded, failed with the error, being removed or removed. Log a failed load once and leave the world as it was. A loaded packed scene can opt into gradual removal under REQ-SCENE-054.
 6. The initial scene of `Game` is the first such request. REQ-SCENE-002 and REQ-SCENE-008 hold for it as before.
 7. The component types that the game registered are used for every scene (REQ-SCENE-006).
+8. A scene has the same settings (`AmbientLight`, `FogSettings` and the others of `SCENE_SETTINGS`) whichever scene came before it: two scenes in both orders give the settings that each gives alone. When a scene is loaded, each setting that it does not have, and that a scene set which is no longer loaded, goes back to what the program had set before, or is taken away when the program had set none, so that its default counts. It is so for a change, a change in the background, and a scene that is loaded after another was removed. The settings of a scene or an open world that stays are kept.
 
 ## Verification
 
-Tests named `req_scene_025_*` in `crates/vibe-engine/tests/`, on a `Game` turned into an app and updated frame by frame, with systems that count the entities they see. That a failed load is written to the log once (criterion 5) is `req_scene_025_a_failed_load_is_written_to_the_log_once` in `crates/vibe-engine/tests/scene_requests.rs`, which collects the log of the test program.
+Tests named `req_scene_025_*` in `crates/vibe-engine/tests/`, on a `Game` turned into an app and updated frame by frame, with systems that count the entities they see. That a failed load is written to the log once (criterion 5) is `req_scene_025_a_failed_load_is_written_to_the_log_once` in `crates/vibe-engine/tests/scene_requests.rs`, which collects the log of the test program. Criterion 8: the tests in `crates/vibe-engine/tests/scene_settings_order.rs`, and `req_scene_025_an_edit_without_the_setting_gives_back_what_the_program_set` in `crates/vibe-engine/src/scene_settings.rs` for an edit in the editor's Play.
 
 ## Notes
 
@@ -49,7 +50,9 @@ One system of the engine does the requests, in the phase `Input`, in the order i
 
 **`InitialSceneError` stays**, as a view of the state of the first request: it is inserted when that request fails, with the same error. Its field `error` is now an `Arc<SceneError>`, because the state holds the error too and a `SceneError` cannot be copied. The resource `InitialScene` is gone.
 
-**What a removal leaves behind.** The resource `SceneDocument` is the document of the scene that was loaded last, also after that scene is removed. The resources `AmbientLight` and `FogSettings` that a scene set stay when the scene is removed. Scene settings that follow their scene are not part of this requirement.
+**What a removal leaves behind.** The resource `SceneDocument` is the document of the scene that was loaded last, also after that scene is removed. The settings that a scene set stay when the scene is removed, until another scene is loaded (criterion 8, issue #1421).
+
+**What the program had set** (criterion 8) is the value that was in the world when the first scene set the setting. While the setting of a scene is in force, the value belongs to that scene: what a game writes into the resource then, such as fog that gets thicker, goes with the scene. A game that wants a value of its own for every scene sets it before the first scene, or again after each change.
 
 `remove` of a request that is neither loading, loaded nor being removed writes a warning to the log and changes nothing. The states of all requests are kept while the program runs.
 

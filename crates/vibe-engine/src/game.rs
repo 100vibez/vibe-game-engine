@@ -485,7 +485,7 @@ fn spawn_document_with(
         SceneSpawner::entities(world, handle).map_or(0, |entities| entities.len()),
         scene_doc.name
     );
-    warnings.extend(insert_scene_settings(world, &scene_doc));
+    warnings.extend(insert_scene_settings(world, &scene_doc, handle));
     for warning in &warnings {
         log::warn!("Scene '{}': {warning}", scene_doc.name);
     }

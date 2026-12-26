@@ -1,6 +1,8 @@
 //! The settings of a scene: data of the whole scene that an entity carries, which become
 //! resources of the world when the scene is spawned (REQ-RND-032).
 
+mod held;
+
 use std::collections::BTreeMap;
 
 use serde::de::DeserializeOwned;
@@ -10,8 +12,12 @@ use vibe_renderer::fog::FogSettings;
 use vibe_renderer::{AmbientLight, SceneBloom, SceneFilm, SceneGrade};
 use vibe_scene::{
     read_edited_setting, read_setting, EntityData, EntityIdMap, RuntimeEntity, RuntimeScene,
-    SceneDocument, SettingProblem, SettingWarning, SpawnWarning, SCENE_SETTINGS,
+    SceneDocument, SceneHandle, SettingProblem, SettingWarning, SpawnWarning, SCENE_SETTINGS,
 };
+
+pub(crate) use held::{open_worlds, take_back_settings, SettingsOf};
+
+use crate::open_worlds::WorldRequest;
 
 /// An entity of a scene that carries settings: of a text scene, or of a runtime scene.
 trait WithSettings {
@@ -49,13 +55,21 @@ impl WithSettings for RuntimeEntity {
 /// The first spawned entity whose setting reads gives the resource. The settings of every
 /// spawned entity are read, so a problem with any of them is in the returned warnings. An
 /// entity that is not spawned (REQ-SCENE-004) is not read.
-pub(crate) fn insert_scene_settings(world: &mut World, scene: &SceneDocument) -> Vec<SpawnWarning> {
+///
+/// `spawn` is the spawn of the scene. A setting of a scene that has left the world, and that
+/// this one does not have, goes back to what the program had set (REQ-SCENE-025).
+pub(crate) fn insert_scene_settings(
+    world: &mut World,
+    scene: &SceneDocument,
+    spawn: SceneHandle,
+) -> Vec<SpawnWarning> {
     let is_spawned = |entity: &&EntityData| {
         let ids = world.get_resource::<EntityIdMap>();
         ids.is_some_and(|ids| ids.get_entity(entity.id).is_some())
     };
     let spawned: Vec<&EntityData> = scene.entities.iter().filter(is_spawned).collect();
-    insert_settings(world, &spawned)
+    let open = open_worlds(world);
+    insert_settings(world, &spawned, SettingsOf::Scene(spawn), &open)
 }
 
 /// The names of the settings of a scene that become resources.
@@ -73,16 +87,24 @@ pub(crate) fn carriers_of_settings(scene: &RuntimeScene) -> Vec<RuntimeEntity> {
 }
 
 /// Inserts the settings that the entities of [`carriers_of_settings`] carry, with the
-/// warnings of [`insert_scene_settings`].
+/// warnings of [`insert_scene_settings`]. `of` is what the entities are of, and `open` has the
+/// worlds that are open ([`open_worlds`]).
 pub(crate) fn insert_settings_of(
     world: &mut World,
     carriers: &[RuntimeEntity],
+    of: SettingsOf,
+    open: &[WorldRequest],
 ) -> Vec<SpawnWarning> {
     let carriers: Vec<&RuntimeEntity> = carriers.iter().collect();
-    insert_settings(world, &carriers)
+    insert_settings(world, &carriers, of, open)
 }
 
-fn insert_settings<E: WithSettings>(world: &mut World, spawned: &[&E]) -> Vec<SpawnWarning> {
+fn insert_settings<E: WithSettings>(
+    world: &mut World,
+    spawned: &[&E],
+    of: SettingsOf,
+    open: &[WorldRequest],
+) -> Vec<SpawnWarning> {
     let mut warnings = Vec::new();
     if let Some(ambient) = first_setting::<AmbientLight, E>(spawned, SETTINGS[0], &mut warnings) {
         log::info!(
@@ -90,7 +112,7 @@ fn insert_settings<E: WithSettings>(world: &mut World, spawned: &[&E]) -> Vec<Sp
             ambient.color,
             ambient.intensity
         );
-        world.insert_resource(ambient);
+        held::put(world, ambient, of);
     }
     if let Some(fog) = first_setting::<FogSettings, E>(spawned, SETTINGS[1], &mut warnings) {
         log::info!(
@@ -99,40 +121,43 @@ fn insert_settings<E: WithSettings>(world: &mut World, spawned: &[&E]) -> Vec<Sp
             fog.mode,
             fog.density
         );
-        world.insert_resource(fog);
+        held::put(world, fog, of);
     }
     if let Some(bloom) = first_setting::<SceneBloom, E>(spawned, SETTINGS[2], &mut warnings) {
         log::info!("Inserting SceneBloom as resource: {bloom:?}");
-        world.insert_resource(bloom);
+        held::put(world, bloom, of);
     }
     if let Some(grade) = first_setting::<SceneGrade, E>(spawned, SETTINGS[3], &mut warnings) {
         log::info!("Inserting SceneGrade as resource: {grade:?}");
-        world.insert_resource(grade);
+        held::put(world, grade, of);
     }
     if let Some(film) = first_setting::<SceneFilm, E>(spawned, SETTINGS[4], &mut warnings) {
         log::info!("Inserting SceneFilm as resource: {film:?}");
-        world.insert_resource(film);
+        held::put(world, film, of);
     }
+    take_back_settings(world, open);
     warnings
 }
 
 /// Puts the settings of an edit of the scene into the resources of the world, as the
 /// settings of a spawned scene are put there (ADR-0120, step 3): the data of each, read by
-/// the rules of the spawn, becomes its resource; `null` removes the resource, as a scene
-/// without the setting has none. A setting that cannot be read, or that the engine does not
-/// know, is a warning and leaves its resource as it was; the others are put.
+/// the rules of the spawn, becomes its resource; `null` takes it back, as for a scene without
+/// the setting: what the program had set is there again, or nothing. `spawn` is the spawn of
+/// the scene, while it is in the world. A setting that cannot be read, or that the engine does
+/// not know, is a warning and leaves its resource as it was; the others are put.
 pub(crate) fn apply_edited_settings(
     world: &mut World,
     settings: &BTreeMap<String, Value>,
+    spawn: Option<SceneHandle>,
 ) -> Vec<SettingWarning> {
     let mut warnings = Vec::new();
     for (name, data) in settings {
         match name.as_str() {
-            "AmbientLight" => put::<AmbientLight>(world, name, data, &mut warnings),
-            "FogSettings" => put::<FogSettings>(world, name, data, &mut warnings),
-            "SceneBloom" => put::<SceneBloom>(world, name, data, &mut warnings),
-            "SceneGrade" => put::<SceneGrade>(world, name, data, &mut warnings),
-            "SceneFilm" => put::<SceneFilm>(world, name, data, &mut warnings),
+            "AmbientLight" => put::<AmbientLight>(world, (name, data), spawn, &mut warnings),
+            "FogSettings" => put::<FogSettings>(world, (name, data), spawn, &mut warnings),
+            "SceneBloom" => put::<SceneBloom>(world, (name, data), spawn, &mut warnings),
+            "SceneGrade" => put::<SceneGrade>(world, (name, data), spawn, &mut warnings),
+            "SceneFilm" => put::<SceneFilm>(world, (name, data), spawn, &mut warnings),
             _ => warnings.push(SettingWarning {
                 setting: name.clone(),
                 problem: SettingProblem::Unknown,
@@ -142,20 +167,24 @@ pub(crate) fn apply_edited_settings(
     warnings
 }
 
-/// Puts the setting `name` with `data` into the world as the resource `T`, or removes it for
-/// `null`.
+/// Puts the setting `name` with `data` into the world as the resource `T`, or takes it back
+/// for `null`.
 fn put<T: Resource + DeserializeOwned>(
     world: &mut World,
-    name: &str,
-    data: &Value,
+    (name, data): (&str, &Value),
+    spawn: Option<SceneHandle>,
     warnings: &mut Vec<SettingWarning>,
 ) {
     if data.is_null() {
-        world.remove_resource::<T>();
+        held::take_back::<T>(world);
         return;
     }
-    if let Some(setting) = read_edited_setting::<T>(name, data, warnings) {
-        world.insert_resource(setting);
+    let Some(setting) = read_edited_setting::<T>(name, data, warnings) else {
+        return;
+    };
+    match spawn {
+        Some(spawn) => held::put(world, setting, SettingsOf::Scene(spawn)),
+        None => world.insert_resource(setting),
     }
 }
 
@@ -254,12 +283,12 @@ mod tests {
         let (mut world, _) = spawn(scene_with("SceneBloom", json!({})));
         let edit = |data: Value| BTreeMap::from([("SceneBloom".to_owned(), data)]);
 
-        let warnings = apply_edited_settings(&mut world, &edit(json!({ "width": 9.0 })));
+        let warnings = apply_edited_settings(&mut world, &edit(json!({ "width": 9.0 })), None);
         assert_eq!(warnings, []);
         let bloom = world.get_resource::<SceneBloom>().expect("bloom");
         assert_eq!((bloom.strength, bloom.width), (20.0, 9.0));
 
-        apply_edited_settings(&mut world, &edit(Value::Null));
+        apply_edited_settings(&mut world, &edit(Value::Null), None);
         assert!(world.get_resource::<SceneBloom>().is_none());
     }
 
@@ -273,12 +302,13 @@ mod tests {
         assert_eq!((grade.contrast, grade.temperature), (1.2, 6500.0));
 
         let edit = |data: Value| BTreeMap::from([("SceneGrade".to_owned(), data)]);
-        let warnings = apply_edited_settings(&mut world, &edit(json!({ "temperature": 4000.0 })));
+        let warnings =
+            apply_edited_settings(&mut world, &edit(json!({ "temperature": 4000.0 })), None);
         assert_eq!(warnings, []);
         let grade = world.get_resource::<SceneGrade>().expect("grading");
         assert_eq!((grade.contrast, grade.temperature), (1.0, 4000.0));
 
-        apply_edited_settings(&mut world, &edit(Value::Null));
+        apply_edited_settings(&mut world, &edit(Value::Null), None);
         assert!(world.get_resource::<SceneGrade>().is_none());
     }
 
@@ -294,12 +324,12 @@ mod tests {
         );
 
         let edit = |data: Value| BTreeMap::from([("SceneFilm".to_owned(), data)]);
-        let warnings = apply_edited_settings(&mut world, &edit(json!({ "vignette": 0.3 })));
+        let warnings = apply_edited_settings(&mut world, &edit(json!({ "vignette": 0.3 })), None);
         assert_eq!(warnings, []);
         let film = *world.get_resource::<SceneFilm>().expect("the setting");
         assert_eq!((film.grain, film.vignette), (0.0, 0.3));
 
-        apply_edited_settings(&mut world, &edit(Value::Null));
+        apply_edited_settings(&mut world, &edit(Value::Null), None);
         assert!(world.get_resource::<SceneFilm>().is_none());
     }
 
@@ -346,6 +376,26 @@ mod tests {
         let fog = world.get_resource::<FogSettings>().expect("fog");
         assert!(fog.enabled);
         assert_eq!(fog.color, FogSettings::default().color);
+    }
+
+    /// An edit that takes a setting out of the scene leaves what the scene shows when it is
+    /// loaded without it (REQ-SCENE-025, criterion 8).
+    #[test]
+    fn req_scene_025_an_edit_without_the_setting_gives_back_what_the_program_set() {
+        let density = |world: &World| world.get_resource::<FogSettings>().map(|fog| fog.density);
+        let mut world = World::new();
+        world.insert_resource(FogSettings {
+            density: 0.9,
+            ..FogSettings::default()
+        });
+        let spawn = crate::game::spawn_document(&mut world, SceneDocument::new("Plain"));
+        let spawn = Some(spawn.expect("the scene spawns"));
+        let edit = |data: Value| BTreeMap::from([("FogSettings".to_owned(), data)]);
+
+        apply_edited_settings(&mut world, &edit(json!({ "density": 0.2 })), spawn);
+        assert_eq!(density(&world), Some(0.2));
+        apply_edited_settings(&mut world, &edit(Value::Null), spawn);
+        assert_eq!(density(&world), Some(0.9));
     }
 
     #[test]

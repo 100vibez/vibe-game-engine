@@ -354,6 +354,11 @@ impl Worlds {
         self.states.insert(request, WorldState::Failed(error));
     }
 
+    /// The requests of the worlds that are open now, or on their way.
+    pub(crate) fn open_requests(&self) -> Vec<WorldRequest> {
+        self.open.keys().copied().collect()
+    }
+
     fn close_now(&mut self, world: &mut World, request: WorldRequest) {
         if self.pack.is_some() {
             if let Some(open) = self.open.get(&request) {

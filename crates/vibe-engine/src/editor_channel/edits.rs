@@ -112,7 +112,7 @@ impl Edits {
             told.push(warning.to_string());
         }
         stop_moved_bodies(world, edit);
-        let settings = apply_edited_settings(world, &edit.settings);
+        let settings = apply_edited_settings(world, &edit.settings, into);
         told.extend(settings.iter().map(ToString::to_string));
         for line in &mut told {
             *line = format!("An edit of the scene: {line}");

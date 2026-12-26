@@ -20,7 +20,7 @@ use super::text::TextRead;
 use super::Worlds;
 use crate::frame_trace::{self, TraceEvent};
 use crate::scene::{RuntimeEntity, SceneDocument, SceneError, SceneHandle, SceneSpawner};
-use crate::scene_settings::insert_settings_of;
+use crate::scene_settings::{insert_settings_of, SettingsOf};
 use crate::scenes::{SceneRequest, SceneState, Scenes};
 
 /// A scene on its way into the running world.
@@ -184,7 +184,7 @@ impl Worlds {
             return false;
         };
         match put {
-            Ok(spawn) => Self::scene_is_loaded(world, request, &scene, spawn),
+            Ok(spawn) => self.scene_is_loaded(world, request, &scene, spawn),
             Err(error) => fail(world, request, error),
         }
         false
@@ -194,6 +194,7 @@ impl Worlds {
     /// place of the scenes before it, the settings of the scene become resources, and the
     /// request is loaded.
     fn scene_is_loaded(
+        &self,
         world: &mut World,
         request: SceneRequest,
         scene: &SceneOnItsWay,
@@ -207,7 +208,8 @@ impl Worlds {
             "Spawned {entities} entities from the runtime scene '{}'",
             scene.name
         );
-        for warning in insert_settings_of(world, &scene.settings) {
+        let (of, open) = (SettingsOf::Scene(spawn), self.open_requests());
+        for warning in insert_settings_of(world, &scene.settings, of, &open) {
             log::warn!("Scene '{}': {warning}", scene.name);
         }
         if let Some(document) = &scene.document {
@@ -291,7 +293,7 @@ impl Worlds {
         }
         scene.alone = false;
         SceneHandovers::count(world);
-        Self::scene_is_loaded(world, request, &scene, spawn);
+        self.scene_is_loaded(world, request, &scene, spawn);
         frame_trace::note(world, TraceEvent::HandedOver(request));
         holding::begin(world, request);
     }
