@@ -21,6 +21,15 @@ carry no commitment to ship a particular feature.
   together. See [REQ-EDITOR-262](docs/requirements/editor/REQ-EDITOR-262.md) and
   [PR #952](https://github.com/100vibez/vibe-game-engine/pull/952).
 
+### Rendering
+
+- A normal map from a file with 16 bits for each channel keeps them, so a highlight on
+  a nearly flat surface no longer shows the lines of 8 bits. In a browser, which keeps
+  such a map as floats, faint steps remain (issue #1437). Such a map is not compressed; `"normal_bits": "eight"`
+  in the picture's `.vmeta` file gives the compressed map of before. See
+  [REQ-ASSET-031](docs/requirements/assets/REQ-ASSET-031.md) and
+  [Materials](docs/rendering/materials.md).
+
 ### Game systems
 
 - The renderer follows a store of assets that a game changes itself. After

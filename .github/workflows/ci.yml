@@ -300,6 +300,13 @@ jobs:
       - name: Check links between pages
         run: python3 scripts/check_links.py
 
+      # CONTRIBUTING.md 7.8: every ignored test has its entry in the record. Here and not in a
+      # job of the Rust checks, because pages have ignored examples too.
+      - name: Check the record of ignored tests
+        run: |
+          python3 scripts/ignored_tests.py
+          python3 scripts/test_ignored_tests.py
+
       - name: Install mdBook
         uses: taiki-e/install-action@v2
         with:

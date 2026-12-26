@@ -88,8 +88,8 @@ fn unread(name: &str, from: &str, error: String) -> SceneAssetsError {
 ///
 /// # Errors
 ///
-/// [`SceneAssetsError::OutsideTheRoot`] for a name that is absolute, or that leaves the
-/// root, also when it comes back and names a file under the root. A pack finds an asset by
+/// [`SceneAssetsError::OutsideTheRoot`] for a name that is absolute, that begins with a drive
+/// of Windows, or that leaves the root, also when it comes back and names a file under the root. A pack finds an asset by
 /// the text of its name. Under the root every spelling of a path is one name; such a name
 /// is another one, also for the same file, so the game would find the asset only when its
 /// code asks with the very same text, which a build cannot check.
@@ -97,13 +97,20 @@ fn name_under(root: &AssetRoot, given: &str) -> Result<String, SceneAssetsError>
     let name = AssetPath::new(given);
     let text = name.as_str();
     let leaves = text == ".." || text.starts_with("../");
-    if text.is_empty() || name.is_absolute() || leaves {
+    if text.is_empty() || name.is_absolute() || begins_with_a_drive(text) || leaves {
         return Err(SceneAssetsError::OutsideTheRoot {
             name: given.to_owned(),
             root: root.folder().to_owned(),
         });
     }
     Ok(text.to_owned())
+}
+
+/// Whether a name begins with a drive of Windows, such as `C:coin.gltf` or `C:/coin.gltf`.
+/// Windows reads such a name from the drive and not from the asset root, also without a `/`
+/// after the colon. The text tells it, so a list is refused on every system or on none.
+fn begins_with_a_drive(name: &str) -> bool {
+    matches!(name.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
 }
 
 /// Whether the ending of a name is that of a sheet file (`.vsheet`).

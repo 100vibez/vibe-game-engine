@@ -22,7 +22,7 @@ The editor dropped recent projects whose folder was gone when it started, withou
 1. The recent projects are no longer pruned when the editor starts.
 2. A project whose folder holds no project file is shown with a grey picture, its name in `text.secondary`, a warning icon and "Missing" in `state.warning`, and its folder in `text.disabled`.
 3. Open is disabled while it is selected; Enter or a double click on it says in the footer that no project is in its folder any more, and opens nothing.
-4. Delete or Backspace, outside a text field, removes the selected project from the list; so do the button with the close icon at the right of a row (shown on the row under the pointer, the selected row and every missing row, named "Remove <name> from the list") and Remove from List in the row's context menu. The list is saved at once; the project's folder is not touched.
+4. Delete or Backspace, outside a text field, removes the selected project from the list; so do the button with the close icon at the right of a row (shown on the row under the pointer, the selected row and every missing row, named "Remove \<name> from the list") and Remove from List in the row's context menu. The list is saved at once; the project's folder is not touched.
 
 ## Verification
 
