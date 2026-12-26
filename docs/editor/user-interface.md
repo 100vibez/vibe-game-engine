@@ -59,7 +59,7 @@ See [Projects and Scenes](projects-and-scenes.md) for how these behave.
 | Undo, Redo | Disabled when there is nothing to undo or redo |
 | Copy, Paste | Copy the selected entities, paste them into the active scene |
 | Duplicate | Copy followed by paste. With an asset selected in the Assets pane, [a copy of the asset](asset-browser.md#duplicate) |
-| Delete | Deletes the selected entities |
+| Delete | Deletes the selected entities. With an asset selected in the Assets pane, asks whether to [delete the asset](asset-browser.md#delete) |
 | Select All | Selects every entity in the active scene |
 | Autosave | Turns [autosave](projects-and-scenes.md#autosave) on or off. Marked while it is on |
 | Autosave Every | A submenu that sets the interval of autosave: 1, 5, 10 or 30 minutes. The interval in force is marked |

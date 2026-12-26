@@ -5,6 +5,7 @@
 //! names repeat, by their size or place.
 
 mod context_menu;
+mod delete;
 mod duplicate;
 mod empty_grid;
 mod import;

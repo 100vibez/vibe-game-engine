@@ -156,6 +156,7 @@ impl EditorSession {
         self.push_toast(toast.with_link(ToastLink::Console(Some(message))));
     }
 
+    /// Puts `files` in the trash: all of them, or none.
     fn put_in_trash(&mut self, files: &[PathBuf]) -> Result<Vec<Trashed>, String> {
         let trash = Arc::clone(&self.disks.trash);
         let mut gone = Vec::new();
@@ -163,20 +164,28 @@ impl EditorSession {
             match trash.put(file) {
                 Ok(trashed) => gone.push(trashed),
                 Err(error) => {
-                    let mut reason = format!("{}: {}", self.shown_path(file), io_reason(&error));
-                    for trashed in gone.iter().rev() {
-                        if let Err(error) = trash.take_back(trashed) {
-                            let (was, is) = (self.shown_path(&trashed.was), trashed.is.display());
-                            let why = io_reason(&error);
-                            reason.push_str(&format!(". {was} is at {is} now: {why}"));
-                        }
-                    }
+                    let reason = format!("{}: {}", self.shown_path(file), io_reason(&error));
+                    let lost = self.take_back(&*trash, &gone);
                     self.read_identities_now();
-                    return Err(reason);
+                    return Err(reason + &lost);
                 }
             }
         }
         Ok(gone)
+    }
+
+    /// Takes the files `gone` back out of `trash`, the last one first. Gives a sentence for each
+    /// that stays there.
+    fn take_back(&self, trash: &dyn Trash, gone: &[Trashed]) -> String {
+        let mut lost = String::new();
+        for trashed in gone.iter().rev() {
+            if let Err(error) = trash.take_back(trashed) {
+                let (was, is) = (self.shown_path(&trashed.was), trashed.is.display());
+                let why = io_reason(&error);
+                lost.push_str(&format!(". {was} is at {is} now: {why}"));
+            }
+        }
+        lost
     }
 
     /// Has the editor know that `file` is gone.
@@ -242,6 +251,3 @@ fn links_to(models: &[Model], assets: &[PathBuf]) -> Vec<PathUser> {
     }
     links
 }
-
-#[cfg(test)]
-mod tests;

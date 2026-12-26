@@ -100,13 +100,25 @@ The copy of a glTF model uses the same buffers and pictures as the original. Cha
 
 A scene is copied as it was last saved. Save it first if the copy should have your latest changes.
 
+## Delete
+
+Select an asset and press Delete or Backspace, or choose **Delete...** in its menu. The editor asks first and lists what uses the file: scenes, models, descriptions, settings and the code of your game. It finds uses by the identity of the asset and by its path, in the same files as for [a move](#rename-and-move). What it lists will not find the file afterwards.
+
+The file goes to the trash of your system together with its `.vmeta`. With a glTF model go the buffers and pictures under its folder that nothing else uses.
+
+To bring an asset back, restore the file **and its `.vmeta`** from the trash, then choose **Refresh** in the pane. Without the `.vmeta` the file is a new asset, and scenes do not find it. Delete is no step of Undo.
+
+Close a scene before you delete it. While a game plays, and while a save, an import or a build runs, nothing can be deleted.
+
+On Linux a file on another disk goes to the trash of that disk. If the editor cannot make one there, the file stays and the editor says so. On Windows the editor cannot delete files yet: use the file manager, and delete the `.vmeta` too.
+
 ## Context menu
 
 | Right click on | Items |
 |---|---|
-| A scene | Open, Rename, Duplicate, Copy Path, Show in File Manager |
+| A scene | Open, Rename, Duplicate, Delete, Copy Path, Show in File Manager |
 | A folder | Open, New Folder, Copy Path, Show in File Manager |
-| Another asset | Rename, Duplicate, Copy Path, Show in File Manager |
+| Another asset | Rename, Duplicate, Delete, Copy Path, Show in File Manager |
 | Another file | Copy Path, Show in File Manager |
 | The empty space | New Folder, Refresh, Show in File Manager |
 
@@ -149,7 +161,8 @@ Until a picture is available the file keeps its kind icon. With no GPU, models a
 
 ## Known limitations
 
-- Folders cannot be renamed or moved, and files that are no assets neither. Use the file manager for these, and to delete files or folders.
+- Folders cannot be renamed, moved or deleted, and files that are no assets neither. Use the file manager for these.
+- On Windows the pane cannot delete files.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
 - Only the project's first content folder is shown.
 - Models cannot be dropped when no scene is open.
