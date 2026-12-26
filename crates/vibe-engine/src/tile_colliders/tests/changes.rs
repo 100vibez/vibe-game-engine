@@ -4,13 +4,14 @@
 use std::collections::HashSet;
 
 use glam::{Vec2, Vec3};
-use vibe_assets::{Tile, TileGrid};
+use vibe_assets::{Assets, Tile, TileGrid};
 use vibe_core::ecs::Entity;
 use vibe_core::{App, Transform};
 
 use super::{
     app, colliders, grid, place, push, segments, spawn_body, spawn_layer, steps, Line, HALF,
 };
+use crate::asset_handles::TileLayerAssets;
 use crate::tile_colliders::TileColliders;
 use crate::tile_layer::TileLayer;
 
@@ -195,4 +196,54 @@ fn req_phys_029_the_colliders_follow_the_layer() {
         .iter(world)
         .count();
     assert_eq!(left, 1, "the body's collider");
+}
+
+/// Puts other tiles under the handle of the tiles that a layer shows.
+fn put_grid(app: &mut App, layer: Entity, tiles: TileGrid) {
+    let files = app.world().get::<TileLayerAssets>(layer).expect("a layer");
+    let map = files.map().expect("a handle");
+    let mut grids = app.world_mut().resource_mut::<Assets<TileGrid>>();
+    grids.insert_with_id(map.id(), tiles);
+}
+
+#[test]
+fn req_phys_029_the_colliders_follow_the_tiles_that_a_game_puts_under_the_handle() {
+    let mut app = app();
+    let layer = spawn_layer(&mut app, grid(FLOOR), Vec2::ZERO);
+    set_tile(&mut app, layer, 7, 0, Some(Tile::new(1)));
+    steps(&mut app, 1);
+
+    // Without its gap, of another size, and with a tile that the game set in the layer.
+    let others = [
+        ". . . . . . . .\n0 0 0 0 0 0 0 0",
+        "0 0 0",
+        ". . . . . . . . .\n0 . 0 . 0 . 0 . 0\n0 0 0 0 0 0 0 0 0",
+    ];
+    for tiles in others {
+        put_grid(&mut app, layer, grid(tiles));
+        steps(&mut app, 1);
+
+        let mut fresh = super::app();
+        let fresh_layer = spawn_layer(&mut fresh, grid(tiles), Vec2::ZERO);
+        set_tile(&mut fresh, fresh_layer, 7, 0, Some(Tile::new(1)));
+        steps(&mut fresh, 1);
+        assert_eq!(segments(&mut app, layer), segments(&mut fresh, fresh_layer));
+    }
+}
+
+#[test]
+fn req_phys_029_a_grid_with_the_same_outline_makes_nothing_again() {
+    let mut app = app();
+    let layer = spawn_layer(&mut app, grid(FLOOR), Vec2::ZERO);
+    steps(&mut app, 1);
+    let before = colliders(&mut app, layer);
+
+    put_grid(&mut app, layer, grid(&FLOOR.replace('0', "3")));
+    steps(&mut app, 1);
+    assert_eq!(colliders(&mut app, layer), before);
+
+    // A tile that the game empties after that is a change of the new grid.
+    set_tile(&mut app, layer, 0, 1, None);
+    steps(&mut app, 1);
+    assert_ne!(colliders(&mut app, layer), before);
 }

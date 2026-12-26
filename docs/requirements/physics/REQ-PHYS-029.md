@@ -27,6 +27,7 @@ Until issue #845 a game made the colliders of its tiles itself: `examples/platfo
 6. When the `Transform` of the layer changes, all its colliders are made again at the new place. When the layer loses `TileColliders` or is removed, its colliders are removed.
 7. `ColliderShape::Segments` of `vibe-physics-2d` is one collider of several segments; with no segments it gives no collider and one warning.
 8. `examples/platformer` uses `TileColliders` and has no colliders of its own for its tiles; its tests of landing, of the platform, of the pit and of the colliders of the ground pass.
+9. When a game puts another grid under the handle of the tiles, also one of another size, the colliders are those of the new grid with the tiles that the game set in the layer, from the next step. Lines whose pieces are the same keep their colliders.
 
 ## Verification
 
@@ -40,6 +41,7 @@ Tests named `req_phys_029_*`, in the library of `vibe-engine` with the feature `
 - Criterion 6: `req_phys_029_the_colliders_follow_the_layer` in `changes.rs`.
 - Criterion 7: `req_phys_029_bodies_land_on_each_segment_and_fall_between_them` in `crates/vibe-physics-2d/src/tests/segments.rs` and `req_phys_029_no_segments_give_no_collider_and_one_warning` in `invalid_shapes.rs` of the same folder.
 - Criterion 8: inspection of `examples/platformer/src/level.rs`, and the tests in `examples/platformer/tests/play/moves.rs`; `the_ground_has_the_colliders_that_the_engine_makes_from_its_tiles` counts 42 colliders with 68 pieces for its 444 solid tiles.
+- Criterion 9: `req_phys_029_the_colliders_follow_the_tiles_that_a_game_puts_under_the_handle` and `req_phys_029_a_grid_with_the_same_outline_makes_nothing_again` in `changes.rs`.
 
 The measurement of ADR-0108 is `tile_collider_cost` in `cost.rs`, ignored unless asked for.
 
