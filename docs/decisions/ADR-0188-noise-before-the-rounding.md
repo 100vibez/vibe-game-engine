@@ -76,7 +76,7 @@ No form adds a jump, and the parts above the tool's limit for flicker stay the s
 
 **Where the rounding happens.** A target that encodes on write rounds after its own conversion, and the conversion of the RTX 2080 SUPER rounds about 5 % of the pixels otherwise than the formula of the standard. The shader therefore rounds itself and writes a whole step, which every target stores as that step. The picture is then the same on every kind of target and on every driver that we tried.
 
-**Fast smoothing and other passes after tone mapping** read the rounded picture and write 8 bits again. Fast smoothing changes only pixels at an edge that is many steps high, and leaves the noise as it is. Keeping the picture as floats until the last pass would cost memory and time for no measured gain, and was not built.
+**Fast smoothing and other passes after tone mapping** read the rounded picture and write 8 bits again. Fast smoothing changes only pixels at an edge that is many steps high, and leaves the noise as it is. Keeping the picture as floats until the last pass would cost memory and time for no measured gain, and was not built. (The gain was measured later, with film grain, and it was built: see the amendment of 2026-12-26 below.)
 
 ## Decision
 
@@ -111,7 +111,7 @@ The editor has both: the row Dithering among the post-processing rows of the Pro
 | A debug view | No noise: its colours are values to be read |
 | The ready configuration for 2D games | No noise. Triangular noise moves a colour that is exactly on a step in a quarter of the pixels, and the pictures of a 2D game hold only such colours: they must reach the screen with the bytes of their files ([REQ-RND-043](../requirements/rendering/REQ-RND-043.md)). A 2D game with lights or bloom can turn it on |
 | Menus, texts and the editor's own drawing | They are drawn later and have none |
-| Film grain | It is added before the noise where tone mapping is the last pass. With fast smoothing it is added after the rounding, which is a finding of its own (#1452) |
+| Film grain | It is added before the noise, by the pass that writes the display: tone mapping, or the pass after it (amendment of 2026-12-26) |
 | A vignette on a plain dark sky | The rings that [ADR-0180](ADR-0180-film-grain-and-vignette.md) named as a limit are gone with the noise |
 | A picture that is stored and compared | With `Still` it is the same in every run. A test whose subject is an exact colour turns the noise off |
 | Pictures sent as video | Fine noise costs data or is lost, as the grain |
@@ -154,6 +154,55 @@ Every number is against the renderer with dithering off in the same program, not
 - With one number for the three colours, the brightness of a pixel has the whole noise of a step, where numbers of their own would give it three quarters of that (the root of the sum of the squares of the weights 0.2126, 0.7152 and 0.0722 of the brightness is 0.75). We chose a grey that stays grey.
 - A render settings file of a project stands over the configuration of the code ([REQ-RND-052](../requirements/rendering/REQ-RND-052.md)), and a file that does not name the dithering has `Still`. A 2D game on a project therefore says `"dithering": "Off"` in that file, as it says there that it has no tone mapping.
 - The tile repeats every 64 pixels. We have not seen the repeat in a picture, and have not looked for it on a display with a strong gain.
-- A pass that writes 8 bits after tone mapping rounds a second time without noise. Fast smoothing is the only such pass of the engine; a feature of a game that draws into the tone mapped picture is another.
+- No pass of the engine rounds a second time since the amendment of 2026-12-26. A feature of a game after tone mapping that draws into a texture of 8 bits of its own, and not into one made from `FrameBuilder::tone_mapped_desc`, rounds there without noise.
 - Not measured: the time on the Apple M5, a picture that is scaled after it was drawn, and a display of 10 bits (the engine draws to none today; the steps are tested in a target of 10 bits).
 - Not in this: noise in other targets of whole numbers (the textures of the surface, the maps of shadows), and noise that follows what the eye sees over time beyond a new place of the tile.
+
+## Amendment of 2026-12-26 (issue #1452): one rounding, by the pass that writes the display
+
+**What was wrong.** With fast smoothing, or with a feature of a game after tone mapping, tone mapping rounded the picture with the noise into 8 bits. The pass after it added the film grain to the rounded picture and wrote 8 bits again, which the target rounded without noise. The grain sat on the steps and not on the colour. Without grain nothing was lost, because a picture of whole steps is written back as it is.
+
+**The rule.** The picture is rounded to the steps of the display once, by the pass that writes the display, after the grain and with the noise of this record.
+
+- Where tone mapping is that pass, nothing changes: every picture keeps its bytes.
+- Where a pass follows it, the picture between the two is light after the tone curve, from 0 to 1, in floats of 16 bits (`Rgba16Float`, as the picture before tone mapping). Tone mapping adds no grain and no noise to it, and does not round.
+- The last pass, which is fast smoothing or the copy to the display after a feature of a game, adds the grain and the noise and rounds. It uses the piece of shader that tone mapping uses (`rounding.wgsl`) and the same tile, so the two write the same picture.
+
+**Measured.** The dark wall of criterion 1 with grain 0.25, the pattern that stays and fast smoothing; what is left of the rounding in the mean of 13 × 13 pixels, in steps, against the grained picture before any rounding:
+
+| Form | RTX 2080 SUPER | Software driver |
+|---|---|---|
+| Tone mapping alone, with no pass after it | 0.0247 | 0.0247 |
+| **One rounding, after the grain (built)** | 0.0247 | 0.0247 |
+| Rounded with the noise, then the grain, then rounded without noise (as before) | 0.082 | 0.218 |
+| The same with a second noise in the last pass | 0.049 | 0.257 |
+
+The two forms that round twice were drawn with the last pass of this change, fed by a picture of 8 bits. The software driver loses more there than the card; we did not look for the reason. Through the whole engine as it was, on the software driver, 10,107 of 129,600 pixels of a wall of grey 2.3 with grain 0.25 differed between fast smoothing and none, and 68,615 between a feature of a game that changes nothing and no feature. Now none differs in either case.
+
+**Options not taken.**
+
+- **A second noise in the last pass**, over the picture of 8 bits. It rounds twice, the grain still sits on steps, and it costs the read of the tile and the rounding a second time (0.045 ms, what they cost in tone mapping above), with no more memory. Measured in the table: two to ten times what one rounding leaves.
+- **The grain in tone mapping also when a pass follows.** Fast smoothing would then read the grain as part of the picture, a feature of a game would draw over it, and the picture would still be rounded twice.
+- **A picture of 10 bits between the passes.** The memory of 8 bits, but a rounding of its own without noise, a quarter of a step coarse. Not built and not measured.
+
+**What it costs.**
+
+- Memory: the picture between the passes takes 8 bytes a pixel in place of 4, which is 29.5 MB in place of 14.7 MB at 2560 × 1440. It exists only in a frame with fast smoothing or with a feature of a game after tone mapping.
+- Time at 2560 × 1440 on the RTX 2080 SUPER, the night street of the stability tool with fast smoothing, GPU timestamps, the median of 300 frames, a program with the code before and one with the change in turns, three turns. **The machine did other work during the run** (load 3 to 17), which moves these numbers by as much as their difference:
+
+| Tone mapping and the last pass together | Before | With the change | Difference in the three turns |
+|---|---|---|---|
+| No grain | 0.240, 0.266, 0.282 ms | 0.303, 0.338, 0.311 ms | +0.063, +0.072, +0.029 ms |
+| Grain 0.25 | 0.279, 0.305, 0.326 ms | 0.312, 0.347, 0.319 ms | +0.033, +0.042, −0.006 ms |
+
+  Tone mapping got 0.01 to 0.03 ms shorter, because the noise and the rounding left it, and the last pass 0.03 to 0.08 ms longer: it has them now, and it reads floats of 8 bytes. A run on a machine at rest, and the Apple M5, are for the final pass of the batch.
+- Floats of 16 bits do not hold every value that a tone curve writes. Two of their values are 0.08 of a step apart just above half of white, 0.055 of a step at white, and less than 0.01 below 20 of 255. Measured with the ACES curve on a picture from black to white: 2.1 % of the pixels take the neighbouring step (3.7 % in the part of the picture with the most), none moves by more, and the mean of a plain colour moves by 0.055 of a step at most. Without a tone curve the values are held exactly and no pixel differs. The requirement states limits above these numbers (criterion 8).
+
+**What changes for a game.**
+
+- A project without fast smoothing and without a feature after tone mapping: nothing.
+- With fast smoothing and no grain: the picture is the one from before but for the pixels above. With grain it is the picture that the same grain gives without fast smoothing.
+- Fast smoothing now finds its edges in light on every target. Before, it read light on a target that encodes on write, which is what a desktop has, and encoded values on one that does not, as the surface of a browser.
+- A feature at `Point::AfterToneMapping` reads and writes light in floats, on every target, and what it draws is under the grain. One that makes its texture from `FrameBuilder::tone_mapped_desc` needs no change; one that named a format of 8 bits itself has to take the format from there.
+
+**Limits.** The time is measured on a loaded machine only. A display of 10 bits and an HDR display are not drawn to today; the picture between the passes would serve both as it is.

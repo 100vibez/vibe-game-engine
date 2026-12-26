@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use super::background::stored_to_light;
-use super::frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
+use super::frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version, TONE_MAPPED_FORMAT};
 use super::making::PassGpu;
 use super::FrameTargets;
 use crate::bloom::BloomSettings;
@@ -231,7 +231,7 @@ impl ToneSettings {
 /// From the range of light of the scene to the range of the screen.
 pub(super) struct ToneCurve {
     settings: ToneSettings,
-    passes: KeptPass<TonemapPass, (bool, FilmOfPass)>,
+    passes: KeptPass<TonemapPass, (bool, FilmOfPass, bool)>,
 }
 
 impl Version for ToneCurve {
@@ -269,20 +269,27 @@ impl RenderFeature for ToneCurve {
         let pass = read_exposure(pass, targets);
         let settings = self.settings.clone();
         let mut film = settings.film.clone();
-        if targets.ldr_output.is_some() {
-            // A pass after this one is the last, and adds the grain.
+        // A pass after this one is the last: it adds the grain and rounds the picture.
+        let is_last = targets.ldr_output.is_none();
+        if !is_last {
             film.grain = None;
         }
-        // With local exposure and with each part of the film the pass has another pipeline.
-        let made_for = (settings.local.is_some(), film.clone());
+        // With local exposure, with each part of the film, and as the last pass or not, the pass
+        // has another pipeline.
+        let made_for = (settings.local.is_some(), film.clone(), is_last);
         let node = self.passes.node(plan, &made_for);
         if let Some(kept) = node.lock().expect("tone mapping lock poisoned").as_mut() {
             settings.apply(kept);
         }
         frame.add_display(pass, targets, node, move |gpu| {
-            let (format, film) = (plan.surface_format, film.clone());
-            let mut pass = TonemapPass::with_film(gpu.device, gpu.queue, format, film)
-                .sized(plan.display_width, plan.display_height);
+            let film = film.clone();
+            let mut pass = if is_last {
+                TonemapPass::with_film(gpu.device, gpu.queue, plan.surface_format, film)
+            } else {
+                TonemapPass::with_film(gpu.device, gpu.queue, TONE_MAPPED_FORMAT, film)
+                    .before_a_last_pass()
+            }
+            .sized(plan.display_width, plan.display_height);
             if settings.local.is_some() {
                 pass.use_local_exposure(gpu.device);
             }
@@ -296,12 +303,20 @@ impl RenderFeature for ToneCurve {
 /// own and no fast smoothing takes it there. Only a feature of the game after tone mapping
 /// asks for such a texture without fast smoothing.
 pub(super) struct ToDisplay {
-    /// The grain of the scene, which the last pass adds.
-    settings: Option<Grain>,
+    settings: LastSettings,
     passes: KeptPass<AAPass, Option<Grain>>,
 }
 
-version!(ToDisplay, Option<Grain>);
+version!(ToDisplay, LastSettings);
+
+/// What the last pass of a frame is told, when tone mapping is not that pass.
+#[derive(Clone, PartialEq)]
+pub(super) struct LastSettings {
+    /// The grain of the scene, which the last pass adds. Another grain needs a new pass.
+    pub grain: Option<Grain>,
+    /// The noise before the rounding to the steps of the display.
+    pub dithering: Dithering,
+}
 
 impl RenderFeature for ToDisplay {
     fn name(&self) -> &'static str {
@@ -316,23 +331,25 @@ impl RenderFeature for ToDisplay {
         let pass = RenderPassBuilder::new("to_display")
             .read(ldr)
             .write(targets.output);
-        let node = self.passes.node(plan, &self.settings);
-        let grain = self.settings.clone();
+        let node = self.passes.node(plan, &self.settings.grain);
+        let last = self.settings.clone();
+        if let Some(kept) = node.lock().expect("last pass lock poisoned").as_mut() {
+            kept.set_dithering(last.dithering);
+        }
         frame.add_kept(pass, targets, node, move |gpu| {
             let off = (AntiAliasingMode::Off, FxaaSettings::default());
-            last_pass(gpu, &plan, off, grain.clone())
+            last_pass(gpu, &plan, off, last.clone())
         });
     }
 }
 
 /// Fast smoothing of edges (FXAA). It reads the tone mapped picture, so it comes last.
 pub(super) struct FastSmoothing {
-    /// The settings, and the grain of the scene, which the last pass adds.
-    settings: (FxaaSettings, Option<Grain>),
+    settings: (FxaaSettings, LastSettings),
     passes: KeptPass<AAPass, (FxaaSettings, Option<Grain>)>,
 }
 
-version!(FastSmoothing, (FxaaSettings, Option<Grain>));
+version!(FastSmoothing, (FxaaSettings, LastSettings));
 
 impl RenderFeature for FastSmoothing {
     fn name(&self) -> &'static str {
@@ -353,28 +370,34 @@ impl RenderFeature for FastSmoothing {
         };
         let plan = frame.plan();
         let pass = RenderPassBuilder::new("aa").read(ldr).write(targets.output);
-        let node = self.passes.node(plan, &self.settings);
-        let (settings, grain) = self.settings.clone();
+        let (settings, last) = self.settings.clone();
+        let node = self.passes.node(plan, &(settings, last.grain.clone()));
+        if let Some(kept) = node.lock().expect("last pass lock poisoned").as_mut() {
+            kept.set_dithering(last.dithering);
+        }
         frame.add_kept(pass, targets, node, move |gpu| {
             let fast = (AntiAliasingMode::FXAA, settings);
-            last_pass(gpu, &plan, fast, grain.clone())
+            last_pass(gpu, &plan, fast, last.clone())
         });
     }
 }
 
-/// The pass that takes the tone mapped picture to the display, with grain if the scene has it.
+/// The pass that takes the tone mapped picture to the display, with grain if the scene has it,
+/// and rounds it to the steps of the display.
 fn last_pass(
     gpu: PassGpu<'_>,
     plan: &FramePlan,
     smoothing: (AntiAliasingMode, FxaaSettings),
-    grain: Option<Grain>,
+    last: LastSettings,
 ) -> AAPass {
     let film = FilmOfPass {
-        grain,
+        grain: last.grain,
         vignette: false,
     };
     let size = (plan.display_width, plan.display_height);
-    AAPass::with_film(gpu.device, size, plan.surface_format, smoothing, film)
+    let mut pass = AAPass::with_film(gpu.device, size, plan.surface_format, smoothing, film);
+    pass.set_dithering(last.dithering);
+    pass
 }
 
 #[cfg(test)]
