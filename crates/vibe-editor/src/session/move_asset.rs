@@ -168,7 +168,7 @@ impl EditorSession {
         let taken = files::take_all(&now.steps, self.disks.moves.as_ref());
         if let Err(failure) = taken {
             if !failure.left.is_empty() {
-                self.file_history = FileHistory::default();
+                self.disks.file_history = FileHistory::default();
                 // No scan of the registry: it would give an asset whose `.vmeta` is elsewhere a
                 // new identity.
                 self.read_identities_now();

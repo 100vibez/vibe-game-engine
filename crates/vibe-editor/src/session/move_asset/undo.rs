@@ -93,13 +93,13 @@ impl EditorSession {
     /// What [`Self::undo_file_step`] would take back, such as "Rename hero.png".
     #[must_use]
     pub fn file_step_to_undo(&self) -> Option<String> {
-        self.file_history.undo.last().map(FileStep::label)
+        self.disks.file_history.undo.last().map(FileStep::label)
     }
 
     /// What [`Self::redo_file_step`] would do again.
     #[must_use]
     pub fn file_step_to_redo(&self) -> Option<String> {
-        self.file_history.redo.last().map(FileStep::label)
+        self.disks.file_history.redo.last().map(FileStep::label)
     }
 
     /// Takes back the last thing that was done to files in the Assets pane. Returns whether it
@@ -116,8 +116,8 @@ impl EditorSession {
     /// Notes what was done, so that it can be taken back. What was undone before cannot be done
     /// again then.
     pub(in crate::session) fn note_file_step(&mut self, step: FileStep) {
-        self.file_history.redo.clear();
-        let undo = &mut self.file_history.undo;
+        self.disks.file_history.redo.clear();
+        let undo = &mut self.disks.file_history.undo;
         undo.push(step);
         if undo.len() > LIMIT {
             undo.remove(0);
@@ -140,8 +140,8 @@ impl EditorSession {
 
     fn take_file_step(&mut self, way: Way) -> bool {
         let steps = match way {
-            Way::Undo => &mut self.file_history.undo,
-            Way::Redo => &mut self.file_history.redo,
+            Way::Undo => &mut self.disks.file_history.undo,
+            Way::Redo => &mut self.disks.file_history.redo,
         };
         let Some(mut step) = steps.pop() else {
             return false;
@@ -155,7 +155,7 @@ impl EditorSession {
             FileStep::Copy { copy, guid, gone } => self.step_copy(copy, *guid, gone, way),
             FileStep::Delete { plan, gone } => self.step_delete(plan, gone, way),
         };
-        let history = &mut self.file_history;
+        let history = &mut self.disks.file_history;
         let (same, other) = match way {
             Way::Undo => (&mut history.undo, &mut history.redo),
             Way::Redo => (&mut history.redo, &mut history.undo),
@@ -308,22 +308,7 @@ impl EditorSession {
     /// Takes the files `gone` out of the trash: all of them, or none.
     fn bring_back(&mut self, gone: &mut [Trashed]) -> Result<(), Refusal> {
         self.can_move_assets()?;
-        for trashed in gone.iter() {
-            let shown = self.shown_path(&trashed.was);
-            // Any other error can pass, such as a trash that may not be read now.
-            let found = trashed.is.symlink_metadata();
-            if found.is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
-                let reason = format!("{shown} is not in the trash any more");
-                return Err(Refusal::Forever(reason));
-            }
-            if !trashed.was.parent().is_some_and(Path::is_dir) {
-                return Err(Refusal::Now(format!("The folder of {shown} is gone")));
-            }
-            if let Some(other) = taken(&trashed.was)? {
-                let other = self.shown_path(&other);
-                return Err(Refusal::Now(format!("{other} is in its place")));
-            }
-        }
+        gone.iter().try_for_each(|one| self.check_way_back(one))?;
         let trash = Arc::clone(&self.disks.trash);
         for at in (0..gone.len()).rev() {
             let Err(error) = trash.take_back(&gone[at]) else {
@@ -332,16 +317,41 @@ impl EditorSession {
             let shown = self.shown_path(&gone[at].was);
             let reason = format!("{shown}: {}", io_reason(&error));
             // Those that came back go again, and are at another place in the trash then.
-            for back in &mut gone[at + 1..] {
-                *back = trash.put(&back.was).map_err(|_| {
-                    let shown = self.shown_path(&back.was);
-                    Refusal::Lost(format!("{reason}. {shown} is back without it"))
-                })?;
-            }
-            return Err(Refusal::Now(reason));
+            return Err(match self.put_again(&mut gone[at + 1..]) {
+                Ok(()) => Refusal::Now(reason),
+                Err(file) => Refusal::Lost(format!("{reason}. {file} is back without it")),
+            });
         }
         self.read_moved_content();
         self.picture.collider_previews.invalidate();
+        Ok(())
+    }
+
+    /// Checks that `trashed` can come back: it is in the trash, and nothing is in its place.
+    fn check_way_back(&self, trashed: &Trashed) -> Result<(), Refusal> {
+        let shown = self.shown_path(&trashed.was);
+        // Any other error can pass, such as a trash that may not be read now.
+        let found = trashed.is.symlink_metadata();
+        if found.is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
+            let reason = format!("{shown} is not in the trash any more");
+            return Err(Refusal::Forever(reason));
+        }
+        if !trashed.was.parent().is_some_and(Path::is_dir) {
+            return Err(Refusal::Now(format!("The folder of {shown} is gone")));
+        }
+        if let Some(other) = taken(&trashed.was)? {
+            let other = self.shown_path(&other);
+            return Err(Refusal::Now(format!("{other} is in its place")));
+        }
+        Ok(())
+    }
+
+    /// Puts files that came back in the trash again. Gives the name of the one that cannot go.
+    fn put_again(&self, back: &mut [Trashed]) -> Result<(), String> {
+        for file in back {
+            let put = self.disks.trash.put(&file.was);
+            *file = put.map_err(|_| self.shown_path(&file.was))?;
+        }
         Ok(())
     }
 

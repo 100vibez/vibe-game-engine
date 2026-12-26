@@ -42,7 +42,7 @@ Tests named `req_editor_304_*`:
 | Criterion | How |
 |---|---|
 | 1 to 5 | `crates/vibe-editor/src/session/move_asset/tests/undo.rs`, with a folder as the trash: every file of the project compared before and after, twice back and forth, for each kind of step; two models that share files; an open scene with changes that the project starts with; each refusal; a disk that fails, and one that fails on the way back too. Not tested: the limit of 50 (5) |
-| 6, 7 | `crates/vibe-editor/tests/assets/undo.rs`: the keys and the items after a press in the Assets pane and in the Hierarchy, after a command of the menu, and after a file is dropped on the Viewport |
+| 6, 7 | `crates/vibe-editor/tests/assets/undo.rs`: the keys and the items after a press in the Assets pane and in the Hierarchy, after a command of the menu, and after a scene is dropped on the Viewport |
 
 ## Notes
 

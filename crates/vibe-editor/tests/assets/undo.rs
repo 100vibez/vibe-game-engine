@@ -75,10 +75,6 @@ fn req_editor_304_undo_follows_the_pane_that_was_used_last() {
 fn req_editor_304_a_drop_on_the_viewport_is_for_the_scene() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell(&dir);
-    let session = &mut harness.state_mut().session;
-    session.new_scene();
-    session.create_entity("Cube");
-    harness.run();
     let file = tile(&harness, "notes.txt").rect().center();
     click_at(&mut harness, file, PointerButton::Primary);
     edit_menu_has(&mut harness, ["Undo", "Redo"]);
@@ -87,5 +83,7 @@ fn req_editor_304_a_drop_on_the_viewport_is_for_the_scene() {
     let scene = tile(&harness, "level.vscene").rect().center();
     let viewport = harness.state().viewport.rect.center();
     super::moving::drag(&mut harness, scene, viewport);
-    edit_menu_has(&mut harness, ["Undo Create entity 'Cube'", "Redo"]);
+    assert_eq!(scene_names(&harness), ["Cube"], "the scene is open");
+    harness.state_mut().session.create_entity("Lamp");
+    edit_menu_has(&mut harness, ["Undo Create entity 'Lamp'", "Redo"]);
 }

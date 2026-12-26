@@ -216,8 +216,6 @@ pub struct EditorSession {
     /// The round of autosave that writes its copies (REQ-EDITOR-285).
     autosave_round: Option<autosave_round::Round>,
     disks: Disks,
-    /// What was done to files in the Assets pane, for Undo.
-    file_history: move_asset::FileHistory,
     /// The tab ids of the open scenes whose autosaved copy waits for the user's answer.
     autosave_offers: Vec<u64>,
     /// The open scenes last written for the loaded project.
@@ -228,11 +226,13 @@ pub struct EditorSession {
     preferences_path: PathBuf,
 }
 
-/// Where the session writes: the disk, or stand-ins of a test.
+/// Where the session writes: the disk, or stand-ins of a test. And what was done there from the
+/// Assets pane, for Undo.
 struct Disks {
     autosave: Arc<dyn AutosaveDisk>,
     moves: Arc<dyn move_asset::MoveDisk>,
     trash: Arc<dyn crate::trash::Trash>,
+    file_history: move_asset::FileHistory,
 }
 
 impl Default for Disks {
@@ -241,6 +241,7 @@ impl Default for Disks {
             autosave: Arc::new(autosave_round::Disk),
             moves: Arc::new(move_asset::Disk),
             trash: Arc::new(crate::trash::SystemTrash),
+            file_history: move_asset::FileHistory::default(),
         }
     }
 }
@@ -313,7 +314,6 @@ impl EditorSession {
             autosave_restart: false,
             autosave_round: None,
             disks: Disks::default(),
-            file_history: move_asset::FileHistory::default(),
             autosave_offers: Vec::new(),
             remembered_scenes: None,
             notices: Vec::new(),
