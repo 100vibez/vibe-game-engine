@@ -8,14 +8,14 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use vibe_assets::{
-    vmeta_path_for, AssetGuid, AssetPath, AssetRoot, AssetType, AssetTypeId, IdentityName, VMeta,
-    VMetaError,
+    vmeta_path_for, AssetGuid, AssetPath, AssetRoot, AssetType, AssetTypeId, IdentityError,
+    IdentityName, VMeta, VMetaError,
 };
 use vibe_scene::{ComponentTypes, SceneDocument};
 
 use crate::session::guid_of;
 
-pub use convert::{convert_project, Converted, ConvertedScene};
+pub use convert::{convert_project, repair_project, Converted, ConvertedScene};
 pub(crate) use in_text::with_texts;
 
 /// A name of an asset that stays as it is, since no identity can be written for it.
@@ -27,6 +27,17 @@ pub struct KeptName {
     pub name: String,
     /// Why it stays.
     pub reason: String,
+}
+
+/// A name whose identity no file has, and that has the one of the file at its old path now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RepairedName {
+    /// The entity that has it.
+    pub entity: String,
+    /// The name as the scene had it.
+    pub name: String,
+    /// The file that it names now, from the folder of the project.
+    pub path: String,
 }
 
 /// The asset that a name is for.
@@ -65,6 +76,11 @@ impl Named {
 pub(crate) struct NewNames {
     /// The new name of each name that changes.
     pub(crate) names: BTreeMap<String, String>,
+    /// The names that got the identity of the file at their old path.
+    pub(crate) repaired: Vec<RepairedName>,
+    /// Whether a name whose identity no file has is looked for at its old path. Only a person
+    /// can say so: another file can be there now.
+    by_old_paths: bool,
     /// The names that stay, by the entity that has them.
     pub(crate) kept: Vec<KeptName>,
     /// The assets that got a `.vmeta`.
@@ -76,40 +92,68 @@ pub(crate) struct NewNames {
 impl NewNames {
     /// Finds the new names of the assets of `scene`. A file without a `.vmeta` gets one.
     pub(crate) fn of(scene: &SceneDocument, types: &ComponentTypes, root: &AssetRoot) -> Self {
+        Self::default().find(scene, types, root)
+    }
+
+    /// The same, and a name whose identity no file has gets that of the file at its old path.
+    pub(crate) fn by_old_paths(
+        scene: &SceneDocument,
+        types: &ComponentTypes,
+        root: &AssetRoot,
+    ) -> Self {
+        let new = Self {
+            by_old_paths: true,
+            ..Self::default()
+        };
+        new.find(scene, types, root)
+    }
+
+    fn find(mut self, scene: &SceneDocument, types: &ComponentTypes, root: &AssetRoot) -> Self {
         let mut scene = scene.clone();
         let mut users: BTreeMap<String, Vec<String>> = BTreeMap::new();
         scene.visit_asset_names(types, &mut |found| {
             let users = users.entry(found.name.clone()).or_default();
             users.push(found.entity.to_owned());
         });
-        let mut new = Self::default();
         let identities: Vec<_> = users
             .into_iter()
-            .map(|(name, users)| (new.asset_of(&name, root), name, users))
+            .map(|(name, users)| (self.asset_of(&name, root), name, users))
             .collect();
         // Those that were made now are read too, and so is what moved since the last look.
         let mut found = identities
             .iter()
             .filter_map(|(named, ..)| named.as_ref().ok());
         if found.any(|named| named.is_behind(root)) {
-            new.has_read = read_again(root);
+            self.has_read = read_again(root);
         }
         for (named, name, users) in identities {
-            new.decide(root, named, (name, users));
+            self.decide(root, named, (name, users));
         }
-        new
+        self
     }
 
     /// The asset that `name` names, or why it has no identity.
     fn asset_of(&mut self, name: &str, root: &AssetRoot) -> Result<Named, String> {
         if let Some(identity) = IdentityName::parse(name) {
             let identity = identity.map_err(|error| error.to_string())?;
-            return Ok(Named {
-                identity,
-                path: None,
-            });
+            let is_lost = self.by_old_paths
+                && matches!(root.path_of(name), Err(IdentityError::Unknown { .. }));
+            return match &identity.hint {
+                Some(old) if is_lost => self
+                    .asset_at(old, root)
+                    .map_err(|error| format!("no file has its identity, and at '{old}' {error}")),
+                _ => Ok(Named {
+                    identity,
+                    path: None,
+                }),
+            };
         }
-        let path = AssetPath::new(name);
+        self.asset_at(name, root)
+    }
+
+    /// The asset at a path, or why it has no identity.
+    fn asset_at(&mut self, path: &str, root: &AssetRoot) -> Result<Named, String> {
+        let path = AssetPath::new(path);
         let file = path.to_path_buf(root.folder());
         if !file.is_file() {
             return Err("there is no such file".to_owned());
@@ -155,6 +199,16 @@ impl NewNames {
         match found {
             Ok(identity) => {
                 let new = identity.to_string();
+                let old = IdentityName::parse(&name).and_then(Result::ok);
+                if old.is_some_and(|old| old.guid != identity.guid) {
+                    let path = identity.hint.unwrap_or_default();
+                    self.repaired
+                        .extend(users.into_iter().map(|entity| RepairedName {
+                            entity,
+                            name: name.clone(),
+                            path: path.clone(),
+                        }));
+                }
                 if new != name {
                     self.names.insert(name, new);
                 }

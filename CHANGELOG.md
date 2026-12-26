@@ -22,6 +22,10 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- Repair the scenes of a project whose `.vmeta` files were lost:
+  `vibe-editor --name-assets-by-old-path <folder>` finds each asset by the path that the
+  scene still has. See [the guide](docs/rendering/basics.md#naming-an-asset-by-its-identity)
+  and [REQ-EDITOR-303](docs/requirements/editor/REQ-EDITOR-303.md).
 - Make a folder in the Assets pane: right-click a folder or the empty space and choose
   **New Folder...**. See [the guide](docs/editor/asset-browser.md#make-a-folder) and
   [REQ-EDITOR-300](docs/requirements/editor/REQ-EDITOR-300.md).
