@@ -48,8 +48,12 @@ pub(crate) fn material_reads(hides_repeats: bool) -> std::borrow::Cow<'static, s
 /// [`TEXTURE_MAPPING`] and [`CURVATURE`].
 #[must_use]
 pub fn create_material_shader(device: &Device, source: &str, label: &str) -> ShaderModule {
+    create_shader_module(device, &material_shader_source(source), label)
+}
+
+/// The whole text of a shader that [`create_material_shader`] makes from `source`.
+pub(crate) fn material_shader_source(source: &str) -> String {
     let mapping = shader_file!("texture_mapping.wgsl");
     let curvature = shader_file!("curvature.wgsl");
-    let source = format!("{mapping}\n{curvature}\n{source}");
-    create_shader_module(device, &source, label)
+    format!("{mapping}\n{curvature}\n{source}")
 }

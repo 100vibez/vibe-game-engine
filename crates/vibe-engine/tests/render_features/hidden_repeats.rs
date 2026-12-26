@@ -115,6 +115,13 @@ fn deviation(light: &[Vec3]) -> Vec3 {
     (squares / light.len() as f32).map(f32::sqrt)
 }
 
+fn apart_from(one: &[Vec3], other: &[Vec3]) -> f32 {
+    let pairs = one.iter().zip(other);
+    pairs
+        .map(|(a, b)| (*a - *b).abs().max_element())
+        .fold(0.0, f32::max)
+}
+
 /// The mean difference between pixels that lie one repeat apart, across and down.
 fn one_repeat_apart(light: &[Vec3]) -> [f32; 2] {
     [(REPEAT, 0), (0, REPEAT)].map(|(right, down)| {
@@ -285,6 +292,40 @@ fn req_rnd_085_a_bump_stays_under_its_mark_and_keeps_its_direction() {
             "{surface:?}: the sun must matter, {lit:?}"
         );
     }
+}
+
+/// Criterion 5: both paths put the copies at the same places and light them the same. A pixel may
+/// differ by 2 of 255 more than it does with the repeats shown.
+#[test]
+fn req_rnd_085_forward_and_deferred_agree() {
+    let slopes = |x: u32, _| [if x < 32 { 64 } else { 192 }, 128, 238];
+    let material = Material {
+        base_color_texture: picture("paths_color", square),
+        normal_texture: picture("paths_bumps", slopes),
+        emissive: Vec3::splat(0.2),
+        emissive_intensity: 1.0,
+        emissive_texture: picture("paths_glow", square),
+        ..matte(1.0, 1.0, 1.0)
+    };
+    let sun = Some(Vec3::new(-1.0, -0.3, -0.6));
+    let mut pictures = Vec::new();
+    for surface in [Surface::Forward, Surface::Deferred] {
+        let mut renderer = require_gpu!(wall(&plain(surface), material.clone(), 16.0, sun));
+        pictures.push(both(&mut renderer));
+    }
+    let apart = |on: usize| {
+        let pairs = pictures[0][on].iter().zip(&pictures[1][on]);
+        pairs.map(|(a, b)| (*a - *b).abs().max_element())
+    };
+    let raw = [0, 1].map(|on| apart(on).fold(0.0, f32::max));
+    let more = apart(1).zip(apart(0)).map(|(on, off)| on - off);
+    let more = more.fold(0.0, f32::max);
+    assert!(
+        more <= 2.0 / 255.0,
+        "{more} more; largest, off and on: {raw:?}"
+    );
+    let changed = apart_from(&pictures[0][0], &pictures[0][1]);
+    assert!(changed > 0.1, "the option must matter: {changed}");
 }
 
 /// Criterion 2: a cut-out, even with a cutoff of zero, and a transparent material are drawn as with

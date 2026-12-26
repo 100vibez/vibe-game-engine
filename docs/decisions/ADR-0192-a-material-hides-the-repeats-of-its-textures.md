@@ -5,6 +5,7 @@
 | Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-085](../requirements/rendering/REQ-RND-085.md), issue #765 |
+| Supersedes | Nothing |
 
 ## Context
 
@@ -19,7 +20,7 @@
 **How a texture is read with it:**
 
 - A grid of triangles lies over the texture coordinates, 2√3 of them along one repeat. Each corner has its own offset into the textures, a hash of its place in whole numbers.
-- A pixel mixes the copies of the three corners around it. The weight of each is its share in the triangle to the power 8. A corner with less than 1/64 is not read, and the others share its part.
+- A pixel mixes the copies of the three corners around it. The weight of each is its share in the triangle to the power 8. Then 1/64 is taken off each weight, and what is left is brought back to a sum of 1. A corner with less than that is not read. Its weight reaches 0 where its copy ends, so no line shows there.
 - All five textures use the same offsets and weights, computed once for a pixel.
 - Smaller versions are chosen from the coordinates before the offsets, so nothing jumps at an edge of the grid.
 - Normals are mixed as slopes.
@@ -27,6 +28,8 @@
 **Materials without it do not pay.** Reading the textures is a shader file of its own in two versions, `material_reads.wgsl` and `material_reads_varied.wgsl`. Materials with the option have their own pipelines in the G-buffer pass, the forward pass and the capture of reflection probes. These are made when the first such object is drawn, so a project that never uses the option makes none.
 
 **Where it has no effect.** The CPU decides for each object: the material is opaque, has no `alpha_cutoff`, and all of its textures are loaded, repeat, are filtered and have smaller versions. Otherwise the object is drawn with the ordinary pipeline.
+
+**What changes for users of `vibe-renderer`:** the field `Material::hide_repeats`, the field `DrawObject::hides_repeats`, the type `objects::Drawing` (which sides are drawn, and whether the repeats are hidden), the entry `SurfaceEntry::ForwardHidingRepeats`, and `PbrPipeline::variant`, which takes a `Drawing` in place of a `bool`.
 
 ## Weights by content: measured, and left out
 
@@ -44,7 +47,7 @@ On a flat wall, one pixel for each texel, over six places:
 | Plaster | 1.01 | 0.75 | 0.73 | 0.70 | 0.68 |
 | Concrete | 1.00 | 0.76 | 0.76 | 0.76 | 0.79 |
 
-They gain on two textures of four, and lose on plaster, which the option is mostly for. So the plain weights stay, and there is no second setting.
+They gain on two textures of four, and lose on plaster, which the option is mostly for. So the plain weights stay, and there is no second setting. This is not the comparison that the review asked for, which was how visible the edges of the grid are in motion. The content weights were not tried in motion. With the plain weights no edge was seen there ([below](#in-motion)).
 
 With the plain weights the mean brightness moves by at most 0.002. In this view 0.89 to 0.93 of the contrast is left. That is less than in a game: with the option off every pixel lies exactly on a texel here, and copies with an offset lie between texels, which softens them.
 
@@ -106,6 +109,7 @@ So no highlight gets brighter or darker as a whole. What is lost is fine relief 
 
 - **Fine detail is softer where copies meet:** about a quarter of the sharpness is gone there (EDGE above).
 - **Lines break.** Bricks, tiles, planks and long veins do not meet across copies. The option is off by default for that reason.
+- **Each object has a grid of its own.** Two objects whose textures ran on from one to the other show a cut at the joint, and equal objects show the same pattern.
 - Models with the materials of their file do not have the setting.
 - The view "Unlit" of the editor, the light that bounces and rays show the textures with their repeats.
 - When a developer changes a shader while the program runs, a pipeline for this option that is made afterwards has the shader of the program, not the changed one.

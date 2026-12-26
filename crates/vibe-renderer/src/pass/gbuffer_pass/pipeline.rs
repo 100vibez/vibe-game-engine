@@ -115,6 +115,15 @@ fn camera_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
+/// The shader of the pass, for objects that hide the repeats of their maps or for others.
+fn source(hides_repeats: bool) -> String {
+    [
+        shader::material_reads(hides_repeats),
+        shader_file!("gbuffer.wgsl"),
+    ]
+    .concat()
+}
+
 /// What all pipelines of the pass have in common.
 struct Source {
     shaders: ObjectShaders,
@@ -126,9 +135,7 @@ struct Source {
 impl Source {
     fn create(&self, device: &Device, drawing: Drawing) -> RenderPipeline {
         let shader = self.shaders.get(drawing, || {
-            let reads = shader::material_reads(drawing.hides_repeats);
-            let source = [reads, shader_file!("gbuffer.wgsl")].concat();
-            shader::create_material_shader(device, &source, "GBuffer")
+            shader::create_material_shader(device, &source(drawing.hides_repeats), "GBuffer")
         });
         device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("GBuffer Pipeline"),
@@ -169,5 +176,23 @@ impl Source {
             multiview_mask: None,
             cache: None,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wgpu::naga::{front::wgsl, valid};
+
+    // Without a GPU, as the pass puts the shaders together.
+    #[test]
+    fn req_rnd_085_both_shaders_of_the_pass_are_valid() {
+        for hides_repeats in [false, true] {
+            let source = super::shader::material_shader_source(&super::source(hides_repeats));
+            let module = wgsl::parse_str(&source)
+                .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
+            let mut validator = valid::Validator::new(Default::default(), Default::default());
+            let checked = validator.validate(&module);
+            assert!(checked.is_ok(), "{hides_repeats}: {checked:?}");
+        }
     }
 }

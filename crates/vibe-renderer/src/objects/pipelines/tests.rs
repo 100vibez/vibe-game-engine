@@ -275,3 +275,44 @@ fn req_rnd_085_mixed_normals_stay_normals() {
         }
     }
 }
+
+/// The largest step between pixels beside or below each other.
+fn largest_step(picture: &[[f32; 4]]) -> f32 {
+    let side = SIDE as usize;
+    let steps = (0..side - 1).flat_map(|y| (0..side - 1).map(move |x| y * side + x));
+    let step = |i: usize, other: usize| (picture[i][0] - picture[other][0]).abs();
+    steps
+        .map(|i| step(i, i + 1).max(step(i, i + side)))
+        .fold(0.0, f32::max)
+}
+
+// Criterion 6: a copy comes and goes without a line. The map is smooth and much enlarged, so only an
+// edge of the variation can make a step. The pictures lie on the edges of the triangles: in the middle
+// between two corners, and where the copy of the farther one ends.
+#[test]
+fn req_rnd_085_a_copy_ends_without_a_line() {
+    let Some(context) = test_context() else {
+        return;
+    };
+    let wave = |i: u32| (i as f32 / TEXELS as f32 * std::f32::consts::TAU).cos() * 0.5 + 0.5;
+    let texel = |i: u32| {
+        let light = (wave(i % TEXELS) * wave(i / TEXELS) * 255.0).round() as u8;
+        [light, light, light, 255]
+    };
+    let smooth = [(0..TEXELS * TEXELS).map(texel).collect()];
+    // Corners of the grid along one repeat.
+    let corners = 12.0_f32.sqrt();
+    for corner in 0..16 {
+        for way in [0.5, 0.373] {
+            let look = Look {
+                hides_repeats: true,
+                step: 1.0 / 8192.0,
+                start: [(corner as f32 + way) / corners, 0.0],
+                bias: 0.0,
+                call: "read_map(map, map_sampler, uv)",
+            };
+            let step = largest_step(&draw(&context, &smooth, &look));
+            assert!(step <= 0.006, "corner {corner}, {way} of the way: {step}");
+        }
+    }
+}

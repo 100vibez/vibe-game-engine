@@ -64,7 +64,8 @@ fn place_reads(uv: vec2<f32>) {
     weights *= weights;
     weights *= weights;
     weights /= weights.x + weights.y + weights.z;
-    weights = select(vec3<f32>(0.0), weights, weights >= vec3<f32>(LEAST_WEIGHT));
+    // Taken off and not cut, so that a copy ends with a weight of 0 and leaves no line.
+    weights = max(weights - vec3<f32>(LEAST_WEIGHT), vec3<f32>(0.0));
     reads.weights = weights / (weights.x + weights.y + weights.z);
 }
 

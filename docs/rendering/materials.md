@@ -110,6 +110,7 @@ let plaster = Material {
 
 - **For:** plaster, earth, grass, sand, concrete, rough rock.
 - **Not for:** bricks, tiles, planks and everything else with lines that have to meet. They would break where two copies meet.
+- **Not for pieces that join, either:** each object has a pattern of its own. Two pieces of a wall or a floor whose textures ran on from one to the other show a cut at the joint, and pieces of the same size show the same pattern. Make such a wall one object, or hide the joint.
 - **What it costs:** where copies meet, about a tenth of the surface, fine detail gets softer, and a pixel reads a texture up to three times. Turn it on where the repeats can be seen, not everywhere.
 - **Where it has no effect:** on a material with an `alpha_cutoff`, even `0`, or an opacity below 1, and on one of whose textures the [settings of the picture](#how-a-picture-is-read-and-kept) ask for `"clamp"`, for `"nearest"` or for no smaller versions. While a texture is still loading, the material is drawn with its repeats.
 - Models with the materials of their file do not have it. The view "Unlit" of the editor and light that bounces show the textures with their repeats.
