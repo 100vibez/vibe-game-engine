@@ -157,7 +157,7 @@ pub use registry::{
 };
 pub use root::AssetRoot;
 pub use sheet::{FrameList, Sheet, SheetError, SheetFrame};
-pub use storage::Assets;
+pub use storage::{Assets, StoreVersion};
 pub use store::AssetStore;
 pub use texture::{Texture, TextureError, TextureFormat, TextureLoader};
 pub use tile_grid::{Tile, TileGrid, TileGridError};

@@ -416,7 +416,8 @@ fn note_undecoded(world: &mut World, pictures: Vec<(vibe_assets::AssetId, String
         return;
     }
     let images = world.get_resource::<vibe_assets::Assets<vibe_assets::EncodedImage>>();
-    let seen = images.map_or(0, vibe_assets::Assets::outdated);
+    let seen = images.map(vibe_assets::Assets::outdated);
+    let seen = seen.unwrap_or_default();
     let Some(mut queue) = world.get_resource_mut::<AssetQueue>() else {
         return;
     };
