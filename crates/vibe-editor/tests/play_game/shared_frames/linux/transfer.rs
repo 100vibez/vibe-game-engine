@@ -11,9 +11,7 @@ use vibe_engine::editor_channel::{GameListener, StoreKind, CHANNEL_VERSION};
 use super::*;
 
 fn fd_count(pid: u32) -> usize {
-    std::fs::read_dir(format!("/proc/{pid}/fd"))
-        .expect("descriptors")
-        .count()
+    open_descriptors(pid).len()
 }
 
 /// The private listener created by this editor process, discovered by its socket inode.
@@ -212,7 +210,8 @@ fn run_file_play(
     );
     session.set_game_gpu(gpu);
     session.set_build_in_background(false);
-    let editor_before = fd_count(std::process::id());
+    let descriptors = open_descriptors(std::process::id());
+    let editor_before = descriptors.len();
     assert!(session.play());
     let missing = if fail {
         Some(remove_own_socket(&mut session))
@@ -237,11 +236,7 @@ fn run_file_play(
     device
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("GPU finishes");
-    assert_eq!(
-        fd_count(std::process::id()),
-        editor_before,
-        "editor descriptors after Stop"
-    );
+    assert_descriptors(&descriptors, "after Stop");
     (
         editor_after as isize - editor_before as isize,
         game_after as isize - game_before as isize,

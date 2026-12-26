@@ -17,6 +17,46 @@ fn assert_path(session: &EditorSession) {
     }
 }
 
+/// The open descriptors of the process `pid`, each with its number and what it is: a file, a
+/// pipe or a socket.
+fn open_descriptors(pid: u32) -> Vec<String> {
+    let entries = std::fs::read_dir(format!("/proc/{pid}/fd")).expect("descriptors");
+    let named = entries.flatten().map(|entry| {
+        let target = std::fs::read_link(entry.path());
+        let target = target.map_or_else(|error| error.to_string(), |t| t.display().to_string());
+        format!("{} {target}", entry.file_name().to_string_lossy())
+    });
+    named.collect()
+}
+
+/// The names of the threads of this process.
+fn threads() -> Vec<String> {
+    let tasks = std::fs::read_dir("/proc/self/task").expect("threads");
+    let names = tasks.flatten().map(|task| {
+        let name = std::fs::read_to_string(task.path().join("comm"));
+        name.unwrap_or_default().trim().to_owned()
+    });
+    names.collect()
+}
+
+/// Checks that this process has as many open descriptors as `before`. When it has not, the
+/// message names them, and those that are still open half a second later (#1474).
+fn assert_descriptors(before: &[String], when: &str) {
+    let now = open_descriptors(std::process::id());
+    if now.len() == before.len() {
+        return;
+    }
+    let threads = threads();
+    std::thread::sleep(Duration::from_millis(500));
+    let later = open_descriptors(std::process::id());
+    panic!(
+        "editor descriptors {when}: {} and not {}\nbefore: {before:?}\nnow: {now:?}\n\
+         half a second later: {later:?}\nthreads: {threads:?}",
+        now.len(),
+        before.len()
+    );
+}
+
 fn start_session(dir: &TempDir, device: &wgpu::Device) -> EditorSession {
     let mut session = session_playing_with(dir, Some("shared_frames::program_engine_game"));
     session.set_game_gpu(FrameGpu::of(device));
