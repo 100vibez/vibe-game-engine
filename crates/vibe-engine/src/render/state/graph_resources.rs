@@ -22,6 +22,7 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target.camera_projection_unjittered = source.camera_projection_unjittered;
     target.lens = source.lens;
     target.film = source.film;
+    target.bounced_light = source.bounced_light;
     target.camera_near = source.camera_near;
     target.camera_far = source.camera_far;
     target.shadow_owners.clone_from(&source.shadow_owners);

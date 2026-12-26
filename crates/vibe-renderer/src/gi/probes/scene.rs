@@ -7,6 +7,7 @@ use vibe_core::ecs::Entity;
 use wgpu::util::BufferInitDescriptor;
 use wgpu::{BindingResource, Buffer, BufferUsages, Device};
 
+use crate::gi::glow::glow_table;
 use crate::gi::Bvh;
 use crate::work::CountedDevice;
 
@@ -15,6 +16,7 @@ pub(super) struct TracedScene {
     boxes: Buffer,
     triangles: Buffer,
     skipped: Buffer,
+    glows: Buffer,
 }
 
 impl TracedScene {
@@ -24,10 +26,13 @@ impl TracedScene {
             return None;
         }
         let create = |label, contents| create(device, label, contents);
+        let mut triangles = bvh.triangles.clone();
+        let glows = glow_table(&mut triangles);
         Some(Self {
             boxes: create("Trace Boxes", bytemuck::cast_slice(&bvh.nodes)),
-            triangles: create("Trace Triangles", bytemuck::cast_slice(&bvh.triangles)),
+            triangles: create("Trace Triangles", bytemuck::cast_slice(&triangles)),
             skipped: create("Trace Skipped", bytemuck::cast_slice(&skip_table(&[], &[]))),
+            glows: create("Trace Glows", bytemuck::cast_slice(&glows)),
         })
     }
 
@@ -42,6 +47,10 @@ impl TracedScene {
 
     pub fn triangles(&self) -> BindingResource<'_> {
         self.triangles.as_entire_binding()
+    }
+
+    pub fn glows(&self) -> BindingResource<'_> {
+        self.glows.as_entire_binding()
     }
 
     pub fn skipped(&self) -> BindingResource<'_> {

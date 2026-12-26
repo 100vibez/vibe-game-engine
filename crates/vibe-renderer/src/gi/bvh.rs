@@ -32,7 +32,8 @@ pub struct TraceTriangle {
     pub primitive: u32,
     /// Light that the surface sends out.
     pub emissive: [f32; 3],
-    pub _padding3: u32,
+    /// Its leaf in the tree of the glowing triangles (`glow_table`), or 0.
+    pub glow: u32,
 }
 
 impl TraceTriangle {
@@ -48,7 +49,7 @@ impl TraceTriangle {
             edge2: (c - a).to_array(),
             primitive: 0,
             emissive: emissive.to_array(),
-            _padding3: 0,
+            glow: 0,
         }
     }
 

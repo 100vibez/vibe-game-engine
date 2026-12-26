@@ -246,7 +246,7 @@ fn pending_raster(
 ) {
     compute_global_transforms(world);
     let data = extract_scene_data(world, (64, 64));
-    state.bring_objects_up_to_date(&data.entities, Stores::of(world));
+    state.bring_objects_up_to_date(&data, Stores::of(world));
     let snapshot = {
         let table = state.objects.read().expect("raster table");
         assert!(table.objects().iter().any(|object| object.entity == entity));

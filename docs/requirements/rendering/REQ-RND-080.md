@@ -72,3 +72,4 @@ Out of scope:
 - The colour of objects that move, which are not part of the scene of the rays.
 - A change of a masked material that moves its holes, and a texture that arrives late. These change where the surfaces are, or count as such today, and stay with REQ-RND-071.
 - The reflection probes.
+- How evenly the light changes in the picture (REQ-RND-105). Its steps are small, so with the default setting less than 40 % of a large change has arrived after 30 frames. Since 26 December 2026 the tests of criteria 1 to 4 show the light as it was measured, with `SceneBouncedLight::largest_step` at 0. The small steps can only make a rise smaller.

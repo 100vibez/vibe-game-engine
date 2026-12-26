@@ -6,7 +6,7 @@ use super::super::RenderState;
 use super::freeing::is_kept;
 use crate::asset_loading::{Named, Stores};
 use crate::render::copies::{Made, TakeCopies};
-use crate::render::extraction::RenderableEntity;
+use crate::render::extraction::{ExtractedSceneData, RenderableEntity};
 use crate::render::model::Model;
 use crate::render::textures::{of_files, TextureId};
 use vibe_assets::{AssetId, AssetNames};
@@ -47,9 +47,10 @@ impl RenderState {
     /// and with the copies that are there.
     pub(in crate::render::state) fn bring_objects_up_to_date(
         &mut self,
-        entities: &[RenderableEntity],
+        scene: &ExtractedSceneData,
         stores: Stores<'_>,
     ) {
+        let entities = &scene.entities;
         self.free_copies(stores);
         if let TakeCopies::Within(budget) = self.copies.take {
             self.take_copies(Some(budget), stores);
@@ -57,6 +58,7 @@ impl RenderState {
             self.wait_for_copies_of(entities, stores);
         }
         self.update_objects(entities, stores);
+        self.leave_out_lamp_bodies(&scene.glow);
     }
 
     /// Asks for the copies that the entities need, and waits for them. This happens before

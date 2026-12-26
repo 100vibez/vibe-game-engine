@@ -18,6 +18,7 @@ use super::{
 use crate::asset_loading::{Named, Stores};
 use crate::render::asset_paths::TextureIds;
 use crate::render::extraction::RenderableEntity;
+use crate::render::lamp_body::LampBodies;
 use crate::render::model::{self, Model, ModelPart};
 use crate::render::textures::{of_files, MaterialTextures, TextureId};
 
@@ -29,6 +30,8 @@ pub(super) struct KnownEntity {
     mesh: Arc<MeshSource>,
     model: Option<AssetId>,
     transform: Mat4,
+    /// The box around what glows of it, before its transform, if something does.
+    glow: Option<(Vec3, Vec3)>,
     /// One row for each material, and the objects that use it.
     rows: Vec<(u32, Range<usize>)>,
 }
@@ -39,6 +42,8 @@ pub(super) struct KnownEntities {
     entities: Vec<KnownEntity>,
     /// Those of which nothing is in the table, because there is no room or no memory for them.
     left_out: Vec<Entity>,
+    /// The lamps whose bulb or glass is among the entities.
+    lamp_bodies: LampBodies,
     /// The most rows that the table may have, if it is fewer than the GPU allows.
     room: Option<usize>,
 }
@@ -173,7 +178,9 @@ impl RenderState {
             } else if rows.is_empty() && self.has_broken_model(entity) {
                 left_out.push(entity.entity);
             }
+            let traced = new.traced.get(size[2]..).unwrap_or_default();
             known.push(KnownEntity {
+                glow: glow_bodies::box_of_glow(traced),
                 entity: entity.entity,
                 material: entity.material.clone(),
                 textures: entity.textures,
@@ -387,6 +394,7 @@ impl RenderState {
 mod copies;
 mod depth;
 mod freeing;
+mod glow_bodies;
 mod left_out;
 #[cfg(test)]
 mod memory_tests;

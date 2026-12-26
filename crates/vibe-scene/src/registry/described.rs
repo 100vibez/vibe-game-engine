@@ -156,6 +156,9 @@ impl ComponentRegistry {
                 .field("highlights", FieldKind::Colour),
         );
         self.describe(ComponentType::of::<vibe_renderer::SceneFilm>("SceneFilm"));
+        self.describe(ComponentType::of::<vibe_renderer::SceneBouncedLight>(
+            "SceneBouncedLight",
+        ));
     }
 }
 
@@ -368,6 +371,11 @@ mod tests {
         assert_eq!(grade.kind_of("shadows"), Some(&FieldKind::Colour));
         // REQ-RND-101, criterion 8
         assert!(types.get("SceneFilm").is_some());
+        let bounced = types.get("SceneBouncedLight").expect("the bounced light");
+        assert_eq!(
+            bounced.default,
+            json!({ "largest_step": 2.0, "rounds_before_picture": 40 })
+        );
     }
 
     // REQ-RND-046, criterion 7

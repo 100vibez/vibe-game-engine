@@ -52,6 +52,9 @@ const MAX_LAMPS_PER_RAY: u32 = 64u;
 // Words of a set, then the sets of objects that lamps shine through, one bit for each object.
 @group(1) @binding(7) var<storage, read> skipped: array<u32>;
 
+// The tree of the glowing triangles (`glow_table`, gi/glow.rs).
+@group(1) @binding(8) var<storage, read> glows: array<vec4<f32>>;
+
 struct Hit {
     distance: f32,
     triangle: u32,
@@ -142,11 +145,97 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
     return light;
 }
 
+/// Rays of a probe for each unit of solid angle.
+fn by_chance() -> f32 {
+    return f32(probe_grids.now.rays) / (4.0 * PI);
+}
+
+/// How much a node of the tree of glowing triangles counts in the choice: about the light
+/// that it sends to a place.
+fn glow_weight(place: vec3<f32>, node: u32) -> f32 {
+    let about = glows[2u * node];
+    let away = about.xyz - place;
+    return about.w / (dot(away, away) + glows[2u * node + 1u].x);
+}
+
+/// The chance that the choice falls on a leaf.
+fn glow_chance(place: vec3<f32>, leaf: u32) -> f32 {
+    var chance = 1.0;
+    for (var node = leaf; node > 1u; node = bitcast<u32>(glows[2u * node + 1u].w)) {
+        let weight = glow_weight(place, node);
+        chance *= weight / (weight + glow_weight(place, node ^ 1u));
+    }
+    return chance;
+}
+
+/// One ray to a point of a glowing body. The rays that go anywhere find such bodies too:
+/// both count with weights that add up to one (balance heuristic, Veach 1995).
+fn look_at_glow(slot: u32, total: u32) {
+    let probe = slot / GLOW_RAYS;
+    if probe >= probe_grids.now.update_count {
+        return;
+    }
+    let row = total + 2u * slot;
+    rays[row] = vec4<f32>(0.0);
+    rays[row + 1u] = vec4<f32>(0.0);
+    if glows[0].x == 0.0 {
+        return;
+    }
+    let index = probe_in_order((probe_grids.now.first_probe + probe) % measured_probes());
+    let state = probe_states[index];
+    let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
+    let origin = probe_position(probe_place(index), offset);
+    // Numbers that fill the space evenly from one measurement to the next (R3, Roberts 2018).
+    let turn = f32((measurement(index) * GLOW_RAYS + slot % GLOW_RAYS) % 65536u);
+    let start = vec3<f32>(random(index * 3u), random(index * 3u + 1u), random(index * 3u + 2u));
+    let u = fract(start + turn * vec3<f32>(0.8191725, 0.6710436, 0.5497005));
+
+    // Down the tree. What is left of the number after a choice chooses again.
+    var left = u.x;
+    var node = 1u;
+    var chosen = 1.0;
+    loop {
+        let half = bitcast<u32>(glows[2u * node + 1u].y);
+        if half == 0u {
+            break;
+        }
+        let first = glow_weight(origin, half);
+        let part = first / (first + glow_weight(origin, half + 1u));
+        if left < part {
+            left = left / part;
+            node = half;
+            chosen *= part;
+        } else {
+            left = min((left - part) / (1.0 - part), 0.99999);
+            node = half + 1u;
+            chosen *= 1.0 - part;
+        }
+    }
+    let t = triangles[bitcast<u32>(glows[2u * node + 1u].z)];
+    let across = cross(t.edge1, t.edge2);
+    let area = 0.5 * length(across);
+    let side = sqrt(u.y);
+    let point = t.corner + t.edge1 * side * (1.0 - u.z) + t.edge2 * side * u.z;
+    let away = point - origin;
+    let distance = length(away);
+    let direction = away / max(distance, 1e-6);
+    let facing = -dot(direction, normalize(across));
+    if facing <= 0.0 || trace(origin, direction, distance * 0.999, true, 0u).distance < FAR {
+        return;
+    }
+    let chance = chosen / area * distance * distance / max(facing, 1e-4);
+    let light = t.emissive * lighting.exposure / (by_chance() + f32(GLOW_RAYS) * chance);
+    let stored = 1.0 / (PROBE_LIGHT_UNIT * probe_grids.exposure);
+    rays[row] = vec4<f32>(light * stored, 0.0);
+    rays[row + 1u] = vec4<f32>(direction, 0.0);
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let total = probe_grids.now.update_count * probe_grids.now.rays;
     let slot = id.x;
     if slot >= total {
+        look_at_glow(slot - total, total);
         return;
     }
     let ray = slot % probe_grids.now.rays;
@@ -156,11 +245,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let state = probe_states[index];
     let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
     let origin = probe_position(place, offset);
-    // The number of this measurement of the probe chooses the turn of its rays and the lamps
-    // that they look at, so that they do not depend on the frame in which it is made.
+    // The number of this measurement of the probe chooses the lamps that its rays look at, so
+    // that they do not depend on the frame in which it is made.
     let measured = measurement(index);
 
-    let direction = ray_direction(ray, ray_turn(measured));
+    let direction = ray_direction(ray, turn_of_probe(index));
     let hit = trace(origin, direction, FAR, false, 0u);
     // The probes keep their light without the exposure of the camera (ADR-0140).
     let stored = 1.0 / (PROBE_LIGHT_UNIT * probe_grids.exposure);
@@ -182,7 +271,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let direct = direct_light(position, normal, seed);
     // What the probes measured before brings light that has bounced more often.
     let bounced = light_from_probes(position, normal, -direction, normal, normal);
-    let light = t.emissive * lighting.exposure + albedo * (direct / PI + bounced.first);
+    var glow = t.emissive * lighting.exposure;
+    if t.glow > 0u {
+        let area = 0.5 * length(cross(t.edge1, t.edge2));
+        let facing = max(-dot(direction, normal), 1e-4);
+        let chance = glow_chance(origin, t.glow) / area * hit.distance * hit.distance / facing;
+        glow *= by_chance() / (by_chance() + f32(GLOW_RAYS) * chance);
+    }
+    let light = glow + albedo * (direct / PI + bounced.first);
     // Not more than the probes can store.
     rays[slot] = vec4<f32>(min(light * stored, vec3<f32>(65504.0)), hit.distance);
 }

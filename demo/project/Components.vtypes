@@ -527,6 +527,13 @@
       }
     },
     {
+      "name": "SceneBouncedLight",
+      "default": {
+        "largest_step": 2.0,
+        "rounds_before_picture": 40
+      }
+    },
+    {
       "name": "SceneFilm",
       "default": {
         "grain": 0.0,

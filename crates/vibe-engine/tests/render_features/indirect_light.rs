@@ -38,6 +38,7 @@ fn renderer_with(
         color: Vec3::ZERO,
         intensity: 0.0,
     });
+    show_bounced_light_at_once(&mut renderer);
     Some(renderer)
 }
 
