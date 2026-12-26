@@ -7,6 +7,8 @@ use std::path::PathBuf;
 
 use crate::common::*;
 use crate::gpu_driver;
+use crate::texture_settings::{nearest, reader, vmeta};
+use vibe_engine::assets::{ImportSettings, TextureEdges};
 use vibe_engine::math::{Vec2, Vec3};
 use vibe_engine::render::{HeadlessRenderer, TextureCompression, TextureSettings};
 use vibe_engine::renderer::{
@@ -305,5 +307,48 @@ fn req_rnd_085_excluded_materials_are_drawn_as_before() {
         let [off, on] = both(&mut renderer);
         let changed = off.iter().zip(&on).filter(|(off, on)| off != on);
         assert_eq!(changed.count(), 0, "pixels that changed");
+    }
+}
+
+/// Criterion 2: one map that is clamped at its edges, not filtered or without smaller versions
+/// is enough for the whole material to be drawn as with the option off.
+#[test]
+fn req_rnd_085_one_map_with_other_settings_excludes_the_material() {
+    let cases = [
+        (None, false),
+        (Some(nearest()), true),
+        (
+            Some(ImportSettings {
+                edges: Some(TextureEdges::Clamp),
+                ..Default::default()
+            }),
+            true,
+        ),
+        (
+            Some(ImportSettings {
+                generate_mips: Some(false),
+                ..Default::default()
+            }),
+            true,
+        ),
+    ];
+    let bytes = |name: &str| {
+        let path = picture(name, square).expect("a path");
+        std::fs::read(path).expect("the picture was written")
+    };
+    for (settings, is_excluded) in cases {
+        let mut files = vec![("color.png", bytes("one")), ("rough.png", bytes("other"))];
+        let what = format!("{settings:?}");
+        files.extend(settings.map(|settings| ("rough.png.vmeta", vmeta(settings))));
+        let material = Material {
+            emissive_texture: Some("color.png".to_owned()),
+            metallic_roughness_texture: Some("rough.png".to_owned()),
+            ..shining_square()
+        };
+        let config = plain(Surface::Deferred);
+        let mut renderer = require_gpu!(wall(&config, material, 16.0, None));
+        renderer.world_mut().insert_resource(reader(&files));
+        let [off, on] = both(&mut renderer);
+        assert_eq!(off == on, is_excluded, "{what}");
     }
 }

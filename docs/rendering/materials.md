@@ -16,6 +16,7 @@ Compare shading and transparency in the [Feature Matrix](https://github.com/100v
 | `normal_scale` | `1.0` | Strength of the normal map. `0` makes it flat |
 | `ao_strength` | `1.0` | Strength of the occlusion map |
 | `alpha_cutoff` | None | Cuts holes where alpha is below this value |
+| `hide_repeats` | `false` | Hides that the textures repeat, for plaster, earth, grass and concrete ([below](#hiding-the-repeats-of-a-texture)) |
 | `curvature_widens_highlights` | `false` | Widens the highlight where the surface bends fast from one pixel to the next, so that small or far curved objects do not sparkle. Smooth curved surfaces get a little blurrier |
 
 ```rust,no_run
@@ -90,6 +91,28 @@ let floor = Material {
 ```
 
 `Box` is for meshes with flat faces: boxes, planes, walls. A face is placed by the normals of its corners, so on a round mesh the faces between two directions are stretched. The editor offers both in the Inspector of a material.
+
+### Hiding the repeats of a texture
+
+On a long wall the same stain comes back every metre. With `hide_repeats` the material mixes copies of its textures with other offsets, so that no mark comes back in rows ([REQ-RND-085](../requirements/rendering/REQ-RND-085.md), [ADR-0192](../decisions/ADR-0192-a-material-hides-the-repeats-of-its-textures.md)). The size and the direction of the grain stay, and all textures of the material stay together. In the Inspector it is "Hide Repeats".
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::TextureMapping;
+
+let plaster = Material {
+    texture_mapping: TextureMapping::Box,
+    hide_repeats: true,
+    ..Default::default()
+}
+.with_base_color_texture("Content/Plaster/plaster_diff.jpg");
+```
+
+- **For:** plaster, earth, grass, sand, concrete, rough rock.
+- **Not for:** bricks, tiles, planks and everything else with lines that have to meet. They would break where two copies meet.
+- **What it costs:** where copies meet, about a tenth of the surface, fine detail gets softer, and a pixel reads a texture up to three times. Turn it on where the repeats can be seen, not everywhere.
+- **Where it has no effect:** on a material with an `alpha_cutoff`, even `0`, or an opacity below 1, and on one of whose textures the [settings of the picture](#how-a-picture-is-read-and-kept) ask for `"clamp"`, for `"nearest"` or for no smaller versions. While a texture is still loading, the material is drawn with its repeats.
+- Models with the materials of their file do not have it. The view "Unlit" of the editor and light that bounces show the textures with their repeats.
 
 ### Normal maps with green pointing down
 

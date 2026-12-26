@@ -351,6 +351,7 @@
           0.0
         ],
         "emissive_intensity": 1.0,
+        "hide_repeats": false,
         "metallic": 0.0,
         "normal_scale": 1.0,
         "roughness": 0.5,

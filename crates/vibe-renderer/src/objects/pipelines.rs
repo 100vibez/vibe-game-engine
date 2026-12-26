@@ -71,3 +71,6 @@ impl ObjectShaders {
         self.0[usize::from(drawing.hides_repeats)].get_or_init(make)
     }
 }
+
+#[cfg(test)]
+mod tests;
