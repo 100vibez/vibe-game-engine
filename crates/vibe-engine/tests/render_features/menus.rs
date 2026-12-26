@@ -217,3 +217,54 @@ fn req_ui_005_a_box_has_its_border_and_its_round_corners() {
         "outside the round corner"
     );
 }
+
+/// REQ-UI-002, criteria 1 and 6: a text that is wider than a button is inside the panel, which
+/// is drawn where the layout without a GPU says, and a text that is wider than the screen is
+/// broken into lines there.
+#[test]
+fn req_ui_002_a_long_text_is_inside_its_panel() {
+    let mut screen = require_gpu!(Screen::new());
+    let hint = "Scroll down or Esc: pause";
+    let message = "Cannot load the Archive: the file of the scene is not in the folder of \
+                   the game that was started";
+    for (name, text, lines) in [("long_label", hint, 1), ("broken_label", message, 3)] {
+        let menu = Menu::new()
+            .with_look(menu().look)
+            .label(text)
+            .button("resume", "Resume");
+        let entity = screen.add(menu.clone());
+        let picture = screen.picture(name);
+        let layout = layout(&menu, 1.0);
+        let (panel, label) = (layout.panel, layout.items[0]);
+        assert!(label.width > 160.0, "{name}: wider than a button");
+        assert!(label.width <= 384.0, "{name}: at most 80% of the screen");
+        assert_eq!(label.height, (lines as f32 * 16.0 * 1.3).round(), "{name}");
+        assert!(panel.x >= 0.0 && panel.x + panel.width <= WIDTH as f32);
+
+        // The panel is drawn from corner to corner of the layout, and nothing outside it.
+        let far = (panel.x + panel.width - 2.0, panel.y + panel.height - 2.0);
+        assert!(is(&picture, corner(panel), RED) && is(&picture, far, RED));
+        let inside = |x: u32, y: u32| panel.contains([x as f32, y as f32]);
+        let mut outside = picture
+            .enumerate_pixels()
+            .filter(|(x, y, _)| !inside(*x, *y));
+        assert!(
+            outside.all(|(x, y, p)| p == screen.empty.get_pixel(x, y)),
+            "{name}: a text or a box is outside the panel"
+        );
+
+        // The text is there, in each line of the label.
+        let ink = |line: usize| {
+            let row = Rect {
+                y: label.y + line as f32 * label.height / lines as f32,
+                height: label.height / lines as f32,
+                ..label
+            };
+            count(&picture, row, WHITE)
+        };
+        for line in 0..lines {
+            assert!(ink(line) > 40, "{name}: line {line} has {}", ink(line));
+        }
+        screen.clear(&[entity]);
+    }
+}

@@ -7,9 +7,10 @@ use vibe_engine::ecs::{Entity, EventReader, Res, ResMut};
 use vibe_engine::input::InputPlugin;
 use vibe_engine::prelude::*;
 use vibe_engine::render::ScreenSize;
+use vibe_engine::renderer::{ScreenPlace, TextLook};
 use vibe_engine::resource;
 use vibe_engine::ui::{
-    MenuArea, MenuLayout, MenuLook, MenuWantsCursor, Rect, ScreenArea, UiPlugin,
+    MenuArea, MenuLayout, MenuLook, MenuTexts, MenuWantsCursor, Rect, ScreenArea, UiPlugin,
 };
 
 /// The buttons that were pressed, and what a system of the game saw of the input.
@@ -163,11 +164,39 @@ fn req_ui_003_the_mouse_clicks_a_button_where_it_was_drawn() {
     assert_eq!(pressed(&app).len(), 1);
 }
 
+/// REQ-UI-002, criterion 1: the cursor finds a button where a long label made it wider, as it
+/// is drawn.
+#[test]
+fn req_ui_002_the_mouse_clicks_a_button_that_a_long_text_made_wider() {
+    let mut app = app();
+    let menu = Menu::new()
+        .label("Esc or scroll down: pause")
+        .button("ok", "OK")
+        .at(ScreenPlace::TopLeft, [0.0, 0.0]);
+    let entity = app.world_mut().spawn(menu.clone());
+    let area = ScreenArea {
+        size: [SIZE.width, SIZE.height],
+        scale: 1.0,
+    };
+    let button = MenuLayout::of(&menu, area, &mut MenuTexts::new()).items[1];
+    assert!(button.width > 400.0, "wider than the 280 of the look");
+    // Near the right end of the button, where a button of the look would not be.
+    let (x, y) = (
+        button.x + button.width - 4.0,
+        button.y + button.height / 2.0,
+    );
+    frame(&mut app, &[WindowReport::PointerMoved { x, y }, left(true)]);
+    frame(&mut app, &[left(false)]);
+    assert_eq!(pressed(&app), [(entity, "ok".to_string())]);
+}
+
 /// The pause menu near the top left corner of a fixed view of 160 × 90, in its pixels, which a
 /// window of [`SIZE`] shows 5 times as large, from (0, 75), and where its buttons are shown in
 /// the window.
 fn in_view_pixels() -> (Menu, Vec<Rect>) {
     let mut look = MenuLook::default();
+    // Texts that fit a button of 60 pixels: a wider one would widen the rows (REQ-UI-002).
+    look.text = TextLook::new(6.0);
     look.button = [60.0, 10.0];
     look.label_size = 8.0;
     look.gap = 2.0;

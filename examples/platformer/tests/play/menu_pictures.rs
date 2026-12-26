@@ -11,7 +11,7 @@ use platformer::pixel_look::{linear, DIM};
 use platformer::VIEW;
 use vibe_engine::prelude::*;
 use vibe_engine::render::{HeadlessRenderer, ScreenSize};
-use vibe_engine::ui::{MenuArea, MenuLayout, Rect, ScreenArea};
+use vibe_engine::ui::{MenuArea, MenuLayout, MenuTexts, Rect, ScreenArea};
 
 use crate::common::{hold, loaded, on_title, tap};
 use crate::picture::{folder, renderer_with};
@@ -199,14 +199,15 @@ fn encode(value: f32) -> u8 {
 fn laid_out<C: Component>(app: &mut App, window: ScreenSize) -> MenuLayout {
     let world = app.world_mut();
     let mut menus = world.query_filtered::<&Menu, With<C>>();
-    let menu = menus.iter(world).next().expect("the menu");
+    let menu = menus.iter(world).next().expect("the menu").clone();
     let screen = ScreenArea {
         size: [window.width, window.height],
         scale: 1.0,
     };
     let view = FixedView::new(VIEW.0, VIEW.1);
     let area = MenuArea::of(menu.units, screen, Some(view));
-    let layout = MenuLayout::of(menu, area.screen);
+    let mut texts = world.resource_mut::<MenuTexts>();
+    let layout = MenuLayout::of(&menu, area.screen, &mut texts);
     MenuLayout {
         panel: area.to_window(layout.panel),
         items: layout
