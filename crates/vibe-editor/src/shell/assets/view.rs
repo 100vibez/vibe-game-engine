@@ -6,9 +6,10 @@ use egui::{Rect, Sense, Ui};
 use super::breadcrumbs::{self, Trail};
 use super::empty::{self, EmptyState};
 use super::import::files_hovering;
+use super::interact::new_folder_item;
 use super::toolbar::{self, Choices};
 use super::{format, grid, list, tree};
-use super::{Action, AssetsState, Content, Listing, MoveRequest, ViewMode, TREE_WIDTH};
+use super::{Action, AssetRequest, AssetsState, Content, Listing, ViewMode, TREE_WIDTH};
 use crate::session::move_asset::is_asset;
 use crate::session::EditorSession;
 use crate::shell::icons;
@@ -81,7 +82,7 @@ fn rename_key(ui: &Ui, session: &EditorSession, actions: &mut Vec<Action>) {
     };
     let is_busy = ui.ctx().text_edit_focused() || ui.memory(|m| m.top_modal_layer().is_some());
     if !is_busy && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F2)) {
-        actions.push(Action::Move(MoveRequest::Rename(file.to_owned())));
+        actions.push(Action::Ask(AssetRequest::Rename(file.to_owned())));
     }
 }
 
@@ -239,6 +240,7 @@ fn background_actions(
         actions.push(Action::ClearSelection);
     }
     response.context_menu(|ui| {
+        new_folder_item(ui, current, actions);
         if ui.button("Refresh").clicked() {
             actions.push(Action::Refresh);
         }

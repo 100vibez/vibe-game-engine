@@ -22,6 +22,9 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- Make a folder in the Assets pane: right-click a folder or the empty space and choose
+  **New Folder...**. See [the guide](docs/editor/asset-browser.md#make-a-folder) and
+  [REQ-EDITOR-300](docs/requirements/editor/REQ-EDITOR-300.md).
 - Rename an asset in the Assets pane with F2, and move it by dragging it onto a folder. Scenes
   that name it by its identity still find it. A list shows first what names it by its path. A
   glTF model takes its own files along. See [the guide](docs/editor/asset-browser.md#rename-and-move)
