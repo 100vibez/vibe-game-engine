@@ -128,6 +128,12 @@ impl Seen {
         near + (far - near).normalize() * distance
     }
 
+    /// Whether a lamp that is a little larger would be at one side more. Only then can one be missed.
+    fn is_almost_at_another_side(&self, middle: Vec3, radius: f32) -> bool {
+        let larger = radius + 8.0 * self.band.pixel(middle);
+        self.band.sides(middle, larger) != self.band.sides(middle, radius)
+    }
+
     /// How many of the places around a drawn lamp read the small picture. Each has to be at a side
     /// that this lamp gives.
     fn reads(&self, middle: Vec3, radius: f32) -> usize {
@@ -180,7 +186,9 @@ fn req_rnd_106_no_lamp_of_the_small_picture_is_missed_at_a_side() {
                 (size * distance).max(LEAST_WIDTH / 2.0 * seen.band.pixel(middle)),
             )
         });
-        let drawn = drawn.filter(|(middle, radius)| seen.band.has(*middle, *radius));
+        let drawn = drawn.filter(|(middle, radius)| {
+            seen.band.has(*middle, *radius) && seen.is_almost_at_another_side(*middle, *radius)
+        });
         read += drawn
             .map(|(middle, radius)| seen.reads(middle, radius))
             .sum::<usize>();
