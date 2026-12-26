@@ -6,7 +6,7 @@ When you open a project, the editor scans its content folders. It creates a miss
 
 Keep the `.vmeta` with the asset when copying a project. The editor leaves the existing file, with its GUID and import settings, unchanged.
 
-The GUID in the `.vmeta` is the identity of the asset. A scene can [name the asset by it](../rendering/basics.md#naming-an-asset-by-its-identity), and then finds it after a move. So keep these files in version control, also those of content that you do not keep there. When you copy an asset outside the editor, copy it without its `.vmeta`: two assets with one GUID are an error in the Console, which names both.
+The GUID in the `.vmeta` is the identity of the asset. A scene can [name the asset by it](../rendering/basics.md#naming-an-asset-by-its-identity), and then finds it after a move. So keep these files in version control, also those of content that you do not keep there. Use [Duplicate](#duplicate) to copy an asset. When you copy one outside the editor, leave out its `.vmeta`: two assets with one GUID are an error in the Console, which names both.
 
 ## What is listed
 
@@ -90,13 +90,23 @@ A move is refused while a game plays, and while a save, an import or a build run
 
 When a file cannot be written, the editor puts back what it changed. If a file cannot go back either, the Console says where each file is. It can then be that an asset is in one folder and its `.vmeta` in the other. Put the `.vmeta` beside the asset, with the name of the asset before `.vmeta`, before the next move, import or start of the editor. If one of these came first, the asset has a new `.vmeta` with a new identity, and scenes do not find it: delete the new `.vmeta`, put the old one in its place, and start the editor again. A move is no step of Undo: move the file back instead. If the editor crashes in the middle of a move, nothing is put back.
 
+## Duplicate
+
+Select an asset and press Ctrl+D (Cmd+D on macOS), or choose **Duplicate** in its menu. The copy of `rock.png` is `rock 2.png` in the same folder. It is selected, so press F2 to give it another name.
+
+The copy is a new asset. It has the import settings of the original and an identity of its own, so scenes go on showing the original.
+
+The copy of a glTF model uses the same buffers and pictures as the original. Change such a picture and both models change. When you move one of the models to another folder, the files that both use stay where they are.
+
+A scene is copied as it was last saved. Save it first if the copy should have your latest changes.
+
 ## Context menu
 
 | Right click on | Items |
 |---|---|
-| A scene | Open, Rename, Copy Path, Show in File Manager |
+| A scene | Open, Rename, Duplicate, Copy Path, Show in File Manager |
 | A folder | Open, New Folder, Copy Path, Show in File Manager |
-| Another asset | Rename, Copy Path, Show in File Manager |
+| Another asset | Rename, Duplicate, Copy Path, Show in File Manager |
 | Another file | Copy Path, Show in File Manager |
 | The empty space | New Folder, Refresh, Show in File Manager |
 

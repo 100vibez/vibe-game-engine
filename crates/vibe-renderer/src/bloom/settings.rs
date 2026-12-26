@@ -11,6 +11,12 @@ const REFERENCE_HEIGHT: f32 = 1080.0;
 const DEFAULT_WIDTH: f32 = 4.5;
 /// The default part of the light that is spread, in percent.
 const DEFAULT_STRENGTH: f32 = 20.0;
+/// The default width of the border around the picture that glows into it, in percent of the
+/// height of the picture.
+const DEFAULT_EDGE: f32 = 6.0;
+/// The border is a multiple of this many pixels, so that the pixels of the five levels of 1080
+/// lines lie where they do without it.
+const EDGE_STEP: u32 = 32;
 /// Between two levels a mix of both reaches a little farther than the width asked for. This
 /// part of a level takes it back: found by computing the glow of a point, where it leaves
 /// less than 3 % between 720 and 2160 lines.
@@ -18,7 +24,7 @@ const BETWEEN_LEVELS: f32 = 0.33;
 
 /// The settings of bloom, in [`Bloom::Glow`](crate::Bloom::Glow).
 ///
-/// A scene that has a [`SceneBloom`] takes the place of the strength and the width.
+/// A scene that has a [`SceneBloom`] takes the place of the strength, the width and the edge.
 ///
 /// ```
 /// use vibe_renderer::BloomSettings;
@@ -45,6 +51,14 @@ pub struct BloomSettings {
     /// Default: 4.5
     pub width: f32,
 
+    /// How far beside the picture a glowing body still glows into it, in percent of the height
+    /// of the picture. The glow of a lamp then goes over this distance when the lamp leaves the
+    /// picture, and comes over it when the lamp comes in. At 0 it goes at once, as the lamp does,
+    /// and nothing is drawn for it.
+    ///
+    /// Default: 6
+    pub edge: f32,
+
     /// Brightness, after the exposure, below which light does not glow. 0 lets all light
     /// glow, as a lens does.
     ///
@@ -62,6 +76,7 @@ impl Default for BloomSettings {
         Self {
             strength: DEFAULT_STRENGTH,
             width: DEFAULT_WIDTH,
+            edge: DEFAULT_EDGE,
             threshold: 0.0,
             knee: 0.0,
         }
@@ -69,12 +84,13 @@ impl Default for BloomSettings {
 }
 
 impl BloomSettings {
-    /// These settings with the strength and the width that a scene asks for.
+    /// These settings with the strength, the width and the edge that a scene asks for.
     #[must_use]
     pub fn in_scene(self, scene: Option<SceneBloom>) -> Self {
         scene.map_or(self, |scene| Self {
             strength: scene.strength,
             width: scene.width,
+            edge: scene.edge,
             ..self
         })
     }
@@ -95,6 +111,8 @@ pub struct SceneBloom {
     pub strength: f32,
     /// [`BloomSettings::width`].
     pub width: f32,
+    /// [`BloomSettings::edge`].
+    pub edge: f32,
 }
 vibe_core::resource!(SceneBloom);
 
@@ -103,8 +121,24 @@ impl Default for SceneBloom {
         Self {
             strength: DEFAULT_STRENGTH,
             width: DEFAULT_WIDTH,
+            edge: DEFAULT_EDGE,
         }
     }
+}
+
+/// The pixels on each side of a picture of `height` pixels that count for its glow, when they are
+/// `edge` percent of it.
+pub(super) fn border(height: u32, edge: f32) -> u32 {
+    // More than half of the height beside the picture has no use.
+    let percent = f64::from(edge).clamp(0.0, 50.0);
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let wanted = (f64::from(height) * percent / 100.0).round() as u32;
+    if wanted < 2 {
+        return 0;
+    }
+    // A smaller picture has fewer levels, and a smaller step keeps them where they are.
+    let step = EDGE_STEP.min(1 << wanted.ilog2());
+    (wanted + step / 2) / step * step
 }
 
 /// The weight of each level of the glow, from the one of half the size on, for a picture of

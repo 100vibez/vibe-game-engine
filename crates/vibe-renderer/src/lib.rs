@@ -119,7 +119,7 @@ pub use vertex::Vertex;
 // Low-level exports (for advanced use)
 pub use air_volume::AirVolumeSettings;
 pub use backends::SUPPORTED_BACKENDS_NOTE;
-pub use bloom::{BloomPipeline, BloomSettings, SceneBloom, BLOOM_SHADER};
+pub use bloom::{BloomPipeline, BloomSettings, SceneBloom, BLOOM_SHADER, GLOW_LISTS};
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
 pub use film::{FilmFrame, FilmParts, SceneFilm};
