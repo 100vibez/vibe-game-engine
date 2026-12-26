@@ -9,8 +9,8 @@ const WIDTH: usize = 32;
 const MIDDLE: usize = WIDTH * WIDTH / 2 + WIDTH / 2;
 const DARK: f32 = 0.1;
 const LIT: f32 = 0.8;
-/// Frames that have to come out as foretold: a whole round, as in the shader.
-const PROVEN: u32 = SAMPLE_PLACES;
+/// Frames that have to come out as foretold, as in the shader.
+const PROVEN: u32 = 15;
 
 /// A dark picture in which `inside` is lit. With `coloured` false, it has no green and no blue.
 fn picture(inside: fn(usize) -> bool, is_lit: bool, coloured: bool) -> Vec<[u16; 4]> {
@@ -36,12 +36,11 @@ fn place_of(index: usize) -> u32 {
     sample_place(index as u32 + 1)
 }
 
-/// The marks of the places, for how many frames they have been right, and whether the frames past the
-/// limits were brighter than the history.
-fn memory([red, green, blue, _]: [u32; 4]) -> (u32, u32, bool) {
-    let bits = (red & 127) | (green & 127) << 7 | (blue & 255) << 14;
+/// The marks of the places, and for how many frames they have been right.
+fn memory([red, green, blue, _]: [u32; 4]) -> (u32, u32) {
+    let bits = (red & 127) | (green & 63) << 7 | (blue & 127) << 13;
     let marks = bits & ((1 << SAMPLE_PLACES) - 1);
-    (marks, bits >> SAMPLE_PLACES & 31, bits >> 21 == 1)
+    (marks, bits >> SAMPLE_PLACES)
 }
 
 // The shader has its own number of places. This needs no GPU.
@@ -70,7 +69,7 @@ fn req_rnd_021_a_still_pixel_remembers_which_places_miss_a_thing() {
             let found = memory(history[MIDDLE]);
             assert_eq!(
                 found,
-                (misses, PROVEN, false),
+                (misses, PROVEN),
                 "frame {frame}, coloured {coloured}"
             );
         }
@@ -103,7 +102,7 @@ fn req_rnd_021_a_still_pixel_remembers_a_dark_thing_too() {
     };
     for (frame, (_, history)) in frames.iter().enumerate().skip(240) {
         let found = memory(history[MIDDLE]);
-        assert_eq!(found, (0xa5c3, PROVEN, true), "frame {frame}");
+        assert_eq!(found, (0xa5c3, PROVEN), "frame {frame}");
     }
 }
 
@@ -141,11 +140,36 @@ fn req_rnd_021_a_thing_that_goes_out_is_gone_with_the_first_place_that_saw_it() 
     }
 }
 
+// REQ-RND-021, criterion 9: where half of the samples hit a thing, the history is in between, and
+// past the limits to both sides although nothing changes.
+#[test]
+fn req_rnd_021_a_thing_that_half_of_the_samples_hit_is_calm() {
+    let [dark, bright] = [false, true].map(|lit| picture(|_| true, lit, true));
+    // An edge, with the history inside its limits: at two of the places.
+    let edge = picture(in_line, true, true);
+    let pictures: Vec<&[[u16; 4]]> = (0..640)
+        .map(|frame| match place_of(frame) {
+            3 | 12 => &edge[..],
+            place if 0xa5c3 >> place & 1 == 1 => &dark,
+            _ => &bright,
+        })
+        .collect();
+    let Some(frames) = smoothed_frames(&pictures, WIDTH as u32, 0.0) else {
+        return;
+    };
+    let light: Vec<f32> = frames[320..].iter().map(|frame| shown(frame)).collect();
+    let most = light.windows(2).map(|pair| (pair[1] - pair[0]).abs());
+    let most = most.fold(0.0, f32::max);
+    assert!(most < 0.1, "a still thing changes by {most} in one frame");
+}
+
 /// The part of the light that is shown while a thing is on and while it is off, if it is on for the
-/// first `on` of every `period` frames.
-fn blinking(inside: fn(usize) -> bool, period: f32, on: f32) -> Option<[f32; 2]> {
+/// first `on` of every `period` frames. The first of them is the first or the fifth frame of a round.
+fn blinking(inside: fn(usize) -> bool, period: f32, on: f32, fifth: bool) -> Option<[f32; 2]> {
     let [dark, bright] = [false, true].map(|lit| picture(inside, lit, true));
-    let is_on = |frame: usize| frame as f32 % period < on;
+    // `run_frames` starts to count at 1.
+    let late = if fifth { 13 } else { 1 };
+    let is_on = |frame: usize| (frame + late) as f32 % period < on;
     let pictures: Vec<&[[u16; 4]]> = (0..640)
         .map(|frame| if is_on(frame) { &bright[..] } else { &dark })
         .collect();
@@ -174,26 +198,26 @@ fn req_rnd_021_light_that_blinks_goes_on_blinking() {
     ];
     // A flash of one frame, and one dark frame.
     let short = [(8.0, 1.0), (16.0, 1.0), (16.0, 15.0), (17.0, 16.0)];
-    for (period, on) in blinks.into_iter().chain(short) {
-        let Some([lit, unlit]) = blinking(|_| true, period, on) else {
+    let all = blinks.into_iter().chain(short);
+    for (period, on, fifth) in
+        all.flat_map(|(period, on)| [(period, on, false), (period, on, true)])
+    {
+        let Some([lit, unlit]) = blinking(|_| true, period, on, fifth) else {
             return;
         };
-        let name = format!("{on} of {period} frames");
-        assert!(lit > 0.9, "wide, {name}: {lit} of the light is there");
-        assert!(unlit < 0.08, "wide, {name}: {unlit} is left in the dark");
-        let [lit, unlit] = blinking(in_line, period, on).expect("there is a GPU");
-        // Smoothing shows only a part of a thin thing that has just come. One dark frame alone meets the
-        // place of the last one about once in four times, and then the line stays for that frame.
-        let least = if on == 1.0 && period > 2.0 {
-            0.02
-        } else {
-            0.15
-        };
-        let most = if period - on == 1.0 && period > 2.0 {
-            0.2
-        } else {
-            0.08
-        };
+        let name = format!("{on} of {period} frames, fifth {fifth}");
+        // A flash that meets the place of the last one cannot be told from a thing that the samples miss.
+        let is_short = on == 1.0 && period > 2.0;
+        let is_long = period - on == 1.0 && period > 2.0;
+        let (least, most) = (
+            if is_short { 0.8 } else { 0.9 },
+            if is_long { 0.2 } else { 0.08 },
+        );
+        assert!(lit > least, "wide, {name}: {lit} of the light is there");
+        assert!(unlit < most, "wide, {name}: {unlit} is left in the dark");
+        let [lit, unlit] = blinking(in_line, period, on, fifth).expect("there is a GPU");
+        // Smoothing shows only a part of a thin thing that has just come.
+        let least = if is_short { 0.02 } else { 0.15 };
         assert!(lit > least, "line, {name}: {lit} of the light is there");
         assert!(unlit < most, "line, {name}: {unlit} is left in the dark");
     }

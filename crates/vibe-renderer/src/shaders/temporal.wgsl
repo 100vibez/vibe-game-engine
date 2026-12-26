@@ -36,28 +36,29 @@ const SAMPLE_FALLOFF: f32 = 3.0;
 
 // What a still pixel remembers about the limits that keep old light out of the history
 // (ADR-0186). One bit for each sample place says whether the history was past the limits when that
-// place was last sampled. The five bits above count for how many frames these marks have foretold
+// place was last sampled. The four bits above count for how many frames these marks have foretold
 // what came, up to `PROVEN`.
 // The number of places is `SAMPLE_PLACES` in `taa/jitter.rs`.
 const PLACES: u32 = 16u;
 const ALL_PLACES: u32 = (1u << PLACES) - 1u;
-const PROVEN: u32 = PLACES;
-// The highest bit: whether the frames that were past the limits were brighter than the history.
-const BRIGHTER: u32 = 1u << (PLACES + 5u);
+const PROVEN: u32 = 15u;
 // With more marks than this, the light itself changes.
 const MOST_MARKS: u32 = PLACES - 2u;
 // A mark is wrong if the history is farther past the limits than this without one, or closer to
 // their middle than this with one, in parts of the limits.
-const CLEARLY_PAST: f32 = 1.5;
-const CLEARLY_INSIDE: f32 = 0.7;
+const CLEARLY_PAST: f32 = 3.0;
+const CLEARLY_INSIDE: f32 = 0.4;
+// What the samples miss differs from the history by at least this part of the brighter of the two.
+// Where light rises or falls on a wall, the history trails by a few percent.
+const CLEAR_DIFFERENCE: f32 = 0.15;
 // After a cut, the history is like the frame that cut it. For so many frames, its being inside the
 // limits says nothing about a place.
 const LEARNING_FRAMES: f32 = 8.0;
 // Frames that a pixel with marks remembers. More follow a change of the light too slowly.
 const MAX_MARKED_FRAMES: f32 = 12.0;
-// The memory is in the last seven bits of red and green and the last eight of blue in the history.
-const MEMORY_BITS: vec3<u32> = vec3<u32>(127u, 127u, 255u);
-const MEMORY_PLACES: vec3<u32> = vec3<u32>(0u, 7u, 14u);
+// The memory is in the last seven bits of red and blue and the last six of green in the history.
+const MEMORY_BITS: vec3<u32> = vec3<u32>(127u, 63u, 127u);
+const MEMORY_PLACES: vec3<u32> = vec3<u32>(0u, 7u, 13u);
 
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var current: texture_2d<f32>;
@@ -112,7 +113,7 @@ fn kept(number: f32) -> vec2<f32> {
     return unpack2x16float(bitcast<u32>(number));
 }
 
-/// Light with the memory of its pixel in the last bits. At least 15 of the 23 bits of each
+/// Light with the memory of its pixel in the last bits. At least 16 of the 23 bits of each
 /// colour behind the point are left, where a 16-bit float has 10, and they are rounded. A colour
 /// without light is stored as very little: a GPU may take a number that has nothing but these bits
 /// for 0.
@@ -297,11 +298,10 @@ struct Judged {
 }
 
 /// Tells a thing that the samples of some places miss from light that has changed. The places have
-/// another order in each round, so only what the samples miss comes back at the same places. And it
-/// always differs to the same side, where light that comes and goes differs to both.
+/// another order in each round, so only what the samples miss comes back at the same places.
 /// `past` says how far the history is past the limits, in parts of them, and `frames` how many it
-/// has. `brighter` says whether this frame is brighter than the history.
-fn judge(memory: u32, past: f32, frames: f32, brighter: bool) -> Judged {
+/// has. `is_clear` says whether it differs clearly from what the frame shows around the pixel.
+fn judge(memory: u32, past: f32, frames: f32, is_clear: bool) -> Judged {
     let here = 1u << params.place;
     let marks = memory & ALL_PLACES;
     let is_marked = (marks & here) != 0u;
@@ -309,17 +309,13 @@ fn judge(memory: u32, past: f32, frames: f32, brighter: bool) -> Judged {
     if !is_past && frames < LEARNING_FRAMES {
         return Judged(memory, false);
     }
-    let side = select(0u, BRIGHTER, brighter);
-    let old_side = memory & BRIGHTER;
-    let is_wrong = select(past > CLEARLY_PAST, past < CLEARLY_INSIDE, is_marked)
-        || (is_past && side != old_side);
-    let proof = select(min(((memory & ~BRIGHTER) >> PLACES) + 1u, PROVEN), 0u, is_wrong);
-    let stays = is_past && is_marked && proof == PROVEN && countOneBits(marks) <= MOST_MARKS;
-    let known = proof << PLACES;
-    if is_past {
-        return Judged(side | known | marks | here, stays);
-    }
-    return Judged(old_side | known | (marks & ~here), false);
+    let is_wrong = select(past > CLEARLY_PAST, past < CLEARLY_INSIDE, is_marked);
+    let proof = select(min((memory >> PLACES) + 1u, PROVEN), 0u, is_wrong);
+    let is_missed = is_marked && proof == PROVEN && countOneBits(marks) <= MOST_MARKS;
+    return Judged(
+        (proof << PLACES) | select(marks & ~here, marks | here, is_past),
+        is_past && is_missed && is_clear,
+    );
 }
 
 @compute @workgroup_size(8, 8)
@@ -374,7 +370,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             memory_of(was.nearest.rgb),
             farthest,
             kept(was.nearest.a).y,
-            now.x > old.x,
+            abs(old.x - mean.x) > CLEAR_DIFFERENCE * max(old.x, mean.x),
         );
         memory = judged.memory;
         stays = judged.stays && brightness(was.light.rgb) < 0.5;

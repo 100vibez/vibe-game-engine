@@ -17,23 +17,27 @@ pub const SAMPLE_PLACES: u32 = 16;
 /// times, and a light that blinks is dark at the same times, but not at the same places. That is
 /// how smoothing tells the two apart (ADR-0186).
 ///
-/// Only the halves of blocks of 2 and of 4 frames change places. So the places of each block stay
-/// spread over the whole pixel, as in a Halton sequence, and a place comes back after 13 to 19
-/// frames. In a wholly random order it can take 31, and what smoothing remembers of a thin thing
-/// would go up and down more in between.
+/// Two frames of a pair change places at random, and so do the pairs of a quarter. The quarters
+/// change places with the ones beside them: in one round the two in the middle, in the next the
+/// first two, the last two or both. So each quarter stays spread over the whole pixel, as in a
+/// Halton sequence, and no period of a light has the same places in two rounds. A place comes back
+/// after 5 to 27 frames.
 #[must_use]
 pub fn sample_place(frame: u32) -> u32 {
-    // Blocks of 2 frames, and of 4.
-    const TURNED: u32 = 2;
     let (round, step) = (frame / SAMPLE_PLACES, frame % SAMPLE_PLACES);
     let turns = scattered(round);
-    // One bit for each block says whether its two halves change places.
-    let place = (0..TURNED).fold(step, |place, bit| {
-        let block = (step | SAMPLE_PLACES) >> (bit + 1);
-        place ^ ((turns >> block) & 1) << bit
-    });
-    // The Halton sequence starts at 1, so its blocks start one place earlier.
-    (place + SAMPLE_PLACES - 1) % SAMPLE_PLACES
+    let quarter = step / 4;
+    let quarter = if round % 2 == 1 {
+        [0, 2, 1, 3][quarter as usize]
+    } else {
+        // Bit 0 says whether the first two change places, and bit 1 whether the last two do.
+        let turned = 1 + (turns >> 16) % 3;
+        quarter ^ (turned >> (quarter / 2) & 1)
+    };
+    let pair = step / 2;
+    let within = (step % 4) ^ (turns >> pair & 1) ^ (turns >> (8 + step / 4) & 1) << 1;
+    // The Halton sequence starts at 1, so its quarters start one place earlier.
+    (4 * quarter + within + SAMPLE_PLACES - 1) % SAMPLE_PLACES
 }
 
 /// Bits that look random, and are the same for the same number: PCG, as in `probe_trace.wgsl`.
@@ -172,29 +176,30 @@ mod tests {
             let before = std::mem::replace(&mut last[sample_place(frame) as usize], frame);
             let gap = frame - before;
             assert!(
-                frame < 16 || (13..=19).contains(&gap),
+                frame < 16 || (5..=27).contains(&gap),
                 "frame {frame}: {gap}"
             );
         }
     }
 
+    /// Whatever the period, and wherever the light starts, some places that were in the dark in one
+    /// round see the light in the next.
     #[test]
     fn a_light_that_blinks_does_not_follow_the_places() {
-        for period in [2, 4, 8, 16, 17, 32] {
-            // Whether the last frame at a place was the first one of a blink.
-            let mut was_first = [false; SAMPLE_PLACES as usize];
-            let mut again = 0.0;
-            for frame in 0..16_000 {
-                let is_first = frame % period == 0;
-                let was_first = &mut was_first[sample_place(frame) as usize];
-                again += f32::from(u8::from(is_first && *was_first));
-                *was_first = is_first;
+        for period in [2, 4, 8, 16] {
+            for start in 0..period {
+                let mut was_lit = [false; SAMPLE_PLACES as usize];
+                let mut longest = 0;
+                let mut same = 0;
+                for frame in 0..16_000 {
+                    let is_lit = (frame + start) % period < period / 2;
+                    let was_lit = &mut was_lit[sample_place(frame) as usize];
+                    same = if is_lit == *was_lit { same + 1 } else { 0 };
+                    longest = longest.max(same);
+                    *was_lit = is_lit;
+                }
+                assert!(longest < 64, "{start}, {period} frames: {longest} alike");
             }
-            let part = again * period as f32 / 16_000.0;
-            assert!(
-                part < 0.55,
-                "{period} frames: {part} of the blinks meet their place again"
-            );
         }
     }
 
