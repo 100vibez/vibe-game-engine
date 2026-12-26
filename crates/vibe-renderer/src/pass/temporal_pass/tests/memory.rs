@@ -222,3 +222,95 @@ fn req_rnd_021_light_that_blinks_goes_on_blinking() {
         assert!(unlit < most, "line, {name}: {unlit} is left in the dark");
     }
 }
+
+/// Half of the places miss the line in these tests.
+fn half_misses(index: usize) -> bool {
+    0xa5c3 >> place_of(index) & 1 == 1
+}
+
+/// The light of the middle pixel, on a ground of `ground` and with a line of `line` that half of the
+/// places miss: in each frame that misses it, once the marks have been right for long.
+fn in_missing_frames(line: f32, ground: f32) -> Option<Vec<f32>> {
+    let picture = |line: f32| -> Vec<[u16; 4]> {
+        let light = |i| if in_line(i) { line } else { ground };
+        let pixel = |i| [light(i), light(i), light(i), 1.0].map(f32_to_f16);
+        (0..WIDTH * WIDTH).map(pixel).collect()
+    };
+    let (there, missed) = (picture(line), picture(ground));
+    let pictures: Vec<&[[u16; 4]]> = (0..400)
+        .map(|frame| if half_misses(frame) { &missed } else { &there }.as_slice())
+        .collect();
+    let frames = smoothed_frames(&pictures, WIDTH as u32, 0.0)?;
+    let late = (240..400).filter(|frame| half_misses(*frame));
+    Some(
+        late.map(|frame| from_half(frames[frame][MIDDLE][0]))
+            .collect(),
+    )
+}
+
+// ADR-0186: light above white is cut, so that a lamp that goes out is gone, and a faint difference
+// is cut, so that light that fades on a wall does not jump.
+#[test]
+fn req_rnd_021_light_above_white_and_faint_differences_are_not_held() {
+    // Something between the two is held: the limits below can fail.
+    let Some(held) = in_missing_frames(LIT, DARK) else {
+        return;
+    };
+    assert!(held.iter().all(|light| *light > 1.5 * DARK), "{held:?}");
+    // What counts is the smoothed pixel, which can be below white although the line is above it.
+    for (line, ground, limit) in [(1000.0, DARK, 1.0), (0.55, 0.5, 0.501)] {
+        let light = in_missing_frames(line, ground).expect("there is a GPU");
+        let most = light.into_iter().fold(0.0, f32::max);
+        assert!(
+            most < limit,
+            "a line of {line} before {ground} leaves {most} in a frame that misses it"
+        );
+    }
+}
+
+// REQ-RND-021, criterion 6: motion, a pause and a new size end the memory. Else the first frames after
+// them would hold light that is gone.
+#[test]
+fn req_rnd_021_motion_a_pause_and_a_new_size_empty_the_memory() {
+    const BEFORE: usize = 240;
+    let [dark, bright] = [false, true].map(|lit| picture(in_line, lit, true));
+    let of = |index| if half_misses(index) { &dark } else { &bright };
+    for what in ["nothing", "motion", "a pause", "a new size"] {
+        let Some(mut bench) = Bench::new([WIDTH as u32; 2], 0.0) else {
+            return;
+        };
+        for index in 0..BEFORE {
+            bench.run(index as u64 + 1, of(index));
+        }
+        let (_, proof) = memory(bench.history()[MIDDLE]);
+        assert_eq!(proof, PROVEN, "before {what}");
+        let mut next = BEFORE;
+        match what {
+            "motion" => {
+                bench.move_by(1.0 / WIDTH as f32);
+                bench.run(next as u64 + 1, of(next));
+                assert_eq!(memory(bench.history()[MIDDLE]), (0, 0));
+                bench.move_by(0.0);
+                next += 1;
+            }
+            "a pause" => next += 5,
+            "a new size" => bench.resize([WIDTH as u32, WIDTH as u32 / 2]),
+            _ => {}
+        }
+        // Until the marks could have been right for long again.
+        let frames = next..next + PROVEN as usize;
+        let (pixels, middle) = match what {
+            "a new size" => (WIDTH * WIDTH / 2, MIDDLE - WIDTH * WIDTH / 4),
+            _ => (WIDTH * WIDTH, MIDDLE),
+        };
+        let mut most: f32 = 0.0;
+        for index in frames {
+            let frame = bench.run(index as u64 + 1, &of(index)[..pixels]);
+            if half_misses(index) {
+                most = most.max(from_half(frame[middle][0]));
+            }
+        }
+        let is_held = most > 1.05 * DARK;
+        assert_eq!(is_held, what == "nothing", "after {what}: {most}");
+    }
+}

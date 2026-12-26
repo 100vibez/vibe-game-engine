@@ -154,55 +154,103 @@ fn smoothed_frames(
 type Written = (Vec<[u16; 4]>, Vec<[u32; 4]>);
 
 fn run_frames(pictures: &[&[[u16; 4]]], width: u32, motion: f32) -> Option<Vec<Written>> {
-    let context = test_context()?;
-    let (device, queue) = (context.device, context.queue);
     let size = [width, pictures[0].len() as u32 / width];
-    let usages = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC;
-    let hdr = target(&device, size, HDR_FORMAT, usages);
-    let mut resources = resources(&device, &hdr);
-    let moved = resources.targets.motion_vectors.as_ref();
-    let moved = moved.expect("there is a motion").texture();
-    queue.upload_texture(
-        moved.as_image_copy(),
-        bytemuck::cast_slice(&vec![[motion, 0.0]; pictures[0].len()]),
-        layout(width, 8),
-        moved.size(),
-    );
-    let pass = TemporalPass::new(&device, size[0], size[1]);
-    // Textures that can be read back.
-    let history_usage = wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC;
-    let histories = [0, 1].map(|_| target(&device, size, HISTORY_FORMAT, history_usage));
-    pass.state
-        .lock()
-        .expect("no test has failed")
-        .history
-        .pictures = histories.clone().map(|view| (*view).clone());
-    let mut bind_groups = KeptBindGroups::new(&device);
-    let run = |(frame, &pixels): (u64, &&[[u16; 4]])| {
-        queue.upload_texture(
-            hdr.texture().as_image_copy(),
-            bytemuck::cast_slice(pixels),
-            layout(width, 8),
-            hdr.texture().size(),
+    let mut bench = Bench::new(size, motion)?;
+    let run = |(frame, pixels): (u64, &&[[u16; 4]])| (bench.run(frame, pixels), bench.history());
+    Some((1..).zip(pictures).map(run).collect())
+}
+
+/// The pass, and what it reads and writes.
+struct Bench {
+    device: Device,
+    queue: wgpu::Queue,
+    pass: TemporalPass,
+    hdr: Arc<TextureView>,
+    resources: PassResources,
+    bind_groups: KeptBindGroups,
+}
+
+impl Bench {
+    /// Nothing without a GPU.
+    fn new(size: [u32; 2], motion: f32) -> Option<Self> {
+        let context = test_context()?;
+        let (device, queue) = (context.device, context.queue);
+        let usages = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC;
+        let hdr = target(&device, size, HDR_FORMAT, usages);
+        let pass = TemporalPass::new(&device, size[0], size[1]);
+        // Textures that can be read back.
+        let history_usage = wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC;
+        let histories = [0, 1].map(|_| target(&device, size, HISTORY_FORMAT, history_usage));
+        let mut state = pass.state.lock().expect("no test has failed");
+        state.history.pictures = histories.map(|view| (*view).clone());
+        drop(state);
+        let mut bench = Self {
+            resources: resources(&device, &hdr),
+            bind_groups: KeptBindGroups::new(&device),
+            device,
+            queue,
+            pass,
+            hdr,
+        };
+        bench.move_by(motion);
+        Some(bench)
+    }
+
+    /// From now on, each pixel was `motion` of the width further to the right in the frame before.
+    fn move_by(&mut self, motion: f32) {
+        let moved = self.resources.targets.motion_vectors.as_ref();
+        let moved = moved.expect("there is a motion").texture();
+        let pixels = (moved.width() * moved.height()) as usize;
+        self.queue.upload_texture(
+            moved.as_image_copy(),
+            bytemuck::cast_slice(&vec![[motion, 0.0]; pixels]),
+            layout(moved.width(), 8),
+            moved.size(),
         );
-        resources.frame_index = frame;
-        resources.taa_frame_index = sample_place(frame as u32);
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    }
+
+    /// The next pictures have another size. The history of the pass cannot be read back then.
+    fn resize(&mut self, size: [u32; 2]) {
+        let usages = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC;
+        self.hdr = target(&self.device, size, HDR_FORMAT, usages);
+        self.resources = resources(&self.device, &self.hdr);
+        self.move_by(0.0);
+    }
+
+    /// What the pass makes of a picture in the frame of this index.
+    fn run(&mut self, frame: u64, pixels: &[[u16; 4]]) -> Vec<[u16; 4]> {
+        let hdr = self.hdr.texture();
+        self.queue.upload_texture(
+            hdr.as_image_copy(),
+            bytemuck::cast_slice(pixels),
+            layout(hdr.width(), 8),
+            hdr.size(),
+        );
+        self.resources.frame_index = frame;
+        self.resources.taa_frame_index = sample_place(frame as u32);
+        let encoder = &wgpu::CommandEncoderDescriptor::default();
+        let mut encoder = self.device.create_command_encoder(encoder);
         let mut context = NodeContext {
-            device: &device,
-            queue: &queue,
+            device: &self.device,
+            queue: &self.queue,
             encoder: &mut encoder,
-            bind_groups: &mut bind_groups,
+            bind_groups: &mut self.bind_groups,
             frame_index: frame,
             delta_time: 0.0,
             surface_format: HDR_FORMAT,
         };
-        pass.run(&mut context, &resources).expect("the pass runs");
-        queue.submit([encoder.finish()]);
-        let written = &histories[(frame % 2) as usize];
-        (read(&device, &queue, &hdr), read(&device, &queue, written))
-    };
-    Some((1..).zip(pictures).map(run).collect())
+        let done = self.pass.run(&mut context, &self.resources);
+        done.expect("the pass runs");
+        self.queue.submit([encoder.finish()]);
+        read(&self.device, &self.queue, &self.hdr)
+    }
+
+    /// The history that the last frame wrote.
+    fn history(&self) -> Vec<[u32; 4]> {
+        let state = self.pass.state.lock().expect("no test has failed");
+        let written = &state.history.pictures[state.history.frames as usize % 2];
+        read(&self.device, &self.queue, written)
+    }
 }
 
 // REQ-RND-021: the light of a still surface is neither darker nor brighter after the mixing.
