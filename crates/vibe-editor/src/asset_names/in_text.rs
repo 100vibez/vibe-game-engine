@@ -3,11 +3,14 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+/// The text that is at a place now, and the one that comes there.
+type OldAndNew = (String, String);
+
 /// Puts new texts at places of `json`, which is valid JSON. A place is the names of the fields
 /// and the numbers in the lists on the way to a text.
 ///
-/// `None` when a place is not in the file, or is no text.
-pub(super) fn with_texts(json: &str, new: &BTreeMap<Vec<String>, String>) -> Option<String> {
+/// `None` when a place is not in the file, is no text or has another text than the old one.
+pub(super) fn with_texts(json: &str, new: &BTreeMap<Vec<String>, OldAndNew>) -> Option<String> {
     let mut reader = Reader {
         json: json.as_bytes(),
         at: 0,
@@ -22,9 +25,13 @@ pub(super) fn with_texts(json: &str, new: &BTreeMap<Vec<String>, String>) -> Opt
     }
     let mut changed = String::with_capacity(json.len());
     let mut copied = 0;
-    for (range, text) in reader.found {
+    for (range, (old, new)) in reader.found {
+        let text: String = serde_json::from_str(json.get(range.clone())?).ok()?;
+        if text != *old {
+            return None;
+        }
         changed.push_str(json.get(copied..range.start)?);
-        changed.push_str(&serde_json::to_string(text).ok()?);
+        changed.push_str(&serde_json::to_string(new).ok()?);
         copied = range.end;
     }
     changed.push_str(json.get(copied..)?);
@@ -36,9 +43,9 @@ struct Reader<'a> {
     json: &'a [u8],
     at: usize,
     place: Vec<String>,
-    wanted: &'a BTreeMap<Vec<String>, String>,
+    wanted: &'a BTreeMap<Vec<String>, OldAndNew>,
     /// The texts at the wanted places, with their quotes, in the order of the file.
-    found: Vec<(Range<usize>, &'a str)>,
+    found: Vec<(Range<usize>, &'a OldAndNew)>,
 }
 
 impl Reader<'_> {
@@ -120,11 +127,9 @@ impl Reader<'_> {
 mod tests {
     use super::*;
 
-    fn at(place: &str, text: &str) -> (Vec<String>, String) {
-        (
-            place.split('/').map(str::to_owned).collect(),
-            text.to_owned(),
-        )
+    fn at(place: &str, old: &str, new: &str) -> (Vec<String>, OldAndNew) {
+        let place = place.split('/').map(str::to_owned).collect();
+        (place, (old.to_owned(), new.to_owned()))
     }
 
     /// Criterion 6: only the texts at the places change. Spaces, the order of the fields, the
@@ -132,18 +137,19 @@ mod tests {
     #[test]
     fn req_editor_299_only_the_texts_at_the_places_change() {
         let json = "{ \"b\" : [1.50, {\"a\\\"b\":\"x\"} ,\"x\"],\r\n\t\"a\":\"\\u0041 \\\\\", \"e\": [], \"n\": null }\n\n";
-        let new = BTreeMap::from([at("b/1/a\"b", "new \"name\""), at("a", "ä")]);
+        let new = BTreeMap::from([at("b/1/a\"b", "x", "new \"name\""), at("a", "A \\", "ä")]);
         let expected = "{ \"b\" : [1.50, {\"a\\\"b\":\"new \\\"name\\\"\"} ,\"x\"],\r\n\t\"a\":\"ä\", \"e\": [], \"n\": null }\n\n";
         assert_eq!(with_texts(json, &new).as_deref(), Some(expected));
         assert_eq!(with_texts(json, &BTreeMap::new()).as_deref(), Some(json));
     }
 
     #[test]
-    fn a_place_that_is_not_there_or_is_there_twice_changes_nothing() {
-        let missing = BTreeMap::from([at("b", "new")]);
+    fn a_place_that_is_not_there_or_twice_or_has_another_text_changes_nothing() {
+        let missing = BTreeMap::from([at("b", "x", "new")]);
         assert_eq!(with_texts(r#"{"a":"x"}"#, &missing), None);
-        let twice = BTreeMap::from([at("a", "new")]);
+        let twice = BTreeMap::from([at("a", "x", "new")]);
         assert_eq!(with_texts(r#"{"a":"x","a":"y"}"#, &twice), None);
         assert_eq!(with_texts(r#"{"a":1}"#, &twice), None);
+        assert_eq!(with_texts(r#"{"a":"y"}"#, &twice), None);
     }
 }

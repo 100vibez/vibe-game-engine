@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use glam::{Quat, Vec3};
-use vibe_engine::assets::AssetRoot;
+use vibe_engine::assets::{AssetIdentities, AssetRoot};
 use vibe_engine::render::{SceneRenderer, TextureSettings};
 use vibe_engine::renderer::{Camera, RenderContext};
 use vibe_engine::scene::{EntityData, SceneDocument, SceneError};
@@ -40,8 +40,10 @@ impl ScenePicture {
     /// When the engine's renderer cannot be made on this GPU.
     pub fn new(gpu: GpuHandles, format: wgpu::TextureFormat) -> Result<Self, String> {
         let folder = PathBuf::new();
+        // Until a scene comes with the root of its project there is nothing to look through.
+        let root = AssetRoot::default().with_identities(AssetIdentities::default());
         Ok(Self {
-            renderer: create_renderer(&gpu, format, AssetRoot::default())?,
+            renderer: create_renderer(&gpu, format, root)?,
             gpu,
             format,
             folder,

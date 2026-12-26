@@ -165,7 +165,8 @@ fn convert_file(
     let mut places = BTreeMap::new();
     scene.visit_asset_names(types, &mut |found| {
         if let Some(new) = new.names.get(found.name) {
-            places.insert(found.place.to_vec(), new.clone());
+            let texts = (found.name.clone(), new.clone());
+            places.insert(found.place.to_vec(), texts);
         }
     });
     converted.changed = places.len();
@@ -175,6 +176,6 @@ fn convert_file(
         return Ok(());
     }
     let text = in_text::with_texts(&text, &places)
-        .ok_or("a name of an asset was not found in its text, or is there twice")?;
+        .ok_or("a name of an asset was not found at its place in the text, or is there twice")?;
     crate::session::replace_text(file, text).map_err(|error| error.to_string())
 }

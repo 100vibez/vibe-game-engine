@@ -7,6 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use crate::asset_names::NewNames;
 use crate::scene::OpenScene;
 
 use super::saving::{FileWrite, SaveFailure, Writing, Written};
@@ -46,6 +47,8 @@ struct SceneSave {
     name: String,
     /// Its file before the save, for Save As.
     old_path: Option<PathBuf>,
+    /// The names of assets that its text has in place of those of the open scene.
+    new_names: NewNames,
 }
 
 impl SceneSave {
@@ -55,6 +58,7 @@ impl SceneSave {
             revision: scene.revision(),
             name: scene.display_name().to_owned(),
             old_path: scene.path().map(Path::to_path_buf),
+            new_names: NewNames::default(),
         }
     }
 }
@@ -151,9 +155,10 @@ impl EditorSession {
         let changed: Vec<_> = changed
             .map(|(path, scene)| (path, SceneSave::of(scene)))
             .collect();
-        for (path, save) in changed {
+        for (path, mut save) in changed {
             match self.scene_text(save.tab_id, &path) {
-                Ok(text) => {
+                Ok((text, names)) => {
+                    save.new_names = names;
                     writes.push(FileWrite::text(path, text));
                     saves.push(save);
                 }
@@ -172,9 +177,10 @@ impl EditorSession {
         let Some(scene) = self.open_scene_by_tab(tab_id) else {
             return self.no_scene_to_save();
         };
-        let save = SceneSave::of(scene);
+        let mut save = SceneSave::of(scene);
         match self.scene_text(tab_id, &path) {
-            Ok(text) => {
+            Ok((text, names)) => {
+                save.new_names = names;
                 let writes = vec![FileWrite::text(path, text)];
                 self.run_save(SaveKind::Scene(save), writes, now)
             }
@@ -305,6 +311,9 @@ impl EditorSession {
 
     /// Records that the scene of `save` was written to `path`, when it is still open. Gives
     /// the name of the scene.
+    ///
+    /// The scene names its assets as its file does from now on, without a step of undo and
+    /// without a change to save. So the next save finds them also when a file has moved.
     fn scene_saved(&mut self, save: &SceneSave, path: &Path) -> String {
         self.scene_saves += 1;
         let Some(index) = self.scenes.find_by_tab_id(save.tab_id) else {
@@ -314,6 +323,8 @@ impl EditorSession {
             return save.name.clone();
         };
         scene.saved_as(path.to_path_buf(), save.revision);
+        let names = &save.new_names;
+        names.write_into(scene.document_mut(), &self.component_types);
         let name = scene.display_name().to_owned();
         self.keep_tab_view(save.tab_id);
         name

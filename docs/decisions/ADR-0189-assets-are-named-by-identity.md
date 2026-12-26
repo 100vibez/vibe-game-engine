@@ -100,7 +100,7 @@ A `.vmeta` has no path of its asset. It had one, `source_path`, that nothing rea
 
 - **A game that the editor does not play in its Viewport reads the table once**, at its start. A `.vmeta` that is made, moved or removed while it runs is not seen.
 - **What does not come back.** Fonts, sheets, tiles and surfaces are not read again while a game runs (REQ-ASSET-029). One that failed for an unknown identity stays failed until the next start.
-- **Names that stay paths.** The scenes and assets that the code of a game names, `Game::scene` among them, and `startup.default_scene` in the project file. When such a file moves, they have to be changed by hand. Step 3 changes `startup.default_scene` with a move in the editor. `Scenes`, a scene inside a scene and the cells of a world take an identity too.
+- **Names that stay paths.** The scenes and assets that the code of a game names, `Game::scene` among them, `startup.default_scene` in the project file, and the names inside an asset file, such as the picture of a sprite sheet: the editor writes scenes only. When such a file moves, they have to be changed by hand. Step 3 changes `startup.default_scene` with a move in the editor. `Scenes`, a scene inside a scene and the cells of a world take an identity too.
 - The case of letters counts, as with two paths. On a disk that ignores it, `Models/King.glb` by path and the identity of `models/king.glb` are two assets.
 - A game with a reader of its own (`AssetReader::new`) finds identities by the `.vmeta` files on the disk under its asset root, not through its reader. From a pack it works as above.
 - A game in a browser has no folder to look through. It finds identities from a pack, and loose files by path only.

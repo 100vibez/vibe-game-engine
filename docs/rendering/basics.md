@@ -96,10 +96,9 @@ asset://guid/550e8400-e29b-41d4-a716-446655440000?path=models/white%20king.glb
 - The path after `?path=` is only for the person who reads the scene. You can leave it out, and the engine does not use it. When it is old, the log says so once for each asset. Write `%`, `#`, `?`, `&` and spaces in it as `%25`, `%23`, `%3F`, `%26` and `%20`.
 - A path and an identity of the same file are one asset, which is read once.
 - An identity that no asset has, or that two assets have, makes the asset [failed](#whether-an-asset-is-loaded), with an error that names it.
-- The `.vmeta` files are read once. One that you add, move or remove while the game runs counts from the next start.
 - `Scenes`, the cells of a world and a scene inside a scene take the identity of a scene too.
 - The editor writes identities when it saves a scene, and shows the path that each asset has now. `vibe-editor --name-assets-by-identity <folder of the project>` converts all scenes of a project without a window. Its exit code is 1 when a name could not be converted.
-- **These stay paths, and have to be changed by hand when the file moves:** the names of scenes and assets in the code of a game, and `startup.default_scene` in the project file.
+- **These stay paths, and have to be changed by hand when the file moves:** the names of scenes and assets in the code of a game, `startup.default_scene` in the project file, and the names inside an asset file, such as the picture of a sprite sheet.
 - The identities are read once, when the game starts. A game that plays in the editor's Viewport is told when a `.vmeta` changes.
 - A build has the identities in its pack. In a browser, identities work with a pack only.
 - The engine reads the `.vmeta` files under `AssetRoot` on a thread while the game starts. Without `AssetRoot`, the first frame that uses an identity waits for them. Hidden folders, and those with a file `CACHEDIR.TAG` such as Cargo's `target`, are left out. 10,000 of them take about 0.2 s ([ADR-0189](../decisions/ADR-0189-assets-are-named-by-identity.md)).

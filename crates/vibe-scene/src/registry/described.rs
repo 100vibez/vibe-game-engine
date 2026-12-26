@@ -186,12 +186,13 @@ fn lamp(kind: ComponentType) -> ComponentType {
         .unit("radius", METRES)
 }
 
-/// A material: its colours and its pictures.
+/// A mesh: its model.
 fn mesh() -> ComponentType {
     let mesh = ComponentType::of::<vibe_renderer::Mesh>("Mesh");
     mesh.field("source.Asset", FieldKind::asset(&["glb", "gltf"]))
 }
 
+/// A material: its colours and its pictures.
 fn material() -> ComponentType {
     use vibe_renderer::TextureMapping;
     let mappings = [

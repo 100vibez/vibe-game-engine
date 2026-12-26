@@ -23,7 +23,7 @@ A picture of 4096 by 4096 pixels takes tens of milliseconds to decode; read betw
 2. A name that the game has no asset of is passed over.
 3. The game goes on drawing frames while the file is read.
 4. The message is a line of JSON, `{"AssetChanged":{"path":"Content/Textures/wall.png"}}`; `CHANNEL_VERSION` is 7 or later, and a hello of version 6 is refused with a message that says to build the game.
-5. After `IdentitiesChanged`, which the editor sends when a `.vmeta` file of the content was made, changed, moved or removed, the game reads the identities of its assets again on that thread, and finds each name with an identity at the path that the asset has now (REQ-ASSET-014). An asset that failed for its unknown identity is loaded when a `.vmeta` has it. An asset that is loaded stays as it is, under its handle, also when it moved or its `.vmeta` is gone.
+5. After `IdentitiesChanged`, which the editor sends when a `.vmeta` file of the content was made, changed, moved or removed, the game reads the identities of its assets again on a thread of its own, and finds each name with an identity at the path that the asset has now (REQ-ASSET-014). An asset that failed for its unknown identity is loaded when a `.vmeta` has it. An asset that is loaded stays as it is, under its handle, also when it moved or its `.vmeta` is gone.
 
 ## Verification
 

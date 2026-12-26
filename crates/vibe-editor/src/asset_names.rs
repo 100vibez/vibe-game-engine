@@ -28,6 +28,37 @@ pub struct KeptName {
     pub reason: String,
 }
 
+/// The asset that a name is for.
+struct Named {
+    identity: IdentityName,
+    /// The path that the name was, when it was no identity. The identity has to give this file:
+    /// a file that was copied with its `.vmeta` has the identity of the other one.
+    path: Option<AssetPath>,
+}
+
+impl Named {
+    /// The path of the asset as the root knows it, or why the name has no identity.
+    fn path_in(&self, root: &AssetRoot) -> Result<AssetPath, String> {
+        let path = root.path_of(&self.identity.to_string());
+        let path = path.map_err(|error| error.to_string())?;
+        if self.path.as_ref().is_some_and(|named| *named != path) {
+            let path = path.as_str();
+            return Err(format!("its .vmeta has the identity of '{path}'"));
+        }
+        Ok(path)
+    }
+
+    /// Whether the `.vmeta` files can say something else than the root knows: the file is not
+    /// where the root has it, or a path has an identity that does not give it. An identity that
+    /// no file has is no reason to look: that would read all files at every save.
+    fn is_behind(&self, root: &AssetRoot) -> bool {
+        match self.path_in(root) {
+            Ok(path) => guid_of(root, &path) != Some(self.identity.guid),
+            Err(_) => self.path.is_some(),
+        }
+    }
+}
+
 /// What the names of a scene become.
 #[derive(Default)]
 pub(crate) struct NewNames {
@@ -53,29 +84,29 @@ impl NewNames {
         let mut new = Self::default();
         let identities: Vec<_> = users
             .into_iter()
-            .map(|(name, users)| (new.identity_of(&name, root), name, users))
+            .map(|(name, users)| (new.asset_of(&name, root), name, users))
             .collect();
         // Those that were made now are read too, and so is what moved since the last look.
-        let is_known = |identity: &IdentityName| {
-            let path = root.path_of(&identity.to_string());
-            path.is_ok_and(|path| guid_of(root, &path) == Some(identity.guid))
-        };
         let mut found = identities
             .iter()
-            .filter_map(|(identity, ..)| identity.as_ref().ok());
-        if !found.all(is_known) {
+            .filter_map(|(named, ..)| named.as_ref().ok());
+        if found.any(|named| named.is_behind(root)) {
             new.has_read = read_again(root);
         }
-        for (identity, name, users) in identities {
-            new.decide(root, identity, (name, users));
+        for (named, name, users) in identities {
+            new.decide(root, named, (name, users));
         }
         new
     }
 
-    /// The identity of the asset that `name` names, or why it has none.
-    fn identity_of(&mut self, name: &str, root: &AssetRoot) -> Result<IdentityName, String> {
+    /// The asset that `name` names, or why it has no identity.
+    fn asset_of(&mut self, name: &str, root: &AssetRoot) -> Result<Named, String> {
         if let Some(identity) = IdentityName::parse(name) {
-            return identity.map_err(|error| error.to_string());
+            let identity = identity.map_err(|error| error.to_string())?;
+            return Ok(Named {
+                identity,
+                path: None,
+            });
         }
         let path = AssetPath::new(name);
         let file = path.to_path_buf(root.folder());
@@ -88,7 +119,10 @@ impl NewNames {
         }
         let guid = self.guid_of(file, &path);
         let guid = guid.map_err(|error| error.to_string())?;
-        Ok(IdentityName::new(guid))
+        Ok(Named {
+            identity: IdentityName::new(guid),
+            path: Some(path),
+        })
     }
 
     /// The GUID of the `.vmeta` beside `file`, which is made when there is none.
@@ -110,13 +144,12 @@ impl NewNames {
     fn decide(
         &mut self,
         root: &AssetRoot,
-        identity: Result<IdentityName, String>,
+        named: Result<Named, String>,
         (name, users): (String, Vec<String>),
     ) {
-        let found = identity.and_then(|identity| {
-            let path = root.path_of(&identity.to_string());
-            let path = path.map_err(|error| error.to_string())?;
-            Ok(identity.with_hint(path.as_str()))
+        let found = named.and_then(|named| {
+            let path = named.path_in(root)?;
+            Ok(named.identity.with_hint(path.as_str()))
         });
         match found {
             Ok(identity) => {

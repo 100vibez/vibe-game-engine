@@ -18,7 +18,6 @@ use super::{EditorSession, NoticeLevel};
 use crate::asset_names::NewNames;
 
 /// The root of the open project, and the reading of its identities.
-#[derive(Default)]
 pub(super) struct SessionRoot {
     root: AssetRoot,
     /// Changes with each table that is another than the one before.
@@ -27,6 +26,19 @@ pub(super) struct SessionRoot {
     reading: Option<Receiver<io::Result<Option<AssetIdentities>>>>,
     /// Whether the files changed again while a thread read them.
     again: bool,
+}
+
+/// Without a project: the working directory, where an identity gives nothing. It can be the
+/// folder of a user or the root of the disk, and is not looked through.
+impl Default for SessionRoot {
+    fn default() -> Self {
+        Self {
+            root: AssetRoot::default().with_identities(AssetIdentities::default()),
+            changes: 0,
+            reading: None,
+            again: false,
+        }
+    }
 }
 
 impl SessionRoot {
@@ -83,7 +95,8 @@ impl SessionRoot {
 
 impl EditorSession {
     /// Where the files of the assets of a scene are: the folder of the open project, or the
-    /// working directory, with the identities of the assets under it. Its copies follow it.
+    /// working directory without one. A project has the identities of the assets under it. Its
+    /// copies follow it.
     #[must_use]
     pub fn asset_root(&self) -> &AssetRoot {
         &self.asset_root.root
@@ -143,12 +156,17 @@ impl EditorSession {
 
     /// The text for the file `path` of the open scene `tab_id`, with each name of an asset as its
     /// identity and the path that it has now (REQ-EDITOR-299, criterion 5). An asset without a
-    /// `.vmeta` gets one. The open scene stays as it is. Outside of a project the names stay.
+    /// `.vmeta` gets one. Gives the new names too, for the open scene once the file is written.
+    /// Outside of a project the names stay.
     ///
     /// # Errors
     ///
     /// When the scene cannot be written as text.
-    pub(super) fn scene_text(&mut self, tab_id: u64, path: &Path) -> Result<String, String> {
+    pub(super) fn scene_text(
+        &mut self,
+        tab_id: u64,
+        path: &Path,
+    ) -> Result<(String, NewNames), String> {
         let index = self.scenes.find_by_tab_id(tab_id);
         let scene = index.and_then(|index| self.scenes.get(index));
         let scene = scene.ok_or("the scene is not open")?;
@@ -157,7 +175,7 @@ impl EditorSession {
         document.name = crate::scene::display_name(path);
         let shown = document.name.clone();
         if self.project.is_none() {
-            return crate::scene::text_of(&document);
+            return Ok((crate::scene::text_of(&document)?, NewNames::default()));
         }
         let new = NewNames::of(&document, &self.component_types, self.asset_root());
         new.write_into(&mut document, &self.component_types);
@@ -172,7 +190,7 @@ impl EditorSession {
             self.asset_root.changes += 1;
             self.picture.collider_previews.invalidate();
         }
-        crate::scene::text_of(&document)
+        Ok((crate::scene::text_of(&document)?, new))
     }
 }
 

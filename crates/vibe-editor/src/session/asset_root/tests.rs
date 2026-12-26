@@ -144,16 +144,95 @@ fn req_editor_299_a_save_writes_identities_and_a_second_one_the_same_bytes() {
     assert!(!desk.session.undo(), "a save is no step");
     assert_eq!(desk.save(), first);
 
-    // The next save writes where the asset is, also when nothing told the editor of the move.
+    // The open scene has the identity now, though it was made with a path. So the next save
+    // writes where the asset is, also when nothing told the editor of the move.
     desk.move_asset(HERO, "Content/heroine.png");
     let moved = desk.identity("Content/heroine.png");
-    assert_eq!(
-        picture_of(&desk.save(), "Hero"),
-        "Content/hero.png",
-        "a path stays a path"
-    );
+    let scene = desk.session.scenes.active_scene().expect("a scene");
+    assert!(!scene.is_dirty() && !scene.can_undo(), "it is no change");
+    assert_eq!(picture_of(&desk.save(), "Hero"), moved);
     desk.add_sprite("Second", &name);
     assert_eq!(picture_of(&desk.save(), "Second"), moved);
+}
+
+/// A save that writes no file leaves the open scene as it was.
+#[test]
+fn req_editor_299_a_failed_save_leaves_the_names_of_the_open_scene() {
+    let mut desk = Desk::new();
+    desk.add_sprite("Hero", HERO);
+    let in_the_way = desk.root().join("Content/level.vscene");
+    fs::create_dir_all(in_the_way.join("folder")).expect("a folder");
+
+    let now = Instant::now();
+    let saved = desk.session.save_active_scene_as(&in_the_way, now);
+    if saved == SaveOutcome::Saving {
+        desk.session.wait_for_saves();
+    }
+
+    let scene = desk.session.scenes.active_scene().expect("a scene");
+    assert!(scene.is_dirty());
+    let text = serde_json::to_string(scene.document()).expect("a text");
+    assert_eq!(picture_of(&text, "Hero"), HERO);
+}
+
+/// Criterion 5: the picture of a copy that came with the `.vmeta` of the first one keeps its
+/// path, also when the editor does not know of the copy yet. The identity would name the first.
+#[test]
+fn req_editor_299_a_copy_with_the_vmeta_of_another_file_is_not_named_as_that_file() {
+    const COPY: &str = "Content/copy.png";
+    let mut desk = Desk::new();
+    desk.add_sprite("Hero", HERO);
+    desk.save();
+    let hero = desk.identity(HERO);
+    for end in ["", ".vmeta"] {
+        let file = |name: &str| desk.root().join(format!("{name}{end}"));
+        fs::copy(file(HERO), file(COPY)).expect("copied");
+    }
+    desk.add_sprite("Copy", COPY);
+    desk.session.take_notices();
+
+    let text = desk.save();
+
+    assert_eq!(picture_of(&text, "Copy"), COPY);
+    assert_eq!(picture_of(&text, "Hero"), hero, "it stays as it was");
+    let notices = desk.session.take_notices();
+    let warns = |n: &crate::session::Notice| n.message.contains("'Content/copy.png' of 'Copy'");
+    assert!(notices.iter().any(warns), "{notices:?}");
+}
+
+/// A name that gives no asset does not have every save read all `.vmeta` files again.
+#[test]
+fn req_editor_299_a_missing_identity_is_no_reason_to_read_the_files_again() {
+    let mut desk = Desk::new();
+    let gone = "asset://guid/0f8fad5b-d9cb-469f-a165-70867728950e?path=Content/gone.png";
+    desk.add_sprite("Ghost", gone);
+    desk.follow_the_disk();
+    let picture = image::RgbaImage::new(3, 3);
+    let other = "Content/other.png";
+    picture.save(desk.root().join(other)).expect("a picture");
+    let kind = AssetTypeId::from(vibe_assets::AssetType::Texture);
+    let metadata = VMeta::generate(kind);
+    let new = IdentityName::new(metadata.guid).with_hint(other);
+    let beside = vmeta_path_for(desk.root().join(other));
+    metadata.save(beside).expect("a .vmeta");
+
+    assert_eq!(picture_of(&desk.save(), "Ghost"), gone);
+
+    let known = desk.session.asset_root().path_of(&new.to_string());
+    assert!(known.is_err(), "the save has not read the new file");
+    desk.follow_the_disk();
+    let known = desk.session.asset_root().path_of(&new.to_string());
+    assert_eq!(known.expect("the asset").as_str(), other);
+}
+
+/// Without a project no folder is looked through for an identity.
+#[test]
+fn req_editor_299_without_a_project_an_identity_gives_nothing() {
+    let folder = TempDir::new().expect("a folder");
+    let preferences = folder.path().join("preferences.json");
+    let session = EditorSession::with_preferences_path(preferences);
+    let table = session.asset_root().scan_identities();
+    assert_eq!(table.expect("nothing to read"), None);
 }
 
 /// Criteria 2 and 3.
