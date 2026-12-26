@@ -107,3 +107,30 @@ The public names are for the maintainer to choose: `Menu`, `MenuItem`, `MenuLook
 - Gamepad navigation, touch, and text input with an input method.
 - Images on buttons, sounds of the focus and of a press.
 - Text in several languages: the label is a text, and a table of translations is a decision of its own.
+
+## Amendment of 2026-12-26 (issue #1300): the rows of a menu follow its texts
+
+**What was wrong.** The layout of the decision gives every item the width of a button of the look and measures no text. A label or a text of a button that was wider ran out of the panel. The demo showed it three times: the line that says how to pause, about 770 pixels of text on a panel of 328, and the two messages that name a level, "Loading" and "Cannot load", whose length the game does not know when it is written.
+
+**Decision.** The Layout rule becomes (REQ-UI-002, criteria 1, 4, 6 and 7):
+
+- Every row of a menu is as wide as a button of the look, or as the widest text of the menu, whichever is more. The panel is around that. A menu whose texts fit is laid out exactly as before.
+- **The upper end.** A row is at most a share of the width of the screen, `MenuLook::widest_row`, 0.8 unless a look sets it. A text that is wider is broken into lines of that width by the text layout (`vibe-text` breaks between words, and inside a word that is itself wider). A label is as high as its lines, as it already was for a text with line breaks of its own; a button with a broken text is as high as the look says or as its lines, whichever is more. A button of the look that is wider than the share keeps its width, because the width of a button is the game's choice. So a message of any length stays on the screen as long as its lines fit in the height.
+- **Where the widths come from.** The texts are measured on the CPU: `vibe-text` lays a text out without a GPU, and the fonts are assets in the world. One function, `measured` in `crates/vibe-engine/src/ui/measure.rs`, lays a menu out from its texts, and both sides call it: the system that finds the cursor with the fonts of the resource `MenuTexts`, which `UiPlugin` adds, and the renderer with the fonts that it draws with. Both sets of fonts are made from the same font files of the same store, so both get the same layout from the same menu, in the same frame. The renderer is no source of the layout: a game without a window has the layout that the picture would have, and the first frame that of every later one.
+- **New in the public interface:** `MenuTexts`, `MenuLook::widest_row`, and `MenuLayout::of` takes `&mut MenuTexts` as its third argument.
+
+**Why two sets of fonts and not one.** The renderer draws with a shared borrow of the world (the stores of assets), and it alone knows the size of its target and the fixed view of the game; the world of a renderer that stands alone has neither a render configuration nor the resource of the menus' fonts. One set would mean that the renderer changes a resource of the world while it draws, or that the layout is made when the world is read, with a size that is only known for certain when the target is. The font files are shared between the two sets, not copied; each set has its own tables of the faces and its own kept layouts.
+
+**Cost.** The system that finds the cursor asks for the kept layout of each text of the menu in front in each frame, which is a lookup in a table; a text is laid out again only when it, its look, the scale or the width of its row changes. A world with menus has one more set of fonts, with the built-in font and the fonts that its menus name. Not measured.
+
+**Limits.**
+
+- No space is added around a text: a button whose text is the widest of the menu has it from edge to edge. A look gives its buttons the width that suits their texts.
+- While the font of a menu is loading, the renderer does not draw the menu, and the cursor is found against the layout in the built-in font.
+- A text with so many lines that the panel is higher than the screen is not cut. No menu of the engine scrolls.
+
+**Options that were not taken.**
+
+- *The renderer measures, and leaves the layout that it drew in the world for the input of the next frame.* The renderer would become a source of the state of the game: a game without a renderer would have other places for its buttons than one with, and the first frame other places than the second.
+- *The game gives each menu a width that fits.* It is what a look could always do, and it would have repaired the hint. The two messages with a name in them would have stayed, and every game would meet the fault again.
+- *A text that does not fit is cut, with three dots.* The message of a level that could not be loaded would lose its reason, which is the part a player needs.

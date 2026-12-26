@@ -57,6 +57,9 @@ time in `examples/platformer/src/menus.rs` and `mode.rs`.
    scene motion. Physics, carrying, plates, doors, exits, gameplay animation
    and level timers stop. Menu input and drawing continue. Resume from the
    retained state without catching up on paused time or replaying menu actions.
+6. The line that says how to pause is one line of size 18 at the bottom of the
+   screen, on a box that is as wide as the line and less than half as wide as
+   a screen of 960 pixels or more ([REQ-UI-002](../ui/REQ-UI-002.md)).
 
 ## Verification
 
@@ -74,6 +77,9 @@ Planned tests in `demo/game/tests/` run on disposable projects.
   Check the first gameplay step for leaked menu input. In play check WASD or
   arrows, mouse look, Space to jump, E or left click to pick up or drop, F or
   right click to throw, and a remapped binding.
+- `menu_texts.rs`, `req_demo_004_the_hint_to_pause_is_one_small_line_in_its_box`
+  and `req_demo_004_the_title_keeps_the_width_of_its_buttons` (6), without a
+  window, at three sizes of the screen.
 - `menus.rs`, `req_demo_004_pause` (2, 4–5). Pause with a moving box and a
   door in motion. Compare poses, velocities, held object, puzzle state, times
   and exit count over 120 updates with gameplay input. Compare the first
