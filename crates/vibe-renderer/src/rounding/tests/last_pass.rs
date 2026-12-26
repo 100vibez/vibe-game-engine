@@ -80,69 +80,81 @@ impl Stage {
     }
 }
 
+impl Stage {
+    /// A stage whose picture before tone mapping is `light`, with the film of `way`, in the
+    /// frame with the number `frame`. Nothing without a GPU.
+    fn of(light: &Light, way: Way, frame: u64) -> Option<Self> {
+        let context = test_context()?;
+        let (device, queue) = (context.device, context.queue);
+        let size = [light.width, light.height()];
+        let read_and_filled = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
+        let hdr = texture(&device, size, HDR, read_and_filled);
+        queue.upload_texture(
+            hdr.texture().as_image_copy(),
+            bytemuck::cast_slice(&light.pixels),
+            rows(light.width, 8),
+            hdr.texture().size(),
+        );
+        let film = SceneFilm {
+            grain: way.grain,
+            ..SceneFilm::default()
+        };
+        let targets = TargetViews {
+            hdr: Some(hdr),
+            ..Default::default()
+        };
+        let resources = PassResources {
+            targets,
+            frame_index: frame,
+            film: Some(film.frame(0.0)),
+            ..Default::default()
+        };
+        Some(Self {
+            device,
+            queue,
+            size,
+            resources,
+            frame,
+        })
+    }
+
+    /// The tone mapping pass of `way`, which draws into `format` with `film`.
+    fn tone(&self, way: Way, format: TextureFormat, film: FilmOfPass) -> TonemapPass {
+        let [width, height] = self.size;
+        let mut tone =
+            TonemapPass::with_film(&self.device, &self.queue, format, film).sized(width, height);
+        let last = way.after.is_none();
+        if format == HDR && !last {
+            tone = tone.before_a_last_pass();
+        }
+        tone.set_mode(way.curve);
+        tone.set_dithering(if last { way.noise } else { way.before });
+        tone
+    }
+}
+
 /// What a target of `format` holds for `light` in the frame with the number `frame`, when the
-/// picture comes to it this `way` without a tone curve: its bytes, or nothing without a GPU.
+/// picture comes to it this `way`: its bytes, or nothing without a GPU.
 fn shown(light: &Light, format: TextureFormat, way: Way, frame: u64) -> Option<Vec<u8>> {
-    let context = test_context()?;
-    let (device, queue) = (context.device, context.queue);
-    let size = [light.width, light.height()];
-    let read_and_filled = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
-    let hdr = texture(&device, size, HDR, read_and_filled);
-    queue.upload_texture(
-        hdr.texture().as_image_copy(),
-        bytemuck::cast_slice(&light.pixels),
-        rows(light.width, 8),
-        hdr.texture().size(),
-    );
-    let film = SceneFilm {
-        grain: way.grain,
-        ..SceneFilm::default()
-    };
+    let mut stage = Stage::of(light, way, frame)?;
     let grain = FilmOfPass {
         grain: (way.grain > 0.0).then(Grain::default),
         vignette: false,
     };
-    let mut stage = Stage {
-        device,
-        queue,
-        size,
-        resources: PassResources {
-            targets: TargetViews {
-                hdr: Some(hdr),
-                ..Default::default()
-            },
-            frame_index: frame,
-            film: Some(film.frame(0.0)),
-            ..Default::default()
-        },
-        frame,
-    };
     let target = stage.texture(format);
-    let (first, film_of_tone) = match way.after {
-        Some((between, _)) => (between, FilmOfPass::default()),
-        None => (format, grain.clone()),
-    };
-    let mut tone = TonemapPass::with_film(&stage.device, &stage.queue, first, film_of_tone)
-        .sized(size[0], size[1]);
-    if first == HDR && way.after.is_some() {
-        tone = tone.before_a_last_pass();
-    }
-    tone.set_mode(way.curve);
-    tone.set_dithering(if way.after.is_some() {
-        way.before
-    } else {
-        way.noise
-    });
     let Some((between, smoothing)) = way.after else {
+        let tone = stage.tone(way, format, grain);
         stage.resources.targets.surface = Some(target.clone());
         stage.run(&tone, format);
         return Some(read(&stage.device, &stage.queue, &target));
     };
+    let tone = stage.tone(way, between, FilmOfPass::default());
     let picture = stage.texture(between);
     stage.resources.targets.surface = Some(picture.clone());
     stage.run(&tone, between);
     let fast = (smoothing, FxaaSettings::default());
-    let mut last = AAPass::with_film(&stage.device, (size[0], size[1]), format, fast, grain);
+    let [width, height] = stage.size;
+    let mut last = AAPass::with_film(&stage.device, (width, height), format, fast, grain);
     last.set_dithering(way.noise);
     stage.resources.targets.ldr_output = Some(picture);
     stage.resources.targets.surface = Some(target.clone());
