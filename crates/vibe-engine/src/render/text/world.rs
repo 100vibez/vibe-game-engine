@@ -54,7 +54,7 @@ impl FrameText {
         view_height: u32,
         stores: Stores<'_>,
     ) -> Option<WorldTextFrame> {
-        self.forget_removed_fonts(gpu.0, stores);
+        self.follow_fonts(gpu.0, stores);
         if data.world_texts.is_empty() && self.world.gpu.is_none() {
             return None;
         }
@@ -68,7 +68,7 @@ impl FrameText {
             let Some((to_world, depth)) = view.place(&text.text.text, text.transform) else {
                 continue;
             };
-            if let Some(ready) = self.with_font(&text.text, stores) {
+            if let Some(ready) = Self::with_font(&text.text, stores) {
                 placed.push(Placed {
                     entity: text.entity,
                     text: ready,
@@ -116,7 +116,7 @@ impl FrameText {
             (
                 text,
                 scale,
-                described.map(|text| layouts.get(&mut self.fonts, &text)),
+                described.map(|text| layouts.get(&mut self.fonts.lock().fonts, &text)),
             )
         });
         let laid_out: Vec<_> = laid_out.collect();
@@ -138,7 +138,7 @@ impl FrameText {
         kept.get_or_insert_with(|| WorldText::new(gpu.0)).set_texts(
             gpu.0,
             gpu.1,
-            &mut self.fonts,
+            &mut self.fonts.lock().fonts,
             &draws,
         );
         self.world.shown = texts;

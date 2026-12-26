@@ -1,11 +1,11 @@
 //! The rows of a menu follow its texts, up to a share of the screen (REQ-UI-002, criteria 1,
 //! 4 and 6). No GPU: the texts are measured as the system that finds the cursor measures them.
 
-use vibe_assets::Handle;
+use vibe_assets::{vmeta_path_for, AssetGuid, AssetRoot, AssetTypeId, Handle, IdentityName, VMeta};
 use vibe_core::App;
 use vibe_input::InputPlugin;
 use vibe_renderer::FixedView;
-use vibe_text::TextStyle;
+use vibe_text::{Fonts, TextStyle};
 
 use super::*;
 use crate::ui::{MenuArea, MenuLook, MenuUnits, UiPlugin};
@@ -279,4 +279,105 @@ fn req_ui_002_a_menu_is_measured_in_its_font_when_that_is_loaded() {
     fonts.insert_with_id(font.id(), other_font());
     app.insert_resource(fonts);
     assert_eq!(width(&mut app), own);
+}
+
+/// Characters that the built-in font lacks and that both faces of Inter below have, in
+/// different widths: enough of them for a row that is wider than a button.
+const OTHER_CHARACTERS: &str = "\u{203b}\u{203b}\u{203b}\u{203b}\u{203b}\u{203b}\u{203b}\u{203b}\
+                                \u{203b}\u{203b}\u{203b}\u{203b}\u{203b}\u{203b}\u{203b}\u{203b}";
+const BOLD: &[u8] = include_bytes!("../../../../vibe-text/tests/fonts/Inter-Bold.ttf");
+const ITALIC: &[u8] = include_bytes!("../../../../vibe-text/tests/fonts/Inter-Italic.ttf");
+
+/// The width of the characters in the built-in font when only this font has them.
+fn width_from(bytes: &[u8]) -> f32 {
+    let mut fonts = Fonts::new();
+    fonts.add_as("other", &FontFile::new(bytes.to_vec()).expect("a font"));
+    let text = Text::new(OTHER_CHARACTERS, TextStyle::new(20.0));
+    fonts.layout(&text).size().0.ceil()
+}
+
+/// An app with a menu in the built-in font whose label has the other characters, and
+/// without a font of the game.
+fn app_with_other_characters() -> (App, Menu) {
+    let mut app = App::new();
+    app.add_plugin(InputPlugin);
+    app.add_plugin(UiPlugin);
+    app.insert_resource(Assets::<FontFile>::default());
+    app.insert_resource(AssetNames::default());
+    let menu = with_label(&look(), OTHER_CHARACTERS);
+    app.world_mut().spawn(menu.clone());
+    (app, menu)
+}
+
+/// Puts a font into the store as the loading does, under the handle of a path.
+fn load_font(app: &mut App, path: &str, bytes: &[u8]) {
+    let mut names = app.world_mut().resource_mut::<AssetNames>();
+    let font: Handle<FontFile> = names.handle(path);
+    let file = FontFile::new(bytes.to_vec()).expect("a font");
+    let mut fonts = app.world_mut().resource_mut::<Assets<FontFile>>();
+    fonts.insert_with_id(font.id(), file);
+}
+
+// Criterion 8: the renderer draws such a character in a font that no menu names, so the
+// rows are measured in it too.
+#[test]
+fn req_ui_002_a_character_of_another_font_is_measured_in_that_font() {
+    let (mut app, menu) = app_with_other_characters();
+    let width = |app: &mut App| width_after_a_frame(app, &menu);
+    assert_eq!(width(&mut app), 200.0, "boxes, narrower than a button");
+
+    let bold = width_from(BOLD);
+    assert!(bold > 220.0 && bold < 640.0, "{bold}");
+    load_font(&mut app, "fonts/of-a-text.ttf", BOLD);
+    assert_eq!(width(&mut app), bold);
+}
+
+// Criterion 8: of two fonts that have the character, the one whose path comes first gives
+// it, whichever was named or loaded first.
+#[test]
+fn req_ui_002_the_font_with_the_first_path_gives_a_character() {
+    let (bold, italic) = (width_from(BOLD), width_from(ITALIC));
+    assert!((bold - italic).abs() > 5.0, "{bold} {italic}");
+    let fonts = [("fonts/b.ttf", BOLD, bold), ("fonts/a.ttf", ITALIC, italic)];
+    for order in [[0, 1], [1, 0]] {
+        let (mut app, menu) = app_with_other_characters();
+        for (path, bytes, _) in order.map(|at| fonts[at]) {
+            load_font(&mut app, path, bytes);
+        }
+        assert_eq!(width_after_a_frame(&mut app, &menu), italic, "{order:?}");
+    }
+
+    // A font that arrives later and has its place before the one that is there.
+    let (mut app, menu) = app_with_other_characters();
+    load_font(&mut app, "fonts/b.ttf", BOLD);
+    assert_eq!(width_after_a_frame(&mut app, &menu), bold);
+    load_font(&mut app, "fonts/a.ttf", ITALIC);
+    assert_eq!(width_after_a_frame(&mut app, &menu), italic);
+    // And one that has its place after it changes nothing.
+    load_font(&mut app, "fonts/c.ttf", BOLD);
+    assert_eq!(width_after_a_frame(&mut app, &menu), italic);
+}
+
+// Criterion 8: a font that is named by its identity has the place of its file's path.
+#[test]
+fn req_ui_002_a_font_named_by_its_identity_has_the_place_of_its_path() {
+    let folder = std::env::temp_dir().join(format!("vibe-fonts-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(folder.join("fonts")).expect("a folder");
+    std::fs::write(folder.join("fonts/z.ttf"), ITALIC).expect("written");
+    let guid = AssetGuid::from_bytes([9; 16]);
+    let metadata = VMeta::new(guid, AssetTypeId::Font);
+    let beside = vmeta_path_for(folder.join("fonts/z.ttf"));
+    metadata.save(beside).expect("written");
+    let root = AssetRoot::new(&folder);
+
+    // As a text, the name is before the path of the other font; the path of its file is after.
+    let name = IdentityName::new(guid).to_string();
+    assert!(name.as_str() < "fonts/b.ttf", "{name}");
+    let (mut app, menu) = app_with_other_characters();
+    let mut names = app.world_mut().resource_mut::<AssetNames>();
+    names.use_identities_of(&root);
+    load_font(&mut app, "fonts/b.ttf", BOLD);
+    load_font(&mut app, &name, ITALIC);
+    let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(width_after_a_frame(&mut app, &menu), width_from(BOLD));
 }
