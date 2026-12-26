@@ -1,48 +1,78 @@
-//! The renderer frees its copies of assets that were removed (REQ-ASSET-010), and of those
-//! that were read again because their files changed (REQ-ASSET-029).
+//! The renderer frees its copies of assets whose data left the store or is no longer what
+//! the copy was made from (REQ-ASSET-010, REQ-ASSET-030), and of those that were read again
+//! because their files changed (REQ-ASSET-029).
 
 use vibe_assets::AssetId;
 
 use super::super::RenderState;
-use crate::asset_loading::{Named, Stores};
+use crate::asset_loading::{Named, Outdated, Stores};
 use crate::render::textures::{Picture, TextureId};
 
 /// Whether the assets of the pictures of a texture are loaded: the file of each picture, or
 /// the model that holds it.
 pub(super) fn is_kept(stores: Stores<'_>, id: TextureId) -> bool {
-    let is_loaded = |picture| match picture {
-        Picture::File(image) => stores.is_loaded(Named::Image(image)),
-        Picture::InModel(model, _) => stores.is_loaded(Named::Model(model)),
+    is_fresh(stores, id, stores.outdated())
+}
+
+/// Whether a texture shows what its pictures are now, if it was made from what they were
+/// while the stores answered `seen`: the file of each picture, or the model that holds it.
+fn is_fresh(stores: Stores<'_>, id: TextureId, seen: Outdated) -> bool {
+    let is_fresh = |picture| match picture {
+        Picture::File(image) => !stores.is_outdated(Named::Image(image), seen),
+        Picture::InModel(model, _) => !stores.is_outdated(Named::Model(model), seen),
     };
-    id.pictures().into_iter().flatten().all(is_loaded)
+    id.pictures().into_iter().flatten().all(is_fresh)
 }
 
 impl RenderState {
-    /// Frees the copies of the assets that are no longer loaded: the meshes of a model, the
-    /// textures of a picture, and the bind groups that show them.
+    /// Frees the copies that are out of date: the meshes of a model, the textures of a
+    /// picture, the bind groups that show them, the maps of a sky picture and the glyphs of
+    /// a font. A copy is out of date when its asset has no data any more, or other data than
+    /// the copy was made from; who changed the store does not matter (REQ-ASSET-030).
     ///
-    /// It looks at the copies only in a frame in which an asset was removed. No entity
-    /// names a removed asset, so no object of the table draws with what is freed here.
+    /// It looks at the copies only in a frame before which a store noted such a change
+    /// ([`Stores::outdated`]), and then only at those made from that store. An entity may
+    /// still name the asset, so the table of objects is made again when a copy went: from
+    /// the copy that the asset gives now, or without the asset.
     pub(super) fn free_copies(&mut self, stores: Stores<'_>) {
         self.drop_reloaded(stores);
-        if stores.removals() == self.copies.removals {
+        let now = stores.outdated();
+        let seen = std::mem::replace(&mut self.copies.seen, now);
+        if now.skies != seen.skies {
+            self.sky
+                .forget_picture_if(|id| stores.is_outdated(Named::Sky(id), seen));
+        }
+        if (now.models, now.images) == (seen.models, seen.images) {
             return;
         }
-        self.copies.removals = stores.removals();
-        self.models
-            .retain(|id, _| stores.is_loaded(Named::Model(*id)));
-        self.textures.keep_only(|id| is_kept(stores, id));
-        let all_kept = |textures: &[Option<TextureId>; 5]| {
-            let mut shown = textures.iter().flatten();
-            shown.all(|id| is_kept(stores, *id))
+        // Every texture that the table draws with is in a bind group of a material.
+        let kept = |state: &Self| {
+            let groups = state.material_bind_group_cache.len() + state.copies.bind_groups.len();
+            (state.models.len(), groups)
         };
+        let before = kept(self);
+        let is_fresh = |id: TextureId| is_fresh(stores, id, seen);
+        self.models
+            .retain(|id, _| !stores.is_outdated(Named::Model(*id), seen));
+        self.textures.keep_only(is_fresh);
+        let all_fresh =
+            |textures: &[Option<TextureId>; 5]| textures.iter().flatten().all(|id| is_fresh(*id));
         self.material_bind_group_cache
-            .retain(|textures, _| all_kept(textures));
-        self.sprites
-            .forget_pictures(|id| stores.is_loaded(Named::Image(id)));
+            .retain(|textures, _| all_fresh(textures));
         self.copies
             .bind_groups
-            .retain(|textures, _| all_kept(textures));
+            .retain(|textures, _| all_fresh(textures));
+        self.sprites
+            .forget_pictures(|id| !stores.is_outdated(Named::Image(id), seen));
+        // What a thread is making from the data of before is not taken when it is done.
+        let old_models = self.copies.models.iter().copied();
+        let old_models = old_models.filter(|id| stores.is_outdated(Named::Model(*id), seen));
+        self.copies.old_models.extend(old_models);
+        let old_textures = self.textures.making().filter(|(id, _)| !is_fresh(*id));
+        self.copies.old_textures.extend(old_textures);
+        if kept(self) != before {
+            self.copies.waits.copy_dropped();
+        }
     }
 }
 

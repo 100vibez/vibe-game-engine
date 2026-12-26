@@ -16,7 +16,7 @@ use vibe_assets::AssetId;
 
 use super::model::ModelCopies;
 use super::textures::{MaterialTextures, TextureId};
-use crate::asset_loading::{Named, Stores};
+use crate::asset_loading::{Named, Outdated, Stores};
 use crate::asset_queue::AssetBudget;
 
 /// Finished copies that may wait for a frame to take them. A thread that has one more waits
@@ -91,6 +91,12 @@ impl Waits {
         self.arrived |= self.copies;
     }
 
+    /// A copy that the table draws with is out of date and was dropped: the table is made
+    /// again, from the copy that the asset gives now.
+    pub fn copy_dropped(&mut self) {
+        self.arrived = true;
+    }
+
     /// Whether the table waits for anything.
     pub fn is_waiting(&self) -> bool {
         self.copies || !self.assets.is_empty()
@@ -119,8 +125,13 @@ pub(super) struct Copies {
     /// The bind groups of materials that wait for a texture. They show the default texture
     /// in its place, and are forgotten when the table is made again.
     pub bind_groups: HashMap<MaterialTextures, Arc<wgpu::BindGroup>>,
-    /// The removals of assets that the renderer has seen (`Stores::removals`).
-    pub removals: u64,
+    /// What the stores answered when the renderer last looked for copies that are out of
+    /// date (`Stores::outdated`).
+    pub seen: Outdated,
+    /// The models and the textures that a thread is making from data that its asset no
+    /// longer has. They are not taken (REQ-ASSET-030).
+    pub old_models: HashSet<AssetId>,
+    pub old_textures: HashSet<(TextureId, TextureContent)>,
     /// The reloads of assets that the renderer has seen (`Stores::reloads`).
     pub reloads: u64,
     /// Picture files that could not be decoded, each with its name and the reason, until
@@ -145,7 +156,9 @@ impl Default for Copies {
             take: TakeCopies::Within(AssetBudget::default().0),
             models: HashSet::new(),
             bind_groups: HashMap::new(),
-            removals: 0,
+            seen: Outdated::default(),
+            old_models: HashSet::new(),
+            old_textures: HashSet::new(),
             reloads: 0,
             undecoded: Vec::new(),
         }

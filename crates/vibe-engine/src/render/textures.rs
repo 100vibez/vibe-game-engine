@@ -192,6 +192,11 @@ impl Textures {
         !self.making.is_empty()
     }
 
+    /// The textures that threads are making.
+    pub fn making(&self) -> impl Iterator<Item = Key> + '_ {
+        self.making.iter().copied()
+    }
+
     /// Asks the threads to make the textures of a picture, one for each content. Nothing is
     /// asked twice: a content that is made, failed or being made is left out. `name` is for
     /// messages.

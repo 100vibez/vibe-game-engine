@@ -75,6 +75,14 @@ impl SceneSky {
         }
     }
 
+    /// Lets the maps and the picture go when `is_old` says that the picture is no longer
+    /// what its asset has in the store (REQ-ASSET-030).
+    pub fn forget_picture_if(&mut self, is_old: impl Fn(AssetId) -> bool) {
+        if self.picture.as_ref().is_some_and(|(id, _)| is_old(*id)) {
+            self.forget();
+        }
+    }
+
     /// Gives the maps to the passes that read them, and the tables of the air with its sun.
     pub fn give_to(&self, passes: &mut PassResources) {
         let Some(maps) = &self.maps else {

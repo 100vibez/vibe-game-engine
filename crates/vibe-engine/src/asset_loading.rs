@@ -31,7 +31,7 @@ use vibe_text::FontFile;
 use crate::asset_loader::Loader;
 pub(crate) use crate::asset_loader::{fail_pictures, load};
 use crate::asset_queue::{AssetBudget, AssetQueue};
-pub(crate) use crate::asset_stores::{Found, Stores};
+pub(crate) use crate::asset_stores::{Found, Outdated, Stores};
 use crate::asset_uses::AssetUses;
 
 /// An asset that something names, with its kind.

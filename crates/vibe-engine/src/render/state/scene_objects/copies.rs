@@ -143,7 +143,8 @@ impl RenderState {
     }
 
     /// Sends a finished copy to the GPU, or keeps it. A copy of an asset that was removed
-    /// while a thread made it is dropped (REQ-ASSET-010).
+    /// while a thread made it is dropped (REQ-ASSET-010), and so is one made from data that
+    /// the asset no longer has (REQ-ASSET-030): the table asks for it again.
     fn take_copy(&mut self, made: Made, stores: Stores<'_>) {
         match made {
             Made::Textures {
@@ -152,7 +153,11 @@ impl RenderState {
                 contents,
                 textures,
             } => {
-                if is_kept(stores, id) {
+                let old_textures = &mut self.copies.old_textures;
+                let old = contents.iter().fold(false, |old, content| {
+                    old | old_textures.remove(&(id, *content))
+                });
+                if !old && is_kept(stores, id) {
                     let taken = self.textures.take((id, &name), &contents, textures);
                     self.note_undecoded(id, name, taken);
                 } else {
@@ -161,7 +166,8 @@ impl RenderState {
             }
             Made::Model { id, file, copies } => {
                 self.copies.models.remove(&id);
-                if stores.is_loaded(Named::Model(id)) {
+                let old = self.copies.old_models.remove(&id);
+                if !old && stores.is_loaded(Named::Model(id)) {
                     self.models.insert(id, Model::new(id, file, copies));
                 }
             }

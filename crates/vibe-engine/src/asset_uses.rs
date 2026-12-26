@@ -113,18 +113,10 @@ pub(crate) struct AssetUses {
     named: HashMap<(Entity, TypeId), Vec<Named>>,
     /// The assets without a use.
     unused: HashSet<Named>,
-    /// The number of frames in which an asset was removed.
-    removals: u64,
 }
 vibe_core::resource!(AssetUses);
 
 impl AssetUses {
-    /// Changes with every frame in which an asset was removed. The renderer frees its
-    /// copies when it sees another value.
-    pub fn removals(&self) -> u64 {
-        self.removals
-    }
-
     /// Whether an asset has no use, and can be removed when its wait is over.
     pub fn has_unused(&self) -> bool {
         !self.unused.is_empty()
@@ -198,9 +190,6 @@ impl AssetUses {
             for (named, last_end) in due {
                 removed += usize::from(self.remove(named, last_end, stores));
             }
-        }
-        if removed > 0 {
-            self.removals += 1;
         }
         removed
     }
