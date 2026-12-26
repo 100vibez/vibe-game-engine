@@ -183,7 +183,10 @@ impl EditorShell {
             Action::UndoPlayChanges => session.can_undo_play_changes(),
             Action::Copy => has_selection,
             Action::Duplicate => self.selected_asset().is_some() || (has_selection && editable),
-            Action::Delete => has_selection && editable,
+            Action::Delete => {
+                let has_asset = crate::trash::IS_SUPPORTED && self.selected_asset().is_some();
+                has_asset || (has_selection && editable)
+            }
             Action::Paste => has_scene && editable && !session.clipboard().is_empty(),
             Action::Exit
             | Action::TogglePane(_)
@@ -239,6 +242,17 @@ impl EditorShell {
         }
     }
 
+    /// Asks whether to delete the asset that is selected (REQ-EDITOR-302), or deletes the
+    /// entities.
+    fn delete(&mut self) {
+        match self.selected_asset().map(Path::to_owned) {
+            Some(file) => self.ask_delete(&file),
+            None => {
+                self.session.delete_selected();
+            }
+        }
+    }
+
     /// The actions of the Edit, Entity, Window and Help menus.
     fn perform_edit(&mut self, ctx: &egui::Context, action: Action) {
         match action {
@@ -256,9 +270,7 @@ impl EditorShell {
                 self.session.paste();
             }
             Action::Duplicate => self.duplicate(),
-            Action::Delete => {
-                self.session.delete_selected();
-            }
+            Action::Delete => self.delete(),
             Action::SelectAll => {
                 self.session.select_all();
             }

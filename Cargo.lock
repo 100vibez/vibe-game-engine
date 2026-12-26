@@ -2260,6 +2260,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5189,8 +5190,10 @@ dependencies = [
  "env_logger",
  "glam 0.33.12",
  "image",
+ "jiff",
  "libtest-mimic",
  "log",
+ "objc2-foundation 0.3.2",
  "open",
  "pollster",
  "rfd",

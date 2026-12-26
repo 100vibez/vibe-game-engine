@@ -289,6 +289,8 @@ pub(super) enum AssetRequest {
     Into(PathBuf, PathBuf),
     /// Ask for the name of a new folder in this one.
     NewFolder(PathBuf),
+    /// Ask whether to delete the file.
+    Delete(PathBuf),
 }
 
 /// What the user did in the pane this frame. Applied after the pane is drawn.
@@ -309,7 +311,7 @@ enum Action {
     ShowInFileManager(PathBuf),
     /// Make a copy of this file.
     Duplicate(PathBuf),
-    /// Rename or move a file, or make a folder.
+    /// Rename, move or delete a file, or make a folder.
     Ask(AssetRequest),
     /// Read the content folder again.
     Refresh,

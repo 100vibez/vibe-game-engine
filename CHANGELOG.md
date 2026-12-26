@@ -23,6 +23,9 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- Delete an asset in the Assets pane on macOS and Linux. It goes to the trash of the system
+  after a question that lists what uses it. See [the guide](docs/editor/asset-browser.md#delete)
+  and [REQ-EDITOR-302](docs/requirements/editor/REQ-EDITOR-302.md).
 - Duplicate an asset in the Assets pane with Ctrl+D (Cmd+D on macOS). The copy keeps the
   import settings and gets an identity of its own. See
   [the guide](docs/editor/asset-browser.md#duplicate) and
