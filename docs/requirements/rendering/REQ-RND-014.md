@@ -54,4 +54,6 @@ The GPU time of a pass is what it adds to the frame. An Apple GPU works on the v
 
 Copies, clears and builds of acceleration structures are not in the times there, and neither is a pass that is begun without `TimedEncoder`. They are still work for the GPU: a pass that runs beside them gets that time.
 
+A frame that the GPU queue refused has no report: [REQ-RND-107](REQ-RND-107.md).
+
 Issue #101 replaces the text drawing of the debug overlay. This requirement does not depend on it, but the two touch the same file.

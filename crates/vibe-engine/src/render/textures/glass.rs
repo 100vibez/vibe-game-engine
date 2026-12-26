@@ -15,16 +15,16 @@ impl Textures {
         glow: Option<PictureSource>,
     ) {
         let content = TextureContent::Color;
-        if self.knows(id, content) || !self.making.insert((id, content)) {
+        if !self.starts((id, content)) {
             return;
         }
         let settings = map.settings();
-        self.set_sampling(id, settings);
         let (importer, counter) = (self.importer(), WorkCounter::current());
         let made = move |textures, name: &str| Made::Textures {
             id,
             name: name.to_owned(),
             contents: vec![content],
+            settings,
             textures,
         };
         let lost = made(Err("could not prepare transmission".to_owned()), name);

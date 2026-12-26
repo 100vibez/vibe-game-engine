@@ -8,8 +8,8 @@ use super::RayError;
 #[cfg(not(target_arch = "wasm32"))]
 use {
     super::{
-        geometry::Geometry, pipeline::RayPipelines, readback, scene::RayScene, wait, Coverage,
-        Query, Ray, RayBackend, RayInstance, RayMaterial,
+        built::Built, geometry::Geometry, pipeline::RayPipelines, readback, scene::RayScene, wait,
+        Coverage, Query, Ray, RayBackend, RayInstance, RayMaterial, Recording,
     },
     crate::{GpuMesh, Material, MeshData, RenderContext, Vertex},
     glam::{Mat4, Vec3},
@@ -124,7 +124,7 @@ pub(super) async fn check(_device: &Device, _queue: &Queue) -> Result<(), RayErr
 pub(super) struct HardwareScene {
     blas: Vec<Blas>,
     tlas: Tlas,
-    built: bool,
+    built: Built,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -159,7 +159,7 @@ impl HardwareScene {
         Ok(Self {
             blas,
             tlas,
-            built: true,
+            built: Built::Yes,
         })
     }
 
@@ -176,7 +176,7 @@ impl HardwareScene {
         Ok(Self {
             blas,
             tlas,
-            built: false,
+            built: Built::No,
         })
     }
 
@@ -184,17 +184,19 @@ impl HardwareScene {
         self.blas.len() == meshes.len() && self.blas.iter().zip(meshes).all(|(a, b)| a == &b.0)
     }
 
-    pub fn build_pending(&mut self, encoder: &mut CommandEncoder) {
-        if !self.built {
+    /// Records the build of the TLAS unless it is built, or a recording that the queue
+    /// refused held its build (REQ-RND-107).
+    pub fn build_pending(&mut self, encoder: &mut CommandEncoder, recording: Recording<'_>) {
+        if !self.built.holds_for(recording) {
             encoder.build_acceleration_structures([], [&self.tlas]);
-            self.built = true;
+            self.built = Built::recorded(recording);
         }
     }
 
     pub fn moved(
         &mut self,
         device: &Device,
-        encoder: &mut CommandEncoder,
+        (encoder, recording): (&mut CommandEncoder, Recording<'_>),
         instances: &[RayInstance],
         masked: &[bool],
     ) -> Result<(), RayError> {
@@ -203,7 +205,7 @@ impl HardwareScene {
         let tlas = tlas(device, &self.blas, instances, masked)?;
         encoder.build_acceleration_structures([], [&tlas]);
         self.tlas = tlas;
-        self.built = true;
+        self.built = Built::recorded(recording);
         Ok(())
     }
 

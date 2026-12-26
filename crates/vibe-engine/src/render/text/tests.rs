@@ -17,6 +17,11 @@ use crate::render::DisplayScale;
 use crate::ui::{BoxLook, Menu, MenuItem, MenuState};
 
 const SIZE: u32 = 128;
+/// A font that is not the built-in one, from the tests of the text crate.
+const OTHER_FONT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../vibe-text/tests/fonts/Inter-Bold.ttf"
+);
 
 /// What draws the texts of a world on targets of one format.
 struct Target {
@@ -147,6 +152,47 @@ fn req_text_005_a_text_waits_for_its_font() {
     let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
     fonts.set_load_state(&Handle::new(font), failed);
     assert!(is_seen(&target.draw()), "in the built-in font");
+}
+
+// A game that takes a font out of its store itself: the glyphs made from it are dropped
+// before the next picture, the text waits, and it is drawn again from the data that the
+// store holds then.
+#[test]
+fn req_asset_030_a_text_does_not_keep_a_font_that_left_its_store() {
+    let Some(mut target) = target() else { return };
+    let look = TextLook::default().with_font("label.ttf");
+    target
+        .world
+        .spawn(TextOnScreen::new("text").with_look(look));
+    let font = collect_texts(&mut target.world).fonts().next();
+    let font = font.expect("the text names a font");
+    let file = || FontFile::new(BUILTIN_FONT.to_vec()).expect("a font");
+    let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
+    fonts.insert_with_id(font, file());
+    assert!(is_seen(&target.draw()));
+    assert_eq!(target.text.loaded.len(), 1);
+
+    let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
+    assert!(fonts.remove(&Handle::new(font)).is_some());
+    assert!(!is_seen(&target.draw()), "the store has no such font");
+    assert!(target.text.loaded.is_empty(), "its glyphs are dropped");
+
+    let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
+    fonts.insert_with_id(font, file());
+    assert!(is_seen(&target.draw()), "with the font that is there now");
+    assert_eq!(target.text.loaded.len(), 1);
+
+    // Another font under the handle, without a removal before it: the letters change.
+    let builtin = target.draw();
+    let other = std::fs::read(OTHER_FONT).expect("the other font");
+    let mut fonts = target.world.resource_mut::<Assets<FontFile>>();
+    fonts.insert_with_id(font, FontFile::new(other).expect("a font"));
+    let changed = target.draw();
+    assert!(is_seen(&changed));
+    assert!(
+        changed != builtin,
+        "the glyphs of the font before are not kept"
+    );
 }
 
 #[test]

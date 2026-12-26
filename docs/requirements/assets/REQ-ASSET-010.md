@@ -20,7 +20,7 @@ No map of the renderer loses an entry while the program runs. A game that change
 ## Acceptance criteria
 
 1. A use of an asset is a component that names it, on an entity that exists, or a hold of REQ-ASSET-011.
-2. When an asset has had no use for the whole wait, its data leaves the store and the renderer frees its copy.
+2. When an asset has had no use for the whole wait, its data leaves the store and the renderer frees its copy. A game that takes an asset out of its store itself, or puts other data there: REQ-ASSET-030.
 3. When an asset is used again before the wait is over, it is kept and its file is not read again.
 4. When an asset is used again after it was removed, it is read again and becomes loaded again.
 5. The wait is a setting that a game can change. Its default is stated in the documentation of the setting. A wait of zero removes in the frame in which the last use ended.
@@ -51,7 +51,7 @@ The wait is the resource `AssetRemovalWait`, with a default of 5 seconds. No mea
 - An asset whose last use ends while its file is read stays in the state loading until it is loaded. It is removed then, when its wait is over.
 - An asset that failed has no data. It keeps its state and is not read again, as REQ-ASSET-008 asks.
 
-**The renderer.** It frees its copies in the first frame that it draws after a removal: the meshes of a model, the textures of a picture, and the bind groups of materials that show them. It looks at its copies only when the count of removals has changed. A copy that a thread was still making when the asset was removed is dropped by the frame that takes it. The memory of the GPU is given back by the graphics library when nothing holds a texture or a buffer any more; that the driver has less memory in use afterwards was not measured.
+**The renderer.** It frees its copies in the first frame that it draws after a removal: the meshes of a model, the textures of a picture, and the bind groups of materials that show them. It looks at its copies only when a store has noted that data left it or was replaced (REQ-ASSET-030); until issue #1286 the engine counted its own removals, and a removal by a game was not seen. A copy that a thread was still making when the asset was removed is dropped by the frame that takes it. The memory of the GPU is given back by the graphics library when nothing holds a texture or a buffer any more; that the driver has less memory in use afterwards was not measured.
 
 The world of `HeadlessRenderer` has no systems, so nothing is removed there.
 
