@@ -7,7 +7,7 @@ use vibe_engine::core::{EndRequest, MouseButton, WindowReport};
 use vibe_engine::ecs::{Entity, EventReader, ResMut};
 use vibe_engine::prelude::*;
 use vibe_engine::render::ScreenSize;
-use vibe_engine::ui::{MenuLayout, ScreenArea};
+use vibe_engine::ui::{MenuLayout, MenuTexts, ScreenArea};
 
 use super::{Act, Run};
 
@@ -112,7 +112,8 @@ pub fn over(run: &mut Run, shown: Mode, button: &str) -> WindowReport {
         scale: 1.0,
     };
     let item = menu.button_index(button).expect("the button");
-    let rect = MenuLayout::of(&menu, area).items[item];
+    let mut texts = run.app.world_mut().resource_mut::<MenuTexts>();
+    let rect = MenuLayout::of(&menu, area, &mut texts).items[item];
     WindowReport::PointerMoved {
         x: rect.x + rect.width / 2.0,
         y: rect.y + rect.height / 2.0,

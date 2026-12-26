@@ -44,6 +44,7 @@ mod events;
 mod input;
 mod layout;
 mod look;
+mod measure;
 mod menu;
 mod react;
 #[cfg(test)]
@@ -56,6 +57,8 @@ pub use events::{MenuCommand, MenuFocusMoved, MenuInputFrom};
 pub(crate) use input::fixed_view;
 pub use layout::{MenuArea, MenuLayout, Rect, ScreenArea};
 pub use look::{BoxLook, MenuLook};
+pub use measure::MenuTexts;
+pub(crate) use measure::{item_look, measured};
 pub use menu::{Menu, MenuItem, MenuPressed, MenuState, MenuUnits};
 
 /// Whether a menu that takes input is shown, so that the cursor has to be free and seen.
@@ -105,9 +108,10 @@ pub struct MenuControls;
 vibe_core::system_group!(MenuControls);
 
 /// Adds menus to an app: the events [`MenuPressed`], [`MenuFocusMoved`] and [`MenuCommand`],
-/// the resource [`MenuWantsCursor`], and the systems of the phase `Input` that give the input
-/// to the menu in front, after the systems that write the keyboard and the mouse and those of
-/// [`MenuControls`], and free the held cursor while a menu takes the input ([`MenuInput`]).
+/// the resources [`MenuWantsCursor`] and [`MenuTexts`], and the systems of the phase `Input`
+/// that give the input to the menu in front, after the systems that write the keyboard and
+/// the mouse and those of [`MenuControls`], and free the held cursor while a menu takes the
+/// input ([`MenuInput`]).
 ///
 /// [`DefaultPlugins`](crate::DefaultPlugins) adds it.
 pub struct UiPlugin;
@@ -118,7 +122,9 @@ impl Plugin for UiPlugin {
         app.add_event::<MenuFocusMoved>();
         app.add_event::<MenuCommand>();
         app.insert_resource(MenuWantsCursor::default());
+        app.insert_resource(MenuTexts::new());
         let systems = (
+            measure::know_fonts,
             input::take_menu_input,
             input::free_cursor_for_menu,
             crate::open_worlds::withhold_input,
