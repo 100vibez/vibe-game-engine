@@ -2,9 +2,11 @@
 
 The Assets pane shows the files in the open project's content folder, which is `Content/` in a project made by the editor.
 
-When you open a project, the editor scans its content folders. It creates a missing `.vmeta` file beside each recognised asset. For `Content/Textures/wood.png`, the new `wood.png.vmeta` records `Textures/wood.png` as its `source_path`.
+When you open a project, the editor scans its content folders. It creates a missing `.vmeta` file beside each recognised asset. For `Content/Textures/wood.png` that is `Content/Textures/wood.png.vmeta`.
 
-Keep the `.vmeta` with the asset when copying a project. The editor uses the asset's location in the new folder and leaves the existing file, including its GUID and import settings, unchanged. An older file can still contain an absolute path.
+Keep the `.vmeta` with the asset when copying a project. The editor leaves the existing file, with its GUID and import settings, unchanged.
+
+The GUID in the `.vmeta` is the identity of the asset. A scene can [name the asset by it](../rendering/basics.md#naming-an-asset-by-its-identity), and then finds it after a move. So keep these files in version control, also those of content that you do not keep there. When you copy an asset outside the editor, copy it without its `.vmeta`: two assets with one GUID are an error in the Console, which names both.
 
 ## What is listed
 

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use vibe_assets::{AssetId, AssetNames, Assets, FrameList, Sheet, SheetFrame};
+use vibe_assets::{AssetId, Assets, FrameList, Sheet, SheetFrame};
 use vibe_core::ecs::{
     Active, DetectChanges, DetectChangesMut, Entity, EventWriter, Mut, Query, Res, World,
 };
@@ -233,7 +233,7 @@ pub(crate) fn show_first_frames(world: &mut World) -> Vec<Named> {
     if query.iter(world).next().is_none() {
         return Vec::new();
     }
-    let mut names = world.remove_resource::<AssetNames>().unwrap_or_default();
+    let mut names = crate::asset_identities::take_names(world);
     let mut known: HashMap<&str, AssetId> = HashMap::new();
     let mut sprites = Vec::new();
     for (entity, animation) in query.iter(world) {

@@ -80,7 +80,7 @@ cat ~/Projects/TestProject/TestProject.vproject
 - [ ] VMeta files contain valid JSON with GUID:
   ```bash
   cat ~/Projects/TestProject/Content/image.png.vmeta
-  # Should show schema_version, guid, source_path, type, etc.
+  # Should show schema_version, guid, type, etc.
   ```
 
 ---

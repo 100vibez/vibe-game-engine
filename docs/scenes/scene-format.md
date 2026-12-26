@@ -164,6 +164,8 @@ Each of these makes spawning fail, and the world is left as it was:
 | A source cannot be read, or is not a valid scene | `SceneError::Instance`, with the id and name of the instance, the path, and the error of the source |
 | A scene is inside itself, directly or through other scenes ([REQ-SCENE-021](../requirements/scene/REQ-SCENE-021.md)) | `SceneError::SceneInItself`, with the paths of the chain in order |
 
+The source can also be named by its [identity](../rendering/basics.md#naming-an-asset-by-its-identity). In a game that reads loose files, a path of a source is read against the working directory, and an identity is found under the asset root. Two names with one identity and different paths after `?path=` are read as two sources, with the same entities.
+
 Two paths that differ only in `.`, `..` and the kind of slash are the same scene. A disabled instance is not spawned, and neither are the entities of its source; its source is still read and checked.
 
 ### Disabled entities

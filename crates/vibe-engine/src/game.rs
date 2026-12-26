@@ -336,6 +336,7 @@ impl Game {
         if let Some(pack) = self.asset_pack.take() {
             crate::asset_pack::read_from(&mut self.app, pack);
         }
+        crate::asset_identities::start(self.app.world_mut());
 
         // Add default plugins (Core, Render, Physics)
         self.app.add_plugin(DefaultPlugins);

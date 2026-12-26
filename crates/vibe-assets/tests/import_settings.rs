@@ -15,7 +15,7 @@ const WALL_SETTINGS: &str = "textures/wall_normal.png.vmeta";
 
 /// A `.vmeta` file with the import settings `import`, which are JSON.
 fn settings(import: &str) -> Vec<u8> {
-    let vmeta = VMeta::generate(WALL, AssetTypeId::Texture2D);
+    let vmeta = VMeta::generate(AssetTypeId::Texture2D);
     let json = vmeta.to_json().expect("the metadata is written");
     let mut json: serde_json::Value = serde_json::from_str(&json).expect("it is JSON");
     json["import"] = serde_json::from_str(import).expect("the settings are JSON");
@@ -70,7 +70,7 @@ fn req_asset_031_the_bits_of_a_normal_map_are_a_setting_of_its_picture() {
     let error = read(r#"{"normal_bits": "twelve"}"#).expect_err("there is no third value");
     assert!(error.to_string().contains(WALL_SETTINGS), "{error}");
 
-    let mut vmeta = VMeta::generate(WALL, AssetTypeId::Texture2D);
+    let mut vmeta = VMeta::generate(AssetTypeId::Texture2D);
     let json = vmeta.to_json().expect("the metadata is written");
     assert!(!json.contains("normal_bits"), "{json}");
     vmeta.import.normal_bits = Some(NormalBits::Eight);
@@ -83,7 +83,7 @@ fn req_asset_031_the_bits_of_a_normal_map_are_a_setting_of_its_picture() {
 /// The setting is written as the word that is read, and is left out when it is not set.
 #[test]
 fn req_rnd_038_the_way_green_points_is_written() {
-    let mut vmeta = VMeta::generate(WALL, AssetTypeId::Texture2D);
+    let mut vmeta = VMeta::generate(AssetTypeId::Texture2D);
     let json = vmeta.to_json().expect("the metadata is written");
     assert!(!json.contains("normal_green"), "{json}");
 
@@ -200,7 +200,7 @@ fn req_rnd_041_the_settings_of_a_texture_are_read() {
 /// REQ-RND-041: the settings are written as the words that are read.
 #[test]
 fn req_rnd_041_the_settings_of_a_texture_are_written() {
-    let mut vmeta = VMeta::generate(WALL, AssetTypeId::Texture2D);
+    let mut vmeta = VMeta::generate(AssetTypeId::Texture2D);
     let json = vmeta.to_json().expect("the metadata is written");
     assert!(json.contains(r#""import": {}"#), "{json}");
 

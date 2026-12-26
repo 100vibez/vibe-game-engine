@@ -47,6 +47,7 @@ pub mod math;
 // Convenience module
 mod asset_handles;
 mod asset_holds;
+mod asset_identities;
 mod asset_loader;
 mod asset_loading;
 mod asset_marks;

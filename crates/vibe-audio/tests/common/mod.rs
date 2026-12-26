@@ -95,7 +95,7 @@ fn load_sounds(
             .get(&source.sound)
             .map(|bytes| bytes.as_ref().clone());
         let bytes = bytes.ok_or_else(|| "no such file".to_owned());
-        if source.is_computed() {
+        if vibe_audio::is_computed_file(&source.sound) {
             let handle = names.handle(&source.sound);
             load_description(bytes, handle, &mut descriptions);
             continue;

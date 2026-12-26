@@ -40,7 +40,7 @@ fn map() -> Vec<u8> {
 
 /// The `.vmeta` file of a picture whose normal map gets 8 bits.
 fn eight_bits() -> Vec<u8> {
-    let mut vmeta = VMeta::generate("file", AssetTypeId::Texture2D);
+    let mut vmeta = VMeta::generate(AssetTypeId::Texture2D);
     vmeta.import.normal_bits = Some(NormalBits::Eight);
     vmeta
         .to_json()

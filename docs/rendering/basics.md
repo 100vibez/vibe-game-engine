@@ -84,6 +84,23 @@ Without `AssetRoot`, the root is the working directory of the process.
 - The root does not apply to the path of a scene file.
 - Set the root once, before the first frame. A change later does not reach the entities that exist.
 
+#### Naming an asset by its identity
+
+A path breaks when the file moves. Every field that takes a path of an asset also takes its identity, the GUID in the `.vmeta` file beside it, which the editor makes:
+
+```text
+asset://guid/550e8400-e29b-41d4-a716-446655440000?path=models/white%20king.glb
+```
+
+- The asset is found after you move or rename the file together with its `.vmeta`.
+- The path after `?path=` is only for the person who reads the scene. You can leave it out, and the engine does not use it. When it is old, the log says so once for each asset. Write `%`, `#`, `?`, `&` and spaces in it as `%25`, `%23`, `%3F`, `%26` and `%20`.
+- A path and an identity of the same file are one asset, which is read once.
+- An identity that no asset has, or that two assets have, makes the asset [failed](#whether-an-asset-is-loaded), with an error that names it.
+- The `.vmeta` files are read once. One that you add, move or remove while the game runs counts from the next start.
+- The scene that a game loads is named by its path. A scene inside a scene can be named by its identity.
+- A build has the identities in its pack. In a browser, identities work with a pack only.
+- The engine reads the `.vmeta` files under `AssetRoot` on a thread while the game starts. Without `AssetRoot`, the first frame that uses an identity waits for them. Hidden folders, and those with a file `CACHEDIR.TAG` such as Cargo's `target`, are left out. 10,000 of them take about 0.2 s ([ADR-0189](../decisions/ADR-0189-assets-are-named-by-identity.md)).
+
 ### The handle of an asset
 
 A game names an asset by text. For each entity the engine keeps a second component with the **handle** of every asset that the text names. A handle is a small value that is copied and compared.

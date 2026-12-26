@@ -144,7 +144,7 @@ impl Panel {
             bumps::SIDE,
             stored,
         ))?;
-        let mut settings = VMeta::generate("file", AssetTypeId::Texture2D);
+        let mut settings = VMeta::generate(AssetTypeId::Texture2D);
         settings.import = ImportSettings {
             generate_mips: Some(smaller_sizes),
             compression: Some(PictureCompression::None),

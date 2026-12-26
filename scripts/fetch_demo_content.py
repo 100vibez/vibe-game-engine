@@ -17,7 +17,7 @@ item that comes in a zip archive is downloaded to a temporary folder, checked, a
 files that the manifest names are unpacked from it, each to the path of the manifest and
 checked again; the names inside the archive never choose where a file goes.
 
-The folder is not kept in git (ADR-0023). The engine's loaders read every file of it in
+Of the folder only the `.vmeta` files are kept in git (ADR-0023, ADR-0189). The engine's loaders read every file of it in
 `cargo test -p vibe-demo --test fetched_content -- --ignored`.
 
 Needs only the Python standard library.

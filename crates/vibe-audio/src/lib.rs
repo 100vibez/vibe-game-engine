@@ -63,7 +63,9 @@ mod voice;
 mod volumes;
 mod weather;
 
-pub use components::{AudioGroup, AudioListener, AudioSource, Rolloff, SoundWaits};
+pub use components::{
+    is_computed_file, AudioGroup, AudioListener, AudioSource, Rolloff, SoundWaits,
+};
 pub use ended::SoundEnd;
 pub use impacts::{impact_seed, ImpactSound, ImpactVoices, ImpactsByGame, IMPACT_PRIORITY};
 pub use output::{
