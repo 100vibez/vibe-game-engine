@@ -62,7 +62,9 @@ Pixels that move are cut as before, and so are pixels whose smoothed light is ab
 **What else changed with the order.** Every picture with temporal smoothing has the same samples as before, in another order, and differs a little. Two tests rested on the fixed order:
 
 - The first frame after a pause is compared with the first frame of a new renderer. The test now takes a pause after which both have the same place.
-- The veil of thin snow (REQ-RND-100) compared a frame in motion with a settled one 48 frames later. In a changing order these two differ by 0.7 % of the light also without any snow. The test now compares with the same frame of a renderer in which the snow does not move.
+- The veil of thin snow (REQ-RND-100) hung before a wall full of bright bars, 1.5 pixels wide. The test compared a frame in which it moves with one 48 frames later. With a fixed order of 16, these two have the same place and the same places before them, so the still bars were equal to the last bit. Now they have not, and the bars differ by 0.7 % of their light, with and without the veil. The limit is 0.5 %. The test now compares with the same frame of a renderer in which the veil hangs still, and its limit stays.
+
+In that scene, two still frames always differed if they were not 16 frames apart: by up to 5.2 % of the light before, and up to 4.0 % now. The change from frame to frame is under Limits.
 
 A lamp that is switched on can stay almost dark for up to two frames at some places, before this change and after it. That is #1416. The test of criterion 5 of REQ-RND-103 met a place where it does not happen, and now asks for the light from the third frame on.
 
@@ -87,68 +89,66 @@ This holds for the years ahead because it depends only on the samples having a s
 
 ## Consequences
 
-Apple M5 at 1920 × 1080 where nothing else is said.
+Apple M5 at 1920 × 1080 where nothing else is said. "Fixed" is the first form of this change with 17 places in a fixed order.
 
 **The still street:**
 
-| | Before | Now |
+| | Before | Fixed | Now |
+|---|---|---|---|
+| Parts above 0.5 of 255 | 4 | 0 | 0 |
+| The worst part | 0.90 | 0.23 | 0.41 |
+| The worst hundredth of the parts | 0.159 | 0.077 | 0.103 |
+| Largest step of a part | 2.99 | 0.57 | 0.86 |
+
+The changing order gives a little back. A pixel with marks averages about 12 frames, and a place comes back after 5 to 27 of them and not always after 17. So the average has now more and now fewer frames that hit the thing, and goes up and down with it.
+
+**Light that comes and goes** (#1424): a lamp that dims and brightens twice a second behind a wall, in the parts of the street that see only its bounced light. From eight starting points, on the state of #1414. Without any smoothing the largest step is 1.15:
+
+| | Before | Fixed | Now |
+|---|---|---|---|
+| Largest step of a part | @N1@ | @O1@ | @W1@ |
+| Steps above 2 of 255 in 20 seconds | @N2@ | @O2@ | @W2@ |
+| Parts with such a step, of 2,932 | @N3@ | @O3@ | @W3@ |
+
+**Light that blinks.** The pass alone, 26 patterns from eight starting points each. The part of the light that is left in the dark frames, and the part that a wide area shows in the lit ones. Before, it was 0 and 100 % of a wide area:
+
+| Pattern | Left in the dark: mean, worst start | Wide area, lit: mean, worst start |
 |---|---|---|
-| Parts above 0.5 of 255 | 4 | 0 |
-| The worst part | 0.90 | 0.23 |
-| The worst hundredth of the parts | 0.159 | 0.077 |
-| Largest step of a part | 2.99 | 0.57 |
+| Half of 2, 4, 8, 13, 16, 18, 30, 34, 51 or 60 frames | 0.9 %, 2.8 % | 99.1 %, 98.0 % |
+| Half of 32 frames | 0.9 %, 6.5 % | 99.8 %, 99.1 % |
+| 8 of 16.5 to 17.5 frames | 0.1 %, 0.2 % | 100 %, 100 % |
+| One lit frame in 8, 17, 20 or 30 | 0 %, 0 % | 98.9 %, 95.4 % |
+| One lit frame in 16 | 0.1 %, 0.3 % | 97.3 %, 90.5 % |
+| One dark frame in 8 | 3.3 %, 12.2 % | 99.9 %, 99.6 % |
+| One dark frame in 16 | 3.3 %, 15.4 % | 100 %, 100 % |
+| One dark frame in 17 or 30 | 0.7 %, 4.0 % | 100 %, 100 % |
 
-**The street of the measuring tool.** The column in the middle has 17 places without the memory, to tell the two changes apart:
+**When the light changes,** thin edges are behind for the first frames and ahead later. Mean distance to the calm picture in steps of 255, at 36 bright wires of half a pixel over dark ground, at 960 × 540. Mean and worst of eight starting places:
 
-| Walk | Jumps: before | Only 17 places | Now | Largest step, before and now | Parts above 0.5, before and now |
-|---|---|---|---|---|---|
-| Still | 0 | | 0 | 0.8, 0.4 | 0, 0 |
-| Start | 753 | 733 | 845 | 239.8, 239.8 | 2491, 2492 |
-| New scene | 723 | 755 | 954 | 239.7, 239.7 | 2497, 2498 |
-| Turning | 10 | 8 | 8 | 58.8, 43.9 | 28, 28 |
-| Camera set to another place | 3 | 8 | 8 | 4.1, 5.4 | 0, 0 |
-| Walking along | 69 | | 69 | 235.1, 235.8 | 224, 223 |
+@LAG@
 
-**After a start and after a new scene there are more jumps,** by 12 and 32 %. The largest steps and the flicker are the same. The tool calls a step a jump if it is above a limit and four times the median of the frames around it, so more of the same steps stand out in a calmer picture. These steps are the bounced light, which arrives while the picture is already shown. That is repaired on its own under #1353.
+@FIVE@
 
-**When the light changes,** thin edges are behind for the first frames and ahead later. Mean distance to the calm picture in steps of 255, at 36 bright wires of half a pixel over dark ground:
+**The street of the measuring tool:**
 
-| Frames after the change | 1 | 4 | 8 | 16 | 32 |
-|---|---|---|---|---|---|
-| Sun goes out, before | 40.3 | 23.3 | 17.0 | 13.0 | 8.9 |
-| Sun goes out, only 17 places | 40.7 | 21.2 | 16.0 | 12.7 | 8.4 |
-| Sun goes out, now | 40.5 | **24.9** | **18.9** | 10.4 | 4.2 |
-| Lamp goes on, before | 12.6 | 8.5 | 6.9 | 5.4 | 3.7 |
-| Lamp goes on, only 17 places | 12.5 | 8.1 | 6.7 | 5.4 | 3.5 |
-| Lamp goes on, now | **15.3** | **10.7** | **8.1** | 5.3 | 2.7 |
+@WALKS@
 
-Frames until that mean is below 2:
+@STEPS@
 
-| | Before | Now |
-|---|---|---|
-| Sun goes out | 144 | 60 |
-| Sun falls to a tenth at once | 144 | 65 |
-| Sun falls to a tenth over 60 frames | more than 150 | 128 |
-| Lamp goes on | 70 | 43 |
-| Lamp goes out | 144 | 14 |
+**Time** of the smoothing at 2560 × 1440, medians of two runs:
 
-Away from thin edges nothing changes.
-
-**Time** of the smoothing at 2560 × 1440, medians of two runs. On the RTX that is a first form with 16 places, which does the same work:
-
-| | Before | Now |
-|---|---|---|
-| RTX 2080 SUPER, first run | 0.786 and 0.786 ms | 0.792 and 0.794 ms |
-| RTX 2080 SUPER, second run | 0.756 and 0.769 ms | 0.766 and 0.760 ms |
-| Apple M5 | 2.26 and 2.28 ms | 2.15 and 2.16 ms |
-
-On the RTX that is nothing the runs can tell apart. The M5 was slower than usual in that hour, for both. In a quieter one, with 16 places, it was 1.63 and 1.62 ms before and 1.56 and 1.56 ms after. Bloom takes as long as before.
+@TIME@
 
 ## Limits
 
-- **A thin edge above white still flickers.** Its light is cut as before.
-- **In motion nothing changes.** Thin things in a moving picture flicker as before.
-- **Thin edges are not exact for long after a change.** In four of the five changes above, fewer than 95 of 100 of their pixels were within 2 of 255 after 150 frames, and before in all five (#1403).
-- While the sun fades over 60 frames, thin edges are behind the former result until the fade ends.
-- **A light that repeats after exactly 17 frames** is taken for a thing that the samples miss ([above](#why-17-places)).
-- The number of places is in the code (`SAMPLE_PLACES`) and in the shader. A test fails if only one is changed.
+- **A flash or a dark frame can be lost. This is worse than before,** when a wide area always showed all of it. If light changes for one single frame, does so again, and meets the same sample place, it looks like a thing that the samples miss. The picture then shows about a twentieth of the change in that frame, and after it is right again.
+  - **Which light:** one that is on, or off, for exactly one frame, 17 ms at 60 frames a second and 7 ms at 144. A strobe, a broken tube or the flash of a gun can do that. Light that is on for two frames in 16 loses 2 % of its light in the model, and longer light less.
+  - **How often:** two single flashes are only lost if they are 24 to 34 frames apart, 0.4 to 0.6 seconds at 60 frames a second and 0.17 to 0.24 at 144, and then at most one in ten. In the model, no flash more than 34 frames after the last one is lost. If they repeat, it happens at some shorter distances too: with a flash in every 16 frames, 3.75 a second at 60, one in 35 is lost.
+  - **What a player sees:** of such a strobe, one flash missing in about ten seconds. Of a tube that is dark for one frame in 16, about one dark frame in 30 that does not come.
+- **Thin things need about 100 frames to become calm,** after the first frame, a cut or a change of the light. Until then they flicker as before. A picture counts as settled after 32 frames as before (REQ-RND-053), so an editor that stops drawing then stops before that. A picture that is not drawn anew does not flicker.
+- **A thin edge above white still flickers.** What counts is the light of the smoothed pixel, not that of the thing. Its light is cut as before.
+- **Faint things still flicker.** If a thin thing differs by less than 15 % from what is around it, its light is cut as before.
+- **A wall full of thin things is calmer, but above the limit.** Where bars of 1.5 pixels at full contrast fill the picture, the worst part changes by 0.61 to 0.66 of 255 per frame. Before, it was 3.68. The limit for the street is 0.5.
+- **In motion nothing changes** but the order of the places.
+- **Thin edges are not exact for long after a change** (#1403).
+- The number of places is in the code (`SAMPLE_PLACES`) and in the shader. A test without a GPU fails if only one is changed.
