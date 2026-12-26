@@ -144,15 +144,15 @@ fn time_of_the_glow_of_what_is_seen_through_beside_the_picture() {
         (
             "1,000 sparks",
             with_sprites(balls(0, 0, 0.0), 1_000, LIGHT, 0.04),
-            0.6,
+            0.35,
         ),
         (
             "30 lamps, 1,000 dark sprites",
             with_sprites(lamps(), 1_000, 0.0, 0.04),
-            0.6,
+            0.35,
         ),
-        ("30 lamps behind a pane over all", glass, 0.6),
-        ("the sun", sun, 0.13),
+        ("30 lamps behind a pane over all", glass, 0.4),
+        ("the sun", sun, 0.08),
     ];
     within_their_limits(&cases, &cases[1].1);
 }

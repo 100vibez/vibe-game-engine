@@ -16,7 +16,7 @@ use crate::work::prelude::*;
 
 /// The angle from the middle of the sun to its edge. NOTE: It must match SUN_RADIUS in
 /// sun_disc.wgsl!
-const SUN_RADIUS: f32 = 0.004653;
+const SUN_RADIUS: f32 = 0.004_653;
 /// NOTE: Three times CORNERS in glow_beside_sun.wgsl.
 const VERTICES: u32 = 96;
 
@@ -127,7 +127,9 @@ impl SunPass {
     }
 }
 
-fn create(device: &Device) -> (wgpu::BindGroupLayout, RenderPipeline) {
+/// The camera of the small picture and of the frame, the disc, the fog, the exposure, the depth and
+/// the sky.
+fn sun_layout(device: &Device) -> wgpu::BindGroupLayout {
     let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -147,7 +149,7 @@ fn create(device: &Device) -> (wgpu::BindGroupLayout, RenderPipeline) {
         view_dimension: wgpu::TextureViewDimension::D2,
         multisampled: true,
     };
-    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Sun Beside"),
         entries: &[
             uniform(0),
@@ -158,7 +160,11 @@ fn create(device: &Device) -> (wgpu::BindGroupLayout, RenderPipeline) {
             entry(5, depth),
             uniform(6),
         ],
-    });
+    })
+}
+
+fn create(device: &Device) -> (wgpu::BindGroupLayout, RenderPipeline) {
+    let layout = sun_layout(device);
     let source = [
         shader_file!("fog.wgsl"),
         shader_file!("sun_disc.wgsl"),

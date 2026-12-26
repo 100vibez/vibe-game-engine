@@ -94,11 +94,9 @@ impl Glowing {
 
     /// Notes the sprites that can be brighter than white at the highest `exposure` of the frame.
     pub fn add_sprites(&mut self, sprites: &SpriteFrame, exposure: f32, band: &Band) {
-        for ball in sprites.balls() {
-            if ball.light * exposure > 1.0 {
-                let least = LEAST_WIDTH / 2.0 * band.pixel(ball.middle);
-                self.add_ball(ball.middle, ball.radius.max(least), band);
-            }
+        for ball in sprites.bright_balls(exposure) {
+            let least = LEAST_WIDTH / 2.0 * band.pixel(ball.middle);
+            self.add_ball(ball.middle, ball.radius.max(least), band);
         }
     }
 

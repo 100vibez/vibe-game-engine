@@ -87,13 +87,14 @@ impl Over {
     pub fn unmade(&self, has_sprites: bool) -> Option<impl FnOnce(&Device) + Send + 'static> {
         let (pipelines, sprites) = (Arc::clone(&self.pipelines), Arc::clone(&self.sprites));
         let waits = has_sprites && sprites.get().is_none();
-        (waits || pipelines.get().is_none()).then(|| {
-            let shader = self.shader.clone();
-            move |device: &Device| {
-                pipelines.get_or_init(|| OverPipelines::new(device, &shader));
-                if has_sprites {
-                    sprites.get_or_init(|| sprite_glow(device));
-                }
+        if !waits && pipelines.get().is_some() {
+            return None;
+        }
+        let shader = self.shader.clone();
+        Some(move |device: &Device| {
+            pipelines.get_or_init(|| OverPipelines::new(device, &shader));
+            if has_sprites {
+                sprites.get_or_init(|| sprite_glow(device));
             }
         })
     }

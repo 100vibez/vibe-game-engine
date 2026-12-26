@@ -8,7 +8,7 @@ use wgpu::{Device, Queue, VertexAttribute};
 use super::balls::{balls_of, SpriteBall};
 use super::pictures::PictureGroups;
 use super::{SpritePicture, SpritePictures, SpritePlace, SpriteRow};
-use crate::kept_buffer::KeptBuffer;
+use crate::kept_buffer::{Contents, KeptBuffer};
 use crate::work::prelude::*;
 
 /// Sprites that follow each other in the order and show no more than
@@ -118,7 +118,8 @@ pub struct SpriteFrame {
     pub(crate) runs: Arc<[SpriteRun]>,
     /// Whether the scene has blocks of tiles, in view or not.
     pub(crate) has_blocks: bool,
-    balls: Arc<[SpriteBall]>,
+    /// What `rows` holds.
+    contents: Contents,
 }
 
 impl SpriteFrame {
@@ -131,7 +132,7 @@ impl SpriteFrame {
             before: None,
             runs: Arc::from([]),
             has_blocks: true,
-            balls: Arc::from([]),
+            contents: Contents::default(),
         };
         Self {
             has_blocks: true,
@@ -139,9 +140,11 @@ impl SpriteFrame {
         }
     }
 
-    /// Where the sprites and the blocks are that have a colour.
-    pub(crate) fn balls(&self) -> &[SpriteBall] {
-        &self.balls
+    /// Where the sprites and the blocks are that can be brighter than white at this `exposure`.
+    pub(crate) fn bright_balls(&self, exposure: f32) -> Vec<SpriteBall> {
+        balls_of(&self.runs, &self.contents.lock(), |light| {
+            light * exposure > 1.0
+        })
     }
 }
 
@@ -206,7 +209,7 @@ impl Sprites {
             rows: self.rows.buffer.clone(),
             before: self.before.buffer.clone().filter(|_| moves),
             has_blocks: runs.iter().any(|run| run.block.is_some()),
-            balls: balls_of(&runs, rows).into(),
+            contents: self.rows.contents(),
             runs: runs.into(),
         })
     }

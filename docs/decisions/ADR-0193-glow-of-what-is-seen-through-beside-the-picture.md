@@ -43,12 +43,12 @@ The largest jump of a part of 24 × 24 pixels at 1920 × 1080, in steps of 255, 
 |---|---|---|---|---|
 | Disc of the sun | 4.2 (3.8 to 4.6) | none | 3.5 (3.3 to 3.9) | none |
 | Transparent body | 101 (84 to 117) | none | 99 (88 to 111) | none |
-| Sprite, a square | 134 (130 to 142) | @SPRITEOUT | 132 (122 to 141) | @SPRITEIN |
-| Solid square of the same size | not measured | @BOXOUT | not measured | @BOXIN |
+| Sprite, a square | 134 (130 to 142) | 2.5 (2.2 to 3.1) | 132 (122 to 141) | 1.6 (none to 3.6) |
+| Solid square of the same size | not measured | 1.8 (none to 2.7) | not measured | 1.2 (none to 2.6) |
 
 "None" is none above 2.
 
-@BOXTEXT
+**What is not met: a square still jumps by up to 3.6.** The goal is none above 2. A solid square of the same size does nearly the same, up to 2.7, and a ball does not, whether it is solid or transparent. The upright side of a square crosses a whole column of samples at once, so its glow falls in stairs. This is the limit "Stairs in the fading" of ADR-0187, and issue #1522 has it. The same sprite in the middle of the picture has one jump of 2.0 in four walks. In the means, a walk without a jump counts as 0.
 
 ## The time and the memory
 

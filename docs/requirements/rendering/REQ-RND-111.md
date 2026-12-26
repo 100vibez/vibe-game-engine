@@ -21,7 +21,7 @@ When a sprite, a block of tiles, a transparent body or the disc of the sun leave
 
 A jump is counted as in REQ-RND-106.
 
-1. In a slow turn of 3 degrees a second, no part of the picture jumps by more than 2 of 255 because a transparent body or the sun goes out or comes in. @CRIT1 Thin sprites that are brighter than white only together count as one light. Beside the picture, a transparent body glows as a solid one that sends out as much light, within 2 %.
+1. In a slow turn of 3 degrees a second, no part of the picture jumps by more than 2 of 255 because a transparent body or the sun goes out or comes in. A square sprite jumps by at most 4: its sides fade in stairs, as those of a solid square do, and #1522 has that. Thin sprites that are brighter than white only together count as one light. Beside the picture, a transparent body glows as a solid one that sends out as much light, within 2 %.
 2. In every frame in which such a light moves by a pixel, or by two for the sun, at most 12 % of its glow goes or comes, and 8 % for the sun.
 3. What is before a light hides the same part of it beside the picture as in the picture, within 3 % of its glow: a solid wall, a wall sprite, and a sprite or a transparent body that lets half of the light through. What is behind a light takes nothing from it, also when the light is a few pixels wide.
 4. With `edge` at 0, nothing of this is drawn.

@@ -41,8 +41,9 @@ fn with_sprite(sprite: &Sprite) -> TestScene {
 /// that cross the edge at once, and one of a few pixels changes as much in the middle of the picture.
 const MOST: f32 = 0.12;
 
-/// The glow of a scene goes and comes as that of a solid lamp does. Temporal smoothing leaves more light to
-/// what is seen through than to a solid lamp while it is in the picture, so a smaller part is left.
+/// The glow of a scene goes and comes as that of a solid lamp does. Temporal smoothing leaves more
+/// light to what is seen through than to a solid lamp while it is in the picture, so a smaller part
+/// is left.
 fn scene_goes_evenly(what: &str, way: Way, views: Option<Views>) {
     let mut views = require_gpu!(views);
     let places = way.places();
@@ -169,7 +170,8 @@ fn req_rnd_111_a_transparent_body_hides_its_part_of_a_lamp() {
     assert!((half - 0.5).abs() < 0.03, "{half} of the glow");
 }
 
-// REQ-RND-111, criterion 1: beside the picture it is as bright as a solid one that sends out as much.
+// REQ-RND-111, criterion 1: beside the picture it is as bright as a solid one that sends out as
+// much.
 #[test]
 fn req_rnd_111_a_transparent_body_glows_as_a_solid_one_does() {
     let mut half = glowing(Vec3::ONE, LIGHT);

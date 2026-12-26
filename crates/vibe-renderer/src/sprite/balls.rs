@@ -24,11 +24,10 @@ impl SpriteBall {
             let anchor = row.anchor[i];
             sides[i] * shown[i] as f32 * anchor.abs().max((1.0 - anchor).abs())
         };
-        let [red, green, blue, cover] = row.color;
         Self {
             middle: Vec3::from(row.place.anchor),
             radius: reach(0) + reach(1),
-            light: red.max(green).max(blue) * cover.min(1.0).ceil(),
+            light: light_of(row),
         }
     }
 
@@ -61,9 +60,21 @@ impl SpriteBall {
     }
 }
 
-/// The balls of the runs of a frame with `rows`, one for each sprite and one for each block.
-pub(super) fn balls_of(runs: &[SpriteRun], rows: &[SpriteRow]) -> Vec<SpriteBall> {
-    let mut balls = Vec::with_capacity(rows.len());
+/// [`SpriteBall::light`] of a row.
+fn light_of(row: &SpriteRow) -> f32 {
+    let [red, green, blue, cover] = row.color;
+    red.max(green).max(blue) * cover.min(1.0).ceil()
+}
+
+/// The balls of the runs of a frame, one for each sprite and one for each block, whose light
+/// `is_bright`. `rows` are the bytes of its [`SpriteRow`]s.
+pub(super) fn balls_of(
+    runs: &[SpriteRun],
+    rows: &[u8],
+    is_bright: impl Fn(f32) -> bool,
+) -> Vec<SpriteBall> {
+    let (rows, _) = rows.as_chunks::<{ std::mem::size_of::<SpriteRow>() }>();
+    let mut balls = Vec::new();
     for run in runs {
         let shift = Vec3::from(run.shift.now);
         let moved = |ball: SpriteBall| SpriteBall {
@@ -71,13 +82,16 @@ pub(super) fn balls_of(runs: &[SpriteRun], rows: &[SpriteRow]) -> Vec<SpriteBall
             ..ball
         };
         if let Some(block) = &run.block {
-            balls.push(moved(block.ball));
+            balls.extend(is_bright(block.ball.light).then(|| moved(block.ball)));
             continue;
         }
         let rows = &rows[run.rows.start as usize..run.rows.end as usize];
         let size = |row: &SpriteRow| run.pictures.sizes[usize::from(row.picture)];
-        let of_rows = rows.iter().map(|row| SpriteBall::of(row, size(row)));
-        balls.extend(of_rows.filter(|ball| ball.light > 0.0).map(moved));
+        let rows = rows
+            .iter()
+            .map(|row| bytemuck::pod_read_unaligned::<SpriteRow>(row));
+        let bright = rows.filter(|row| is_bright(light_of(row)));
+        balls.extend(bright.map(|row| moved(SpriteBall::of(&row, size(&row)))));
     }
     balls
 }
