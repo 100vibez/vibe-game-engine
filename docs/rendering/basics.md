@@ -102,7 +102,7 @@ asset://guid/550e8400-e29b-41d4-a716-446655440000?path=models/white%20king.glb
 - **These stay paths, and have to be changed by hand when the file moves** (a [move in the editor](../editor/asset-browser.md#rename-and-move) changes the start scene, and lists the others): the names of scenes and assets in the code of a game, `startup.default_scene` in the project file, and the names inside an asset file, such as the picture of a sprite sheet.
 - The identities are read once, when the game starts. A game that plays in the editor's Viewport is told when a `.vmeta` changes.
 - A build has the identities in its pack. In a browser, identities work with a pack only.
-- The engine reads the `.vmeta` files under `AssetRoot` on a thread while the game starts. Without `AssetRoot`, the first frame that uses an identity waits for them. Hidden folders, and those with a file `CACHEDIR.TAG` such as Cargo's `target`, are left out. 10,000 of them take about 0.2 s ([ADR-0189](../decisions/ADR-0189-assets-are-named-by-identity.md)).
+- The engine reads the `.vmeta` files under `AssetRoot` on a thread while the game starts. Without `AssetRoot`, the first frame that uses an identity waits for them. Hidden folders, and those with a file `CACHEDIR.TAG` such as Cargo's `target`, are left out. 10,000 of them take 0.05 to 0.2 s, and up to 0.3 s the first time after the computer starts ([ADR-0189](../decisions/ADR-0189-assets-are-named-by-identity.md)).
 
 ### The handle of an asset
 
