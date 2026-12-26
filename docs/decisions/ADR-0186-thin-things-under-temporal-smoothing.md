@@ -201,7 +201,7 @@ On an RTX 2080 SUPER with Vulkan it takes 0.79 to 0.86 ms before and now. In twe
 ## Limits
 
 - **A flash or a dark frame can be lost. This is worse than before,** when a wide area always showed all of it. If light changes for one single frame, does so again, and meets the same sample place, it looks like a thing that the samples miss. The picture then shows about a twentieth of the change in that frame, and after it is right again. With the memory off, none of the cases below is ever lost or late ([amendment](#amendment-of-26-december-2026-the-memory-can-be-turned-off)).
-  - **Which light:** one that is on, or off, for a frame or a few, 17 ms each at 60 frames a second and 7 ms at 144. A strobe, a broken tube or the flash of a gun can do that. Light that is on for one frame in 16 loses 1.9 % of its light, and for two or three frames in 16 0.5 to 0.6 %. The worst measured is two frames in 24, with 2.3 %.
+  - **Which light:** one that is on, or off, for a frame or a few, 17 ms each at 60 frames a second and 7 ms at 144. A strobe, a broken tube or the flash of a gun can do that. The worst measured is light that is on for one frame in 24: 254 of 3,840 flashes are lost, about 6 % of its light. With two frames in 24 it is 2.3 %, with one in 16 about 2 % (2.2 % by the table below, 1.9 % in a second count over 2,560 frames), and with two or three in 16 0.5 to 0.6 %.
   - **How often:** of two single flashes 1 to 60 frames apart, 12 pairs of 4,800 lost the second one. All were 23 to 35 frames apart, 0.4 to 0.6 seconds at 60 frames a second, and at the worst distance it was 3 of 80. If flashes repeat, it happens at shorter distances too:
 
     | One lit frame in | 8 to 15 | 16 | 17 to 20 | 23 | 24 | 25 to 31 | 32 | 33 to 35 | 2 to 7, 21, 22, 36 to 40 |
@@ -209,6 +209,7 @@ On an RTX 2080 SUPER with Vulkan it takes 0.79 to 0.86 ms before and now. In twe
     | Lost, of 3,840 flashes | 0 to 3 | 89 | 0 to 7 | 86 | 254 | 5 to 73 | 106 | 13 to 65 | 0 |
 
     One dark frame is lost as often, but 137 times in 16 frames and 35 times in 8.
+  - **How sure these numbers are:** the counts and the times with the memory on were measured once, in the shader on an Apple M5. No test repeats them. That no single flash is lost with the memory off has a test, `req_rnd_021_without_the_memory_no_flash_is_lost`.
   - **What a player sees:** of a strobe with a flash in every 16 frames, 3.75 a second at 60, one flash missing in about 11 seconds on average, and every three seconds if it meets the worst step of the round. With a flash in every 24 frames it is one in six seconds. Of a tube that is dark for one frame in 16, one dark frame in 28 does not come.
   - **A switch that is late.** Of 5,120 switches of a wide light that is on for 8 of 16 frames, 4 came late, by up to three frames. A light that is on for only two to four frames can be missed whole: 10 of 5,120 switches with four frames in 16 were late, 33 with two. Of two plain switches 22 to 33 frames apart, the second is late in at most 4 cases of 80, and at other distances never.
 - **Light that comes and goes on a wall still makes steps** (#1424). The largest step of a part is 2.46 of 255, where the picture without smoothing has 1.15. Steps above 2 come 51 times in 20 seconds, and without smoothing never. Before this change they came 162 times.
@@ -234,7 +235,7 @@ On an RTX 2080 SUPER with Vulkan it takes 0.79 to 0.86 ms before and now. In twe
 - A project has "Keep thin things", `keep_thin_things` in `RenderConfig`. It is on by default.
 - A scene can have the setting `SceneSmoothing { keep_thin_things }`. It counts more than the project. A scene without it leaves the choice to the project.
 - Off means that a still pixel takes no marks, keeps none and holds no light because of them. The marks that were there are gone in the next frame, and after the memory is on again it starts anew.
-- It is a number that the shader reads, not another shader. So it can change in any frame, and no pass is built again.
+- It is a number that the shader reads, not another shader. So it can change in any frame. When a scene or a game changes `SceneSmoothing`, no pass is built again. When the choice of the project changes, the frame is put together again, as after every change of its settings, but the pass of the smoothing and its history are kept.
 
 **Why a scene and not only a project.** It is the light of a scene that decides: one scene of a game has strobes, and the next one has wires against the sky.
 
@@ -244,7 +245,7 @@ On an RTX 2080 SUPER with Vulkan it takes 0.79 to 0.86 ms before and now. In twe
 
 **What a switch shows.** Changing the scene is a cut, and nothing of the switch is seen. In a running picture it can be:
 
-- **From on to off, a thin thing jumps as a whole, once.** Its added light is gone in one frame. A line of light 0.8 before 0.1 that 8 of the 16 places hit goes from 0.34 of its light to 0.16, one that 14 hit from 0.70 to 0.51. That is no larger than a step of the flicker that begins then, but all thin things take it in the same frame.
+- **From on to off, a thin thing jumps as a whole, once.** A line of light 0.8 before 0.1 that 8 of the 16 places hit goes from 0.34 of its light to 0.16 in one frame. One that 14 hit goes from 0.70 to 0.51 in about six frames, and about half of that is in the first. The jump is no larger than a step of the flicker that begins then, but all thin things take it in the same frame. It is a stated exception to the rule that nothing in a picture at rest jumps (#1353), because someone makes this change on purpose. A fade over some frames could take it away, for a second state in the pass (#1478).
 - **From off to on, nothing jumps as a whole.** The flicker goes on until the memory has learnt, for about 130 to 200 frames, and then ends.
 
 The largest steps from one frame to the next, in steps of 255, at 36 wires (960 × 540, three starting places) and in the still street (1920 × 1080). "All thin things" is the mean of all their pixels with its sign, "a part" has 24 × 24 pixels:

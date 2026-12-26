@@ -351,3 +351,72 @@ fn req_rnd_021_without_the_memory_nothing_is_held() {
     }
     assert_eq!(run(&mut bench).2 .1, PROVEN, "it learns again");
 }
+
+/// Light in every pixel of a square that changes for a single frame, again and again.
+struct Flash {
+    /// Whether it is lit for that frame, or dark.
+    lit: bool,
+    period: usize,
+    start: usize,
+}
+
+impl Flash {
+    fn is_now(&self, frame: usize) -> bool {
+        frame % self.period == self.start
+    }
+
+    fn light(&self, frame: usize) -> f32 {
+        if self.is_now(frame) == self.lit {
+            LIT
+        } else {
+            DARK
+        }
+    }
+}
+
+/// How many flashes the pass does not show, with every start of the periods in which the memory
+/// loses the most. Nothing without a GPU.
+fn lost_flashes(keep_thin_things: bool) -> Option<usize> {
+    // A square has all pixels around the one in its middle.
+    const TILE: usize = 6;
+    const TILES: usize = 16;
+    const SIDE: usize = TILE * TILES;
+    const LEARNT: usize = 160;
+    let starts = [16, 24, 32].map(|period| (0..period).map(move |start| (period, start)));
+    let flashes: Vec<Flash> = (starts.into_iter().flatten())
+        .flat_map(|(period, start)| [true, false].map(|lit| Flash { lit, period, start }))
+        .collect();
+    let mut bench = Bench::new([SIDE as u32; 2], 0.0)?;
+    bench.resources.settings.config.keep_thin_things = keep_thin_things;
+    let mut lost = 0;
+    for frame in 0..LEARNT + 480 {
+        let pixel = |i: usize| {
+            let tile = i / SIDE / TILE * TILES + i % SIDE / TILE;
+            let light = flashes.get(tile).map_or(DARK, |flash| flash.light(frame));
+            [light, light, light, 1.0].map(f32_to_f16)
+        };
+        let pixels: Vec<_> = (0..SIDE * SIDE).map(pixel).collect();
+        let shown = bench.run(frame as u64 + 1, &pixels);
+        for (tile, flash) in flashes.iter().enumerate() {
+            let [row, column] = [tile / TILES, tile % TILES].map(|at| at * TILE + TILE / 2);
+            let light = from_half(shown[row * SIDE + column][0]);
+            let is_lit = light > f32::midpoint(LIT, DARK);
+            lost += usize::from(frame >= LEARNT && flash.is_now(frame) && is_lit != flash.lit);
+        }
+    }
+    Some(lost)
+}
+
+// REQ-RND-021, criterion 12: light that lasts one frame can be lost with the memory. Without it, every
+// flash and every dark frame is shown.
+#[test]
+fn req_rnd_021_without_the_memory_no_flash_is_lost() {
+    let Some(lost) = lost_flashes(true) else {
+        return;
+    };
+    assert!(
+        lost > 0,
+        "the memory loses none of these, so they test nothing"
+    );
+    assert_eq!(lost_flashes(false), Some(0));
+}

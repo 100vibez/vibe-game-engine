@@ -377,7 +377,7 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
 "SceneSmoothing": { "keep_thin_things": true }
 ```
 
-`mode` is `"Linear"`, `"Exponential"` or `"ExponentialSquared"`. `strength` and `width` are in percent, and work where the project has [bloom](../rendering/post-processing.md#bloom) on. `SceneGrade` is the [colour grading](../rendering/post-processing.md#colour-grading), and `SceneFilm` the [film grain and the vignette](../rendering/post-processing.md#film-grain-and-vignette). `SceneBouncedLight` says [how fast bounced light changes](../rendering/ibl.md#how-fast-bounced-light-changes). `SceneSmoothing` says whether [temporal smoothing keeps thin things calm](../rendering/post-processing.md#anti-aliasing), in place of the project. See [Post-Processing](../rendering/post-processing.md).
+`mode` is `"Linear"`, `"Exponential"` or `"ExponentialSquared"`. `strength` and `width` are in percent, and work where the project has [bloom](../rendering/post-processing.md#bloom) on. `SceneGrade` is the [colour grading](../rendering/post-processing.md#colour-grading), and `SceneFilm` the [film grain and the vignette](../rendering/post-processing.md#film-grain-and-vignette). `SceneBouncedLight` says [how fast bounced light changes](../rendering/ibl.md#how-fast-bounced-light-changes). `SceneSmoothing` says whether [temporal smoothing keeps thin things calm](../rendering/post-processing.md#anti-aliasing), in place of the project, and works where the project has that smoothing. See [Post-Processing](../rendering/post-processing.md).
 
 ### Skybox
 
@@ -606,7 +606,7 @@ When a registered component has a field that its type does not have, the compone
 Scene 'Level': entity 'Crate': the component Material has no field 'color'; it is not read
 ```
 
-This is usually a typing error, or a name from an older shape of the format. The fields of a component whose name is not registered are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)). The fields of `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm` and `SceneBouncedLight` are checked by the same rules when the settings are read ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)), as [AmbientLight, FogSettings, SceneBloom, SceneGrade, SceneFilm and SceneBouncedLight](#ambientlight-fogsettings-scenebloom-scenegrade-scenefilm-scenebouncedlight-and-scenesmoothing) describes.
+This is usually a typing error, or a name from an older shape of the format. The fields of a component whose name is not registered are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)). The fields of `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm`, `SceneBouncedLight` and `SceneSmoothing` are checked by the same rules when the settings are read ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)), as [AmbientLight, FogSettings, SceneBloom, SceneGrade, SceneFilm, SceneBouncedLight and SceneSmoothing](#ambientlight-fogsettings-scenebloom-scenegrade-scenefilm-scenebouncedlight-and-scenesmoothing) describes.
 
 ## Scenes from the editor
 

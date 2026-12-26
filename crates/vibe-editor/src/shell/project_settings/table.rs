@@ -62,7 +62,7 @@ pub(super) struct Setting {
     /// Copies its value from the first choices into the second.
     pub(super) copy: fn(&RenderChoices, &mut RenderChoices),
     /// Whether it is shown for the choices: the colour of the background only without a
-    /// surface.
+    /// surface, and thin things only with temporal smoothing.
     pub(super) shown: fn(&RenderChoices) -> bool,
 }
 

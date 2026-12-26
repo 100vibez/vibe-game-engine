@@ -278,7 +278,7 @@ This is on by default. Turn it off where light changes for a single frame, such 
 "SceneSmoothing": { "keep_thin_things": false }
 ```
 
-A game can change it while it runs, with the resource `SceneSmoothing`. The passes are not built again. When it goes off in a running picture, thin things lose the added light in one frame, which can be seen. When it goes on, they flicker for two to three seconds more. Change it together with the scene, or while the camera moves.
+A game can change it while it runs, with the resource `SceneSmoothing`. The passes are not built again. When it goes off in a running picture, thin things lose the added light within a few frames, most of it in the first, which can be seen. When it goes on, they flicker for two to three seconds more. Change it together with the scene, or while the camera moves.
 
 TAA does not know how transparent objects moved. It knows it of [sprites](sprites.md#motion) and of [texts in the world](../systems/text.md#text-in-the-world).
 
