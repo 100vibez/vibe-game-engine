@@ -755,7 +755,8 @@
           1.0
         ],
         "temperature": 6500.0,
-        "tint": 0.0
+        "tint": 0.0,
+        "tone_curve": "AsProject"
       },
       "fields": {
         "highlights": {
@@ -766,6 +767,17 @@
         },
         "shadows": {
           "kind": "colour"
+        },
+        "tone_curve": {
+          "kind": "choice",
+          "choices": [
+            "AsProject",
+            "None",
+            "Reinhard",
+            "ACES",
+            "Filmic",
+            "AgX"
+          ]
         }
       },
       "units": {

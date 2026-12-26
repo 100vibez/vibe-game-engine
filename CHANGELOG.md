@@ -60,6 +60,12 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- A scene can choose its tone curve in place of that of the project: `tone_curve` of
+  `SceneGrade`, or the row Tone Curve of Color Grading in the Environment pane. `AgX`
+  brings bright warm light towards white where the default turns it yellow. A scene
+  that names no curve keeps its picture. See
+  [the guide](docs/rendering/post-processing.md#the-tone-curve-of-a-scene) and
+  [REQ-RND-119](docs/requirements/rendering/REQ-RND-119.md).
 - Dithering: the picture gets noise of one step before it is rounded to 8 bits, so a
   slow change of a dark colour no longer shows as bands. It is on by default with a
   pattern that stays, so a picture that asserts exact bytes changes by a step: set

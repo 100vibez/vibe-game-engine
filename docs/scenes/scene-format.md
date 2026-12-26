@@ -371,14 +371,15 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
   "saturation": 1.0,
   "shadows": [1.0, 1.0, 1.0],
   "midtones": [1.0, 1.0, 1.0],
-  "highlights": [1.0, 1.0, 1.0]
+  "highlights": [1.0, 1.0, 1.0],
+  "tone_curve": "AsProject"
 },
 "SceneFilm": { "grain": 0.0, "grain_size": 1.0, "vignette": 0.0 },
 "SceneBouncedLight": { "largest_step": 2.0, "rounds_before_picture": 40 },
 "SceneSmoothing": { "keep_thin_things": true }
 ```
 
-`mode` is `"Linear"`, `"Exponential"` or `"ExponentialSquared"`. `strength` and `width` are in percent, and work where the project has [bloom](../rendering/post-processing.md#bloom) on. `SceneGrade` is the [colour grading](../rendering/post-processing.md#colour-grading), and `SceneFilm` the [film grain and the vignette](../rendering/post-processing.md#film-grain-and-vignette). `SceneBouncedLight` says [how fast bounced light changes](../rendering/ibl.md#how-fast-bounced-light-changes). `SceneSmoothing` says whether [temporal smoothing keeps thin things calm](../rendering/post-processing.md#anti-aliasing), in place of the project, and works where the project has that smoothing. See [Post-Processing](../rendering/post-processing.md).
+`mode` is `"Linear"`, `"Exponential"` or `"ExponentialSquared"`. `strength` and `width` are in percent, and work where the project has [bloom](../rendering/post-processing.md#bloom) on. `SceneGrade` is the [colour grading](../rendering/post-processing.md#colour-grading), with the [tone curve of the scene](../rendering/post-processing.md#the-tone-curve-of-a-scene), and `SceneFilm` the [film grain and the vignette](../rendering/post-processing.md#film-grain-and-vignette). `SceneBouncedLight` says [how fast bounced light changes](../rendering/ibl.md#how-fast-bounced-light-changes). `SceneSmoothing` says whether [temporal smoothing keeps thin things calm](../rendering/post-processing.md#anti-aliasing), in place of the project, and works where the project has that smoothing. See [Post-Processing](../rendering/post-processing.md).
 
 ### Skybox
 
