@@ -21,19 +21,20 @@ The fog had the light of the open sky everywhere. A room without a window glowed
 
 1. In a closed room without lamps, the fog has less than 1 % of the light of the same fog in the open.
 2. Over wide ground of the colour `c`, the light in the air is that of the sky times `(1 + c) / 2`, within 5 %.
-3. In a walk of 5 cm in a frame through a hall that is the same everywhere and larger than the grid of the probes, with the probes at rest, no frame changes the light of the air by more than 1 / 255 of that of the open fog, and no part of the finished picture (16 × 9 parts) by more than 0.5 of 255.
+3. In a level walk of 5 cm in a frame, at half the height of a hall that is the same everywhere and larger than the grid of the probes, with the probes at rest, no frame changes the light of the air by more than 1 / 255 of that of the open fog, and no part of the finished picture (16 × 9 parts) by more than 0.5 of 255. The same holds near its floor for a slow turn past the horizon.
 4. The bounced light of a lamp comes into the air of a closed room and leaves it in steps no larger than those on its walls, and no larger share of it stays.
-5. While the probes gather, no part of the finished picture changes in a frame by more, through the air, than the scene allows bounced light with `SceneBouncedLight::largest_step`. A smaller step makes the change smaller.
+5. While the probes gather, no part of the finished picture changes in a frame by more, through the air, than the scene allows bounced light with `SceneBouncedLight::largest_step`. A smaller step makes the change smaller. This holds for the light and the share of a probe. What a probe sees through a wall until its depths are measured is not held (#1462, #1455).
 6. Every pixel is finite and not below 0.
-7. Without light in the air or without probes, every picture stays the same in every byte.
+7. Without light in the air, every picture stays the same in every byte. With it and without probes, the fog keeps the light of the open sky; only the shadow of the sun in it changes, by criterion 10 of REQ-RND-094.
+8. In a closed room with walls of 0.2 m, held by one grid of probes, below a bright sky and in fog of 0.04 per metre, a walk of 5 cm in a frame shows no outline and no change in a frame of more than 2 of 255 through the air on a wall that has 2 % of the light of the sky or more and is exposed to middle grey.
 
 ## Verification
 
 | Criterion | How |
 |---|---|
-| 1 to 6 | The `req_rnd_109_*` cases in `crates/vibe-engine/tests/render_features/light_around_air.rs` |
+| 1 to 6, 8 | The `req_rnd_109_*` cases in `crates/vibe-engine/tests/render_features/light_around_air.rs` |
 | 3 | Also the unit tests in `crates/vibe-renderer/src/gi/reach.rs`: a walk of 200 m, and the border of the grid |
-| 7 | `scripts/same_pictures.sh` against the commit before |
+| 7 | The first half: `scripts/same_pictures.sh` against the commit before. None of its pictures has light in the air, so the second half is not verified by a kept picture |
 
 ## Notes
 

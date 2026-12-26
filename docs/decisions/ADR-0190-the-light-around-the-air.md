@@ -5,7 +5,7 @@
 | Status | Proposed |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-109](../requirements/rendering/REQ-RND-109.md), [REQ-RND-094](../requirements/rendering/REQ-RND-094.md), issues #1390 and #1389 |
-| Changes | [ADR-0174](ADR-0174-light-of-lamps-in-the-air.md): its limit "The fog under a roof keeps the light of the sky", and the samples of the sun |
+| Changes | [ADR-0174](ADR-0174-light-of-lamps-in-the-air.md): its limit "The fog under a roof keeps the light of the sky", and the samples of the sun. [ADR-0100](ADR-0100-a-probe-grid-follows-the-view-into-the-scene.md): where the grid is for a camera near the floor of a high scene, and for a flat view from outside |
 
 ## Context
 
@@ -20,13 +20,16 @@ Beams of the sun had stripes. Each cell looked at the shadow map at two fixed di
 - **The probes light the air** where a scene has `LitAir::Volume` and `IndirectLight::Probes`. There is no setting: the glow was an error and not a look.
 - **The volume holds the difference** between the light around a place and the light of the open sky, times the part of the picture that the fog of the cell takes. That part is computed in the same closed form as the reader's. In a dark room the two cancel, and in the open nothing is stored. Readers did not change.
 - **All directions count.** The light is the mean over four matt surfaces that face the corners of a tetrahedron. A single direction then counts between 0.82 and 1.15 of what it should. With one surface up and one down, as the closed form has the sky, it counts between 0 and 2; three of the six cards in the rooms with windows were then 18 to 33 % too dark.
-- **The probes are read in the cells of the volume**, in a small pass before it. Larger cells leave bands along the walls: 9.5 of 255 with 64 × 36 and 4.9 with 96 × 54 across. Deeper ones reach through the walls. The mean of each probe is found once in a frame, so a cell reads one value of a probe and not four.
+- **The probes are read in the cells of the volume**, in a small pass before it. Larger cells leave bands along the walls: 9.5 of 255 with 64 × 36 and 4.9 with 96 × 54 across. Deeper ones reach through the walls.
+- **No cell asks behind a wall.** It asks at its begin, no farther than the surface in its own column, and 0.18 of the distance between two probes nearer to the eye, as surfaces do. Asked at the middle of the cell, the daylight behind a wall of 0.2 m came to the front of it, in bands that crawled: 1.0 % of the light of the fog outside, in fog of 0.04 per metre. Now it is 0.08 %, and as much with the light of the probes off: what is left is rounding. The price is that the air near the eye is darker than it should be, by 18 to 20 % at 4 m in the rooms below. Asked at the middle but no farther than the surface, that is 14 to 16 %, and a wall needs six times the light to hide the outline.
+- **The mean of each probe** is found once in a frame, so a cell reads one value of a probe and not four.
 - **The reach of the probes has an edge of its own.** A grid that follows the camera moves by whole cells, and its light ends within half a cell. The air takes the probes up to a box that moves with the camera, 1.5 cells inside the grid, and lets go of them over 2 cells. Where the grid holds the end of the scene, the box opens beyond it.
+- **The grid stays while a camera in the scene turns.** In a scene higher than the grid, no grid can have an eye near the floor in its middle. The grid then followed the line of the view, and a turn past the horizon threw it far ahead: in a hall of 60 × 30 × 240 m the air changed by 90 of 255 in one frame. Now the grid is as near to such a camera as it can be, and the same turn changes the air by 0.25. For a camera outside the scene the grid lets go of the view line as it gets flat.
 - **The air changes with the walls.** It reads the probes as surfaces see them, so while they gather it follows the setting of the scene for bounced light ([ADR-0184](ADR-0184-bounced-light-changes-in-small-steps.md)).
 
 ### The edges of shadows
 
-- A cell looks at the shadow map at the ends of up to 8 even parts. Each part holds at most 0.6 % of the light that the ray can take from fog. In thin fog, and behind much fog, parts are longer, since a wrong one is seen as little.
+- A cell looks at the shadow map at the ends of 2 to 8 even parts. Each part holds at most 0.6 % of the light that the ray can take from fog, unless the cell has all 8. In thin fog, and behind much fog, parts are longer. With only one, a cell would look at nothing but the ends that it shares with its neighbours.
 - Where the two ends of a part differ, two halvings find the edge between them.
 
 More looks without the search left more flicker, not less. The numbers are below.
@@ -42,18 +45,20 @@ More looks without the search left more flicker, not less. The numbers are below
 
 The path-traced pictures are from a public test room of 8 × 4 × 20 m with walls of 50 % grey, fog of 0.01 per metre and black cards at 4, 10 and 17 m. The fog in front of a card is all that is seen of it. In cd/m²:
 
-| Room | Card at | Path traced | Before | Now |
-|---|---|---|---|---|
-| Windows, even sky | 4 m | 1.24 | 45.67 | 1.14 (−7 %) |
-| | 10 m | 2.32 | 95.39 | 2.56 (+10 %) |
-| | 17 m | 3.30 | 156.16 | 3.91 (+18 %) |
-| The same with the sun | 4 m | 3.20 | 45.64 | 3.00 (−6 %) |
-| | 10 m | 24.01 | 109.05 | 22.86 (−5 %) |
-| | 17 m | 49.85 | 179.39 | 44.65 (−10 %) |
-| No windows | 4, 10 and 17 m | 0 | 45.7, 95.4, 156.2 | 0.02, 0.08, 0.15 |
-| No room, only the ground | 4 m | 30.00 | 45.61 | 34.20 (+14 %) |
-| | 10 m | 67.45 | 95.39 | 71.38 (+6 %) |
-| | 17 m | 113.32 | 156.16 | 117.35 (+4 %) |
+| Room | Card at | Path traced | Before | Asked at the middle of a cell | Now |
+|---|---|---|---|---|---|
+| Windows, even sky | 4 m | 1.24 | 45.67 | 1.14 (−7 %) | 0.99 (−20 %) |
+| | 10 m | 2.32 | 95.39 | 2.56 (+10 %) | 2.43 (+5 %) |
+| | 17 m | 3.30 | 156.16 | 3.91 (+18 %) | 3.84 (+16 %) |
+| The same with the sun | 4 m | 3.20 | 45.64 | 3.00 (−6 %) | 2.64 (−18 %) |
+| | 10 m | 24.01 | 109.05 | 22.86 (−5 %) | 22.01 (−8 %) |
+| | 17 m | 49.85 | 179.39 | 44.65 (−10 %) | 42.93 (−14 %) |
+| No windows | 4, 10 and 17 m | 0 | 45.7, 95.4, 156.2 | 0.02, 0.08, 0.15 | 0.02, 0.08, 0.15 |
+| No room, only the ground | 4 m | 30.00 | 45.61 | 34.20 (+14 %) | 34.31 (+14 %) |
+| | 10 m | 67.45 | 95.39 | 71.38 (+6 %) | 71.58 (+6 %) |
+| | 17 m | 113.32 | 156.16 | 117.35 (+4 %) | 117.45 (+4 %) |
+
+**In the rooms the air near the eye is now too dark**, by 18 to 20 % at 4 m. That is the price of asking at the begin of a cell. It was kept because the middle brings the outline on the wall of a dark room back, six times as strong.
 
 **Outdoors the air is darker near the ground**, since the ground gives back less light than the sky. The old value was 38 to 52 % too bright there.
 
@@ -68,23 +73,36 @@ The path-traced pictures are from a public test room of 8 × 4 × 20 m with wall
 
 The aim of ADR-0174 is 1.0 ms. The last view is the worst one found: no column has an end. Without the end at the surfaces, the mean of each probe and the parts that follow the light, the pass took up to 2.6 ms.
 
-**Flicker of beams**, while the camera moves 2 cm in a frame, against 64 looks in a cell, in 1280 × 720 pixels:
+On an RTX 2080 SUPER, with the same scenes, size and way of timing, three runs:
+
+| View | Before | Now |
+|---|---|---|
+| Room with windows and the sun, fog of 0.04 per metre | 0.23 to 0.27 ms | 0.52 to 0.55 ms |
+| Open street with the sun, 0.01 | 0.23 to 0.24 ms | 0.50 to 0.52 ms |
+| Up to the sky from this street, 0.01 | 0.20 to 0.22 ms | 0.47 to 0.50 ms |
+| The same, 0.04 | 0.21 to 0.23 ms | 0.50 to 0.53 ms |
+
+Lamps in view together with probes, volumes of probes, and 3840 × 2160 are not measured. The new texture takes 5.5 MB.
+
+**Flicker of beams** in the room with windows and the sun, in fog of 0.04 per metre, while the camera moves 2 cm in a frame, against 64 looks in a cell, in 1280 × 720 pixels:
 
 | | Pixels that change by more than 2 of 255 in a frame | Largest change |
 |---|---|---|
 | Two looks in a cell | 20,109 | 12.4 |
 | Parts of 0.15 m, no search | 2,887 | 4.7 |
-| **Parts of 0.6 % of the light, with the search** | 47 | 2.8 |
+| **Parts of 0.6 % of the light, with the search** | 53 | 2.9 |
 | Parts of 0.4 %, with the search | 8 | 2.3 |
 
-The first two rows are from an earlier form, with probes read in larger cells. Parts of 0.4 % take 1.06 ms in the worst view.
+The first two rows are from an earlier form, with probes read in larger cells. Parts of 0.4 % take 1.06 ms in the worst view. In fog of 0.005 per metre no pixel changes by more than 1.4 of 255, and in fog of 0.002 none by more than 0.6.
 
 ## Limits
 
 - **The air is as good as the probes.** They stand up to 2.5 m apart, and light through a thin wall or a small window has their errors (#1455).
 - **The air repeats steps of the probes that `SceneBouncedLight` does not hold.** While they gather, the light that leaks through the walls of a closed room jumps. At an exposure that shows 1.2 cd/m² as white, below a sky of 1,000 cd/m², a part of the bare walls steps by up to 16 of 255 in a frame, and a part of the air by up to 4.6, in the same frames.
 - Beyond the reach of the probes the air has the light of the open sky, also in a closed hall (#1462).
-- The place of the grid depends on what the camera looks at near the end of a scene. A turn there can move the grid, and the light of the air with it, faster than a walk does.
+- **The reach.** Where the grid follows the camera, the air has all of the probes' light up to 17.5 m to each side of the grid's middle and none from 22.5 m on. Up and down, in a scene higher than 12.5 m, it has all of it only at the height of the middle and none 5 m above or below. Near the floor of the hall above, stairs of 5 cm in a frame change a part of the picture by up to 2.1 of 255 in a frame, and a jump of 1.2 m by up to 1.2 (#1511). At half its height the jump changes it by 0.01.
+- **A camera outside the scene** still moves the grid when it turns. In a model of 6,000 turns of a quarter of a degree in and around a land of 2,000 m, the largest move was 67 m, against 1,698 m before (#1510).
+- **A room with hardly any light.** The volume keeps small differences of large numbers in half floats. At middle grey, a wall needs 1.3 % of the light of the sky outside for the rounding to stay below 2 of 255 in fog of 0.04 per metre, and 0.5 % in fog of 0.01. What is left below that moves with the camera (#1514).
 - The light around the air comes evenly from all sides: the fog does not turn light from a window forward.
-- A beam that a ray crosses for less than one part can fall between two looks. In the test of the flicker above, 47 pixels of 921,600 still change by more than 2 of 255 in a frame, all of them in the beam of the nearest window (#1389).
+- A beam that a ray crosses for less than one part can fall between two looks. In the test of the flicker above, 53 pixels of 921,600 still change by more than 2 of 255 in a frame, all of them in the beam of the nearest window (#1389).
 - Fog in other modes, unlit fog and scenes without probes are as they were.

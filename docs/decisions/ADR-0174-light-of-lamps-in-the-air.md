@@ -46,7 +46,7 @@ Measured on an RTX 2080 SUPER at 2560 × 1440 with GPU timestamps, median of 40 
 - Earlier the same day, with 2 samples in every cell, the pass took 0.34 ms from 3 m below a lamp and 0.16 ms for one lamp with a shade. The patches of 13 lamps took about 0.05 ms together.
 - Reading the light adds about 0.1 ms to the opaque pass and 0.02 to 0.03 ms to the sky.
 - The aim on an Apple M5 is 1.0 ms. [ADR-0190](ADR-0190-the-light-around-the-air.md) has the times there.
-- The texture takes 14.4 MB with the air of the sky and 12.2 MB without. 6.6 MB of it are for the 16 patches.
+- The texture takes 14.4 MB with the air of the sky and 12.2 MB without. 6.6 MB of it are for the 16 patches. With probes there is one more, of 5.5 MB ([ADR-0190](ADR-0190-the-light-around-the-air.md)).
 - Off, there is no pass, texture or pipeline, and the pictures are the same in every byte.
 - There is no lag: a lamp that goes off is dark in the same frame.
 

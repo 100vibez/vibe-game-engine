@@ -320,9 +320,9 @@ In the editor it is **Light in the air** in the project settings. It works with 
 - **Shades.** The shade cuts the light only if it casts a shadow from that lamp.
 - **The sun.** Where the sun's shadow maps keep its light away, the fog loses it.
 - **Rooms.** With `IndirectLight::Probes` the fog has the light that arrives at its place: a closed room is dark, and a window or a bright floor lights the air beside it. Without probes the fog has the light of the open sky everywhere, also in a room.
-- **Reach.** Lamps and probes light the air up to 64 m from the camera. In a scene larger than one grid of probes, the air beyond the grid has the light of the open sky.
+- **Reach.** Lamps light the air up to 64 m from the camera. So do probes, in a scene that one grid of them holds. In a larger scene the grid follows the camera: the air has all of the probes' light up to 17.5 m to each side of the camera, less of it beyond, and that of the open sky from 22.5 m on. Up and down the grid is only 17.5 m high. In a scene higher than 12.5 m, the air has all of it only at the height of the middle of the grid, and none 5 m above or below that, so stairs and jumps near its floor change the air in small steps.
 - **What does not show it.** Reflection probes, and objects mirrored in level water.
-- **Cost.** 0.65 to 0.98 ms of GPU time at 2560 × 1440 on an RTX 2080 SUPER, and about 14 MB of its memory.
+- **Cost.** With probes, 0.47 to 0.55 ms of a frame at 2560 × 1440 on an RTX 2080 SUPER and 0.69 to 0.99 ms on an Apple M5, without lamps in view, and about 20 MB of memory. Without probes, up to 0.98 ms on the RTX card with 13 lamps in view, and about 14 MB.
 
 ## Debug views
 

@@ -25,8 +25,11 @@ const FAR: f32 = 1e9;
 /// it from `fade` metres inside of them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ProbeReach {
+    /// The lowest corner of the box, in metres.
     pub low: Vec3,
+    /// Its highest corner.
     pub high: Vec3,
+    /// Metres from each border on which the light of the probes goes from nothing to all.
     pub fade: Vec3,
 }
 
