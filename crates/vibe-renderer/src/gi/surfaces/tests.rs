@@ -72,7 +72,9 @@ fn a_surface_in_sight_has_the_eight_probes_of_its_cell() {
 fn under_roof(eye: Vec3, look: u32) -> Vec<Surface> {
     let mut found = floor(eye, look);
     found.retain(|surface| surface.place.x < 45.0 && surface.place.z.abs() < 3.0);
-    found.iter_mut().for_each(|surface| surface.width = 4.0);
+    for surface in &mut found {
+        surface.width = 4.0;
+    }
     found
 }
 
