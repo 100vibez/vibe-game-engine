@@ -54,6 +54,20 @@ pub enum PictureCompression {
     None,
 }
 
+/// How many bits each channel of a normal map keeps (REQ-ASSET-031).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NormalBits {
+    /// As many as the file has. A map from a file with 16 bits for each channel keeps them,
+    /// which a gentle surface needs: 8 bits give its slopes only a few steps, and a highlight
+    /// on it shows them as lines. Such a map is not compressed, and needs four bytes for each
+    /// pixel where a compressed one needs one.
+    #[default]
+    File,
+    /// 8 bits, also from a file that has 16. The map is compressed like every other one.
+    Eight,
+}
+
 /// How the engine makes and reads the textures of a picture, with a value for everything.
 ///
 /// [`ImportSettings::picture`] gives what a `.vmeta` file says, and the default is what holds
@@ -81,6 +95,8 @@ pub struct PictureSettings {
     pub generate_mips: bool,
     /// Whether its textures are compressed.
     pub compression: PictureCompression,
+    /// How many bits each channel keeps if the picture is used as a normal map.
+    pub normal_bits: NormalBits,
 }
 
 impl Default for PictureSettings {
@@ -91,6 +107,7 @@ impl Default for PictureSettings {
             edges: TextureEdges::default(),
             generate_mips: true,
             compression: PictureCompression::default(),
+            normal_bits: NormalBits::default(),
         }
     }
 }
@@ -106,6 +123,7 @@ impl ImportSettings {
             edges: self.edges.unwrap_or(default.edges),
             generate_mips: self.generate_mips.unwrap_or(default.generate_mips),
             compression: self.compression.unwrap_or(default.compression),
+            normal_bits: self.normal_bits.unwrap_or(default.normal_bits),
         }
     }
 }

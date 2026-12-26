@@ -14,21 +14,30 @@ const EFFORT: i32 = 3;
 /// Our entry in the file for the average colour: three numbers with 32 bits.
 const AVERAGE: &str = "vibe.averageColor";
 
-fn format(content: TextureContent, is_compressed: bool) -> Format {
+/// The format of a texture in a file. `None` for one that the engine does not make: only a
+/// normal map has two bytes for a channel, and only without compression.
+fn format(content: TextureContent, is_compressed: bool, channel_bytes: usize) -> Option<Format> {
     use TextureContent::{Color, MetallicRoughness, Normal, Occlusion, PremultipliedColor};
-    match (content, is_compressed) {
-        (Color | PremultipliedColor, true) => Format::BC7_SRGB_BLOCK,
-        (Color | PremultipliedColor, false) => Format::R8G8B8A8_SRGB,
-        (Normal | MetallicRoughness, true) => Format::BC5_UNORM_BLOCK,
-        (Normal | MetallicRoughness, false) => Format::R8G8_UNORM,
-        (Occlusion, true) => Format::BC4_UNORM_BLOCK,
-        (Occlusion, false) => Format::R8_UNORM,
-    }
+    Some(match (content, is_compressed, channel_bytes) {
+        (Color | PremultipliedColor, true, 1) => Format::BC7_SRGB_BLOCK,
+        (Color | PremultipliedColor, false, 1) => Format::R8G8B8A8_SRGB,
+        (Normal | MetallicRoughness, true, 1) => Format::BC5_UNORM_BLOCK,
+        (Normal | MetallicRoughness, false, 1) => Format::R8G8_UNORM,
+        (Normal, false, 2) => Format::R16G16_UNORM,
+        (Occlusion, true, 1) => Format::BC4_UNORM_BLOCK,
+        (Occlusion, false, 1) => Format::R8_UNORM,
+        _ => return None,
+    })
 }
 
 /// Writes a texture.
 pub fn write(texture: &GpuTexture) -> Result<Vec<u8>, String> {
-    let format = format(texture.content, texture.is_compressed);
+    let format = format(
+        texture.content,
+        texture.is_compressed,
+        texture.channel_bytes,
+    )
+    .ok_or("the engine makes no texture of this kind")?;
     let (description, type_size) = Basic::from_format(format).map_err(|err| err.to_string())?;
     let description = Block::Basic(description).to_vec();
     let entries = entries(texture.average_color);
@@ -99,15 +108,18 @@ fn entries(average_color: [f32; 3]) -> Vec<u8> {
 pub fn read(file: &[u8], content: TextureContent, has_smaller: bool) -> Result<GpuTexture, String> {
     let reader = Reader::new(file).map_err(|err| err.to_string())?;
     let header = reader.header();
-    let is_compressed = header.format == Some(format(content, true));
-    if (!is_compressed && header.format != Some(format(content, false)))
-        || header.supercompression_scheme != Some(SupercompressionScheme::Zstandard)
-    {
+    let kinds = [(true, 1), (false, 1), (false, 2)];
+    let kind = kinds.into_iter().find(|&(is_compressed, channel_bytes)| {
+        header.format.is_some() && header.format == format(content, is_compressed, channel_bytes)
+    });
+    let is_ours = header.supercompression_scheme == Some(SupercompressionScheme::Zstandard);
+    let Some((is_compressed, channel_bytes)) = kind.filter(|_| is_ours) else {
         return Err("the file has another format".to_string());
-    }
+    };
     let mut texture = GpuTexture {
         content,
         is_compressed,
+        channel_bytes,
         width: header.pixel_width,
         height: header.pixel_height,
         levels: Vec::new(),
@@ -139,9 +151,14 @@ mod tests {
     use super::*;
 
     fn texture(content: TextureContent, is_compressed: bool) -> GpuTexture {
+        texture_with(content, is_compressed, 1)
+    }
+
+    fn texture_with(content: TextureContent, is_compressed: bool, bytes: usize) -> GpuTexture {
         let mut texture = GpuTexture {
             content,
             is_compressed,
+            channel_bytes: bytes,
             width: 16,
             height: 8,
             levels: Vec::new(),
@@ -176,6 +193,19 @@ mod tests {
                 assert_eq!(read(&file, content, false), Ok(texture));
             }
         }
+    }
+
+    // REQ-ASSET-031, criterion 5
+    #[test]
+    fn req_asset_031_a_normal_map_with_16_bits_is_read_back_with_them() {
+        let fine = texture_with(TextureContent::Normal, false, 2);
+        assert_eq!(fine.levels[0].len(), 16 * 8 * 4);
+        let file = write(&fine).expect("it can be written");
+        assert_eq!(read(&file, TextureContent::Normal, true), Ok(fine));
+        // Roughness has the same two channels, and never 16 bits.
+        assert!(read(&file, TextureContent::MetallicRoughness, true).is_err());
+        let roughness = texture_with(TextureContent::MetallicRoughness, false, 2);
+        assert!(write(&roughness).is_err());
     }
 
     #[test]

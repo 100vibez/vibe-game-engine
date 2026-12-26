@@ -6,8 +6,8 @@ use std::path::Path;
 
 use vibe_assets::{
     build_asset_pack, guid_of_name, AssetPackError, AssetReader, AssetRoot, AssetStore,
-    AssetTypeId, ImportSettings, NormalGreen, PictureCompression, PictureSettings, TextureEdges,
-    TextureFilter, VMeta, VMetaError,
+    AssetTypeId, ImportSettings, NormalBits, NormalGreen, PictureCompression, PictureSettings,
+    TextureEdges, TextureFilter, VMeta, VMetaError,
 };
 
 const WALL: &str = "textures/wall_normal.png";
@@ -54,6 +54,29 @@ fn req_rnd_038_the_way_green_points_is_read() {
     assert_eq!(green("{}"), None);
     let none = ImportSettings::beside(&reader(&[]), WALL);
     assert!(none.expect("a missing file is no error").is_none());
+}
+
+/// REQ-ASSET-031, criterion 4: the two values are read and written, a file without the setting
+/// has none, which means the bits of the file, and there is no third value.
+#[test]
+fn req_asset_031_the_bits_of_a_normal_map_are_a_setting_of_its_picture() {
+    let read =
+        |import: &str| beside(settings(import)).map(|settings| settings.map(|s| s.picture()));
+    let bits = |import: &str| read(import).expect("valid").expect("settings").normal_bits;
+    assert_eq!(bits(r#"{"normal_bits": "eight"}"#), NormalBits::Eight);
+    assert_eq!(bits(r#"{"normal_bits": "file"}"#), NormalBits::File);
+    assert_eq!(bits("{}"), NormalBits::File);
+    assert_eq!(PictureSettings::default().normal_bits, NormalBits::File);
+    assert!(read(r#"{"normal_bits": "twelve"}"#).is_err());
+
+    let mut vmeta = VMeta::generate(WALL, AssetTypeId::Texture2D);
+    let json = vmeta.to_json().expect("the metadata is written");
+    assert!(!json.contains("normal_bits"), "{json}");
+    vmeta.import.normal_bits = Some(NormalBits::Eight);
+    let json = vmeta.to_json().expect("the metadata is written");
+    assert!(json.contains(r#""normal_bits": "eight""#), "{json}");
+    let back = VMeta::from_json(&json).expect("it is read back");
+    assert_eq!(back.import.normal_bits, Some(NormalBits::Eight));
 }
 
 /// The setting is written as the word that is read, and is left out when it is not set.

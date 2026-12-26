@@ -7,9 +7,10 @@ use std::sync::Arc;
 use xxhash_rust::xxh3::{xxh3_128, xxh3_64};
 
 use super::mipmaps::full_size;
-use super::{ktx2_file, normal_angle, widen, GpuTexture, MipChain, TextureContent, TextureEncoder};
-use crate::texture::{Texture, TextureError, TextureLoader};
-use crate::{NormalGreen, PictureCompression, PictureSettings};
+use super::{fine_normals, ktx2_file, normal_angle, widen};
+use super::{GpuTexture, MipChain, TextureContent, TextureEncoder};
+use crate::texture::{decode, has_wide_channels, Decoded, Texture, TextureError, TextureLoader};
+use crate::{NormalBits, NormalGreen, PictureCompression, PictureSettings};
 
 /// Changes when the same image and encoder give another result than before, for
 /// example because mipmaps are made in another way. Older files are then not used.
@@ -88,13 +89,12 @@ impl TextureImporter {
             return Ok(kept.into_iter().flatten().collect());
         }
 
-        let image = TextureLoader::load_from_bytes(source)?;
+        let image = decode(source, keeps_bits(contents, settings))?;
         let textures = kept.into_iter().zip(&files).zip(contents);
         Ok(textures
             .map(|((kept, file), &content)| {
                 kept.unwrap_or_else(|| {
-                    let chain = chain(&image, content, settings.normal_green);
-                    let (texture, is_final) = self.compress(name, chain, settings);
+                    let (texture, is_final) = self.make(name, &image, content, settings);
                     if let Some(file) = file.as_ref().filter(|_| is_final) {
                         self.keep(file, &texture);
                     }
@@ -102,6 +102,50 @@ impl TextureImporter {
                 })
             })
             .collect())
+    }
+
+    /// Makes the texture of one content, and says whether it will be the same next time.
+    fn make(
+        &self,
+        name: &str,
+        image: &Decoded,
+        content: TextureContent,
+        settings: PictureSettings,
+    ) -> (GpuTexture, bool) {
+        let wide = image
+            .wide
+            .as_ref()
+            .filter(|_| keeps_bits(&[content], settings));
+        let Some(wide) = wide else {
+            let chain = chain(&image.texture, content, settings.normal_green);
+            return self.compress(name, chain, settings);
+        };
+        let (width, height) = image.texture.size();
+        let is_turned = is_turned(content, settings.normal_green);
+        let texture = GpuTexture {
+            content,
+            is_compressed: false,
+            channel_bytes: 2,
+            width,
+            height,
+            average_color: [1.0; 3],
+            levels: fine_normals::levels((width, height), wide, is_turned, settings.generate_mips),
+        };
+        let megabytes = |bytes: usize| bytes as f64 / (1024.0 * 1024.0);
+        let other = texture.bytes()
+            / if self.encoder(settings).is_some() {
+                4
+            } else {
+                2
+            };
+        log::info!(
+            "Normal map '{name}' keeps the 16 bits of its file, so it is not compressed and \
+             needs {:.1} MB. With \"normal_bits\": \"eight\" in the import settings of its \
+             .vmeta file it needs {:.1} MB.",
+            megabytes(texture.bytes()),
+            megabytes(other)
+        );
+        (texture, true)
     }
 
     /// Prepares a roughness texture whose smaller sizes get the spread of the directions of
@@ -173,14 +217,16 @@ impl TextureImporter {
         let (Some(encoder), Some(folder)) = (self.encoder(settings), &self.folder) else {
             return vec![None; contents.len()];
         };
-        let source = xxh3_128(source);
+        let (bytes, source) = (source, xxh3_128(source));
         let process = xxh3_64(format!("{VERSION} {}", encoder.id()).as_bytes());
+        let is_wide = keeps_bits(contents, settings) && has_wide_channels(bytes);
         let name = |content: &TextureContent| {
             let turned = is_turned(*content, settings.normal_green).then_some("-green-down");
             let one_size = (!settings.generate_mips).then_some("-one-size");
+            let wide = (is_wide && keeps_bits(&[*content], settings)).then_some("-16-bits");
             let (turned, one_size) = (turned.unwrap_or_default(), one_size.unwrap_or_default());
-            let content = content.name();
-            format!("{source:032x}-{content}{turned}{one_size}-{process:016x}.ktx2")
+            let (content, wide) = (content.name(), wide.unwrap_or_default());
+            format!("{source:032x}-{content}{turned}{one_size}{wide}-{process:016x}.ktx2")
         };
         contents
             .iter()
@@ -220,6 +266,7 @@ impl TextureImporter {
         let texture = GpuTexture {
             content: chain.content,
             is_compressed: blocks.is_some(),
+            channel_bytes: 1,
             width,
             height,
             average_color,
@@ -246,6 +293,12 @@ impl TextureImporter {
             }
         }
     }
+}
+
+/// Whether one of the contents keeps the bits of a file that has 16 for each channel: a
+/// normal map does, unless the settings of the picture say 8 bits (REQ-ASSET-031).
+fn keeps_bits(contents: &[TextureContent], settings: PictureSettings) -> bool {
+    settings.normal_bits == NormalBits::File && contents.contains(&TextureContent::Normal)
 }
 
 /// All sizes of an image, with green pointing up if it is a normal map.
