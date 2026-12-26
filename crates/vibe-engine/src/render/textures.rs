@@ -249,9 +249,7 @@ impl Textures {
         (contents, settings): (&[TextureContent], PictureSettings),
         textures: Result<Vec<GpuTexture>, String>,
     ) -> Result<(), String> {
-        for content in contents {
-            self.making.remove(&(id, *content));
-        }
+        self.arrive(id, contents);
         self.set_sampling(id, settings);
         let taken = textures.map(|textures| {
             for texture in &textures {
