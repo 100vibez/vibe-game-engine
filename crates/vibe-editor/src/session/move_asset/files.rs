@@ -1,0 +1,132 @@
+//! The changes of files that a move makes, one after the other, and the way back.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use crate::session::jobs::io_reason;
+use crate::session::saving::replace;
+
+/// What a move does to the files: the disk, or a stand-in of a test.
+pub trait MoveDisk: Send + Sync {
+    /// Renames the file `from` to `to`, where no file is.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be renamed, or a file is at `to`.
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
+
+    /// Writes `bytes` as the file `path`, whole or not at all.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written.
+    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
+}
+
+/// The disk.
+pub(in crate::session) struct Disk;
+
+impl MoveDisk for Disk {
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        // A rename would replace the file that is there.
+        if to.symlink_metadata().is_ok() {
+            let reason = "A file with the new name exists";
+            return Err(io::Error::new(io::ErrorKind::AlreadyExists, reason));
+        }
+        fs::rename(from, to)
+    }
+
+    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        let bytes = bytes.to_vec();
+        replace(path, Box::new(move |to: &Path| fs::write(to, bytes)))
+    }
+}
+
+/// One change of a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Step {
+    /// The file gets another path.
+    Rename { from: PathBuf, to: PathBuf },
+    /// The file gets another content.
+    Write {
+        path: PathBuf,
+        before: Vec<u8>,
+        after: Vec<u8>,
+    },
+}
+
+impl Step {
+    fn take(&self, disk: &dyn MoveDisk) -> io::Result<()> {
+        match self {
+            Self::Rename { from, to } => disk.rename(from, to),
+            Self::Write { path, after, .. } => disk.write(path, after),
+        }
+    }
+
+    fn take_back(&self, disk: &dyn MoveDisk) -> io::Result<()> {
+        match self {
+            Self::Rename { from, to } => disk.rename(to, from),
+            Self::Write { path, before, .. } => disk.write(path, before),
+        }
+    }
+
+    /// The file that the step is about, as it was named before.
+    fn file(&self) -> &Path {
+        match self {
+            Self::Rename { from, .. } => from,
+            Self::Write { path, .. } => path,
+        }
+    }
+}
+
+/// A move that failed after its checks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MoveFailure {
+    /// The file that could not be changed.
+    pub file: PathBuf,
+    /// Why.
+    pub reason: String,
+    /// The files that could not go back, which is empty when all are as they were.
+    pub left: Vec<LeftFile>,
+}
+
+/// A file that a failed move could not put back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftFile {
+    /// Where it was before the move.
+    pub was: PathBuf,
+    /// Where it is now: the same path when its content is what changed.
+    pub is: PathBuf,
+    /// Why it did not go back.
+    pub reason: String,
+}
+
+/// Takes the steps in their order. When one fails, those before it are taken back, the last
+/// one first; one that cannot go back does not stop the others.
+pub(super) fn take_all(steps: &[Step], disk: &dyn MoveDisk) -> Result<(), MoveFailure> {
+    for (done, step) in steps.iter().enumerate() {
+        let Err(error) = step.take(disk) else {
+            continue;
+        };
+        let back = steps[..done].iter().rev();
+        let left = back.filter_map(|step| {
+            let error = step.take_back(disk).err()?;
+            let is = match step {
+                Step::Rename { to, .. } => to,
+                Step::Write { path, .. } => path,
+            };
+            Some(LeftFile {
+                was: step.file().to_owned(),
+                is: is.clone(),
+                reason: io_reason(&error),
+            })
+        });
+        return Err(MoveFailure {
+            file: step.file().to_owned(),
+            reason: io_reason(&error),
+            left: left.collect(),
+        });
+    }
+    Ok(())
+}

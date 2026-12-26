@@ -30,6 +30,7 @@ mod game_start;
 mod import;
 mod jobs;
 mod live_edits;
+pub mod move_asset;
 mod no_game;
 mod open_scenes;
 mod opening;
@@ -211,6 +212,8 @@ pub struct EditorSession {
     autosave_round: Option<autosave_round::Round>,
     /// Where autosave writes: the disk, or a stand-in of a test.
     autosave_disk: std::sync::Arc<dyn AutosaveDisk>,
+    /// How a move of an asset changes the files: the disk, or a stand-in of a test.
+    move_disk: std::sync::Arc<dyn move_asset::MoveDisk>,
     /// The tab ids of the open scenes whose autosaved copy waits for the user's answer.
     autosave_offers: Vec<u64>,
     /// The open scenes last written for the loaded project.
@@ -289,6 +292,7 @@ impl EditorSession {
             autosave_restart: false,
             autosave_round: None,
             autosave_disk: std::sync::Arc::new(autosave_round::Disk),
+            move_disk: std::sync::Arc::new(move_asset::Disk),
             autosave_offers: Vec::new(),
             remembered_scenes: None,
             notices: Vec::new(),

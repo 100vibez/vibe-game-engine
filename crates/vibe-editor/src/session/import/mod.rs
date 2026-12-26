@@ -192,7 +192,7 @@ impl EditorSession {
     }
 
     /// Makes the asset registry hold the files that are in the content folders now.
-    fn rescan_content(&mut self) {
+    pub(super) fn rescan_content(&mut self) {
         let (Some(project), Some(registry)) = (&self.project, &mut self.asset_registry) else {
             return;
         };

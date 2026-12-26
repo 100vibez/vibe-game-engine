@@ -178,7 +178,7 @@ impl NewNames {
 
 /// Has `root` and its copies know the `.vmeta` files as they are now. Says whether that is
 /// another table than before.
-fn read_again(root: &AssetRoot) -> bool {
+pub(crate) fn read_again(root: &AssetRoot) -> bool {
     match root.scan_identities() {
         Ok(Some(identities)) => root.renew_identities(identities),
         Ok(None) => false,

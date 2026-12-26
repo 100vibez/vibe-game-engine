@@ -114,6 +114,17 @@ impl EditorSession {
         }
     }
 
+    /// Reads the identities before it returns, after a move by the editor. What a thread reads
+    /// now is from before the move, and is not taken.
+    pub(super) fn read_identities_now(&mut self) {
+        self.asset_root.reading = None;
+        self.asset_root.again = false;
+        if crate::asset_names::read_again(self.asset_root()) {
+            self.asset_root.changes += 1;
+        }
+        self.picture.collider_previews.invalidate();
+    }
+
     /// Takes the identities that a thread has read.
     pub(super) fn update_identities(&mut self) {
         let before = self.asset_root.changes;
