@@ -7,7 +7,7 @@ use vibe_editor::session::{EditorSession, PictureReport};
 use vibe_editor::shell::EditorShell;
 use vibe_engine::render::{GlowingEntity, Why};
 use vibe_renderer::Material;
-use vibe_scene::SceneBuilderExt;
+use vibe_scene::{ComponentData, SceneBuilderExt};
 
 use crate::support::{harness_of, Shell};
 
@@ -45,16 +45,39 @@ fn req_rnd_102_the_inspector_says_whose_light_a_glow_is_and_why() {
     let dir = TempDir::new().expect("folder");
     let (mut harness, bodies) = shell(&dir);
     let texts = [
-        "Its light counts as Porch Lamp: they are together in the scene tree.",
-        "Its light counts as Porch Lamp: it is small and the lamp is at most 0.3 m away.",
-        "Its light counts as Porch Lamp, as Glow Of Lamp says.",
-        "Its glow is a light of its own.",
+        "While Porch Lamp is lit, the light of both counts once: they are together in the scene tree.",
+        "While Porch Lamp is lit, the light of both counts once: this is small and next to the lamp.",
+        "While Porch Lamp is lit, the light of both counts once, as Glow Of Lamp says.",
+        "Its glow is a light of its own. If it is part of a lamp, say so with Glow Of Lamp, or both light the room.",
     ];
     for (body, text) in bodies.into_iter().zip(texts) {
         harness.state_mut().session.set_selection(vec![body]);
         harness.run();
         harness.get_by_label(text);
     }
+}
+
+#[test]
+fn req_rnd_102_the_inspector_says_when_a_mark_names_no_lamp() {
+    let dir = TempDir::new().expect("folder");
+    let (mut harness, [.., button]) = shell(&dir);
+    let session = &mut harness.state_mut().session;
+    let scene = session.active_document_mut().expect("scene");
+    let ball = scene.get_entity_mut(button).expect("the button");
+    let mark = |lamp| ComponentData::from(serde_json::json!({ "lamp": lamp }));
+    ball.components
+        .insert("GlowOfLamp".into(), mark(Some(button)));
+    session.set_selection(vec![button]);
+    harness.run();
+    harness.get_by_label(
+        "Its glow is a light of its own: Glow Of Lamp names an entity that is no lamp.",
+    );
+    let session = &mut harness.state_mut().session;
+    let scene = session.active_document_mut().expect("scene");
+    let ball = scene.get_entity_mut(button).expect("the button");
+    ball.components.insert("GlowOfLamp".into(), mark(None));
+    harness.run();
+    harness.get_by_label("Its glow is a light of its own, as Glow Of Lamp says.");
 }
 
 #[test]

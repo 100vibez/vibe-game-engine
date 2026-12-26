@@ -542,6 +542,9 @@
       "default": {
         "largest_step": 2.0,
         "rounds_before_picture": 40
+      },
+      "units": {
+        "largest_step": "of 255"
       }
     },
     {

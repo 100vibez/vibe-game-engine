@@ -122,7 +122,7 @@ fn what_is_missing(
             add("Add Color Grading", SceneSetting::Grade),
         ),
         Part::BouncedLight => (
-            "The default: bounced light changes a part of the picture by at most 2 of 255 in a frame, and is measured 40 times before the scene is shown.",
+            "The default, or in a game what the scene before it said: bounced light changes a part of the picture by at most 2 of 255 in a frame. It is measured 40 times before a game shows the scene; the Viewport does not wait.",
             add("Add Bounced Light", SceneSetting::BouncedLight),
         ),
         Part::Film => (

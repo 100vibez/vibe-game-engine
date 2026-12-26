@@ -156,9 +156,8 @@ impl ComponentRegistry {
                 .field("highlights", FieldKind::Colour),
         );
         self.describe(ComponentType::of::<vibe_renderer::SceneFilm>("SceneFilm"));
-        self.describe(ComponentType::of::<vibe_renderer::SceneBouncedLight>(
-            "SceneBouncedLight",
-        ));
+        let bounced = ComponentType::of::<vibe_renderer::SceneBouncedLight>("SceneBouncedLight");
+        self.describe(bounced.unit("largest_step", "of 255"));
     }
 }
 

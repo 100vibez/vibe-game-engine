@@ -244,10 +244,7 @@ fn rows(
             row("color", "Color");
             row("intensity", "Intensity");
         }
-        Part::BouncedLight => {
-            row("largest_step", "Largest Step");
-            row("rounds_before_picture", "Rounds Before Picture");
-        }
+        Part::BouncedLight => super::limited::bounced_light(component, fields, ui),
         Part::Fog => fog(component, &mut row),
         Part::Exposure => row("ev100", "EV100"),
         Part::Bloom => {

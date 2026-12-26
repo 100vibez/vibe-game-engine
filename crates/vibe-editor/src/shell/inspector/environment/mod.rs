@@ -10,6 +10,7 @@
 //!
 //! A part that the scene lacks says what that means and offers to add it (REQ-EDITOR-271).
 
+mod limited;
 mod missing;
 mod parts;
 mod slider;

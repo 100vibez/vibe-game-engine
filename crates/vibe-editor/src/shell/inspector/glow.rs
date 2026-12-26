@@ -13,6 +13,27 @@ fn name_of(scene: &SceneDocument, lamp: Uuid) -> &str {
     lamp.map_or("a lamp of an instance", |lamp| lamp.name.as_str())
 }
 
+/// What to say of a glow that counts by itself: the mark of the author may ask for it, or name
+/// something that is no lamp.
+fn own_light(scene: &SceneDocument, entity: Uuid) -> &'static str {
+    let mark = scene.get_entity(entity);
+    let mark = mark.and_then(|entity| entity.components.get("GlowOfLamp"));
+    match mark.map(|mark| {
+        mark.as_json()
+            .get("lamp")
+            .is_some_and(|lamp| !lamp.is_null())
+    }) {
+        Some(true) => {
+            "Its glow is a light of its own: Glow Of Lamp names an entity that is no lamp."
+        }
+        Some(false) => "Its glow is a light of its own, as Glow Of Lamp says.",
+        None => {
+            "Its glow is a light of its own. If it is part of a lamp, say so with Glow Of Lamp, \
+             or both light the room."
+        }
+    }
+}
+
 /// Says under the material of a glowing entity whose light its glow is.
 pub(super) fn note(ui: &mut egui::Ui, session: &EditorSession, entity: Uuid) {
     let glowing = session
@@ -23,15 +44,15 @@ pub(super) fn note(ui: &mut egui::Ui, session: &EditorSession, entity: Uuid) {
         return;
     };
     let text = match glowing.lamp {
-        None => "Its glow is a light of its own.".to_owned(),
+        None => own_light(scene, entity).to_owned(),
         Some((lamp, why)) => {
             let lamp = name_of(scene, lamp);
             let why = match why {
                 Why::Author => ", as Glow Of Lamp says.",
                 Why::Tree => ": they are together in the scene tree.",
-                Why::Nearness => ": it is small and the lamp is at most 0.3 m away.",
+                Why::Nearness => ": this is small and next to the lamp.",
             };
-            format!("Its light counts as {lamp}{why}")
+            format!("While {lamp} is lit, the light of both counts once{why}")
         }
     };
     ui.add_space(tokens::SPACE_4);
