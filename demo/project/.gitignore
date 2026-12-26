@@ -1,14 +1,12 @@
 # Made by the editor when it opens the project: the asset database, caches, logs.
 .vibe/
 
-# Content that a script fetches, and that is not kept in git (ADR-0023).
-Content/Fetched/
+# Content that a script fetches, and that is not kept in git (ADR-0023). The metadata beside
+# each file (`.vmeta`) is kept: it holds the identity by which a scene names the file
+# (REQ-ASSET-014, ADR-0189).
+Content/Fetched/**
+!Content/Fetched/**/
+!Content/Fetched/**/*.vmeta
 
 # The build that the editor makes: File > Build (ADR-0034).
 Build/
-
-# The metadata that the editor writes beside each asset when it opens the project
-# (`.vmeta`, ADR-0017, REQ-ASSET-016): a GUID, which nothing reads yet (REQ-ASSET-014), and
-# a path relative to the content folder. None of the assets of the demo has an
-# import setting (ADR-0026); one that gets a setting is added with `git add -f`.
-*.vmeta

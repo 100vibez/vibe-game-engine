@@ -69,14 +69,18 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::guid::AssetGuid;
-use crate::path::{AssetType, AssetTypeId};
-use crate::vmeta::{load_or_create_with_source, VMetaError};
+use crate::path::AssetTypeId;
+use crate::vmeta::VMetaError;
+
+mod scan;
 
 /// Magic bytes identifying a registry file: "VIBEREG\0"
 pub const REGISTRY_MAGIC: [u8; 8] = *b"VIBEREG\0";
 
 /// Current registry file format version.
 pub const REGISTRY_VERSION: u32 = 1;
+
+const REMEDY: &str = "Remove the .vmeta file of the one that is the copy";
 
 /// Errors that can occur when working with the asset registry.
 #[derive(Debug, Error)]
@@ -94,6 +98,17 @@ pub enum RegistryError {
     /// Failed to work with a .vmeta file.
     #[error("VMeta error: {0}")]
     VMetaError(#[from] VMetaError),
+
+    /// Two assets have one GUID, so it does not say which is meant.
+    #[error("'{first}' and '{second}' have the same GUID {guid}. {REMEDY}")]
+    SharedGuid {
+        /// The GUID of both.
+        guid: AssetGuid,
+        /// The asset that keeps it in the registry.
+        first: String,
+        /// The asset that is not in the registry.
+        second: String,
+    },
 
     /// Invalid magic bytes in registry file.
     #[error("Invalid magic bytes in registry file")]
@@ -325,88 +340,6 @@ impl AssetRegistry {
             entries: HashMap::new(),
             path_to_guid: HashMap::new(),
         }
-    }
-
-    /// Scan a directory for assets and update the registry.
-    ///
-    /// This will:
-    /// - Discover all asset files in the directory
-    /// - Read existing `.vmeta` files unchanged or create them with paths relative to `path`
-    /// - Add or update entries in the registry
-    ///
-    /// # Arguments
-    ///
-    /// * `path` - The directory to scan
-    /// * `recursive` - Whether to scan subdirectories
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if directory traversal fails or .vmeta operations fail.
-    pub fn scan_directory(
-        &mut self,
-        path: impl AsRef<Path>,
-        recursive: bool,
-    ) -> Result<(), RegistryError> {
-        let path = path.as_ref();
-        self.scan_directory_internal(path, path, recursive)
-    }
-
-    fn scan_directory_internal(
-        &mut self,
-        base_path: &Path,
-        current_path: &Path,
-        recursive: bool,
-    ) -> Result<(), RegistryError> {
-        let entries = fs::read_dir(current_path).map_err(|source| RegistryError::IoError {
-            path: current_path.to_path_buf(),
-            source,
-        })?;
-
-        for entry in entries {
-            let entry = entry.map_err(|source| RegistryError::IoError {
-                path: current_path.to_path_buf(),
-                source,
-            })?;
-
-            let file_path = entry.path();
-            let file_type = entry.file_type().map_err(|source| RegistryError::IoError {
-                path: file_path.clone(),
-                source,
-            })?;
-
-            if file_type.is_dir() && recursive {
-                self.scan_directory_internal(base_path, &file_path, recursive)?;
-            } else if file_type.is_file() {
-                // Skip .vmeta files
-                if file_path.extension().is_some_and(|ext| ext == "vmeta") {
-                    continue;
-                }
-
-                // Determine asset type from extension
-                let asset_type = file_path
-                    .extension()
-                    .and_then(|ext| ext.to_str())
-                    .map_or(AssetType::Unknown, AssetType::from_extension);
-
-                // Skip unknown asset types
-                if asset_type == AssetType::Unknown {
-                    continue;
-                }
-
-                let asset_type_id = AssetTypeId::from(asset_type);
-                let relative_path = file_path
-                    .strip_prefix(base_path)
-                    .expect("directory entries are under the scan root")
-                    .to_string_lossy()
-                    .replace('\\', "/");
-
-                let vmeta = load_or_create_with_source(&file_path, &relative_path, asset_type_id)?;
-                let entry = AssetRegistryEntry::new(vmeta.guid, relative_path, asset_type_id);
-                self.insert(entry);
-            }
-        }
-
-        Ok(())
     }
 
     /// Insert or update an entry in the registry.

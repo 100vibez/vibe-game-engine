@@ -5,7 +5,7 @@ mod program;
 use std::path::{Path, PathBuf};
 
 use vibe_assets::project::{has_project_file, ResolvedPaths};
-use vibe_assets::AssetRegistry;
+use vibe_assets::{AssetRegistry, RegistryError};
 
 use crate::project::{ProjectError, ProjectState};
 use crate::scene::{starter, OpenScene};
@@ -241,7 +241,11 @@ impl EditorSession {
     /// [`EditorSession::remember_open_scenes`]), or else its default scene when that file
     /// exists.
     pub(super) fn adopt_project(&mut self, loaded: LoadedProject, path: &Path) {
-        let LoadedProject { project, registry } = loaded;
+        let LoadedProject {
+            project,
+            registry,
+            problems,
+        } = loaded;
         let name = project.name().to_string();
 
         self.recent_projects
@@ -266,6 +270,7 @@ impl EditorSession {
         let total = registry.len();
         self.asset_registry = Some(registry);
         self.notify(NoticeLevel::Info, format!("Scanned {total} assets"));
+        self.tell_asset_problems(&problems);
         self.read_game_component_types();
         self.notify(NoticeLevel::Info, format!("Opened project: {name}"));
 
@@ -304,10 +309,18 @@ impl EditorSession {
             self.asset_registry = None;
             return;
         };
-        let registry = scan_registry(&project.paths);
+        let (registry, problems) = scan_registry(&project.paths);
         let total = registry.len();
         self.asset_registry = Some(registry);
         self.notify(NoticeLevel::Info, format!("Scanned {total} assets"));
+        self.tell_asset_problems(&problems);
+    }
+
+    /// Writes what a scan of the content found wrong into the Console, one line for each.
+    pub(super) fn tell_asset_problems(&mut self, problems: &[RegistryError]) {
+        for problem in problems {
+            self.notify(NoticeLevel::Error, format!("Asset identities: {problem}"));
+        }
     }
 
     /// Saves the asset registry to the project's cache. Does nothing without a registry.
@@ -342,34 +355,33 @@ impl EditorSession {
 pub(super) struct LoadedProject {
     pub(super) project: ProjectState,
     pub(super) registry: AssetRegistry,
+    /// What the scan of its content found wrong.
+    problems: Vec<RegistryError>,
 }
 
 impl LoadedProject {
     /// `project` with its registry, read and scanned here.
     pub(super) fn scan(project: ProjectState) -> Self {
-        let registry = scan_registry(&project.paths);
-        Self { project, registry }
+        let (registry, problems) = scan_registry(&project.paths);
+        Self {
+            project,
+            registry,
+            problems,
+        }
     }
 }
 
 /// The asset registry of a project with `paths`: the cached registry if there is one,
-/// updated by a scan of every content directory.
-pub(super) fn scan_registry(paths: &ResolvedPaths) -> AssetRegistry {
+/// updated by a scan of every content directory, and what the scan found wrong.
+fn scan_registry(paths: &ResolvedPaths) -> (AssetRegistry, Vec<RegistryError>) {
     let mut registry = load_cached_registry(&paths.asset_db_dir.join(REGISTRY_CACHE_FILE));
-    for content_dir in &paths.content_dirs {
-        if !content_dir.exists() {
-            log::warn!(
-                "Content directory does not exist: {}",
-                content_dir.display()
-            );
-            continue;
-        }
-        log::info!("Scanning content directory: {}", content_dir.display());
-        if let Err(e) = registry.scan_directory(content_dir, true) {
-            log::error!("Failed to scan directory {}: {e}", content_dir.display());
-        }
+    let (folders, missing): (Vec<_>, Vec<_>) =
+        (paths.content_dirs.iter().cloned()).partition(|folder| folder.exists());
+    for folder in missing {
+        log::warn!("Content directory does not exist: {}", folder.display());
     }
-    registry
+    let problems = registry.scan_folders(&folders);
+    (registry, problems)
 }
 
 /// Loads the cached registry, or an empty one when there is no usable cache.

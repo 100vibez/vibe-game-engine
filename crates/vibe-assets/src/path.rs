@@ -131,7 +131,7 @@ impl std::fmt::Display for AssetPath {
 pub enum AssetType {
     /// 3D mesh data (GLTF, GLB)
     Mesh,
-    /// Image texture (PNG, JPG, WebP)
+    /// Image texture (PNG, JPG, WebP), and a sky picture (HDR, EXR)
     Texture,
     /// Material definition
     Material,
@@ -141,6 +141,14 @@ pub enum AssetType {
     Script,
     /// Audio file (OGG, WAV, MP3)
     Audio,
+    /// Font file (TTF, OTF)
+    Font,
+    /// The pictures of a sheet and its animations (`.vsheet`)
+    SpriteSheet,
+    /// A map of tiles (`.vtiles`)
+    TileMap,
+    /// The parameters of a surface (`.vsurface`)
+    Surface,
     /// Unknown asset type
     Unknown,
 }
@@ -164,6 +172,10 @@ pub enum AssetTypeId {
     // 8 was the id of a type that is gone. It is not given to another type.
     Animation = 9,
     BufferBlob = 10,
+    Font = 11,
+    SpriteSheet = 12,
+    TileMap = 13,
+    Surface = 14,
 }
 
 impl AssetTypeId {
@@ -181,6 +193,10 @@ impl AssetTypeId {
             7 => Some(Self::Scene),
             9 => Some(Self::Animation),
             10 => Some(Self::BufferBlob),
+            11 => Some(Self::Font),
+            12 => Some(Self::SpriteSheet),
+            13 => Some(Self::TileMap),
+            14 => Some(Self::Surface),
             _ => None,
         }
     }
@@ -215,6 +231,10 @@ impl From<AssetType> for AssetTypeId {
             AssetType::Scene => AssetTypeId::Scene,
             AssetType::Script => AssetTypeId::Shader, // Map Script to Shader
             AssetType::Audio => AssetTypeId::Audio,
+            AssetType::Font => AssetTypeId::Font,
+            AssetType::SpriteSheet => AssetTypeId::SpriteSheet,
+            AssetType::TileMap => AssetTypeId::TileMap,
+            AssetType::Surface => AssetTypeId::Surface,
             AssetType::Unknown => AssetTypeId::Unknown,
         }
     }
@@ -229,6 +249,10 @@ impl From<AssetTypeId> for AssetType {
             AssetTypeId::Shader => AssetType::Script,
             AssetTypeId::Audio => AssetType::Audio,
             AssetTypeId::Scene => AssetType::Scene,
+            AssetTypeId::Font => AssetType::Font,
+            AssetTypeId::SpriteSheet => AssetType::SpriteSheet,
+            AssetTypeId::TileMap => AssetType::TileMap,
+            AssetTypeId::Surface => AssetType::Surface,
             AssetTypeId::Animation | AssetTypeId::BufferBlob | AssetTypeId::Unknown => {
                 AssetType::Unknown
             }
@@ -242,9 +266,13 @@ impl AssetType {
     pub fn from_extension(ext: &str) -> Self {
         match ext.to_lowercase().as_str() {
             "gltf" | "glb" => Self::Mesh,
-            "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" => Self::Texture,
+            "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" | "hdr" | "exr" => Self::Texture,
             "vscene" => Self::Scene,
             "ogg" | "wav" | "mp3" | "flac" | "vsound" => Self::Audio,
+            "ttf" | "otf" => Self::Font,
+            "vsheet" => Self::SpriteSheet,
+            "vtiles" => Self::TileMap,
+            "vsurface" => Self::Surface,
             _ => Self::Unknown,
         }
     }

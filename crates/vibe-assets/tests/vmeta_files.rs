@@ -231,3 +231,119 @@ fn content_with(vmeta: &str) -> (TempDir, Vec<PathBuf>) {
     fs::write(vmeta_path_for(&assets[0]), vmeta).expect("the metadata is written");
     (folder, assets)
 }
+
+fn problems(registry: &mut AssetRegistry, folder: &Path) -> Vec<String> {
+    let problems = registry.scan_folders(&[folder.to_owned()]);
+    problems.iter().map(ToString::to_string).collect()
+}
+
+/// REQ-ASSET-014, criterion 6: of two assets with one GUID, as a copy of an asset with its
+/// `.vmeta` has it, the later does not take the place of the first without a word.
+#[test]
+fn req_asset_014_a_scan_names_both_assets_with_one_guid() {
+    let (folder, assets) = content();
+    let mut registry = scan(folder.path()).expect("the folder is scanned");
+    let guid = registry.get_by_path("wood.png").expect("an asset").guid;
+    let copy = folder.path().join("a copy.png");
+    fs::copy(&assets[0], &copy).expect("a copy");
+    fs::copy(vmeta_path_for(&assets[0]), vmeta_path_for(&copy)).expect("a copy");
+
+    let problems = problems(&mut registry, folder.path());
+
+    let [problem] = problems.as_slice() else {
+        panic!("{problems:?}");
+    };
+    for part in ["a copy.png", "wood.png", &guid.to_string()] {
+        assert!(problem.contains(part), "{problem}");
+    }
+    assert_eq!(registry.len(), 3);
+}
+
+/// REQ-ASSET-014: the registry has the files that are there. A file that is gone has no entry,
+/// one that was renamed with its `.vmeta` has one under its new name, and two that changed names
+/// are both found.
+#[test]
+fn req_asset_014_the_registry_keeps_no_entry_of_a_file_that_is_gone() {
+    let (folder, assets) = content();
+    let mut registry = AssetRegistry::new();
+    assert_eq!(problems(&mut registry, folder.path()), [""; 0]);
+    let guid = |registry: &AssetRegistry, name: &str| Some(registry.get_by_path(name)?.guid);
+    let (wood, hero) = (guid(&registry, "wood.png"), guid(&registry, "hero.glb"));
+    let place = |name: &str| folder.path().join(name);
+    let rename = |from: &Path, to: &Path| {
+        fs::rename(from, to).expect("renamed");
+        fs::rename(vmeta_path_for(from), vmeta_path_for(to)).expect("renamed");
+    };
+    fs::write(place("a.png"), b"a").expect("written");
+    assert_eq!(problems(&mut registry, folder.path()), [""; 0]);
+    let a = guid(&registry, "a.png");
+    rename(&assets[0], &place("other.png"));
+    rename(&place("a.png"), &assets[0]);
+    rename(&place("other.png"), &place("a.png"));
+    rename(&assets[1], &place("levels/king.glb"));
+    fs::remove_file(&assets[2]).expect("removed");
+
+    assert_eq!(problems(&mut registry, folder.path()), [""; 0]);
+
+    assert_eq!(registry.len(), 3);
+    assert_eq!(guid(&registry, "a.png"), wood);
+    assert_eq!(guid(&registry, "wood.png"), a);
+    assert_eq!(guid(&registry, "levels/king.glb"), hero);
+    assert_eq!(guid(&registry, "hero.glb"), None);
+    assert_eq!(guid(&registry, "levels/one.vscene"), None);
+}
+
+/// REQ-ASSET-014: every kind of file that a component of the engine can name gets an identity.
+/// Files that are no assets, and hidden ones, get none.
+#[test]
+fn req_asset_014_every_kind_of_asset_gets_an_identity() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let assets = [
+        "a.gltf",
+        "a.glb",
+        "a.png",
+        "a.jpg",
+        "a.jpeg",
+        "a.webp",
+        "a.bmp",
+        "a.tga",
+        "a.hdr",
+        "a.vscene",
+        "a.ogg",
+        "a.wav",
+        "a.mp3",
+        "a.flac",
+        "a.vsound",
+        "a.ttf",
+        "a.otf",
+        "a.vsheet",
+        "a.vtiles",
+        "a.vsurface",
+    ];
+    let others = ["a.bin", "a.txt", ".hidden.png", ".cache/a.png"];
+    fs::create_dir(folder.path().join(".cache")).expect("made");
+    for name in assets.iter().chain(&others) {
+        fs::write(folder.path().join(name), b"content").expect("written");
+    }
+    // A problem with one asset does not keep the others out.
+    fs::write(folder.path().join("a.glb.vmeta"), b"not JSON").expect("written");
+
+    let mut registry = AssetRegistry::new();
+    let problems = problems(&mut registry, folder.path());
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].contains("a.glb.vmeta"), "{problems:?}");
+    for name in assets {
+        let file = folder.path().join(name);
+        assert!(vmeta_path_for(&file).exists(), "{name}");
+        let entry = registry.get_by_path(name);
+        assert_eq!(entry.is_some(), name != "a.glb", "{name}");
+        if let Some(entry) = entry {
+            let read = VMeta::load(vmeta_path_for(&file)).expect("it is read");
+            assert_eq!(read.parsed_asset_type_id(), entry.asset_type, "{name}");
+        }
+    }
+    for name in others {
+        assert!(!vmeta_path_for(folder.path().join(name)).exists(), "{name}");
+    }
+}
