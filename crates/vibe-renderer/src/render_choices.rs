@@ -8,6 +8,7 @@ use crate::contact_shadows::ContactShadowSettings;
 use crate::fxaa::FxaaSettings;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
+use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
     LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
@@ -113,6 +114,9 @@ pub struct RenderChoices {
     pub lit_air: bool,
     /// How edges are smoothed.
     pub smoothing: SmoothingChoice,
+    /// Whether things thinner than a pixel stay calm under temporal smoothing
+    /// ([`RenderConfig::keep_thin_things`]).
+    pub keep_thin_things: bool,
     /// How bright the picture is made.
     pub exposure: ExposureChoice,
     /// An exposure of their own for parts far brighter than the rest, such as a daylit
@@ -122,6 +126,9 @@ pub struct RenderChoices {
     pub bloom: bool,
     /// The curve that turns the light of the picture into colours for the display.
     pub tonemapping: Tonemapping,
+    /// The noise before the picture is rounded to the steps of its target, which takes the
+    /// bands out of colours that change slowly (REQ-RND-108).
+    pub dithering: Dithering,
 }
 
 impl Default for RenderChoices {
@@ -141,10 +148,12 @@ impl Default for RenderChoices {
             aerial_perspective: true,
             lit_air: false,
             smoothing: SmoothingChoice::Off,
+            keep_thin_things: true,
             exposure: ExposureChoice::Fixed,
             local_exposure: false,
             bloom: false,
             tonemapping: Tonemapping::ACES,
+            dithering: Dithering::default(),
         }
     }
 }
@@ -178,7 +187,8 @@ impl RenderChoices {
     }
 
     /// Puts these choices into the slots of `config`. The game's features
-    /// ([`RenderConfig::added`]), the output and the debug settings stay as they are.
+    /// ([`RenderConfig::added`]), the rest of the output and the debug settings stay as they
+    /// are.
     pub fn apply_to(&self, config: &mut RenderConfig) {
         config.surface = self.surface;
         config.background = self.background;
@@ -223,13 +233,14 @@ impl RenderChoices {
         self.apply_post_processing(config);
     }
 
-    /// Puts the choices from smoothing to tone mapping into the slots of `config`.
+    /// Puts the choices from smoothing to the noise before the rounding into `config`.
     fn apply_post_processing(&self, config: &mut RenderConfig) {
         config.smoothing = match self.smoothing {
             SmoothingChoice::Off => Smoothing::None,
             SmoothingChoice::Fast => Smoothing::Fast(FxaaSettings::default()),
             SmoothingChoice::Temporal => Smoothing::Temporal,
         };
+        config.keep_thin_things = self.keep_thin_things;
         config.exposure = match self.exposure {
             ExposureChoice::Fixed => Exposure::Fixed,
             ExposureChoice::Adapting => Exposure::Adapting(AutoExposure::default()),
@@ -245,6 +256,7 @@ impl RenderChoices {
             Bloom::None
         };
         config.tonemapping = self.tonemapping;
+        config.output.dithering = self.dithering;
     }
 }
 
@@ -316,6 +328,18 @@ mod tests {
         let off: RenderChoices =
             serde_json::from_str(r#"{ "aerial_perspective": false }"#).expect("the choice is read");
         assert_eq!(off.config().aerial_perspective, AerialPerspective::None);
+    }
+
+    // REQ-RND-021, criterion 12
+    #[test]
+    fn req_rnd_021_a_project_can_let_go_of_thin_things() {
+        // A file from before the choice was there.
+        let old: RenderChoices =
+            serde_json::from_str(r#"{ "smoothing": "Temporal" }"#).expect("the file is read");
+        assert!(old.config().keep_thin_things);
+        let off: RenderChoices =
+            serde_json::from_str(r#"{ "keep_thin_things": false }"#).expect("the choice is read");
+        assert!(!off.config().keep_thin_things);
     }
 
     // REQ-RND-075, criterion 5

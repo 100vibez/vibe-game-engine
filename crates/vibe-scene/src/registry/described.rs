@@ -155,9 +155,13 @@ impl ComponentRegistry {
                 .field("midtones", FieldKind::Colour)
                 .field("highlights", FieldKind::Colour),
         );
-        self.describe(ComponentType::of::<vibe_renderer::SceneFilm>("SceneFilm"));
+        let film = ComponentType::of::<vibe_renderer::SceneFilm>("SceneFilm");
+        let noises = FieldKind::choice_of(&vibe_renderer::SceneDithering::ALL);
+        self.describe(film.field("dithering", noises));
         let bounced = ComponentType::of::<vibe_renderer::SceneBouncedLight>("SceneBouncedLight");
         self.describe(bounced.unit("largest_step", "of 255"));
+        let smoothing = ComponentType::of::<vibe_renderer::SceneSmoothing>("SceneSmoothing");
+        self.describe(smoothing);
     }
 }
 
@@ -375,12 +379,21 @@ mod tests {
         assert_eq!(grade.unit_of("temperature"), Some("K"));
         assert_eq!(grade.kind_of("shadows"), Some(&FieldKind::Colour));
         // REQ-RND-101, criterion 8
-        assert!(types.get("SceneFilm").is_some());
+        let film = types.get("SceneFilm").expect("the film");
+        // REQ-RND-108, criterion 6
+        let choices = ["AsProject", "Off", "Still", "NewEachFrame"].map(str::to_owned);
+        let choices = FieldKind::Choice {
+            choices: choices.to_vec(),
+        };
+        assert_eq!(film.kind_of("dithering"), Some(&choices));
         let bounced = types.get("SceneBouncedLight").expect("the bounced light");
         assert_eq!(
             bounced.default,
             json!({ "largest_step": 2.0, "rounds_before_picture": 40 })
         );
+        // REQ-RND-021, criterion 12
+        let smoothing = types.get("SceneSmoothing").expect("the smoothing");
+        assert_eq!(smoothing.default, json!({ "keep_thin_things": true }));
     }
 
     // REQ-RND-046, criterion 7

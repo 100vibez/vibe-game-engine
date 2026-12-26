@@ -56,6 +56,6 @@ views in memory, including while untitled. Saving to a project file
 replaces that path's views. An older editor can discard both maps if
 it rewrites the file. The next visit then uses the mode alone.
 
-When [asset moves](ADR-0142-moving-an-asset-and-its-references.md) are
-available, their writer must rekey both maps with the mode and update
-the loaded state. Only the effective mode participates in conflicts.
+When [asset moves](ADR-0142-moving-an-asset-and-its-references.md) give
+the scene a new path, both maps and the mode follow it. What was kept for
+the new path goes.

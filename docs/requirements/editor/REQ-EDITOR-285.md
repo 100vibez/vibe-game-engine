@@ -84,7 +84,7 @@ Before implementation, amend the following:
 - [REQ-EDITOR-051](REQ-EDITOR-051.md), criterion 1: Save Project removes the copies of the scenes it writes.
 - ADR-0073: its consequence "The autosave still writes its copies on the interface thread" names this requirement.
 
-Under [REQ-EDITOR-276](REQ-EDITOR-276.md), a copy renamed with its scene follows criteria 6 and 7: a round that began before the rename leaves no copy at the old name.
+Under [REQ-EDITOR-276](REQ-EDITOR-276.md), a move waits for the round that writes, and then renames the copy with its scene: no copy is left at the old name.
 
 The wait of Save and Open Project is not changed. Both keep half a second (`QUIET_TIME`, REQ-EDITOR-191, REQ-EDITOR-192) until a comparison gives evidence. That comparison is planned, accepted and then run:
 

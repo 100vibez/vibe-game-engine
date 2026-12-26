@@ -6,7 +6,7 @@ use crate::gpu_driver;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    Bloom, DirectionalLight, RenderConfig, Smoothing, Tonemapping, SAMPLE_PLACES,
+    Bloom, DirectionalLight, RenderConfig, SceneSmoothing, Smoothing, Tonemapping, SAMPLE_PLACES,
 };
 
 const WIDTH: u32 = 480;
@@ -39,9 +39,15 @@ fn shine(renderer: &mut HeadlessRenderer, sun: f32) {
 
 /// A renderer of the wires that has settled under a sun of this strength.
 fn settled(sun: f32) -> Option<HeadlessRenderer> {
+    settled_with(sun, true)
+}
+
+/// The same in a project that keeps thin things calm, or not.
+fn settled_with(sun: f32, keep_thin_things: bool) -> Option<HeadlessRenderer> {
     let mut config = RenderConfig::default();
     config.bloom = Bloom::None;
     config.smoothing = Smoothing::Temporal;
+    config.keep_thin_things = keep_thin_things;
     config.debug.uniform_sky = Some(0.2);
     let scene = wires();
     let new = || HeadlessRenderer::new(scene.doc.clone(), config.clone(), WIDTH, HEIGHT);
@@ -49,6 +55,20 @@ fn settled(sun: f32) -> Option<HeadlessRenderer> {
     shine(&mut renderer, sun);
     renderer.run(SETTLED).expect("frames should render");
     Some(renderer)
+}
+
+/// How much a pixel at the wires changes from one frame to the next, as the mean over a round.
+fn flicker(renderer: &mut HeadlessRenderer) -> f32 {
+    let edges = edges(&calm(renderer));
+    assert!(edges.len() > 1000, "{} pixels at the wires", edges.len());
+    let mut before = next(renderer);
+    let mut step = 0.0;
+    for _ in 0..ROUND {
+        let now = next(renderer);
+        step += apart(&now, &before, &edges) / ROUND as f32;
+        before = now;
+    }
+    step
 }
 
 /// The green values of the next frame, from 0 to 255.
@@ -94,16 +114,39 @@ fn apart(a: &[f32], b: &[f32], pixels: &[usize]) -> f32 {
 #[test]
 fn req_rnd_021_wires_thinner_than_a_pixel_flicker_little() {
     let mut renderer = require_gpu!(settled(3.0));
-    let edges = edges(&calm(&mut renderer));
-    assert!(edges.len() > 1000, "{} pixels at the wires", edges.len());
-    let mut before = next(&mut renderer);
-    let mut step = 0.0;
-    for _ in 0..ROUND {
-        let now = next(&mut renderer);
-        step += apart(&now, &before, &edges) / ROUND as f32;
-        before = now;
-    }
+    let step = flicker(&mut renderer);
     assert!(step < 1.2, "a pixel changes by {step} of 255 in a frame");
+}
+
+// REQ-RND-021, criterion 12: the scene comes before the project, and a scene that says nothing leaves
+// it to the project.
+#[test]
+fn req_rnd_021_a_scene_or_a_project_can_let_go_of_thin_things() {
+    let mut keeping = require_gpu!(settled(3.0));
+    let mut letting_go = settled_with(3.0, false).expect("a GPU");
+    let mut with = |project: bool, scene: Option<bool>| {
+        let renderer = if project {
+            &mut keeping
+        } else {
+            &mut letting_go
+        };
+        let world = renderer.world_mut();
+        world.remove_resource::<SceneSmoothing>();
+        if let Some(keep_thin_things) = scene {
+            world.insert_resource(SceneSmoothing { keep_thin_things });
+        }
+        renderer.run(SETTLED).expect("frames should render");
+        flicker(renderer)
+    };
+    for (project, scene, keeps) in [
+        (true, Some(false), false),
+        (false, None, false),
+        (false, Some(true), true),
+        (true, None, true),
+    ] {
+        let step = with(project, scene);
+        assert_eq!(step < 1.2, keeps, "{project}, {scene:?}: {step} of 255");
+    }
 }
 
 // REQ-RND-021, criterion 10

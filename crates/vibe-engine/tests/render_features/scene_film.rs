@@ -7,7 +7,9 @@ mod vignette;
 use image::RgbaImage;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{DirectionalLight, RenderConfig, SceneFilm, Smoothing, Tonemapping};
+use vibe_engine::renderer::{
+    DirectionalLight, RenderConfig, SceneDithering, SceneFilm, Smoothing, Tonemapping,
+};
 
 use crate::common::*;
 
@@ -15,6 +17,7 @@ const NOTHING: SceneFilm = SceneFilm {
     grain: 0.0,
     grain_size: 1.0,
     vignette: 0.0,
+    dithering: SceneDithering::AsProject,
 };
 const GRAIN: SceneFilm = SceneFilm {
     grain: 1.0,
@@ -32,7 +35,7 @@ fn light_of(value: f32) -> f32 {
 }
 
 /// The picture is the light itself.
-fn plain() -> RenderConfig {
+pub(crate) fn plain() -> RenderConfig {
     let mut config = RenderConfig::default();
     config.debug.uniform_sky = Some(0.0);
     config.tonemapping = Tonemapping::None;
@@ -41,7 +44,7 @@ fn plain() -> RenderConfig {
 }
 
 /// A wall that shows as the grey `value` of 255 and fills the picture.
-fn wall(value: f32) -> TestScene {
+pub(crate) fn wall(value: f32) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO);
     scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
     let size = Vec3::new(60.0, 60.0, 0.2);

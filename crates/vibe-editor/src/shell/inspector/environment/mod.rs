@@ -120,6 +120,7 @@ fn entity_of(environment: &SceneEnvironment, part: parts::Part) -> Option<Uuid> 
         parts::Part::Grade => environment.grade,
         parts::Part::Film => environment.film,
         parts::Part::BouncedLight => environment.bounced_light,
+        parts::Part::Smoothing => environment.smoothing,
         parts::Part::Exposure => environment.camera,
     }
 }

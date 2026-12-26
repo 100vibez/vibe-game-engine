@@ -8,6 +8,9 @@
 mod browser;
 mod confirm;
 mod files;
+mod move_asset;
+mod name_field;
+mod new_folder;
 mod recover;
 
 use std::collections::VecDeque;
@@ -30,6 +33,10 @@ pub(super) struct DialogsState {
     confirm: Option<Confirm>,
     /// The opened scene whose autosaved copy is asked about.
     recover: Option<RecoverableScene>,
+    /// The file of the Assets pane that is renamed or moved.
+    moving: Option<move_asset::MoveDialog>,
+    /// The folder that is made in the Assets pane.
+    new_folder: Option<new_folder::FolderDialog>,
 }
 
 impl Default for DialogsState {
@@ -39,6 +46,8 @@ impl Default for DialogsState {
             browser: None,
             confirm: None,
             recover: None,
+            moving: None,
+            new_folder: None,
         }
     }
 }
@@ -63,7 +72,8 @@ enum Pending {
 impl DialogsState {
     /// Whether a dialog is shown.
     pub(super) fn is_open(&self) -> bool {
-        self.browser.is_some() || self.confirm.is_some() || self.recover.is_some()
+        let asks = self.confirm.is_some() || self.recover.is_some();
+        self.browser.is_some() || asks || self.moving.is_some() || self.new_folder.is_some()
     }
 
     /// Whether the welcome window fills the editor's window (REQ-EDITOR-200).
@@ -213,6 +223,9 @@ impl EditorShell {
             if let Some(action) = browser::show_dialog(ctx, browser, projects) {
                 self.browser_action(action);
             }
+        } else {
+            self.move_dialog_ui(ctx);
+            self.new_folder_ui(ctx);
         }
     }
 

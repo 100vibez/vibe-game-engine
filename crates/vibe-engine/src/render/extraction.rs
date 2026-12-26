@@ -15,7 +15,7 @@ use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
     fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, SceneBouncedLight,
-    SceneFilm, SceneGrade, Skybox,
+    SceneFilm, SceneGrade, SceneSmoothing, Skybox,
 };
 
 use super::asset_paths::{self, TextureIds};
@@ -325,6 +325,8 @@ pub(crate) struct ExtractedSceneData {
     pub grade: Option<SceneGrade>,
     /// The film grain and the vignette of the scene, if it has them.
     pub film: Option<SceneFilm>,
+    /// What the scene says about temporal smoothing, if it does.
+    pub smoothing: Option<SceneSmoothing>,
     /// How evenly the light that bounces changes.
     pub bounced_light: SceneBouncedLight,
     /// The lens of the camera, if it has one and the frame is drawn from it.
@@ -399,6 +401,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         bloom: world.get_resource::<SceneBloom>().copied(),
         grade: world.get_resource::<SceneGrade>().copied(),
         film: world.get_resource::<SceneFilm>().copied(),
+        smoothing: world.get_resource().copied(),
         bounced_light: world.get_resource().copied().unwrap_or_default(),
         lens,
         texts,

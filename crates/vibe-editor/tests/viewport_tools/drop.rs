@@ -134,7 +134,7 @@ fn drag_tile_to_viewport(harness: &mut Shell, name: &str) -> bool {
 }
 
 #[test]
-fn req_editor_030_tiles_of_folders_and_images_cannot_be_dragged() {
+fn req_editor_030_the_viewport_takes_no_folders_and_images() {
     let dir = TempDir::new().expect("temp dir");
     let session = project_session(&dir);
     let content = dir.path().join("demo").join("Content");
@@ -147,12 +147,12 @@ fn req_editor_030_tiles_of_folders_and_images_cannot_be_dragged() {
     harness.get_by_role(slider).set_value_accesskit(64.0);
     harness.run();
 
-    for name in ["Props", "brick.png"] {
-        assert!(
-            !drag_tile_to_viewport(&mut harness, name),
-            "{name} is dragged"
-        );
+    // An image can be dragged, onto a folder of its pane (REQ-EDITOR-276).
+    for (name, is_carried) in [("Props", false), ("brick.png", true)] {
+        let carried = drag_tile_to_viewport(&mut harness, name);
+        assert_eq!(carried, is_carried, "{name}");
     }
+    assert!(content.join("brick.png").is_file());
     assert!(entity_names(&harness).is_empty());
     assert_eq!(harness.state().session.scenes.len(), 1);
     assert!(!harness.state().session.can_undo());

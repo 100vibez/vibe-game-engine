@@ -8,6 +8,7 @@ use thiserror::Error;
 
 use crate::csm::CsmConfig;
 use crate::game_feature::Added;
+use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
     LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
@@ -142,6 +143,9 @@ pub struct OutputSettings {
     /// Exposure in stops. Each step doubles the brightness. With [`Exposure::Adapting`], it is
     /// added to the one that was found.
     pub exposure: f32,
+    /// The noise before the picture is rounded to the steps of its target (REQ-RND-108). A
+    /// scene can choose another ([`SceneFilm::dithering`](crate::SceneFilm)).
+    pub dithering: Dithering,
 }
 
 /// How the exposure follows the brightness of the picture.
@@ -175,6 +179,7 @@ impl Default for OutputSettings {
             scale: 1.0,
             depth_format: wgpu::TextureFormat::Depth32Float,
             exposure: 0.0,
+            dithering: Dithering::default(),
         }
     }
 }
@@ -220,6 +225,11 @@ pub struct RenderConfig {
     pub lit_air: LitAir,
     /// How edges are smoothed.
     pub smoothing: Smoothing,
+    /// Whether things thinner than a pixel keep their light under [`Smoothing::Temporal`] in the
+    /// frames whose samples miss them. They are calm then, and follow changed light later: turn
+    /// it off for strobes and flashes of a single frame. A [`SceneSmoothing`](crate::SceneSmoothing)
+    /// takes its place.
+    pub keep_thin_things: bool,
     /// How bright the picture is made.
     pub exposure: Exposure,
     /// An exposure of their own for parts far brighter than the rest.
@@ -253,6 +263,7 @@ impl Default for RenderConfig {
             aerial_perspective: AerialPerspective::default(),
             lit_air: LitAir::None,
             smoothing: Smoothing::None,
+            keep_thin_things: true,
             exposure: Exposure::Fixed,
             local_exposure: LocalExposure::None,
             bloom: Bloom::None,
@@ -312,11 +323,13 @@ pub enum ConfigError {
 }
 
 impl RenderConfig {
-    /// The frame of a 2D game: no solid objects, no transparent ones, no sky, no air, no light
-    /// and no tone mapping.
+    /// The frame of a 2D game: no solid objects, no transparent ones, no sky, no air, no light,
+    /// no tone mapping and no noise before the rounding.
     ///
     /// A colour that is drawn over [`RenderConfig::background`] reaches the screen as it is
-    /// stored in its picture. Smoothing, bloom and the features of the game can be chosen as in
+    /// stored in its picture. That is why this frame has no [`Dithering`]: the noise moves
+    /// a colour that is exactly on a step, and the pictures of a 2D game hold only such
+    /// colours. Smoothing, bloom and the features of the game can be chosen as in
     /// every frame.
     ///
     /// ```
@@ -332,6 +345,10 @@ impl RenderConfig {
             transparent: Transparent::None,
             aerial_perspective: AerialPerspective::None,
             tonemapping: Tonemapping::None,
+            output: OutputSettings {
+                dithering: Dithering::Off,
+                ..OutputSettings::default()
+            },
             ..Self::default()
         }
     }
@@ -431,69 +448,4 @@ impl RenderConfig {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn validate_rejects_zero_scale() {
-        let mut config = RenderConfig::default();
-        config.output.scale = 0.0;
-
-        assert_eq!(config.validate(), Err(ConfigError::InvalidOutputScale));
-    }
-
-    // REQ-RND-064, criterion 1
-    #[test]
-    fn req_rnd_064_a_fixed_view_is_drawn_at_its_own_size_and_needs_one() {
-        let fixed = |width, height| RenderConfig {
-            smoothing: Smoothing::FixedView(crate::FixedView::new(width, height)),
-            ..RenderConfig::for_2d()
-        };
-        for window in [(1, 1), (319, 179), (1920, 1080), (5000, 300)] {
-            assert_eq!(fixed(320, 180).render_size(window), (320, 180));
-            assert_eq!(RenderConfig::for_2d().render_size(window), window);
-        }
-        assert_eq!(fixed(320, 180).validate(), Ok(()));
-        for (width, height) in [(0, 180), (320, 0)] {
-            let error = fixed(width, height).validate();
-            assert_eq!(error, Err(ConfigError::EmptyFixedView));
-        }
-        let mut scaled = fixed(320, 180);
-        scaled.output.scale = 0.5;
-        assert_eq!(scaled.validate(), Err(ConfigError::ScaleWithFixedView));
-        assert_eq!(fixed(320, 180).anti_aliasing(), AntiAliasingMode::Off);
-    }
-
-    #[test]
-    fn validate_accepts_default() {
-        let config = RenderConfig::default();
-        assert_eq!(config.validate(), Ok(()));
-    }
-
-    // REQ-RND-043, criterion 5
-    #[test]
-    fn req_rnd_043_what_needs_a_surface_is_refused_by_its_name() {
-        type Change = fn(&mut RenderConfig);
-        let settings: [(&str, Change); 3] = [
-            ("occlusion", |c| {
-                c.occlusion = Occlusion::ScreenSpace(SsaoSettings::default());
-            }),
-            ("contact_shadows", |c| {
-                c.contact_shadows = ContactShadows::ScreenSpace(Default::default());
-            }),
-            ("reflections", |c| {
-                c.reflections = Reflections::ScreenSpace(SsrSettings::default());
-            }),
-        ];
-        assert_eq!(RenderConfig::for_2d().validate(), Ok(()));
-        for (name, choose) in settings {
-            let mut config = RenderConfig::for_2d();
-            choose(&mut config);
-            let error = config.validate().expect_err(name).to_string();
-            assert!(error.contains(&format!("`{name}`")), "{error}");
-            assert!(error.contains("`Surface::None`"), "{error}");
-            config.surface = Surface::Deferred;
-            assert_eq!(config.validate(), Ok(()), "{name} with a surface");
-        }
-    }
-}
+mod tests;

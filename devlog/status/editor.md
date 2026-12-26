@@ -41,7 +41,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Inspector and Environment aligned units, precision and colour entry in hex, bytes or linear values | 281, 283 |
 | Components of the game, fields by their kind, entities, assets, tags; the kind, icon and colour of a component | 073 to 077, 214, 220 |
 | The scan writes a path relative to the content folder in each new `.vmeta` (#821) | REQ-ASSET-016 |
-| Assets pane: tiles and list, folder names, breadcrumbs, import, file inspection, recording playback and saved scene pictures | 016 to 020, 030, 064, 130 to 134, 222, 292 to 294, 297 |
+| Assets pane: tiles and list, folder names, breadcrumbs, import, file inspection, recording playback and saved scene pictures | 016 to 020, 030, 064, 130 to 134, 222, 276, 292 to 294, 297, 300 |
 | Environment pane: sky, sun, ambient light, fog and exposure of the scene (#994) | 270, 271, 288 |
 | The sun of a level follows the sun in the picture of its sky (ADR-0144, #675) | 287 (Implemented) |
 | Console | 021 to 023, 089 |
@@ -98,7 +98,7 @@ On Linux with Vulkan, Play shares images directly between the game and editor on
 |---|---|---|
 | The game in the Viewport with shared textures on Windows (DirectX 12); there the frames go through a file | #861 | A Windows machine (#1373) |
 | The values of the running game shown in the Inspector, with a command that keeps them in the scene | none on purpose | A study of its own (ADR-0115, option 6) |
-| File operations in the Assets pane: rename and move with references kept, new folder, duplicate, delete to the system's trash, undo and redo | #1376, #1377, #1378, #1379, #1380 | #1377 to #1380 wait for #1376 (REQ-EDITOR-276, ADR-0142) |
+| File operations in the Assets pane: duplicate, delete to the system's trash, undo and redo | #1378, #1379, #1380 | |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
 

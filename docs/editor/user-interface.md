@@ -245,8 +245,9 @@ The Environment pane shows the light and the air of the active scene, whatever i
 | Exposure | EV100 | The `CameraExposure` of the active camera |
 | Bloom | Strength (%), Width (% of the height of the picture) | The scene's `SceneBloom` setting. It shows where the project has [bloom](../rendering/post-processing.md#bloom) on |
 | Color Grading | Temperature (K), Tint, Contrast and Saturation, each with a slider; Shadows, Midtones and Highlights as colors | The scene's `SceneGrade` setting ([what each does](../rendering/post-processing.md#colour-grading)) |
-| Film | Grain, Grain Size and Vignette, each with a slider | The scene's `SceneFilm` setting ([what each does](../rendering/post-processing.md#film-grain-and-vignette)) |
+| Film | Grain, Grain Size and Vignette, each with a slider, and Dithering: As the project, Off, Still or New each frame | The scene's `SceneFilm` setting ([what each does](../rendering/post-processing.md#film-grain-and-vignette); [dithering](../rendering/post-processing.md#dithering)) |
 | Bounced Light | Largest Step, Rounds Before Picture | The scene's `SceneBouncedLight` setting ([what it does](../rendering/ibl.md#how-fast-bounced-light-changes)) |
+| Smoothing | Keep Thin Things | The scene's `SceneSmoothing` setting, in place of the project's "Keep thin things" ([what it does](../rendering/post-processing.md#anti-aliasing)) |
 | Bodies of Lamps | The glowing bodies that count as the bulb of a lamp, and why | Found by the engine ([the rule](../rendering/ibl.md#surfaces-that-glow)). `GlowOfLamp` on a body changes it |
 
 - Without a picture, **Physical sky** follows the Sun. Intensity scales the sky and its light. If the scene has only local lamps the sky is dark. With neither a sun nor local lamps, the renderer supplies a faint sun of π lux. At EV100 15 it can look nearly black.

@@ -714,9 +714,21 @@
     {
       "name": "SceneFilm",
       "default": {
+        "dithering": "AsProject",
         "grain": 0.0,
         "grain_size": 1.0,
         "vignette": 0.0
+      },
+      "fields": {
+        "dithering": {
+          "kind": "choice",
+          "choices": [
+            "AsProject",
+            "Off",
+            "Still",
+            "NewEachFrame"
+          ]
+        }
       }
     },
     {
@@ -755,6 +767,12 @@
       },
       "units": {
         "temperature": "K"
+      }
+    },
+    {
+      "name": "SceneSmoothing",
+      "default": {
+        "keep_thin_things": true
       }
     },
     {

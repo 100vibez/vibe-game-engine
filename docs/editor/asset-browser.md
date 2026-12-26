@@ -61,19 +61,50 @@ Type in the search field. The grid then shows the files of the whole content fol
 
 Choose a kind from the filter menu to limit the grid, or **All kinds** to clear the filter. Search and filter can be combined. The line above the grid says how many files were found.
 
+## Make a folder
+
+Right-click a folder, in the grid, the list or the tree, or the empty space, and choose **New Folder...**. The dialog says in which folder the new one will be made, and proposes a name. Press Enter to make it. The pane then shows the new folder, so that you can import files or drop them there.
+
+The name follows the same rules as that of a [renamed file](#rename-and-move), and the dialog says what is wrong with it. You can make folders while a game plays.
+
+Git keeps no empty folder: others get it only when a file is in it.
+
+## Rename and move
+
+- **Rename**: select an asset and press F2, or choose Rename in its menu. The ending of the file stays.
+- **Move**: drag an asset onto a folder, in the grid or the list, in the tree, or in the path above the grid.
+
+The `.vmeta` goes with the file, so scenes that name the asset by its identity still find it. No scene is written. A scene that is open stays open, with its unsaved changes and its undo history. The start scene in the project file gets the new path.
+
+A `.gltf` model that moves to another folder takes along the buffers and pictures under its folder that no other model uses. Links in models are changed where a file moved. The dialog and the Console say which files came along and which models changed.
+
+What names the file **by its path** does not find it afterwards. The editor shows a list of these places first, and you choose whether to go on:
+
+- scenes that were not saved since the editor names assets by identity. Open and save them first, or [convert all scenes at once](../rendering/basics.md#naming-an-asset-by-its-identity);
+- descriptions of assets, such as the picture of a `.vsheet`, and settings;
+- the code of your game.
+
+The editor looks in the content folders and in the source folder of the project. In a scene it finds the path in any spelling. In code, settings and descriptions (`.rs`, `.toml`, `.json`, `.ron`, `.vsheet`, `.vsound`, `.vsurface`, `.vtiles`) it finds a path that stands whole between quotes, with `/`, from the project folder or from the content folder. It does not find a path that the code puts together, one from the folder of a source file, as in `include_bytes!`, or one in another file or folder, such as `Config` or `Plugins`.
+
+A move is refused while a game plays, and while a save, an import or a build runs. It is refused too when a file with the new name exists. A name that differs only in capital and small letters counts as the same, since some systems do not tell them apart. Characters and names that Windows does not allow are refused on every system.
+
+When a file cannot be written, the editor puts back what it changed. If a file cannot go back either, the Console says where each file is. It can then be that an asset is in one folder and its `.vmeta` in the other. Put the `.vmeta` beside the asset, with the name of the asset before `.vmeta`, before the next move, import or start of the editor. If one of these came first, the asset has a new `.vmeta` with a new identity, and scenes do not find it: delete the new `.vmeta`, put the old one in its place, and start the editor again. A move is no step of Undo: move the file back instead. If the editor crashes in the middle of a move, nothing is put back.
+
 ## Context menu
 
 | Right click on | Items |
 |---|---|
-| A scene or a folder | Open, Copy Path, Show in File Manager |
+| A scene | Open, Rename, Copy Path, Show in File Manager |
+| A folder | Open, New Folder, Copy Path, Show in File Manager |
+| Another asset | Rename, Copy Path, Show in File Manager |
 | Another file | Copy Path, Show in File Manager |
-| The empty space | Refresh, Show in File Manager |
+| The empty space | New Folder, Refresh, Show in File Manager |
 
 Copy Path puts the full path on the system clipboard. Show in File Manager opens the folder in the system's file manager.
 
 ## Dropping assets into the viewport
 
-Drag a model or a scene from the grid and release it over the viewport. Folders, images and other files cannot be dragged.
+Drag a model or a scene from the grid and release it over the viewport. The viewport takes no other files.
 
 | File | Result |
 |---|---|
@@ -108,7 +139,7 @@ Until a picture is available the file keeps its kind icon. With no GPU, models a
 
 ## Known limitations
 
-- Use the file manager to move, rename or delete files.
+- Folders cannot be renamed or moved, and files that are no assets neither. Use the file manager for these, and to delete files or folders.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
 - Only the project's first content folder is shown.
 - Models cannot be dropped when no scene is open.

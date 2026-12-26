@@ -3,8 +3,8 @@
 
 use egui::{Response, Ui};
 use vibe_engine::renderer::{
-    ExposureChoice, IndirectLight, Quality, RenderChoices, SmoothingChoice, Surface, Tonemapping,
-    Transparent,
+    Dithering, ExposureChoice, IndirectLight, Quality, RenderChoices, SmoothingChoice, Surface,
+    Tonemapping, Transparent,
 };
 
 use crate::shell::icons;
@@ -51,6 +51,12 @@ const CURVES: [(Tonemapping, &str); 5] = [
     (Tonemapping::AgX, "AgX"),
 ];
 
+const DITHERING: [(Dithering, &str); 3] = [
+    (Dithering::Off, "Off"),
+    (Dithering::Still, "Still"),
+    (Dithering::NewEachFrame, "New each frame"),
+];
+
 /// One setting: its name, what it does, and how it is drawn and copied.
 pub(super) struct Setting {
     /// The name of its row and of its control.
@@ -62,7 +68,7 @@ pub(super) struct Setting {
     /// Copies its value from the first choices into the second.
     pub(super) copy: fn(&RenderChoices, &mut RenderChoices),
     /// Whether it is shown for the choices: the colour of the background only without a
-    /// surface.
+    /// surface, and thin things only with temporal smoothing.
     pub(super) shown: fn(&RenderChoices) -> bool,
 }
 
@@ -112,10 +118,12 @@ pub(super) fn categories() -> Vec<Category> {
             icon: icons::CAMERA,
             settings: vec![
                 smoothing(),
+                keep_thin_things(),
                 exposure(),
                 local_exposure(),
                 bloom(),
                 tonemapping(),
+                dithering(),
             ],
         },
     ]
@@ -272,6 +280,17 @@ fn smoothing() -> Setting {
     }
 }
 
+fn keep_thin_things() -> Setting {
+    Setting {
+        name: "Keep thin things",
+        hint: "Temporal smoothing keeps things thinner than a pixel, such as wires far away, \
+               calm. They follow changed light later: turn it off for strobes.",
+        draw: |ui, name, choices| switch(ui, name, &mut choices.keep_thin_things),
+        copy: |from, to| to.keep_thin_things = from.keep_thin_things,
+        shown: |choices| choices.smoothing == SmoothingChoice::Temporal,
+    }
+}
+
 fn exposure() -> Setting {
     Setting {
         name: "Exposure",
@@ -309,6 +328,19 @@ fn tonemapping() -> Setting {
         hint: "The curve that turns the light of the picture into the colours of the display.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.tonemapping, &CURVES),
         copy: |from, to| to.tonemapping = from.tonemapping,
+        shown: always,
+    }
+}
+
+fn dithering() -> Setting {
+    Setting {
+        name: "Dithering",
+        hint: "Noise of one step before the picture is rounded to the steps of the display, \
+               so that a colour that changes slowly shows no bands. Still: the same pattern \
+               in every frame. A scene can choose another. Turn it off for a 2D game whose \
+               pictures must keep the colours of their files.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.dithering, &DITHERING),
+        copy: |from, to| to.dithering = from.dithering,
         shown: always,
     }
 }

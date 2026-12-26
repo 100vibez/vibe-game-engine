@@ -16,6 +16,7 @@ use crate::graph::RenderPassBuilder;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pass::{AAPass, BloomPass, ExposurePass, Framed, ScalePass, TemporalPass, TonemapPass};
 use crate::pipeline_config::{AntiAliasingMode, AutoExposure, Tonemapping};
+use crate::rounding::Dithering;
 
 /// Smoothing of edges, and the step from the render size to the size of the display.
 pub(super) struct SmoothingAndScale {
@@ -199,6 +200,8 @@ pub(super) struct ToneSettings {
     pub local: Option<LocalExposureSettings>,
     /// The film of the scene.
     pub film: FilmOfPass,
+    /// The noise before the rounding to the steps of the target.
+    pub dithering: Dithering,
 }
 
 impl ToneSettings {
@@ -207,6 +210,7 @@ impl ToneSettings {
         pass.set_bloom_intensity(self.bloom_intensity);
         pass.set_exposure(2.0_f32.powf(self.exposure));
         pass.set_grade(self.grade);
+        pass.set_dithering(self.dithering);
         if let Some(local) = self.local {
             pass.set_local_exposure(local);
         }

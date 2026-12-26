@@ -10,7 +10,7 @@ type OldAndNew = (String, String);
 /// and the numbers in the lists on the way to a text.
 ///
 /// `None` when a place is not in the file, is no text or has another text than the old one.
-pub(super) fn with_texts(json: &str, new: &BTreeMap<Vec<String>, OldAndNew>) -> Option<String> {
+pub(crate) fn with_texts(json: &str, new: &BTreeMap<Vec<String>, OldAndNew>) -> Option<String> {
     let mut reader = Reader {
         json: json.as_bytes(),
         at: 0,

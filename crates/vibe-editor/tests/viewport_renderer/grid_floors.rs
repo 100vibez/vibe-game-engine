@@ -15,7 +15,7 @@ use vibe_engine::renderer::Material;
 use vibe_scene::{ComponentData, SceneDocument};
 
 use super::grid::{pixel, start_pitch};
-use super::shell;
+use super::{shell, without_dithering};
 mod ground;
 use crate::support::viewport::{save, Viewport};
 

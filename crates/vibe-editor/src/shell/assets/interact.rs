@@ -1,6 +1,6 @@
 //! What a tile of the grid and a row of the list do, alike: a click selects a file, a double
-//! click opens, a right click opens the context menu, and model and scene files can be
-//! dragged to the Viewport pane.
+//! click opens, a right click opens the context menu, and an asset can be dragged:
+//! onto a folder, which moves it, and models and scenes to the Viewport pane too.
 
 use std::path::Path;
 
@@ -9,7 +9,9 @@ use egui::{Rect, Role, Sense, Ui, WidgetInfo};
 use super::kind::describe;
 use super::kind::AssetKind;
 use super::scan::{self, Entry};
-use super::{Action, DraggedAsset};
+use super::{Action, AssetRequest, DraggedAsset};
+use crate::session::move_asset::is_asset;
+use crate::shell::theme::tokens;
 
 /// The response of a tile or a row.
 pub(super) struct EntryResponse {
@@ -64,8 +66,11 @@ impl EntryResponse {
         let dragged = match entry.kind {
             AssetKind::Model => Some(DraggedAsset::Model(entry.path.clone())),
             AssetKind::Scene => Some(DraggedAsset::Scene(entry.path.clone())),
-            _ => None,
+            _ => is_asset(&entry.path).then(|| DraggedAsset::Other(entry.path.clone())),
         };
+        if entry.kind == AssetKind::Folder {
+            accept_file(&response, &entry.path, actions);
+        }
         if let Some(dragged) = dragged.filter(|_| response.drag_started()) {
             response.dnd_set_drag_payload(dragged);
         }
@@ -75,7 +80,7 @@ impl EntryResponse {
 /// The response of the tile or row of `entry` over `rect`, with its accessible name: the
 /// file's name with its extension.
 pub(super) fn entry_response(ui: &Ui, rect: Rect, entry: &Entry, selected: bool) -> EntryResponse {
-    let sense = if matches!(entry.kind, AssetKind::Model | AssetKind::Scene) {
+    let sense = if entry.kind != AssetKind::Folder && is_asset(&entry.path) {
         Sense::click_and_drag()
     } else {
         Sense::click()
@@ -87,6 +92,25 @@ pub(super) fn entry_response(ui: &Ui, rect: Rect, entry: &Entry, selected: bool)
         response.scroll_to_me(None);
     }
     EntryResponse { response }
+}
+
+/// Lets a file be dropped on `response`, which shows `folder`: it moves there. The folder has an
+/// outline while a file from elsewhere is over it.
+pub(super) fn accept_file(response: &egui::Response, folder: &Path, actions: &mut Vec<Action>) {
+    let is_elsewhere = |file: &DraggedAsset| file.path().parent() != Some(folder);
+    let hovered = response.dnd_hover_payload::<DraggedAsset>();
+    if hovered.as_deref().is_some_and(is_elsewhere) {
+        let ring = egui::Stroke::new(tokens::FOCUS_RING_WIDTH, tokens::ACCENT);
+        let painter = response.ctx.layer_painter(response.layer_id);
+        let painter = painter.with_clip_rect(response.interact_rect);
+        let inside = egui::StrokeKind::Inside;
+        painter.rect_stroke(response.rect, tokens::RADIUS_FIELD, ring, inside);
+    }
+    let dropped = response.dnd_release_payload::<DraggedAsset>();
+    if let Some(file) = dropped.filter(|file| is_elsewhere(file)) {
+        let request = AssetRequest::Into(file.path().to_owned(), folder.to_owned());
+        actions.push(Action::Ask(request));
+    }
 }
 
 /// The tooltip: the whole name, the kind and the path inside the content folder.
@@ -102,9 +126,19 @@ fn tooltip(entry: &Entry, root: &Path) -> String {
 
 /// The context menu of a file or folder. Open is offered for what can be opened: scenes and
 /// folders.
-fn entry_menu(ui: &mut Ui, entry: &Entry, actions: &mut Vec<Action>) {
+pub(super) fn entry_menu(ui: &mut Ui, entry: &Entry, actions: &mut Vec<Action>) {
     if matches!(entry.kind, AssetKind::Folder | AssetKind::Scene) && ui.button("Open").clicked() {
         actions.push(Action::Open(entry.clone()));
+    }
+    if entry.kind == AssetKind::Folder {
+        new_folder_item(ui, &entry.path, actions);
+    }
+    if entry.kind != AssetKind::Folder && is_asset(&entry.path) {
+        let rename = egui::Button::new("Rename...").shortcut_text("F2");
+        if ui.add(rename).clicked() {
+            let request = AssetRequest::Rename(entry.path.clone());
+            actions.push(Action::Ask(request));
+        }
     }
     if ui.button("Copy Path").clicked() {
         actions.push(Action::CopyPath(entry.path.clone()));
@@ -112,5 +146,13 @@ fn entry_menu(ui: &mut Ui, entry: &Entry, actions: &mut Vec<Action>) {
     if ui.button("Show in File Manager").clicked() {
         let folder = scan::file_manager_folder(&entry.path, entry.kind);
         actions.push(Action::ShowInFileManager(folder));
+    }
+}
+
+/// The item that makes a new folder in `parent`.
+pub(super) fn new_folder_item(ui: &mut Ui, parent: &Path, actions: &mut Vec<Action>) {
+    if ui.button("New Folder...").clicked() {
+        let request = AssetRequest::NewFolder(parent.to_owned());
+        actions.push(Action::Ask(request));
     }
 }

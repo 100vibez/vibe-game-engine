@@ -30,6 +30,8 @@ mod game_start;
 mod import;
 mod jobs;
 mod live_edits;
+pub mod move_asset;
+mod new_folder;
 mod no_game;
 mod open_scenes;
 mod opening;
@@ -59,6 +61,7 @@ mod viewport_game;
 mod work;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use vibe_assets::AssetRegistry;
@@ -209,8 +212,7 @@ pub struct EditorSession {
     autosave_restart: bool,
     /// The round of autosave that writes its copies (REQ-EDITOR-285).
     autosave_round: Option<autosave_round::Round>,
-    /// Where autosave writes: the disk, or a stand-in of a test.
-    autosave_disk: std::sync::Arc<dyn AutosaveDisk>,
+    disks: Disks,
     /// The tab ids of the open scenes whose autosaved copy waits for the user's answer.
     autosave_offers: Vec<u64>,
     /// The open scenes last written for the loaded project.
@@ -219,6 +221,21 @@ pub struct EditorSession {
     /// How the Console writes the shortcut of Stop (REQ-EDITOR-277).
     stop_shortcut: String,
     preferences_path: PathBuf,
+}
+
+/// Where the session writes: the disk, or stand-ins of a test.
+struct Disks {
+    autosave: Arc<dyn AutosaveDisk>,
+    moves: Arc<dyn move_asset::MoveDisk>,
+}
+
+impl Default for Disks {
+    fn default() -> Self {
+        Self {
+            autosave: Arc::new(autosave_round::Disk),
+            moves: Arc::new(move_asset::Disk),
+        }
+    }
 }
 
 impl EditorSession {
@@ -288,7 +305,7 @@ impl EditorSession {
             last_autosave: None,
             autosave_restart: false,
             autosave_round: None,
-            autosave_disk: std::sync::Arc::new(autosave_round::Disk),
+            disks: Disks::default(),
             autosave_offers: Vec::new(),
             remembered_scenes: None,
             notices: Vec::new(),

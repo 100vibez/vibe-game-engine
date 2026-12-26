@@ -68,9 +68,11 @@ The window opens in the middle of the editor and does not block it: a change sho
 | Lighting | Aerial perspective | On or off |
 | Lighting | Light in the air | On or off |
 | Post-processing | Smoothing | Off, Fast (FXAA), Temporal (TAA) |
+| Post-processing | Keep thin things | On or off, shown with Temporal. A scene can say it for itself ([Environment](user-interface.md#environment)) |
 | Post-processing | Exposure | Fixed (that of the camera), Adapting |
 | Post-processing | Bloom | On or off. Its strength and width belong to the scene ([Environment](user-interface.md#environment)) |
 | Post-processing | Tone mapping | None, Reinhard, ACES, Filmic, AgX |
+| Post-processing | [Dithering](../rendering/post-processing.md#dithering) | Off, Still, New each frame |
 
 A setting whose value differs from that of a new project has a blue dot before its name and a reset button at the end of its row; the Reset button of a section puts all of its settings back.
 

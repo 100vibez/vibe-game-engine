@@ -92,6 +92,8 @@ pub(super) struct AssetsState {
     card: f32,
     /// The folder into which the user asked to import, until the shell asks for the files.
     import_request: Option<PathBuf>,
+    /// What the user asked to do with a file or a folder, until the shell takes it.
+    request: Option<AssetRequest>,
     /// The pictures in work, as a task of the status bar.
     thumbnail_task: progress::ThumbnailTask,
     generation: u64,
@@ -109,6 +111,7 @@ impl Default for AssetsState {
             view: ViewMode::Grid,
             card: DEFAULT_CARD,
             import_request: None,
+            request: None,
             thumbnail_task: progress::ThumbnailTask::default(),
             generation: 0,
             saves: 0,
@@ -134,6 +137,32 @@ impl AssetsState {
         };
         for imported in session.take_imported() {
             import::imported(session, content, imported.made);
+        }
+    }
+
+    pub(super) fn take_request(&mut self) -> Option<AssetRequest> {
+        self.request.take()
+    }
+
+    /// Reads the content folder again and shows `folder`, which was just made. A search ends,
+    /// since it would hide the folder.
+    pub(super) fn show_folder(&mut self, folder: PathBuf) {
+        self.clear_search();
+        if let Some(content) = &mut self.content {
+            content.refresh();
+            content.navigate(folder);
+        }
+    }
+
+    fn clear_search(&mut self) {
+        self.search.clear();
+        self.filter = KindFilter::All;
+    }
+
+    /// Reads the content folder again after a move. The folder shown stays.
+    pub(super) fn read_again(&mut self) {
+        if let Some(content) = &mut self.content {
+            content.refresh();
         }
     }
 
@@ -206,12 +235,33 @@ struct Listing<'a> {
     card: f32,
 }
 
-/// An asset dragged from the grid, which the Viewport pane accepts.
+/// A file dragged from the grid. The Viewport pane accepts models and scenes, and the folders of
+/// the pane accept every asset.
 pub(super) enum DraggedAsset {
     /// A model file, which the viewport adds to the scene.
     Model(PathBuf),
     /// A scene file, which the viewport opens.
     Scene(PathBuf),
+    /// Another asset, which only a folder accepts.
+    Other(PathBuf),
+}
+
+impl DraggedAsset {
+    fn path(&self) -> &Path {
+        let (Self::Model(path) | Self::Scene(path) | Self::Other(path)) = self;
+        path
+    }
+}
+
+/// What the person asked to do with a file or a folder, which the shell does: it can need a
+/// dialog.
+pub(super) enum AssetRequest {
+    /// Ask for a new name of the file.
+    Rename(PathBuf),
+    /// Move the file into the folder.
+    Into(PathBuf, PathBuf),
+    /// Ask for the name of a new folder in this one.
+    NewFolder(PathBuf),
 }
 
 /// What the user did in the pane this frame. Applied after the pane is drawn.
@@ -230,6 +280,8 @@ enum Action {
     CopyPath(PathBuf),
     /// Open the folder in the system's file manager.
     ShowInFileManager(PathBuf),
+    /// Rename or move a file, or make a folder.
+    Ask(AssetRequest),
     /// Read the content folder again.
     Refresh,
     /// Empty the search text and choose all kinds.
@@ -257,6 +309,7 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut A
                 state.search.clear();
                 state.filter = KindFilter::All;
             }
+            Action::Ask(request) => state.request = Some(request),
             Action::RequestImport => state.import_request = Some(content.current.clone()),
             action => apply(action, ui.ctx(), session, content),
         }
@@ -296,7 +349,7 @@ fn apply(action: Action, ctx: &egui::Context, session: &mut EditorSession, conte
             content.refresh();
         }
         Action::Import(files) => import::import(session, content, &files),
-        Action::ClearSearch | Action::RequestImport => {}
+        Action::ClearSearch | Action::RequestImport | Action::Ask(_) => {}
     }
 }
 

@@ -29,6 +29,8 @@ pub enum ButtonKind {
     /// The action the dialog is for, which Enter also takes: filled with the accent. A
     /// dialog has at most one.
     Primary,
+    /// The primary action while it cannot be taken, such as for a name that is not allowed.
+    PrimaryOff,
     /// Any other action, such as Cancel.
     Secondary,
 }
@@ -82,6 +84,7 @@ fn look(response: &Response, kind: ButtonKind, enabled: bool) -> (egui::Color32,
     let hovered = response.hovered();
     let focus = egui::Stroke::new(FOCUS_RING_WIDTH, ACCENT);
     let fill = match kind {
+        ButtonKind::PrimaryOff => BG_RAISED,
         ButtonKind::Primary if !enabled => BG_RAISED,
         ButtonKind::Primary if pressed => ACCENT_FILL.lerp_to_gamma(SELECTION, PRIMARY_PRESSED),
         ButtonKind::Primary => ACCENT_FILL,
@@ -134,7 +137,9 @@ pub fn button_row<'a>(
 fn buttons<'a>(ui: &mut Ui, list: &[(&'a str, ButtonKind)]) -> Option<&'a str> {
     let mut clicked = None;
     for (text, kind) in list {
-        if button(ui, text, *kind).clicked() {
+        let is_on = *kind != ButtonKind::PrimaryOff;
+        let shown = ui.add_enabled_ui(is_on, |ui| button(ui, text, *kind));
+        if shown.inner.clicked() {
             clicked = Some(*text);
         }
     }

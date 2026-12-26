@@ -263,6 +263,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `make_the_tower_recording` | `demo/game/tests/tower_route.rs` | `cargo test -p vibe-demo --test tower_route -- --ignored make_the_tower_recording` | #1227 |
 | `make_the_whole_game_recording` | `demo/game/tests/playthrough/whole_game.rs` | `cargo test -p vibe-demo --test playthrough -- --ignored make_the_whole_game_recording` | #1241 |
 
+### `long-check`: a check with more cases than a test run needs
+
+- **Why:** it makes 504,000 random casts, which takes 7 seconds. The same check with 42,000 of them, `req_phys_018_random_casts_end_where_they_should`, runs by default.
+- **Needs:** nothing.
+- **Asserts:** that no cast misses, that each stops within 0.5 mm of the surface or of the distance it keeps, and that no search is left without an end.
+- **Decision:** #1488.
+- **Revisit:** none; run it after a change of `crates/vibe-physics/src/cast/search.rs`.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `req_phys_018_many_random_casts_end_where_they_should` | `crates/vibe-physics/src/cast/tests/random.rs` | `cargo test -p vibe-physics --lib req_phys_018_many_random_casts_end_where_they_should -- --ignored --nocapture` | #1489 |
+
 ### `kept-measurement`: a measurement kept with its results, outside the crates
 
 - **Why:** it counts the work that lamps cause when all, half or a few of them are active (REQ-CORE-028, criterion 4). The file is in no crate, so no `cargo test` of the workspace compiles it: it is kept next to its results in `devlog/measurements/2026-12-activation/`. The steps of that folder's README, "Reproduce", copy it into `vibe-engine` in an export of the measured commit, with the counters of `counters.patch`.
