@@ -147,18 +147,19 @@ impl EditorSession {
         let mut writes = Vec::new();
         let mut failures = Vec::new();
         let changed = self.scenes.iter().filter(|scene| scene.is_dirty());
-        for scene in changed {
-            let Some(path) = scene.path() else {
-                continue;
-            };
-            match scene.save_text() {
+        let changed = changed.filter_map(|scene| Some((scene.path()?.to_owned(), scene)));
+        let changed: Vec<_> = changed
+            .map(|(path, scene)| (path, SceneSave::of(scene)))
+            .collect();
+        for (path, save) in changed {
+            match self.scene_text(save.tab_id, &path) {
                 Ok(text) => {
-                    writes.push(FileWrite::text(path.to_path_buf(), text));
-                    saves.push(SceneSave::of(scene));
+                    writes.push(FileWrite::text(path, text));
+                    saves.push(save);
                 }
                 Err(reason) => {
-                    let what = format!("scene {}", scene.display_name());
-                    failures.push(SaveFailure::new(what, path, reason));
+                    let what = format!("scene {}", save.name);
+                    failures.push(SaveFailure::new(what, &path, reason));
                 }
             }
         }
@@ -172,7 +173,7 @@ impl EditorSession {
             return self.no_scene_to_save();
         };
         let save = SceneSave::of(scene);
-        match scene.save_text() {
+        match self.scene_text(tab_id, &path) {
             Ok(text) => {
                 let writes = vec![FileWrite::text(path, text)];
                 self.run_save(SaveKind::Scene(save), writes, now)

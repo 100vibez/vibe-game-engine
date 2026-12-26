@@ -37,10 +37,12 @@ impl EditorSession {
             .iter()
             .map(|file| file.name.as_str())
             .collect();
-        let draws = document
-            .entities
-            .iter()
-            .filter(|entity| !matches!(look_of(entity, &unreadable), Look::Marker));
+        let draws = document.entities.iter().filter(|entity| {
+            !matches!(
+                look_of(entity, self.asset_root(), &unreadable),
+                Look::Marker
+            )
+        });
         lineages(document, draws.map(|entity| entity.id).collect())
     }
 }

@@ -1,6 +1,7 @@
 //! While a game plays in the Viewport, a thread looks at the files of the project's content
 //! twice a second, as the build in the background looks at the sources (ADR-0114), and says
-//! which changed; the session tells the game (REQ-EDITOR-269, step 5 of ADR-0115).
+//! which changed; the session tells the game (REQ-EDITOR-269, step 5 of ADR-0115). It also says
+//! when a `.vmeta` file is new, changed or gone, which have the identities of the assets.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -16,9 +17,26 @@ use super::background_build::{changed_files, Snapshot, LOOK_INTERVAL};
 /// How deep below a folder of the content the thread looks.
 const MAX_DEPTH: usize = 16;
 
-/// The thread, and the names of the files that it said changed.
+/// What the thread says.
+enum Seen {
+    /// The file with this name changed.
+    File(String),
+    /// A `.vmeta` file is new, changed or gone.
+    Identities,
+}
+
+/// What changed since the last call of [`ContentWatch::take`].
+#[derive(Default)]
+pub(super) struct Changes {
+    /// Whether a `.vmeta` file is new, changed or gone.
+    pub(super) identities: bool,
+    /// The names of the files that changed, each once, in the order in which they settled.
+    pub(super) files: Vec<String>,
+}
+
+/// The thread, and what it said.
 pub(super) struct ContentWatch {
-    changed: Receiver<String>,
+    changed: Receiver<Seen>,
     stop: Arc<AtomicBool>,
 }
 
@@ -39,6 +57,7 @@ impl ContentWatch {
             stop: Arc::clone(&stop),
             last: None,
             settling: BTreeMap::new(),
+            metadata: None,
         };
         std::thread::Builder::new()
             .name("watch the content".to_owned())
@@ -46,16 +65,17 @@ impl ContentWatch {
         Ok(Self { changed, stop })
     }
 
-    /// The names of the files that changed since the last call, each once, in the order in
-    /// which they settled. Never waits.
-    pub(super) fn take(&self) -> Vec<String> {
-        let mut names: Vec<String> = Vec::new();
-        for name in self.changed.try_iter() {
-            if !names.contains(&name) {
-                names.push(name);
+    /// What changed since the last call. Never waits.
+    pub(super) fn take(&self) -> Changes {
+        let mut changes = Changes::default();
+        for seen in self.changed.try_iter() {
+            match seen {
+                Seen::File(name) if changes.files.contains(&name) => {}
+                Seen::File(name) => changes.files.push(name),
+                Seen::Identities => changes.identities = true,
             }
         }
-        names
+        changes
     }
 }
 
@@ -70,7 +90,7 @@ impl Drop for ContentWatch {
 struct Looker {
     root: PathBuf,
     folders: Vec<PathBuf>,
-    send: Sender<String>,
+    send: Sender<Seen>,
     stop: Arc<AtomicBool>,
     /// The last look, from which a change is seen.
     last: Option<Snapshot>,
@@ -78,6 +98,8 @@ struct Looker {
     /// is said once a look finds it as the look before did, so that a file that is being
     /// written is not read half written.
     settling: BTreeMap<PathBuf, (u64, Option<std::time::SystemTime>)>,
+    /// The `.vmeta` files as they were when the thread said it last, or at its first look.
+    metadata: Option<Snapshot>,
 }
 
 impl Looker {
@@ -96,6 +118,9 @@ impl Looker {
         for folder in &self.folders {
             look_into(folder, 0, &mut now);
         }
+        if self.has_new_identities(&now) && self.send.send(Seen::Identities).is_err() {
+            return false;
+        }
         let settled = self.settle(&now);
         if let Some(last) = self.last.take() {
             let changed = changed_files(&last, &now);
@@ -107,7 +132,24 @@ impl Looker {
         }
         self.last = Some(now);
         let names = settled.iter().filter_map(|path| name_of(&self.root, path));
-        names.into_iter().all(|name| self.send.send(name).is_ok())
+        names
+            .into_iter()
+            .all(|name| self.send.send(Seen::File(name)).is_ok())
+    }
+
+    /// Whether the `.vmeta` files are others than at the last time this said so, and are the
+    /// same at two looks in a row. One that is gone counts too.
+    fn has_new_identities(&mut self, now: &Snapshot) -> bool {
+        let Some(last) = &self.last else {
+            self.metadata = Some(metadata_of(now));
+            return false;
+        };
+        let metadata = metadata_of(now);
+        let is_new = metadata == metadata_of(last) && self.metadata.as_ref() != Some(&metadata);
+        if is_new {
+            self.metadata = Some(metadata);
+        }
+        is_new
     }
 
     /// The files that changed before and are as they were at the last look, which are said
@@ -125,6 +167,13 @@ impl Looker {
         }
         settled
     }
+}
+
+/// The `.vmeta` files of a look.
+fn metadata_of(snapshot: &Snapshot) -> Snapshot {
+    let is_metadata = |path: &Path| path.extension().is_some_and(|end| end == VMETA_EXTENSION);
+    let files = snapshot.iter().filter(|(path, _)| is_metadata(path));
+    files.map(|(path, seen)| (path.clone(), *seen)).collect()
 }
 
 /// Adds the files below `folder` to `snapshot`, without hidden files and folders.

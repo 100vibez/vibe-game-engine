@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use vibe_assets::{AssetNames, AssetPath, AssetRoot, IdentityName};
+use vibe_assets::{AssetIdentities, AssetNames, AssetPath, AssetRoot, IdentityName};
 use vibe_core::ecs::{OptionalRes, ResMut, World};
 use vibe_scene::{SceneDocument, SceneSources};
 
@@ -25,6 +25,27 @@ pub(crate) fn follow_root(mut names: ResMut<AssetNames>, root: OptionalRes<Asset
         root.read_identities();
         names.use_identities_of(root);
     }
+}
+
+/// Puts `identities` in place of those that the world knows, and has the names follow them.
+pub(crate) fn renew(world: &mut World, identities: AssetIdentities) -> Vec<String> {
+    if let Some(root) = world.get_resource::<AssetRoot>() {
+        root.renew_identities(identities);
+    }
+    follow(world)
+}
+
+/// Has the names of the world follow the identities that its root knows now. Returns the paths
+/// of the assets that have another path than before, or had none, to be read when they failed.
+pub(crate) fn follow(world: &mut World) -> Vec<String> {
+    let mut names = take_names(world);
+    let moved = names.follow_identities();
+    let paths = moved.into_iter().filter_map(|id| names.name_of(id));
+    let mut paths: Vec<String> = paths.map(|path| path.as_str().to_owned()).collect();
+    paths.sort();
+    paths.dedup();
+    world.insert_resource(names);
+    paths
 }
 
 /// Has the identities of the assets read from the start of a game on, and gives its world the

@@ -34,6 +34,7 @@ mod tags;
 mod validate;
 mod world;
 
+pub use asset_names::NameInScene;
 pub use boxes::{AxisBox, EntityBoxes, Extent, ModelBoxes, ModelMesh, PlacedBounds};
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use component_types::{

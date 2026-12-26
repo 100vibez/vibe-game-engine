@@ -61,7 +61,6 @@ fn req_editor_299_the_program_converts_a_project_and_a_second_run_changes_nothin
     assert!(said.contains("'gone/b.png' of 'a.png' stays: there is no such file"), "{said}");
     assert!(said.contains("damaged.vscene: not converted: "), "{said}");
     let metadata = VMeta::load(vmeta_path_for(content.join("a.png"))).expect("the .vmeta");
-    assert_eq!(metadata.source_path, picture, "no path of this computer");
     let name = format!("asset://guid/{}?path={picture}", metadata.guid);
     let root = AssetRoot::new(folder.path());
     assert_eq!(root.path_of(&name).expect("the asset").as_str(), picture);

@@ -3,6 +3,7 @@
 //! The command that adds a model to a scene.
 
 use uuid::Uuid;
+use vibe_assets::IdentityName;
 use vibe_scene::{EntityData, SceneBuilderExt, SceneDocument};
 
 use super::Command;
@@ -14,7 +15,8 @@ use super::Command;
 /// its file.
 pub struct AddAssetToSceneCommand {
     description: String,
-    /// Path of the model as the scene stores it: relative to the project folder, with `/`.
+    /// The name of the model as the scene stores it: its identity, or its path relative to the
+    /// project folder, with `/`.
     asset_path: String,
     /// Position in world space where the entity should be placed.
     position: [f32; 3],
@@ -54,11 +56,13 @@ impl AddAssetToSceneCommand {
 }
 
 /// The name of the entity for a model: the file name without its extension.
-fn entity_name(asset_path: &str) -> &str {
-    std::path::Path::new(asset_path)
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or("Mesh")
+fn entity_name(asset_path: &str) -> String {
+    let identity = IdentityName::parse(asset_path).and_then(Result::ok);
+    let hint = identity.and_then(|identity| identity.hint);
+    let path = hint.unwrap_or_else(|| asset_path.to_owned());
+    let stem = std::path::Path::new(&path).file_stem();
+    let stem = stem.and_then(|stem| stem.to_str());
+    stem.unwrap_or("Mesh").to_owned()
 }
 
 impl Command for AddAssetToSceneCommand {

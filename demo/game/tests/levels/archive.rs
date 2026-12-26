@@ -1,6 +1,6 @@
 //! Authored connections, geometry and lighting in the Archive.
 
-use super::{level, EntityData, SceneDocument, LEVELS};
+use super::{level, AssetRoot, EntityData, SceneDocument, LEVELS, PROJECT_FOLDER};
 use vibe_engine::math::Vec3;
 
 fn part<'a>(scene: &'a SceneDocument, name: &str) -> &'a EntityData {
@@ -92,19 +92,25 @@ fn solid(scene: &SceneDocument, name: &str, centre: Vec3, size: Vec3) {
     assert_ne!(entity.components["Collider"].0["sensor"], true);
 }
 
+/// The path of the scene that an exit names by its identity.
+fn next_level(exit: &EntityData) -> String {
+    let name = &exit.components["LevelExit"].0["scene"];
+    let name = name.as_str().expect("a name");
+    assert!(name.starts_with("asset://guid/"), "{name}");
+    let path = AssetRoot::new(PROJECT_FOLDER).path_of(name);
+    path.expect("the next level").as_str().to_owned()
+}
+
 #[test]
 fn req_demo_016_the_exit_is_behind_the_powered_door() {
     let scene = level(LEVELS[2]);
     let start = level(LEVELS[0]);
     assert_eq!(
-        part(&start, "Exit").components["LevelExit"].0["scene"],
-        "Scenes/Archive.vscene"
+        next_level(part(&start, "Exit")),
+        "Content/Scenes/Archive.vscene"
     );
     let exit = part(&scene, "Exit");
-    assert_eq!(
-        exit.components["LevelExit"].0["scene"],
-        "Scenes/Tower.vscene"
-    );
+    assert_eq!(next_level(exit), "Content/Scenes/Tower.vscene");
     assert_eq!(exit.transform.position, Vec3::new(0., 1.5, -38.5));
     assert_eq!(exit.transform.scale, Vec3::new(3., 3., 1.5));
     assert!(part(&scene, "PowerDoor").has_component("PoweredDoor"));

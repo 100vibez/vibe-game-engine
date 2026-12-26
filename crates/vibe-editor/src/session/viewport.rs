@@ -324,7 +324,8 @@ impl EditorSession {
             );
             return false;
         };
-        let mut command = AddAssetToSceneCommand::new(stored, position.to_array());
+        let mut command =
+            AddAssetToSceneCommand::new(self.name_of_asset(&stored), position.to_array());
         command.rotation = rotation;
         let added = self.execute_command(Box::new(command));
         if added {

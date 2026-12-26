@@ -2,8 +2,9 @@
 
 use std::collections::HashSet;
 use std::fmt;
+use std::io;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 
 use crate::{AssetGuid, AssetPath, IdentityError, IdentityName};
 
@@ -14,20 +15,34 @@ use super::AssetIdentities;
 #[derive(Clone, Default)]
 pub(crate) struct SharedIdentities(Arc<Table>);
 
-#[derive(Default)]
 struct Table {
-    /// The folder that is scanned.
-    folder: PathBuf,
-    known: OnceLock<AssetIdentities>,
+    /// The folder that is scanned. `None` for a table that was given, such as that of a pack.
+    folder: Option<PathBuf>,
+    /// The table that counts now. It is replaced as a whole ([`SharedIdentities::renew`]).
+    known: RwLock<Known>,
     /// The assets whose old path a warning has named.
     warned: Mutex<HashSet<AssetGuid>>,
+}
+
+/// A table that is read when it is asked for.
+type Known = Arc<OnceLock<AssetIdentities>>;
+
+/// The working directory.
+impl Default for Table {
+    fn default() -> Self {
+        Self {
+            folder: Some(PathBuf::new()),
+            known: RwLock::default(),
+            warned: Mutex::default(),
+        }
+    }
 }
 
 impl SharedIdentities {
     /// The identities of the `.vmeta` files under a folder.
     pub(crate) fn of_folder(folder: PathBuf) -> Self {
         Self(Arc::new(Table {
-            folder,
+            folder: Some(folder),
             ..Table::default()
         }))
     }
@@ -38,7 +53,7 @@ impl SharedIdentities {
             None => Ok(AssetPath::new(name)),
             Some(identity) => {
                 let identity = identity?;
-                let path = self.table().path_of(&identity)?;
+                let path = self.with_table(|table| table.path_of(&identity))?;
                 self.compare_hint(&identity, &path);
                 Ok(path)
             }
@@ -49,12 +64,13 @@ impl SharedIdentities {
     /// for it. Where no thread can be made, the first name reads it, and so for the working
     /// directory: no game named it, and it can be the root of the disk.
     pub(crate) fn read_ahead(&self) {
-        if self.0.known.get().is_some() || self.0.folder.as_os_str().is_empty() {
+        let has_folder = matches!(&self.0.folder, Some(folder) if !folder.as_os_str().is_empty());
+        if self.known().get().is_some() || !has_folder {
             return;
         }
         let table = self.clone();
         let thread = std::thread::Builder::new().name("asset identities".to_owned());
-        if let Err(error) = thread.spawn(move || table.table().len()) {
+        if let Err(error) = thread.spawn(move || table.with_table(AssetIdentities::len)) {
             log::debug!("No thread reads the identities of the assets: {error}");
         }
     }
@@ -85,20 +101,50 @@ impl SharedIdentities {
         warned.unwrap_or_else(PoisonError::into_inner).len()
     }
 
-    fn table(&self) -> &AssetIdentities {
-        self.0.known.get_or_init(|| {
-            let folder = &self.0.folder;
-            let table = AssetIdentities::scan(folder).unwrap_or_else(|error| {
-                let folder = folder.display();
-                log::error!("The identities of the assets under '{folder}' are not read: {error}");
-                AssetIdentities::default()
+    /// Calls `with` with the table, which is read first when nobody asked for it before.
+    fn with_table<R>(&self, with: impl FnOnce(&AssetIdentities) -> R) -> R {
+        let known = self.known();
+        with(known.get_or_init(|| {
+            let table = self.scan().unwrap_or_else(|error| {
+                log::error!("The identities of the assets are not read: {error}");
+                None
             });
-            for (guid, names) in table.shared() {
-                let names = names.join(", ");
-                log::error!("The GUID {guid} is that of several assets: {names}");
-            }
+            let table = table.unwrap_or_default();
+            tell_shared(&table, &AssetIdentities::default());
             table
-        })
+        }))
+    }
+
+    fn known(&self) -> Known {
+        let known = self.0.known.read();
+        Arc::clone(&known.unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Reads the `.vmeta` files as they are now, and leaves the table as it is. `None` for a
+    /// table that does not come from files.
+    pub(crate) fn scan(&self) -> io::Result<Option<AssetIdentities>> {
+        let Some(folder) = &self.0.folder else {
+            return Ok(None);
+        };
+        let scanned = AssetIdentities::scan(folder);
+        let named = |error: io::Error| {
+            let folder = folder.display();
+            io::Error::new(error.kind(), format!("'{folder}': {error}"))
+        };
+        scanned.map(Some).map_err(named)
+    }
+
+    /// Puts another table in place of this one, for all who share it. Says whether it is another.
+    pub(crate) fn renew(&self, table: AssetIdentities) -> bool {
+        let known = self.known();
+        if known.get() == Some(&table) {
+            return false;
+        }
+        let nothing = AssetIdentities::default();
+        tell_shared(&table, known.get().unwrap_or(&nothing));
+        let mut known = self.0.known.write().unwrap_or_else(PoisonError::into_inner);
+        *known = Arc::new(OnceLock::from(table));
+        true
     }
 
     /// Whether the two are one table.
@@ -110,15 +156,25 @@ impl SharedIdentities {
 impl From<AssetIdentities> for SharedIdentities {
     fn from(table: AssetIdentities) -> Self {
         Self(Arc::new(Table {
-            known: OnceLock::from(table),
-            ..Table::default()
+            folder: None,
+            known: RwLock::new(Arc::new(OnceLock::from(table))),
+            warned: Mutex::default(),
         }))
     }
 }
 
 impl fmt::Debug for SharedIdentities {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let count = self.0.known.get().map(AssetIdentities::len);
+        let count = self.known().get().map(AssetIdentities::len);
         f.debug_tuple("SharedIdentities").field(&count).finish()
+    }
+}
+
+/// Says which identities several assets have, but for those that had them `before` too.
+fn tell_shared(table: &AssetIdentities, before: &AssetIdentities) {
+    let is_known = |shared: &(AssetGuid, &[String])| before.shared().any(|other| other == *shared);
+    for (guid, names) in table.shared().filter(|shared| !is_known(shared)) {
+        let names = names.join(", ");
+        log::error!("The GUID {guid} is that of several assets: {names}");
     }
 }

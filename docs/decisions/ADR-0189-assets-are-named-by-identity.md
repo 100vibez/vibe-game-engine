@@ -61,6 +61,12 @@ Measured on an Apple M5, a program built without optimisation, with other progra
 
 **A build has the table in its pack.** The program that packs a project resolves with the same resolver, and writes the GUID and the name of each packed asset that has an identity. The game reads that with the pack, and needs no `.vmeta`. A name that gives no asset, or two, stops the build.
 
+**The table follows the disk while a game plays in the editor, and in the editor itself.** The root and all its copies share one table, and a new one takes its place as a whole. Reading it again goes on a thread, and nothing waits for it.
+
+- The editor has one root for the open project. It reads the table again after an import, when the Assets pane is read again, when its window gets the focus, when a `.vmeta` changes while a game plays in the Viewport, and at a save that finds an asset whose identity the table does not have at its place. That last reading is on the thread of the interface.
+- The game in the Viewport is told by the editor that a `.vmeta` changed (REQ-CORE-026). Its handles stay. An asset that failed for an unknown identity is loaded.
+- A game in a window of its own, and a shipped game, read the table once.
+
 A table as a file beside the project was considered. It would save the 0.2 s, and could be older than the files that it describes. It can be added later as a cache, without a change of a name.
 
 ### When the hint is old
@@ -92,8 +98,9 @@ A `.vmeta` has no path of its asset. It had one, `source_path`, that nothing rea
 
 ## Limits
 
-- **The table is read once for a root.** It does not follow the disk until the next start, also in a game that the editor plays. A `.vmeta` that is made, moved or removed while the game runs is not seen, and an asset that failed for an unknown identity stays failed. Step 2 changes this.
-- **The scene that a game loads is named by path**: `Game::scene`, `Scenes::load`, the start scene of a project and the cells of a world. A scene inside a scene can be named by identity. Step 2 adds `Scenes` and worlds. The names in the code of a game, and the start scene, stay paths in step 2.
+- **A game that the editor does not play in its Viewport reads the table once**, at its start. A `.vmeta` that is made, moved or removed while it runs is not seen.
+- **What does not come back.** Fonts, sheets, tiles and surfaces are not read again while a game runs (REQ-ASSET-029). One that failed for an unknown identity stays failed until the next start.
+- **Names that stay paths.** The scenes and assets that the code of a game names, `Game::scene` among them, and `startup.default_scene` in the project file. When such a file moves, they have to be changed by hand. Step 3 changes `startup.default_scene` with a move in the editor. `Scenes`, a scene inside a scene and the cells of a world take an identity too.
 - The case of letters counts, as with two paths. On a disk that ignores it, `Models/King.glb` by path and the identity of `models/king.glb` are two assets.
 - A game with a reader of its own (`AssetReader::new`) finds identities by the `.vmeta` files on the disk under its asset root, not through its reader. From a pack it works as above.
 - A game in a browser has no folder to look through. It finds identities from a pack, and loose files by path only.

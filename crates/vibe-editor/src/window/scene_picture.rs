@@ -1,6 +1,6 @@
 //! The picture of the active scene, drawn by the engine's renderer (REQ-EDITOR-068).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use glam::{Quat, Vec3};
 use vibe_engine::assets::AssetRoot;
@@ -27,6 +27,8 @@ pub(super) struct ScenePicture {
     renderer: SceneRenderer,
     /// The folder that the renderer reads the files of a scene from.
     folder: PathBuf,
+    /// The table of identities that the renderer follows ([`EditorSession::identity_changes`]).
+    identities: u64,
     /// What is drawn while no scene is open. It is kept, so that it is spawned once.
     no_scene: SceneDocument,
     room: Option<usize>,
@@ -39,10 +41,11 @@ impl ScenePicture {
     pub fn new(gpu: GpuHandles, format: wgpu::TextureFormat) -> Result<Self, String> {
         let folder = PathBuf::new();
         Ok(Self {
-            renderer: create_renderer(&gpu, format, &folder)?,
+            renderer: create_renderer(&gpu, format, AssetRoot::default())?,
             gpu,
             format,
             folder,
+            identities: 0,
             no_scene: SceneDocument::new("No scene"),
             room: None,
         })
@@ -66,7 +69,7 @@ impl ScenePicture {
         target: &wgpu::TextureView,
         size: [u32; 2],
     ) -> Result<PictureReport, String> {
-        self.read_from(&session.asset_folder())?;
+        self.read_from(session)?;
         // The render settings of the project (REQ-EDITOR-095), in the view mode of the
         // viewport (REQ-EDITOR-145).
         let config = session.viewport_render().0;
@@ -101,12 +104,17 @@ impl ScenePicture {
 
     /// Takes a new renderer when the files of the scenes are in another folder than before,
     /// which also frees what the one before has loaded.
-    fn read_from(&mut self, folder: &Path) -> Result<(), String> {
-        if self.folder != folder {
-            self.renderer = create_renderer(&self.gpu, self.format, folder)?;
+    /// When only an asset has moved, the renderer finds it where it is now.
+    fn read_from(&mut self, session: &EditorSession) -> Result<(), String> {
+        let root = session.asset_root();
+        if self.folder != root.folder() {
+            self.renderer = create_renderer(&self.gpu, self.format, root.clone())?;
             self.renderer.set_room(self.room);
-            self.folder = folder.to_path_buf();
+            self.folder = root.folder().to_path_buf();
+        } else if self.identities != session.identity_changes() {
+            self.renderer.follow_identities();
         }
+        self.identities = session.identity_changes();
         Ok(())
     }
 
@@ -127,7 +135,7 @@ impl ScenePicture {
 fn create_renderer(
     (instance, adapter, device, queue): &GpuHandles,
     format: wgpu::TextureFormat,
-    folder: &Path,
+    root: AssetRoot,
 ) -> Result<SceneRenderer, String> {
     let gpu = (
         instance.clone(),
@@ -137,7 +145,6 @@ fn create_renderer(
     );
     let context = RenderContext::on_device(gpu, format, (1, 1));
     let textures = TextureSettings::default();
-    let root = AssetRoot::new(folder);
     let mut renderer = SceneRenderer::new(context, viewport_config(), &textures, root)?;
     renderer.set_edited(true);
     Ok(renderer)

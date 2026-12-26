@@ -52,6 +52,8 @@ pub(super) struct ViewportGame {
     restart: Option<Box<SceneDocument>>,
     /// The files of the project's content, whose changes the game is told (REQ-EDITOR-269).
     content: Option<ContentWatch>,
+    /// Whether a `.vmeta` file changed, for the session to take.
+    identities_changed: bool,
     /// The render settings of the project changed last before the game said hello, sent
     /// after it (REQ-EDITOR-267).
     choices: Option<RenderChoices>,
@@ -83,6 +85,7 @@ impl ViewportGame {
             edits: Vec::new(),
             restart: None,
             content: None,
+            identities_changed: false,
             choices: None,
             sight: GameSight::default(),
         })
@@ -224,7 +227,14 @@ impl ViewportGame {
         let Some(content) = &self.content else {
             return;
         };
-        for path in content.take() {
+        let changes = content.take();
+        // First, so that the game finds the assets of the files by their identities.
+        if changes.identities {
+            log::info!("A .vmeta file changed: the game reads the identities of the assets again");
+            self.send(&ToGame::IdentitiesChanged);
+            self.identities_changed = true;
+        }
+        for path in changes.files {
             log::info!("'{path}' changed: the game reads it again");
             self.send(&ToGame::AssetChanged { path });
         }
@@ -416,7 +426,11 @@ impl EditorSession {
         if let Some(pid) = pid {
             game.listener.expect_process(pid);
         }
-        for (level, message) in game.update() {
+        let notices = game.update();
+        if std::mem::take(&mut game.identities_changed) {
+            self.read_identities_again();
+        }
+        for (level, message) in notices {
             self.notify(level, message);
         }
         self.follow_game_sight();

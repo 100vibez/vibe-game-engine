@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use glam::{Mat4, Vec3};
 use serde::Deserialize;
 use uuid::Uuid;
-use vibe_assets::AssetPath;
+use vibe_assets::{AssetPath, AssetRoot};
 use vibe_engine::render::GlowingEntity;
 use vibe_renderer::{Material, Mesh, MeshSource, Ray, Sprite};
 use vibe_scene::{EntityData, SceneDocument};
@@ -168,7 +168,7 @@ impl EditorSession {
             (place.enabled && !left_out.contains(&entity.id)).then(|| Visible {
                 id: entity.id,
                 place: place.matrix,
-                look: look_of(entity, &unreadable),
+                look: look_of(entity, self.asset_root(), &unreadable),
             })
         });
         let markers = self.play_state.is_editing();
@@ -190,7 +190,7 @@ impl EditorSession {
         let Look::Mesh(source, both_sides) = &entity.look else {
             return None;
         };
-        let folder = self.asset_folder();
+        let folder = self.asset_root().clone();
         let shape = self.shapes.of(source, &folder)?;
         shape.hit(ray, entity.place, *both_sides)
     }
@@ -202,7 +202,7 @@ impl EditorSession {
         let Look::Sprite(sprite) = &entity.look else {
             return None;
         };
-        let folder = self.asset_folder();
+        let folder = self.asset_root().clone();
         let picture = match (&sprite.rect, &sprite.picture) {
             (None, Some(name)) => self.shapes.picture_size(name, &folder),
             _ => None,
@@ -234,7 +234,7 @@ impl EditorSession {
                 Some((mesh, visible))
             })
             .collect();
-        let folder = self.asset_folder();
+        let folder = self.asset_root().clone();
         let sphere = |(source, visible): (Option<MeshSource>, Visible)| {
             if let Some(rect) = self.sprite_rect(&visible) {
                 return rect.sphere();
@@ -266,12 +266,17 @@ fn left_out_text(count: usize) -> String {
 }
 
 /// How the engine draws an entity. `unreadable` has the files that could not be read.
-fn look_of(entity: &EntityData, unreadable: &HashSet<&str>) -> Look {
+fn look_of(entity: &EntityData, root: &AssetRoot, unreadable: &HashSet<&str>) -> Look {
     let material = entity.components.get("Material");
     let material = material.and_then(|data| Material::deserialize(data.as_json()).ok());
     let drawn = mesh_of(entity).filter(|source| match source {
         MeshSource::Primitive(_) => material.is_some(),
-        MeshSource::Asset(path) => !unreadable.contains(AssetPath::new(path.as_str()).as_str()),
+        MeshSource::Asset(name) => {
+            // A name that gives no asset is reported as it is, without its hint.
+            let path = root.path_of(name);
+            let path = path.unwrap_or_else(|_| AssetPath::new(name.as_str()));
+            !unreadable.contains(path.as_str())
+        }
     });
     let Some(source) = drawn else {
         return sprite_of(entity).map_or(Look::Marker, Look::Sprite);

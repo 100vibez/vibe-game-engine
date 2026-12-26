@@ -6,7 +6,7 @@
 | Area | Assets |
 | Priority | Low |
 | Status | Implemented |
-| Source | Criteria 1 to 8 accepted by the maintainer on 26 December 2026 (issue #1465). Criterion 6 as changed, and 9 to 11, are added by pull request #1472 and accepted with its merge; issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
+| Source | Criteria 1 to 8 accepted by the maintainer on 26 December 2026 (issue #1465). Criterion 6 as changed, and 9 to 11, are added by pull request #1472 and accepted with its merge. Criterion 12 is added by the pull request of step 2 of issue #1465 and accepted with its merge; issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-assets`, `vibe-engine`, `vibe-editor` |
 
 ## Requirement
@@ -30,10 +30,11 @@ A component names an asset by its path. When a file is renamed, every scene that
 9. Each kind of file that a component of the engine names has a GUID after the editor scanned the project. A `.vmeta` whose file is not there gives an error that says which file is missing.
 10. The editor's registry has no entry for a file that is gone.
 11. A name can hold the path that the file had when it was written, whatever characters the path has. It is not used to find the file. When the file has another path, one warning for each asset says so.
+12. The identities under an asset root can be read again while a program runs. All that share the root then find the assets where they are now, and an asset that moved keeps its handle. Nothing reads them again unless it is told to.
 
 ## Verification
 
-Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, with a game on a temporary folder: criteria 1 to 7, and the second sentence of 9; a project is moved about and runs from its files and from its packs. In `crates/vibe-assets/tests/vmeta_files.rs`: criteria 6, 9 and 10 for the scan. In `crates/vibe-assets/src/identities/tests.rs`: criterion 11 and the form of a name.
+Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, with a game on a temporary folder: criteria 1 to 7, and the second sentence of 9; a project is moved about and runs from its files and from its packs. In `crates/vibe-assets/tests/vmeta_files.rs`: criteria 6, 9 and 10 for the scan. In `crates/vibe-assets/src/identities/tests.rs`: criteria 11 and 12, and the form of a name.
 
 ## Notes
 

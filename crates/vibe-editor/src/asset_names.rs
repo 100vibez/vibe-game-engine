@@ -13,6 +13,8 @@ use vibe_assets::{
 };
 use vibe_scene::{ComponentTypes, SceneDocument};
 
+use crate::session::guid_of;
+
 pub use convert::{convert_project, Converted, ConvertedScene};
 
 /// A name of an asset that stays as it is, since no identity can be written for it.
@@ -33,9 +35,10 @@ pub(crate) struct NewNames {
     pub(crate) names: BTreeMap<String, String>,
     /// The names that stay, by the entity that has them.
     pub(crate) kept: Vec<KeptName>,
-    /// The assets that got a `.vmeta`. With one, a root that was made before does not know all
-    /// identities.
+    /// The assets that got a `.vmeta`.
     pub(crate) made: Vec<PathBuf>,
+    /// Whether the identities of the root are others now, since one was new to it or had moved.
+    pub(crate) has_read: bool,
 }
 
 impl NewNames {
@@ -53,12 +56,16 @@ impl NewNames {
             .map(|(name, users)| (new.identity_of(&name, root), name, users))
             .collect();
         // Those that were made now are read too, and so is what moved since the last look.
-        let is_known = |identity: &IdentityName| root.path_of(&identity.to_string()).is_ok();
-        let all_known = identities
+        let is_known = |identity: &IdentityName| {
+            let path = root.path_of(&identity.to_string());
+            path.is_ok_and(|path| guid_of(root, &path) == Some(identity.guid))
+        };
+        let mut found = identities
             .iter()
-            .all(|(identity, ..)| identity.as_ref().map_or(true, is_known));
-        let fresh = AssetRoot::new(root.folder());
-        let root = if all_known { root } else { &fresh };
+            .filter_map(|(identity, ..)| identity.as_ref().ok());
+        if !found.all(is_known) {
+            new.has_read = read_again(root);
+        }
         for (identity, name, users) in identities {
             new.decide(root, identity, (name, users));
         }
@@ -81,7 +88,7 @@ impl NewNames {
         }
         let guid = self.guid_of(file, &path);
         let guid = guid.map_err(|error| error.to_string())?;
-        Ok(IdentityName { guid, hint: None })
+        Ok(IdentityName::new(guid))
     }
 
     /// The GUID of the `.vmeta` beside `file`, which is made when there is none.
@@ -91,7 +98,7 @@ impl NewNames {
             return Ok(VMeta::load(beside)?.guid);
         }
         let kind = AssetTypeId::from(AssetType::from_path(path));
-        let metadata = VMeta::generate(path.as_str(), kind);
+        let metadata = VMeta::generate(kind);
         metadata.save(beside)?;
         self.made.push(file);
         Ok(metadata.guid)
@@ -109,10 +116,7 @@ impl NewNames {
         let found = identity.and_then(|identity| {
             let path = root.path_of(&identity.to_string());
             let path = path.map_err(|error| error.to_string())?;
-            Ok(IdentityName {
-                hint: Some(path.as_str().to_owned()),
-                ..identity
-            })
+            Ok(identity.with_hint(path.as_str()))
         });
         match found {
             Ok(identity) => {
@@ -136,5 +140,18 @@ impl NewNames {
                 found.name.clone_from(new);
             }
         });
+    }
+}
+
+/// Has `root` and its copies know the `.vmeta` files as they are now. Says whether that is
+/// another table than before.
+fn read_again(root: &AssetRoot) -> bool {
+    match root.scan_identities() {
+        Ok(Some(identities)) => root.renew_identities(identities),
+        Ok(None) => false,
+        Err(error) => {
+            log::warn!("The identities of the assets stay as they were: {error}");
+            false
+        }
     }
 }

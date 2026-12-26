@@ -2,7 +2,7 @@
 use std::sync::{Arc, OnceLock};
 use std::time::SystemTime;
 
-use vibe_assets::{AssetReader, AssetRoot, HdrLoader};
+use vibe_assets::{AssetReader, HdrLoader};
 use vibe_renderer::PictureSun;
 
 use crate::session::EditorSession;
@@ -52,7 +52,7 @@ fn read(path: &str) -> Answer {
 
 pub(super) fn find(ctx: &egui::Context, session: &EditorSession, name: &str) -> Answer {
     let id = egui::Id::unique("sun of sky picture");
-    let path = AssetRoot::new(session.asset_folder()).file_of(name);
+    let path = session.asset_root().file_of(name);
     let file = Revision::of(path)?;
     if let Some(search) = ctx.data(|data| data.get_temp::<Search>(id)) {
         let result = search.result.get().ok_or(WAIT)?;

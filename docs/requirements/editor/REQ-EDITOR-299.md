@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-299 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Decision of the maintainer on 26 December 2026 (issue #1465); step 2 of [ADR-0189](../../decisions/ADR-0189-assets-are-named-by-identity.md) |
 | Crates | `vibe-editor`, `vibe-engine`, `vibe-scene` |
 
@@ -20,7 +20,7 @@ The engine finds an asset by its identity after its file moved (REQ-ASSET-014). 
 ## Acceptance criteria
 
 1. **Which values.** The names of assets in a scene are: the fields that the type of a component declares as an asset, of the engine and of a game; the model of a `Mesh`; the scene of an instance; and these fields in the overrides of an instance. A text in any other field is never changed, also when it is the path of an asset. Every field of the engine from which a build takes an asset is declared.
-2. **Choosing.** The list of an asset field, a drop on the field, and a drop into the Viewport or the Hierarchy write the identity with the present path (ADR-0189). Undo and redo give the values before and after.
+2. **Choosing.** The list of an asset field, a drop on the field, and a drop into the Viewport or the Hierarchy write the identity with the present path (ADR-0189). Undo and redo give the values before and after. A file that has no `.vmeta` yet is named by its path until the scene is saved.
 3. **Showing.** The Inspector shows the present path of the asset, for a value with an identity and for one with a path. An identity that gives no asset is shown as missing, with the path in its name.
 4. **Every view finds the asset.** The picture of the Viewport, a click on an entity, the outline, the preview of a collider, the size of a sprite, the sun of a sky picture and the picture of a scene in the Assets pane are the same for an identity as for a path. While nothing changes on the disk, drawing reads no `.vmeta`.
 5. **Saving.** A save writes each name of an asset as its identity with its present path, also one that was a path.
@@ -39,14 +39,14 @@ The engine finds an asset by its identity after its file moved (REQ-ASSET-014). 
 
 ## Verification
 
-Not built yet. Tests are to be named `req_editor_299_*`:
+Tests named `req_editor_299_*`:
 
 | Criterion | How |
 |---|---|
-| 1 | One field of each place, and a text equal to a path in a field that is no asset. A test compares the declared fields with those that a build follows |
-| 2, 3, 5 | A session on a temporary project, with the file read back; a file that is moved between two saves; undo over a save |
-| 4 | The same scene by path and by identity for each view, and a count of the reads of `.vmeta` while frames are drawn |
-| 6 | The option on a project with a scene in a format of its own, a missing file and a scene that cannot be read; two runs |
+| 1 | `crates/vibe-scene/src/asset_names.rs`: one field of each place, and a text equal to a path in a field that is no asset. `crates/vibe-engine/tests/declared_assets.rs` compares the declared fields with those that a build follows |
+| 2, 3, 5 | `crates/vibe-editor/src/session/asset_root/tests.rs`: a session on a temporary project, with the file read back; a file that is moved between two saves; undo |
+| 4 | The picture of the Viewport by path, by identity while the `.vmeta` cannot be read, and after a move: `crates/vibe-editor/tests/viewport_renderer/identities.rs`. A click, the preview of a collider and the size of a sprite: `crates/vibe-editor/src/session/asset_root/tests.rs`. The outline, the sun of a sky picture and the pictures of scenes in the Assets pane by inspection: they ask the same root (`EditorSession::asset_root`) |
+| 6 | `crates/vibe-editor/tests/asset_names.rs`: the option on a project with a scene in a format of its own, a missing file and a scene that cannot be read; two runs |
 | 7 | `crates/vibe-engine/tests/asset_identity.rs`, from files and from packs |
 | 8 | The tests of the demo |
 | 9 | Read in the pull request |

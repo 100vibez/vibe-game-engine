@@ -187,7 +187,7 @@
         "Skybox": {
           "illuminance": 14000.0,
           "intensity": 1.0,
-          "picture": "Content/Fetched/Sky/qwantani_late_afternoon_puresky_2k.hdr",
+          "picture": "asset://guid/2dd6d50e-7f0d-47f0-bf00-613a42601f30?path=Content/Fetched/Sky/qwantani_late_afternoon_puresky_2k.hdr",
           "rotation": 179.17
         }
       },
@@ -305,14 +305,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
+          "ao_texture": "asset://guid/3a5bcd63-72c0-4812-ad5a-d479896f278d?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_diff_1k.jpg",
+          "base_color_texture": "asset://guid/9c0ddd3c-3537-48ed-bd4d-8e785df4ecb0?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -320,9 +320,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/3a5bcd63-72c0-4812-ad5a-d479896f278d?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/9e6cf31f-8813-418a-8e2d-a154609033f7?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -375,14 +375,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -390,9 +390,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -445,14 +445,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
+          "ao_texture": "asset://guid/3a5bcd63-72c0-4812-ad5a-d479896f278d?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_diff_1k.jpg",
+          "base_color_texture": "asset://guid/9c0ddd3c-3537-48ed-bd4d-8e785df4ecb0?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -460,9 +460,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/3a5bcd63-72c0-4812-ad5a-d479896f278d?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/9e6cf31f-8813-418a-8e2d-a154609033f7?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -516,14 +516,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -531,9 +531,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -590,14 +590,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -605,9 +605,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -664,14 +664,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -679,9 +679,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -738,14 +738,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -753,9 +753,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -812,14 +812,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -827,9 +827,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -981,14 +981,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -996,9 +996,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1057,14 +1057,14 @@
         "LastSwitch": {},
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             1.0,
             0.25,
@@ -1072,9 +1072,9 @@
           ],
           "emissive_intensity": 8000.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1116,7 +1116,7 @@
       "components": {
         "Mesh": {
           "source": {
-            "Asset": "Content/Fetched/Models/potted_plant_02/potted_plant_02_1k.gltf"
+            "Asset": "asset://guid/aa956e21-7645-47a9-92f2-ee1a2f88176b?path=Content/Fetched/Models/potted_plant_02/potted_plant_02_1k.gltf"
           }
         }
       },
@@ -1158,14 +1158,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1173,9 +1173,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1217,14 +1217,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1232,9 +1232,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1275,14 +1275,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1290,9 +1290,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1333,14 +1333,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1348,9 +1348,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1391,14 +1391,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1406,9 +1406,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1449,14 +1449,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1464,9 +1464,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1507,14 +1507,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1522,9 +1522,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1565,14 +1565,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1580,9 +1580,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1623,14 +1623,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1638,9 +1638,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1681,14 +1681,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1696,9 +1696,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1739,14 +1739,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1754,9 +1754,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1797,14 +1797,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1812,9 +1812,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1855,14 +1855,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1870,9 +1870,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1913,14 +1913,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1928,9 +1928,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -1971,14 +1971,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -1986,9 +1986,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2029,14 +2029,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2044,9 +2044,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2087,14 +2087,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2102,9 +2102,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2145,14 +2145,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2160,9 +2160,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2203,14 +2203,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2218,9 +2218,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2261,14 +2261,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2276,9 +2276,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2319,7 +2319,7 @@
       "components": {
         "Mesh": {
           "source": {
-            "Asset": "Content/Fetched/Models/potted_plant_02/potted_plant_02_1k.gltf"
+            "Asset": "asset://guid/aa956e21-7645-47a9-92f2-ee1a2f88176b?path=Content/Fetched/Models/potted_plant_02/potted_plant_02_1k.gltf"
           }
         }
       },
@@ -2361,14 +2361,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2376,9 +2376,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2420,14 +2420,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2435,9 +2435,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2478,14 +2478,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2493,9 +2493,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2536,14 +2536,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2551,9 +2551,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2594,14 +2594,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2609,9 +2609,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2652,14 +2652,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2667,9 +2667,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2710,14 +2710,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2725,9 +2725,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2768,14 +2768,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2783,9 +2783,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2826,14 +2826,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2841,9 +2841,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2884,14 +2884,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2899,9 +2899,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -2942,14 +2942,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -2957,9 +2957,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3000,14 +3000,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3015,9 +3015,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3058,14 +3058,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3073,9 +3073,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3116,14 +3116,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3131,9 +3131,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3174,14 +3174,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3189,9 +3189,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3232,14 +3232,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3247,9 +3247,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3290,14 +3290,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3305,9 +3305,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3348,14 +3348,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3363,9 +3363,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3406,14 +3406,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3421,9 +3421,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3464,14 +3464,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3479,9 +3479,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3705,14 +3705,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
+          "ao_texture": "asset://guid/3a5bcd63-72c0-4812-ad5a-d479896f278d?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_diff_1k.jpg",
+          "base_color_texture": "asset://guid/9c0ddd3c-3537-48ed-bd4d-8e785df4ecb0?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3720,9 +3720,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/3a5bcd63-72c0-4812-ad5a-d479896f278d?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/9e6cf31f-8813-418a-8e2d-a154609033f7?path=Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3763,14 +3763,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3778,9 +3778,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3821,14 +3821,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/terracotta_floor_tiles/terracotta_floor_tiles_arm_1k.jpg",
+          "ao_texture": "asset://guid/873c90b1-353b-459d-89cb-4a2b1bbc8240?path=Content/Fetched/Materials/terracotta_floor_tiles/terracotta_floor_tiles_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/terracotta_floor_tiles/terracotta_floor_tiles_diff_1k.jpg",
+          "base_color_texture": "asset://guid/8550b742-3397-4ca6-8e47-07303c139aef?path=Content/Fetched/Materials/terracotta_floor_tiles/terracotta_floor_tiles_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3836,9 +3836,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/terracotta_floor_tiles/terracotta_floor_tiles_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/873c90b1-353b-459d-89cb-4a2b1bbc8240?path=Content/Fetched/Materials/terracotta_floor_tiles/terracotta_floor_tiles_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/terracotta_floor_tiles/terracotta_floor_tiles_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6cfd675e-f9a6-4fa8-81bf-4ef1c27a3a2a?path=Content/Fetched/Materials/terracotta_floor_tiles/terracotta_floor_tiles_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3879,14 +3879,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3894,9 +3894,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3937,14 +3937,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.8,
             0.76,
             0.7,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -3952,9 +3952,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -3995,14 +3995,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.8,
             0.76,
             0.7,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4010,9 +4010,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4053,14 +4053,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.8,
             0.76,
             0.7,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4068,9 +4068,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4111,14 +4111,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.8,
             0.76,
             0.7,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4126,9 +4126,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4169,14 +4169,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.8,
             0.76,
             0.7,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4184,9 +4184,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4227,14 +4227,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.88,
             0.83,
             0.76,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4242,9 +4242,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4285,14 +4285,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.88,
             0.83,
             0.76,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4300,9 +4300,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4343,14 +4343,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.88,
             0.83,
             0.76,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4358,9 +4358,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4401,14 +4401,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4416,9 +4416,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4459,14 +4459,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.78,
             0.72,
             0.66,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4474,9 +4474,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4517,14 +4517,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.9,
             0.86,
             0.8,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4532,9 +4532,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4575,14 +4575,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4590,9 +4590,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4633,14 +4633,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.92,
             0.88,
             0.82,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4648,9 +4648,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4691,14 +4691,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.863,
             0.724,
             0.644,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4706,9 +4706,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4749,14 +4749,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.78,
             0.72,
             0.66,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4764,9 +4764,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4807,14 +4807,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.9,
             0.86,
             0.8,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4822,9 +4822,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4865,14 +4865,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4880,9 +4880,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4923,14 +4923,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.92,
             0.88,
             0.82,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4938,9 +4938,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -4981,14 +4981,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/32dee979-1eb3-4edd-b837-c9d4c8a57d38?path=Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
           "base_color": [
             0.837,
             0.673,
             0.567,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/76bb0658-e18e-42b1-8a2a-6b32400fc35d?path=Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -4996,9 +4996,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/32dee979-1eb3-4edd-b837-c9d4c8a57d38?path=Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/ec63ddce-5564-4602-92f4-be778745a733?path=Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5039,14 +5039,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.78,
             0.72,
             0.66,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5054,9 +5054,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5097,14 +5097,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.9,
             0.86,
             0.8,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5112,9 +5112,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5155,14 +5155,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5170,9 +5170,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5213,14 +5213,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.92,
             0.88,
             0.82,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5228,9 +5228,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5271,14 +5271,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5286,9 +5286,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5329,14 +5329,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5344,9 +5344,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5387,14 +5387,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5402,9 +5402,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5445,14 +5445,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5460,9 +5460,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5503,14 +5503,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5518,9 +5518,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5561,14 +5561,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5576,9 +5576,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5619,14 +5619,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5634,9 +5634,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5677,14 +5677,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5692,9 +5692,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5735,14 +5735,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5750,9 +5750,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5793,14 +5793,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5808,9 +5808,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5851,14 +5851,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5866,9 +5866,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5909,14 +5909,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5924,9 +5924,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -5967,14 +5967,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -5982,9 +5982,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6025,14 +6025,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6040,9 +6040,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6083,14 +6083,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6098,9 +6098,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6141,14 +6141,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6156,9 +6156,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6199,14 +6199,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6214,9 +6214,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6257,14 +6257,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6272,9 +6272,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6315,14 +6315,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6330,9 +6330,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6373,14 +6373,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6388,9 +6388,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6431,14 +6431,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6446,9 +6446,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6489,14 +6489,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6504,9 +6504,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6547,14 +6547,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6562,9 +6562,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6605,14 +6605,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6620,9 +6620,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6663,14 +6663,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6678,9 +6678,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6721,14 +6721,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.7,
             0.64,
             0.58,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6736,9 +6736,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6779,14 +6779,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             0.8,
             0.74,
             0.68,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6794,9 +6794,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6837,14 +6837,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6852,9 +6852,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Mesh",
           "uv_scale": [
@@ -6900,14 +6900,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6915,9 +6915,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -6958,14 +6958,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "base_color_texture": "asset://guid/547c6c47-dc76-466d-9976-08adbf2cc567?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -6973,9 +6973,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/46dfcc16-6782-45a3-b3d7-2beb2ce951f1?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/bf8722a9-fbd6-48b8-94fd-3a03d8e10a69?path=Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7040,14 +7040,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7055,9 +7055,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7098,14 +7098,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7113,9 +7113,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7156,14 +7156,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7171,9 +7171,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7214,14 +7214,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7229,9 +7229,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7272,14 +7272,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7287,9 +7287,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7330,14 +7330,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7345,9 +7345,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7388,14 +7388,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7403,9 +7403,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7446,14 +7446,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "ao_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "base_color": [
             0.85,
             0.8,
             0.74,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "base_color_texture": "asset://guid/2b085c4b-f5dd-4be0-b277-fe75bd170bc4?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7461,9 +7461,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/d1b40e03-7318-4a8c-9e78-2ef7c9a16aee?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/e55201d3-2be3-4da6-b993-c29f6fa87233?path=Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7504,14 +7504,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7519,9 +7519,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7562,14 +7562,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7577,9 +7577,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7620,14 +7620,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7635,9 +7635,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7678,14 +7678,14 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7693,9 +7693,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
@@ -7747,14 +7747,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "ao_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
             0.82,
             0.652,
             0.541,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "base_color_texture": "asset://guid/1fca22a8-f826-4b57-a4b3-d9432f50de8a?path=Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -7762,9 +7762,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "asset://guid/95e0e744-5166-4076-9195-ba10a8356617?path=Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "normal_texture": "asset://guid/6d982c6f-bf8e-4dbd-8d0b-fd38c6d33d5c?path=Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [

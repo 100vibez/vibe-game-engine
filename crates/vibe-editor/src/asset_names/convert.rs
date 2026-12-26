@@ -101,12 +101,9 @@ pub fn convert_project(project: &Path) -> Result<Converted, String> {
         looked_at: files.len(),
         ..Converted::default()
     };
-    let mut root = AssetRoot::new(&project.root);
+    let root = AssetRoot::new(&project.root);
     for file in files {
         let mut scene = convert_scene(&file, &types, &root);
-        if scene.made > 0 {
-            root = AssetRoot::new(&project.root);
-        }
         let is_quiet = scene.changed + scene.made + scene.kept.len() == 0;
         if is_quiet && scene.failure.is_none() {
             continue;
