@@ -58,6 +58,13 @@ pub(crate) struct ProbeGrids {
     /// The most that the light and the share of a probe of the shown set change in this frame.
     pub light_step: f32,
     pub share_step: f32,
+    /// What the picture is multiplied by after the probes were read, without the automatic
+    /// exposure, and its contrast.
+    pub picture: f32,
+    pub contrast: f32,
+    /// How often a probe counts as measured when what it measures has arrived.
+    pub arrived: f32,
+    pub _padding: f32,
 }
 
 impl ProbeGrids {
@@ -66,6 +73,8 @@ impl ProbeGrids {
         Self {
             weight: 1.0,
             exposure: 1.0,
+            picture: 1.0,
+            contrast: 1.0,
             ..Zeroable::zeroed()
         }
     }

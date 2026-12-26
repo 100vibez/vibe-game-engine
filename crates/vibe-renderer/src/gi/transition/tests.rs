@@ -83,7 +83,7 @@ fn without_older_probes_or_a_beginning_nothing_passes() {
 
 #[test]
 fn the_grids_have_the_layout_of_the_shader() {
-    assert_eq!(std::mem::size_of::<ProbeGrids>(), 160);
+    assert_eq!(std::mem::size_of::<ProbeGrids>(), 176);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old), 64);
     assert_eq!(std::mem::offset_of!(ProbeGrids, weight), 128);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old_states), 132);
@@ -93,6 +93,9 @@ fn the_grids_have_the_layout_of_the_shader() {
     assert_eq!(std::mem::offset_of!(ProbeGrids, at_once), 148);
     assert_eq!(std::mem::offset_of!(ProbeGrids, light_step), 152);
     assert_eq!(std::mem::offset_of!(ProbeGrids, share_step), 156);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, picture), 160);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, contrast), 164);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, arrived), 168);
 }
 
 // Issue #1324: probes that stand at the same places are read as one set; probes that do not
@@ -160,7 +163,7 @@ fn a_grid_that_moves_during_a_transition_lets_it_go_on() {
             schedule.resume(grid.probes());
         }
         let uniform = schedule.next_frame(&grid, &none);
-        let began = last.is_some_and(|(before, _)| before.scene_epoch != uniform.scene_epoch);
+        let began = last.is_some_and(|(before, _)| before.scene != uniform.scene);
         transition.next_frame(began, last.as_ref());
         seen.push(transition.copy().map(|copy| copy.k));
         last = Some((uniform, none.uniform()));

@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{IVec3, Vec3};
 
 use super::follow::{first_cell, ViewLine};
+use super::rounds::Rounds;
 use super::volumes::VolumeLayout;
 
 /// Probes that are measured in one frame.
@@ -12,13 +13,11 @@ pub const PROBES_PER_FRAME: u32 = 1024;
 pub const RAYS_PER_PROBE: u32 = 96;
 /// Number of probes that a grid has at most.
 pub const MAX_PROBES: u32 = 4096;
-/// The bits of the epoch that a probe keeps in its state, as in `probe_common.wgsl`.
-const EPOCH_MASK: u32 = 0x000f_ffff;
-/// How often each probe is measured before the grid rests.
-const ROUNDS: u32 = 140;
-/// How often each probe is measured until what it measured is close to its light at rest: in a
-/// room whose walls swallow a fifth of the light, a hundred thousandth of the old light is left.
-const ROUNDS_TO_ARRIVE: u32 = 50;
+/// Numbers that the scenes of the rays get in turn, as many as a probe has bits for
+/// (`SCENE_MASK`, `probe_common.wgsl`). None is 0: a probe that was never measured has 0.
+const SCENES: u32 = 0x7fff;
+/// How often a probe counts as measured after the light changed, as in `probe_common.wgsl`.
+const SAMPLES_AFTER_CHANGE: f32 = 4.0;
 /// Largest distance between probes. Scenes that would need a larger one get a grid that
 /// follows the view.
 const MAX_SPACING: f32 = 2.5;
@@ -31,13 +30,14 @@ pub struct ProbeGridUniform {
     pub first_cell: [i32; 3],
     pub spacing: f32,
     pub count: [i32; 3],
-    /// The epoch in which the scene of the rays changed last. Probes that were measured
-    /// before it begin anew.
-    pub scene_epoch: u32,
+    /// The number of the scene of the rays. Probes that were measured in another one begin
+    /// anew.
+    pub scene: u32,
     pub first_probe: u32,
     pub update_count: u32,
     pub rays: u32,
-    pub epoch: u32,
+    /// Another number whenever the light or the scene changes.
+    pub light: u32,
     /// Probes measured since the scene of the rays changed, before this frame.
     pub measured: u32,
     /// The first probe measured after the scene of the rays changed.
@@ -126,10 +126,12 @@ impl ProbeGrid {
 #[derive(Debug, Clone, Default)]
 pub struct Schedule {
     next: u32,
-    epoch: u32,
-    /// The epoch in which the scene changed last.
-    scene_epoch: u32,
-    /// Probes measured since then, and the first of them.
+    /// How often the light changed, and how often the scene did.
+    light: u32,
+    scene: u32,
+    /// How often each probe is measured before it rests.
+    rounds: Rounds,
+    /// Probes measured since the scene changed, and the first of them.
     measured: u32,
     scene_first: u32,
     /// Frames until everything is measured well enough.
@@ -143,7 +145,7 @@ impl Schedule {
     /// Measures everything again, because the light changed. The probes go on from what they
     /// measured, but follow the new light quickly.
     pub fn restart(&mut self, probes: u32) {
-        self.epoch = self.epoch.wrapping_add(1);
+        self.light = self.light.wrapping_add(1);
         self.resume(probes);
     }
 
@@ -165,7 +167,7 @@ impl Schedule {
         // Fewer probes than before: the next one in turn has to exist.
         self.next %= probes.max(1);
         self.restart(probes);
-        self.scene_epoch = self.epoch;
+        self.scene = (self.scene + 1) % SCENES;
         self.measured = 0;
         self.scene_first = self.next;
         self.again = (self.next != 0).then_some(probes);
@@ -196,7 +198,13 @@ impl Schedule {
     /// begin anew, because their places in the buffers belonged to other cells; the others
     /// keep what they measured, since their light did not change.
     pub fn resume(&mut self, probes: u32) {
-        self.left = ROUNDS * probes.div_ceil(PROBES_PER_FRAME);
+        self.left = self.rounds.0 * probes.div_ceil(PROBES_PER_FRAME);
+    }
+
+    /// Says how often the probes of a scene are measured before they rest, from the next change
+    /// on.
+    pub(crate) fn set_rounds(&mut self, rounds: Rounds) {
+        self.rounds = rounds;
     }
 
     /// Measures nothing more: there are no probes, because the scene has no surfaces, or
@@ -212,9 +220,14 @@ impl Schedule {
         self.left == 0
     }
 
+    /// How often a probe counts as measured when what it measures has arrived.
+    pub(crate) fn arrived(&self) -> f32 {
+        SAMPLES_AFTER_CHANGE + self.rounds.to_arrive() as f32
+    }
+
     /// Whether the light of `probes` can still be far from that at rest.
     pub(crate) fn arrives(&self, probes: u32) -> bool {
-        self.left > (ROUNDS - ROUNDS_TO_ARRIVE) * probes.div_ceil(PROBES_PER_FRAME)
+        self.left > (self.rounds.0 - self.rounds.to_arrive()) * probes.div_ceil(PROBES_PER_FRAME)
     }
 
     /// How often each of `probes` was measured since the scene changed, or `u32::MAX` when
@@ -245,11 +258,11 @@ impl Schedule {
             first_cell: grid.first_cell.to_array(),
             spacing: grid.spacing,
             count: grid.count.to_array(),
-            scene_epoch: self.scene_epoch & EPOCH_MASK,
+            scene: self.scene + 1,
             first_probe: self.next,
             update_count,
             rays: RAYS_PER_PROBE,
-            epoch: self.epoch,
+            light: self.light,
             measured: self.measured,
             scene_first: self.scene_first,
             volume_probes: volumes.probes(),

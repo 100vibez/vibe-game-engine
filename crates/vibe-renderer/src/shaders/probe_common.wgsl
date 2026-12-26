@@ -10,15 +10,15 @@ struct ProbeGrid {
     // Distance between probes, in world units.
     spacing: f32,
     count: vec3<i32>,
-    // The epoch in which the scene of the rays changed last. A probe measured before it
-    // begins anew.
-    scene_epoch: u32,
+    // The number of the scene of the rays, never 0. A probe measured in another scene begins
+    // anew.
+    scene: u32,
     // The probes that are measured in this frame.
     first_probe: u32,
     update_count: u32,
     rays: u32,
     // Goes up when the light or the scene changes.
-    epoch: u32,
+    light: u32,
     // Probes measured since the scene of the rays changed, before this frame, and the first
     // probe measured after the change. They count the measurements of each probe.
     measured: u32,
@@ -61,6 +61,14 @@ struct ProbeGrids {
     // picture whose values go from 0 to 1 and that has no tone curve, and the share of a probe.
     light_step: f32,
     share_step: f32,
+    // What the picture is multiplied by after the probes were read, without the automatic
+    // exposure, and its contrast (`as_seen`, `probe_mix.wgsl`).
+    picture: f32,
+    contrast: f32,
+    // How often a probe counts as measured when what it measures has arrived (`forgets`,
+    // `probe_update.wgsl`).
+    arrived: f32,
+    _padding: f32,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).
@@ -92,8 +100,9 @@ struct ProbeState {
     samples: f32,
     // The cell that it was measured for.
     cell: vec3<i32>,
-    // Bit 0: it is of use. Bits 1 to 3: how often it was moved. Bits 4 to 23: the epoch. The
-    // rest: how often its distances were measured, at most 255.
+    // Bit 0: it is of use. Bits 1 to 3: how often it was moved. Bits 4 to 8: the number of the
+    // light, and bits 9 to 23: that of the scene (`stamp_of_now`). The rest: how often its
+    // distances were measured, at most 255.
     flags: u32,
 }
 
@@ -107,8 +116,9 @@ const PROBE_DEPTH_SIZE: f32 = 16.0;
 const PROBE_COLUMNS: u32 = 64u;
 // The distance of the back of a face that a probe lies on, as a ray stores it.
 const TOUCHING: f32 = 1e-6;
-// The bits of the epoch in the flags of a probe.
-const EPOCH_MASK: u32 = 0xfffffu;
+// The bits of the light and of the scene in the flags of a probe.
+const LIGHT_MASK: u32 = 0x1fu;
+const SCENE_MASK: u32 = 0x7fffu;
 // The flag of a probe of the mixed set that is read with the depths of the copy.
 const READS_OLD_DEPTHS: u32 = 2u;
 // Volumes that are read at once (`MAX_VOLUMES`, `gi/volumes.rs`).
@@ -188,13 +198,20 @@ fn probe_volume_weight(volume: ProbeVolume, position: vec3<f32>) -> f32 {
     return each.x * each.y * each.z;
 }
 
+/// The bits of a probe's flags that say for which scene and which light it was measured. They are
+/// only compared for equality: every probe is measured again long before the same numbers come
+/// back, however often the light changes.
+fn stamp_of_now() -> u32 {
+    return (probe_grids.now.scene << 9u) | ((probe_grids.now.light & LIGHT_MASK) << 4u);
+}
+
 /// Whether a probe begins anew in this measurement: it was measured for another cell, or
-/// before the scene of the rays changed, or never. It then forgets its place, its light and
+/// in another scene of the rays, or never. It then forgets its place, its light and
 /// its depths, so that what it measures depends on the scene as it is, and not on the scenes
 /// that it saw while the content arrived (issue #892).
 fn begins_anew(state: ProbeState, index: u32) -> bool {
-    let since = ((state.flags >> 4u) - probe_grids.now.scene_epoch) & EPOCH_MASK;
-    return any(state.cell != probe_place(index).cell) || since > EPOCH_MASK / 2u;
+    let scene = (state.flags >> 9u) & SCENE_MASK;
+    return any(state.cell != probe_place(index).cell) || scene != probe_grids.now.scene;
 }
 
 /// How often a probe was measured, as far as that is still true.
@@ -202,7 +219,7 @@ fn valid_samples(state: ProbeState, index: u32) -> f32 {
     if begins_anew(state, index) {
         return 0.0;
     }
-    if ((state.flags >> 4u) & EPOCH_MASK) != (probe_grids.now.epoch & EPOCH_MASK) {
+    if ((state.flags >> 4u) & LIGHT_MASK) != (probe_grids.now.light & LIGHT_MASK) {
         return min(state.samples, SAMPLES_AFTER_CHANGE);
     }
     return state.samples;

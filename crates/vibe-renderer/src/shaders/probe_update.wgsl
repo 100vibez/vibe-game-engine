@@ -36,6 +36,16 @@ fn new_light_part(samples: f32) -> f32 {
     return select(4.0 / (samples + 8.0), 1.0, samples < 1.0);
 }
 
+/// Whether the average of a pixel begins again with this measurement. That happens once, when
+/// what is measured has arrived at the light as it is now, and only where the average is still
+/// far from it: something of the light before is left in it. After light that was a thousand times
+/// brighter than white, that little would stay in the picture for good.
+fn forgets(samples: f32, average: vec3<f32>, measured: vec3<f32>) -> bool {
+    let known = average.r + average.g + average.b;
+    let now = measured.r + measured.g + measured.b;
+    return samples == probe_grids.arrived && (known > 2.0 * now || known < 0.5 * now);
+}
+
 /// Part that the new measurement of the distances has.
 fn new_part(samples: f32) -> f32 {
     return 2.0 / (samples + 2.0);
@@ -94,7 +104,12 @@ fn update_light(
         let facing = max(dot(direction, rays[glows + 2u * i + 1u].xyz), 0.0);
         measured += facing / 3.14159265359 * rays[glows + 2u * i].rgb;
     }
-    let value = mix(light_memory[place].rgb, measured, new_light_part(samples));
+    var part = new_light_part(samples);
+    if forgets(samples, light_memory[place].rgb, measured) {
+        part = 1.0;
+    }
+    // Not a mix at the first measurement: what was there may not even be a number.
+    let value = select(mix(light_memory[place].rgb, measured, part), measured, part >= 1.0);
     light_memory[place] = vec4<f32>(value, 1.0);
     // Not more than the picture can store.
     let most = vec3<f32>(65504.0);
@@ -222,7 +237,6 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     let use_flag = select(1u, 0u, inside);
-    let epoch = (probe_grids.now.epoch & EPOCH_MASK) << 4u;
-    state.flags = use_flag | (moves << 1u) | epoch | (u32(distances) << 24u);
+    state.flags = use_flag | (moves << 1u) | stamp_of_now() | (u32(distances) << 24u);
     probe_states[index] = state;
 }
