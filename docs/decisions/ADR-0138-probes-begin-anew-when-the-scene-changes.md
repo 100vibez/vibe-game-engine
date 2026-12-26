@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted on 2026-12-15: the pull request that added this record (#916) was merged, which this record named as the maintainer's acceptance. [Amendment for objects that hardly move](#amendment-of-2026-12-22-an-object-that-hardly-moves-stays): proposed with #1259 |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#916) was merged, which this record named as the maintainer's acceptance. [Amendment for objects that hardly move](#amendment-of-2026-12-22-an-object-that-hardly-moves-stays): accepted with the merge of #1285 on 2026-12-22 |
 | Date | 2026-12-15 |
 | Serves | REQ-RND-071, REQ-RND-020. Issue #892, found in #854 (pull request #891) |
 
@@ -64,7 +64,7 @@ Option 1:
 
 | Field | Value |
 |---|---|
-| Status | Proposed with #1259 |
+| Status | Accepted with the merge of #1285 on 2026-12-22 |
 | Serves | REQ-RND-020 and REQ-RND-071, whose criteria do not change. Issue #1259 |
 
 ### Why

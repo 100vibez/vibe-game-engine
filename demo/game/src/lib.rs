@@ -128,6 +128,10 @@ pub fn game(project: Project) -> Game {
         .register_component::<PoweredDoor>("PoweredDoor")
         .register_component::<PoweredLight>("PoweredLight")
         .describe_component(ComponentType::of::<Lever>("Lever"))
+        .describe_component(
+            ComponentType::new("LevelExit", serde_json::json!({ "scene": "" }))
+                .field("scene", FieldKind::asset(&["vscene"])),
+        )
         .describe_component(powered("PoweredDoor"))
         .describe_component(lamp_type())
         .register_component::<LastSwitch>("LastSwitch")

@@ -173,7 +173,9 @@ fn times(renderer: &mut HeadlessRenderer) -> String {
 fn fetched(scene: &str) -> BTreeSet<String> {
     let file = Path::new(PROJECT_FOLDER).join(scene);
     let text = std::fs::read_to_string(file).expect("the scene is read");
-    let names = text.split('"').filter(|t| t.starts_with(FETCHED_CONTENT));
+    let names = text.split('"').filter_map(|name| name.split_once("?path="));
+    let names = names.map(|(_, path)| path);
+    let names = names.filter(|path| path.starts_with(FETCHED_CONTENT));
     names.map(str::to_owned).collect()
 }
 

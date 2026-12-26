@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-045 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #695; REQ-SCENE-044 left it open; criteria 3, 4, 8 and 10 amended by ADR-0166 (issue #909), criterion 4 again by its amendment of 2026-12-22 (issue #1259) and by ADR-0172 (issue #1292) |
 | Crates | `vibe-engine` |
 

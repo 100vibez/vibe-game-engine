@@ -11,6 +11,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use vibe_assets::AssetRoot;
+
 use crate::mesh_thumbnails::MeshThumbnailRenderer;
 use crate::thumbnails::{ThumbnailCache, ThumbnailStatus, LARGE_THUMBNAIL_SIZE};
 
@@ -26,7 +28,7 @@ const POLL_INTERVAL: Duration = Duration::from_millis(50);
 pub(super) struct Thumbnails {
     cache: ThumbnailCache,
     dir: PathBuf,
-    project: PathBuf,
+    root: AssetRoot,
     pub(super) scenes: super::scenes::Scenes,
     textures: HashMap<PathBuf, egui::TextureHandle>,
     /// The models that had no picture in the cache folder while no GPU was lent. They are
@@ -40,14 +42,14 @@ pub(super) struct Thumbnails {
 
 impl Thumbnails {
     /// A loader that keeps its files in `cache_dir`.
-    pub(super) fn new(cache_dir: PathBuf, project: &Path) -> Self {
+    pub(super) fn new(cache_dir: PathBuf, root: &AssetRoot) -> Self {
         let mut cache = ThumbnailCache::with_cache_dir(cache_dir.clone());
         cache.set_thumbnail_size(LARGE_THUMBNAIL_SIZE);
         Self {
             cache,
-            scenes: super::scenes::Scenes::new(cache_dir.clone(), project.to_owned()),
+            scenes: super::scenes::Scenes::new(cache_dir.clone(), root.clone()),
             dir: cache_dir,
-            project: project.to_owned(),
+            root: root.clone(),
             textures: HashMap::new(),
             models_not_cached: HashSet::new(),
             requests_this_frame: 0,
@@ -120,11 +122,11 @@ impl Thumbnails {
 
     /// Forgets every picture, so that they are read again from the files.
     pub(super) fn clear(&mut self) {
-        *self = Self::new(self.dir.clone(), &self.project);
+        *self = Self::new(self.dir.clone(), &self.root);
     }
 
     pub(super) fn saved(&mut self) {
-        self.scenes = super::scenes::Scenes::new(self.dir.clone(), self.project.clone());
+        self.scenes = super::scenes::Scenes::new(self.dir.clone(), self.root.clone());
     }
 
     pub(super) fn check_model(&mut self, path: &Path, revision: u64) {
@@ -195,7 +197,10 @@ mod tests {
     fn req_editor_019_at_most_eight_pictures_are_asked_for_in_a_frame_of_two_passes() {
         let dir = TempDir::new().expect("temp dir");
         let paths = images(&dir);
-        let mut thumbnails = Thumbnails::new(dir.path().join("cache"), dir.path());
+        let mut thumbnails = Thumbnails::new(
+            dir.path().join("cache"),
+            &vibe_assets::AssetRoot::new(dir.path()),
+        );
         let ctx = egui::Context::default();
         let mut passes = 0;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {

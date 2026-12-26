@@ -67,7 +67,7 @@ impl PartialEq for EntityData {
 /// The scene that an instance names.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InstanceData {
-    /// The path of the scene file, relative to the working directory.
+    /// The name of the scene file: its path against the asset root, or its identity.
     pub scene: String,
 
     /// The changes of this instance to the entities of its source (REQ-SCENE-020).

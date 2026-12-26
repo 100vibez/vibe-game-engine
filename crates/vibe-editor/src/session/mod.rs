@@ -10,6 +10,7 @@
 //! [`EditorSession::open_toasts`] for the toasts.
 
 mod activity;
+mod asset_root;
 mod autosave;
 mod autosave_round;
 mod background_build;
@@ -72,6 +73,7 @@ use crate::viewport::OrbitCamera;
 
 pub use crate::gizmo::{GizmoMode, GizmoSpace, Snapping};
 pub use activity::{Outcome, Progress, Stage, Task, TaskEnd, Units};
+pub(crate) use asset_root::guid_of;
 pub use autosave::{autosave_path, RecoverableScene};
 pub use autosave_round::{autosave_writing_path, AutosaveDisk};
 pub use background_build::{BuildWaker, BACKGROUND_BUILD, BUILD_QUIET_TIME};
@@ -91,6 +93,7 @@ pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
 pub use project::{ProjectTemplate, NEW_PROJECT_START_SCENE};
 pub use rendering::{viewport_config, RenderSource};
+pub(crate) use saving::replace_text;
 pub use scenes::{SaveOutcome, UnsavedScene};
 pub(crate) use tasks::clock;
 pub use tasks::{Share, TaskId, TaskStatus, QUIET_TIME};
@@ -152,6 +155,8 @@ pub struct EditorSession {
     pub preferences: EditorPreferences,
     /// The loaded project, if any.
     pub project: Option<ProjectState>,
+    /// Where the assets of the scenes are found, see [`EditorSession::asset_root`].
+    asset_root: asset_root::SessionRoot,
     /// The assets of the loaded project.
     pub asset_registry: Option<AssetRegistry>,
     /// The recently opened projects.
@@ -184,10 +189,8 @@ pub struct EditorSession {
     task_list: tasks::TaskList,
     /// The toasts of the session.
     toasts: toasts::Toasts,
-    /// The imports that run (REQ-EDITOR-190).
-    imports: Vec<import::ImportRun>,
-    /// What the imports that ended made, for the Assets pane.
-    imported: Vec<Imported>,
+    /// The imports that run, and what those that ended made (REQ-EDITOR-190).
+    imports: import::Imports,
     /// The saves that go on in the background (REQ-EDITOR-191).
     saves: Vec<save::SaveRun>,
     /// The project that opens in the background (REQ-EDITOR-192).
@@ -256,6 +259,7 @@ impl EditorSession {
             preferences,
             project: None,
             asset_registry: None,
+            asset_root: asset_root::SessionRoot::default(),
             recent_projects,
             selected_asset_path: None,
             scene_saves: 0,
@@ -272,8 +276,7 @@ impl EditorSession {
             task_end: None,
             task_list: tasks::TaskList::default(),
             toasts: toasts::Toasts::default(),
-            imports: Vec::new(),
-            imported: Vec::new(),
+            imports: import::Imports::default(),
             saves: Vec::new(),
             opening: None,
             failed_open: None,
@@ -319,14 +322,15 @@ impl EditorSession {
         self.update_imports();
         self.update_saves();
         self.update_opening();
+        self.update_identities();
     }
 
-    /// Whether an import, a save, the opening of a project or a round of autosave runs in
-    /// the background.
+    /// Whether an import, a save, the opening of a project, a round of autosave or the reading
+    /// of the identities of the assets runs in the background.
     #[must_use]
     pub fn background_work_runs(&self) -> bool {
         let saving = !self.saves.is_empty() || self.autosave_round.is_some();
-        self.importing() || saving || self.opening.is_some()
+        self.importing() || saving || self.opening.is_some() || self.reads_identities()
     }
 
     /// Saves the preferences to disk.

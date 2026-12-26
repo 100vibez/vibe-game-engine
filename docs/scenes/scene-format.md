@@ -609,7 +609,7 @@ This is usually a typing error, or a name from an older shape of the format. The
 
 ## Scenes from the editor
 
-The editor reads and writes the same file. What it adds is in the shape that the spawner reads: Create > Cube, Plane and Sphere write the `Mesh` and `Material` of the scene builder, and a model dragged into the scene gets `"Mesh": { "source": { "Asset": "<path from the project folder>" } }` and no `Material`. The editor's viewport draws the file as a game does.
+The editor reads and writes the same file. What it adds is in the shape that the spawner reads: Create > Cube, Plane and Sphere write the `Mesh` and `Material` of the scene builder, and a model dragged into the scene gets `"Mesh": { "source": { "Asset": "asset://guid/<GUID>?path=<path from the project folder>" } }` and no `Material`. The editor's viewport draws the file as a game does.
 
 Scenes saved by the editor before that are in another shape:
 

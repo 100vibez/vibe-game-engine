@@ -3,6 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Accepted with the merge of #1352 on 2026-12-25 |
+| Superseded in part | By [ADR-0182](ADR-0182-true-brightness-beside-the-smoothed-picture.md): the limit "the smoothing itself takes light from small lamps" |
 | Date | 2026-12-24 |
 | Serves | [REQ-RND-097](../requirements/rendering/REQ-RND-097.md), issue #1337 |
 | Supersedes | In [ADR-0126](ADR-0126-bloom-without-a-threshold-that-adds-no-light.md): the equal weights of five levels, `intensity`, and the average of Karis. No threshold and no added light stay |

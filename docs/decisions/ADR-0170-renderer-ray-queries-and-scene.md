@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted. Amended on 2026-12-25 (issue #1334): the waits of the device check and of the first build have no limit of time. Amended on 2026-12-26 (issue #1290): a frame that the queue refused, and the token of a recording; that amendment is proposed. See the amendments below |
+| Status | Accepted. Amended on 2026-12-25 (issue #1334): the waits of the device check and of the first build have no limit of time. Amended on 2026-12-26 (issue #1290): a frame that the queue refused, and the token of a recording; that amendment was accepted with the merge of #1413 on 2026-12-26. See the amendments below |
 | Date | 2026-12-22 |
 | Serves | [REQ-RND-027](../requirements/rendering/REQ-RND-027.md), issue #1260. The amendment of 2026-12-25 serves criterion 4 of REQ-RND-027, that of 2026-12-26 serves [REQ-RND-107](../requirements/rendering/REQ-RND-107.md) |
 
@@ -75,7 +75,7 @@ Measured on Linux with llvmpipe (Mesa 26.2.5, LLVM 23.1.3), the first of these t
 
 ### Amendment of 2026-12-26: a frame that the queue refused
 
-**Status of this amendment.** Proposed. Merging the pull request that adds it is the maintainer's acceptance.
+**Status of this amendment.** Accepted with the merge of #1413 on 2026-12-26.
 
 **Serves** [REQ-RND-107](../requirements/rendering/REQ-RND-107.md) (#1290).
 

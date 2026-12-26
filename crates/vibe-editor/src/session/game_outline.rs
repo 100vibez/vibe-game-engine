@@ -51,7 +51,7 @@ impl EditorSession {
                 Some((root, roots[root].1 * entity.place, source))
             })
             .collect();
-        let folder = self.asset_folder();
+        let folder = self.asset_root().clone();
         let mut groups = vec![Vec::new(); roots.len()];
         for (root, place, source) in meshes {
             if let Some(shape) = self.shapes.of(&source, &folder) {

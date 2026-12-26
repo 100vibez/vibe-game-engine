@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1406 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-021](../requirements/rendering/REQ-RND-021.md), criteria 9 to 11, issue #1398, tracker #1353 |
 | Supersedes | In [ADR-0182](ADR-0182-true-brightness-beside-the-smoothed-picture.md): the limit "fine bright edges in the picture itself still flicker" |
