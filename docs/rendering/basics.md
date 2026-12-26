@@ -95,7 +95,7 @@ asset://guid/550e8400-e29b-41d4-a716-446655440000?path=models/white%20king.glb
 - The asset is found after you move or rename the file together with its `.vmeta`.
 - The path after `?path=` is only for the person who reads the scene. You can leave it out, and the engine does not use it. When it is old, the log says so once for each asset. Write `%`, `#`, `?`, `&` and spaces in it as `%25`, `%23`, `%3F`, `%26` and `%20`.
 - A path and an identity of the same file are one asset, which is read once.
-- An identity that no asset has, or that two assets have, makes the asset [failed](#whether-an-asset-is-loaded), with an error that names it.
+- An identity that no asset has, or that two assets have, makes the asset [failed](#whether-an-asset-is-loaded), with an error that names it. The editor [gives a copy an identity of its own](../editor/asset-browser.md) when it can tell which file is the copy.
 - `Scenes`, the cells of a world and a scene inside a scene take the identity of a scene too.
 - The editor writes identities when it saves a scene, and shows the path that each asset has now. `vibe-editor --name-assets-by-identity <folder of the project>` converts all scenes of a project without a window. Its exit code is 1 when a name could not be converted.
 - **These stay paths, and have to be changed by hand when the file moves** (a [move in the editor](../editor/asset-browser.md#rename-and-move) changes the start scene, and lists the others): the names of scenes and assets in the code of a game, `startup.default_scene` in the project file, and the names inside an asset file, such as the picture of a sprite sheet.

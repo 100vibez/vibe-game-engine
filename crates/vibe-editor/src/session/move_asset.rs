@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 pub use files::{LeftFile, MoveDisk, MoveFailure};
 pub use plan::is_asset;
+pub(super) use users::{each_file, each_text};
 pub use users::{PathUser, UserPlace};
 
 pub(super) use files::Disk;

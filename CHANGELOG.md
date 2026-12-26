@@ -16,7 +16,8 @@ carry no commitment to ship a particular feature.
 - A component can name an asset by its identity, the GUID in the `.vmeta` file beside
   it, and then finds it after a move. Paths work as before. Keep the `.vmeta` files in
   version control. Two assets with one GUID are an error that names both; before, the
-  later one took the place of the first. See
+  later one took the place of the first. The editor gives a file that was copied with its
+  `.vmeta` a GUID of its own when it can tell which one is the copy. See
   [the guide](docs/rendering/basics.md#naming-an-asset-by-its-identity) and
   [REQ-ASSET-014](docs/requirements/assets/REQ-ASSET-014.md).
 

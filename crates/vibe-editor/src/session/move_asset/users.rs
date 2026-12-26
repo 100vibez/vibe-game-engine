@@ -94,7 +94,7 @@ pub(super) fn in_scene(
 }
 
 /// Gives every text in `value` to `with`.
-fn each_text(value: &Value, with: &mut dyn FnMut(&str)) {
+pub(in crate::session) fn each_text(value: &Value, with: &mut dyn FnMut(&str)) {
     match value {
         Value::String(text) => with(text),
         Value::Array(values) => values.iter().for_each(|value| each_text(value, with)),
@@ -119,7 +119,7 @@ pub(super) fn in_folders(
 
 /// Gives every file under `folders` to `with`, once. Hidden files and folders are left out, and
 /// folders with the output of Cargo.
-pub(super) fn each_file(folders: &[PathBuf], with: &mut dyn FnMut(&Path)) {
+pub(in crate::session) fn each_file(folders: &[PathBuf], with: &mut dyn FnMut(&Path)) {
     let mut folders = folders.to_vec();
     let mut seen = BTreeSet::new();
     while let Some(folder) = folders.pop() {

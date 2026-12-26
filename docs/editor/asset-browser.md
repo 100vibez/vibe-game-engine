@@ -4,9 +4,9 @@ The Assets pane shows the files in the open project's content folder, which is `
 
 When you open a project, the editor scans its content folders. It creates a missing `.vmeta` file beside each recognised asset. For `Content/Textures/wood.png` that is `Content/Textures/wood.png.vmeta`.
 
-Keep the `.vmeta` with the asset when copying a project. The editor leaves the existing file, with its GUID and import settings, unchanged.
+Keep the `.vmeta` with the asset when copying a project. The editor leaves the existing file, with its GUID and import settings, unchanged, unless another asset has the same GUID.
 
-The GUID in the `.vmeta` is the identity of the asset. A scene can [name the asset by it](../rendering/basics.md#naming-an-asset-by-its-identity), and then finds it after a move. So keep these files in version control, also those of content that you do not keep there. Use [Duplicate](#duplicate) to copy an asset. When you copy one outside the editor, leave out its `.vmeta`: two assets with one GUID are an error in the Console, which names both.
+The GUID in the `.vmeta` is the identity of the asset. A scene can [name the asset by it](../rendering/basics.md#naming-an-asset-by-its-identity), and then finds it after a move. So keep these files in version control, also those of content that you do not keep there. Use [Duplicate](#duplicate) to copy an asset. When you copy one outside the editor, leave out its `.vmeta`. If you copied both, the editor gives the copy a GUID of its own and says so in the Console. The file that the open project already knew keeps the GUID, or the one whose path your scenes name. If that does not tell them apart, an error in the Console names both files: remove the `.vmeta` of the copy and open the project again.
 
 ## What is listed
 
