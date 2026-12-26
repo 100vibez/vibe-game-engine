@@ -176,6 +176,33 @@ The passes that move the shown light take .05 ms of it with 4,096 probes. They r
 
 **The editor draws longer after a change**: a new scene for 595 pictures, where it was at most 430. Then it rests.
 
+**The same on an Apple M5,** 2560 × 1440, release build: whole frames by the clock, the frame time while all probes measure, minus the frame time when they rest, in the same run. So this is all that a frame does more while they measure. "Before" is the state before #1414. Each row is the mean of three runs:
+
+| Glowing bodies | Before | Now |
+|---|---|---|
+| 0 | 1.29 ms | 1.01 ms |
+| 1 | 0.95 ms | 1.07 ms |
+| 100 | 1.38 ms | 1.20 ms |
+| 1,000 | 1.44 ms | 1.60 ms |
+| All 12 runs, with the standard error | 1.27 ± 0.12 ms | 1.22 ± 0.11 ms |
+
+Single runs lie between 0.5 and 2.2 ms. A difference of less than about 0.3 ms would not be seen, and none is, nor one between the numbers of bodies.
+
+**The street with brighter bulbs,** Apple M5, 1920 × 1080, in steps of 255. The street of the tool has bulbs of 8,000 cd/m². The camera turns by 5 degrees a second for 180 frames, from eight starting points, as the mean with the lowest and the highest:
+
+| Bulbs, cd/m² | 8,000 | 45,300 | 140,000 | 240,000 |
+|---|---|---|---|---|
+| Camera still: jumps | 0 | 0 | 0 | 0 |
+| Camera still: largest step of a part | .5 | .5 | .5 | .5 |
+| Camera still: flicker of the parts | .003 | .004 | .004 | .004 |
+| A start: jumps | 0 | 0 | 0 | 0 |
+| A start: largest step | .6 | .6 | .6 | .6 |
+| A start: flicker of the parts | .005 | .005 | .005 | .005 |
+| A turn: jumps | 12 (10 to 15) | 14 (11 to 19) | 16 (10 to 19) | 16 (12 to 22) |
+| A turn: largest step | 39 (30 to 59) | 41 (32 to 62) | 41 (32 to 62) | 42 (32 to 63) |
+| A turn: flicker of the parts | .029 | .039 | .044 | .046 |
+| A turn: parts that flicker by more than .5 | 28 | 39 (38 to 40) | 47 (46 to 48) | 46 (45 to 47) |
+
 ## Limits
 
 - **A place that only one probe sees** still changes at once when that probe comes into use without a wait: there is no light around it to start from.
@@ -187,7 +214,8 @@ The passes that move the shown light take .05 ms of it with 4,096 probes. They r
 - **A lamp that flickers in every frame** shows it. In the street, one far lamp that changed between 500 and 1,100 cd from frame to frame made no jump. The flicker of the parts was .041 of 255, and .016 from its direct light alone.
 - **A contrast above 2.2** makes steps larger where light also falls straight on the same surface: 4.3 of 255 at a contrast of 4 (#1426). The slider of the editor ends at 1.5.
 - **The temporal smoothing** can catch up in one frame with light that changes. A step of 1.2 was 2.8 in the smoothed picture (#1424).
-- The time on an Apple M5 is not measured (#1428).
+- **The timer of a pass is no measure on an Apple M5,** because passes overlap there. The time of the node alone is not known on it.
+- **While the camera turns, brighter bulbs make the street less calm** ("The street with brighter bulbs"). The cause was not looked for: it can be the bounced light, the glow or the smoothing.
 - Light that falls straight from a lamp changes at once. It is not bounced light.
 
 ## New public items
