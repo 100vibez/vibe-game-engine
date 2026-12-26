@@ -113,6 +113,9 @@ carry no commitment to ship a particular feature.
   file was left out without a word. A build now fails when the file is missing, and names the
   scene and the entity. See [the guide](docs/scenes/scene-driven-games.md#a-build-of-a-project)
   and [REQ-ASSET-024](docs/requirements/assets/REQ-ASSET-024.md).
+- A character that walks very slowly climbs a step within its limit. With 60 steps of the
+  simulation in a second it did not under 0.006 m/s, with 240 not under 0.024 m/s. See
+  [REQ-PHYS-021](docs/requirements/physics/REQ-PHYS-021.md).
 - A character that starts or is put too low in a mesh of triangles comes out of it, from any
   depth less than its height. It stayed in the ground from 0.5 m and fell through from 1.4 m.
   See [REQ-PHYS-022](docs/requirements/physics/REQ-PHYS-022.md).
