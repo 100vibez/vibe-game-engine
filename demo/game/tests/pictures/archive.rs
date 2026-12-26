@@ -279,12 +279,13 @@ pub(super) fn update(name: &OsStr) -> bool {
 }
 
 /// Opt in separately so comparing or updating the reference pictures never
-/// starts a timing run. The clock includes GPU completion for each frame.
+/// starts a timing run: a run that did not ask for the times fails, because a measurement that
+/// measured nothing must not pass. The clock includes GPU completion for each frame.
 #[test]
 #[ignore = "release measurement on an Apple M5 with fetched content"]
 fn req_demo_016_measure_archive_frames() -> Result<(), &'static str> {
     if std::env::var("VIBE_MEASURE_ARCHIVE").as_deref() != Ok("1") {
-        return Ok(());
+        return Err("nothing was measured: set VIBE_MEASURE_ARCHIVE=1");
     }
     if cfg!(debug_assertions) {
         return Err("use --release");
