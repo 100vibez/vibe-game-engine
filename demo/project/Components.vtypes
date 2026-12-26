@@ -758,6 +758,12 @@
       }
     },
     {
+      "name": "SceneSmoothing",
+      "default": {
+        "keep_thin_things": true
+      }
+    },
+    {
       "name": "Skybox",
       "default": {
         "illuminance": 0.0,

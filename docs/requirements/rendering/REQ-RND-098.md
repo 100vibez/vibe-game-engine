@@ -33,7 +33,7 @@ The colours of a picture came only from its lights, its materials and the tone c
 |---|---|
 | 1 to 7 | The `req_rnd_098_*` cases in `crates/vibe-engine/tests/render_features/scene_grade.rs`, on the GPU |
 | 1, 2, 6 | Also the unit tests in `crates/vibe-renderer/src/grading/tests.rs` |
-| 7 | `req_rnd_098_*` in `crates/vibe-engine/src/scene_settings.rs` (reading), and in `crates/vibe-editor/tests/environment/grade.rs` (the editor, saving and loading) |
+| 7 | `req_rnd_098_*` in `crates/vibe-engine/src/scene_settings/tests.rs` (reading), and in `crates/vibe-editor/tests/environment/grade.rs` (the editor, saving and loading) |
 
 ## Notes
 

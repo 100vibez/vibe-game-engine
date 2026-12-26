@@ -63,6 +63,7 @@ fn req_editor_096_a_change_in_the_window_is_written_to_the_file() {
         "Reflections",
         "Transparent objects",
         "Smoothing",
+        "Keep thin things",
         "Exposure",
         "Bloom",
         "Tone mapping",

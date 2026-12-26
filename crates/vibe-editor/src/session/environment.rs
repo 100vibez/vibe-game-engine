@@ -6,7 +6,7 @@ use glam::{Quat, Vec3};
 use uuid::Uuid;
 use vibe_renderer::{
     AmbientLight, Camera, CameraExposure, FogMode, FogSettings, SceneBloom, SceneBouncedLight,
-    SceneFilm, SceneGrade, Skybox,
+    SceneFilm, SceneGrade, SceneSmoothing, Skybox,
 };
 use vibe_scene::{ComponentData, EntityData, SceneDocument};
 
@@ -40,6 +40,8 @@ pub enum SceneSetting {
     Film,
     /// How evenly the light that bounces changes.
     BouncedLight,
+    /// What temporal smoothing keeps.
+    Smoothing,
 }
 
 impl SceneSetting {
@@ -53,13 +55,15 @@ impl SceneSetting {
             Self::Grade => "SceneGrade",
             Self::Film => "SceneFilm",
             Self::BouncedLight => "SceneBouncedLight",
+            Self::Smoothing => "SceneSmoothing",
         }
     }
 
     /// The data of a new setting: the engine's default ambient light, which the scene has
     /// without one, fog that is on, of [`NEW_FOG_DENSITY`] with an exponential falloff,
     /// the bloom that a project with bloom has without one, and grading, film grain and a
-    /// vignette that change nothing, and the steps of bounced light that a scene has without them.
+    /// vignette that change nothing, and the steps of bounced light and the smoothing that a scene
+    /// has without them.
     fn data(self) -> Option<ComponentData> {
         let data = match self {
             Self::AmbientLight => ComponentData::from_value(&AmbientLight::default()),
@@ -73,6 +77,7 @@ impl SceneSetting {
             Self::Grade => ComponentData::from_value(&SceneGrade::default()),
             Self::Film => ComponentData::from_value(&SceneFilm::default()),
             Self::BouncedLight => ComponentData::from_value(&SceneBouncedLight::default()),
+            Self::Smoothing => ComponentData::from_value(&SceneSmoothing::default()),
         };
         data.ok()
     }
@@ -100,6 +105,8 @@ pub struct SceneEnvironment {
     pub film: Option<Uuid>,
     /// The entity whose `SceneBouncedLight` the scene has.
     pub bounced_light: Option<Uuid>,
+    /// The entity whose `SceneSmoothing` the scene has.
+    pub smoothing: Option<Uuid>,
 }
 
 impl SceneEnvironment {
@@ -123,6 +130,7 @@ impl SceneEnvironment {
             grade: first(SceneSetting::Grade.name()),
             film: first(SceneSetting::Film.name()),
             bounced_light: first(SceneSetting::BouncedLight.name()),
+            smoothing: first(SceneSetting::Smoothing.name()),
         }
     }
 
@@ -136,6 +144,7 @@ impl SceneEnvironment {
             SceneSetting::Grade => self.grade,
             SceneSetting::Film => self.film,
             SceneSetting::BouncedLight => self.bounced_light,
+            SceneSetting::Smoothing => self.smoothing,
         }
     }
 }
@@ -233,6 +242,7 @@ impl EditorSession {
             environment.grade,
             environment.film,
             environment.bounced_light,
+            environment.smoothing,
         ];
         if let Some(carrier) = carriers.into_iter().flatten().next() {
             return self
@@ -247,6 +257,7 @@ impl EditorSession {
             SceneSetting::Grade => "Add Color Grading",
             SceneSetting::Film => "Add Film Grain and Vignette",
             SceneSetting::BouncedLight => "Add Bounced Light",
+            SceneSetting::Smoothing => "Add Smoothing",
         };
         self.add_entity(describe, entity)
     }
