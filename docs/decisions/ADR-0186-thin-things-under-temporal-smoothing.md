@@ -112,6 +112,14 @@ The changing order gives a little back. A pixel with marks averages about 12 fra
 | Steps above 2 of 255 in 20 seconds | 162 (148 to 181) | 571 (515 to 669) | 51 (43 to 61) |
 | Parts with such a step, of 2,932 | 8 (7 to 8) | 177 (159 to 201) | 5 (5 to 6) |
 
+The same on an RTX 2080 SUPER with Vulkan. The parts that are quiet without the lamp are 2,935 there:
+
+| | Before | Fixed | Now |
+|---|---|---|---|
+| Largest step of a part | 2.78 (2.71 to 2.83) | 4.07 (3.59 to 4.37) | 2.46 (2.33 to 2.54) |
+| Steps above 2 of 255 in 20 seconds | 159 (146 to 178) | 569 (503 to 663) | 50 (44 to 59) |
+| Parts with such a step | 7 to 8 | 145 to 195 | 5 |
+
 **Light that blinks.** The pass alone, 26 patterns from eight starting points each. The part of the light that is left in the dark frames, and the part that a wide area shows in the lit ones. Before, it was 0 and 100 % of a wide area:
 
 | Pattern | Left in the dark: mean, worst start | Wide area, lit: mean, worst start |
