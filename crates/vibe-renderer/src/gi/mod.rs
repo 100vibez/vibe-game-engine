@@ -14,7 +14,9 @@
 
 mod arrivals;
 mod bvh;
+mod even;
 mod follow;
+mod glow;
 mod grid;
 mod probes;
 mod proxy;
@@ -23,6 +25,8 @@ mod volumes;
 
 pub(crate) use arrivals::{Arrival, Arrivals};
 pub use bvh::{Bvh, BvhNode, TraceTriangle};
+pub use even::SceneBouncedLight;
+pub(crate) use even::Steps;
 pub use follow::ViewLine;
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
 pub(crate) use probes::skip_table;

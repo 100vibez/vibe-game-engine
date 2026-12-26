@@ -4,7 +4,8 @@
 //! When the probes begin anew, the pass copies them as they were, and for 118 frames the
 //! surfaces and the volume light read both: the copy, which fades out, and the probes being
 //! measured, which fade in. Where both have their probes at the same places, they are mixed once
-//! for each probe, and surfaces read the mixed set alone (`probes/mixed.rs`). The rays of the probes read only the latter.
+//! for each probe, and surfaces read the mixed set alone (`probes/mixed.rs`). The rays of the
+//! probes read only the latter.
 
 use bytemuck::{Pod, Zeroable};
 
@@ -49,9 +50,14 @@ pub(crate) struct ProbeGrids {
     /// 1 while a covered place without a probe of use is dark rather than lit by the sky, and 2
     /// while every place is.
     pub dark: u32,
-    /// 1 when surfaces read the two sets mixed into one, 0 when they read them apart.
+    /// 1 when surfaces read the shown set, 0 when they read the copy and the probes being
+    /// measured apart.
     pub mixed: u32,
-    pub _padding: [u32; 3],
+    /// 1 while nobody sees the picture, which then need not change evenly.
+    pub at_once: u32,
+    /// The most that the light and the share of a probe of the shown set change in this frame.
+    pub light_step: f32,
+    pub share_step: f32,
 }
 
 impl ProbeGrids {
@@ -122,18 +128,29 @@ impl Transition {
     /// Notes how the probes being measured are laid out in this frame. A copy with another
     /// distance or number of probes, or with other volumes, is read apart from them. A grid that
     /// moved with the view keeps the places of its probes in the buffers.
+    ///
+    /// Until then, the light shown was mixed from both. So when they part, the transition starts
+    /// anew from `before`, as it was shown. Returns whether a copy has to be made for that.
     pub fn compare_places(
         &mut self,
         now: &ProbeGridUniform,
         volumes: &[ProbeVolumeUniform; MAX_VOLUMES],
-    ) {
-        if let Some(copy) = &mut self.copy {
-            let grid = &copy.grid;
-            copy.same_places = grid.spacing == now.spacing
-                && grid.count == now.count
-                && grid.volume_count == now.volume_count
-                && copy.volumes == *volumes;
-        }
+        before: Option<&(ProbeGridUniform, [ProbeVolumeUniform; MAX_VOLUMES])>,
+    ) -> bool {
+        let Some(copy) = &mut self.copy else {
+            return false;
+        };
+        let grid = &copy.grid;
+        let same_places = grid.spacing == now.spacing
+            && grid.count == now.count
+            && grid.volume_count == now.volume_count
+            && copy.volumes == *volumes;
+        let part = std::mem::replace(&mut copy.same_places, same_places) && !same_places;
+        let Some(&(grid, volumes)) = before.filter(|_| part) else {
+            return false;
+        };
+        (copy.k, copy.grid, copy.volumes) = (0, grid, volumes);
+        true
     }
 
     /// Ends the transition at once, as when the scene has no surfaces any more.
@@ -151,10 +168,11 @@ impl Transition {
     pub fn grids(&self, now: &ProbeGridUniform, capacity: u32) -> ProbeGrids {
         let mut grids = ProbeGrids::none();
         grids.now = *now;
+        grids.old_states = capacity;
+        grids.mixed = 1;
         if let Some(copy) = &self.copy {
             grids.old = copy.grid;
             grids.weight = weight(copy.k);
-            grids.old_states = capacity;
             grids.mixed = u32::from(copy.same_places);
         }
         grids

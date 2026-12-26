@@ -34,7 +34,7 @@ The engine then places a grid of probes in the scene. Each measures with rays ho
 
 A surface takes its light from the eight probes around it, each as far as it is close and sees the surface (DDGI, Majercik et al. 2019; [ADR-0097](../decisions/ADR-0097-every-probe-of-the-cell-counts.md)). A probe that sees the surface outweighs every one that does not, so the light from the far side of a wall or a floor does not come through where a probe on this side sees the surface.
 
-- When a lamp changes, most of the indirect light follows within a few frames, and the rest within a few seconds. When nothing changes, the probes rest and cost almost nothing.
+- When a lamp changes, the indirect light follows [evenly, in small steps](#how-fast-bounced-light-changes). When nothing changes, the probes rest and cost almost nothing.
 - When still objects appear, disappear or change, for example while the models of a level are still loading, every probe begins anew at its next measurement: it is moved out of walls in the scene as it is now and measures its light again, with the same rays as if the scene had been there from the first frame. The light of a scene at rest is therefore the same however fast and in whatever order its content arrived ([ADR-0138](../decisions/ADR-0138-probes-begin-anew-when-the-scene-changes.md)). A change of the light alone keeps what the probes measured.
 - Objects that move receive this light, but do not block or reflect it.
 - Walls need a thickness. Light can pass through single sheets and through walls that are much thinner than the distance between probes.
@@ -48,6 +48,41 @@ A scene that needs more than 4096 probes 2.5 m apart gets a grid of 22 × 8 × 2
 - A camera high above the scene, or an orthographic camera, which can stand far behind what it shows, gets the grid where its view comes down into the scene. Orbiting around a point keeps the grid still.
 - The grid always covers as much of the scene as it can: all of its height when the scene is flatter than the grid, as the floor of a new scene of the editor is, so the ground keeps its light from the probes from any height.
 - The grid moves in whole cells, once the view is more than a cell away. Only the probes of the cells that come in are measured anew; the others keep what they measured.
+
+### How fast bounced light changes
+
+What the probes know can change at once, for example when a lamp is switched. The picture goes towards it in small steps, so that no part of it jumps ([REQ-RND-105](../requirements/rendering/REQ-RND-105.md), [ADR-0184](../decisions/ADR-0184-bounced-light-changes-in-small-steps.md)). `SceneBouncedLight` on an entity of the scene sets the largest step:
+
+```json
+"SceneBouncedLight": { "largest_step": 2.0, "rounds_before_picture": 40 }
+```
+
+`largest_step` is the most that bounced light may change a part of the picture in one frame, in steps of the 255 between black and white. **Smaller steps are seen less, and the light arrives later.** Set it higher where a lamp that a player switches should light the room faster. With 0, the picture shows at once what was measured.
+
+Light that falls straight from a lamp is not part of this: it changes at once.
+
+A scene is shown when its light has been measured, so its first picture already has it. `rounds_before_picture` says how often each probe measures it before that, for at most 2 seconds. With fewer rounds the scene is shown sooner, and its light is less exact in the first pictures. Until then the player sees the last picture of the old scene with the menus over it, or an empty picture when the game starts.
+
+### Surfaces that glow
+
+A surface with an `emissive` colour lights its surroundings through the probes with the light that it gives off, whatever its size ([REQ-RND-102](../requirements/rendering/REQ-RND-102.md), [ADR-0181](../decisions/ADR-0181-probes-look-at-glowing-surfaces.md)). An object counts with one colour, the mean of its picture.
+
+**A lamp and its bulb are one light.** Most scenes have a lamp and a small glowing body where it is. The probes count the lamp and leave out the body while the lamp is lit. Which body belongs to which lamp is decided in this order:
+
+1. What the author says: `GlowOfLamp` on the glowing entity.
+2. The scene tree: the body is above or below one lamp, or both have the same parent, which holds no other lamp. The lamp has to be within 0.3 m of the body, or within the body's own length.
+3. Nearness: the body is at most 0.6 m long and the lamp is within 0.3 m of its surface. A lamp takes one body, the nearest one.
+
+A lamp with a larger `radius` may be farther away, and its body may be larger. The Inspector says for each glowing body whose light it is and why, and the Environment pane lists the bodies of all lamps.
+
+The rule can be wrong in two ways:
+
+| What is wrong | What is seen | How to set it right |
+|---|---|---|
+| A candle stands beside a lamp that has no body of its own, and is taken for its bulb | The light of the candle is missing from the walls | `"GlowOfLamp": { "lamp": null }` on the candle: it is a light of its own |
+| A lamp has two bulbs, and only one is left out | The room is too bright | `"GlowOfLamp": { "lamp": "<id of the lamp>" }` on both bulbs |
+
+Only the brightness depends on this rule. The light is steady either way.
 
 ### Volumes of probes
 
@@ -70,7 +105,7 @@ scene
 - **Make the box the inside of the room.** Its middle is the entity's position. The entity's scale multiplies its size; its rotation is not used. Inside the box, the volume's light counts fully, also on the floor, the walls and the ceiling, which lie on its faces. Outside, it fades into the grid's light over one spacing ([ADR-0119](../decisions/ADR-0119-volumes-of-probes.md)).
 - **Where volumes overlap**, the densest counts first, then the smallest, and the grid takes what they leave (Majercik et al. 2021).
 - **Spacing** from 0.25 m to 2.5 m. A volume has one layer of probes more than its box on each side: 10 × 3.5 × 10 m at 0.75 m takes 17 × 8 × 17 = 2312 probes. One that would need more than 4096 gets a larger spacing.
-- **Cost.** A probe takes 5.6 KB: the Room's volume takes 17 MB, in steps of 1024 probes. A pixel inside a volume reads eight probes, as with the grid alone; one in the band at its border reads sixteen. With deferred lighting, a pass before it reads the probes, volumes and grid, at every second pixel in each direction, and brings their light to each pixel. In the demo's Room at 2560 × 1440 on an Apple M5, a frame is 0.3 to 0.5 ms faster with the volume than without it. A scene without a volume costs nothing more. With forward lighting, and for transparent objects, the volumes are read in the surface shader, which costs more. Measuring takes 1024 probes in a frame, those of the volumes first, nearest the camera first, then those of the grid. A scene with volumes therefore rests later: the Room after 600 frames, not 400.
+- **Cost.** A probe takes 6.8 KB: the Room's volume takes 21 MB, in steps of 1024 probes. A pixel inside a volume reads eight probes, as with the grid alone; one in the band at its border reads sixteen. With deferred lighting, a pass before it reads the probes, volumes and grid, at every second pixel in each direction, and brings their light to each pixel. In the demo's Room at 2560 × 1440 on an Apple M5, a frame is 0.3 to 0.5 ms faster with the volume than without it. A scene without a volume costs nothing more. With forward lighting, and for transparent objects, the volumes are read in the surface shader, which costs more. Measuring takes 1024 probes in a frame, those of the volumes first, nearest the camera first, then those of the grid. A scene with volumes therefore rests later: the Room after 600 frames, not 400.
 - **At most 8 volumes and 4096 of their probes** are read: the volumes nearest the camera. A change of a volume makes every probe begin anew.
 - **Walls still need a thickness**, now relative to the volume's spacing. A box that reaches through a thin wall into the next room brings that room's light into the band at its border.
 

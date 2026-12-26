@@ -38,7 +38,7 @@ tracks planned work.
 | Task | Use | Limit |
 |---|---|---|
 | [Light a scene](pbr-pipeline.md#lights) | Directional lights in lux, point and spot lights in candela | Up to four directional lights. Overlapping lamp ranges increase shading cost |
-| [Make a surface glow](light-units.md#units) | Emissive luminance in cd/m² and [bloom](post-processing.md#bloom) | Small emitters can fall between indirect light rays |
+| [Make a surface glow](light-units.md#units) | Emissive luminance in cd/m² and [bloom](post-processing.md#bloom) | They light other objects only with `IndirectLight::Probes` |
 | [Blur what is out of focus](post-processing.md#depth-of-field) | A `CameraLens` on the camera | Almost no blur in a wide view. Glass is blurred like what is behind it |
 
 ## Shadows

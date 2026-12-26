@@ -11,7 +11,7 @@ use glam::Vec3;
 use crate::csm::cascade_center;
 use crate::gi::{
     Arrival, Arrivals, LightSources, ProbeGrid, ProbeGridUniform, ProbeResources,
-    ProbeVolumeUniform, Probes, Schedule, Transition, ViewLine, VolumeLayout, MAX_VOLUMES,
+    ProbeVolumeUniform, Probes, Schedule, Steps, Transition, ViewLine, VolumeLayout, MAX_VOLUMES,
 };
 use crate::objects::ObjectTable;
 
@@ -51,6 +51,8 @@ struct State {
     handovers: u64,
     /// What is still missing after the probes of another scene were forgotten.
     fresh: Fresh,
+    /// The most that the shown light may change in the frame.
+    steps: Option<Steps>,
 }
 
 /// How far the probes are after those of another scene were forgotten (ADR-0140).
@@ -132,30 +134,28 @@ impl IndirectLightPass {
                 arrivals: Arrivals::default(),
                 handovers: 0,
                 fresh: Fresh::Done,
+                steps: None,
             }),
         }
     }
 }
 
 impl IndirectLightPass {
-    /// Whether the probes rest: they have measured the light of the scene as it is, no
-    /// newer scene for their rays is being prepared, the picture does not pass from older
-    /// probes any more, and they do not follow arrivals that they still have to begin anew
-    /// for.
+    /// Whether the probes rest: they have measured the light of the scene as it is, the picture
+    /// shows it, no newer scene for their rays is being prepared, and no arrival waits.
     #[must_use]
     pub fn rests(&self) -> bool {
         let state = self.state.lock().expect("probes lock poisoned");
         rests(
             &state.schedule,
             state.coming.is_some() || state.outdated,
-            state.transition.copy().is_some(),
+            state.transition.copy().is_some() || (state.grid.is_some() && !state.probes.settled()),
             &state.arrivals,
         )
     }
 
-    /// How often each probe has measured the scene that the rays have now: `u32::MAX` once
-    /// they rest, 0 while a newer scene is being prepared, and `None` for a scene without
-    /// surfaces, which has no probes.
+    /// How often each probe has measured the scene that the rays have now: `u32::MAX` at rest, 0
+    /// while a newer scene is being prepared, `None` without surfaces, and so without probes.
     #[must_use]
     pub fn rounds(&self) -> Option<u32> {
         let state = self.state.lock().expect("probes lock poisoned");
@@ -177,9 +177,9 @@ fn rests(schedule: &Schedule, coming: bool, transition: bool, arrivals: &Arrival
 impl State {
     /// Brings the scene of the rays up to date. Returns whether it changed.
     ///
-    /// The first time, the frame waits for it. Later, it is prepared in the background, and
-    /// the rays use the old one until then. Objects that move are not part of it, but for
-    /// those that are still within 2 cm of their place there.
+    /// The first time, the frame waits for it. Later, it is prepared in the background, and the
+    /// rays use the old one until then. Of moving objects, only those within 2 cm of their place
+    /// there are part of it.
     ///
     /// While `held`, a scene that has been prepared waits.
     fn update_scene(
@@ -282,8 +282,7 @@ impl State {
         plan(planned, probes, transition, changes);
     }
 
-    /// Measures the next probes in turn, in the light of the frame. `moved` is whether the grid
-    /// or the volumes are others than in the frame before.
+    /// Measures the next probes in turn. `moved` is whether the grid or the volumes are others.
     fn measure_turn(
         &mut self,
         ctx: &mut NodeContext<'_>,
@@ -291,8 +290,9 @@ impl State {
         replaced: Option<&ProbeResources>,
         (light, (sky, sky_sampler), resources): FrameLight<'_>,
     ) {
-        let frame = self.schedule.next_frame(grid, &self.volumes);
         let probes = grid.probes() + self.volumes.probes();
+        let arrives = self.schedule.arrives(probes);
+        let frame = self.schedule.next_frame(grid, &self.volumes);
         self.fresh.next_frame(frame.update_count, probes, moved);
         let sources = LightSources {
             light,
@@ -300,6 +300,8 @@ impl State {
             sky_sampler,
             exposure: resources.reflection_probes.exposure,
             dark: self.fresh != Fresh::Done,
+            steps: self.steps,
+            arrives,
         };
         self.measure(ctx, &frame, replaced, &sources);
     }
@@ -319,11 +321,12 @@ impl State {
         let began_anew = self
             .before
             .is_some_and(|(last, _)| last.scene_epoch != frame.scene_epoch);
-        let started = self.transition.next_frame(began_anew, self.before.as_ref());
+        let before = self.before.as_ref();
+        let started = self.transition.next_frame(began_anew, before);
         let volumes = self.volumes.uniform();
-        self.transition.compare_places(frame, &volumes);
+        let parted = self.transition.compare_places(frame, &volumes, before);
         let transition = &self.transition;
-        let kept = (started, replaced);
+        let kept = (started || parted, replaced);
         self.probes
             .keep_copy(ctx.queue, ctx.encoder, transition, kept);
         let encoding = (ctx.queue, &mut *ctx.encoder);
@@ -455,6 +458,9 @@ impl Node for IndirectLightPass {
         };
         let table = resources.object_table()?;
         let mut state = self.state.lock().expect("probes lock poisoned");
+        let unseen = self.unseen.load(Ordering::Relaxed);
+        let steps = resources.bounced_light.steps(ctx.delta_time);
+        state.steps = steps.filter(|_| !unseen);
 
         let handovers = resources.reflection_probes.handovers;
         state.follow_handovers(handovers, ctx.encoder);
@@ -475,7 +481,7 @@ impl Node for IndirectLightPass {
             let elsewhere = laid != state.grid || volumes_changed;
             let light: FrameLight<'_> = (&light, (&**sky, &**sky_sampler), resources);
             state.measure_turn(ctx, (&grid, elsewhere), replaced.as_ref(), light);
-            let more = self.unseen.load(Ordering::Relaxed) && !state.schedule.rests();
+            let more = unseen && !state.schedule.rests();
             for _ in 1..if more { UNSEEN_TURNS } else { 1 } {
                 // Each turn writes the same uniforms, so the one before has to be on its way.
                 submit_so_far(ctx);

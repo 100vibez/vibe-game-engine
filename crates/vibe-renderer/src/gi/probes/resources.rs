@@ -18,6 +18,12 @@ pub(super) const STATE_SIZE: u64 = 32;
 /// Sets of probes in the states, each a layer of the picture of the light: the probes being
 /// measured, the copy, and the two mixed (`mixed.rs`).
 const SETS: u32 = 3;
+/// The probes being measured among the sets, the copy, and the set that surfaces read.
+const MEASURED: u32 = 0;
+pub(super) const COPY: u32 = 1;
+pub(super) const SHOWN: u32 = 2;
+/// Layers of the picture of the light: after the sets, what was measured last.
+const LIGHT_SETS: u32 = SETS + 1;
 /// Layers of the picture of the depths, which are not mixed.
 const DEPTH_SETS: u32 = 2;
 
@@ -25,7 +31,8 @@ const DEPTH_SETS: u32 = 2;
 ///
 /// The states hold the probes being measured, followed by the copy; the volumes likewise.
 /// After the copy, the states hold the two mixed. The pictures have layers: 0 for the
-/// probes being measured, 1 for the copy, and that of the light 2 for the two mixed.
+/// probes being measured, 1 for the copy, and that of the light 2 for the two mixed and
+/// 3 for what was measured last, which only the rays of the probes read.
 #[derive(Clone)]
 pub struct ProbeResources {
     pub grid: Arc<Buffer>,
@@ -42,14 +49,17 @@ pub struct ProbeResources {
     pictures: Arc<[Texture; 2]>,
     pub(super) measured_light: Arc<TextureView>,
     pub(super) measured_depth: Arc<TextureView>,
+    pub(super) last_light: TextureView,
     /// The light of the two sets that are mixed, and the layer of the mixed one.
     pub(super) both_light: TextureView,
     pub(super) mixed_light: TextureView,
+    /// The light of the mixed set once more, for the pass that goes on from it.
+    pub(super) shown: Buffer,
 }
 
 impl ProbeResources {
     pub(super) fn new(device: &Device, probes: u32) -> Self {
-        let light = picture(device, "Probe Light", (LIGHT_PIXELS, SETS), probes);
+        let light = picture(device, "Probe Light", (LIGHT_PIXELS, LIGHT_SETS), probes);
         let depth = picture(device, "Probe Depth", (DEPTH_PIXELS, DEPTH_SETS), probes);
         let grid = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Probe Grid"),
@@ -79,38 +89,47 @@ impl ProbeResources {
                 u64::from(SETS),
                 wgpu::BufferUsages::STORAGE | copies,
             )),
-            light: Arc::new(view(&light, 0..SETS)),
+            light: Arc::new(view(&light, 0..LIGHT_SETS)),
             depth: Arc::new(view(&depth, 0..DEPTH_SETS)),
             volumes: Arc::new(volumes),
             passing: false,
             capacity: probes,
             measured_light: Arc::new(view(&light, 0..1)),
             measured_depth: Arc::new(view(&depth, 0..1)),
+            last_light: view(&light, SETS..LIGHT_SETS),
             both_light: view(&light, 0..2),
-            mixed_light: view(&light, 2..3),
+            mixed_light: view(&light, SHOWN..SETS),
+            shown: super::storage(device, "Shown Light", probes * LIGHT_PIXELS.pow(2), 8),
             pictures: Arc::new([light, depth]),
         }
     }
 
-    /// Copies a set of probes of `from` into the copy of these: the probes being measured,
-    /// or with `from_copy` the copy itself, as when the buffers grew while the picture passes
-    /// from it. The commands go before those of the passes that measure, which overwrite
-    /// `scratch`.
+    /// Copies a set of probes of `from`, which holds no more, into the set `to` of these. The
+    /// shown set has no depths: a copy takes those of the probes being measured. The commands
+    /// go before those of the passes that measure, which overwrite `scratch`.
     pub(super) fn copy_from(
         &self,
         encoder: &mut CommandEncoder,
-        (from, from_copy): (&Self, bool),
+        (from, set): (&Self, u32),
+        to: u32,
         scratch: &Buffer,
     ) {
         let size = u64::from(from.capacity) * STATE_SIZE;
-        let first = if from_copy { size } else { 0 };
-        let to = u64::from(self.capacity) * STATE_SIZE;
+        let first = u64::from(set) * size;
+        let to_layer = to;
+        let to = u64::from(to) * u64::from(self.capacity) * STATE_SIZE;
         if Arc::ptr_eq(&from.states, &self.states) {
             copy_within(encoder, &self.states, (first, to, size), scratch);
         } else {
             encoder.copy_buffer_to_buffer(&from.states, first, &self.states, to, size);
         }
-        for (source, target) in from.pictures.iter().zip(self.pictures.iter()) {
+        let depths = (set % DEPTH_SETS, to_layer);
+        let layers = [(set, to_layer), depths];
+        let pictures = from.pictures.iter().zip(self.pictures.iter());
+        for ((source, target), (set, to)) in pictures.zip(layers) {
+            if to >= target.depth_or_array_layers() {
+                continue;
+            }
             let layer = |texture, z| wgpu::TexelCopyTextureInfo {
                 texture,
                 mip_level: 0,
@@ -119,14 +138,23 @@ impl ProbeResources {
             };
             let size = source.size();
             encoder.copy_texture_to_texture(
-                layer(source, u32::from(from_copy)),
-                layer(target, 1),
+                layer(source, set),
+                layer(target, to),
                 wgpu::Extent3d {
                     depth_or_array_layers: 1,
                     ..size
                 },
             );
         }
+    }
+
+    /// Takes over the probes being measured and the shown set of `from`, whose buffers were too
+    /// small. What is shown is read with the depths of the former.
+    pub(super) fn go_on_from(&self, encoder: &mut CommandEncoder, from: &Self, scratch: &Buffer) {
+        for set in [MEASURED, SHOWN] {
+            self.copy_from(encoder, (from, set), set, scratch);
+        }
+        encoder.copy_buffer_to_buffer(&from.shown, 0, &self.shown, 0, from.shown.size());
     }
 
     /// Hands the volumes of the copy to the shaders, after those of the probes being measured.

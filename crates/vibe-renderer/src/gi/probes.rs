@@ -12,7 +12,7 @@ use crate::shader;
 use super::grid::{ProbeGridUniform, MAX_PROBES, PROBES_PER_FRAME, RAYS_PER_PROBE};
 use super::transition::{ProbeGrids, Transition};
 use super::volumes::VolumeLayout;
-use super::Bvh;
+use super::{Bvh, Steps};
 use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
@@ -25,8 +25,9 @@ use bindings::{
     compute_with, compute_with_constants, create_read_group, create_update_group, entries,
     update_layout,
 };
-use mixed::MixedProbes;
+use mixed::{MixedProbes, Shown};
 pub use resources::ProbeResources;
+use resources::{COPY, SHOWN};
 pub(crate) use scene::skip_table;
 use scene::TracedScene;
 
@@ -46,6 +47,11 @@ pub struct LightSources<'a> {
     pub exposure: f32,
     /// Whether a covered place without a probe of use is dark, rather than lit by the sky.
     pub dark: bool,
+    /// The most that the shown light may change, or `None` when it may change at once, as
+    /// while nobody sees the picture.
+    pub(crate) steps: Option<Steps>,
+    /// Whether what is measured can still be far from the light at rest.
+    pub(crate) arrives: bool,
 }
 
 /// Measures the light at the probes of a grid and of its volumes.
@@ -62,10 +68,14 @@ pub struct Probes {
     update_layout: BindGroupLayout,
     update_group: BindGroup,
     mixed: MixedProbes,
+    shown: Shown,
     scene: Option<TracedScene>,
     /// What the buffer of the grids holds after the grid being measured (ADR-0140).
     written: [u8; REST],
 }
+
+/// Rays of a probe in one frame that look at glowing bodies.
+const GLOW_RAYS: u32 = 8;
 
 /// The bytes of the grids after the grid being measured: the copy and its weight.
 const REST: usize = size_of::<ProbeGrids>() - size_of::<ProbeGridUniform>();
@@ -89,7 +99,7 @@ impl Probes {
         // It also carries the states when the probes are copied (ADR-0140).
         let rays = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Probe Rays"),
-            size: u64::from(PROBES_PER_FRAME * RAYS_PER_PROBE) * 16,
+            size: u64::from(PROBES_PER_FRAME * (RAYS_PER_PROBE + 2 * GLOW_RAYS)) * 16,
             usage: wgpu::BufferUsages::STORAGE
                 | wgpu::BufferUsages::COPY_SRC
                 | wgpu::BufferUsages::COPY_DST,
@@ -125,6 +135,7 @@ impl Probes {
             sampler,
             rays,
             mixed: MixedProbes::new(device),
+            shown: Shown::default(),
             scene: None,
             written: rest_of(&ProbeGrids::none()),
         }
@@ -177,14 +188,15 @@ impl Probes {
             self.update_group =
                 create_update_group(device, &self.update_layout, &self.resources, &self.rays);
         }
+        self.shown.volumes_changed();
         let uniform = volumes.uniform();
         queue.upload_buffer(&self.resources.volumes, 0, bytemuck::cast_slice(&uniform));
         replaced
     }
 
     /// Keeps what the picture passes from (ADR-0140). When a transition starts in this
-    /// frame, the probes as they are now are copied, from `replaced` if the buffers grew in
-    /// it; when the buffers grew while one runs, its copy moves into the new ones.
+    /// frame, the probes as they were shown last are copied, from `replaced` if the buffers
+    /// grew in it; when the buffers grew while one runs, its copy moves into the new ones.
     pub(crate) fn keep_copy(
         &self,
         queue: &Queue,
@@ -192,15 +204,19 @@ impl Probes {
         transition: &Transition,
         (started, replaced): (bool, Option<&ProbeResources>),
     ) {
+        let rays = &self.rays;
+        if let Some(replaced) = replaced {
+            self.resources.go_on_from(encoder, replaced, rays);
+        }
         let Some(copy) = transition.copy() else {
             return;
         };
-        let rays = &self.rays;
         if started {
             let from = replaced.unwrap_or(&self.resources);
-            self.resources.copy_from(encoder, (from, false), rays);
+            self.resources.copy_from(encoder, (from, SHOWN), COPY, rays);
         } else if let Some(replaced) = replaced {
-            self.resources.copy_from(encoder, (replaced, true), rays);
+            self.resources
+                .copy_from(encoder, (replaced, COPY), COPY, rays);
         } else {
             return;
         }
@@ -257,12 +273,29 @@ impl Probes {
         // An exposure can be too small for a number that is divided by.
         grids.exposure = sources.exposure.max(LEAST_EXPOSURE);
         grids.dark = u32::from(sources.dark);
+        grids.at_once = u32::from(sources.steps.is_none());
+        if let Some(steps) = sources.steps {
+            grids.light_step = steps.light;
+            grids.share_step = steps.share;
+        }
         self.resources.passing = grids.weight < 1.0 && grids.mixed == 0;
         self.write_grids(queue, &grids);
         self.measure_turn(groups, encoder, frame, sources);
-        if grids.mixed != 0 {
+        let changes = sources.arrives || transition.copy().is_some();
+        let (changes, forgotten) = self.shown.next_frame(frame, changes, sources.steps);
+        if let Some(first) = forgotten {
+            let first = 2 * self.resources.capacity + first;
+            let from = u64::from(first) * resources::STATE_SIZE;
+            encoder.clear_buffer(&self.resources.states, from, None);
+        }
+        if changes {
             self.mixed.mix(groups, encoder, &self.resources, frame);
         }
+    }
+
+    /// Whether surfaces read what was measured, and no light on its way to it.
+    pub(crate) fn settled(&self) -> bool {
+        self.shown.settled()
     }
 
     /// Measures the probes that a frame is for.
@@ -285,6 +318,7 @@ impl Probes {
             wgpu::BindingResource::Sampler(sources.sky_sampler),
             sources.light.lamps.as_entire_binding(),
             scene.skipped(),
+            scene.glows(),
         ];
         let sources_group = groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Probes"),
@@ -301,7 +335,11 @@ impl Probes {
         pass.set_pipeline(&self.trace);
         pass.set_bind_group(0, &self.read_group, &[]);
         pass.set_bind_group(1, &sources_group, &[]);
-        pass.dispatch_workgroups((frame.update_count * frame.rays).div_ceil(64), 1, 1);
+        pass.dispatch_workgroups(
+            (frame.update_count * (frame.rays + GLOW_RAYS)).div_ceil(64),
+            1,
+            1,
+        );
 
         pass.set_bind_group(0, &self.update_group, &[]);
         for (pipeline, groups) in [
@@ -319,7 +357,9 @@ fn storage(device: &Device, label: &str, count: u32, size: u64) -> Buffer {
     device.make_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
         size: u64::from(count) * size,
-        usage: wgpu::BufferUsages::STORAGE,
+        usage: wgpu::BufferUsages::STORAGE
+            | wgpu::BufferUsages::COPY_SRC
+            | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })
 }
@@ -345,6 +385,13 @@ mod tests {
 
     // ADR-0140: the rays of the probes are told apart from the surfaces by a constant that only
     // their pipeline sets, so the shader has to declare it.
+    #[test]
+    fn the_shader_has_room_for_the_rays_of_a_probe() {
+        let shader = shader_file!("probe_update.wgsl");
+        let most = format!("const MOST_RAYS: u32 = {}u;", super::RAYS_PER_PROBE);
+        assert!(shader.contains(&most));
+    }
+
     #[test]
     fn the_shader_of_the_rays_is_valid_and_declares_its_constant() {
         let module = naga::front::wgsl::parse_str(&super::trace_source()).expect("parses");
