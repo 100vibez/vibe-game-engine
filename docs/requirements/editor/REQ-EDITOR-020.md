@@ -15,12 +15,12 @@ A right click in the grid of the Assets pane SHALL open a menu whose items act o
 
 ## Rationale
 
-In the old interface the asset context menu is never shown: a right click only writes to the log what the menu would offer (issue #47). The items it would offer include Reimport, Rename and Delete, which are not implemented.
+In the old interface the asset context menu is never shown: a right click only writes to the log what the menu would offer (issue #47). The items it would offer include Reimport, Rename and Delete, which were not implemented then.
 
 ## Acceptance criteria
 
 1. A right click on a file that is not selected selects it.
-2. The menu of a scene file or a folder has Open, Copy Path and Show in File Manager; the menu of any other file has Copy Path and Show in File Manager. Open does what a double click does (REQ-EDITOR-016, REQ-EDITOR-018).
+2. The menu of a file or a folder has Copy Path and Show in File Manager. That of a scene file or a folder has Open too, and that of an asset Rename (REQ-EDITOR-276). Open does what a double click does (REQ-EDITOR-016, REQ-EDITOR-018).
 3. Copy Path puts the full path of the file or folder on the system clipboard.
 4. Show in File Manager opens the system's file manager on the folder itself, or on the folder that holds the file.
 5. The menu of the empty space has Refresh and Show in File Manager, both for the folder shown.
@@ -31,4 +31,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/context_menu.rs`, 
 
 ## Notes
 
-Rename, Delete and Reimport are left out until they are implemented. The file manager is started with the `open` crate, which uses the desktop's default program for folders.
+Delete and Reimport are left out until they are implemented. The file manager is started with the `open` crate, which uses the desktop's default program for folders.

@@ -2,7 +2,7 @@
 
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, PointerButton, Pos2};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::shell::{install_theme, EditorShell};
@@ -96,6 +96,8 @@ fn req_editor_276_a_name_that_cannot_be_says_why() {
     harness.run();
     type_name(&mut harness, "a?");
     harness.get_by_label("A name cannot have the character ?");
+    let rename = harness.get_by_role_and_label(Role::Button, "Rename");
+    assert!(rename.accesskit_node().is_disabled());
 
     harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
     harness.run();
@@ -164,6 +166,7 @@ fn req_editor_276_the_person_sees_what_names_the_file_by_its_path() {
         let to = tile(&harness, "Walls").rect().center();
         drag(&mut harness, from, to);
         harness.get_by_label("Move brick.png?");
+        harness.get_by_label("It will move to Content/Textures/Walls.");
         harness.get_by_label("hero.vsheet");
         harness.get_by_label("line 2");
         assert!(old.is_file(), "nothing moves before the answer");
@@ -183,7 +186,7 @@ fn req_editor_276_a_file_that_cannot_be_read_is_listed_as_such() {
     let from = tile(&harness, "brick.png").rect().center();
     let to = tile(&harness, "Walls").rect().center();
     drag(&mut harness, from, to);
-    harness.get_by_label("These cannot be read. They may name it by its path:");
+    harness.get_by_label("1 file cannot be read and may name it by its path.");
     harness.get_by_label("robot.glb");
 }
 
@@ -209,8 +212,11 @@ fn req_editor_276_a_refused_drop_is_a_toast() {
 fn req_editor_276_the_dialogs_match_their_snapshots() {
     let dir = TempDir::new().expect("temp dir");
     let (session, content) = session(&dir);
-    let code = "load(\"Textures/brick.png\");\n".repeat(12);
-    std::fs::write(content.join("levels.toml"), code).expect("a file");
+    let line = "load(\"Textures/brick.png\");\n";
+    for level in 1..=8 {
+        let file = content.join(format!("level_{level}.toml"));
+        std::fs::write(file, line.repeat(level)).expect("a file");
+    }
     let mut harness = Harness::builder()
         .with_size(SIZE)
         .with_context_setup(install_theme)

@@ -185,7 +185,7 @@ impl EditorSession {
     }
 
     /// `path` from the folder of the open project, or whole outside it.
-    pub(super) fn shown_path(&self, path: &Path) -> String {
+    pub(crate) fn shown_path(&self, path: &Path) -> String {
         let root = self.project.as_ref().map(|project| project.root.as_path());
         let inside = root.and_then(|root| path.strip_prefix(root).ok());
         inside.unwrap_or(path).display().to_string()
