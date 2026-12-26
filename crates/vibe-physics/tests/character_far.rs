@@ -140,15 +140,13 @@ fn stand(app: &mut App, (shape, collider): &(&str, Collider), turn: Quat, spot: 
     worst
 }
 
-/// Checks that no character moves on a kind of ground, of each size and tilt, that each is
+/// Checks that no character moves on a kind of ground, of a size and of each tilt, that each is
 /// grounded, and where `is_flat`, that it rests at its skin.
-fn stands_still_on(make: Make, spot: Spot, is_flat: bool) {
-    let sizes = [10.0, 40.0, 200.0];
-    let grounds = sizes.map(|half| [0.6, 10.0, 30.0].map(|tilt| (half, tilt)));
+fn stands_still_on((make, spot, is_flat): (Make, Spot, bool), half: f32) {
     // The spacing of `f32` at the place, along each of the axes that a slope has a part of.
     let margin = 2.0e-6 + f32::EPSILON * spot.at.abs().element_sum();
     let mut wrong = Vec::new();
-    for (half, tilt) in grounds.into_iter().flatten() {
+    for tilt in [0.6, 10.0, 30.0] {
         let mut app = new_app();
         let turn = Quat::from_rotation_z(f32::to_radians(tilt));
         make(&mut app, half, turn, spot);
@@ -167,34 +165,38 @@ fn stands_still_on(make: Make, spot: Spot, is_flat: bool) {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-#[test]
-fn req_phys_022_a_character_stands_still_on_a_large_triangle_that_is_not_level() {
-    stands_still_on(triangle, NEAR, true);
+/// One test for each size of a kind of ground. Without optimisation the three together take half
+/// of the time that a test may take.
+macro_rules! stands_still {
+    ($($name:ident: $ground:expr;)*) => {$(
+        mod $name {
+            use super::*;
+
+            #[test]
+            fn of_20_m() {
+                stands_still_on($ground, 10.0);
+            }
+
+            #[test]
+            fn of_80_m() {
+                stands_still_on($ground, 40.0);
+            }
+
+            #[test]
+            fn of_400_m() {
+                stands_still_on($ground, 200.0);
+            }
+        }
+    )*};
 }
 
-#[test]
-fn req_phys_022_a_character_stands_still_on_a_large_box_that_is_not_level() {
-    stands_still_on(slab, NEAR, true);
-}
-
-#[test]
-fn req_phys_022_a_character_stands_still_on_a_large_triangle_far_from_the_origin() {
-    stands_still_on(triangle, FAR, true);
-}
-
-#[test]
-fn req_phys_022_a_character_stands_still_on_a_large_box_far_from_the_origin() {
-    stands_still_on(slab, FAR, true);
-}
-
-#[test]
-fn req_phys_022_a_character_stands_still_on_the_seam_of_two_large_triangles() {
-    stands_still_on(seam, NEAR, true);
-}
-
-#[test]
-fn req_phys_022_a_character_stands_still_at_the_rim_of_a_large_triangle() {
-    stands_still_on(rim, NEAR, false);
+stands_still! {
+    req_phys_022_a_character_stands_still_on_a_large_triangle_that_is_not_level: (triangle, NEAR, true);
+    req_phys_022_a_character_stands_still_on_a_large_box_that_is_not_level: (slab, NEAR, true);
+    req_phys_022_a_character_stands_still_on_a_large_triangle_far_from_the_origin: (triangle, FAR, true);
+    req_phys_022_a_character_stands_still_on_a_large_box_far_from_the_origin: (slab, FAR, true);
+    req_phys_022_a_character_stands_still_on_the_seam_of_two_large_triangles: (seam, NEAR, true);
+    req_phys_022_a_character_stands_still_at_the_rim_of_a_large_triangle: (rim, NEAR, false);
 }
 
 /// The half width of the deck of the tests of a graze. Its top is at 0.1 m.

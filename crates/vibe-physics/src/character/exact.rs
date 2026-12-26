@@ -24,11 +24,13 @@ use std::cell::RefCell;
 use crate::rapier::geometry::{Ball, Collider, ColliderHandle, Shape};
 use crate::rapier::math::{Pose, Real};
 use crate::rapier::parry::bounding_volume::{Aabb, BoundingVolume};
+#[cfg(dim3)]
+use crate::rapier::parry::query::PointQuery;
 use crate::rapier::parry::query::{ClosestPoints, QueryDispatcher};
 use crate::rapier::parry::shape::CompositeShape;
 use crate::rapier::pipeline::QueryPipeline;
 
-use super::ground::{beside, Ground};
+use super::ground::{beside, is_in, Ground};
 use super::Vector;
 #[cfg(dim3)]
 use faces::{Faces, Plane};
@@ -238,12 +240,22 @@ impl<'a> Pair<'a> {
 
     /// Where the shape gets onto the part, if it is under the shape there. An edge that is as
     /// high as the middle of a round bottom is beside it, as a step that is too high to climb.
+    ///
+    /// Such an edge is outside the shape, in its skin at the most. A place over the middle and
+    /// nearer to the axis than the side of the shape is in it: the shape is deep in the part.
+    /// Then nothing is said here, and the sweep takes the shape up by a skin in a step.
     fn ground(&self, dispatcher: &dyn QueryDispatcher, collider: ColliderHandle) -> Found {
         let Probe {
             shape, pose, skin, ..
         } = *self.probe;
         match self.measured(dispatcher, collider) {
-            Found::Ground(found) if beside(shape, pose, found.point, skin) => Found::Nothing,
+            Found::Ground(found) if beside(shape, pose, found.point, skin) => {
+                if is_in(shape, pose, found.point) {
+                    Found::Unknown
+                } else {
+                    Found::Nothing
+                }
+            }
             found => found,
         }
     }
@@ -275,7 +287,20 @@ impl<'a> Pair<'a> {
             let pair = Pair::new(self.probe, &pose, &piece);
             pair.search(dispatcher, collider)
         });
-        grounds.fold(Found::Nothing, Found::or_first)
+        match grounds.fold(Found::Nothing, Found::or_first) {
+            Found::Nothing if self.is_in_a_box() => Found::Unknown,
+            found => found,
+        }
+    }
+
+    /// Whether the middle of the shape is in the part where the search starts, and the part is a
+    /// box. A shape that is all inside a box touches none of its sides, and is in the ground
+    /// for all that. A triangle has no inside.
+    #[cfg(dim3)]
+    fn is_in_a_box(&self) -> bool {
+        let middle = self.probe.moved(-self.probe.skin).translation;
+        let its = self.its.as_cuboid();
+        its.is_some_and(|its| its.contains_point(&self.pose, middle))
     }
 
     /// Where the shape gets onto the part.

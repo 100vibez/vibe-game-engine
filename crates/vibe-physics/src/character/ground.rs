@@ -85,11 +85,21 @@ pub(super) fn ground_under(
 /// than the centre of its round bottom. The shape counts as it is turned: a capsule that lies on
 /// its side has its round bottom along all of its length.
 pub(super) fn beside(shape: &dyn Shape, pose: &Pose, contact: Vector, skin: f32) -> bool {
-    let turned = Pose::from_parts(Vector::ZERO, pose.rotation);
-    let half = shape.compute_aabb(&turned).half_extents();
-    let width = half_width(half);
-    let centre = pose.translation.y - (half.y - width).max(0.0);
+    let half = turned_box(shape, pose);
+    let centre = pose.translation.y - (half.y - half_width(half)).max(0.0);
     contact.y > centre - 0.5 * skin
+}
+
+/// Whether a contact is nearer to the axis of the shape than its side, seen from above.
+pub(super) fn is_in(shape: &dyn Shape, pose: &Pose, contact: Vector) -> bool {
+    let out = across(contact - pose.translation).length();
+    out < half_width(turned_box(shape, pose))
+}
+
+/// Half the box around the shape as it is turned.
+fn turned_box(shape: &dyn Shape, pose: &Pose) -> Vector {
+    let turned = Pose::from_parts(Vector::ZERO, pose.rotation);
+    shape.compute_aabb(&turned).half_extents()
 }
 
 /// A capsule as high as the shape and thinner by two skins, with the same bottom.
