@@ -1,0 +1,66 @@
+//! Finds the `.vmeta` files under a folder.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
+
+use crate::{AssetGuid, VMeta, VMETA_EXTENSION};
+
+/// Calls `found` with the identity and the name of each asset under `folder` that has a
+/// `.vmeta`. The names are relative to the folder, with `/` between their parts.
+///
+/// Folders whose name begins with a dot are left out: the editor keeps caches in them. A link
+/// to a folder is followed, and each folder is read once.
+pub(super) fn each_identity(
+    folder: &Path,
+    found: &mut dyn FnMut(AssetGuid, String),
+) -> io::Result<()> {
+    // An empty root is the working directory.
+    let start = if folder.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        folder
+    };
+    let mut seen = HashSet::from([fs::canonicalize(start)?]);
+    let mut folders = vec![(start.to_owned(), String::new())];
+    while let Some((folder, name)) = folders.pop() {
+        for entry in fs::read_dir(&folder)? {
+            let entry = entry?;
+            let file = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path();
+            if is_folder(&entry, &path) {
+                let mut is_new = || fs::canonicalize(&path).is_ok_and(|real| seen.insert(real));
+                if !file.starts_with('.') && is_new() {
+                    folders.push((path, format!("{name}{file}/")));
+                }
+            } else if let Some(asset) = asset_of(&file) {
+                read(&path, &mut |guid| found(guid, format!("{name}{asset}")));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether an entry is a folder, or a link to one.
+fn is_folder(entry: &fs::DirEntry, path: &PathBuf) -> bool {
+    entry.file_type().is_ok_and(|kind| {
+        kind.is_dir() || (kind.is_symlink() && fs::metadata(path).is_ok_and(|to| to.is_dir()))
+    })
+}
+
+/// The name of the asset that a `.vmeta` file lies beside.
+fn asset_of(file: &str) -> Option<&str> {
+    file.strip_suffix(VMETA_EXTENSION)?
+        .strip_suffix('.')
+        .filter(|asset| !asset.is_empty())
+}
+
+fn read(file: &Path, found: &mut dyn FnMut(AssetGuid)) {
+    match VMeta::load(file) {
+        Ok(metadata) => found(metadata.guid),
+        Err(error) => log::warn!(
+            "The asset beside '{}' has no identity: {error}",
+            file.display()
+        ),
+    }
+}

@@ -95,6 +95,7 @@ pub mod gpu_texture;
 pub mod guid;
 mod handle;
 pub mod hdr;
+mod identities;
 pub mod index;
 mod load_state;
 mod model;
@@ -125,6 +126,7 @@ pub use gltf_loader::GltfLoader;
 pub use guid::AssetGuid;
 pub use handle::{AssetId, Handle, HandleUntyped};
 pub use hdr::{HdrError, HdrImage, HdrLoader};
+pub use identities::{AssetIdentities, IdentityError, IdentityName};
 pub use index::{IndexEntry, IndexHeader, IndexReader, IndexWriter, INDEX_MAGIC, INDEX_VERSION};
 pub use load_state::LoadState;
 pub use model::{
