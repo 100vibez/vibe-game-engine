@@ -39,7 +39,7 @@ pub(super) fn read_content(
     folders: &[PathBuf],
     known: &Known,
 ) -> Found {
-    let mut problems = registry.scan_folders(folders);
+    let mut problems = registry.scan_folders(root, folders);
     let content = Content {
         root,
         folders,
@@ -54,7 +54,7 @@ pub(super) fn read_content(
         }
     }
     if repairs.iter().any(Result::is_ok) {
-        problems = registry.scan_folders(folders);
+        problems = registry.scan_folders(root, folders);
     }
     Found { problems, repairs }
 }
@@ -92,9 +92,8 @@ impl Content<'_> {
         files: &'f BTreeSet<PathBuf>,
     ) -> Option<(&'f PathBuf, &'static str)> {
         let is_known = |file: &Path| {
-            let mut paths = (self.folders.iter()).filter_map(|folder| path_from(folder, file));
             let known = self.known.get(&guid);
-            known.is_some_and(|known| paths.any(|path| path == *known))
+            known.is_some_and(|known| path_from(self.root, file).as_ref() == Some(known))
         };
         if let Some(keeper) = only(files, is_known) {
             return Some((keeper, "the project had it there before"));
@@ -169,6 +168,10 @@ fn names_in_scenes(folders: &[PathBuf]) -> BTreeMap<AssetGuid, HashSet<AssetPath
 /// stays, so its import settings do.
 fn write_new(file: &Path, shared: AssetGuid) -> Result<(), String> {
     let beside = vmeta_path_for(file);
+    // Writing goes through a link, and would take the identity from the file that keeps it.
+    if beside.is_symlink() {
+        return Err("its .vmeta is a link to another one".to_owned());
+    }
     let text = fs::read_to_string(&beside).map_err(|error| error.to_string())?;
     let new = AssetGuid::new();
     let text = text.replacen(&shared.to_string(), &new.to_string(), 1);

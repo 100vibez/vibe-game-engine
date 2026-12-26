@@ -33,6 +33,10 @@ carry no commitment to ship a particular feature.
 - Make a folder in the Assets pane: right-click a folder or the empty space and choose
   **New Folder...**. See [the guide](docs/editor/asset-browser.md#make-a-folder) and
   [REQ-EDITOR-300](docs/requirements/editor/REQ-EDITOR-300.md).
+- Assets in a linked folder get an identity, so a scene can name them by it. The editor makes
+  their `.vmeta` files in that folder. See
+  [the guide](docs/editor/asset-browser.md#what-is-listed) and
+  [REQ-ASSET-014](docs/requirements/assets/REQ-ASSET-014.md).
 - Rename an asset in the Assets pane with F2, and move it by dragging it onto a folder. Scenes
   that name it by its identity still find it. A list shows first what names it by its path. A
   glTF model takes its own files along. See [the guide](docs/editor/asset-browser.md#rename-and-move)
@@ -122,6 +126,11 @@ carry no commitment to ship a particular feature.
   the new `MenuTexts` as a third argument, and a `MenuLook { .. }` that names every field
   needs the new one or `..MenuLook::default()`. See
   [REQ-UI-002](docs/requirements/ui/REQ-UI-002.md) and [the menu guide](docs/systems/ui.md).
+- A character that the font of a text lacks comes from the first loaded font of the game that
+  has it, in the order of the paths of the font files, and no longer in the order in which the
+  files happened to be read or drawn. Menus are measured and drawn with the same fonts, so a
+  menu with such a character reacts to the mouse where it is drawn. Moving or renaming a font
+  file can change which font gives such a character.
 - Menus report focus changes and accept game-defined key bindings. See
   [REQ-UI-009](docs/requirements/ui/REQ-UI-009.md) and
   [PR #1042](https://github.com/100vibez/vibe-game-engine/pull/1042).

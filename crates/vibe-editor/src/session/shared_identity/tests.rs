@@ -220,3 +220,22 @@ fn req_asset_014_a_copy_that_cannot_be_written_is_told() {
     assert_eq!((warnings.len(), errors.len()), (0, 2), "{errors:?}");
     assert!(errors[0].contains("'Content/a copy.png' gets no identity of its own"));
 }
+
+/// A picture and its `.vmeta` are both links to those of another one. Writing a new identity
+/// through the link would take it from the original.
+#[cfg(unix)]
+#[test]
+fn req_asset_014_a_repair_does_not_write_through_a_link() {
+    let mut desk = Desk::new();
+    let link = |from: PathBuf, at: PathBuf| std::os::unix::fs::symlink(from, at).expect("linked");
+    link(desk.path(HERO), desk.path(COPY));
+    link(
+        vmeta_path_for(desk.path(HERO)),
+        vmeta_path_for(desk.path(COPY)),
+    );
+    let before = desk.text_beside(HERO);
+    desk.write_scene("Content/Room.vscene", desk.guid(HERO), HERO);
+    desk.open();
+    assert_eq!(desk.text_beside(HERO), before);
+    assert!(desk.session.asset_registry.is_some());
+}

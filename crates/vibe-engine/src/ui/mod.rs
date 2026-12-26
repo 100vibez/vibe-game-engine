@@ -108,7 +108,8 @@ pub struct MenuControls;
 vibe_core::system_group!(MenuControls);
 
 /// Adds menus to an app: the events [`MenuPressed`], [`MenuFocusMoved`] and [`MenuCommand`],
-/// the resources [`MenuWantsCursor`] and [`MenuTexts`], and the systems of the phase `Input`
+/// the resources [`MenuWantsCursor`] and [`MenuTexts`], the system that gives the menus the
+/// loaded fonts of the game, and the systems of the phase `Input`
 /// that give the input to the menu in front, after the systems that write the keyboard and
 /// the mouse and those of [`MenuControls`], and free the held cursor while a menu takes the
 /// input ([`MenuInput`]).
@@ -124,7 +125,7 @@ impl Plugin for UiPlugin {
         app.insert_resource(MenuWantsCursor::default());
         app.insert_resource(MenuTexts::new());
         let systems = (
-            measure::know_fonts,
+            measure::end_frame,
             input::take_menu_input,
             input::free_cursor_for_menu,
             crate::open_worlds::withhold_input,
@@ -133,6 +134,10 @@ impl Plugin for UiPlugin {
             .after(WindowInput)
             .after(MenuControls);
         app.add_system_in(Phase::Input, systems.in_group(MenuInput));
+        app.add_system_in(
+            Phase::Derive,
+            measure::follow_fonts.after(crate::asset_uses::remove_unused),
+        );
     }
 
     fn name(&self) -> &'static str {
