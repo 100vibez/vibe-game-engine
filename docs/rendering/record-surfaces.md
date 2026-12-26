@@ -362,7 +362,7 @@ Transparent objects get no motion. `linearize_depth` is not called (inference fr
   [Intel 2026s](record-sources-e-l.md#intel2026s). A 2026 talk calls 3× upscaling "the direction
   games are moving" [Craig 2026](record-sources.md#craig2026) (p.17). Vectors are dilated with "a small 4-tap dilation
   window" [Yang et al. 2020](record-sources-m-z.md#yang2020).
-- **Gap to 2027–2030.** No vectors for blended objects, 17 phases, close to the minimum of 16, no reactive mask,
+- **Gap to 2027–2030.** No vectors for blended objects, the minimum of 16 phases, no reactive mask,
   standard depth. In UV units Rg16Float steps 0.94 pixels at 1920 for motion over half the screen,
   and at most 0.015 pixels below 1/64 of the screen; Rg32Float takes about 16.6 MB at 1080p against 8.3 MB
   (inference, by arithmetic). Storage writes of rg16float need "texture-formats-tier1"

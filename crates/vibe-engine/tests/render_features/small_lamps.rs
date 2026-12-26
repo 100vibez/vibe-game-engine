@@ -229,7 +229,8 @@ fn req_rnd_103_a_lamp_that_is_turned_on_glows_at_least_as_the_picture_shows_it()
             "pixels that glow less than they show in frame {frame}"
         );
         let lamp = parts(&picture, 0.0)[0];
-        // The samples of the first two frames can miss the lamp, and the picture is dark there too.
+        // At some sample places, a lamp that is switched on is almost dark for up to two frames, in
+        // the picture and in the glow (#1416).
         assert!(
             frame < 2 || lamp > 0.1,
             "frame {frame}: {lamp} of the largest lamp glows"
