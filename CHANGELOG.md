@@ -88,6 +88,8 @@ carry no commitment to ship a particular feature.
   [Bloom](docs/rendering/post-processing.md#bloom),
   [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md) and
   [REQ-RND-111](docs/requirements/rendering/REQ-RND-111.md).
+- The border of bloom takes 77 MiB less at 2560 × 1440 until a light first comes near the edge of
+  the picture. See [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md).
 - The glow of distant lamps no longer flickers while the camera turns under temporal
   smoothing. See [REQ-RND-112](docs/requirements/rendering/REQ-RND-112.md).
 - Light that bounces changes in steps that the eye does not see, from the first picture of

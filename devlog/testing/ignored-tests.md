@@ -145,6 +145,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 |---|---|---|---|
 | `time_of_the_glow_beside_the_picture` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_glow_beside_the_picture -- --ignored --nocapture` | #1445 |
 | `time_of_the_glow_of_what_is_seen_through_beside_the_picture` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_glow_of_what_is_seen_through -- --ignored --nocapture` | #1442 |
+| `time_of_the_frame_with_the_first_lamp` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/kept.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_frame_with_the_first_lamp -- --ignored --nocapture` | #1459 |
 
 ### `measure-rounding`: what the rounding to the display leaves with film grain
 

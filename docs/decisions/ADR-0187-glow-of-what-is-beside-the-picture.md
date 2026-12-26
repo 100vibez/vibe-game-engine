@@ -155,7 +155,9 @@ So each further thousand takes 0.19 to 0.31 ms with round lamps and about 0.03 w
 - To look for lamps only at the sides that have one saves 0.047 ms in the street, 0.03 with 1,000 bodies that hide and 0.013 with 1,000 lamps.
 - To draw the small picture takes 0.048 ms in the street, also when nothing reads it. To clear, draw and resolve only the band would save a part of that, 0.035 ms at most, and three quarters of the memory. Issue #1491 has it.
 
-By the sizes of the textures, the border takes 43 MiB at 1080 lines, 79 MiB at 1440 and 174 MiB at 2160. 38, 69 and 151 MiB of it are the 4 samples of the small picture and their two depths. They are there also when nothing ever glows. Issue #1459 is about making them when the first lamp comes near the edge.
+By the sizes of the textures, the border takes 43 MiB at 1080 lines, 79 MiB at 1440 and 174 MiB at 2160. 38, 69 and 151 MiB of it are the 4 samples of the small picture and their two depths. The small picture with its samples and depths is made in the first frame that has a light beside the edge, and stays until the size of the picture changes (#1459). Until then the border takes only the wider textures of bloom, 1 MiB at 1080 lines, 2 at 1440 and 4 at 2160.
+
+The frame in which the first lamp comes takes 1.05 ms longer than the next one, where it took 0.42 ms longer when the textures were there from the start. That is at 2560 × 1440 on an RTX 2080 SUPER, for the whole frame with reading it back, as the median of seven. The textures do not go again when the last lamp leaves: to make them anew at each lamp would cost that time each time.
 
 ## What is not drawn beside the picture
 
