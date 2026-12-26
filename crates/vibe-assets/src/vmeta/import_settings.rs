@@ -122,7 +122,7 @@ impl VMeta {
     ///
     /// When the file is there and cannot be read, or is not a valid `.vmeta`. The error names
     /// the file.
-    pub fn beside(
+    pub(crate) fn beside(
         reader: &AssetReader,
         file: impl AsRef<Path>,
     ) -> Result<Option<Self>, VMetaError> {
@@ -155,7 +155,6 @@ impl ImportSettings {
     ///     Some("wall_normal.png.vmeta") => Ok(br#"{
     ///         "schema_version": 1,
     ///         "guid": "550e8400-e29b-41d4-a716-446655440000",
-    ///         "source_path": "wall_normal.png",
     ///         "type": "texture2d",
     ///         "import": { "normal_green": "down" }
     ///     }"#.to_vec()),

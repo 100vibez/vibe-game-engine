@@ -182,7 +182,7 @@ The passes that move the shown light take .05 ms of it with 4,096 probes. They r
 - **The camera set far away**, and how long a change of the scene may be held, are not settings yet (#1399).
 - The glow of a lamp still goes out when the lamp leaves the picture (#1362).
 - **`Scenes::change_to` and `Scenes::load` do not wait** for the light, and neither does the Viewport of the editor. Their first pictures may step as those of the row "without the wait" (#1420). `change_to_in_background` and the first scene of a program wait.
-- **A scene without the setting keeps the one of the scene before it** in a game, as all settings of scenes do (#1421).
+- **A scene without the setting** has the one of the program, or the default, as with all settings of scenes (#1421). So a level waits 40 rounds, whatever the title before it asked.
 - **Walls that give back more than 95 %** of the light keep some of it when a lamp goes off: at 97 %, about .07 % of it. Only the freshest snow is as white.
 - **A lamp that flickers in every frame** shows it. In the street, one far lamp that changed between 500 and 1,100 cd from frame to frame made no jump. The flicker of the parts was .041 of 255, and .016 from its direct light alone.
 - **A contrast above 2.2** makes steps larger where light also falls straight on the same surface: 4.3 of 255 at a contrast of 4 (#1426). The slider of the editor ends at 1.5.

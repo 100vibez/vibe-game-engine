@@ -266,7 +266,7 @@ impl AssetType {
     pub fn from_extension(ext: &str) -> Self {
         match ext.to_lowercase().as_str() {
             "gltf" | "glb" => Self::Mesh,
-            "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" | "hdr" | "exr" => Self::Texture,
+            "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" | "hdr" => Self::Texture,
             "vscene" => Self::Scene,
             "ogg" | "wav" | "mp3" | "flac" | "vsound" => Self::Audio,
             "ttf" | "otf" => Self::Font,

@@ -20,7 +20,7 @@ Each asset has a GUID already, in the `.vmeta` file beside it (ADR-0017, REQ-ASS
 It comes in three steps, each good alone:
 
 1. The engine finds an asset by its identity, from loose files and from a pack. Every asset has an identity, and the demo keeps its own in git. *This record's pull request.*
-2. The editor writes identities, shows paths, and converts a project with one command.
+2. The editor writes identities, shows paths, and converts a project with one command. The table follows the disk while a game or the editor runs, and an asset that failed comes back when its `.vmeta` is there. A game can change to a scene, and open a world, by identity.
 3. The editor moves and renames an asset (ADR-0142).
 
 ### The form of a name
@@ -31,7 +31,7 @@ asset://guid/550e8400-e29b-41d4-a716-446655440000?path=models/white%20king.glb
 
 - **The GUID is the reference.** Nothing else in the name is used to find the asset.
 - **`?path=` is a hint for a person**: the path that the asset had when the name was written. A diff of a scene can be read with it, and an error can say what is missing. It can be left out.
-- **`#` is kept for a part of an asset**, such as a node or a mesh of a model (#1275) or a frame of a sheet. A part will stand after the hint, as a fragment stands in every address: `asset://guid/<GUID>?path=models/king.glb#node=Crown`. No part is built. A name with one is an error today, and is not read as the whole asset.
+- **`#` is kept for a part of an asset**, in a name with an identity only. In a path it is a character of a file name. A part is, for example, a node or a mesh of a model (#1275) or a frame of a sheet. A part will stand after the hint, as a fragment stands in every address: `asset://guid/<GUID>?path=models/king.glb#node=Crown`. No part is built. A name with one is an error today, and is not read as the whole asset.
 - **Escaping.** In the hint, `%`, `#`, `?`, `&`, white space and control characters are written as `%` and two digits of base 16 for each byte. All other characters stand for themselves, so a name in another alphabet can be read. A file name may have any of these characters.
 - A name with another word after `?` is an error too. So a later version can add one, and an older engine says that it does not know it.
 
@@ -53,11 +53,11 @@ Errors, each on the asset that failed:
 
 There is no file with a table. The `.vmeta` files are the truth, and the engine reads all of them under the asset root into memory, once.
 
-**It does so on a thread of its own, from the start of the game.** The first scene is loaded before the first frame. If it names an asset by identity, it waits for the thread. So no played frame reads the table. A game that sets another `AssetRoot` while it plays can make one frame wait: the first that resolves an identity against the new root. Set the root before the game starts. For a game that sets no root, nothing is read ahead: its root is the working directory, which can be the root of the disk. The first identity that it names reads the table then.
+**It does so on a thread of its own, from the start of the game.** The first update of the game makes the handles of the assets of its first scene. If one is named by identity, that update waits for the thread. No later frame waits. A game that sets another `AssetRoot` while it plays can make one frame wait: the first that resolves an identity against the new root. Set the root before the game starts. For a game that sets no root, nothing is read ahead: its root is the working directory, which can be the root of the disk. The first identity that it names reads the table then.
 
-Hidden folders are left out, and so are folders that a program marked as its cache with `CACHEDIR.TAG`, as Cargo does: the folder of a project can have one with 100,000 files.
+Hidden folders are left out, and so are folders that a program marked as its cache with a file `CACHEDIR.TAG`, as Cargo does: the folder of a project can have one with 100,000 files. The name of that file counts, not what is in it. When the asset root itself has one, a warning says that no asset has an identity.
 
-Measured on an Apple M5, a program built without optimisation, with other programs at work (load 6 to 11): **10,000 `.vmeta` files in 100 folders take 0.17 to 0.20 s**. The files were in the memory of the system. The first reading after the start of a computer, a slow disk, Windows and Linux were not measured.
+Measured on an Apple M5, a program built without optimisation, with other programs at work (load 6 to 11): **10,000 `.vmeta` files in 100 folders take 0.17 to 0.20 s**. The files were in the memory of the system. The first reading after the start of a computer, a slow disk, Linux (#1479) and Windows (#1373) were not measured.
 
 **A build has the table in its pack.** The program that packs a project resolves with the same resolver, and writes the GUID and the name of each packed asset that has an identity. The game reads that with the pack, and needs no `.vmeta`. A name that gives no asset, or two, stops the build.
 
@@ -78,6 +78,8 @@ Every kind that a component of the engine can name: models, pictures, sky pictur
 
 The registry of the editor holds what is there: an entry goes with its file. Two assets with one GUID, or a `.vmeta` that cannot be read, are an error in the Console that names the files, and all other assets have their entries.
 
+A `.vmeta` has no path of its asset. It had one, `source_path`, that nothing read and that a move would have made wrong. A file of before that has it is read, and the path is ignored.
+
 **The `.vmeta` files belong in version control**, also those of content that a script fetches and that is not kept itself. Without them each computer would make other GUIDs, and the scenes of one would not find the assets of the other.
 
 ## Consequences
@@ -86,10 +88,13 @@ The registry of the editor holds what is there: an entry goes with its file. Two
 - A `.vmeta` that is lost is worse than before: the asset gets a new GUID, and the scenes that name the old one do not find it. The error gives the path from the hint, so it can be found by hand.
 - A scene is harder to write by hand with identities. Paths work, and the hint can be read.
 - A copy of an asset outside the editor must be made without its `.vmeta`.
-- **Fonts.** When a font has no glyph for a character, the other loaded fonts are tried in turn. With one list of the fonts of a game (#1440), that turn follows the name of the font file. So a move of a font can change which font stands in. An identity does not help there.
+- **Fonts.** When a font has no glyph for a character, the other loaded fonts are tried in turn. With one list of the fonts of a game (#1440), that turn follows the asset name of each font, which is its path against the asset root also for a font named by identity, and then its id. So a move or a rename of a font can change which font stands in.
 
 ## Limits
 
+- **The table is read once for a root.** It does not follow the disk until the next start, also in a game that the editor plays. A `.vmeta` that is made, moved or removed while the game runs is not seen, and an asset that failed for an unknown identity stays failed. Step 2 changes this.
+- **The scene that a game loads is named by path**: `Game::scene`, `Scenes::load`, the start scene of a project and the cells of a world. A scene inside a scene can be named by identity. Step 2 adds `Scenes` and worlds. The names in the code of a game, and the start scene, stay paths in step 2.
+- The case of letters counts, as with two paths. On a disk that ignores it, `Models/King.glb` by path and the identity of `models/king.glb` are two assets.
 - A game with a reader of its own (`AssetReader::new`) finds identities by the `.vmeta` files on the disk under its asset root, not through its reader. From a pack it works as above.
 - A game in a browser has no folder to look through. It finds identities from a pack, and loose files by path only.
-- Links to files are followed by the engine and not by the scan of the editor.
+- The scan of the editor has other rules than the engine for links and for `CACHEDIR.TAG` (#1480).

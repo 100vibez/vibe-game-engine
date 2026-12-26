@@ -29,6 +29,7 @@ const HINT: &str = "path=";
 /// assert!(IdentityName::parse("models/king.glb").is_none(), "a path");
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct IdentityName {
     /// The identity: the GUID of the `.vmeta` beside the asset.
     pub guid: AssetGuid,
@@ -37,6 +38,22 @@ pub struct IdentityName {
 }
 
 impl IdentityName {
+    /// The name of the asset with an identity, without a hint.
+    #[must_use]
+    pub fn new(guid: AssetGuid) -> Self {
+        Self { guid, hint: None }
+    }
+
+    /// The same name with the path that the asset has now, against the asset root, for a
+    /// person who reads it.
+    #[must_use]
+    pub fn with_hint(self, path: impl Into<String>) -> Self {
+        Self {
+            hint: Some(path.into()),
+            ..self
+        }
+    }
+
     /// Reads a name. `None` for a name that is not of this form, which is a path.
     ///
     /// # Errors
@@ -66,7 +83,7 @@ impl IdentityName {
 
     /// The same name without its hint.
     #[must_use]
-    pub fn without_hint(self) -> Self {
+    pub(crate) fn without_hint(self) -> Self {
         Self { hint: None, ..self }
     }
 }

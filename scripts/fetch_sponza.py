@@ -90,7 +90,6 @@ def settings_of_maps(scene):
         meta = {
             "schema_version": 1,
             "guid": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{URL}#{name}")),
-            "source_path": name,
             "type": "texture2d",
             "import": {"normal_green": "down"},
         }

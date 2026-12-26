@@ -14,7 +14,9 @@ const CACHE: &str = "CACHEDIR.TAG";
 ///
 /// Folders whose name begins with a dot are left out: the editor keeps caches in them. So are
 /// folders with the file [`CACHE`]: that of Cargo can have 100,000 files. A link to a folder is
-/// followed, and each folder is read once. A folder inside that cannot be read is left out.
+/// followed, and each folder is read once. A folder inside that cannot be read is left out, with a
+/// warning. Folders are read in the order of their names, so that a folder that is also reached
+/// through a link has the same name on every computer.
 pub(super) fn each_identity(
     folder: &Path,
     found: &mut dyn FnMut(AssetGuid, String),
@@ -30,9 +32,13 @@ pub(super) fn each_identity(
     let mut folders = vec![(start.to_owned(), String::new())];
     while let Some((folder, name)) = folders.pop() {
         if folder.join(CACHE).exists() {
+            if name.is_empty() {
+                let folder = folder.display();
+                log::warn!("No asset has an identity: the asset root '{folder}' has a {CACHE}");
+            }
             continue;
         }
-        for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
+        for entry in entries_of(&folder) {
             let file = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path();
             if let Some(asset) = asset_of(&file).filter(|_| !is_folder(&entry, &path)) {
@@ -46,6 +52,18 @@ pub(super) fn each_identity(
         }
     }
     Ok(())
+}
+
+/// The entries of a folder in the order of their names.
+fn entries_of(folder: &Path) -> Vec<fs::DirEntry> {
+    let entries = fs::read_dir(folder).and_then(Iterator::collect::<io::Result<Vec<_>>>);
+    let mut entries = entries.unwrap_or_else(|error| {
+        let folder = folder.display();
+        log::warn!("The identities of the assets in '{folder}' are not read: {error}");
+        Vec::new()
+    });
+    entries.sort_by_key(fs::DirEntry::file_name);
+    entries
 }
 
 /// Whether an entry is a folder, or a link to one.

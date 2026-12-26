@@ -293,7 +293,7 @@ impl Loader<'_> {
         }
         self.set_state(named, LoadState::Loading);
         let file = self.names.file_of(named.id(), &self.root);
-        file.map_err(|(name, reason)| self.fail(named, &name, reason))
+        file.map_err(|none| self.fail(named, &none.name, none.reason))
             .ok()
     }
 

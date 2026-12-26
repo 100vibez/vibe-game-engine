@@ -5,7 +5,7 @@ use crate::rapier::math::Pose;
 use crate::rapier::parry::query::{Ray, ShapeCastOptions};
 use crate::rapier::pipeline::QueryPipeline;
 
-use super::exact::Probe;
+use super::exact::{Probe, LEAST_FALL};
 use super::{across, Vector};
 
 /// How far to the side of the point of contact, in metres, the normal of the ground is
@@ -32,9 +32,10 @@ pub(super) struct Ground {
 /// The cast starts higher by the skin. Colliders that are closer than the skin where a cast
 /// starts can be missed by it, and the ground under a character is that close.
 ///
-/// The cast finds a ground. How far it is comes from the closest points of the two shapes
-/// where the library gives them, because the answer of a cast is too rough for a character
-/// to stand by (`exact`).
+/// What counts is the measure by the closest points of the two shapes (`exact`). The answer of
+/// the cast is too rough for a character to stand by: it is off by millimetres, misses a large
+/// ground at some places, and finds the side of a deck that the shape only grazes. It stays for
+/// a collider that cannot be measured, unless its contact is as steep as a wall.
 pub(super) fn ground_under(
     queries: &QueryPipeline,
     (shape, pose): (&dyn Shape, &Pose),
@@ -49,47 +50,56 @@ pub(super) fn ground_under(
             max_time_of_impact: reach + skin,
             compute_impact_geometry_on_penetration: true,
         };
-        queries.cast_shape(&lifted, Vector::NEG_Y, shape, options)
+        let (collider, hit) = queries.cast_shape(&lifted, Vector::NEG_Y, shape, options)?;
+        Some(Ground {
+            collider,
+            distance: hit.time_of_impact - skin,
+            normal: hit.normal1,
+            point: hit.witness1,
+        })
     };
-    let (mut collider, mut hit) = cast(shape)?;
     // The edge of something that the character stands next to, as a step higher than it
-    // climbs, is not under it. A thinner shape passes it and finds what is.
-    let thin = if beside(shape, pose, hit.witness1, skin) {
-        Some(thinner(shape, skin)?)
-    } else {
-        None
-    };
-    if let Some(thin) = &thin {
-        (collider, hit) = cast(thin.as_ref())?;
-    }
-    let mut ground = Ground {
-        collider,
-        distance: hit.time_of_impact - skin,
-        normal: hit.normal1,
-        point: hit.witness1,
+    // climbs, is not under it. A thinner shape passes it and finds what is. Only the cast needs
+    // that: the measure tells itself what is beside the shape, and a thinner shape would rest
+    // lower on a slope.
+    let sweep = match cast(shape) {
+        Some(found) if beside(shape, pose, found.point, skin) => {
+            thinner(shape, skin).and_then(|thin| cast(thin.as_ref()))
+        }
+        found => found,
     };
     let probe = Probe {
-        shape: thin.as_deref().unwrap_or(shape),
+        shape,
         pose,
         skin,
         reach,
     };
-    let under = |found: &Ground| thin.is_some() || !beside(shape, pose, found.point, skin);
-    if let Some(exact) = probe.lowest(queries, (collider, ground.distance), under) {
-        ground = exact;
-    }
+    let sweep = sweep.filter(|found| found.normal.y > LEAST_FALL);
+    let mut ground = probe.lowest(queries, sweep)?;
     let normal = surface_normal(queries, ground.collider, ground.point, pose.translation);
     ground.normal = normal.unwrap_or(ground.normal);
     Some(ground)
 }
 
-/// Whether a contact of the lifted cast is beside the shape rather than under it: not lower
-/// than the centre of its round bottom.
-fn beside(shape: &dyn Shape, pose: &Pose, contact: Vector, skin: f32) -> bool {
-    let half = shape.compute_local_aabb().half_extents();
-    let width = half_width(half);
-    let centre = pose.translation.y - (half.y - width).max(0.0);
+/// Whether a contact is beside the shape rather than under it: not lower
+/// than the centre of its round bottom. The shape counts as it is turned: a capsule that lies on
+/// its side has its round bottom along all of its length.
+pub(super) fn beside(shape: &dyn Shape, pose: &Pose, contact: Vector, skin: f32) -> bool {
+    let half = turned_box(shape, pose);
+    let centre = pose.translation.y - (half.y - half_width(half)).max(0.0);
     contact.y > centre - 0.5 * skin
+}
+
+/// Whether a contact is nearer to the axis of the shape than its side, seen from above.
+pub(super) fn is_in(shape: &dyn Shape, pose: &Pose, contact: Vector) -> bool {
+    let out = across(contact - pose.translation).length();
+    out < half_width(turned_box(shape, pose))
+}
+
+/// Half the box around the shape as it is turned.
+fn turned_box(shape: &dyn Shape, pose: &Pose) -> Vector {
+    let turned = Pose::from_parts(Vector::ZERO, pose.rotation);
+    shape.compute_aabb(&turned).half_extents()
 }
 
 /// A capsule as high as the shape and thinner by two skins, with the same bottom.
