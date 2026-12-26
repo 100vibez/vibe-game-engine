@@ -50,4 +50,5 @@ pub use setup::setup_renderer;
 pub(crate) use setup::GraphicsFailure;
 pub use state::counts::{PREPARE_FRAME, READ_WORLD};
 pub use state::RenderState;
+pub(crate) use text::{describe as describe_text, family_of as family_of_font};
 pub use texture_settings::{FineNormals, TextureCompression, TextureSettings};
