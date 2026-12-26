@@ -3,10 +3,12 @@
 //! A menu item and its shortcut are the same [`Action`], so they are enabled by the same
 //! rule and do the same thing.
 
+use std::path::Path;
 use std::time::Duration;
 
 use egui::{Key, KeyboardShortcut, Modifiers};
 
+use crate::session::move_asset::is_asset;
 use crate::session::{EditorSession, Notice, NoticeLevel};
 
 use super::layout::LayoutPreset;
@@ -180,7 +182,8 @@ impl EditorShell {
             Action::Redo => session.can_redo() && editable,
             Action::UndoPlayChanges => session.can_undo_play_changes(),
             Action::Copy => has_selection,
-            Action::Duplicate | Action::Delete => has_selection && editable,
+            Action::Duplicate => self.selected_asset().is_some() || (has_selection && editable),
+            Action::Delete => has_selection && editable,
             Action::Paste => has_scene && editable && !session.clipboard().is_empty(),
             Action::Exit
             | Action::TogglePane(_)
@@ -218,6 +221,24 @@ impl EditorShell {
         }
     }
 
+    /// The asset that is selected. No entity is then: selecting one clears the other.
+    fn selected_asset(&self) -> Option<&Path> {
+        let selected = self.session.selected_asset_path.as_deref();
+        selected.filter(|file| is_asset(file))
+    }
+
+    /// Duplicates the asset that is selected (REQ-EDITOR-301), or the entities.
+    fn duplicate(&mut self) {
+        match self.selected_asset().map(Path::to_owned) {
+            Some(file) => {
+                self.session.duplicate_asset(&file);
+            }
+            None => {
+                self.session.duplicate_selected();
+            }
+        }
+    }
+
     /// The actions of the Edit, Entity, Window and Help menus.
     fn perform_edit(&mut self, ctx: &egui::Context, action: Action) {
         match action {
@@ -234,9 +255,7 @@ impl EditorShell {
             Action::Paste => {
                 self.session.paste();
             }
-            Action::Duplicate => {
-                self.session.duplicate_selected();
-            }
+            Action::Duplicate => self.duplicate(),
             Action::Delete => {
                 self.session.delete_selected();
             }

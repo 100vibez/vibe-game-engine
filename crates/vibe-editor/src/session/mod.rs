@@ -20,6 +20,7 @@ mod collider_preview;
 mod component_types;
 mod components;
 mod content_watch;
+mod duplicate;
 mod entities;
 mod environment;
 mod game;
@@ -192,7 +193,8 @@ pub struct EditorSession {
     task_list: tasks::TaskList,
     /// The toasts of the session.
     toasts: toasts::Toasts,
-    /// The imports that run, and what those that ended made (REQ-EDITOR-190).
+    /// The imports and the copies of assets that run, and what those that ended made
+    /// (REQ-EDITOR-190, REQ-EDITOR-301).
     imports: import::Imports,
     /// The saves that go on in the background (REQ-EDITOR-191).
     saves: Vec<save::SaveRun>,
@@ -331,23 +333,25 @@ impl EditorSession {
         self.notices.last()
     }
 
-    /// Moves the progress of the work in the background (imports, saves, the opening of a
+    /// Moves the progress of the work in the background (imports, copies, saves, the opening of a
     /// project) to its tasks, ends the work that is done, and notices the end of each copy
     /// of a round of autosave. The shell calls it every frame, and also when it draws none.
     pub fn update_background_work(&mut self) {
         self.update_autosave();
         self.update_imports();
+        self.update_duplicates();
         self.update_saves();
         self.update_opening();
         self.update_identities();
     }
 
-    /// Whether an import, a save, the opening of a project, a round of autosave or the reading
+    /// Whether an import, a copy, a save, the opening of a project, a round of autosave or the reading
     /// of the identities of the assets runs in the background.
     #[must_use]
     pub fn background_work_runs(&self) -> bool {
         let saving = !self.saves.is_empty() || self.autosave_round.is_some();
-        self.importing() || saving || self.opening.is_some() || self.reads_identities()
+        let copying = self.importing() || self.duplicating();
+        copying || saving || self.opening.is_some() || self.reads_identities()
     }
 
     /// Saves the preferences to disk.
