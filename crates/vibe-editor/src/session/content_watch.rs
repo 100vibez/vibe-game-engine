@@ -10,12 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 
-use vibe_assets::vmeta::VMETA_EXTENSION;
+use vibe_assets::{each_asset_file, vmeta::VMETA_EXTENSION};
 
 use super::background_build::{changed_files, Snapshot, LOOK_INTERVAL};
-
-/// How deep below a folder of the content the thread looks.
-const MAX_DEPTH: usize = 16;
 
 /// What the thread says.
 enum Seen {
@@ -114,10 +111,7 @@ impl Looker {
 
     /// One look. Returns `false` when nobody listens any more.
     fn look(&mut self) -> bool {
-        let mut now = Snapshot::new();
-        for folder in &self.folders {
-            look_into(folder, 0, &mut now);
-        }
+        let now = look_into(&self.folders);
         if self.has_new_identities(&now) && self.send.send(Seen::Identities).is_err() {
             return false;
         }
@@ -176,30 +170,18 @@ fn metadata_of(snapshot: &Snapshot) -> Snapshot {
     files.map(|(path, seen)| (path.clone(), *seen)).collect()
 }
 
-/// Adds the files below `folder` to `snapshot`, without hidden files and folders.
-fn look_into(folder: &Path, depth: usize, snapshot: &mut Snapshot) {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        if name.to_string_lossy().starts_with('.') {
-            continue;
-        }
-        let Ok(kind) = entry.file_type() else {
-            continue;
+/// The files of the assets under `folders`, as they are now. What cannot be read is left out.
+fn look_into(folders: &[PathBuf]) -> Snapshot {
+    let mut snapshot = Snapshot::new();
+    each_asset_file(folders, &mut |file| {
+        let Ok(file) = file else {
+            return;
         };
-        let path = entry.path();
-        if kind.is_dir() {
-            if depth < MAX_DEPTH {
-                look_into(&path, depth + 1, snapshot);
-            }
-            continue;
+        if let Ok(meta) = fs::metadata(file) {
+            snapshot.insert(file.to_owned(), (meta.len(), meta.modified().ok()));
         }
-        if let Ok(meta) = entry.metadata() {
-            snapshot.insert(path, (meta.len(), meta.modified().ok()));
-        }
-    }
+    });
+    snapshot
 }
 
 /// The name of a file as the game names its assets: its path in the folder of the project,
@@ -227,6 +209,31 @@ fn canonical(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A linked folder is looked at as the engine does it: once, under the name of the link.
+    #[cfg(unix)]
+    #[test]
+    fn req_editor_269_the_files_of_a_linked_folder_are_seen() {
+        use std::os::unix::fs::symlink;
+
+        let dir = tempfile::TempDir::new().expect("a folder");
+        let root = canonical(dir.path());
+        let (content, shared) = (root.join("Content"), root.join("shared"));
+        for folder in [&content, &shared] {
+            fs::create_dir(folder).expect("a folder");
+        }
+        fs::write(shared.join("wall.png"), "a").expect("a file");
+        symlink(&shared, content.join("Common")).expect("a link");
+        symlink(&root, content.join("up")).expect("a link that leads out");
+        let seen = look_into(std::slice::from_ref(&content));
+        let names: Vec<_> = seen.keys().map(|path| name_of(&root, path)).collect();
+        assert_eq!(names, [Some("Content/Common/wall.png".to_owned())]);
+
+        fs::write(shared.join("wall.png"), "longer").expect("a file");
+        let now = look_into(std::slice::from_ref(&content));
+        let changed: Vec<_> = changed_files(&seen, &now).into_iter().collect();
+        assert_eq!(changed, [content.join("Common/wall.png").as_path()]);
+    }
 
     #[test]
     fn req_editor_269_a_file_is_named_by_its_path_in_the_project() {

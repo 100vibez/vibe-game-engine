@@ -153,8 +153,10 @@ impl ComponentRegistry {
                 .unit("edge", PERCENT),
         );
         let grade = ComponentType::of::<vibe_renderer::SceneGrade>("SceneGrade");
+        let curves = FieldKind::choice_of(&vibe_renderer::SceneToneCurve::ALL);
         self.describe(
             grade
+                .field("tone_curve", curves)
                 .unit("temperature", KELVIN)
                 .field("shadows", FieldKind::Colour)
                 .field("midtones", FieldKind::Colour)
@@ -386,6 +388,12 @@ mod tests {
         let grade = types.get("SceneGrade").expect("the grading");
         assert_eq!(grade.unit_of("temperature"), Some("K"));
         assert_eq!(grade.kind_of("shadows"), Some(&FieldKind::Colour));
+        // REQ-RND-119, criterion 5
+        let curves = ["AsProject", "None", "Reinhard", "ACES", "Filmic", "AgX"].map(str::to_owned);
+        let curves = FieldKind::Choice {
+            choices: curves.to_vec(),
+        };
+        assert_eq!(grade.kind_of("tone_curve"), Some(&curves));
         // REQ-RND-101, criterion 8
         let film = types.get("SceneFilm").expect("the film");
         // REQ-RND-108, criterion 6

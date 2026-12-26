@@ -16,6 +16,7 @@ use super::{Disk, MoveDisk, MoveError, MovePlan, UserPlace};
 use crate::project::ProjectState;
 use crate::session::{autosave_path, EditorSession, PlayState};
 
+mod capitals;
 mod delete;
 mod models;
 mod scenes;
@@ -155,7 +156,6 @@ fn req_editor_276_a_move_that_is_refused_changes_nothing() {
     let cases = [
         (HERO, "Content", "hero.jpg", "end in .png"),
         (HERO, "Content", "../hero.png", "the character /"),
-        (HERO, "Content", "Hero.png", "capital and small letters"),
         (HERO, "Content/Art", "king.png", "exists already"),
         (
             HERO,
@@ -184,6 +184,42 @@ fn req_editor_276_a_move_that_is_refused_changes_nothing() {
         "it is there"
     );
     assert_eq!(desk.files(), before);
+}
+
+/// A file from elsewhere can have a name that the editor would not give. It moves with it.
+#[cfg(unix)]
+#[test]
+fn req_editor_276_a_file_with_a_name_against_the_rules_moves_and_is_renamed() {
+    let mut desk = Desk::new();
+    for (name, good) in [("con.png", "cone.png"), (" what?.png", "what.png")] {
+        desk.write(&format!("Content/{name}"), "a picture");
+        let moved = desk.move_to(&format!("Content/{name}"), "Content/Art", name);
+        moved.expect("it moves");
+        let there = format!("Content/Art/{name}");
+        assert!(desk.plan(&there, "Content/Art", "aux.png").is_err());
+        assert!(desk.plan(&there, "Content", "aux.png").is_err());
+        desk.move_to(&there, "Content/Art", good).expect("renamed");
+        assert!(desk.path("Content/Art").join(good).is_file());
+    }
+}
+
+/// What the person reads tells a rename from a move.
+#[test]
+fn req_editor_276_a_refused_rename_says_that_it_is_one() {
+    let mut desk = Desk::new();
+    for (folder, title) in [
+        ("Content", "hero.png was not renamed"),
+        ("Content/Art", "hero.png did not move"),
+    ] {
+        let plan = desk.plan(HERO, folder, "other.png").expect("it can move");
+        let taken = format!("{folder}/other.png");
+        desk.write(&taken, "in the way");
+        let moved = desk.session.move_asset(&plan.expect("another place"));
+        assert!(matches!(moved, Err(MoveError::Refused(_))), "{moved:?}");
+        let toast = desk.session.open_toasts().last().expect("a toast");
+        assert_eq!(toast.toast.title, title);
+        fs::remove_file(desk.path(&taken)).expect("removed");
+    }
 }
 
 /// Criterion 6: a link to a file stays, and a recovery copy at the new place is not taken over.

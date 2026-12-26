@@ -84,6 +84,7 @@ mod scene_film;
 mod scene_grade;
 mod scene_missing;
 mod scene_renderer;
+mod scene_tone_curve;
 mod settings;
 mod settling;
 mod shadow_maps;

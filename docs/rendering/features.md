@@ -94,7 +94,7 @@ The table below records the proposed slots, including later additions. The rende
 | 11 | Exposure | `exposure` | `Adapting(AutoExposure)`, `Fixed` | Picture at full size | `exposure` |
 | 11a | Local exposure ([ADR-0125](../decisions/ADR-0125-local-exposure-from-a-bilateral-grid.md)) | `local_exposure` | `BilateralGrid(LocalExposureSettings)`, `None` | Picture at full size | `local_exposure`: a grid of its brightness, which the tone mapping reads |
 | 12 | Bloom | `bloom` | `Glow(BloomSettings)`, `None` | Picture at full size, exposure | `bloom` |
-| 13 | Tone mapping | `tonemapping` | `None`, `Reinhard`, `ACES`, `Filmic`, `AgX` | Picture, bloom, exposure, local exposure | The picture for the display |
+| 13 | Tone mapping | `tonemapping`; a scene: `tone_curve` of `SceneGrade` | `None`, `Reinhard`, `ACES`, `Filmic`, `AgX` | Picture, bloom, exposure, local exposure | The picture for the display |
 
 Notes on the table:
 
