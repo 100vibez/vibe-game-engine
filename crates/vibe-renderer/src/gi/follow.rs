@@ -11,8 +11,9 @@ const MOVE_AFTER: f32 = 1.0;
 /// How far along its view line a camera outside of the scene may put the grid, as a multiple of
 /// its distance from the scene. Up to there the grid is where the line comes in. A line flatter
 /// than that brings it back, and from twice as far on the grid is at the camera: a turn past the
-/// horizon then has no step (ADR-0190).
-const FOLLOWS: f32 = 4.0;
+/// horizon then has no step (ADR-0190). A view from 40 m up at a place of the ground 150 m ahead
+/// needs 4.14 to have the grid there (REQ-RND-066, criterion 2).
+const FOLLOWS: f32 = 4.25;
 /// Larger cell numbers than this are not used, so that the numbers of the cells fit.
 const LARGEST_CELL: f32 = 1e9;
 
@@ -185,12 +186,23 @@ mod tests {
     #[test]
     fn a_camera_in_the_scene_has_the_grid_around_it_whichever_way_it_turns() {
         let eye = Vec3::new(30.0, 1.7, -40.0);
-        let grids: Vec<_> = [Vec3::X, Vec3::NEG_Z, Vec3::new(0.0, -1.0, 0.1), Vec3::Y]
-            .map(|direction| first(looking(eye, eye + direction), None))
-            .into();
-        assert!(grids.iter().all(|grid| *grid == grids[0]), "{grids:?}");
-        assert!(covers(grids[0], eye, 2.0), "{:?}", grids[0]);
-        assert!(covers(grids[0], Vec3::new(30.0, 0.0, -40.0), 1.0));
+        // Little above the horizon the line of the view is far ahead before it is high.
+        let ways = [Vec3::X, Vec3::NEG_Z, Vec3::new(0.0, -1.0, 0.1), Vec3::Y];
+        let ways = ways.into_iter().chain([Vec3::new(1.0, 0.02, 0.0)]);
+        let views: Vec<_> = ways.map(|way| looking(eye, eye + way)).collect();
+        // Also in a scene so high that no grid can have the eye in its middle.
+        let high = (
+            Vec3::new(-1000.0, -0.1, -1000.0),
+            Vec3::new(1000.0, 12.0, 1000.0),
+        );
+        for scene in [floor(), high] {
+            let grid = |view: &ViewLine| first_cell(scene, (COUNT, SPACING), *view, None);
+            let grids: Vec<_> = views.iter().map(grid).collect();
+            assert!(grids.iter().all(|grid| *grid == grids[0]), "{grids:?}");
+        }
+        let grid = first(views[0], None);
+        assert!(covers(grid, eye, 2.0), "{grid:?}");
+        assert!(covers(grid, Vec3::new(30.0, 0.0, -40.0), 1.0));
     }
 
     // REQ-RND-066, criterion 2
@@ -211,10 +223,13 @@ mod tests {
     // REQ-RND-066, criterion 2
     #[test]
     fn the_ground_that_a_high_view_looks_at_is_inside_the_grid() {
-        let target = Vec3::new(100.0, 0.0, 20.0);
-        for (back, up) in [(60.0, 60.0), (150.0, 40.0), (20.0, 300.0)] {
-            let grid = first(looking(target + Vec3::new(0.0, up, back), target), None);
-            assert!(covers(grid, target, 1.0), "{back}, {up}: {grid}");
+        // Three places across a cell: the grid stands at whole cells.
+        for z in [20.0, 20.9, 21.9] {
+            let target = Vec3::new(100.0, 0.0, z);
+            for (back, up) in [(60.0, 60.0), (150.0, 40.0), (20.0, 300.0)] {
+                let grid = first(looking(target + Vec3::new(0.0, up, back), target), None);
+                assert!(covers(grid, target, 1.0), "{back}, {up}, {z}: {grid}");
+            }
         }
     }
 

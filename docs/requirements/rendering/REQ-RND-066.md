@@ -43,4 +43,9 @@ Before the change, the picture test of criterion 5 fails on an Apple M5: from 15
 
 ## Notes
 
+Since criterion 6, some views no longer have the grid where they look:
+
+- A camera outside the scene that looks down less steeply than about 15 degrees. The grid is short of the place it looks at, and with a look half as steep it is at the camera.
+- A camera in a low scene, more than 3.75 m above its lowest point, that looks down, as in a low overview of the editor. The grid is around the camera (criterion 1).
+
 The grid is 52.5 m wide. An overview from high up at a slant shows more ground than that; the ground outside the grid has the light of the sky alone. Cascades of coarser grids would cover it (ADR-0100, option 4).
