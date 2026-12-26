@@ -368,7 +368,7 @@ The test `window` opens a real window (REQ-EDITOR-005). It is reported as ignore
 
 **Tool:** `vibe-benchmark counts`, in `tools/benchmark/`
 
-The check draws the smallest size of each generated scene of the benchmark, at 320×180: one frame, then 30 frames along the camera path. It counts what the renderer gave the GPU (REQ-RND-013): draw calls, triangles, the buffers, textures, bind groups and pipelines it created, and the bytes it uploaded. It compares them with `tools/benchmark/counts.json` and fails naming each count that differs. It measures no time, and the counts do not depend on the GPU: CI runs it on Mesa's software Vulkan driver, in the job `Renderer counts`, after each merge to `develop`. Run it yourself before you push a change to the renderer.
+The check draws the smallest size of each generated scene of the benchmark, at 320×180: one frame, then 30 frames along the camera path. It counts what the renderer gave the GPU (REQ-RND-013): draw calls, triangles, the buffers, textures, bind groups and pipelines it created, and the bytes it uploaded. It compares them with `tools/benchmark/counts.json` and fails naming each count that differs. It measures no time, and the counts do not depend on the GPU: CI runs it on Mesa's software Vulkan driver, in the job `Renderer counts`, on each pull request that changes `vibe-renderer`, `vibe-engine`, the benchmark, the lock file or the workflow, and after each merge to `develop`.
 
 CI:
 
@@ -473,6 +473,7 @@ A pull request waits a few minutes, not for every test.
   - `vibe-demo --test playthrough`: about 70 s of tests, too long for a pull request.
 - A test of a pull request that takes 30 seconds is stopped and fails (`.config/nextest.toml`).
 - When `Full tests` fails, it opens the issue "Full tests: tests fail on develop", or comments on it. That issue comes before other work.
+- When a job of `CI` fails after a merge, it does the same with the issue "CI: the checks of develop fail".
 - When a run of `Full tests` is stopped before the limit of its job and no test failed, it opens "Full tests: a run on develop is cut off", or comments on it. That commit was not fully tested, and the schedule may not run it again: start a run with `gh workflow run full-tests.yml --ref develop`. If runs keep being cut off, a part has too many slow tests: change the split, as the next point says.
 - `Full tests` runs in five parts at the same time, each on a runner of its own with a limit of 60 minutes. `scripts/full_tests_part.sh` says which tests a part runs: one group of slow tests of `render_features`, given to it by the names of their modules, and, for all parts but the first, a quarter of every other test, by the hash of its name. `scripts/full_tests_part.sh --show <part>` prints the filters. The split is by time because a few tests take most of it: on the software driver, the 51 tests of the light probes (`probe_*`) and of the lens (`camera_lens`) take about 64 % of the time of all 5,147, and the longest takes 14 to 21 minutes. With this split the parts took 19 to 25 minutes on 26 December 2026 (run 51887951715).
   - **The runners differ.** The same tests took 13 minutes in one run and 23 in another, and the build 4:44 and 7:35. A part that takes 25 minutes on one day can take 35 on another.
@@ -534,7 +535,7 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 | Event | Checks |
 |---|---|
 | Pull request | [PR metadata](.github/workflows/pr-check.yml), requirements and book |
-| Pull request selected by the [CI path filter](.github/workflows/ci.yml) | Also format, lint, code limits, basic tests (section 7.7), rustdoc, security and licences |
+| Pull request selected by the [CI path filter](.github/workflows/ci.yml) | Also format, lint, code limits, basic tests (section 7.7), rustdoc, security and licences. With a change that can reach the renderer, also the renderer counts (section 7.6) |
 | Push to `develop` or `main` | Requirements and book, all the Rust checks above, doctests and renderer counts (section 7.6) |
 | Pull request or push to `develop` or `main` that changes `vibe-text`, the fonts of its tests or the build settings | [Text on every system](.github/workflows/text-platforms.yml): the test of REQ-TEXT-001 criterion 2 on Linux, macOS and Windows |
 | Pull request or push to `develop` or `main` that changes a crate, an example, a manifest, the lock file, the toolchain file or the Cargo settings | [Web target](.github/workflows/web-target.yml): the crates of the engine and one example compile for a browser (`wasm32-unknown-unknown`) without a warning (REQ-CORE-033) |
