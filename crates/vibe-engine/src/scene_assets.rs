@@ -54,8 +54,8 @@ pub enum SceneAssetsError {
         error: String,
     },
     /// A name that the code of the game names is not a path against the asset root that
-    /// stays under it: it is absolute, or it leaves the root with `..`, also when it names a
-    /// file under the root. A pack finds an asset by the text of its name, and such a name
+    /// stays under it: it is absolute, it begins with a drive of Windows (`C:`), or it leaves
+    /// the root with `..`, also when it names a file under the root. A pack finds an asset by the text of its name, and such a name
     /// is another one than the path under the root, so a build cannot tell whether the game
     /// will ask for the asset by it.
     OutsideTheRoot {
@@ -101,7 +101,7 @@ impl fmt::Display for SceneAssetsError {
             Self::OutsideTheRoot { name, root } => write!(
                 out,
                 "The name '{name}', which the code of the game names for the build, is not a \
-                 path under {}: it is absolute, or it leaves the folder. A build finds an \
+                 path under {}: it is absolute, begins with a drive, or leaves the folder. A build finds an \
                  asset by the text of its name, so it takes only the path of a file against \
                  that folder, such as 'Content/Models/Coin.gltf', which is the same name \
                  wherever the build is",
@@ -179,8 +179,8 @@ impl SceneAssets {
     ///
     /// `more` is for the assets that no component of the engine names: those that the code
     /// of the game names, or a component type of the game. Each name is the path of a file
-    /// against the asset root, and stays under it: an absolute name and one that leaves the
-    /// root are not taken, also when the file is under the root. The kind of
+    /// against the asset root, and stays under it: an absolute name, one that begins with a
+    /// drive of Windows and one that leaves the root are not taken, also when the file is under the root. The kind of
     /// a name is told by its ending only, as the build step tells a model: a model comes
     /// with the picture files that its materials show, and a sheet (a name that ends in
     /// `.vsheet`) with its picture, as those that a scene names. Every other name is the

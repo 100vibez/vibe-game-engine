@@ -17,8 +17,9 @@ impl AssetReader {
     /// `root` is the asset root of the game: the reader is asked for the file of an asset
     /// against that root, and finds the asset in the pack by its name under it, or, when the
     /// pack has no such name, by the whole path, under which the pack has an asset that a
-    /// scene names by an absolute path. No file under the root is opened. A name that the pack does not have is an error of the
-    /// kind [`io::ErrorKind::NotFound`] that names the asset and the pack.
+    /// scene names by an absolute path. No file under the root is opened. A name that the
+    /// pack does not have is an error of the kind [`io::ErrorKind::NotFound`] that names the
+    /// asset and the pack.
     ///
     /// The bytes of each asset are checked against the hash that the pack has for them. An
     /// asset that is cut short or changed is an error of the kind

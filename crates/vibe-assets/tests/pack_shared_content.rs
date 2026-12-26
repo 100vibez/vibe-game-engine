@@ -194,3 +194,28 @@ fn req_asset_013_an_absolute_name_is_found_when_the_build_is_above_the_file() {
     let error = error.expect_err("not in the pack").to_string();
     assert!(error.contains("no asset 'Elsewhere/other.png'"), "{error}");
 }
+
+/// A project has an asset whose name is the rest of an absolute name after the folder of the
+/// build. The reader is asked for one file for both, and gives the asset of the project
+/// (ADR-0034, amendment of 2026-12-26).
+#[test]
+fn req_asset_013_a_name_under_the_root_comes_before_an_absolute_name() {
+    let game = Game::new();
+    game.write("Game/Elsewhere/logo.png", &noise(4));
+    let logo = game.absolute("Elsewhere/logo.png");
+    game.build(&["Elsewhere/logo.png", logo.as_str()]);
+
+    let above = AssetRoot::new(game.folder.path());
+    let reader = game.reader_in(above.folder());
+
+    for name in ["Elsewhere/logo.png", logo.as_str()] {
+        let read = reader.read(above.file_of(name)).expect("the asset");
+        assert!(read == noise(4), "{name}: not the asset of the project");
+    }
+    // A build that does not lie above the file gives each name its own.
+    let moved = AssetRoot::new("/moved/Build");
+    let reader = game.reader_in(moved.folder());
+    let read = |name: &str| reader.read(moved.file_of(name)).expect("the asset");
+    assert!(read("Elsewhere/logo.png") == noise(4));
+    assert!(read(&logo) == noise(2));
+}

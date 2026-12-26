@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted on 2026-12-13: the pull request that added this record (#635) was merged, which this record named as the maintainer's acceptance. Amended on 2026-12-25 (issues #1298 and #1366): the game names the assets that only its code names, and a build checks everything before it writes its packs. Amended on 2026-12-26 (issue #1370): a file that scenes name in two ways is in the pack once, under both names; see the two amendments below |
 | Date | 2026-12-13 |
-| Serves | REQ-ASSET-024 to REQ-ASSET-026, REQ-EDITOR-082, REQ-EDITOR-083. Issue #623, line G9 of the plan of the demo game (`devlog/roadmap/demo-game.md`, tracker #558). The amendment serves REQ-ASSET-012 (criteria 2 and 4) and REQ-ASSET-024 (criteria 4 and 7) |
+| Serves | REQ-ASSET-024 to REQ-ASSET-026, REQ-EDITOR-082, REQ-EDITOR-083. Issue #623, line G9 of the plan of the demo game (`devlog/roadmap/demo-game.md`, tracker #558). The amendment of 2026-12-25 serves REQ-ASSET-012 (criteria 2 and 4) and REQ-ASSET-024 (criteria 4 and 7). The amendment of 2026-12-26 serves REQ-ASSET-012 (criteria 3 to 6) and REQ-ASSET-013 |
 
 ## Context
 
@@ -157,6 +157,7 @@ Ways that were weighed:
 - It holds for all assets, not only for one file of two names: two copies of a picture under two names in the project are in the pack once too. The content of a model is its form, so two names of a model share it when the forms are the same.
 - `PACK_BUILD_VERSION` is 3, because the same files can give other bytes. The first build with this version writes the packs again.
 - **An absolute name is found wherever the build lies.** The reader of a pack looks for the name of the file under the folder of the build first. When the pack has no such name, it looks for the whole path. So the picture `/srv/shared/logo.png` of a scene is found by a build in `/srv`.
+- **The list refuses a name that begins with a drive**, such as `C:coin.gltf` or `C:/coin.gltf`, as a name outside the folder (`SceneAssetsError::OutsideTheRoot`). Windows reads `C:coin.gltf` from the current folder of the drive, though the name has no `/` at its start, so the rule for absolute names did not see it. The text is looked at, one letter and a colon at the start of the name, so the same list is refused on every system. A colon at another place stays part of a name.
 
 Consequences of the amendment:
 

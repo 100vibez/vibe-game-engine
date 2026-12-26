@@ -59,4 +59,4 @@ One pack is enough here. Several packs, and one that replaces assets of another,
 
 Not built: a scene file is not read from this pack; a game reads its scenes from a pack of scenes, which is another pack with a setting of its own (REQ-SCENE-031). Nothing tells a game apart from the failed assets that its pack could not be opened.
 
-Tests: `crates/vibe-engine/tests/asset_pack.rs` and `crates/vibe-assets/tests/pack_read.rs`. For an absolute path: `req_asset_013_an_absolute_name_is_found_when_the_build_is_above_the_file` in `crates/vibe-assets/tests/pack_shared_content.rs`.
+Tests: `crates/vibe-engine/tests/asset_pack.rs` and `crates/vibe-assets/tests/pack_read.rs`. For an absolute path: `req_asset_013_an_absolute_name_is_found_when_the_build_is_above_the_file` and `req_asset_013_a_name_under_the_root_comes_before_an_absolute_name` in `crates/vibe-assets/tests/pack_shared_content.rs`.

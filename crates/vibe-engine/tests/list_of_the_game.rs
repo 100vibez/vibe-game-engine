@@ -173,7 +173,7 @@ fn req_asset_012_a_name_of_the_list_is_a_path_against_the_root() {
     assert_eq!(read, png());
 }
 
-/// Criterion 4: a name of the list that is absolute, or that leaves the asset root, stops
+/// Criterion 4: a name of the list that is absolute, begins with a drive or leaves the asset root stops
 /// the build, also when its file is under the root, with an error that gives the name as
 /// the game gave it, and the root.
 #[test]
@@ -187,6 +187,13 @@ fn req_asset_012_a_name_of_the_list_that_is_not_a_path_under_the_root_is_refused
         "../wood.png",
         "textures/../../wood.png",
         "",
+        // A drive of Windows, refused on every system: with and without a root after it, and
+        // when it is seen only in the one spelling of the name.
+        "C:coin.gltf",
+        "C:/x.png",
+        "z:\\x.png",
+        "./C:coin.gltf",
+        "textures/../C:coin.gltf",
     ];
 
     for build in [&rooted, &free] {
@@ -210,6 +217,23 @@ fn req_asset_012_a_name_of_the_list_that_is_not_a_path_under_the_root_is_refused
     assert!(text.contains("'/games/chess'"), "{text}");
     let text = free.fails(&["../wood.png"]).to_string();
     assert!(text.contains("the working directory"), "{text}");
+}
+
+/// Criterion 2: a colon is part of a name when it does not follow a single letter at its start,
+/// which is how a drive is written.
+#[test]
+fn req_asset_012_a_name_of_the_list_with_a_colon_is_no_drive() {
+    let build = Build::new("list_with_a_colon", sheet_files());
+    let names = ["Content/a:b.png", "ab:c.png", "1:c.png"];
+
+    for given in names {
+        let failed = build.fails(&[STONE, given]);
+        // The name is taken, and its file is not there.
+        let SceneAssetsError::Listed { name, .. } = &failed else {
+            panic!("{given}: {failed:?}");
+        };
+        assert_eq!(name, given);
+    }
 }
 
 /// Criterion 4: a scene in the list stops the build, whether its file is there or not, with
