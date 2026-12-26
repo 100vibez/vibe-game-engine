@@ -41,7 +41,7 @@ Tests of pictures are in `crates/vibe-engine/tests/render_features/sprites/`, on
 | 5 | `req_rnd_068_a_sprite_that_faces_the_camera_sends_nothing_while_the_camera_moves` in `facing.rs`, and `req_rnd_068_a_sprite_that_faces_the_camera_leaves_no_trail` in `motion.rs` |
 | 6 | Inspection: the pictures that `render_features` writes before and after the change are compared byte by byte. `req_rnd_045_a_row_is_small` |
 | 7 | `req_rnd_068_a_sprite_that_faces_the_camera_is_on_the_grid_of_the_art` in `crates/vibe-engine/tests/render_features/pixel_art.rs` |
-| 8 | `req_rnd_044_a_scene_file_gives_the_sprite_back` in `crates/vibe-engine/tests/sprite_scene.rs`, `every_built_in_component_is_described` in `crates/vibe-scene/src/registry/described.rs`, and `req_rnd_068_a_sprite_that_faces_the_camera_is_hit_where_it_is_drawn` in `crates/vibe-editor/src/shapes/sprite.rs` |
+| 8 | `req_rnd_044_a_scene_file_gives_the_sprite_back` in `crates/vibe-engine/tests/sprite_scene.rs`, `every_built_in_component_and_setting_is_described` in `crates/vibe-scene/src/registry/described.rs`, and `req_rnd_068_a_sprite_that_faces_the_camera_is_hit_where_it_is_drawn` in `crates/vibe-editor/src/shapes/sprite.rs` |
 
 ## Notes
 

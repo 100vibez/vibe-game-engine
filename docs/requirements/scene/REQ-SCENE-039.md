@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-039 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine`, `vibe-scene` |
 

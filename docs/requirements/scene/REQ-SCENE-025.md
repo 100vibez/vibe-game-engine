@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-025 |
 | Area | Scene |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #244; step 1 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine` |
 

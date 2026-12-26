@@ -284,7 +284,7 @@ Option 1 in each.
 
 ## Amendment of 2026-12-26 (issue #1421)
 
-**Status of this amendment.** Proposed. Merging the pull request that adds it is the maintainer's acceptance.
+**Status of this amendment.** Accepted with the merge of #1460 on 2026-12-26.
 
 Step 3 removes the resource of a setting for `null`, and a change of scene left the resources of the scene before. So a scene without fog had the fog of whichever scene came before it. A scene has the same settings whichever scene came before it now ([REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md), criterion 8), and an edit follows the same rule.
 

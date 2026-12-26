@@ -2,7 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted with #1140. [Amendment for repeated changes](#amendment-of-2026-12-20-repeated-changes-follow-the-edits): accepted with #1177. [Amendment for the exposure and another scene](#amendment-of-2026-12-22-the-exposure-and-another-scene): proposed with #1259. [Amendment for reading one set](#amendment-of-2026-12-23-surfaces-read-one-set-of-probes): proposed with #1324 |
+| Status | Accepted with #1140. [Amendment for repeated changes](#amendment-of-2026-12-20-repeated-changes-follow-the-edits): accepted with #1177. [Amendment for the exposure and another scene](#amendment-of-2026-12-22-the-exposure-and-another-scene): accepted with the merge of #1283 on 2026-12-22. [Amendment for reading one set](#amendment-of-2026-12-23-surfaces-read-one-set-of-probes): accepted with the merge of #1331 on 2026-12-23 |
+| Superseded in part | By [ADR-0184](ADR-0184-bounced-light-changes-in-small-steps.md): that surfaces read what was measured |
 | Date | 2026-12-20 |
 | Serves | REQ-RND-080, REQ-RND-071. Issue #950, found in #920. Amends ADR-0138 |
 
@@ -458,7 +459,7 @@ After the last arrival:
 
 | Field | Value |
 |---|---|
-| Status | Proposed with #1259. Merging its pull request accepts it |
+| Status | Accepted with the merge of #1283 on 2026-12-22 |
 | Serves | REQ-RND-080 and REQ-RND-071, whose criteria do not change. Issue #1259 |
 
 ### Why
@@ -500,7 +501,7 @@ The bounced light of another scene is missing for the first frames and then sett
 
 | Field | Value |
 |---|---|
-| Status | Proposed with #1324. It replaces "`old` and `new` are complete readings" of part 2, where the probes of both stand at the same places |
+| Status | Accepted with the merge of #1331 on 2026-12-23. It replaces "`old` and `new` are complete readings" of part 2, where the probes of both stand at the same places |
 | Serves | REQ-RND-080, whose criteria do not change. Issue #1324 |
 
 ### Why
