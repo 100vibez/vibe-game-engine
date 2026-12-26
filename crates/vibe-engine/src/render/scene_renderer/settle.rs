@@ -5,6 +5,9 @@ use vibe_renderer::{Exposure, RenderConfig, Smoothing};
 use super::SceneRenderer;
 
 /// The pictures that temporal smoothing mixes at most: `MAX_FRAMES` of `temporal.wgsl`.
+///
+/// Things thinner than a pixel need about 100 pictures until they hold still (ADR-0186). They are
+/// not waited for: a picture that is no longer drawn anew cannot flicker.
 const TEMPORAL_PICTURES: u32 = 32;
 
 /// The time, in seconds at a speed of 1, after which adapting exposure is as close to its

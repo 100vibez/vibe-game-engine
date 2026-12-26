@@ -36,7 +36,7 @@ pub fn sample_place(frame: u32) -> u32 {
     (place + SAMPLE_PLACES - 1) % SAMPLE_PLACES
 }
 
-/// Bits that look random, and are the same for the same number (Jarzynski and Olano 2020, PCG).
+/// Bits that look random, and are the same for the same number: PCG, as in `probe_trace.wgsl`.
 fn scattered(number: u32) -> u32 {
     let state = number.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
     let word = ((state >> ((state >> 28) + 4)) ^ state).wrapping_mul(277_803_737);
