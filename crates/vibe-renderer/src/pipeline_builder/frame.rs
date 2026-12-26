@@ -178,7 +178,8 @@ impl FrameBuilder {
     }
 
     /// A texture like the tone mapped picture, at the size of the display, for a feature after
-    /// tone mapping that puts a new one at `targets.ldr_output`.
+    /// tone mapping that puts a new one at `targets.ldr_output`. It holds light as floats: the
+    /// last pass of the frame rounds it to the steps of the display.
     #[must_use]
     pub fn tone_mapped_desc(&self) -> TextureDesc<'static> {
         tone_mapped(&self.plan)
@@ -426,15 +427,20 @@ fn hiz_pyramid(graph: &mut RenderGraph, plan: &FramePlan) -> TextureHandle {
     graph.create_texture("hiz_pyramid", desc)
 }
 
-/// The tone mapped picture that FXAA reads, at the size of the display. FXAA can be switched
-/// on and off while the game runs, if it is in the configuration.
+/// The tone mapped picture that the last pass reads, at the size of the display. FXAA can be
+/// switched on and off while the game runs, if it is in the configuration.
 fn ldr_output(graph: &mut RenderGraph, plan: &FramePlan) -> TextureHandle {
     graph.create_texture("ldr_output", tone_mapped(plan).with_label("ldr"))
 }
 
+/// The format of the tone mapped picture where a pass after tone mapping takes it to the
+/// display: floats, so that it is rounded to the steps of the display only once, by that pass,
+/// after the film grain (ADR-0188).
+pub(super) const TONE_MAPPED_FORMAT: wgpu::TextureFormat = HDR_FORMAT;
+
 fn tone_mapped(plan: &FramePlan) -> TextureDesc<'static> {
     let (width, height) = (plan.display_width, plan.display_height);
-    TextureDesc::new_2d(width, height, plan.surface_format)
+    TextureDesc::new_2d(width, height, TONE_MAPPED_FORMAT)
 }
 
 /// Light at the size of the display. The same as the light that is drawn, if the sizes agree.

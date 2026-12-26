@@ -66,6 +66,9 @@ struct Grade {
 @group(0) @binding(3) var bloom_texture: texture_2d<f32>;
 // Factor for the light from the automatic exposure (x)
 @group(0) @binding(4) var<uniform> automatic: vec4<f32>;
+/// Numbers from 0 to 1, spread evenly at every level (`rounding/mask.rs`). Red, green and
+/// blue of a pixel get the same number, so that a grey stays grey in every pixel.
+@group(0) @binding(5) var rounding_tile: texture_2d<f32>;
 
 // ============================================================================
 // Vertex Shader
@@ -296,22 +299,7 @@ fn display(
         hdr = graded(hdr);
     }
     let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));
-    let filmed = grained(color, grain);
-    if params.rounding_steps > 0.0 {
-        // Rounded here, with noise before (`rounding.wgsl`). A target that encodes on write
-        // gets the light of the whole step, which it encodes to that step again.
-        let stored = rounded(filmed, position);
-        if params.encode_srgb > 0.5 {
-            return vec4<f32>(stored, 1.0);
-        }
-        return vec4<f32>(srgb_to_linear(stored), 1.0);
-    }
-
-    // sRGB targets encode on write, other targets need it done here.
-    if params.encode_srgb > 0.5 {
-        return vec4<f32>(linear_to_srgb(filmed), 1.0);
-    }
-    return vec4<f32>(filmed, 1.0);
+    return vec4<f32>(shown(color, grain, position), 1.0);
 }
 
 /// Adds bloom, applies exposure and converts HDR to displayable colours.
@@ -491,21 +479,10 @@ fn fs_local(in: VertexOutput) -> @location(0) vec4<f32> {
 // Utility Functions (for use by other shaders)
 // ============================================================================
 
-/// Converts linear color to sRGB.
-/// Can be used when gamma is already handled by the output format.
-fn linear_to_srgb(linear: vec3<f32>) -> vec3<f32> {
-    let cutoff = linear < vec3(0.0031308);
-    let higher = vec3(1.055) * pow(linear, vec3(1.0 / 2.4)) - vec3(0.055);
-    let lower = linear * vec3(12.92);
-    return select(higher, lower, cutoff);
-}
-
-/// Converts sRGB color to linear.
-fn srgb_to_linear(srgb: vec3<f32>) -> vec3<f32> {
-    let cutoff = srgb < vec3(0.04045);
-    let higher = pow((srgb + vec3(0.055)) / vec3(1.055), vec3(2.4));
-    let lower = srgb / vec3(12.92);
-    return select(higher, lower, cutoff);
+/// What `rounding.wgsl` asks of the pass: the steps of the target, the first texel of the
+/// tile, and whether the shader encodes.
+fn rounding_numbers() -> vec3<f32> {
+    return vec3(params.rounding_steps, params.rounding_first, params.encode_srgb);
 }
 
 /// Calculates luminance of a color (Rec. 709 coefficients).

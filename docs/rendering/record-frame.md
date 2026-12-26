@@ -304,7 +304,7 @@ flowchart TD
 | `emissive` | Rgba16Float | render size | `gbuffer`, deferred only | `pass/gbuffer_pass.rs:46` |
 | `motion_vectors` | Rg32Float | render size | graph, on request | `pass/motion_vectors_pass.rs:40` |
 | `hiz_pyramid` | R32Float, full mip chain | render size | graph, on request | `depth_prepass/mod.rs:29`, `pipeline_builder/frame.rs:443-446` |
-| `ldr_output` | surface format | display size | graph, when FXAA or a late feature needs it | `pipeline_builder/frame.rs:426-433` |
+| `ldr_output` | Rgba16Float, light after the tone curve | display size | graph, when FXAA or a late feature needs it | `pipeline_builder/frame.rs:432-445` |
 | `output` | Bgra8UnormSrgb if offered | window | the swapchain | `context.rs:96-122` |
 
 The [surfaces page](record-surfaces.md#g-buffer) gives what each G-buffer channel holds. The

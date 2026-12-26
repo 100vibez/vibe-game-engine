@@ -76,6 +76,15 @@ carry no commitment to ship a particular feature.
   `SceneFilm`. The ready configuration for 2D games has none. See
   [Dithering](docs/rendering/post-processing.md#dithering) and
   [REQ-RND-108](docs/requirements/rendering/REQ-RND-108.md).
+- With fast smoothing, film grain is added before the picture is rounded to 8 bits, as it is
+  without: the picture stays light in floats until the last pass, which adds the grain and the
+  dithering and rounds once. A pass of a game at `Point::AfterToneMapping` now reads and writes
+  light in floats on every target, and is drawn under the grain: take the format of its texture
+  from `FrameBuilder::tone_mapped_desc`. Fast smoothing finds its edges in light on every
+  target; in a browser it read encoded values before. With fast smoothing the frame takes
+  14.7 MB more at 2560 × 1440. See
+  [the record](docs/decisions/ADR-0188-noise-before-the-rounding.md) and
+  [REQ-RND-108](docs/requirements/rendering/REQ-RND-108.md).
 - The glow of a lamp no longer disappears at once when the lamp leaves the picture: bloom also
   draws what glows just beside it. This holds for solid and transparent bodies, sprites, tiles
   and the sun. A picture with a bright place near its edge gets a little darker at the rim. Set
