@@ -24,9 +24,10 @@ fn open_descriptors(pid: u32) -> Vec<String> {
     let entries = std::fs::read_dir(format!("/proc/{pid}/fd")).expect("descriptors");
     let named = entries.flatten().filter_map(|entry| {
         let target = std::fs::read_link(entry.path()).ok()?;
+        // Asked last, and an error when the descriptor was closed since its name was read.
+        let is_folder = std::fs::metadata(entry.path()).ok()?.is_dir();
         let number = entry.file_name();
-        (!entry.path().is_dir())
-            .then(|| format!("{} {}", number.to_string_lossy(), target.display()))
+        (!is_folder).then(|| format!("{} {}", number.to_string_lossy(), target.display()))
     });
     named.collect()
 }
