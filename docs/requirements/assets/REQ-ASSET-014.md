@@ -39,4 +39,4 @@ Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, 
 
 The form of a name, when the table is read, and the limits (a browser, a reader of the game's own, kinds of file that only a game knows) are in [ADR-0189](../../decisions/ADR-0189-assets-are-named-by-identity.md).
 
-Whether the editor writes GUIDs or paths into a scene is a requirement of the editor area and is not set here.
+What the editor writes into a scene is REQ-EDITOR-299.
