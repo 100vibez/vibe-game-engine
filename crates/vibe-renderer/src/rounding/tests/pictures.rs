@@ -5,14 +5,14 @@ use super::*;
 /// The most that the noise may leave of the rounding in the mean of 13 by 13 pixels, in
 /// steps. Plain random numbers of the same shape leave 0.038, and no noise leaves 0.29 where
 /// the bands are wider than the square.
-const LEFT_AT_MOST: f32 = 0.02;
+pub(super) const LEFT_AT_MOST: f32 = 0.02;
 /// How far the mean of a colour may be from the colour, in steps.
 const MEAN_WITHIN: f32 = 0.02;
-const NOISES: [Dithering; 2] = [Dithering::Still, Dithering::NewEachFrame];
+pub(super) const NOISES: [Dithering; 2] = [Dithering::Still, Dithering::NewEachFrame];
 
 /// A dark wall whose colour changes slowly, for a target with `steps` steps: 3 to 5 of them
 /// over 512 pixels, each colour at its own level and green also from top to bottom.
-fn dark_wall(steps: f32) -> Light {
+pub(super) fn dark_wall(steps: f32) -> Light {
     Light::shown_as(512, 64, |x, y| {
         let (across, down) = (x as f32 / 512.0, y as f32 / 64.0);
         let levels = [
@@ -30,7 +30,7 @@ const GREYS: [f32; 16] = [
     255.0,
 ];
 
-fn stripes() -> Light {
+pub(super) fn stripes() -> Light {
     Light::shown_as(64 * GREYS.len() as u32, 64, |x, _| {
         [GREYS[x as usize / 64] / 255.0; 3]
     })

@@ -11,7 +11,7 @@
 
 ## Requirement
 
-Before tone mapping rounds the picture to the steps of its target, it SHALL add noise of one step to each side, so that a colour that changes slowly shows no bands. The mean of a colour SHALL stay the colour, and black and white SHALL stay what they are. A project SHALL choose between no noise, a pattern that is the same in every frame, and a new pattern in every frame, and a scene SHALL be able to choose another for itself. Without a choice the picture SHALL have the pattern that is the same in every frame, except in the ready configuration for 2D games, which SHALL have no noise. The editor SHALL offer both choices.
+Before the picture is rounded to the steps of its target, it SHALL get noise of one step to each side, so that a colour that changes slowly shows no bands. The mean of a colour SHALL stay the colour, and black and white SHALL stay what they are. A project SHALL choose between no noise, a pattern that is the same in every frame, and a new pattern in every frame, and a scene SHALL be able to choose another for itself. Without a choice the picture SHALL have the pattern that is the same in every frame, except in the ready configuration for 2D games, which SHALL have no noise. The editor SHALL offer both choices.
 
 This noise is called dithering, and the settings have that name.
 
@@ -30,7 +30,7 @@ Measured on the night street of the stability tool at 2560 × 1440, a dark house
 5. A target of 10 bits gets noise of its own steps: criterion 1 holds in them, and no pixel is further than a step and a half of 10 bits from its colour. A target of floats gets none and holds the same bits with every choice.
 6. The choice of a project is `dithering` in its render settings, with the values `Off`, `Still` and `NewEachFrame`; a file without it has `Still`. A scene chooses with `dithering` of its `SceneFilm`, which has these three values and `AsProject`; a scene without a film, or with a film that does not name it, has `AsProject`, the choice of its project. The values of a debug view have no noise.
 7. The ready configuration for 2D games has no noise, so that a colour reaches the screen with the bytes of its picture ([REQ-RND-043](REQ-RND-043.md)). A 2D game that wants the noise chooses it as every other game does.
-8. Fast smoothing after tone mapping leaves the noise as it is: the picture has the same bytes as without fast smoothing.
+8. The picture is rounded once, by the pass that writes the display, and gets the noise there. Where a pass follows tone mapping (fast smoothing, or the copy of a picture that a feature of the game drew into), the picture between the two holds light as floats, without noise and without rounding. A picture without an edge to smooth is then the one that tone mapping alone writes, as far as floats of 16 bits hold it: no pixel differs by more than one step, the mean of a colour moves by at most 0.1 of a step, at most 1 pixel in 10 differs in any part of the picture, and at most 1 in 100 on a dark wall.
 9. With no noise, tone mapping writes what it wrote before this requirement.
 10. In the editor, the row Dithering of the Project Settings shows and changes the choice of the project, and writes it to the file of the render settings at once. The row Dithering of the film in the Environment pane shows and changes the choice of the scene, as one undo step for each change.
 11. Red, green and blue of a pixel get the same noise: a grey is grey in every pixel, between two steps too.
@@ -44,6 +44,7 @@ Measured on the night street of the stability tool at 2560 × 1440, a dark house
 | 1 to 5, 11 | The `req_rnd_108_*` cases in `crates/vibe-renderer/src/rounding/tests/pictures.rs`, drawn by the tone mapping pass on the GPU |
 | 1, 2 | Also the numbers of the tile, and that the kept bytes are those that the method gives: `req_rnd_108_*` in `crates/vibe-renderer/src/rounding/mask/tests.rs` and `mask/tests/construction.rs` |
 | 3, 6, 7, 8 | The `req_rnd_108_*` cases in `crates/vibe-engine/tests/render_features/dithering.rs`, through the whole renderer |
+| 8 | Also `req_rnd_108_*` in `crates/vibe-renderer/src/rounding/tests/last_pass.rs`, drawn by tone mapping and the pass after it, with and without a tone curve and on both kinds of target; a feature of the game after tone mapping in `crates/vibe-engine/tests/render_features/game_features.rs` |
 | 5, 6 | Also `req_rnd_108_*` in `crates/vibe-renderer/src/rounding/tests.rs` (the steps of each kind of target, the choice of a project) and in `crates/vibe-renderer/src/film/tests.rs` (the file of a scene) |
 | 7 | Also the cases of REQ-RND-043, REQ-RND-044, REQ-RND-051 and REQ-RND-064 that compare the bytes of a picture's file in the 2D configuration |
 | 11 | Also `req_rnd_044_what_is_below_transparent_pixels_does_not_show_at_an_edge` in `crates/vibe-engine/tests/render_features/sprites/place.rs`, which finds no colour at the soft edge of a white sprite with the noise on |
