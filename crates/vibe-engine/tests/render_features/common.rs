@@ -115,6 +115,7 @@ impl TestScene {
         let textures = TextureSettings {
             compression,
             folder: None,
+            ..Default::default()
         };
         let (doc, config) = (self.doc.clone(), self.with_light(config));
         gpu_driver::open(|| HeadlessRenderer::with_textures(doc, config, &textures, WIDTH, HEIGHT))

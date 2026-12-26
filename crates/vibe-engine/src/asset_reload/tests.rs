@@ -164,3 +164,71 @@ fn req_audio_011_a_vsound_file_that_changed_is_read_again() {
         ["Read the sound description 'jump.vsound' again: its file changed"]
     );
 }
+
+/// Writes a model file with a floor of 4 x 4 m at a height, with its numbers in a file of
+/// their own beside it.
+fn write_floor(folder: &std::path::Path, height: f32) {
+    let corners = [[-2.0, -2.0], [-2.0, 2.0], [2.0, 2.0], [2.0, -2.0]];
+    let points = corners.iter().flat_map(|[x, z]| [*x, height, *z]);
+    let mut bytes: Vec<u8> = points.flat_map(f32::to_le_bytes).collect();
+    bytes.extend([0_u32, 1, 2, 0, 2, 3].iter().flat_map(|i| i.to_le_bytes()));
+    std::fs::write(folder.join("floor.bin"), bytes).expect("written");
+    let file = serde_json::json!({
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": 72, "uri": "floor.bin"}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 48},
+            {"buffer": 0, "byteOffset": 48, "byteLength": 24},
+        ],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3",
+                "min": [-2.0, height, -2.0], "max": [2.0, height, 2.0]},
+            {"bufferView": 1, "componentType": 5125, "count": 6, "type": "SCALAR"},
+        ],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "nodes": [{"mesh": 0}],
+        "scenes": [{"nodes": [0]}],
+        "scene": 0,
+    });
+    std::fs::write(folder.join("floor.gltf"), file.to_string()).expect("written");
+}
+
+/// REQ-PHYS-027, criterion 7: the engine puts what it read again into the store as a game
+/// does.
+#[test]
+fn req_phys_027_a_collider_follows_a_model_file_that_is_read_again() {
+    use glam::Vec3;
+    use vibe_core::Transform;
+    use vibe_physics::{Collider, PhysicsWorld, RigidBodyType};
+
+    let files = Files::new();
+    write_floor(&files.folder, 0.0);
+    let step = vibe_core::FixedTime::default().step();
+    let mut app = crate::Game::new()
+        .resource(AssetRoot::new(&files.folder))
+        .resource(vibe_core::Clock::with_frames_of(step))
+        .into_app();
+    let mesh = vibe_renderer::Mesh::asset("floor.gltf");
+    let floor = (Transform::default(), mesh, RigidBodyType::Static);
+    app.world_mut().spawn((floor, Collider::model_trimesh()));
+    let wait_for = |app: &mut vibe_core::App, height: f32, before: Option<f32>| {
+        for _ in 0..5000 {
+            app.update();
+            let physics = app.world().resource::<PhysicsWorld>();
+            let hit = physics.ray_cast(Vec3::new(0.3, 9.0, 0.2), Vec3::NEG_Y, 20.0, true);
+            let found = hit.map(|hit| hit.point.y);
+            if found == Some(height) {
+                return;
+            }
+            assert_eq!(found, before);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!("no floor at {height}");
+    };
+    wait_for(&mut app, 0.0, None);
+
+    write_floor(&files.folder, 1.0);
+    let work = rereading(app.world(), "floor.gltf").expect("the game has the model");
+    assert_eq!(put_reread(app.world_mut(), reread(work)).len(), 1);
+    wait_for(&mut app, 1.0, Some(0.0));
+}
