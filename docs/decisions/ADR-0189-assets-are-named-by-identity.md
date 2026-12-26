@@ -56,7 +56,7 @@ There is no file with a table. The `.vmeta` files are the truth, and the engine 
 
 **It does so on a thread of its own, from the start of the game.** The first update of the game makes the handles of the assets of its first scene. If one is named by identity, that update waits for the thread. No later frame waits. A game that sets another `AssetRoot` while it plays can make one frame wait: the first that resolves an identity against the new root. Set the root before the game starts. For a game that sets no root, nothing is read ahead: its root is the working directory, which can be the root of the disk. The first identity that it names reads the table then.
 
-Hidden folders are left out, and so are folders that a program marked as its cache with a file `CACHEDIR.TAG`, as Cargo does: the folder of a project can have one with 100,000 files. The name of that file counts, not what is in it. When the asset root itself has one, a warning says that no asset has an identity.
+Hidden folders are left out, and so are folders that a program marked as its cache with a file `CACHEDIR.TAG`, as Cargo does: the folder of a project can have one with 100,000 files. The name of that file counts, not what is in it. When the asset root itself has one, a warning says that no asset has an identity. The amendment on the folders that are read has the rule for links.
 
 Measured on an Apple M5, a program built without optimisation, with other programs at work (load 6 to 11): **10,000 `.vmeta` files in 100 folders take 0.17 to 0.20 s**. The files were in the memory of the system. The first reading after the start of a computer, a slow disk, Linux (#1479) and Windows (#1373) were not measured.
 
@@ -105,7 +105,6 @@ A `.vmeta` has no path of its asset. It had one, `source_path`, that nothing rea
 - The case of letters counts, as with two paths. On a disk that ignores it, `Models/King.glb` by path and the identity of `models/king.glb` are two assets.
 - A game with a reader of its own (`AssetReader::new`) finds identities by the `.vmeta` files on the disk under its asset root, not through its reader. From a pack it works as above.
 - A game in a browser has no folder to look through. It finds identities from a pack, and loose files by path only.
-- The scan of the editor has other rules than the engine for links and for `CACHEDIR.TAG` (#1480).
 
 ## Amendment: the editor gives a copy its own identity
 
@@ -131,3 +130,18 @@ Limits:
 
 - The registry that the editor keeps in its cache is from an earlier time, so it does not decide when a project opens.
 - Somebody who moves a file by a copy, comes back to the editor, and removes the first file only then has lost the identity: the copy has a new one. Scenes show the asset as missing, with its old path.
+
+## Amendment of 2026-12-26: which folders are read (issue #1480)
+
+Status: proposed. Merging the pull request that adds it accepts it.
+
+The registry of the editor and the engine looked for the `.vmeta` files by different rules. The registry left out links and read the caches of other programs; the engine did the opposite. So a game could find an asset by its identity that the editor had no entry for. Both now use one walk through the folders (`crates/vibe-assets/src/asset_folders.rs`):
+
+- Files and folders whose names begin with a dot are left out, and so is a folder with a `CACHEDIR.TAG`. When a content folder itself has one, the Console says so.
+- **Links to files and folders are followed**, as the Assets pane shows them. Each folder is read once. It counts under its own path before that of a link to it, whatever their names are.
+- **A link to a folder that holds the scanned one is not followed.** The registry writes a `.vmeta` beside each asset, and a link upwards would have it do so outside the project.
+- **The registry names an asset against the folder of the project**, as the engine does: `Content/Textures/wood.png`. It named it against its content folder, and two content folders with a file at the same place had one entry by path. `AssetRegistry::scan_folders` takes the folder of the project for this.
+
+It follows that the editor makes `.vmeta` files in a folder outside the project when the content links to it. The game finds an asset there by identity only with that file, and a second project that links to the same folder shares it.
+
+**Not chosen:** to leave links out in the engine too. A content folder that is a link to a library of assets is in use for large files that are not kept with the project, and the pane and the paths of a game work with it.
