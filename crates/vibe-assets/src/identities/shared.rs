@@ -179,3 +179,6 @@ fn tell_shared(table: &AssetIdentities, before: &AssetIdentities) {
         log::error!("The GUID {guid} is that of several assets: {names}");
     }
 }
+
+#[cfg(test)]
+mod tests;

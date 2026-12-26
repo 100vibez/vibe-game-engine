@@ -2,6 +2,10 @@
 //! (REQ-ASSET-014).
 
 mod asset_files;
+#[path = "asset_identity/kinds.rs"]
+mod kinds;
+#[path = "asset_identity/roots.rs"]
+mod roots;
 
 use std::fs;
 use std::path::{Path, PathBuf};
