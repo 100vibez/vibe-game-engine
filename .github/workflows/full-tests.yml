@@ -33,7 +33,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       new: ${{ steps.last.outputs.new }}
+      parts: ${{ steps.parts.outputs.parts }}
     steps:
+      - uses: actions/checkout@v4
+
+      # The script that runs a part knows which parts there are.
+      - id: parts
+        run: echo "parts=$(scripts/full_tests_part.sh --parts)" >> "$GITHUB_OUTPUT"
+
       - id: last
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,9 +58,11 @@ jobs:
           echo "new=$new" >> "$GITHUB_OUTPUT"
           echo "A commit that was not tested yet: $new"
 
-  # Every test, in two parts at the same time, each on its own runner: the tests that draw keep
-  # the cores of a runner busy, so one runner needs too long (#1252). nextest puts each test
-  # into exactly one part.
+  # Every test, in parts at the same time, each on its own runner: the tests that draw keep
+  # the cores of a runner busy, so one runner needs too long (#1252). The parts are split by
+  # how long the tests take, in scripts/full_tests_part.sh: a few tests take most of the time,
+  # and a split by chance put them into one part, which did not end (#1419). Each test is in
+  # exactly one part.
   test:
     name: Every test (part ${{ matrix.part }})
     needs: changes
@@ -62,7 +71,7 @@ jobs:
       # A failed test in one part does not stop the other.
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: ${{ fromJSON(needs.changes.outputs.parts) }}
     env:
       LOG: part-${{ matrix.part }}.log
     runs-on: ubuntu-latest
@@ -96,14 +105,13 @@ jobs:
       - name: cargo nextest run
         env:
           VIBE_REQUIRE_GPU: "1"
-        run: >-
-          scripts/full_tests_run.sh "every test" "$LOG"
-          cargo nextest run --all-features --partition hash:${{ matrix.part }}/2
+        run: scripts/full_tests_part.sh "${{ matrix.part }}" "$LOG"
 
       # The editor's window test (REQ-EDITOR-005) is reported as ignored without a display.
-      # It gets a virtual one here, so that no other test sees a display. One part runs it.
+      # It gets a virtual one here, so that no other test sees a display. One part runs it:
+      # the first, which has the fewest tests.
       - name: Editor window test on a virtual display
-        if: ${{ matrix.part == 2 }}
+        if: ${{ matrix.part == 1 }}
         env:
           VIBE_REQUIRE_GPU: "1"
         # The same build as the step before: selecting the package would build again.
@@ -132,7 +140,7 @@ jobs:
           if-no-files-found: ignore
 
   # Nobody waits for this run, so a failure is written where it is seen, and so is a part that
-  # was cut off or ended without a log. One job for both parts, so that a run gives one issue.
+  # was cut off or ended without a log. One job for all parts, so that a run gives one issue.
   report:
     name: Report in an issue
     needs: [changes, test]
@@ -157,4 +165,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: scripts/full_tests_failure.sh part-1.log part-2.log
+        run: scripts/full_tests_failure.sh $(scripts/full_tests_part.sh --logs)
