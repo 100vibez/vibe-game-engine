@@ -99,7 +99,7 @@ impl SurfaceProbes {
             }
             rows[row] = Row {
                 at: cell.at,
-                state: fade.state(cell.level, seen.role.leads_on),
+                state: fade.state(cell.level, seen.role.leads_on, seen.role.by_width),
                 probes: slots.map(|slot| (VOLUME_PROBES_FROM + slot) as u16),
             };
         }

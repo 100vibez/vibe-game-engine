@@ -18,12 +18,12 @@ fn reach_in_cell(cell: SurfaceCell) -> f32 {
 
 /// The light from all sides from the cell of `level` around a place in the air, as
 /// `light_from_all_sides`.
-fn air_in_surface_cell(which: ProbeSet, level: u32, place: vec3<f32>, to_eye: vec3<f32>) -> ProbeLight {
+fn air_in_surface_cell(which: ProbeSet, level: u32, at: SurfaceLevel, place: vec3<f32>, to_eye: vec3<f32>) -> ProbeLight {
     let none = vec3<f32>(0.0);
     let away = min(TO_VIEWER * surface_spacing(level) / max(length(to_eye), 1e-3), 1.0);
     let position = place + to_eye * away;
     let cell = surface_cell(level, position);
-    let share = surface_share(cell.row);
+    let share = weight_of_cell(at, cell);
     if share <= 0.0 {
         return ProbeLight(none, none, 0.0);
     }
@@ -46,15 +46,12 @@ fn air_in_surface_cell(which: ProbeSet, level: u32, place: vec3<f32>, to_eye: ve
 /// The light around a place in the air from the probes at surfaces.
 fn surfaces_around_air(which: ProbeSet, place: vec3<f32>, to_eye: vec3<f32>) -> ProbeLight {
     let at = surface_level(place);
-    let widest = min(at.level + 1u, LAST_LEVEL);
     let far = max(length(to_eye), 1e-3);
     var level = narrowest_level(at.level, place, to_eye / far * TO_VIEWER, far / TO_VIEWER);
+    let widest = min(at.level + 1u, LAST_LEVEL);
     var sum = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     for (; level <= widest && sum.trust < 1.0; level = level + 1u) {
-        let weight = weight_of_level(at, level);
-        if weight > 0.0 {
-            sum = add_shared(sum, air_in_surface_cell(which, level, place, to_eye), weight);
-        }
+        sum = add_shared(sum, air_in_surface_cell(which, level, at, place, to_eye));
     }
     return ProbeLight(sum.first / max(sum.trust, 1e-6), sum.second / max(sum.trust, 1e-6), sum.trust);
 }

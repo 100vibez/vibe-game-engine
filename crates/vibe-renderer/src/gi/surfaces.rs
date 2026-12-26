@@ -140,7 +140,7 @@ pub struct Surface {
 struct Role {
     /// It has the width for its distance.
     by_distance: bool,
-    /// It has the width for its room.
+    /// It has the width for its room, and its light does not pass to a wider one with the distance.
     by_width: bool,
     /// Narrower cells are in its place.
     leads_on: bool,
@@ -232,15 +232,18 @@ impl SurfaceProbes {
         for surface in found {
             let (level, next) = levels_at(eye.distance(surface.place));
             let to_eye = (eye - surface.place).normalize_or_zero();
-            let narrowest = level.min(level_of_width(surface.width));
+            let of_room = level_of_width(surface.width);
+            let narrowest = level.min(of_room);
             for wide in narrowest..=next.unwrap_or(level) {
                 // The cell that the picture reads, and not the one of the surface: a floor can
                 // lie on the border of two.
                 let away = to_eye * READ_FROM.0 + surface.normal * READ_FROM.1;
                 let role = Role {
                     by_distance: wide >= level,
-                    by_width: wide == narrowest,
-                    leads_on: wide > narrowest && wide <= level,
+                    by_width: wide == of_room,
+                    // Also the one for a little farther away, or the rays of the probes would read it
+                    // where the light begins to pass to it.
+                    leads_on: wide > of_room,
                 };
                 cells.push((
                     Place::around(surface.place + away * spacing(wide), wide),
