@@ -18,6 +18,8 @@
 
 #[cfg(dim3)]
 mod faces;
+#[cfg(dim3)]
+mod sunk;
 
 use std::cell::RefCell;
 
@@ -34,6 +36,8 @@ use super::ground::{beside, is_in, Ground};
 use super::Vector;
 #[cfg(dim3)]
 use faces::{Faces, Plane};
+#[cfg(dim3)]
+use sunk::Sunk;
 
 /// The most rounds of the search for one part. On flat ground the first round is exact.
 const ROUNDS: usize = 8;
@@ -123,6 +127,9 @@ impl Probe<'_> {
     /// measured that it cannot reach before the ground that is found already: under a
     /// capsule on a level mesh that leaves the few triangles under its axis, and under a
     /// flat bottom on level triangles the first of them. `near` is room for the list.
+    ///
+    /// A character that is deep in a mesh is told apart first ([`Sunk`]): what the measure says
+    /// there is of the wrong side of a triangle, or of the lower side of a closed mesh.
     fn onto_parts(
         &self,
         (parts, pose): (&dyn CompositeShape, &Pose),
@@ -132,11 +139,19 @@ impl Probe<'_> {
     ) -> Found {
         let mine = core(self.shape).0.compute_aabb(&self.moved(-self.skin));
         near.clear();
+        #[cfg(dim3)]
+        let mut sunk = Sunk::new(self);
         for part in parts.bvh().intersect_aabb(&self.swept(pose)) {
             parts.map_part_at(part, &mut |local, shape, _| {
                 let pose = local.map_or(*pose, |local| *pose * *local);
                 near.push((Pair::new(self, &pose, shape).earliest(&mine), part));
+                #[cfg(dim3)]
+                sunk.add(shape, &pose);
             });
+        }
+        #[cfg(dim3)]
+        if let Some(ground) = sunk.ground(handle, self.skin) {
+            return Found::Ground(ground);
         }
         near.sort_by(|one, other| one.0.total_cmp(&other.0));
         let mut lowest = Found::Nothing;
@@ -152,6 +167,34 @@ impl Probe<'_> {
         }
         lowest
     }
+}
+
+/// The mesh that a shape is deep in, with the way up onto it ([`Sunk`]).
+#[cfg(dim3)]
+pub(super) fn sunk_in(
+    queries: &QueryPipeline,
+    (shape, pose): (&dyn Shape, &Pose),
+    skin: f32,
+) -> Option<Ground> {
+    let probe = Probe {
+        shape,
+        pose,
+        skin,
+        reach: 0.0,
+    };
+    let near = queries.intersect_aabb_conservative(probe.swept(&Pose::IDENTITY));
+    let grounds = near.filter_map(|(handle, collider)| {
+        let parts = collider.shape().as_composite_shape()?;
+        let pose = collider.position();
+        let mut sunk = Sunk::new(&probe);
+        for part in parts.bvh().intersect_aabb(&probe.swept(pose)) {
+            parts.map_part_at(part, &mut |local, shape, _| {
+                sunk.add(shape, &local.map_or(*pose, |local| *pose * *local));
+            });
+        }
+        sunk.ground(handle, skin)
+    });
+    grounds.fold(None, |lowest, ground| first_of(lowest, Some(ground)))
 }
 
 thread_local! {

@@ -98,7 +98,6 @@ On Linux with Vulkan, Play shares images directly between the game and editor on
 |---|---|---|
 | The game in the Viewport with shared textures on Windows (DirectX 12); there the frames go through a file | #861 | A Windows machine (#1373) |
 | The values of the running game shown in the Inspector, with a command that keeps them in the scene | none on purpose | A study of its own (ADR-0115, option 6) |
-| Undo and redo of the file operations in the Assets pane | #1380 | |
 | Delete in the Assets pane on Windows, to the Recycle Bin (ADR-0209) | #1373 | A Windows machine |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |

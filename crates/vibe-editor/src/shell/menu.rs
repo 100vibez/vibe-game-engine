@@ -27,8 +27,7 @@ impl EditorShell {
         bar.ui(ui, |ui| {
             ui.menu_button("File", |ui| self.file_menu(ui));
             ui.menu_button("Edit", |ui| {
-                self.item(ui, Action::Undo, "Undo");
-                self.item(ui, Action::Redo, "Redo");
+                self.step_items(ui);
                 self.item(ui, Action::UndoPlayChanges, UNDO_PLAY_CHANGES);
                 ui.separator();
                 self.item(ui, Action::Copy, "Copy");
@@ -239,7 +238,7 @@ impl EditorShell {
     }
 
     /// One menu item: disabled when the action cannot be carried out, with its shortcut.
-    fn item(&mut self, ui: &mut egui::Ui, action: Action, label: &str) {
+    pub(super) fn item(&mut self, ui: &mut egui::Ui, action: Action, label: &str) {
         let mut button = egui::Button::new(label);
         let shortcut = action
             .shortcut()

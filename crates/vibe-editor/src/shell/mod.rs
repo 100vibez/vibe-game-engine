@@ -30,6 +30,7 @@ mod status_message;
 mod task_paint;
 pub mod theme;
 mod top_bar;
+mod undo_place;
 mod viewport;
 
 use egui_tiles::Tree;
@@ -104,6 +105,8 @@ pub struct EditorShell {
     /// Whether the Project Settings window is open.
     project_settings_open: bool,
     exit_requested: bool,
+    /// What Undo is for: it follows the pane that was used last.
+    undo_place: undo_place::UndoPlace,
 }
 
 impl EditorShell {
@@ -127,6 +130,7 @@ impl EditorShell {
             notifications: notifications::NotificationsState::default(),
             project_settings_open: false,
             exit_requested: false,
+            undo_place: undo_place::UndoPlace::default(),
         }
     }
 
@@ -200,6 +204,7 @@ impl EditorShell {
                 inspector: &mut self.inspector,
                 environment: &mut self.environment,
                 console: &mut self.console,
+                undo_place: &mut self.undo_place,
             };
             self.tree.ui(&mut behavior, ui);
         });

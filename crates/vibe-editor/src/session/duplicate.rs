@@ -150,6 +150,7 @@ impl EditorSession {
                 self.picture.collider_previews.invalidate();
                 let (from, to) = (self.shown_path(&run.file), self.shown_path(&copy));
                 self.notify(NoticeLevel::Info, format!("Duplicated {from} as {to}"));
+                self.note_copy(&copy);
                 self.imports.duplicates.made.push(copy);
             }
             Err(reason) => self.tell_no_duplicate(&run.file, &reason),

@@ -181,7 +181,7 @@ impl AssetsState {
         self.filter = KindFilter::All;
     }
 
-    /// Reads the content folder again after a move. The folder shown stays.
+    /// Reads the content folder again after files changed. The folder shown stays.
     pub(super) fn read_again(&mut self) {
         if let Some(content) = &mut self.content {
             content.refresh();
@@ -225,12 +225,13 @@ impl Content {
         }
     }
 
-    /// Reads the content folder again, keeping the current folder when it still exists.
+    /// Reads the content folder again, keeping the current folder, or the nearest one above it
+    /// that still exists.
     fn refresh(&mut self) {
         self.tree = scan::scan(&self.tree.entry.path);
-        if self.tree.find(&self.current).is_none() {
-            self.current.clone_from(&self.tree.entry.path);
-        }
+        let mut above = self.current.ancestors();
+        let found = above.find(|folder| self.tree.find(folder).is_some());
+        self.current = found.unwrap_or(&self.tree.entry.path).to_owned();
         self.thumbnails.clear();
         self.inspection = inspection::Inspection::default();
     }
