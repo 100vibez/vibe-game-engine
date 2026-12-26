@@ -1,6 +1,8 @@
-//! REQ-DEMO-014, criteria 5, 6 and 8. No fetched files or window.
-//! Run with `cargo test -p vibe-demo --test power_pictures -- --ignored`.
+//! REQ-DEMO-014, criteria 5, 6 and 8. No fetched files or window. Without a GPU the tests are
+//! skipped, unless `VIBE_REQUIRE_GPU` is set, as in the workflow `Full tests`.
 
+#[path = "../../../crates/vibe-engine/tests/gpu_driver/mod.rs"]
+mod gpu_driver;
 #[path = "pictures/shadows.rs"]
 mod shadows;
 
@@ -84,7 +86,8 @@ fn stage() -> SceneDocument {
     scene
 }
 
-fn renderer(scene: SceneDocument) -> HeadlessRenderer {
+/// The renderer of a scene, or `None` when the machine has no GPU, which ends the test early.
+fn renderer(scene: SceneDocument) -> Option<HeadlessRenderer> {
     let mut config = RenderConfig {
         exposure: Exposure::Fixed,
         smoothing: Smoothing::None,
@@ -93,7 +96,7 @@ fn renderer(scene: SceneDocument) -> HeadlessRenderer {
         ..Default::default()
     };
     config.debug.uniform_sky = Some(0.1);
-    HeadlessRenderer::new(scene, config, 320, 180).expect("GPU for the lamp picture test")
+    gpu_driver::open(|| HeadlessRenderer::new(scene, config, 320, 180))
 }
 
 fn lamp(world: &mut World, index: usize) -> Entity {
@@ -168,11 +171,11 @@ fn difference(a: &[u8], b: &[u8]) -> u8 {
 }
 
 #[test]
-#[ignore = "requires a GPU"]
 fn req_demo_014_first_visible_frame_matches_a_freshly_spawned_lamp() {
+    let (Some(mut actual), Some(mut control)) = (renderer(stage()), renderer(stage())) else {
+        return;
+    };
     let (mut app, lever, lamps) = game();
-    let mut actual = renderer(stage());
-    let mut control = renderer(stage());
     let drawn = [0, 1].map(|i| lamp(actual.world_mut(), i));
     let mut previous = Vec::new();
     // Use in Update of frame 1 reaches the fixed step of frame 2.
@@ -220,9 +223,10 @@ fn req_demo_014_first_visible_frame_matches_a_freshly_spawned_lamp() {
 }
 
 #[test]
-#[ignore = "requires a GPU"]
 fn req_demo_014_fixtures_glow_light_and_allocated_shadows_are_visible() {
-    let mut shown = renderer(stage());
+    let Some(mut shown) = renderer(stage()) else {
+        return;
+    };
     let dark = pixels(&mut shown);
     for i in [0, 1] {
         let light = lamp(shown.world_mut(), i);
@@ -256,9 +260,7 @@ fn req_demo_014_fixtures_glow_light_and_allocated_shadows_are_visible() {
         scene
             .entities
             .retain(|e| e.name != "Fixture" || e.transform.position.x != x);
-        assert!(
-            difference(&dark, &pixels(&mut renderer(scene))) > 10,
-            "fixture {i}"
-        );
+        let mut without = renderer(scene).expect("the GPU that drew the pictures above");
+        assert!(difference(&dark, &pixels(&mut without)) > 10, "fixture {i}");
     }
 }

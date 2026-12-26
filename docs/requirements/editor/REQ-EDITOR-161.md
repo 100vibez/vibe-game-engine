@@ -22,7 +22,7 @@ The old tabs showed a × beside every tab and a dot after the name of an unsaved
 1. The close button is an 18 point square, 6 points from the right end of the tab, with the close icon of 14 points in `text.secondary`; under the pointer the square is `bg.active` and the icon `text.primary`, and a step lighter while pressed. With the keyboard's focus it has a ring of `accent`.
 2. The active tab shows its close button, unless its scene would lose changes; another tab shows it only while the pointer is on the tab.
 3. A scene that would lose changes (REQ-EDITOR-036, criterion 4) shows a dot of 7 points in the place of the close button, in the colour of the tab's name; while the pointer is on the tab, the close button replaces the dot.
-4. The close button is there and can be clicked on every tab, also where it is not drawn; its accessible name is "Close <scene>". Its tooltip is "Close Scene", with the shortcut of File > Close Scene on the active tab.
+4. The close button is there and can be clicked on every tab, also where it is not drawn; its accessible name is "Close \<scene>". Its tooltip is "Close Scene", with the shortcut of File > Close Scene on the active tab.
 5. A click of the middle button on a tab or on its close button closes the scene, without making it active, and asks about unsaved changes as REQ-EDITOR-039 does.
 
 ## Verification

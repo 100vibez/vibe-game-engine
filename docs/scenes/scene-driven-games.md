@@ -88,6 +88,8 @@ The editor's File > Build makes the folder `Build/` of the project ([Build and R
 
 `Game::project` on a folder that has all four pack and index files reads every scene and every asset from them, and no file of a content folder ([REQ-ASSET-025](../requirements/assets/REQ-ASSET-025.md)). A scene is in the pack under its path against the folder of the project, such as `Content/Scenes/Courtyard.vscene`; the start scene and `project.scene_file(...)` find it there, because a path in the folder of the asset root is looked up by its path against that folder. A game whose scenes name all its assets needs no code for a build.
 
+A scene that names an asset by an absolute path is built too, with a warning in the Console that names the scene, the entity and the asset. The path is one of the computer that builds: it goes into the build, and on a computer without that path the build fails. Name the asset by its path against the folder of the project.
+
 The pack of assets has the assets that the scenes name: the build reads the components of the engine in every scene. It cannot find an asset that only the code names, such as a model that a system spawns or a sound that the code plays by its name, or one that a component type of the game names. The game says these with `assets_named_by_code`, by their paths against the folder of the project, as the code gives them to the engine:
 
 ```rust,no_run

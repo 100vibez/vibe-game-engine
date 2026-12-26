@@ -30,6 +30,9 @@ pub struct ProjectPacksReport {
     pub scenes: ScenePackReport,
     /// The pack of assets.
     pub assets: AssetPackReport,
+    /// What the build found in the names of the assets and could build all the same: one line
+    /// for each absolute name of a scene, with the scene and the entity.
+    pub asset_warnings: Vec<String>,
 }
 
 /// Why the packs of a project were not written.
@@ -117,7 +120,8 @@ impl Game {
     /// - The kind of an asset is told by the ending of its name only. A model comes with
     ///   the pictures that it shows, and a sheet (`.vsheet`) with its picture. Every other
     ///   name is the bytes of its file: what such a file names is not followed.
-    /// - A name that is absolute, or that leaves the folder of the project, fails the build
+    /// - A name that is absolute, that begins with a drive of Windows (`C:`), or that leaves
+    ///   the folder of the project, fails the build
     ///   ([`SceneAssetsError::OutsideTheRoot`]), also when its file is in the folder. A
     ///   build finds an asset by the text of its name, and only the path against the folder
     ///   is the same name wherever the build is. The check reads the text of the name and
@@ -156,6 +160,8 @@ impl Game {
     /// - The pack of assets has every asset that these scenes name
     ///   ([`assets_of_scenes`]), and every asset that the game named with
     ///   [`Game::assets_named_by_code`], under its path against the folder of the project.
+    ///   An asset that a scene names by an absolute path is under that path, with a warning
+    ///   in the report: it is a path of the computer that builds.
     ///
     /// A game that runs on a folder with these packs reads its scenes and assets from them
     /// ([`Game::project`]). The runtime scenes are kept in `.vibe/Built/Scenes` of the
@@ -208,6 +214,7 @@ impl Game {
             folder: folder.to_owned(),
             error,
         })?;
+        let asset_warnings = assets.warnings().collect();
         // The pack of assets reads every file before it writes, so it goes first: after
         // it, only the writing of the pack of scenes is left.
         let (pack, index) = (&packs.assets, &packs.asset_index);
@@ -221,6 +228,7 @@ impl Game {
             packs,
             scenes,
             assets,
+            asset_warnings,
         })
     }
 
@@ -274,12 +282,15 @@ fn scenes_of(project: &Project) -> Result<Vec<String>, BuildPacksError> {
 }
 
 /// Writes what a build of the packs found and wrote on the error output: each warning of a
-/// scene, then what is in the packs.
+/// scene and of the names of its assets, then what is in the packs.
 fn tell(report: &ProjectPacksReport, folder: &Path) {
     for scene in &report.scenes.scenes {
         for warning in &scene.warnings {
             eprintln!("warning: scene '{}': {warning}", scene.name);
         }
+    }
+    for warning in &report.asset_warnings {
+        eprintln!("warning: {warning}");
     }
     eprintln!(
         "Built the packs in {}: {} scenes, {} assets",
