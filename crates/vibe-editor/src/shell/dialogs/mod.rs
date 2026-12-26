@@ -7,6 +7,7 @@
 
 mod browser;
 mod confirm;
+mod delete_asset;
 mod files;
 mod move_asset;
 mod name_field;
@@ -37,6 +38,8 @@ pub(super) struct DialogsState {
     moving: Option<move_asset::MoveDialog>,
     /// The folder that is made in the Assets pane.
     new_folder: Option<new_folder::FolderDialog>,
+    /// The file of the Assets pane that is deleted once the person says so.
+    deleting: Option<crate::session::move_asset::DeletePlan>,
 }
 
 impl Default for DialogsState {
@@ -48,6 +51,7 @@ impl Default for DialogsState {
             recover: None,
             moving: None,
             new_folder: None,
+            deleting: None,
         }
     }
 }
@@ -73,7 +77,8 @@ impl DialogsState {
     /// Whether a dialog is shown.
     pub(super) fn is_open(&self) -> bool {
         let asks = self.confirm.is_some() || self.recover.is_some();
-        self.browser.is_some() || asks || self.moving.is_some() || self.new_folder.is_some()
+        let of_file = self.moving.is_some() || self.new_folder.is_some() || self.deleting.is_some();
+        self.browser.is_some() || asks || of_file
     }
 
     /// Whether the welcome window fills the editor's window (REQ-EDITOR-200).
@@ -226,6 +231,7 @@ impl EditorShell {
         } else {
             self.move_dialog_ui(ctx);
             self.new_folder_ui(ctx);
+            self.delete_dialog_ui(ctx);
         }
     }
 

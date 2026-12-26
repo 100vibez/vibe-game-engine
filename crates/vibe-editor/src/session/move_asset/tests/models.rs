@@ -12,7 +12,7 @@ const CART: &str = "Content/Models/cart.gltf";
 impl Desk {
     /// Two models in one folder: they share a buffer and a picture, and the cart has a picture
     /// of its own in a folder, whose link is escaped.
-    fn with_models(&self) {
+    pub(super) fn with_models(&self) {
         for folder in ["Content/Models/own files", "Content/Shared"] {
             fs::create_dir_all(self.path(folder)).expect("a folder");
         }
@@ -29,7 +29,7 @@ impl Desk {
     }
 
     /// What the files say that a model names.
-    fn read_by(&self, model: &str) -> Vec<String> {
+    pub(super) fn read_by(&self, model: &str) -> Vec<String> {
         let model = Model::read(&self.path(model)).expect("a model");
         let read = |file: &&Path| fs::read_to_string(file).expect("the file");
         let mut read: Vec<_> = model.files().iter().map(read).collect();

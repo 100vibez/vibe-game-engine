@@ -114,7 +114,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     place_reads(in.uv);
     let color_sample = read_map(base_color_texture, base_color_sampler, in.uv);
     let surface_sample = read_map(metallic_roughness_texture, metallic_roughness_sampler, in.uv);
-    let mapped = read_normal(normal_texture, normal_sampler, in.uv);
+    let mapped = read_normal(normal_texture, normal_sampler, in.uv, flags);
     let emissive_sample = read_map(emissive_texture, emissive_sampler, in.uv).rgb;
     let occlusion_sample = read_map(occlusion_texture, occlusion_sampler, in.uv).r;
     let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);

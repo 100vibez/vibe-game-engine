@@ -5,6 +5,7 @@
 //! it only reads. [`EditorSession::move_asset`] carries the plan out. When a write fails, the
 //! files go back. The tabs, views and lists of the editor follow a scene that moved.
 
+mod delete;
 mod files;
 mod follow;
 mod group;
@@ -16,8 +17,10 @@ mod users;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub use delete::DeletePlan;
 pub use files::{LeftFile, MoveDisk, MoveFailure};
 pub use plan::is_asset;
+pub(super) use users::{each_file, each_text};
 pub use users::{PathUser, UserPlace};
 
 pub(super) use files::Disk;

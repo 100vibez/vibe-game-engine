@@ -16,12 +16,16 @@ carry no commitment to ship a particular feature.
 - A component can name an asset by its identity, the GUID in the `.vmeta` file beside
   it, and then finds it after a move. Paths work as before. Keep the `.vmeta` files in
   version control. Two assets with one GUID are an error that names both; before, the
-  later one took the place of the first. See
+  later one took the place of the first. The editor gives a file that was copied with its
+  `.vmeta` a GUID of its own when it can tell which one is the copy. See
   [the guide](docs/rendering/basics.md#naming-an-asset-by-its-identity) and
   [REQ-ASSET-014](docs/requirements/assets/REQ-ASSET-014.md).
 
 ### Editor
 
+- Delete an asset in the Assets pane on macOS and Linux. It goes to the trash of the system
+  after a question that lists what uses it. See [the guide](docs/editor/asset-browser.md#delete)
+  and [REQ-EDITOR-302](docs/requirements/editor/REQ-EDITOR-302.md).
 - Duplicate an asset in the Assets pane with Ctrl+D (Cmd+D on macOS). The copy keeps the
   import settings and gets an identity of its own. See
   [the guide](docs/editor/asset-browser.md#duplicate) and
@@ -41,6 +45,10 @@ carry no commitment to ship a particular feature.
   an identity: open its file with `AssetRoot::file_of`. Build a game again before you play it
   in the editor. See
   [REQ-EDITOR-299](docs/requirements/editor/REQ-EDITOR-299.md).
+- Repair the scenes of a project whose `.vmeta` files were lost:
+  `vibe-editor --name-assets-by-old-path <folder>` finds each asset by the path that the
+  scene still has. See [the guide](docs/rendering/basics.md#naming-an-asset-by-its-identity)
+  and [REQ-EDITOR-303](docs/requirements/editor/REQ-EDITOR-303.md).
 - When playing in the viewport, Stop keeps scene edits by default. Choose
   **Edit → Undo Changes Made During Play** before the next scene edit to revert them
   together. See [REQ-EDITOR-262](docs/requirements/editor/REQ-EDITOR-262.md) and
@@ -64,8 +72,8 @@ carry no commitment to ship a particular feature.
   light, or a lamp with two bulbs is too bright, say whose glow it is with `GlowOfLamp`.
   See [REQ-RND-102](docs/requirements/rendering/REQ-RND-102.md).
 - A normal map from a file with 16 bits for each channel keeps them, so a highlight on
-  a nearly flat surface no longer shows the lines of 8 bits. In a browser, which keeps
-  such a map as floats, faint steps remain (issue #1437). Such a map is not compressed; `"normal_bits": "eight"`
+  a nearly flat surface no longer shows the lines of 8 bits, in a browser as well, which keeps
+  such a map as floats. Such a map is not compressed; `"normal_bits": "eight"`
   in the picture's `.vmeta` file gives the compressed map of before. See
   [REQ-ASSET-031](docs/requirements/assets/REQ-ASSET-031.md) and
   [Materials](docs/rendering/materials.md).
