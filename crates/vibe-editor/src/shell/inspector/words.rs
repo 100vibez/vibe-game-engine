@@ -10,9 +10,10 @@ const ABBREVIATIONS: [&str; 8] = ["ao", "ev100", "fov", "hdr", "id", "rgb", "ui"
 
 /// Choices whose words alone would not say what they are, or would be long: the kinds of a
 /// rigid body, the shapes of a collider made from a model or from points, the falloff
-/// of fog, and the noise before the rounding that a scene takes from its project.
-const CHOICES: [(&str, &str); 9] = [
+/// of fog, what a scene takes from its project, and a tone curve whose name is not words.
+const CHOICES: [(&str, &str); 10] = [
     ("AsProject", "As the project"),
+    ("AgX", "AgX"),
     ("NewEachFrame", "New each frame"),
     ("KinematicPositionBased", "Kinematic (position)"),
     ("KinematicVelocityBased", "Kinematic (velocity)"),
@@ -124,6 +125,10 @@ mod tests {
         assert_eq!(choice_words("Dynamic"), "Dynamic");
         assert_eq!(choice_words("TopLeft"), "Top Left");
         assert_eq!(choice_words("point"), "Point");
+        // REQ-RND-119, criterion 5: the names of the tone curves.
+        assert_eq!(choice_words("AgX"), "AgX");
+        assert_eq!(choice_words("ACES"), "ACES");
+        assert_eq!(choice_words("AsProject"), "As the project");
     }
 
     #[test]

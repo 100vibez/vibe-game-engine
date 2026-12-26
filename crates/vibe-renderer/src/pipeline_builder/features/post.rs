@@ -74,15 +74,18 @@ impl FrameFeatures {
         } else {
             bloom.unwrap_or_default().part()
         };
+        // The colours of a debug view are values to be read: it has neither the grading of the
+        // scene nor the curve that the scene chose.
+        let grade = self
+            .scene_look
+            .grade
+            .filter(|_| config.debug.mode.is_none());
+        let of_scene = grade.map(|grade| grade.tone_curve).unwrap_or_default();
         let tone = ToneSettings {
-            curve: config.tonemapping,
+            curve: of_scene.in_project(config.tonemapping),
             bloom_intensity: glow,
             exposure: config.output.exposure,
-            // The colours of a debug view are values to be read.
-            grade: self
-                .scene_look
-                .grade
-                .filter(|_| config.debug.mode.is_none()),
+            grade,
             local,
             film: self.film(config),
             dithering: self.dithering(config),
