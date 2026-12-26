@@ -43,7 +43,7 @@ Both work on the average that the probes read and the picture shows. We separate
 
 ### The picture goes towards the measured light in small steps
 
-A shown set of probes lies between the measured ones and the picture. In each frame a compute pass moves its light towards the measured light, by no more than the largest step. The step is counted as the eye sees it: in a picture with a gamma of 2.2, after everything that multiplies light until then. That is the exposure of the camera and of the output, the automatic exposure of the frame before, and the contrast of the colour grading. Half of it is used, because the tone curve makes steps in the dark up to twice as large. All colours arrive together. The tints, the saturation and the white balance of the grading are not counted.
+A shown set of probes lies between the measured ones and the picture. In each frame a compute pass moves its light towards the measured light, by no more than the largest step. The step is counted as the eye sees it: in a picture with a gamma of 2.2, after everything that multiplies light until then. That is the exposure of the camera and of the output, the automatic exposure of the frame before, and the contrast of the colour grading, up to 2.2. Half of it is used, because the tone curve makes steps in the dark up to twice as large. All colours arrive together. The tints, the saturation and the white balance of the grading are not counted.
 
 **The pass goes on until everything has arrived.** Only the GPU knows how bright the light was that has to go. So after the last measurement the pass says whether any pixel is still on its way, and the frame reads the answer four frames later, always the same number, so that a scene rests in the same frame each time. The first form counted frames for light up to about 50 times white; brighter light would have stayed in the picture for good. Where no answer comes, a count for the brightest light that a probe can hold ends the pass.
 
@@ -84,7 +84,7 @@ Seconds until the light of a lamp that is switched has arrived, in a room with g
 
 9 % sounds small. In a dark room it is a grey glow that never leaves. So the first repair fell.
 
-**Now the rays take what the others measured last.** Old light then loses the part that the walls swallow in every round. The picture reads the average of the measurements, which keeps the noise low. In the white room every part of the picture is under 1 of 255 after 240, 4 seconds at 60 frames a second, and at 0 after 360 frames.
+**Now the rays take what the others measured last.** Old light then loses the part that the walls swallow in every round. The picture reads the average of the measurements, which keeps the noise low. In the white room every part of the picture is at 0 of 255 after 240 frames, 4 seconds at 60 frames a second.
 
 The last measurement is a layer of its own in the picture of the probes, 2.1 MB for each 4,096 probes. With the shown light, 3.1 MB, the change takes 5.2 MB.
 
@@ -99,6 +99,8 @@ The last measurement is a layer of its own in the picture of the probes, 2.1 MB 
 | 80 % | 140 times | less than a millionth | 0 |
 | 90 % | 200 | .002 % | 0 |
 | 95 % | 400 | .002 % | 0 |
+
+A scene with 4,096 probes is measured in four frames. If one hundredth of its area gives back 95 % or more in any colour, 400 times take 1,600 frames after each change of the light: 27 seconds at 60 frames a second, in which the editor goes on drawing.
 
 ### A probe knows its scene and its light by numbers
 
@@ -149,7 +151,7 @@ In the first scene of a program, the first held frame took 2.1 s in this measure
 | Camera walks | 349 → 52 | 184.3 → 235.2 | .149 → .096 |
 | First frames without the wait | 456 → 26 | 158.8 → 66.3 | .370 → .071 |
 
-What is left while the camera turns and walks is mostly at the upper edge of the picture, where the glow of a lamp goes out when the lamp leaves it (#1362). When the camera is set elsewhere, places outside the old grid have no probe in the first frame: that frame keeps a step (#1399). The last row shows the small steps without the wait: they alone do not make the first frames steady.
+What is left while the camera turns and walks is mostly at the upper edge of the picture, where the glow of a lamp goes out when the lamp leaves it (#1362). How large that step is depends on the place in the round of 16 samples of the temporal smoothing at which the walk begins. From eight places the turn gave 29.5 to 59.0, mean 38.7, and the same eight steps with bounced light switched off. So one run of a walk that begins when the light rests is no measure of a change. When the camera is set elsewhere, places outside the old grid have no probe in the first frame: that frame keeps a step (#1399). The last row shows the small steps without the wait: they alone do not make the first frames steady.
 
 **Time** of the whole node, measuring and the passes that move the shown light, 2560 × 1440, RTX 2080 SUPER, median, all probes measuring, with the looking at glowing surfaces of ADR-0181:
 
@@ -173,6 +175,10 @@ The passes that move the shown light take .05 ms of it with 4,096 probes. They r
 - **A scene without the setting keeps the one of the scene before it** in a game, as all settings of scenes do (#1421).
 - **Walls that give back more than 95 %** of the light keep some of it when a lamp goes off: at 97 %, about .07 % of it. Only the freshest snow is as white.
 - **A lamp that flickers in every frame** shows it. In the street, one far lamp that changed between 500 and 1,100 cd from frame to frame made no jump. The flicker of the parts was .041 of 255, and .016 from its direct light alone.
+- **A contrast above 2.2** makes steps larger where light also falls straight on the same surface: 4.3 of 255 at a contrast of 4 (#1426). The slider of the editor ends at 1.5.
+- **Forgetting can hit a good average**, where few rays of a probe reach a small bright patch. A part of the picture then wanders by up to 50 of 255 from its light and back within about 150 frames, in small steps (#1427).
+- **The temporal smoothing** can catch up in one frame with light that changes. A step of 1.2 was 2.8 in the smoothed picture (#1424).
+- The time on an Apple M5 is not measured (#1428).
 - Light that falls straight from a lamp changes at once. It is not bounced light.
 
 ## New public items

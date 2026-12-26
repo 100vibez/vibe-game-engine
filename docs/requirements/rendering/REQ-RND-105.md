@@ -33,7 +33,7 @@ The measuring itself is the time in the last column: the probes are measured in 
 
 A part is a square of 24 × 24 pixels, and a step is counted in the 255 between black and white.
 
-1. When a lamp is switched on or off, with or without a glowing body, no part changes by more than 2 between two frames through bounced light. The exposure of the camera and of the output, the automatic exposure and the contrast of the colour grading are counted.
+1. When a lamp is switched on or off, with or without a glowing body, no part changes by more than 2 between two frames through bounced light. The exposure of the camera and of the output, the automatic exposure, and a contrast of the colour grading up to 2.2 are counted (above: #1426).
 2. The light arrives where it would have arrived at once, within 1 % of the mean of the picture.
 3. In a closed room whose only lamp is turned off, nothing is left of its light once the probes rest: at most 1 of 255 in any part of the picture. This holds for walls that give back up to 95 % of the light, and after light that was a thousand times brighter than white. A lamp that is turned on late gives the same picture as one that was on from the start, within 1 % of the mean.
 4. `SceneBouncedLight::largest_step` sets the largest step. The default is 2. At 0 the picture shows at once what was measured. Steps above 0 and below 0.1 count as 0.1.

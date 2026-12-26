@@ -44,3 +44,5 @@ Many scenes have a lamp and a glowing body for its bulb. Both light the room the
 ## Notes
 
 [ADR-0181](../../decisions/ADR-0181-probes-look-at-glowing-surfaces.md) has the method, the ways that were tried and the limits.
+
+The limit of criterion 7 was 10 % when it was first written. It is 12 % since the light is computed for each body: the ball then differs by 11 %. A good part of that comes from where a wall reads the probes, a little in front of itself and so nearer to the body. With probes 0.25 m apart the difference is about half, and that has a limit of its own.

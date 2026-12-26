@@ -95,7 +95,7 @@ Half of the rest or more comes from where a surface reads the probes: 0.225 of t
 | 100 | .519 ms | .545 ms | .026 |
 | 1,000 | .653 ms | .709 ms | .056 |
 
-**With the real brightness of its bulbs the street is as steady.** The public street holds its bulbs at 8,000 cd/m². With the 45,300 cd/m² that the light of their lamps asks for, at 1504abf8: camera still, 0 jumps, largest step .5, flicker .003; first frames 0, .8, .006.
+**With the real brightness of its bulbs the street is as steady.** The public street holds its bulbs at 8,000 cd/m². With the 45,300 cd/m² that the light of their lamps asks for: camera still, 0 jumps, largest step .5, flicker .003; first frames 0, .8, .006.
 
 ## New public items
 
@@ -106,7 +106,7 @@ Half of the rest or more comes from where a surface reads the probes: 0.225 of t
 - **The whole glow of a body is left out, whatever the power of its lamp.** A lamp of 1 cd in a body of 60 cd takes 60 cd from the room.
 - **A body has one lamp.** With three lamps along one tube, the tube counts again when its own lamp is off and the others are lit.
 - A lamp that moves away from its body keeps it, and the body stays dark for the probes.
-
+- **A change of the glow of a material builds the scene of the rays again**, about 40 ms on another thread in the public street. A lamp that is switched builds nothing (#1425).
 - **A candle beside a lamp that has no body of its own** is taken for its bulb and loses its bounced light. `GlowOfLamp` with no lamp sets it right.
 - **A lamp with two bulbs** leaves out one, and the other counts beside the lamp. `GlowOfLamp` on both sets it right.
 - A triangle glows on its front side only, for the probes as in the picture, and as bright from every direction.
