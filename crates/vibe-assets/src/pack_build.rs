@@ -1,5 +1,6 @@
 //! The build step that writes the files of assets into a pack (REQ-ASSET-012).
 
+mod entry;
 mod old;
 mod settings;
 
@@ -15,17 +16,20 @@ use xxhash_rust::xxh64::xxh64;
 use crate::model::pack_form;
 use crate::pack::{ChunkHeader, CompressionCodec, PackError, PackWriter};
 use crate::{
-    AssetGuid, AssetPath, AssetReader, AssetRoot, AssetType, AssetTypeId, IndexWriter, ModelError,
+    AssetGuid, AssetPath, AssetReader, AssetRoot, AssetType, AssetTypeId, IdentityError,
+    IndexWriter, ModelError,
 };
 
+use entry::Entry;
 use old::OldPack;
-use settings::names_of_settings;
+use settings::metadata_of;
 
 /// The version of the build step. It is raised when the build step gives other bytes for
 /// the same files, for example with another compression. It is part of the id of a build,
 /// so a pack of an older build step is written again whole. Version 2 writes models in the form
 /// of the engine (REQ-ASSET-018). Version 3 writes the same content once.
-const PACK_BUILD_VERSION: u32 = 3;
+/// Version 4 gives more kinds of files their kind in the index.
+const PACK_BUILD_VERSION: u32 = 4;
 
 /// How the bytes of an asset are compressed in a pack.
 const CODEC: CompressionCodec = CompressionCodec::Zstd;
@@ -80,6 +84,10 @@ pub enum AssetPackError {
         /// The name of the asset, in its one spelling.
         name: String,
     },
+    /// A name with an identity gives no asset, or two assets have one identity
+    /// (REQ-ASSET-014).
+    #[error(transparent)]
+    Identity(#[from] IdentityError),
     /// The pack or its index could not be written.
     #[error(transparent)]
     Pack(#[from] PackError),
@@ -127,32 +135,6 @@ pub struct LeftOut {
     pub what: Vec<String>,
 }
 
-/// One asset of a build: its name, its GUID in the pack, the file that is read for it, the
-/// size and the hash of its content at the first reading, and for a model what its form leaves
-/// out. The content of a model is its form; that of any other asset, its file.
-struct Entry {
-    name: AssetPath,
-    guid: AssetGuid,
-    file: String,
-    size: u64,
-    hash: u64,
-    left_out: Vec<String>,
-    /// The form of a model, made once at the first reading and written as it is.
-    form: Option<Vec<u8>>,
-}
-
-impl Entry {
-    fn name(&self) -> String {
-        self.name.as_str().to_owned()
-    }
-
-    /// The size and the hash of the content, by which a build tells whether two contents are
-    /// the same.
-    fn content(&self) -> (u64, u64) {
-        (self.size, self.hash)
-    }
-}
-
 /// Where a pack that is being written has the content of an asset.
 #[derive(Clone, Copy)]
 struct Place {
@@ -176,6 +158,9 @@ struct Place {
 /// their content is written once. The order of the names does not change the result: the same
 /// names and the same content give the same bytes.
 ///
+/// The pack also has the identities of its assets, from the `.vmeta` files beside them, so a
+/// game finds an asset of the pack by its identity too (REQ-ASSET-014).
+///
 /// An asset whose `.vmeta` file changes how the engine loads the asset
 /// ([`ImportSettings::picture`](crate::ImportSettings::picture) is not the default) brings that
 /// file into the pack, under the name of the asset with `.vmeta` after it. So a game draws the
@@ -196,7 +181,7 @@ pub fn build_asset_pack<N: AsRef<str>>(
     pack: impl Write + Seek,
     index: impl Write,
 ) -> Result<AssetPackReport, AssetPackError> {
-    let entries = entries(root, reader, names)?;
+    let entries = entries(root, reader, names, &[])?;
     let build_id = build_id(&entries);
     let kept = write(&entries, reader, build_id, None, pack, index)?;
     Ok(report(&entries, build_id, true, kept))
@@ -227,15 +212,34 @@ pub fn build_asset_pack_files<N: AsRef<str>>(
     pack: &Path,
     index: &Path,
 ) -> Result<AssetPackReport, AssetPackError> {
-    let entries = entries(root, reader, names)?;
+    build_asset_pack_files_of_project(root, reader, names, &[], pack, index)
+}
+
+/// Writes a pack as [`build_asset_pack_files`] does, for a project whose scenes are in a pack
+/// of their own. The identities of `scenes` are in this pack with those of its assets, so that
+/// a game finds a scene by its identity too (REQ-EDITOR-299). Their content is not.
+///
+/// # Errors
+///
+/// Those of [`build_asset_pack_files`].
+pub fn build_asset_pack_files_of_project<N: AsRef<str>>(
+    root: &AssetRoot,
+    reader: &AssetReader,
+    names: &[N],
+    scenes: &[String],
+    pack: &Path,
+    index: &Path,
+) -> Result<AssetPackReport, AssetPackError> {
+    let entries = entries(root, reader, names, scenes)?;
     let build_id = build_id(&entries);
     let mut old = OldPack::open(pack, index);
     if old
         .as_mut()
         .is_some_and(|old| old.is_the_pack_of(&build_id, &entries, CODEC))
     {
-        let kept = entries.iter().map(Entry::name).collect();
-        return Ok(report(&entries, build_id, false, kept));
+        let mut all = report(&entries, build_id, false, Vec::new());
+        all.kept.clone_from(&all.names);
+        return Ok(all);
     }
     let (new_pack, new_index) = (beside(pack), beside(index));
     let built = (|| {
@@ -284,7 +288,7 @@ fn write(
             None => write_content(entry, reader, old.as_deref_mut(), &mut pack)?,
         };
         places.insert(entry.content(), place);
-        if place.kept {
+        if place.kept && entry.is_asset() {
             kept.push(entry.name());
         }
         let kind = AssetTypeId::from(AssetType::from_path(&entry.name));
@@ -343,15 +347,15 @@ fn report(
     written: bool,
     kept: Vec<String>,
 ) -> AssetPackReport {
-    let contents: HashSet<(u64, u64)> = entries.iter().map(Entry::content).collect();
+    let assets = || entries.iter().filter(|entry| entry.is_asset());
+    let contents: HashSet<(u64, u64)> = assets().map(Entry::content).collect();
     AssetPackReport {
-        names: entries.iter().map(Entry::name).collect(),
+        names: assets().map(Entry::name).collect(),
         bytes: contents.iter().map(|(size, _)| size).sum(),
         build_id,
         written,
         kept,
-        left_out: entries
-            .iter()
+        left_out: assets()
             .filter(|entry| !entry.left_out.is_empty())
             .map(|entry| LeftOut {
                 model: entry.name(),
@@ -366,13 +370,12 @@ fn entries<N: AsRef<str>>(
     root: &AssetRoot,
     reader: &AssetReader,
     names: &[N],
+    scenes: &[String],
 ) -> Result<Vec<Entry>, AssetPackError> {
-    let mut paths: Vec<AssetPath> = names
-        .iter()
-        .map(|name| AssetPath::new(name.as_ref()))
-        .collect();
-    let settings = names_of_settings(root, reader, &paths)?;
-    paths.extend(settings);
+    let paths = names.iter().map(|name| root.path_of(name.as_ref()));
+    let mut paths = paths.collect::<Result<Vec<AssetPath>, _>>()?;
+    let metadata = metadata_of(root, reader, &paths, scenes)?;
+    paths.extend(metadata.settings);
     paths.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     paths.dedup_by(|a, b| a.as_str() == b.as_str());
     let mut entries = Vec::with_capacity(paths.len());
@@ -393,6 +396,9 @@ fn entries<N: AsRef<str>>(
         entry.form = is_model.then_some(data);
         entry.left_out = left_out;
         entries.push(entry);
+    }
+    if !metadata.identities.is_empty() {
+        entries.push(Entry::table(&metadata.identities));
     }
     Ok(entries)
 }

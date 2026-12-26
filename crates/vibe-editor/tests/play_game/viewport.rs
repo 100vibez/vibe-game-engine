@@ -56,6 +56,8 @@ pub(super) const RESTARTS: &str = "restarts.txt";
 
 /// The file into which the games write the name of each file that changed, as a line.
 pub(super) const CHANGED: &str = "changed.txt";
+/// The line of that file for a change of the identities of the assets.
+pub(super) const IDENTITIES: &str = "(identities)";
 
 // The programs of the game. Run as tests of their own, they do nothing.
 
@@ -163,6 +165,7 @@ impl Records {
             ToGame::RenderChoices(got) => writeln!(self.choices, "{}", to_line(&got)),
             ToGame::Edit(edit) => writeln!(self.edits, "{}", to_line(&edit)),
             ToGame::AssetChanged { path } => writeln!(self.changed, "{path}"),
+            ToGame::IdentitiesChanged => writeln!(self.changed, "{IDENTITIES}"),
             ToGame::Restart(scene) => writeln!(self.restarts, "{}", to_line(&scene)),
             _ => Ok(()),
         }

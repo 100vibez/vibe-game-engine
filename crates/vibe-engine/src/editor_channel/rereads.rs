@@ -1,18 +1,32 @@
 //! The files of assets that the game in the Viewport reads again, because the editor said
-//! that they changed (REQ-CORE-026).
+//! that they changed, and the identities of the assets when a `.vmeta` did (REQ-CORE-026).
 
+use std::io;
 use std::sync::mpsc::{self, Receiver, Sender};
 
+use vibe_assets::{AssetIdentities, AssetRoot};
 use vibe_core::ecs::World;
 
-use crate::asset_reload::{put_reread, reread, rereading, Reread};
+use crate::asset_identities::renew;
+use crate::asset_reload::{has_failed, put_reread, reread, rereading, Reread};
+
+/// What a thread has read.
+enum Read {
+    File(Reread),
+    /// The identities, and which look at the files found them.
+    Identities(u64, io::Result<Option<AssetIdentities>>),
+}
 
 /// The files being read again on threads of their own, and what they read.
 pub(super) struct Rereads {
-    send: Sender<Reread>,
-    done: Receiver<Reread>,
-    /// The files whose thread has not sent yet.
+    send: Sender<Read>,
+    done: Receiver<Read>,
+    /// The threads that have not sent yet.
     pending: usize,
+    /// The number of looks at the identities that were started.
+    looks: u64,
+    /// The last look whose identities count. One that began earlier and ends later is old.
+    look: u64,
 }
 
 impl Default for Rereads {
@@ -22,6 +36,8 @@ impl Default for Rereads {
             send,
             done,
             pending: 0,
+            looks: 0,
+            look: 0,
         }
     }
 }
@@ -34,15 +50,56 @@ impl Rereads {
             log::debug!("A file changed that the game has no asset of: {path}");
             return;
         };
+        self.read(path, move || Read::File(reread(work)));
+    }
+
+    /// Starts to read the identities of the assets again, on a thread.
+    pub(super) fn start_identities(&mut self, world: &World) {
+        let Some(root) = world.get_resource::<AssetRoot>().cloned() else {
+            return;
+        };
+        self.looks += 1;
+        let look = self.looks;
+        self.read("The identities of the assets", move || {
+            Read::Identities(look, root.scan_identities())
+        });
+    }
+
+    /// Has `read` run on a thread. `what` is for the warning when there is none.
+    fn read(&mut self, what: &str, read: impl FnOnce() -> Read + Send + 'static) {
         let send = self.send.clone();
         let started = std::thread::Builder::new()
             .name("read an asset again".to_owned())
             .spawn(move || {
-                let _ = send.send(reread(work));
+                let _ = send.send(read());
             });
         match started {
             Ok(_) => self.pending += 1,
-            Err(error) => log::warn!("'{path}' is not read again: {error}"),
+            Err(error) => log::warn!("{what}: not read again: {error}"),
+        }
+    }
+
+    /// Puts what a thread read into the world.
+    fn put(&mut self, world: &mut World, read: Read) -> Vec<String> {
+        self.pending -= 1;
+        match read {
+            Read::File(read) => put_reread(world, read),
+            Read::Identities(look, _) if look < self.look => Vec::new(),
+            Read::Identities(look, Ok(identities)) => {
+                self.look = look;
+                let found = identities.map(|identities| renew(world, identities));
+                let mut found = found.unwrap_or_default();
+                found.retain(|path| has_failed(world, path));
+                for path in &found {
+                    self.start(world, path);
+                }
+                Vec::new()
+            }
+            Read::Identities(_, Err(error)) => {
+                let line = format!("The identities of the assets stay as they were: {error}");
+                log::warn!("{line}");
+                vec![line]
+            }
         }
     }
 
@@ -51,8 +108,7 @@ impl Rereads {
     pub(super) fn take(&mut self, world: &mut World) -> Vec<String> {
         let mut lines = Vec::new();
         while let Ok(read) = self.done.try_recv() {
-            self.pending -= 1;
-            lines.extend(put_reread(world, read));
+            lines.extend(self.put(world, read));
         }
         lines
     }
@@ -64,8 +120,7 @@ impl Rereads {
         let mut lines = Vec::new();
         while self.pending > 0 {
             let read = self.done.recv().expect("the thread sends");
-            self.pending -= 1;
-            lines.extend(put_reread(world, read));
+            lines.extend(self.put(world, read));
         }
         lines
     }

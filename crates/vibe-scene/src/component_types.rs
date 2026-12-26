@@ -245,7 +245,8 @@ pub enum FieldKind {
     Vector,
     /// A colour: three or four numbers from 0 to 1, red, green, blue and alpha.
     Colour,
-    /// The path of an asset, against the folder of the project.
+    /// The name of an asset: its path against the folder of the project, or its identity, which
+    /// the editor writes. A game finds the file with `AssetRoot::path_of`.
     Asset {
         /// The endings of the files that can be chosen, such as `glb`. Empty for any file.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -273,7 +274,7 @@ impl FieldKind {
         Self::Choice { choices }
     }
 
-    /// The path of an asset of a file with one of `extensions`.
+    /// The name of an asset, by path or identity, of a file with one of `extensions`.
     #[must_use]
     pub fn asset(extensions: &[&str]) -> Self {
         Self::Asset {

@@ -21,9 +21,11 @@ use std::sync::Arc;
 use vibe_core::ecs::World;
 use vibe_core::App;
 
+use crate::asset_identities::place_of_scene;
 use crate::game::InitialSceneError;
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, SceneError, SceneHandle};
+use crate::scene_settings::settle;
 use crate::scenes::{do_scene_requests, SceneRequest};
 use cells::OpenCell;
 pub use cells::{CellState, LoadPoint, WorldLoadSettings};
@@ -306,6 +308,11 @@ impl Worlds {
         scene: &Path,
         on: Vec<String>,
     ) {
+        let scene = match place_of_scene(world, scene.to_owned(), self.pack.is_some()) {
+            Ok(scene) => scene,
+            Err(error) => return self.fail(world, request, &scene.to_string_lossy(), error),
+        };
+        let scene = scene.as_path();
         let mut open = OpenWorld {
             name: scene.to_string_lossy().into_owned(),
             always_loaded: Part::NotLoaded,
@@ -327,7 +334,7 @@ impl Worlds {
             self.reads.insert(read, (request, None));
             open.always_loaded = Part::Reading(read);
         } else {
-            match open.open_from_text(world, scene) {
+            match open.open_from_text(world, request, scene) {
                 Ok(spawn) => self.states.insert(request, WorldState::Open(spawn)),
                 Err(error) => return self.fail(world, request, &open.name, error),
             };
@@ -352,6 +359,11 @@ impl Worlds {
             world.insert_resource(InitialSceneError { error });
         }
         self.states.insert(request, WorldState::Failed(error));
+    }
+
+    /// Whether a world is open, or on its way. One that is being closed is not.
+    pub(crate) fn is_open(&self, world: WorldRequest) -> bool {
+        self.open.contains_key(&world)
     }
 
     fn close_now(&mut self, world: &mut World, request: WorldRequest) {
@@ -392,6 +404,7 @@ fn settings_of(world: &World) -> WorldLoadSettings {
 pub(crate) fn do_scene_and_world_requests(world: &mut World) {
     do_scene_requests(world);
     do_world_requests(world);
+    settle(world);
     holding::go_on(world);
 }
 

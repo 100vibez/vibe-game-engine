@@ -59,10 +59,10 @@ impl<T> Job<T> {
 
 impl Scenes {
     /// Start a new generation for a project, refresh, import, move or save.
-    pub(super) fn new(cache_dir: PathBuf, project_root: PathBuf) -> Self {
+    pub(super) fn new(cache_dir: PathBuf, root: AssetRoot) -> Self {
         Self {
             cache: cache_dir,
-            root: AssetRoot::new(project_root),
+            root,
             entries: HashMap::new(),
             reads: VecDeque::new(),
             draws: VecDeque::new(),

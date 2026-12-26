@@ -11,7 +11,7 @@ use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
 
 use super::live_edits::session_with_lamp;
-use super::viewport::{play_in_viewport, CHANGED};
+use super::viewport::{play_in_viewport, CHANGED, IDENTITIES};
 use super::{root_of, PATIENCE};
 
 /// The names that the game was told, in their order.
@@ -65,7 +65,7 @@ fn req_editor_269_a_changed_file_of_the_content_is_told_to_the_game_once_it_sett
         "{ \"changed\": true }",
     );
     write(&root, "Content/Models/new.gltf", "{}");
-    let got = wait_for_told(&mut session, 3);
+    let got = wait_for_told(&mut session, 4);
     assert!(
         got[1..].contains(&"Content/Textures/wall.png".to_owned()),
         "{got:?}"
@@ -74,11 +74,17 @@ fn req_editor_269_a_changed_file_of_the_content_is_told_to_the_game_once_it_sett
         got[1..].contains(&"Content/Models/new.gltf".to_owned()),
         "{got:?}"
     );
+    assert!(got[1..].contains(&IDENTITIES.to_owned()), "{got:?}");
+
+    // One that is gone is told too, though its file has nothing to read.
+    std::fs::remove_file(root.join("Content/Textures/wall.png.vmeta")).expect("removed");
+    let got = wait_for_told(&mut session, 5);
+    assert_eq!(got[4], IDENTITIES, "{got:?}");
     std::thread::sleep(Duration::from_millis(1200));
     session.update_game();
     assert_eq!(
         told(&session).len(),
-        3,
+        5,
         "nothing else: {:?}",
         told(&session)
     );

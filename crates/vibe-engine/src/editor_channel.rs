@@ -35,7 +35,9 @@
 //!    in place of the spawn of the scene of Play (ADR-0120, step 4 of ADR-0115).
 //! 8. The editor sends [`ToGame::AssetChanged`] with the name of each file of the project's
 //!    content that changed; the game reads the file again into the same handles, and the
-//!    renderer drops its copies of them (REQ-CORE-026, step 5 of ADR-0115).
+//!    renderer drops its copies of them (REQ-CORE-026, step 5 of ADR-0115). When a `.vmeta`
+//!    file is new, changed or gone it sends [`ToGame::IdentitiesChanged`] first, and the game
+//!    finds the assets of identities where they are now (ADR-0189).
 //! 9. The editor says which entities of the scene it watches, [`ToGame::Watch`]: the
 //!    selection. With each frame the game says the view of the camera that drew it and where
 //!    those entities are drawn, [`FrameView`], and on [`ToGame::AskPlaces`] where every entity
@@ -98,8 +100,9 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// [`ToGame::Watch`], [`ToGame::AskPlaces`], [`ToEditor::Places`] and the [`FrameView`] of each
 /// [`ToEditor::Frame`] (ADR-0130), which a game of version 7 would not send. Version 9
 /// adds [`ToGame::Camera`] and tags each frame with the camera request (ADR-0151). Version 10
-/// adds shared Vulkan memory (ADR-0169).
-pub const CHANNEL_VERSION: u32 = 10;
+/// adds shared Vulkan memory (ADR-0169). Version 11 adds [`ToGame::IdentitiesChanged`]
+/// (ADR-0189), which a game of version 10 cannot read.
+pub const CHANNEL_VERSION: u32 = 11;
 
 /// The camera for drawing in the Viewport, independent of the game's world (ADR-0151).
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -182,6 +185,11 @@ pub enum ToGame {
         /// folder, with `/` between the folders.
         path: String,
     },
+    /// A `.vmeta` file of the project's content is new, changed, moved or gone: the game reads
+    /// the identities of the assets again on another thread. Then a name with an identity finds
+    /// its asset where it is now, and an asset that failed because nothing had its identity is
+    /// read (REQ-CORE-026). A table that cannot be read leaves the one before, with a warning.
+    IdentitiesChanged,
     /// The entities of the scene, by their ids, whose places the game says with each frame
     /// in [`FrameView::places`], from its next frame on: the editor's selection. An empty
     /// list ends it (REQ-CORE-027).

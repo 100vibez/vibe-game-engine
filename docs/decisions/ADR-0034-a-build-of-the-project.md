@@ -155,7 +155,7 @@ Ways that were weighed:
 
 - Each name of a build has its own entry in the index. Content of the same size and the same hash is written once, and every entry of it has its place. The format of the pack and of its index does not change, and a game reads both as before.
 - It holds for all assets, not only for one file of two names: two copies of a picture under two names in the project are in the pack once too. The content of a model is its form, so two names of a model share it when the forms are the same.
-- `PACK_BUILD_VERSION` is 3, because the same files can give other bytes. The first build with this version writes the packs again.
+- `PACK_BUILD_VERSION` is 3, because the same files can give other bytes. The first build with this version writes the packs again. (It is 4 since #1465: more kinds of files have their kind in the index.)
 - **An absolute name is found wherever the build lies.** The reader of a pack looks for the name of the file under the folder of the build first. When the pack has no such name, it looks for the whole path. So the picture `/srv/shared/logo.png` of a scene is found by a build in `/srv`.
 - **The list refuses a name that begins with a drive**, such as `C:coin.gltf` or `C:/coin.gltf`, as a name outside the folder (`SceneAssetsError::OutsideTheRoot`). Windows reads `C:coin.gltf` from the current folder of the drive, though the name has no `/` at its start, so the rule for absolute names did not see it. The text is looked at, one letter and a colon at the start of the name, so the same list is refused on every system. A colon at another place stays part of a name.
 

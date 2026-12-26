@@ -88,17 +88,17 @@ impl QueryDispatcher for Counting {
     }
 }
 
-/// A mesh of 4 × 4 m in squares of 10 cm, tilted by `degrees` about Z.
-fn dense_mesh(degrees: f32) -> Collider {
+/// A mesh of 40 × 40 squares of `size` metres, tilted by `degrees` about Z.
+fn squares(size: f32, degrees: f32) -> Collider {
     let mut triangles = Triangles::default();
     for index in 0..40 * 40 {
         let (x, z) = (
-            (index % 40) as f32 * 0.1 - 2.0,
-            (index / 40) as f32 * 0.1 - 2.0,
+            ((index % 40) as f32 - 20.0) * size,
+            ((index / 40) as f32 - 20.0) * size,
         );
         let corner = |right: f32, back: f32| Vec3::new(x + right, 0.0, z + back);
-        triangles.add([corner(0.0, 0.0), corner(0.0, 0.1), corner(0.1, 0.0)]);
-        triangles.add([corner(0.1, 0.0), corner(0.0, 0.1), corner(0.1, 0.1)]);
+        triangles.add([corner(0.0, 0.0), corner(0.0, size), corner(size, 0.0)]);
+        triangles.add([corner(size, 0.0), corner(0.0, size), corner(size, size)]);
     }
     let tilt = Quat::from_rotation_z(degrees.to_radians());
     triangles.collider(Pose::from_parts(Vec3::ZERO, tilt))
@@ -137,13 +137,14 @@ fn counted(shape: &dyn Shape, pose: &Pose, collider: &Collider) -> (f32, [usize;
         });
     }
     let of_every = counting.0.load(Ordering::Relaxed);
-    let found = found.expect("a ground under the shape");
+    let found = known(found).expect("a ground under the shape");
     (found.distance, [near.len(), searches, of_every])
 }
 
-/// The cost for a shape that is `over` metres over its rest on a mesh tilted by `degrees`.
-fn cost(shape: &dyn Shape, degrees: f32, over: f32) -> Cost {
-    let collider = dense_mesh(degrees);
+/// The cost for a shape that is `over` metres over its rest on a mesh of squares of `size`
+/// metres tilted by `degrees`. The places are around a corner of the squares.
+fn cost(shape: &dyn Shape, (size, degrees): (f32, f32), over: f32) -> Cost {
+    let collider = squares(size, degrees);
     let slope = degrees.to_radians().tan();
     let mut cost = Cost::default();
     for index in 0..25 {
@@ -168,7 +169,7 @@ fn cost(shape: &dyn Shape, degrees: f32, over: f32) -> Cost {
 fn req_phys_022_on_a_dense_mesh_few_of_the_near_triangles_are_searched() {
     for (name, shape, _) in &shapes() {
         for (degrees, over) in [(0.0_f32, 0.0_f32), (0.0, 0.3), (20.0, 0.0), (20.0, 0.3)] {
-            let cost = cost(shape.as_ref(), degrees, over);
+            let cost = cost(shape.as_ref(), (0.1, degrees), over);
             let Cost {
                 near,
                 searches,
@@ -185,6 +186,22 @@ fn req_phys_022_on_a_dense_mesh_few_of_the_near_triangles_are_searched() {
                 searches * least <= of_every,
                 "a {name} at {degrees} degrees, {over} m over its rest"
             );
+        }
+    }
+}
+
+// REQ-PHYS-022, criterion 4; issue #1418. The triangles have far corners for a character, so the
+// library searches pieces of them where no plane answers.
+#[test]
+fn req_phys_022_on_a_slope_of_large_triangles_few_searches_are_asked_for() {
+    for (name, shape, _) in &shapes() {
+        for over in [0.0, 0.3] {
+            let Cost { near, searches, .. } = cost(shape.as_ref(), (5.0, 20.0), over);
+            println!(
+                "a {name} {over} m over its rest on squares of 5 m tilted by 20 degrees: \
+                 {near} triangles near, {searches} searches"
+            );
+            assert!(searches <= 20.0, "a {name}, {over} m over its rest");
         }
     }
 }

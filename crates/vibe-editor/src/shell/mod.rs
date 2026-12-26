@@ -266,6 +266,11 @@ impl EditorShell {
     /// the work that is done, and asks for frames while some runs. A project that failed to
     /// open in the background shows the project browser with the reason.
     fn watch_background_work(&mut self, ctx: &egui::Context) {
+        // Another program can have moved assets while it had the focus.
+        let focused = |event: &egui::Event| matches!(event, egui::Event::WindowFocused(true));
+        if ctx.input(|input| input.events.iter().any(focused)) {
+            self.session.read_identities_again();
+        }
         self.session.update_background_work();
         if self.session.background_work_runs() {
             ctx.request_repaint_after(WORK_WATCH_INTERVAL);

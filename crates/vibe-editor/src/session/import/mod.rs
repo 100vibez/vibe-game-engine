@@ -45,8 +45,16 @@ pub struct Imported {
     pub made: Vec<PathBuf>,
 }
 
+/// The imports of a session.
+#[derive(Default)]
+pub(super) struct Imports {
+    running: Vec<ImportRun>,
+    /// What the imports that ended made, for the Assets pane.
+    made: Vec<Imported>,
+}
+
 /// An import that runs.
-pub(super) struct ImportRun {
+struct ImportRun {
     job: Job<StageResult>,
     folder: PathBuf,
     staging: PathBuf,
@@ -81,7 +89,7 @@ impl EditorSession {
         match started {
             Ok(job) => {
                 let task = job.task;
-                self.imports.push(ImportRun {
+                self.imports.running.push(ImportRun {
                     job,
                     folder: folder.to_path_buf(),
                     staging,
@@ -99,25 +107,25 @@ impl EditorSession {
 
     /// What the imports that ended since the last call made, the oldest first.
     pub fn take_imported(&mut self) -> Vec<Imported> {
-        std::mem::take(&mut self.imported)
+        std::mem::take(&mut self.imports.made)
     }
 
     /// Ends the imports whose copy is done. Called by
     /// [`EditorSession::update_background_work`].
     pub(super) fn update_imports(&mut self) {
-        for mut run in std::mem::take(&mut self.imports) {
+        for mut run in std::mem::take(&mut self.imports.running) {
             let cancelled = run.job.was_cancelled(&self.task_list);
             match run.job.poll(&mut self.task_list) {
                 Some(result) if cancelled || result.cancelled => self.import_cancelled(&run),
                 Some(result) => self.finish_import(&run, result),
-                None => self.imports.push(run),
+                None => self.imports.running.push(run),
             }
         }
     }
 
     /// Whether an import runs.
     pub(super) fn importing(&self) -> bool {
-        !self.imports.is_empty()
+        !self.imports.running.is_empty()
     }
 
     /// A new folder for the copies of an import into `folder`: in the project's `.vibe`
@@ -173,7 +181,7 @@ impl EditorSession {
         self.push_toast(import_toast(&ended));
         let folder = run.folder.clone();
         self.picture.collider_previews.invalidate();
-        self.imported.push(Imported { folder, made });
+        self.imports.made.push(Imported { folder, made });
     }
 
     /// `path` from the folder of the open project, or whole outside it.
@@ -183,16 +191,14 @@ impl EditorSession {
         inside.unwrap_or(path).display().to_string()
     }
 
-    /// Adds the files of the content folders that the asset registry lacks.
+    /// Makes the asset registry hold the files that are in the content folders now.
     fn rescan_content(&mut self) {
         let (Some(project), Some(registry)) = (&self.project, &mut self.asset_registry) else {
             return;
         };
-        for content_dir in &project.paths.content_dirs {
-            if let Err(e) = registry.scan_directory(content_dir, true) {
-                log::warn!("Failed to scan {}: {e}", content_dir.display());
-            }
-        }
+        let problems = registry.scan_folders(&project.paths.content_dirs);
+        self.tell_asset_problems(&problems);
+        self.read_identities_again();
     }
 
     /// Removes the copies of imports that an editor left when it stopped without ending

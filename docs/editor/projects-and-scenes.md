@@ -122,6 +122,8 @@ The scene opens in a new tab and becomes the active scene. If the file is alread
 
 Saving sets the scene's name to the file name without `.vscene`. For example, `level1.vscene` gives the name "level1".
 
+Saving also names every asset of the scene by its identity, and makes a `.vmeta` for a file that has none. A path whose file is missing stays as it is, and the Console names it. Keep the `.vmeta` files in version control.
+
 Save Project skips scenes with no file. The Console then says how many scenes still need Save As.
 
 A save that fails leaves the scene marked as changed and puts an error in the Console.

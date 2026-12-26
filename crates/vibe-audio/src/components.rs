@@ -67,7 +67,7 @@ pub(crate) enum Request {
 /// // A jump that the engine computes, a little different at each play.
 /// let jump = AudioSource::new("sounds/jump.vsound").without_autoplay();
 /// assert!(hum.spatial && !music.spatial);
-/// assert!(jump.is_computed() && !hum.is_computed());
+/// assert!(hum.looped && !jump.autoplay);
 /// ```
 ///
 /// In a scene file it is written with the names of the fields; a field that is left out
@@ -248,18 +248,6 @@ impl AudioSource {
         self
     }
 
-    /// Whether the source names a `.vsound` file, a sound that the engine computes, by the
-    /// ending of [`sound`](Self::sound); case is ignored.
-    #[must_use]
-    pub fn is_computed(&self) -> bool {
-        let ending = self
-            .sound
-            .trim_end()
-            .rsplit_once('.')
-            .map(|(_, ending)| ending);
-        ending.is_some_and(|ending| ending.eq_ignore_ascii_case("vsound"))
-    }
-
     /// Starts the sound from its beginning in the next active frame. A sound that plays already
     /// starts again, and how the last play ended is forgotten.
     pub fn play(&mut self) {
@@ -311,6 +299,14 @@ vibe_core::component!(AudioListener);
 pub struct SoundWaits;
 vibe_core::component!(SoundWaits);
 
+/// Whether a path is that of a `.vsound` file, a sound that the engine computes, by its ending;
+/// case is ignored.
+#[must_use]
+pub fn is_computed_file(path: &str) -> bool {
+    let ending = path.trim_end().rsplit_once('.').map(|(_, ending)| ending);
+    ending.is_some_and(|ending| ending.eq_ignore_ascii_case("vsound"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -337,10 +333,10 @@ mod tests {
     #[test]
     fn req_audio_011_a_vsound_file_is_told_by_its_ending() {
         for name in ["sounds/jump.vsound", "JUMP.VSOUND", "a.b/jump.VSound"] {
-            assert!(AudioSource::new(name).is_computed(), "{name}");
+            assert!(is_computed_file(name), "{name}");
         }
         for name in ["sounds/jump.wav", "vsound", "sounds.vsound/jump.ogg", ""] {
-            assert!(!AudioSource::new(name).is_computed(), "{name}");
+            assert!(!is_computed_file(name), "{name}");
         }
     }
 }

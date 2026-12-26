@@ -384,7 +384,7 @@ fn req_demo_018_whole_game_fails_at_a_wrong_destination() {
             .iter_mut()
             .find(|entity| entity.name == "Exit");
         let exit = exit.expect("the exit").get_component_mut("LevelExit");
-        exit.expect("a level exit").0["scene"] = "Scenes/Room.vscene".into();
+        exit.expect("a level exit").0["scene"] = "Content/Scenes/Room.vscene".into();
     });
     let stop = swapped("Courtyard.vscene", bytes).expect_err("the run stops");
     let archive = ("Courtyard", Milestone::Left("Archive".into()));

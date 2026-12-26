@@ -7,7 +7,7 @@
 //! row of the sprite ([`SpriteRow`]) places it. A sprite that faces the camera is turned to
 //! the camera of the viewport, as the engine draws it there.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 use glam::{Mat4, Vec2, Vec3};
@@ -75,8 +75,8 @@ pub(super) type KnownSize = (Option<SystemTime>, Option<[u32; 2]>);
 impl Shapes {
     /// The size in pixels of the picture that a sprite names, read from the head of its file
     /// under `root`; `None` when it cannot be read. It is read again when the file changes.
-    pub(crate) fn picture_size(&mut self, name: &str, root: &Path) -> Option<[u32; 2]> {
-        let file = PathBuf::from(AssetRoot::new(root).file_of(name));
+    pub(crate) fn picture_size(&mut self, name: &str, root: &AssetRoot) -> Option<[u32; 2]> {
+        let file = PathBuf::from(root.file_of(name));
         let changed = std::fs::metadata(&file)
             .and_then(|file| file.modified())
             .ok();
@@ -200,7 +200,8 @@ mod tests {
             .save(dir.path().join("hero.png"))
             .expect("a picture");
         let mut shapes = Shapes::default();
-        assert_eq!(shapes.picture_size("hero.png", dir.path()), Some([30, 12]));
-        assert_eq!(shapes.picture_size("gone.png", dir.path()), None);
+        let root = AssetRoot::new(dir.path());
+        assert_eq!(shapes.picture_size("hero.png", &root), Some([30, 12]));
+        assert_eq!(shapes.picture_size("gone.png", &root), None);
     }
 }

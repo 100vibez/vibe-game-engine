@@ -164,6 +164,8 @@ Each of these makes spawning fail, and the world is left as it was:
 | A source cannot be read, or is not a valid scene | `SceneError::Instance`, with the id and name of the instance, the path, and the error of the source |
 | A scene is inside itself, directly or through other scenes ([REQ-SCENE-021](../requirements/scene/REQ-SCENE-021.md)) | `SceneError::SceneInItself`, with the paths of the chain in order |
 
+The source can also be named by its [identity](../rendering/basics.md#naming-an-asset-by-its-identity). In a game that reads loose files, a path of a source is read against the working directory, and an identity is found under the asset root. Two names with one identity and different paths after `?path=` are read as two sources, with the same entities.
+
 Two paths that differ only in `.`, `..` and the kind of slash are the same scene. A disabled instance is not spawned, and neither are the entities of its source; its source is still read and checked.
 
 ### Disabled entities
@@ -344,7 +346,7 @@ A point or spot light shines from the position of its entity. `direction` is rel
 
 ### AmbientLight, FogSettings, SceneBloom, SceneGrade, SceneFilm and SceneBouncedLight
 
-These six are not components. `Game`, `SceneRenderer` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. `SceneSpawner::spawn` alone does not; `vibe_scene::read_setting` reads one entry.
+These six are not components. `Game`, `SceneRenderer` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. A scene without an entry has what the program itself had set, or the default, and nothing of the scene before it. `SceneSpawner::spawn` alone does not insert them; `vibe_scene::read_setting` reads one entry.
 
 They are read with the rules of a component that the spawner knows ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)). A field that is left out takes its default, the value in the example below. A field that the setting does not have gives a warning, and the setting is read from its other fields. Data that cannot be read gives a warning, and the entry is left out. The entries of every spawned entity are checked, not only the one that is used. A warning names the entity and the setting; the engine writes it to the log, as it does for components.
 
@@ -607,7 +609,7 @@ This is usually a typing error, or a name from an older shape of the format. The
 
 ## Scenes from the editor
 
-The editor reads and writes the same file. What it adds is in the shape that the spawner reads: Create > Cube, Plane and Sphere write the `Mesh` and `Material` of the scene builder, and a model dragged into the scene gets `"Mesh": { "source": { "Asset": "<path from the project folder>" } }` and no `Material`. The editor's viewport draws the file as a game does.
+The editor reads and writes the same file. What it adds is in the shape that the spawner reads: Create > Cube, Plane and Sphere write the `Mesh` and `Material` of the scene builder, and a model dragged into the scene gets `"Mesh": { "source": { "Asset": "asset://guid/<GUID>?path=<path from the project folder>" } }` and no `Material`. The editor's viewport draws the file as a game does.
 
 Scenes saved by the editor before that are in another shape:
 

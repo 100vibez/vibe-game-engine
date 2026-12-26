@@ -31,7 +31,7 @@ The test character is the capsule of REQ-PHYS-020, 1.8 m tall with a radius of 0
 
 ## Verification
 
-Tests named `req_phys_030_*` in `crates/vibe-physics-2d/src/tests/character/`, tests of the library of the 2D crate: `walk.rs` for criteria 1, 2, 3, 5 and 6, `fall.rs` for criterion 4, and `still.rs` for a character that stands (the last sentence of criterion 4), with one test for each ground. Criterion 7: the tests `req_phys_020_*` to `req_phys_024_*` of `vibe-physics` and `vibe-engine`.
+Tests named `req_phys_030_*` in `crates/vibe-physics-2d/src/tests/character/`, tests of the library of the 2D crate: `walk.rs` for criteria 1, 2, 3, 5 and 6, `fall.rs` for criterion 4, and `still.rs` for a character that stands (the last sentence of criterion 4), with one test for each ground, and `measured.rs` for one that is deep in the ground, lies on its side or stands at a rim. Criterion 7: the tests `req_phys_020_*` to `req_phys_024_*` of `vibe-physics` and `vibe-engine`.
 
 ## Notes
 

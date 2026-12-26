@@ -49,7 +49,7 @@ Tests named `req_scene_045_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 
 **A scene that was asked for in the background before the change** is loaded when the change is done, and is removed as a loaded scene. The thread reads scenes in the order of their requests, and their units are put in that order, so an older scene is never on its way still.
 
-**The resources that a removed scene set** stay, as REQ-SCENE-025 has it. A setting that the new scene has takes their place.
+**The resources that a removed scene set** go: a setting that the new scene has takes their place, and one that it does not have goes back to what the program had set (REQ-SCENE-025, criterion 8; since issue #1421).
 
 **Dropping.** `Scenes::remove` of the request, and a `Scenes::change_to` that is asked for while it loads, drop it as they drop a scene of REQ-SCENE-044.
 

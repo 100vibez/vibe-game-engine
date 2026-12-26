@@ -13,6 +13,7 @@
 //! - [`project_build`]: the parts of a build of the project that do not wait for a program
 //!   (ADR-0034).
 
+pub mod asset_names;
 pub mod cargo_output;
 mod commands;
 mod diagnostics;

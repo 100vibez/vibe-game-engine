@@ -314,7 +314,7 @@ fn req_rnd_038_the_settings_of_a_picture_come_into_the_pack_of_its_scene() {
         )
     };
 
-    let mut vmeta = VMeta::generate(STONE, AssetTypeId::Texture2D);
+    let mut vmeta = VMeta::generate(AssetTypeId::Texture2D);
     vmeta.import.normal_green = Some(NormalGreen::Down);
     let json = vmeta.to_json().expect("the metadata is written");
     files.write(&settings, json.into_bytes());

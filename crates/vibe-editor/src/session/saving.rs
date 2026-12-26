@@ -172,6 +172,11 @@ fn write_all(writes: Vec<FileWrite>, reporter: &super::jobs::Reporter<Written>) 
     Written(results)
 }
 
+/// Writes `text` as the file `path`, whole or not at all.
+pub(crate) fn replace_text(path: &Path, text: String) -> io::Result<()> {
+    replace(path, Box::new(move |to: &Path| fs::write(to, text)))
+}
+
 /// Writes the file `path` with `write`: first beside it under a hidden name, then renamed
 /// onto it, so that a write that fails leaves the file as it was. A file that is read-only
 /// is not replaced.

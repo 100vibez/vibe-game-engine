@@ -64,11 +64,15 @@ pub fn component_registry() -> ComponentRegistry {
         ComponentType::of::<Collider>("Collider")
             .field("local_position", vibe_scene::FieldKind::Vector)
             .field("local_rotation_degrees", vibe_scene::FieldKind::Vector)
+            .field("shape.ModelTriMesh.model", FieldKind::asset(&MODELS))
+            .field("shape.ModelConvexHull.model", FieldKind::asset(&MODELS))
             .unit("local_position", "m")
             .unit("local_rotation_degrees", "°"),
     ));
     registry.register_with_defaults::<CharacterController>("CharacterController");
     registry.register::<crate::ui::Menu>("Menu");
+    let menu = ComponentType::of::<crate::ui::Menu>("Menu");
+    registry.describe(menu.field("look.text.font", FieldKind::asset(&["ttf", "otf"])));
     registry.register_with_defaults::<SpriteAnimation>("SpriteAnimation");
     let animation = ComponentType::of::<SpriteAnimation>("SpriteAnimation");
     registry.describe(animation.field("sheet", FieldKind::asset(&["vsheet"])));
@@ -88,6 +92,8 @@ pub fn component_registry() -> ComponentRegistry {
     registry.describe(lens);
     registry.extent::<Collider>(crate::world_boxes::extent_of_collider);
     registry.register_with_defaults::<AudioSource>("AudioSource");
+    let source = ComponentType::of::<AudioSource>("AudioSource");
+    registry.describe(source.field("sound", FieldKind::asset(&SOUNDS)));
     registry.register_with_defaults::<AudioListener>("AudioListener");
     registry.register_with_defaults::<Surface>("Surface");
     let surface = ComponentType::of::<Surface>("Surface");
@@ -95,6 +101,12 @@ pub fn component_registry() -> ComponentRegistry {
     register_body_settings(&mut registry);
     registry
 }
+
+/// The endings of the models that a field can name.
+const MODELS: [&str; 2] = ["glb", "gltf"];
+
+/// The endings of the sounds that the engine plays.
+const SOUNDS: [&str; 3] = ["ogg", "wav", "vsound"];
 
 /// The unit of the threshold of the impacts of a collider (REQ-PHYS-032), in 3D and 2D.
 pub(crate) fn impacts(collider: ComponentType) -> ComponentType {

@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
 use vibe_assets::{
-    build_asset_pack_files, read_model, AssetPackError, AssetPackReport, AssetPath, AssetReader,
-    AssetRoot,
+    build_asset_pack_files_of_project, read_model, AssetPackError, AssetPackReport, AssetPath,
+    AssetReader, AssetRoot,
 };
 use vibe_audio::{AudioSource, Surface};
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, TextOnScreen};
@@ -225,29 +225,33 @@ impl SceneAssets {
         index: &Path,
     ) -> Result<AssetPackReport, SceneAssetsError> {
         let more = ListOfTheGame::read(more, root, reader)?;
-        self.write_pack_files(root, reader, &more, pack, index)
+        self.write_pack_files(root, reader, (&more, &[]), pack, index)
     }
 
-    /// [`SceneAssets::build_pack_files`] with a list that is read already.
+    /// [`SceneAssets::build_pack_files`] with a list that is read already, and with the
+    /// identities of the scenes of the project.
     pub(crate) fn write_pack_files(
         &self,
         root: &AssetRoot,
         reader: &AssetReader,
-        more: &ListOfTheGame,
+        (more, scenes): (&ListOfTheGame, &[String]),
         pack: &Path,
         index: &Path,
     ) -> Result<AssetPackReport, SceneAssetsError> {
         let names: Vec<&str> = self.names().chain(more.names()).collect();
-        let built = build_asset_pack_files(root, reader, &names, pack, index);
+        let built = build_asset_pack_files_of_project(root, reader, &names, scenes, pack, index);
         built.map_err(|error| match error {
-            AssetPackError::Asset { name, error, .. } => {
+            AssetPackError::Asset { name, file, error } => {
                 // The settings of an asset come into the pack with the asset.
                 let asset = name.strip_suffix(".vmeta").unwrap_or(&name);
                 let said = error.to_string();
                 let of_scene = self.names.get(&name).or_else(|| self.names.get(asset));
                 match of_scene {
                     Some(from) => unread(&name, from, said),
-                    // Every name of the build is of a scene or of the list.
+                    None if scenes.iter().any(|scene| scene == asset) => {
+                        SceneAssetsError::Pack(AssetPackError::Asset { name, file, error })
+                    }
+                    // Every other name of the build is of the list.
                     None => more.unread(&name, asset, said),
                 }
             }
@@ -255,10 +259,17 @@ impl SceneAssets {
         })
     }
 
-    /// The one spelling of a name that an entity has. An absolute name is noted, and on every
-    /// system also one that begins with a drive of Windows, such as `C:/logo.png`.
-    fn spelled(&mut self, name: &str, from: &NamedBy) -> String {
-        let name = AssetPath::new(name);
+    /// The one spelling of a name that an entity has; for an identity, the path of its asset. An
+    /// absolute name is noted, and on every system also one that begins with a drive of Windows,
+    /// such as `C:/logo.png`.
+    fn spelled(
+        &mut self,
+        given: &str,
+        from: &NamedBy,
+        root: &AssetRoot,
+    ) -> Result<String, SceneAssetsError> {
+        let name = root.path_of(given);
+        let name = name.map_err(|problem| unread(given, from, problem.to_string()))?;
         let spelled = name.as_str().to_owned();
         let has_drive =
             matches!(spelled.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
@@ -266,7 +277,7 @@ impl SceneAssets {
             let place = (from.scene.clone(), spelled.clone());
             self.absolute.entry(place).or_insert_with(|| from.clone());
         }
-        spelled
+        Ok(spelled)
     }
 
     fn add(&mut self, name: &str, from: &NamedBy) {
@@ -351,15 +362,15 @@ pub fn assets_of_scenes<S: AsRef<str>>(
                 .into_iter()
                 .flatten()
             {
-                let model = assets.spelled(&model, &from);
+                let model = assets.spelled(&model, &from, root)?;
                 models.entry(model).or_insert_with(|| from.clone());
             }
             for sheet in sheets_of(entity) {
-                let sheet = assets.spelled(&sheet, &from);
+                let sheet = assets.spelled(&sheet, &from, root)?;
                 sheets.entry(sheet).or_insert_with(|| from.clone());
             }
             for file in files_named_by(entity) {
-                let file = assets.spelled(&file, &from);
+                let file = assets.spelled(&file, &from, root)?;
                 assets.add(&file, &from);
             }
         }
@@ -412,7 +423,9 @@ fn picture_of_sheet(sheet: &str, root: &AssetRoot, reader: &AssetReader) -> Resu
     let bytes = reader.read(root.file_of(sheet));
     let read = bytes.map_err(|error| error.to_string());
     let read = read.and_then(|bytes| read_sheet(&bytes))?;
-    Ok(read.picture().to_owned())
+    let picture = root.path_of(read.picture());
+    let picture = picture.map_err(|problem| problem.to_string())?;
+    Ok(picture.as_str().to_owned())
 }
 
 /// The pictures that the `Material`, the `Sprite` and the `Skybox` of an entity name, the font

@@ -45,6 +45,16 @@
         "spatial": true,
         "streamed": false,
         "volume": 1.0
+      },
+      "fields": {
+        "sound": {
+          "kind": "asset",
+          "extensions": [
+            "ogg",
+            "wav",
+            "vsound"
+          ]
+        }
       }
     },
     {
@@ -131,6 +141,20 @@
         },
         "local_rotation_degrees": {
           "kind": "vector"
+        },
+        "shape.ModelConvexHull.model": {
+          "kind": "asset",
+          "extensions": [
+            "glb",
+            "gltf"
+          ]
+        },
+        "shape.ModelTriMesh.model": {
+          "kind": "asset",
+          "extensions": [
+            "glb",
+            "gltf"
+          ]
         }
       },
       "units": {
@@ -276,6 +300,20 @@
       "default": {}
     },
     {
+      "name": "LevelExit",
+      "default": {
+        "scene": ""
+      },
+      "fields": {
+        "scene": {
+          "kind": "asset",
+          "extensions": [
+            "vscene"
+          ]
+        }
+      }
+    },
+    {
       "name": "LevelWater",
       "default": {
         "ripples": 1.0
@@ -398,10 +436,136 @@
       }
     },
     {
+      "name": "Menu",
+      "default": {
+        "back": null,
+        "items": [],
+        "look": {
+          "button": [
+            280.0,
+            52.0
+          ],
+          "focused": {
+            "border": 2.0,
+            "border_color": [
+              0.8999999761581421,
+              0.8999999761581421,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.25,
+              0.3199999928474426,
+              0.6000000238418579,
+              1.0
+            ],
+            "corner": 8.0,
+            "text_color": null
+          },
+          "gap": 12.0,
+          "label_size": 32.0,
+          "normal": {
+            "border": 0.0,
+            "border_color": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "color": [
+              0.05000000074505806,
+              0.05000000074505806,
+              0.05999999865889549,
+              1.0
+            ],
+            "corner": 8.0,
+            "text_color": null
+          },
+          "padding": 24.0,
+          "panel": {
+            "border": 0.0,
+            "border_color": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "color": [
+              0.009999999776482582,
+              0.009999999776482582,
+              0.014999999664723873,
+              0.8500000238418579
+            ],
+            "corner": 12.0,
+            "text_color": null
+          },
+          "pressed": {
+            "border": 2.0,
+            "border_color": [
+              0.8999999761581421,
+              0.8999999761581421,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.11999999731779099,
+              0.15000000596046448,
+              0.3499999940395355,
+              1.0
+            ],
+            "corner": 8.0,
+            "text_color": null
+          },
+          "text": {
+            "align": "Center",
+            "color": [
+              0.949999988079071,
+              0.949999988079071,
+              0.949999988079071,
+              1.0
+            ],
+            "font": null,
+            "outline": null,
+            "shadow": null,
+            "size": 24.0,
+            "width": null
+          },
+          "widest_row": 0.800000011920929
+        },
+        "modal": true,
+        "offset": [
+          0.0,
+          0.0
+        ],
+        "order": 0,
+        "place": "Center",
+        "units": "Window",
+        "visible": true
+      },
+      "fields": {
+        "look.text.font": {
+          "kind": "asset",
+          "extensions": [
+            "ttf",
+            "otf"
+          ]
+        }
+      }
+    },
+    {
       "name": "Mesh",
       "default": {
         "source": {
           "Primitive": "Cube"
+        }
+      },
+      "fields": {
+        "source.Asset": {
+          "kind": "asset",
+          "extensions": [
+            "glb",
+            "gltf"
+          ]
         }
       }
     },

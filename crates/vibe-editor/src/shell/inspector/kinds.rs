@@ -228,7 +228,8 @@ pub(super) fn entity(
 
 /// The path of an asset of the project, chosen from a list of its files with one of
 /// `extensions`, or dropped on the field from the Assets pane. The field shows the icon of
-/// the kind of asset and its path. The list is empty without a project.
+/// the kind of asset and the path that it has now. The new value is the name with its identity
+/// (REQ-EDITOR-299). The list is empty without a project.
 pub(super) fn asset(
     fields: &Fields<'_>,
     ui: &mut egui::Ui,
@@ -237,24 +238,27 @@ pub(super) fn asset(
     extensions: &[String],
     mixed: bool,
 ) -> Option<Change> {
+    let session = fields.session;
     let shown = match current {
         _ if mixed => MIXED.to_owned(),
         Value::Null => NONE.to_owned(),
-        Value::String(path) => path.clone(),
+        Value::String(name) => session.shown_asset(name).unwrap_or_else(|missing| missing),
         other => other.to_string(),
     };
     // The name of the file; the path is in the tooltip.
-    let file = shown.rsplit('/').next().unwrap_or(&shown).to_owned();
-    let session = fields.session;
+    let file = match current {
+        Value::String(name) if !mixed && session.shown_asset(name).is_err() => shown.clone(),
+        _ => shown.rsplit('/').next().unwrap_or(&shown).to_owned(),
+    };
     let items = || session.project_assets(extensions);
     let (chosen, response) = list_of(ui, (name, ICON_ROOM), (&file, &shown), items);
     paint_asset_icon(ui, &response, &shown);
     if let Some(path) = dropped_asset(fields, &response, extensions) {
-        return Some((Value::from(path), None));
+        return Some((Value::from(session.name_of_asset(&path)), None));
     }
     response.on_hover_text(&shown);
     let (_, path) = chosen?;
-    Some((Value::from(path), None))
+    Some((Value::from(session.name_of_asset(&path)), None))
 }
 
 /// The icon of the kind of the asset at `path`, at the left of its field.

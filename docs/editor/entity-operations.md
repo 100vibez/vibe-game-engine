@@ -218,8 +218,10 @@ The Inspector shows every field of a described component, also one that the scen
 | Colour | A swatch for visual, hex, byte and linear entry, with inline fields from 0 to 1 for R, G, B and optional A |
 | List of numbers | A field for each number; **+** adds a number at the end, **-** removes the last |
 | Entity | A list of the entities of the scene by name, and `None` |
-| Asset | A list of the files of the content folders with the endings of the field, as `Content/...` |
+| Asset | A list of the files of the content folders with the endings of the field, as `Content/...`. The scene gets the [identity of the asset](../rendering/basics.md#naming-an-asset-by-its-identity) |
 | A value with fields | A row for each of its fields |
+
+The value of a field of the kind Asset is the name of an asset, by path or by identity: `asset://guid/<GUID>?path=Content/...`. A game that opens the file itself gets its place from `AssetRoot::file_of`, and the path from `AssetRoot::path_of`. The assets and scenes of the engine take the name as it is.
 
 The built-in components are described in the same way, so a light has a colour, and a text has a list of places.
 

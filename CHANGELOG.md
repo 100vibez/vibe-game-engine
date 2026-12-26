@@ -13,9 +13,23 @@ carry no commitment to ship a particular feature.
   See [the project guide](docs/editor/projects-and-scenes.md),
   [REQ-ASSET-015](docs/requirements/assets/REQ-ASSET-015.md) and
   [REQ-SCENE-032](docs/requirements/scene/REQ-SCENE-032.md).
+- A component can name an asset by its identity, the GUID in the `.vmeta` file beside
+  it, and then finds it after a move. Paths work as before. Keep the `.vmeta` files in
+  version control. Two assets with one GUID are an error that names both; before, the
+  later one took the place of the first. See
+  [the guide](docs/rendering/basics.md#naming-an-asset-by-its-identity) and
+  [REQ-ASSET-014](docs/requirements/assets/REQ-ASSET-014.md).
 
 ### Editor
 
+- A save names every asset of a scene by its identity, so a moved file is still found. The
+  Inspector shows the path that the asset has now. To convert all scenes of a project at
+  once, run `vibe-editor --name-assets-by-identity <folder>`; it changes nothing else in
+  the files. Asset names in game code and the start scene stay paths. `Scenes` and worlds
+  take an identity too. A field of your own component that is declared as an asset now holds
+  an identity: open its file with `AssetRoot::file_of`. Build a game again before you play it
+  in the editor. See
+  [REQ-EDITOR-299](docs/requirements/editor/REQ-EDITOR-299.md).
 - When playing in the viewport, Stop keeps scene edits by default. Choose
   **Edit → Undo Changes Made During Play** before the next scene edit to revert them
   together. See [REQ-EDITOR-262](docs/requirements/editor/REQ-EDITOR-262.md) and
@@ -46,6 +60,12 @@ carry no commitment to ship a particular feature.
   good. A used asset with a file that a game takes out of its store is read again from
   the file. See [REQ-ASSET-030](docs/requirements/assets/REQ-ASSET-030.md).
 
+- A scene has the same settings (ambient light, fog, bloom, grading, film,
+  bounced light) whichever scene came before it. A setting that the new scene does not have goes back to what the
+  program had set, or its resource goes away; before, that of the scene before stayed.
+  A system that reads such a resource takes `OptionalRes`. See
+  [REQ-SCENE-025](docs/requirements/scene/REQ-SCENE-025.md) and
+  [the guide](docs/scenes/scene-driven-games.md#how-long-the-settings-of-a-scene-last).
 - A game can set a simultaneous voice limit and per-source priorities. See
   [REQ-AUDIO-012](docs/requirements/audio/REQ-AUDIO-012.md) and
   [PR #1043](https://github.com/100vibez/vibe-game-engine/pull/1043).

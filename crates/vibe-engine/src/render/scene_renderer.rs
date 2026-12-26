@@ -11,12 +11,8 @@ use vibe_assets::AssetRoot;
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
-use vibe_renderer::fog::FogSettings;
 use vibe_renderer::graph::PassTime;
-use vibe_renderer::{
-    AmbientLight, Camera, ObjectDepth, RenderConfig, RenderContext, SceneBloom, SceneBouncedLight,
-    SceneFilm, SceneGrade,
-};
+use vibe_renderer::{Camera, ObjectDepth, RenderConfig, RenderContext};
 use vibe_scene::{
     EntityData, EntityEdit, EntityIdMap, SceneDocument, SceneError, SceneHandle, SceneSources,
     SceneSpawner, SpawnWarning,
@@ -29,7 +25,8 @@ use super::extraction::{
 use super::state::RenderState;
 use super::{ScreenSize, TextureSettings};
 use crate::asset_loading::{self, Named, Stores};
-use crate::scene_settings::insert_scene_settings;
+use crate::asset_reload::{has_failed, put_reread, reread, rereading};
+use crate::scene_settings::{insert_scene_settings, settle, SettingsOf};
 use crate::sprite_animation::show_first_frames;
 
 /// The scene that is shown, as it was given, and its spawn.
@@ -92,7 +89,7 @@ impl SceneRenderer {
     ) -> Result<Self, String> {
         let mut world = World::new();
         let folder = root.clone();
-        let read = move |path: &str| SceneDocument::load(folder.file_of(path));
+        let read = move |name: &str| crate::asset_identities::read_scene_of(&folder, name);
         world.insert_resource(SceneSources::new(read));
         world.insert_resource(root);
         Self::with_world(context, config, textures, world)
@@ -146,6 +143,27 @@ impl SceneRenderer {
             self.still.reset();
         }
         Ok(warnings)
+    }
+
+    /// Finds the assets of names with an identity where they are now, after the identities of
+    /// the root of this renderer, or of a copy of it, were renewed
+    /// ([`AssetRoot::renew_identities`]). An asset that failed before is read again, and the
+    /// scene is spawned again with the next [`Self::show`], as an instance can have another
+    /// file. The data of what was loaded stays; an asset whose identity is gone is not drawn.
+    pub fn follow_identities(&mut self) {
+        for path in crate::asset_identities::follow(&mut self.world) {
+            let work = has_failed(&self.world, &path).then(|| rereading(&self.world, &path));
+            if let Some(work) = work.flatten() {
+                put_reread(&mut self.world, reread(work));
+            }
+        }
+        if let Some((_, handle)) = self.shown.take() {
+            if let Err(error) = SceneSpawner::despawn(&mut self.world, handle) {
+                log::warn!("The scene before is not removed: {error}");
+            }
+        }
+        self.named.clear();
+        self.still.reset();
     }
 
     /// Draws the next pictures from a camera of the caller, at `position` and turned by
@@ -260,14 +278,13 @@ fn show(
     if let Some((_, handle)) = shown.take() {
         SceneSpawner::despawn(world, handle)?;
     }
-    world.remove_resource::<AmbientLight>();
-    world.remove_resource::<FogSettings>();
-    world.remove_resource::<SceneBloom>();
-    world.remove_resource::<SceneGrade>();
-    world.remove_resource::<SceneFilm>();
-    world.remove_resource::<SceneBouncedLight>();
     let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, scene)?;
-    warnings.extend(insert_scene_settings(world, scene));
+    warnings.extend(insert_scene_settings(
+        world,
+        scene,
+        SettingsOf::Scene(handle),
+    ));
+    settle(world);
     *shown = Some((scene.clone(), handle));
     Ok((warnings, true))
 }
