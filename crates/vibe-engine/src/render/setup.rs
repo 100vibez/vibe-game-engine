@@ -415,11 +415,13 @@ fn note_undecoded(world: &mut World, pictures: Vec<(vibe_assets::AssetId, String
     if pictures.is_empty() {
         return;
     }
+    let images = world.get_resource::<vibe_assets::Assets<vibe_assets::EncodedImage>>();
+    let seen = images.map_or(0, vibe_assets::Assets::outdated);
     let Some(mut queue) = world.get_resource_mut::<AssetQueue>() else {
         return;
     };
     for (id, file, reason) in pictures {
-        queue.fail_picture(id, file, reason);
+        queue.fail_picture(id, (file, reason), seen);
     }
 }
 

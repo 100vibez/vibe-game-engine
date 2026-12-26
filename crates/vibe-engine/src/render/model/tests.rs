@@ -1,5 +1,7 @@
 //! Tests of the conversion from file to engine materials.
 
+use std::collections::BTreeSet;
+
 use super::*;
 use vibe_assets::ModelTexture;
 

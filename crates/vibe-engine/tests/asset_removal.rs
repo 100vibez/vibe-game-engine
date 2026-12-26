@@ -362,3 +362,127 @@ fn req_asset_011_a_hold_of_a_missing_file_gives_a_handle_and_fails() {
     let images = app.world().resource::<Assets<EncodedImage>>();
     assert!(images.load_state(&held).is_failed());
 }
+
+/// REQ-ASSET-030, criterion 5: a game takes a picture out of its store while an entity
+/// still names its file. The file is read again, as for an asset that was removed after its
+/// wait and is used again.
+#[test]
+fn req_asset_030_a_file_that_is_still_named_is_read_again_after_a_game_removed_it() {
+    let files = Files::good();
+    let mut app = app_with_wait(&files, Duration::from_secs(3));
+    app.world_mut().spawn(textured(STONE, None));
+    settle(&mut app);
+    assert_eq!(image_state(&app, STONE), LoadState::Loaded);
+    assert_eq!(files.reads_of(STONE), 1);
+
+    let stone = handle::<EncodedImage>(&app, STONE);
+    let mut images = app.world_mut().resource_mut::<Assets<EncodedImage>>();
+    assert!(images.remove(&stone).is_some());
+    assert_eq!(image_state(&app, STONE), LoadState::NotLoaded);
+    pass(&mut app, 0);
+    settle(&mut app);
+    assert_eq!(image_state(&app, STONE), LoadState::Loaded);
+    assert_eq!(files.reads_of(STONE), 2);
+}
+
+/// REQ-ASSET-030, criterion 5, for a model: it uses the pictures of its file once, however
+/// often it is read, and they go with it also when the game took the model out before.
+#[test]
+fn req_asset_030_a_model_that_a_game_removed_uses_its_pictures_once() {
+    let files = Files::good();
+    let mut app = app_with_wait(&files, Duration::from_secs(3));
+    let entity = app.world_mut().spawn(Mesh::asset(MODEL));
+    settle(&mut app);
+    assert_eq!((models(&app), pictures(&app)), (1, 1));
+    let model = handle::<Model>(&app, MODEL);
+    let take_out = |app: &mut App| {
+        let mut models = app.world_mut().resource_mut::<Assets<Model>>();
+        assert!(models.remove(&model).is_some());
+    };
+
+    // Still used: the model is read again, and its picture stays.
+    take_out(&mut app);
+    pass(&mut app, 0);
+    settle(&mut app);
+    assert_eq!(model_state(&app, MODEL), LoadState::Loaded);
+    assert_eq!((files.reads_of(MODEL), files.reads_of(WOOD)), (2, 1));
+    pass(&mut app, 100);
+    assert_eq!((models(&app), pictures(&app)), (1, 1));
+
+    // Taken out again, and the entity goes: nothing reads it, and its picture goes after
+    // the wait.
+    take_out(&mut app);
+    app.world_mut().despawn(entity);
+    pass(&mut app, 0);
+    pass(&mut app, 2);
+    assert_eq!((models(&app), pictures(&app)), (0, 1));
+    pass(&mut app, 1);
+    pass(&mut app, 0);
+    assert_eq!((models(&app), pictures(&app)), (0, 0));
+    assert_eq!(image_state(&app, WOOD), LoadState::NotLoaded);
+    assert_eq!((files.reads_of(MODEL), files.reads_of(WOOD)), (2, 1));
+}
+
+/// REQ-ASSET-030, criterion 5, for data that a game made under a name that is no file: the
+/// engine reads nothing while the data is there. Taken out while an entity names it, the
+/// asset is looked for as a file and fails; the game's data under the handle loads it again.
+#[test]
+fn req_asset_030_data_that_a_game_made_fails_when_it_is_taken_out_while_used() {
+    const MADE: &str = "made/shape.gltf";
+    let files = Files::good();
+    let mut app = app_with_wait(&files, Duration::from_secs(3));
+    app.world_mut().spawn(Mesh::asset(MODEL));
+    settle(&mut app);
+    let shape = app.world().resource::<Assets<Model>>();
+    let shape = shape.get(&handle(&app, MODEL)).expect("a model").clone();
+    let made = app.world_mut().resource_mut::<AssetNames>().handle(MADE);
+    let put = |app: &mut App| {
+        let mut models = app.world_mut().resource_mut::<Assets<Model>>();
+        models.insert_with_id(made.id(), shape.clone());
+    };
+
+    put(&mut app);
+    app.world_mut().spawn(Mesh::asset(MADE));
+    settle(&mut app);
+    assert_eq!(model_state(&app, MADE), LoadState::Loaded);
+    assert_eq!(files.reads_of(MADE), 0);
+
+    let mut models = app.world_mut().resource_mut::<Assets<Model>>();
+    assert!(models.remove(&made).is_some());
+    pass(&mut app, 0);
+    settle(&mut app);
+    assert!(model_state(&app, MADE).is_failed());
+    assert_eq!(files.reads_of(MADE), 1);
+
+    put(&mut app);
+    pass(&mut app, 0);
+    settle(&mut app);
+    assert_eq!(model_state(&app, MADE), LoadState::Loaded);
+    assert_eq!(files.reads_of(MADE), 1);
+}
+
+/// REQ-ASSET-030, criterion 5: a model that is read again from a file that now names another
+/// picture gives up the picture of before, which stays for the wait from that point.
+#[test]
+fn req_asset_030_a_picture_that_a_model_names_no_longer_stays_for_the_wait() {
+    let files = Files::good();
+    let mut app = app_with_wait(&files, Duration::from_secs(3));
+    app.world_mut().spawn(Mesh::asset(MODEL));
+    settle(&mut app);
+    pass(&mut app, 10);
+    let states = |app: &App| (image_state(app, WOOD), image_state(app, STONE));
+    assert_eq!(image_state(&app, WOOD), LoadState::Loaded);
+
+    files.write(MODEL, triangle("../textures/stone.png").into_bytes());
+    let model = handle::<Model>(&app, MODEL);
+    let mut models = app.world_mut().resource_mut::<Assets<Model>>();
+    assert!(models.remove(&model).is_some());
+    pass(&mut app, 0);
+    settle(&mut app);
+    assert_eq!(states(&app), (LoadState::Loaded, LoadState::Loaded));
+    pass(&mut app, 2);
+    assert_eq!(states(&app), (LoadState::Loaded, LoadState::Loaded));
+    pass(&mut app, 1);
+    pass(&mut app, 0);
+    assert_eq!(states(&app), (LoadState::NotLoaded, LoadState::Loaded));
+}
