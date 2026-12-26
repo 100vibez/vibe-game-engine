@@ -16,6 +16,8 @@ pub(super) struct Group {
     /// The asset, and the pictures and buffers that come along, each with its new path.
     pub(super) assets: Vec<(PathBuf, PathBuf)>,
     pub(super) steps: Vec<Step>,
+    /// The models that stay and get new links.
+    pub(super) relinked: Vec<PathBuf>,
     /// The models that cannot be read, which may name what moves.
     pub(super) unreadable: Vec<PathUser>,
 }
@@ -27,11 +29,12 @@ impl Group {
         let mut group = Self {
             assets: vec![asset],
             steps: Vec::new(),
+            relinked: Vec::new(),
             unreadable: Vec::new(),
         };
         let mut models = Vec::new();
         if is_model(&from) || is_picture(&from) {
-            (models, group.unreadable) = models_in(contents);
+            (models, group.unreadable) = models_in(contents, &from);
         }
         if is_model(&from) && from.parent() != to.parent() {
             group.add_companions(&models, &from, &to)?;
@@ -93,6 +96,8 @@ impl Group {
         for model in models {
             let path = place_of(&model.file);
             if let Some(text) = model.text_in(folder_of(&path), &place_of)? {
+                let stays = path == model.file;
+                self.relinked.extend(stays.then(|| path.clone()));
                 self.steps.push(Step::Write {
                     before: model.text().as_bytes().to_vec(),
                     after: text.into_bytes(),

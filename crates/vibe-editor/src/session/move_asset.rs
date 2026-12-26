@@ -34,6 +34,8 @@ pub struct MovePlan {
     /// What changes on the disk, in this order.
     steps: Vec<Step>,
     by_path: Vec<PathUser>,
+    along: Vec<(PathBuf, PathBuf)>,
+    relinked: Vec<PathBuf>,
 }
 
 impl MovePlan {
@@ -49,11 +51,24 @@ impl MovePlan {
         &self.to
     }
 
-    /// What names the asset by its path, and does not find it after the move. When there is
+    /// What names the asset or a file that comes along by its path, and does not find it after the move. When there is
     /// something, the person decides whether to move.
     #[must_use]
     pub fn by_path(&self) -> &[PathUser] {
         &self.by_path
+    }
+
+    /// The files that come along with a model, since no other model uses them: each as it is
+    /// named now and after the move.
+    #[must_use]
+    pub fn along(&self) -> &[(PathBuf, PathBuf)] {
+        &self.along
+    }
+
+    /// The other models whose links change, since a picture that they name moves.
+    #[must_use]
+    pub fn relinked(&self) -> &[PathBuf] {
+        &self.relinked
     }
 }
 
@@ -89,7 +104,17 @@ impl EditorSession {
         match &moved {
             Ok(()) => {
                 let to = self.shown_path(&plan.to);
-                self.notify(NoticeLevel::Info, format!("Moved {from} to {to}"));
+                let mut message = format!("Moved {from} to {to}");
+                let along: Vec<_> = plan.along.iter().map(|(_, to)| to).collect();
+                let lists = [
+                    ("With it came", along),
+                    ("Links changed in", plan.relinked.iter().collect()),
+                ];
+                for (words, files) in lists.iter().filter(|(_, files)| !files.is_empty()) {
+                    let files: Vec<_> = files.iter().map(|file| self.shown_path(file)).collect();
+                    message.push_str(&format!(". {words} {}", files.join(", ")));
+                }
+                self.notify(NoticeLevel::Info, message);
             }
             Err(MoveError::Refused(reason)) => {
                 self.tell_refused_move(&plan.from, reason);
@@ -113,8 +138,15 @@ impl EditorSession {
         self.wait_for_autosave();
         let now = self.plan_of(&plan.from, &plan.to);
         let now = now.map_err(MoveError::Refused)?;
-        if now.by_path != plan.by_path {
-            let reason = "The files that name it have changed. Look at the list again";
+        let shown = |plan: &MovePlan| {
+            (
+                plan.by_path.clone(),
+                plan.along.clone(),
+                plan.relinked.clone(),
+            )
+        };
+        if shown(&now) != shown(plan) {
+            let reason = "What names it or moves with it has changed. Try again";
             return Err(MoveError::Refused(reason.to_owned()));
         }
         self.keep_view();
@@ -122,7 +154,9 @@ impl EditorSession {
         let taken = files::take_all(&now.steps, self.disks.moves.as_ref());
         if let Err(failure) = taken {
             if !failure.left.is_empty() {
-                self.read_moved_content();
+                // No scan of the registry: it would give an asset whose `.vmeta` is elsewhere a
+                // new identity.
+                self.read_identities_now();
             }
             return Err(MoveError::Failed(failure));
         }
@@ -154,11 +188,21 @@ impl EditorSession {
         for left in &failure.left {
             let (was, is) = (self.shown_path(&left.was), self.shown_path(&left.is));
             let reason = &left.reason;
-            let message = if was == is {
+            let mut message = if was == is {
                 format!("{is} has its new content and could not be put back: {reason}")
             } else {
                 format!("{was} is at {is} now and could not be put back: {reason}")
             };
+            if let Some((asset, settings)) = failure.parted(left) {
+                let beside = self.shown_path(&vibe_assets::vmeta_path_for(&asset));
+                let (asset, settings) = (self.shown_path(&asset), self.shown_path(&settings));
+                message.push_str(&format!(
+                    ". The settings of {asset} with its identity are at {settings}. Rename them \
+                     to {beside} before the next move, import or start of the editor: each of \
+                     these gives an asset without settings a new identity, and scenes do not \
+                     find it then"
+                ));
+            }
             self.notify(NoticeLevel::Error, message);
         }
     }

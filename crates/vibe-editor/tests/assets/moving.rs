@@ -186,7 +186,7 @@ fn req_editor_276_a_file_that_cannot_be_read_is_listed_as_such() {
     let from = tile(&harness, "brick.png").rect().center();
     let to = tile(&harness, "Walls").rect().center();
     drag(&mut harness, from, to);
-    harness.get_by_label("1 file cannot be read and may name it by its path.");
+    harness.get_by_label("1 file cannot be read and may name it by its path:");
     harness.get_by_label("robot.glb");
 }
 

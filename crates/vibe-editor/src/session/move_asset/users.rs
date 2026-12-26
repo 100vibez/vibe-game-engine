@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use vibe_assets::AssetPath;
 use vibe_scene::{ComponentTypes, SceneDocument};
 
 use crate::scene::is_scene_file;
@@ -24,6 +25,9 @@ const TEXT_ENDINGS: [&str; 8] = [
 pub struct PathUser {
     /// The file that has the name.
     pub file: PathBuf,
+    /// The file that is named: the asset, or one that comes along with it. The asset for a
+    /// file that cannot be read.
+    pub named: PathBuf,
     /// Where in the file.
     pub place: UserPlace,
 }
@@ -41,58 +45,74 @@ pub enum UserPlace {
     Unreadable(String),
 }
 
-/// The paths by which an asset can be named.
-pub(super) struct Names<'a> {
+/// A file that moves, and the paths by which it can be named.
+pub(super) struct Named {
+    pub(super) file: PathBuf,
     /// The path from the folder of the project, as a scene names it.
-    pub(super) in_project: &'a str,
+    pub(super) in_project: String,
     /// The path from the content folder, as the project file and code can name it.
-    pub(super) in_content: &'a str,
+    pub(super) in_content: String,
 }
 
-/// Looks for the names in a scene.
+/// Looks in a scene for the names of the files `named`.
 pub(super) fn in_scene(
     file: &Path,
     scene: &SceneDocument,
     types: &ComponentTypes,
-    names: &Names<'_>,
+    named: &[Named],
 ) -> Vec<PathUser> {
+    // A scene loads an asset by any spelling of its path (REQ-ASSET-002).
+    let place_of = |text: &str| {
+        let path = AssetPath::new(text);
+        named.iter().position(|one| one.in_project == path.as_str())
+    };
     let mut scene = scene.clone();
-    let mut entities = BTreeSet::new();
-    let mut declared = 0;
-    scene.visit_asset_names(types, &mut |found| {
-        if found.name.as_str() == names.in_project {
-            entities.insert(UserPlace::Entity(found.entity.to_owned()));
-            declared += 1;
+    let mut found = BTreeSet::new();
+    let mut declared = vec![0; named.len()];
+    scene.visit_asset_names(types, &mut |name| {
+        if let Some(index) = place_of(name.name) {
+            found.insert((index, UserPlace::Entity(name.entity.to_owned())));
+            declared[index] += 1;
         }
     });
-    let texts = serde_json::to_value(&scene).map_or(0, |all| count(&all, names.in_project));
-    entities.extend((texts > declared).then_some(UserPlace::OtherField));
-    let at = |place| PathUser {
+    let mut texts = vec![0; named.len()];
+    if let Ok(all) = serde_json::to_value(&scene) {
+        each_text(&all, &mut |text| {
+            if let Some(index) = place_of(text) {
+                texts[index] += 1;
+            }
+        });
+    }
+    let others = (0..named.len()).filter(|index| texts[*index] > declared[*index]);
+    found.extend(others.map(|index| (index, UserPlace::OtherField)));
+    let user = |(index, place): (usize, UserPlace)| PathUser {
         file: file.to_owned(),
+        named: named[index].file.clone(),
         place,
     };
-    entities.into_iter().map(at).collect()
+    found.into_iter().map(user).collect()
 }
 
-/// How many texts in `value` are `text`.
-fn count(value: &Value, text: &str) -> usize {
+/// Gives every text in `value` to `with`.
+fn each_text(value: &Value, with: &mut dyn FnMut(&str)) {
     match value {
-        Value::String(other) => usize::from(other == text),
-        Value::Array(values) => values.iter().map(|value| count(value, text)).sum(),
-        Value::Object(fields) => fields.values().map(|value| count(value, text)).sum(),
-        _ => 0,
+        Value::String(text) => with(text),
+        Value::Array(values) => values.iter().for_each(|value| each_text(value, with)),
+        Value::Object(fields) => fields.values().for_each(|value| each_text(value, with)),
+        _ => {}
     }
 }
 
-/// Looks for the names in the files under `folders`.
+/// Looks for the names of the files `named` in the files under `folders`, each of which is read
+/// once. The first of `named` is the asset.
 pub(super) fn in_folders(
     folders: &[PathBuf],
     types: &ComponentTypes,
-    names: &Names<'_>,
+    named: &[Named],
 ) -> Vec<PathUser> {
     let mut found = Vec::new();
     each_file(folders, &mut |file| {
-        found.extend(in_file(file, types, names));
+        found.extend(in_file(file, types, named));
     });
     found
 }
@@ -119,7 +139,7 @@ pub(super) fn each_file(folders: &[PathBuf], with: &mut dyn FnMut(&Path)) {
     }
 }
 
-fn in_file(file: &Path, types: &ComponentTypes, names: &Names<'_>) -> Vec<PathUser> {
+fn in_file(file: &Path, types: &ComponentTypes, named: &[Named]) -> Vec<PathUser> {
     let is_scene = is_scene_file(file);
     let ending = file.extension().and_then(|ending| ending.to_str());
     let is_text = ending.is_some_and(|ending| TEXT_ENDINGS.contains(&ending));
@@ -130,6 +150,7 @@ fn in_file(file: &Path, types: &ComponentTypes, names: &Names<'_>) -> Vec<PathUs
     let unreadable = |reason: String| {
         vec![PathUser {
             file: file.to_owned(),
+            named: named[0].file.clone(),
             place: UserPlace::Unreadable(reason),
         }]
     };
@@ -139,24 +160,26 @@ fn in_file(file: &Path, types: &ComponentTypes, names: &Names<'_>) -> Vec<PathUs
     };
     if is_scene {
         return match SceneDocument::from_json(&text) {
-            Ok(scene) => in_scene(file, &scene, types, names),
+            Ok(scene) => in_scene(file, &scene, types, named),
             Err(error) => unreadable(error.to_string()),
         };
     }
-    let lines = text.lines().enumerate();
-    let lines = lines.filter(|(_, line)| line_names(line, names));
-    lines
-        .map(|(index, _)| PathUser {
+    let mut found = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let here = named.iter().filter(|one| line_names(line, one));
+        found.extend(here.map(|one| PathUser {
             file: file.to_owned(),
+            named: one.file.clone(),
             place: UserPlace::Line(index + 1),
-        })
-        .collect()
+        }));
+    }
+    found
 }
 
 /// Whether a line has one of the names as a whole text between quotes.
-fn line_names(line: &str, names: &Names<'_>) -> bool {
-    [names.in_project, names.in_content].iter().any(|name| {
-        line.match_indices(name).any(|(at, _)| {
+fn line_names(line: &str, named: &Named) -> bool {
+    [&named.in_project, &named.in_content].iter().any(|name| {
+        line.match_indices(name.as_str()).any(|(at, _)| {
             let is_quote = |c: char| c == '"' || c == '\'';
             line[..at].ends_with(is_quote) && line[at + name.len()..].starts_with(is_quote)
         })

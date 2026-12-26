@@ -4,6 +4,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use vibe_assets::vmeta_path_for;
+
 use crate::session::jobs::io_reason;
 use crate::session::saving::replace;
 
@@ -104,6 +106,30 @@ pub struct LeftFile {
     pub is: PathBuf,
     /// Why it did not go back.
     pub reason: String,
+}
+
+impl MoveFailure {
+    /// The asset of `left` and its `.vmeta`, where each is now, when the failure has parted them:
+    /// one of them went back or never moved, and the other did not go back.
+    pub(super) fn parted(&self, left: &LeftFile) -> Option<(PathBuf, PathBuf)> {
+        if left.was == left.is {
+            return None;
+        }
+        let now = |was: &Path| {
+            let other = self.left.iter().find(|other| other.was == was);
+            other.map_or_else(|| was.to_owned(), |other| other.is.clone())
+        };
+        let is_settings = left.was.extension().is_some_and(|ending| ending == "vmeta");
+        let asset = if is_settings {
+            left.was.with_extension("")
+        } else {
+            left.was.clone()
+        };
+        let settings = now(&vmeta_path_for(&asset));
+        let asset = now(&asset);
+        let is_parted = settings.is_file() && settings != vmeta_path_for(&asset);
+        is_parted.then_some((asset, settings))
+    }
 }
 
 /// Takes the steps in their order. When one fails, those before it are taken back, the last

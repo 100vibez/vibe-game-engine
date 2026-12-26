@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use tempfile::TempDir;
@@ -13,7 +14,7 @@ use vibe_scene::{ComponentData, EntityData, SceneDocument};
 
 use super::{Disk, MoveDisk, MoveError, MovePlan, UserPlace};
 use crate::project::ProjectState;
-use crate::session::{EditorSession, PlayState};
+use crate::session::{autosave_path, EditorSession, PlayState};
 
 mod models;
 mod scenes;
@@ -179,6 +180,26 @@ fn req_editor_276_a_move_that_is_refused_changes_nothing() {
     assert_eq!(desk.files(), before);
 }
 
+/// Criterion 6: a link to a file stays, and a recovery copy at the new place is not taken over.
+#[test]
+fn req_editor_276_a_link_and_a_recovery_copy_in_the_way_refuse() {
+    let desk = Desk::new();
+    #[cfg(unix)]
+    {
+        let link = desk.path("Content/link.png");
+        std::os::unix::fs::symlink(desk.path(HERO), link).expect("a link");
+        let refused = desk.plan("Content/link.png", "Content/Art", "link.png");
+        assert!(refused.expect_err("a link").contains("link to a file"));
+    }
+    let room = scene_of("Hero", HERO).to_json().expect("the text");
+    desk.write("Content/Room.vscene", &room);
+    let copy = autosave_path(&desk.path("Content/Art/Hall.vscene"));
+    fs::write(copy, "unsaved work").expect("a copy");
+    let refused = desk.plan("Content/Room.vscene", "Content/Art", "Hall.vscene");
+    let refused = refused.expect_err("a copy is in the way");
+    assert!(refused.ends_with("is in the way"), "{refused}");
+}
+
 /// Criterion 8.
 #[test]
 fn req_editor_276_nothing_moves_while_a_game_plays() {
@@ -195,6 +216,7 @@ fn req_editor_276_nothing_moves_while_a_game_plays() {
 impl Desk {
     /// Files that name the hero by its path, by its identity and by other paths.
     fn with_users(&mut self) {
+        let spelled = scene_of("Spelled", "./Content\\Art/../hero.png");
         let identity = self.session.name_of_asset(HERO);
         let text = |scene: &SceneDocument| scene.to_json().expect("the text");
         let mut old = scene_of("Old", HERO);
@@ -208,6 +230,7 @@ impl Desk {
             "Content/Other.vscene",
             &text(&scene_of("Other", "Content/hero.png2")),
         );
+        self.write("Content/Spelled.vscene", &text(&spelled));
         self.write("Content/Broken.vscene", "{");
         self.write(
             "Content/Art/a.vsheet",
@@ -247,6 +270,7 @@ fn req_editor_276_the_list_says_what_names_the_asset_by_its_path() {
     };
     has("Old.vscene", UserPlace::Entity("Old".to_owned()));
     has("Old.vscene", UserPlace::OtherField);
+    has("Spelled.vscene", UserPlace::Entity("Spelled".to_owned()));
     has("a.vsheet", UserPlace::Line(2));
     has("main.rs", UserPlace::Line(2));
     has("Untitled Scene", UserPlace::Entity("Unsaved".to_owned()));
@@ -254,7 +278,7 @@ fn req_editor_276_the_list_says_what_names_the_asset_by_its_path() {
         file == "Broken.vscene" && matches!(place, UserPlace::Unreadable(_))
     };
     assert!(found.iter().any(is_broken), "{found:?}");
-    assert_eq!(found.len(), 6, "{found:?}");
+    assert_eq!(found.len(), 7, "{found:?}");
 
     // Another user since the person saw the list.
     let late = scene_of("Late", HERO).to_json().expect("the text");
@@ -265,36 +289,44 @@ fn req_editor_276_the_list_says_what_names_the_asset_by_its_path() {
     assert_eq!(desk.files(), before);
 }
 
-/// A disk on which the renames with these numbers fail, counted from 1.
+/// A disk on which the renames and the writes with these numbers fail, counted from 1.
+#[derive(Default)]
 struct FailingDisk {
-    fail: Vec<usize>,
-    count: std::sync::Mutex<usize>,
+    renames: Vec<usize>,
+    writes: Vec<usize>,
+    renamed: AtomicUsize,
+    written: AtomicUsize,
+}
+
+fn fail_at(numbers: &[usize], count: &AtomicUsize) -> io::Result<()> {
+    let number = count.fetch_add(1, Ordering::Relaxed) + 1;
+    if numbers.contains(&number) {
+        return Err(io::Error::from(io::ErrorKind::StorageFull));
+    }
+    Ok(())
 }
 
 impl MoveDisk for FailingDisk {
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        let mut count = self.count.lock().expect("the count");
-        *count += 1;
-        if self.fail.contains(&count) {
-            return Err(io::Error::from(io::ErrorKind::StorageFull));
-        }
+        fail_at(&self.renames, &self.renamed)?;
         Disk.rename(from, to)
     }
 
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        fail_at(&self.writes, &self.written)?;
         Disk.write(path, bytes)
     }
 }
 
-/// Criterion 9: the files go back, and one that cannot is named with its place.
+/// Criterion 9: the files go back.
 #[test]
 fn req_editor_276_a_move_that_fails_puts_the_files_back() {
     let mut desk = Desk::new();
     let before = desk.files();
     let mut fail = |fail: &[usize]| {
         let disk = FailingDisk {
-            fail: fail.to_vec(),
-            count: std::sync::Mutex::default(),
+            renames: fail.to_vec(),
+            ..FailingDisk::default()
         };
         desk.session.set_move_disk(Arc::new(disk));
         let failed = desk.move_to(HERO, "Content/Art", "king.png");
@@ -306,18 +338,51 @@ fn req_editor_276_a_move_that_fails_puts_the_files_back() {
         (failure.left, desk.files())
     };
     assert_eq!(fail(&[2]), (Vec::new(), before));
+}
 
-    let (left, _) = fail(&[2, 3]);
-    assert_eq!(left.len(), 1);
+/// Criterion 9, when the way back fails too: the asset is at the new place and its `.vmeta` at
+/// the old one. The editor makes no second identity, and says what to do. What the guide says
+/// for a later start is true.
+#[test]
+fn req_editor_276_a_parted_asset_gets_no_second_identity() {
+    let mut desk = Desk::new();
+    let name = desk.session.name_of_asset(HERO);
+    let disk = FailingDisk {
+        renames: vec![2, 3],
+        ..FailingDisk::default()
+    };
+    desk.session.set_move_disk(Arc::new(disk));
+    let failed = desk.move_to(HERO, "Content/Art", "king.png");
+    let Err(MoveError::Failed(failure)) = failed else {
+        panic!("{failed:?}");
+    };
     let new = desk.path("Content/Art/king.png");
-    assert_eq!((&left[0].was, &left[0].is), (&desk.path(HERO), &new));
+    let (settings, beside) = (vmeta_path_for(desk.path(HERO)), vmeta_path_for(&new));
+    let [left] = &failure.left[..] else {
+        panic!("{failure:?}");
+    };
+    assert_eq!((&left.was, &left.is), (&desk.path(HERO), &new));
     assert!(new.is_file() && !desk.path(HERO).exists());
+    assert!(settings.is_file() && !beside.exists(), "one identity");
     let notices = desk.session.take_notices();
-    let told = format!("{HERO} is at Content/Art/king.png now");
-    assert!(
-        notices
-            .iter()
-            .any(|notice| notice.message.starts_with(&told)),
-        "{notices:?}"
-    );
+    let told = [
+        "Content/hero.png is at Content/Art/king.png now",
+        "are at Content/hero.png.vmeta. Rename them to Content/Art/king.png.vmeta before",
+    ];
+    let tells = |text: &str| told.iter().all(|part| text.contains(part));
+    let is_told = notices.iter().any(|notice| tells(&notice.message));
+    assert!(is_told, "{notices:?}");
+
+    // A start gives the asset a new identity, until the old settings are beside it.
+    let found = |session: &EditorSession| {
+        let path = session.asset_root().path_of(&name).ok()?;
+        Some(path.as_str().to_owned())
+    };
+    let session = Desk::open(desk.folder.path());
+    assert!(beside.is_file());
+    assert_ne!(found(&session).as_deref(), Some("Content/Art/king.png"));
+    drop(session);
+    fs::rename(&settings, &beside).expect("put together");
+    let session = Desk::open(desk.folder.path());
+    assert_eq!(found(&session).as_deref(), Some("Content/Art/king.png"));
 }

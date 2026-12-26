@@ -102,7 +102,7 @@ session with the same project files.
 | 5, 7 | `save_as_and_tab_switch_write_without_changing_the_document`, `save_as_replaces_both_old_views_at_the_destination`, the restart and project tests above and the old reader in `old_modes_round_trip_and_deleted_files_are_pruned`. |
 | 6 | `quit_in_play_and_stop_keep_the_edit_view`. |
 | 8 | `bad_views_are_ignored_one_by_one`, `unreadable_state_uses_the_scene_mode_and_first_view` and the pruning test above. |
-| 9 | `req_editor_276_the_views_of_a_scene_follow_it` in `crates/vibe-editor/src/session/move_asset/tests/scenes.rs`, for an open and a closed scene. |
+| 9 | `req_editor_276_the_views_of_a_scene_follow_it` in `crates/vibe-editor/src/session/move_asset/tests/scenes.rs`, for an open and a closed scene, with a mode and a view of another scene kept at the new path. Not tested: a source with nothing kept. |
 
 The native inspection remains open. An inspection of the running editor checks the same on a disposable project made from the Sun and Sky template:
 - the scene of the template;

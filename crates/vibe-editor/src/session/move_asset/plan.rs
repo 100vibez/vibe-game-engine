@@ -10,7 +10,7 @@ use super::files::Step;
 use super::follow::is_same_file;
 use super::group::Group;
 use super::names::{check_file_name, NameError};
-use super::users::{in_folders, in_scene, Names, PathUser};
+use super::users::{in_folders, in_scene, Named, PathUser};
 use super::MovePlan;
 use crate::project::ProjectState;
 use crate::scene::is_scene_file;
@@ -102,19 +102,30 @@ impl EditorSession {
         let Group {
             assets,
             mut steps,
+            relinked,
             unreadable,
         } = Group::of(&project.paths.content_dirs, (old.path(), new.path()))?;
         steps.extend(start_scene_step(project, &old, &new)?);
+        let named: Result<Vec<_>, _> = (assets.iter())
+            .map(|(file, _)| {
+                let place = InContent::of(&project.paths, file)?;
+                Ok::<_, String>(Named {
+                    file: file.clone(),
+                    in_project: place.path_from(&project.root)?,
+                    in_content: place.path_from(&place.content)?,
+                })
+            })
+            .collect();
         let mut by_path = unreadable;
-        for (asset, _) in &assets {
-            by_path.extend(self.users_of(project, &InContent::of(&project.paths, asset)?)?);
-        }
+        by_path.extend(self.users_of(project, &named?));
         by_path.sort();
         by_path.dedup();
         Ok(MovePlan {
             by_path,
             from: from.to_owned(),
             to: to.to_owned(),
+            along: assets.into_iter().skip(1).collect(),
+            relinked,
             steps,
         })
     }
@@ -141,26 +152,20 @@ impl EditorSession {
         Err(reason.to_owned())
     }
 
-    /// What names the asset at `old` by its path: files of the content and of the code, and the
-    /// open scenes as they are now.
-    fn users_of(&self, project: &ProjectState, old: &InContent) -> Result<Vec<PathUser>, String> {
-        let in_project = old.path_from(&project.root)?;
-        let in_content = old.path_from(&old.content)?;
-        let names = Names {
-            in_project: &in_project,
-            in_content: &in_content,
-        };
+    /// What names one of the files `named` by its path: files of the content and of the code, and
+    /// the open scenes as they are now.
+    fn users_of(&self, project: &ProjectState, named: &[Named]) -> Vec<PathUser> {
         let mut folders = project.paths.content_dirs.clone();
         folders.push(project.paths.source_dir.clone());
-        let mut users = in_folders(&folders, &self.component_types, &names);
+        let mut users = in_folders(&folders, &self.component_types, named);
         for scene in self.scenes.iter().filter(|scene| scene.is_dirty()) {
             // A scene that was never saved is named as its tab is.
             let untitled = || PathBuf::from(scene.display_name());
             let file = scene.path().map_or_else(untitled, Path::to_path_buf);
             let types = &self.component_types;
-            users.extend(in_scene(&file, scene.document(), types, &names));
+            users.extend(in_scene(&file, scene.document(), types, named));
         }
-        Ok(users)
+        users
     }
 }
 

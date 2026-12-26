@@ -92,6 +92,7 @@ impl Model {
         place_of: &dyn Fn(&Path) -> PathBuf,
     ) -> Result<Option<String>, String> {
         let mut changes = BTreeMap::new();
+        let mut first = None;
         for link in &self.links {
             let file = place_of(&link.file);
             if file_of(folder, &link.uri).is_some_and(|now| now == file) {
@@ -99,6 +100,7 @@ impl Model {
             }
             let change = (link.uri.clone(), uri_from(folder, &file));
             changes.insert(link.place.clone(), change);
+            first = first.or(link.file.file_name());
         }
         if changes.is_empty() {
             return Ok(None);
@@ -106,7 +108,8 @@ impl Model {
         let name = self.file.file_name().unwrap_or_default().to_string_lossy();
         if self.is_binary {
             return Err(format!(
-                "{name} names a file beside it, and links inside a .glb are not changed"
+                "{name} names {}, and a link inside a .glb cannot be changed",
+                first.unwrap_or_default().to_string_lossy()
             ));
         }
         let text = with_texts(&self.text, &changes);
@@ -119,8 +122,9 @@ impl Model {
     }
 }
 
-/// The models under `folders`, and those that cannot be read. Hidden folders are left out.
-pub(super) fn models_in(folders: &[PathBuf]) -> (Vec<Model>, Vec<PathUser>) {
+/// The models under `folders`, and those that cannot be read and may name `asset`. Hidden
+/// folders are left out.
+pub(super) fn models_in(folders: &[PathBuf], asset: &Path) -> (Vec<Model>, Vec<PathUser>) {
     let mut models = Vec::new();
     let mut unreadable = Vec::new();
     super::users::each_file(folders, &mut |file| {
@@ -131,6 +135,7 @@ pub(super) fn models_in(folders: &[PathBuf]) -> (Vec<Model>, Vec<PathUser>) {
             Ok(model) => models.push(model),
             Err(reason) => unreadable.push(PathUser {
                 file: file.to_owned(),
+                named: asset.to_owned(),
                 place: UserPlace::Unreadable(reason),
             }),
         }
@@ -153,7 +158,8 @@ fn text_in_glb(file: &Path) -> std::io::Result<String> {
     use std::io::Read;
     let mut file = fs::File::open(file)?;
     let mut head = [0; 20];
-    file.read_exact(&mut head)?;
+    let cut = |_| std::io::Error::other("the file ends too early for a .glb");
+    file.read_exact(&mut head).map_err(cut)?;
     let size = u32::from_le_bytes([head[12], head[13], head[14], head[15]]);
     if !head.starts_with(b"glTF") || &head[16..] != b"JSON" || u64::from(size) > MAX_TEXT_BYTES {
         return Err(std::io::Error::other("the file is no .glb of glTF 2.0"));

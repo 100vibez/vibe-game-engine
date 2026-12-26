@@ -2,8 +2,9 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
-use super::{Desk, UserPlace};
+use super::{Desk, FailingDisk, MoveError, UserPlace};
 use crate::session::move_asset::models::Model;
 
 const CART: &str = "Content/Models/cart.gltf";
@@ -101,7 +102,8 @@ fn req_editor_276_links_that_cannot_change_stop_the_move() {
     fs::write(desk.path("Content/Models/box.glb"), glb).expect("a model");
     let refused = desk.plan("Content/Shared/rust.png", "Content/Art", "rust.png");
     let refused = refused.expect_err("a link in a .glb");
-    assert!(refused.contains("box.glb"), "{refused}");
+    let reason = "box.glb names rust.png, and a link inside a .glb cannot be changed";
+    assert_eq!(refused, reason);
 
     desk.write("Content/Art/wheel.bin", "taken");
     let refused = desk.plan(CART, "Content/Art", "cart.gltf");
@@ -117,4 +119,63 @@ fn req_editor_276_links_that_cannot_change_stop_the_move() {
     };
     assert!(user.file.ends_with("broken.gltf"));
     assert!(matches!(user.place, UserPlace::Unreadable(_)));
+}
+
+/// Criterion 3: what comes along is known, who names it by its path is in the list with it, and
+/// the Console says it after the move.
+#[test]
+fn req_editor_276_the_files_that_come_along_are_named() {
+    let mut desk = Desk::new();
+    desk.with_models();
+    let wood = "Content/Models/own files/wood ä.png";
+    let sheet = format!("picture = \"{wood}\"\nmodel = \"{CART}\"\n");
+    desk.write("Content/Art/a.vsheet", &sheet);
+    let plan = desk.plan(CART, "Content/Art", "cart.gltf");
+    let plan = plan.expect("free").expect("a move");
+    let along: Vec<_> = plan.along().iter().map(|(from, _)| from.clone()).collect();
+    let expected = [desk.path(wood), desk.path("Content/Models/wheel.bin")];
+    assert_eq!(along, expected);
+    let named: Vec<_> = (plan.by_path().iter())
+        .map(|user| (user.named.clone(), user.place.clone()))
+        .collect();
+    let expected = [
+        (desk.path(CART), UserPlace::Line(2)),
+        (desk.path(wood), UserPlace::Line(1)),
+    ];
+    assert_eq!(named, expected);
+    desk.session.take_notices();
+    desk.session.move_asset(&plan).expect("moved");
+    let notices = desk.session.take_notices();
+    let told = "With it came Content/Art/own files/wood ä.png, Content/Art/wheel.bin";
+    assert!(
+        notices.iter().any(|notice| notice.message.ends_with(told)),
+        "{notices:?}"
+    );
+
+    let plan = desk.plan("Content/Shared/rust.png", "Content/Art", "rust.png");
+    let plan = plan.expect("free").expect("a move");
+    let relinked = ["Content/Art/cart.gltf", "Content/Models/barrow.gltf"];
+    let mut found = plan.relinked().to_vec();
+    found.sort();
+    assert_eq!(found, relinked.map(|model| desk.path(model)));
+}
+
+/// Criterion 9 for a write: the second of two models cannot be written, and the first gets its
+/// old text back.
+#[test]
+fn req_editor_276_a_write_that_fails_puts_the_files_back() {
+    let mut desk = Desk::new();
+    desk.with_models();
+    let before = desk.files();
+    let disk = FailingDisk {
+        writes: vec![2],
+        ..FailingDisk::default()
+    };
+    desk.session.set_move_disk(Arc::new(disk));
+    let failed = desk.move_to("Content/Shared/rust.png", "Content/Art", "rust.png");
+    let Err(MoveError::Failed(failure)) = failed else {
+        panic!("{failed:?}");
+    };
+    assert!(failure.left.is_empty(), "{failure:?}");
+    assert_eq!(desk.files(), before);
 }

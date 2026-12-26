@@ -1,6 +1,6 @@
 //! The question before a move of a file that something names by its path (REQ-EDITOR-276).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use egui::RichText;
 
@@ -11,9 +11,17 @@ use crate::shell::theme::{self, tokens, ButtonKind};
 
 /// The height of the list, in points: a longer one scrolls.
 const LIST_HEIGHT: f32 = 168.0;
+/// The height of the list of the files that cannot be read.
+const UNREAD_HEIGHT: f32 = 56.0;
+/// How many files are named in a sentence; more are counted.
+const IN_A_SENTENCE: usize = 3;
 
-/// A file with the places in it that name the asset.
-type FileUses<'a> = (&'a Path, Vec<&'a UserPlace>);
+/// The places in one file that name one file which moves.
+struct Row<'a> {
+    file: &'a Path,
+    named: &'a Path,
+    places: Vec<&'a UserPlace>,
+}
 
 /// A move that waits for the answer of the person.
 pub(in crate::shell::dialogs) struct Question {
@@ -31,9 +39,23 @@ pub(super) fn ask(ui: &mut egui::Ui, question: &Question) -> Option<Answer> {
     theme::dialog_title(ui, icons::WARNING, tokens::STATE_WARNING, &title);
     ui.add_space(tokens::SPACE_2);
     ui.label(effect);
-    let files = by_file(plan.by_path());
-    ui.label(count(&files));
-    list(ui, &files);
+    for words in company(plan) {
+        ui.label(words);
+    }
+    let rows = rows_of(plan.by_path());
+    let is_unread = |row: &Row<'_>| matches!(row.places[..], [UserPlace::Unreadable(_)]);
+    let (unread, named): (Vec<_>, Vec<_>) = rows.into_iter().partition(is_unread);
+    if !named.is_empty() {
+        ui.label(count(&named, plan.from()));
+        list(ui, &named, plan.from(), LIST_HEIGHT);
+    }
+    if !unread.is_empty() {
+        ui.label(match unread.len() {
+            1 => "1 file cannot be read and may name it by its path:".to_owned(),
+            n => format!("{n} files cannot be read and may name it by its path:"),
+        });
+        list(ui, &unread, plan.from(), UNREAD_HEIGHT);
+    }
     let is_scene = |user: &PathUser| matches!(user.place, UserPlace::Entity(_));
     if plan.by_path().iter().any(is_scene) {
         let hint = "Open and save a scene first, and it names the file by its identity.";
@@ -50,8 +72,51 @@ pub(super) fn ask(ui: &mut egui::Ui, question: &Question) -> Option<Answer> {
     }
 }
 
-/// The list, with a bar, and a fade at the edge where it goes on.
-fn list(ui: &mut egui::Ui, files: &[FileUses<'_>]) {
+/// What else changes with the move, in sentences.
+fn company(plan: &MovePlan) -> Vec<String> {
+    let along: Vec<_> = plan
+        .along()
+        .iter()
+        .map(|(from, _)| from.as_path())
+        .collect();
+    let relinked: Vec<_> = plan.relinked().iter().map(PathBuf::as_path).collect();
+    let mut sentences = Vec::new();
+    match along.len() {
+        0 => {}
+        1 => sentences.push(format!("1 file comes along: {}.", names_of(&along))),
+        n => sentences.push(format!("{n} files come along: {}.", names_of(&along))),
+    }
+    match relinked.len() {
+        0 => {}
+        1 => sentences.push(format!(
+            "The links in 1 model change: {}.",
+            names_of(&relinked)
+        )),
+        n => sentences.push(format!(
+            "The links in {n} models change: {}.",
+            names_of(&relinked)
+        )),
+    }
+    sentences
+}
+
+/// The names of the files, and after the first ones how many more there are.
+fn names_of(files: &[&Path]) -> String {
+    let first = files.iter().take(IN_A_SENTENCE).map(|file| name_of(file));
+    let names = first.collect::<Vec<_>>().join(", ");
+    match files.len().saturating_sub(IN_A_SENTENCE) {
+        0 => names,
+        more => format!("{names} and {more} more"),
+    }
+}
+
+fn name_of(file: &Path) -> String {
+    let name = file.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
+}
+
+/// A list, with a bar, and a fade at the edge where it goes on. `asset` is what moves.
+fn list(ui: &mut egui::Ui, rows: &[Row<'_>], asset: &Path, height: f32) {
     let frame = egui::Frame::new()
         .fill(tokens::BG_INPUT)
         .corner_radius(tokens::RADIUS_FIELD)
@@ -62,64 +127,57 @@ fn list(ui: &mut egui::Ui, files: &[FileUses<'_>]) {
         scroll.dormant_handle_opacity = scroll.active_handle_opacity;
         ui.spacing_mut().scroll = scroll;
         let area = egui::ScrollArea::vertical()
-            .max_height(LIST_HEIGHT)
+            .id_salt(height.to_bits())
+            .max_height(height)
             .auto_shrink([false, true]);
         let output = area.show(ui, |ui| {
-            for (file, places) in files {
-                row(ui, file, places);
+            for row in rows {
+                show_row(ui, row, asset);
             }
         });
         theme::paint_scroll_fades(ui, &output, tokens::BG_INPUT);
     });
 }
 
-/// One line of the list: the file, and where in it.
-fn row(ui: &mut egui::Ui, file: &Path, places: &[&UserPlace]) {
-    let words = in_words(places);
-    let mut tip = format!("{}\n{words}", file.display());
-    for place in places {
-        if let UserPlace::Unreadable(reason) = place {
-            tip = format!("{tip}\n{reason}");
-        }
+/// One line of the list: the file, where in it, and what it names when that is not the asset.
+fn show_row(ui: &mut egui::Ui, row: &Row<'_>, asset: &Path) {
+    let mut words = in_words(&row.places);
+    if row.named != asset {
+        words = format!("names {}: {words}", name_of(row.named));
     }
-    let row = ui.horizontal(|ui| {
+    let tip = format!("{}\n{words}", row.file.display());
+    let shown = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = tokens::SPACE_8;
-        ui.label(file.file_name().unwrap_or_default().to_string_lossy());
+        ui.label(name_of(row.file));
         let words = RichText::new(words).color(tokens::TEXT_SECONDARY);
         ui.add(egui::Label::new(words).truncate());
     });
-    row.response.on_hover_text(tip);
+    shown.response.on_hover_text(tip);
 }
 
-/// The places of each file. `users` has the places of one file together.
-fn by_file(users: &[PathUser]) -> Vec<FileUses<'_>> {
-    let files = users.chunk_by(|a, b| a.file == b.file);
-    files
-        .map(|users| {
-            let places = users.iter().map(|user| &user.place).collect();
-            (users[0].file.as_path(), places)
-        })
-        .collect()
+/// One row for each file and what it names. `users` has the places of one row together.
+fn rows_of(users: &[PathUser]) -> Vec<Row<'_>> {
+    let rows = users.chunk_by(|a, b| a.file == b.file && a.named == b.named);
+    rows.map(|users| Row {
+        file: &users[0].file,
+        named: &users[0].named,
+        places: users.iter().map(|user| &user.place).collect(),
+    })
+    .collect()
 }
 
-/// How many files name the asset, and how many may.
-fn count(files: &[FileUses<'_>]) -> String {
-    let is_unread = |place: &&UserPlace| matches!(place, UserPlace::Unreadable(_));
-    let unread = files
-        .iter()
-        .filter(|(_, places)| places.iter().all(is_unread));
-    let unread = unread.count();
-    let named = match files.len() - unread {
-        0 => String::new(),
-        1 => "1 file names it by its path and will not find it afterwards.".to_owned(),
-        n => format!("{n} files name it by its path and will not find it afterwards."),
+/// How many files name what moves.
+fn count(rows: &[Row<'_>], asset: &Path) -> String {
+    let files = rows.chunk_by(|a, b| a.file == b.file).count();
+    let what = if rows.iter().all(|row| row.named == asset) {
+        "it by its path"
+    } else {
+        "it or a file that comes along by the path"
     };
-    let unread = match unread {
-        0 => String::new(),
-        1 => "1 file cannot be read and may name it by its path.".to_owned(),
-        n => format!("{n} files cannot be read and may name it by its path."),
-    };
-    format!("{named} {unread}").trim().to_owned()
+    match files {
+        1 => format!("1 file names {what} and will not find it afterwards:"),
+        n => format!("{n} files name {what} and will not find it afterwards:"),
+    }
 }
 
 /// Where a file names the asset: "lines 1 to 5, 9", "entities Wall, Floor".
@@ -130,7 +188,7 @@ fn in_words(places: &[&UserPlace]) -> String {
             UserPlace::Line(line) => lines.push(*line),
             UserPlace::Entity(name) => entities.push(name.as_str()),
             UserPlace::OtherField => words.push("a field that is not known as an asset".to_owned()),
-            UserPlace::Unreadable(_) => words.push("cannot be read".to_owned()),
+            UserPlace::Unreadable(reason) => words.push(reason.clone()),
         }
     }
     match entities.as_slice() {
@@ -161,33 +219,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn req_editor_276_a_file_has_one_row_with_its_places() {
-        let user = |file: &str, place| PathUser {
+    fn req_editor_276_a_file_has_one_row_for_each_file_that_it_names() {
+        let user = |file: &str, named: &str, place| PathUser {
             file: file.into(),
+            named: named.into(),
             place,
         };
         let mut users = [1, 2, 3, 5, 6, 9]
-            .map(|line| user("a.toml", UserPlace::Line(line)))
+            .map(|line| user("a.toml", "cart.gltf", UserPlace::Line(line)))
             .to_vec();
-        users.push(user("b.vscene", UserPlace::Entity("Wall".into())));
-        users.push(user("b.vscene", UserPlace::Entity("Floor".into())));
-        users.push(user("c.glb", UserPlace::Unreadable("no model".into())));
-        let files = by_file(&users);
-        let rows: Vec<String> = files.iter().map(|(_, places)| in_words(places)).collect();
+        for entity in ["Wall", "Floor"] {
+            let place = UserPlace::Entity(entity.to_owned());
+            users.push(user("b.vscene", "cart.gltf", place));
+        }
+        let asset = Path::new("cart.gltf");
+        assert_eq!(
+            count(&rows_of(&users), asset),
+            "2 files name it by its path and will not find it afterwards:"
+        );
+        users.push(user("b.vscene", "wood.png", UserPlace::OtherField));
+        let rows = rows_of(&users);
+        let words: Vec<String> = rows.iter().map(|row| in_words(&row.places)).collect();
         let expected = [
             "lines 1 to 3, 5, 6, 9",
             "entities Wall, Floor",
-            "cannot be read",
+            "a field that is not known as an asset",
         ];
-        assert_eq!(rows, expected);
+        assert_eq!(words, expected);
         assert_eq!(
-            count(&files),
-            "2 files name it by its path and will not find it afterwards. \
-             1 file cannot be read and may name it by its path."
+            count(&rows, asset),
+            "2 files name it or a file that comes along by the path and will not find it afterwards:"
         );
-        assert_eq!(
-            count(&files[..1]),
-            "1 file names it by its path and will not find it afterwards."
-        );
+    }
+
+    #[test]
+    fn req_editor_276_a_sentence_names_three_files_and_counts_the_others() {
+        let files = ["a/1.png", "2.png", "3.png", "4.png", "5.png"].map(Path::new);
+        assert_eq!(names_of(&files[..3]), "1.png, 2.png, 3.png");
+        assert_eq!(names_of(&files), "1.png, 2.png, 3.png and 2 more");
     }
 }

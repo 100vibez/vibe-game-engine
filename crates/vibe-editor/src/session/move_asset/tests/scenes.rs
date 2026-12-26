@@ -12,9 +12,13 @@ const HALL: &str = "Content/Art/Hall.vscene";
 impl Desk {
     /// Makes the scene `Room` with one entity and saves it, and gives its tab.
     fn with_room(&mut self) -> u64 {
+        self.with_scene(ROOM)
+    }
+
+    fn with_scene(&mut self, file: &str) -> u64 {
         self.session.new_scene();
         self.session.create_entity("Table");
-        let room = self.path(ROOM);
+        let room = self.path(file);
         self.session.save_active_scene_as(&room, Instant::now());
         self.session.wait_for_saves();
         self.session.scenes.active_scene().expect("open").tab_id()
@@ -93,12 +97,19 @@ fn req_editor_276_an_open_scene_follows_with_its_changes() {
 fn req_editor_276_the_views_of_a_scene_follow_it() {
     for is_open in [true, false] {
         let mut desk = Desk::new();
+        // Another scene at the new place, seen from elsewhere.
+        let hall = desk.with_scene(HALL);
+        desk.session.camera.yaw = 2.0;
+        desk.session.keep_view();
+        desk.session.close_scene(hall);
         let tab = desk.with_room();
         desk.session.set_2d(true);
         desk.session.keep_view();
         if !is_open {
             desk.session.close_scene(tab);
         }
+        // It goes after the last view was kept, so its own are still there.
+        fs::remove_file(desk.path(HALL)).expect("the scene");
         let views = |desk: &Desk| {
             let project = desk.session.project.as_ref().expect("a project");
             let file = project
@@ -110,13 +121,16 @@ fn req_editor_276_the_views_of_a_scene_follow_it() {
         };
         let before = views(&desk);
         assert_eq!(before["scenes"][ROOM], "2d", "{before}");
+        assert!(before["orbit"].get(HALL).is_some(), "{before}");
+        assert_ne!(before["orbit"].get(HALL), before["orbit"].get(ROOM));
 
         desk.move_to(ROOM, "Content/Art", "Hall.vscene")
             .expect("moved");
 
         let after = views(&desk);
         for kind in ["scenes", "orbit", "plane"] {
-            assert_eq!(after[kind][HALL], before[kind][ROOM], "{kind}, {is_open}");
+            let (now, was) = (after[kind].get(HALL), before[kind].get(ROOM));
+            assert_eq!(now, was, "{kind}, {is_open}");
             assert!(after[kind].get(ROOM).is_none(), "{after}");
         }
         let project = desk.session.project.as_ref().expect("a project");
