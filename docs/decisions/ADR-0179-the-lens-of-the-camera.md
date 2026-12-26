@@ -56,7 +56,7 @@
    - Each layer is gathered in rings, 24 samples in a frame, or 48 without temporal smoothing. What is before the focus gets its own opacity and grows over what is behind.
    - Each half pixel with light far above its tile becomes one disc, drawn with instances and added.
    - Blur under about 2 pixels is made at full size.
-5. **At most 32,768 discs.** From half of that number on, the discs hand their light to the gather bit by bit, and beyond it the gather has all of it. The number of the frame before decides.
+5. **At most 32,768 discs.** From half of that number on, fewer and fewer bright pixels become discs, and beyond it the gather has the light of all of them ([below](#fewer-discs-and-not-dimmer-ones-1388)). The number of the frame before decides.
 6. **Text in the world writes its distance** when there is a lens. A text in front of everything writes the nearest depth, which the lens leaves sharp.
 7. **Left out** in debug views, whose colours are values to be read, and in the free view of the editor.
 
@@ -118,6 +118,37 @@ Difference to the truth, as the mean of a crop around the lamp, in steps of 255.
 - **Time.** At 2560 × 1440, old and new measured in turn three times: a street 0.352 to 0.354 ms before and 0.354 after, all blurred 0.666 to 0.668 and 0.665 to 0.672, lamps 0.499 to 0.502 and 0.503. Counting the pixels of small discs came after that and adds 0.012 ms to lamps with small discs (0.524 to 0.536), and nothing that shows elsewhere. The limits were 0.35 and 0.65 ms, and the small excess was accepted.
 - **Other pictures.** A garden by day without lamps has the same bytes. Around lamps the picture changes a little also where nothing is near, because more of their light goes to the disc.
 
+## Fewer discs, and not dimmer ones (#1388)
+
+At first every disc got less light while the number of bright pixels neared the limit. A test found 4.6 % less light just before the limit than after it, on an Apple M5 and on the software driver of CI, and not on an RTX 2080 SUPER.
+
+**The cause is the sum in 16-bit floats.** Where many discs overlap, the target already has a light of 17, and there the steps of such a float are 0.016. A disc with 15 % of its light adds 0.029, which is 1.87 steps. A GPU that cuts the rest off adds one step and loses light. One that rounds adds two and gains some. The M5 cuts: of a light that is added 200 times, apart from the lens, 96 % is there, and with 32-bit floats all of it. The software driver loses the same light as the M5 in the table below, and the RTX gains some, so they most likely cut and round. That was not measured apart from the lens.
+
+**Now each bright pixel has a fixed turn**, from its place in the picture. When only a part of the pixels can become discs, those with the lowest turns do, with all of their light, and the gather has the others. One in twenty is between the two, so that no disc appears at once.
+
+Light that is kept, of rows of lamps in the dark. About 0.25 % of it is cut by the edge of the picture:
+
+| Rows | Part that is discs | RTX, before | M5, before | Software driver, before | M5, now |
+|---|---|---|---|---|---|
+| 9 | nearly all | 0.991 | 0.975 | 0.975 | 0.974 |
+| 12 | 64 % | 0.998 | 0.962 | 0.961 | 0.975 |
+| 15 | 15 % | 1.013 | 0.952 | 0.951 | 0.987 |
+| 18 | none | 0.995 | 0.995 | 0.995 | 0.995 |
+
+- **In motion** it is no less steady. With 14,400 small lamps in a slow turn, under temporal smoothing, a part of 24 pixels changes by 38 % of the mean light from frame to frame, and by 40 % before.
+- **A single bright lamp** that moves by a quarter of a pixel in each frame crosses pixels with other turns, so it changes between disc and gather while only a part of the pixels becomes discs. Largest change of its light from one frame to the next, under temporal smoothing on the M5, with 11, 13 and 15 rows: a lamp of 6 pixels 6, 7 and 10 % (10, 9 and 9 % before), a lamp of 2 pixels 32, 30 and 18 % (26, 18 and 17 % before). The small one is no less steady than where every pixel has its disc: 31 %.
+- **Time:** whole frames at 2560 × 1440 on the M5, medians of three runs each. With 12 rows, where discs overlap most, they take 3.07 to 3.17 ms, and 3.63 to 3.71 ms before. With 2 and with 15 rows nothing can be told apart (3.12 to 3.33 and 3.13 to 3.21 ms, 3.04 to 3.14 and 3.03 to 3.17 ms).
+- **Not chosen:** a target of 32-bit floats. It loses nothing, but takes twice the memory, and not every device can add into one.
+
+**Other passes that add light into 16-bit floats.** The same can happen wherever a GPU adds many small parts to something bright and cuts the rest off:
+
+- **Sprites, texts in the world and transparent things** are laid over each other, and each covers a part of what is behind it. The loss does not grow with every layer, because the covered part takes the older loss with it. Measured on the M5 with a light of 1.7 over a tenth of it: 100 layers that cover 2 % each have 98.7 % of the true light, and 200 layers of 1 % have 97.2 %. With 50 layers it is about 99 %.
+- **Bloom** adds one level to the next, so there are only a few sums.
+- **Reflections** are laid over the picture once.
+- **Lit air** is added up in the shader, in 32-bit floats, and not by blending. There is no other pass for particles.
+
+None of them loses light that shows, so nothing else changes.
+
 ## Limits
 
 - **A wide view blurs almost nothing**, as with a real lens. At 60 degrees and f/2.8, focused at 5 m, far lamps get 2 pixels wide at 1440.
@@ -132,6 +163,6 @@ Difference to the truth, as the mean of a crop around the lamp, in steps of 255.
 - **Where two near things at different distances stand before one lamp,** the cut takes the blur of the nearer one for both. In a scene made for it, the mean difference to the truth is 0.555 of 255, against 0.546 with whole discs.
 - **A disc that the edge of the picture cuts** is dimmer when its lamp is close to the edge: 0.85 of its light at the border. A lamp outside has no disc.
 - **The picture at rest is a little less still.** At a close-up, 99 % of the pixels change by less than 1.7 steps of 255 from frame to frame, and by less than 1.0 without a lens. It comes from turning the samples between two frames. Fixed samples give 1.1, but then a bright sign shows several times. In the whole picture fewer pixels change by more than 4 steps than without a lens. This was accepted after looking at films. These numbers, and those of the two limits above, come from the prototype; the pictures of both are equally close to the truth.
-- **When the bright pixels pass the most discs**, a disc can get about 5 % darker in the middle, over several frames.
+- **When the bright pixels pass the most discs**, a disc can get up to 2.6 % darker in the middle, over several frames, on a GPU that cuts sums off. Until #1388 it was about 5 %.
 - Not in this: shaped or squeezed discs, errors of a lens, motion blur, finding the focus from the middle of the picture.
 - **Read:** the slides and notes on depth of field of Jimenez 2014, [AMD's description](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/depth-of-field/) of its depth of field 1.1 (the formula and a limit in parts of the height), Garcia 2017, Hillesland and Skelton 2017, Tan and others 2020, and the parts on the circle of confusion in "Physically Based Rendering", 4th edition. **Not read:** Abadie 2018, Kawase 2015, Potmesil and Chakravarty 1982, which could not be opened.

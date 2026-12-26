@@ -178,11 +178,12 @@ fn req_rnd_103_the_light_for_bloom_goes_through_a_change_of_the_size() {
 fn req_rnd_097_without_smoothing_a_glint_is_limited() {
     // Eight pixels, and not a lamp of one or two.
     let scene = lamp(8.0 * pixel_size(1080), 4000.0, 0.0);
-    let there = config(None, Smoothing::None);
+    // Not read from a picture: all pixels of the lamp have the same value there, so a single step
+    // of its 8 bits changes the sum by more than one percent.
+    let there = 8.0 * 8.0 * 4000.0;
     let kept = |smoothing| {
-        let bare = light(&scene, &there, 1080)?.sum();
         let glow = config(Some(only_glow(4.5)), smoothing);
-        Some(light(&scene, &glow, 1080)?.sum() / bare)
+        Some(light(&scene, &glow, 1080)?.sum() / there)
     };
     let rough = require_gpu!(kept(Smoothing::None));
     assert!(rough < 0.1, "{rough} of the glint glows");

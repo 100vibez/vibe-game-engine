@@ -23,7 +23,10 @@ pub(crate) fn sync_activation(world: &mut World) {
 }
 
 fn sync_changes(world: &World, physics: &mut PhysicsWorld, poses: &mut StepPoses) {
-    for &entity in world.activation_changes() {
+    // In the order of the entities, not of the calls of the game: an entity that is turned
+    // on gets a new body, and the order of the new bodies decides a step (`order`).
+    let changes = crate::order::by_entity(world.activation_changes().iter().copied(), |e| *e);
+    for entity in changes {
         if world.is_active(entity) {
             restore(world, physics, entity);
         } else if physics.knows(entity) {

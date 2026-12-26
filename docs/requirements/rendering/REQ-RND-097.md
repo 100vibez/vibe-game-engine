@@ -39,3 +39,5 @@ A night street and a clean white room need different glows, and a scene could on
 [ADR-0177](../../decisions/ADR-0177-bloom-of-a-scene.md) has the method, the measured costs and the limits.
 
 Until 25 December 2026, criteria 2 and 3 compared the glow with the picture under the same smoothing. That picture had lost most of the light of the bulb (37 of 400), and the glow with it. [REQ-RND-103](REQ-RND-103.md) repairs the glow, and the criteria now name the light that is really there.
+
+Until 26 December 2026, the test of criterion 4 took the light of the lamp from a picture of 8 bits. All pixels of the lamp have one value there, so the sum was 1.0056 of the true light on two GPUs and 0.9936 on the software driver of CI, and the test failed on that driver. It now compares with the light that the scene has: 64 pixels of 4000. The glow is 1.003 of it on an Apple M5 and on an RTX 2080 SUPER, and 1.005 on the software driver (#1388).

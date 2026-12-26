@@ -15,6 +15,7 @@ use vibe_core::components::Transform;
 use vibe_core::ecs::{Changed, Entity, Query, ResMut};
 
 use crate::components::{Collider, CollisionGroups, Velocity};
+use crate::order::by_entity;
 use crate::place::{place_of, Nodes};
 use crate::sync::{bring_collider_in_line, pose, relative_pose};
 use crate::world::PhysicsWorld;
@@ -59,7 +60,7 @@ pub fn sync_changed_transforms(
     >,
     nodes: Nodes,
 ) {
-    for (entity, transform, collider, groups) in changed.iter() {
+    for (entity, transform, collider, groups) in by_entity(changed.iter(), |found| found.0) {
         if !world.knows(entity) {
             continue;
         }
@@ -125,7 +126,7 @@ pub fn sync_changed_velocities(
     mut world: ResMut<PhysicsWorld>,
     changed: Query<(Entity, &Velocity), Changed<Velocity>>,
 ) {
-    for (entity, velocity) in changed.iter() {
+    for (entity, velocity) in by_entity(changed.iter(), |found| found.0) {
         if !world.entity_to_body.contains_key(&entity) {
             continue;
         }

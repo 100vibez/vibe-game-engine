@@ -14,6 +14,7 @@ mod invalid_shapes;
 mod modifiers;
 mod one_way;
 mod segments;
+mod storage_order;
 
 use glam::Vec2;
 use vibe_core::ecs::Entity;
