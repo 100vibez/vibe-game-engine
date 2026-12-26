@@ -349,15 +349,6 @@ type FrameLight<'a> = (
     &'a PassResources,
 );
 
-/// Gives the GPU what the frame recorded so far, and goes on in a new encoder.
-fn submit_so_far(ctx: &mut NodeContext<'_>) {
-    let label = Some("Indirect Light Of An Unseen Frame");
-    let next = wgpu::CommandEncoderDescriptor { label };
-    let next = ctx.device.create_command_encoder(&next);
-    let recorded = std::mem::replace(ctx.encoder, next);
-    ctx.queue.submit([recorded.finish()]);
-}
-
 /// What changed in a frame: the scene of the rays, the volumes, the light, and the place of
 /// the grid.
 type Changes = (bool, bool, bool, bool);
@@ -471,10 +462,14 @@ impl Node for IndirectLightPass {
             let elsewhere = laid != state.grid || volumes_changed;
             let light: FrameLight<'_> = (&light, (&**sky, &**sky_sampler), resources);
             state.measure_turn(ctx, (&grid, elsewhere), replaced.as_ref(), light);
+            // More turns need the token of the frame: the queue's answer for each part that
+            // is handed over goes to it (REQ-RND-107).
             let more = unseen && !state.schedule.rests();
-            for _ in 1..if more { UNSEEN_TURNS } else { 1 } {
+            let token = resources.submission.as_deref().filter(|_| more);
+            for token in (1..UNSEEN_TURNS).filter_map(|_| token) {
                 // Each turn writes the same uniforms, so the one before has to be on its way.
-                submit_so_far(ctx);
+                let label = "Indirect Light Of An Unseen Frame";
+                token.hand_over(ctx.device, ctx.queue, ctx.encoder, label);
                 state.measure_turn(ctx, (&grid, false), None, light);
             }
         } else {

@@ -182,7 +182,8 @@ impl SceneRenderer {
     ///
     /// # Errors
     ///
-    /// When a pass of the frame cannot run.
+    /// When a pass of the frame cannot run, and when the GPU queue refuses the frame
+    /// (REQ-RND-107). A refused frame is not counted, and the picture is not drawn.
     pub fn draw(&mut self, target: &wgpu::TextureView, seconds: f32) -> Result<(), String> {
         self.run(target, seconds, false).map(|_| ())
     }

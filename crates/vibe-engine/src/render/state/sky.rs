@@ -9,7 +9,7 @@ use vibe_renderer::pass::PassResources;
 use vibe_renderer::{Lighting, SkyMaps, SkyPicture, SkySource, SkySun, Skybox};
 use wgpu::{Device, Queue};
 
-use crate::asset_loading::{Found, Stores};
+use crate::asset_loading::{Found, Named, Outdated, Stores};
 use crate::render::extraction::ExtractedSceneData;
 
 /// The light that the sky is drawn with: the sun of the scene, which lights the sky without a
@@ -38,6 +38,8 @@ pub(super) struct SceneSky {
     picture: Option<(AssetId, Option<SkyPicture>)>,
     /// Whether the picture that the sky names is not loaded yet.
     waiting: bool,
+    /// What the stores answered when the picture was last looked at (`Stores::outdated`).
+    seen: Outdated,
     /// Changes with the sky.
     pub version: u64,
 }
@@ -56,6 +58,7 @@ impl SceneSky {
             shown: Shown::Scene(Skybox::procedural(), light),
             picture: None,
             waiting: false,
+            seen: Outdated::default(),
             version: 0,
         }
     }
@@ -71,6 +74,18 @@ impl SceneSky {
     pub fn forget_picture_of(&mut self, assets: &[AssetId]) {
         let shown = self.picture.as_ref().map(|(id, _)| *id);
         if shown.is_some_and(|id| assets.contains(&id)) {
+            self.forget();
+        }
+    }
+
+    /// Lets the maps and the picture go when the picture is no longer what its asset has in
+    /// the store: a game took it out, or put other data in its place (REQ-ASSET-030). It
+    /// looks only after the store noted such a change.
+    fn forget_old_picture(&mut self, stores: Stores<'_>) {
+        let seen = std::mem::replace(&mut self.seen, stores.outdated());
+        let is_old = |id| stores.is_outdated(Named::Sky(id), seen);
+        if self.seen.skies != seen.skies && self.picture.as_ref().is_some_and(|(id, _)| is_old(*id))
+        {
             self.forget();
         }
     }
@@ -105,6 +120,7 @@ impl SceneSky {
             exposure: scene.exposure,
         };
         let sky = (scene.skybox.as_ref(), scene.sky_picture);
+        self.forget_old_picture(stores);
         self.show(gpu, sky, light, stores, uniform);
         self.lit_sun()
     }

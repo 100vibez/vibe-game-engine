@@ -19,7 +19,7 @@ use self::view_menus::ViewMenus;
 use self::world::WorldTexts;
 use super::extraction::{ExtractedMenu, ExtractedText, ExtractedTexts, SceneText};
 use super::RenderState;
-use crate::asset_loading::{Found, Stores};
+use crate::asset_loading::{Found, Named, Outdated, Stores};
 use crate::ui::{MenuArea, MenuUnits, ScreenArea};
 
 mod menus;
@@ -49,8 +49,9 @@ pub(crate) struct FrameText {
     world: WorldTexts,
     /// The fonts of the game that `fonts` has.
     loaded: HashSet<AssetId>,
-    /// See [`Stores::removals`].
-    removals: u64,
+    /// What the store of the fonts answered when the fonts were last looked at
+    /// ([`Stores::outdated`]).
+    seen: Outdated,
     /// The texts of the scene whose glyphs `screen` has, the size of their target and the
     /// fixed view. `None` when `screen` has something else.
     prepared: Option<Prepared>,
@@ -70,7 +71,7 @@ impl FrameText {
             scene_layouts: LayoutCache::new(),
             world: WorldTexts::default(),
             loaded: HashSet::new(),
-            removals: 0,
+            seen: Outdated::default(),
             prepared: None,
         }
     }
@@ -102,18 +103,20 @@ impl FrameText {
         self.render(gpu, target.0, "Screen Text Encoder");
     }
 
-    /// Starts again without any font when a font of the game was removed from its store. The
-    /// fonts that are still used are added again from there. A removal waits for the end of
-    /// the uses, so this is seldom.
+    /// Starts again without any font when a font of the game left its store, or has other
+    /// data there than the glyphs were made from (REQ-ASSET-030). The fonts that are still
+    /// used are added again from the store. A removal waits for the end of the uses, so this
+    /// is seldom.
     fn forget_removed_fonts(&mut self, device: &wgpu::Device, stores: Stores<'_>) {
-        if self.removals == stores.removals() {
+        let now = stores.outdated();
+        let seen = std::mem::replace(&mut self.seen, now);
+        if now.fonts == seen.fonts {
             return;
         }
-        self.removals = stores.removals();
-        let is_there = |font: &AssetId| matches!(stores.font(*font), Found::Loaded(_));
-        if !self.loaded.iter().all(is_there) {
+        let is_old = |font: &AssetId| stores.is_outdated(Named::Font(*font), seen);
+        if self.loaded.iter().any(is_old) {
             *self = Self {
-                removals: self.removals,
+                seen: now,
                 ..Self::new(device, self.format)
             };
         }

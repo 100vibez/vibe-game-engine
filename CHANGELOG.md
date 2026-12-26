@@ -34,6 +34,12 @@ carry no commitment to ship a particular feature.
 
 ### Game systems
 
+- The renderer follows a store of assets that a game changes itself. After
+  `Assets::get_mut` or `insert_with_id` over an asset, the asset is drawn with the copy
+  of before until the copy of the new data is ready; before, the first copy stayed for
+  good. A used asset with a file that a game takes out of its store is read again from
+  the file. See [REQ-ASSET-030](docs/requirements/assets/REQ-ASSET-030.md).
+
 - A game can set a simultaneous voice limit and per-source priorities. See
   [REQ-AUDIO-012](docs/requirements/audio/REQ-AUDIO-012.md) and
   [PR #1043](https://github.com/100vibez/vibe-game-engine/pull/1043).

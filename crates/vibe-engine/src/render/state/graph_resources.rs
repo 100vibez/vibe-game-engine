@@ -29,6 +29,7 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target
         .shadow_submission
         .clone_from(&source.shadow_submission);
+    target.submission.clone_from(&source.submission);
     target.shadow_light_direction = source.shadow_light_direction;
     target
         .local_shadow_matrices

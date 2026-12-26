@@ -9,6 +9,7 @@ use std::time::Instant;
 use wgpu::{CommandEncoder, Device, Queue};
 
 use super::executor::{GraphExecuteError, GraphExecutor, GraphImports};
+use super::imports::taken;
 
 /// Is called by the executor around the passes of a graph.
 pub(crate) trait PassHook {
@@ -79,19 +80,18 @@ impl PassHook for WaitEachPass {
     }
 }
 
-/// Runs what was recorded, waits for the GPU, and starts a new recording.
+/// Runs what was recorded, waits for the GPU, and starts a new recording. Whether the queue
+/// took the commands and the GPU finished them.
 fn finish_and_wait(device: &Device, queue: &Queue, encoder: &mut CommandEncoder) -> bool {
     let next = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("Measured Pass"),
     });
-    let accepted = queue
-        .submit([std::mem::replace(encoder, next).finish()])
-        .is_some();
+    let submitted = queue.submit([std::mem::replace(encoder, next).finish()]);
     if let Err(err) = device.poll(wgpu::PollType::wait_indefinitely()) {
         log::warn!("The GPU did not finish a measured pass: {err}");
         return false;
     }
-    accepted
+    taken(submitted) != Some(false)
 }
 
 impl GraphExecutor {
@@ -112,11 +112,11 @@ impl GraphExecutor {
                 .build_resource_maps(device, &mut self.pool, imports)?;
         self.compiled
             .execute_passes(device, queue, &mut encoder, &textures, &buffers, &mut hook);
-        let accepted = queue.submit([encoder.finish()]).is_some();
-        if let Some(submission) = imports.submitted {
-            submission.finish(accepted && !hook.unconfirmed);
-        }
+        let last = taken(queue.submit([encoder.finish()]));
         self.pool.recycle();
+        // The times of a frame of which a part did not run are not the times of a frame.
+        let all = if hook.unconfirmed { Some(false) } else { last };
+        imports.settle(all)?;
         self.frame_index = self.frame_index.wrapping_add(1);
         Ok(hook.times)
     }
@@ -147,9 +147,12 @@ impl GraphExecutor {
             &mut recording,
         );
         recording.end(&mut encoder);
-        imports.submit(queue, encoder);
-        self.timer_mut().finish_frame(recording);
+        let ran = imports.submit(queue, encoder);
         self.pool.recycle();
+        // The timer takes no frame that the queue refused: its timestamps were never
+        // written. The recording is dropped with its buffers (REQ-RND-107).
+        ran?;
+        self.timer_mut().finish_frame(recording);
         self.frame_index = self.frame_index.wrapping_add(1);
         Ok(())
     }

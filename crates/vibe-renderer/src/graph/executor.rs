@@ -41,6 +41,9 @@ pub enum GraphExecuteError {
     MissingImportedTexture { handle: TextureHandle, name: String },
     #[error("missing imported buffer: {name} ({handle:?})")]
     MissingImportedBuffer { handle: BufferHandle, name: String },
+    /// The queue did not take the commands, so nothing of the frame ran (REQ-RND-107).
+    #[error("the GPU queue refused the commands of the frame")]
+    SubmissionRefused,
 }
 
 impl CompiledGraph {
@@ -169,23 +172,12 @@ impl CompiledGraph {
 
         let (textures, buffers) = self.build_resource_maps(device, pool, imports)?;
 
-        // Create command encoder
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("Render Graph Encoder"),
         });
-
-        self.execute_passes(
-            device,
-            queue,
-            &mut encoder,
-            &textures,
-            &buffers,
-            &mut NoHook,
-        );
-
-        // Submit commands
-        imports.submit(queue, encoder);
-        Ok(())
+        let hook = &mut NoHook;
+        self.execute_passes(device, queue, &mut encoder, &textures, &buffers, hook);
+        imports.submit(queue, encoder)
     }
 
     /// Executes the compiled graph into a provided command encoder with imports.
@@ -408,14 +400,13 @@ impl GraphExecutor {
         let empty_buffers = HashMap::new();
         let imports = GraphImports::new(&empty_textures, &empty_buffers);
 
-        if let Err(err) =
-            self.compiled
-                .execute_with_pool_and_imports(device, queue, &mut self.pool, &imports)
-        {
-            log::error!("Render graph execution failed: {}", err);
-        }
+        let compiled = &self.compiled;
+        let ran = compiled.execute_with_pool_and_imports(device, queue, &mut self.pool, &imports);
         self.pool.recycle();
-        self.frame_index = self.frame_index.wrapping_add(1);
+        match ran {
+            Ok(()) => self.frame_index = self.frame_index.wrapping_add(1),
+            Err(err) => log::error!("Render graph execution failed: {err}"),
+        }
     }
 
     /// Executes the compiled graph into an external command encoder.
@@ -456,9 +447,11 @@ impl GraphExecutor {
             return self.execute_timed(device, queue, imports);
         }
 
-        self.compiled
-            .execute_with_pool_and_imports(device, queue, &mut self.pool, imports)?;
+        let compiled = &self.compiled;
+        let ran = compiled.execute_with_pool_and_imports(device, queue, &mut self.pool, imports);
         self.pool.recycle();
+        // A frame that the queue refused is not counted (REQ-RND-107).
+        ran?;
         self.frame_index = self.frame_index.wrapping_add(1);
         Ok(())
     }
