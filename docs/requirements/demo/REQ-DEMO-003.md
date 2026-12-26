@@ -24,6 +24,7 @@ A review of the demo found its levels read as a blockout: 55 boxes on a grid, on
 3. `scripts/fetch_demo_content.json` gives each material the size of its pictures (`metres`), and each material of a level with the mapping `Box` and a fetched picture repeats once in that many metres.
 4. No place of a level that the player can see has two faces of boxes that look the same way and are less than 2 mm apart. The depth test would show one or the other of them from frame to frame.
 5. No two boxes of a level that are not turned touch only along an edge of 0.3 m or more with nothing beside it. Light would come through as dots.
+6. Seen from the hall of the Archive, the wall to its first room is one plane with the door in it: no box of the room stands out of it, and it has no hollow.
 
 ## Verification
 
@@ -36,6 +37,7 @@ Tests in `demo/game/tests/levels.rs`, which read the scenes and the manifest and
 | 3 | `req_demo_003_a_material_of_a_level_shows_its_pictures_at_their_size` |
 | 4 | `req_demo_003_no_visible_place_of_a_level_has_two_faces_in_one_plane` |
 | 5 | `req_demo_003_no_boxes_of_a_level_are_joined_only_by_an_edge` |
+| 6 | `req_demo_003_the_wall_at_the_entry_of_the_archive_is_flat_from_the_hall`, which looks from the hall towards the room every 10 cm, in `Archive.vscene` and in its copy for the showcase, `Showcase/SunlitArchive.vscene` |
 
 ## Notes
 

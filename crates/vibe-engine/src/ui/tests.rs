@@ -39,7 +39,7 @@ fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
 
 #[test]
 fn req_ui_002_items_are_in_a_column_in_the_panel() {
-    let layout = MenuLayout::of(&menu(), SCREEN);
+    let layout = MenuLayout::of(&menu(), SCREEN, &mut MenuTexts::new());
     // 20 + 26 + 10 + 40 + 10 + 40 + 10 + 40 + 20 = 216 high, 240 wide, in the centre.
     assert_eq!(layout.panel, rect(280.0, 192.0, 240.0, 216.0));
     let tops: Vec<f32> = layout.items.iter().map(|item| item.y).collect();
@@ -51,12 +51,17 @@ fn req_ui_002_items_are_in_a_column_in_the_panel() {
     assert_eq!(heights, [26.0, 40.0, 40.0, 40.0]);
 
     let two_lines = Menu::new().with_look(menu().look).label("a\nb");
-    assert_eq!(MenuLayout::of(&two_lines, SCREEN).items[0].height, 52.0);
+    assert_eq!(
+        MenuLayout::of(&two_lines, SCREEN, &mut MenuTexts::new()).items[0].height,
+        52.0
+    );
 }
 
 #[test]
 fn req_ui_002_the_panel_is_at_its_place() {
-    let at = |place, offset| MenuLayout::of(&menu().at(place, offset), SCREEN).panel;
+    let at = |place, offset| {
+        MenuLayout::of(&menu().at(place, offset), SCREEN, &mut MenuTexts::new()).panel
+    };
     assert_eq!(
         at(ScreenPlace::TopLeft, [0.0; 2]),
         rect(0.0, 0.0, 240.0, 216.0)
@@ -74,18 +79,31 @@ fn req_ui_002_the_panel_is_at_its_place() {
         size: [1600, 600],
         scale: 1.0,
     };
-    let right = MenuLayout::of(&menu().at(ScreenPlace::Right, [-8.0, 0.0]), wide).panel;
+    let right = MenuLayout::of(
+        &menu().at(ScreenPlace::Right, [-8.0, 0.0]),
+        wide,
+        &mut MenuTexts::new(),
+    )
+    .panel;
     assert_eq!(right, rect(1352.0, 192.0, 240.0, 216.0));
 }
 
 #[test]
 fn req_ui_002_lengths_follow_the_display_scale() {
-    let one = MenuLayout::of(&menu().at(ScreenPlace::TopLeft, [5.0, 5.0]), SCREEN);
+    let one = MenuLayout::of(
+        &menu().at(ScreenPlace::TopLeft, [5.0, 5.0]),
+        SCREEN,
+        &mut MenuTexts::new(),
+    );
     let two = ScreenArea {
         size: [1600, 1200],
         scale: 2.0,
     };
-    let two = MenuLayout::of(&menu().at(ScreenPlace::TopLeft, [5.0, 5.0]), two);
+    let two = MenuLayout::of(
+        &menu().at(ScreenPlace::TopLeft, [5.0, 5.0]),
+        two,
+        &mut MenuTexts::new(),
+    );
     let doubled = |r: Rect| rect(r.x * 2.0, r.y * 2.0, r.width * 2.0, r.height * 2.0);
     assert_eq!(two.panel, doubled(one.panel));
     let items: Vec<Rect> = one.items.into_iter().map(doubled).collect();
@@ -95,8 +113,8 @@ fn req_ui_002_lengths_follow_the_display_scale() {
     for scale in [0.0, -1.0, f32::NAN] {
         let area = ScreenArea { scale, ..SCREEN };
         assert_eq!(
-            MenuLayout::of(&menu(), area),
-            MenuLayout::of(&menu(), SCREEN)
+            MenuLayout::of(&menu(), area, &mut MenuTexts::new()),
+            MenuLayout::of(&menu(), SCREEN, &mut MenuTexts::new())
         );
     }
 }
@@ -110,7 +128,7 @@ fn req_ui_002_edges_are_on_whole_pixels() {
         size: [801, 599],
         scale: 1.25,
     };
-    let layout = MenuLayout::of(&odd, area);
+    let layout = MenuLayout::of(&odd, area, &mut MenuTexts::new());
     let whole = |r: &Rect| {
         [r.x, r.y, r.width, r.height]
             .iter()
@@ -140,7 +158,7 @@ fn req_ui_008_a_menu_in_view_pixels_is_laid_out_in_the_view() {
     );
     let mut odd = menu().with_units(MenuUnits::ViewPixels);
     odd.look.label_size = 17.3;
-    let layout = MenuLayout::of(&odd, area.screen);
+    let layout = MenuLayout::of(&odd, area.screen, &mut MenuTexts::new());
     // A label of 17.3 × 1.3 pixels of the view is 22 high: every edge is on a pixel of the view.
     assert_eq!(layout.items[0].height, 22.0);
     assert_eq!(layout.panel, rect(40.0, -16.0, 240.0, 212.0));
@@ -182,7 +200,7 @@ fn req_ui_008_a_point_of_the_window_is_found_in_the_view() {
 #[test]
 fn req_ui_003_only_buttons_are_found_under_the_cursor() {
     let menu = menu();
-    let layout = MenuLayout::of(&menu, SCREEN);
+    let layout = MenuLayout::of(&menu, SCREEN, &mut MenuTexts::new());
     assert_eq!(layout.button_at(&menu, [300.0, 248.0]), Some(1), "top left");
     assert_eq!(
         layout.button_at(&menu, [499.0, 287.0]),
@@ -318,7 +336,7 @@ fn over(layout: &MenuLayout, item: usize) -> Pointer {
 #[test]
 fn req_ui_003_the_mouse_focuses_and_clicks_a_button() {
     let menu = menu();
-    let layout = MenuLayout::of(&menu, SCREEN);
+    let layout = MenuLayout::of(&menu, SCREEN, &mut MenuTexts::new());
     let step = |state, pointer| react(&menu, state, Some(&layout), NONE, pointer);
 
     let hovered = step(MenuState::default(), over(&layout, 3));
@@ -424,7 +442,7 @@ fn req_ui_009_commands_of_the_game_move_and_press_as_the_keys() {
 #[test]
 fn req_ui_009_a_move_of_the_focus_by_the_mouse_is_told_once() {
     let menu = menu();
-    let layout = MenuLayout::of(&menu, SCREEN);
+    let layout = MenuLayout::of(&menu, SCREEN, &mut MenuTexts::new());
     let step = |state, keys, pointer| react(&menu, state, Some(&layout), keys, pointer);
 
     let hovered = step(MenuState::default(), NONE, over(&layout, 3));

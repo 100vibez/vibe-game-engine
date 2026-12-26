@@ -8,7 +8,7 @@ use sprite_game::sound::{Effect, Music, PAUSED_VOLUME};
 use sprite_game::stars::Score;
 use vibe_engine::core::{MouseButton, WindowReport};
 use vibe_engine::prelude::*;
-use vibe_engine::ui::{MenuArea, MenuLayout, ScreenArea};
+use vibe_engine::ui::{MenuArea, MenuLayout, MenuTexts, ScreenArea};
 
 use crate::common::{
     camera, effects, hero, hold, loaded, mode, music, on_title, report, stars_left, tap, text,
@@ -41,7 +41,8 @@ fn click<C: Component>(app: &mut App, button: &str) {
     let view = FixedView::new(sprite_game::VIEW.0, sprite_game::VIEW.1);
     let area = MenuArea::of(menu.units, window, Some(view));
     let index = menu.button_index(button).expect("the button");
-    let rect = area.to_window(MenuLayout::of(&menu, area.screen).items[index]);
+    let mut texts = app.world_mut().resource_mut::<MenuTexts>();
+    let rect = area.to_window(MenuLayout::of(&menu, area.screen, &mut texts).items[index]);
     let (x, y) = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
     let left = |pressed| WindowReport::MouseButton {
         button: MouseButton::Left,
