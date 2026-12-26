@@ -34,7 +34,7 @@ A component names an asset by its path. When a file is renamed, every scene that
 
 ## Verification
 
-Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, with a game on a temporary folder: criteria 1 to 7, and the second sentence of 9; a project is moved about and runs from its files and from its packs. In `crates/vibe-assets/tests/vmeta_files.rs`: criteria 6, 9 and 10 for the scan. In `crates/vibe-assets/src/identities/tests.rs`: criteria 11 and 12, and the form of a name.
+Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, with a game on a temporary folder: criteria 1 to 7, and the second sentence of 9; a project is moved about and runs from its files and from its packs. Sounds, fonts, sheets, tiles and surfaces by identity are in `kinds.rs` beside it, and another asset root, no asset root and a pack without a table in `roots.rs`. In `crates/vibe-assets/tests/vmeta_files.rs`: criteria 6, 9 and 10 for the scan. In `crates/vibe-assets/src/identities/tests.rs`: criteria 11 and 12, and the form of a name. In `crates/vibe-assets/src/identities/shared/tests.rs`: a thread reads the table, and a name waits for it.
 
 ## Notes
 
