@@ -449,7 +449,7 @@ A shape cast gives the distance to 1 mm, for casts of up to 400 m, near the orig
 |---|---|---|
 | Box, 4 m to 1 km | 0.02 mm | 0.01 mm |
 | Mesh of triangles, 4 m to 1 km | 0.04 mm | 0.01 mm |
-| Ball, 2 to 100 m across | 0.02 mm | 0.01 mm |
+| Ball, 0.8 m to 1 km across | 0.02 mm | 0.01 mm, from 2 m |
 | Capsule, 2 to 100 m across | 0.02 mm | 0.01 mm |
 | Cylinder, 2 to 100 m across | 0.05 mm | 0.04 mm |
 | Convex hull, 2 to 100 m across | 0.02 mm | 0.01 mm |

@@ -333,8 +333,9 @@ No row is much slower or faster. Walking capsules on the slope of squares of 10 
 2. *One search for all convex shapes.* It is the method that the library uses too, a ray cast against the difference of the two shapes (van den Bergen, 2004). The shapes still give their furthest point along a direction in `f32`. A corner is exact so, and a point on the round side of a cylinder of 50 m is good to some micrometres. All that is computed with these points is in `f64`.
 3. *Flat sides first.* A box, a triangle and a segment lie behind the plane of each of their sides. So the shape first goes to where its lowest point is at the plane. When that point is over the side, they touch there, and there is no search. When it is not, the search begins from there, so that the triangle beside the one that is hit cannot stop the shape before their plane.
 4. *Radii apart.* A ball is searched as a point and a capsule as a segment.
-5. *Along a side.* A way that comes nearer to a side by less than 0.5 µm for each metre goes along it. After a slide the way of a character is parallel to the side only as far as `f32` goes; without this rule a character stopped at the seam of two level boxes.
-6. *What the library still does.* A shape that is so deep in a collider that the two overlap without their radii, a mesh that is cast, and a search that does not end in 100 steps. In 504,000 casts of random hulls, triangles, plates, cylinders and cones of 0.4 m to 1 km no search was left without an end, and none missed; the largest error was 0.3 mm, on cones of 1 km (`crates/vibe-physics/src/cast/tests/random.rs`; 42,000 of them run by default).
+5. *A ball onto a ball is searched too.* The library has a formula for this pair, which takes 0.01 µs. In `f32` it holds for short casts and for very large balls only: two balls of 0.8 m, one cast from 400 m, are off by up to 159 mm, and some miss. The other formula of the library, for a half-space, is used as before: a half-space is not a shape that is searched.
+6. *Along a side.* A way that comes nearer to a side by less than 0.5 µm for each metre goes along it. After a slide the way of a character is parallel to the side only as far as `f32` goes; without this rule a character stopped at the seam of two level boxes.
+7. *What the library still does.* A shape that is so deep in a collider that the two overlap without their radii, a mesh that is cast, and a search that does not end in 100 steps. In 504,000 casts of random hulls, triangles, plates, cylinders and cones of 0.4 m to 1 km no search was left without an end, and none missed; the largest error was 0.3 mm, on cones of 1 km (`crates/vibe-physics/src/cast/tests/random.rs`; 42,000 of them run by default).
 
 **What was measured**, on an Apple M5, for a ball, a capsule, a box and a cylinder, casts of 1 to 400 m, straight, at a slant and turned, and casts of 7 cm at the skin of a character. The largest error:
 
@@ -348,6 +349,7 @@ No row is much slower or faster. Walking capsules on the slope of squares of 10 
 | Convex hull, 10 / 100 m, its top | 0.9 / 11 mm | 0.02 mm |
 | Cone, 10 / 50 m, a ball onto its side | 2.7 / 133 mm | 0.02 mm |
 | Ball, 2 to 100 m | 19 mm, a ball from 400 m | 0.02 mm |
+| Ball, 0.8 m, a ball of 0.8 m from 10 / 100 / 400 m | 0.12 / 9.3 / 159 mm, misses at 400 m | 0.02 mm |
 
 Of these, 0.015 mm is the rounding of a distance of 400 m. At the seams of meshes, up to 75° from the normal, the error is at most 0.004 mm. No move of 5 cm to 5 m that goes 1 mm to 7 cm into a wall of 6 to 100 m, or down by 0.5 mm to 2 cm over a floor of 1 km, misses or goes too far.
 

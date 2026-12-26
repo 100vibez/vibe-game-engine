@@ -176,7 +176,8 @@ fn casts(half: f32, collider: &Collider, by: usize, is_long: bool) -> Both {
 }
 
 /// With the library alone the casts onto a capsule, a cylinder and a hull of 100 m are off by
-/// up to 19 mm, and some miss. On a ball it is good by itself.
+/// up to 19 mm, and some miss. On a ball of that size it is good by itself, on a small one not:
+/// see the next test.
 #[test]
 fn req_phys_018_a_cast_onto_a_round_side_or_a_hull_is_exact_to_a_millimetre() {
     for half in [1.0, 5.0, 50.0] {
@@ -187,6 +188,48 @@ fn req_phys_018_a_cast_onto_a_round_side_or_a_hull_is_exact_to_a_millimetre() {
                 casts(half, collider, by, false).check(&format!("{case}, character"));
             }
         }
+    }
+}
+
+/// Balls of 0.2 m to 1 km onto each other, up to a grazing hit. The library has a formula for the
+/// pair, in `f32`: at 400 m it is off by 159 mm for two balls of 0.8 m, and some miss.
+#[test]
+fn req_phys_018_a_cast_of_a_ball_onto_a_ball_is_exact_to_a_millimetre() {
+    for large in [0.4_f32, 1.0, 5.0, 50.0, 500.0] {
+        for small in [0.1_f32, 0.4] {
+            for length in [1.0_f32, 10.0, 100.0, 400.0] {
+                ball_onto_ball((large, small), length);
+            }
+        }
+    }
+}
+
+fn ball_onto_ball((large, small): (f32, f32), length: f32) {
+    let mut numbers = Numbers(3);
+    let radii = f64::from(large) + f64::from(small);
+    for index in 0..200 {
+        let to = numbers.turn() * Vec3::X;
+        let side = to.cross(numbers.turn() * Vec3::X).normalize();
+        // How far the way passes from the middle of the collider, in radii.
+        let beside = if index % 4 == 0 {
+            0.98
+        } else {
+            numbers.next(0.0, 0.9)
+        };
+        let end = (side * beside - to * (1.0 - beside * beside).sqrt()) * (large + small);
+        let start = end - to * length;
+        let options = ShapeCastOptions::with_max_time_of_impact(length + 1.0);
+        let way = (&Pose::from_translation(start), to);
+        let hit = hit(way, &Ball::new(large), &Ball::new(small), options);
+        let case = format!("{large} {small} {length} {index}: {hit:?}");
+        let hit = hit.unwrap_or_else(|| panic!("{case}: missed"));
+        let (start, to) = (DVec3::from(start), DVec3::from(to));
+        let closest = -start.dot(to) / to.length_squared();
+        let across = (start + to * closest).length_squared();
+        let truth = closest - ((radii * radii - across) / to.length_squared()).sqrt();
+        let error = f64::from(hit.time_of_impact) - truth;
+        assert!(error.abs() < 0.0001, "{case}: {error} m");
+        assert!(hit.normal1.is_normalized(), "{case}");
     }
 }
 
