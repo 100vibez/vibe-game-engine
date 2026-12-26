@@ -13,7 +13,6 @@ use vibe_text::{FontFile, Fonts, LayoutCache, Text, TextLayout};
 
 use super::layout::{place, units_of};
 use super::{Menu, MenuItem, MenuLayout, ScreenArea};
-use crate::asset_uses::AssetUses;
 use crate::render::{describe_text, family_of_font};
 
 /// The height of a line, as a multiple of the size of the font. It is that of `vibe-text`.
@@ -128,8 +127,9 @@ pub struct MenuTexts {
     layouts: LayoutCache,
     /// The fonts of the game that `fonts` has, by the name that a look gives them.
     named: HashMap<String, AssetId>,
-    /// See [`AssetUses::removals`].
-    removals: u64,
+    /// What the store of the fonts answered when the fonts of the game were last looked at
+    /// ([`Assets::outdated`]).
+    seen: u64,
 }
 vibe_core::resource!(MenuTexts);
 
@@ -147,7 +147,7 @@ impl MenuTexts {
             fonts: Fonts::new(),
             layouts: LayoutCache::new(),
             named: HashMap::new(),
-            removals: 0,
+            seen: 0,
         }
     }
 
@@ -167,38 +167,42 @@ impl MenuTexts {
         self.layouts = LayoutCache::new();
     }
 
-    /// Starts again without the fonts of the game when one of them left its store. Those
-    /// that are still named are added again from there.
-    fn forget_removed(&mut self, fonts: &Assets<FontFile>, removals: u64) {
-        if self.removals == removals {
+    /// Starts again without the fonts of the game when one of them left its store, or has
+    /// other data there than it was added with (REQ-ASSET-030), as the renderer does with
+    /// its fonts. Those that are still named are added again from the store.
+    fn forget_outdated(&mut self, fonts: &Assets<FontFile>) {
+        let now = fonts.outdated();
+        let seen = std::mem::replace(&mut self.seen, now);
+        if now == seen {
             return;
         }
-        if !self.named.values().all(|id| fonts.get_by_id(*id).is_some()) {
-            *self = Self::new();
+        if self.named.values().any(|id| fonts.is_outdated(*id, seen)) {
+            *self = Self {
+                seen: now,
+                ..Self::new()
+            };
         }
-        self.removals = removals;
     }
 }
 
-/// The names, the fonts and the count of removals of a world, if it has them.
+/// The names and the fonts of a world, if it has them.
 type FontsOfGame<'w> = (
     OptionalRes<'w, AssetNames>,
     OptionalRes<'w, Assets<FontFile>>,
-    OptionalRes<'w, AssetUses>,
 );
 
 /// Ends the frame of the kept layouts, and adds the fonts that menus name and that are
 /// loaded, before the menus react to the input.
 pub(crate) fn know_fonts(
     menus: Query<&Menu>,
-    (names, fonts, uses): FontsOfGame<'_>,
+    (names, fonts): FontsOfGame<'_>,
     mut texts: ResMut<MenuTexts>,
 ) {
     texts.layouts.end_frame();
     let (Some(names), Some(fonts)) = (names.get(), fonts.get()) else {
         return;
     };
-    texts.forget_removed(fonts, uses.get().map_or(0, AssetUses::removals));
+    texts.forget_outdated(fonts);
     for menu in menus.iter() {
         let Some(name) = menu.look.text.font.as_deref() else {
             continue;

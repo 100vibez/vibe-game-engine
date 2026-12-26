@@ -229,11 +229,24 @@ fn req_ui_002_a_menu_is_measured_in_its_font_when_that_is_loaded() {
     fonts.insert_with_id(font.id(), file);
     assert_eq!(width(&mut app), own);
 
+    // The game puts another font under the same handle: the menu follows it, as the
+    // renderer does (REQ-ASSET-030).
+    let bytes = include_bytes!("../../../../vibe-text/tests/fonts/Inter-Italic.ttf");
+    let file = FontFile::new(bytes.to_vec()).expect("a font");
+    let replaced = width_in(&file, HINT, 20.0);
+    assert!((replaced - own).abs() > 5.0, "{replaced} {own}");
+    let mut fonts = app.world_mut().resource_mut::<Assets<FontFile>>();
+    fonts.insert_with_id(font.id(), file);
+    assert_eq!(width(&mut app), replaced);
+
     // The font leaves its store: the menu is measured in the built-in font again.
-    let mut texts = app.world_mut().resource_mut::<MenuTexts>();
-    texts.forget_removed(&Assets::default(), 1);
-    assert_eq!(
-        MenuLayout::of(&menu, SCREEN, &mut texts).items[0].width,
-        built_in
-    );
+    let mut fonts = app.world_mut().resource_mut::<Assets<FontFile>>();
+    assert!(fonts.remove(&font).is_some());
+    assert_eq!(width(&mut app), built_in);
+
+    // It comes back, also in a store that takes the place of the first.
+    let mut fonts = Assets::<FontFile>::default();
+    fonts.insert_with_id(font.id(), other_font());
+    app.insert_resource(fonts);
+    assert_eq!(width(&mut app), own);
 }
