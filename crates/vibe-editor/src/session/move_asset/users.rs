@@ -92,7 +92,7 @@ pub(super) fn in_folders(
 ) -> Vec<PathUser> {
     let mut found = Vec::new();
     each_file(folders, &mut |file| {
-        found.extend(in_file(file, types, names))
+        found.extend(in_file(file, types, names));
     });
     found
 }

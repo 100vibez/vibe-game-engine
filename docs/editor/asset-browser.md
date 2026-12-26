@@ -61,11 +61,32 @@ Type in the search field. The grid then shows the files of the whole content fol
 
 Choose a kind from the filter menu to limit the grid, or **All kinds** to clear the filter. Search and filter can be combined. The line above the grid says how many files were found.
 
+## Rename and move
+
+- **Rename**: select an asset and press F2, or choose Rename in its menu. The ending of the file stays.
+- **Move**: drag an asset onto a folder, in the grid or the list, in the tree, or in the path above the grid.
+
+The `.vmeta` goes with the file, so scenes that name the asset by its identity still find it. No scene is written. A scene that is open stays open, with its unsaved changes and its undo history. The start scene in the project file gets the new path.
+
+A `.gltf` model that moves to another folder takes along the buffers and pictures under its folder that no other model uses. Links in models are changed where a file moved.
+
+What names the file **by its path** does not find it afterwards. The editor shows a list of these places first, and you choose whether to go on:
+
+- scenes that were not saved since the editor names assets by identity. Open and save them first, or [convert all scenes at once](../rendering/basics.md#naming-an-asset-by-its-identity);
+- descriptions of assets, such as the picture of a `.vsheet`, and settings;
+- the code of your game. The list finds a path that is written as one text. It does not find one that the code puts together.
+
+A move is refused while a game plays, and while a save, an import or a build runs. It is refused too when a file with the new name exists. A name that differs only in capital and small letters counts as the same, since some systems do not tell them apart. Characters and names that Windows does not allow are refused on every system.
+
+When a file cannot be written, the editor puts back what it changed. A move is no step of Undo: move the file back instead. If the editor crashes in the middle of a move, nothing is put back.
+
 ## Context menu
 
 | Right click on | Items |
 |---|---|
-| A scene or a folder | Open, Copy Path, Show in File Manager |
+| A scene | Open, Rename, Copy Path, Show in File Manager |
+| A folder | Open, Copy Path, Show in File Manager |
+| Another asset | Rename, Copy Path, Show in File Manager |
 | Another file | Copy Path, Show in File Manager |
 | The empty space | Refresh, Show in File Manager |
 
@@ -108,7 +129,7 @@ Until a picture is available the file keeps its kind icon. With no GPU, models a
 
 ## Known limitations
 
-- Use the file manager to move, rename or delete files.
+- Folders cannot be renamed or moved, and files that are no assets neither. Use the file manager for these, and to delete files.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
 - Only the project's first content folder is shown.
 - Models cannot be dropped when no scene is open.

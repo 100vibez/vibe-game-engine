@@ -8,7 +8,8 @@ use super::empty::{self, EmptyState};
 use super::import::files_hovering;
 use super::toolbar::{self, Choices};
 use super::{format, grid, list, tree};
-use super::{Action, AssetsState, Content, Listing, ViewMode, TREE_WIDTH};
+use super::{Action, AssetsState, Content, Listing, MoveRequest, ViewMode, TREE_WIDTH};
+use crate::session::move_asset::is_asset;
 use crate::session::EditorSession;
 use crate::shell::icons;
 use crate::shell::theme::tokens;
@@ -67,7 +68,21 @@ pub(super) fn show(ui: &mut Ui, session: &EditorSession, state: &mut AssetsState
     };
     ui.add_space(tokens::SPACE_2);
     right_side(ui, content, &browse, &mut actions);
+    rename_key(ui, session, &mut actions);
     actions
+}
+
+/// F2 renames the file that is selected. Selecting an entity clears that selection, so the key
+/// is that of the Hierarchy pane then (REQ-EDITOR-118).
+fn rename_key(ui: &Ui, session: &EditorSession, actions: &mut Vec<Action>) {
+    let selected = session.selected_asset_path.as_deref();
+    let Some(file) = selected.filter(|file| is_asset(file)) else {
+        return;
+    };
+    let is_busy = ui.ctx().text_edit_focused() || ui.memory(|m| m.top_modal_layer().is_some());
+    if !is_busy && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F2)) {
+        actions.push(Action::Move(MoveRequest::Rename(file.to_owned())));
+    }
 }
 
 /// What the right side shows besides the content folder.

@@ -17,11 +17,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub use files::{LeftFile, MoveDisk, MoveFailure};
+pub use plan::is_asset;
 pub use users::{PathUser, UserPlace};
 
 pub(super) use files::Disk;
 use files::Step;
 
+use super::toasts::{Toast, ToastLevel, ToastLink};
 use super::{EditorSession, NoticeLevel};
 
 /// A move that passed its checks.
@@ -90,11 +92,20 @@ impl EditorSession {
                 self.notify(NoticeLevel::Info, format!("Moved {from} to {to}"));
             }
             Err(MoveError::Refused(reason)) => {
-                self.notify(NoticeLevel::Warn, format!("{from} did not move: {reason}"));
+                self.tell_refused_move(&plan.from, reason);
             }
             Err(MoveError::Failed(failure)) => self.tell_failed_move(&from, failure),
         }
         moved
+    }
+
+    /// Says that `file` did not move for `reason`, in the Console and as a toast.
+    pub fn tell_refused_move(&mut self, file: &Path, reason: &str) {
+        let shown = self.shown_path(file);
+        self.notify(NoticeLevel::Warn, format!("{shown} did not move: {reason}"));
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        let title = format!("{name} did not move");
+        self.push_toast(Toast::new(ToastLevel::Warning, title, reason));
     }
 
     fn carry_out(&mut self, plan: &MovePlan) -> Result<(), MoveError> {
@@ -131,7 +142,15 @@ impl EditorSession {
         let file = self.shown_path(&failure.file);
         let reason = &failure.reason;
         let message = format!("{from} did not move. {file}: {reason}");
-        self.notify(NoticeLevel::Error, message);
+        self.notify(NoticeLevel::Error, message.clone());
+        let state = if failure.left.is_empty() {
+            "All files are where they were"
+        } else {
+            "Not all files could be put back"
+        };
+        let line = format!("{reason}. {state}");
+        let toast = Toast::new(ToastLevel::Error, "Move failed", line);
+        self.push_toast(toast.with_link(ToastLink::Console(Some(message))));
         for left in &failure.left {
             let (was, is) = (self.shown_path(&left.was), self.shown_path(&left.is));
             let reason = &left.reason;

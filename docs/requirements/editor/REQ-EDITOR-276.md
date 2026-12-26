@@ -30,7 +30,7 @@ A person tidies a project after it has grown. A file that is moved outside the e
 7. **When it is refused.** While a game plays or its program runs, a save, an import or a build runs, or a project opens. The build in the background is no reason. The checks are made again at the move. When something else names the asset by its path by then, the move is refused and the person looks again.
 8. A refusal gives the reason and writes nothing.
 9. **When a write fails**, the changes before it are taken back, the last one first. The message names the file and the reason. A file that cannot go back is named with the place where it is now. There is no recovery after a crash in the middle of a move.
-10. **The controls.** The menu of a file in the Assets pane has Rename, which F2 opens too. Dragging a file onto a folder in the pane moves it. The pane then shows the file at its new place, selected.
+10. **The controls.** The menu of a file in the Assets pane has Rename, which F2 opens too. Dragging an asset onto a folder moves it: in the grid or the list, in the tree, or in the path over the grid. The pane stays at its folder. A name that cannot be is said in the dialog while it is typed, and a move that is refused as a toast.
 
 ## Names
 
@@ -49,7 +49,7 @@ Tests named `req_editor_276_*`, in sessions without a window on projects of thei
 | 4, 5 | `…/move_asset/tests/scenes.rs`: an open scene with an unsaved change, a recovery copy and undo, saved and opened again; views of an open and of a closed scene; a project file with a comment |
 | 5 | `crates/vibe-assets/src/project/startup_text.rs`: only the two values change |
 | Names | `…/move_asset/names.rs` |
-| 10 | Pending |
+| 10 | `crates/vibe-editor/tests/assets/moving.rs`: the menu, F2, a drop on each kind of folder, the list with both answers, and a refused drop |
 
 ## Notes
 

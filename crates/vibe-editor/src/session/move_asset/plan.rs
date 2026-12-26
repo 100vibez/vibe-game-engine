@@ -94,7 +94,7 @@ impl EditorSession {
 
     /// The plan of the move of `from` to `to`, whose name is checked.
     pub(super) fn plan_of(&self, from: &Path, to: &Path) -> Result<MovePlan, String> {
-        self.is_free_to_move()?;
+        self.can_move_assets()?;
         let project = self.project.as_ref().ok_or("No project is open")?;
         check_source(from)?;
         let old = InContent::of(&project.paths, from)?;
@@ -119,8 +119,12 @@ impl EditorSession {
         })
     }
 
-    /// Refuses while something else reads or writes the files of the project.
-    fn is_free_to_move(&self) -> Result<(), String> {
+    /// Whether assets can move now.
+    ///
+    /// # Errors
+    ///
+    /// The reason, while something else reads or writes the files of the project.
+    pub fn can_move_assets(&self) -> Result<(), String> {
         let reason = if !self.play_state.is_editing() || self.game.is_some() {
             "Stop the game first"
         } else if !self.saves.is_empty() {
@@ -160,6 +164,13 @@ impl EditorSession {
     }
 }
 
+/// Whether the ending of `file` is that of an asset, which can be renamed and moved.
+#[must_use]
+pub fn is_asset(file: &Path) -> bool {
+    let ending = file.extension().and_then(|ending| ending.to_str());
+    ending.is_some_and(|ending| AssetType::from_extension(ending) != AssetType::Unknown)
+}
+
 /// Checks that `file` is an asset, and that its `.vmeta` can be read.
 fn check_source(file: &Path) -> Result<(), String> {
     let kind = fs::symlink_metadata(file).map_err(|_| "The file is gone".to_owned())?;
@@ -169,9 +180,7 @@ fn check_source(file: &Path) -> Result<(), String> {
     if !kind.is_file() {
         return Err("It is a link to a file. Move the file itself".to_owned());
     }
-    let ending = file.extension().and_then(|ending| ending.to_str());
-    let is_asset = ending.map_or(AssetType::Unknown, AssetType::from_extension);
-    if is_asset == AssetType::Unknown {
+    if !is_asset(file) {
         return Err("The file is not an asset".to_owned());
     }
     let beside = vmeta_path_for(file);

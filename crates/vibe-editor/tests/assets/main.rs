@@ -8,6 +8,7 @@ mod context_menu;
 mod empty_grid;
 mod import;
 mod inspection;
+mod moving;
 mod thumbnails;
 mod views;
 

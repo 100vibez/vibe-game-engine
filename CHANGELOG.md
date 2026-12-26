@@ -22,6 +22,10 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- Rename an asset in the Assets pane with F2, and move it by dragging it onto a folder. Scenes
+  that name it by its identity still find it. A list shows first what names it by its path. A
+  glTF model takes its own files along. See [the guide](docs/editor/asset-browser.md#rename-and-move)
+  and [REQ-EDITOR-276](docs/requirements/editor/REQ-EDITOR-276.md).
 - A save names every asset of a scene by its identity, so a moved file is still found. The
   Inspector shows the path that the asset has now. To convert all scenes of a project at
   once, run `vibe-editor --name-assets-by-identity <folder>`; it changes nothing else in
