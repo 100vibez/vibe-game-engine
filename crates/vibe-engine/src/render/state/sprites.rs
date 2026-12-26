@@ -1,7 +1,7 @@
 //! The sprites, which a pass of the render graph draws.
 
 use vibe_assets::gpu_texture::TextureContent;
-use vibe_renderer::SpriteFrame;
+use vibe_renderer::{Bloom, SpriteFrame};
 
 use super::super::extraction::{ExtractedSceneData, ExtractedSprites};
 use super::RenderState;
@@ -70,9 +70,14 @@ impl RenderState {
                 PictureNow::Waiting
             }
         };
+        // The border of bloom is rounded to at most one and a half of the edge of its settings.
+        let beside = match self.pipeline_config.bloom {
+            Bloom::Glow(settings) => settings.in_scene(data.bloom).edge.clamp(0.0, 50.0) * 0.03,
+            Bloom::None => 0.0,
+        };
         self.sprites.place(
             (&self.context.device, &self.context.queue),
-            (&data.sprites, &data.camera),
+            (&data.sprites, &data.camera, beside),
             self.graph_pipeline.resources.motion_vectors.is_some(),
             &self.default_textures.material_views().base_color,
             picture,

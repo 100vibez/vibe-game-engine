@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use wgpu::{Device, Queue, VertexAttribute};
 
+use super::balls::{balls_of, SpriteBall};
 use super::pictures::PictureGroups;
 use super::{SpritePicture, SpritePictures, SpritePlace, SpriteRow};
 use crate::kept_buffer::KeptBuffer;
@@ -47,6 +48,7 @@ pub struct SpriteShift {
 pub struct SpriteBlock {
     pub(crate) buffer: wgpu::Buffer,
     count: u32,
+    pub(super) ball: SpriteBall,
 }
 
 impl SpriteBlock {
@@ -54,6 +56,7 @@ impl SpriteBlock {
     #[must_use]
     pub fn new((device, queue): (&Device, &Queue), rows: &[SpriteRow]) -> Option<Self> {
         let count = u32::try_from(rows.len()).ok().filter(|count| *count > 0)?;
+        let ball = SpriteBall::around(rows)?;
         let buffer = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Sprite Block"),
             size: std::mem::size_of_val(rows) as u64,
@@ -61,7 +64,11 @@ impl SpriteBlock {
             mapped_at_creation: false,
         });
         queue.upload_buffer(&buffer, 0, bytemuck::cast_slice(rows));
-        Some(Self { buffer, count })
+        Some(Self {
+            buffer,
+            count,
+            ball,
+        })
     }
 
     /// Sends other rows: into the same buffer when they are as many, or else into a new one.
@@ -72,7 +79,8 @@ impl SpriteBlock {
             return Self::new((device, queue), rows);
         }
         queue.upload_buffer(&self.buffer, 0, bytemuck::cast_slice(rows));
-        Some(self)
+        let ball = SpriteBall::around(rows)?;
+        Some(Self { ball, ..self })
     }
 
     /// The number of rows.
@@ -110,6 +118,7 @@ pub struct SpriteFrame {
     pub(crate) runs: Arc<[SpriteRun]>,
     /// Whether the scene has blocks of tiles, in view or not.
     pub(crate) has_blocks: bool,
+    balls: Arc<[SpriteBall]>,
 }
 
 impl SpriteFrame {
@@ -122,11 +131,17 @@ impl SpriteFrame {
             before: None,
             runs: Arc::from([]),
             has_blocks: true,
+            balls: Arc::from([]),
         };
         Self {
             has_blocks: true,
             ..frame.unwrap_or_else(nothing_in_view)
         }
+    }
+
+    /// Where the sprites and the blocks are that have a colour.
+    pub(crate) fn balls(&self) -> &[SpriteBall] {
+        &self.balls
     }
 }
 
@@ -191,6 +206,7 @@ impl Sprites {
             rows: self.rows.buffer.clone(),
             before: self.before.buffer.clone().filter(|_| moves),
             has_blocks: runs.iter().any(|run| run.block.is_some()),
+            balls: balls_of(&runs, rows).into(),
             runs: runs.into(),
         })
     }

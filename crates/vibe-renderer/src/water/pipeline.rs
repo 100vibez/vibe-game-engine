@@ -66,6 +66,7 @@ impl Surface {
         let source = [
             shader_file!("sky_table.wgsl"),
             shader_file!("fog.wgsl"),
+            shader_file!("sun_disc.wgsl"),
             shader_file!("skybox.wgsl"),
             shader_file!("level_water_sky.wgsl"),
             shader_file!("lit_air_none.wgsl"),
