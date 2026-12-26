@@ -87,6 +87,6 @@ For the maintainer to choose. An alternative is in brackets.
 
 ## Amendment of 21 December 2026 for the scope of platform carry
 
-**Status of this amendment.** Proposed. Merging the pull request that adds this record is the maintainer's acceptance.
+**Status of this amendment.** Accepted with the merge of #1201 on 2026-12-21.
 
 **Serves** REQ-PHYS-030 and REQ-PHYS-033 (#1143). The amendment to [ADR-0025](ADR-0025-character-controller.md) resolves the open platform question above in 3D only. Extending carry through the shared controller to 2D would also need rules for dropping through a moving one-way platform. Keep the existing 2D movement and one-way filters. Check the exclusion with `req_phys_030_a_stationary_rider_does_not_gain_3d_carry`.

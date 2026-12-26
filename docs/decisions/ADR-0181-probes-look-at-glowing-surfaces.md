@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1414 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-102](../requirements/rendering/REQ-RND-102.md), issue #1330, tracker #1353 |
 
