@@ -54,10 +54,23 @@ pub struct SurfaceShader {
 pub enum SurfaceEntry {
     /// `vs_main` with `fs_solid` and `fs_main`: objects are drawn one by one.
     Forward,
+    /// The same for materials that hide the repeats of their maps (REQ-RND-085).
+    ForwardHidingRepeats,
     /// `vs_deferred` and `fs_deferred`: the pictures of the G-buffer are lit at once.
     Deferred,
     /// `vs_text` with `fs_lit` and `fs_shining`: texts in the world.
     Text,
+}
+
+impl SurfaceEntry {
+    /// The entry that draws objects one by one, some of which hide the repeats of their maps.
+    pub(crate) fn objects(hides_repeats: bool) -> Self {
+        if hides_repeats {
+            Self::ForwardHidingRepeats
+        } else {
+            Self::Forward
+        }
+    }
 }
 
 impl SurfaceShader {
@@ -94,14 +107,18 @@ impl SurfaceShader {
         ];
         parts.extend(self.map_parts());
         parts.extend(self.optional_parts());
-        if entry == SurfaceEntry::Forward {
+        let hides_repeats = entry == SurfaceEntry::ForwardHidingRepeats;
+        if hides_repeats || entry == SurfaceEntry::Forward {
             parts.extend([
+                crate::shader::material_reads(hides_repeats),
                 shader_file!("texture_mapping.wgsl"),
                 shader_file!("curvature.wgsl"),
             ]);
         }
         parts.push(match entry {
-            SurfaceEntry::Forward => shader_file!("surface/forward.wgsl"),
+            SurfaceEntry::Forward | SurfaceEntry::ForwardHidingRepeats => {
+                shader_file!("surface/forward.wgsl")
+            }
             SurfaceEntry::Deferred => shader_file!("surface/deferred.wgsl"),
             SurfaceEntry::Text => shader_file!("surface/text.wgsl"),
         });
@@ -322,8 +339,9 @@ mod tests {
     use super::*;
     use wgpu::naga;
 
-    const ENTRIES: [SurfaceEntry; 3] = [
+    const ENTRIES: [SurfaceEntry; 4] = [
         SurfaceEntry::Forward,
+        SurfaceEntry::ForwardHidingRepeats,
         SurfaceEntry::Deferred,
         SurfaceEntry::Text,
     ];

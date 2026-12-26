@@ -147,9 +147,7 @@ fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec
         normalize(N)
     );
 
-    // Sample normal map and convert from [0, 1] to [-1, 1]. Z is not stored,
-    // because the length is always 1.
-    let mapped = textureSampleBias(normal_texture, normal_sampler, uv, camera.camera_position.w).xy * 2.0 - 1.0;
+    let mapped = read_normal(normal_texture, normal_sampler, uv);
     let z = sqrt(max(1.0 - dot(mapped, mapped), 0.0));
 
     // Apply normal scale (strength)
@@ -190,10 +188,11 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     let side = select(-1.0, 1.0, is_front);
     let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);
 
+    place_reads(in.uv);
     let weight = ground_weight(in.uv);
     var base_color = ground_colour(model.base_color, in.uv, model.texture_mapping.z, weight);
     if has_texture(flags, HAS_BASE_COLOR_TEXTURE) {
-        base_color *= textureSampleBias(base_color_texture, base_color_sampler, in.uv, camera.camera_position.w);
+        base_color *= read_map(base_color_texture, base_color_sampler, in.uv);
     }
     // Holes are cut, and not blended.
     let cutoff = model.texture_params.z;
@@ -220,7 +219,7 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     surface.roughness = model.metallic_roughness.y;
     if has_texture(flags, HAS_METALLIC_ROUGHNESS_TEXTURE) {
         // Red is roughness and green is metalness.
-        let sampled = textureSampleBias(metallic_roughness_texture, metallic_roughness_sampler, in.uv, camera.camera_position.w);
+        let sampled = read_map(metallic_roughness_texture, metallic_roughness_sampler, in.uv);
         surface.roughness *= sampled.r;
         surface.metallic *= sampled.g;
     }
@@ -228,7 +227,7 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     transmission = abs(model.emissive_color.w);
     surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z * camera.exposure.x;
     if has_texture(flags, HAS_EMISSIVE_TEXTURE) {
-        let glow = textureSampleBias(emissive_texture, emissive_sampler, in.uv, camera.camera_position.w);
+        let glow = read_map(emissive_texture, emissive_sampler, in.uv);
         surface.emissive *= glow.rgb;
         if model.emissive_color.w < 0.0 {
             transmission *= glow.a;
@@ -236,7 +235,7 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     }
     surface.occlusion = 1.0;
     if has_texture(flags, HAS_OCCLUSION_TEXTURE) {
-        let sampled = textureSampleBias(occlusion_texture, occlusion_sampler, in.uv, camera.camera_position.w).r;
+        let sampled = read_map(occlusion_texture, occlusion_sampler, in.uv).r;
         surface.occlusion = mix(1.0, sampled, model.texture_params.y);
     }
     surface.pixel = vec2<i32>(in.clip_position.xy);

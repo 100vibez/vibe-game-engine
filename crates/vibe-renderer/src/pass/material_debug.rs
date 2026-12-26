@@ -199,7 +199,8 @@ fn camera_layout(device: &Device) -> BindGroupLayout {
 
 fn material_shader(device: &Device, edges: bool) -> wgpu::ShaderModule {
     let mut source = format!(
-        "{}\n{}",
+        "{}{}\n{}",
+        shader::material_reads(false),
         shader_file!("gbuffer.wgsl"),
         shader_file!("material_debug.wgsl")
     );

@@ -34,6 +34,16 @@ pub const TEXTURE_MAPPING: &str = include_str!("shaders/texture_mapping.wgsl");
 /// `widened_roughness` (ADR-0098).
 pub const CURVATURE: &str = include_str!("shaders/curvature.wgsl");
 
+/// How the maps of a material are read in the picture: the functions `place_reads`, `read_map`
+/// and `read_normal`, for a material that hides the repeats of its maps (REQ-RND-085) or another.
+pub(crate) fn material_reads(hides_repeats: bool) -> std::borrow::Cow<'static, str> {
+    if hides_repeats {
+        shader_file!("material_reads_varied.wgsl")
+    } else {
+        shader_file!("material_reads.wgsl")
+    }
+}
+
 /// Creates a shader module that reads the textures of materials: `source` after
 /// [`TEXTURE_MAPPING`] and [`CURVATURE`].
 #[must_use]
