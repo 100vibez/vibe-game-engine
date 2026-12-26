@@ -106,6 +106,70 @@ fn req_core_023_a_scene_without_the_setting_takes_its_resource_away() {
     assert_eq!(app.world().resource::<AmbientLight>().intensity, 0.1);
 }
 
+/// The game on `scene`, with a fog that the program set.
+fn playing_with_own_fog(scene: &SceneDocument) -> (App, Player) {
+    let fog = FogSettings {
+        density: 0.9,
+        ..FogSettings::default()
+    };
+    let game = crate::Game::new().resource(fog);
+    let mut app = game.scene_document(scene.clone()).into_app();
+    let mut player = Player::default();
+    player.update(&mut app);
+    (app, player)
+}
+
+fn fog(app: &App) -> f32 {
+    app.world().resource::<FogSettings>().density
+}
+
+#[test]
+fn req_core_023_a_scene_without_the_setting_gives_back_what_the_program_set() {
+    let scene = lit_yard();
+    let (mut app, mut player) = playing_with_own_fog(&scene);
+    assert_eq!(fog(&app), 0.01);
+    let mut after = scene.clone();
+    after.entities.pop();
+
+    receive(&mut app, &mut player, SceneEdit::between(&scene, &after));
+    assert_eq!(fog(&app), 0.9);
+    receive(&mut app, &mut player, SceneEdit::between(&after, &scene));
+    assert_eq!(fog(&app), 0.01);
+}
+
+// REQ-SCENE-025, criterion 8
+#[test]
+fn req_core_025_a_restart_has_the_settings_of_the_scene_or_of_the_program() {
+    let scene = lit_yard();
+    let (mut app, mut player) = playing_with_own_fog(&scene);
+    app.world_mut().resource_mut::<FogSettings>().density = 0.5;
+
+    let restart = |scene: &SceneDocument| ToGame::Restart(Box::new(scene.clone()));
+    player.apply(app.world_mut(), restart(&scene));
+    assert_eq!(fog(&app), 0.01);
+    let mut without = scene.clone();
+    without.entities.pop();
+    player.apply(app.world_mut(), restart(&without));
+    assert_eq!(fog(&app), 0.9);
+}
+
+#[test]
+fn req_core_023_a_setting_of_a_scene_that_is_not_loaded_is_a_warning() {
+    let scene = lit_yard();
+    let (mut app, mut player) = playing_with_own_fog(&scene);
+    let mut scenes = app.world_mut().resource_mut::<crate::Scenes>();
+    let play = scenes.initial().expect("the scene of Play");
+    scenes.remove(play);
+    player.update(&mut app);
+    let foggy = with_setting(&scene, "FogSettings", json!({ "density": 0.08 }));
+
+    let told = receive(&mut app, &mut player, SceneEdit::between(&scene, &foggy));
+
+    let expected = "the scene of Play is not loaded, so FogSettings did not change";
+    assert!(told.iter().any(|line| line.contains(expected)), "{told:?}");
+    assert_eq!(fog(&app), 0.01);
+}
+
 #[test]
 fn req_core_023_an_unknown_setting_or_unreadable_data_is_a_warning_and_the_rest_applies() {
     let scene = lit_yard();

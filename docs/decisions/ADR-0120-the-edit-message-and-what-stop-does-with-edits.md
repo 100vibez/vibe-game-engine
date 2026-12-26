@@ -281,3 +281,18 @@ Option 1 in each.
 - A file that is broken keeps what the game showed, and the Console says why.
 - Fonts, sheets and the tiles of tile maps that change reach the game at the next Play.
 - The editor's own Viewport is not changed by this step: it keeps what it read of the files. The game in a window of its own, and a shipped game, are not told.
+
+## Amendment of 2026-12-26 (issue #1421)
+
+**Status of this amendment.** Proposed. Merging the pull request that adds it is the maintainer's acceptance.
+
+Step 3 removes the resource of a setting for `null`, and a change of scene left the resources of the scene before. So a scene without fog had the fog of whichever scene came before it. A scene has the same settings whichever scene came before it now ([REQ-SCENE-025](../requirements/scene/REQ-SCENE-025.md), criterion 8), and an edit follows the same rule.
+
+**Decision.** The engine notes beside each setting which scene or open world it is of, those that set it before and are still there, each with its value, and the value of the program: the one that was there when nobody held the setting (`crates/vibe-engine/src/scene_settings/held.rs`). A setting that is put is in force, whoever puts it. The engine settles the rest once, after the requests of a frame for scenes and worlds:
+
+1. *What a game writes over the setting of a scene goes with that scene.* The value of the program is the one that is in the world when a scene or a world puts a setting that nobody holds: what `Game::resource` set, or what a system wrote while no scene had the setting. The engine cannot tell a fog that a system thickens for this scene from one that it means for all.
+2. *A setting whose scene or world has left goes to the latest that stays and has it, in the same step.* The value that comes back is the one that was in the world when it was replaced, so as the game left it, and not the one of the file. When none has it, it stays until a scene is loaded or the header of a world, and goes back to the value of the program then. A cell or a layer of a world is not such a load. A game may remove a scene in one frame and load the next in another; the default would be seen in between.
+3. *An open world keeps its settings* through a change of scene, until it is closed. From the frame in which it is asked to close it does not count as open, also while its parts are still being removed. The same holds for a scene from the frame in which it is asked to go gradually (`Scenes::remove_gradually`): how many frames its units take depends on the clock, and the settings do not.
+4. *`null` in an edit* takes the setting of the scene of Play back at once, as when the scene never had it: the setting of another that stays, that of the program, or none. An edit with a value puts it in force, also over a scene that was loaded later, because the person who edits looks at it. While the scene of Play is not loaded, an edit of a setting is a warning: there is no scene whose setting it could be.
+
+**Consequences.** A resource of a setting can go away at a change of scene, which it did not before. A system of a game that reads one takes `OptionalRes`. There is one list of the settings that can go back, filled by the function that puts them, so a new setting that is put in this way needs no entry elsewhere; a test checks it against `SCENE_SETTINGS`.

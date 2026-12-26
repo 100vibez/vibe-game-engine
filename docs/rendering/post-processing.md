@@ -110,7 +110,7 @@ A scene can set the colours of its picture. In the editor, press **Add Color Gra
 
 Grading works on the light just before the tone curve, after the exposure and bloom. The curve still turns very bright colours by itself, so look at the picture again when you change the curve. It costs about 0.01 to 0.02 ms at 2560 × 1440 on an RTX 2080 SUPER ([ADR-0178](../decisions/ADR-0178-colour-grading-of-a-scene.md)).
 
-In a running game, insert or change the resource `SceneGrade`:
+In a running game, insert or change the resource `SceneGrade`. While a scene has the setting, what you write goes with that scene; [How long the settings of a scene last](../scenes/scene-driven-games.md#how-long-the-settings-of-a-scene-last) has the rule:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -155,7 +155,7 @@ The grain changes 24 times a second, also behind an open menu. Menus and texts o
 
 Both together cost 0.02 to 0.03 ms at 2560 × 1440 on an RTX 2080 SUPER, and 0.25 MB of graphics memory. Off, they cost nothing ([ADR-0180](../decisions/ADR-0180-film-grain-and-vignette.md)).
 
-In a running game, insert or change the resource `SceneFilm`:
+In a running game, insert or change the resource `SceneFilm`. While a scene has the setting, what you write goes with that scene; [How long the settings of a scene last](../scenes/scene-driven-games.md#how-long-the-settings-of-a-scene-last) has the rule:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
