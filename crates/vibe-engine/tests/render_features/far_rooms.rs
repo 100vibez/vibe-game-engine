@@ -84,13 +84,18 @@ fn hall(windows: bool) -> TestScene {
 
 /// The hall with the light of its probes, once they are at rest.
 fn lit(windows: bool) -> Option<HeadlessRenderer> {
+    at_rest(hall(windows))
+}
+
+/// A scene under the even sky with the light of its probes, once they are at rest.
+fn at_rest(scene: TestScene) -> Option<HeadlessRenderer> {
     let mut config = RenderConfig {
         indirect_light: IndirectLight::Probes,
         sun_shadows: SunShadows::None,
         ..screen_effects(false)
     };
     config.debug.uniform_sky = Some(SKY);
-    let (doc, textures) = (hall(windows).doc, TextureSettings::default());
+    let (doc, textures) = (scene.doc, TextureSettings::default());
     let open = || HeadlessRenderer::with_textures(doc, config, &textures, SIZE.0, SIZE.1);
     let mut renderer = crate::gpu_driver::open(open)?;
     renderer.world_mut().insert_resource(AmbientLight {
@@ -189,20 +194,72 @@ fn change_beyond_a_step(before: &[f32], now: &[f32]) -> f32 {
         / pixels
 }
 
+/// The largest change of a part of the picture in a frame while the camera goes through `views`.
+fn largest_change(
+    renderer: &mut HeadlessRenderer,
+    views: impl Iterator<Item = (Vec3, Quat)>,
+) -> f32 {
+    let mut before = brightness(renderer);
+    let mut most = 0.0_f32;
+    for (eye, turn) in views {
+        renderer.move_camera(eye, turn);
+        let now = brightness(renderer);
+        most = most.max(change_beyond_a_step(&before, &now));
+        before = now;
+    }
+    println!("in a frame: {most} of 255 beyond the movement");
+    most
+}
+
 /// Criterion 3: on a walk through the hall with windows, no part of the picture changes at once.
 #[test]
 fn req_rnd_110_a_walk_through_a_hall_has_no_step() {
     let mut renderer = require_gpu!(lit(true));
-    let mut before = brightness(&mut renderer);
-    let mut most = 0.0_f32;
     // 4 m in steps of 5 cm.
-    for step in 1..=80 {
-        let eye = EYE - Vec3::Z * 0.05 * step as f32;
-        renderer.move_camera(eye, Quat::IDENTITY);
-        let now = brightness(&mut renderer);
-        most = most.max(change_beyond_a_step(&before, &now));
-        before = now;
+    let walk = (1..=80).map(|step| (EYE - Vec3::Z * 0.05 * step as f32, Quat::IDENTITY));
+    assert!(largest_change(&mut renderer, walk) < 0.5);
+}
+
+/// Criterion 3: nor during a jump of 1.2 m in a closed hall of 60 × 30 × 240 m, where the far floor
+/// is read in other cells from higher up.
+#[test]
+fn req_rnd_110_a_jump_in_a_high_hall_has_no_step() {
+    let eye = Vec3::Y * 1.7;
+    let mut scene = TestScene::new(eye, eye - Vec3::Z);
+    scene.exposed(EV100);
+    block(&mut scene, [-31.0, -1.0, -121.0], [31.0, 0.0, 121.0]);
+    block(&mut scene, [-31.0, 30.0, -121.0], [31.0, 31.0, 121.0]);
+    for side in [-31.0, 30.0] {
+        block(&mut scene, [side, 0.0, -121.0], [side + 1.0, 30.0, 121.0]);
     }
-    println!("in a frame of the walk: {most} of 255 beyond the movement");
-    assert!(most < 0.5, "{most}");
+    for end in [-121.0, 120.0] {
+        block(&mut scene, [-30.0, 0.0, end], [30.0, 30.0, end + 1.0]);
+    }
+    let mut renderer = require_gpu!(at_rest(scene));
+    let jump = (0..=60).map(|frame| {
+        let part = frame as f32 / 60.0;
+        (eye + Vec3::Y * 4.8 * part * (1.0 - part), Quat::IDENTITY)
+    });
+    assert!(largest_change(&mut renderer, jump) < 0.5);
+}
+
+/// Criterion 3: nor when a camera 20 m above a land of 2,000 m with houses turns or tilts.
+#[test]
+fn req_rnd_110_a_turn_above_a_land_has_no_step() {
+    let eye = Vec3::Y * 20.0;
+    let mut scene = TestScene::new(eye, eye - Vec3::new(0.0, 3.0, 10.0));
+    scene.exposed(12.0);
+    block(&mut scene, [-1000.0, -1.0, -1000.0], [1000.0, 0.0, 1000.0]);
+    for house in 0..400 {
+        let (x, z) = ((house % 20) as f32, (house / 20) as f32);
+        let (x, z) = (x * 30.0 - 290.0, z * 30.0 - 290.0);
+        let height = 4.0 + (house * 7 % 5) as f32 * 2.0;
+        block(&mut scene, [x, 0.0, z], [x + 10.0, height, z + 8.0]);
+    }
+    let mut renderer = require_gpu!(at_rest(scene));
+    let turned = |yaw: f32, pitch: f32| Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch);
+    let angle = |frame: i32| (frame as f32 * 0.25).to_radians();
+    let turn = (0..80).map(|frame| (eye, turned(angle(frame), -0.29)));
+    let tilt = (0..80).map(|frame| (eye, turned(angle(79), -0.29 + angle(frame))));
+    assert!(largest_change(&mut renderer, turn.chain(tilt)) < 0.5);
 }

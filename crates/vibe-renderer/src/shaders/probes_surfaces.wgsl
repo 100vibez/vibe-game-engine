@@ -132,13 +132,16 @@ fn probe_of_surface(
     let measured = which.layer != 0 || state.samples >= 1.0;
     let named = all(state.cell == surface_name(cell.level, at));
     let in_sight = number < HIDDEN;
-    let used = in_sight && measured && (state.flags & 1u) != 0u && named && current;
     let probe = LATTICE_AT + (vec3<f32>(at) + state.offset) * surface_spacing(cell.level);
+    // No light comes to a surface from behind it: beside a window, a probe outside is there. The
+    // share grows with the angle, or a line would show on round things.
+    let before = clamp(5.0 * dot(normalize(probe - position), normal), 0.0, 1.0);
+    let used = in_sight && measured && (state.flags & 1u) != 0u && named && current;
     let close = max(mix(1.0 - cell.between, cell.between, vec3<f32>(corner)), vec3<f32>(0.001));
     let kept = i32((state.flags & READS_OLD_DEPTHS) / READS_OLD_DEPTHS);
     let depth_layer = select(which.layer, kept, which.layer == SHOWN_LAYER);
     let seen = probe_visibility(index, depth_layer, probe, position, biased, normal, depth_size);
-    return ProbeOfCorner(index, select(0.0, share * seen * close.x * close.y * close.z, used));
+    return ProbeOfCorner(index, select(0.0, before * share * seen * close.x * close.y * close.z, used));
 }
 
 /// What a surface asks the probes for: its place, its normal, where the viewer is, and two
@@ -261,6 +264,10 @@ fn add_surface_light(so_far: ProbeLight, which: ProbeSet, asked: AskedLight) -> 
         if !PROBE_RAYS && level == narrowest && level < at.level && sum.trust < 1.0 {
             sum = add_shared(sum, light_beside_surface_cell(which, level, asked));
         }
+    }
+    // Far away, a small step of the camera is enough for a floor to read other cells than before.
+    if !PROBE_RAYS && sum.trust < 1.0 {
+        sum = add_shared(sum, light_beside_surface_cell(which, at.level, asked));
     }
     return sum;
 }
