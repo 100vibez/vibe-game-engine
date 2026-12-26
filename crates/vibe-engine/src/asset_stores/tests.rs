@@ -85,7 +85,11 @@ fn req_asset_030_another_model_under_a_handle_does_not_show_the_picture_files_of
     let names = app.world().resource::<AssetNames>();
     let model: Handle<Model> = names.find(MODEL).expect("the model has a handle");
     let wood: Handle<EncodedImage> = names.find(WOOD).expect("its picture has a handle");
-    let picture_of = |app: &App| Stores::of(app.world()).image_of(model.id(), 0);
+    let picture_of = |app: &App| {
+        let stores = Stores::of(app.world());
+        let data = stores.shared_model(model.id()).expect("the model");
+        stores.image_of(model.id(), &data, 0)
+    };
     assert_eq!(picture_of(&app), Some(wood.id()), "as it was loaded");
 
     // The game changes the model in place and leaves its textures as they are.

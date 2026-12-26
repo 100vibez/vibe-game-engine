@@ -297,9 +297,10 @@ impl<'a> Stores<'a> {
         }
     }
 
-    /// The picture file of a texture of a model, if the texture is a file of its own.
-    pub fn image_of(&self, model: AssetId, texture: usize) -> Option<AssetId> {
-        let data = self.models?.get_by_id(model)?;
+    /// The picture file of a texture of a model, if the texture is a file of its own. `data`
+    /// is the data of the model that names the texture: what a copy of the model was made
+    /// from, which the store may no longer hold.
+    pub fn image_of(&self, model: AssetId, data: &Model, texture: usize) -> Option<AssetId> {
         let named = data.textures.get(texture)?.path.as_deref();
         self.model_images?.get(model, texture, named)
     }

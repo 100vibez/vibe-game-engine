@@ -25,7 +25,10 @@ impl RenderState {
         self.free_copies(stores);
         for picture in &sprites.pictures {
             let id = TextureId::File(picture.id);
-            if self.textures.knows(id, CONTENT) || self.textures.is_making(id, CONTENT) {
+            // A texture of data that the picture had before is drawn until the new one is
+            // there (REQ-ASSET-030).
+            let is_there = self.textures.knows(id, CONTENT) && !self.textures.is_stale(id, CONTENT);
+            if is_there || self.textures.is_making(id, CONTENT) {
                 continue;
             }
             if let Found::Loaded(image) = stores.image(picture.id) {

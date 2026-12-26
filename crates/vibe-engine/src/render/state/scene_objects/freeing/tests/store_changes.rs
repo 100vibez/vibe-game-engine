@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use vibe_assets::gpu_texture::TextureContent;
 use vibe_assets::{AssetId, Handle};
+use vibe_renderer::objects::DrawObject;
 use vibe_renderer::Skybox;
 
 use super::*;
@@ -70,7 +71,16 @@ enum Way {
     RemoveThenInsert,
     InsertOver,
     ChangeInPlace,
+    /// New stores take the place of the two stores, with other data under the same handles.
+    NewStores,
 }
+
+const WAYS: [Way; 4] = [
+    Way::RemoveThenInsert,
+    Way::InsertOver,
+    Way::ChangeInPlace,
+    Way::NewStores,
+];
 
 /// The game puts a model of `count` triangles and a picture of 8 pixels under the two
 /// handles, between two frames.
@@ -91,6 +101,13 @@ fn replace(world: &mut World, way: Way, count: u32) {
         Way::ChangeInPlace => {
             *models(world).get_mut(&Handle::new(model)).expect("it") = new_model;
             *images(world).get_mut(&Handle::new(image)).expect("it") = new_picture;
+        }
+        Way::NewStores => {
+            let (mut new_models, mut new_images) = (Assets::default(), Assets::default());
+            new_models.insert_with_id(model, new_model);
+            new_images.insert_with_id(image, new_picture);
+            world.insert_resource(new_models);
+            world.insert_resource(new_images);
         }
     }
 }
@@ -143,7 +160,7 @@ fn req_asset_030_the_copies_of_an_asset_that_a_game_removes_are_freed() {
 // REQ-ASSET-030, criterion 3
 #[test]
 fn req_asset_030_other_data_under_a_handle_is_shown_in_the_next_frame() {
-    for way in [Way::RemoveThenInsert, Way::InsertOver, Way::ChangeInPlace] {
+    for way in WAYS {
         let Some((mut state, mut world, [model, cube])) = shown() else {
             return;
         };
@@ -167,7 +184,7 @@ fn req_asset_030_other_data_under_a_handle_is_shown_in_the_next_frame() {
 
 // REQ-ASSET-030, criterion 3
 #[test]
-fn req_asset_030_a_copy_that_is_being_made_from_the_data_of_before_is_not_taken() {
+fn req_asset_030_a_copy_that_is_being_made_from_the_data_of_before_is_followed_by_the_new() {
     let Some(mut state) = state() else {
         return;
     };
@@ -179,21 +196,28 @@ fn req_asset_030_a_copy_that_is_being_made_from_the_data_of_before_is_not_taken(
     update(&mut state, &mut world);
     assert_eq!(state.pending_copies(), 2, "threads make the two copies");
 
+    // The handles have data all the time, so the copies of the first data may be shown
+    // until those of the second are there. They are never shown after them.
     replace(&mut world, Way::InsertOver, 2);
+    let mut newest = (0, None);
     for _ in 0..5000 {
         update(&mut state, &mut world);
-        let ready = indices(&state, model) > 0 && texture_size(&state, &world).is_some();
-        if ready && state.pending_copies() == 0 {
+        let now = (indices(&state, model), texture_size(&state, &world));
+        assert!(
+            now.0 >= newest.0 && now.1 >= newest.1,
+            "{now:?} after {newest:?}"
+        );
+        newest = now;
+        if newest == (6, Some([8, 8])) && state.pending_copies() == 0 {
             break;
         }
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(indices(&state, model), 6, "the model of before is drawn");
-    assert_eq!(texture_size(&state, &world), Some([8, 8]));
+    assert_eq!(newest, (6, Some([8, 8])));
     assert!(state.copies.old_models.is_empty() && state.copies.old_textures.is_empty());
 }
 
-// REQ-ASSET-030, criterion 5
+// REQ-ASSET-030, criterion 7
 #[test]
 fn req_asset_030_a_model_that_changes_in_every_frame_costs_its_own_copy_only() {
     const OTHER: &str = "other.gltf";
@@ -232,7 +256,7 @@ fn req_asset_030_a_model_that_changes_in_every_frame_costs_its_own_copy_only() {
     }
 }
 
-// REQ-ASSET-030, criterion 5
+// REQ-ASSET-030, criterion 7
 #[test]
 fn req_asset_030_many_removals_in_a_frame_free_their_copies_and_no_other() {
     const MADE: usize = 10_000;
@@ -321,3 +345,5 @@ fn req_asset_030_the_sky_shows_the_picture_that_its_store_holds() {
     skies.insert_with_id(picture.id(), sky(3.0));
     assert_eq!(update(&mut state, &mut world), without + 1);
 }
+
+mod running;

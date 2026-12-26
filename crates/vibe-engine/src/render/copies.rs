@@ -12,9 +12,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent};
-use vibe_assets::AssetId;
+use vibe_assets::{AssetId, PictureSettings};
 
-use super::model::ModelCopies;
+use super::model::{Model, ModelCopies};
 use super::textures::{MaterialTextures, TextureId};
 use crate::asset_loading::{Named, Outdated, Stores};
 use crate::asset_queue::AssetBudget;
@@ -31,6 +31,9 @@ pub(super) enum Made {
         /// What messages call the picture.
         name: String,
         contents: Vec<TextureContent>,
+        /// How the picture asks to be read. It holds from when the textures are taken, so
+        /// that textures of before are read as before until then.
+        settings: PictureSettings,
         textures: Result<Vec<GpuTexture>, String>,
     },
     /// The meshes of a model.
@@ -91,8 +94,8 @@ impl Waits {
         self.arrived |= self.copies;
     }
 
-    /// A copy that the table draws with is out of date and was dropped: the table is made
-    /// again, from the copy that the asset gives now.
+    /// A copy that the table draws with is out of date: it was dropped, or it stays until
+    /// the copy of the new data is there. The table is made again, which asks for that copy.
     pub fn copy_dropped(&mut self) {
         self.arrived = true;
     }
@@ -128,10 +131,19 @@ pub(super) struct Copies {
     /// What the stores answered when the renderer last looked for copies that are out of
     /// date (`Stores::outdated`).
     pub seen: Outdated,
-    /// The models and the textures that a thread is making from data that its asset no
-    /// longer has. They are not taken (REQ-ASSET-030).
+    /// The models and the textures that a thread is making, and whose asset had no data in
+    /// a frame since the thread began. They are not taken (REQ-ASSET-030).
     pub old_models: HashSet<AssetId>,
     pub old_textures: HashSet<(TextureId, TextureContent)>,
+    /// The models whose newest copy, kept or in the making, is made from other data than
+    /// the asset has now. The copy is drawn until a newer one is there, and that one is
+    /// asked for when no other is on its way (REQ-ASSET-030).
+    pub stale_models: HashSet<AssetId>,
+    /// The copies of models that arrived while the copy of before was drawn with the
+    /// materials of its file. Each takes its place when its textures are there too.
+    pub next_models: HashMap<AssetId, Model>,
+    /// How many copies of models were taken. Each gets the next number.
+    pub model_copies: u32,
     /// The reloads of assets that the renderer has seen (`Stores::reloads`).
     pub reloads: u64,
     /// Picture files that could not be decoded, each with its name and the reason, until
@@ -159,6 +171,9 @@ impl Default for Copies {
             seen: Outdated::default(),
             old_models: HashSet::new(),
             old_textures: HashSet::new(),
+            stale_models: HashSet::new(),
+            next_models: HashMap::new(),
+            model_copies: 0,
             reloads: 0,
             undecoded: Vec::new(),
         }

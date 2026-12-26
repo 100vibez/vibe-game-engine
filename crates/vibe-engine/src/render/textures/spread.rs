@@ -18,17 +18,16 @@ impl Textures {
         normals: PictureSource,
     ) {
         let content = TextureContent::MetallicRoughness;
-        if self.knows(id, content) || self.making.contains(&(id, content)) {
+        if !self.starts((id, content)) {
             return;
         }
-        self.making.insert((id, content));
         let settings = roughness.settings();
-        self.set_sampling(id, settings);
         let (importer, counter) = (self.importer(), WorkCounter::current());
         let made = move |textures, name: &str| Made::Textures {
             id,
             name: name.to_owned(),
             contents: vec![content],
+            settings,
             textures,
         };
         let lost = made(Err("the image could not be prepared".to_string()), name);

@@ -16,6 +16,7 @@ use super::TextureSettings;
 
 mod glass;
 mod pictures;
+mod renewal;
 mod spread;
 
 pub(super) use pictures::{of_files, Picture, PictureSource, TextureId};
@@ -69,6 +70,9 @@ pub(super) struct Textures {
     failed: HashSet<Key>,
     /// Textures that a thread is making.
     making: HashSet<Key>,
+    /// Textures whose newest data, made or in the making, is not what their pictures hold
+    /// now. See [`Self::renew`].
+    stale: HashSet<Key>,
     /// Average colour of each colour texture.
     average_colors: HashMap<TextureId, Vec3>,
     /// How the textures of each picture are read (REQ-RND-041).
@@ -97,6 +101,7 @@ impl Textures {
             loaded: HashMap::new(),
             failed: HashSet::new(),
             making: HashSet::new(),
+            stale: HashSet::new(),
             average_colors: HashMap::new(),
             samplings: HashMap::new(),
             samplers: HashMap::new(),
@@ -198,8 +203,8 @@ impl Textures {
     }
 
     /// Asks the threads to make the textures of a picture, one for each content. Nothing is
-    /// asked twice: a content that is made, failed or being made is left out. `name` is for
-    /// messages.
+    /// asked twice: a content that is made, failed or being made is left out, unless its
+    /// picture has changed since ([`Self::renew`]). `name` is for messages.
     pub fn request(
         &mut self,
         makers: &mut Makers,
@@ -207,22 +212,18 @@ impl Textures {
         contents: &[TextureContent],
         source: PictureSource,
     ) {
-        let is_new = |content: &&TextureContent| {
-            !self.knows(id, **content) && !self.making.contains(&(id, **content))
-        };
-        let contents: Vec<TextureContent> = contents.iter().filter(is_new).copied().collect();
+        let mut contents = contents.to_vec();
+        contents.retain(|content| self.starts((id, *content)));
         if contents.is_empty() {
             return;
         }
-        self.making
-            .extend(contents.iter().map(|content| (id, *content)));
         let settings = source.settings();
-        self.set_sampling(id, settings);
         let (importer, counter) = (self.importer(), WorkCounter::current());
         let made = move |textures, name: &str, contents: &[TextureContent]| Made::Textures {
             id,
             name: name.to_owned(),
             contents: contents.to_vec(),
+            settings,
             textures,
         };
         let lost = made(
@@ -239,18 +240,19 @@ impl Textures {
         makers.make(work, lost);
     }
 
-    /// Takes the textures that a thread has made, and sends them to the GPU. A picture that
-    /// could not be made into textures is left out, and the reason is given back for the
-    /// caller to report.
+    /// Takes the textures that a thread has made, and sends them to the GPU. From now on
+    /// the textures of the picture are read as `settings` say. A picture that could not be
+    /// made into textures is left out, and the reason is given back for the caller to report.
     pub fn take(
         &mut self,
         (id, name): (TextureId, &str),
-        contents: &[TextureContent],
+        (contents, settings): (&[TextureContent], PictureSettings),
         textures: Result<Vec<GpuTexture>, String>,
     ) -> Result<(), String> {
         for content in contents {
             self.making.remove(&(id, *content));
         }
+        self.set_sampling(id, settings);
         let taken = textures.map(|textures| {
             for texture in &textures {
                 self.add(id, name, texture);
@@ -322,11 +324,9 @@ impl Textures {
         });
         self.bytes -= freed;
         self.failed.retain(|(id, _)| is_kept(*id));
+        self.stale.retain(|(id, _)| is_kept(*id));
         self.average_colors.retain(|id, _| is_kept(*id));
-        // A picture that is loaded again before its textures are made is not asked for again.
-        let making: HashSet<TextureId> = self.making.iter().map(|(id, _)| *id).collect();
-        self.samplings
-            .retain(|id, _| is_kept(*id) || making.contains(id));
+        self.samplings.retain(|id, _| is_kept(*id));
     }
 
     /// Forgets textures that a thread made and that are not taken.
@@ -462,7 +462,7 @@ mod tests {
     }
     /// The picture is removed while a thread makes its texture, and is loaded again, under the
     /// same name and so with the same id, before the thread is done. The texture that arrives
-    /// is the one of the picture, so nothing asks for it again.
+    /// brings how it is read, so nothing asks for it again.
     #[test]
     fn req_rnd_041_a_picture_that_comes_back_while_it_is_made_keeps_its_sampler() {
         let Some(gpu) = crate::render::test_gpu::headless(4, 4) else {
@@ -481,10 +481,10 @@ mod tests {
             average_color: [1.0; 3],
         };
         textures.making.insert(key);
-        textures.set_sampling(id, PictureSettings::default());
 
         textures.keep_only(|_| false);
-        let taken = textures.take((id, "art.png"), &[TextureContent::Color], Ok(vec![pixel]));
+        let asked = ([TextureContent::Color], PictureSettings::default());
+        let taken = textures.take((id, "art.png"), (&asked.0, asked.1), Ok(vec![pixel]));
 
         assert_eq!(taken, Ok(()));
         assert!(textures.view(id, TextureContent::Color).is_some());
