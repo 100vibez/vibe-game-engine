@@ -318,8 +318,9 @@ In the editor it is **Light in the air** in the project settings. It works with 
 - **Density.** Start near 0.01 to see cones. In a street at night seen from eye height, a density of 0.0032 leaves them faint and 0.0096 makes them plain.
 - **Give lamps shadows.** A lamp without a shadow map lights the air through walls. Set `cast_shadows` on each lamp whose light a wall or a shade should stop. The [shared maps](shadows.md#point-and-spot-lights) go to the lamps nearest to the camera.
 - **Shades.** The shade cuts the light only if it casts a shadow from that lamp.
-- **The sun.** Where the sun's shadow maps keep its light away, the fog loses it. The fog keeps the light of the sky, so a closed room still has some.
-- **Reach.** Lamps light the air up to 64 m from the camera.
+- **The sun.** Where the sun's shadow maps keep its light away, the fog loses it.
+- **Rooms.** With `IndirectLight::Probes` the fog has the light that arrives at its place: a closed room is dark, and a window or a bright floor lights the air beside it. Without probes the fog has the light of the open sky everywhere, also in a room.
+- **Reach.** Lamps and probes light the air up to 64 m from the camera. In a scene larger than one grid of probes, the air beyond the grid has the light of the open sky.
 - **What does not show it.** Reflection probes, and objects mirrored in level water.
 - **Cost.** 0.65 to 0.98 ms of GPU time at 2560 × 1440 on an RTX 2080 SUPER, and about 14 MB of its memory.
 

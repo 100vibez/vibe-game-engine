@@ -1,0 +1,90 @@
+# ADR-0190: The air is lit from the probes, and the edges of shadows in it are searched for
+
+| Field | Value |
+|---|---|
+| Status | Proposed |
+| Date | 2026-12-26 |
+| Serves | [REQ-RND-109](../requirements/rendering/REQ-RND-109.md), [REQ-RND-094](../requirements/rendering/REQ-RND-094.md), issues #1390 and #1389 |
+| Changes | [ADR-0174](ADR-0174-light-of-lamps-in-the-air.md): its limit "The fog under a roof keeps the light of the sky", and the samples of the sun |
+
+## Context
+
+The fog has the light of the open sky in closed form at every place ([ADR-0129](ADR-0129-fog-lit-by-the-sun-and-the-sky.md)). ADR-0174 takes the light of the sun away where shadows keep it from the air, but not that of the sky. A closed room glows.
+
+Beams of the sun had stripes. Each cell looked at the shadow map at two fixed distances, so the edge of a beam could only move by half a cell.
+
+## Decision
+
+### The light around the air
+
+- **The probes light the air** where a scene has `LitAir::Volume` and `IndirectLight::Probes`. There is no setting: the glow was an error and not a look.
+- **The volume holds the difference** between the light around a place and the light of the open sky, times the part of the picture that the fog of the cell takes. That part is computed in the same closed form as the reader's. In a dark room the two cancel, and in the open nothing is stored. Readers did not change.
+- **All directions count.** The light is the mean over four matt surfaces that face the corners of a tetrahedron. A single direction then counts between 0.82 and 1.15 of what it should. With one surface up and one down, as the closed form has the sky, it counts between 0 and 2; three of the six cards in the rooms with windows were then 18 to 33 % too dark.
+- **The probes are read in the cells of the volume**, in a small pass before it. Larger cells leave bands along the walls: 9.5 of 255 with 64 × 36 and 4.9 with 96 × 54 across. Deeper ones reach through the walls. The mean of each probe is found once in a frame, so a cell reads one value of a probe and not four.
+- **The reach of the probes has an edge of its own.** A grid that follows the camera moves by whole cells, and its light ends within half a cell. The air takes the probes up to a box that moves with the camera, 1.5 cells inside the grid, and lets go of them over 2 cells. Where the grid holds the end of the scene, the box opens beyond it.
+- **The air changes with the walls.** It reads the probes as surfaces see them, so while they gather it follows the setting of the scene for bounced light ([ADR-0184](ADR-0184-bounced-light-changes-in-small-steps.md)).
+
+### The edges of shadows
+
+- A cell looks at the shadow map at the ends of up to 8 even parts. Each part holds at most 0.6 % of the light that the ray can take from fog. In thin fog, and behind much fog, parts are longer, since a wrong one is seen as little.
+- Where the two ends of a part differ, two halvings find the edge between them.
+
+More looks without the search left more flicker, not less. The numbers are below.
+
+### Only the air that is seen is filled
+
+- The pass runs after the depth of the surfaces. A first step finds the farthest surface in each column, as far as its readers mix it with those beside it. No light is looked for behind that place.
+- **Nothing is kept from frame to frame**, so air that comes into view is right in its first frame.
+- The cells behind the end hold the light before it. No reader gets there: surfaces, sky, sprites, text, glass and water are all drawn with a test against the same depth. A new reader without that test would see the fog end there.
+- Below the open sky a column has no end, and nothing is saved. That view sets the cost.
+
+## Consequences
+
+The path-traced pictures are from a public test room of 8 × 4 × 20 m with walls of 50 % grey, fog of 0.01 per metre and black cards at 4, 10 and 17 m. The fog in front of a card is all that is seen of it. In cd/m²:
+
+| Room | Card at | Path traced | Before | Now |
+|---|---|---|---|---|
+| Windows, even sky | 4 m | 1.24 | 45.67 | 1.14 (−7 %) |
+| | 10 m | 2.32 | 95.39 | 2.56 (+10 %) |
+| | 17 m | 3.30 | 156.16 | 3.91 (+18 %) |
+| The same with the sun | 4 m | 3.20 | 45.64 | 3.00 (−6 %) |
+| | 10 m | 24.01 | 109.05 | 22.86 (−5 %) |
+| | 17 m | 49.85 | 179.39 | 44.65 (−10 %) |
+| No windows | 4, 10 and 17 m | 0 | 45.7, 95.4, 156.2 | 0.02, 0.08, 0.15 |
+| No room, only the ground | 4 m | 30.00 | 45.61 | 34.20 (+14 %) |
+| | 10 m | 67.45 | 95.39 | 71.38 (+6 %) |
+| | 17 m | 113.32 | 156.16 | 117.35 (+4 %) |
+
+**Outdoors the air is darker near the ground**, since the ground gives back less light than the sky. The old value was 38 to 52 % too bright there.
+
+**Cost.** On an Apple M5 at 2560 × 1440, with nothing else at work. The times of single passes overlap on this card, so whole frames with and without the light in the air were timed in turns: medians of 200 pairs, three runs.
+
+| View | Before | Now |
+|---|---|---|
+| Room with windows and the sun, fog of 0.04 per metre | 0.37 to 0.38 ms | 0.69 to 0.70 ms |
+| Open street with the sun, 0.01 | 0.43 to 0.44 ms | 0.76 to 0.77 ms |
+| Up to the sky from this street, 0.01 | 0.41 ms | 0.86 to 0.87 ms |
+| The same, 0.04 | 0.40 to 0.41 ms | 0.97 to 0.99 ms |
+
+The aim of ADR-0174 is 1.0 ms. The last view is the worst one found: no column has an end. Without the end at the surfaces, the mean of each probe and the parts that follow the light, the pass took up to 2.6 ms.
+
+**Flicker of beams**, while the camera moves 2 cm in a frame, against 64 looks in a cell, in 1280 × 720 pixels:
+
+| | Pixels that change by more than 2 of 255 in a frame | Largest change |
+|---|---|---|
+| Two looks in a cell | 20,109 | 12.4 |
+| Parts of 0.15 m, no search | 2,887 | 4.7 |
+| **Parts of 0.6 % of the light, with the search** | 47 | 2.8 |
+| Parts of 0.4 %, with the search | 8 | 2.3 |
+
+The first two rows are from an earlier form, with probes read in larger cells. Parts of 0.4 % take 1.06 ms in the worst view.
+
+## Limits
+
+- **The air is as good as the probes.** They stand up to 2.5 m apart, and light through a thin wall or a small window has their errors (#1455).
+- **The air repeats steps of the probes that `SceneBouncedLight` does not hold.** While they gather, the light that leaks through the walls of a closed room jumps. At an exposure that shows 1.2 cd/m² as white, below a sky of 1,000 cd/m², a part of the bare walls steps by up to 16 of 255 in a frame, and a part of the air by up to 4.6, in the same frames.
+- Beyond the reach of the probes the air has the light of the open sky, also in a closed hall (#1462).
+- The place of the grid depends on what the camera looks at near the end of a scene. A turn there can move the grid, and the light of the air with it, faster than a walk does.
+- The light around the air comes evenly from all sides: the fog does not turn light from a window forward.
+- A beam that a ray crosses for less than one part can fall between two looks. In the test of the flicker above, 47 pixels of 921,600 still change by more than 2 of 255 in a frame, all of them in the beam of the nearest window (#1389).
+- Fog in other modes, unlit fog and scenes without probes are as they were.

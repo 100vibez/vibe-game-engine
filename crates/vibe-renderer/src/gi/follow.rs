@@ -64,6 +64,46 @@ fn enter(from: Vec3, direction: Vec3, (low, high): (Vec3, Vec3)) -> Option<Vec3>
         .then(|| from + direction * comes_in)
 }
 
+/// The first cell that puts the middle of a grid where the view asks for it, not rounded.
+/// `allowed` are the first cells between which the grid may be.
+fn wanted(view: ViewLine, (count, spacing): (IVec3, f32), allowed: (Vec3, Vec3)) -> Vec3 {
+    let half = (count - 1).as_vec3() * 0.5;
+    let from = view.from / spacing;
+    let centres = (allowed.0 + half, allowed.1 + half);
+    enter(from, view.direction, centres).unwrap_or(from) - half
+}
+
+/// Where a grid that follows the view would be if it could stand anywhere between the cells and
+/// did not wait before it moves: a place that goes as evenly as the camera.
+pub(super) struct EvenPlace {
+    /// Its first cell.
+    pub first: Vec3,
+    /// How far the camera is past the place, in cells, from which on [`first_cell`] keeps the
+    /// grid at the lowest end of the scene, and at the highest. The grid gets there at 0.
+    pub past: [Vec3; 2],
+    /// 1 on each axis on which the grid holds all of the scene wherever it is, and 0 otherwise.
+    pub holds_all: Vec3,
+}
+
+#[must_use]
+pub(super) fn even_place(scene: (Vec3, Vec3), grid: (IVec3, f32), view: ViewLine) -> EvenPlace {
+    let (count, spacing) = grid;
+    let (low, high) = allowed(scene, count, spacing);
+    let first = wanted(view, grid, (low, high)).clamp(low, high);
+    let camera = view.from / spacing - (count - 1).as_vec3() * 0.5;
+    // The view line can bring the grid away from an end that the camera is past.
+    let there = |cells: Vec3| 1.0 - cells.clamp(Vec3::ZERO, Vec3::ONE);
+    let needed = (scene.1 / spacing).ceil() - (scene.0 / spacing).floor() + 2.0;
+    EvenPlace {
+        first,
+        past: [
+            (low - camera).max(Vec3::ZERO) * there(first - low),
+            (camera - high).max(Vec3::ZERO) * there(high - first),
+        ],
+        holds_all: Vec3::select(needed.cmple((count - 1).as_vec3()), Vec3::ONE, Vec3::ZERO),
+    }
+}
+
 /// The first cell of a grid of `count` probes `spacing` apart that follows the view of a
 /// scene from `scene.0` to `scene.1`. `now` is the first cell of the grid as it is.
 ///
@@ -81,11 +121,7 @@ pub(super) fn first_cell(
     now: Option<IVec3>,
 ) -> IVec3 {
     let (low, high) = allowed(scene, count, spacing);
-    let half = (count - 1).as_vec3() * 0.5;
-    let from = view.from / spacing;
-    let centres = (low + half, high + half);
-    let centre = enter(from, view.direction, centres).unwrap_or(from);
-    let wanted = centre - half;
+    let wanted = wanted(view, (count, spacing), (low, high));
     let mut first = wanted.round();
     if let Some(now) = now.map(IVec3::as_vec3) {
         let stays = (wanted - now).abs().cmplt(Vec3::splat(MOVE_AFTER));

@@ -20,6 +20,7 @@ mod glow;
 mod grid;
 mod probes;
 mod proxy;
+mod reach;
 mod rounds;
 mod transition;
 mod volumes;
@@ -34,6 +35,7 @@ pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
 pub(crate) use probes::{skip_table, Picture};
 pub use probes::{LightSources, ProbeResources, Probes};
 pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
+pub use reach::ProbeReach;
 pub(crate) use rounds::Rounds;
 pub(crate) use transition::Transition;
 pub use volumes::{

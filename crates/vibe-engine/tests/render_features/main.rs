@@ -43,6 +43,7 @@ mod lamp_map_cost;
 mod lamp_map_stripes;
 mod lamps;
 mod level_water;
+mod light_around_air;
 mod light_before_the_picture;
 mod light_over_time;
 mod lighting;

@@ -2,7 +2,7 @@
 
 use crate::common::*;
 use vibe_engine::core::Transform;
-use vibe_engine::math::Vec3;
+use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
@@ -85,4 +85,43 @@ fn req_rnd_094_the_edge_of_a_shadow_in_the_air_has_no_stripes() {
     println!("largest error {largest} of 255, largest step between columns {step}");
     assert!(largest < 2.0, "{largest}");
     assert!(step < 1.0, "{step}");
+}
+
+/// The largest difference of a pixel between two pictures, with `open` at a middle grey.
+fn apart(a: &[f32], b: &[f32], open: f32) -> f32 {
+    let differ = |(a, b): (&f32, &f32)| (shown(a / open) - shown(b / open)).abs();
+    a.iter().zip(b).map(differ).fold(0.0, f32::max)
+}
+
+/// Criterion 11: the air behind a surface is not filled. A pillar near the camera uncovers some in
+/// each step to the side, and all of it when it goes away. That air is right in its first frame.
+#[test]
+fn req_rnd_094_air_that_comes_into_view_is_right_at_once() {
+    let mut renderer = require_gpu!(beside_a_roof());
+    let black = matte(0.0, 0.0, 0.0);
+    let place =
+        Transform::from_position(Vec3::new(0.3, 0.0, -1.2)).with_scale(Vec3::new(0.6, 4.0, 0.2));
+    let world = renderer.world_mut();
+    let pillar = world.spawn((place, Mesh::cube(), black));
+    renderer.run(4).expect("frames should render");
+    let picture = |renderer: &mut HeadlessRenderer| -> Vec<f32> {
+        let light = renderer.render_hdr(1).expect("a frame should render");
+        light.pixels().map(|pixel| pixel.0[0]).collect()
+    };
+    let mut before = picture(&mut renderer);
+    let open = before.iter().copied().fold(0.0, f32::max);
+    for step in 1..=12 {
+        renderer.move_camera(Vec3::X * 0.1 * step.min(11) as f32, Quat::IDENTITY);
+        if step == 12 {
+            renderer.world_mut().despawn(pillar);
+        }
+        let first = picture(&mut renderer);
+        renderer.run(3).expect("frames should render");
+        let later = picture(&mut renderer);
+        let (uncovered, wrong) = (apart(&first, &before, open), apart(&first, &later, open));
+        println!("step {step}: uncovers {uncovered} of 255, wrong by {wrong}");
+        assert!(uncovered > 10.0, "nothing came into view: {uncovered}");
+        assert!(wrong < 0.5, "step {step}: {wrong}");
+        before = later;
+    }
 }

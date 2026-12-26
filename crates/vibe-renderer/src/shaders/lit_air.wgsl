@@ -1,11 +1,12 @@
 // Fills the light in the air (ADR-0174, REQ-RND-094): for each column of the volume of the view
 // and of the patches, the light that the fog scatters towards the camera on the way from the eye
 // to the end of each cell. lights.wgsl, lamp_maps.wgsl, sun_maps.wgsl, fog.wgsl,
-// lit_air_places.wgsl and the versions of the shadows are put with it.
+// lit_air_places.wgsl, lit_air_ray.wgsl and the versions of the shadows and of the probes are put with it.
 //
 // How much the fog hides, the light of the sky in it and the light of a sun that nothing stops
 // are in closed form (fog.wgsl) and not here. The volume holds what is missing there: the light
-// of lamps (rgb), and how much of the fog the shadows keep the sun from (a). Whoever reads it
+// of lamps, and how much more or less light than that of the open sky the probes found around the
+// air (rgb, ADR-0190), and how much of the fog the shadows keep the sun from (a). Whoever reads it
 // turns the second into light with the phase function of its own ray: near a low sun that
 // changes too fast for the columns.
 //
@@ -58,13 +59,8 @@ struct Column {
 }
 
 fn column_at(uv: vec2<f32>) -> Column {
-    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-    let near = camera.inverse_view_proj * vec4<f32>(ndc, 0.0, 1.0);
-    let far = camera.inverse_view_proj * vec4<f32>(ndc, 1.0, 1.0);
-    let first = near.xyz / near.w;
-    let direction = normalize(far.xyz / far.w - first);
-    let start = first - direction * dot(first - camera.camera_position.xyz, direction);
-    return Column(start, direction, fog_at(start.y));
+    let ray = air_ray(uv);
+    return Column(ray.start, ray.direction, fog_at(ray.start.y));
 }
 
 /// The fog at a height: how thick it is, against its base (x), and how much of it is below, in
@@ -230,16 +226,25 @@ fn fill_volume(@builtin(global_invocation_id) id: vec3<u32>) {
     let column = column_at(across);
     let has_sun = any(fog.sun_light.xyz > vec3<f32>(0.0));
     let first = u32(lit_air.sky_air.x);
+    let end_of_seen = seen_until(id.xy);
     var light = vec3<f32>(0.0);
     var missing = 0.0;
     var begin = 0.0;
     var seen = 1.0;
     for (var slice = 0u; slice < u32(LIT_AIR_CELLS.z); slice++) {
+        // Behind the farthest surface nothing reads the air. The cells keep the light before them,
+        // so that they never hold that of another frame.
+        if begin > end_of_seen {
+            textureStore(lit_air_out, vec3<u32>(first + id.x, id.y, slice), vec4<f32>(light, missing));
+            continue;
+        }
         let part = f32(slice + 1u) / LIT_AIR_CELLS.z;
         let end = lit_air.state.y * part * part;
         light += lamps_in_cell(column, begin, end);
-        // The part of the picture that the fog of a cell takes is exact, as in the closed form.
+        // The part of the picture that the fog of a cell takes is exact, as in the closed form:
+        // so a dark room takes away all of the light that the open sky gave its air.
         let seen_after = seen_from(column, end);
+        light += fog.color_density.xyz * (seen - seen_after) * around_air(vec3<u32>(id.xy, slice));
         if has_sun {
             // Metres as thick as the base, seen through the fog before them: exact for a cell that
             // is dark from end to end.
