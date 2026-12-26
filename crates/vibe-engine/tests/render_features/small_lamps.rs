@@ -301,3 +301,66 @@ fn req_rnd_103_a_lamp_gets_its_glow_back_after_it_was_dark() {
         }
     }
 }
+
+/// How much of its light each lamp gives to bloom, while the camera goes aside by `step` pixels of
+/// the lamps in a frame, before a wall that is `behind` metres behind them.
+fn going_aside(step: f32, behind: f32) -> Option<Vec<[f32; 4]>> {
+    let mut scene = scene();
+    let wall = Vec3::new(400.0, 200.0, 0.1);
+    scene.cube(Vec3::NEG_Z * behind, wall, matte(0.0, 0.0, 0.0));
+    let config = config(Bloom::None, Smoothing::Temporal);
+    let new = || HeadlessRenderer::new(scene.doc.clone(), config.clone(), WIDTH, HEIGHT);
+    let mut renderer = gpu_driver::open(new)?;
+    renderer.run(64).expect("frames should render");
+    let mut all = Vec::new();
+    for frame in 1..=48 {
+        let gone = step * frame as f32;
+        let eye = Vec3::new(gone * pixel(), 0.0, DISTANCE);
+        renderer.move_camera(eye, Quat::IDENTITY);
+        let picture = renderer.render_hdr(1).expect("frame should render");
+        let part = |lamp: usize| {
+            let column = WIDTH as f32 / 2.0 + place(lamp).x / pixel() - gone;
+            light(&picture, column as i32 - 40..column as i32 + 41) / LAMPS[lamp].powi(2)
+        };
+        all.push(std::array::from_fn(part));
+    }
+    Some(all.split_off(24))
+}
+
+/// The most that the light of a lamp changes from one frame to the next, as a part of it.
+fn largest_change(frames: &[[f32; 4]], lamp: usize) -> f32 {
+    let changes = frames.windows(2).map(|two| two[1][lamp] - two[0][lamp]);
+    changes.map(f32::abs).fold(0.0, f32::max)
+}
+
+// REQ-RND-112, criterion 2
+#[test]
+fn req_rnd_112_the_glow_of_a_lamp_is_steady_while_the_camera_turns() {
+    for still in [64, 65, 66, 67] {
+        let frames = require_gpu!(turning(still));
+        for (lamp, width) in LAMPS.into_iter().enumerate().take(2) {
+            let change = largest_change(&frames, lamp);
+            println!("{width} pixels, start {still}: {change:.3}");
+            assert!(
+                change <= 0.09,
+                "a lamp of {width} pixels changes by {change} of its light at once"
+            );
+        }
+    }
+}
+
+// REQ-RND-112, criterion 3
+#[test]
+fn req_rnd_112_a_lamp_leaves_no_light_on_the_wall_behind_it() {
+    for (step, behind) in [(0.3, 20.0), (1.5, 20.0), (3.0, 20.0), (1.5, 1.0)] {
+        let frames = require_gpu!(going_aside(step, behind));
+        for (lamp, width) in LAMPS.into_iter().enumerate() {
+            let mean = frames.iter().map(|parts| parts[lamp]).sum::<f32>() / frames.len() as f32;
+            println!("{width} pixels, {step} aside, {behind} m before a wall: {mean:.2}");
+            assert!(
+                mean <= 1.2,
+                "a lamp of {width} pixels gives {mean} of its light"
+            );
+        }
+    }
+}
