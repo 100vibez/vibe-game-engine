@@ -5,6 +5,7 @@
 | Status | Proposed |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-112](../requirements/rendering/REQ-RND-112.md), issue #1496, tracker #1353 |
+| Changed by | [ADR-0206](ADR-0206-a-lamp-under-a-pixel-is-waited-for.md): a lamp of one pixel no longer goes on and off |
 | Changes | In [ADR-0182](ADR-0182-true-brightness-beside-the-smoothed-picture.md): how many frames the true brightness of a moving pixel remembers, and when its old light is cut |
 
 ## Context
