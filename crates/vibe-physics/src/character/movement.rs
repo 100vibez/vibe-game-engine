@@ -423,7 +423,7 @@ fn with_queries<R>(world: &PhysicsWorld, body: &Body, with: impl FnOnce(&QueryPi
     #[cfg(dim3)]
     let filter = body.filter();
     let queries = world.broad_phase.as_query_pipeline(
-        world.narrow_phase.query_dispatcher(),
+        &crate::near::NEAR,
         &world.bodies,
         &world.colliders,
         filter,

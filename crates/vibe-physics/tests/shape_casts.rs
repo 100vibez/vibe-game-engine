@@ -134,3 +134,35 @@ fn req_phys_018_no_hit_for_a_shape_that_cannot_be_built_or_a_zero_direction() {
     let long = long.expect("the sphere lands");
     assert!((long.distance - 3.5).abs() < CLOSE, "{}", long.distance);
 }
+
+/// Criterion 7, through the queries of the world: a slanted cast of 400 m onto a level side of
+/// 100 m, of a box and of a mesh.
+#[test]
+fn req_phys_018_a_long_cast_onto_a_large_side_is_exact_to_a_millimetre() {
+    let corners = [(-50.0, -50.0), (50.0, -50.0), (50.0, 50.0), (-50.0, 50.0)];
+    let vertices = corners.map(|(x, z)| Vec3::new(x, 0.5, z)).to_vec();
+    let indices = vec![[0, 2, 1], [0, 3, 2]];
+    let mesh = Collider::new(ColliderShape::TriMesh { vertices, indices });
+    for ground in [Collider::cuboid(50.0, 0.5, 50.0), mesh] {
+        let mut app = app_without_gravity();
+        let ground = collider_at(&mut app, Vec3::ZERO, ground);
+        steps(&mut app, 1);
+        for index in 0_u8..100 {
+            let part = f32::from(index) / 99.0;
+            let to = Vec3::new((9.0 * part).cos(), -1.0, (9.0 * part).sin()).normalize();
+            let place = Vec3::new(
+                80.0 * part - 40.0,
+                0.5 + 0.4,
+                60.0 * (5.7 * part).sin() * 0.7,
+            );
+            let from = place - to * 400.0;
+            let hit = cast(&app, &ColliderShape::sphere(0.4), from, to, 500.0);
+            let hit = hit.expect("the sphere lands");
+            assert_eq!(hit.entity, ground);
+            let truth = (f64::from(from.y) - 0.5 - 0.4) / -f64::from(to.y);
+            let error = (f64::from(hit.distance) - truth).abs();
+            assert!(error < 0.001, "{index}: {error} m");
+            assert!(close(hit.normal, Vec3::Y), "{index}: {}", hit.normal);
+        }
+    }
+}

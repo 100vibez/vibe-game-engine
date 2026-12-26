@@ -277,7 +277,7 @@ impl PhysicsWorld {
     /// The queries of the library over the tree of the broad phase.
     pub(crate) fn pipeline<'a>(&'a self, filter: LibraryFilter<'a>) -> QueryPipeline<'a> {
         self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
+            &crate::near::NEAR,
             &self.bodies,
             &self.colliders,
             filter,

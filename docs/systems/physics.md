@@ -443,6 +443,8 @@ A `RayHit` has the `entity`, the `point`, the `distance` from the origin and the
 
 Distances are in world units; the length of `direction` does not matter, and a zero direction gives no hit. With `solid` set, a ray that starts inside a shape hits it at distance 0 with a zero normal; without, it hits the surface on its way out. A shape that starts touching or overlapping a collider hits it at distance 0.
 
+A shape cast onto a flat side of a box or of a mesh gives the distance to 1 mm, for casts of up to 400 m and sides of up to 1 km, near the origin of the world. Farther out the steps of an `f32` add to that: 0.06 mm at 1 km. Large colliders of other shapes (hulls, cylinders, cones, spheres, capsules) are not covered by this limit, and neither is a hull or a mesh that is cast.
+
 A `QueryFilter` says what a query passes through. The default passes through nothing, so `ray_cast` is `ray_cast_filtered` with `QueryFilter::default()`.
 
 | Filter | Passes through |

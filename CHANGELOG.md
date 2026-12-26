@@ -40,6 +40,10 @@ carry no commitment to ship a particular feature.
 
 ### Game systems
 
+- A shape cast is exact to 1 mm on flat sides of up to 1 km and over up to 400 m, where it
+  was off by up to 25 cm, and a character no longer misses a large wall. A long cast that
+  hits costs two to six times as much. See
+  [REQ-PHYS-018](docs/requirements/physics/REQ-PHYS-018.md).
 - The renderer follows a store of assets that a game changes itself. After
   `Assets::get_mut` or `insert_with_id` over an asset, the asset is drawn with the copy
   of before until the copy of the new data is ready; before, the first copy stayed for

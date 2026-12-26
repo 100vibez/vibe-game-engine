@@ -68,6 +68,42 @@ fn req_phys_020_a_wall_stops_a_character_at_its_skin() {
     assert!((last.y - STANDING).abs() < 0.01, "{last}");
 }
 
+/// Criterion 9: a character that walks into a wall of 100 m at a slant keeps its skin to it, to
+/// a millimetre, all along it. The wall is a box, and a mesh of two triangles.
+#[test]
+fn req_phys_020_a_character_keeps_its_skin_along_a_wall_of_100_metres() {
+    let corners = [(-1.0, -50.0), (99.0, -50.0), (99.0, 50.0), (-1.0, 50.0)];
+    let vertices = corners.map(|(y, z)| Vec3::new(2.0, y, z)).to_vec();
+    let indices = vec![[0, 2, 1], [0, 3, 2]];
+    let mesh = Collider::new(ColliderShape::TriMesh { vertices, indices });
+    let slab = Collider::cuboid(0.5, 50.0, 50.0);
+    for (name, at, wall) in [
+        ("box", Vec3::new(2.5, 49.0, 0.0), slab),
+        ("mesh", Vec3::ZERO, mesh),
+    ] {
+        let mut app = app();
+        block(&mut app, Vec3::NEG_Y * 0.5, Vec3::new(50.0, 0.5, 50.0));
+        collider_at(&mut app, at, wall);
+        let character = character(&mut app, Vec3::new(1.5, STANDING, -45.0));
+        walk(&mut app, character, Vec3::new(2.0, 0.0, 6.0));
+
+        let path = track(&mut app, character, 840);
+
+        let stop = 2.0 - RADIUS - SKIN;
+        let along = &path[60..];
+        let most = along.iter().map(|at| at.x).fold(f32::MIN, f32::max);
+        let least = along.iter().map(|at| at.x).fold(f32::MAX, f32::min);
+        println!(
+            "{name}: from {} to {} of the skin",
+            least - stop,
+            most - stop
+        );
+        assert!(most <= stop + 1.0e-3, "{name}: {} m too far", most - stop);
+        assert!(least >= stop - 1.0e-2, "{name}: {} m away", stop - least);
+        assert!(path[839].z > 35.0, "{name}: it slides on, {}", path[839]);
+    }
+}
+
 #[test]
 fn req_phys_020_a_character_slides_along_a_wall_with_the_part_along_it() {
     let (mut app, character) = standing();
