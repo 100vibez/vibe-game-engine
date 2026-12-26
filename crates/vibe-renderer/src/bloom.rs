@@ -45,17 +45,18 @@ use std::sync::Arc;
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Buffer, Device, RenderPipeline, Sampler, Texture, TextureView};
 
-use crate::pass::{KeptBindGroups, NodeContext, NodeError, PassResources};
+use crate::pass::KeptBindGroups;
 use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass};
 
 mod beside;
 mod beside_pipelines;
 mod settings;
+mod textures;
 
 pub use beside::GLOW_LISTS;
 use beside::{Beside, Canvas};
-use settings::{border, level_weights};
+use settings::level_weights;
 pub use settings::{BloomSettings, SceneBloom};
 
 /// Embedded bloom shader source.
@@ -365,89 +366,6 @@ impl BloomPipeline {
         };
         pipeline.create_textures(device);
         pipeline
-    }
-
-    /// Creates intermediate textures for bloom mip chain.
-    fn create_textures(&mut self, device: &Device) {
-        self.canvas = self.wanted_canvas();
-        if self.canvas.border == 0 {
-            self.beside = None;
-        } else if let Some(beside) = &mut self.beside {
-            beside.fit(device, self.canvas);
-        } else {
-            self.beside = Some(Beside::new(device, self.canvas));
-        }
-        self.mip_textures.clear();
-        self.mip_views.clear();
-        self.downsample_params.clear();
-        self.upsample_params.clear();
-
-        let mip_count = self.weights.len();
-
-        // Create textures for each mip level
-        let (width, height) = self.canvas.wide();
-        let mut mip_width = width / 2;
-        let mut mip_height = height / 2;
-
-        for i in 0..mip_count {
-            // Ensure minimum size
-            mip_width = mip_width.max(1);
-            mip_height = mip_height.max(1);
-
-            let texture = device.make_texture(&wgpu::TextureDescriptor {
-                label: Some(&format!("Bloom Mip {i}")),
-                size: wgpu::Extent3d {
-                    width: mip_width,
-                    height: mip_height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba16Float,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            });
-
-            let view = Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()));
-
-            self.mip_textures.push(texture);
-            self.mip_views.push(view);
-
-            mip_width /= 2;
-            mip_height /= 2;
-        }
-    }
-
-    /// The size that the settings and the picture ask for.
-    fn wanted_canvas(&self) -> Canvas {
-        Canvas {
-            width: self.width,
-            height: self.height,
-            border: border(self.height, self.settings.edge),
-        }
-    }
-
-    /// Makes the textures again when the settings ask for others.
-    fn fit_textures(&mut self, device: &Device) {
-        if self.mip_views.len() != self.weights.len() || self.canvas != self.wanted_canvas() {
-            self.create_textures(device);
-        }
-    }
-
-    /// Draws what glows beside the picture of this frame, for the next [`Self::render`].
-    pub(crate) fn draw_beside(
-        &mut self,
-        ctx: &mut NodeContext<'_>,
-        resources: &PassResources,
-    ) -> Result<(), NodeError> {
-        self.fit_textures(ctx.device);
-        match &mut self.beside {
-            Some(beside) => beside.draw(ctx, resources),
-            None => Ok(()),
-        }
     }
 
     /// Resizes the bloom pipeline for a new render target size.

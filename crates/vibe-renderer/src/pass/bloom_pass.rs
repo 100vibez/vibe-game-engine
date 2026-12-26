@@ -105,9 +105,9 @@ impl Node for BloomPass {
 
         // Execute the bloom pipeline using interior mutability
         let mut pipeline = self.pipeline.write().expect("bloom pipeline lock poisoned");
-        pipeline.draw_beside(ctx, resources)?;
         let automatic = resources.outputs.borrow().exposure.clone();
         let exposure = automatic.as_deref().unwrap_or(&self.no_exposure);
+        pipeline.draw_beside(ctx, resources, exposure)?;
         pipeline.render(ctx.device, ctx.bind_groups, ctx.encoder, hdr_view, exposure);
 
         // Get the bloom result as an Arc and register it with PassResources

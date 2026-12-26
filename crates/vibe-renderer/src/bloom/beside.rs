@@ -5,12 +5,14 @@
 //! that their glow does not end where the picture ends. It is not drawn when nothing glows there.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use glam::{Mat4, Vec3, Vec4};
 use wgpu::{BindGroup, Buffer, BufferUsages, Color, Device, LoadOp, StoreOp, TextureView};
 
 use super::beside_pipelines::{BesidePipelines, SAMPLES};
 use crate::culling::Frustum;
+use crate::graph::GraphSubmission;
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
 use crate::pass::{NodeContext, NodeError, PassResources};
 use crate::timing::TimedEncoder;
@@ -160,8 +162,27 @@ pub(super) struct Beside {
     /// The matrix of the wide picture.
     wide_view_proj: Buffer,
     enlarged: Buffer,
-    /// Whether nothing is in the small picture.
-    empty: bool,
+    left: Left,
+}
+
+/// What the last frame has left in the small picture.
+enum Left {
+    Nothing,
+    /// The frame cleared it, if the queue took that frame.
+    Cleared(Option<Arc<GraphSubmission>>),
+    Light,
+}
+
+impl Left {
+    fn is_nothing(&self) -> bool {
+        match self {
+            Self::Nothing => true,
+            // What cannot be known counts as done, or the pass would run in every frame.
+            Self::Cleared(Some(frame)) => !frame.refused() && !frame.pending(),
+            Self::Cleared(None) => true,
+            Self::Light => false,
+        }
+    }
 }
 
 impl Beside {
@@ -181,7 +202,7 @@ impl Beside {
             }),
             enlarged: rows_buffer(device, 1),
             // A new texture is black.
-            empty: true,
+            left: Left::Nothing,
         }
     }
 
@@ -194,7 +215,7 @@ impl Beside {
         if self.canvas != canvas {
             self.canvas = canvas;
             (self.view, self.samples, self.depth) = textures(device, canvas);
-            self.empty = true;
+            self.left = Left::Nothing;
         }
     }
 
@@ -203,25 +224,27 @@ impl Beside {
         &mut self,
         ctx: &mut NodeContext<'_>,
         resources: &PassResources,
+        exposure: &Buffer,
     ) -> Result<(), NodeError> {
-        let table = resources.object_table()?;
         let band = Band::new(self.canvas, resources);
-        let glowing = Glowing::of(&table, &band);
-        let nothing = glowing.rows.is_empty();
-        if nothing && self.empty {
+        // Without a table of objects, nothing glows.
+        let table = resources.object_table().ok();
+        let glowing = table.as_ref().map(|table| Glowing::of(table, &band));
+        let glowing = glowing.filter(|glowing| !glowing.rows.is_empty());
+        let (Some(table), Some(glowing)) = (table, glowing) else {
+            if !self.left.is_nothing() {
+                // One pass clears what the frame before has left.
+                self.start(ctx);
+                self.left = Left::Cleared(resources.submission.clone());
+            }
             return Ok(());
-        }
-        self.empty = nothing;
-        if nothing {
-            // One pass clears what the frame before has left.
-            self.start(ctx);
-            return Ok(());
-        }
+        };
+        self.left = Left::Light;
         let hiding = table.list(ctx.queue, Some(band.eye), |object| {
             glowing.may_be_hidden_by(object, &band)
         });
         let shining = table.list(ctx.queue, None, |object| glowing.has(object));
-        let group = self.write(ctx, resources, &glowing)?;
+        let group = self.write(ctx, resources, &glowing, exposure)?;
         self.pipelines.need_untextured(ctx.device, ctx.queue);
         let mut pass = self.start(ctx);
         pass.set_bind_group(0, &group, &[]);
@@ -238,6 +261,7 @@ impl Beside {
         ctx: &mut NodeContext<'_>,
         resources: &PassResources,
         glowing: &Glowing,
+        exposure: &Buffer,
     ) -> Result<BindGroup, NodeError> {
         let rows = glowing.enlarged.len();
         if self.enlarged.size() < (rows * ROW) as u64 {
@@ -256,6 +280,7 @@ impl Beside {
             resources.view()?.camera.as_ref(),
             &self.enlarged,
             resources.scene()?.fog.as_ref(),
+            exposure,
         ];
         Ok(self.pipelines.bind_group(ctx.bind_groups, buffers))
     }
@@ -336,4 +361,26 @@ fn rows_buffer(device: &Device, rows: usize) -> Buffer {
         usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GraphSubmission, Left};
+    use std::sync::Arc;
+
+    // REQ-RND-107: a frame that was refused has not cleared the light of the frame before it.
+    #[test]
+    fn req_rnd_107_only_a_frame_that_was_taken_has_cleared_the_small_picture() {
+        let after = |answer: Option<Option<bool>>| {
+            let frame = Arc::new(GraphSubmission::default());
+            if let Some(taken) = answer {
+                frame.finish(taken);
+            }
+            Left::Cleared(Some(frame)).is_nothing()
+        };
+        assert!(!after(Some(Some(false))), "refused");
+        assert!(!after(None), "never given to the queue");
+        assert!(after(Some(Some(true))) && after(Some(None)));
+        assert!(Left::Nothing.is_nothing() && !Left::Light.is_nothing());
+    }
 }

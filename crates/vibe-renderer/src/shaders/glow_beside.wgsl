@@ -36,6 +36,8 @@ const HAS_EMISSIVE_TEXTURE: u32 = 8u;
 // By the row of a glowing body: its middle (xyz), and how many times larger it is drawn (w).
 @group(0) @binding(2) var<storage, read> enlarged: array<vec4<f32>>;
 @group(0) @binding(3) var<uniform> fog: FogParams;
+// Factor for the light from the automatic exposure (x)
+@group(0) @binding(4) var<uniform> exposure: vec4<f32>;
 @group(1) @binding(0) var<storage, read> objects: array<ModelUniform>;
 @group(1) @binding(1) var<storage, read> visible_rows: array<u32>;
 @group(2) @binding(0) var base_color_texture: texture_2d<f32>;
@@ -71,6 +73,14 @@ fn mapped_uv(in: VertexInput, row: u32) -> vec2<f32> {
     return map_vertex(in.position, in.normal, in.uv, in.tangent, model, mapping).uv;
 }
 
+// The direction in which the camera looks at a point.
+fn line_of_sight(point: vec3<f32>) -> vec3<f32> {
+    if camera.projection[3].w == 0.0 {
+        return normalize(point - camera.camera_position.xyz);
+    }
+    return -vec3<f32>(camera.view[0].z, camera.view[1].z, camera.view[2].z);
+}
+
 @vertex
 fn vs_glow(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     let row = visible_rows[instance];
@@ -80,8 +90,13 @@ fn vs_glow(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     let sent = objects[row].emissive_color.xyz * objects[row].metallic_roughness.z;
     let seen = fog_between(middle, camera.camera_position.xyz).through;
 
+    // Only across the line of sight, so that a body stays behind the wall that it is behind.
+    let ahead = line_of_sight(middle);
+    let off = world - middle;
+    let across = off - ahead * dot(off, ahead);
+
     var out: VertexOutput;
-    out.clip_position = wide_view_proj * vec4<f32>(middle + (world - middle) * larger, 1.0);
+    out.clip_position = wide_view_proj * vec4<f32>(world + across * (larger - 1.0), 1.0);
     out.uv = mapped_uv(in, row);
     out.light = sent * camera.exposure.x * seen;
     out.spread = 1.0 / (larger * larger);
@@ -122,8 +137,8 @@ fn fs_glow(in: VertexOutput) -> @location(0) vec4<f32> {
         light *= picture;
     }
     let most = max(light.r, max(light.g, light.b));
-    let above_white = max(most - 1.0, 0.0) / max(most, 0.000001);
-    return vec4<f32>(light * above_white * in.spread, 0.0);
+    let above_white = max(most - 1.0 / exposure.x, 0.0);
+    return vec4<f32>(light * (above_white / max(most, 0.000001)) * in.spread, above_white);
 }
 
 @fragment

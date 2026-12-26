@@ -90,7 +90,7 @@ impl BesidePipelines {
     }
 
     /// The group 0 of the shader, with its buffers in the order of their bindings.
-    pub fn bind_group(&self, groups: &mut KeptBindGroups, buffers: [&Buffer; 4]) -> BindGroup {
+    pub fn bind_group(&self, groups: &mut KeptBindGroups, buffers: [&Buffer; 5]) -> BindGroup {
         let mut binding = 0..;
         let entries = buffers.map(|buffer| wgpu::BindGroupEntry {
             binding: binding.next().expect("a range without an end"),
@@ -107,7 +107,7 @@ impl BesidePipelines {
 fn create_layout(device: &Device) -> BindGroupLayout {
     let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
         binding,
-        visibility: ShaderStages::VERTEX,
+        visibility: ShaderStages::VERTEX_FRAGMENT,
         ty: wgpu::BindingType::Buffer {
             ty,
             has_dynamic_offset: false,
@@ -122,6 +122,7 @@ fn create_layout(device: &Device) -> BindGroupLayout {
             entry(1, BufferBindingType::Uniform),
             entry(2, BufferBindingType::Storage { read_only: true }),
             entry(3, BufferBindingType::Uniform),
+            entry(4, BufferBindingType::Uniform),
         ],
     })
 }

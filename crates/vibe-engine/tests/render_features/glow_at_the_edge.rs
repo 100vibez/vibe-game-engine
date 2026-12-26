@@ -4,11 +4,12 @@ use crate::common::*;
 use crate::gpu_driver;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
     Bloom, BloomSettings, DirectionalLight, Material, RenderConfig, Smoothing, Tonemapping,
 };
 use vibe_engine::scene::SceneBuilderExt;
+
+mod still;
 
 /// How far the lamp is from the camera, in metres.
 const DISTANCE: f32 = 20.0;
@@ -92,11 +93,21 @@ impl Way {
     }
 
     fn renderer_of(self, scene: &TestScene, bloom: BloomSettings) -> Option<Views> {
+        self.renderer_with(scene, bloom, |_| {})
+    }
+
+    fn renderer_with(
+        self,
+        scene: &TestScene,
+        bloom: BloomSettings,
+        change: impl FnOnce(&mut RenderConfig),
+    ) -> Option<Views> {
         let mut config = RenderConfig::default();
         config.debug.uniform_sky = Some(0.0);
         config.tonemapping = Tonemapping::None;
         config.bloom = Bloom::Glow(bloom);
         config.smoothing = Smoothing::Temporal;
+        change(&mut config);
         let new = |stops: f32| {
             let mut config = config.clone();
             config.output.exposure = stops;
@@ -237,6 +248,24 @@ fn req_rnd_106_the_same_at_twice_the_lines() {
     goes_evenly(twice);
 }
 
+// REQ-RND-106, criteria 1 and 2: a lamp that is on both sides of the edge for many frames.
+#[test]
+fn req_rnd_106_a_large_lamp_goes_over_the_edge_evenly() {
+    let large = Way {
+        size: 60.0,
+        step: 4.0,
+        ..WAY
+    };
+    let [(name, places, light), _] = require_gpu!(both_ways(large));
+    let step = largest_step(&light);
+    println!("{name}: {step} of the glow at once, for 4 of 60 pixels in a frame");
+    assert!(
+        step <= 1.5 * 4.0 / 60.0,
+        "{name}: {step} of the glow at once"
+    );
+    assert!(at(&places, &light, 1e6) <= 0.01 * at(&places, &light, -large.size));
+}
+
 // REQ-RND-106, criterion 3: a lamp of a few pixels goes out in one frame without the repair, and
 // has only a few samples in a small picture. Three degrees in a second.
 #[test]
@@ -247,141 +276,4 @@ fn req_rnd_106_a_small_far_lamp_goes_and_comes_evenly() {
         ..WAY
     };
     goes_evenly(small);
-}
-
-/// The glow in the picture when the lamp of `scene` is `outside` pixels past the edge.
-fn glow_of(scene: &TestScene, outside: f32) -> Option<f32> {
-    let mut renderer = WAY.renderer_of(scene, only_glow())?;
-    Some(glow(WAY, &mut renderer, &[outside])[0])
-}
-
-/// A lamp just outside the picture, as a part of the glow of a plain one there.
-fn just_outside(change: impl FnOnce(&mut TestScene), lamp: Material) -> Option<f32> {
-    let outside = WAY.size;
-    let plain = glow_of(&WAY.scene(glowing(Vec3::ONE, LIGHT)), outside)?;
-    assert!(plain > 10.0, "a plain lamp glows into the picture: {plain}");
-    let mut scene = WAY.scene(lamp);
-    change(&mut scene);
-    Some(glow_of(&scene, outside)? / plain)
-}
-
-/// Puts a wall between the camera and the lamp.
-fn wall(scene: &mut TestScene, material: Material) {
-    let size = 6.0 * WAY.size / WAY.focal() * DISTANCE;
-    scene.cube(Vec3::NEG_Z * DISTANCE / 2.0, Vec3::splat(size), material);
-}
-
-/// A picture of one colour for a material.
-fn plain_picture(name: &str, colour: [u8; 4]) -> String {
-    split_texture(name, colour, colour)
-}
-
-// REQ-RND-106, criterion 4
-#[test]
-fn req_rnd_106_a_lamp_behind_a_wall_does_not_glow_into_the_picture() {
-    let lamp = || glowing(Vec3::ONE, LIGHT);
-    let dark = matte(0.0, 0.0, 0.0);
-    let hidden = require_gpu!(just_outside(|scene| wall(scene, dark), lamp()));
-    assert!(hidden < 0.01, "{hidden} of the glow comes through the wall");
-
-    let holes = plain_picture("edge_holes", [0, 0, 0, 0]);
-    let holes = matte(0.0, 0.0, 0.0).with_base_color_texture(holes);
-    let holes = holes.with_alpha_cutoff(0.5);
-    let seen = just_outside(|scene| wall(scene, holes), lamp()).expect("a GPU");
-    assert!(seen > 0.99, "{seen} of the glow comes through the holes");
-}
-
-// REQ-RND-106, criterion 4
-#[test]
-fn req_rnd_106_only_the_parts_of_a_body_that_glow_do_so_beside_the_picture() {
-    let black = plain_picture("edge_black", [0, 0, 0, 255]);
-    let lamp = glowing(Vec3::ONE, LIGHT).with_emissive_texture(black);
-    let dark = require_gpu!(just_outside(|_| {}, lamp));
-    assert!(dark < 0.01, "{dark} of the glow without any light");
-
-    let grey = plain_picture("edge_grey", [188, 188, 188, 255]);
-    let lamp = glowing(Vec3::ONE, LIGHT).with_emissive_texture(grey);
-    let half = just_outside(|_| {}, lamp).expect("a GPU");
-    assert!((0.45..0.55).contains(&half), "{half} of the glow for half");
-
-    let holes = plain_picture("edge_holes", [0, 0, 0, 0]);
-    let lamp = glowing(Vec3::ONE, LIGHT).with_base_color_texture(holes);
-    let gone = just_outside(|_| {}, lamp.with_alpha_cutoff(0.5)).expect("a GPU");
-    assert!(gone < 0.01, "{gone} of the glow of holes");
-}
-
-// REQ-RND-106, criterion 4
-#[test]
-fn req_rnd_106_fog_hides_a_lamp_beside_the_picture_as_it_does_inside() {
-    let fog = FogSettings {
-        enabled: true,
-        mode: FogMode::Exponential,
-        color: [0.0; 3],
-        density: 0.1,
-        lit: false,
-        ..FogSettings::default()
-    };
-    let clear = WAY.scene(glowing(Vec3::ONE, LIGHT));
-    let mut foggy = WAY.scene(glowing(Vec3::ONE, LIGHT));
-    foggy
-        .doc
-        .spawn("Fog")
-        .component("FogSettings", &fog)
-        .build();
-    let past = WAY.size;
-    let [inside, beside] = [-4.0 * past, past].map(|place| {
-        let clear = glow_of(&clear, place)?;
-        Some(glow_of(&foggy, place)? / clear)
-    });
-    let (inside, beside) = (require_gpu!(inside), require_gpu!(beside));
-    assert!((0.05..0.3).contains(&inside), "{inside} comes through");
-    // Beside the picture, only the light above white counts: 12.5 of 100, and not 13.5.
-    assert!(
-        (beside / inside - 1.0).abs() < 0.12,
-        "{inside} comes through inside, and {beside} beside the picture"
-    );
-}
-
-/// Pixels that divide evenly into those of every level of the glow.
-const EVEN: Way = Way { lines: 576, ..WAY };
-
-// REQ-RND-106, criterion 5
-#[test]
-fn req_rnd_106_a_lamp_in_the_middle_has_the_same_glow_with_and_without_an_edge() {
-    let middle = |edge| {
-        let bloom = BloomSettings {
-            edge,
-            ..BloomSettings::default()
-        };
-        let mut renderer = EVEN.renderer(bloom)?.swap_remove(1);
-        let picture = renderer.render(20).expect("frame should render");
-        Some((picture, renderer.frame_counts().draw_calls))
-    };
-    let (without, draws) = require_gpu!(middle(0.0));
-    let (with, same) = middle(BloomSettings::default().edge).expect("a GPU");
-    let bytes = without.as_raw().iter().zip(with.as_raw());
-    let most = bytes.map(|(a, b)| a.abs_diff(*b)).max();
-    assert!(most <= Some(1), "the glow differs by {most:?}");
-    assert_eq!(
-        same, draws,
-        "nothing glows at the edge, so nothing is drawn for it"
-    );
-}
-
-// REQ-RND-106, criterion 5
-#[test]
-fn req_rnd_106_at_an_edge_of_0_nothing_is_drawn_beside_the_picture() {
-    let draws = |edge| {
-        let bloom = BloomSettings {
-            edge,
-            ..BloomSettings::default()
-        };
-        let mut renderer = WAY.renderer(bloom)?.swap_remove(1);
-        renderer.move_camera(Vec3::ZERO, WAY.turned(WAY.size));
-        renderer.run(3).expect("frames should render");
-        Some(renderer.frame_counts().draw_calls)
-    };
-    let without = require_gpu!(draws(0.0));
-    let with = draws(BloomSettings::default().edge).expect("a GPU");
-    assert_eq!(with, without + 1);
 }
