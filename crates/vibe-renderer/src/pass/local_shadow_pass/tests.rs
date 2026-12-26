@@ -42,7 +42,7 @@ fn req_rnd_092_unsubmitted_world_and_missed_changes_redraw() {
             .clone()
             .expect("depth");
         if submit {
-            token.finish(queue.submit([recording]).is_some());
+            token.finish(Some(queue.submit([recording]).is_some()));
             if let Some((delayed, previous)) = late.take() {
                 submit_late(&queue, delayed, &previous, &view);
             }
@@ -165,7 +165,7 @@ fn req_rnd_092_untracked_frames_redraw_in_place_until_retention_resumes() {
         }
         let accepted = queue.submit([recording]).is_some();
         if let Some(token) = &resources.shadow_submission {
-            token.finish(accepted);
+            token.finish(Some(accepted));
         }
     }
 }

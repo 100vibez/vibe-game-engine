@@ -69,7 +69,7 @@ fn read(state: &RenderState, snapshot: &RasterRaySnapshot, rays: &[Ray]) -> Vec<
     let hits = create(wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
     let read = create(wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ);
     snapshot
-        .prepare(device, &mut encoder)
+        .prepare(device, &mut encoder, None)
         .expect("raster snapshot")
         .encode(
             device,
@@ -335,4 +335,52 @@ fn req_rnd_027_reloaded_model_under_same_handle_gets_new_ray_mesh() {
     let after = state.rays.stats();
     assert_eq!(after.blas_builds, before.blas_builds + 1);
     assert_eq!(after.meshes, before.meshes);
+}
+
+// REQ-ASSET-030, criteria 2 and 3: the scene for rays follows a model that a game changes in
+// its store, and gives up the mesh of a model that a game takes out.
+#[test]
+fn req_asset_030_rays_hit_what_the_store_of_models_holds() {
+    use vibe_assets::{AssetReader, GltfLoader, Handle, Model};
+    let Some(mut state) = state() else {
+        return;
+    };
+    let square = |x| {
+        let bytes = super::reload_tests::square(1.0, x);
+        let reader = AssetReader::new(move |_: &std::path::Path| Ok(bytes.clone()));
+        GltfLoader::load_with(&reader, "shape.gltf").expect("a model")
+    };
+    let mut world = World::new();
+    let mut names = AssetNames::default();
+    let id = names.handle::<Model>("shape.gltf").id();
+    world.insert_resource(names);
+    let mut store = Assets::<Model>::default();
+    store.insert_with_id(id, square(0.0));
+    world.insert_resource(store);
+    world.spawn((
+        Transform::from_xyz(0., 0., 2.),
+        Mesh::asset("shape.gltf"),
+        Material::default(),
+    ));
+    let rays = [0.12, 4.12].map(|x| Ray::new(Vec3::new(x, 0.13, 0.0), Vec3::Z, 0., 5.));
+    let found = |hits: Vec<Hit>| hits.into_iter().map(|hit| hit.found()).collect::<Vec<_>>();
+    let mut seen = |world: &mut World| found(frame(&mut state, world, &rays));
+    fn models(world: &mut World) -> &mut Assets<Model> {
+        world.resource_mut::<Assets<Model>>().into_inner()
+    }
+    assert_eq!(seen(&mut world), [true, false]);
+
+    // Another model under the handle, then a change in place.
+    models(&mut world).insert_with_id(id, square(4.0));
+    assert_eq!(seen(&mut world), [false, true]);
+    *models(&mut world).get_mut(&Handle::new(id)).expect("it") = square(0.0);
+    assert_eq!(seen(&mut world), [true, false]);
+
+    // Taken out, put back, and the store cleared.
+    assert!(models(&mut world).remove(&Handle::new(id)).is_some());
+    assert_eq!(seen(&mut world), [false, false]);
+    models(&mut world).insert_with_id(id, square(4.0));
+    assert_eq!(seen(&mut world), [false, true]);
+    models(&mut world).clear();
+    assert_eq!(seen(&mut world), [false, false]);
 }

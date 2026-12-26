@@ -6,6 +6,8 @@
 //! check passed. The software implementation uses the existing tree of boxes.
 
 #[cfg(not(target_arch = "wasm32"))]
+mod built;
+#[cfg(not(target_arch = "wasm32"))]
 mod cache;
 mod device;
 mod geometry;
@@ -30,6 +32,9 @@ mod wait;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
+
+/// The token of the recording of the graph that commands belong to, if the graph records them.
+pub(crate) type Recording<'a> = Option<&'a std::sync::Arc<crate::graph::GraphSubmission>>;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use cache::{

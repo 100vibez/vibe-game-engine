@@ -50,6 +50,12 @@ pub(crate) struct Done {
     pub named: Named,
     pub file: String,
     pub content: Result<Content, String>,
+    /// For a picture that was loaded and that the renderer could not decode: what the store
+    /// of pictures answered when the renderer said so ([`Assets::outdated`]). `None` for a
+    /// file that was read.
+    ///
+    /// [`Assets::outdated`]: vibe_assets::Assets::outdated
+    pub seen: Option<u64>,
 }
 
 /// The threads, and the two ways to them.
@@ -145,12 +151,20 @@ impl AssetQueue {
     }
 
     /// Takes a picture that was loaded and that the renderer could not decode. The loading
-    /// system sets it to failed at its point of the next frame (REQ-ASSET-008).
-    pub(crate) fn fail_picture(&mut self, id: AssetId, file: String, reason: String) {
+    /// system sets it to failed at its point of the next frame (REQ-ASSET-008), unless the
+    /// picture has other data by then than while its store answered `seen`
+    /// (REQ-ASSET-030).
+    pub(crate) fn fail_picture(
+        &mut self,
+        id: AssetId,
+        (file, reason): (String, String),
+        seen: u64,
+    ) {
         self.finished.push_back(Done {
             named: Named::Image(id),
             file,
             content: Err(reason),
+            seen: Some(seen),
         });
     }
 
@@ -202,6 +216,7 @@ fn work(job: Job) -> Done {
         named: job.named,
         content: content.unwrap_or_else(|_| Err("the loader stopped with a panic".to_string())),
         file: job.file,
+        seen: None,
     }
 }
 

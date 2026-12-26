@@ -64,6 +64,10 @@ The last sentence of criterion 4. The check at the start, and the first build of
 
 Tests: `req_rnd_027_a_slow_device_passes_the_check_at_the_start` and `req_rnd_027_a_slow_device_builds_the_structures_of_a_scene` in `crates/vibe-renderer/src/rays/tests/slow.rs`. They give the waits a device that ends every wait with a limit of time by a timeout, so they need no slow computer and no sleep.
 
+### A frame that the queue refused
+
+The structure of a scene that such a frame was to build does not count as built: [REQ-RND-107](REQ-RND-107.md).
+
 ### Skinned meshes
 
 Skinned meshes are left out: `wgpu` 31 does not yet support incremental acceleration structure updates in this interface, so each would be built again in every frame.

@@ -155,6 +155,11 @@ pub struct PassResources {
     pub shadow_owners: Vec<Option<(vibe_core::ecs::Entity, bool, usize)>>,
     /// Set by the executor only when this recording was submitted.
     pub shadow_submission: Option<Arc<crate::graph::GraphSubmission>>,
+    /// The token of this recording, for a pass that keeps what it recorded (REQ-RND-107).
+    /// It has to be the token that the graph settles (`GraphImports::submitted`): one that
+    /// the graph is not given stays pending, and what waits for it is recorded again in
+    /// every frame. Without a token (`None`) a pass takes what it records as done at once.
+    pub submission: Option<Arc<crate::graph::GraphSubmission>>,
     /// Per-layer caster exclusions; empty when all objects cast as usual.
     pub local_shadow_exclusions:
         Vec<Option<Arc<std::collections::HashSet<vibe_core::ecs::Entity>>>>,
@@ -230,6 +235,7 @@ impl Default for PassResources {
             shadow_owners: Vec::new(),
             shadow_world: 0,
             shadow_submission: None,
+            submission: None,
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
             sky_view: None,
