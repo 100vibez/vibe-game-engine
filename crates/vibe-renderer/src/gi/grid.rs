@@ -13,9 +13,12 @@ pub const RAYS_PER_PROBE: u32 = 96;
 /// Number of probes that a grid has at most.
 pub const MAX_PROBES: u32 = 4096;
 /// The bits of the epoch that a probe keeps in its state, as in `probe_common.wgsl`.
-const EPOCH_MASK: u32 = 0x0fff_ffff;
+const EPOCH_MASK: u32 = 0x000f_ffff;
 /// How often each probe is measured before the grid rests.
-const ROUNDS: u32 = 100;
+const ROUNDS: u32 = 140;
+/// How often each probe is measured until what it measured is close to its light at rest: in a
+/// room whose walls swallow a fifth of the light, a hundred thousandth of the old light is left.
+const ROUNDS_TO_ARRIVE: u32 = 50;
 /// Largest distance between probes. Scenes that would need a larger one get a grid that
 /// follows the view.
 const MAX_SPACING: f32 = 2.5;
@@ -207,6 +210,11 @@ impl Schedule {
     #[must_use]
     pub fn rests(&self) -> bool {
         self.left == 0
+    }
+
+    /// Whether the light of `probes` can still be far from that at rest.
+    pub(crate) fn arrives(&self, probes: u32) -> bool {
+        self.left > (ROUNDS - ROUNDS_TO_ARRIVE) * probes.div_ceil(PROBES_PER_FRAME)
     }
 
     /// How often each of `probes` was measured since the scene changed, or `u32::MAX` when

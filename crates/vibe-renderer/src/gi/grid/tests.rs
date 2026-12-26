@@ -366,3 +366,30 @@ fn only_a_beginning_anew_changes_the_epoch_of_the_scene() {
     schedule.begin_anew(grid.probes(), false);
     assert_ne!(schedule.next_frame(&grid, &none).scene_epoch, first);
 }
+
+/// What is left of the light of before, and of the noise of one measurement, in the average of a
+/// probe once it rests, where the probes get back `back` of their light from each other. The rays
+/// read what was measured last if `last`, and the average otherwise.
+fn left_at_rest(back: f32, last: bool) -> (f32, f32) {
+    // `SAMPLES_AFTER_CHANGE` and `new_light_part` in the shaders.
+    let (mut samples, mut read) = (4.0_f32, 1.0_f32);
+    let (mut average, mut variance) = (1.0_f32, 0.0_f32);
+    for _ in 0..ROUNDS {
+        let measured = back * read;
+        let part = 4.0 / (samples + 8.0);
+        average += part * (measured - average);
+        variance = (1.0 - part) * (1.0 - part) * variance + part * part;
+        read = if last { measured } else { average };
+        samples += 1.0;
+    }
+    (average, variance.sqrt())
+}
+
+// Issue #1322: probes that read each other's average keep old light for good.
+#[test]
+fn old_light_leaves_the_probes_and_the_noise_stays_low() {
+    let (kept, _) = left_at_rest(0.8, false);
+    let (left, noise) = left_at_rest(0.8, true);
+    println!("read the average: {kept}, read the last: {left}, noise {noise}");
+    assert!(kept > 0.05 && left < 1e-3 && noise < 0.13);
+}

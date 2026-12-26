@@ -50,10 +50,17 @@ struct ProbeGrids {
     // this scene yet, and every place is dark; 1 until its probes have been measured, for the
     // places that they cover; 0 otherwise.
     dark: u32,
-    // 1 when surfaces read the two sets mixed into one (`probe_mix.wgsl`): its states follow the
-    // copy's, and its light is layer 2 of the picture. 0 when the probes of the two
-    // do not stand at the same places, and surfaces read them apart.
+    // 1 when surfaces read the shown set (`probe_mix.wgsl`): its states follow the copy's, and its
+    // light is layer 2 of the picture. 0 when the probes of the copy and those being measured do
+    // not stand at the same places, and surfaces read them apart.
     mixed: u32,
+    // 1 while nobody sees the picture, or when the scene asks for no steps: the shown set is
+    // then what was measured, at once.
+    at_once: u32,
+    // The most that the shown set may change in this frame (`gi/even.rs`): its light, in a
+    // picture whose values go from 0 to 1 and that has no tone curve, and the share of a probe.
+    light_step: f32,
+    share_step: f32,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).
@@ -85,9 +92,14 @@ struct ProbeState {
     samples: f32,
     // The cell that it was measured for.
     cell: vec3<i32>,
-    // Bit 0: it is of use. Bits 1 to 3: how often it was moved. The rest is the epoch.
+    // Bit 0: it is of use. Bits 1 to 3: how often it was moved. Bits 4 to 23: the epoch. The
+    // rest: how often its distances were measured, at most 255.
     flags: u32,
 }
+
+// Rays of a probe in one frame that look at glowing bodies. Each has two rows after those of
+// the other rays: its light and its direction.
+const GLOW_RAYS: u32 = 8u;
 
 // Pixels of a probe, with one on each side that repeats the opposite edge.
 const PROBE_LIGHT_SIZE: f32 = 8.0;
@@ -96,7 +108,7 @@ const PROBE_COLUMNS: u32 = 64u;
 // The distance of the back of a face that a probe lies on, as a ray stores it.
 const TOUCHING: f32 = 1e-6;
 // The bits of the epoch in the flags of a probe.
-const EPOCH_MASK: u32 = 0xfffffffu;
+const EPOCH_MASK: u32 = 0xfffffu;
 // The flag of a probe of the mixed set that is read with the depths of the copy.
 const READS_OLD_DEPTHS: u32 = 2u;
 // Volumes that are read at once (`MAX_VOLUMES`, `gi/volumes.rs`).
@@ -107,6 +119,7 @@ const VOLUME_PROBES_FROM: u32 = 4096u;
 // The luminance that a stored value of 1 stands for, in cd/m². With it, the 16-bit floats
 // reach a million cd/m², far above a white wall in the sun (30,000).
 const PROBE_LIGHT_UNIT: f32 = 16.0;
+
 // How often a probe counts as measured after the light changed. It goes on from what it
 // knew, but follows the new light quickly.
 const SAMPLES_AFTER_CHANGE: f32 = 4.0;
@@ -189,10 +202,17 @@ fn valid_samples(state: ProbeState, index: u32) -> f32 {
     if begins_anew(state, index) {
         return 0.0;
     }
-    if (state.flags >> 4u) != (probe_grids.now.epoch & EPOCH_MASK) {
+    if ((state.flags >> 4u) & EPOCH_MASK) != (probe_grids.now.epoch & EPOCH_MASK) {
         return min(state.samples, SAMPLES_AFTER_CHANGE);
     }
     return state.samples;
+}
+
+/// How often the distances around a probe were measured from where it stands. A change of the
+/// light does not change them: measured quickly again, they would only be less exact, and the
+/// probe would seem to see a place in one frame and not in the next.
+fn valid_distances(state: ProbeState, index: u32) -> f32 {
+    return select(f32(state.flags >> 24u), 0.0, begins_anew(state, index));
 }
 
 /// How often a probe was measured since the scene of the rays changed, before this frame. The
@@ -225,6 +245,13 @@ fn ray_turn(measurement: u32) -> mat3x3<f32> {
     let y = mat3x3<f32>(cos(b), 0.0, -sin(b), 0.0, 1.0, 0.0, sin(b), 0.0, cos(b));
     let z = mat3x3<f32>(cos(c), sin(c), 0.0, -sin(c), cos(c), 0.0, 0.0, 0.0, 1.0);
     return x * y * z;
+}
+
+/// The turn of the rays of a probe in this measurement. Each probe has turns of its own. With the
+/// same one for all, they would be wrong in the same way at the same time, and would hand that
+/// on to each other instead of evening it out.
+fn turn_of_probe(index: u32) -> mat3x3<f32> {
+    return ray_turn(measurement(index) + index * 7919u);
 }
 
 /// Direction of a ray, turned by `turn`. All directions are equally dense (spherical
