@@ -88,7 +88,7 @@ What names the file **by its path** does not find it afterwards. The editor show
 
 The editor looks in the content folders and in the source folder of the project. In a scene it finds the path in any spelling. In code, settings and descriptions (`.rs`, `.toml`, `.json`, `.ron`, `.vsheet`, `.vsound`, `.vsurface`, `.vtiles`) it finds a path that stands whole between quotes, with `/`, from the project folder or from the content folder. It does not find a path that the code puts together, one from the folder of a source file, as in `include_bytes!`, or one in another file or folder, such as `Config` or `Plugins`.
 
-A move is refused while a game plays, and while a save, an import or a build runs. It is refused too when a file with the new name exists. A name that differs only in capital and small letters counts as the same, since some systems do not tell them apart. Characters and names that Windows does not allow are refused on every system.
+A move is refused while a game plays, and while a save, an import or a build runs. It is refused too when a file with the new name exists. The name of another file in other capital and small letters counts as the same, since some systems do not tell them apart. You can change the letters of the file itself, as from `hero.png` to `Hero.png`. Characters and names that Windows does not allow are refused on every system.
 
 When a file cannot be written, the editor puts back what it changed. If a file cannot go back either, the Console says where each file is. It can then be that an asset is in one folder and its `.vmeta` in the other. Put the `.vmeta` beside the asset, with the name of the asset before `.vmeta`, before the next move, import or start of the editor. If one of these came first, the asset has a new `.vmeta` with a new identity, and scenes do not find it: delete the new `.vmeta`, put the old one in its place, and start the editor again. If the editor crashes in the middle of a move, nothing is put back.
 
@@ -154,6 +154,8 @@ The viewport draws the model as a game does. The entity gets one component, whic
 ```json
 "Mesh": { "source": { "Asset": "asset://guid/550e8400-e29b-41d4-a716-446655440000?path=Content/Models/robot.glb" } }
 ```
+
+Choose the file from the list of a field in the Inspector, or drag it from the Assets pane onto the field. A field that takes the kind of file gets an outline while you hold it there.
 
 The Inspector shows the path that the file has now. A file with no `.vmeta` beside it is named by its path until you save the scene.
 

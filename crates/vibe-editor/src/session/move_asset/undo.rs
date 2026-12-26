@@ -232,7 +232,8 @@ impl EditorSession {
         }
         self.take_move(&now).map_err(|error| match error {
             MoveError::Failed(failure) if !failure.left.is_empty() => {
-                self.tell_failed_move(&self.shown_path(&now.from), &failure);
+                let from = self.shown_path(&now.from);
+                self.tell_failed_move((&from, now.refusal()), &failure);
                 Refusal::Lost("Not all files could be put back".to_owned())
             }
             error => Refusal::Now(error.to_string()),
