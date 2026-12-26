@@ -20,23 +20,28 @@ fn spoilable(device: &Device, spoil: &Arc<AtomicBool>) -> GraphExecutor {
         step.run(ctx.encoder);
     });
     graph.add_compute_pass(ComputePassBuilder::new("spoil").build(), move |ctx| {
-        if !spoil.load(Ordering::Relaxed) {
-            return;
+        if spoil.load(Ordering::Relaxed) {
+            spoil_commands(&device, ctx.encoder);
         }
-        let buffer = |usage| {
-            device.make_buffer(&wgpu::BufferDescriptor {
-                label: Some("Destroyed before the frame is submitted"),
-                size: 8,
-                usage,
-                mapped_at_creation: false,
-            })
-        };
-        let from = buffer(wgpu::BufferUsages::COPY_SRC);
-        let to = buffer(wgpu::BufferUsages::COPY_DST);
-        ctx.encoder.copy_buffer_to_buffer(&from, 0, &to, 0, 8);
-        from.destroy();
     });
     GraphExecutor::new(graph.compile().expect("the test graph compiles"))
+}
+
+/// Records a copy from a buffer that is destroyed before the commands are submitted: the
+/// library refuses the submission that holds them, and the device lives on.
+pub(super) fn spoil_commands(device: &Device, encoder: &mut CommandEncoder) {
+    let buffer = |usage| {
+        device.make_buffer(&wgpu::BufferDescriptor {
+            label: Some("Destroyed before the frame is submitted"),
+            size: 8,
+            usage,
+            mapped_at_creation: false,
+        })
+    };
+    let from = buffer(wgpu::BufferUsages::COPY_SRC);
+    let to = buffer(wgpu::BufferUsages::COPY_DST);
+    encoder.copy_buffer_to_buffer(&from, 0, &to, 0, 8);
+    from.destroy();
 }
 
 /// How a frame is run.

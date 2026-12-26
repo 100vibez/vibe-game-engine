@@ -156,6 +156,9 @@ pub struct PassResources {
     /// Set by the executor only when this recording was submitted.
     pub shadow_submission: Option<Arc<crate::graph::GraphSubmission>>,
     /// The token of this recording, for a pass that keeps what it recorded (REQ-RND-107).
+    /// It has to be the token that the graph settles (`GraphImports::submitted`): one that
+    /// the graph is not given stays pending, and what waits for it is recorded again in
+    /// every frame. Without a token (`None`) a pass takes what it records as done at once.
     pub submission: Option<Arc<crate::graph::GraphSubmission>>,
     /// Per-layer caster exclusions; empty when all objects cast as usual.
     pub local_shadow_exclusions:

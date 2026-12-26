@@ -13,6 +13,9 @@ impl RayScene {
     /// Submit this encoder before, or with, any later rays that use the new snapshot.
     /// Hardware retains its BLASes. The software scene is static in this implementation.
     /// The caller can retain a bind group from an earlier snapshot until its GPU work completes.
+    ///
+    /// The scene takes what it records here as done. If the queue refuses the encoder, the
+    /// caller has to call this again with the same transforms before it traces (REQ-RND-107).
     pub fn move_instances(
         &mut self,
         device: &Device,
@@ -35,6 +38,9 @@ impl RayScene {
     /// Update transforms and per-instance ray masks together before later queries.
     /// Both backends support changing masks; only hardware supports changing transforms.
     /// The encoder must be submitted before or with later queries using these rows.
+    ///
+    /// The scene takes what it records here as done. If the queue refuses the encoder, the
+    /// caller has to call this again before it traces (REQ-RND-107).
     pub fn update_instances(
         &mut self,
         device: &Device,

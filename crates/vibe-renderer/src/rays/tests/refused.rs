@@ -39,7 +39,7 @@ fn refused_frame(device: &RayDevice, scene: &mut RayScene, transforms: &[Mat4]) 
         .expect("the places are recorded");
     spoil(&device.device, &mut encoder);
     let taken = device.queue.submit([encoder.finish()]);
-    recording.finish(taken.is_some());
+    recording.finish(Some(taken.is_some()));
     assert!(taken.is_none(), "the queue refused the recording");
     let error = pollster::block_on(scope.pop());
     assert!(error.is_some(), "the library names the cause");
@@ -58,7 +58,7 @@ fn frame(device: &RayDevice, scene: &mut RayScene, transforms: &[Mat4], rays: &[
     let buffer = readback::encode(&device.device, &mut encoder, scene, rays, Query::Nearest)
         .expect("the rays are recorded");
     let taken = device.queue.submit([encoder.finish()]);
-    recording.finish(taken.is_some());
+    recording.finish(Some(taken.is_some()));
     let submission = taken.expect("the queue takes the recording");
     readback::read(&device.device, &buffer, submission).expect("the hits are read")
 }

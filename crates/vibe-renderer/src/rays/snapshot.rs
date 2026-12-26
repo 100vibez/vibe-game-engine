@@ -8,7 +8,8 @@ use glam::Mat4;
 use vibe_core::ecs::Entity;
 use wgpu::{CommandEncoder, Device};
 
-use super::{RayError, RayScene, Recording, LAMP_SHADOW_MASK};
+use super::{RayError, RayScene, LAMP_SHADOW_MASK};
+use crate::graph::GraphSubmission;
 
 /// Stable correspondence between a ray instance and its raster entity, piece and mesh version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -98,7 +99,7 @@ impl RasterRaySnapshot {
         &self,
         device: &Device,
         encoder: &mut CommandEncoder,
-        recording: Recording<'_>,
+        recording: Option<&Arc<GraphSubmission>>,
     ) -> Result<MutexGuard<'_, RayScene>, RayError> {
         let mut scene = self.scene.lock().expect("ray snapshot lock poisoned");
         let masks: Vec<_> = self

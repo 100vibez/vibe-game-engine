@@ -36,9 +36,13 @@ flowchart LR
    writers are errors (`graph/compiler.rs:521-753`). A pass whose input no feature made stops the
    frame with the names of the pass and the input (`pipeline_builder/frame.rs:155-165`,
    `:332-338`; REQ-RND-029).
-6. **Execution.** All passes of a frame are recorded into one command encoder and submitted once
-   (`execute_with_pool_and_imports`, `graph/executor.rs:162-181`). When the queue refuses the
-   commands, the frame is the error `GraphExecuteError::SubmissionRefused`, it is not counted,
+6. **Execution.** The passes of a frame are recorded into the command encoder of the graph, which
+   is handed to the queue at the end of the frame (`execute_with_pool_and_imports`,
+   `graph/executor.rs:162-181`). Two cases hand over earlier: in a frame that nobody sees the pass
+   of the indirect light gives the queue what is recorded so far, several times
+   (`GraphSubmission::hand_over`, `graph/imports.rs`), and the way that measures pass by pass
+   submits after each pass (`graph/measure.rs`). When the queue refuses the commands, or one of
+   these parts, the frame is the error `GraphExecuteError::SubmissionRefused`, it is not counted,
    and the token of the recording (`GraphSubmission`, `graph/imports.rs`) says so to whatever
    kept something of it (REQ-RND-107). Each pass begins its own GPU render or compute passes;
    the graph does not. Barriers are left to `wgpu`'s own resource tracking: there is no barrier code in

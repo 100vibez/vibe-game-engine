@@ -65,7 +65,7 @@ mod tests {
         assert!(!built.holds_for(Some(&second)));
         assert!(!built.holds_for(None));
 
-        first.finish(true);
+        first.finish(Some(true));
         assert!(built.holds_for(Some(&second)));
         assert!(built.holds_for(None));
     }
@@ -75,7 +75,7 @@ mod tests {
     fn req_rnd_107_a_structure_of_a_refused_recording_does_not_count_as_built() {
         let (first, second) = (recording(), recording());
         let built = Built::recorded(Some(&first));
-        first.finish(false);
+        first.finish(Some(false));
         assert!(!built.holds_for(Some(&second)));
         assert!(!built.holds_for(None));
     }

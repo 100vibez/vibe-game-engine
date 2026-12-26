@@ -1,6 +1,6 @@
-//! Every frame has a token for its recording, and a frame that the queue refused is an
-//! error of the frame (REQ-RND-107). What the token says after each is checked in the
-//! renderer. Without a GPU the test is skipped, unless `VIBE_REQUIRE_GPU` is set.
+//! Every frame has a token for its recording, which the graph settles, and a frame that the
+//! queue refused is an error of the frame (REQ-RND-107). Without a GPU the test is skipped,
+//! unless `VIBE_REQUIRE_GPU` is set.
 
 use std::sync::Arc;
 
@@ -77,10 +77,13 @@ fn req_rnd_107_every_frame_has_a_token_and_a_refused_frame_is_an_error() {
     let Some(mut stage) = Stage::new() else {
         return;
     };
+    // The token that the passes read is the one that the graph settles.
     let (first, taken) = stage.draw();
     assert!(first.is_ok(), "{first:?}");
+    assert!(taken.accepted(), "the queue took the first frame");
     let (second, again) = stage.draw();
     assert!(second.is_ok(), "{second:?}");
+    assert!(again.accepted(), "the queue took the second frame");
     assert!(!Arc::ptr_eq(&taken, &again), "a token for each frame");
 
     stage.state.context.device.destroy();
@@ -90,4 +93,5 @@ fn req_rnd_107_every_frame_has_a_token_and_a_refused_frame_is_an_error() {
         "{refused:?}"
     );
     assert!(!Arc::ptr_eq(&again, &token), "also a frame that is refused");
+    assert!(token.refused() && !token.accepted(), "its token is refused");
 }

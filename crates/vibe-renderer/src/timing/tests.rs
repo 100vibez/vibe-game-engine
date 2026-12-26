@@ -472,4 +472,5 @@ fn a_frame_without_passes_of_the_gpu_has_a_report_without_times() {
     assert_eq!(times.passes[0].gpu, None);
 }
 
+mod in_parts;
 mod refused;
