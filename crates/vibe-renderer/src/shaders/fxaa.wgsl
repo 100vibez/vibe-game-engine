@@ -39,6 +39,25 @@ struct FxaaParams {
 @group(0) @binding(1) var input_sampler: sampler;
 @group(0) @binding(2) var<uniform> params: FxaaParams;
 
+/// How the picture goes to the display (`rounding.wgsl`).
+struct ToDisplay {
+    /// The steps of the target from black to white, or 0 for no noise before the rounding.
+    rounding_steps: f32,
+    /// The texel of the noise's tile that the first pixel has, counted row after row.
+    rounding_first: f32,
+    /// 1.0 if the shader must encode to sRGB, 0.0 if the target does.
+    encode_srgb: f32,
+    _padding: f32,
+}
+
+@group(1) @binding(0) var<uniform> to_display: ToDisplay;
+/// The numbers of the noise, as tone mapping has them where it is the last pass.
+@group(1) @binding(1) var rounding_tile: texture_2d<f32>;
+
+fn rounding_numbers() -> vec3<f32> {
+    return vec3(to_display.rounding_steps, to_display.rounding_first, to_display.encode_srgb);
+}
+
 // ============================================================================
 // Vertex Shader
 // ============================================================================
@@ -175,18 +194,19 @@ fn fxaa_resolve(uv: vec2<f32>) -> vec3<f32> {
 // Fragment Shader
 // ============================================================================
 
-/// Fragment shader that applies FXAA to the input texture.
+/// Fragment shader that applies FXAA to the input texture, which holds light, and takes the
+/// picture to the display: with the film grain, and rounded once.
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let grain = grain_here(in.position);
     let rgb = fxaa_resolve(in.uv);
-    return vec4<f32>(grained(rgb, grain), 1.0);
+    return vec4<f32>(shown(rgb, grain, in.position), 1.0);
 }
 
-/// Only adds the film grain to the input texture, which has the size of the target.
+/// Only takes the input texture, which has the size of the target, to the display.
 @fragment
-fn fs_grain_only(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_unsmoothed(in: VertexOutput) -> @location(0) vec4<f32> {
     let grain = grain_here(in.position);
     let color = textureLoad(input_texture, vec2<i32>(in.position.xy), 0).rgb;
-    return vec4<f32>(grained(color, grain), 1.0);
+    return vec4<f32>(shown(color, grain, in.position), 1.0);
 }

@@ -65,7 +65,7 @@ fn req_rnd_101_strange_numbers_take_the_nearest_that_makes_sense() {
 #[test]
 fn req_rnd_101_the_pattern_stands_still_with_the_time_of_the_game() {
     let film = grain(0.5);
-    let params = |seconds| GrainParams::new(&film.frame(seconds), 1.0, false);
+    let params = |seconds| GrainParams::new(&film.frame(seconds), 1.0);
     assert_eq!(params(10.0), params(10.0));
     assert_eq!(params(10.0), params(10.0 + 0.9 / 24.0));
     assert_ne!(params(10.0), params(10.0 + 1.1 / 24.0));

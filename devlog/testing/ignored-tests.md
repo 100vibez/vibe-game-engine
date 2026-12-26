@@ -40,6 +40,7 @@ Each row gives the command that runs the test alone. It is the one written in th
   - `tile_collider_cost` and `measure_req_phys_022_the_cost_of_the_ground_under_a_character` have no `--release` in their instructions; the rows give them as written.
   - `req_asset_012` writes 32 files of 1 MiB and their pack under `CARGO_TARGET_TMPDIR/asset_012_time`, and removes them at the end.
   - `req_scene_030` writes its scenes under `CARGO_TARGET_TMPDIR`.
+  - `req_asset_014` reads the folder that `VIBE_VMETA_FOLDER` names, three times, and measures nothing without it. A folder that is not there is made first, with 10,000 `.vmeta` files, and stays. For a first reading the folder has to be on a file system that is mounted anew before the run (ADR-0189, the amendment on the first reading).
   - `req_scene_039` takes about a minute, as its reason says.
 - **Asserts:**
   - `req_core_004` fails when the time grows more than 12 times for 5 times the children, which depends on the load of the machine.
@@ -59,6 +60,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `req_core_004_time_for_many_children_of_one_parent` | `crates/vibe-ecs/tests/many_children.rs` | `cargo test --release -p vibe-ecs --test many_children req_core_004_time_for_many_children_of_one_parent -- --ignored --nocapture` | #885 |
 | `req_scene_033_time_of_the_boxes_of_a_large_scene` | `crates/vibe-scene/tests/entity_boxes_time.rs` | `cargo test --release -p vibe-scene --test entity_boxes_time req_scene_033_time_of_the_boxes_of_a_large_scene -- --ignored --nocapture` | #548 |
 | `req_asset_012_time_of_a_build_over_the_pack_of_an_earlier_build` | `crates/vibe-assets/tests/pack_build_again.rs` | `cargo test --release -p vibe-assets --test pack_build_again req_asset_012_time_of_a_build_over_the_pack_of_an_earlier_build -- --ignored --nocapture` | #539 |
+| `req_asset_014_time_of_reading_the_identities_under_a_folder` | `crates/vibe-assets/tests/identities_time.rs` | `VIBE_VMETA_FOLDER=<folder> cargo test --release -p vibe-assets --test identities_time req_asset_014_time_of_reading_the_identities_under_a_folder -- --ignored --nocapture` | #1562 |
 | `req_scene_028_time_to_load_a_scene_both_ways` | `crates/vibe-engine/tests/runtime_spawn.rs` | `cargo test --release -p vibe-engine --test runtime_spawn req_scene_028_time_to_load_a_scene_both_ways -- --ignored --nocapture` | #486 |
 | `req_scene_030_time_of_a_build_that_keeps_its_scene` | `crates/vibe-engine/tests/scene_build_kept.rs` | `cargo test --release -p vibe-engine --test scene_build_kept req_scene_030_time_of_a_build_that_keeps_its_scene -- --ignored --nocapture` | #531 |
 | `req_scene_039_measurement_a_load_point_crosses_a_world` | `crates/vibe-engine/tests/world_crossing.rs` | `cargo test --release -p vibe-engine --test world_crossing req_scene_039_measurement_a_load_point_crosses_a_world -- --ignored --nocapture` | #597 |
@@ -143,6 +145,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 |---|---|---|---|
 | `time_of_the_glow_beside_the_picture` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_glow_beside_the_picture -- --ignored --nocapture` | #1445 |
 | `time_of_the_glow_of_what_is_seen_through_beside_the_picture` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_glow_of_what_is_seen_through -- --ignored --nocapture` | #1442 |
+
+### `measure-rounding`: what the rounding to the display leaves with film grain
+
+- **Why:** it prints what is left of the rounding on a dark wall with film grain when the picture is rounded once after the grain, as the engine does, and for the two forms that round twice and were not taken. The numbers are those of the amendment of ADR-0188 of 2026-12-26. The forms that round twice read a picture of 8 bits through a filter, and what that leaves differs from driver to driver, so the numbers cannot be a limit.
+- **Needs:** a GPU. Without one the test passes and draws nothing.
+- **Asserts:** none.
+- **Decision:** ADR-0188, the amendment of 2026-12-26; REQ-RND-108, criterion 8.
+- **Revisit:** when the pass that writes the display or the picture between it and tone mapping changes.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `left_of_the_rounding_with_grain_in_three_ways` | `crates/vibe-renderer/src/rounding/tests/last_pass.rs` | `cargo test -p vibe-renderer --all-features --lib left_of_the_rounding_with_grain_in_three_ways -- --ignored --nocapture` | #1560 |
 
 ### `measure-memory`: the memory of a large world
 

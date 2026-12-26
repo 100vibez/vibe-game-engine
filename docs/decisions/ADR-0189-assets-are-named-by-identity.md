@@ -58,7 +58,7 @@ There is no file with a table. The `.vmeta` files are the truth, and the engine 
 
 Hidden folders are left out, and so are folders that a program marked as its cache with a file `CACHEDIR.TAG`, as Cargo does: the folder of a project can have one with 100,000 files. The name of that file counts, not what is in it. When the asset root itself has one, a warning says that no asset has an identity. The amendment on the folders that are read has the rule for links.
 
-Measured on an Apple M5, a program built without optimisation, with other programs at work (load 6 to 11): **10,000 `.vmeta` files in 100 folders take 0.17 to 0.20 s**. The files were in the memory of the system. The first reading after the start of a computer, a slow disk, Linux (#1479) and Windows (#1373) were not measured.
+Measured on an Apple M5, a program built without optimisation, with other programs at work (load 6 to 11): **10,000 `.vmeta` files in 100 folders take 0.17 to 0.20 s**. The files were in the memory of the system. Linux, and a first reading there, were measured later: the amendment on the first reading has the numbers. The first reading on the Apple M5, a slow disk and Windows (#1373) were not measured.
 
 **A build has the table in its pack.** The program that packs a project resolves with the same resolver, and writes the GUID and the name of each packed asset that has an identity. The game reads that with the pack, and needs no `.vmeta`. A name that gives no asset, or two, stops the build.
 
@@ -68,7 +68,7 @@ Measured on an Apple M5, a program built without optimisation, with other progra
 - The game in the Viewport is told by the editor that a `.vmeta` changed (REQ-CORE-026). Its handles stay. An asset that failed for an unknown identity is loaded.
 - A game in a window of its own, and a shipped game, read the table once.
 
-A table as a file beside the project was considered. It would save the 0.2 s, and could be older than the files that it describes. It can be added later as a cache, without a change of a name.
+A table as a file beside the project was considered. It would save the 0.2 s, and could be older than the files that it describes. It can be added later as a cache, without a change of a name. The amendment on the first reading measured what it would save, and decided against it.
 
 ### When the hint is old
 
@@ -145,3 +145,38 @@ The registry of the editor and the engine looked for the `.vmeta` files by diffe
 It follows that the editor makes `.vmeta` files in a folder outside the project when the content links to it. The game finds an asset there by identity only with that file, and a second project that links to the same folder shares it.
 
 **Not chosen:** to leave links out in the engine too. A content folder that is a link to a library of assets is in use for large files that are not kept with the project, and the pane and the paths of a game work with it.
+
+## Amendment of 2026-12-26: the first reading on Linux, and no cache file (issue #1479)
+
+**Measured:** 10,000 `.vmeta` files as the editor writes them, 218 bytes each, in 100 folders of 100. An Intel Core i7-9700K with a Samsung SSD 970 EVO Plus (NVMe, encrypted), Linux 7.2. Five runs of each; the load of the machine was 2 to 3.
+
+| | btrfs, first reading | btrfs, again | ext4, first reading | ext4, again |
+|---|---|---|---|---|
+| The engine, built with optimisation | 0.15 to 0.16 s, once 0.23 | 0.044 to 0.047 s | 0.27 to 0.28 s, once 0.30 | 0.046 to 0.047 s |
+| The engine, built without | 0.18 to 0.19 s | 0.054 to 0.059 s | 0.31 to 0.33 s | 0.053 to 0.057 s |
+| The disk alone: the names of the files | 0.033 to 0.045 s | 0.005 s | 0.009 to 0.011 s | 0.006 s |
+| The disk alone: the names and the times of the files | 0.073 to 0.082 s | 0.021 s | 0.052 to 0.053 s | 0.022 s |
+| The disk alone: every file read and parsed | 0.35 to 0.36 s | 0.13 s | 0.50 to 0.52 s | 0.13 s |
+
+The engine's rows are `AssetRoot::scan_identities`, timed by the measuring test `req_asset_014_time_of_reading_the_identities_under_a_folder` (`crates/vibe-assets/tests/identities_time.rs`), which another machine can run as it is. "The disk alone" is a Python program that walks the folders, as in the issue; where it reads the files, most of its time for a reading "again" is its own work and not the disk's.
+
+**How a first reading was had.** Making the system forget its files needs the rights of an administrator, which the measurement did not use. And on btrfs a file this small lies inside the tree of the file system, so asking the system to forget one file forgets nothing. In its place, the files were put into a file system of their own inside an image file of 512 MB on the disk: one of btrfs, made with the files in it, and one of ext4, into which the files were copied. The image files are kept without compression. Each was mounted through the service that the desktop has for removable media. Before every first reading it was unmounted and detached, the system was asked to forget the pages of the image file, and none stayed in memory; then it was attached and mounted again. During a first reading by the engine the disk read 8 MiB for btrfs and 39 MiB for ext4.
+
+**How far that stands for the first reading after the start of a computer.** The reads from the disk are real, and the file system has nothing of the files in memory. Three things differ:
+
+- The files were written in one go into an empty file system, which is the best layout that a disk can have. A folder that grew over months, with other files between, can need more reads.
+- The image adds a layer: the file system of the disk under that of the image.
+- The program and its libraries were in memory.
+
+A disk that turns, a disk over a network, and the first reading on the Apple M5 were not measured.
+
+**Decision: there is no cache file.**
+
+- The whole first reading of 10,000 assets takes 0.15 to 0.3 s, once after the start of a computer, and 0.05 s at every later start. It runs on a thread of its own beside the start of the game. A built game does not do it at all: its table is in its pack.
+- A cache has to know that it is still good. Asking for the name and the time of every file takes 0.05 to 0.08 s at a first reading and 0.02 s later, by the disk's rows above. A cache that is checked so would save about 0.1 s of a first reading on btrfs and 0.2 s on ext4, and 0.025 s of every later one.
+- Asking only for the times of the folders, 101 here, costs next to nothing. But a `.vmeta` that is written again in place does not change the time of its folder, and the table would then be wrong without a sign. That is the fault this record refused a table file for.
+- Against these gains stand a second place for the truth, a file that must stay out of version control, and a rule for the editor and a game that write it at the same time.
+
+**The editor** (two cases from the review of #1494). The first picture after a project is opened waits for the reading: up to 0.3 s once, by these numbers, and 0.05 s when the files are in memory. Each time the window gets the focus the files are read again on a thread: 0.05 s of one processor with 10,000 assets, and nothing waits for it. Neither changes.
+
+**Look again** when a project has many times more assets than 10,000, or when a first reading is measured above about one second, as a disk that turns may give.
