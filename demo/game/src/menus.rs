@@ -77,6 +77,41 @@ pub fn pause_hint() -> Menu {
         .with_visible(false)
 }
 
+/// The view of a pending change, hidden: a label that names the destination, and Quit.
+#[must_use]
+pub fn loading_view() -> Menu {
+    Menu::new()
+        .label("Loading")
+        .button(QUIT, "Quit")
+        .with_order(2)
+        .with_visible(false)
+}
+
+/// The message of a change that failed, hidden: a label that names the destination and the
+/// reason, with Retry, Main menu and Quit.
+#[must_use]
+pub fn failure_view() -> Menu {
+    Menu::new()
+        .label("")
+        .button(RETRY, "Retry")
+        .button(MAIN_MENU, "Main menu")
+        .button(QUIT, "Quit")
+        .with_order(3)
+        .with_visible(false)
+}
+
+/// What the loading view says about a destination.
+#[must_use]
+pub fn loading_text(name: &str) -> String {
+    format!("Loading {name}")
+}
+
+/// What the message of a change that failed says.
+#[must_use]
+pub fn failure_text(name: &str, reason: &str) -> String {
+    format!("Cannot load {name}: {reason}")
+}
+
 /// Puts the menus into the world, each hidden until its mode.
 pub(crate) fn spawn_menus(mut commands: Commands) {
     commands.spawn((ShownIn(Mode::Title), title_menu().with_visible(false)));
@@ -91,20 +126,8 @@ pub(crate) fn spawn_menus(mut commands: Commands) {
         .with_visible(false);
     commands.spawn((ShownIn(Mode::Paused), pause));
     commands.spawn((ShownIn(Mode::Playing), pause_hint()));
-    let loading = Menu::new()
-        .label("Loading")
-        .button(QUIT, "Quit")
-        .with_order(2)
-        .with_visible(false);
-    commands.spawn((ShownIn(Mode::Loading), LoadingView, loading));
-    let failed = Menu::new()
-        .label("")
-        .button(RETRY, "Retry")
-        .button(MAIN_MENU, "Main menu")
-        .button(QUIT, "Quit")
-        .with_order(3)
-        .with_visible(false);
-    commands.spawn((ShownIn(Mode::Failed), FailureView, failed));
+    commands.spawn((ShownIn(Mode::Loading), LoadingView, loading_view()));
+    commands.spawn((ShownIn(Mode::Failed), FailureView, failure_view()));
 }
 
 /// Shows the menus of the mode and hides the others. The loading view and the failure
@@ -125,23 +148,16 @@ pub(crate) fn show_menus(
             menu.visible = visible;
         }
         let text = match (loading, failed) {
-            (Some(_), _) => changes.pending().map(loading_text),
-            (_, Some(_)) => changes.failure().map(|failure| {
-                format!(
-                    "Cannot load {}: {}",
-                    failure.destination.name, failure.reason
-                )
-            }),
+            (Some(_), _) => changes.pending().map(|next| loading_text(&next.name)),
+            (_, Some(_)) => changes
+                .failure()
+                .map(|failure| failure_text(&failure.destination.name, &failure.reason)),
             _ => None,
         };
         if let Some(text) = text {
             set_label(&mut menu, text);
         }
     }
-}
-
-fn loading_text(destination: &Destination) -> String {
-    format!("Loading {}", destination.name)
 }
 
 fn set_label(menu: &mut Menu, text: String) {

@@ -79,7 +79,11 @@ Planned tests in `demo/game/tests/` run on disposable projects.
   right click to throw, and a remapped binding.
 - `menu_texts.rs`, `req_demo_004_the_hint_to_pause_is_one_small_line_in_its_box`
   and `req_demo_004_the_title_keeps_the_width_of_its_buttons` (6), without a
-  window, at three sizes of the screen.
+  window, at three sizes of the screen. In the same file,
+  `req_demo_004_the_name_of_a_level_that_loads_is_inside_its_box` and
+  `req_demo_004_the_reason_of_a_failed_load_is_inside_its_box` (6) lay out the
+  loading view and the message of a failed change with the texts that the game
+  gives them: a short name, a long one, and a reason wider than the screen.
 - `menus.rs`, `req_demo_004_pause` (2, 4–5). Pause with a moving box and a
   door in motion. Compare poses, velocities, held object, puzzle state, times
   and exit count over 120 updates with gameplay input. Compare the first
