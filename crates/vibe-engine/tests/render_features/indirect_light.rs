@@ -38,6 +38,7 @@ fn renderer_with(
         color: Vec3::ZERO,
         intensity: 0.0,
     });
+    show_bounced_light_at_once(&mut renderer);
     Some(renderer)
 }
 
@@ -192,7 +193,7 @@ fn reflections_do_not_take_light_away_in_a_room() {
 /// lies in the floor and the sky lights the space under it. The floor is smooth, so that it
 /// takes both the matt light and the mirrored sky. The camera looks from one corner of the
 /// room into the other.
-fn room_on_a_slab() -> TestScene {
+pub(crate) fn room_on_a_slab() -> TestScene {
     let mut scene = TestScene::new(Vec3::new(-3.5, 2.5, -3.5), Vec3::new(3.0, 0.0, 3.0));
     scene.sun(sun_light().with_intensity(0.0));
     let grey = matte(0.7, 0.7, 0.7);

@@ -12,7 +12,9 @@ mod copies;
 mod display_scale;
 mod editor_lens;
 mod extraction;
+mod lamp_body;
 mod lamp_shadow;
+pub use lamp_body::{GlowOfLamp, Why};
 pub use lamp_shadow::ExcludeFromLampShadow;
 #[cfg(feature = "encoder-block-compression")]
 mod gpu_encoder;
@@ -43,7 +45,7 @@ pub(crate) use extraction::world_transform as drawn_matrix;
 pub use gpu_encoder::GpuTextureEncoder;
 pub use headless::HeadlessRenderer;
 pub use overlay::DebugOverlay;
-pub use scene_renderer::SceneRenderer;
+pub use scene_renderer::{GlowingEntity, SceneRenderer};
 pub use setup::setup_renderer;
 pub(crate) use setup::GraphicsFailure;
 pub use state::counts::{PREPARE_FRAME, READ_WORLD};

@@ -7,7 +7,8 @@
 //   var probe_depth: texture_2d_array<f32>;
 //
 // Layer 0 of the pictures holds the probes being measured, layer 1 the copy that the picture
-// passes from after the scene of the rays changed (ADR-0140), layer 2 of the light the two mixed.
+// passes from after the scene of the rays changed (ADR-0140), layer 2 of the light the two mixed,
+// and layer 3 what was measured last, for the rays of the probes.
 //   var probe_sampler: sampler;
 
 // Whether the shader is the one of the rays of the probes (`gi/probes.rs`).
@@ -85,8 +86,8 @@ struct ProbeCage {
     layer: i32,
 }
 
-/// The probes being measured, the copy that the picture passes from (ADR-0140), or the two
-/// mixed.
+/// The probes being measured, the copy that the picture passes from (ADR-0140), or the shown
+/// ones.
 struct ProbeSet {
     grid: ProbeGrid,
     // Where its states begin in `probe_states`, and its volumes in `probe_volumes`.
@@ -96,14 +97,16 @@ struct ProbeSet {
     layer: i32,
 }
 
-/// The layer of the two sets mixed (`probe_mix.wgsl`).
-const MIXED_LAYER: i32 = 2;
+/// The layer of the light that surfaces read (`probe_mix.wgsl`).
+const SHOWN_LAYER: i32 = 2;
+/// The layer of the light that was measured last (`probe_update.wgsl`).
+const LAST_LAYER: i32 = 3;
 
-/// The probes being measured; for a surface, mixed with the copy while the picture passes from
-/// it and both have their probes at the same places.
+/// The probes being measured, and for a surface what is shown of them. That is mixed with the
+/// copy while the picture passes from it and both have their probes at the same places.
 fn probes_now() -> ProbeSet {
-    if !PROBE_RAYS && probe_grids.mixed != 0u {
-        return ProbeSet(probe_grids.now, 2u * probe_grids.old_states, 0u, MIXED_LAYER);
+    if !PROBE_RAYS {
+        return ProbeSet(probe_grids.now, 2u * probe_grids.old_states, 0u, SHOWN_LAYER);
     }
     return ProbeSet(probe_grids.now, 0u, 0u, 0);
 }
@@ -208,6 +211,7 @@ fn light_in_cage(
     }
 
     let light_size = vec2<f32>(textureDimensions(probe_light));
+    let light_layer = select(cage.layer, LAST_LAYER, PROBE_RAYS);
     let depth_size = vec2<f32>(textureDimensions(probe_depth));
     // Cells keep their place in the buffers while the grid moves with the camera, so cells
     // are wrapped into the grid. The other corners are wrapped from the first one, which
@@ -230,23 +234,23 @@ fn light_in_cage(
         // measured again, so that the light of the new scene does not depend on the old one.
         // The screen keeps it until then, or it would turn dark (ADR-0140).
         let current = !PROBE_RAYS || !begins_anew(state, index);
-        // A probe of the mixed set counts as much as it is of use in the two.
-        let share = select(1.0, state.samples, cage.layer == MIXED_LAYER);
-        let measured = cage.layer == MIXED_LAYER || state.samples >= 1.0;
+        // A probe that is or was shown counts by its share, others when they were measured.
+        let share = select(state.samples, 1.0, cage.layer == 0);
+        let measured = cage.layer != 0 || state.samples >= 1.0;
         let used = measured && (state.flags & 1u) != 0u && all(state.cell == named) && current;
         let probe = cage.origin + (vec3<f32>(named) + state.offset) * cage.spacing;
         // Close probes count more (trilinear).
         let close = max(mix(1.0 - between, between, vec3<f32>(corner)), vec3<f32>(0.001));
-        // The mixed set has no depths of its own.
+        // The shown set has no depths of its own.
         let kept = i32((state.flags & READS_OLD_DEPTHS) / READS_OLD_DEPTHS);
-        let depth_layer = select(cage.layer, kept, cage.layer == MIXED_LAYER);
+        let depth_layer = select(cage.layer, kept, cage.layer == SHOWN_LAYER);
         let seen = probe_visibility(index, depth_layer, probe, position, biased, normal, depth_size);
         let weight = select(0.0, share * seen * close.x * close.y * close.z, used);
         let first_uv = probe_uv(index, first_place, PROBE_LIGHT_SIZE, light_size);
-        first_sum += weight * textureSampleLevel(probe_light, probe_sampler, first_uv, cage.layer, 0.0).rgb;
+        first_sum += weight * textureSampleLevel(probe_light, probe_sampler, first_uv, light_layer, 0.0).rgb;
         if both {
             let second_uv = probe_uv(index, second_place, PROBE_LIGHT_SIZE, light_size);
-            second_sum += weight * textureSampleLevel(probe_light, probe_sampler, second_uv, cage.layer, 0.0).rgb;
+            second_sum += weight * textureSampleLevel(probe_light, probe_sampler, second_uv, light_layer, 0.0).rgb;
         }
         weights += weight;
     }

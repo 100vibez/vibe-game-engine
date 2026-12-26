@@ -23,6 +23,7 @@ pub(crate) use filter::Filter;
 pub(crate) use maps::ProbeMaps;
 pub(crate) use schedule::{Schedule, Work};
 
+use crate::pass::{EvenLight, PassOutputs};
 use crate::sky::MIRRORED_LEVELS;
 
 /// Probes that are read at once. With more in a scene, those nearest the camera.
@@ -126,6 +127,19 @@ pub struct ProbeScene {
     /// How often one scene took the place of another. When it goes up, what the probes of
     /// indirect light measured is of another scene (ADR-0140).
     pub handovers: u64,
+    /// How evenly bounced light changes, and what is done to it until it is in the picture.
+    pub even_light: EvenLight,
+}
+
+impl ProbeScene {
+    /// The same after a frame that left `outputs`.
+    #[must_use]
+    pub fn after(&self, outputs: PassOutputs) -> Self {
+        Self {
+            even_light: self.even_light.after(outputs),
+            ..self.clone()
+        }
+    }
 }
 
 impl Default for ProbeScene {
@@ -134,6 +148,7 @@ impl Default for ProbeScene {
             places: Arc::new([]),
             exposure: 1.0,
             handovers: 0,
+            even_light: EvenLight::default(),
         }
     }
 }
