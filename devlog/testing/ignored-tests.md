@@ -106,9 +106,9 @@ Each row gives the command that runs the test alone. It is the one written in th
 |---|---|---|---|
 | `measure_req_rnd_027_ray_cache_churn` | `crates/vibe-engine/src/render/state/shadow_tests/churn/timing.rs` | `cargo test -p vibe-engine --lib measure_req_rnd_027_ray_cache_churn -- --ignored --nocapture --test-threads 1` | #1291 |
 
-### `measure-gpu`: measurements of the time of sprites on the GPU
+### `measure-gpu`: measurements of the time of passes on the GPU
 
-- **Why:** they print CPU and GPU times of the sprite passes for the notes of the sprite work. They set no limit.
+- **Why:** they print CPU and GPU times of the sprite passes for the notes of the sprite work, and of the pass that measures the light probes for criterion 8 of REQ-RND-102. They set no limit.
 - **Needs:**
   - a GPU;
   - all features;
@@ -119,7 +119,7 @@ Each row gives the command that runs the test alone. It is the one written in th
   Without a GPU adapter, `gpu_driver::open` (`tests/gpu_driver/mod.rs`) prints "skipped" and makes no renderer. `require_gpu!` then returns early and the test passes. With `VIBE_REQUIRE_GPU=1`, `gpu_driver::open` panics instead.
 - **Asserts:** none in these tests.
 - **Decision:** the pull request in the table.
-- **Revisit:** when the sprite passes change.
+- **Revisit:** when these passes change.
 
 | Test | Source | Command | Added |
 |---|---|---|---|
@@ -129,6 +129,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `time_of_hollow_bullets_with_temporal_smoothing` | `crates/vibe-engine/tests/render_features/sprites/many.rs` | `cargo test --release -p vibe-engine --all-features --test render_features -- --ignored --nocapture hollow_bullets` | #917 |
 | `time_of_layers_that_follow_the_camera` | `crates/vibe-engine/tests/render_features/sprites/parallax_cost.rs` | `cargo test -p vibe-engine --all-features --test render_features -- --ignored --nocapture layers_that_follow` | #888 |
 | `time_of_a_large_map` | `crates/vibe-engine/tests/render_features/sprites/tile_cost.rs` | `cargo test --release -p vibe-engine --all-features --test render_features -- --ignored --nocapture large_map` | #813 |
+| `time_of_measuring_with_glowing_bodies` | `crates/vibe-engine/tests/render_features/glowing_cost.rs` | `cargo test --release -p vibe-engine --all-features --test render_features time_of_measuring_with_glowing_bodies -- --ignored --nocapture` | #1414 |
 
 ### `measure-memory`: the memory of a large world
 

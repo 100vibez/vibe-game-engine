@@ -57,7 +57,7 @@ fn picture() -> EncodedImage {
 fn update(state: &mut RenderState, world: &mut World) -> usize {
     compute_global_transforms(world);
     let scene = extract_scene_data(world, (1, 1));
-    state.bring_objects_up_to_date(&scene.entities, Stores::of(world));
+    state.bring_objects_up_to_date(&scene, Stores::of(world));
     let table = state.objects.read().expect("the table of objects");
     table.objects().len()
 }

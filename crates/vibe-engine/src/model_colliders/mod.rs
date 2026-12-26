@@ -22,7 +22,7 @@ pub use geometry::cook_model_collider;
 
 use std::collections::{HashMap, HashSet};
 
-use vibe_assets::{AssetNames, Assets, Handle, LoadState, Model};
+use vibe_assets::{AssetNames, Assets, Handle, LoadState, Model, StoreVersion};
 use vibe_core::ecs::{Changed, Entity, Query, RemovedComponents, Res, ResMut};
 use vibe_physics::{Collider, CookedShape, ModelShapeState};
 
@@ -46,9 +46,9 @@ pub struct ModelColliders {
     /// The shapes that are cooked, or why they cannot be.
     cooked: HashMap<Key, Cooked>,
     /// The shapes that are being cooked, with the `seen` of their job.
-    cooking: HashMap<Key, u64>,
+    cooking: HashMap<Key, StoreVersion>,
     /// What `Assets::outdated` of the models answered when they were last looked at.
-    seen: u64,
+    seen: StoreVersion,
     /// The entities that draw another model, or none, since the last frame.
     redrawn: Vec<Entity>,
     cooks: Cooks,
@@ -58,7 +58,7 @@ vibe_core::resource!(ModelColliders);
 /// A shape that was cooked, or why it could not be.
 struct Cooked {
     /// The `seen` of the job that it was cooked in.
-    seen: u64,
+    seen: StoreVersion,
     result: Result<CookedShape, String>,
 }
 

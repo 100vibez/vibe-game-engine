@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use vibe_assets::{AssetId, AssetNames, Assets};
+use vibe_assets::{AssetId, AssetNames, Assets, StoreVersion};
 use vibe_core::ecs::{OptionalRes, Query, ResMut};
 use vibe_renderer::TextLook;
 use vibe_text::{FontFile, Fonts, LayoutCache, Text, TextLayout};
@@ -129,7 +129,7 @@ pub struct MenuTexts {
     named: HashMap<String, AssetId>,
     /// What the store of the fonts answered when the fonts of the game were last looked at
     /// ([`Assets::outdated`]).
-    seen: u64,
+    seen: StoreVersion,
 }
 vibe_core::resource!(MenuTexts);
 
@@ -147,7 +147,7 @@ impl MenuTexts {
             fonts: Fonts::new(),
             layouts: LayoutCache::new(),
             named: HashMap::new(),
-            seen: 0,
+            seen: StoreVersion::default(),
         }
     }
 
