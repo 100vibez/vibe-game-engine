@@ -18,8 +18,8 @@ A disabled menu item has no active shortcut. While a dialog is open, its [own sh
 | Ctrl+Shift+S | Save the active scene under a new name |
 | Ctrl+Alt+S | Save the project: every changed scene and the project file |
 | Ctrl+W | Close the active scene |
-| Ctrl+Z | Undo |
-| Ctrl+Y or Ctrl+Shift+Z | Redo |
+| Ctrl+Z | Undo in the active scene, or [of files](asset-browser.md#undo-and-redo) after a click in the Assets pane |
+| Ctrl+Y or Ctrl+Shift+Z | Redo, for the same |
 | Ctrl+C | Copy the selected entities |
 | Ctrl+V | Paste |
 | Ctrl+D | Duplicate the selected entities, or the asset selected in the Assets pane |

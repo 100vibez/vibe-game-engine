@@ -41,4 +41,4 @@ Tests named `req_editor_300_*`:
 - There is no key. The usual one, Ctrl + Shift + N (Cmd + Shift + N on macOS), is New Project.
 - It works while a game plays and during a save or a build: no file that these read changes.
 - Git keeps no empty folder.
-- Rename, move and deletion of folders are not in it, and undo is #1380.
+- Rename, move and deletion of folders are not in it. Undo is REQ-EDITOR-304.

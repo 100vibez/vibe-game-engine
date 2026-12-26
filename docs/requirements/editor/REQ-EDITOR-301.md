@@ -43,4 +43,4 @@ Tests named `req_editor_301_*`:
 - A change of a picture that a model shares with its copy shows in both. When one of them moves, the shared files stay (REQ-EDITOR-276, criterion 2).
 - The number goes on from one that the name has: a copy of `rock 2.png` is `rock 3.png`.
 - It works while a game plays and during a save or a build: no file that these read changes.
-- Folders, several files at once, and pointing references at the copy are not in it. Undo is #1380.
+- Folders, several files at once, and pointing references at the copy are not in it. Undo is REQ-EDITOR-304.

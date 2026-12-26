@@ -12,6 +12,7 @@ mod group;
 mod models;
 pub mod names;
 mod plan;
+mod undo;
 mod users;
 
 use std::path::{Path, PathBuf};
@@ -26,6 +27,7 @@ pub use users::{PathUser, UserPlace};
 pub(super) use files::Disk;
 use files::Step;
 pub(super) use plan::{check_source, taken, InContent};
+pub(super) use undo::{FileHistory, FileStep};
 
 use super::toasts::{Toast, ToastLevel, ToastLink};
 use super::{EditorSession, NoticeLevel};
@@ -106,7 +108,8 @@ impl EditorSession {
         let moved = self.carry_out(plan);
         let from = self.shown_path(&plan.from);
         match &moved {
-            Ok(()) => {
+            Ok(now) => {
+                self.note_move(now.clone());
                 let to = self.shown_path(&plan.to);
                 let mut message = format!("Moved {from} to {to}");
                 let along: Vec<_> = plan.along.iter().map(|(_, to)| to).collect();
@@ -125,7 +128,7 @@ impl EditorSession {
             }
             Err(MoveError::Failed(failure)) => self.tell_failed_move(&from, failure),
         }
-        moved
+        moved.map(|_| ())
     }
 
     /// Says that `file` did not move for `reason`, in the Console and as a toast.
@@ -137,7 +140,8 @@ impl EditorSession {
         self.push_toast(Toast::new(ToastLevel::Warning, title, reason));
     }
 
-    fn carry_out(&mut self, plan: &MovePlan) -> Result<(), MoveError> {
+    /// Gives the plan as it was carried out.
+    fn carry_out(&mut self, plan: &MovePlan) -> Result<MovePlan, MoveError> {
         // A copy that is still being written would come to the old name.
         self.wait_for_autosave();
         let now = self.plan_of(&plan.from, &plan.to);
@@ -153,11 +157,18 @@ impl EditorSession {
             let reason = "What names it or moves with it has changed. Try again";
             return Err(MoveError::Refused(reason.to_owned()));
         }
+        self.take_move(&now)?;
+        Ok(now)
+    }
+
+    /// Changes the files as `now` says, which was made a moment ago, and has the editor follow.
+    fn take_move(&mut self, now: &MovePlan) -> Result<(), MoveError> {
         self.keep_view();
-        let followers = self.followers_of(&plan.from);
+        let followers = self.followers_of(&now.from);
         let taken = files::take_all(&now.steps, self.disks.moves.as_ref());
         if let Err(failure) = taken {
             if !failure.left.is_empty() {
+                self.disks.file_history = FileHistory::default();
                 // No scan of the registry: it would give an asset whose `.vmeta` is elsewhere a
                 // new identity.
                 self.read_identities_now();
@@ -165,7 +176,7 @@ impl EditorSession {
             return Err(MoveError::Failed(failure));
         }
         self.read_moved_content();
-        self.follow(followers, &plan.to);
+        self.follow(followers, &now.to);
         Ok(())
     }
 

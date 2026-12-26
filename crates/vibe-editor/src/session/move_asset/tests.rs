@@ -19,8 +19,11 @@ use crate::session::{autosave_path, EditorSession, PlayState};
 mod delete;
 mod models;
 mod scenes;
+mod undo;
 
 const HERO: &str = "Content/hero.png";
+
+type Files = BTreeMap<PathBuf, Vec<u8>>;
 
 /// A session with a project that has a picture and a folder for it.
 struct Desk {
@@ -67,7 +70,7 @@ impl Desk {
     }
 
     /// Every file of the project outside of `.vibe`, with its bytes.
-    fn files(&self) -> BTreeMap<PathBuf, Vec<u8>> {
+    fn files(&self) -> Files {
         let mut files = BTreeMap::new();
         let mut folders = vec![self.path("")];
         while let Some(folder) = folders.pop() {

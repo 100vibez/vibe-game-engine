@@ -23,8 +23,13 @@ pub(super) struct Group {
 }
 
 impl Group {
-    /// The group of the move of an asset in one of the folders `contents`.
-    pub(super) fn of(contents: &[PathBuf], asset: (PathBuf, PathBuf)) -> Result<Self, String> {
+    /// The group of the move of an asset in one of the folders `contents`. The files `along` come
+    /// along, or without them those that only the model uses.
+    pub(super) fn of(
+        contents: &[PathBuf],
+        asset: (PathBuf, PathBuf),
+        along: Option<&[PathBuf]>,
+    ) -> Result<Self, String> {
         let (from, to) = asset.clone();
         let mut group = Self {
             assets: vec![asset],
@@ -37,22 +42,28 @@ impl Group {
             (models, group.unreadable) = models_in(contents, &from);
         }
         if is_model(&from) && from.parent() != to.parent() {
-            group.add_companions(&models, &from, &to)?;
+            group.add_companions(&models, (&from, &to), along)?;
         }
         group.add_renames()?;
         group.add_links(&models)?;
         Ok(group)
     }
 
-    /// Adds the files under the folder of the model `from` that no other model uses. They keep
-    /// their places beside it.
-    fn add_companions(&mut self, models: &[Model], from: &Path, to: &Path) -> Result<(), String> {
+    /// Adds the files under the folder of the model `from` that no other model uses, or those of
+    /// `along`. They keep their places beside it.
+    fn add_companions(
+        &mut self,
+        models: &[Model],
+        (from, to): (&Path, &Path),
+        along: Option<&[PathBuf]>,
+    ) -> Result<(), String> {
         if !models.iter().any(|model| model.file == from) {
             // It would lose its files without a word.
             return Err("The links of the model cannot be read".to_owned());
         }
         let (old, new) = (folder_of(from), folder_of(to));
-        for file in own_files(models, from) {
+        let files = along.map_or_else(|| own_files(models, from), <[PathBuf]>::to_vec);
+        for file in files {
             let new = file.strip_prefix(old).map(|inside| new.join(inside));
             self.assets.extend(new.ok().map(|new| (file, new)));
         }

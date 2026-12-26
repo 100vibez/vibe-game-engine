@@ -11,7 +11,7 @@ const HALL: &str = "Content/Art/Hall.vscene";
 
 impl Desk {
     /// Makes the scene `Room` with one entity and saves it, and gives its tab.
-    fn with_room(&mut self) -> u64 {
+    pub(super) fn with_room(&mut self) -> u64 {
         self.with_scene(ROOM)
     }
 
@@ -25,7 +25,7 @@ impl Desk {
     }
 
     /// Gives the project a start scene, with a comment that no program wrote.
-    fn start_with(&mut self, scene: &str) {
+    pub(super) fn start_with(&mut self, scene: &str) {
         let project = self.session.project.as_mut().expect("a project");
         project.descriptor.startup.default_scene = Some(scene.to_owned());
         project.save().expect("saved");
