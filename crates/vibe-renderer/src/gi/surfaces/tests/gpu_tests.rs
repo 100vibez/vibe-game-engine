@@ -114,7 +114,7 @@ fn the_shaders_find_every_cell_with_its_share_and_probes() {
         .filter_map(|(cell, seen)| seen.placed.map(|placed| (*cell, placed.fade)))
         .filter(|(_, fade)| *fade != Fade::Waiting)
         .collect();
-    assert!(there.len() > 2000, "{} cells", there.len());
+    assert!(there.len() > 1000, "{} cells", there.len());
     let shares: BTreeSet<_> = there.iter().map(|(_, fade)| fade.share(clock)).collect();
     assert!(shares.len() > 1, "only {shares:?}");
     let missing = Place {

@@ -4,6 +4,10 @@
 //! beyond. A cell in which rays from the camera find a surface gets a probe at each of its eight
 //! corners; cells next to each other share theirs. Rays go in all directions, so a turn of the
 //! camera needs no other probes.
+//!
+//! Under a roof a cell is also no wider than a part of the room, so that its probes stand in the
+//! room and not behind its walls. The wide cells stay there too, and count where the narrow ones
+//! do not: in the picture nothing is ever without probes because there are too few for both.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,7 +25,9 @@ pub(crate) use tables::{Header, HEADER_AT, PLACES_AT, SURFACE_PROBES, TABLES_SIZ
 /// The width of a cell of level 0, in metres.
 const FIRST_SPACING: f32 = 1.0;
 /// The width of a cell as a part of its distance from the camera.
-const PART_OF_DISTANCE: f32 = 0.06;
+const PART_OF_DISTANCE: f32 = 0.08;
+/// The width of a cell under a roof as a part of the width of the room.
+const PART_OF_WIDTH: f32 = 0.25;
 /// The coarsest level.
 const LAST_LEVEL: u32 = 10;
 /// Over this part of the distance at which a level ends, the next one is there too, so that the
@@ -30,6 +36,9 @@ const OVERLAP: f32 = 0.2;
 /// Looks around after which a cell that no ray found is given up. A look has other rays than the
 /// one before, and a far floor, seen flat, is found by few of them.
 const KEPT_LOOKS: u32 = 16;
+/// Looks around after which a cell without probes is forgotten that only leads to narrower ones:
+/// later than those are gone.
+const KEPT_AS_WAY: u32 = 4 * KEPT_LOOKS;
 /// How far the camera has to be from where a cell was found last before it is given up, as a part
 /// of its distance from there. While the camera stays, nothing is given up, so that the light of
 /// a picture at rest does not change.
@@ -42,6 +51,8 @@ const READ_FROM: (f32, f32) = (0.18, 0.045);
 const ROUNDS_TO_USE: f32 = 6.0;
 /// How much farther away a cell has to be than a new one to make room for it.
 const MAKES_ROOM: f32 = 1.5;
+/// Cells at most into which the rays of one look are aimed.
+pub const MOST_AIMS: usize = 1024;
 /// The number of the probe beside one that has none.
 const NOTHING_BESIDE: u32 = (1 << 13) - 1;
 
@@ -107,9 +118,38 @@ fn levels_at(distance: f32) -> (u32, Option<u32>) {
     (level, next.then_some(level + 1))
 }
 
+/// The narrowest level for a surface in a room of this width.
+fn level_of_width(width: f32) -> u32 {
+    let widest = width * PART_OF_WIDTH;
+    (0..LAST_LEVEL)
+        .take_while(|level| spacing(level + 1) <= widest)
+        .count() as u32
+}
+
+/// What a ray of a look around found.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Surface {
+    pub place: Vec3,
+    pub normal: Vec3,
+    /// The width of the room before it under a roof, and more than any level in the open.
+    pub width: f32,
+}
+
+/// What a cell is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Role {
+    /// It has the width for its distance.
+    by_distance: bool,
+    /// It has the width for its room.
+    by_width: bool,
+    /// Narrower cells are in its place.
+    leads_on: bool,
+}
+
 /// What is known of a cell.
 #[derive(Debug, Clone, Copy, Default)]
 struct Seen {
+    role: Role,
     /// Whether a ray found it in the look around that goes on.
     found: bool,
     /// Looks around since one found it, and where the camera was then.
@@ -186,25 +226,37 @@ impl SurfaceProbes {
             .collect();
     }
 
-    /// Takes in what rays from `eye` found: places of surfaces, with their normals.
-    pub fn see(&mut self, eye: Vec3, found: impl IntoIterator<Item = (Vec3, Vec3)>) {
+    /// Takes in what rays from `eye` found.
+    pub fn see(&mut self, eye: Vec3, found: impl IntoIterator<Item = Surface>) {
         let mut cells = Vec::new();
-        for (point, normal) in found {
-            let (level, next) = levels_at(eye.distance(point));
-            let to_eye = (eye - point).normalize_or_zero();
-            for level in std::iter::once(level).chain(next) {
+        for surface in found {
+            let (level, next) = levels_at(eye.distance(surface.place));
+            let to_eye = (eye - surface.place).normalize_or_zero();
+            let narrowest = level.min(level_of_width(surface.width));
+            for wide in narrowest..=next.unwrap_or(level) {
                 // The cell that the picture reads, and not the one of the surface: a floor can
                 // lie on the border of two.
-                let away = to_eye * READ_FROM.0 + normal * READ_FROM.1;
-                cells.push(Place::around(point + away * spacing(level), level));
+                let away = to_eye * READ_FROM.0 + surface.normal * READ_FROM.1;
+                let role = Role {
+                    by_distance: wide >= level,
+                    by_width: wide == narrowest,
+                    leads_on: wide > narrowest && wide <= level,
+                };
+                cells.push((
+                    Place::around(surface.place + away * spacing(wide), wide),
+                    role,
+                ));
             }
         }
         // Many rays find the same cell.
         cells.sort_unstable();
         cells.dedup();
-        for cell in cells {
+        for (cell, role) in cells {
             let seen = self.cells.entry(cell).or_default();
             (seen.found, seen.from) = (true, eye);
+            seen.role.by_distance |= role.by_distance;
+            seen.role.by_width |= role.by_width;
+            seen.role.leads_on |= role.leads_on;
         }
     }
 
@@ -223,6 +275,7 @@ impl SurfaceProbes {
         }
         self.remove(|seen| match seen.placed {
             Some(placed) => placed.is_gone(now.clock),
+            None if seen.role.leads_on => seen.missed > KEPT_AS_WAY,
             None => !seen.found,
         });
         let (new, missing) = self.place_wanted(eye, now);
@@ -245,34 +298,46 @@ impl SurfaceProbes {
         self.place_wanted(eye, now).0
     }
 
-    /// Gives cells without probes theirs, nearest `eye` first. Returns how many probes are new,
-    /// and how far away the first cell is that gets none, with their number.
-    fn place_wanted(&mut self, eye: Vec3, now: Moment) -> (u32, Option<(f32, usize)>) {
+    /// Gives cells without probes theirs: first those that are as wide as their distance allows,
+    /// then the narrower ones, each nearest `eye` first. Returns how many probes are new, and what
+    /// is missing.
+    fn place_wanted(&mut self, eye: Vec3, now: Moment) -> (u32, Option<Missing>) {
         let mut wanted: Vec<_> = (self.cells.iter())
-            .filter(|(_, seen)| seen.placed.is_none())
-            .map(|(cell, _)| (cell.distance(eye), *cell))
+            .filter(|(_, seen)| seen.placed.is_none() && seen.role.has_probes())
+            .map(|(cell, seen)| (!seen.role.by_distance, cell.distance(eye), *cell))
             .collect();
-        wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        wanted.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
         let mut new = 0;
-        for (number, (distance, cell)) in wanted.iter().enumerate() {
+        for (number, (narrow, distance, cell)) in wanted.iter().enumerate() {
             let Some(added) = self.place(*cell, now) else {
-                return (new, Some((*distance, wanted.len() - number)));
+                let missing = Missing {
+                    distance: *distance,
+                    narrow: *narrow,
+                    count: wanted.len() - number,
+                };
+                return (new, Some(missing));
             };
             new += added;
         }
         (new, None)
     }
 
-    /// Lets cells go for `count` that have no probes, the nearest of them `distance` away: those
-    /// that were not found this time, and the farthest ones.
-    fn make_room(&mut self, (distance, count): (f32, usize), now: Moment, eye: Vec3) {
+    /// Lets cells go for those that have no probes: first those that were not found this time, then
+    /// narrow ones, and the farthest ones first. A wide cell makes room only for wide ones.
+    fn make_room(&mut self, missing: Missing, now: Moment, eye: Vec3) {
         let mut others: Vec<_> = (self.cells.iter())
             .filter(|(_, seen)| seen.placed.is_some_and(|placed| !placed.goes()))
-            .map(|(cell, seen)| (seen.missed == 0, -cell.distance(eye), *cell))
-            .filter(|(found, near, _)| !found || -near > MAKES_ROOM * distance)
+            .map(|(cell, seen)| {
+                let wide = seen.role.by_distance;
+                (seen.missed == 0, wide, -cell.distance(eye), *cell)
+            })
+            .filter(|(found, wide, near, _)| {
+                let farther = -near > MAKES_ROOM * missing.distance;
+                !found || (!wide && !missing.narrow) || (*wide != missing.narrow && farther)
+            })
             .collect();
-        others.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
-        for (_, _, cell) in others.into_iter().take(count) {
+        others.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(a.2.total_cmp(&b.2)));
+        for (.., cell) in others.into_iter().take(missing.count) {
             let placed = self.cells.get_mut(&cell).and_then(|s| s.placed.as_mut());
             if let Some(placed) = placed {
                 placed.fade = placed.fade.leave(now.clock);
@@ -354,6 +419,21 @@ impl SurfaceProbes {
         });
     }
 
+    /// The cells that lead on to narrower ones, for the look with this number: their lower corners
+    /// and widths. Few rays in even directions find a narrow cell far away, so others are aimed.
+    pub fn aims(&self, number: u32) -> Vec<[f32; 4]> {
+        let wide = self.cells.iter().filter(|(_, seen)| seen.role.leads_on);
+        let mut aims: Vec<_> = wide
+            .map(|(cell, _)| cell.position().extend(spacing(cell.level)).to_array())
+            .collect();
+        if aims.len() > MOST_AIMS {
+            let first = number as usize * MOST_AIMS % aims.len();
+            aims.rotate_left(first);
+            aims.truncate(MOST_AIMS);
+        }
+        aims
+    }
+
     /// Probes that are there.
     #[must_use]
     pub fn count(&self) -> u32 {
@@ -365,6 +445,22 @@ impl SurfaceProbes {
     pub fn changes(&self) -> bool {
         let changes = |placed: Placed| placed.fade != Fade::Whole;
         (self.cells.values()).any(|seen| seen.placed.is_some_and(changes))
+    }
+}
+
+/// Cells for which there are no probes left.
+#[derive(Debug, Clone, Copy)]
+struct Missing {
+    count: usize,
+    /// How far away the first of them is, and whether it is one for the width of a room.
+    distance: f32,
+    narrow: bool,
+}
+
+impl Role {
+    /// Whether the cell has probes, and does not only lead to others.
+    fn has_probes(self) -> bool {
+        self.by_distance || self.by_width
     }
 }
 

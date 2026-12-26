@@ -54,7 +54,12 @@ impl Probes {
             .is_some_and(|(from, found)| surfaces.end_look(from, found));
         let next = surfaces.next_look().filter(|_| look.is_free());
         if let Some((number, scene)) = next.zip(self.scene.as_ref()) {
-            look.ask(groups, (queue, encoder), scene, (eye, number));
+            look.ask(
+                groups,
+                (queue, encoder),
+                scene,
+                (eye, number, &surfaces.aims()),
+            );
         }
         new
     }

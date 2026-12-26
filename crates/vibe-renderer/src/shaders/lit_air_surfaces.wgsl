@@ -45,11 +45,16 @@ fn air_in_surface_cell(which: ProbeSet, level: u32, place: vec3<f32>, to_eye: ve
 
 /// The light around a place in the air from the probes at surfaces.
 fn surfaces_around_air(which: ProbeSet, place: vec3<f32>, to_eye: vec3<f32>) -> ProbeLight {
-    let level = surface_level(place);
-    let near = air_in_surface_cell(which, level.level, place, to_eye);
-    let next = air_in_surface_cell(which, min(level.level + 1u, LAST_LEVEL), place, to_eye);
+    let at = surface_level(place);
+    let widest = min(at.level + 1u, LAST_LEVEL);
+    let far = max(length(to_eye), 1e-3);
+    var level = narrowest_level(at.level, place, to_eye / far * TO_VIEWER, far / TO_VIEWER);
     var sum = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
-    sum = add_shared(sum, near, 1.0 - level.next);
-    sum = add_shared(sum, next, 1.0);
+    for (; level <= widest && sum.trust < 1.0; level = level + 1u) {
+        let weight = weight_of_level(at, level);
+        if weight > 0.0 {
+            sum = add_shared(sum, air_in_surface_cell(which, level, place, to_eye), weight);
+        }
+    }
     return ProbeLight(sum.first / max(sum.trust, 1e-6), sum.second / max(sum.trust, 1e-6), sum.trust);
 }

@@ -3,14 +3,15 @@
 
 // The width of a cell as a part of its distance from the camera, the coarsest level, and the last
 // part of a level over which the light passes to the next one (`gi/surfaces.rs`).
-const PART_OF_DISTANCE: f32 = 0.06;
+const PART_OF_DISTANCE: f32 = 0.08;
 const LAST_LEVEL: u32 = 10u;
 const LEVEL_OVERLAP: f32 = 0.2;
 // A share of the clock of the cells (`gi/surfaces/fade.rs`), and the bits of a time.
 const WHOLE_SHARE: f32 = 1024.0;
-const TIME_MASK: u32 = 0x3ffffffu;
+const TIME_MASK: u32 = 0x1ffffffu;
 const CELL_COMES: u32 = 1u;
 const CELL_LEAVES: u32 = 2u;
+const CELL_WAITS: u32 = 3u;
 
 /// The level of a place, and how much the next one counts there.
 struct SurfaceLevel {
@@ -63,7 +64,10 @@ fn surface_share(row: u32) -> f32 {
     }
     let state = probe_tables.rows[row].state;
     let kind = (state >> LEVEL_BITS) & 3u;
-    let time = state >> (LEVEL_BITS + 2u);
+    let time = state >> (LEVEL_BITS + 3u);
+    if kind == CELL_WAITS {
+        return 0.0;
+    }
     if kind == CELL_COMES {
         return min(f32((probe_tables.clock - time) & TIME_MASK) / WHOLE_SHARE, 1.0);
     }
@@ -88,6 +92,24 @@ fn surface_cell(level: u32, place: vec3<f32>) -> SurfaceCell {
     let scaled = place / surface_spacing(level);
     let at = vec3<i32>(floor(scaled));
     return SurfaceCell(surface_row(level, at), level, at, scaled - floor(scaled));
+}
+
+/// The narrowest level of the cells at a place whose level by its distance is `level`: under a
+/// roof, wide cells lead on to narrower ones. The light is read away from the place by `way` for
+/// each metre of the width of a cell, and at most for `most` metres.
+fn narrowest_level(level: u32, position: vec3<f32>, way: vec3<f32>, most: f32) -> u32 {
+    var narrowest = level;
+    while narrowest > 0u {
+        let cell = surface_cell(narrowest, position + way * min(surface_spacing(narrowest), most));
+        if cell.row >= SURFACE_ROWS {
+            break;
+        }
+        if ((probe_tables.rows[cell.row].state >> (LEVEL_BITS + 2u)) & 1u) == 0u {
+            break;
+        }
+        narrowest -= 1u;
+    }
+    return narrowest;
 }
 
 /// The probe at corner `i` of a cell, and how much it counts, as `probe_of_corner` (probes.wgsl).
@@ -128,12 +150,16 @@ struct AskedLight {
     both: bool,
 }
 
+/// How far from its place a surface reads the light, for each metre of the width of a cell.
+fn read_from(asked: AskedLight) -> vec3<f32> {
+    return (asked.normal * 0.2 + asked.to_viewer * 0.8) * 0.225;
+}
+
 /// The light from the cell of `level` around a place, as `light_in_cage` (probes.wgsl). It is
 /// trusted as far as the cell counts.
 fn light_in_surface_cell(which: ProbeSet, level: u32, asked: AskedLight) -> ProbeLight {
     var sum = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
-    let away = (asked.normal * 0.2 + asked.to_viewer * 0.8) * 0.225 * surface_spacing(level);
-    let biased = asked.position + away;
+    let biased = asked.position + read_from(asked) * surface_spacing(level);
     let cell = surface_cell(level, biased);
     let trust = surface_share(cell.row);
     if trust <= 0.0 {
@@ -167,18 +193,32 @@ fn add_shared(sum: ProbeLight, light: ProbeLight, weight: f32) -> ProbeLight {
     return ProbeLight(sum.first + share * light.first, sum.second + share * light.second, sum.trust + share);
 }
 
-/// Adds the light of the probes at surfaces: of the level of the place, and of the next one as far
-/// as the light passes to it there or the first has no probes.
+/// How much the light of a level counts at a place, of what the narrower ones leave.
+fn weight_of_level(at: SurfaceLevel, level: u32) -> f32 {
+    return select(1.0, 1.0 - at.next, level == at.level);
+}
+
+/// The widest level that counts at a place. The probes of a wide cell in a room can stand behind its
+/// walls. On the screen their light is better than none, where a narrow cell is not there yet. A ray
+/// of the probes goes on instead (`light_beyond_probes`), or it would carry the light of the open
+/// into the room from every place that the camera does not see.
+fn widest_level(level: u32, narrowest: u32) -> u32 {
+    let in_room = narrowest < level;
+    return select(min(level + 1u, LAST_LEVEL), narrowest, PROBE_RAYS && in_room);
+}
+
+/// Adds the light of the probes at surfaces: of the narrowest cells first, and of each wider one
+/// as far as the narrower ones have no probes, or the light passes to it there.
 fn add_surface_light(so_far: ProbeLight, which: ProbeSet, asked: AskedLight) -> ProbeLight {
     var sum = so_far;
-    let level = surface_level(asked.position);
-    for (var i = 0u; i < 2u; i = i + 1u) {
-        let weight = select(1.0, 1.0 - level.next, i == 0u);
-        if weight <= 0.0 || sum.trust >= 1.0 {
-            continue;
+    let at = surface_level(asked.position);
+    var level = narrowest_level(at.level, asked.position, read_from(asked), 1e9);
+    let widest = widest_level(at.level, level);
+    for (; level <= widest && sum.trust < 1.0; level = level + 1u) {
+        let weight = weight_of_level(at, level);
+        if weight > 0.0 {
+            sum = add_shared(sum, light_in_surface_cell(which, level, asked), weight);
         }
-        let light = light_in_surface_cell(which, min(level.level + i, LAST_LEVEL), asked);
-        sum = add_shared(sum, light, weight);
     }
     return sum;
 }

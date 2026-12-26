@@ -4,7 +4,7 @@ use bytemuck::{Pod, Zeroable};
 
 use super::super::grid::FOLLOWING_PROBES;
 use super::super::volumes::{ProbeVolumeUniform, MAX_VOLUMES, VOLUME_PROBES_FROM};
-use super::{Fade, Place, SurfaceProbes, NOTHING_BESIDE};
+use super::{Fade, Place, Seen, SurfaceProbes, NOTHING_BESIDE};
 
 /// Probes at most, with those of the grid and of the volumes.
 const MOST_PROBES: u32 = 11_616;
@@ -14,6 +14,8 @@ pub const SURFACE_PROBES: u32 = MOST_PROBES - FOLLOWING_PROBES;
 const ROWS: u32 = 16_384;
 /// Cells at most, so that a row is found soon.
 pub const MOST_CELLS: usize = ROWS as usize / 2;
+/// Rows at most that have a cell: some stay free, where a search ends.
+const MOST_ROWS: usize = ROWS as usize / 4 * 3;
 /// The state of a row without a cell.
 const NO_CELL: u32 = u32::MAX;
 /// The bits of the level and of the order in the place of a probe.
@@ -82,18 +84,23 @@ impl SurfaceProbes {
             probes: [0; 8],
         };
         let mut rows = vec![none; ROWS as usize];
-        for (cell, seen) in &self.cells {
-            let Some(placed) = seen.placed.filter(|placed| placed.fade != Fade::Waiting) else {
-                continue;
-            };
+        let counts = |seen: &Seen| {
+            seen.placed
+                .is_some_and(|placed| placed.fade != Fade::Waiting)
+        };
+        let shown = (self.cells.iter()).filter(|(_, seen)| counts(seen) || seen.role.leads_on);
+        for (cell, seen) in shown.take(MOST_ROWS) {
+            let (slots, fade) = (seen.placed).map_or(([0; 8], Fade::Waiting), |placed| {
+                (placed.slots, placed.fade)
+            });
             let mut row = row_of(*cell) as usize;
             while rows[row].state != NO_CELL {
                 row = (row + 1) % ROWS as usize;
             }
             rows[row] = Row {
                 at: cell.at,
-                state: placed.fade.state(cell.level),
-                probes: (placed.slots).map(|slot| (VOLUME_PROBES_FROM + slot) as u16),
+                state: fade.state(cell.level, seen.role.leads_on),
+                probes: slots.map(|slot| (VOLUME_PROBES_FROM + slot) as u16),
             };
         }
         rows

@@ -8,7 +8,7 @@ const EYE: Vec3 = Vec3::new(0.3, 1.7, 0.2);
 
 /// Where the rays of a look around, in all directions from `eye`, find the floor at the height 0,
 /// up to 110 m away, for which there are probes enough.
-fn floor(eye: Vec3, look: u32) -> Vec<(Vec3, Vec3)> {
+fn floor(eye: Vec3, look: u32) -> Vec<Surface> {
     let rays = 60_000;
     let hit = |i: u32| {
         let down = (i as f32 + (0.5 + look as f32 * 0.618_034).fract()) / rays as f32 + 1e-9;
@@ -18,7 +18,11 @@ fn floor(eye: Vec3, look: u32) -> Vec<(Vec3, Vec3)> {
     };
     let hits = (0..rays).map(hit);
     hits.filter(|hit| hit.distance(eye) < 110.0)
-        .map(|hit| (hit, Vec3::Y))
+        .map(|place| Surface {
+            place,
+            normal: Vec3::Y,
+            width: f32::MAX,
+        })
         .collect()
 }
 
@@ -61,6 +65,54 @@ fn a_surface_in_sight_has_the_eight_probes_of_its_cell() {
         let place = Vec3::new(EYE.x + distance, 0.0, EYE.z);
         assert!(is_read(&probes, place), "no probes {distance} m away");
     }
+}
+
+/// A strip of the floor, 45 m long, under a roof 4 m above it.
+fn under_roof(eye: Vec3, look: u32) -> Vec<Surface> {
+    let mut found = floor(eye, look);
+    found.retain(|surface| surface.place.x < 45.0 && surface.place.z.abs() < 3.0);
+    found.iter_mut().for_each(|surface| surface.width = 4.0);
+    found
+}
+
+#[test]
+fn under_a_roof_narrow_cells_are_where_wide_ones_lead() {
+    let mut probes = SurfaceProbes::new(0);
+    for number in 0..60 {
+        probes.see(EYE, under_roof(EYE, number));
+        probes.end_look(EYE, moment(number));
+    }
+    let place = Vec3::new(EYE.x + 40.0, 0.0, EYE.z);
+    assert_eq!(levels_at(EYE.distance(place)).0, 2);
+    let away = (EYE - place).normalize() * READ_FROM.0 + Vec3::Y * READ_FROM.1;
+    let seen = [0, 1, 2].map(|level| {
+        let cell = Place::around(place + away * spacing(level), level);
+        let seen = probes.cells.get(&cell).expect("a cell");
+        (seen.role.leads_on, seen.placed.is_some())
+    });
+    assert_eq!(seen, [(false, true), (true, false), (true, true)]);
+}
+
+#[test]
+fn wide_cells_get_their_probes_before_narrow_ones() {
+    let enough = {
+        let mut probes = SurfaceProbes::new(0);
+        look(&mut probes, EYE, 0..20);
+        probes.count()
+    };
+    let mut probes = SurfaceProbes::new(SURFACE_PROBES - enough);
+    for number in 0..60 {
+        probes.see(EYE, under_roof(EYE, number));
+        probes.end_look(EYE, moment(number));
+    }
+    let wide = (probes.cells.values()).filter(|seen| seen.role.by_distance);
+    let (all, without) = wide.fold((0, 0), |(all, without), seen| {
+        (all + 1, without + u32::from(seen.placed.is_none()))
+    });
+    assert!(
+        without * 50 < all,
+        "{without} of {all} wide cells have no probes"
+    );
 }
 
 #[test]

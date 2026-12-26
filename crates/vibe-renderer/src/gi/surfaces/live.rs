@@ -3,7 +3,7 @@
 use glam::Vec3;
 
 use super::fade::{later, WHOLE_SHARE};
-use super::{Header, Moment, SurfaceProbes};
+use super::{Header, Moment, Surface, SurfaceProbes};
 
 /// Rays of a look around.
 pub const LOOK_RAYS: u32 = 16_384;
@@ -99,8 +99,13 @@ impl LiveSurfaces {
         (self.looks > 0).then_some(self.number)
     }
 
+    /// The cells into which the rays of the next look are aimed ([`SurfaceProbes::aims`]).
+    pub fn aims(&self) -> Vec<[f32; 4]> {
+        self.probes.aims(self.number)
+    }
+
     /// Takes in what a look around from `eye` found. Returns whether probes are new.
-    pub fn end_look(&mut self, eye: Vec3, found: impl IntoIterator<Item = (Vec3, Vec3)>) -> bool {
+    pub fn end_look(&mut self, eye: Vec3, found: impl IntoIterator<Item = Surface>) -> bool {
         self.probes.see(eye, found);
         let new = self.probes.end_look(eye, self.now);
         (self.looks, self.number) = (self.looks.saturating_sub(1), self.number.wrapping_add(1));

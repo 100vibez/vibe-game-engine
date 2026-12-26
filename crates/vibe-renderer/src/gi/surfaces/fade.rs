@@ -4,7 +4,7 @@
 /// What the clock of the cells goes on by while a cell comes or goes.
 pub const WHOLE_SHARE: u32 = 1024;
 /// The bits of a time in a row of the table.
-const TIME_MASK: u32 = (1 << 26) - 1;
+const TIME_MASK: u32 = (1 << 25) - 1;
 /// The bits of a level in a row.
 const LEVEL_BITS: u32 = 4;
 
@@ -53,14 +53,18 @@ impl Fade {
         Self::Leaving(later(clock, self.share(clock)))
     }
 
-    /// The number of a row for a cell of `level`.
-    pub fn state(self, level: u32) -> u32 {
+    /// The number of a row for a cell of `level`, that `leads_on` to narrower ones or not.
+    pub fn state(self, level: u32, leads_on: bool) -> u32 {
         let (kind, time) = match self {
-            Self::Waiting | Self::Whole => (0, 0),
+            Self::Whole => (0, 0),
             Self::Coming(since) => (1, since),
             Self::Leaving(until) => (2, until),
+            Self::Waiting => (3, 0),
         };
-        level | kind << LEVEL_BITS | time << (LEVEL_BITS + 2)
+        level
+            | kind << LEVEL_BITS
+            | u32::from(leads_on) << (LEVEL_BITS + 2)
+            | time << (LEVEL_BITS + 3)
     }
 }
 
