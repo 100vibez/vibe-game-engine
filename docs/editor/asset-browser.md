@@ -4,9 +4,9 @@ The Assets pane shows the files in the open project's content folder, which is `
 
 When you open a project, the editor scans its content folders. It creates a missing `.vmeta` file beside each recognised asset. For `Content/Textures/wood.png` that is `Content/Textures/wood.png.vmeta`.
 
-Keep the `.vmeta` with the asset when copying a project. The editor leaves the existing file, with its GUID and import settings, unchanged.
+Keep the `.vmeta` with the asset when copying a project. The editor leaves the existing file, with its GUID and import settings, unchanged, unless another asset has the same GUID.
 
-The GUID in the `.vmeta` is the identity of the asset. A scene can [name the asset by it](../rendering/basics.md#naming-an-asset-by-its-identity), and then finds it after a move. So keep these files in version control, also those of content that you do not keep there. Use [Duplicate](#duplicate) to copy an asset. When you copy one outside the editor, leave out its `.vmeta`: two assets with one GUID are an error in the Console, which names both.
+The GUID in the `.vmeta` is the identity of the asset. A scene can [name the asset by it](../rendering/basics.md#naming-an-asset-by-its-identity), and then finds it after a move. So keep these files in version control, also those of content that you do not keep there. Use [Duplicate](#duplicate) to copy an asset. When you copy one outside the editor, leave out its `.vmeta`. If you copied both, the editor gives the copy a GUID of its own and says so in the Console. The file that the open project already knew keeps the GUID, or the one whose path your scenes name. If that does not tell them apart, an error in the Console names both files: remove the `.vmeta` of the copy and open the project again.
 
 ## What is listed
 
@@ -102,13 +102,25 @@ The copy of a glTF model uses the same buffers and pictures as the original. Cha
 
 A scene is copied as it was last saved. Save it first if the copy should have your latest changes.
 
+## Delete
+
+Select an asset and press Delete or Backspace, or choose **Delete...** in its menu. The editor asks first and lists what uses the file: scenes, models, descriptions, settings and the code of your game. It finds uses by the identity of the asset and by its path, in the same files as for [a move](#rename-and-move). What it lists will not find the file afterwards.
+
+The file goes to the trash of your system together with its `.vmeta`. With a glTF model go the buffers and pictures under its folder that nothing else uses.
+
+To bring an asset back, restore the file **and its `.vmeta`** from the trash, then choose **Refresh** in the pane. Without the `.vmeta` the file is a new asset, and scenes do not find it. Delete is no step of Undo.
+
+Close a scene before you delete it. While a game plays, and while a save, an import or a build runs, nothing can be deleted.
+
+On Linux a file on another disk goes to the trash of that disk. If the editor cannot make one there, the file stays and the editor says so. On Windows the editor cannot delete files yet: use the file manager, and delete the `.vmeta` too.
+
 ## Context menu
 
 | Right click on | Items |
 |---|---|
-| A scene | Open, Rename, Duplicate, Copy Path, Show in File Manager |
+| A scene | Open, Rename, Duplicate, Delete, Copy Path, Show in File Manager |
 | A folder | Open, New Folder, Copy Path, Show in File Manager |
-| Another asset | Rename, Duplicate, Copy Path, Show in File Manager |
+| Another asset | Rename, Duplicate, Delete, Copy Path, Show in File Manager |
 | Another file | Copy Path, Show in File Manager |
 | The empty space | New Folder, Refresh, Show in File Manager |
 
@@ -151,7 +163,8 @@ Until a picture is available the file keeps its kind icon. With no GPU, models a
 
 ## Known limitations
 
-- Folders cannot be renamed or moved, and files that are no assets neither. Use the file manager for these, and to delete files or folders.
+- Folders cannot be renamed, moved or deleted, and files that are no assets neither. Use the file manager for these.
+- On Windows the pane cannot delete files.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
 - Only the project's first content folder is shown.
 - Models cannot be dropped when no scene is open.

@@ -194,17 +194,6 @@ impl EditorSession {
         inside.unwrap_or(path).display().to_string()
     }
 
-    /// Makes the asset registry hold the files that are in the content folders now.
-    pub(super) fn rescan_content(&mut self) {
-        let (Some(project), Some(registry)) = (&self.project, &mut self.asset_registry) else {
-            return;
-        };
-        let paths = &project.paths;
-        let problems = registry.scan_folders(&paths.project_root, &paths.content_dirs);
-        self.tell_asset_problems(&problems);
-        self.read_identities_again();
-    }
-
     /// Removes the copies of imports that an editor left when it stopped without ending
     /// them, from the `.vibe` folder of the open project.
     pub(super) fn remove_left_imports(&self) {

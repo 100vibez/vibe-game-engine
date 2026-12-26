@@ -16,6 +16,7 @@ use super::{Disk, MoveDisk, MoveError, MovePlan, UserPlace};
 use crate::project::ProjectState;
 use crate::session::{autosave_path, EditorSession, PlayState};
 
+mod delete;
 mod models;
 mod scenes;
 

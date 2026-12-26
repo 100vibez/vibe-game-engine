@@ -147,7 +147,7 @@ fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec
         normalize(N)
     );
 
-    let mapped = read_normal(normal_texture, normal_sampler, uv);
+    let mapped = read_normal(normal_texture, normal_sampler, uv, get_texture_flags());
     let z = sqrt(max(1.0 - dot(mapped, mapped), 0.0));
 
     // Apply normal scale (strength)

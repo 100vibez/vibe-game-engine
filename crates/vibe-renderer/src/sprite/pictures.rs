@@ -41,6 +41,8 @@ pub struct SpritePictures {
     pub(crate) group: BindGroup,
     /// One bit for each picture that is read pixel by pixel, from the lowest for the first.
     pub(crate) nearest: u32,
+    /// The width and the height of each, in pixels.
+    pub(crate) sizes: [[u32; 2]; PICTURES_PER_DRAW],
 }
 
 /// How many frames a group of pictures is kept after it was last used. A sprite that is hidden
@@ -111,7 +113,15 @@ impl PictureGroups {
         });
         let nearest = (0..).zip(pictures).filter(|(_, picture)| picture.nearest);
         let nearest = nearest.fold(0, |bits, (slot, _)| bits | 1 << slot);
-        SpritePictures { group, nearest }
+        let sizes = std::array::from_fn(|slot| {
+            let texture = at(slot).view.texture();
+            [texture.width(), texture.height()]
+        });
+        SpritePictures {
+            group,
+            nearest,
+            sizes,
+        }
     }
 }
 

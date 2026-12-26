@@ -4,6 +4,7 @@
 use glam::{Quat, Vec3};
 use serde_json::json;
 use uuid::Uuid;
+use vibe_renderer::SmoothingChoice;
 use vibe_scene::{ComponentData, EntityData};
 
 use super::super::components::{component_icon, Component};
@@ -19,6 +20,7 @@ use crate::session::{
     angles_of_direction, direction_from_angles, world_rotation, EditorSession, SceneEnvironment,
     SceneSetting,
 };
+use crate::shell::theme::tokens;
 
 /// The decimals that a direction is written with in the scene.
 const DIRECTION_STEP: f32 = 1e5;
@@ -257,8 +259,27 @@ fn rows(
         }
         Part::Grade => super::slider::grade(component, fields, ui),
         Part::Film => super::slider::film(component, fields, ui),
-        Part::Smoothing => row("keep_thin_things", "Keep Thin Things"),
+        Part::Smoothing => {
+            row("keep_thin_things", "Keep Thin Things");
+            smoothing_note(ui, fields.session);
+        }
     }
+}
+
+/// Says that the smoothing of the scene does nothing, if the project has no temporal smoothing.
+fn smoothing_note(ui: &mut egui::Ui, session: &EditorSession) {
+    if session.render_choices().smoothing == SmoothingChoice::Temporal {
+        return;
+    }
+    let indent = egui::Margin {
+        left: super::super::row::MARK_ROOM as i8,
+        ..egui::Margin::ZERO
+    };
+    let note = "No effect: the smoothing of this project is not temporal.";
+    egui::Frame::new().inner_margin(indent).show(ui, |ui| {
+        let text = egui::RichText::new(note).color(tokens::TEXT_SECONDARY);
+        ui.add(egui::Label::new(text).wrap());
+    });
 }
 
 /// The rows of the fog, with the distances that its kind of falloff uses.

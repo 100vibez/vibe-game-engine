@@ -32,6 +32,7 @@ use std::sync::RwLock;
 use wgpu::{Buffer, Device};
 
 use crate::bloom::{BloomPipeline, BloomSettings};
+use crate::pipeline_builder::Unmade;
 
 use super::exposure_pass::create_exposure_buffer;
 use super::node::{Node, NodeContext, NodeError, PassResources};
@@ -93,6 +94,11 @@ impl BloomPass {
 impl Node for BloomPass {
     fn name(&self) -> &str {
         "bloom"
+    }
+
+    fn unmade(&self, resources: &PassResources) -> Option<Unmade> {
+        let pipeline = self.pipeline.read().expect("bloom pipeline lock poisoned");
+        pipeline.unmade_beside(resources)
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
