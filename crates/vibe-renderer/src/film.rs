@@ -33,6 +33,11 @@ pub struct SceneFilm {
     /// The noise before the picture is rounded to the steps of its target: that of the
     /// project, or another that the scene chooses (REQ-RND-108).
     pub dithering: SceneDithering,
+    /// Whether the scene has the sharpness of the project or its own (REQ-RND-135).
+    pub sharpening: SceneSharpening,
+    /// How much the picture is sharpened, from 0 to 1, where `sharpening` is
+    /// [`SceneSharpening::Own`]. See [`RenderChoices::sharpness`](crate::RenderChoices).
+    pub sharpness: f32,
 }
 vibe_core::resource!(SceneFilm);
 
@@ -43,8 +48,25 @@ impl Default for SceneFilm {
             grain_size: 1.0,
             vignette: 0.0,
             dithering: SceneDithering::AsProject,
+            sharpening: SceneSharpening::AsProject,
+            sharpness: 0.0,
         }
     }
+}
+
+/// Which sharpness the picture of a scene has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum SceneSharpening {
+    /// What the project has chosen.
+    #[default]
+    AsProject,
+    /// [`SceneFilm::sharpness`], whatever the project has.
+    Own,
+}
+
+impl SceneSharpening {
+    /// Every choice of a scene, in the order in which an editor offers them.
+    pub const ALL: [Self; 2] = [Self::AsProject, Self::Own];
 }
 
 /// How much of the grain a value in the middle has at full strength: its spread, in parts of
@@ -93,6 +115,8 @@ impl SceneFilm {
             ),
             vignette: within(self.vignette, default.vignette, 0.0, 1.0),
             dithering: self.dithering,
+            sharpening: self.sharpening,
+            sharpness: within(self.sharpness, default.sharpness, 0.0, 1.0),
         }
     }
 
@@ -118,9 +142,17 @@ impl SceneFilm {
 }
 
 impl FilmFrame {
+    /// The sharpness of the scene, from 0 to 1, in a project with the sharpness `project`.
+    pub(crate) fn sharpness(&self, project: f32) -> f32 {
+        match self.film.sharpening {
+            SceneSharpening::AsProject => project,
+            SceneSharpening::Own => self.film.sharpness,
+        }
+    }
+
     /// The vignette of a camera with `projection`: its strength, and the squares of the
     /// tangents of half the view, to the side and up.
-    pub(crate) fn vignette(&self, projection: &Mat4) -> [f32; 4] {
+    pub(crate) fn vignette(&self, projection: &Mat4) -> [f32; 3] {
         // The last row of a perspective has a 0 there, that of a flat view a 1.
         let perspective = projection.w_axis.w == 0.0;
         let (side, up) = if perspective {
@@ -129,7 +161,7 @@ impl FilmFrame {
             let up = (FLAT_VIEW.to_radians() / 2.0).tan();
             (up * projection.y_axis.y / projection.x_axis.x, up)
         };
-        [self.film.vignette, side * side, up * up, 0.0]
+        [self.film.vignette, side * side, up * up]
     }
 }
 

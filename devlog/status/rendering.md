@@ -61,6 +61,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Colour grading | A scene sets its white balance, tints, contrast and saturation, before the tone curve (REQ-RND-098, ADR-0178) | `scene_grade::*` |
 | Tone curve of a scene | A scene chooses a tone curve in place of that of its project, also in the editor; `AgX` is the one that keeps the hue of bright warm light, and the default stays (REQ-RND-119, ADR-0197) | `scene_tone_curve::*` |
 | Film grain and vignette | A scene sets both, off by default. The grain is the same part of the picture at every height (REQ-RND-101, ADR-0180) | `scene_film::*` |
+| Sharpness | A project chooses how much the picture is sharpened, and a scene can have its own, also in the editor; off by default (REQ-RND-135, ADR-0207) | `sharpness::*` |
 | Dithering | Tone mapping adds noise of one step before the picture is rounded to the steps of its target, so that slow dark changes show no bands. A project and a scene choose, also in the editor: off, a still pattern (the default) or a new one in every frame; the 2D configuration has none (REQ-RND-108, ADR-0188) | `dithering::*`, `rounding::tests::*` in `vibe-renderer` |
 | Depth of field | A camera takes a lens: focus on a distance or an entity, aperture, exact discs for lamps (REQ-RND-099, ADR-0179). Sprites have the blur of their own distance (REQ-RND-100) | `camera_lens::*` |
 | Exposure | By hand, or adapted to the brightness of the picture as a light meter gives it (REQ-RND-023) | `exposure::*`, `daylight::*` |

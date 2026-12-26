@@ -67,6 +67,7 @@ fn req_editor_096_a_change_in_the_window_is_written_to_the_file() {
         "Exposure",
         "Bloom",
         "Tone mapping",
+        "Sharpness",
         "Dithering",
     ] {
         // The name of the row, and the control with the same name.
@@ -111,6 +112,28 @@ fn req_rnd_108_the_noise_before_the_rounding_of_a_project_is_chosen_in_its_setti
     }
     click_control(&mut harness, "Reset Dithering");
     assert_eq!(chosen(&harness), Dithering::Still);
+}
+
+/// REQ-RND-135, criterion 7: the sharpness of a project is set here.
+#[test]
+fn req_rnd_135_the_sharpness_of_a_project_is_set_in_its_settings() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_picker(session_with_project(&dir));
+    click_menu(&mut harness, "Edit", "Project Settings...");
+    let chosen = |harness: &Shell| harness.state().session.render_choices().sharpness;
+    assert_eq!(chosen(&harness), 0.0);
+    let slider = harness.get_by_role_and_label(egui::accesskit::Role::Slider, "Sharpness");
+    slider.scroll_to_me();
+    slider.set_value_accesskit(0.5);
+    harness.run();
+    let half = chosen(&harness);
+    assert_eq!(half, 0.5);
+
+    let file = harness.state().session.rendering_file().expect("a file");
+    let written = read_render_choices(&file).expect("readable");
+    assert_eq!(written.map(|choices| choices.sharpness), Some(half));
+    click_control(&mut harness, "Reset Sharpness");
+    assert_eq!(chosen(&harness), 0.0);
 }
 
 /// Opens Project Settings on a project made by the editor.

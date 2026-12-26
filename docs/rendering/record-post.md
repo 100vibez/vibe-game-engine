@@ -150,7 +150,8 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 
 ### Known limits
 
-- No depth test for disocclusion, no reactive mask, no sharpening, no upscaling
+- No depth test for disocclusion, no reactive mask, no upscaling. Sharpening is a choice in tone
+  mapping, off by default (ADR-0207)
   (`main` in `shaders/temporal.wgsl`). Transparent objects have no motion of their own
   (`docs/rendering/post-processing.md:132`). Fine-detail flicker is not measured (REQ-RND-021).
 - `devlog/research/study-temporal-upscaling.md:15` gives an older falloff than the code's 3.0, and
@@ -177,15 +178,14 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
   improve existing TAA [AMD 2025a](record-sources.md#amd2025a).
   Samples adapted to the moving average converge better than blue noise under TAA
   [Donnelly 2024](record-sources.md#donnelly2024).
-- **Gap to 2027–2030.** The engine has the 2014–2016 core but no disocclusion test, reactive mask,
-  anti-flicker term or sharpening (inference). The survey measured 0.14 ms at 1920×1080 on an RTX
+- **Gap to 2027–2030.** The engine has the 2014–2016 core but no disocclusion test, reactive mask or
+  anti-flicker term (inference); sharpening is off by default (ADR-0207). The survey measured 0.14 ms at 1920×1080 on an RTX
   2080 Ti [Yang 2020](record-sources-m-z.md#yang2020) against the engine's 0.51 ms on an RTX 2080 Super;
   the GPUs differ, so this only suggests headroom (inference). `rgba32float` is filterable in WebGPU
   only with the optional `"float32-filterable"` [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026). Upscaling:
   see the [architecture page](record-architecture.md#temporal-upscaling-and-frame-generation).
 - **Directions.**
-  1. Harden the resolve: depth test, reactive mask from transparent passes, anti-flicker, optional
-     sharpening. No new API feature; every change trades ghosting against flicker, so a flicker
+  1. Harden the resolve: depth test, reactive mask from transparent passes, anti-flicker. No new API feature; every change trades ghosting against flicker, so a flicker
      measure comes first.
   2. k-DOP clipping: on a GTX 1080 Ti, 60–80 µs more than a YCoCg box with a 16-DOP and about 200 µs
      more with a 32-DOP [Ikkala 2024](record-sources-e-l.md#ikkala2024).

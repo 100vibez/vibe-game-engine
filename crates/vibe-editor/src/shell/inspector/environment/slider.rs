@@ -79,13 +79,32 @@ const FILM: [Slid; 3] = [
     },
 ];
 
-/// The rows of the film grain and the vignette, and the dithering that the scene chooses
-/// (REQ-RND-108).
+/// The sharpness of a scene that has its own.
+const SHARPNESS: Slid = Slid {
+    key: "sharpness",
+    label: "Sharpness",
+    range: 0.0..=1.0,
+    logarithmic: false,
+    ends: None,
+};
+
+/// The rows of the film grain and the vignette, and the dithering (REQ-RND-108) and the
+/// sharpness (REQ-RND-135) that the scene chooses.
 pub(super) fn film(component: &Component<'_>, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
     for slid in &FILM {
         row(component, fields, ui, slid);
     }
     component.row_named(fields, ui, "dithering", "Dithering");
+    component.row_named(fields, ui, "sharpening", "Sharpening");
+    // The number means nothing while the scene has the sharpness of the project.
+    if component
+        .data
+        .get("sharpening")
+        .and_then(|own| own.as_str())
+        == Some("Own")
+    {
+        row(component, fields, ui, &SHARPNESS);
+    }
 }
 
 /// The rows of the colour grading, and after them the tone curve that the scene chooses: the

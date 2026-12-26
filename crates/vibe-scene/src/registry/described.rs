@@ -164,7 +164,11 @@ impl ComponentRegistry {
         );
         let film = ComponentType::of::<vibe_renderer::SceneFilm>("SceneFilm");
         let noises = FieldKind::choice_of(&vibe_renderer::SceneDithering::ALL);
-        self.describe(film.field("dithering", noises));
+        let sharpening = FieldKind::choice_of(&vibe_renderer::SceneSharpening::ALL);
+        self.describe(
+            film.field("dithering", noises)
+                .field("sharpening", sharpening),
+        );
         let bounced = ComponentType::of::<vibe_renderer::SceneBouncedLight>("SceneBouncedLight");
         self.describe(bounced.unit("largest_step", "of 255"));
         let smoothing = ComponentType::of::<vibe_renderer::SceneSmoothing>("SceneSmoothing");

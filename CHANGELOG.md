@@ -70,6 +70,12 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- The picture can be sharpened, which brings back fine detail that temporal smoothing takes:
+  `"sharpness": 0.5` in the render settings of the project, or a value of its own in a scene's
+  `SceneFilm`. The default is 0, and pictures stay as they were. `RenderChoices` is no longer
+  `Eq`, because the value has decimals. See
+  [Sharpness](docs/rendering/post-processing.md#sharpness) and
+  [REQ-RND-135](docs/requirements/rendering/REQ-RND-135.md).
 - A scene can choose its tone curve in place of that of the project: `tone_curve` of
   `SceneGrade`, or the row Tone Curve of Color Grading in the Environment pane. `AgX`
   brings bright warm light towards white where the default turns it yellow. A scene

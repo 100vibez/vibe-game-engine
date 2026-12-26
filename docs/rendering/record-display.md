@@ -44,6 +44,8 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:252-404`). The
   `aa` or `to_display`. It reads one texel of a 256 × 256 `Rgba8Snorm` tile per pixel, in blocks of 128
   from random places, and adds it to the root of the light. The tile is made on the processor for the
   height of the display, in four steps over four frames (`film/tile.rs`, `film/grain.rs`, ADR-0180).
+- **Sharpness.** `sharpen.wgsl` is part of tone mapping and works on the light of the picture before
+  the glow, with the weight of RCAS (ADR-0207). At 0, the default, it reads nothing.
 - **Dithering.** `rounding.wgsl` is the last step of the pass that writes the output, after the
   grain: of tone mapping, or else of `aa` or `to_display`, and tone mapping then writes light as
   floats without it (`rounding/last.rs`, ADR-0188, amendment of 2026-12-26). It
@@ -65,9 +67,10 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:252-404`). The
 |---|---|---|---|
 | `tonemapping` | `ACES` (`pipeline_config.rs:249`); `for_2d()`: `None` (`:324`) | `ACES` (`render_choices.rs:140`) | none |
 | `dithering` | `Still` (`rounding.rs`, the mark `#[default]`); `for_2d()`: `Off` | `Still` | none |
+| `sharpness` | 0 (`pipeline_config.rs`) | 0 | none |
 
 `SceneGrade` (the grading, and a tone curve other than the project's: `tone_curve`, `AsProject` by
-default) and `SceneFilm` (grain, vignette, and a dithering other than the project's) are settings
+default) and `SceneFilm` (grain, vignette, and a dithering or a sharpness other than the project's) are settings
 of the scene, with none by default and no tiers.
 
 Options: `None`, `Reinhard`, `ACES`, `Filmic`, `AgX` (`pipeline_config.rs:22-34`).

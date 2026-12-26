@@ -1,7 +1,7 @@
 //! The film grain and the vignette of a scene in the Environment pane (REQ-RND-101).
 
 use super::*;
-use vibe_renderer::{SceneDithering, SceneFilm};
+use vibe_renderer::{SceneDithering, SceneFilm, SceneSharpening};
 use vibe_scene::EntityData;
 
 fn film(entity: &EntityData) -> SceneFilm {
@@ -37,7 +37,7 @@ fn req_rnd_101_the_values_show_in_the_editor_and_survive_saving_and_loading() {
         grain: 0.15,
         grain_size: 1.5,
         vignette: 0.3,
-        dithering: SceneDithering::AsProject,
+        ..SceneFilm::default()
     };
     assert_eq!(film(carrier.expect("the entity")), expected);
 
@@ -78,6 +78,29 @@ fn req_rnd_108_a_scene_chooses_its_noise_before_the_rounding_in_the_pane() {
         harness.get_by_label(named).value().as_deref(),
         Some("As the project")
     );
+}
+
+// REQ-RND-135, criterion 7
+#[test]
+fn req_rnd_135_a_scene_gets_a_sharpness_of_its_own_in_the_pane() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = new_scene_shell(&dir);
+    click(&mut harness, "Add Film Grain and Vignette");
+    let shown = |harness: &Shell| film(&entity(harness, ENVIRONMENT_ENTITY));
+    let number = "Scene Film Sharpness";
+    assert!(harness.query_by_label(number).is_none(), "nothing to set");
+    let steps = undo_count(&harness);
+    harness.get_by_label("Scene Film Sharpening").scroll_to_me();
+    harness.run();
+    click(&mut harness, "Scene Film Sharpening");
+    click(&mut harness, "Own");
+    assert_eq!(shown(&harness).sharpening, SceneSharpening::Own);
+    type_number(&mut harness, number, "0.5");
+    assert_eq!(shown(&harness).sharpness, 0.5);
+    assert_eq!(undo_count(&harness), steps + 2, "one undo step for each");
+    undo(&mut harness);
+    undo(&mut harness);
+    assert_eq!(shown(&harness), SceneFilm::default());
 }
 
 // REQ-RND-101, criterion 8

@@ -89,6 +89,12 @@ impl FrameFeatures {
             local,
             film: self.film(config),
             dithering: self.dithering(config),
+            // The colours of a debug view are values to be read, also in a scene that sharpens.
+            sharpness: config
+                .debug
+                .mode
+                .is_none()
+                .then_some(config.output.sharpness),
         };
         set(&mut self.tonemapping, Some(tone));
         self.update_display(config);
