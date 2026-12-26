@@ -3,6 +3,7 @@
 mod old;
 mod settings;
 
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, BufWriter, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -23,8 +24,8 @@ use settings::names_of_settings;
 /// The version of the build step. It is raised when the build step gives other bytes for
 /// the same files, for example with another compression. It is part of the id of a build,
 /// so a pack of an older build step is written again whole. Version 2 writes models in the form
-/// of the engine (REQ-ASSET-018).
-const PACK_BUILD_VERSION: u32 = 2;
+/// of the engine (REQ-ASSET-018). Version 3 writes the same content once.
+const PACK_BUILD_VERSION: u32 = 3;
 
 /// How the bytes of an asset are compressed in a pack.
 const CODEC: CompressionCodec = CompressionCodec::Zstd;
@@ -98,7 +99,8 @@ pub struct AssetPackReport {
     /// The names of the assets in the pack, each in its one spelling, sorted.
     pub names: Vec<String>,
     /// The bytes of all the assets together, as the pack holds them before compression. A
-    /// model counts with the size of its form.
+    /// model counts with the size of its form. Content that several assets have counts once,
+    /// as it is in the pack.
     pub bytes: u64,
     /// The id of the build, which the pack and its index both carry. It is made from the
     /// names and the content of the files, so the same input gives the same id.
@@ -107,7 +109,8 @@ pub struct AssetPackReport {
     /// there are the pack of this input: [`build_asset_pack_files`] then writes nothing.
     pub written: bool,
     /// The names of the assets whose bytes in the pack are those of the pack that was
-    /// there: their content did not change, so they were not compressed again.
+    /// there: they were not compressed again. An asset whose content another asset has too
+    /// is kept when that content is.
     pub kept: Vec<String>,
     /// What model files have that the form of the engine in the pack does not carry, by model,
     /// sorted by name (REQ-ASSET-018, criterion 8).
@@ -142,6 +145,22 @@ impl Entry {
     fn name(&self) -> String {
         self.name.as_str().to_owned()
     }
+
+    /// The size and the hash of the content, by which a build tells whether two contents are
+    /// the same.
+    fn content(&self) -> (u64, u64) {
+        (self.size, self.hash)
+    }
+}
+
+/// Where a pack that is being written has the content of an asset.
+#[derive(Clone, Copy)]
+struct Place {
+    offset: u64,
+    /// The size of the compressed bytes.
+    payload_size: u32,
+    /// Whether the compressed bytes were taken from the pack that was there.
+    kept: bool,
 }
 
 /// Writes the files of the named assets into a pack and its index.
@@ -152,7 +171,9 @@ impl Entry {
 ///
 /// Each name is read against `root` through `reader`, as a game reads it. The asset is
 /// found in the pack by [`guid_of_name`]. A name that is given two times, also in two
-/// spellings, is written once. The order of the names does not change the result: the same
+/// spellings, is written once. Assets with the same content, such as one file that is named by
+/// its path under the root and by its absolute path, are each found by their own name, and
+/// their content is written once. The order of the names does not change the result: the same
 /// names and the same content give the same bytes.
 ///
 /// An asset whose `.vmeta` file changes how the engine loads the asset
@@ -255,28 +276,51 @@ fn write(
     let mut pack = PackWriter::new(pack, build_id)?;
     let mut index_writer = IndexWriter::new(build_id);
     let mut kept = Vec::new();
+    // The content that is in the pack already. Several names can have the same.
+    let mut places: HashMap<(u64, u64), Place> = HashMap::new();
     for entry in entries {
-        let from_old = old.as_mut().and_then(|old| old.payload_of(entry, CODEC));
-        let payload = match from_old {
-            Some(payload) => {
-                kept.push(entry.name());
-                payload
-            }
-            None => compressed(reader, entry)?,
+        let place = match places.get(&entry.content()) {
+            Some(place) => *place,
+            None => write_content(entry, reader, old.as_deref_mut(), &mut pack)?,
         };
-        let (payload_size, size) = (size_of(payload.len() as u64)?, size_of(entry.size)?);
-        let mut header = ChunkHeader::new(0, payload_size, size);
-        header.codec = CODEC.as_u8();
-        header.content_hash = entry.hash;
-        let offset = pack.write_raw_chunk(header, &payload)?;
+        places.insert(entry.content(), place);
+        if place.kept {
+            kept.push(entry.name());
+        }
         let kind = AssetTypeId::from(AssetType::from_path(&entry.name));
-        index_writer.add(entry.guid, kind, offset, payload_size, size, CODEC);
+        let (payload_size, size) = (place.payload_size, size_of(entry.size)?);
+        index_writer.add(entry.guid, kind, place.offset, payload_size, size, CODEC);
     }
     let mut index_bytes = Vec::new();
     let index_hash = index_writer.write(&mut index_bytes)?;
     index.write_all(&index_bytes).map_err(PackError::from)?;
     pack.finalize(index_hash)?;
     Ok(kept)
+}
+
+/// Writes the content of an entry into the pack: the compressed bytes of the pack that was
+/// there, when it has them, and those of the file otherwise.
+fn write_content(
+    entry: &Entry,
+    reader: &AssetReader,
+    old: Option<&mut OldPack>,
+    pack: &mut PackWriter<impl Write + Seek>,
+) -> Result<Place, AssetPackError> {
+    let from_old = old.and_then(|old| old.payload_of(entry, CODEC));
+    let kept = from_old.is_some();
+    let payload = match from_old {
+        Some(payload) => payload,
+        None => compressed(reader, entry)?,
+    };
+    let payload_size = size_of(payload.len() as u64)?;
+    let mut header = ChunkHeader::new(0, payload_size, size_of(entry.size)?);
+    header.codec = CODEC.as_u8();
+    header.content_hash = entry.hash;
+    Ok(Place {
+        offset: pack.write_raw_chunk(header, &payload)?,
+        payload_size,
+        kept,
+    })
 }
 
 /// Compresses the content of an entry. A model is its form of the first reading; the file of
@@ -299,9 +343,10 @@ fn report(
     written: bool,
     kept: Vec<String>,
 ) -> AssetPackReport {
+    let contents: HashSet<(u64, u64)> = entries.iter().map(Entry::content).collect();
     AssetPackReport {
         names: entries.iter().map(Entry::name).collect(),
-        bytes: entries.iter().map(|entry| entry.size).sum(),
+        bytes: contents.iter().map(|(size, _)| size).sum(),
         build_id,
         written,
         kept,

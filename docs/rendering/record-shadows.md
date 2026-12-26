@@ -10,7 +10,7 @@ lights, and contact shadows on the screen. It was read from `develop` at commit 
 flowchart TD
   classDef res fill:#2b3a4a,stroke:#7a9cc6,color:#e8eef6
   shadows["shadows<br/>sun cascades, kept between frames"] --> sm(["shadow_maps<br/>cascades"]):::res
-  local_shadows["local_shadows<br/>all layers, every frame"] --> lm(["lamp_shadow_maps<br/>lamp_shadows"]):::res
+  local_shadows["local_shadows<br/>kept between frames"] --> lm(["lamp_shadow_maps<br/>lamp_shadows"]):::res
   hiz["hiz_generate<br/>compute"] --> pyr(["hiz_pyramid<br/>mip 0 only"]):::res
   sm & lm --> lit["opaque, transparent, world_text<br/>surface shader"]
   pyr -->|contact shadows| lit
@@ -263,9 +263,15 @@ Pass times do not add up to the cost of the frame
 - **Projections.** Perspective, near 0.05 m, far at the light's range, field of view widened by
   0.04 rad "so edge filtering stays inside a layer"; 90° for point faces, `2 × outer_angle` clamped
   to 0.02–3.0 rad for spots (`local_shadows.rs:21-24`, `:129-152`).
-- **Drawing.** Every layer is cleared and drawn in every frame with the sun's depth-only pipelines,
-  without depth clamp. Objects are culled by each layer's frustum; transparent ones are left out
-  (`pass/local_shadow_pass.rs:119-151`; `shadow.rs:49-51`). There is no caching.
+- **Drawing.** A layer is cleared and drawn with the sun's depth-only pipelines, without depth
+  clamp. Objects are culled by its frustum; transparent ones and those that the lamp excludes are
+  left out (`pass/local_shadow_pass.rs`, `run`; `shadow.rs:49-51`).
+- **Keeping.** A layer keeps its depth between frames (#1301, REQ-RND-092). It is drawn again when
+  its lamp, its projection or its exclusions change, when a caster that is not excluded changes
+  inside its frustum, or when nothing shows that its depth is valid: a new array, another scene, a
+  missed frame, or a frame whose submission is not confirmed
+  (`pass/local_shadow_pass/retained.rs`). A layer that is drawn again draws all its casters, also
+  the still ones: there is no second texture for them, as the sun has.
 - **Sampling.** The point moves along the normal of the surface, without its normal map. The way is
   5 mm, two texels of the map on each axis times the part of the normal along that axis, and up to
   one texel at the end of the range for the rounding of the depth: as far as the filter reads, for
@@ -302,8 +308,9 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
 - REQ-RND-058, criterion 8: when layers run out, they go to the lamps nearest the line of view of an
   orthographic camera, the same from 10 m and from 500 m back
   (`docs/requirements/rendering/REQ-RND-058.md:34`); Verified.
-- REQ-RND-018 calls caching for point and spot lights "a later improvement (step 7 of the renderer
-  design)" (`docs/requirements/rendering/REQ-RND-018.md:54`).
+- REQ-RND-092: the maps of a still lamp are kept, and a change is seen in the first frame that has
+  it (`docs/requirements/rendering/REQ-RND-092.md`); Implemented. REQ-RND-018 had called this "a
+  later improvement" (`docs/requirements/rendering/REQ-RND-018.md:54`).
 - No decision record for lamp shadows was found.
 
 ### Tests and measured costs
@@ -312,21 +319,21 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
   nearest first, and REQ-RND-058.
 - GPU, `crates/vibe-engine/tests/render_features/shadows.rs:140`, `:167`, `:256`:
   `point_lights_cast_shadows`, `spot_lights_cast_shadows`, `point_light_shadows_reach_every_side`.
+  The kept layers: `crates/vibe-engine/tests/render_features/kept_lamp_maps.rs`.
 - Measured: Apple M5, 2026-12-20, `objects(2_500)` with lamps that cast no shadow, `local_shadows`
-  0.023 ms (`devlog/measurements/2026-12-m5-lamps/README.md:112`). There is no measurement with
-  lamps that cast shadows.
+  0.023 ms (`devlog/measurements/2026-12-m5-lamps/README.md:112`).
+- Measured in #1301 with lamps that cast shadows, on an RTX 2080 Super: one mover redrew 9 of 24
+  faces; with 512 movers, keeping the maps added 0.003 to 0.048 ms to the median CPU time of
+  recording (`docs/requirements/rendering/REQ-RND-092.md`, Notes).
 
 ### Known limits
 
 - At most 4 point lights; the others shine without shadow (`local_shadows.rs:18-19`).
-- Every layer is drawn in every frame, also for lamps and objects that do not move
-  (`pass/local_shadow_pass.rs:119-151`).
+- One caster that moves makes every layer that it touches draw all its casters again, also the
+  still ones (`pass/local_shadow_pass.rs`, `run`).
 - No resolution per light: a far lamp gets as many texels as a near one (`local_shadows.rs:47-56`).
 - A light inside a closed object, such as a lamp model, is blocked by it
   (`docs/rendering/shadows.md:48`).
-- **Code and docs disagree.** `docs/rendering/shadows.md:48` says "Every map draws the whole scene
-  again". The code draws only the objects in each layer's frustum
-  (`pass/local_shadow_pass.rs:128-132`).
 
 ### Research
 
@@ -354,8 +361,9 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
     talk shades 941 shadowed area lights at 1080p in 5.51 ms on a PlayStation 5, with one sample per
     pixel and one denoiser [Narkowicz 2025](record-sources-m-z.md#narkowicz2025).
 - **Gap to 2027–2030.** The sources reach tens to hundreds of shadowed lights; the engine stops at 4
-  point lights (inference). Still lamps cost a full redraw in every frame, where the sources cache
-  them, and one resolution serves every lamp (inference).
+  point lights (inference). It keeps the maps of still lamps, as the sources do, but has no budget
+  for the redraws of a frame and no static part of a map, and one resolution serves every lamp
+  (inference).
 - **Directions.**
   1. *Cached atlas with priorities*: tiles sized by footprint, octahedral point tiles, static and
      dynamic maps, an update budget [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025). Needs only

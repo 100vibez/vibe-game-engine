@@ -19,10 +19,10 @@ The card of ADR-0042 said how a task ended; with the progress in the status bar 
 
 ## Acceptance criteria
 
-1. The game shows its first picture: success, "The game is running", and where it plays: "It plays in the Viewport after <time>. Stop ends it", or "It plays in its own window after <time>. Stop ends it" when Play in a Window is on or for Run Build (REQ-EDITOR-250).
-2. Build is done: success, "Build complete", "Built into Build/ in <time>", with "Show in folder" to the folder of the build. Update Game Components is done: success, "Game components updated".
-3. Cancelled: information, "<task> cancelled", "Stopped after <time>". The game ended by itself before its window opened: information, "The game ended", with the sentence of the end.
-4. Failed: error, "<task> failed", the reason as the line, the first error and its place in a box of Mono text in `state.error` (REQ-EDITOR-087), and "Show in Console" to the entry of that error.
+1. The game shows its first picture: success, "The game is running", and where it plays: "It plays in the Viewport after \<time>. Stop ends it", or "It plays in its own window after \<time>. Stop ends it" when Play in a Window is on or for Run Build (REQ-EDITOR-250).
+2. Build is done: success, "Build complete", "Built into Build/ in \<time>", with "Show in folder" to the folder of the build. Update Game Components is done: success, "Game components updated".
+3. Cancelled: information, "\<task> cancelled", "Stopped after \<time>". The game ended by itself before its window opened: information, "The game ended", with the sentence of the end.
+4. Failed: error, "\<task> failed", the reason as the line, the first error and its place in a box of Mono text in `state.error` (REQ-EDITOR-087), and "Show in Console" to the entry of that error.
 
 ## Verification
 
