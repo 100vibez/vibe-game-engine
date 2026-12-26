@@ -11,7 +11,7 @@ use vibe_core::Transform;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::timing::FrameTimes;
 use vibe_renderer::work::FrameCounts;
-use vibe_renderer::{Camera, RenderConfig, RenderContext, OBJECT_DEPTH_FORMAT};
+use vibe_renderer::{Camera, RenderConfig, RenderContext, SceneBouncedLight, OBJECT_DEPTH_FORMAT};
 use vibe_scene::SceneDocument;
 
 use super::capture::{read_depth_texture, read_hdr_texture, read_texture};
@@ -20,6 +20,8 @@ use super::TextureSettings;
 use crate::open_worlds::SceneHandovers;
 
 /// Fixed time step, so that offscreen renders are reproducible.
+/// More frames than the light of any scene needs to be measured.
+const MEASURED_WITHIN: u32 = 2_000;
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 
 /// Renders a scene to an image without opening a window.
@@ -231,6 +233,41 @@ impl HeadlessRenderer {
     #[must_use]
     pub fn probes_rest(&self) -> Option<bool> {
         self.frames.state.features.probes_rest()
+    }
+
+    /// How often each probe measured the scene as the last frame had it: `u32::MAX` once they
+    /// rest, 0 while a newer scene for their rays is being prepared. `None` when there are no
+    /// probes, or before the first frame.
+    #[must_use]
+    pub fn probe_rounds(&self) -> Option<u32> {
+        self.frames.state.features.probe_rounds()
+    }
+
+    /// Renders frames until the light that bounces was measured as often as the scene asks for
+    /// before it is shown (`SceneBouncedLight::rounds_before_picture`), and returns how many. It is at least one, which
+    /// tells whether there are probes.
+    ///
+    /// Without it, the first pictures show the light while it is being found.
+    pub fn measure_light(&mut self) -> Result<u32, String> {
+        self.frames.state.features.draw_unseen(true);
+        let measured = self.measure_rounds();
+        self.frames.state.features.draw_unseen(false);
+        measured
+    }
+
+    fn measure_rounds(&mut self) -> Result<u32, String> {
+        let light = self.frames.world.get_resource::<SceneBouncedLight>();
+        let wanted = light.copied().unwrap_or_default().rounds_before_picture;
+        for frames in 1..=MEASURED_WITHIN {
+            self.run(1)?;
+            let rounds = self.probe_rounds();
+            if rounds.is_none_or(|rounds| rounds >= wanted) {
+                return Ok(frames);
+            }
+        }
+        Err(format!(
+            "the light is not measured after {MEASURED_WITHIN} frames"
+        ))
     }
 
     /// Holds back the scenes of the rays of the probes that have been prepared, or lets

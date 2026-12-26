@@ -33,6 +33,8 @@ pub enum Begin {
     Rested,
     /// With the first picture of the scene, as a player sees it.
     First,
+    /// With the first picture that a game shows: it waits until the light was measured.
+    Shown,
     /// After this many frames.
     After(u32),
 }
