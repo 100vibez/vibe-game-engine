@@ -95,6 +95,9 @@ carry no commitment to ship a particular feature.
   file was left out without a word. A build now fails when the file is missing, and names the
   scene and the entity. See [the guide](docs/scenes/scene-driven-games.md#a-build-of-a-project)
   and [REQ-ASSET-024](docs/requirements/assets/REQ-ASSET-024.md).
+- A character that walks very slowly climbs a step within its limit. With 60 steps of the
+  simulation in a second it did not under 0.006 m/s, with 240 not under 0.024 m/s. See
+  [REQ-PHYS-021](docs/requirements/physics/REQ-PHYS-021.md).
 - A shape cast is exact to 1 mm over up to 400 m, on boxes and meshes of up to 1 km and on
   round colliders and hulls of up to 100 m, where it was off by up to 25 cm. Only a cast that
   nearly goes along a round side, or the top of a cylinder or a hull, ends early by more. A
