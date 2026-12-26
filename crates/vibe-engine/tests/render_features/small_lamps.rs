@@ -6,7 +6,7 @@ use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    Bloom, BloomSettings, DirectionalLight, RenderConfig, Smoothing, Tonemapping,
+    Bloom, BloomSettings, DirectionalLight, Dithering, RenderConfig, Smoothing, Tonemapping,
 };
 
 const WIDTH: u32 = 960;
@@ -45,11 +45,19 @@ fn renderer() -> Option<HeadlessRenderer> {
 }
 
 fn renderer_with(bloom: Bloom, smoothing: Smoothing) -> Option<HeadlessRenderer> {
+    renderer_of(config(bloom, smoothing))
+}
+
+fn config(bloom: Bloom, smoothing: Smoothing) -> RenderConfig {
     let mut config = RenderConfig::default();
     config.debug.uniform_sky = Some(0.0);
     config.tonemapping = Tonemapping::None;
     config.bloom = bloom;
     config.smoothing = smoothing;
+    config
+}
+
+fn renderer_of(config: RenderConfig) -> Option<HeadlessRenderer> {
     let new = || HeadlessRenderer::new(scene().doc, config.clone(), WIDTH, HEIGHT);
     gpu_driver::open(new)
 }
@@ -125,8 +133,11 @@ fn glow(picture: &image::RgbaImage) -> Vec<f32> {
 // REQ-RND-103, criterion 2
 #[test]
 fn req_rnd_103_the_glow_of_still_lamps_does_not_flicker() {
-    let bloom = Bloom::Glow(BloomSettings::default());
-    let mut renderer = require_gpu!(renderer_with(bloom, Smoothing::Temporal));
+    let mut config = config(Bloom::Glow(BloomSettings::default()), Smoothing::Temporal);
+    // Without dithering: the limit is one of the picture as plain rounding stores it. What the
+    // pattern that stays adds between frames has its own limit (REQ-RND-108, criterion 12).
+    config.output.dithering = Dithering::Off;
+    let mut renderer = require_gpu!(renderer_of(config));
     renderer.run(64).expect("frames should render");
     let mut picture = || glow(&renderer.render(1).expect("frame should render"));
     let mut before = picture();

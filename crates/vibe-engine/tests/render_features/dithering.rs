@@ -10,6 +10,8 @@ use vibe_engine::renderer::{
 use crate::common::*;
 use crate::scene_film::{plain, wall};
 
+mod between_frames;
+
 /// The grey of the wall in steps of 8 bits: between two steps.
 const GREY: f32 = 20.3;
 
