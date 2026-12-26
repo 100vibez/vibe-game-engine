@@ -34,6 +34,8 @@ Measured on the night street of the stability tool at 2560 × 1440, a dark house
 9. With no noise, tone mapping writes what it wrote before this requirement.
 10. In the editor, the row Dithering of the Project Settings shows and changes the choice of the project, and writes it to the file of the render settings at once. The row Dithering of the film in the Environment pane shows and changes the choice of the scene, as one undo step for each change.
 11. Red, green and blue of a pixel get the same noise: a grey is grey in every pixel, between two steps too.
+12. Where the picture itself changes a little from frame to frame, as the glow of small still lamps under temporal smoothing, the pattern that stays adds no change of its own: over 64 frames the mean change of the mean of 8 × 8 pixels is at most 1.1 times that without noise, and the largest such change is at most 0.1 of a step above that without noise.
+13. It adds at most 0.05 ms to tone mapping at 2560 × 1440 on an RTX 2080 SUPER where temporal smoothing is on, and at most 0.065 ms where no smoothing is.
 
 ## Verification
 
@@ -46,6 +48,8 @@ Measured on the night street of the stability tool at 2560 × 1440, a dark house
 | 7 | Also the cases of REQ-RND-043, REQ-RND-044, REQ-RND-051 and REQ-RND-064 that compare the bytes of a picture's file in the 2D configuration |
 | 11 | Also `req_rnd_044_what_is_below_transparent_pixels_does_not_show_at_an_edge` in `crates/vibe-engine/tests/render_features/sprites/place.rs`, which finds no colour at the soft edge of a white sprite with the noise on |
 | 9 | The tests that compare exact colours turn the noise off and pass as before; see the notes |
+| 12 | `req_rnd_108_the_still_pattern_adds_no_change_between_frames_to_a_glow_that_changes` in `crates/vibe-engine/tests/render_features/dithering/between_frames.rs`, which also shows that the measure sees a pattern that changes |
+| 13 | Measured by hand; the numbers, their parts and the method are in the decision record |
 | 10 | `req_rnd_108_*` in `crates/vibe-editor/tests/project_settings.rs` and in `crates/vibe-editor/tests/environment/film.rs`; the choices that the pane offers are those that `vibe-scene` describes (`registry/described.rs`) |
 
 ## Notes
@@ -55,5 +59,9 @@ Measured on the night street of the stability tool at 2560 × 1440, a dark house
 Triangular noise also moves a colour that is exactly on a step, in a quarter of the pixels. A picture of a 2D game holds such colours and nothing else, and has no bands to hide; that is why its configuration has no noise.
 
 A test whose subject is an exact colour, or how much a picture changes when the camera moves by part of a pixel, turns the noise off in its configuration and says why in one line. No test suite turns it off as a whole.
+
+The limit of criterion 13 is the measured time, not the 0.02 ms that was set before the work: the rounding in the shader alone takes 0.014 ms and the read of the tile 0.02 to 0.027 ms. A lattice computed in the shader would take 0.028 ms in all, and was measured and rejected for the single strong wave in its error (the decision record).
+
+The test of the glow of still lamps (REQ-RND-103, criterion 2) measures with dithering off: its limit of half a step is a limit on the picture as plain rounding stores it, and the glow changes by about that much with or without the noise (#1516). Criterion 12 is the limit on what the noise adds there.
 
 The film grain that fast smoothing adds after the rounding is a matter of its own (#1452).

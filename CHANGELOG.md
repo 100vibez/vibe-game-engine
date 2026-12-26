@@ -23,6 +23,13 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- Dithering: the picture gets noise of one step before it is rounded to 8 bits, so a
+  slow change of a dark colour no longer shows as bands. It is on by default with a
+  pattern that stays, so a picture that asserts exact bytes changes by a step: set
+  `"dithering": "Off"` in the render settings of the project, or `dithering` of a scene's
+  `SceneFilm`. The ready configuration for 2D games has none. See
+  [Dithering](docs/rendering/post-processing.md#dithering) and
+  [REQ-RND-108](docs/requirements/rendering/REQ-RND-108.md).
 - Light that bounces changes in steps that the eye does not see, from the first picture of
   a scene on. By default 90 % of the light of a lamp that is switched has arrived after
   1.2 to 2 seconds at 60 frames a second, where it took 0.6 to 1.5. Set

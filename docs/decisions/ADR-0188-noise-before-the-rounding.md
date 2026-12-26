@@ -19,7 +19,7 @@
 | A lit room of the demo, with textures | 0.03 to 0.04: no bands |
 
 - Film grain ([ADR-0180](ADR-0180-film-grain-and-vignette.md)) is a look that a scene chooses, and at a strength of 0.25 it left 0.130 on the dark wall. It is not an answer to the rounding.
-- The budget was set before the work: 0.02 ms at 2560 × 1440 on the RTX 2080 SUPER.
+- The budget was set before the work: 0.02 ms at 2560 × 1440 on the RTX 2080 SUPER. No form that we measured meets it; the time, its parts and the reason are under Consequences.
 
 ## Sources
 
@@ -32,14 +32,34 @@
 
 **Where the numbers come from.** Measured on the dark wall, with the same shape of noise:
 
-| Numbers | Left of the rounding | Time added to tone mapping |
-|---|---|---|
-| None | 0.171 | |
-| Random for each pixel, made in the shader | 0.038 | 0.055 ms |
-| The same, less the number of a neighbour | 0.025 | 0.075 ms |
-| A kept tile, made as the second source describes | 0.012 | TBD-COST ms |
+| Numbers | Left of the rounding |
+|---|---|
+| None | 0.171 |
+| Random for each pixel, made in the shader | 0.038 |
+| The same, less the number of a neighbour | 0.025 |
+| A kept tile, made as the second source describes | 0.012 |
 
-The tile is chosen: it leaves the least, and reading one texel is cheaper than making random numbers in the shader. The rows above it are from the street. The number of the tile is from the test of the requirement, a wall of the same kind drawn by the tone mapping pass alone, which leaves 0.253 without noise. With noise, what is left is a property of the numbers and not of the picture: a model of the same mean on plain greys gave 0.038 and 0.025 for the two rows above, as the street did, and 0.012 for the tile.
+The tile is chosen: it leaves the least. The rows above it are from the street. The number of the tile is from the test of the requirement, a wall of the same kind drawn by the tone mapping pass alone, which leaves 0.253 without noise. With noise, what is left is a property of the numbers and not of the picture: a model of the same mean on plain greys gave 0.038 and 0.025 for the two rows above, as the street did, and 0.012 for the tile.
+
+The tile is not the cheapest. The plan of this work said that reading one texel is cheaper than making numbers in the shader. The measurement says the opposite: the read of the texel is 0.02 to 0.027 ms of the 0.045 ms that the change adds, and numbers computed from the place of the pixel take about 0.01 ms in its place. That is why the two forms below were built and measured.
+
+**A lattice in place of the tile: measured and rejected.** The number of a pixel is the part after the point of `x · 773/1024 + y · 1167/2048`, plus a shift for the frame. Every product and sum is exact in floats of 32 bits, so the picture is the same on every machine, and there is no texture. It was built as the whole change, passed the tests of the tone mapping pass, and was compared with the tile on pictures of the tone mapping pass alone, 512 × 256, which have the same bytes on the software driver and on the RTX 2080 SUPER. The error is what is stored less what was wanted, in steps of 8 bits.
+
+| | The tile | The lattice |
+|---|---|---|
+| The largest single wave of the error, on the dark wall | 0.046 | 0.374 |
+| On a grey that changes by half a step across the picture | 0.049 | 0.459 |
+| By one step | 0.049 | 0.403 |
+| By two steps | 0.044 | 0.348 |
+| Left of the rounding in the mean of 2 × 2 pixels, dark wall | 0.167 | 0.169 |
+| Of 4 × 4 pixels | 0.061 | 0.048 |
+| Of 13 × 13 pixels | 0.0115 | 0.0140 |
+| The part of the error below an eighth of a cycle for each pixel | 0.2 % | 0.2 to 0.4 % |
+| Time added to tone mapping | 0.045 ms | 0.028 ms |
+
+In the means the two are even. But nearly all the error of the lattice is one wave, at 0.246 and 0.430 cycles for each pixel, in every picture, eight to nine times the largest wave of the tile. A wave that fine is hard to see at full size; a picture that is scaled, in a window of another size or in a film, turns one strong wave into slow bands, and the error of the tile has no wave to turn. And a new pattern of a lattice can only be the old one moved by a few pixels: in each of 15 pairs of frames, 97 to 100 % of the pixels were those of the frame before, moved by at most 8 pixels, so a new pattern in every frame is one pattern that jumps about, or streams where the shifts are even. The tile is read from a place chosen by chance among its 4096. The lattice was rejected for the wave; it was not measured in motion.
+
+**The tile as data of the pass, without a texture: measured and not taken.** The 4096 numbers as an array in a uniform buffer give the same bytes as the texture in all 72 pictures, and added 0.041 ms where the texture added 0.048 to 0.050 ms in the same hour. As an array of constants in the shader they added the same as the texture. A gain of less than 0.01 ms does not pay for a second way to hold a table that no other pass uses, and whose cost on other GPUs we do not know.
 
 **A pattern that stays, or a new one in every frame.** The first source changes the pattern in every frame: the eye then takes the mean of the frames too. Measured with the stability tool on three walks along the street: the mean change of a pixel from one frame to the next, in steps of 255, and the same for the mean of a part of 24 × 24 pixels.
 
@@ -98,13 +118,27 @@ The editor has both: the row Dithering among the post-processing rows of the Pro
 
 ## Consequences
 
-**Time** of tone mapping at 2560 × 1440 (RTX 2080 SUPER, GPU timestamps, median of 60 frames, the night street):
+**Time.** The change adds **0.045 ms** to tone mapping at 2560 × 1440 on the RTX 2080 SUPER where temporal smoothing is on, and 0.055 to 0.063 ms where no smoothing is, with either pattern. The budget of 0.02 ms is not met, and the requirement states the measured numbers as its limit (criterion 13). The parts, with temporal smoothing:
 
-TBD-COST-TABLE
+| Part | Time |
+|---|---|
+| Tone mapping before the change | 0.057 ms |
+| The rounding in the shader, with no noise: the colour as the target stores it, and back | 0.014 ms |
+| The read of the texel | 0.02 to 0.027 ms |
+| The shape of the noise and its two zones | the rest, about 0.005 ms |
+| The whole change | 0.045 ms (0.043 to 0.047 between the turns of one run) |
 
-**The tile** takes TBD-TILE ms to make in a test build on an Intel Core i7-9700K, once in a program.
+- The rounding in the shader cannot go: without it a target that encodes on write rounds otherwise than one that does not (above).
+- The read cannot go without the lattice, which was rejected, and holding the tile otherwise gained less than 0.01 ms.
+- Most of the rounding in the shader, 0.010 ms, is the way back from the stored value to light, which a target that encodes on write needs. A view of the target that does not encode would save it: the lattice without the way back added 0.018 ms in place of 0.028. That changes how every pass after tone mapping sees the target, and is a matter of its own.
 
-**The tests.** With the noise on by default, TBD-TESTS tests that compare exact colours turn it off, each with its reason.
+How it was measured: three renderers, with no noise, the pattern that stays and a new pattern, draw the night street of the stability tool in turns in one program, 300 frames, with GPU timestamps of the tone mapping pass; the number is the median over the frames of the difference to the renderer with no noise in the same turn. One renderer after the other, as we measured first, gave numbers that moved by 0.01 to 0.04 ms with the load of the machine. On a second day, with the card shared with other work, the same measure gave 0.048 and 0.050 ms with temporal smoothing and 0.055 to 0.063 ms without.
+
+**The tile** takes about 50 ms to make in a test build on an Intel Core i7-9700K, once in a program.
+
+**The tests.** With the noise on by default, seven tests turn it off, each with its reason: four of the editor's viewport and two of temporal smoothing, which compare colours or the mean of many samples to less than a step, and the test of the glow of still lamps ([REQ-RND-103](../requirements/rendering/REQ-RND-103.md)).
+
+**Between frames.** With the pattern that stays, nothing of the noise changes from one frame to the next. Where the picture itself changes a little, as the glow of small still lamps under temporal smoothing, the mean of 8 × 8 pixels then changes as much as without noise in the mean over the picture (0.00094 and 0.00095 of a step), and its largest change over 64 frames is 0.547 against 0.547 on the software driver and 0.531 against 0.484 on the RTX 2080 SUPER. The noise shows a change of the light in the mean of a part as it is; plain rounding shows it unevenly, so the largest change is a little higher with the noise. That glow changes by about half a step in its worst part, which is the limit of its own test: finding #1516.
 
 ## Limits
 
@@ -113,5 +147,5 @@ TBD-COST-TABLE
 - A render settings file of a project stands over the configuration of the code ([REQ-RND-052](../requirements/rendering/REQ-RND-052.md)), and a file that does not name the dithering has `Still`. A 2D game on a project therefore says `"dithering": "Off"` in that file, as it says there that it has no tone mapping.
 - The tile repeats every 64 pixels. We have not seen the repeat in a picture, and have not looked for it on a display with a strong gain.
 - A pass that writes 8 bits after tone mapping rounds a second time without noise. Fast smoothing is the only such pass of the engine; a feature of a game that draws into the tone mapped picture is another.
-- Not measured: the Apple M5, and a display of 10 bits (the engine draws to none today; the steps are tested in a target of 10 bits).
+- Not measured: the time on the Apple M5, a picture that is scaled after it was drawn, and a display of 10 bits (the engine draws to none today; the steps are tested in a target of 10 bits).
 - Not in this: noise in other targets of whole numbers (the textures of the surface, the maps of shadows), and noise that follows what the eye sees over time beyond a new place of the tile.
