@@ -383,15 +383,20 @@ Halos: "a large bright region is a little brighter along its edges than in its m
 
 ### How it works
 
-- **Down.** `Rgba16Float` levels from half the display size, halving, each a 13-tap filter
-  (`shaders/bloom.wgsl:106`). Their number follows the height of the picture and the width of the
+- **Down.** `Rgba16Float` levels from half the canvas, halving, each a 13-tap filter
+  (`downsample_13tap` in `shaders/bloom.wgsl`). The canvas is the picture with a border on each side. Their number follows the height of the picture and the width of the
   glow. The first applies the threshold to `light·exposure`, and without temporal smoothing a limit
-  of 128 on each sample, the average of four pixels (`bloom.rs:64`, `light_at` in
+  of 128 on each sample, the average of four pixels (`LIGHT_LIMIT` in `bloom.rs`, `limited` in
   `shaders/bloom.wgsl`). With it, the first level adds the brightness in the alpha of the picture
   (REQ-RND-103).
-- **Up.** A 9-tap 1-2-1 tent over one source texel (`shaders/bloom.wgsl:143`), added into the next
+- **Up.** A 9-tap 1-2-1 tent over one source texel (`upsample_9tap` in `shaders/bloom.wgsl`), added into the next
   larger level, which the blend multiplies by its own weight (`bloom.rs:67`). The weights add up to 1
   (`level_weights` in `bloom/settings.rs`), so level 0 ends as the finished glow.
+- **Beside the picture.** One pass draws the solid and masked bodies that glow just outside the picture,
+  and the depth of what hides them, into a picture of half the size with 4 samples
+  (`bloom/beside.rs`, `shaders/glow_beside.wgsl`). In the last half border inside the edge it takes
+  over the light above white, and outside that fades (`light_near_edge` in `shaders/bloom.wgsl`). It
+  is not drawn when nothing glows there (REQ-RND-106, ADR-0187).
 - **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none
   (`shaders/tonemapping.wgsl:269`, ADR-0126), except what the smoothing took from small lamps
   (REQ-RND-103).
@@ -402,36 +407,44 @@ Halos: "a large bright region is a little brighter along its edges than in its m
 |---|---|---|---|
 | `bloom` | `None` (`pipeline_config.rs:258`) | `Glow` | none |
 | strength / width / threshold / knee | 20 % / 4.5 % of the height / 0 / 0 (`bloom/settings.rs`) | same | none |
-| `SceneBloom` of the scene | none | none; takes the place of strength and width | none |
+| border (`edge`) | 6 % of the height on each side, 0 for none | same | none |
+| `SceneBloom` of the scene | none | none; takes the place of strength, width and border | none |
 
 At a strength of 0 there is no pass. Any debug view sets the strength to 0 (`pipeline_builder/features.rs:220`).
 
 ### Inputs, outputs and limits
 
 Reads `display_hdr` and the exposure buffer; writes `bloom` at display size
-(`pipeline_builder/post.rs:159-173`) with a linear clamp sampler (`bloom.rs:316`).
+(`pipeline_builder/post.rs:159-173`) with a linear clamp sampler. The levels have the border too. What glows
+beside the picture comes from the table of objects.
 
 ### Requirements and decisions
 
 REQ-RND-076 "Bloom spreads a part of all light, without a threshold and without adding light",
 Verified. ADR-0126, accepted 2026-12-15 (#990). REQ-RND-097 "A scene sets how strong and how wide its
 bloom is", Implemented. ADR-0177 (#1337), accepted 2026-12-25 (#1352), replaces the equal weights and the weighting
-against flicker of ADR-0126.
+against flicker of ADR-0126. REQ-RND-106 "The glow of a lamp leaves the picture and comes into it
+without a jump", Implemented (#1362). ADR-0187 adds the light beside the picture.
 
 ### Tests and measured costs
 
 Three tests `req_rnd_076_*` (`crates/vibe-engine/tests/render_features/bloom.rs:59-79`), the
-`req_rnd_097_*` tests (`…/scene_bloom.rs`),
+`req_rnd_097_*` tests (`…/scene_bloom.rs`), the `req_rnd_106_*` tests (`…/glow_at_the_edge.rs`),
 `bloom_spreads_light_around_bright_objects` (`…/post_processing.rs:163`), unit tests in
 `bloom/tests.rs`. RTX 2080 Super, Vulkan, 1920×1080, 4 December 2026: 0.45–0.46 ms, Sponza 0.44 ms;
 the M5 in the same table 0.57 / 0.60 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:99`,
 `:168`). M5, 1920×1080, 20 December 2026: 0.48 ms (`devlog/measurements/2026-12-m5-lamps/README.md:125`).
 RTX 2080 Super, 2560×1440, 24 December 2026: 0.145 ms, and 0.137 ms before the weights (ADR-0177).
+The same on 26 December 2026: 0.135 ms without the border, 0.203 ms with it, 0.245 ms in a street with small
+lamps beside the edge, 0.290 ms with 1,000 glowing bodies there (ADR-0187).
 
 ### Known limits
 
 Without temporal smoothing, the sun mirrored in water loses most of its glow, and fine glints flicker
 more than with the weighting before (ADR-0177).
+
+The sun, sprites, transparent bodies and bright reflections are not drawn beside the picture. The last
+pixels of a bright sprite still jump at the edge (#1442), and the sun by a little over 2 of 255 (#1443).
 
 ### Research
 

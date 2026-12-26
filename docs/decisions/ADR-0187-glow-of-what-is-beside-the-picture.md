@@ -5,7 +5,7 @@
 | Status | Proposed |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-106](../requirements/rendering/REQ-RND-106.md), issue #1362, tracker #1353 |
-| Supersedes | In [ADR-0126](ADR-0126-bloom-without-a-threshold.md): bloom takes its light from the picture alone |
+| Supersedes | In [ADR-0126](ADR-0126-bloom-without-a-threshold-that-adds-no-light.md): bloom takes its light from the picture alone |
 
 ## Context
 
@@ -56,18 +56,18 @@ The largest jump beside the edge by the tool's measure, in steps of 255, as the 
 
 ## The time
 
-Bloom at 2560 × 1440, the median of 200 frames, two runs that differ by 0.001 ms.
+Bloom at 2560 × 1440, the median of 200 frames, two runs that differ by at most 0.004 ms.
 
 | Scene | `edge` 0 | `edge` 6 | More |
 |---|---|---|---|
 | Nothing glows beside the edge | 0.133 | 0.203 | 0.070 |
 | The street, small lamps in the band | 0.135 | 0.245 | 0.110 |
-| 1,000 bodies that hide, one that glows | @H0 | @H6 | @HD |
+| 1,000 bodies that hide, one that glows | 0.137 | 0.250 | 0.113 |
 | 1,000 bodies that glow | 0.136 | 0.290 | 0.154 |
 
-- **Known excess.** The street is over the limit of 0.1 ms by 0.01, and 1,000 bodies beside the edge by @X. It is accepted: the second case is rare, the number of bodies in a band is bounded by the scene, and the width is a setting whose 0 costs nothing. The trial, which left out textures, holes and fog, added 0.059, 0.098, 0.134 and 0.142 ms.
-- About 0.055 ms of it is the wider canvas, in every frame.
-- On the processor, choosing the bodies takes up to 0.14 ms with 1,000 that glow, and 0.06 ms on the street.
+- **Known excess.** The street is over the limit of 0.1 ms by 0.01, and 1,000 glowing bodies beside the edge by 0.05. It is accepted: the second case is rare, the number of bodies in a band is bounded by the scene, and the width is a setting whose 0 costs nothing. The trial, without textures, holes and fog, added 0.059 ms with nothing beside the edge and 0.098 ms on the street.
+- 0.07 ms of it is the wider canvas, in every frame. Near the edge, the first step of bloom reads the picture and the small picture.
+- On the processor, choosing the bodies takes up to 0.14 ms with 1,000 that glow, and 0.06 to 0.09 ms on the street.
 - The Apple M5 is not measured. Issue #1428 has it.
 
 ## What is not drawn beside the picture
