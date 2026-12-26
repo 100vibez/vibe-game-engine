@@ -40,7 +40,7 @@ Tests named `req_rnd_085_*`:
 | 5 | `req_rnd_085_a_bump_stays_under_its_mark_and_keeps_its_direction` in `hidden_repeats.rs`, `req_rnd_085_mixed_normals_stay_normals` in `crates/vibe-renderer/src/objects/pipelines/tests.rs`, `req_rnd_085_forward_and_deferred_agree` in `hidden_repeats.rs` |
 | 6 | `req_rnd_085_the_smaller_version_of_a_map_is_the_same_at_every_boundary` and `req_rnd_085_a_copy_ends_without_a_line` in `pipelines/tests.rs`, `req_rnd_085_maps_without_marks_show_no_boundary` in `hidden_repeats.rs` |
 | 7, reads and memory | By reading `material_reads_varied.wgsl`: each of the five maps is read by one loop over three corners, so at most 15 reads, and nothing else is read. No binding, texture or buffer is declared. `material_reads.wgsl`, for a material without the option, has one read for each map. `req_rnd_085_both_shaders_of_the_pass_are_valid` in `crates/vibe-renderer/src/pass/gbuffer_pass/pipeline.rs` checks both shaders without a device |
-| 7, times | Measured by hand, not by a test: ADR-0192, "Cost", has the scene, the machines and the numbers |
+| 7, times | Measured by hand, not by a test: ADR-0192, "Cost", has the scene, the machines and the numbers. The limit of 1% for a material without the option: measured in the final pass |
 
 The plan that they come from:
 

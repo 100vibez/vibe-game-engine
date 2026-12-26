@@ -44,8 +44,8 @@ On a flat wall, one pixel for each texel, over six places:
 |---|---|---|---|---|---|
 | Rock | 0.99 | 0.76 | 0.95 | 1.06 | 1.11 |
 | Grass | 1.05 | 0.85 | 0.95 | 1.05 | 1.21 |
-| Plaster | 1.01 | 0.75 | 0.73 | 0.70 | 0.68 |
-| Concrete | 1.00 | 0.76 | 0.76 | 0.76 | 0.79 |
+| Plaster | 1.01 | 0.76 | 0.73 | 0.70 | 0.68 |
+| Concrete | 1.00 | 0.77 | 0.76 | 0.76 | 0.79 |
 
 They gain on two textures of four, and lose on plaster, which the option is mostly for. So the plain weights stay, and there is no second setting. This is not the comparison that the review asked for, which was how visible the edges of the grid are in motion. The content weights were not tried in motion. With the plain weights no edge was seen there ([below](#in-motion)).
 
@@ -59,7 +59,7 @@ Mixed normals are flatter where copies meet, so a highlight could differ there. 
 |---|---|
 | Mean light, on against off | -0.5 to +0.2 % |
 | Light where copies meet, against one copy alone | 0.990 to 1.010, and 0.995 to 1.017 with the option off |
-| Contrast that is left, whole wall | 0.93 to 1.00 |
+| Contrast that is left, whole wall | 0.94 to 1.00 |
 | Contrast that is left, one copy alone | 0.97 to 1.02 |
 | Contrast that is left where copies meet | 0.61 to 0.87 |
 
@@ -82,6 +82,8 @@ So no highlight gets brighter or darker as a whole. What is lost is fine relief 
 - On the three floors the worst parts, far away near the horizon, change a little more. It stays under a quarter of one step.
 - The tiles are there to show what the option is not for: their joints do not meet any more, and the band of dirt on the wall breaks into patches.
 
+The content weights above, these walks and the times below were measured before the last change of the weights, when a corner under 1/64 was left out and nothing was taken off the others. The same corners are read since then. The plain weights and the lit wall were measured again after it.
+
 ## Cost
 
 **Reads.** With the option, a pixel reads each texture once on 61 % of the surface, twice on 34 % and three times on 5 %. That is 1.44 reads for each texture and 7.2 for five, in place of 5, and never more than 15. The grid and the three offsets are computed once. It is the same in the G-buffer pass and in the forward pass. No binding, texture or byte is added.
@@ -103,7 +105,8 @@ So no highlight gets brighter or darker as a whole. What is lost is fine relief 
 | 3840 × 2160 | 0.67, 0.68 ms | 0.93, 0.93 ms | 0.65, 0.60 ms | 0.75, 0.75 ms | 2.0 ms |
 
 - Whole frames take 0.00 to 0.18 ms more at 1080, 0.23 to 0.56 at 1440 and 0.60 to 0.88 at 2160.
-- The card changes its speed with the load. The ordinary plane at 1080 took 0.22 to 0.30 ms in these runs, and up to 0.40 ms in a program with a lighter load. The time that the option adds would grow in the same way, to about 0.6 ms (calculated, not measured). So the limit at 1080 is met at the speed the card has under this load, not at every speed. At 2160 it is met at each.
+- The card changes its speed with the load, and these runs had it at a high level: the ordinary plane at 1080 took 0.22 to 0.30 ms, and up to 0.40 ms in a program with a lighter load. The limits are for the full clock under steady load. The clock itself and the time at the lower level: measured in the final pass.
+- What a material without the option costs against a shader built without it (the limit of 1 %): measured in the final pass.
 
 ## Limits
 
