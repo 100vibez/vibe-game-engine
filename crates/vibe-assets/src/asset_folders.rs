@@ -81,29 +81,40 @@ impl Walk {
     fn read(&mut self, folder: PathBuf, name: String, with: &mut dyn FnMut(Met<'_>)) {
         let mut folders = vec![(folder, name)];
         while let Some((folder, name)) = folders.pop() {
-            let folder = folder.as_path();
-            if folder.join(CACHE).exists() {
-                if name.is_empty() {
-                    let reason = format!("it has a {CACHE}, so its files are no assets");
-                    let error = io::Error::other(reason);
-                    with(Met::Problem { folder, error });
-                }
-                continue;
-            }
-            let entries = entries_of(folder).unwrap_or_else(|error| {
+            folders.extend(self.read_one(&folder, &name, with));
+        }
+    }
+
+    /// Reads one folder, and gives those in it that are to be read next.
+    fn read_one(
+        &mut self,
+        folder: &Path,
+        name: &str,
+        with: &mut dyn FnMut(Met<'_>),
+    ) -> Vec<(PathBuf, String)> {
+        let mut folders = Vec::new();
+        if folder.join(CACHE).exists() {
+            if name.is_empty() {
+                let error = format!("it has a {CACHE}, so its files are no assets");
+                let error = io::Error::other(error);
                 with(Met::Problem { folder, error });
-                Vec::new()
-            });
-            for (file, kind) in entries {
-                let (path, name) = (folder.join(&file), format!("{name}{file}"));
-                if let Kind::File = kind {
-                    let (path, name) = (&path, &name);
-                    with(Met::File { path, name });
-                } else if self.recursive {
-                    folders.extend(self.inner(path, name + "/", kind));
-                }
+            }
+            return folders;
+        }
+        let entries = entries_of(folder).unwrap_or_else(|error| {
+            with(Met::Problem { folder, error });
+            Vec::new()
+        });
+        for (file, kind) in entries {
+            let (path, name) = (folder.join(&file), format!("{name}{file}"));
+            if let Kind::File = kind {
+                let (path, name) = (&path, &name);
+                with(Met::File { path, name });
+            } else if self.recursive {
+                folders.extend(self.inner(path, name + "/", kind));
             }
         }
+        folders
     }
 
     /// A folder inside, if it is to be read now. A link to one is noted for later.
@@ -125,40 +136,37 @@ enum Kind {
     Link,
 }
 
-/// What is in a folder and not hidden, in the order of the names. A link to nothing is left out.
+/// What is in a folder and not hidden, in the order of the names.
 fn entries_of(folder: &Path) -> io::Result<Vec<(String, Kind)>> {
     let mut entries = Vec::new();
     for entry in fs::read_dir(folder)? {
         let entry = entry?;
         // A name that is no text cannot be written into a scene.
         let Ok(name) = entry.file_name().into_string() else {
-            log::warn!(
-                "'{}' has a name that no asset can have",
-                entry.path().display()
-            );
+            let path = entry.path();
+            log::warn!("'{}' has a name that no asset can have", path.display());
             continue;
         };
-        if name.starts_with('.') {
-            continue;
-        }
-        let kind = entry.file_type()?;
-        let (kind, is_link) = if kind.is_symlink() {
-            let Ok(to) = fs::metadata(entry.path()) else {
-                continue;
-            };
-            (to.file_type(), true)
-        } else {
-            (kind, false)
-        };
-        match (kind.is_dir(), is_link) {
-            (true, true) => entries.push((name, Kind::Link)),
-            (true, false) => entries.push((name, Kind::Folder)),
-            _ if kind.is_file() => entries.push((name, Kind::File)),
-            _ => {}
+        if !name.starts_with('.') {
+            entries.extend(kind_of(&entry)?.map(|kind| (name, kind)));
         }
     }
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(entries)
+}
+
+/// `None` for a link to nothing, and for what is no file and no folder.
+fn kind_of(entry: &fs::DirEntry) -> io::Result<Option<Kind>> {
+    let kind = entry.file_type()?;
+    if !kind.is_symlink() {
+        let file = kind.is_file().then_some(Kind::File);
+        return Ok(file.or(kind.is_dir().then_some(Kind::Folder)));
+    }
+    let Ok(to) = fs::metadata(entry.path()) else {
+        return Ok(None);
+    };
+    let file = to.is_file().then_some(Kind::File);
+    Ok(file.or(to.is_dir().then_some(Kind::Link)))
 }
 
 #[cfg(test)]
