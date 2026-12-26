@@ -131,7 +131,7 @@ A scene can set the colours of its picture. In the editor, press **Add Color Gra
 | Contrast of the mid tones (1 is that of the light itself) | 1.13 | 0.80 |
 | Strength of colours | 1 | 0.6 to 0.75 |
 
-**`AgX` is flatter and paler.** A `contrast` of 1.41 gives the mid tones of `ACES` back. `saturation` gives a part of the colour of surfaces back, and none of the colour of bright lamps. For a scene in daylight at the right exposure, `ACES` is the better choice: the hues of most surfaces differ little there, and it keeps the contrast and the colours. Skin is the exception: in the sun it turns by 9° with `ACES` and by 1° with `AgX`. [ADR-0197](../decisions/ADR-0197-a-scene-chooses-its-tone-curve.md) has the comparison and the limits.
+**`AgX` is flatter and paler.** A `contrast` of 1.41 gives the mid tones of `ACES` back. `saturation` gives a part of the colour of surfaces back, and none of the colour of bright lamps. For a scene in daylight at the right exposure, `ACES` is the better choice: the hues of most surfaces differ little there, and it keeps the contrast and the colours. Skin is the exception: in the sun it turns by 9° with `ACES` and by 1° with `AgX` ([ADR-0197](../decisions/ADR-0197-a-scene-chooses-its-tone-curve.md) has the comparison and the limits).
 
 Grading works on the light just before the tone curve, after the exposure and bloom. The curve still turns very bright colours by itself, so look at the picture again when you change the curve. It costs about 0.01 to 0.02 ms at 2560 × 1440 on an RTX 2080 SUPER ([ADR-0178](../decisions/ADR-0178-colour-grading-of-a-scene.md)).
 
