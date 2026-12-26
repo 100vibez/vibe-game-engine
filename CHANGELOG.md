@@ -63,6 +63,13 @@ carry no commitment to ship a particular feature.
   `SceneFilm`. The ready configuration for 2D games has none. See
   [Dithering](docs/rendering/post-processing.md#dithering) and
   [REQ-RND-108](docs/requirements/rendering/REQ-RND-108.md).
+- The glow of a lamp no longer disappears at once when the lamp leaves the picture: bloom also
+  draws what glows just beside it. This holds for solid and transparent bodies, sprites, tiles
+  and the sun. A picture with a bright place near its edge gets a little darker at the rim. Set
+  `edge` of a scene's `SceneBloom` to 0 for the picture of before. See
+  [Bloom](docs/rendering/post-processing.md#bloom),
+  [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md) and
+  [REQ-RND-111](docs/requirements/rendering/REQ-RND-111.md).
 - Light that bounces changes in steps that the eye does not see, from the first picture of
   a scene on. By default 90 % of the light of a lamp that is switched has arrived after
   1.2 to 2 seconds at 60 frames a second, where it took 0.6 to 1.5. Set

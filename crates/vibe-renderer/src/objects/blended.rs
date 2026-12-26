@@ -54,7 +54,7 @@ impl ObjectTable {
     /// Lists the transparent surfaces that a view sees, from far to near by the depth of
     /// their centres. Each is drawn on its own, because their order matters. Parts of one
     /// entity at the same depth keep the order that they have in the table.
-    pub(super) fn list_back_to_front(
+    pub(crate) fn list_back_to_front(
         &self,
         queue: &Queue,
         order: BlendOrder,
