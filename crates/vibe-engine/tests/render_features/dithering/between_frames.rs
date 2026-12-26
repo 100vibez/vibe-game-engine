@@ -75,8 +75,9 @@ fn parts(picture: &RgbaImage) -> Vec<f32> {
 }
 
 /// How much a part changes from one frame to the next with `noise`, in steps of 8 bits: the
-/// mean over the parts and the frames, and the largest change. Nothing without a GPU.
-fn changes(noise: Dithering) -> Option<(f32, f32)> {
+/// mean over the parts and the frames, and the largest change; and the parts of the last
+/// frame. Nothing without a GPU.
+fn changes(noise: Dithering) -> Option<(f32, f32, Vec<f32>)> {
     let mut renderer = renderer(noise)?;
     renderer.run(64).expect("frames should render");
     let mut picture = || parts(&renderer.render(1).expect("frame should render"));
@@ -91,18 +92,26 @@ fn changes(noise: Dithering) -> Option<(f32, f32)> {
         count += now.len();
         before = now;
     }
-    Some(((sum / count as f64) as f32, most))
+    Some(((sum / count as f64) as f32, most, before))
 }
 
 // REQ-RND-108, criterion 12
 #[test]
 fn req_rnd_108_the_still_pattern_adds_no_change_between_frames_to_a_glow_that_changes() {
-    let (plain_mean, plain_most) = require_gpu!(changes(Dithering::Off));
+    let (plain_mean, plain_most, plain) = require_gpu!(changes(Dithering::Off));
     assert!(
         plain_mean > 0.0003 && plain_most > 0.25,
         "the glow itself changes between frames: {plain_mean}, {plain_most}"
     );
-    let (mean, most) = changes(Dithering::Still).expect("a GPU");
+    let (mean, most, still) = changes(Dithering::Still).expect("a GPU");
+    // The pattern is on: where plain rounding gives every pixel of a part of the glow the same
+    // step, the pattern gives some of them the next one.
+    let other = plain.iter().zip(&still).filter(|(a, b)| a != b).count();
+    assert!(
+        other > plain.len() / 100,
+        "{other} of {} parts",
+        plain.len()
+    );
     assert!(
         mean <= plain_mean * 1.1,
         "the mean change of a part: {mean} with the pattern that stays, {plain_mean} without"
@@ -112,6 +121,6 @@ fn req_rnd_108_the_still_pattern_adds_no_change_between_frames_to_a_glow_that_ch
         "the largest change of a part: {most} with the pattern that stays, {plain_most} without"
     );
     // The measure sees a pattern that does change.
-    let (new, _) = changes(Dithering::NewEachFrame).expect("a GPU");
+    let (new, ..) = changes(Dithering::NewEachFrame).expect("a GPU");
     assert!(new > plain_mean * 2.0, "with a new pattern {new}");
 }

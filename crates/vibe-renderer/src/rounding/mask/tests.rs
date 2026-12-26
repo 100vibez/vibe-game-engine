@@ -1,5 +1,7 @@
 use super::*;
 
+mod construction;
+
 /// The numbers of the tile, from 0 to 1.
 fn numbers() -> Vec<f32> {
     let bytes = texels().iter();

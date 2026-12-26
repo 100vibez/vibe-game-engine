@@ -135,8 +135,10 @@ fn glow(picture: &image::RgbaImage) -> Vec<f32> {
 #[test]
 fn req_rnd_103_the_glow_of_still_lamps_does_not_flicker() {
     let mut config = config(Bloom::Glow(BloomSettings::default()), Smoothing::Temporal);
-    // Without dithering: the limit is one of the picture as plain rounding stores it. What the
-    // pattern that stays adds between frames has its own limit (REQ-RND-108, criterion 12).
+    // Without dithering (#1516). This glow changes by about half a step in its worst part, and
+    // with the pattern that stays a part of 8 x 8 pixels reads a change of its light as that
+    // change plus or minus about a tenth of a step, because its 64 thresholds are not exactly
+    // even. What the pattern may add has its own limit (REQ-RND-108, criterion 12).
     config.output.dithering = Dithering::Off;
     let mut renderer = require_gpu!(renderer_of(config));
     renderer.run(64).expect("frames should render");

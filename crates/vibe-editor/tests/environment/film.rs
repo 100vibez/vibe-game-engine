@@ -45,7 +45,7 @@ fn req_rnd_101_the_values_show_in_the_editor_and_survive_saving_and_loading() {
     assert_eq!(shown(&harness).vignette, 0.0);
 }
 
-// REQ-RND-108, criterion 6
+// REQ-RND-108, criterion 10
 #[test]
 fn req_rnd_108_a_scene_chooses_its_noise_before_the_rounding_in_the_pane() {
     let dir = TempDir::new().expect("temp dir");

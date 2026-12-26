@@ -88,7 +88,7 @@ fn req_editor_096_a_change_in_the_window_is_written_to_the_file() {
     assert_eq!(harness.state().session.render_choices(), &expected);
 }
 
-/// REQ-RND-108, criterion 5: the noise before the rounding of a project is chosen here.
+/// REQ-RND-108, criterion 10: the noise before the rounding of a project is chosen here.
 #[test]
 fn req_rnd_108_the_noise_before_the_rounding_of_a_project_is_chosen_in_its_settings() {
     let dir = TempDir::new().expect("temp dir");
