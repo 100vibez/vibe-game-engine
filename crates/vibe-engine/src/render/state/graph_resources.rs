@@ -13,9 +13,7 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target.camera_lists = Arc::clone(&source.camera_lists);
     target.light_version = source.light_version;
     target.lamp_maps_version = source.lamp_maps_version;
-    target
-        .reflection_probes
-        .clone_from(&source.reflection_probes);
+    target.reflection_probes = source.reflection_probes.after(target.outputs.take());
     target.probe_volumes = Arc::clone(&source.probe_volumes);
     target.camera_view = source.camera_view;
     target.camera_projection = source.camera_projection;
@@ -50,7 +48,6 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target.view.clone_from(&source.view);
     target.scene.clone_from(&source.scene);
     target.targets = TargetViews::default();
-    target.even_light = source.even_light.after(target.outputs.take());
 
     // Copy camera history for motion vectors
     target.prev_view = source.prev_view;

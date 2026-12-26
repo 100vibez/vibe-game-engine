@@ -286,7 +286,11 @@ impl State {
             sky,
             sky_sampler,
             picture: picture_of(resources),
-            automatic: resources.even_light.last_exposure.as_deref(),
+            automatic: resources
+                .reflection_probes
+                .even_light
+                .last_exposure
+                .as_deref(),
             dark: self.fresh != Fresh::Done,
             steps: self.steps,
             arrived: self.schedule.arrived(),
@@ -440,7 +444,8 @@ impl Node for IndirectLightPass {
         let table = resources.object_table()?;
         let mut state = self.state.lock().expect("probes lock poisoned");
         let unseen = self.unseen.load(Ordering::Relaxed);
-        let steps = resources.even_light.scene.steps(ctx.delta_time);
+        let even_light = &resources.reflection_probes.even_light;
+        let steps = even_light.scene.steps(ctx.delta_time);
         state.steps = steps.filter(|_| !unseen);
 
         let handovers = resources.reflection_probes.handovers;

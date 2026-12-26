@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use vibe_renderer::{pass::PassResources, ProbeScene, SceneLook, VolumePlace};
+use vibe_renderer::pass::{EvenLight, PassResources};
+use vibe_renderer::{ProbeScene, SceneLook, VolumePlace};
 
 use super::super::extraction::ExtractedSceneData;
 use super::RenderState;
@@ -28,8 +29,6 @@ impl RenderState {
         let lens = focus.follow(data.lens.as_ref(), passes.delta_time);
         passes.lens = lens.map(|lens| lens.blur(&data.camera.projection));
         let seconds = self.over_time.elapsed_seconds;
-        passes.even_light.scene = data.bounced_light;
-        passes.even_light.grade = data.grade;
         passes.film = data.film.map(|film| film.frame(seconds));
         let look_changed = self.features.set_scene_look(SceneLook {
             bloom: data.bloom,
@@ -46,6 +45,11 @@ impl RenderState {
             places: Arc::from(data.reflection_probes.as_slice()),
             exposure: data.exposure,
             handovers: data.handovers,
+            even_light: EvenLight {
+                scene: data.bounced_light,
+                grade: data.grade,
+                last_exposure: None,
+            },
         };
     }
 

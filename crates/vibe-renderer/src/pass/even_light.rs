@@ -8,7 +8,7 @@ use super::PassOutputs;
 
 /// How evenly bounced light changes in the scene, and what is done to it until it is in the
 /// picture.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct EvenLight {
     /// What the scene asks for.
     pub scene: crate::SceneBouncedLight,

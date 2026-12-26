@@ -13,7 +13,7 @@ pub(super) fn picture_of(resources: &PassResources) -> Picture {
         Exposure::Adapting(limits) => limits.highest.max(limits.lowest),
         Exposure::Fixed => 0.0,
     };
-    let contrast = resources.even_light.grade;
+    let contrast = resources.reflection_probes.even_light.grade;
     let contrast = contrast.map_or(1.0, |grade| grade.contrast());
     Picture {
         exposure: resources.reflection_probes.exposure,
