@@ -19,7 +19,7 @@ const OVERLAP: f32 = 0.2;
 
 /// A cell, or the corner of cells where a probe stands: its level, and its place in widths of a
 /// cell of this level.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Place {
     pub level: u32,
     pub at: [i32; 3],

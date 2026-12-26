@@ -14,14 +14,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use glam::{IVec3, Vec3};
 
 mod fade;
+mod gather;
 mod live;
 mod place;
 mod tables;
 
 use fade::Fade;
+use gather::gather;
 pub(crate) use live::{LiveSurfaces, LOOK_RAYS};
+use place::spacing;
 pub(crate) use place::Place;
-use place::{level_of_width, levels_at, spacing};
 use tables::MOST_CELLS;
 pub(crate) use tables::{Header, HEADER_AT, PLACES_AT, SURFACE_PROBES, TABLES_SIZE};
 
@@ -35,9 +37,6 @@ const KEPT_AS_WAY: u32 = 4 * KEPT_LOOKS;
 /// of its distance from there. While the camera stays, nothing is given up, so that the light of
 /// a picture at rest does not change.
 const GIVEN_UP_AFTER: f32 = 0.02;
-/// How far from a surface the light is read, towards the viewer and along the normal, in widths of
-/// a cell: as `light_in_cage` in `probes.wgsl` does.
-const READ_FROM: (f32, f32) = (0.18, 0.045);
 /// How often the probes of a cell are measured before it counts: a probe can be moved out of a wall
 /// five times, and forgets each time what it measured (`MAX_MOVES`, `probe_update.wgsl`).
 const ROUNDS_TO_USE: f32 = 6.0;
@@ -162,39 +161,12 @@ impl SurfaceProbes {
 
     /// Takes in what rays from `eye` found.
     pub fn see(&mut self, eye: Vec3, found: impl IntoIterator<Item = Surface>) {
-        let mut cells = Vec::new();
-        for surface in found {
-            let (level, next) = levels_at(eye.distance(surface.place));
-            let to_eye = (eye - surface.place).normalize_or_zero();
-            let of_room = level_of_width(surface.width);
-            let narrowest = level.min(of_room);
-            for wide in narrowest..=next.unwrap_or(level) {
-                // The cell that the picture reads, and not the one of the surface: a floor can
-                // lie on the border of two.
-                let away = to_eye * READ_FROM.0 + surface.normal * READ_FROM.1;
-                let role = Role {
-                    by_distance: wide >= level,
-                    by_width: wide == of_room,
-                    // Also the one for a little farther away, or the rays of the probes would read it
-                    // where the light begins to pass to it.
-                    leads_on: wide > of_room,
-                };
-                let sight = (surface.sight.0 == wide).then_some(surface.sight.1);
-                let cell = Place::around(surface.place + away * spacing(wide), wide);
-                cells.push((cell, role, sight));
-            }
-        }
-        // Many rays find the same cell.
-        cells.sort_unstable();
-        cells.dedup();
-        for (cell, role, sight) in cells {
+        for (cell, gathered) in gather(eye, found) {
             let seen = self.cells.entry(cell).or_default();
             (seen.found, seen.from) = (true, eye);
-            seen.role.by_distance |= role.by_distance;
-            seen.role.by_width |= role.by_width;
-            seen.role.leads_on |= role.leads_on;
-            seen.sight |= sight.unwrap_or(0);
-            seen.looked += u32::from(sight.is_some());
+            seen.role = seen.role.or(gathered.role);
+            seen.sight |= gathered.sight;
+            seen.looked += gathered.views.iter().map(|v| v.count_ones()).sum::<u32>();
         }
     }
 
@@ -414,6 +386,15 @@ impl Role {
     /// Whether the cell has probes, and does not only lead to others.
     fn has_probes(self) -> bool {
         self.by_distance || self.by_width
+    }
+
+    /// What either of the two is for.
+    fn or(self, other: Self) -> Self {
+        Self {
+            by_distance: self.by_distance || other.by_distance,
+            by_width: self.by_width || other.by_width,
+            leads_on: self.leads_on || other.leads_on,
+        }
     }
 }
 

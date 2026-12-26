@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use super::gather::READ_FROM;
+use super::place::levels_at;
 use super::*;
 
 mod gpu_tests;

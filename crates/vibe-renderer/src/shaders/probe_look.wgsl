@@ -76,7 +76,7 @@ fn width_under_roof(place: vec3<f32>, normal: vec3<f32>, away: f32) -> f32 {
 }
 
 /// Which corners of the cell of `level` around a place it sees, a bit for each. The cell is the one
-/// that the picture reads there (`READ_FROM`, `gi/surfaces.rs`).
+/// that the picture reads there (`READ_FROM`, `gi/surfaces/gather.rs`).
 fn corners_in_sight(place: vec3<f32>, normal: vec3<f32>, away: f32, level: u32) -> u32 {
     let wide = surface_spacing(level);
     let to_eye = (look.eye - place) / max(away, 1e-6);
