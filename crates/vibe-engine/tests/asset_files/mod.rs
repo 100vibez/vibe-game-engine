@@ -25,6 +25,8 @@ pub struct Files {
     reads: Arc<Mutex<HashMap<PathBuf, usize>>>,
     /// Whether the reader waits, and what wakes it.
     closed: Arc<(Mutex<bool>, Condvar)>,
+    /// A file whose reads wait while the others go on.
+    held: Arc<Mutex<Option<PathBuf>>>,
 }
 
 impl Files {
@@ -46,7 +48,7 @@ impl Files {
     pub fn reader(&self) -> AssetReader {
         let files = self.clone();
         AssetReader::new(move |file: &Path| {
-            files.wait_until_open();
+            files.wait_until_open(file);
             let mut reads = files.reads.lock().expect("the count of reads");
             *reads.entry(file.to_path_buf()).or_default() += 1;
             let contents = files.contents.lock().expect("the files");
@@ -60,17 +62,25 @@ impl Files {
         *self.closed.0.lock().expect("the gate") = true;
     }
 
+    /// Makes the reads of one file wait until [`Self::open`]. The other files are read.
+    pub fn hold(&self, file: &str) {
+        *self.held.lock().expect("the held file") = Some(PathBuf::from(file));
+    }
+
     /// Lets the reads go on.
     pub fn open(&self) {
+        *self.held.lock().expect("the held file") = None;
         *self.closed.0.lock().expect("the gate") = false;
         self.closed.1.notify_all();
     }
 
-    fn wait_until_open(&self) {
+    fn wait_until_open(&self, file: &Path) {
+        let is_held = || self.held.lock().expect("the held file").as_deref() == Some(file);
         let (closed, opened) = &*self.closed;
         let mut is_closed = closed.lock().expect("the gate");
-        while *is_closed {
-            is_closed = opened.wait(is_closed).expect("the gate");
+        while *is_closed || is_held() {
+            let waited = opened.wait_timeout(is_closed, Duration::from_millis(1));
+            is_closed = waited.expect("the gate").0;
         }
     }
 

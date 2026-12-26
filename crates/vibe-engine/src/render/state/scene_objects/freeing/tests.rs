@@ -211,3 +211,5 @@ fn req_asset_010_a_copy_of_a_removed_asset_is_not_taken() {
     assert!(!state.textures.is_making_any());
     assert!(state.copies.models.is_empty());
 }
+
+mod store_changes;

@@ -364,21 +364,25 @@ impl RenderState {
     }
 
     /// The copies of a model. Threads make them from the model in the store when it is first
-    /// used, and until then the model has none. A model that failed never has any.
+    /// used, and until then the model has none. A model that failed never has any. When the
+    /// store has other data than the copies were made from, the copies of that data are
+    /// asked for, and these are drawn until those are there (REQ-ASSET-030).
     fn model(&mut self, id: AssetId, file: &str, stores: Stores<'_>) -> Option<&Model> {
-        if !self.models.contains_key(&id) {
-            match stores.shared_model(id) {
-                Some(scene) => {
-                    let device = &self.context.device;
-                    model::request(&mut self.copies, device, (id, file), scene);
-                    self.copies.waits.for_copy();
-                }
-                None if stores.is_waiting(Named::Model(id)) => {
-                    self.copies.waits.for_asset(Named::Model(id));
-                }
-                None => {}
+        self.advance_model(id, stores);
+        let copies = &self.copies;
+        let is_coming = copies.models.contains(&id) || copies.next_models.contains_key(&id);
+        let is_wanted = !self.models.contains_key(&id) || copies.stale_models.contains(&id);
+        match stores.shared_model(id) {
+            Some(scene) if is_wanted && !is_coming => {
+                let device = &self.context.device;
+                model::request(&mut self.copies, device, (id, file), scene);
+                self.copies.waits.for_copy();
             }
-            return None;
+            Some(_) if is_coming => self.copies.waits.for_copy(),
+            None if stores.is_waiting(Named::Model(id)) => {
+                self.copies.waits.for_asset(Named::Model(id));
+            }
+            _ => {}
         }
         self.models.get(&id)
     }

@@ -158,6 +158,7 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 - A reflection probe shows things inside its box as if they stood on its faces, and gets no sun shadows far from the camera (ADR-0095).
 - The motion of transparent objects is not known to TAA.
 - Only four point lights or 24 spot lights cast shadows.
+- A frame that the GPU queue refuses is an error of the graph and is not counted, and the kept lamp maps, the ray scene and the timer take nothing of it (REQ-RND-107). Other passes still rely on what such a frame only recorded: the histories of the temporal pass and of the soft ray shadows, the kept sun cascades, the reflection probes, the probes at a change of scene and more (#1407). A lost device is not reported once and no renderer is made anew (#1408). In a game as it is today a refused frame with a live device ends the program, so these are met by a program that catches the error of the library.
 - The comparison with the path tracer has no reflections in screen space, no TAA and no bloom. A mistake in how they work together with the light was found only by looking at pictures.
 - Flicker has no measurement against a reference. Trails are measured in part: `vibe-reference motion` compares frames of a moving camera with the same view held still (#288). Otherwise only single cases are tested.
 - A scene that is too large for the grid of probes gets one 52.5 m wide, with a probe every 2.5 m, that stays around a camera in the scene and lies where the view comes down into the scene otherwise (ADR-0100). A view from high up at a slant shows more ground than it covers; cascades of coarser grids would cover the rest. A room inside such a scene can have a volume of probes (ADR-0119).
@@ -180,7 +181,7 @@ The other settings without effect were removed in step 1 of ADR-0010 (#228): `fe
 
 **Performance**
 
-- Point and spot lamps retain unchanged shadow layers. One moving caster redraws all casters on each affected face (REQ-RND-092).
+- Point and spot lamps retain unchanged shadow layers. One moving caster redraws all casters on each affected face (REQ-RND-092). In a browser no layer is retained: the library cannot say there whether the queue took a frame (#1422).
 - Ambient occlusion takes 1.4 ms in Sponza. REQ-RND-017 allows 1.2 ms, and the limit stays.
 - REQ-RND-024 (#482). The [six-object M5 measurement](../measurements/2026-12-m5-lamps/README.md) found 0.736 ms more per frame for 1,024 lamps across the path. Nine of 300 views exceeded 1 ms. The earlier 1.1 ms used a different fixture.
 - REQ-RND-035 (#382). `objects-10000` was 4.4% slower on 2026-12-12, where 3% is allowed. Measured again on 2026-12-20 with a reconstructed pair of commits, every scene was within the limit on the Apple M5 and the RTX 2080 Super, and the maintainer accepted that for criterion 6.

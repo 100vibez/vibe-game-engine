@@ -68,8 +68,10 @@ fn req_asset_008_a_picture_that_the_renderer_could_not_decode_becomes_failed() {
 
     // The renderer says so when it has drawn a frame. Nothing changes until the loading
     // system runs again.
+    let seen = app.world().resource::<Assets<EncodedImage>>().outdated();
     let mut queue = app.world_mut().resource_mut::<AssetQueue>();
-    queue.fail_picture(handle.id(), PICTURE.to_owned(), "bad pixels".to_owned());
+    let told = (PICTURE.to_owned(), "bad pixels".to_owned());
+    queue.fail_picture(handle.id(), told, seen);
     assert_eq!(state(&app), LoadState::Loaded);
 
     for _ in 0..3 {
@@ -80,4 +82,39 @@ fn req_asset_008_a_picture_that_the_renderer_could_not_decode_becomes_failed() {
     assert!(app.world().get::<FailedAssets>(entity).is_some());
     let heard = &app.world().resource::<Heard>().0;
     assert_eq!(heard, &[format!("{PICTURE} bad pixels")]);
+}
+
+/// The renderer's word about a picture arrives after the game put other data under the
+/// handle. The word is about the data of before: the picture of now stays loaded.
+// REQ-ASSET-030, criterion 8
+#[test]
+fn req_asset_030_a_picture_is_not_failed_for_data_that_a_game_has_replaced() {
+    let reader = AssetReader::new(|_: &Path| Ok(png()));
+    let mut app = crate::Game::new().resource(reader).into_app();
+    app.insert_resource(Heard::default());
+    app.add_system_in(Phase::Collect, listen);
+    let entity = app.world_mut().spawn(Material {
+        base_color_texture: Some(PICTURE.to_owned()),
+        ..Default::default()
+    });
+    settle(&mut app);
+    let handle = app.world().resource::<AssetNames>().find(PICTURE);
+    let handle = handle.expect("a handle");
+
+    let seen = app.world().resource::<Assets<EncodedImage>>().outdated();
+    let mut queue = app.world_mut().resource_mut::<AssetQueue>();
+    let told = (PICTURE.to_owned(), "bad pixels".to_owned());
+    queue.fail_picture(handle.id(), told, seen);
+    let other = EncodedImage::new(png()).expect("a picture");
+    let mut images = app.world_mut().resource_mut::<Assets<EncodedImage>>();
+    images.insert_with_id(handle.id(), other);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let images = app.world().resource::<Assets<EncodedImage>>();
+    assert_eq!(images.load_state(&handle), LoadState::Loaded);
+    assert!(images.get(&handle).is_some());
+    assert!(app.world().get::<FailedAssets>(entity).is_none());
+    assert!(app.world().resource::<Heard>().0.is_empty());
 }

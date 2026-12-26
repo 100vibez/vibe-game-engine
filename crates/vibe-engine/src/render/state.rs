@@ -546,7 +546,7 @@ impl RenderState {
         );
         let buffers = HashMap::new();
         let mut imports = GraphImports::new(&textures, &buffers);
-        imports.submitted = prepared.shadow_submission.as_deref();
+        imports.submitted = prepared.submission.as_deref();
 
         let times = if self.passes_can_run(&prepared) {
             self.run_passes(&imports, measure)

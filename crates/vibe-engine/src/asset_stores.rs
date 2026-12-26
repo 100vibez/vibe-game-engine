@@ -11,7 +11,6 @@ use vibe_text::FontFile;
 
 use crate::asset_loading::{ModelImages, Named};
 use crate::asset_reload::AssetReloads;
-use crate::asset_uses::AssetUses;
 
 /// What the renderer finds for an asset in the stores.
 pub(crate) enum Found<T> {
@@ -21,6 +20,16 @@ pub(crate) enum Found<T> {
     Waiting,
     /// The asset failed.
     Failed,
+}
+
+/// What [`Assets::outdated`] answered for each store that the renderer makes copies from.
+/// While it is the same, every copy is up to date (REQ-ASSET-030).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Outdated {
+    pub models: u64,
+    pub images: u64,
+    pub skies: u64,
+    pub fonts: u64,
 }
 
 /// The stores of a world, as the renderer reads them.
@@ -37,8 +46,6 @@ pub(crate) struct Stores<'a> {
     surfaces: Option<&'a Assets<SurfaceSounds>>,
     descriptions: Option<&'a Assets<SoundDescription>>,
     model_images: Option<&'a ModelImages>,
-    /// See [`AssetUses::removals`].
-    removals: u64,
     /// The assets read again because their files changed (REQ-ASSET-029).
     reloads: Option<&'a AssetReloads>,
 }
@@ -66,7 +73,6 @@ impl<'a> Stores<'a> {
             surfaces: None,
             descriptions: None,
             model_images: None,
-            removals: 0,
             reloads: None,
         }
     }
@@ -120,9 +126,6 @@ impl<'a> Stores<'a> {
             surfaces: world.get_resource(),
             descriptions: world.get_resource(),
             model_images: world.get_resource(),
-            removals: world
-                .get_resource::<AssetUses>()
-                .map_or(0, AssetUses::removals),
             reloads: world.get_resource(),
         }
     }
@@ -214,9 +217,32 @@ impl<'a> Stores<'a> {
         }
     }
 
-    /// Changes with every frame in which an asset was removed from its store.
-    pub fn removals(&self) -> u64 {
-        self.removals
+    /// Changes whenever a copy that the renderer made from a model, a picture, a sky
+    /// picture or a font can be out of date: the data left its store or is no longer what
+    /// it was, whoever did it (REQ-ASSET-030).
+    pub fn outdated(&self) -> Outdated {
+        Outdated {
+            models: self.models.map_or(0, Assets::outdated),
+            images: self.images.map_or(0, Assets::outdated),
+            skies: self.skies.map_or(0, Assets::outdated),
+            fonts: self.fonts.map_or(0, Assets::outdated),
+        }
+    }
+
+    /// Whether a copy of an asset is out of date, when it was made from the data that the
+    /// store had while [`Self::outdated`] answered `seen`. A copy of an asset without data
+    /// is out of date. The renderer makes no copies from the other stores.
+    pub fn is_outdated(&self, named: Named, seen: Outdated) -> bool {
+        fn old<T>(store: Option<&Assets<T>>, id: AssetId, seen: u64) -> bool {
+            store.is_none_or(|store| store.is_outdated(id, seen))
+        }
+        match named {
+            Named::Model(id) => old(self.models, id, seen.models),
+            Named::Image(id) => old(self.images, id, seen.images),
+            Named::Sky(id) => old(self.skies, id, seen.skies),
+            Named::Font(id) => old(self.fonts, id, seen.fonts),
+            _ => false,
+        }
     }
 
     /// Changes with each file whose assets were read again (REQ-ASSET-029).
@@ -271,9 +297,12 @@ impl<'a> Stores<'a> {
         }
     }
 
-    /// The picture file of a texture of a model, if the texture is a file of its own.
-    pub fn image_of(&self, model: AssetId, texture: usize) -> Option<AssetId> {
-        self.model_images?.get(model, texture)
+    /// The picture file of a texture of a model, if the texture is a file of its own. `data`
+    /// is the data of the model that names the texture: what a copy of the model was made
+    /// from, which the store may no longer hold.
+    pub fn image_of(&self, model: AssetId, data: &Model, texture: usize) -> Option<AssetId> {
+        let named = data.textures.get(texture)?.path.as_deref();
+        self.model_images?.get(model, texture, named)
     }
 }
 
@@ -287,3 +316,6 @@ fn find<T>(store: Option<&Assets<T>>, id: AssetId) -> Found<&T> {
         None => Found::Waiting,
     }
 }
+
+#[cfg(test)]
+mod tests;
