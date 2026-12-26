@@ -67,18 +67,22 @@ A game shows and hides it with `visible`, or spawns and removes the entity. A sc
 
 ## Layout
 
-The items are in one column of rows. A row is as wide as a button, or as the widest text of the menu if that is wider, so a long label or a long text of a button is inside the panel. A row is at most a share of the width of the screen (`widest_row` of the look, 0.8 unless set): a text that is wider is broken into lines. A button is as high as the look says, or as the lines of its text if they are higher; a label is as high as its lines. The panel is around the rows with the padding. Lengths are in the units of the window size, and the scale of the display (`DisplayScale`) multiplies them, as for texts. Every edge is on a whole pixel ([REQ-UI-002](../requirements/ui/REQ-UI-002.md)).
+The items are in one column of rows. A row is as wide as a button, or as the widest text of the menu if that is wider, so a long label or a long text of a button is inside the panel. A row is at most a share of the width of the screen (`widest_row` of the look, 0.8 unless set), or of the view for a menu in the pixels of a fixed view: a text that is wider is broken into lines. A button is as high as the look says, or as the lines of its text if they are higher; a label is as high as its lines. The panel is around the rows with the padding. Lengths are in the units of the window size, and the scale of the display (`DisplayScale`) multiplies them, as for texts. Every edge is on a whole pixel ([REQ-UI-002](../requirements/ui/REQ-UI-002.md)).
 
-The texts are measured without a GPU, so a game without a window has the same layout. A program that needs the rectangles of a menu, such as a test that clicks a button, asks for them with the measurer of the world:
+The texts are measured without a GPU, so a game without a window has the same layout. A program that needs the rectangles of a menu, such as a test that clicks a button, asks for them with the measurer of the world, the resource `MenuTexts`, which has the fonts of the game:
 
 ```rust
-use vibe_engine::ui::{Menu, MenuLayout, MenuTexts, ScreenArea};
+use vibe_engine::prelude::*;
+use vibe_engine::ui::{MenuLayout, MenuTexts, ScreenArea};
 
-let screen = ScreenArea { size: [1280, 720], scale: 1.0 };
-let menu = Menu::new().label("Esc or scroll down: pause").button("ok", "OK");
-let layout = MenuLayout::of(&menu, screen, &mut MenuTexts::new());
-assert!(layout.items[1].width > 280.0);
+fn rows_of(world: &mut World, menu: &Menu) -> MenuLayout {
+    let screen = ScreenArea { size: [1280, 720], scale: 1.0 };
+    let mut texts = world.resource_mut::<MenuTexts>();
+    MenuLayout::of(menu, screen, &mut texts)
+}
 ```
+
+A measurer that a program makes itself, `MenuTexts::new()`, has the built-in font only: for a menu with a font of its own it gives other rows than the game. A character that neither the font of a menu nor the built-in font has can be drawn with another glyph than it is measured with (issue #1440).
 
 ## Menus in the pixels of a fixed view
 
@@ -109,7 +113,7 @@ Without a fixed view, `ViewPixels` is the same as `Window`. Texts on the screen 
 
 | Field of `MenuLook` | What it is |
 |---|---|
-| `text` | The `TextLook` of all texts: font file, size, colour, outline, shadow. A text is centred in its row |
+| `text` | The `TextLook` of all texts: font file, size, colour, outline, shadow. A text is centred in its row as a whole; its alignment places the lines of a text of several lines inside it |
 | `label_size` | The size of the font of a label |
 | `button` | The width and height of a button. A text that is wider makes every row of the menu as wide as it is |
 | `widest_row` | The largest width of a row, as a share of the width of the screen from 0 to 1. A text that is wider is broken into lines |

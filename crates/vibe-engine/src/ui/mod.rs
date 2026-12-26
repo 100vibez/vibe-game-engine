@@ -108,9 +108,10 @@ pub struct MenuControls;
 vibe_core::system_group!(MenuControls);
 
 /// Adds menus to an app: the events [`MenuPressed`], [`MenuFocusMoved`] and [`MenuCommand`],
-/// the resources [`MenuWantsCursor`] and [`MenuTexts`], and the systems of the phase `Input` that give the input
-/// to the menu in front, after the systems that write the keyboard and the mouse and those of
-/// [`MenuControls`], and free the held cursor while a menu takes the input ([`MenuInput`]).
+/// the resources [`MenuWantsCursor`] and [`MenuTexts`], and the systems of the phase `Input`
+/// that give the input to the menu in front, after the systems that write the keyboard and
+/// the mouse and those of [`MenuControls`], and free the held cursor while a menu takes the
+/// input ([`MenuInput`]).
 ///
 /// [`DefaultPlugins`](crate::DefaultPlugins) adds it.
 pub struct UiPlugin;

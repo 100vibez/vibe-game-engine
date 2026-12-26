@@ -135,8 +135,10 @@ impl MenuLayout {
     /// The items are in one column of rows. A row is as wide as a button of the look, or as
     /// the widest text of the menu if that is wider, and at most the share of the width of
     /// the screen that the look gives ([`MenuLook::widest_row`](super::MenuLook)): a text
-    /// that is wider is broken into lines. A button is as high as the look says, a label as
-    /// high as its lines. The panel is around the rows with the padding, at the place of the
+    /// that is wider is broken into lines. A button is as high as the look says, or as the
+    /// lines of its text if the text was broken and they are higher; a label is as high as
+    /// its lines. For a menu in the pixels of a fixed view, `screen` is that view, and the
+    /// share is of its width. The panel is around the rows with the padding, at the place of the
     /// menu. Every edge is on a whole pixel.
     ///
     /// ```

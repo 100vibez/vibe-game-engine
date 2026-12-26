@@ -105,8 +105,13 @@ fn row_width(menu: &Menu, screen: ScreenArea, widest: f32) -> f32 {
 /// texts that were measured in the last frame.
 ///
 /// It has the built-in font. The engine adds the fonts of the game that the menus name when
-/// they are loaded, and measures a menu in the built-in font until its own font is there. A
-/// program that lays out a menu itself can use the one of the world, or make one.
+/// they are loaded, and measures a menu in the built-in font until its own font is there.
+///
+/// A program that lays out a menu itself, such as a test that clicks a button, uses the one of
+/// the world (`world.resource_mut::<MenuTexts>()`): it has the fonts of the game. One that a
+/// program makes has the built-in font only and no way to get another, so for a menu with a
+/// font of its own it gives other rows than the game does; and it keeps every layout that it
+/// made, because only the engine ends a frame of the one of the world.
 ///
 /// ```
 /// use vibe_engine::ui::{Menu, MenuLayout, MenuTexts, ScreenArea};

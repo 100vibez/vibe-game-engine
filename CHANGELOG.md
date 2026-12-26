@@ -29,7 +29,8 @@ carry no commitment to ship a particular feature.
 - A menu is as wide as its texts need: a label or a button text that is wider than a
   button of the look widens every row, and a text wider than a share of the screen
   (`MenuLook::widest_row`, 0.8 by default) is broken into lines. `MenuLayout::of` takes
-  the new `MenuTexts` as a third argument. See
+  the new `MenuTexts` as a third argument, and a `MenuLook { .. }` that names every field
+  needs the new one or `..MenuLook::default()`. See
   [REQ-UI-002](docs/requirements/ui/REQ-UI-002.md) and [the menu guide](docs/systems/ui.md).
 - Menus report focus changes and accept game-defined key bindings. See
   [REQ-UI-009](docs/requirements/ui/REQ-UI-009.md) and

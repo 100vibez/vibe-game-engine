@@ -42,7 +42,7 @@ The picture holds premultiplied alpha in 16-bit floats, as the boxes and the tex
 ## Decision
 
 - `Menu::units`, of the type `MenuUnits`: `Window` (the default) or `ViewPixels`. Without a fixed view, `ViewPixels` is laid out as `Window`.
-- `MenuArea` says where a menu is laid out and where that is in the window: the `ScreenArea` of the view (its size, a scale of 1) or of the window, the corner and the factor. The system that finds the cursor and the renderer use it, as they use the layout of REQ-UI-002, so a click lands where the button is seen.
+- `MenuArea` says where a menu is laid out and where that is in the window: the `ScreenArea` of the view (its size, a scale of 1) or of the window, the corner and the factor. The system that finds the cursor and the renderer use it, as they use the layout of REQ-UI-002, so a click lands where the button is seen. The largest width of a row of that layout (`MenuLook::widest_row`) is a share of the width of the view, not of the window.
 - The menus in the pixels of the view are drawn on one picture, from the back by their order. It is shown after the texts on the screen and before the menus in the units of the window. A menu of one kind cannot be between two of the other kind; which menu takes the input does not change.
 - The picture is a `PixelLayer` of `vibe-renderer`.
 - The examples lay out their menus in the pixels of their views and no longer fit them to the window.

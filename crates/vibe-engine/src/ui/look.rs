@@ -19,8 +19,9 @@ use vibe_renderer::{TextAlign, TextLook};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MenuLook {
-    /// The text of the buttons and labels: font, size, colour, outline and shadow. The
-    /// alignment and the width are not used: a text is centred in its button or row.
+    /// The text of the buttons and labels: font, size, colour, outline and shadow. The width
+    /// is not used. A text is centred in its button or row as a whole; the alignment places
+    /// the lines of a text of several lines, also of one that the engine broke, inside it.
     pub text: TextLook,
     /// The size of the font of a label, such as a title.
     pub label_size: f32,
