@@ -78,20 +78,23 @@ The maintainer decided on 2026-12-04 against a dependency that needs a C++ compi
 | Normals from a file with 16 bits: X and Y | RG16, whole numbers | RG16, floats |
 
 - **The file decides, and the picture's settings can decide otherwise.** `"normal_bits": "eight"` in `import` of the picture's `.vmeta` file gives the map of before: 8 bits, compressed. The setting has two values, `"file"` (the default) and `"eight"` (`PictureSettings::normal_bits`, `NormalBits`). The line of the log that reports the memory of such a map names the setting. The editor has no place for the import settings of a picture, so the setting is written by hand like the others of that file.
+- **A file with 16 bits that holds values of 8 bits** is taken as a file with 8 bits: when every value in it is a multiple of 257, it is a picture of 8 bits that a program wrote with 16, and 16 bits would cost four times the memory for nothing. It is seen in one pass when the file is decoded, and the log says so.
 - **Only the normal map.** Colours, roughness, metalness and occlusion of a file with 16 bits are cut to 8 as before. No case was found in which they show steps, and each would cost the same memory.
 - **Smaller sizes** are made from the exact directions, not from rounded pixels, and are kept with the full size in the same KTX2 file as the other textures, with the format of 16 bits. The name of that file says that the map has 16 bits, so a changed setting makes another file.
 - **New in the public interface:** `GpuTexture::channel_bytes` (1, or 2 for such a map; a number with its low byte first), `GpuTexture::pixel_bytes`, `PictureSettings::normal_bits`, `ImportSettings::normal_bits`, `NormalBits`, and in the engine `TextureSettings::fine_normals` with `FineNormals`.
 
-**On the GPU.** The format of whole numbers with 16 bits is an optional feature of a device. It is asked for when the device is created, only of a device that has it, like the BC formats. `wgpu` 31 has it on native devices only (`Features::TEXTURE_FORMAT_16BIT_NORM`), so no browser has it. A device without it gets the same numbers as floats of 16 bits, which every device reads and mixes. The shader reads a number from 0 to 1 from both, so there is still one kind of shader. A float of 16 bits has 11 bits between a half and one and 12 between a quarter and a half, so X and Y above zero have steps of 1/1,024 and those below zero steps of 1/2,048, where 8 bits have 1/127.5 and 16 bits 1/32,767.5.
+**On the GPU.** The format of whole numbers with 16 bits is an optional feature of a device. It is asked for when the device is created, like the BC formats, only of a device that has it and can mix the pixels of such a texture: a driver may offer the formats without that, and though no such desktop driver is known, a normal map that cannot be mixed is of no use. `wgpu` 31 has it on native devices only (`Features::TEXTURE_FORMAT_16BIT_NORM`), so no browser has it. A device without it gets the same numbers as floats of 16 bits, which every device reads and mixes. The floats are made by the thread that makes the texture, not by the one that draws. The shader reads a number from 0 to 1 from both, so there is still one kind of shader. A float of 16 bits has 11 bits between a half and one and 12 between a quarter and a half, so X and Y above zero have steps of 1/1,024 and those below zero steps of 1/2,048, where 8 bits have 1/127.5 and 16 bits 1/32,767.5.
 
 `TextureSettings::fine_normals` is `Best` (the default) or `Floats`, which uses the floats on every device. A game that also ships for the browser sees on the desktop what the browser shows, and the picture test of the floats does not need a device without the format.
 
-**Memory.** Four bytes for each pixel in both forms, and a third more with the smaller sizes. Calculated from the bytes of a pixel, not measured on a device:
+**Memory.** Four bytes for each pixel in both forms, and a third more with the smaller sizes. Calculated from the bytes of a pixel, not measured on a device, in millions of bytes as the log gives them:
 
 | Map | 16 bits | 8 bits, BC5 | 8 bits, not compressed |
 |---|---|---|---|
-| 2,048 x 2,048 | 21.3 MB | 5.3 MB | 10.7 MB |
-| 4,096 x 4,096 | 85.3 MB | 21.3 MB | 42.7 MB |
+| 2,048 x 2,048 | 22.4 MB | 5.6 MB | 11.2 MB |
+| 4,096 x 4,096 | 89.5 MB | 22.4 MB | 44.7 MB |
+
+While such a map is made, its thread holds more than the map: the pixels of the file with 16 and with 8 bits, the full size as numbers with a point, and its bytes. For a map of 4,096 x 4,096 that is about 0.44 GB at the highest (calculated), for the time of the making. Each size becomes bytes as soon as it is made, so only one size is held as numbers with a point.
 
 **Measured.** A shiny surface (roughness 0.07) with a map whose slope goes evenly from -0.0128 to 0.0128, the slope of the water of issue #1308, across 116 columns of the picture, on an RTX 2080 SUPER. The largest step of the highlight from one column to the next, as a part of its range of about 54 of 255 levels:
 
@@ -108,5 +111,6 @@ The floats were measured on the desktop with `FineNormals::Floats`, not in a bro
 - *A warning, and 8 bits as before.* The issue names it as the smaller repair. An artist who saves a map with 16 bits has done what the surface needs; the engine should use it.
 - *16 bits for every map.* Four times the memory for every normal map of a scene, where only gentle and shiny surfaces gain.
 - *A third value that keeps 16 bits and compresses.* No format of the table has more than 8 bits for a channel.
-- *Directions with a sign in the floats.* Floats are finest around zero, so X and Y stored from -1 to 1 would give a nearly flat surface more steps than 16 bits do. The shader would then have to know for each texture how its numbers are read, which is a second kind of shader path and a flag in each material. It is the way to go if the steps of the floats are seen in a game for the browser.
+- *Directions with a sign in the floats.* Floats are finest around zero, so X and Y stored from -1 to 1 would give a nearly flat surface more steps than 16 bits do. The shader would then have to know for each texture how its numbers are read: a flag of the object that comes from the texture that is bound, not from the material, because the form is known only when the map arrives. Every browser takes the floats, and the measurement above shows their steps, so this is work to be done, not a maybe: issue #1437.
+- *Floats of 32 bits.* They would show no steps. A device can mix their pixels only with an optional feature (`FLOAT32_FILTERABLE`), so they cannot be the form for every device, and they need twice the memory: 44.7 MB for a map of 2,048 x 2,048.
 

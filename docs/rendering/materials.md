@@ -138,7 +138,7 @@ Each setting can be left out. They are for one picture: two textures of one mate
 
 ### Normal maps of gentle surfaces
 
-Save the normal map of a nearly flat and shiny surface, such as calm water or polished metal, as a file with 16 bits for each channel. With 8 bits such a surface has only a few directions, and a highlight on it shows them as lines. The engine keeps the 16 bits of the file. Such a map is not compressed: it needs four bytes for each pixel, about 21 MB at 2,048 x 2,048 with its smaller sizes, where a compressed map needs about 5 MB. The log names each such map and its memory.
+Save the normal map of a nearly flat and shiny surface, such as calm water or polished metal, as a file with 16 bits for each channel. With 8 bits such a surface has only a few directions, and a highlight on it shows them as lines. The engine keeps the 16 bits of the file. Such a map is not compressed: it needs four bytes for each pixel, about 22 MB at 2,048 x 2,048 with its smaller sizes, where a compressed map needs about 6 MB. When such a map is made, the log names it and its memory. A file with 16 bits that holds only values of 8 bits, as some programs write them, is taken as a file with 8 bits.
 
 For a map that has 16 bits and does not need them, put `"normal_bits": "eight"` into `import` of its `.vmeta` file. It is then cut to 8 bits and compressed like every other normal map.
 
