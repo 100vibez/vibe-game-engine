@@ -17,7 +17,7 @@ use crate::scene::is_scene_file;
 use crate::session::{autosave_path, EditorSession};
 
 /// A path in a content folder of the project.
-struct InContent {
+pub(in crate::session) struct InContent {
     /// The content folder, as the project has it.
     content: PathBuf,
     /// The folder of the file, from the content folder.
@@ -27,7 +27,7 @@ struct InContent {
 
 impl InContent {
     /// The place of `path` in the content of a project. Its folder exists; links are followed.
-    fn of(paths: &ResolvedPaths, path: &Path) -> Result<Self, String> {
+    pub(in crate::session) fn of(paths: &ResolvedPaths, path: &Path) -> Result<Self, String> {
         let name = path.file_name().and_then(|name| name.to_str());
         let name = name.ok_or("Its name is not text")?.to_owned();
         let folder = path.parent().unwrap_or(path);
@@ -221,12 +221,28 @@ pub(super) fn moving(from: &Path, to: &Path) -> Result<Vec<(PathBuf, PathBuf)>, 
 /// Checks that no file has the new name, on this system or on one that takes capital and small
 /// letters for the same.
 pub(super) fn check_free(from: &Path, to: &Path) -> Result<(), String> {
-    let name = |path: &Path| shown_name(path).to_lowercase();
-    let folder = to.parent().unwrap_or(to);
     // A folder that the move makes is empty.
-    if !folder.exists() {
+    if !to.parent().is_some_and(Path::exists) {
         return Ok(());
     }
+    match taken(to)? {
+        None => Ok(()),
+        Some(same) if is_same_file(&same, from) => Err(
+            "The new name is the same on systems that do not tell capital and small letters apart"
+                .to_owned(),
+        ),
+        Some(same) => Err(format!("{} exists already", shown_name(&same))),
+    }
+}
+
+/// What has the name of `to` in its folder already, also in other capital and small letters.
+///
+/// # Errors
+///
+/// When the folder cannot be read.
+pub(in crate::session) fn taken(to: &Path) -> Result<Option<PathBuf>, String> {
+    let name = |path: &Path| shown_name(path).to_lowercase();
+    let folder = to.parent().unwrap_or(to);
     let entries = fs::read_dir(folder);
     let entries = entries.map_err(|error| format!("{}: {error}", folder.display()))?;
     let new = name(to);
@@ -235,15 +251,7 @@ pub(super) fn check_free(from: &Path, to: &Path) -> Result<(), String> {
         .map(|entry| entry.path())
         .find(|path| name(path) == new);
     // The disk can take two other spellings for one name as well.
-    let same = same.or_else(|| to.symlink_metadata().is_ok().then(|| to.to_owned()));
-    match same {
-        None => Ok(()),
-        Some(same) if is_same_file(&same, from) => Err(
-            "The new name is the same on systems that do not tell capital and small letters apart"
-                .to_owned(),
-        ),
-        Some(same) => Err(format!("{} exists already", shown_name(&same))),
-    }
+    Ok(same.or_else(|| to.symlink_metadata().is_ok().then(|| to.to_owned())))
 }
 
 /// The change of the project file, when the project starts with the scene that moves.

@@ -43,7 +43,7 @@ use wgpu::{
     RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler, StoreOp, TextureFormat,
 };
 
-use crate::objects::DrawObject;
+use crate::objects::ObjectPipelines;
 use crate::pbr::{PbrPipeline, SurfaceShader};
 use crate::texture_utils::DefaultTextures;
 use crate::work::prelude::*;
@@ -97,32 +97,12 @@ pub struct OpaquePass {
 /// How the pass lights the surfaces. Only the pipelines of one way are made.
 enum Lighting {
     /// It draws the objects. The masked ones write depth, since the prepass leaves them out.
-    Forward { solid: Variants, masked: Variants },
+    Forward {
+        solid: ObjectPipelines,
+        masked: ObjectPipelines,
+    },
     /// It lights the pictures that the G-buffer pass has drawn.
     Deferred(DeferredLighting),
-}
-
-/// A pipeline for surfaces with one visible side, and one for those with two.
-struct Variants {
-    single_sided: wgpu::RenderPipeline,
-    double_sided: wgpu::RenderPipeline,
-}
-
-impl Variants {
-    fn new(device: &Device, pipeline: &PbrPipeline, writes_depth: bool) -> Self {
-        Self {
-            single_sided: pipeline.variant(device, writes_depth, false),
-            double_sided: pipeline.variant(device, writes_depth, true),
-        }
-    }
-
-    fn choose(&self, object: &DrawObject) -> &wgpu::RenderPipeline {
-        if object.double_sided {
-            &self.double_sided
-        } else {
-            &self.single_sided
-        }
-    }
 }
 
 impl OpaquePass {
@@ -150,8 +130,8 @@ impl OpaquePass {
             Lighting::Deferred(DeferredLighting::new(device, &pipeline, surface_format))
         } else {
             // The prepass writes the depth of solid objects.
-            let solid = Variants::new(device, &pipeline, false);
-            let masked = Variants::new(device, &pipeline, true);
+            let solid = ObjectPipelines::new(|drawing| pipeline.variant(device, false, drawing));
+            let masked = ObjectPipelines::new(|drawing| pipeline.variant(device, true, drawing));
             Lighting::Forward { solid, masked }
         };
 
@@ -358,8 +338,16 @@ impl Node for OpaquePass {
 
         let table = resources.object_table()?;
         let material = Some((4, &self.untextured));
-        table.draw(&mut pass, &lists.opaque, 2, material, |o| solid.choose(o));
-        table.draw(&mut pass, &lists.masked, 2, material, |o| masked.choose(o));
+        table.draw(&mut pass, &lists.opaque, 2, material, |object| {
+            solid.choose(object, |drawing| {
+                pipeline.variant(ctx.device, false, drawing)
+            })
+        });
+        table.draw(&mut pass, &lists.masked, 2, material, |object| {
+            masked.choose(object, |drawing| {
+                pipeline.variant(ctx.device, true, drawing)
+            })
+        });
 
         Ok(())
     }

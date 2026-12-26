@@ -171,6 +171,71 @@ fn probe_of_cell(cage: ProbeCage, cell: vec3<i32>, wrapped: vec3<i32>) -> u32 {
     return cage.first_probe + u32(local.x + count.x * (local.y + count.y * local.z));
 }
 
+/// The cell of eight probes around a place.
+struct CellAround {
+    base: vec3<i32>,
+    wrapped_base: vec3<i32>,
+    between: vec3<f32>,
+    /// Cells from the place to the nearest border of the cage.
+    border: f32,
+}
+
+/// `place` is counted in cells of the cage.
+fn cell_around(cage: ProbeCage, place: vec3<f32>) -> CellAround {
+    let base = vec3<i32>(floor(place));
+    let between = place - floor(place);
+    let end = vec3<f32>(cage.count - 1);
+    let inner = vec3<f32>(base - cage.first_cell) + between;
+    let to_border = min(inner, end - inner);
+    let border = min(to_border.x, min(to_border.y, to_border.z));
+    // Cells keep their place in the buffers while the grid moves with the camera, so cells
+    // are wrapped into the grid. The other corners are wrapped from the first one, which
+    // takes no division.
+    let count = cage.count;
+    let wrapped_base = ((base % count) + count) % count;
+    return CellAround(base, wrapped_base, between, border);
+}
+
+/// One of the eight probes around a place, and how much it counts there.
+struct ProbeOfCorner {
+    index: u32,
+    weight: f32,
+}
+
+fn probe_of_corner(
+    cage: ProbeCage,
+    around: CellAround,
+    position: vec3<f32>,
+    biased: vec3<f32>,
+    normal: vec3<f32>,
+    i: i32,
+    depth_size: vec2<f32>,
+) -> ProbeOfCorner {
+    let corner = vec3<i32>(i & 1, (i >> 1u) & 1, i >> 2u);
+    let cell = around.base + corner;
+    let wrapped = select(around.wrapped_base + corner, vec3<i32>(0), around.wrapped_base + corner >= cage.count);
+    let index = probe_of_cell(cage, cell, wrapped);
+    let state = probe_states[cage.states + index];
+    let named = select(cell - cage.first_cell, cell, cage.wraps);
+    // The rays of the probes take no light from a probe of an older scene until it is
+    // measured again, so that the light of the new scene does not depend on the old one.
+    // The screen keeps it until then, or it would turn dark (ADR-0140).
+    let current = !PROBE_RAYS || !begins_anew(state, index);
+    // A probe that is or was shown counts by its share, others when they were measured.
+    let share = select(state.samples, 1.0, cage.layer == 0);
+    let measured = cage.layer != 0 || state.samples >= 1.0;
+    let used = measured && (state.flags & 1u) != 0u && all(state.cell == named) && current;
+    let probe = cage.origin + (vec3<f32>(named) + state.offset) * cage.spacing;
+    // Close probes count more (trilinear).
+    let close = max(mix(1.0 - around.between, around.between, vec3<f32>(corner)), vec3<f32>(0.001));
+    // The shown set has no depths of its own.
+    let kept = i32((state.flags & READS_OLD_DEPTHS) / READS_OLD_DEPTHS);
+    let depth_layer = select(cage.layer, kept, cage.layer == SHOWN_LAYER);
+    let seen = probe_visibility(index, depth_layer, probe, position, biased, normal, depth_size);
+    let weight = select(0.0, share * seen * close.x * close.y * close.z, used);
+    return ProbeOfCorner(index, weight);
+}
+
 /// Light that arrives at a surface from around two directions, from the eight probes of one
 /// cage around the place.
 ///
@@ -201,11 +266,8 @@ fn light_in_cage(
         let first = vec3<f32>(cage.first_cell);
         place = clamp(place, first, first + end - vec3<f32>(1e-3));
     }
-    let base = vec3<i32>(floor(place));
-    let between = place - floor(place);
-    let inner = vec3<f32>(base - cage.first_cell) + between;
-    let to_border = min(inner, end - inner);
-    let border = min(to_border.x, min(to_border.y, to_border.z));
+    let around = cell_around(cage, place);
+    let border = around.border;
     if cage.wraps && border <= 0.0 {
         return nothing;
     }
@@ -213,39 +275,15 @@ fn light_in_cage(
     let light_size = vec2<f32>(textureDimensions(probe_light));
     let light_layer = select(cage.layer, LAST_LAYER, PROBE_RAYS);
     let depth_size = vec2<f32>(textureDimensions(probe_depth));
-    // Cells keep their place in the buffers while the grid moves with the camera, so cells
-    // are wrapped into the grid. The other corners are wrapped from the first one, which
-    // takes no division.
-    let count = cage.count;
-    let wrapped_base = ((base % count) + count) % count;
     var first_sum = vec3<f32>(0.0);
     var second_sum = vec3<f32>(0.0);
     var weights = 0.0;
     // Without a branch around a probe that is not used: it gets no weight, and the reads
     // of all eight probes can wait for memory together.
     for (var i = 0; i < 8; i = i + 1) {
-        let corner = vec3<i32>(i & 1, (i >> 1u) & 1, i >> 2u);
-        let cell = base + corner;
-        let wrapped = select(wrapped_base + corner, vec3<i32>(0), wrapped_base + corner >= count);
-        let index = probe_of_cell(cage, cell, wrapped);
-        let state = probe_states[cage.states + index];
-        let named = select(cell - cage.first_cell, cell, cage.wraps);
-        // The rays of the probes take no light from a probe of an older scene until it is
-        // measured again, so that the light of the new scene does not depend on the old one.
-        // The screen keeps it until then, or it would turn dark (ADR-0140).
-        let current = !PROBE_RAYS || !begins_anew(state, index);
-        // A probe that is or was shown counts by its share, others when they were measured.
-        let share = select(state.samples, 1.0, cage.layer == 0);
-        let measured = cage.layer != 0 || state.samples >= 1.0;
-        let used = measured && (state.flags & 1u) != 0u && all(state.cell == named) && current;
-        let probe = cage.origin + (vec3<f32>(named) + state.offset) * cage.spacing;
-        // Close probes count more (trilinear).
-        let close = max(mix(1.0 - between, between, vec3<f32>(corner)), vec3<f32>(0.001));
-        // The shown set has no depths of its own.
-        let kept = i32((state.flags & READS_OLD_DEPTHS) / READS_OLD_DEPTHS);
-        let depth_layer = select(cage.layer, kept, cage.layer == SHOWN_LAYER);
-        let seen = probe_visibility(index, depth_layer, probe, position, biased, normal, depth_size);
-        let weight = select(0.0, share * seen * close.x * close.y * close.z, used);
+        let near = probe_of_corner(cage, around, position, biased, normal, i, depth_size);
+        let index = near.index;
+        let weight = near.weight;
         let first_uv = probe_uv(index, first_place, PROBE_LIGHT_SIZE, light_size);
         first_sum += weight * textureSampleLevel(probe_light, probe_sampler, first_uv, light_layer, 0.0).rgb;
         if both {

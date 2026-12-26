@@ -77,7 +77,7 @@ The last column shows what those choices produce.
 | `local_exposure` — `BilateralGrid(LocalExposureSettings)` or `None` | `None` | `BilateralGrid` |
 | `bloom` — `Glow(BloomSettings)` or `None` | `None` | `Glow` |
 | `tonemapping` — `None`, `Reinhard`, `ACES`, `Filmic` or `AgX` | `ACES` | `ACES` |
-| `output` — scale and exposure in stops | 1×, 0 stops | 1×, 0 stops |
+| `output` — scale, exposure in stops, and [dithering](post-processing.md#dithering) | 1×, 0 stops, `Still` | 1×, 0 stops, `Still` |
 | `debug` — [debug views](post-processing.md#debug-views) | Off | Off |
 | `added` — [game features](#order-of-passes) | Empty | Empty |
 
@@ -116,7 +116,7 @@ Each extra stop of `output.exposure` doubles the brightness.
 
 ## A 2D game
 
-`RenderConfig::for_2d()` is the frame of a game without 3D objects: `surface`, `transparent`, `aerial_perspective` and `tonemapping` are `None`, and everything else is as in the default frame. An empty frame clears the picture and depth and displays the background.
+`RenderConfig::for_2d()` is the frame of a game without 3D objects: `surface`, `transparent`, `aerial_perspective` and `tonemapping` are `None`, the picture has no [dithering](post-processing.md#dithering), and everything else is as in the default frame. An empty frame clears the picture and depth and displays the background.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -130,7 +130,7 @@ Game::new().title("A 2D game").render_pipeline_config(config).run();
 
 [A Small 2D Game](../getting-started/a-small-2d-game.md) shows how a whole game is made with it.
 
-In this frame a colour reaches the screen with the bytes that it has in its picture. Whatever changes colours ends that: a curve in `tonemapping`, an `exposure`, bloom, smoothing, or an `output.scale` other than 1. A [view of a fixed size](sprites.md#a-view-of-a-fixed-size) keeps the bytes: it makes each pixel larger by a whole factor.
+In this frame a colour reaches the screen with the bytes that it has in its picture. Whatever changes colours ends that: a curve in `tonemapping`, an `exposure`, bloom, smoothing, dithering, or an `output.scale` other than 1. A [view of a fixed size](sprites.md#a-view-of-a-fixed-size) keeps the bytes: it makes each pixel larger by a whole factor.
 
 What holds when `surface` is `None`, whatever the rest of the configuration is:
 

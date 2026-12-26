@@ -149,7 +149,7 @@ A scene can have the grain of a film and the darker corners of a lens. In the ed
 
 Mild is already easy to see, and strong is too much for most games.
 
-**Use a little grain with a vignette.** A vignette alone can show rings on a plain dark sky. Grain hides them.
+A vignette alone showed rings on a plain dark sky. [Dithering](#dithering) takes them away; with dithering off, a little grain hides them.
 
 The grain changes 24 times a second, also behind an open menu. Menus and texts on the screen have no grain. [Debug views](#debug-views) have neither.
 
@@ -169,6 +169,42 @@ fn old_film(mut commands: Commands) {
     });
 }
 ```
+
+## Dithering
+
+A display of 8 bits has 255 steps from black to white. A colour that changes slowly, as on a dark wall away from a lamp or in a night sky, crosses only a few of them, and each crossing would show as the edge of a band. Before the picture is rounded to these steps, tone mapping adds noise that is one step high: dithering. The mean of a few pixels is then the colour itself, and the bands are gone.
+
+It is on in every frame with 3D objects. A project chooses in the row Dithering of the editor's Project Settings, which writes `Config/Rendering.json`:
+
+```json
+"dithering": "Still"
+```
+
+| Value | What the picture gets |
+|---|---|
+| `Still` | The same pattern in every frame. A picture that stands still stays the same from frame to frame. This is the default |
+| `NewEachFrame` | Another pattern in every frame. The eye then takes the mean of the frames too; a picture that stands still changes by a step in most pixels from frame to frame |
+| `Off` | No noise: each colour is rounded to the nearest step |
+
+A scene can choose another than its project with `dithering` of its `SceneFilm`, the row Dithering of the film in the editor's Environment pane:
+
+```json
+"SceneFilm": { "dithering": "NewEachFrame" }
+```
+
+`AsProject` there, or no film, leaves the choice of the project.
+
+In code the choice of the project is `config.output.dithering`, a `Dithering`, and that of the scene `SceneFilm::dithering`, a `SceneDithering`.
+
+**A [2D game](overview.md#a-2d-game) has none**, because the colours of its pictures must reach the screen as their files store them: `RenderConfig::for_2d()` has `Off`. Turn it on when a 2D game has lights or bloom and shows bands. The render settings file of a project stands over the configuration of the code, so a 2D game on a project chooses Off in its Project Settings too.
+
+**A test that compares exact colours turns it off.** The noise moves a colour by up to a step and a half.
+
+Black stays black and white stays white, and a grey stays grey in every pixel: its three colours get the same noise. A target of 10 bits gets noise of its own, finer steps. Menus and texts on the screen and [debug views](#debug-views) have none ([ADR-0188](../decisions/ADR-0188-noise-before-the-rounding.md)).
+
+Dithering does not replace film grain: it is one step high and takes away bands, and grain is a look.
+
+It costs 0.045 ms at 2560 × 1440 on an RTX 2080 SUPER with temporal smoothing and 0.055 ms without smoothing, which is four fifths of the time of tone mapping without it. Off, the pass rounds as it did before dithering; no cost of that could be measured.
 
 ## Depth of field
 
@@ -328,10 +364,11 @@ In the editor it is **Light in the air** in the project settings. It works with 
 - **Density.** Start near 0.01 to see cones. In a street at night seen from eye height, a density of 0.0032 leaves them faint and 0.0096 makes them plain.
 - **Give lamps shadows.** A lamp without a shadow map lights the air through walls. Set `cast_shadows` on each lamp whose light a wall or a shade should stop. The [shared maps](shadows.md#point-and-spot-lights) go to the lamps nearest to the camera.
 - **Shades.** The shade cuts the light only if it casts a shadow from that lamp.
-- **The sun.** Where the sun's shadow maps keep its light away, the fog loses it. The fog keeps the light of the sky, so a closed room still has some.
-- **Reach.** Lamps light the air up to 64 m from the camera.
+- **The sun.** Where the sun's shadow maps keep its light away, the fog loses it.
+- **Rooms.** With `IndirectLight::Probes` the fog has the light that arrives at its place: a closed room is dark, and a window or a bright floor lights the air beside it. Without probes the fog has the light of the open sky everywhere, also in a room.
+- **Reach.** Lamps light the air up to 64 m from the camera. So do probes, in a scene that one grid of them holds. In a larger scene the grid follows the camera: the air has all of the probes' light up to 17.5 m to each side of the camera, less of it beyond, and that of the open sky from 22.5 m on. Up and down the grid is only 17.5 m high. In a scene higher than 12.5 m, the air has all of it only at the height of the middle of the grid, and none 5 m above or below that, so stairs and jumps near its floor change the air in small steps.
 - **What does not show it.** Reflection probes, and objects mirrored in level water.
-- **Cost.** 0.65 to 0.98 ms of GPU time at 2560 × 1440 on an RTX 2080 SUPER, and about 14 MB of its memory.
+- **Cost.** With probes, 0.51 to 0.62 ms of a frame at 2560 × 1440 on an RTX 2080 SUPER and 0.72 to 1.03 ms on an Apple M5, without lamps in view, and about 20 MB of memory. Without probes, up to 0.98 ms on the RTX card with 13 lamps in view, and about 14 MB.
 
 ## Debug views
 

@@ -8,6 +8,12 @@ use glam::{IVec3, Vec3};
 /// moves. The grid then does not move back and forth while the camera stays about one border
 /// between cells (Majercik et al. 2021, section 7.2).
 const MOVE_AFTER: f32 = 1.0;
+/// How far along its view line a camera outside of the scene may put the grid, as a multiple of
+/// its distance from the scene. Up to there the grid is where the line comes in. A line flatter
+/// than that brings it back, and from twice as far on the grid is at the camera: a turn past the
+/// horizon then has no step (ADR-0190). A view from 40 m up at a place of the ground 150 m ahead
+/// needs 4.14 to have the grid there (REQ-RND-066, criterion 2).
+const FOLLOWS: f32 = 4.25;
 /// Larger cell numbers than this are not used, so that the numbers of the cells fit.
 const LARGEST_CELL: f32 = 1e9;
 
@@ -50,29 +56,83 @@ fn allowed(scene: (Vec3, Vec3), count: IVec3, spacing: f32) -> (Vec3, Vec3) {
     (a.min(b), a.max(b))
 }
 
-/// The place where a line from `from` in `direction` comes into the box from `low` to
-/// `high`: `from` itself when it is inside, `None` when the line misses the box.
-fn enter(from: Vec3, direction: Vec3, (low, high): (Vec3, Vec3)) -> Option<Vec3> {
+/// How far a line from `from` in `direction` goes until it has come in between the sides of the
+/// box from `low` to `high` on every axis, in lengths of `direction`: 0 when `from` is inside,
+/// `None` when it goes away from the box on an axis. A line that passes beside the box has a
+/// length too, that of the place where it would come in, so that nothing jumps at its edges.
+fn enter(from: Vec3, direction: Vec3, (low, high): (Vec3, Vec3)) -> Option<f32> {
     if from.cmpge(low).all() && from.cmple(high).all() {
-        return Some(from);
+        return Some(0.0);
     }
     let inverse = direction.recip();
     let (to_low, to_high) = ((low - from) * inverse, (high - from) * inverse);
     let comes_in = to_low.min(to_high).max_element();
     let goes_out = to_low.max(to_high).min_element();
-    (comes_in.is_finite() && comes_in >= 0.0 && comes_in <= goes_out)
-        .then(|| from + direction * comes_in)
+    (comes_in.is_finite() && comes_in >= 0.0 && goes_out >= 0.0).then_some(comes_in)
+}
+
+/// The first cell that puts the middle of a grid where the view asks for it, not rounded.
+/// `allowed` are the first cells between which the grid may be.
+///
+/// A camera in the scene has the grid at itself, whichever way it turns, also where a grid
+/// cannot be: `allowed` then brings it as near as it can be.
+fn wanted(
+    scene: (Vec3, Vec3),
+    view: ViewLine,
+    (count, spacing): (IVec3, f32),
+    allowed: (Vec3, Vec3),
+) -> Vec3 {
+    let half = (count - 1).as_vec3() * 0.5;
+    let from = view.from / spacing;
+    let centres = (allowed.0 + half, allowed.1 + half);
+    let outside = (scene.0 - view.from)
+        .max(view.from - scene.1)
+        .max(Vec3::ZERO);
+    let farthest = 2.0 * FOLLOWS * outside.length() / spacing;
+    let along = enter(from, view.direction, centres)
+        .map_or(0.0, |along| along.min((farthest - along).max(0.0)));
+    from + view.direction * along - half
+}
+
+/// Where a grid that follows the view would be if it could stand anywhere between the cells and
+/// did not wait before it moves: a place that goes as evenly as the camera.
+pub(super) struct EvenPlace {
+    /// Its first cell.
+    pub first: Vec3,
+    /// How far the camera is past the place, in cells, from which on [`first_cell`] keeps the
+    /// grid at the lowest end of the scene, and at the highest. The grid gets there at 0.
+    pub past: [Vec3; 2],
+    /// 1 on each axis on which the grid holds all of the scene wherever it is, and 0 otherwise.
+    pub holds_all: Vec3,
+}
+
+#[must_use]
+pub(super) fn even_place(scene: (Vec3, Vec3), grid: (IVec3, f32), view: ViewLine) -> EvenPlace {
+    let (count, spacing) = grid;
+    let (low, high) = allowed(scene, count, spacing);
+    let first = wanted(scene, view, grid, (low, high)).clamp(low, high);
+    let camera = view.from / spacing - (count - 1).as_vec3() * 0.5;
+    // The view line can bring the grid away from an end that the camera is past.
+    let there = |cells: Vec3| 1.0 - cells.clamp(Vec3::ZERO, Vec3::ONE);
+    let needed = (scene.1 / spacing).ceil() - (scene.0 / spacing).floor() + 2.0;
+    EvenPlace {
+        first,
+        past: [
+            (low - camera).max(Vec3::ZERO) * there(first - low),
+            (camera - high).max(Vec3::ZERO) * there(high - first),
+        ],
+        holds_all: Vec3::select(needed.cmple((count - 1).as_vec3()), Vec3::ONE, Vec3::ZERO),
+    }
 }
 
 /// The first cell of a grid of `count` probes `spacing` apart that follows the view of a
 /// scene from `scene.0` to `scene.1`. `now` is the first cell of the grid as it is.
 ///
-/// The grid is centred on the start of the view line, as long as that lies where a grid can
-/// be that covers the scene as far as one can (`allowed`): a camera in the scene keeps the
-/// grid around itself whichever way it turns. A camera that is further away, high above
-/// the ground or an orthographic camera behind what it shows, gets the grid where its view
-/// line comes that close to the scene. Then the grid is moved as far as it must to cover
-/// the scene as far as it can.
+/// The grid is centred on the start of the view line, as long as that lies in the scene: a
+/// camera in the scene keeps the grid around itself whichever way it turns. A camera outside,
+/// high above the ground or beside the scene, gets the grid where its view line comes into the
+/// scene, unless the line is so flat that this is far away ([`FOLLOWS`]). Then the grid is moved
+/// as far as it must to cover the scene as far as it can.
 #[must_use]
 pub(super) fn first_cell(
     scene: (Vec3, Vec3),
@@ -81,11 +141,7 @@ pub(super) fn first_cell(
     now: Option<IVec3>,
 ) -> IVec3 {
     let (low, high) = allowed(scene, count, spacing);
-    let half = (count - 1).as_vec3() * 0.5;
-    let from = view.from / spacing;
-    let centres = (low + half, high + half);
-    let centre = enter(from, view.direction, centres).unwrap_or(from);
-    let wanted = centre - half;
+    let wanted = wanted(scene, view, (count, spacing), (low, high));
     let mut first = wanted.round();
     if let Some(now) = now.map(IVec3::as_vec3) {
         let stays = (wanted - now).abs().cmplt(Vec3::splat(MOVE_AFTER));
@@ -130,12 +186,23 @@ mod tests {
     #[test]
     fn a_camera_in_the_scene_has_the_grid_around_it_whichever_way_it_turns() {
         let eye = Vec3::new(30.0, 1.7, -40.0);
-        let grids: Vec<_> = [Vec3::X, Vec3::NEG_Z, Vec3::new(0.0, -1.0, 0.1), Vec3::Y]
-            .map(|direction| first(looking(eye, eye + direction), None))
-            .into();
-        assert!(grids.iter().all(|grid| *grid == grids[0]), "{grids:?}");
-        assert!(covers(grids[0], eye, 2.0), "{:?}", grids[0]);
-        assert!(covers(grids[0], Vec3::new(30.0, 0.0, -40.0), 1.0));
+        // Little above the horizon the line of the view is far ahead before it is high.
+        let ways = [Vec3::X, Vec3::NEG_Z, Vec3::new(0.0, -1.0, 0.1), Vec3::Y];
+        let ways = ways.into_iter().chain([Vec3::new(1.0, 0.02, 0.0)]);
+        let views: Vec<_> = ways.map(|way| looking(eye, eye + way)).collect();
+        // Also in a scene so high that no grid can have the eye in its middle.
+        let high = (
+            Vec3::new(-1000.0, -0.1, -1000.0),
+            Vec3::new(1000.0, 12.0, 1000.0),
+        );
+        for scene in [floor(), high] {
+            let grid = |view: &ViewLine| first_cell(scene, (COUNT, SPACING), *view, None);
+            let grids: Vec<_> = views.iter().map(grid).collect();
+            assert!(grids.iter().all(|grid| *grid == grids[0]), "{grids:?}");
+        }
+        let grid = first(views[0], None);
+        assert!(covers(grid, eye, 2.0), "{grid:?}");
+        assert!(covers(grid, Vec3::new(30.0, 0.0, -40.0), 1.0));
     }
 
     // REQ-RND-066, criterion 2
@@ -156,10 +223,13 @@ mod tests {
     // REQ-RND-066, criterion 2
     #[test]
     fn the_ground_that_a_high_view_looks_at_is_inside_the_grid() {
-        let target = Vec3::new(100.0, 0.0, 20.0);
-        for (back, up) in [(60.0, 60.0), (150.0, 40.0), (20.0, 300.0)] {
-            let grid = first(looking(target + Vec3::new(0.0, up, back), target), None);
-            assert!(covers(grid, target, 1.0), "{back}, {up}: {grid}");
+        // Three places across a cell: the grid stands at whole cells.
+        for z in [20.0, 20.9, 21.9] {
+            let target = Vec3::new(100.0, 0.0, z);
+            for (back, up) in [(60.0, 60.0), (150.0, 40.0), (20.0, 300.0)] {
+                let grid = first(looking(target + Vec3::new(0.0, up, back), target), None);
+                assert!(covers(grid, target, 1.0), "{back}, {up}, {z}: {grid}");
+            }
         }
     }
 
@@ -200,6 +270,32 @@ mod tests {
         assert_eq!(moved, start + IVec3::X * 2, "{moved}");
     }
 
+    /// The largest way, in metres, that the view asks of the grid between two directions a
+    /// quarter of a degree apart, from 30 degrees down to 30 degrees up.
+    fn largest_move(scene: (Vec3, Vec3), eye: Vec3) -> f32 {
+        let place = |quarter: i32| {
+            let up = (quarter as f32 * 0.25).to_radians();
+            let view = ViewLine {
+                from: eye,
+                direction: Vec3::new(0.17 * up.cos(), up.sin(), -0.985 * up.cos()).normalize(),
+            };
+            even_place(scene, (COUNT, SPACING), view).first * SPACING
+        };
+        let moves = (-120..120).map(|i| place(i).distance(place(i + 1)));
+        moves.fold(0.0, f32::max)
+    }
+
+    // REQ-RND-066, criteria 1 and 6
+    #[test]
+    fn a_turn_past_the_horizon_does_not_throw_the_grid_ahead() {
+        // Near the floor of a hall higher than the grid, no grid can have the eye in its middle.
+        let hall = (Vec3::new(-30.0, 0.0, -120.0), Vec3::new(30.0, 30.0, 120.0));
+        assert_eq!(largest_move(hall, Vec3::new(0.0, 1.7, 60.0)), 0.0);
+        // Above the land the grid follows the view down into it, and lets go of it evenly.
+        let above = largest_move(floor(), Vec3::new(0.0, 26.0, 60.0));
+        assert!(above > 0.0 && above < 6.0, "{above}");
+    }
+
     #[test]
     fn a_grid_stays_inside_a_scene_that_is_larger_on_every_axis() {
         let scene = (Vec3::splat(-500.0), Vec3::splat(500.0));
@@ -215,12 +311,11 @@ mod tests {
     }
 
     #[test]
-    fn a_line_that_misses_the_box_does_not_enter_it() {
+    fn a_line_that_goes_away_from_the_box_does_not_enter_it() {
         let cell = (Vec3::ZERO, Vec3::ONE);
         let into = enter(Vec3::new(0.5, 3.0, 0.5), Vec3::NEG_Y, cell);
-        assert_eq!(into, Some(Vec3::new(0.5, 1.0, 0.5)));
+        assert_eq!(into, Some(2.0));
         assert_eq!(enter(Vec3::new(0.5, 3.0, 0.5), Vec3::Y, cell), None);
-        assert_eq!(enter(Vec3::new(3.0, 3.0, 0.5), Vec3::NEG_Y, cell), None);
         assert_eq!(enter(Vec3::new(3.0, 3.0, 0.5), Vec3::ZERO, cell), None);
     }
 }

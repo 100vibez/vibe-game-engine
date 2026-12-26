@@ -61,6 +61,14 @@ Type in the search field. The grid then shows the files of the whole content fol
 
 Choose a kind from the filter menu to limit the grid, or **All kinds** to clear the filter. Search and filter can be combined. The line above the grid says how many files were found.
 
+## Make a folder
+
+Right-click a folder, in the grid, the list or the tree, or the empty space, and choose **New Folder...**. The dialog says in which folder the new one will be made, and proposes a name. Press Enter to make it. The pane then shows the new folder, so that you can import files or drop them there.
+
+The name follows the same rules as that of a [renamed file](#rename-and-move), and the dialog says what is wrong with it. You can make folders while a game plays.
+
+Git keeps no empty folder: others get it only when a file is in it.
+
 ## Rename and move
 
 - **Rename**: select an asset and press F2, or choose Rename in its menu. The ending of the file stays.
@@ -87,10 +95,10 @@ When a file cannot be written, the editor puts back what it changed. If a file c
 | Right click on | Items |
 |---|---|
 | A scene | Open, Rename, Copy Path, Show in File Manager |
-| A folder | Open, Copy Path, Show in File Manager |
+| A folder | Open, New Folder, Copy Path, Show in File Manager |
 | Another asset | Rename, Copy Path, Show in File Manager |
 | Another file | Copy Path, Show in File Manager |
-| The empty space | Refresh, Show in File Manager |
+| The empty space | New Folder, Refresh, Show in File Manager |
 
 Copy Path puts the full path on the system clipboard. Show in File Manager opens the folder in the system's file manager.
 
@@ -131,7 +139,7 @@ Until a picture is available the file keeps its kind icon. With no GPU, models a
 
 ## Known limitations
 
-- Folders cannot be renamed or moved, and files that are no assets neither. Use the file manager for these, and to delete files.
+- Folders cannot be renamed or moved, and files that are no assets neither. Use the file manager for these, and to delete files or folders.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
 - Only the project's first content folder is shown.
 - Models cannot be dropped when no scene is open.

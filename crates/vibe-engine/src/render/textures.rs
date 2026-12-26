@@ -19,6 +19,7 @@ mod fine;
 mod glass;
 mod pictures;
 mod renewal;
+mod repeats;
 mod spread;
 
 pub(super) use pictures::{of_files, Picture, PictureSource, TextureId};

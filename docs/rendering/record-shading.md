@@ -255,6 +255,7 @@ sun add up within 0.002 (`reference.rs:37-49`); `ambient_light_brightens_everyth
 | `normal_scale`, `ao_strength` | 1, 1 | 1, 1 |
 | `alpha_cutoff` | none | none (opaque) |
 | `texture_mapping`, `uv_scale` | Mesh, (1, 1) | not in glTF |
+| `hide_repeats` | off | not in glTF |
 | `curvature_widens_highlights` | off | not in glTF |
 
 Sources: `material.rs:313-335`, `crates/vibe-assets/src/gltf_loader/materials.rs:139-160`. No

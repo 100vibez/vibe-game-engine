@@ -31,7 +31,7 @@
 //!     Some(wgpu::TextureFormat::Depth32Float),
 //!     SurfaceShader::default(),
 //! );
-//! let solid = pbr_pipeline.variant(&device, true, false);
+//! let solid = pbr_pipeline.variant(&device, true, Drawing { double_sided: false, hides_repeats: false });
 //! ```
 
 mod bindings;

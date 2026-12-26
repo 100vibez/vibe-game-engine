@@ -351,6 +351,7 @@
           0.0
         ],
         "emissive_intensity": 1.0,
+        "hide_repeats": false,
         "metallic": 0.0,
         "normal_scale": 1.0,
         "roughness": 0.5,
@@ -714,9 +715,21 @@
     {
       "name": "SceneFilm",
       "default": {
+        "dithering": "AsProject",
         "grain": 0.0,
         "grain_size": 1.0,
         "vignette": 0.0
+      },
+      "fields": {
+        "dithering": {
+          "kind": "choice",
+          "choices": [
+            "AsProject",
+            "Off",
+            "Still",
+            "NewEachFrame"
+          ]
+        }
       }
     },
     {
