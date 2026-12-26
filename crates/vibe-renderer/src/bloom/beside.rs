@@ -5,14 +5,12 @@
 //! that their glow does not end where the picture ends. It is not drawn when nothing glows there.
 
 use std::ops::Range;
-use std::sync::Arc;
 
 use glam::{Mat4, Vec3, Vec4};
 use wgpu::{BindGroup, Buffer, BufferUsages, Color, Device, LoadOp, StoreOp, TextureView};
 
 use super::beside_pipelines::{BesidePipelines, SAMPLES};
 use crate::culling::Frustum;
-use crate::graph::GraphSubmission;
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
 use crate::pass::{NodeContext, NodeError, PassResources};
 use crate::timing::TimedEncoder;
@@ -162,27 +160,9 @@ pub(super) struct Beside {
     /// The matrix of the wide picture.
     wide_view_proj: Buffer,
     enlarged: Buffer,
-    left: Left,
-}
-
-/// What the last frame has left in the small picture.
-enum Left {
-    Nothing,
-    /// The frame cleared it, if the queue took that frame.
-    Cleared(Option<Arc<GraphSubmission>>),
-    Light,
-}
-
-impl Left {
-    fn is_nothing(&self) -> bool {
-        match self {
-            Self::Nothing => true,
-            // What cannot be known counts as done, or the pass would run in every frame.
-            Self::Cleared(Some(frame)) => !frame.refused() && !frame.pending(),
-            Self::Cleared(None) => true,
-            Self::Light => false,
-        }
-    }
+    /// Whether this frame has drawn anything into the small picture. If not, nobody reads it, so
+    /// what an earlier frame has left there does not matter.
+    drawn: bool,
 }
 
 impl Beside {
@@ -201,13 +181,13 @@ impl Beside {
                 mapped_at_creation: false,
             }),
             enlarged: rows_buffer(device, 1),
-            // A new texture is black.
-            left: Left::Nothing,
+            drawn: false,
         }
     }
 
-    pub fn view(&self) -> &TextureView {
-        &self.view
+    /// The small picture, when this frame has drawn into it.
+    pub fn view(&self) -> Option<&TextureView> {
+        self.drawn.then_some(&self.view)
     }
 
     /// Makes the pictures again for another size, and keeps the pipelines.
@@ -215,7 +195,6 @@ impl Beside {
         if self.canvas != canvas {
             self.canvas = canvas;
             (self.view, self.samples, self.depth) = textures(device, canvas);
-            self.left = Left::Nothing;
         }
     }
 
@@ -231,15 +210,10 @@ impl Beside {
         let table = resources.object_table().ok();
         let glowing = table.as_ref().map(|table| Glowing::of(table, &band));
         let glowing = glowing.filter(|glowing| !glowing.rows.is_empty());
+        self.drawn = glowing.is_some();
         let (Some(table), Some(glowing)) = (table, glowing) else {
-            if !self.left.is_nothing() {
-                // One pass clears what the frame before has left.
-                self.start(ctx);
-                self.left = Left::Cleared(resources.submission.clone());
-            }
             return Ok(());
         };
-        self.left = Left::Light;
         let hiding = table.list(ctx.queue, Some(band.eye), |object| {
             glowing.may_be_hidden_by(object, &band)
         });
@@ -361,26 +335,4 @@ fn rows_buffer(device: &Device, rows: usize) -> Buffer {
         usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{GraphSubmission, Left};
-    use std::sync::Arc;
-
-    // REQ-RND-107: a frame that was refused has not cleared the light of the frame before it.
-    #[test]
-    fn req_rnd_107_only_a_frame_that_was_taken_has_cleared_the_small_picture() {
-        let after = |answer: Option<Option<bool>>| {
-            let frame = Arc::new(GraphSubmission::default());
-            if let Some(taken) = answer {
-                frame.finish(taken);
-            }
-            Left::Cleared(Some(frame)).is_nothing()
-        };
-        assert!(!after(Some(Some(false))), "refused");
-        assert!(!after(None), "never given to the queue");
-        assert!(after(Some(Some(true))) && after(Some(None)));
-        assert!(Left::Nothing.is_nothing() && !Left::Light.is_nothing());
-    }
 }

@@ -117,6 +117,11 @@ fn mirrored(place: vec2<f32>, size: vec2<f32>) -> vec2<f32> {
     return select(select(place, size - deep, place > size), deep, place < vec2<f32>(0.0));
 }
 
+// Whether anything glows beside the picture. A texture of one pixel stands for nothing.
+fn anything_beside() -> bool {
+    return textureDimensions(beside_texture).x > 1u;
+}
+
 fn beside_at(place: vec2<f32>, size: vec2<f32>) -> vec4<f32> {
     let uv = (place + params.border) / (size + 2.0 * params.border);
     return textureSampleLevel(beside_texture, source_sampler, uv, 0.0);
@@ -136,25 +141,32 @@ fn light_near_edge(uv: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     if far <= -params.inside {
         return light_in_picture(uv);
     }
-    var here = place;
-    var beside = beside_at(place, size);
-    var body = beside.a;
-    if far > 0.0 {
-        here = mirrored(place, size);
-        body = beside_at(here, size).a;
-    }
+    let here = mirrored(place, size);
     let light = light_in_picture(here / size);
+    if !anything_beside() {
+        return light;
+    }
+    let beside = beside_at(place, size);
     var glow = beside.rgb;
     if params.limit > 0.0 {
         glow = limited(glow);
     }
     let taken_over = smoothstep(0.0, 1.0, 1.0 + far / params.inside);
     let near = smoothstep(0.0, 1.0, 1.0 - max(far, 0.0) / params.border);
+    glow *= near * taken_over;
     let most = max(light.r, max(light.g, light.b));
+    let above_white = most - 1.0 / exposure.x;
+    if above_white <= 0.0 {
+        return light + glow;
+    }
+    var body = beside.a;
+    if far > 0.0 {
+        body = beside_at(here, size).a;
+    }
     // Only the light of a body in the small picture is taken out, as only that comes back. A pixel
     // at the rim of the body has a part of it there, and counts as whole from a quarter on.
-    let of_body = min(max(most - 1.0 / exposure.x, 0.0), 4.0 * body);
-    return light * (1.0 - taken_over * of_body / max(most, 0.000001)) + glow * near * taken_over;
+    let of_body = min(above_white, 4.0 * body);
+    return light * (1.0 - taken_over * of_body / most) + glow;
 }
 
 // The light at a place of a picture of `size` pixels.

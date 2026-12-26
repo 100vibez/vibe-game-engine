@@ -148,7 +148,7 @@ pub struct BloomPipeline {
     weights: Vec<f32>,
     /// What glows beside the picture, when the settings have an edge.
     beside: Option<Beside>,
-    /// Stands for it when they have none: black.
+    /// Stands for it when they have none, or nothing glows there: black.
     nothing_beside: TextureView,
     /// The size that the textures were made for.
     canvas: Canvas,
@@ -442,7 +442,7 @@ impl BloomPipeline {
         label: &str,
         (source, params, exposure): (&TextureView, &Buffer, &Buffer),
     ) -> wgpu::BindGroup {
-        let beside = self.beside.as_ref().map(Beside::view);
+        let beside = self.beside.as_ref().and_then(Beside::view);
         let beside = beside.unwrap_or(&self.nothing_beside);
         let resources = [
             wgpu::BindingResource::TextureView(source),
