@@ -66,7 +66,7 @@ It takes a steady rate of frames: when a frame is late, the light no longer meet
 
 - Two tests had the number 16 in them and now take it from the code: the first frame after a pause, and the thin line in motion.
 - The test of a lamp that is turned on asked that its first frame shows light. That held only for the place it happened to meet. At 7 of the 16 places the samples miss the lamp in its first frame, also before this change, and never for more than two frames. The test now asks from the third frame on.
-- SETREASON
+- **The walk that sets the camera to another place** has 8 jumps with a largest step of 5.4, and had 3 with 4.1. That is luck of the place and not a worse picture. The walk has one step that counts, from the first frame at the new place to the second, and its size depends on where in the round it falls. Started from six places of the round, without the memory, 16 places give 1 to 9 jumps and largest steps of 3.0 to 6.4, and 17 places give 0 to 9 jumps and largest steps of 3.0 to 5.4.
 
 ## Options considered
 
