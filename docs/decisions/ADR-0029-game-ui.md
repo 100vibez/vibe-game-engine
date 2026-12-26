@@ -125,7 +125,7 @@ The public names are for the maintainer to choose: `Menu`, `MenuItem`, `MenuLook
 
 **Limits.**
 
-- **The two sets of fonts are not the same set.** `MenuTexts` has the fonts that menus name; the renderer's set has every font of every text that it drew, in the order of the first drawing. A character that the font of a menu does not have is taken from the built-in font, and after that from the other loaded fonts in the order in which they were loaded. So a menu with a character that neither its own font nor the built-in font has can be measured with another glyph than it is drawn with: the drawn rows and the rows that react to the mouse then differ. No game of the repository has such a menu. The repair is one ordered list of the loaded fonts of the game that both sets are built from, issue #1440.
+- **The two sets of fonts are not the same set.** `MenuTexts` has the fonts that menus name; the renderer's set has every font of every text that it drew, in the order of the first drawing. A character that the font of a menu does not have is taken from the built-in font, and after that from the other loaded fonts in the order in which they were loaded. So a menu with a character that neither its own font nor the built-in font has can be measured with another glyph than it is drawn with: the drawn rows and the rows that react to the mouse then differ. No game of the repository has such a menu. Repaired by the further amendment below (issue #1440).
 - A font that a game replaces under its handle, or takes out of its store, is followed by both sets in the next frame: each asks the store whether the data of its fonts is out of date (REQ-ASSET-030) and starts again from the store when it is.
 - A `MenuTexts` that a program makes itself has the built-in font only, and keeps every layout that it made. A program that needs the rows of a menu of the game uses the one of the world.
 - The block of a text is centred in its row. The lines of a text of several lines, also of one that the engine broke, are placed inside the block as the alignment of the look says, which is to the left unless the look sets it.
@@ -138,3 +138,45 @@ The public names are for the maintainer to choose: `Menu`, `MenuItem`, `MenuLook
 - *The renderer measures, and leaves the layout that it drew in the world for the input of the next frame.* The renderer would become a source of the state of the game: a game without a renderer would have other places for its buttons than one with, and the first frame other places than the second.
 - *The game gives each menu a width that fits.* It is what a look could always do, and it would have repaired the hint. The two messages with a name in them would have stayed, and every game would meet the fault again.
 - *A text that does not fit is cut, with three dots.* The message of a level that could not be loaded would lose its reason, which is the part a player needs.
+
+## Further amendment of 2026-12-26 (issue #1440): one set of fonts for a world, in the order of the paths
+
+**What was wrong.** The first limit of the amendment above: the menus were measured with one set of fonts and drawn with another. The two did not hold the same fonts, and not in the same order, so a character that the font of a menu lacks could be measured in one font and drawn in another. The rows on the screen were then not the rows that react to the mouse.
+
+**Decision** (REQ-UI-002, criterion 8).
+
+- **One set.** A world has one set of parsed fonts. `MenuTexts` holds it, and the renderer of that world takes it from there; both lay out with it. A world without menus, such as a view of the editor, has the set of its renderer alone. The reason against one set in the amendment above was that the renderer has only a shared borrow of the world while it draws: the set is therefore behind a lock, which each use takes for one statement. Systems and the drawing run one after the other, so nothing ever waits for it.
+- **Every loaded font.** The set has the built-in font and every loaded font of the store, whether a text names it or not. A character that the font of a text lacks comes from the built-in font and then from the first font of the game that has it.
+- **The order** is by the path of each font's file, as the table of names holds it, whether the font was named by that path or by its identity, and then by the handle; a font without a name comes after those with one. Naming a font by its identity therefore does not change the order; moving or renaming the font file can. The order of loading was not taken: files are read on threads, so it differs from run to run, and the store does not record it.
+- **When the set follows the store.** After the assets of a frame are loaded and removed, and again where the renderer begins the texts of a frame, which serves a world without that system. A font whose place is after those of the set is added. Any other change makes the set again from the built-in font: a font that left its store or has other data there (REQ-ASSET-030), and a font whose place is before another. Both sides then drop what they made from the old set, the layouts and the glyphs. The menus that react to the input of a frame are measured with the fonts that the frame before was drawn with.
+- **`vibe-text` is told the order.** Its rule was the order of adding, and it left that order to the shaping library, which takes the faces in the order of their places in its database: a font with "Emoji" in its name came first, and a font added after a file with several faces came before that file. `Fonts` now gives the library the families in the order of adding, as its list of common replacements, and makes the library's font system again around the same faces when a font is added. No change of its public interface.
+
+**What it means for a game maker.** A character that the font of a text or of a menu lacks comes from the built-in font if that has it, and then from the first font of the game that has it, by the paths of the font files: of `fonts/a.ttf` and `fonts/b.ttf` the first gives it, whichever was loaded or named first, on every run and on every machine. A font counts from the moment it is loaded, also when no text names it. To choose which font gives such characters, give its file the path that comes first; moving or renaming a font file can change which font gives them. The project cannot give another order: that is not built.
+
+**Cost.** Measured without a GPU on an Intel Core i7-9700K, in a release build, with a full font of Chinese, Japanese and Korean of 19.5 MB as the font of the game (three runs):
+
+| What | Time | Memory that stays |
+|---|---|---|
+| A new set with the built-in font | 2 to 10 µs | 1 KB |
+| Adding the font | 13 to 19 µs | 2 KB |
+| The first text in it, which reads the tables of the font | 0.09 to 0.22 ms | 121 KB |
+| The same text again, not kept | 0.05 to 0.09 ms | none |
+| Ten more fonts, each making the order again | 0.03 to 0.04 ms for all ten | |
+| The first text after the order was made again | 0.10 to 0.12 ms | |
+
+So the second set, which a world with menus no longer has, cost about 0.12 MB and up to a fifth of a millisecond once for the texts in such a font; the bytes of the font files were shared before as they are now. A game with many fonts and no menu has one set, as before. Making the order again takes about 3 µs for a font, and the next text reads the tables of its fonts again, about 0.05 ms once. Not measured: the time of a frame in a game, and the Apple M5, which is measured in the final pass.
+
+**Options that were not taken.**
+
+- *Two sets made by the same function.* Equal rows too, with twice the tables, and two places that must follow the store at the same moment.
+- *The order of loading.* See above.
+- *An order that the project gives.* Nothing asks for it yet; the path of a file is a rule that a game maker can see and change.
+- *Faces added in order to a new database each time.* The order would still rest on the places in the database of the shaping library, which is no promise of that library.
+
+**Limits.**
+
+- The list of replacements holds fonts in the weight of the text. A text in another weight, which the engine's texts do not have, takes the faces of other weights after the list in the order of the shaping library.
+- The shaping library takes the names of its list for the life of the program, so each family name is kept once for that long: one short name for each font file that a program ever names.
+- When a font arrives whose place is before another, every glyph of the texts is made again in that frame.
+- Two worlds, such as a game and a renderer that stands alone with a copy of its menus, have a set each. They show the same rows when the same fonts are loaded in both.
+- A `MenuTexts` that a program makes itself has the built-in font only, as before.

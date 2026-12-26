@@ -82,7 +82,7 @@ fn rows_of(world: &mut World, menu: &Menu) -> MenuLayout {
 }
 ```
 
-A measurer that a program makes itself, `MenuTexts::new()`, has the built-in font only: for a menu with a font of its own it gives other rows than the game. A character that neither the font of a menu nor the built-in font has can be drawn with another glyph than it is measured with (issue #1440).
+A measurer that a program makes itself, `MenuTexts::new()`, has the built-in font only: for a menu with a font of its own it gives other rows than the game. A character that neither the font of a menu nor the built-in font has comes from another loaded font of the game: the first that has it, in the order of the paths of the font files. The menus are measured and drawn with the same fonts, so the rows that react to the mouse are the rows on the screen.
 
 ## Menus in the pixels of a fixed view
 

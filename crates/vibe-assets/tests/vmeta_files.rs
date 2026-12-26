@@ -220,7 +220,7 @@ fn content_with(vmeta: &str) -> (TempDir, Vec<PathBuf>) {
 }
 
 fn problems(registry: &mut AssetRegistry, folder: &Path) -> Vec<String> {
-    let problems = registry.scan_folders(&[folder.to_owned()]);
+    let problems = registry.scan_folders(folder, &[folder.to_owned()]);
     problems.iter().map(ToString::to_string).collect()
 }
 
