@@ -26,22 +26,19 @@ fn is_fresh(stores: Stores<'_>, id: TextureId, seen: Outdated) -> bool {
 
 impl RenderState {
     /// Frees the copies that are out of date: the meshes of a model, the textures of a
-    /// picture, the bind groups that show them, the maps of a sky picture and the glyphs of
-    /// a font. A copy is out of date when its asset has no data any more, or other data than
-    /// the copy was made from; who changed the store does not matter (REQ-ASSET-030).
+    /// picture and the bind groups that show them. A copy is out of date when its asset has
+    /// no data any more, or other data than the copy was made from; who changed the store
+    /// does not matter (REQ-ASSET-030). The sky and the text look at their own copies in the
+    /// same way (`SceneSky::update`, `FrameText`).
     ///
-    /// It looks at the copies only in a frame before which a store noted such a change
-    /// ([`Stores::outdated`]), and then only at those made from that store. An entity may
+    /// It looks at the copies only when a store noted such a change since the last call
+    /// ([`Stores::outdated`]), so a second call in a frame costs a comparison. An entity may
     /// still name the asset, so the table of objects is made again when a copy went: from
     /// the copy that the asset gives now, or without the asset.
-    pub(super) fn free_copies(&mut self, stores: Stores<'_>) {
+    pub(in crate::render::state) fn free_copies(&mut self, stores: Stores<'_>) {
         self.drop_reloaded(stores);
         let now = stores.outdated();
         let seen = std::mem::replace(&mut self.copies.seen, now);
-        if now.skies != seen.skies {
-            self.sky
-                .forget_picture_if(|id| stores.is_outdated(Named::Sky(id), seen));
-        }
         if (now.models, now.images) == (seen.models, seen.images) {
             return;
         }

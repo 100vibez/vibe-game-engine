@@ -21,6 +21,8 @@ impl RenderState {
         sprites: &ExtractedSprites,
         stores: Stores<'_>,
     ) {
+        // First, so that a picture whose texture is out of date is asked for in this frame.
+        self.free_copies(stores);
         for picture in &sprites.pictures {
             let id = TextureId::File(picture.id);
             if self.textures.knows(id, CONTENT) || self.textures.is_making(id, CONTENT) {
