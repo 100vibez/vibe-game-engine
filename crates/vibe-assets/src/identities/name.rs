@@ -79,17 +79,20 @@ impl fmt::Display for IdentityName {
         };
         write!(f, "?{HINT}")?;
         for letter in hint.chars() {
-            if letter.is_control() || letter.is_whitespace() || "%#?&".contains(letter) {
-                let mut bytes = [0; 4];
-                for byte in letter.encode_utf8(&mut bytes).bytes() {
-                    write!(f, "%{byte:02X}")?;
-                }
-            } else {
-                write!(f, "{letter}")?;
-            }
+            write_escaped(f, letter)?;
         }
         Ok(())
     }
+}
+
+fn write_escaped(f: &mut fmt::Formatter<'_>, letter: char) -> fmt::Result {
+    let stands_for_itself = !letter.is_control() && !letter.is_whitespace();
+    if stands_for_itself && !"%#?&".contains(letter) {
+        return write!(f, "{letter}");
+    }
+    let mut bytes = [0; 4];
+    let mut bytes = letter.encode_utf8(&mut bytes).bytes();
+    bytes.try_for_each(|byte| write!(f, "%{byte:02X}"))
 }
 
 /// The path of a hint. One that is not written right is shown as it is.

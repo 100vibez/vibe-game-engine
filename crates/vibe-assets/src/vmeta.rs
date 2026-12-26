@@ -71,10 +71,12 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use self::type_names::{asset_type_id_to_string, string_to_asset_type_id};
 use crate::guid::AssetGuid;
 use crate::path::{AssetType, AssetTypeId};
 
 mod import_settings;
+mod type_names;
 pub use import_settings::ImportSettings;
 
 /// Current schema version for .vmeta files.
@@ -366,47 +368,6 @@ pub fn load_or_create_vmeta_from_asset_type(
     asset_type: AssetType,
 ) -> Result<VMeta, VMetaError> {
     load_or_create_vmeta(asset_path, AssetTypeId::from(asset_type))
-}
-
-/// Convert an `AssetTypeId` to its string representation for .vmeta files.
-fn asset_type_id_to_string(asset_type_id: AssetTypeId) -> String {
-    match asset_type_id {
-        AssetTypeId::Texture2D => "texture2d",
-        AssetTypeId::TextureCube => "texturecube",
-        AssetTypeId::Mesh => "mesh",
-        AssetTypeId::Material => "material",
-        AssetTypeId::Shader => "shader",
-        AssetTypeId::Audio => "audio",
-        AssetTypeId::Scene => "scene",
-        AssetTypeId::Font => "font",
-        AssetTypeId::SpriteSheet => "spritesheet",
-        AssetTypeId::TileMap => "tilemap",
-        AssetTypeId::Surface => "surface",
-        AssetTypeId::Animation => "animation",
-        AssetTypeId::BufferBlob => "buffer",
-        AssetTypeId::Unknown => "unknown",
-    }
-    .to_string()
-}
-
-/// Parse an asset type string from a .vmeta file to `AssetTypeId`.
-fn string_to_asset_type_id(s: &str) -> AssetTypeId {
-    match s.to_lowercase().as_str() {
-        "texture2d" | "texture" => AssetTypeId::Texture2D,
-        "texturecube" | "cubemap" => AssetTypeId::TextureCube,
-        "mesh" | "model" => AssetTypeId::Mesh,
-        "material" => AssetTypeId::Material,
-        "shader" | "script" => AssetTypeId::Shader,
-        "audio" | "sound" => AssetTypeId::Audio,
-        "scene" => AssetTypeId::Scene,
-        "font" => AssetTypeId::Font,
-        "spritesheet" => AssetTypeId::SpriteSheet,
-        "tilemap" => AssetTypeId::TileMap,
-        "surface" => AssetTypeId::Surface,
-        "animation" | "anim" => AssetTypeId::Animation,
-        "buffer" | "blob" => AssetTypeId::BufferBlob,
-        _ => AssetTypeId::Unknown,
-    }
 }
 
 #[cfg(test)]

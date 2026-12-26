@@ -28,13 +28,13 @@ pub(super) fn each_identity(
             let entry = entry?;
             let file = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path();
-            if is_folder(&entry, &path) {
-                let mut is_new = || fs::canonicalize(&path).is_ok_and(|real| seen.insert(real));
-                if !file.starts_with('.') && is_new() {
-                    folders.push((path, format!("{name}{file}/")));
-                }
-            } else if let Some(asset) = asset_of(&file) {
+            if let Some(asset) = asset_of(&file).filter(|_| !is_folder(&entry, &path)) {
                 read(&path, &mut |guid| found(guid, format!("{name}{asset}")));
+                continue;
+            }
+            let mut is_new = || fs::canonicalize(&path).is_ok_and(|real| seen.insert(real));
+            if !file.starts_with('.') && is_folder(&entry, &path) && is_new() {
+                folders.push((path, format!("{name}{file}/")));
             }
         }
     }

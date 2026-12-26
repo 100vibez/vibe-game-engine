@@ -77,16 +77,17 @@ impl Default for AssetReader {
     /// A reader that reads files from the disk. The error for a file that is not there names it:
     /// a name with an identity does not show which file was looked for.
     fn default() -> Self {
-        Self::new(|file| {
-            std::fs::read(file).map_err(|error| {
-                if error.kind() != io::ErrorKind::NotFound {
-                    return error;
-                }
-                let reason = format!("the file '{}' is missing", file.display());
-                io::Error::new(io::ErrorKind::NotFound, reason)
-            })
-        })
+        Self::new(|file| std::fs::read(file).map_err(|error| naming(file, error)))
     }
+}
+
+/// The error for a file that is missing, with its name.
+fn naming(file: &Path, error: io::Error) -> io::Error {
+    if error.kind() != io::ErrorKind::NotFound {
+        return error;
+    }
+    let reason = format!("the file '{}' is missing", file.display());
+    io::Error::new(io::ErrorKind::NotFound, reason)
 }
 
 impl fmt::Debug for AssetReader {

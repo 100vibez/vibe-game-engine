@@ -68,22 +68,18 @@ impl AssetRegistry {
     fn scan_folder(&mut self, base: &Path, recursive: bool, scan: &mut Scan) {
         let mut folders = vec![base.to_owned()];
         while let Some(folder) = folders.pop() {
-            let mut entries = match entries_of(&folder) {
-                Ok(entries) => entries,
-                Err(source) => {
-                    let path = folder;
-                    scan.problems.push(RegistryError::IoError { path, source });
-                    continue;
-                }
-            };
-            entries.sort();
-            for (path, is_folder) in entries {
-                if !is_folder {
-                    self.scan_file(base, &path, scan);
-                } else if recursive {
-                    folders.push(path);
-                }
+            let entries = entries_of(&folder).unwrap_or_else(|source| {
+                let path = folder;
+                scan.problems.push(RegistryError::IoError { path, source });
+                Vec::new()
+            });
+            let (inner, files): (Vec<_>, Vec<_>) =
+                entries.into_iter().partition(|(_, is_folder)| *is_folder);
+            for (file, _) in files {
+                self.scan_file(base, &file, scan);
             }
+            let inner = inner.into_iter().filter(|_| recursive);
+            folders.extend(inner.map(|(folder, _)| folder));
         }
     }
 
@@ -113,7 +109,7 @@ impl AssetRegistry {
 }
 
 /// The files and folders in a folder, each with whether it is a folder. Hidden ones, whose names
-/// begin with a dot, are left out, and so are links.
+/// begin with a dot, are left out, and so are links. In the order of their names.
 fn entries_of(folder: &Path) -> std::io::Result<Vec<(PathBuf, bool)>> {
     let mut entries = Vec::new();
     for entry in fs::read_dir(folder)? {
@@ -124,5 +120,6 @@ fn entries_of(folder: &Path) -> std::io::Result<Vec<(PathBuf, bool)>> {
             entries.push((entry.path(), kind.is_dir()));
         }
     }
+    entries.sort();
     Ok(entries)
 }
