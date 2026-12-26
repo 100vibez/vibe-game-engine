@@ -189,7 +189,10 @@ fn req_asset_030_a_text_does_not_keep_a_font_that_left_its_store() {
     fonts.insert_with_id(font, FontFile::new(other).expect("a font"));
     let changed = target.draw();
     assert!(is_seen(&changed));
-    assert!(changed != builtin, "the glyphs of the font before are not kept");
+    assert!(
+        changed != builtin,
+        "the glyphs of the font before are not kept"
+    );
 }
 
 #[test]
