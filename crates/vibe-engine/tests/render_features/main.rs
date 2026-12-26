@@ -22,6 +22,7 @@ mod common;
 mod daylight;
 mod daylight_picture;
 mod debug_views;
+mod dithering;
 mod even_light;
 mod even_light_limits;
 mod exposure;

@@ -58,4 +58,4 @@ Tests named `req_editor_276_*`, in sessions without a window on projects of thei
 - A folder that is empty after its files moved with a model stays.
 - The files are searched twice, before the dialog and after the answer: the second search makes sure that nothing changed meanwhile. Each search reads a file once.
 - What stays open is listed in #1526.
-- New folder is #1377, Duplicate #1378, Delete #1379.
+- New folder is REQ-EDITOR-300, Duplicate #1378, Delete #1379.

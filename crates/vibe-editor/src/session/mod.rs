@@ -31,6 +31,7 @@ mod import;
 mod jobs;
 mod live_edits;
 pub mod move_asset;
+mod new_folder;
 mod no_game;
 mod open_scenes;
 mod opening;

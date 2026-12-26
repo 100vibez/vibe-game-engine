@@ -11,7 +11,7 @@
 
 ## Requirement
 
-A right click in the grid of the Assets pane SHALL open a menu whose items act on the file or folder under the pointer, or on the folder shown when the pointer is over empty space, and SHALL offer only items that work.
+A right click in the grid, the list or the folder tree of the Assets pane SHALL open a menu whose items act on the file or folder under the pointer, or on the folder shown when the pointer is over empty space, and SHALL offer only items that work.
 
 ## Rationale
 
@@ -20,10 +20,10 @@ In the old interface the asset context menu is never shown: a right click only w
 ## Acceptance criteria
 
 1. A right click on a file that is not selected selects it.
-2. The menu of a file or a folder has Copy Path and Show in File Manager. That of a scene file or a folder has Open too, and that of an asset Rename (REQ-EDITOR-276). Open does what a double click does (REQ-EDITOR-016, REQ-EDITOR-018).
+2. The menu of a file or a folder has Copy Path and Show in File Manager. That of a scene file or a folder has Open too, that of a folder New Folder (REQ-EDITOR-300), and that of an asset Rename (REQ-EDITOR-276). Open does what a double click does (REQ-EDITOR-016, REQ-EDITOR-018).
 3. Copy Path puts the full path of the file or folder on the system clipboard.
 4. Show in File Manager opens the system's file manager on the folder itself, or on the folder that holds the file.
-5. The menu of the empty space has Refresh and Show in File Manager, both for the folder shown.
+5. The menu of the empty space has New Folder, Refresh and Show in File Manager, all for the folder shown.
 
 ## Verification
 

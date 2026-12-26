@@ -35,8 +35,10 @@ struct ToneMappingUniform {
     bloom_intensity: f32,
     /// 1.0 if the shader must encode to sRGB, 0.0 if the target does.
     encode_srgb: f32,
-    _padding: f32,
-    _padding2: f32,
+    /// The steps of the target from black to white, or 0 for no noise before the rounding.
+    rounding_steps: f32,
+    /// The texel of the noise's tile that the first pixel has, counted row after row.
+    rounding_first: f32,
     grade: Grade,
     /// The vignette: its strength, and the squares of the tangents of half the view.
     vignette: vec4<f32>,
@@ -282,14 +284,28 @@ fn glowing(in: VertexOutput) -> vec3<f32> {
     return mix(scene, bloom, params.bloom_intensity);
 }
 
-/// Converts exposed light to displayable colours, with the `grain` of the pixel.
-fn display(exposed: vec3<f32>, uv: vec2<f32>, grain: vec3<f32>) -> vec4<f32> {
+/// Converts exposed light to displayable colours, with the `grain` of the pixel at `position`.
+fn display(
+    exposed: vec3<f32>,
+    uv: vec2<f32>,
+    grain: vec3<f32>,
+    position: vec4<f32>,
+) -> vec4<f32> {
     var hdr = with_vignette(max(exposed, vec3(0.0)), uv);
     if params.grade.white[0].w > 0.0 {
         hdr = graded(hdr);
     }
     let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));
     let filmed = grained(color, grain);
+    if params.rounding_steps > 0.0 {
+        // Rounded here, with noise before (`rounding.wgsl`). A target that encodes on write
+        // gets the light of the whole step, which it encodes to that step again.
+        let stored = rounded(filmed, position);
+        if params.encode_srgb > 0.5 {
+            return vec4<f32>(stored, 1.0);
+        }
+        return vec4<f32>(srgb_to_linear(stored), 1.0);
+    }
 
     // sRGB targets encode on write, other targets need it done here.
     if params.encode_srgb > 0.5 {
@@ -302,7 +318,7 @@ fn display(exposed: vec3<f32>, uv: vec2<f32>, grain: vec3<f32>) -> vec4<f32> {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let grain = grain_here(in.position);
-    return display(glowing(in) * params.exposure * automatic.x, in.uv, grain);
+    return display(glowing(in) * params.exposure * automatic.x, in.uv, grain, in.position);
 }
 
 // ============================================================================
@@ -468,7 +484,7 @@ fn fs_local(in: VertexOutput) -> @location(0) vec4<f32> {
     let sharp = scene * exp2(local_stops(luminance(scene), in.uv, exposure));
     let glow = bloom * exp2(glow_stops(luminance(bloom), exposure));
     let light = mix(sharp, glow, params.bloom_intensity) * exposure;
-    return display(light, in.uv, grain);
+    return display(light, in.uv, grain, in.position);
 }
 
 // ============================================================================

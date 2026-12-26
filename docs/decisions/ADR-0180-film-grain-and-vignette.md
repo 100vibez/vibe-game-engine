@@ -84,7 +84,7 @@ These are the usual times of several runs. When the processor ran at a lower spe
 
 ## Limits
 
-- **A vignette without grain makes rings on a plain dark sky.** The display has only 255 steps, and the slow fall of the light shows them. A little grain hides them. Without it, they stay until the picture is dithered (#1350).
+- **A vignette without grain makes rings on a plain dark sky.** The display has only 255 steps, and the slow fall of the light shows them. A little grain hides them. Since [ADR-0188](ADR-0188-noise-before-the-rounding.md) the picture gets noise before it is rounded, and the rings are gone without grain too.
 - **Full strength is far more than a game needs.** Good values begin at about 0.1.
 - The grain brightens the light of dark greys by up to 4 % at full strength and by less than 1 % at 0.25. The mean of what the display shows stays.
 - Grains wider than 8 pixels, on displays with more than 2160 lines, take longer than 1 ms in two of the four steps.

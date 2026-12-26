@@ -5,12 +5,11 @@ mod users;
 
 use std::path::{Path, PathBuf};
 
-use egui::RichText;
-
+use super::name_field::{Chosen, NameField};
 use crate::session::move_asset::names::check_file_name;
 use crate::session::move_asset::MovePlan;
-use crate::shell::assets::MoveRequest;
-use crate::shell::theme::{self, tokens, ButtonKind};
+use crate::shell::assets::AssetRequest;
+use crate::shell::theme::{self, tokens};
 use crate::shell::{icons, EditorShell};
 use users::Question;
 
@@ -30,11 +29,10 @@ pub(super) enum MoveDialog {
 pub(super) struct NameDialog {
     file: PathBuf,
     /// The name without its ending, which stays.
-    stem: String,
+    name: NameField,
     ending: String,
     /// Why the file cannot have the name that was asked for last.
     refused: Option<String>,
-    had_focus: bool,
 }
 
 impl NameDialog {
@@ -46,24 +44,23 @@ impl NameDialog {
         };
         Self {
             file,
-            stem,
+            name: NameField::new(stem),
             ending,
             refused: None,
-            had_focus: false,
         }
     }
 
-    fn name(&self) -> String {
-        format!("{}{}", self.stem, self.ending)
+    fn full_name(&self) -> String {
+        format!("{}{}", self.name.text, self.ending)
     }
 
     /// Why the name cannot be, as far as the name alone says it. Nothing typed is no mistake yet.
     fn problem(&self) -> Option<String> {
-        if self.stem.is_empty() {
+        if self.name.text.is_empty() {
             return None;
         }
         let old = self.file.file_name().unwrap_or_default().to_string_lossy();
-        let broken = check_file_name(&old, &self.name()).err();
+        let broken = check_file_name(&old, &self.full_name()).err();
         broken.map(|error| error.to_string())
     }
 }
@@ -98,74 +95,36 @@ fn ask_name(ui: &mut egui::Ui, dialog: &mut NameDialog) -> Option<Answer> {
     let title = format!("Rename {}", old.to_string_lossy());
     theme::dialog_title(ui, icons::FILE, tokens::TEXT_SECONDARY, &title);
     ui.add_space(tokens::SPACE_2);
-    let id = egui::Id::unique("move_asset_name");
-    let response = ui.horizontal(|ui| {
-        let ending = RichText::new(&dialog.ending).color(tokens::TEXT_SECONDARY);
-        let ending = egui::Label::new(ending).selectable(false);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add(ending);
-            theme::TextField::new(&mut dialog.stem).id(id).show(ui)
-        })
-        .inner
-    });
-    let response = response.inner.accessible_name("New name");
-    if !std::mem::replace(&mut dialog.had_focus, true) {
-        response.request_focus();
-        select_all(ui, id, dialog.stem.chars().count());
-    }
+    let response = dialog.name.show(ui, "New name", &dialog.ending);
     if response.changed() {
         dialog.refused = None;
     }
     let problem = dialog.problem();
-    // Its line is there without a problem too, so that the buttons stay where they are.
-    let shown = problem.as_ref().or(dialog.refused.as_ref());
-    let words = shown.map_or(" ", String::as_str);
-    ui.colored_label(tokens::STATE_ERROR, words);
-    let kind = if shown.is_some() || dialog.stem.is_empty() {
-        ButtonKind::PrimaryOff
-    } else {
-        ButtonKind::Primary
-    };
-    let right = [(RENAME, kind), (CANCEL, ButtonKind::Secondary)];
-    let clicked = theme::button_row(ui, &[], &right);
-    let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-    if clicked == Some(CANCEL) {
-        return Some(Answer::Cancel);
+    let shown = problem.as_deref().or(dialog.refused.as_deref());
+    match dialog.name.choose(ui, &response, shown, RENAME)? {
+        Chosen::Cancel => Some(Answer::Cancel),
+        Chosen::Take => problem.is_none().then_some(Answer::Rename),
     }
-    let is_asked = clicked == Some(RENAME) || entered;
-    if entered {
-        // The dialog can stay, with the reason.
-        response.request_focus();
-    }
-    (is_asked && problem.is_none() && !dialog.stem.is_empty()).then_some(Answer::Rename)
-}
-
-/// Selects the whole name, so that typing replaces it.
-fn select_all(ui: &egui::Ui, id: egui::Id, length: usize) {
-    use egui::text::{CCursor, CCursorRange};
-    let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
-    let all = CCursorRange::two(CCursor::new(0), CCursor::new(length));
-    state.cursor.set_char_range(Some(all));
-    state.store(ui.ctx(), id);
 }
 
 impl EditorShell {
     /// Starts what was asked for in the Assets pane.
-    pub(in crate::shell) fn take_move_request(&mut self) {
-        match self.assets.take_move_request() {
-            Some(MoveRequest::Rename(file)) => {
+    pub(in crate::shell) fn take_asset_request(&mut self) {
+        match self.assets.take_request() {
+            Some(AssetRequest::Rename(file)) => {
                 if let Err(reason) = self.session.can_move_assets() {
                     self.session.tell_refused_move(&file, &reason);
                     return;
                 }
                 self.dialogs.moving = Some(MoveDialog::Name(NameDialog::new(file)));
             }
-            Some(MoveRequest::Into(file, folder)) => {
+            Some(AssetRequest::Into(file, folder)) => {
                 let name = file.file_name().unwrap_or_default().to_string_lossy();
                 if let Err(reason) = self.plan_and_move(&file, &folder, &name, MOVE) {
                     self.session.tell_refused_move(&file, &reason);
                 }
             }
+            Some(AssetRequest::NewFolder(parent)) => self.ask_new_folder(parent),
             None => {}
         }
     }
@@ -211,7 +170,7 @@ impl EditorShell {
         match (show(ctx, dialog), dialog) {
             (None, _) => {}
             (Some(Answer::Rename), MoveDialog::Name(name)) => {
-                let (file, new) = (name.file.clone(), name.name());
+                let (file, new) = (name.file.clone(), name.full_name());
                 let folder = file.parent().unwrap_or(&file).to_owned();
                 let refused = self.plan_and_move(&file, &folder, &new, RENAME).err();
                 if let Some(MoveDialog::Name(name)) = &mut self.dialogs.moving {

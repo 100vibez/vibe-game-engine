@@ -4,6 +4,7 @@ use super::{set, FrameFeatures};
 use crate::film::{FilmOfPass, FilmParts};
 use crate::pipeline_builder::post::ToneSettings;
 use crate::pipeline_config::RenderConfig;
+use crate::rounding::Dithering;
 use crate::slots::{Bloom, Exposure, LocalExposure, Smoothing};
 
 impl FrameFeatures {
@@ -17,7 +18,9 @@ impl FrameFeatures {
     fn film(&mut self, config: &RenderConfig) -> FilmOfPass {
         let shown = config.debug.mode.is_none();
         let film = shown.then_some(self.scene_look.film);
-        let FilmParts { grain, vignette } = film.unwrap_or_default();
+        let FilmParts {
+            grain, vignette, ..
+        } = film.unwrap_or_default();
         if grain {
             self.grain.get_or_insert_default();
         } else {
@@ -27,6 +30,16 @@ impl FrameFeatures {
             grain: self.grain.clone(),
             vignette,
         }
+    }
+
+    /// The noise before the rounding: that of the scene, if it chooses one, or that of the
+    /// project. The colours of a debug view are values to be read and get none.
+    fn dithering(&self, config: &RenderConfig) -> Dithering {
+        if config.debug.mode.is_some() {
+            return Dithering::Off;
+        }
+        let of_scene = self.scene_look.film.dithering;
+        of_scene.in_project(config.output.dithering)
     }
 
     pub(super) fn update_post(&mut self, config: &RenderConfig) {
@@ -72,6 +85,7 @@ impl FrameFeatures {
                 .filter(|_| config.debug.mode.is_none()),
             local,
             film: self.film(config),
+            dithering: self.dithering(config),
         };
         set(&mut self.tonemapping, Some(tone));
         self.update_display(config);

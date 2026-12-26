@@ -36,7 +36,7 @@ The lamps are 1 to 2.8 pixels wide and 100 times brighter than white, before bla
 
 | Criterion | How |
 |---|---|
-| 1 to 6, 10 | The `req_rnd_103_*` cases in `crates/vibe-engine/tests/render_features/small_lamps.rs`, on the GPU. That bloom gets the light when the picture is drawn at another size than that of the display: `req_rnd_103_the_light_for_bloom_goes_through_a_change_of_the_size` in `scene_bloom.rs` |
+| 1 to 6, 10 | The `req_rnd_103_*` cases in `crates/vibe-engine/tests/render_features/small_lamps.rs`, on the GPU; that of criterion 2 with dithering off. That bloom gets the light when the picture is drawn at another size than that of the display: `req_rnd_103_the_light_for_bloom_goes_through_a_change_of_the_size` in `scene_bloom.rs` |
 | 7 | `req_rnd_103_a_single_sparkle_does_not_glow` in `crates/vibe-renderer/src/pass/temporal_pass/tests.rs` |
 | 8 | The tests of [REQ-RND-021](REQ-RND-021.md) |
 | 9 | Measured by hand; the numbers are in the decision record |
@@ -44,6 +44,8 @@ The lamps are 1 to 2.8 pixels wide and 100 times brighter than white, before bla
 ## Notes
 
 **Criterion 3 is not met for a lamp of one pixel** (#1383). It gives half of its light while the camera turns: 49 % as the mean over all 16 places of the samples, 20 to 70 % at single ones, and nothing at all in some frames. Lamps of 1.4 pixels and more give 94 to 98 %, and 70 to 132 % in single frames. The test holds what is reached, and this requirement stays Implemented until the rest is.
+
+**The test of criterion 2 measures with dithering off** ([REQ-RND-108](REQ-RND-108.md)), which is not what a project has until it chooses. With the pattern that stays, the default, the largest change in the 16 frames of the test is 0.516 on an RTX 2080 SUPER and 0.547 on the software driver, and over 64 frames 0.531 and 0.547: over the limit. The glow itself changes by about half a step in its worst part, with and without the pattern, and the test passes by where its 16 frames end; #1516 decides the measure. What the pattern may add to the change is criterion 12 of REQ-RND-108.
 
 **The test of criterion 5 guards the rule, not the repair:** it also passes with the shader from before. It asks for the light of the lamp from the third frame on: at some sample places, a lamp that is switched on is almost dark for one to three frames, in the picture and in the glow (#1383). At the place where the test starts it is two at most.
 

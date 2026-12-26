@@ -165,8 +165,9 @@ pub struct ToneMappingUniform {
     pub bloom_intensity: f32,
     /// 1.0 if the shader must encode to sRGB, 0.0 if the target does.
     pub encode_srgb: f32,
-    /// Padding for 16-byte alignment.
-    _padding: [f32; 2],
+    /// The steps of the target and the first texel of the tile, for the noise before the
+    /// rounding (`Rounding::of_frame`). Zeros leave the picture without it.
+    pub(crate) rounding: [f32; 2],
     /// The colour grading of the scene (ADR-0178).
     pub(crate) grade: GradeUniform,
     /// The vignette of the scene (ADR-0180).
@@ -199,7 +200,7 @@ impl ToneMappingUniform {
             white_point: mode.white_point(),
             bloom_intensity: 1.0,
             encode_srgb: 0.0,
-            _padding: [0.0; 2],
+            rounding: [0.0; 2],
             grade: GradeUniform::default(),
             vignette: [0.0; 4],
         }
@@ -406,6 +407,7 @@ impl ToneMappingPipeline {
                     },
                     count: None,
                 },
+                crate::rounding::tile_entry(5),
             ],
         });
 
@@ -459,6 +461,7 @@ impl ToneMappingPipeline {
     /// * `bloom_view` - View of the bloom texture
     /// * `uniform_buffer` - Buffer containing `ToneMappingUniform` data
     /// * `exposure` - Buffer with a factor for the light
+    /// * `noise` - The tile of the noise before the rounding
     pub(crate) fn bind_group(
         &self,
         groups: &mut KeptBindGroups,
@@ -466,6 +469,7 @@ impl ToneMappingPipeline {
         bloom_view: &TextureView,
         uniform_buffer: &Buffer,
         exposure: &Buffer,
+        noise: &TextureView,
     ) -> BindGroup {
         groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Tone Mapping Bind Group"),
@@ -490,6 +494,10 @@ impl ToneMappingPipeline {
                 wgpu::BindGroupEntry {
                     binding: 4,
                     resource: exposure.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(noise),
                 },
             ],
         })
@@ -598,7 +606,8 @@ fn full_screen(
         shader_file!("vignette_none.wgsl")
     };
     let tone = shader_file!("tonemapping.wgsl");
-    let parts = [tone, vignette, film.grain_shader()];
+    let rounding = shader_file!("rounding.wgsl");
+    let parts = [tone, vignette, film.grain_shader(), rounding];
     let shader_module = create_shader_module(device, &parts.concat(), "Tone Mapping Shader");
     device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Tone Mapping Render Pipeline"),

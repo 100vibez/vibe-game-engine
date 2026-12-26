@@ -9,7 +9,7 @@ use egui::{Rect, Role, Sense, Ui, WidgetInfo};
 use super::kind::describe;
 use super::kind::AssetKind;
 use super::scan::{self, Entry};
-use super::{Action, DraggedAsset, MoveRequest};
+use super::{Action, AssetRequest, DraggedAsset};
 use crate::session::move_asset::is_asset;
 use crate::shell::theme::tokens;
 
@@ -108,8 +108,8 @@ pub(super) fn accept_file(response: &egui::Response, folder: &Path, actions: &mu
     }
     let dropped = response.dnd_release_payload::<DraggedAsset>();
     if let Some(file) = dropped.filter(|file| is_elsewhere(file)) {
-        let request = MoveRequest::Into(file.path().to_owned(), folder.to_owned());
-        actions.push(Action::Move(request));
+        let request = AssetRequest::Into(file.path().to_owned(), folder.to_owned());
+        actions.push(Action::Ask(request));
     }
 }
 
@@ -126,15 +126,18 @@ fn tooltip(entry: &Entry, root: &Path) -> String {
 
 /// The context menu of a file or folder. Open is offered for what can be opened: scenes and
 /// folders.
-fn entry_menu(ui: &mut Ui, entry: &Entry, actions: &mut Vec<Action>) {
+pub(super) fn entry_menu(ui: &mut Ui, entry: &Entry, actions: &mut Vec<Action>) {
     if matches!(entry.kind, AssetKind::Folder | AssetKind::Scene) && ui.button("Open").clicked() {
         actions.push(Action::Open(entry.clone()));
+    }
+    if entry.kind == AssetKind::Folder {
+        new_folder_item(ui, &entry.path, actions);
     }
     if entry.kind != AssetKind::Folder && is_asset(&entry.path) {
         let rename = egui::Button::new("Rename...").shortcut_text("F2");
         if ui.add(rename).clicked() {
-            let request = MoveRequest::Rename(entry.path.clone());
-            actions.push(Action::Move(request));
+            let request = AssetRequest::Rename(entry.path.clone());
+            actions.push(Action::Ask(request));
         }
     }
     if ui.button("Copy Path").clicked() {
@@ -143,5 +146,13 @@ fn entry_menu(ui: &mut Ui, entry: &Entry, actions: &mut Vec<Action>) {
     if ui.button("Show in File Manager").clicked() {
         let folder = scan::file_manager_folder(&entry.path, entry.kind);
         actions.push(Action::ShowInFileManager(folder));
+    }
+}
+
+/// The item that makes a new folder in `parent`.
+pub(super) fn new_folder_item(ui: &mut Ui, parent: &Path, actions: &mut Vec<Action>) {
+    if ui.button("New Folder...").clicked() {
+        let request = AssetRequest::NewFolder(parent.to_owned());
+        actions.push(Action::Ask(request));
     }
 }

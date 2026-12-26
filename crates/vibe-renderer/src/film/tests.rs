@@ -1,5 +1,36 @@
 use super::grain::GrainParams;
 use super::*;
+use crate::rounding::Dithering;
+
+// REQ-RND-108, criterion 6
+#[test]
+fn req_rnd_108_a_scene_has_the_noise_of_its_project_unless_it_chooses_one() {
+    let read = |file: &str| serde_json::from_str::<SceneFilm>(file).expect("read");
+    let old = read(r#"{ "grain": 0.2 }"#);
+    assert_eq!(old.dithering, SceneDithering::AsProject);
+    assert_eq!(old.parts().dithering, SceneDithering::AsProject);
+    let projects = [Dithering::Off, Dithering::Still, Dithering::NewEachFrame];
+    for project in projects {
+        assert_eq!(old.dithering.in_project(project), project);
+    }
+    let own = [
+        ("Off", Dithering::Off),
+        ("Still", Dithering::Still),
+        ("NewEachFrame", Dithering::NewEachFrame),
+    ];
+    for (name, noise) in own {
+        let film = read(&format!(r#"{{ "dithering": "{name}" }}"#));
+        let written = serde_json::to_string(&film).expect("written");
+        assert_eq!(read(&written), film);
+        for project in projects {
+            let chosen = film.in_range().parts().dithering;
+            assert_eq!(chosen.in_project(project), noise, "{name} in {project:?}");
+        }
+    }
+    let written = serde_json::to_string(&SceneFilm::default()).expect("written");
+    assert!(written.contains(r#""dithering":"AsProject""#), "{written}");
+    assert_eq!(SceneDithering::ALL.len(), 4);
+}
 
 fn grain(grain: f32) -> SceneFilm {
     SceneFilm {
@@ -15,6 +46,7 @@ fn req_rnd_101_strange_numbers_take_the_nearest_that_makes_sense() {
         grain,
         grain_size,
         vignette,
+        dithering: SceneDithering::AsProject,
     };
     let cases = [
         (film(f32::NAN, f32::NAN, f32::NAN), SceneFilm::default()),
