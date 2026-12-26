@@ -108,3 +108,21 @@ fn req_asset_024_a_build_does_not_warn_of_names_against_the_project() {
 
     assert_eq!(folder.warnings(), Vec::<String>::new());
 }
+
+/// A name that begins with a drive of Windows is a warning on every system. A folder can have
+/// the name `C:` where the system is not Windows, so the build finds the file there.
+#[cfg(not(windows))]
+#[test]
+fn req_asset_024_a_build_warns_of_a_name_that_begins_with_a_drive() {
+    let folder = Folder::new("drive");
+    let logo = "C:/art/logo.png";
+    let file = folder.0.join(logo);
+    fs::create_dir_all(file.parent().expect("a folder")).expect("the folder is made");
+    fs::write(file, b"not a real picture").expect("written");
+    folder.scene("Start", &[("Sign", logo)]);
+
+    let warnings = folder.warnings();
+
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("'C:/art/logo.png'"), "{warnings:?}");
+}

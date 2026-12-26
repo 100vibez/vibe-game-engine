@@ -255,11 +255,14 @@ impl SceneAssets {
         })
     }
 
-    /// The one spelling of a name that an entity has. An absolute name is noted.
+    /// The one spelling of a name that an entity has. An absolute name is noted, and on every
+    /// system also one that begins with a drive of Windows, such as `C:/logo.png`.
     fn spelled(&mut self, name: &str, from: &NamedBy) -> String {
         let name = AssetPath::new(name);
         let spelled = name.as_str().to_owned();
-        if name.is_absolute() {
+        let has_drive =
+            matches!(spelled.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+        if name.is_absolute() || has_drive {
             let place = (from.scene.clone(), spelled.clone());
             self.absolute.entry(place).or_insert_with(|| from.clone());
         }
