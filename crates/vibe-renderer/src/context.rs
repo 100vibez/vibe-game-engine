@@ -336,11 +336,13 @@ impl RenderContext {
         wgpu::DeviceDescriptor {
             label: Some("Vibe Render Device"),
             // Compressed textures are used where the GPU can read them, GPU timers where
-            // it has them (REQ-RND-014), and unclipped depth for what throws a shadow
-            // from far away (REQ-RND-018).
+            // it has them (REQ-RND-014), unclipped depth for what throws a shadow from far
+            // away (REQ-RND-018), and textures of whole numbers with 16 bits for normal
+            // maps that have them (REQ-ASSET-031).
             required_features: adapter.features()
                 & (wgpu::Features::TEXTURE_COMPRESSION_BC
                     | wgpu::Features::DEPTH_CLIP_CONTROL
+                    | wgpu::Features::TEXTURE_FORMAT_16BIT_NORM
                     | crate::timing::GPU_TIMER_FEATURES),
             required_limits,
             memory_hints: Default::default(),
