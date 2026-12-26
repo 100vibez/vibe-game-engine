@@ -408,10 +408,31 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         frames = mix(min(frames, MAX_FRAMES / farthest), frames, stays);
     }
     let mixed = mix(old, now, 1.0 / (frames + 1.0));
-    let light = unsqueeze(max(from_ycocg(mixed), vec3<f32>(0.0)));
+    var light = unsqueeze(max(from_ycocg(mixed), vec3<f32>(0.0)));
 
     // Squeezed samples and the limits above take light from a small lamp. Its true brightness is
     // therefore kept beside the picture, for bloom.
-    let glows = glow(was, around, bright, brightness(light), frames, moves);
-    store(pixel, light, glows.bright, keep(glows.bright, frames + 1.0, glows.sight), memory);
+    let shown = brightness(light);
+    // A single sparkle does not glow: what was not bright before is let in step by step.
+    let let_in = min(bright, MOST_GROWTH * max(bright_of(was.near), shown));
+    // It is never above the brightest light around: a lamp that is off, or behind something, is
+    // gone with this frame.
+    var kept = Kept(
+        min(was.light.a, around.brightest),
+        select(BRIGHT_FRAMES, frames, moves),
+        0u,
+    );
+    if can_be_small(was, around.brightest) {
+        let is_one = around.total < ONE_SAMPLE * around.brightest;
+        kept = keep_small_lamp(was, around.brightest, kept, is_one, moves);
+    }
+    // A lamp that has just been turned on glows at least as the picture shows it.
+    let glows = max(mix(kept.bright, let_in, 1.0 / (kept.frames + 1.0)), shown);
+    if is_missed(kept.sight) {
+        // Bloom takes the colour of the glow from the picture, which has that of the dark behind
+        // the lamp in this frame. The pixel keeps the hue of the lamp, as far as its light is glow.
+        let hue = was.light.rgb / max(brightness(was.light.rgb), 1e-6);
+        light = mix(hue * shown, light, shown / max(glows, 1e-6));
+    }
+    store(pixel, light, glows, keep(glows, frames + 1.0, kept.sight), memory);
 }

@@ -367,3 +367,45 @@ fn req_rnd_103_a_lamp_under_a_pixel_that_goes_out_fades() {
         );
     }
 }
+
+/// The light that a pixel of the picture gives to bloom, with its colour.
+fn for_bloom(pixel: &image::Rgba<f32>) -> Vec3 {
+    let [red, green, blue, more] = pixel.0;
+    let shown = red.max(green).max(blue);
+    Vec3::new(red, green, blue) * ((shown + more) / shown.max(1e-6))
+}
+
+// REQ-RND-103, criterion 14
+#[test]
+fn req_rnd_103_the_glow_of_a_lamp_that_a_frame_misses_keeps_its_colour() {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, DISTANCE), Vec3::ZERO);
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
+    let behind = Vec3::new(0.0, 0.0, -1.0);
+    let wall = 0.01;
+    scene.cube(behind, Vec3::new(60.0, 40.0, 0.1), glowing(Vec3::Z, wall));
+    for (lamp, width) in TINY.iter().enumerate() {
+        let size = Vec3::new(width * pixel(), width * pixel(), 0.001);
+        scene.cube(place(lamp), size, glowing(Vec3::X, LIGHT));
+    }
+    let config = config(Bloom::None, Smoothing::Temporal);
+    let new = || HeadlessRenderer::new(scene.doc.clone(), config.clone(), WIDTH, HEIGHT);
+    let mut renderer = require_gpu!(gpu_driver::open(new));
+    renderer.run(192).expect("frames should render");
+    for frame in 0..SAMPLE_PLACES {
+        let picture = renderer.render_hdr(1).expect("frame should render");
+        for (lamp, width) in TINY.into_iter().enumerate() {
+            let column = (WIDTH as f32 / 2.0 + place(lamp).x / pixel()) as u32;
+            let row = (HEIGHT as f32 / 2.0 - place(lamp).y / pixel()) as u32;
+            let around =
+                (row - 4..row + 5).flat_map(|y| (column - 4..column + 5).map(move |x| (x, y)));
+            let light: Vec3 = around
+                .map(|(x, y)| for_bloom(picture.get_pixel(x, y)))
+                .sum();
+            // The wall gives its own light to each of the 81 pixels.
+            assert!(
+                light.z - 81.0 * wall < 0.1 * light.x,
+                "frame {frame}: the red glow of a lamp of {width} pixels is {light}"
+            );
+        }
+    }
+}

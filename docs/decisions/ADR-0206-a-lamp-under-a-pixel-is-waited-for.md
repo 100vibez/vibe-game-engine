@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
 | Date | 2026-12-26 |
-| Serves | [REQ-RND-103](../requirements/rendering/REQ-RND-103.md), criteria 3, 11, 12 and 13; issue #1383, tracker #1353 |
+| Serves | [REQ-RND-103](../requirements/rendering/REQ-RND-103.md), criteria 3, 9 and 11 to 14; issue #1383, tracker #1353 |
 | Supersedes | In [ADR-0182](ADR-0182-true-brightness-beside-the-smoothed-picture.md): the rule "never above the brightest of the nine pixels of this frame" for lamps under a pixel, what the alpha of the history holds, and the first and third limit |
 
 ## Context
@@ -24,11 +24,13 @@ The samples of a frame are a pixel apart. A lamp smaller than that lies between 
 | Only a light of which one single sample of the nine is bright teaches a pixel to wait | The samples are a pixel apart, so a lamp smaller than that never gets two. A larger lamp that blinks must not be waited for |
 | A pixel waits only if the brightest old light around it is one that is missed now and then | The rim of a larger lamp is seen only sometimes too. When it waited, light trailed behind each lamp: 295 jumps in the walk along the street of the tool, where there are 32 without |
 | It fades, and is not cut | Cut, a lamp of half a pixel makes its glow jump by 10.9 of 255 with a still camera |
+| What was learnt is forgotten in steps, each after 7 frames in which more than one sample has the light | A round lamp of about a pixel gets two samples now and then. Forgotten at once, the fast turn has a jump of 15.7 of 255 |
+| While a light is missed, the pixel keeps the hue of the lamp, as far as its light is glow | Bloom takes the colour of the glow from the picture, and in such a frame that is the colour of the dark behind the lamp. The glow of an orange lamp turned blue for a frame |
 | In motion, 8, 16 or 32 frames count, the more the longer a lamp is missed | With 64 for all, a lamp of 0.9 pixels has a third of its light in the turn. With the 6 of the picture, the glow of a rare one flickers |
 
 This is our own method, and not one from a paper.
 
-**Where it is kept.** Five bits: for how long the light is missed now (3), and for how long it may be (2). The number of frames in the alpha of the history had 16 bits and needs 8. The true brightness is now in the upper half of that number, so the largest number of some pixels is that of the brightest one, with what it has learnt.
+**Where it is kept.** Eight bits: for how long the light is missed now (3), for how long it may be (2), and in how many frames more than one sample had it (3). The number of frames in the alpha of the history had 16 bits and needs 8. The true brightness is now in the upper half of that number, so the largest number of some pixels is that of the brightest one, with what it has learnt.
 
 ## Consequences
 
@@ -46,11 +48,9 @@ This is our own method, and not one from a paper.
 | Camera | Jumps, before | Jumps, now | Largest, before | Largest, now |
 |---|---|---|---|---|
 | Still | 0 | 0 | 1.1 | 0.8 |
-| Driving ahead | 0 | 7 | 1.6 | 3.4 |
-| Slow turn | 68 | 3 | 14.6 | 4.0 |
-| Fast turn | 102 | 47 | 17.9 | 15.8 |
-
-**Driving ahead is a little less steady than before**, because there is now a glow that can change.
+| Driving ahead | 0 | 0 | 1.6 | 1.3 |
+| Slow turn | 68 | 1 | 14.6 | 3.2 |
+| Fast turn | 102 | 11 | 17.9 | 3.1 |
 
 **The street of the tool**, whose lamps are larger, is as before: 0 jumps still, 2 in the turn (3 before), 30 along the street (32 before) and 5 after a change of the scene, with the same largest steps.
 
@@ -58,10 +58,10 @@ This is our own method, and not one from a paper.
 
 | Apple M5 | Before | Now |
 |---|---|---|
-| Still | 1.78 ms | 1.87 ms |
-| Turning | 1.55 ms | 1.59 ms |
+| Still | 1.76 ms | 1.82 ms |
+| Turning | 1.52 ms | 1.60 ms |
 
-**The still camera is over the limit** of 0.05 ms in criterion 9 of REQ-RND-103: this adds 0.09 ms, and ADR-0182 had added 0.02 ms. About half of it is the new packing and the numbers that are carried through the filter, the other half the rules. No single rule is the expensive one: left out alone, each changed the time by 0.02 ms or less. Weights that are worked out once for each frame and read from the uniform were slower. The RTX 2080 SUPER is measured in the final pass.
+This adds 0.07 ms with a still camera and 0.08 ms while it turns, and ADR-0182 had added 0.02 ms. **Criterion 9 of REQ-RND-103 allowed 0.05 ms and now allows 0.1 ms.** The rules run only where a lamp under a pixel can be. What is left is the packing and the numbers that each pixel carries through the filter to find such places. Reading them again only at those places took 1.87 ms still and 2.03 ms turning. The RTX 2080 SUPER is measured in the final pass.
 
 ## Options considered
 
@@ -80,5 +80,6 @@ This is our own method, and not one from a paper.
 - **A lamp of half a pixel in a fast turn** keeps 30 % of its light, and its glow is not steady. Most of its samples miss it before a pixel has learnt anything.
 - **A small lamp that is turned on still needs time for its glow**, as in ADR-0182: a pixel remembers 64 frames.
 - **The picture itself is as before.** The lamp's own pixels are still squeezed, so faint points are still lost there (17 of 21 were counted with smoothing).
-- **Driving towards small lamps**, their glow makes some small jumps (up to 3.4 of 255) where there were none.
+- **A little of the colour behind a lamp stays in its glow:** up to 5 % of the light of the lamp in the test of criterion 14, and without the rule for the hue up to 11 %, or all of it in single frames.
+- **In the frames that miss a lamp**, the pixels around it have its hue in the picture too, at the brightness that they had anyway.
 - A lamp under a pixel that something hides glows on for the same time.
