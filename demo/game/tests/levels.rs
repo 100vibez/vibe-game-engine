@@ -38,11 +38,12 @@ const MANIFEST: &str = concat!(
     "/../../scripts/fetch_demo_content.json"
 );
 
-/// The fetched files that the text of a scene names, by their paths in the project.
+/// The fetched files that the text of a scene names by their identities, by the paths in the
+/// project that the names have.
 fn fetched_names(level: &str) -> Vec<String> {
     let text =
         std::fs::read_to_string(Path::new(PROJECT_FOLDER).join(level)).expect("the scene is read");
-    let start = format!("\"{FETCHED_CONTENT}/");
+    let start = format!("?path={FETCHED_CONTENT}/");
     let mut names: Vec<String> = text
         .split(start.as_str())
         .skip(1)

@@ -86,11 +86,13 @@ Use [Surface alignment](entity-operations.md#placing-on-a-surface) to turn the m
 
 During Play in the viewport, give the editor the input first. The game must show a camera view. The editor keeps the ray at release and waits for the game's latest positions, so a moving target may have shifted. You can give the game back the input while waiting. A second drop replaces the first. Switching or restarting scenes, stopping or waiting two seconds without a reply cancels the drop. Check the Console for the reason.
 
-The viewport draws the model as a game does. The entity gets one component, which names the file by its path from the project folder:
+The viewport draws the model as a game does. The entity gets one component, which names the file by its [identity](../rendering/basics.md#naming-an-asset-by-its-identity), so it is still found after a move. The path is there for people to read:
 
 ```json
-"Mesh": { "source": { "Asset": "Content/Models/robot.glb" } }
+"Mesh": { "source": { "Asset": "asset://guid/550e8400-e29b-41d4-a716-446655440000?path=Content/Models/robot.glb" } }
 ```
+
+The Inspector shows the path that the file has now. A file with no `.vmeta` beside it is named by its path until you save the scene.
 
 It gets no `Material`, so the model is drawn with the materials of its file. A game finds the file when it is started in the project folder. See [Scenes in a game](projects-and-scenes.md#scenes-in-a-game).
 

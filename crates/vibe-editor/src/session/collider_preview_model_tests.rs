@@ -4,7 +4,7 @@ use serde_json::json;
 use std::time::{Duration, Instant};
 use vibe_scene::ComponentData;
 
-fn triangle(path: &Path) {
+pub(in crate::session) fn triangle(path: &Path) {
     // Triangle at (0,0,0), (1,0,0), (0,1,0) placed by a node at x=2.
     let bytes: Vec<u8> = [0_f32, 0., 0., 1., 0., 0., 0., 1., 0.]
         .into_iter()

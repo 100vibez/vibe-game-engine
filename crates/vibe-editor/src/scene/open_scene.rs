@@ -19,10 +19,15 @@ static NEXT_TAB_ID: AtomicU64 = AtomicU64::new(1);
 /// Generates a unique tab ID.
 /// The name that the editor shows for the scene of a file: the name of the file without the
 /// ending of a scene file.
-fn display_name(path: &Path) -> String {
+pub(crate) fn display_name(path: &Path) -> String {
     let stem = || path.file_stem().and_then(|stem| stem.to_str());
     let name = scene_name(path).or_else(stem);
     name.unwrap_or("Unknown").to_string()
+}
+
+/// A scene as the text of its file.
+pub(crate) fn text_of(document: &SceneDocument) -> Result<String, String> {
+    serde_json::to_string_pretty(document).map_err(|e| format!("Failed to serialize scene: {e}"))
 }
 
 fn generate_tab_id() -> u64 {
@@ -194,8 +199,7 @@ impl OpenScene {
     ///
     /// When the scene cannot be written as text.
     pub fn save_text(&self) -> Result<String, String> {
-        serde_json::to_string_pretty(&self.document)
-            .map_err(|e| format!("Failed to serialize scene: {e}"))
+        text_of(&self.document)
     }
 
     /// Records that the scene as it was at `revision` (see [`Self::revision`]) was written

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use crate::identities::SharedIdentities;
-use crate::{AssetId, AssetPath, AssetRoot, Handle, IdentityError};
+use crate::{AssetGuid, AssetId, AssetPath, AssetRoot, Handle, IdentityError, IdentityName};
 
 /// The names of the assets of a game, each with its handle.
 ///
@@ -30,6 +30,8 @@ pub struct AssetNames {
     names: HashMap<AssetId, AssetPath>,
     identities: SharedIdentities,
     problems: HashMap<AssetId, IdentityError>,
+    /// The handles that were asked for by an identity, with it.
+    guids: HashMap<AssetId, AssetGuid>,
 }
 vibe_core::resource!(AssetNames);
 
@@ -71,18 +73,67 @@ impl AssetNames {
 
     /// The handle of a name. A name that is new to the table gets a new handle.
     pub fn handle<T>(&mut self, name: &str) -> Handle<T> {
+        let guid = match IdentityName::parse(name) {
+            Some(Ok(identity)) => Some(identity.guid),
+            _ => None,
+        };
         let (name, problem) = match self.identities.path_of(name) {
             Ok(path) => (path, None),
             Err(problem) => (AssetPath::new(name), Some(problem)),
         };
-        if let Some(id) = self.ids.get(&name) {
-            return Handle::new(*id);
+        let id = self.ids.get(&name).copied().unwrap_or_else(|| {
+            let id = AssetId::generate();
+            self.problems.extend(problem.map(|problem| (id, problem)));
+            self.ids.insert(name.clone(), id);
+            self.names.insert(id, name);
+            id
+        });
+        if let Some(guid) = guid {
+            self.guids.insert(id, guid);
         }
-        let id = AssetId::generate();
-        self.problems.extend(problem.map(|problem| (id, problem)));
-        self.ids.insert(name.clone(), id);
-        self.names.insert(id, name);
         Handle::new(id)
+    }
+
+    /// Gives the handles that were asked for by an identity the paths that their assets have
+    /// now, after the identities of the root were renewed ([`AssetRoot::renew_identities`]).
+    /// Returns these handles: those whose asset has moved, and those whose identity gave no
+    /// asset before.
+    ///
+    /// A handle whose identity gives no asset any more keeps its path. When the new path has a
+    /// handle already, both have it from now on, and a name gives the one that was there.
+    pub fn follow_identities(&mut self) -> Vec<AssetId> {
+        let mut moved = Vec::new();
+        for (id, guid) in &self.guids {
+            let name = IdentityName::new(*guid).to_string();
+            let Ok(path) = self.identities.path_of(&name) else {
+                continue;
+            };
+            if self.problems.contains_key(id) || self.names.get(id) != Some(&path) {
+                moved.push((*id, path));
+            }
+        }
+        // All leave their old names first: two assets can have changed places.
+        for (id, _) in &moved {
+            self.problems.remove(id);
+            let name = self.names.remove(id);
+            if let Some(name) = name.filter(|name| self.ids.get(name) == Some(id)) {
+                self.ids.remove(&name);
+            }
+        }
+        for (id, path) in &moved {
+            self.names.insert(*id, path.clone());
+            self.ids.entry(path.clone()).or_insert(*id);
+        }
+        moved.into_iter().map(|(id, _)| id).collect()
+    }
+
+    /// The handles that have the path that a name gives: the one that the name gives, and
+    /// others that came to the path with their asset ([`AssetNames::follow_identities`]).
+    #[must_use]
+    pub fn all_of(&self, name: &str) -> Vec<AssetId> {
+        let path = self.path_of(name);
+        let named = self.names.iter().filter(|(_, other)| **other == path);
+        named.map(|(id, _)| *id).collect()
     }
 
     /// The handle of a name, if the table knows the name.

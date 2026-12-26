@@ -24,7 +24,7 @@ Assets were read once (REQ-ASSET-005): a picture or a model changed on the disk 
 3. A file that cannot be read or decoded keeps the asset as it was, loaded and drawn, and gives one warning that names the file and the reason; the renderer keeps its copies.
 4. An asset that had failed is loaded when its file is mended and read again.
 5. A file that the game has no loaded or failed asset of is passed over.
-6. Models, pictures of materials and sprites, sky pictures and sounds are read again; a sound that starts after the change plays the new file. Fonts, sheets and the tiles of tile maps are not read again.
+6. Models, pictures of materials and sprites, sky pictures and sounds are read again; a sound that starts after the change plays the new file. Fonts, sheets and the tiles of tile maps are not read again. So one of those that failed for an unknown identity stays failed until the next start, also when its `.vmeta` is there again.
 
 ## Verification
 

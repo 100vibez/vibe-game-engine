@@ -1,10 +1,11 @@
 //! The table of the identities (REQ-ASSET-014).
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
 use super::*;
-use crate::{vmeta_path_for, AssetNames, AssetTypeId, VMeta};
+use crate::{vmeta_path_for, AssetId, AssetNames, AssetTypeId, VMeta};
 
 const KING: u8 = 1;
 const QUEEN: u8 = 2;
@@ -283,4 +284,63 @@ fn req_asset_014_a_folder_that_is_a_cache_is_left_out() {
     let root = AssetRoot::new(folder.path());
     let path = root.path_of(&name(KING).to_string());
     assert_eq!(path.expect("one asset has it").as_str(), "king.glb");
+}
+
+/// The table of a root with these files, each with its identity.
+fn table(files: &[(u8, &str)]) -> AssetIdentities {
+    let mut table = AssetIdentities::default();
+    for (number, path) in files {
+        table.add(guid(*number), path);
+    }
+    table
+}
+
+#[test]
+fn req_asset_014_handles_follow_their_assets_when_the_identities_are_renewed() {
+    let root = AssetRoot::new("").with_identities(table(&[(KING, "king.glb")]));
+    let copy = root.clone();
+    let mut names = AssetNames::default();
+    names.use_identities_of(&root);
+    let king = names.handle::<()>(&name(KING).to_string());
+    let queen = names.handle::<()>(&name(QUEEN).to_string());
+    let rook = names.handle::<()>("rook.glb");
+    assert!(names.problem_of(queen.id()).is_some());
+
+    // The king moved, and the queen has the place that the king had.
+    copy.renew_identities(table(&[(KING, "white/king.glb"), (QUEEN, "king.glb")]));
+    let set = |ids: Vec<AssetId>| ids.into_iter().collect::<HashSet<_>>();
+    let moved = names.follow_identities();
+    assert_eq!(set(moved), set(vec![king.id(), queen.id()]));
+    let path = |names: &AssetNames, id| names.name_of(id).map(|path| path.as_str().to_owned());
+    assert_eq!(path(&names, king.id()).as_deref(), Some("white/king.glb"));
+    assert_eq!(path(&names, queen.id()).as_deref(), Some("king.glb"));
+    assert!(names.problem_of(queen.id()).is_none());
+    assert_eq!(names.handle::<()>("king.glb"), queen);
+    assert_eq!(names.handle::<()>(&name(KING).to_string()), king);
+    assert_eq!(names.follow_identities(), [], "nothing moved since");
+
+    // The queen comes to a path that has a handle; both are of that file from now on.
+    root.renew_identities(table(&[(QUEEN, "rook.glb")]));
+    assert_eq!(names.follow_identities(), [queen.id()]);
+    assert_eq!(names.handle::<()>(&name(QUEEN).to_string()), rook);
+    let all = names.all_of("rook.glb");
+    assert_eq!(set(all), set(vec![queen.id(), rook.id()]));
+    // Nothing has the identity of the king any more. Its handle stays.
+    assert_eq!(path(&names, king.id()).as_deref(), Some("white/king.glb"));
+}
+
+#[test]
+fn req_asset_014_a_root_reads_its_files_again_only_when_it_is_told_to() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let root = AssetRoot::new(folder.path());
+    let king = name(KING).to_string();
+    assert!(root.path_of(&king).is_err());
+    write_metadata(folder.path(), "king.glb", KING);
+    assert!(root.path_of(&king).is_err(), "a frame reads no .vmeta");
+    let found = root.scan_identities().expect("the folder is read");
+    assert!(root.path_of(&king).is_err(), "a scan changes nothing");
+    root.renew_identities(found.expect("it has files"));
+    assert_eq!(root.path_of(&king).expect("the asset").as_str(), "king.glb");
+    let of_pack = root.with_identities(AssetIdentities::default());
+    assert_eq!(of_pack.scan_identities().expect("no folder"), None);
 }

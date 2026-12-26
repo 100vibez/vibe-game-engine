@@ -38,15 +38,19 @@ impl AssetsState {
             self.content = Some(Content::load(
                 &root,
                 project.paths.cache_dir.join(THUMBNAIL_CACHE_DIR),
-                &project.root,
+                session.asset_root(),
             ));
             self.generation = session.project_generation;
             self.saves = session.scene_saves;
+            self.identities = session.identity_changes();
         }
         let Some(c) = &mut self.content else { return };
-        if self.saves != session.scene_saves {
+        // A scene can show another file for the same name when an asset has moved.
+        let identities = session.identity_changes();
+        if self.saves != session.scene_saves || self.identities != identities {
             c.thumbnails.saved();
             self.saves = session.scene_saves;
+            self.identities = identities;
         }
         c.thumbnails.begin_frame(ctx);
         c.inspection.sync(session);

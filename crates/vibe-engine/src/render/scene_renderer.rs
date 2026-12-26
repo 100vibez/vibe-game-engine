@@ -25,6 +25,7 @@ use super::extraction::{
 use super::state::RenderState;
 use super::{ScreenSize, TextureSettings};
 use crate::asset_loading::{self, Named, Stores};
+use crate::asset_reload::{has_failed, put_reread, reread, rereading};
 use crate::scene_settings::{insert_scene_settings, settle, SettingsOf};
 use crate::sprite_animation::show_first_frames;
 
@@ -142,6 +143,27 @@ impl SceneRenderer {
             self.still.reset();
         }
         Ok(warnings)
+    }
+
+    /// Finds the assets of names with an identity where they are now, after the identities of
+    /// the root of this renderer, or of a copy of it, were renewed
+    /// ([`AssetRoot::renew_identities`]). An asset that failed before is read again, and the
+    /// scene is spawned again with the next [`Self::show`], as an instance can have another
+    /// file. The data of what was loaded stays; an asset whose identity is gone is not drawn.
+    pub fn follow_identities(&mut self) {
+        for path in crate::asset_identities::follow(&mut self.world) {
+            let work = has_failed(&self.world, &path).then(|| rereading(&self.world, &path));
+            if let Some(work) = work.flatten() {
+                put_reread(&mut self.world, reread(work));
+            }
+        }
+        if let Some((_, handle)) = self.shown.take() {
+            if let Err(error) = SceneSpawner::despawn(&mut self.world, handle) {
+                log::warn!("The scene before is not removed: {error}");
+            }
+        }
+        self.named.clear();
+        self.still.reset();
     }
 
     /// Draws the next pictures from a camera of the caller, at `position` and turned by

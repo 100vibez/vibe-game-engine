@@ -84,7 +84,7 @@ impl ComponentRegistry {
     /// Describes the built-in components of [`ComponentRegistry::register_builtins`].
     pub(super) fn describe_builtins(&mut self) {
         use vibe_renderer::{
-            Camera, CameraExposure, DirectionalLight, Mesh, PixelArtView, PointLight, ProbeVolume,
+            Camera, CameraExposure, DirectionalLight, PixelArtView, PointLight, ProbeVolume,
             ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
         };
         let light = |kind: ComponentType| kind.field("color", FieldKind::Colour);
@@ -103,7 +103,7 @@ impl ComponentRegistry {
                 .unit("outer_angle", RADIANS),
         );
         self.describe(material());
-        self.describe(ComponentType::of::<Mesh>("Mesh"));
+        self.describe(mesh());
         let probe = ComponentType::of::<ReflectionProbe>("ReflectionProbe");
         self.describe(
             probe
@@ -184,6 +184,12 @@ fn lamp(kind: ComponentType) -> ComponentType {
     kind.unit("intensity", CANDELA)
         .unit("range", METRES)
         .unit("radius", METRES)
+}
+
+/// A mesh: its model.
+fn mesh() -> ComponentType {
+    let mesh = ComponentType::of::<vibe_renderer::Mesh>("Mesh");
+    mesh.field("source.Asset", FieldKind::asset(&["glb", "gltf"]))
 }
 
 /// A material: its colours and its pictures.

@@ -92,7 +92,7 @@
         "Skybox": {
           "illuminance": 14000.0,
           "intensity": 1.0,
-          "picture": "Content/Fetched/Sky/qwantani_late_afternoon_puresky_2k.hdr",
+          "picture": "asset://guid/2dd6d50e-7f0d-47f0-bf00-613a42601f30?path=Content/Fetched/Sky/qwantani_late_afternoon_puresky_2k.hdr",
           "rotation": 179.17
         }
       },
