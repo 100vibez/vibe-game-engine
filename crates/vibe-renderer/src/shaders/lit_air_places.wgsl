@@ -33,6 +33,11 @@ struct LitAir {
     patches: array<AirPatch, 16>,
     // For each of the first 256 lamps the number of its patch plus one, or 0; four in a u32
     patch_of_lamp: array<vec4<u32>, 16>,
+    // The box in which the air takes its light from a grid of probes that follows the view (xyz):
+    // nothing at its lowest and highest place, all of it from the length of the fade inside
+    around_low: vec4<f32>,
+    around_high: vec4<f32>,
+    around_fade: vec4<f32>,
 }
 
 /// The texel of the texture where the patch `index` begins.

@@ -24,7 +24,7 @@ use crate::feature::{Reads, RenderFeature};
 use crate::film::{FilmParts, Grain};
 use crate::game_feature::{Added, GameFeature, Point};
 use crate::grading::SceneGrade;
-use crate::pass::LitAirShadows;
+use crate::pass::LitAirReads;
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{
@@ -332,12 +332,14 @@ impl FrameFeatures {
         let lit = self.surface_light.is_some() || self.transparent.is_some();
         let read = lit || self.world_text.is_some();
         set(&mut self.air, air.filter(|_| read));
-        let shadows = LitAirShadows {
+        let reads = LitAirReads {
             sun: self.sun_shadows.is_some(),
             lamps: self.lamp_shadows.is_some(),
+            probes: self.indirect_light.is_some(),
+            depth: self.surface_depth.is_some(),
         };
         let lit_air = config.lit_air == LitAirChoice::Volume;
-        set(&mut self.lit_air, lit_air.then_some(shadows));
+        set(&mut self.lit_air, lit_air.then_some(reads));
     }
 
     /// The chosen features, in the order in which they add their passes.
@@ -349,9 +351,9 @@ impl FrameFeatures {
             chosen(&mut self.indirect_light),
             chosen(&mut self.reflection_probes),
             chosen(&mut self.air),
-            chosen(&mut self.lit_air),
             chosen(&mut self.background),
             chosen(&mut self.surface_depth),
+            chosen(&mut self.lit_air),
             chosen(&mut self.from_depth),
             chosen(&mut self.ray_shadows),
             chosen(&mut self.occlusion),

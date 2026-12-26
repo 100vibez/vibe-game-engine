@@ -10,8 +10,10 @@
 mod activation;
 mod active_camera;
 mod aerial_perspective;
+mod air_beside_a_door;
 mod air_model;
 mod ambient_occlusion;
+mod beams;
 mod blended_order;
 mod bloom;
 mod camera_and_meshes;
@@ -43,6 +45,7 @@ mod lamp_map_cost;
 mod lamp_map_stripes;
 mod lamps;
 mod level_water;
+mod light_around_air;
 mod light_before_the_picture;
 mod light_over_time;
 mod lighting;

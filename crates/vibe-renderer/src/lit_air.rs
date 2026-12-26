@@ -8,6 +8,7 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
+use crate::gi::ProbeReach;
 use crate::light_uniform::LampUniform;
 
 /// The distance from the camera that the volume of the view reaches, in metres.
@@ -43,6 +44,10 @@ pub(crate) struct LitAirUniform {
     sky_air: [f32; 4],
     patches: [Patch; MAX_PATCHES],
     patch_of_lamp: [[u32; 4]; LAMPS / 16],
+    /// Where the air takes its light from the probes ([`ProbeReach`]).
+    around_low: [f32; 4],
+    around_high: [f32; 4],
+    around_fade: [f32; 4],
 }
 
 /// The view that the light is filled for.
@@ -75,6 +80,18 @@ impl LitAirUniform {
             made.patches[number] = patch;
         }
         made
+    }
+
+    /// The same with the light of the probes as far as `reach`.
+    pub(crate) fn around(self, reach: &ProbeReach) -> Self {
+        let [low, high, fade] =
+            [reach.low, reach.high, reach.fade].map(|v| v.extend(0.0).to_array());
+        Self {
+            around_low: low,
+            around_high: high,
+            around_fade: fade,
+            ..self
+        }
     }
 
     /// Whether there is light to fill in.
