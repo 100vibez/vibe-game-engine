@@ -33,7 +33,7 @@ The recording can finish even when the picture is wrong. The current `demo/game/
 ## Verification
 
 - **1–4.** Extend `each_level_looks_as_its_kept_picture` in `demo/game/tests/pictures.rs`. Compare the expected list with the views actually drawn. Assert each state's landmarks or controls before capture. Exercise a missing file, a missing view and a wrong state. Test both sides of each comparison limit with synthetic inputs without a GPU.
-- **2–4.** On a GPU with fetched content run `cargo test -p vibe-demo --test pictures -- --ignored` twice with `VIBE_UPDATE_DEMO_PICTURE` unset. Keep the results from `target/demo-pictures/` for each run. Test single-view replacement on a disposable copy. The content-free CI playthrough cannot stand in for these runs.
+- **2–4.** On a GPU with fetched content run `cargo test -p vibe-demo --test pictures each_level_looks_as_its_kept_picture -- --ignored` twice with `VIBE_UPDATE_DEMO_PICTURE` unset. Keep the results from `target/demo-pictures/` for each run. Test single-view replacement on a disposable copy. The content-free CI playthrough cannot stand in for these runs.
 - **5.** Record the release captures and inspection in the verification PR. Use [REQ-DEMO-001](REQ-DEMO-001.md) for held gameplay views where applicable. For states reached through gameplay, including the powered Archive, replay [REQ-DEMO-018](REQ-DEMO-018.md) through the checkpoint and capture the corresponding view. Do not start that run with the fixed-view option, which suppresses player actions. Use the actual menu and credits at the specified frame. A camera-only render cannot verify them.
 
 ## Notes

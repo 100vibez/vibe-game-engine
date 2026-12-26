@@ -21,7 +21,7 @@ A save wrote each file on the interface thread with a call that empties the file
 
 1. A save that ends within half a second ends before the next frame, as before: `SaveOutcome::Saved` or `Failed`.
 2. A save that has not ended after half a second gives `SaveOutcome::Saving`, is listed as "Save" at "Writing the files" with the files done of the planned and without Cancel, and is ended in the frame in which its files are written. A scene changed while it was written keeps its mark of unsaved changes.
-3. A save that fails posts the toast "Save failed", with "<file>: <reason>" as its line and "Show in Console" to its line in the Console, which is "Failed to save scene <name>: <reason>" or "Failed to save project settings: <reason>". The scene keeps its mark of unsaved changes.
+3. A save that fails posts the toast "Save failed", with "\<file>: \<reason>" as its line and "Show in Console" to its line in the Console, which is "Failed to save scene \<name>: \<reason>" or "Failed to save project settings: \<reason>". The scene keeps its mark of unsaved changes.
 4. A file is written beside its place under a hidden name and renamed onto it: a save that fails, for example on a full or read-only disk, leaves the file as it was and no hidden file beside it. A read-only file is not replaced. The reasons read "Access is denied", "The disk is read-only", "The disk is full", "The file is read-only" or "Its folder does not exist".
 5. A save that is still writing when a scene is closed with Save, or when the editor exits after Save, is waited for, and its failure keeps the question.
 
