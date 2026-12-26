@@ -59,10 +59,11 @@ Pixels that move are cut as before, and so are pixels whose smoothed light is ab
 
 **A mark is wrong only if it is clearly wrong,** because the history of a thin thing goes up and down a little with the order. With narrower bounds, two parts of the still street never became calm.
 
-**What else changed with the order.** Every picture with temporal smoothing has the same samples as before, in another order, and differs a little. Two tests rested on the fixed order:
+**What else changed with the order.** Every picture with temporal smoothing has the same samples as before, in another order, and differs a little. Three tests rested on the fixed order:
 
 - The first frame after a pause is compared with the first frame of a new renderer. The test now takes a pause after which both have the same place.
 - The veil of thin snow (REQ-RND-100) hung before a wall full of bright bars, 1.5 pixels wide. The test compared a frame in which it moves with one 48 frames later. With a fixed order of 16, these two have the same place and the same places before them, so the still bars were equal to the last bit. Now they have not, and the bars differ by 0.7 % of their light, with and without the veil. The limit is 0.5 %. The test now compares with the same frame of a renderer in which the veil hangs still, and its limit stays.
+- The text that moves to the side (REQ-TEXT-006) has 0.03 to 0.11 more light in a single frame than at rest, by the place at which the motion starts, before this change and after it. The mean is 0.07 both times. The test allowed 0.07, and always met a place where that held. It now allows 0.12. What it is there for, light that is lost or left behind, has the same limits as before.
 
 In that scene, two still frames always differed if they were not 16 frames apart: by up to 5.2 % of the light before, and up to 4.0 % now. The change from frame to frame is under Limits.
 
@@ -106,9 +107,9 @@ The changing order gives a little back. A pixel with marks averages about 12 fra
 
 | | Before | Fixed | Now |
 |---|---|---|---|
-| Largest step of a part | @N1@ | @O1@ | @W1@ |
-| Steps above 2 of 255 in 20 seconds | @N2@ | @O2@ | @W2@ |
-| Parts with such a step, of 2,932 | @N3@ | @O3@ | @W3@ |
+| Largest step of a part | 2.78 (2.70 to 2.82) | 4.08 (3.56 to 4.57) | 2.46 (2.33 to 2.54) |
+| Steps above 2 of 255 in 20 seconds | 162 (148 to 181) | 571 (515 to 669) | 51 (43 to 61) |
+| Parts with such a step, of 2,932 | 8 (7 to 8) | 177 (159 to 201) | 5 (5 to 6) |
 
 **Light that blinks.** The pass alone, 26 patterns from eight starting points each. The part of the light that is left in the dark frames, and the part that a wide area shows in the lit ones. Before, it was 0 and 100 % of a wide area:
 
@@ -125,19 +126,51 @@ The changing order gives a little back. A pixel with marks averages about 12 fra
 
 **When the light changes,** thin edges are behind for the first frames and ahead later. Mean distance to the calm picture in steps of 255, at 36 bright wires of half a pixel over dark ground, at 960 × 540. Mean and worst of eight starting places:
 
-@LAG@
+| Frames after the change | 1 | 2 | 4 | 8 | 16 | 32 | 64 |
+|---|---|---|---|---|---|---|---|
+| The sun falls to a tenth, before | 45.3, 46.9 | 35.6, 39.3 | 27.5, 29.0 | 21.6, 21.9 | 16.6, 17.0 | 11.4, 11.7 | 5.7, 6.0 |
+| Now | 49.4, 50.3 | 41.7, 42.6 | 34.1, 35.4 | 25.0, 25.6 | 15.0, 15.8 | 6.8, 7.6 | 2.8, 3.0 |
+| The sun rises to ten times, before | 45.8, 46.9 | 35.9, 39.1 | 28.8, 29.8 | 22.4, 22.9 | 16.0, 16.1 | 9.5, 9.7 | 4.4, 4.5 |
+| Now | 51.9, 53.0 | 43.6, 44.6 | 34.8, 35.7 | 24.7, 25.2 | 15.2, 15.6 | 7.8, 8.1 | 2.9, 3.1 |
 
-@FIVE@
+In the scene of the light tests, the thin edges are on the mean within 2 of 255 after this many frames, from three starting places. All other pixels are there as soon as before:
+
+| Change | Before | Now |
+|---|---|---|
+| The sun goes out | 134 to 144 | 63 to 65 |
+| The sun falls to a tenth | 139 to more than 150 | 67 to 69 |
+| The sun fades to a tenth in 60 frames | more than 150 | 122 to 123 |
+| A lamp goes on | 69 to 70 | 51 to 55 |
+| A lamp goes out | 139 to more than 150 | 37 to 85 |
 
 **The street of the measuring tool:**
 
-@WALKS@
+| Walk | Largest step, before | Now | Jumps, before | Now | Parts that flicker, before | Now |
+|---|---|---|---|---|---|---|
+| The camera stands still | 0.8 | 0.8 | 0 | 0 | 0 | 0 |
+| It turns | 58.8 | 42.8 | 10 | 12 | 28 | 28 |
+| It goes along the street | 235.1 | 235.5 | 69 | 70 | 224 | 222 |
+| The sun sets (three starts) | 3.9 to 6.6 | 3.1 to 5.4 | 3 to 14 | 3 to 8 | 0 | 0 |
+| A start (three starts) | 240 | 240 | 709 to 753 | 839 to 889 | 2,488 to 2,491 | 2,491 to 2,492 |
+| A new scene (three starts) | 240 | 240 | 716 to 739 | 908 to 979 | 2,497 to 2,498 | 2,499 to 2,566 |
 
-@STEPS@
+A jump is a step that stands out from the changes before and after it. All steps of the parts by size, after a start and after a new scene:
 
-**Time** of the smoothing at 2560 × 1440, medians of two runs:
+| Steps of more than | 2 | 4 | 10 | 30 |
+|---|---|---|---|---|
+| Start, before | 63,904 to 64,157 | 31,348 to 31,460 | 11,063 to 11,064 | 4,892 to 4,898 |
+| Now | 64,764 to 65,366 | 31,952 to 32,342 | 11,300 to 11,412 | 4,814 to 4,900 |
+| New scene, before | 64,541 to 64,894 | 32,054 to 32,172 | 11,651 to 11,668 | 5,302 to 5,313 |
+| Now | 66,545 to 67,632 | 33,299 to 34,339 | 12,022 to 13,162 | 5,170 to 5,740 |
 
-@TIME@
+After a start there are 1 to 3 % more steps, and after a new scene 3 to 13 % more. There are about a fifth and a third more jumps. These steps are bounced light that arrives while the picture is already shown (#1353). Both walks have to be measured again once #1414 has repaired that.
+
+**Time** of the smoothing at 2560 × 1440, medians of each run:
+
+| Apple M5 | Before | Now |
+|---|---|---|
+| At rest, four runs | 1.87 to 1.93 ms | 1.79 to 1.89 ms |
+| In motion, four runs | 1.62 to 1.68 ms | 1.57 to 1.63 ms |
 
 ## Limits
 
