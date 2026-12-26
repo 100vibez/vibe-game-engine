@@ -271,6 +271,21 @@ fn req_editor_293_the_saved_view_matches_a_square_scene_camera_render() {
     }
 }
 
+/// The studio with a poster in front of its red square, when `picture` names one.
+fn studio_with_poster(picture: Option<&str>) -> SceneDocument {
+    let mut scene = studio(Camera::orthographic(4.0, 0.1, 100.0), false);
+    let Some(picture) = picture else {
+        return scene;
+    };
+    let poster = scene.create_entity("Poster");
+    let entity = scene.get_entity_mut(poster).expect("made");
+    entity.transform.position = glam::Vec3::new(10.0, 0.0, 1.0);
+    scene
+        .set_component(poster, "Sprite", &Sprite::new(picture))
+        .expect("a sprite");
+    scene
+}
+
 /// REQ-EDITOR-299, criterion 4: the picture of a scene is the same when it names its assets by
 /// identity, also after they moved.
 #[test]
@@ -293,30 +308,16 @@ fn req_editor_299_the_picture_of_a_scene_is_the_same_by_path_and_by_identity() {
     let poster = RgbaImage::from_pixel(8, 8, image::Rgba([0, 255, 0, 255]));
     poster.save(file("poster.png")).expect("a picture");
     let metadata = VMeta::generate(AssetTypeId::Texture2D);
-    metadata
-        .save(vmeta_path_for(file("poster.png")))
-        .expect("a .vmeta");
+    let beside = vmeta_path_for(file("poster.png"));
+    metadata.save(beside).expect("a .vmeta");
     let name = IdentityName::new(metadata.guid).with_hint("poster.png");
+    let name = name.to_string();
     let draw = |picture: Option<&str>| {
-        let mut scene = studio(Camera::orthographic(4.0, 0.1, 100.0), false);
-        let sprite = scene.create_entity("Poster");
-        scene
-            .get_entity_mut(sprite)
-            .expect("made")
-            .transform
-            .position = glam::Vec3::new(10.0, 0.0, 1.0);
-        if let Some(picture) = picture {
-            let sprite_of = Sprite::new(picture);
-            scene
-                .set_component(sprite, "Sprite", &sprite_of)
-                .expect("a sprite");
-        }
-        scene.save(file("studio.vscene")).expect("saved");
-        let root = AssetRoot::new(dir.path());
         let path = file("studio.vscene");
-        let saved::Lookup::Miss(saved) =
-            saved::lookup(&root, &path, &file("cache")).expect("the assets are found")
-        else {
+        studio_with_poster(picture).save(&path).expect("saved");
+        let root = AssetRoot::new(dir.path());
+        let found = saved::lookup(&root, &path, &file("cache"));
+        let saved::Lookup::Miss(saved) = found.expect("the assets are found") else {
             panic!("a new scene");
         };
         super::draw::render(gpu.clone(), &root, &saved.scene).expect("a picture")
@@ -324,10 +325,8 @@ fn req_editor_299_the_picture_of_a_scene_is_the_same_by_path_and_by_identity() {
 
     let by_path = draw(Some("poster.png"));
     assert!(by_path != draw(None), "the poster is in the picture");
-    assert!(draw(Some(&name.to_string())) == by_path);
-    for end in ["", ".vmeta"] {
-        let (from, to) = (format!("poster.png{end}"), format!("sign.png{end}"));
-        fs::rename(file(&from), file(&to)).expect("moved");
-    }
-    assert!(draw(Some(&name.to_string())) == by_path, "after a move");
+    assert!(draw(Some(&name)) == by_path);
+    fs::rename(file("poster.png"), file("sign.png")).expect("moved");
+    fs::rename(file("poster.png.vmeta"), file("sign.png.vmeta")).expect("moved");
+    assert!(draw(Some(&name)) == by_path, "after a move");
 }
