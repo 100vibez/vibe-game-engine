@@ -27,6 +27,7 @@ mod even_light_limits;
 mod exposure;
 mod fixed_view;
 mod game_features;
+mod glow_at_the_edge;
 mod glowing_bulbs;
 mod glowing_cost;
 mod glowing_shapes;

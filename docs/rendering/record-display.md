@@ -19,7 +19,7 @@ flowchart TD
 ```
 
 The dashed box is added by a setting. The dotted arrow is taken only when FXAA or a game feature
-after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:233-356`). The
+after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:244-367`). The
 [frame page](record-frame.md#passes-in-frame-order) gives the order of all features.
 
 ## Tone mapping
@@ -28,7 +28,7 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:233-356`). The
 
 - **Curve.** The scene is read with `textureLoad`, bloom with a linear sampler; then
   `curve(max(light·exposure·auto, 0))` per RGB channel, clamped to [0, 1]
-  (`shaders/tonemapping.wgsl:247-272`). Curves: Reinhard, Reinhard extended, the ACES fit of
+  (`shaders/tonemapping.wgsl:247-284`). Curves: Reinhard, Reinhard extended, the ACES fit of
   Narkowicz (a 2.51, b 0.03, c 2.43, d 0.59, e 0.14), Hable "Filmic" (`uncharted2`), AgX (Rec.2020,
   inset, log2 over -12.47393..4.026069, a 6th-order polynomial, outset, power 2.2) and Linear
   (`shaders/tonemapping.wgsl:104-208`). An unknown mode falls back to ACES (`:235-238`).
@@ -45,9 +45,9 @@ after tone mapping needs `ldr_output` (`pipeline_builder/post.rs:233-356`). The
   from random places, and adds it to the root of the light. The tile is made on the processor for the
   height of the display, in four steps over four frames (`film/tile.rs`, `film/grain.rs`, ADR-0180).
 - **Encode.** `linear_to_srgb` runs only for a target without the sRGB suffix
-  (`pass/tonemap_pass.rs:99-103`, `shaders/tonemapping.wgsl:261-263`).
+  (`pass/tonemap_pass.rs:99-103`, `shaders/tonemapping.wgsl:261-275`).
 - **Target.** `ldr_output` when FXAA or a late game feature follows, else the output
-  (`pipeline_builder/post.rs:233-266`).
+  (`pipeline_builder/post.rs:244-277`).
 
 ### Defaults and settings
 
@@ -63,7 +63,7 @@ Options: `None`, `Reinhard`, `ACES`, `Filmic`, `AgX` (`pipeline_config.rs:22-34`
 ### Inputs, outputs and limits
 
 Reads `display_hdr`, bloom, the grid and the exposure buffer; one full-screen draw into the surface
-format at display size (`pipeline_builder/post.rs:233-266`). The result is SDR in [0, 1]
+format at display size (`pipeline_builder/post.rs:244-277`). The result is SDR in [0, 1]
 (`shaders/tonemapping.wgsl:259`).
 
 ### Requirements and decisions
@@ -137,12 +137,12 @@ table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`
 ### How it works
 
 `aa` runs last; it reads `ldr_output` (surface format, display size) with a linear sampler and writes
-the output (`pipeline_builder/post.rs:337-356`). The shader takes the centre and 4 diagonal taps in
+the output (`pipeline_builder/post.rs:348-367`). The shader takes the centre and 4 diagonal taps in
 Rec.709 luma, exits below `max(min, max·threshold)`, takes a direction from the diagonal luma,
 reduced by `luma_sum · 0.125 · subpixel` and clamped to `span_max`, and keeps a four-tap blend only
 if its luma stays in range, else a two-tap one (`shaders/fxaa.wgsl:78-80`, `:107-172`). There is no
 search for the end of the edge. Without FXAA, a late game feature's `ldr_output` is copied by
-`to_display` with a blit (`pipeline_builder/post.rs:268-315`, `pass/aa_pass.rs:74-75`).
+`to_display` with a blit (`pipeline_builder/post.rs:279-326`, `pass/aa_pass.rs:74-75`).
 
 ### Defaults and settings
 
@@ -156,7 +156,7 @@ Quality sets only `span_max`: 6, 8, 10, 12 (`shaders/fxaa.wgsl:93-101`).
 ### Inputs, outputs and limits
 
 `ldr_output` exists only when FXAA or a late feature needs it (`pipeline_builder/frame.rs:375`,
-`feature.rs:38-39`; FXAA asks for it at `pipeline_builder/post.rs:330-335`; made at
+`feature.rs:38-39`; FXAA asks for it at `pipeline_builder/post.rs:341-346`; made at
 `pipeline_builder/frame.rs:426-433`).
 
 ### Requirements and decisions
@@ -222,7 +222,7 @@ uses `wgpu = "31"` (root `Cargo.toml:59`).
 ### Inputs, outputs and limits
 
 The output is sRGB with 8 bits per channel: tone mapping clamps to [0, 1] and applies only the sRGB
-curve, in hardware or in the shader (`shaders/tonemapping.wgsl:257-265`). HDR display output is not
+curve, in hardware or in the shader (`shaders/tonemapping.wgsl:257-277`). HDR display output is not
 implemented; `docs/rendering/design.md:339` plans it ("What `wgpu` offers for this on each platform
 has to be checked first") and `devlog/roadmap/render-engine.md:140` says "No source was studied yet".
 

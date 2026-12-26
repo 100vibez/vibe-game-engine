@@ -1,4 +1,4 @@
-use super::settings::level_weights;
+use super::settings::{border, level_weights};
 use super::*;
 
 fn sum(weights: &[f32]) -> f32 {
@@ -65,8 +65,32 @@ fn req_rnd_097_a_little_more_width_changes_the_weights_a_little() {
     }
 }
 
+// REQ-RND-106, criterion 5
 #[test]
-fn a_scene_sets_the_strength_and_the_width_and_leaves_the_threshold() {
+fn req_rnd_106_the_border_is_a_part_of_the_height_and_none_at_an_edge_of_0() {
+    let edge = BloomSettings::default().edge;
+    let borders = [540, 720, 1080, 1440, 2160].map(|height| border(height, edge));
+    assert_eq!(borders, [32, 32, 64, 96, 128]);
+    for height in [0, 1, 20, 90, 1080, 4320] {
+        for none in [0.0, -3.0, f32::NAN] {
+            assert_eq!(border(height, none), 0, "{height} lines at {none}");
+        }
+        assert!(border(height, f32::INFINITY) <= height, "{height} lines");
+    }
+}
+
+// The levels lie on the same pixels as without the border, so the glow in the middle is the same.
+#[test]
+fn req_rnd_106_the_border_is_a_whole_number_of_pixels_of_every_level() {
+    for height in [135, 270, 540, 1080] {
+        let (border, levels) = (border(height, 6.0), level_weights(height, 4.5).len());
+        assert!(border > 0, "{height} lines");
+        assert!(border.is_multiple_of(1 << levels), "{height}: {border}");
+    }
+}
+
+#[test]
+fn a_scene_sets_the_strength_the_width_and_the_edge_and_leaves_the_threshold() {
     let game = BloomSettings {
         threshold: 0.5,
         ..BloomSettings::default()
@@ -74,9 +98,11 @@ fn a_scene_sets_the_strength_and_the_width_and_leaves_the_threshold() {
     let scene = SceneBloom {
         strength: 5.0,
         width: 9.0,
+        edge: 3.0,
     };
     let both = game.in_scene(Some(scene));
-    assert_eq!((both.strength, both.width, both.threshold), (5.0, 9.0, 0.5));
+    assert_eq!((both.strength, both.width, both.edge), (5.0, 9.0, 3.0));
+    assert_eq!(both.threshold, 0.5);
     assert_eq!(game.in_scene(None), game);
     assert_eq!(
         BloomSettings::default().in_scene(Some(SceneBloom::default())),

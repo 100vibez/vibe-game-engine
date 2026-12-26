@@ -91,7 +91,7 @@ These parts of the engine use the GPU or the camera but add no pass to the graph
 - **Rebuild.** Any change of the configuration rebuilds the graph
   (`crates/vibe-engine/src/render/state.rs:276-316`). A resize, or a change of `output.scale`, makes
   new nodes for most passes. The probes and adapting exposure keep theirs
-  (`pipeline_builder/scene.rs:82-137`, `pipeline_builder/post.rs:94-142`).
+  (`pipeline_builder/scene.rs:82-137`, `pipeline_builder/post.rs:94-149`).
 
 ### Where the code does less than the design
 
@@ -289,7 +289,7 @@ flowchart TD
 ```
 
 `RenderConfig::for_2d()` gives `background, tonemap`; a fixed view of another size adds `scale`
-(tests in `pipeline_builder/background.rs:99-110` and `pipeline_builder/post.rs:383-406`).
+(tests in `pipeline_builder/background.rs:99-110` and `pipeline_builder/post.rs:394-422`).
 
 ## Resources and formats
 

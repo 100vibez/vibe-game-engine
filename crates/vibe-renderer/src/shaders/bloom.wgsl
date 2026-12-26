@@ -22,10 +22,18 @@ struct BloomParams {
     limit: f32,
     // What the result is multiplied by.
     weight: f32,
+    // Pixels around the picture that count, on each side. The levels have none of their own.
+    border: f32,
+    // Pixels inside the picture over which what is beside it takes over.
+    inside: f32,
 }
 
 // Factor for the light from the automatic exposure (x)
 @group(0) @binding(3) var<uniform> exposure: vec4<f32>;
+
+// The light above white of what glows beside the picture (REQ-RND-106), with the border. Its alpha
+// is the brightness above white that the body has where the picture shows it.
+@group(0) @binding(4) var beside_texture: texture_2d<f32>;
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -85,14 +93,94 @@ fn soft_threshold(color: vec3<f32>, threshold: f32, knee_wanted: f32) -> vec3<f3
 //
 // Without a limit, temporal smoothing has worked on the picture. Its alpha is then the brightness
 // that a small lamp has more than the picture shows (REQ-RND-103). The levels of bloom have none.
-fn light_at(uv: vec2<f32>) -> vec3<f32> {
-    let source = textureSample(source_texture, source_sampler, uv);
+fn light_in_picture(uv: vec2<f32>) -> vec3<f32> {
+    // Read by its level, as some places are read only beside the edge.
+    let source = textureSampleLevel(source_texture, source_sampler, uv, 0.0);
     let light = source.rgb;
     if params.limit <= 0.0 {
         let seen = max(light.r, max(light.g, light.b));
         return light * (max(seen + source.a, 0.0) / max(seen, 0.000001));
     }
+    return limited(light);
+}
+
+fn limited(light: vec3<f32>) -> vec3<f32> {
     return light * min(1.0, params.limit / max(luminance(light) * exposure.x, 0.0001));
+}
+
+// Where a place `far` pixels past the edge is seen in the mirror there: `far` pixels inside, and
+// back again from the depth over which the hand-over goes, as only up to there is it known what
+// glows by itself.
+fn mirrored(place: vec2<f32>, size: vec2<f32>) -> vec2<f32> {
+    let past = max(max(-place, place - size), vec2<f32>(0.0));
+    let deep = params.inside - abs(params.inside - past % (2.0 * params.inside));
+    return select(select(place, size - deep, place > size), deep, place < vec2<f32>(0.0));
+}
+
+// Whether anything glows beside the picture. A texture of one pixel stands for nothing.
+fn anything_beside() -> bool {
+    return textureDimensions(beside_texture).x > 1u;
+}
+
+fn beside_at(place: vec2<f32>, size: vec2<f32>) -> vec4<f32> {
+    let uv = (place + params.border) / (size + 2.0 * params.border);
+    return textureSampleLevel(beside_texture, source_sampler, uv, 0.0);
+}
+
+// How much of the glow the small picture gives, `far` pixels from the edge, less than 0 inside.
+fn taken_over(far: f32) -> f32 {
+    return smoothstep(0.0, 1.0, 1.0 + far / params.inside);
+}
+
+// Pixels from the edge of the picture, less than 0 inside.
+fn past_edge(place: vec2<f32>, size: vec2<f32>) -> f32 {
+    let away = max(-place, place - size);
+    return max(away.x, away.y);
+}
+
+// The light of the picture without `taken` of what glowing bodies have above white, as
+// `glow_beside` gives that.
+fn light_without_bodies(uv: vec2<f32>, size: vec2<f32>, taken: f32) -> vec3<f32> {
+    let light = light_in_picture(uv);
+    let most = max(light.r, max(light.g, light.b));
+    let above_white = most - 1.0 / exposure.x;
+    if above_white <= 0.0 {
+        return light;
+    }
+    // Only the light of a body in the small picture is taken out, as only that comes back. A pixel
+    // at the rim of the body has a part of it there, and counts as whole from a quarter on.
+    let of_body = min(above_white, 4.0 * beside_at(uv * size, size).a);
+    return light * (1.0 - taken * of_body / most);
+}
+
+// The light above white of glowing bodies near the edge, from the small picture. It takes over from
+// the picture inside, and fades outside, so that a lamp on its way out loses its glow over a
+// distance.
+//
+// The small picture has the pixels of the first level. There the filter with 13 places gives each
+// of the nine pixels around `place` the same weight as the mean of these four places does.
+fn glow_beside(place: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
+    var glow = vec3<f32>(0.0);
+    for (var i = 0; i < 4; i++) {
+        let corner = vec2<f32>(f32(i & 1), f32(i >> 1u)) * 2.0 - 1.0;
+        let light = beside_at(place + corner, size).rgb;
+        if params.limit > 0.0 {
+            glow += limited(light) * 0.25;
+        } else {
+            glow += light * 0.25;
+        }
+    }
+    let far = past_edge(place, size);
+    let near = smoothstep(0.0, 1.0, 1.0 - max(far, 0.0) / params.border);
+    return glow * near * taken_over(far);
+}
+
+// The light at a place of a picture of `size` pixels. See `light_without_bodies` for `taken`.
+fn light_at(uv: vec2<f32>, size: vec2<f32>, taken: f32) -> vec3<f32> {
+    if taken > 0.0 {
+        return light_without_bodies(uv, size, taken);
+    }
+    return light_in_picture(uv);
 }
 
 // 13-tap downsampling filter
@@ -103,24 +191,25 @@ fn light_at(uv: vec2<f32>) -> vec3<f32> {
 //   d - e - f
 //   - l - m -
 //   g - h - i
-fn downsample_13tap(uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
+fn downsample_13tap(uv: vec2<f32>, size: vec2<f32>, taken: f32) -> vec3<f32> {
+    let texel = 1.0 / size;
     // Sample offsets
-    let a = light_at(uv + texel * vec2<f32>(-2.0, -2.0));
-    let b = light_at(uv + texel * vec2<f32>(0.0, -2.0));
-    let c = light_at(uv + texel * vec2<f32>(2.0, -2.0));
+    let a = light_at(uv + texel * vec2<f32>(-2.0, -2.0), size, taken);
+    let b = light_at(uv + texel * vec2<f32>(0.0, -2.0), size, taken);
+    let c = light_at(uv + texel * vec2<f32>(2.0, -2.0), size, taken);
 
-    let d = light_at(uv + texel * vec2<f32>(-2.0, 0.0));
-    let e = light_at(uv);
-    let f = light_at(uv + texel * vec2<f32>(2.0, 0.0));
+    let d = light_at(uv + texel * vec2<f32>(-2.0, 0.0), size, taken);
+    let e = light_at(uv, size, taken);
+    let f = light_at(uv + texel * vec2<f32>(2.0, 0.0), size, taken);
 
-    let g = light_at(uv + texel * vec2<f32>(-2.0, 2.0));
-    let h = light_at(uv + texel * vec2<f32>(0.0, 2.0));
-    let i = light_at(uv + texel * vec2<f32>(2.0, 2.0));
+    let g = light_at(uv + texel * vec2<f32>(-2.0, 2.0), size, taken);
+    let h = light_at(uv + texel * vec2<f32>(0.0, 2.0), size, taken);
+    let i = light_at(uv + texel * vec2<f32>(2.0, 2.0), size, taken);
 
-    let j = light_at(uv + texel * vec2<f32>(-1.0, -1.0));
-    let k = light_at(uv + texel * vec2<f32>(1.0, -1.0));
-    let l = light_at(uv + texel * vec2<f32>(-1.0, 1.0));
-    let m = light_at(uv + texel * vec2<f32>(1.0, 1.0));
+    let j = light_at(uv + texel * vec2<f32>(-1.0, -1.0), size, taken);
+    let k = light_at(uv + texel * vec2<f32>(1.0, -1.0), size, taken);
+    let l = light_at(uv + texel * vec2<f32>(-1.0, 1.0), size, taken);
+    let m = light_at(uv + texel * vec2<f32>(1.0, 1.0), size, taken);
 
     // Apply weighted average
     // Center (e) 0.125, corners (a, c, g, i) 0.125, edges (b, d, f, h) 0.25 and
@@ -166,11 +255,31 @@ fn upsample_9tap(uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
     return color;
 }
 
+// The light at a place of the picture with its border.
+//
+// All light that is not that of glowing bodies goes on beside the edge as in a mirror there, so
+// that a bright sky or a sunlit wall glows at the edge as anywhere. The filter is the same on both
+// sides of its middle, so only the middle goes into the mirror.
+fn light_with_border(uv: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
+    let place = uv * (size + 2.0 * params.border) - params.border;
+    let here = mirrored(place, size) / size;
+    let far = past_edge(place, size);
+    if far > -params.inside && anything_beside() {
+        return downsample_13tap(here, size, taken_over(far)) + glow_beside(place, size);
+    }
+    return downsample_13tap(here, size, 0.0);
+}
+
 // Downsample fragment shader. Only the first pass has a threshold and a limit.
 @fragment
 fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
-    let texel = 1.0 / vec2<f32>(textureDimensions(source_texture));
-    let light = downsample_13tap(in.uv, texel);
+    let size = vec2<f32>(textureDimensions(source_texture));
+    var light: vec3<f32>;
+    if params.border > 0.0 {
+        light = light_with_border(in.uv, size);
+    } else {
+        light = downsample_13tap(in.uv, size, 0.0);
+    }
     if params.threshold <= 0.0 {
         return vec4<f32>(light, 0.0);
     }

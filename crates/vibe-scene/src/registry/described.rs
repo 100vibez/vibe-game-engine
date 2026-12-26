@@ -146,7 +146,12 @@ impl ComponentRegistry {
         );
         self.describe(fog());
         let bloom = ComponentType::of::<vibe_renderer::SceneBloom>("SceneBloom");
-        self.describe(bloom.unit("strength", PERCENT).unit("width", PERCENT));
+        self.describe(
+            bloom
+                .unit("strength", PERCENT)
+                .unit("width", PERCENT)
+                .unit("edge", PERCENT),
+        );
         let grade = ComponentType::of::<vibe_renderer::SceneGrade>("SceneGrade");
         self.describe(
             grade
@@ -362,8 +367,11 @@ mod tests {
         assert_eq!(fog.default["enabled"], json!(false));
         // REQ-RND-097, criterion 6
         let bloom = types.get("SceneBloom").expect("the bloom");
-        assert_eq!(bloom.default, json!({ "strength": 20.0, "width": 4.5 }));
+        let default = json!({ "strength": 20.0, "width": 4.5, "edge": 6.0 });
+        assert_eq!(bloom.default, default);
         assert_eq!(bloom.unit_of("width"), Some("%"));
+        // REQ-RND-106, criterion 6
+        assert_eq!(bloom.unit_of("edge"), Some("%"));
         // REQ-RND-098, criterion 7
         let grade = types.get("SceneGrade").expect("the grading");
         assert_eq!(grade.unit_of("temperature"), Some("K"));

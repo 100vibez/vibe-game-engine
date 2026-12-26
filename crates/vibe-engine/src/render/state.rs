@@ -22,7 +22,7 @@ use vibe_renderer::{
     texture_utils::DefaultTextures,
     DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets, HdrRenderTarget,
     LampShadows, LitAir, PassMakers, PipelineBuilder, RenderConfig, RenderContext, RenderWorldData,
-    Smoothing, SunShadows, MAX_CASCADES,
+    Smoothing, SunShadows, GLOW_LISTS, MAX_CASCADES,
 };
 
 pub(super) mod counts;
@@ -471,8 +471,8 @@ impl RenderState {
             let mut table = self.objects.write().expect("object table lock poisoned");
             // Camera and mover lists, both sun lists per cascade, all local maps, one probe side.
             let fixed = 3 + 2 * MAX_CASCADES + MAX_LOCAL_SHADOW_LAYERS;
-            // Each active water plane also draws its own visible list.
-            let lists = fixed + usize::from(scene_data.water.is_some());
+            // Each active water plane also draws its own visible list, and bloom draws its own.
+            let lists = fixed + usize::from(scene_data.water.is_some()) + GLOW_LISTS;
             pass_resources.ray_snapshot = self.rays.frame(&self.context, &table);
             table.begin_frame(&self.context.device, lists);
             pass_resources.camera_lists = Arc::new(table.camera_lists(

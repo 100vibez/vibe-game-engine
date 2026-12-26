@@ -48,18 +48,19 @@ Only solid objects on screen can be reflected, and only the side that faces the 
 
 A small part of all light spreads into a soft glow around it, as in the lens of a camera. The glow takes its light from the picture and adds none, except for small lamps under temporal smoothing (below), so it shows only around light far brighter than its surroundings: faint at the edge of a daylit sky, clear around a lamp in a dim room ([ADR-0126](../decisions/ADR-0126-bloom-without-a-threshold-that-adds-no-light.md)). Raise a material's `emissive_intensity` to make it glow.
 
-The project turns bloom on: `Bloom::Glow` in code, or the switch **Bloom** in the project settings. Each scene can then set how strong and how wide its glow is. In the editor, press **Add Bloom** in the [Environment pane](../editor/user-interface.md#environment).
+The project turns bloom on: `Bloom::Glow` in code, or the switch **Bloom** in the project settings. Each scene can then set how strong and how wide its glow is, and how far beside the picture lamps still glow into it. In the editor, press **Add Bloom** in the [Environment pane](../editor/user-interface.md#environment).
 
 In a scene file, this has an effect only while the project's switch **Bloom** is on. Put `SceneBloom` on any entity:
 
 ```json
-"SceneBloom": { "strength": 5.0, "width": 4.5 }
+"SceneBloom": { "strength": 5.0, "width": 4.5, "edge": 6.0 }
 ```
 
 | Value | Default | Meaning |
 |---|---|---|
 | `strength` | `20.0` | The part of the light that is spread, in percent from 0 to 100. At `0.0` there is no bloom pass, and it costs nothing |
 | `width` | `4.5` | How far the glow reaches, in percent of the height of the picture. Nine tenths of the glow of a small lamp are nearer to it than this. It is the same at every resolution |
+| `edge` | `6.0` | How far beside the picture a glowing body still glows into it, in percent of the height of the picture. At `0.0` the glow of a lamp disappears at once when the lamp leaves the picture |
 
 **Which strength to choose.** About 5 looks like a clean lens and about 10 suits a scene at night. This is our own judgement, from looking at one night scene. The default of 20 is a strong glow: a dark thing in front of a bright one loses contrast.
 
@@ -71,6 +72,8 @@ A scene without `SceneBloom` has the values of `BloomSettings` in `Bloom::Glow`.
 | `knee` | `0.0` | Width of a soft start below the threshold, at most as wide as it. `0.0` is a hard edge |
 
 **Small lamps.** Temporal smoothing makes distant lamps darker in the picture itself, but their glow has all their light, down to lamps of about one pixel. While the camera turns, a lamp of one pixel has about half of it. A small lamp that is turned on glows at once as strongly as the picture shows it. With a still camera it then needs time: it has about half of its glow after 60 frames and 80 to 90 % after 180, which are one and three seconds at 60 frames a second. The same happens after something has hidden it, even for a single frame ([ADR-0182](../decisions/ADR-0182-true-brightness-beside-the-smoothed-picture.md)).
+
+**Lamps at the edge of the picture.** A glow that comes only from the picture ends at once when its lamp leaves it, and that shows as a flash. So the engine also draws the bodies that glow just outside, and their glow fades over the width `edge`. This works for solid bodies with an `emissive` material. The disc of the sun, sprites, transparent bodies and bright reflections still lose their glow at once at the edge ([ADR-0187](../decisions/ADR-0187-glow-of-what-is-beside-the-picture.md)).
 
 **Glints.** With temporal smoothing, all light goes into the glow, except that of a sparkle of a single frame. In the first frame of a picture, a sparkle does glow. Without it, a glint that comes and goes between two frames would make the whole glow flash, so very bright points are limited: more than 128 times white, on the average of four pixels, does not glow. The sun mirrored in water then loses most of its glow, and fine glints flicker a little more than the rest of the picture. Use `Smoothing::Temporal` for such scenes ([ADR-0177](../decisions/ADR-0177-bloom-of-a-scene.md)).
 

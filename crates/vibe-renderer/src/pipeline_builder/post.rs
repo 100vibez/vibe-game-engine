@@ -92,6 +92,13 @@ pub(super) fn framed(plan: &FramePlan) -> Option<Framed> {
     })
 }
 
+/// Whether the picture of the camera reaches all edges of the display.
+#[allow(clippy::cast_precision_loss)]
+fn fills_the_display(plan: &FramePlan) -> bool {
+    let display = [plan.display_width as f32, plan.display_height as f32];
+    framed(plan).is_none_or(|framed| framed.rect == [0.0, 0.0, display[0], display[1]])
+}
+
 /// The exposure follows the brightness of the picture. What it measured is kept when the
 /// frame is put together again, for another size or other settings.
 pub(super) struct AdaptingExposure {
@@ -160,8 +167,12 @@ impl RenderFeature for Glow {
 
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let bloom = frame.declare_texture("bloom");
-        let (settings, smoothed) = self.settings;
+        let (mut settings, smoothed) = self.settings;
         let (width, height) = (frame.plan().display_width, frame.plan().display_height);
+        if !fills_the_display(&frame.plan()) {
+            // The camera sees nothing where the display ends, only the border of the view.
+            settings.edge = 0.0;
+        }
         let pass = RenderPassBuilder::new("bloom")
             .read(targets.display_hdr)
             .write(bloom);
@@ -390,6 +401,11 @@ mod tests {
         let view = FixedView::new(320, 180).with_border([255, 0, 0]);
         let passes = passes_of(&fixed(view)).expect("the frame is put together");
         assert_eq!(passes, ["background", "scale", "tonemap"]);
+
+        // REQ-RND-106: what is beside such a picture glows into it only where it fills the window.
+        for (window, fills) in [((1280, 720), true), ((1366, 768), false)] {
+            assert_eq!(fills_the_display(&plan(&fixed(view), window)), fills);
+        }
 
         let world = RenderWorldData {
             target_size: (320, 180),

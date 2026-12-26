@@ -529,10 +529,12 @@
     {
       "name": "SceneBloom",
       "default": {
+        "edge": 6.0,
         "strength": 20.0,
         "width": 4.5
       },
       "units": {
+        "edge": "%",
         "strength": "%",
         "width": "%"
       }

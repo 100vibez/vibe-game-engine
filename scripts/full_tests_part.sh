@@ -29,7 +29,7 @@ SLOW=(
   'test(/^camera_lens::/)'
   'test(/^probe_material_volumes::/)'
   'test(/^probe_/)'
-  'test(/^(light_over_time::|even_light_limits::req_rnd_105_steps_stay_small)/)'
+  'test(/^(light_over_time::|glow_at_the_edge::|even_light_limits::req_rnd_105_steps_stay_small)/)'
   'test(/^(even_light|glowing_bulbs|light_before_the_picture)::/)'
   'test(/^even_light_limits::/)'
 )
