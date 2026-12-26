@@ -27,7 +27,7 @@ SLOW=(
   'test(/^probe_material::/)'
   'test(/^(probe_exposure|probe_small_moves|glowing_shapes)::/)'
   'test(/^camera_lens::/)'
-  'test(/^probe_material_volumes::/)'
+  'test(/^probe_material_volumes::|^text_in_world::motion::.*_from_every_start$/)'
   'test(/^probe_/)'
   'test(/^(light_over_time::|even_light_limits::req_rnd_105_steps_stay_small)/)'
   'test(/^(even_light|glowing_bulbs|light_before_the_picture)::/)'
