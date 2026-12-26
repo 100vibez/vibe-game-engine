@@ -23,8 +23,17 @@
 @group(0) @binding(5) var<uniform> lit_air: LitAir;
 @group(0) @binding(6) var lit_air_out: texture_storage_3d<rgba16float, write>;
 
-// Samples of a lamp and of the sun in a cell.
+// Samples of a lamp in a cell.
 const SAMPLES: u32 = 2u;
+// Each look at the shadows of the sun stands for at most this part of the light that a ray of the
+// view can take from fog, up to so many looks in a cell. A ray can cross the corner of a beam
+// between two looks. That light is there in one frame and not in the next, so it has to be little
+// (#1389). In thin fog, and in fog behind much fog, longer ways are as little.
+const SUN_SHARE: f32 = 0.006;
+const SUN_PARTS: u32 = 8u;
+// Between two looks that differ by more than this, the edge is searched for by so many halvings.
+const SUN_HALVES: u32 = 2u;
+const SUN_EDGE: f32 = 0.2;
 // Samples of a lamp in a cell of the volume that is as near to it as its patch reaches: there the
 // share of the volume goes from 0 to 1 within the cell. A lamp without a patch has as many, so
 // that nothing jumps when it gets one.
@@ -48,8 +57,6 @@ struct Column {
     fog: vec2<f32>,
 }
 
-/// The ray through a place of the picture. Those of an orthographic view are parallel, and each
-/// starts on the plane of the camera.
 fn column_at(uv: vec2<f32>) -> Column {
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     let near = camera.inverse_view_proj * vec4<f32>(ndc, 0.0, 1.0);
@@ -166,21 +173,34 @@ fn lamp_in_cell(lamp: Lamp, column: Column, begin: f32, end: f32, near: vec2<f32
     return scattering * lamp.color.rgb * (sum / f32(samples) * angle / aside);
 }
 
-/// The way through one cell on which shadows keep the sun from the fog, in metres as thick as
-/// the base and seen through the fog before it.
-fn sun_missing(column: Column, begin: f32, end: f32) -> f32 {
-    var sum = 0.0;
-    for (var i = 0u; i < SAMPLES; i++) {
-        let distance = mix(begin, end, (f32(i) + 0.5) / f32(SAMPLES));
-        let place = column.start + column.direction * distance;
-        let missing = 1.0 - sun_reaches_air(place);
-        if missing > 0.0 {
-            let here = fog_at(place.y);
-            let way = way_between(column.start.y, column.fog, place.y, here, distance);
-            sum += missing * here.x * exp(-fog.color_density.w * way);
+/// The part of a cell on which shadows keep the sun away, from looks at even distances and
+/// a search for the edge between two looks that differ. `share` of the light of the fog comes from
+/// the cell.
+fn sun_missing(column: Column, begin: f32, end: f32, share: f32) -> f32 {
+    let way = sun_way(column.start + column.direction * begin, column.start + column.direction * end);
+    let parts = clamp(u32(ceil(share / SUN_SHARE)), 1u, SUN_PARTS);
+    var before = sun_reaches(way, 0.0);
+    var reached = 0.0;
+    for (var i = 0u; i < parts; i++) {
+        let after = sun_reaches(way, f32(i + 1u) / f32(parts));
+        var low = 0.0;
+        var high = 1.0;
+        // Light at one end and shadow at the other: halve the way to the edge between them.
+        if abs(after - before) > SUN_EDGE {
+            for (var halving = 0u; halving < SUN_HALVES; halving++) {
+                let middle = 0.5 * (low + high);
+                let there = sun_reaches(way, (f32(i) + middle) / f32(parts));
+                if abs(there - before) < abs(there - after) {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
+            }
         }
+        reached += mix(after, before, 0.5 * (low + high));
+        before = after;
     }
-    return sum / f32(SAMPLES) * (end - begin);
+    return 1.0 - reached / f32(parts);
 }
 
 /// The light of the lamps near a cell.
@@ -194,24 +214,38 @@ fn lamps_in_cell(column: Column, begin: f32, end: f32) -> vec3<f32> {
     return light;
 }
 
+/// The part of its light that comes through the fog from a place `distance` metres along a column.
+fn seen_from(column: Column, distance: f32) -> f32 {
+    let height = column.start.y + column.direction.y * distance;
+    let way = way_between(column.start.y, column.fog, height, fog_at(height), distance);
+    return exp(-fog.color_density.w * way);
+}
+
 @compute @workgroup_size(8, 8, 1)
 fn fill_volume(@builtin(global_invocation_id) id: vec3<u32>) {
     if any(vec2<f32>(id.xy) >= LIT_AIR_CELLS.xy) {
         return;
     }
-    let column = column_at((vec2<f32>(id.xy) + 0.5) / LIT_AIR_CELLS.xy);
+    let across = (vec2<f32>(id.xy) + 0.5) / LIT_AIR_CELLS.xy;
+    let column = column_at(across);
     let has_sun = any(fog.sun_light.xyz > vec3<f32>(0.0));
     let first = u32(lit_air.sky_air.x);
     var light = vec3<f32>(0.0);
     var missing = 0.0;
     var begin = 0.0;
+    var seen = 1.0;
     for (var slice = 0u; slice < u32(LIT_AIR_CELLS.z); slice++) {
         let part = f32(slice + 1u) / LIT_AIR_CELLS.z;
         let end = lit_air.state.y * part * part;
         light += lamps_in_cell(column, begin, end);
+        // The part of the picture that the fog of a cell takes is exact, as in the closed form.
+        let seen_after = seen_from(column, end);
         if has_sun {
-            missing += sun_missing(column, begin, end);
+            // Metres as thick as the base, seen through the fog before them: exact for a cell that
+            // is dark from end to end.
+            missing += sun_missing(column, begin, end, seen - seen_after) * (seen - seen_after) / max(fog.color_density.w, 1e-6);
         }
+        seen = seen_after;
         textureStore(lit_air_out, vec3<u32>(first + id.x, id.y, slice), vec4<f32>(light, missing));
         begin = end;
     }

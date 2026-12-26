@@ -12,6 +12,7 @@ mod active_camera;
 mod aerial_perspective;
 mod air_model;
 mod ambient_occlusion;
+mod beams;
 mod blended_order;
 mod bloom;
 mod camera_and_meshes;
