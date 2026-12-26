@@ -29,9 +29,12 @@ const SAMPLES: u32 = 2u;
 // Each look at the shadows of the sun stands for at most this part of the light that a ray of the
 // view can take from fog, up to so many looks in a cell. A ray can cross the corner of a beam
 // between two looks. That light is there in one frame and not in the next, so it has to be little
-// (#1389). In thin fog, and in fog behind much fog, longer ways are as little.
+// (#1389). In thin fog, and in fog behind much fog, longer ways hold as little.
 const SUN_SHARE: f32 = 0.006;
 const SUN_PARTS: u32 = 8u;
+// At least so many, also in thin fog: a cell with one looks only at the two ends that it shares
+// with its neighbours, and misses beams narrower than itself.
+const SUN_PARTS_AT_LEAST: u32 = 2u;
 // Between two looks that differ by more than this, the edge is searched for by so many halvings.
 const SUN_HALVES: u32 = 2u;
 const SUN_EDGE: f32 = 0.2;
@@ -174,7 +177,7 @@ fn lamp_in_cell(lamp: Lamp, column: Column, begin: f32, end: f32, near: vec2<f32
 /// the cell.
 fn sun_missing(column: Column, begin: f32, end: f32, share: f32) -> f32 {
     let way = sun_way(column.start + column.direction * begin, column.start + column.direction * end);
-    let parts = clamp(u32(ceil(share / SUN_SHARE)), 1u, SUN_PARTS);
+    let parts = clamp(u32(ceil(share / SUN_SHARE)), SUN_PARTS_AT_LEAST, SUN_PARTS);
     var before = sun_reaches(way, 0.0);
     var reached = 0.0;
     for (var i = 0u; i < parts; i++) {
