@@ -5,7 +5,7 @@
 | ID | REQ-RND-090 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #1276, open bowl and pedestal in Hold the Sun |
 | Crates | `vibe-engine`, `vibe-renderer` |
 

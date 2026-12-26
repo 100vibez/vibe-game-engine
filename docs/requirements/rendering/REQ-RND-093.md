@@ -5,7 +5,7 @@
 | ID | REQ-RND-093 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #1323 |
 | Crates | `vibe-renderer`, `vibe-engine`, `vibe-scene` |
 
