@@ -125,8 +125,8 @@ impl Default for Door {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(crate = "vibe_engine::advanced::serde")]
 pub struct LevelExit {
-    /// The next scene, by its path in the first content folder of the project, such as
-    /// `Scenes/Room.vscene`.
+    /// The next scene, an asset: its identity, or its path in the project, such as
+    /// `Content/Scenes/Room.vscene`.
     pub scene: String,
 }
 

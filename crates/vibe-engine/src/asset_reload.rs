@@ -11,7 +11,8 @@
 use std::time::Duration;
 
 use vibe_assets::{
-    AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle, HdrImage, Model,
+    AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle, HdrImage, LoadState,
+    Model,
 };
 use vibe_audio::{Sound, SoundDescription, StreamedSound};
 use vibe_core::ecs::{Resource, World};
@@ -77,17 +78,14 @@ pub(crate) struct Reread {
 /// not read again.
 pub(crate) fn rereading(world: &World, path: &str) -> Option<RereadWork> {
     let names = world.get_resource::<AssetNames>()?;
-    let id = names.find::<()>(path)?.id();
-    let name = names.name_of(id)?.as_str().to_owned();
-    let kinds = [
-        Named::Model(id),
-        Named::Image(id),
-        Named::Sky(id),
-        Named::Sound(id),
-        Named::Stream(id),
-        Named::Computed(id),
-    ];
-    let named: Vec<Named> = kinds.into_iter().filter(|n| is_done(world, *n)).collect();
+    let ids = names.all_of(path);
+    let name = names.path_of(path).as_str().to_owned();
+    let is_done = |named: &Named| {
+        let state = state_of(world, *named);
+        state.is_loaded() || state.is_failed()
+    };
+    let kinds = ids.into_iter().flat_map(kinds_read_again);
+    let named: Vec<Named> = kinds.filter(is_done).collect();
     if named.is_empty() {
         return None;
     }
@@ -104,21 +102,44 @@ pub(crate) fn rereading(world: &World, path: &str) -> Option<RereadWork> {
     })
 }
 
-/// Whether an asset is loaded or failed in its store.
-fn is_done(world: &World, named: Named) -> bool {
-    fn done<T: Send + Sync + 'static>(world: &World, id: AssetId) -> bool {
+/// Whether an asset with the path `path` has failed, of a kind that is read again.
+pub(crate) fn has_failed(world: &World, path: &str) -> bool {
+    let names = world.get_resource::<AssetNames>();
+    let ids = names.map(|names| names.all_of(path)).unwrap_or_default();
+    let mut kinds = ids.into_iter().flat_map(kinds_read_again);
+    kinds.any(|named| state_of(world, named).is_failed())
+}
+
+/// The kinds of asset that are read again, for one handle.
+fn kinds_read_again(id: AssetId) -> [Named; 6] {
+    [
+        Named::Model(id),
+        Named::Image(id),
+        Named::Sky(id),
+        Named::Sound(id),
+        Named::Stream(id),
+        Named::Computed(id),
+    ]
+}
+
+/// The state of an asset in its store. One of a kind that is not read again is not loaded.
+fn state_of(world: &World, named: Named) -> LoadState {
+    fn of<T: Send + Sync + 'static>(world: &World, id: AssetId) -> LoadState {
         let store = world.get_resource::<Assets<T>>();
-        let state = store.map(|store| store.load_state(&Handle::new(id)));
-        state.is_some_and(|state| state.is_loaded() || state.is_failed())
+        store.map_or(LoadState::NotLoaded, |store| {
+            store.load_state(&Handle::new(id))
+        })
     }
     match named {
-        Named::Model(id) => done::<Model>(world, id),
-        Named::Image(id) => done::<EncodedImage>(world, id),
-        Named::Sky(id) => done::<HdrImage>(world, id),
-        Named::Sound(id) => done::<Sound>(world, id),
-        Named::Stream(id) => done::<StreamedSound>(world, id),
-        Named::Computed(id) => done::<SoundDescription>(world, id),
-        Named::Font(_) | Named::Sheet(_) | Named::Tiles(_) | Named::Surface(_) => false,
+        Named::Model(id) => of::<Model>(world, id),
+        Named::Image(id) => of::<EncodedImage>(world, id),
+        Named::Sky(id) => of::<HdrImage>(world, id),
+        Named::Sound(id) => of::<Sound>(world, id),
+        Named::Stream(id) => of::<StreamedSound>(world, id),
+        Named::Computed(id) => of::<SoundDescription>(world, id),
+        Named::Font(_) | Named::Sheet(_) | Named::Tiles(_) | Named::Surface(_) => {
+            LoadState::NotLoaded
+        }
     }
 }
 

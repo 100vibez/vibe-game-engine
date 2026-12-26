@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use vibe_engine::assets::project::Project;
+use vibe_engine::assets::AssetRoot;
 use vibe_engine::ecs::EventReader;
 use vibe_engine::physics::CollisionStarted;
 use vibe_engine::prelude::*;
@@ -10,16 +11,15 @@ use vibe_engine::prelude::*;
 use crate::change::{Destination, SceneChanges};
 use crate::components::{LevelExit, Player};
 
-/// Changes to the scene of the exit that a player entered in this frame. The scene is named
-/// by its path in the first content folder of the project, or by its path as it is when the
-/// game runs no project.
+/// Changes to the scene of the exit that a player entered in this frame. The scene is an
+/// asset, named by its identity or by its path under the asset root.
 pub(crate) fn leave_by_exits(
     mut mode: ResMut<crate::mode::Mode>,
     mut changes: ResMut<SceneChanges>,
     mut started: EventReader<CollisionStarted>,
     exits: Query<&LevelExit>,
     players: Query<(), With<Player>>,
-    project: OptionalRes<Project>,
+    root: Res<AssetRoot>,
     mut scenes: ResMut<Scenes>,
 ) {
     if !mode.plays() {
@@ -41,8 +41,10 @@ pub(crate) fn leave_by_exits(
     let Some(exit) = entered.first() else {
         return;
     };
-    let next = Destination::of_key(project.get(), &exit.scene);
-    if let SceneSource::File(file) = &next.source {
+    let next = Destination::of_asset(&root, &exit.scene);
+    // Where the scene is now, which its identity does not say.
+    if let Ok(path) = root.path_of(&exit.scene) {
+        let file = path.to_path_buf(root.folder());
         log::info!("The player leaves for {}", file.display());
     }
     changes.request(next, &mut scenes, &mut mode);

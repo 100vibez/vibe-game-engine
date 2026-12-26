@@ -65,7 +65,9 @@ time in `examples/platformer/src/menus.rs` and `mode.rs`.
 
 Planned tests in `demo/game/tests/` run on disposable projects.
 
-- `start.rs`, `req_demo_004_start` (1). Open the project without a window.
+- `start.rs`, `req_asset_021_the_demo_runs_the_start_scene_of_its_project`
+  and `req_asset_021_a_direct_start_runs_the_courtyard` (1). Open the project
+  without a window.
   Check the first frame against the entities of Menu and the project asset root.
   Separately start Courtyard directly. Assert its player, pickups, plates,
   door and exit and exercise movement and pickup. Exercise fixed view separately.
@@ -88,7 +90,11 @@ Planned tests in `demo/game/tests/` run on disposable projects.
   door in motion. Compare poses, velocities, held object, puzzle state, times
   and exit count over 120 updates with gameplay input. Compare the first
   resumed step with a control that skipped the pause. Restart must reset them.
-- `playthrough.rs`, `req_demo_004_recording` (1–5). Start the recorded input
+- `playthrough.rs`, `the_courtyard_is_played_from_the_recording_to_the_exit`
+  and `the_recording_ends_the_same_each_time`, and the
+  `req_demo_018_whole_game_*` tests in `playthrough/whole_game.rs`, which
+  play the whole game from the title (1–5). No test replays pause and
+  restart from a recording. Start the recorded input
   in Menu without fetched content. Retain the ledge, box, plate, gate and
   Room checks of `recordings/courtyard.json`. Replay pause, restart and return
   to Menu in a second test. Repeat with different loading delays, advancing

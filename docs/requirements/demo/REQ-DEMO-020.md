@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-020 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #1272, tracker #1270 |
 | Crates | `hold-the-sun` |
 

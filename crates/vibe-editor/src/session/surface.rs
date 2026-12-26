@@ -85,7 +85,7 @@ impl EditorSession {
         excluded: &[Uuid],
         places: Option<&HashMap<Uuid, Mat4>>,
     ) -> Surface {
-        let folder = self.asset_folder();
+        let folder = self.asset_root().clone();
         let entities = self.visible_entities();
         let hits = entities.iter().rev().filter_map(|entity| {
             let Look::Mesh(source, both) = &entity.look else {

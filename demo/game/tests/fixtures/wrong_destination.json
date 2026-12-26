@@ -4,5 +4,5 @@
   "entity": "Exit",
   "component": "LevelExit",
   "field": "scene",
-  "value": "Scenes/Room.vscene"
+  "value": "Content/Scenes/Room.vscene"
 }

@@ -9,12 +9,12 @@ mod sprite;
 pub(crate) use sprite::SpriteRect;
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
 use vibe_assets::AssetPath;
-use vibe_assets::{AlphaMode, GltfLoader, MeshPart, Model};
+use vibe_assets::{AlphaMode, AssetRoot, GltfLoader, MeshPart, Model};
 use vibe_renderer::{MeshData, MeshSource, Ray};
 
 use crate::picking::{ray_aabb_intersection, Aabb};
@@ -194,8 +194,8 @@ fn triangle_hit(ray: &Ray, [a, b, c]: &[Vec3; 3], side: Option<f32>) -> Option<f
 /// The shapes that were asked for, by the mesh. A model file is read once, as by the engine.
 #[derive(Default)]
 pub(crate) struct Shapes {
-    /// The folder that the paths of the model files are relative to.
-    root: PathBuf,
+    /// The root that the model files are read against.
+    root: AssetRoot,
     models: HashMap<AssetPath, Option<Arc<Shape>>>,
     /// The sizes of the pictures of sprites, by their files.
     pictures: HashMap<PathBuf, sprite::KnownSize>,
@@ -203,19 +203,19 @@ pub(crate) struct Shapes {
 
 impl Shapes {
     /// The shape of a mesh, or `None` when there is nothing to see of it. A model file is read
-    /// from the folder `root`.
-    pub(crate) fn of(&mut self, source: &MeshSource, root: &Path) -> Option<Arc<Shape>> {
+    /// from `root`, which also finds the file of a name with an identity.
+    pub(crate) fn of(&mut self, source: &MeshSource, root: &AssetRoot) -> Option<Arc<Shape>> {
         let path = match source {
             MeshSource::Primitive(primitive) => {
                 return Shape::of_mesh(&MeshData::from_primitive(primitive)).map(Arc::new);
             }
-            MeshSource::Asset(path) => AssetPath::new(path.as_str()),
+            MeshSource::Asset(name) => root.path_of(name).ok()?,
         };
-        if self.root != root {
-            self.root = root.to_path_buf();
+        if self.root != *root {
+            self.root = root.clone();
             self.models.clear();
         }
-        let file = path.to_path_buf(root);
+        let file = path.to_path_buf(root.folder());
         let read = || match GltfLoader::load_from_file(&file) {
             Ok(model) => Shape::of_model(&model).map(Arc::new),
             Err(error) => {

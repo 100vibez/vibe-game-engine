@@ -5,7 +5,7 @@
 | ID | REQ-RND-091 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #1274 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 

@@ -2,7 +2,6 @@
 //! value (REQ-EDITOR-261, ADR-0115, ADR-0120), and Stop keeps them, or puts the scene back
 //! when the preferences say so (REQ-EDITOR-262).
 
-use vibe_assets::AssetRoot;
 use vibe_scene::{EntityEdit, SceneDocument, SceneEdit, SceneSources};
 
 use super::no_game::NoGame;
@@ -140,8 +139,8 @@ impl EditorSession {
     /// Where the scenes of the instances of the scene are read from: the files of the
     /// project, as the Viewport reads them.
     pub(super) fn scene_sources(&self) -> SceneSources {
-        let root = AssetRoot::new(self.asset_folder());
-        SceneSources::new(move |path| SceneDocument::load(root.file_of(path)))
+        let root = self.asset_root().clone();
+        SceneSources::new(move |name| SceneDocument::load(root.file_of(name)))
     }
 
     /// Whether Restart Scene can act: while the game plays in the Viewport (REQ-EDITOR-268).

@@ -21,6 +21,7 @@ use std::sync::Arc;
 use vibe_core::ecs::World;
 use vibe_core::App;
 
+use crate::asset_identities::place_of_scene;
 use crate::game::InitialSceneError;
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, SceneError, SceneHandle};
@@ -307,6 +308,11 @@ impl Worlds {
         scene: &Path,
         on: Vec<String>,
     ) {
+        let scene = match place_of_scene(world, scene.to_owned(), self.pack.is_some()) {
+            Ok(scene) => scene,
+            Err(error) => return self.fail(world, request, &scene.to_string_lossy(), error),
+        };
+        let scene = scene.as_path();
         let mut open = OpenWorld {
             name: scene.to_string_lossy().into_owned(),
             always_loaded: Part::NotLoaded,

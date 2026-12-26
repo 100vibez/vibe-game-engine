@@ -9,6 +9,7 @@
 use std::path::PathBuf;
 
 use vibe_engine::assets::project::Project;
+use vibe_engine::assets::{AssetRoot, IdentityName};
 use vibe_engine::core::EndRequest;
 use vibe_engine::prelude::*;
 use vibe_engine::scene::SceneDocument;
@@ -46,6 +47,26 @@ impl Destination {
         );
         Self {
             name,
+            source: SceneSource::File(file),
+            title: false,
+        }
+    }
+
+    /// The scene that a component names as an asset: by its identity, which the engine finds
+    /// also after its file moved, or by its path under `root`, such as
+    /// `Content/Scenes/Room.vscene`.
+    #[must_use]
+    pub fn of_asset(root: &AssetRoot, scene: &str) -> Self {
+        let path = root.path_of(scene);
+        let shown = path.as_ref().map_or(scene, |path| path.as_str());
+        let name = std::path::Path::new(shown).file_stem();
+        let name = name.map(|stem| stem.to_string_lossy().into_owned());
+        let file = match IdentityName::parse(scene) {
+            Some(_) => PathBuf::from(scene),
+            None => root.file_of(scene).into(),
+        };
+        Self {
+            name: name.unwrap_or_else(|| scene.to_owned()),
             source: SceneSource::File(file),
             title: false,
         }

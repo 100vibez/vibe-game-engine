@@ -7,7 +7,7 @@ use std::time::SystemTime;
 
 use glam::{Mat4, Vec3};
 use uuid::Uuid;
-use vibe_assets::{AssetPath, GltfLoader};
+use vibe_assets::{AssetRoot, GltfLoader};
 use vibe_physics::Collider;
 use vibe_renderer::{Mesh, MeshSource};
 use vibe_scene::EntityData;
@@ -122,7 +122,12 @@ impl ColliderPreviews {
         }
     }
 
-    fn collect(&mut self, document: &vibe_scene::SceneDocument, selected: Vec<Uuid>, root: &Path) {
+    fn collect(
+        &mut self,
+        document: &vibe_scene::SceneDocument,
+        selected: Vec<Uuid>,
+        root: &AssetRoot,
+    ) {
         let places = crate::world_transform::places(document);
         let mut keys = HashSet::new();
         for id in selected {
@@ -187,22 +192,22 @@ fn stamp_of(path: &Path) -> Option<(SystemTime, u64)> {
         .then_some((data.modified().ok()?, data.len()))
 }
 
-fn model_file(entity: &EntityData, collider: &Collider, root: &Path) -> Option<PathBuf> {
+fn model_file(entity: &EntityData, collider: &Collider, root: &AssetRoot) -> Option<PathBuf> {
     let (model, _) = collider.shape.model_shape()?;
     if let Some(file) = &model.model {
-        return Some(AssetPath::new(file).to_path_buf(root));
+        return Some(root.path_of(file).ok()?.to_path_buf(root.folder()));
     }
     let mesh: Mesh = entity.get_component("Mesh")?.to_value().ok()?;
     let MeshSource::Asset(file) = mesh.source else {
         return None;
     };
-    Some(AssetPath::new(file).to_path_buf(root))
+    Some(root.path_of(&file).ok()?.to_path_buf(root.folder()))
 }
 
 impl EditorSession {
     /// Refreshes the geometry of the selection. Returns whether a model is pending.
     pub(crate) fn prepare_collider_previews(&mut self) -> bool {
-        let root = self.asset_folder();
+        let root = self.asset_root().clone();
         let selected = self.selection().to_vec();
         let mut previews = std::mem::take(&mut self.picture.collider_previews);
         previews.poll();
@@ -229,7 +234,7 @@ fn preview_of(
     previews: &mut ColliderPreviews,
     entity: &EntityData,
     place: crate::world_transform::Place,
-    root: &Path,
+    root: &AssetRoot,
     keys: &mut HashSet<Key>,
 ) -> Option<ColliderPreview> {
     let data = entity.get_component("Collider")?;
@@ -304,4 +309,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "collider_preview_model_tests.rs"]
-mod model_tests;
+pub(in crate::session) mod model_tests;

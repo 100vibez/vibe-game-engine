@@ -10,6 +10,7 @@
 
 mod grid;
 mod grid_floors;
+mod identities;
 mod outline;
 mod overlays;
 mod placement;
@@ -68,8 +69,9 @@ fn game_of(session: &EditorSession) -> HeadlessRenderer {
             continue;
         };
         let mesh: Mesh = data.to_value().expect("a mesh");
-        if let MeshSource::Asset(path) = mesh.source {
-            let path = folder.join(path).to_string_lossy().into_owned();
+        if let MeshSource::Asset(name) = mesh.source {
+            let path = session.asset_root().path_of(&name).expect("the model");
+            let path = path.to_path_buf(&folder).to_string_lossy().into_owned();
             *data = ComponentData::from_value(&Mesh::asset(path)).expect("a mesh");
         }
     }

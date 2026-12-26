@@ -2,6 +2,7 @@
 //! changes to one in the background (REQ-SCENE-044, REQ-SCENE-045).
 
 mod held;
+mod named;
 mod removal;
 
 use std::collections::HashMap;
@@ -132,8 +133,8 @@ enum Ask {
 ///
 /// A game that was given a pack of scenes (`Game::scene_pack`) reads every
 /// [`SceneSource::File`] from the pack, by the same path, or by its path against the asset
-/// root when it is a path in that folder (ADR-0034). Nothing else changes: the
-/// requests, their order and their point in the frame are the same.
+/// root when it is a path in that folder (ADR-0034). A name with an identity is found
+/// first. Nothing else changes: the requests, their order and their point in the frame are the same.
 ///
 /// ```
 /// use vibe_engine::ecs::ResMut;
@@ -400,9 +401,9 @@ pub(crate) fn do_scene_requests(world: &mut World) {
         return;
     };
     for (request, ask) in std::mem::take(&mut scenes.asked) {
-        if scenes.refused(world, request, &ask) {
+        let Some(ask) = scenes.accepted(world, request, ask) else {
             continue;
-        }
+        };
         match ask {
             Ask::Load(from) => scenes.load_now(world, request, from, false),
             Ask::LoadInBackground(from) => {

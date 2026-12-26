@@ -200,6 +200,7 @@ impl Player {
                 self.edits.restart(world, *scene);
             }
             ToGame::AssetChanged { path } => self.rereads.start(world, &path),
+            ToGame::IdentitiesChanged => self.rereads.start_identities(world),
         }
     }
 

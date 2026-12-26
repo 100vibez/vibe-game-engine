@@ -22,6 +22,14 @@ carry no commitment to ship a particular feature.
 
 ### Editor
 
+- A save names every asset of a scene by its identity, so a moved file is still found. The
+  Inspector shows the path that the asset has now. To convert all scenes of a project at
+  once, run `vibe-editor --name-assets-by-identity <folder>`; it changes nothing else in
+  the files. Asset names in game code and the start scene stay paths. `Scenes` and worlds
+  take an identity too. A field of your own component that is declared as an asset now holds
+  an identity: open its file with `AssetRoot::file_of`. Build a game again before you play it
+  in the editor. See
+  [REQ-EDITOR-299](docs/requirements/editor/REQ-EDITOR-299.md).
 - When playing in the viewport, Stop keeps scene edits by default. Choose
   **Edit → Undo Changes Made During Play** before the next scene edit to revert them
   together. See [REQ-EDITOR-262](docs/requirements/editor/REQ-EDITOR-262.md) and

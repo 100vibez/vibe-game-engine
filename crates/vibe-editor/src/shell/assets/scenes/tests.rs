@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use image::RgbaImage;
 use tempfile::TempDir;
+use vibe_assets::AssetRoot;
 use vibe_renderer::{Camera, Sprite};
 use vibe_scene::{EntityData, SceneDocument};
 
@@ -69,7 +70,7 @@ fn req_editor_293_without_gpu_cached_images_survive_errors_in_other_files() {
     let dir = TempDir::new().expect("project");
     let root = dir.path();
     let cache = root.join("cache");
-    let mut loader = Scenes::new(cache.clone(), root.to_owned());
+    let mut loader = Scenes::new(cache.clone(), AssetRoot::new(root));
     let ctx = egui::Context::default();
     let first = root.join("first.vscene");
     let broken = root.join("broken.vscene");
@@ -134,7 +135,7 @@ fn req_editor_293_replacing_loader_discards_a_late_result_for_the_same_path() {
     let ctx = egui::Context::default();
     let (release, wait) = std::sync::mpsc::channel();
     let (done, finished) = std::sync::mpsc::channel();
-    let mut loader = Scenes::new(cache.clone(), root.to_owned());
+    let mut loader = Scenes::new(cache.clone(), AssetRoot::new(root));
     let handle = std::thread::spawn(move || {
         wait.recv().expect("released");
         done.send(()).expect("signal");
@@ -146,7 +147,7 @@ fn req_editor_293_replacing_loader_discards_a_late_result_for_the_same_path() {
     });
     assert!(loader.picture(&ctx, &path).is_none());
     SceneDocument::new("Empty").save(&path).expect("replace");
-    loader = Scenes::new(cache, root.to_owned());
+    loader = Scenes::new(cache, AssetRoot::new(root));
     assert!(loader.picture(&ctx, &path).is_none());
     release.send(()).expect("release");
     finished.recv().expect("old worker");

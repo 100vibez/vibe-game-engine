@@ -36,6 +36,8 @@ mod tests;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use vibe_assets::AssetRoot;
+
 use crate::project::ProjectState;
 use crate::session::EditorSession;
 
@@ -94,6 +96,8 @@ pub(super) struct AssetsState {
     thumbnail_task: progress::ThumbnailTask,
     generation: u64,
     saves: u64,
+    /// The identities that the pictures of the scenes were made with.
+    identities: u64,
 }
 
 impl Default for AssetsState {
@@ -108,6 +112,7 @@ impl Default for AssetsState {
             thumbnail_task: progress::ThumbnailTask::default(),
             generation: 0,
             saves: 0,
+            identities: 0,
         }
     }
 }
@@ -155,7 +160,7 @@ struct Content {
 }
 
 impl Content {
-    fn load(root: &Path, cache_dir: PathBuf, project: &Path) -> Self {
+    fn load(root: &Path, cache_dir: PathBuf, project: &AssetRoot) -> Self {
         Self {
             tree: scan::scan(root),
             current: root.to_path_buf(),
@@ -286,7 +291,10 @@ fn apply(action: Action, ctx: &egui::Context, session: &mut EditorSession, conte
         },
         Action::CopyPath(path) => ctx.copy_text(path.display().to_string()),
         Action::ShowInFileManager(folder) => show_in_file_manager(&folder),
-        Action::Refresh => content.refresh(),
+        Action::Refresh => {
+            session.read_identities_again();
+            content.refresh();
+        }
         Action::Import(files) => import::import(session, content, &files),
         Action::ClearSearch | Action::RequestImport => {}
     }

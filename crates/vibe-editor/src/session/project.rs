@@ -261,6 +261,7 @@ impl EditorSession {
         self.project_generation += 1;
         self.selected_asset_path = None;
         self.scene_views = super::scene_views::SceneViews::read(&project);
+        self.asset_root = super::asset_root::SessionRoot::of(&project.root);
         self.project = Some(project);
         self.read_render_choices();
         self.remembered_scenes = None;

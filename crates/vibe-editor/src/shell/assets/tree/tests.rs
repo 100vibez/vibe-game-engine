@@ -3,6 +3,7 @@
 use egui::{vec2, Key, Rect, Shape};
 use egui_kittest::{kittest::Queryable, Harness};
 use tempfile::TempDir;
+use vibe_assets::AssetRoot;
 
 use super::Content;
 use crate::shell::install_theme;
@@ -13,7 +14,7 @@ fn tree(width: f32, height: f32, scale: f32, depth: usize, name: &str) -> Harnes
     let parent = (1..depth).fold(root.clone(), |path, i| path.join(format!("Level{i}")));
     let child = parent.join(name);
     std::fs::create_dir_all(&child).expect("folder");
-    let mut content = Content::load(&root, dir.path().join("cache"), dir.path());
+    let mut content = Content::load(&root, dir.path().join("cache"), &AssetRoot::new(dir.path()));
     content.navigate(child);
     content.current = root;
     content.reveal = false;

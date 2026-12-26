@@ -29,7 +29,7 @@ REQ-EDITOR-029 put Play, Pause and Stop in the Viewport's toolbar as words, with
 
 ## Verification
 
-`req_editor_101_*` in `crates/vibe-editor/tests/top_bar.rs` checks criteria 1 to 4 and 6 through the shell, and that the buttons have left the Viewport's toolbar; `req_editor_277_play_guidance_*` in `crates/vibe-editor/tests/play_guidance.rs` checks Play's tooltip and accessible description without a game. Criterion 5 is checked by `req_editor_086_play_shows_that_the_game_starts_and_then_runs` in `crates/vibe-editor/tests/play_game/progress.rs`. The look of criteria 1, 3 and 7 is in the snapshot `top_bar_play_mode` and is judged by eye with screenshots of the real editor.
+`req_editor_101_*` in `crates/vibe-editor/tests/top_bar.rs` checks criteria 1 to 4 and 6 through the shell, and that the buttons have left the Viewport's toolbar; `req_editor_277_play_guidance_*` in `crates/vibe-editor/tests/play_guidance.rs` checks Play's tooltip and accessible description without a game. Criterion 5 is checked by `req_editor_086_the_play_button_says_that_the_game_starts` in `crates/vibe-editor/tests/play_game/progress.rs`. The look of criteria 1, 3 and 7 is in the snapshot `top_bar_play_mode` and is judged by eye with screenshots of the real editor.
 
 ## Notes
 

@@ -169,7 +169,9 @@ fn req_scene_042_the_components_of_the_demo_are_read_from_its_scene() {
     assert_eq!(door.open_offset, Vec3::new(0.0, -3.05, 0.0));
     assert_eq!(door.speed, 2.0);
     let exit = world.get::<LevelExit>(entity("Exit")).expect("an exit");
-    assert_eq!(exit.scene, "Scenes/Archive.vscene");
+    let root = world.get_resource::<AssetRoot>().expect("the asset root");
+    let next = root.path_of(&exit.scene).expect("the next level");
+    assert_eq!(next.as_str(), "Content/Scenes/Archive.vscene");
 }
 
 #[test]
@@ -228,10 +230,12 @@ fn a_project_without_the_fetched_content_says_how_to_fetch_it() {
 fn req_demo_002_the_project_keeps_the_component_types_that_the_game_writes() {
     let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
     let file = project.root().join(COMPONENT_TYPES_FILE);
-    let kept = ComponentTypes::read(&file).expect("the project has its component types");
+    ComponentTypes::read(&file).expect("the project has its component types");
+    // As texts: a number that is read back can differ from the one written in its last digit.
+    let kept = std::fs::read_to_string(&file).expect("the file is read");
     assert_eq!(
-        kept,
-        game(project).component_types(),
+        kept.replace("\r\n", "\n"),
+        game(project).component_types().to_text(),
         "{} is out of date; write it again with \
          `VIBE_WRITE_COMPONENT_TYPES=$PWD/demo/project/{COMPONENT_TYPES_FILE} cargo run -p vibe-demo`",
         file.display()

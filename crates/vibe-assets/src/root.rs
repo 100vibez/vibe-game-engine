@@ -1,5 +1,6 @@
 //! The folder that the paths of assets are read against.
 
+use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::identities::SharedIdentities;
@@ -13,8 +14,8 @@ use crate::{AssetIdentities, AssetPath, IdentityError};
 /// The root also finds the asset of a name with an identity
 /// ([`IdentityName`](crate::IdentityName)). It reads the `.vmeta` files under its folder once,
 /// for itself and its copies: on a thread after [`AssetRoot::read_identities`], as the engine
-/// does at the start of a game, or else when the first such name is asked for. A new root reads
-/// them again.
+/// does at the start of a game, or else when the first such name is asked for. It follows a
+/// change of the files when it is told to ([`AssetRoot::renew_identities`]).
 ///
 /// ```
 /// use vibe_assets::AssetRoot;
@@ -70,6 +71,26 @@ impl AssetRoot {
     /// folder, the working directory, nothing is read until an identity is asked for.
     pub fn read_identities(&self) {
         self.identities.read_ahead();
+    }
+
+    /// Reads the identities of the assets as the `.vmeta` files are now, for
+    /// [`AssetRoot::renew_identities`]. The root stays as it is. Any thread can call it. `None`
+    /// for a root whose identities do not come from files, such as that of a pack.
+    ///
+    /// # Errors
+    ///
+    /// When the folder cannot be read.
+    pub fn scan_identities(&self) -> io::Result<Option<AssetIdentities>> {
+        self.identities.scan()
+    }
+
+    /// Puts `identities` in place of those that the root knows, for itself, its copies, and the
+    /// table of names that finds identities as it does. The handles of that table follow with
+    /// [`AssetNames::follow_identities`](crate::AssetNames::follow_identities).
+    ///
+    /// Returns `false` when they are those that the root knows, and nothing changes.
+    pub fn renew_identities(&self, identities: AssetIdentities) -> bool {
+        self.identities.renew(identities)
     }
 
     pub(crate) fn identities(&self) -> &SharedIdentities {
