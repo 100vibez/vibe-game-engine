@@ -34,7 +34,12 @@ fn open_descriptors(pid: u32) -> Vec<String> {
 /// The open descriptors of this process before Play, once the project that `session` opened is
 /// read.
 fn descriptors_before_play(session: &mut EditorSession) -> Vec<String> {
-    wait_until(session, |session, _| !session.reads_identities());
+    let start = std::time::Instant::now();
+    while session.background_work_runs() {
+        assert!(start.elapsed() < PATIENCE, "the project is read");
+        session.update_background_work();
+        std::thread::sleep(Duration::from_millis(5));
+    }
     open_descriptors(std::process::id())
 }
 
