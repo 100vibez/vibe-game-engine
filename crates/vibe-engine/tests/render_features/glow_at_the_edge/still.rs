@@ -186,7 +186,6 @@ fn req_rnd_106_bright_places_that_are_no_lamps_do_not_get_darker_at_the_edge() {
             Some([0, 8, 16, 32].map(|away| at(away) / STOPS[1].exp2()))
         };
         let (before, now) = (require_gpu!(line(0.0)), line(6.0).expect("a GPU"));
-        println!("{name}: {before:?} without an edge, {now:?} with one");
         assert!(before[0] > 1.5, "{name} is above white: {before:?}");
         for (before, now) in before.iter().zip(now) {
             let part = now / before;
@@ -216,7 +215,6 @@ fn req_rnd_106_the_exposure_decides_what_is_above_white_beside_the_picture() {
         let plain = require_gpu!(glow_at(0.0, outside));
         for (place, stops) in [("dark", 3.0), ("bright", -3.0)] {
             let part = glow_at(stops, outside).expect("a GPU") / plain;
-            println!("{place}, {outside} px past the edge: {part}");
             assert!((part - 1.0).abs() < 0.05, "{place}: {part} of the glow");
         }
     }

@@ -258,7 +258,6 @@ fn req_rnd_106_a_large_lamp_goes_over_the_edge_evenly() {
     };
     let [(name, places, light), _] = require_gpu!(both_ways(large));
     let step = largest_step(&light);
-    println!("{name}: {step} of the glow at once, for 4 of 60 pixels in a frame");
     assert!(
         step <= 1.5 * 4.0 / 60.0,
         "{name}: {step} of the glow at once"

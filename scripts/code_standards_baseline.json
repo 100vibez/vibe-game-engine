@@ -10,7 +10,7 @@
     "crates/vibe-assets/src/store.rs": 510,
     "crates/vibe-assets/src/vmeta.rs": 606,
     "crates/vibe-engine/src/render/state.rs": 609,
-    "crates/vibe-renderer/src/bloom.rs": 703,
+    "crates/vibe-renderer/src/bloom.rs": 621,
     "crates/vibe-renderer/src/brdf_lut.rs": 687,
     "crates/vibe-renderer/src/culling/frustum.rs": 513,
     "crates/vibe-renderer/src/depth_prepass/hiz.rs": 639,

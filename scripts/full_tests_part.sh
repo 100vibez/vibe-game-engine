@@ -24,7 +24,7 @@ FEATURES='binary_id(=vibe-engine::render_features)'
 # One slow group for each part, by the modules of the tests of `render_features`. The last one
 # takes the modules of the light probes that no group before it names.
 SLOW=(
-  'test(/^probe_material::/)'
+  'test(/^(probe_material|glow_at_the_edge)::/)'
   'test(/^(probe_exposure|probe_small_moves)::/)'
   'test(/^camera_lens::/)'
   'test(/^probe_material_volumes::/)'
