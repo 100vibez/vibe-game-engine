@@ -255,8 +255,9 @@ impl SceneAssets {
         })
     }
 
-    /// The one spelling of a name that an entity has; for an identity, the path of its asset. An absolute name is noted, and on every
-    /// system also one that begins with a drive of Windows, such as `C:/logo.png`.
+    /// The one spelling of a name that an entity has; for an identity, the path of its asset. An
+    /// absolute name is noted, and on every system also one that begins with a drive of Windows,
+    /// such as `C:/logo.png`.
     fn spelled(
         &mut self,
         given: &str,

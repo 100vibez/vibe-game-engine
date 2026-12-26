@@ -82,6 +82,21 @@ Without `AssetRoot`, the root is the working directory of the process.
 - Two spellings of one path are one file: `models/king.glb`, `./models/king.glb` and `models\king.glb` are the same. The case of letters counts.
 - A file that a model file names is read against the folder of the model file.
 - The root does not apply to the path of a scene file.
+
+#### Naming an asset by its identity
+
+A path breaks when the file moves. Every field that takes a path of an asset also takes its identity, the GUID in the `.vmeta` file beside it, which the editor makes:
+
+```
+asset://guid/550e8400-e29b-41d4-a716-446655440000?path=models/white%20king.glb
+```
+
+- The asset is found after you move or rename the file together with its `.vmeta`.
+- The path after `?path=` is only for the person who reads the scene. You can leave it out, and the engine does not use it. When it is old, the log says so once for each asset. Write `%`, `#`, `?`, `&` and spaces in it as `%25`, `%23`, `%3F`, `%26` and `%20`.
+- A path and an identity of the same file are one asset, which is read once.
+- An identity that no asset has, or that two assets have, makes the asset [failed](#whether-an-asset-is-loaded), with an error that names it.
+- A build has the identities in its pack. In a browser, identities work with a pack only.
+- Set `AssetRoot` before the game starts. The engine reads the `.vmeta` files under it on a thread while the game starts. 10,000 of them take about 0.2 s ([ADR-0189](../decisions/ADR-0189-assets-are-named-by-identity.md)).
 - Set the root once, before the first frame. A change later does not reach the entities that exist.
 
 ### The handle of an asset

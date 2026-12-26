@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use vibe_assets::{AssetPath, AssetReader, AssetRoot, AssetType};
+use vibe_assets::{AssetPath, AssetReader, AssetRoot, AssetType, IdentityName};
 
 use super::{files_of_model, picture_of_sheet, SceneAssetsError};
 
@@ -37,7 +37,9 @@ impl ListOfTheGame {
             let given = given.as_ref();
             let path = root.path_of(given);
             let path = path.map_err(|problem| unread(given, given, problem.to_string()))?;
-            let given = path.as_str();
+            // An error shows a path as the list has it.
+            let is_identity = IdentityName::parse(given).is_some();
+            let given = if is_identity { path.as_str() } else { given };
             // A scene is told first, wherever its file is.
             if AssetType::from_path(&AssetPath::new(given)) == AssetType::Scene {
                 return Err(SceneAssetsError::ListedScene {

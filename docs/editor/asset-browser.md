@@ -6,6 +6,8 @@ When you open a project, the editor scans its content folders. It creates a miss
 
 Keep the `.vmeta` with the asset when copying a project. The editor uses the asset's location in the new folder and leaves the existing file, including its GUID and import settings, unchanged. An older file can still contain an absolute path.
 
+The GUID in the `.vmeta` is the identity of the asset. A scene can [name the asset by it](../rendering/basics.md#naming-an-asset-by-its-identity), and then finds it after a move. So keep these files in version control, also those of content that you do not keep there. When you copy an asset outside the editor, copy it without its `.vmeta`: two assets with one GUID are an error in the Console, which names both.
+
 ## What is listed
 
 On the left is a tree of the folders. On the right is a grid with the folders and files of the folder chosen in the tree, and above the grid a line with its path, such as "Content / Textures".

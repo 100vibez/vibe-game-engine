@@ -5,8 +5,8 @@
 | ID | REQ-ASSET-014 |
 | Area | Assets |
 | Priority | Low |
-| Status | Proposed |
-| Source | Issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
+| Status | Implemented |
+| Source | Accepted by the maintainer on 26 December 2026 (issue #1465); issue #447; line 7 of `docs/decisions/ADR-0013-assets.md`; step 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-assets`, `vibe-engine`, `vibe-editor` |
 
 ## Requirement
@@ -24,18 +24,19 @@ A component names an asset by its path. When a file is renamed, every scene that
 3. After the file is moved or renamed together with the file beside it, the same name finds it, and no scene is changed.
 4. A path and a GUID that name the same file are one asset: one handle, and the file is read once (REQ-ASSET-002, REQ-ASSET-004).
 5. A GUID that no file under the asset root has makes the asset failed, with an error that names the GUID (REQ-ASSET-008).
-6. Two files with the same GUID are an error that names both files.
+6. Two files with the same GUID are an error that names both files, when such an asset is loaded, when a pack is built, and when the editor scans the project.
 7. A pack is read by GUID as well as by path (REQ-ASSET-013).
 8. A scene that names its assets by path is read as before. No scene is changed by this requirement.
+9. Each kind of file that a component of the engine names has a GUID after the editor scanned the project. A `.vmeta` whose file is not there gives an error that says which file is missing.
+10. The editor's registry has no entry for a file that is gone.
+11. A name can hold the path that the file had when it was written, whatever characters the path has. It is not used to find the file. When the file has another path, one warning for each asset says so.
 
 ## Verification
 
-Tests named `req_asset_014_*`, with a temporary asset root: one asset named both ways; a file that is renamed between two runs; an unknown GUID; two files with one GUID; the same with a pack.
+Tests named `req_asset_014_*`. In `crates/vibe-engine/tests/asset_identity.rs`, with a game on a temporary folder: criteria 1 to 7, and the second sentence of 9; a project is moved about and runs from its files and from its packs. In `crates/vibe-assets/tests/vmeta_files.rs`: criteria 6, 9 and 10 for the scan. In `crates/vibe-assets/src/identities/tests.rs`: criterion 11 and the form of a name.
 
 ## Notes
 
-Priority is Low because nothing is broken without it: a path works, and a rename is found as an asset that failed.
+The form of a name, when the table is read, and the limits (a browser, a reader of the game's own, kinds of file that only a game knows) are in [ADR-0189](../../decisions/ADR-0189-assets-are-named-by-identity.md).
 
 Whether the editor writes GUIDs or paths into a scene is a requirement of the editor area and is not set here.
-
-How the engine finds the file of a GUID without reading every `.vmeta` file at start is left to the design. A table that the build step or the editor writes is one way.
