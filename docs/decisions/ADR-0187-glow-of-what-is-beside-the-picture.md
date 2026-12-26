@@ -56,16 +56,16 @@ The largest jump beside the edge by the tool's measure, in steps of 255, as the 
 
 | Walk | Before | Now |
 |---|---|---|
-| Along the street, lamps go out | 147.9 | 2.9, a lit wall |
-| The same backwards, lamps come in | 124.7 | 3.6, a lit wall |
-| Turn | 14.3 | none |
-| Turn backwards | 47.3 | none |
-| Small distant lamps go out, 3 degrees a second | 98.2 | none in seven places, 2.1 in one |
-| Small distant lamps come in, 3 degrees a second | 75.9 | none |
+| Along the street, lamps go out | 147.0 | 3.1, a lit wall |
+| The same backwards, lamps come in | 124.4 | 3.6, a lit wall |
+| Turn | 20.0 | none |
+| Turn backwards | 44.8 | none |
+| Small distant lamps go out, 3 degrees a second | 100.1 | none in six places, 2.1 and 2.2 in two |
+| Small distant lamps come in, 3 degrees a second | 73.8 | none in seven places, 2.2 in one |
 | Still camera, small distant lamps in the band | none | none |
 
-- **The wall** is a lit house wall that passes the right edge. It is no lamp, and it jumped as much before: 2.6 to 2.8 along the street and 3.3 to 4.1 backwards. Now it is 2.7 to 2.8 along the street, with 3.6 from one of the eight places, and 3.2 to 3.9 backwards.
-- **The plain step**, reported and not limited: 26 along the street, before 235; at most 5.1 in the turn, before 49; 5.7 with the small lamps, before 190.
+- **The wall** is a lit house wall that passes the right edge. It is no lamp, and it jumped as much before: 2.7 to 4.2 along the street and 3.4 to 4.4 backwards. Now it is 2.7 to 4.1 and 3.4 to 4.3.
+- **The plain step**, reported and not limited: 26 along the street, before 236; at most 3.7 in the turns, before 87; 5.7 with the small lamps, before 195.
 - **Flicker with a still camera** did not grow: 0.0010, before 0.0020.
 
 ## A still picture changes at the rim
