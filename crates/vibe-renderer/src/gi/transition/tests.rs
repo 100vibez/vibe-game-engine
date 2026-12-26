@@ -143,7 +143,7 @@ fn a_transition_whose_sets_part_starts_anew_from_what_was_shown() {
     assert!(transition.copy().is_none());
 }
 
-// ADR-0140: a grid that follows the view and moves during a transition keeps the epoch of the
+// ADR-0140: a grid that follows the view and moves during a transition keeps the number of the
 // scene, so the transition goes on with its copy, frame by frame, to its end.
 #[test]
 fn a_grid_that_moves_during_a_transition_lets_it_go_on() {

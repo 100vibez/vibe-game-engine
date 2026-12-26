@@ -75,7 +75,7 @@ fn after_a_move_only_the_new_cells_begin_anew() {
     assert!(grid.follow(ViewLine::at(Vec3::X * 10.0)));
     schedule.resume(grid.probes());
     assert!(!schedule.rests());
-    // The probes keep what they measured: the epoch is the same.
+    // The probes keep what they measured: the number of the scene is the same.
     assert_eq!(
         schedule.next_frame(&grid, &VolumeLayout::default()).light,
         before
@@ -349,9 +349,9 @@ fn a_huge_scene_has_a_grid_that_follows_the_camera() {
 }
 
 // ADR-0140: only a beginning anew starts a transition. A change of the light, or a move of a
-// grid that follows the view, keeps the epoch of the scene, by which the pass tells.
+// grid that follows the view, keeps the number of the scene, by which the pass tells.
 #[test]
-fn only_a_beginning_anew_changes_the_epoch_of_the_scene() {
+fn only_a_beginning_anew_changes_the_number_of_the_scene() {
     let far = Vec3::splat(1000.0);
     let mut grid = ProbeGrid::for_scene(-far, far, ViewLine::at(Vec3::ZERO));
     let none = VolumeLayout::default();
