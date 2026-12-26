@@ -111,23 +111,23 @@ fn req_rnd_021_one_place_that_changes_does_not_end_the_memory() {
     };
     let [missed, seen] = [false, true].map(on_stripes);
     // A place that saw the line misses it from now on.
-    let lost = 1 << (!HALF).trailing_zeros();
-    let (mut marks, mut least) = (0, PROVEN);
+    let place = (!HALF).trailing_zeros();
+    let mut found = None;
     for frame in 0..CHANGE + 32 {
-        let misses = if frame < CHANGE { HALF } else { HALF | lost };
+        let misses = if frame < CHANGE {
+            HALF
+        } else {
+            HALF | 1 << place
+        };
         let is_missed = misses >> place_of(frame) & 1 == 1;
         bench.run(frame as u64 + 1, if is_missed { &missed } else { &seen });
-        let proof;
-        (marks, proof) = memory(bench.history()[MIDDLE]);
-        if frame >= CHANGE {
-            least = least.min(proof);
+        if frame >= CHANGE && place_of(frame) == place {
+            found = Some((memory(bench.history()[MIDDLE]), hold(&bench)));
+            break;
         }
     }
-    assert_eq!(marks, HALF | lost, "the new mark is learnt");
-    assert!(
-        (10..PROVEN).contains(&least),
-        "the proof goes down to {least}"
-    );
+    // It gets its mark, and what is held of the thing stays.
+    assert_eq!(found, Some(((HALF | 1 << place, PROVEN - 5), 7)));
 }
 
 // ADR-0186: the memory lies in the last bits of the light, which must not make it brighter or darker.
