@@ -2,7 +2,7 @@
 //! Skipped without a GPU.
 
 use crate::pass::test_context;
-use crate::shader::{create_shader_module, material_reads};
+use crate::shader::{create_material_shader, material_reads};
 use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use crate::RenderContext;
@@ -27,13 +27,13 @@ const camera = Camera(vec4<f32>(0.0, 0.0, 0.0, BIAS));
 }";
 
 /// The picture of `SIDE` pixels that a way of reading gives.
-struct Look {
+struct Look<'a> {
     hides_repeats: bool,
     /// Coordinates for each pixel, and in the middle.
     step: f32,
     start: [f32; 2],
     bias: f32,
-    call: &'static str,
+    call: &'a str,
 }
 
 fn pipeline(context: &RenderContext, look: &Look) -> wgpu::RenderPipeline {
@@ -45,7 +45,7 @@ fn pipeline(context: &RenderContext, look: &Look) -> wgpu::RenderPipeline {
             .replace("STEP", &format!("{:?}", look.step))
             .replace("START", &format!("vec2<f32>({x:?}, {y:?})"))
             .replace("CALL", look.call);
-    let module = create_shader_module(device, &source, "Reads of a map");
+    let module = create_material_shader(device, &source, "Reads of a map");
     device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: None,
         layout: None,
@@ -266,12 +266,47 @@ fn req_rnd_085_mixed_normals_stay_normals() {
             step: 1.0 / 64.0,
             start: [0.25, -3.5],
             bias: 0.0,
-            call: "read_normal(map, map_sampler, uv), 0.0, 1.0",
+            call: "read_normal(map, map_sampler, uv, 0u), 0.0, 1.0",
         };
         for [x, y, ..] in draw(&context, &[map], &look) {
             let length = x.hypot(y);
             assert!(length <= 1.0001, "{x}, {y}");
             assert!(!is_flat || length < 0.01, "a flat map gives {x}, {y}");
+        }
+    }
+}
+
+// REQ-ASSET-031, criterion 8: both ways of reading take the map as the flags of the object say
+// that it holds it. A map of zeros is a level surface when it holds directions with a sign,
+// and the steepest slope when it holds numbers from 0 to 1.
+#[test]
+fn req_asset_031_both_ways_of_reading_take_a_map_with_a_sign() {
+    let Some(context) = test_context() else {
+        return;
+    };
+    let map = vec![[0, 0, 255, 255]; 64 * 64];
+    for hides_repeats in [false, true] {
+        for (flags, is_level) in [("32u", true), ("0u", false)] {
+            let call = format!("read_normal(map, map_sampler, uv, {flags}), 0.0, 1.0");
+            let look = Look {
+                hides_repeats,
+                step: 1.0 / 64.0,
+                start: [0.25, -3.5],
+                bias: 0.0,
+                call: &call,
+            };
+            for [x, y, ..] in draw(&context, std::slice::from_ref(&map), &look) {
+                let length = x.hypot(y);
+                assert_eq!(
+                    length < 0.01,
+                    is_level,
+                    "{flags}, {hides_repeats}: {x}, {y}"
+                );
+                assert!(
+                    is_level || length > 0.9,
+                    "{flags}, {hides_repeats}: {x}, {y}"
+                );
+            }
         }
     }
 }

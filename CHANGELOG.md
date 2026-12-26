@@ -63,6 +63,13 @@ carry no commitment to ship a particular feature.
   `SceneFilm`. The ready configuration for 2D games has none. See
   [Dithering](docs/rendering/post-processing.md#dithering) and
   [REQ-RND-108](docs/requirements/rendering/REQ-RND-108.md).
+- The glow of a lamp no longer disappears at once when the lamp leaves the picture: bloom also
+  draws what glows just beside it. This holds for solid and transparent bodies, sprites, tiles
+  and the sun. A picture with a bright place near its edge gets a little darker at the rim. Set
+  `edge` of a scene's `SceneBloom` to 0 for the picture of before. See
+  [Bloom](docs/rendering/post-processing.md#bloom),
+  [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md) and
+  [REQ-RND-111](docs/requirements/rendering/REQ-RND-111.md).
 - Light that bounces changes in steps that the eye does not see, from the first picture of
   a scene on. By default 90 % of the light of a lamp that is switched has arrived after
   1.2 to 2 seconds at 60 frames a second, where it took 0.6 to 1.5. Set
@@ -72,14 +79,18 @@ carry no commitment to ship a particular feature.
   light, or a lamp with two bulbs is too bright, say whose glow it is with `GlowOfLamp`.
   See [REQ-RND-102](docs/requirements/rendering/REQ-RND-102.md).
 - A normal map from a file with 16 bits for each channel keeps them, so a highlight on
-  a nearly flat surface no longer shows the lines of 8 bits. In a browser, which keeps
-  such a map as floats, faint steps remain (issue #1437). Such a map is not compressed; `"normal_bits": "eight"`
+  a nearly flat surface no longer shows the lines of 8 bits, in a browser as well, which keeps
+  such a map as floats. Such a map is not compressed; `"normal_bits": "eight"`
   in the picture's `.vmeta` file gives the compressed map of before. See
   [REQ-ASSET-031](docs/requirements/assets/REQ-ASSET-031.md) and
   [Materials](docs/rendering/materials.md).
 
 ### Game systems
 
+- A build has the assets in the fields that your component types declare as assets. Such a
+  file was left out without a word. A build now fails when the file is missing, and names the
+  scene and the entity. See [the guide](docs/scenes/scene-driven-games.md#a-build-of-a-project)
+  and [REQ-ASSET-024](docs/requirements/assets/REQ-ASSET-024.md).
 - A shape cast is exact to 1 mm over up to 400 m, on boxes and meshes of up to 1 km and on
   round colliders and hulls of up to 100 m, where it was off by up to 25 cm. Only a cast that
   nearly goes along a round side, or the top of a cylinder or a hull, ends early by more. A

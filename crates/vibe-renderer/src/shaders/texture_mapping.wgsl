@@ -74,3 +74,18 @@ fn ground_colour(base: vec4<f32>, uv: vec2<f32>, mode: f32, weight: f32) -> vec4
     let b = mix(grain(cell + vec2<i32>(0, 1)), grain(cell + vec2<i32>(1, 1)), t.x);
     return vec4<f32>(base.rgb * (1.0 + 0.05 * weight * mix(a, b, t.y)), base.a);
 }
+
+// The normal map that is bound holds X and Y with a sign, from -1 to 1, and not from 0 to 1:
+// bit 5 of the texture flags of the object (`TextureFlags::NORMAL_HAS_SIGN`). Floats of 16
+// bits hold a direction so, because their finest steps are around zero, which is a level
+// surface (REQ-ASSET-031, criterion 8).
+const NORMAL_HAS_SIGN: u32 = 32u;
+
+// X and Y of the direction that a normal map stores at a place, from -1 to 1. `stored` is what
+// the texture gives there, and `flags` are the texture flags of the object.
+fn normal_xy(stored: vec2<f32>, flags: u32) -> vec2<f32> {
+    if (flags & NORMAL_HAS_SIGN) != 0u {
+        return stored;
+    }
+    return stored * 2.0 - 1.0;
+}

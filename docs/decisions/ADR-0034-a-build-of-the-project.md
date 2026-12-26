@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted on 2026-12-13: the pull request that added this record (#635) was merged, which this record named as the maintainer's acceptance. Amended on 2026-12-25 (issues #1298 and #1366): the game names the assets that only its code names, and a build checks everything before it writes its packs. Amended on 2026-12-26 (issue #1370): a file that scenes name in two ways is in the pack once, under both names; see the two amendments below |
+| Status | Accepted on 2026-12-13: the pull request that added this record (#635) was merged, which this record named as the maintainer's acceptance. Amended on 2026-12-25 (issues #1298 and #1366): the game names the assets that only its code names, and a build checks everything before it writes its packs. Amended on 2026-12-26 (issue #1370): a file that scenes name in two ways is in the pack once, under both names; see the two amendments below. The amendment of 2026-12-26 on declared fields (issue #1473) is proposed; merging its pull request accepts it |
 | Date | 2026-12-13 |
 | Serves | REQ-ASSET-024 to REQ-ASSET-026, REQ-EDITOR-082, REQ-EDITOR-083. Issue #623, line G9 of the plan of the demo game (`devlog/roadmap/demo-game.md`, tracker #558). The amendment of 2026-12-25 serves REQ-ASSET-012 (criteria 2 and 4) and REQ-ASSET-024 (criteria 4 and 7). The amendment of 2026-12-26 serves REQ-ASSET-012 (criteria 3 to 6) and REQ-ASSET-013 |
 
@@ -124,7 +124,7 @@ Consequences of the amendment:
 - An asset that the code names and that the game did not give to the call is still not in the pack, and fails in the build when the game loads it. The build cannot find such a name: the code can make it while it runs.
 - The list is in the code of the game. A change of it needs the program to be built again, which a build does anyway.
 - `SceneAssetsError` has three more kinds. Code that matches every kind of it needs three more arms.
-- An asset that a component type of the game names is given in the same way. The build does not read the components of the game for names.
+- An asset that a component type of the game names is given in the same way. The build does not read the components of the game for names. *Changed by the amendment on declared fields below.*
 - A file that a listed asset of another kind names, such as a picture that a file of the game names, is not followed: the game lists it too.
 - A game whose code loads a file from outside the folder of its project, or by an absolute path, cannot give that name to the list. It copies the file into the project and names it by its path there; a scene can still name such a file.
 - The file system can still stop a build between its two packs, for example a full disk while the pack of scenes is written. The folder then has a new pack of assets and the pack of scenes of the earlier build. The editor's Build is not touched by this: it builds into an empty folder and removes it when a step fails.
@@ -182,3 +182,16 @@ Consequences of the amendment:
 - A way for a plugin to name the assets that its code names, and a folder or a pattern in place of single names (ways 5 and 6 of the amendment of 2026-12-25).
 - Builds for other systems, a debug build, and a folder chosen by the user.
 - Build and Run as one action.
+
+### Amendment of 2026-12-26: a build reads the declared fields of the game
+
+Issue #1473. A game can declare a field of its component as the name of an asset, and the editor then offers the files and writes the identity of the one that is chosen. The build passed over such a field, so the finished game missed an asset that the game started from the project had, and nobody was told.
+
+`Game::build_packs` now takes the assets in these fields. The program of the game writes the packs, so it knows the types. The assets are found, checked and packed as those of the engine's components.
+
+- **The kind is told by the ending of the file**, as for the list of the game.
+- **A scene is not added.** The pack of scenes has every scene of the content folders. A scene that is not there fails the build.
+- **A file that is missing fails the build** with the scene and the entity. A project with an old name in a declared field was built before, without a word, and is not built now.
+- `assets_of_scenes` stays as it is: it has no types of a game. No public type or function changes.
+
+Left out: a declared field that a scene does not have, whose value is then the default of the type in the code. This is so in a scene that was written by hand, or before the component had the field.

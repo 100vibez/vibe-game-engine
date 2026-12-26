@@ -408,6 +408,11 @@ Halos: "a large bright region is a little brighter along its edges than in its m
     narrow side (`bloom/beside/wider.rs`). They are in a second depth, where they are and as wide as
     they are, so that they hide each other and larger lamps. It is drawn, and asked, only for lamps
     that may have one before them (`bloom/beside/hidden.rs`).
+  - Over them come the transparent bodies from back to front and then the sprites, in a second pass
+    that mixes light and brightness as the picture does. White is taken off after the mixing, and the
+    result is laid over the small picture (`bloom/beside/over.rs`, `pass/sprite_pass/glow.rs`,
+    `shaders/glow_beside_over.wgsl`). The sun is a disc at the far plane (`bloom/beside/sun.rs`)
+    (REQ-RND-111, ADR-0193).
   - The first level reads the small picture only at the sides that have a lamp in this frame
     (`Band::sides` in `bloom/beside/band.rs`).
 - **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none
@@ -429,7 +434,7 @@ At a strength of 0 there is no pass. Any debug view sets the strength to 0 (`pip
 
 Reads `display_hdr` and the exposure buffer; writes `bloom` at display size
 (`pipeline_builder/post.rs:166-184`) with a linear clamp sampler. The levels have the border too. What glows
-beside the picture comes from the table of objects.
+beside the picture comes from the table of objects, the sprites and the sun of the frame.
 
 ### Requirements and decisions
 
@@ -437,7 +442,9 @@ REQ-RND-076 "Bloom spreads a part of all light, without a threshold and without 
 Verified. ADR-0126, accepted 2026-12-15 (#990). REQ-RND-097 "A scene sets how strong and how wide its
 bloom is", Implemented. ADR-0177 (#1337), accepted 2026-12-25 (#1352), replaces the equal weights and the weighting
 against flicker of ADR-0126. REQ-RND-106 "The glow of a lamp leaves the picture and comes into it
-without a jump", Implemented (#1362). ADR-0187 adds the light beside the picture.
+without a jump", Implemented (#1362). ADR-0187 adds the light beside the picture. REQ-RND-111 "The
+glow of sprites, transparent bodies and the sun leaves the picture without a jump", Implemented
+(#1442), ADR-0193.
 
 ### Tests and measured costs
 
@@ -455,8 +462,8 @@ lamps beside the edge, 0.460 ms with 1,000 glowing bodies there (ADR-0187). On a
 ### Known limits
 
 Without temporal smoothing, the sun mirrored in water loses most of its glow, and fine glints flicker
-more than with the weighting before (ADR-0177). The disc of the sun, sprites, transparent bodies and
-bright reflections lose their glow at once at the edge of the picture (#1442, ADR-0187).
+more than with the weighting before (ADR-0177). Bright reflections and texts in the world lose their glow
+at once at the edge of the picture (ADR-0187, ADR-0193).
 
 ### Research
 

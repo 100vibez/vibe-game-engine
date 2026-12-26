@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 use vibe_assets::{Sheet, Tile, TileGrid};
 use vibe_core::ecs::Entity;
 use vibe_renderer::objects::BlendOrder;
@@ -127,9 +127,17 @@ impl SceneTiles {
         self.layers.remove(&entity);
     }
 
-    /// The blocks that the camera sees, in their order from the back to the front.
-    pub fn visible(&self, layers: &[LayerToDraw], camera: &CameraData) -> Vec<BlockToDraw> {
-        let frustum = Frustum::from_view_proj(&(camera.projection * camera.view));
+    /// The blocks that the camera sees, in their order from the back to the front. `beside` is how
+    /// far beside the picture they count, as a part of half its height.
+    pub fn visible(
+        &self,
+        layers: &[LayerToDraw],
+        camera: &CameraData,
+        beside: f32,
+    ) -> Vec<BlockToDraw> {
+        let part = 1.0 / (1.0 + beside);
+        let wide = Mat4::from_scale(Vec3::new(part, part, 1.0));
+        let frustum = Frustum::from_view_proj(&(wide * camera.projection * camera.view));
         let order = BlendOrder::of(&camera.view);
         let mut seen = Vec::new();
         for layer in layers {
