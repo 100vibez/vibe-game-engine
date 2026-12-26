@@ -159,6 +159,9 @@ pub struct NamedBy {
 pub struct SceneAssets {
     /// Each name in its one spelling, with the first entity that names it.
     names: BTreeMap<String, NamedBy>,
+    /// The absolute names that a scene has itself, by the scene and the name, with the first
+    /// entity of the scene that has the name.
+    absolute: BTreeMap<(String, String), NamedBy>,
 }
 
 impl SceneAssets {
@@ -172,6 +175,20 @@ impl SceneAssets {
     #[must_use]
     pub fn named_by(&self, name: &str) -> Option<&NamedBy> {
         self.names.get(AssetPath::new(name).as_str())
+    }
+
+    /// A warning for each absolute name that a scene has. The file is found on the computer
+    /// that builds. The build then carries a path of that computer, and the scene cannot be
+    /// built where the path is not there.
+    pub(crate) fn warnings(&self) -> impl Iterator<Item = String> + '_ {
+        self.absolute.iter().map(|((scene, name), from)| {
+            format!(
+                "scene '{scene}': the entity '{}' ({}) names the asset '{name}' by an absolute \
+                 path, which is a path of this computer and goes into the build. A path against \
+                 the folder of the project is the same on every computer.",
+                from.entity_name, from.entity
+            )
+        })
     }
 
     /// Writes these assets, and those of `more`, into the pack file `pack` and the index
@@ -236,6 +253,17 @@ impl SceneAssets {
             }
             error => SceneAssetsError::Pack(error),
         })
+    }
+
+    /// The one spelling of a name that an entity has. An absolute name is noted.
+    fn spelled(&mut self, name: &str, from: &NamedBy) -> String {
+        let name = AssetPath::new(name);
+        let spelled = name.as_str().to_owned();
+        if name.is_absolute() {
+            let place = (from.scene.clone(), spelled.clone());
+            self.absolute.entry(place).or_insert_with(|| from.clone());
+        }
+        spelled
     }
 
     fn add(&mut self, name: &str, from: &NamedBy) {
@@ -320,14 +348,15 @@ pub fn assets_of_scenes<S: AsRef<str>>(
                 .into_iter()
                 .flatten()
             {
-                let model = AssetPath::new(model).as_str().to_owned();
+                let model = assets.spelled(&model, &from);
                 models.entry(model).or_insert_with(|| from.clone());
             }
             for sheet in sheets_of(entity) {
-                let sheet = AssetPath::new(sheet).as_str().to_owned();
+                let sheet = assets.spelled(&sheet, &from);
                 sheets.entry(sheet).or_insert_with(|| from.clone());
             }
             for file in files_named_by(entity) {
+                let file = assets.spelled(&file, &from);
                 assets.add(&file, &from);
             }
         }
