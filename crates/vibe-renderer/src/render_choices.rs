@@ -8,6 +8,7 @@ use crate::contact_shadows::ContactShadowSettings;
 use crate::fxaa::FxaaSettings;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
+use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
     LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
@@ -122,6 +123,9 @@ pub struct RenderChoices {
     pub bloom: bool,
     /// The curve that turns the light of the picture into colours for the display.
     pub tonemapping: Tonemapping,
+    /// The noise before the picture is rounded to the steps of its target, which takes the
+    /// bands out of colours that change slowly (REQ-RND-108).
+    pub dithering: Dithering,
 }
 
 impl Default for RenderChoices {
@@ -145,6 +149,7 @@ impl Default for RenderChoices {
             local_exposure: false,
             bloom: false,
             tonemapping: Tonemapping::ACES,
+            dithering: Dithering::default(),
         }
     }
 }
@@ -178,7 +183,8 @@ impl RenderChoices {
     }
 
     /// Puts these choices into the slots of `config`. The game's features
-    /// ([`RenderConfig::added`]), the output and the debug settings stay as they are.
+    /// ([`RenderConfig::added`]), the rest of the output and the debug settings stay as they
+    /// are.
     pub fn apply_to(&self, config: &mut RenderConfig) {
         config.surface = self.surface;
         config.background = self.background;
@@ -223,7 +229,7 @@ impl RenderChoices {
         self.apply_post_processing(config);
     }
 
-    /// Puts the choices from smoothing to tone mapping into the slots of `config`.
+    /// Puts the choices from smoothing to the noise before the rounding into `config`.
     fn apply_post_processing(&self, config: &mut RenderConfig) {
         config.smoothing = match self.smoothing {
             SmoothingChoice::Off => Smoothing::None,
@@ -245,6 +251,7 @@ impl RenderChoices {
             Bloom::None
         };
         config.tonemapping = self.tonemapping;
+        config.output.dithering = self.dithering;
     }
 }
 

@@ -19,6 +19,7 @@ fn req_rnd_101_nothing_has_the_same_bytes_and_makes_no_pipeline() {
         grain: f32::NAN,
         grain_size: f32::NAN,
         vignette: -3.0,
+        ..NOTHING
     };
     for local in [LocalExposure::None, local] {
         let mut config = RenderConfig::default();

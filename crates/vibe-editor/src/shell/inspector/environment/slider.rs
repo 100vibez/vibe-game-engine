@@ -79,11 +79,13 @@ const FILM: [Slid; 3] = [
     },
 ];
 
-/// The rows of the film grain and the vignette.
+/// The rows of the film grain and the vignette, and the dithering that the scene chooses
+/// (REQ-RND-108).
 pub(super) fn film(component: &Component<'_>, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
     for slid in &FILM {
         row(component, fields, ui, slid);
     }
+    component.row_named(fields, ui, "dithering", "Dithering");
 }
 
 /// The rows of the colour grading.

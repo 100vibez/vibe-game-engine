@@ -22,6 +22,7 @@ mod common;
 mod daylight;
 mod daylight_picture;
 mod debug_views;
+mod dithering;
 mod exposure;
 mod fixed_view;
 mod game_features;

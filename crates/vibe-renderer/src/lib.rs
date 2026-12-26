@@ -57,6 +57,7 @@ mod pixel_art;
 pub mod rays;
 pub mod reflection_probes;
 mod render_choices;
+mod rounding;
 mod slots;
 mod ssao;
 pub mod ssr;
@@ -142,6 +143,7 @@ pub use pipeline_config::{
     QualityTier, RenderConfig, Tonemapping,
 };
 pub use render_choices::{ExposureChoice, Quality, RenderChoices, SmoothingChoice};
+pub use rounding::{Dithering, SceneDithering};
 pub use slots::{
     AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
     LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,

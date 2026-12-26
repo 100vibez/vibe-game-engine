@@ -40,6 +40,7 @@ use crate::film::FilmOfPass;
 use crate::grading::SceneGrade;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::Tonemapping;
+use crate::rounding::{Dithering, Rounding};
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 
 use super::exposure_pass::create_exposure_buffer;
@@ -84,6 +85,8 @@ pub struct TonemapPass {
     local: Option<(LocalToneMapping, LocalExposureSettings)>,
     /// The film that the pass draws with.
     film: FilmOfPass,
+    /// The noise before the rounding to the steps of the target (REQ-RND-108).
+    rounding: Rounding,
 }
 
 impl TonemapPass {
@@ -133,6 +136,7 @@ impl TonemapPass {
             height: 0,
             local: None,
             film,
+            rounding: Rounding::new(device, queue, output_format),
         }
     }
 
@@ -256,6 +260,12 @@ impl TonemapPass {
         self.uniform.set_bloom_intensity(self.bloom_intensity);
     }
 
+    /// Chooses the noise that the picture gets before it is rounded to the steps of the
+    /// target (REQ-RND-108). A new pass has the one that a project has by default.
+    pub fn set_dithering(&mut self, noise: Dithering) {
+        self.rounding.set(noise);
+    }
+
     /// Sets the colour grading of the scene, if it has one.
     pub fn set_grade(&mut self, grade: Option<SceneGrade>) {
         self.uniform.grade = grade.map(|grade| grade.uniform()).unwrap_or_default();
@@ -360,6 +370,7 @@ impl Node for TonemapPass {
         if let Some(film) = resources.film.filter(|_| self.film.vignette) {
             uniform.vignette = film.vignette(&resources.camera_projection_unjittered);
         }
+        uniform.rounding = self.rounding.of_frame(resources.frame_index);
         ToneMappingPipeline::update_uniform_buffer(ctx.queue, &self.uniform_buffer, &uniform);
 
         let automatic = resources.outputs.borrow().exposure.clone();
@@ -371,6 +382,7 @@ impl Node for TonemapPass {
             bloom_view,
             &self.uniform_buffer,
             exposure,
+            self.rounding.tile(),
         );
 
         // Here the colours are light until the end of the shader.

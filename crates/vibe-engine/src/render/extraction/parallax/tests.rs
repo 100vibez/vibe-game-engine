@@ -308,6 +308,7 @@ fn req_rnd_101_the_view_of_the_editor_has_the_film_of_the_scene_and_its_own_fiel
         grain: 0.2,
         grain_size: 1.5,
         vignette: 0.3,
+        ..SceneFilm::default()
     };
     world.insert_resource(film);
     let mut channel = PlayInEditor::new(Box::new(FileFrameSender::default()));

@@ -21,8 +21,12 @@ fn req_editor_289_ground_is_subtle_neutral_and_fades_at_the_horizon() {
     let mut viewport = Viewport::new();
     let mut plain = daylight(&dir, Some(FLOOR_ALBEDO), View::Start);
     plain.session.show_grid = false;
+    let mut with_detail = detailed(&dir, View::Start);
+    // The detail is 3 to 6 steps high and is measured to the step: dithering adds one more.
+    without_dithering(&mut plain);
+    without_dithering(&mut with_detail);
     let a = viewport.settle(&mut plain).0;
-    let b = viewport.settle(&mut detailed(&dir, View::Start)).0;
+    let b = viewport.settle(&mut with_detail).0;
     save("ground_plain", &a);
     save("ground_detail", &b);
     let mut valid = true;
@@ -140,6 +144,8 @@ mod motion;
 fn req_editor_289_ground_follows_world_points_when_the_eye_moves() {
     let dir = TempDir::new().expect("dir");
     let mut shell = detailed(&dir, View::Top);
+    // The still pattern of dithering stays with the screen, and is as high as the detail.
+    without_dithering(&mut shell);
     let mut viewport = Viewport::new();
     let first = viewport.settle(&mut shell).0;
     let camera = &mut shell.session.camera;

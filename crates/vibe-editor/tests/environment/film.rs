@@ -1,7 +1,7 @@
 //! The film grain and the vignette of a scene in the Environment pane (REQ-RND-101).
 
 use super::*;
-use vibe_renderer::SceneFilm;
+use vibe_renderer::{SceneDithering, SceneFilm};
 use vibe_scene::EntityData;
 
 fn film(entity: &EntityData) -> SceneFilm {
@@ -37,11 +37,47 @@ fn req_rnd_101_the_values_show_in_the_editor_and_survive_saving_and_loading() {
         grain: 0.15,
         grain_size: 1.5,
         vignette: 0.3,
+        dithering: SceneDithering::AsProject,
     };
     assert_eq!(film(carrier.expect("the entity")), expected);
 
     undo(&mut harness);
     assert_eq!(shown(&harness).vignette, 0.0);
+}
+
+// REQ-RND-108, criterion 6
+#[test]
+fn req_rnd_108_a_scene_chooses_its_noise_before_the_rounding_in_the_pane() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = new_scene_shell(&dir);
+    click(&mut harness, "Add Film Grain and Vignette");
+    let shown = |harness: &Shell| film(&entity(harness, ENVIRONMENT_ENTITY)).dithering;
+    assert_eq!(shown(&harness), SceneDithering::AsProject);
+    let steps = undo_count(&harness);
+    let named = "Scene Film Dithering";
+    let items = [
+        ("New each frame", SceneDithering::NewEachFrame),
+        ("Off", SceneDithering::Off),
+        ("Still", SceneDithering::Still),
+    ];
+    for (item, noise) in items {
+        harness.get_by_label(named).scroll_to_me();
+        harness.run();
+        harness.get_by_label(named).click();
+        harness.run();
+        harness.get_by_label(item).click();
+        harness.run();
+        assert_eq!(shown(&harness), noise, "{item}");
+    }
+    assert_eq!(undo_count(&harness), steps + 3, "one undo step for each");
+    undo(&mut harness);
+    undo(&mut harness);
+    undo(&mut harness);
+    assert_eq!(shown(&harness), SceneDithering::AsProject);
+    assert_eq!(
+        harness.get_by_label(named).value().as_deref(),
+        Some("As the project")
+    );
 }
 
 // REQ-RND-101, criterion 8

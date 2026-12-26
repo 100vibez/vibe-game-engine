@@ -4,7 +4,7 @@ use egui_kittest::kittest::Queryable;
 use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
 use vibe_engine::read_render_choices;
-use vibe_engine::renderer::{Quality, RenderChoices};
+use vibe_engine::renderer::{Dithering, Quality, RenderChoices};
 
 use crate::support::*;
 
@@ -66,6 +66,7 @@ fn req_editor_096_a_change_in_the_window_is_written_to_the_file() {
         "Exposure",
         "Bloom",
         "Tone mapping",
+        "Dithering",
     ] {
         // The name of the row, and the control with the same name.
         let named = harness.query_all_by_label(name).count();
@@ -85,6 +86,30 @@ fn req_editor_096_a_change_in_the_window_is_written_to_the_file() {
     };
     assert_eq!(written, Some(expected.clone()));
     assert_eq!(harness.state().session.render_choices(), &expected);
+}
+
+/// REQ-RND-108, criterion 5: the noise before the rounding of a project is chosen here.
+#[test]
+fn req_rnd_108_the_noise_before_the_rounding_of_a_project_is_chosen_in_its_settings() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell_with_picker(session_with_project(&dir));
+    click_menu(&mut harness, "Edit", "Project Settings...");
+    let chosen = |harness: &Shell| harness.state().session.render_choices().dithering;
+    assert_eq!(chosen(&harness), Dithering::Still);
+    assert!(harness.query_by_label("Reset Dithering").is_none());
+    for (item, noise) in [
+        ("New each frame", Dithering::NewEachFrame),
+        ("Off", Dithering::Off),
+    ] {
+        click_control(&mut harness, "Dithering");
+        click(&mut harness, item);
+        assert_eq!(chosen(&harness), noise, "{item}");
+        let file = harness.state().session.rendering_file().expect("a file");
+        let written = read_render_choices(&file).expect("readable");
+        assert_eq!(written.map(|choices| choices.dithering), Some(noise));
+    }
+    click_control(&mut harness, "Reset Dithering");
+    assert_eq!(chosen(&harness), Dithering::Still);
 }
 
 /// Opens Project Settings on a project made by the editor.

@@ -22,7 +22,9 @@ use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, NewEntity, NoticeLevel};
 use vibe_editor::shell::EditorShell;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Camera, DirectionalLight, Mesh, MeshSource, RenderChoices};
+use vibe_engine::renderer::{
+    Camera, DirectionalLight, Mesh, MeshSource, RenderChoices, SceneDithering, SceneFilm,
+};
 use vibe_scene::{ComponentData, EntityData, SceneBuilderExt, SceneDocument};
 
 use crate::support::demo::{self, matte};
@@ -34,6 +36,17 @@ fn shell(dir: &TempDir, scene: SceneDocument) -> EditorShell {
     let mut session = session(dir);
     session.show_grid = false;
     shell_with(session, scene)
+}
+
+/// Gives the active scene a film that turns dithering off and changes nothing else, for a
+/// test that measures less than the step of noise that dithering adds (REQ-RND-108).
+fn without_dithering(shell: &mut EditorShell) {
+    let film = SceneFilm {
+        dithering: SceneDithering::Off,
+        ..SceneFilm::default()
+    };
+    let scene = shell.session.active_document_mut().expect("a scene");
+    scene.spawn("Film").component("SceneFilm", &film).build();
 }
 
 /// The picture that a game draws of the active scene after `frames` pictures, from a camera
