@@ -185,3 +185,33 @@ fn req_rnd_111_a_transparent_body_glows_as_a_solid_one_does() {
         );
     }
 }
+
+// REQ-RND-111, criterion 3: what is seen through does not cover a lamp that is before it. A lamp of
+// a few pixels is drawn wider than it is.
+#[test]
+fn req_rnd_111_what_is_behind_a_lamp_does_not_cover_it() {
+    for way in [SPARK, WAY] {
+        let plain = way.scene(glowing(Vec3::ONE, LIGHT));
+        let mut wall = way.scene(glowing(Vec3::ONE, LIGHT));
+        add(&mut wall, &square(60.0, 0.0, 1.0), -1.0);
+        let mut pane = way.scene(glowing(Vec3::ONE, LIGHT));
+        let mut glass = matte(0.0, 0.0, 0.0);
+        glass.base_color.w = 0.5;
+        let size = Vec3::new(3.0, 3.0, 0.02);
+        pane.cube(Vec3::NEG_Z * (DISTANCE + 1.0), size, glass);
+        let seen = |scene: &TestScene| {
+            let mut views = way.renderer_of(scene, only_glow())?;
+            Some(glow(way, &mut views, &[WAY.size])[0])
+        };
+        let plain = require_gpu!(seen(&plain));
+        let [wall, pane] = [&wall, &pane].map(|scene| seen(scene).expect("a GPU") / plain);
+        println!(
+            "{} pixels, before a sprite: {wall:.3}, a pane: {pane:.3}",
+            way.size
+        );
+        assert!(
+            (wall - 1.0).abs() < 0.03 && (pane - 1.0).abs() < 0.03,
+            "{wall} {pane}"
+        );
+    }
+}

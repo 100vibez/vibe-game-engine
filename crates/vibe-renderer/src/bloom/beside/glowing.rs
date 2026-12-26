@@ -147,11 +147,6 @@ impl Glowing {
         self.behind.get(object.row as usize) == Some(&true)
     }
 
-    /// Whether some solid ones are drawn wider than they are.
-    pub fn some_wider(&self) -> bool {
-        !self.small.is_empty()
-    }
-
     /// Whether a body is a solid one that is drawn wider than it is.
     pub fn widens(&self, object: &DrawObject) -> bool {
         let row = self.enlarged.get(object.row as usize);

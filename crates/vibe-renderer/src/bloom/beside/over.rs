@@ -25,7 +25,7 @@ type BodyShader = (wgpu::PipelineLayout, wgpu::ShaderModule);
 /// What draws what is seen through.
 pub(super) struct OverPipelines {
     bodies: Sides,
-    /// The depth of the solid bodies that are drawn wider, as wide as they are drawn.
+    /// The depth of the solid bodies that glow, a pixel wider than they are drawn.
     fronts: Sides,
     layout: wgpu::BindGroupLayout,
     /// Covers what is behind, and adds the light.

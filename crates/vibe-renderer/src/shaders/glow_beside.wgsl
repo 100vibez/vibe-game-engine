@@ -192,11 +192,21 @@ fn glow_of(in: VertexOutput, small_hide: bool) -> vec4<f32> {
     return vec4<f32>(shown * in.spread, above_white) * seen;
 }
 
-// Where a body that is drawn wider is, for the depth of what is seen through: only what is nearer
-// lies over it.
+// Where a solid body is that glows, for the depth of what is seen through: only what is nearer lies
+// over it. It is a pixel wider than it is drawn, so that the pixels at its rim, which it covers in part, are not
+// covered by what is behind it.
 @vertex
 fn vs_front(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     var out = glowing_vertex(in, instance);
+    let middle = wide_view_proj * vec4<f32>(enlarged[out.row].middle, 1.0);
+    let place = out.clip_position.xy / out.clip_position.w;
+    let up = vec3<f32>(wide_view_proj[0].y, wide_view_proj[1].y, wide_view_proj[2].y);
+    let radius = length(up) * enlarged[out.row].radius / middle.w;
+    // From its middle to its side, in pixels. It is drawn at least 6 wide.
+    let pixels = max(radius * f32(textureDimensions(small).y) / 2.0, 3.0);
+    let around = (place - middle.xy / middle.w) / pixels;
+    out.clip_position.x += around.x * out.clip_position.w;
+    out.clip_position.y += around.y * out.clip_position.w;
     out.clip_position.z = out.own.z / out.own.w * out.clip_position.w;
     return out;
 }

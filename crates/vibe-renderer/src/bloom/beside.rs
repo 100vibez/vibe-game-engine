@@ -40,7 +40,7 @@ pub(super) const LEAST_WIDTH: f32 = 6.0;
 const ROW: usize = std::mem::size_of::<Enlarged>();
 
 /// How many lists of an [`ObjectTable`] bloom may need in a frame.
-pub const GLOW_LISTS: usize = 5;
+pub const GLOW_LISTS: usize = 6;
 
 /// The size of the picture, and the pixels around it on each side that count for the glow.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -211,7 +211,6 @@ impl Beside {
     fn draw_depths(&self, ctx: &mut NodeContext<'_>, scene: Scene<'_>, groups: &Groups) {
         let hiding = scene.map(|(table, lists)| (table, &lists.hiding));
         let small = scene.and_then(|(table, lists)| Some((table, lists.small.as_ref()?)));
-        let small = small.filter(|_| scene.is_some_and(|(_, lists)| lists.behind.is_some()));
         let mut passes = vec![(hiding, &self.depth)];
         if small.is_some() {
             passes.push((small, &self.small_depth));
@@ -256,8 +255,8 @@ impl Beside {
         sprites: Option<&(&SpriteFrame, SpriteGroups)>,
     ) -> Result<(), NodeError> {
         let pipelines = self.over.pipelines(ctx.device);
-        let small = scene.and_then(|(table, lists)| Some((table, lists.small.as_ref()?)));
-        if let Some((table, list)) = small {
+        let fronts = scene.and_then(|(table, lists)| Some((table, lists.fronts.as_ref()?)));
+        if let Some((table, list)) = fronts.filter(|(_, list)| !list.is_empty()) {
             let mut pass = start_hiding(ctx, &self.depth, LoadOp::Load);
             pass.set_bind_group(0, &groups.front, &[]);
             table.draw(&mut pass, list, 1, self.material(), |o| pipelines.front(o));
