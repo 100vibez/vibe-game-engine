@@ -71,12 +71,10 @@ impl Desk {
         while let Some(folder) = folders.pop() {
             for entry in fs::read_dir(folder).expect("a folder").flatten() {
                 let path = entry.path();
-                if path.is_file() {
-                    let bytes = fs::read(&path).expect("a file");
-                    files.insert(path, bytes);
-                } else if entry.file_name() != ".vibe" {
-                    folders.push(path);
-                }
+                let bytes = fs::read(&path);
+                files.extend(bytes.ok().map(|bytes| (path.clone(), bytes)));
+                let is_shown = path.is_dir() && entry.file_name() != ".vibe";
+                folders.extend(is_shown.then_some(path));
             }
         }
         files
@@ -194,44 +192,55 @@ fn req_editor_276_nothing_moves_while_a_game_plays() {
     assert_eq!(desk.files(), before);
 }
 
+impl Desk {
+    /// Files that name the hero by its path, by its identity and by other paths.
+    fn with_users(&mut self) {
+        let identity = self.session.name_of_asset(HERO);
+        let text = |scene: &SceneDocument| scene.to_json().expect("the text");
+        let mut old = scene_of("Old", HERO);
+        let own = ComponentData(serde_json::json!({ "face": HERO }));
+        old.entities[0]
+            .components
+            .insert("OfTheGame".to_owned(), own);
+        self.write("Content/Old.vscene", &text(&old));
+        self.write("Content/New.vscene", &text(&scene_of("New", &identity)));
+        self.write(
+            "Content/Other.vscene",
+            &text(&scene_of("Other", "Content/hero.png2")),
+        );
+        self.write("Content/Broken.vscene", "{");
+        self.write(
+            "Content/Art/a.vsheet",
+            "# hero.png\npicture = \"Content/hero.png\"\n",
+        );
+        fs::create_dir_all(self.path("Source/src")).expect("a folder");
+        self.write(
+            "Source/src/main.rs",
+            "\nload(\"hero.png\");\nload(\"my/hero.png\");\n",
+        );
+        self.session.new_scene();
+        let open = self.session.active_document_mut().expect("a scene");
+        *open = scene_of("Unsaved", HERO);
+    }
+}
+
+/// Where a plan finds the names, by the name of the file.
+fn found_by(plan: &MovePlan) -> Vec<(String, UserPlace)> {
+    let users = plan.by_path().iter().map(|user| {
+        let file = user.file.file_name().expect("a name").to_string_lossy();
+        (file.into_owned(), user.place.clone())
+    });
+    users.collect()
+}
+
 /// Criterion 3: the list has every place that names the asset by its path, and no other.
 #[test]
 fn req_editor_276_the_list_says_what_names_the_asset_by_its_path() {
     let mut desk = Desk::new();
-    let identity = desk.session.name_of_asset(HERO);
-    let text = |scene: &SceneDocument| scene.to_json().expect("the text");
-    let mut old = scene_of("Old", HERO);
-    let own = ComponentData(serde_json::json!({ "face": HERO }));
-    old.entities[0]
-        .components
-        .insert("OfTheGame".to_owned(), own);
-    desk.write("Content/Old.vscene", &text(&old));
-    desk.write("Content/New.vscene", &text(&scene_of("New", &identity)));
-    desk.write(
-        "Content/Other.vscene",
-        &text(&scene_of("Other", "Content/hero.png2")),
-    );
-    desk.write("Content/Broken.vscene", "{");
-    desk.write(
-        "Content/Art/a.vsheet",
-        "# hero.png\npicture = \"Content/hero.png\"\n",
-    );
-    fs::create_dir_all(desk.path("Source/src")).expect("a folder");
-    desk.write(
-        "Source/src/main.rs",
-        "\nload(\"hero.png\");\nload(\"my/hero.png\");\n",
-    );
-    desk.session.new_scene();
-    let open = desk.session.active_document_mut().expect("a scene");
-    *open = scene_of("Unsaved", HERO);
-
+    desk.with_users();
     let plan = desk.plan(HERO, "Content/Art", "hero.png").expect("free");
     let plan = plan.expect("a move");
-    let found = plan.by_path().iter().map(|user| {
-        let file = user.file.file_name().expect("a name").to_string_lossy();
-        (file.into_owned(), user.place.clone())
-    });
-    let found: Vec<_> = found.collect();
+    let found = found_by(&plan);
     let has = |file: &str, place: UserPlace| {
         let there = found.iter().any(|(name, at)| name == file && *at == place);
         assert!(there, "{file}: {place:?} in {found:?}");
@@ -248,7 +257,8 @@ fn req_editor_276_the_list_says_what_names_the_asset_by_its_path() {
     assert_eq!(found.len(), 6, "{found:?}");
 
     // Another user since the person saw the list.
-    desk.write("Content/Late.vscene", &text(&scene_of("Late", HERO)));
+    let late = scene_of("Late", HERO).to_json().expect("the text");
+    desk.write("Content/Late.vscene", &late);
     let before = desk.files();
     let refused = desk.session.move_asset(&plan);
     assert!(matches!(refused, Err(MoveError::Refused(_))), "{refused:?}");

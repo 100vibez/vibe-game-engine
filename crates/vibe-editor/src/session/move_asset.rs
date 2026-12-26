@@ -69,7 +69,7 @@ pub enum MoveError {
 impl EditorSession {
     /// Lets a move change the files with `disk`: for a test that makes a change fail.
     pub fn set_move_disk(&mut self, disk: Arc<dyn MoveDisk>) {
-        self.move_disk = disk;
+        self.disks.moves = disk;
     }
 
     /// Carries out `plan`: the file and what belongs to it get their new paths, and the editor
@@ -108,7 +108,7 @@ impl EditorSession {
         }
         self.keep_view();
         let followers = self.followers_of(&plan.from);
-        let taken = files::take_all(&now.steps, self.move_disk.as_ref());
+        let taken = files::take_all(&now.steps, self.disks.moves.as_ref());
         if let Err(failure) = taken {
             if !failure.left.is_empty() {
                 self.read_moved_content();

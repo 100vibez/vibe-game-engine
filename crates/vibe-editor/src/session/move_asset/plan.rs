@@ -58,7 +58,7 @@ impl InContent {
     }
 
     /// The path from `folder`, with `/` between the parts.
-    fn from_folder(&self, folder: &Path) -> Result<String, String> {
+    fn path_from(&self, folder: &Path) -> Result<String, String> {
         let path = self.path();
         let inside = path.strip_prefix(folder);
         let inside = inside.map_err(|_| format!("{} is elsewhere", path.display()))?;
@@ -140,8 +140,8 @@ impl EditorSession {
     /// What names the asset at `old` by its path: files of the content and of the code, and the
     /// open scenes as they are now.
     fn users_of(&self, project: &ProjectState, old: &InContent) -> Result<Vec<PathUser>, String> {
-        let in_project = old.from_folder(&project.root)?;
-        let in_content = old.from_folder(&old.content)?;
+        let in_project = old.path_from(&project.root)?;
+        let in_content = old.path_from(&old.content)?;
         let names = Names {
             in_project: &in_project,
             in_content: &in_content,
@@ -248,7 +248,7 @@ fn start_scene_step(
     let text = std::str::from_utf8(&before).map_err(|error| format!("{shown}: {error}"))?;
     // The paths of the project file are from the first content folder.
     let content = project.paths.primary_content_dir();
-    let new = content.and_then(|content| new.from_folder(content).ok());
+    let new = content.and_then(|content| new.path_from(content).ok());
     let after = with_startup_scenes(text, |scene| {
         names_it(scene).then(|| new.clone().unwrap_or_default())
     });
