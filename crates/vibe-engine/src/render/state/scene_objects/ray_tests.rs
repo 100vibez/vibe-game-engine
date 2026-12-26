@@ -69,7 +69,7 @@ fn read(state: &RenderState, snapshot: &RasterRaySnapshot, rays: &[Ray]) -> Vec<
     let hits = create(wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
     let read = create(wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ);
     snapshot
-        .prepare(device, &mut encoder)
+        .prepare(device, &mut encoder, None)
         .expect("raster snapshot")
         .encode(
             device,
