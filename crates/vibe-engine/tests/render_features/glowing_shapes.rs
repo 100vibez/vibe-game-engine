@@ -3,10 +3,12 @@
 
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{AmbientLight, IndirectLight, Material, RenderConfig};
+use vibe_engine::renderer::{AmbientLight, IndirectLight, Material, ProbeVolume, RenderConfig};
 use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::*;
+
+mod exact;
 
 /// Where the glowing body is in the room, whose inside is 6 m wide, long and high.
 const BODY: Vec3 = Vec3::new(0.0, 2.6, 0.0);
@@ -104,14 +106,25 @@ fn seen_for_a_lux() -> Option<f32> {
     Some(image.get_pixel(x, y).0[1] / std::f32::consts::PI)
 }
 
-/// The light that arrives at each of `PLACES` in lux, as the mean of `frames` frames.
-fn light_at_places(add: &dyn Fn(&mut TestScene), frames: u32) -> Option<[f32; 4]> {
+/// The light that arrives at each of `PLACES` in lux, as the mean of `frames` frames. The probes
+/// around the place are `spacing` apart, if it says so.
+fn light_at_places(
+    add: &dyn Fn(&mut TestScene),
+    frames: u32,
+    spacing: Option<f32>,
+) -> Option<[f32; 4]> {
     let per_lux = seen_for_a_lux()?;
     let mut light = [0.0; 4];
     for (place, light) in PLACES.into_iter().zip(&mut light) {
         // From the middle of the room, below the body.
         let mut scene = room(Vec3::new(0.2, 1.2, 0.2), place);
         add(&mut scene);
+        if let Some(spacing) = spacing {
+            let size = 8.0 * spacing;
+            let volume = ProbeVolume::new(size, size, size).with_spacing(spacing);
+            let around = scene.doc.spawn("Volume").position_vec(place);
+            let _ = around.component("ProbeVolume", &volume).build();
+        }
         let mut renderer = renderer(&scene)?;
         let (x, y) = scene.pixel(place, WIDTH, HEIGHT);
         for _ in 0..frames {
@@ -146,39 +159,38 @@ fn req_rnd_102_a_ball_lights_a_room_the_same_whatever_its_size() {
     assert!(least > 20.0 && most / least < 1.05, "{means:?}");
 }
 
-// Criterion 1. The light of a closed room of matt walls can be computed: the light that falls on
-// each of 3456 patches of the walls from the body, and what they give to each other. The numbers
-// are lux at `PLACES`.
+// Criterion 7.
 #[test]
 fn req_rnd_102_a_ball_a_tube_and_a_panel_give_the_light_that_they_send_out() {
     type Add = Box<dyn Fn(&mut TestScene)>;
+    type Exact = Box<dyn Fn((Vec3, Vec3)) -> f32>;
     let tube = Vec3::new(1.0, 0.04, 0.04);
     let panel = Vec3::new(1.0, 0.02, 1.5);
-    let cases: [(&str, Add, [f32; 4]); 3] = [
-        (
-            "ball",
-            Box::new(|s| ball(s, 0.05)),
-            [9.232, 8.594, 9.346, 10.243],
-        ),
+    let cases: [(&str, Add, Exact); 3] = [
+        ("ball", Box::new(|s| ball(s, 0.05)), Box::new(exact::ball)),
         (
             "tube",
             Box::new(move |s| slab(s, tube)),
-            [9.717, 9.145, 6.418, 11.86],
+            Box::new(exact::slab(tube)),
         ),
         (
             "panel",
             Box::new(move |s| slab(s, panel)),
-            [12.559, 11.317, 7.796, 5.749],
+            Box::new(exact::slab(panel)),
         ),
     ];
-    for (name, add, exact) in cases {
-        let found = require_gpu!(light_at_places(&*add, 20));
-        let exact = exact.map(|lux| lux * LIGHT / 60.0);
+    let facing = [Vec3::Y, Vec3::Y, -Vec3::X, Vec3::Z];
+    let spots = [0, 1, 2, 3].map(|i| (PLACES[i], facing[i]));
+    for (name, add, body) in cases {
+        let exact = exact::light(spots, &*body);
         let sum = |light: &[f32; 4]| light.iter().sum::<f32>();
-        println!(
-            "{name}: {found:.2?}, exact {exact:.2?}, together {:.3}",
-            sum(&found) / sum(&exact)
-        );
-        assert!((sum(&found) / sum(&exact) - 1.0).abs() < 0.1, "{name}");
+        // A wall reads probes that stand in front of it, nearer to the body than it is. So it gets
+        // a little more light, and less of that the closer together they are.
+        for (spacing, most) in [(None, 0.12), (Some(0.25), 0.07)] {
+            let found = require_gpu!(light_at_places(&*add, 20, spacing));
+            let part = sum(&found) / sum(&exact);
+            println!("{name}, {spacing:?}: {found:.2?}, exact {exact:.2?}, together {part:.3}");
+            assert!((part - 1.0).abs() < most, "{name}, {spacing:?}: {part}");
+        }
     }
 }

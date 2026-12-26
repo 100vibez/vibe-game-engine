@@ -2,13 +2,14 @@
 
 use vibe_engine::math::Vec3;
 use vibe_engine::prelude::Entity;
-use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::render::{HeadlessRenderer, SceneRenderer, Why};
 use vibe_engine::renderer::{
     AmbientLight, IndirectLight, LampShadows, Material, PointLight, RenderConfig,
 };
 use vibe_engine::scene::{ComponentData, EntityIdMap, SceneBuilderExt};
 
 use crate::common::*;
+use crate::scene_renderer::Caller;
 
 const LAMP: Vec3 = Vec3::new(0.0, 2.4, 0.0);
 /// A place on the floor.
@@ -127,4 +128,44 @@ fn req_rnd_102_a_bulb_lights_by_itself_while_its_lamp_is_off() {
     let again = on_floor(&scene, &mut renderer, 300);
     assert!((again / on - 1.0).abs() < 0.05, "{again}, before {on}");
     assert!(renderer.world_mut().contains_resource::<EntityIdMap>());
+}
+
+// Criterion 5: what the editor shows for each glowing body comes from the picture.
+#[test]
+fn req_rnd_102_a_picture_says_whose_light_each_glowing_body_is() {
+    let config = RenderConfig {
+        indirect_light: IndirectLight::Probes,
+        ..Default::default()
+    };
+    let mut caller = require_gpu!(Caller::new(config));
+    let mut scene = room_of(None, Some(0.1)).doc;
+    let glass = Material {
+        emissive: Vec3::ONE,
+        ..matte(0.0, 0.0, 0.0)
+    };
+    let sign = scene.spawn_cube().position(2.0, 1.0, 0.0);
+    let _ = sign.uniform_scale(0.2).material(glass).build();
+    let [.., lamp, ball, sign] = scene.entities.as_slice() else {
+        panic!("a lamp, a ball and a sign");
+    };
+    let (lamp, ball, sign) = (lamp.id, ball.id, sign.id);
+    let of = |renderer: &SceneRenderer, id| {
+        let all = renderer.glowing_entities();
+        assert_eq!(all.len(), 2);
+        let found = all.iter().find(|glowing| glowing.entity == id);
+        found.expect("it glows").lamp
+    };
+
+    caller.show(&scene);
+    caller.draw(1);
+    assert_eq!(of(&caller.renderer, ball), Some((lamp, Why::Nearness)));
+    assert_eq!(of(&caller.renderer, sign), None);
+
+    // An author moves the ball away from the lamp. In a game it would stay the lamp's.
+    let place = scene.entities.iter_mut().find(|entity| entity.id == ball);
+    place.expect("the ball").transform.position = Vec3::new(-2.0, 1.0, 0.0);
+    caller.renderer.set_edited(true);
+    caller.show(&scene);
+    caller.draw(1);
+    assert_eq!(of(&caller.renderer, ball), None);
 }
