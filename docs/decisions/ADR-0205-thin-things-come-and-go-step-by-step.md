@@ -29,7 +29,7 @@ There is no new texture, pass, setting, file format or public type.
 
 ## What it does
 
-Apple M5, 960 × 540, 36 bright wires of half a pixel over dark ground. The rows of the other machine are measured in the final pass.
+Apple M5, 960 × 540, 36 bright wires of half a pixel over dark ground. The other machine has its times below.
 
 **After a motion of 1.7 pixels a frame.** The share of the pixels at the wires that become brighter within 16 frames, later than 40 frames after the end. Each pixel is taken as its mean over a round, from two starts:
 
@@ -86,8 +86,10 @@ The measure in #1403, 95 of 100 pixels within 2 of 255 in a single frame, cannot
 
 | | Before | Now | RTX 2080 SUPER |
 |---|---|---|---|
-| At rest | 1.77, 1.77 ms | 1.75, 1.76 ms | measured in the final pass |
-| In motion | 1.52, 1.52 ms | 1.51, 1.52 ms | measured in the final pass |
+| At rest | 1.77, 1.77 ms | 1.75, 1.76 ms | 0.68 to 0.69 ms before and now |
+| In motion | 1.52, 1.52 ms | 1.51, 1.52 ms | 0.67 to 0.68 ms before, 0.68 to 0.69 ms now |
+
+The RTX 2080 SUPER had its clock at 1980 to 1995 MHz: 36 wires of half a pixel of 1440 lines, the commit before (8b2cb9de) and this change in turns, six rounds of 200 frames each, the motion 1.7 pixels a frame. The medians differ by less than 0.005 ms.
 
 The numbers of #1523, which ADR-0186 did not have: on the RTX 2080 SUPER, the smoothing with the memory and without it differ by at most 0.011 ms at rest and 0.003 ms in motion.
 

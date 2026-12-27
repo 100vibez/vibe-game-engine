@@ -65,7 +65,14 @@ This is our own method, and not one from a paper.
 | Still | 1.95 ms | 2.00 ms |
 | Turning | 1.65 ms | 1.70 ms |
 
-This adds 0.05 ms, with a still camera and while it turns, and ADR-0182 had added 0.02 ms. **Criterion 9 of REQ-RND-103 allowed 0.05 ms and now allows 0.1 ms.** The rules run only where a lamp under a pixel can be. What is left is the packing and the numbers that each pixel carries through the filter to find such places. Reading them again only at those places added 0.11 ms still and 0.44 ms turning. The RTX 2080 SUPER is measured in the final pass.
+This adds 0.05 ms, with a still camera and while it turns, and ADR-0182 had added 0.02 ms. **Criterion 9 of REQ-RND-103 allowed 0.05 ms and now allows 0.1 ms.** The rules run only where a lamp under a pixel can be. What is left is the packing and the numbers that each pixel carries through the filter to find such places. Reading them again only at those places added 0.11 ms still and 0.44 ms turning.
+
+| RTX 2080 SUPER | Before | Now |
+|---|---|---|
+| Still | 0.66 ms | 0.66 to 0.67 ms |
+| Turning | 0.66 ms | 0.66 to 0.67 ms |
+
+On this card it adds less than 0.01 ms: 1,200 lamps of 0.5 to 2.8 pixels, 100 times brighter than white, before black, at 2560 × 1440; the commit before (13308ee2) and this change in turns, six rounds of 200 frames each, the turn 0.0028 radians a frame. The clock of the card was 1980 MHz.
 
 ## Options considered
 
