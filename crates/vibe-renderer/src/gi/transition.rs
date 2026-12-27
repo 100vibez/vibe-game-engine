@@ -66,6 +66,9 @@ pub(crate) struct ProbeGrids {
     pub arrived: f32,
     /// In how many measurements after that the average until then gives way to a new one.
     pub passage: f32,
+    /// How often a probe is measured before it rests.
+    pub rounds: f32,
+    pub _unused: [u32; 3],
 }
 
 impl ProbeGrids {

@@ -15,7 +15,7 @@ pub(super) const COLUMNS: u32 = 64;
 pub(super) const LIGHT_PIXELS: u32 = 8;
 pub(super) const DEPTH_PIXELS: u32 = 16;
 /// Size of a `ProbeState` of the shader.
-pub(super) const STATE_SIZE: u64 = 32;
+const STATE_SIZE: u64 = 32;
 /// Sets of probes in the states, each a layer of the picture of the light: the probes being
 /// measured, the copy, and the two mixed (`mixed.rs`).
 const SETS: u32 = 3;
@@ -31,7 +31,8 @@ const DEPTH_SETS: u32 = 2;
 /// What surfaces read. It is the same from frame to frame, apart from `passing`.
 ///
 /// The states hold the probes being measured, followed by the copy; the volumes likewise.
-/// After the copy, the states hold the two mixed. The pictures have layers: 0 for the
+/// After the copy, the states hold the two mixed, then how often each probe was measured, and in
+/// the last one where the next choice of probes begins (`probe_turns.wgsl`). The pictures have layers: 0 for the
 /// probes being measured, 1 for the copy, and that of the light 2 for the two mixed and
 /// 3 for what was measured last, which only the rays of the probes read.
 #[derive(Clone)]
@@ -77,10 +78,10 @@ impl ProbeResources {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let states = |label, sets: u64, usage| {
+        let states = |label, count: u64, usage| {
             device.make_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
-                size: sets * u64::from(probes) * STATE_SIZE,
+                size: count * STATE_SIZE,
                 usage,
                 mapped_at_creation: false,
             })
@@ -90,7 +91,7 @@ impl ProbeResources {
             grid: Arc::new(grid),
             states: Arc::new(states(
                 "Probe States",
-                u64::from(SETS),
+                u64::from((SETS + 1) * probes + 1),
                 wgpu::BufferUsages::STORAGE | copies,
             )),
             light: Arc::new(view(&light, 0..LIGHT_SETS)),
@@ -151,6 +152,13 @@ impl ProbeResources {
                 },
             );
         }
+    }
+
+    /// Forgets the shown set from the probe `first` on.
+    pub(super) fn forget_shown(&self, encoder: &mut CommandEncoder, first: u32) {
+        let from = u64::from(SHOWN * self.capacity + first) * STATE_SIZE;
+        let size = u64::from(self.capacity - first) * STATE_SIZE;
+        encoder.clear_buffer(&self.states, from, Some(size));
     }
 
     /// Takes over the probes being measured and the shown set of `from`, whose buffers were too

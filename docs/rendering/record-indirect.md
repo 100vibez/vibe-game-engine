@@ -46,7 +46,7 @@ are exact and then stop, and rays use a software BVH (`gi/mod.rs:9-13`).
   the camera find the surfaces around it, and cells there get up to 7,744 probes, shared with the
   volumes (`gi/surfaces.rs`, `shaders/probe_look.wgsl`, `shaders/probes_surfaces.wgsl`;
   REQ-RND-110, ADR-0191).
-- **Rays.** 1024 probes a frame, 96 rays each (`gi/grid.rs:10`, `:12`), in spherical Fibonacci
+- **Rays.** At most 1024 probes a frame, 96 rays each (`gi/grid.rs:10`, `:12`), in spherical Fibonacci
   directions turned by the probe's own count of measurements (`shaders/probe_common.wgsl:181-221`;
   ADR-0138). A miss reads the sky cube. A hit gives emission plus albedo times direct and bounced
   light: up to 4 directional lights with a shadow ray each, one lamp chosen by weighted reservoir
@@ -72,6 +72,10 @@ are exact and then stop, and rays use a software BVH (`gi/mod.rs:9-13`).
 - **Out of walls.** A probe with more than 25% back-face hits is inside and moves through the
   closest back face; one too close to a front face moves away; offsets stay below 0.45 spacing,
   with at most 5 moves (`shaders/probe_update.wgsl:7-9`, `:155-185`; ADR-0107).
+- **Choice.** Three small passes list the probes of a frame: those that were not measured 140 times
+  yet, in turn. The list lies at the head of the buffer of the rays, and each probe counts its own
+  measurements behind the three sets of states (`shaders/probe_choose.wgsl`,
+  `shaders/probe_turns.wgsl`, `gi/probes/choose.rs`; ADR-0213).
 - **Rest.** After 140 measurements per probe the grid rests, and once the shown light arrived the
   compute passes are skipped (`gi/grid.rs`, `gi/probes/mixed.rs`).
 - **Reading.** All 8 probes of the cell (ADR-0097), weighted by closeness, a backface term,
