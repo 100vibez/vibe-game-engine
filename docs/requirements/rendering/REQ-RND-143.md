@@ -29,11 +29,11 @@ The three scenes are the room, the hall and the street of the measuring tool (`c
 
 ## Verification
 
-Each criterion gets a test in `crates/vibe-engine/tests/render_features/` with the code that meets it. The trials on #1580 measured the method on an Apple M5, with local switches. The code had faults that the picture tests found later (ADR-0213), so doors and the time until rest are measured again:
+Each criterion gets a test in `crates/vibe-engine/tests/render_features/` with the code that meets it. The trials on #1580 measured the method on an Apple M5, with local switches. The code had faults that the picture tests found later (ADR-0213). Criterion 1 was measured again with the repairs; the others are measured again with the code:
 
 | Criterion | Measured |
 |---|---|
-| 1 | Met by lamps, doors and the camera in all three scenes. The camera in the street is on the edge: 21 to 30 frames for 10 % in three runs. The sun is within 10 % after 16 frames. **Within 5 % it misses in the hall: 135 frames** |
+| 1 | Met by lamps, doors and the camera in all three scenes. The camera in the street needs 22 and 58 frames. **The sun misses 10 % in the hall by a little: 36 frames.** It is within 5 % after 79 |
 | 2 | 0.5 to 3.4 % |
 | 3 | No step when the light goes over (0.000 of 255) |
 | 4 | After 61 times: 1.5 % in the room, 0.5 % in the hall, 0.2 % in the street |
