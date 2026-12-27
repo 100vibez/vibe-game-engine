@@ -6,6 +6,7 @@
 use crate::common::*;
 use crate::gpu_driver;
 use crate::indirect_light::room;
+use crate::rest::settle;
 use vibe_engine::core::Transform;
 use vibe_engine::ecs::Entity;
 use vibe_engine::math::{Quat, Vec3};
@@ -16,8 +17,6 @@ use vibe_engine::renderer::{
     SunShadows,
 };
 
-/// More frames than the probes of these scenes need to rest.
-const AT_MOST: u32 = 2400;
 /// Fog that hides what is 10 m away but for a part in 150.
 const THICK: f32 = 0.5;
 
@@ -35,7 +34,7 @@ fn haze(density: f32) -> FogSettings {
 /// `scene` in fog under the even sky, with its probes at rest.
 fn in_fog(scene: &TestScene, lit_air: LitAir, density: f32) -> Option<HeadlessRenderer> {
     let mut renderer = before_the_light(scene, lit_air, density)?;
-    settle(&mut renderer);
+    settle(&mut renderer, (WIDTH, HEIGHT));
     Some(renderer)
 }
 
@@ -69,16 +68,6 @@ pub(crate) fn in_fog_under(
     });
     world.spawn((haze(density),));
     Some(renderer)
-}
-
-pub(crate) fn settle(renderer: &mut HeadlessRenderer) {
-    renderer.run(2).expect("frames should render");
-    let mut frames = 2;
-    while renderer.probes_rest() == Some(false) {
-        assert!(frames < AT_MOST, "the probes do not rest");
-        renderer.run(4).expect("frames should render");
-        frames += 4;
-    }
 }
 
 /// The light in the rows of the picture at a height from 0, the top, to 1.
@@ -185,7 +174,8 @@ fn req_rnd_109_the_air_over_the_ground_has_the_light_of_the_ground() {
         scene.cube(Vec3::Y * -0.5, Vec3::new(50.0, 1.0, 50.0), paint.clone());
         // The grid of the probes ends above the highest thing of the scene.
         scene.cube(Vec3::new(24.0, 3.0, 24.0), Vec3::new(0.5, 6.0, 0.5), paint);
-        let mut sky = require_gpu!(in_fog(&scene, LitAir::None, THICK));
+        // The card hides all that has the light of probes, so these need not rest.
+        let mut sky = require_gpu!(before_the_light(&scene, LitAir::None, THICK));
         let mut air = in_fog(&scene, LitAir::Volume, THICK).expect("the same GPU");
         for renderer in [&mut sky, &mut air] {
             card(renderer, eye, 8.0);
@@ -230,7 +220,7 @@ fn req_rnd_109_the_walls_of_a_dark_room_have_no_bands() {
         color,
         ..haze(0.04)
     },));
-    settle(&mut black);
+    settle(&mut black, (WIDTH, HEIGHT));
     let mut light = |step: u32| {
         let eye = Vec3::new(1.5, 1.6, 5.0 - 0.05 * step as f32);
         let [lit, black] = [&mut lit, &mut black].map(|renderer| {
@@ -294,7 +284,8 @@ fn hall() -> TestScene {
 fn req_rnd_109_a_walk_past_the_reach_of_the_probes_has_no_step() {
     let mut renderer = require_gpu!(in_fog(&hall(), LitAir::Volume, 0.03));
     let before_eye = card(&mut renderer, IN_HALL, 24.0);
-    let mut sky = in_fog(&hall(), LitAir::None, 0.03).expect("the same GPU");
+    // The card hides all that has the light of probes, so these need not rest.
+    let mut sky = before_the_light(&hall(), LitAir::None, 0.03).expect("the same GPU");
     card(&mut sky, IN_HALL, 24.0);
     let full = mean(&rows(&mut sky, 0.5));
     let mut before: Option<[Vec<f32>; 2]> = None;
@@ -354,34 +345,44 @@ fn change_beyond_a_turn(before: &[f32], now: &[f32]) -> f32 {
 /// inside this hall from 0.8 degrees up on, more than 100 m ahead.
 #[test]
 fn req_rnd_109_a_turn_past_the_horizon_has_no_step() {
+    let air = require_gpu!(step_of_a_turn(LitAir::Volume, 0.03, Some(17.0)));
+    println!("in a frame of the turn: the air {air} of 255");
+    assert!(air < 0.5, "{air}");
+}
+
+/// The same for the light of the walls, without fog.
+#[test]
+fn req_rnd_066_a_turn_past_the_horizon_leaves_the_light_of_the_walls() {
+    let walls = require_gpu!(step_of_a_turn(LitAir::None, 0.0, None));
+    println!("in a frame of the turn: the walls {walls} of 255");
+    assert!(walls < 0.5, "{walls}");
+}
+
+/// The largest change of a part of the picture in a frame of a turn from 1 degree below the horizon
+/// to 1.5 above it, with a card so many metres before the camera.
+fn step_of_a_turn(lit_air: LitAir, density: f32, distance: Option<f32>) -> Option<f32> {
     let eye = Vec3::new(0.0, 1.7, 60.0);
-    let turn = |lit_air: LitAir, density: f32, distance: Option<f32>| {
-        let mut renderer = in_fog(&hall(), lit_air, density)?;
-        let hides = distance.map(|distance| card(&mut renderer, eye, distance));
-        let mut before: Option<Vec<f32>> = None;
-        let mut step = 0.0_f32;
-        for frame in 0..=250 {
-            let up = Quat::from_rotation_x((-1.0 + 0.01 * frame as f32).to_radians());
-            renderer.move_camera(eye, up);
-            if let Some((card, distance)) = hides.zip(distance) {
-                let world = renderer.world_mut();
-                let mut card = world.get_mut::<Transform>(card).expect("the card");
-                card.position = eye + up * Vec3::NEG_Z * distance;
-                card.rotation = up;
-            }
-            if frame == 0 {
-                settle(&mut renderer);
-            }
-            let now = brightness(&mut renderer);
-            step = before.map_or(step, |old| step.max(change_beyond_a_turn(&old, &now)));
-            before = Some(now);
+    let mut renderer = before_the_light(&hall(), lit_air, density)?;
+    let hides = distance.map(|distance| card(&mut renderer, eye, distance));
+    let mut before: Option<Vec<f32>> = None;
+    let mut step = 0.0_f32;
+    for frame in 0..=250 {
+        let up = Quat::from_rotation_x((-1.0 + 0.01 * frame as f32).to_radians());
+        renderer.move_camera(eye, up);
+        if let Some((card, distance)) = hides.zip(distance) {
+            let world = renderer.world_mut();
+            let mut card = world.get_mut::<Transform>(card).expect("the card");
+            card.position = eye + up * Vec3::NEG_Z * distance;
+            card.rotation = up;
         }
-        Some(step)
-    };
-    let air = require_gpu!(turn(LitAir::Volume, 0.03, Some(17.0)));
-    let walls = turn(LitAir::None, 0.0, None).expect("the same GPU");
-    println!("in a frame of the turn: the air {air} of 255, the walls {walls}");
-    assert!(air < 0.5 && walls < 0.5, "{air}, {walls}");
+        if frame == 0 {
+            settle(&mut renderer, (WIDTH, HEIGHT));
+        }
+        let now = brightness(&mut renderer);
+        step = before.map_or(step, |old| step.max(change_beyond_a_turn(&old, &now)));
+        before = Some(now);
+    }
+    Some(step)
 }
 
 /// Criterion 4: the bounced light of a lamp comes into the air of a closed room and leaves it
@@ -400,12 +401,12 @@ fn req_rnd_109_the_light_of_a_lamp_comes_and_goes_as_on_the_walls() {
         let lamp = renderer.world_mut().spawn((place, lamp));
         let mut frames = || (0..180).map(|_| light_of_parts(&mut renderer)).collect();
         let on: Vec<Vec<f32>> = frames();
-        settle(&mut renderer);
+        settle(&mut renderer, (WIDTH, HEIGHT));
         let full = light_of_parts(&mut renderer);
         renderer.world_mut().despawn(lamp);
         let mut frames = || (0..180).map(|_| light_of_parts(&mut renderer)).collect();
         let off: Vec<Vec<f32>> = frames();
-        settle(&mut renderer);
+        settle(&mut renderer, (WIDTH, HEIGHT));
         let after = light_of_parts(&mut renderer);
         let left: Vec<f32> = after.iter().zip(&before).map(|(a, b)| a - b).collect();
         Some((on, off, full, left))
