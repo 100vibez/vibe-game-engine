@@ -94,9 +94,36 @@ The rows of the picture and of the ground have their own spacing. Give the groun
 
 To draw a swept road and to collide with it, put its meshes into the store of models under a name, in a startup system. The road is then a model like one from a file: `Mesh::asset(name)` draws it, and a `Collider` with the shape `ColliderShape::ModelTriMesh` of that name collides with it.
 
+## Gates and laps
+
+`Gates` are stations that have to be passed in their order ([REQ-ASSET-039](../requirements/assets/REQ-ASSET-039.md)). The last one ends a lap; on a closed road that is the line across the start.
+
+```rust,no_run
+use vibe_engine::advanced::math::DVec3;
+use vibe_engine::assets::road::{Gates, Passed, Progress, Road};
+
+fn gates_of(road: &Road) -> Gates {
+    Gates::new(vec![160.0, 340.0, 520.0, 0.0], Some(road.line.length()))
+}
+
+/// In every fixed step, for each vehicle with its own `Progress`. `station` is where the
+/// vehicle was a step ago.
+fn step(road: &Road, gates: &Gates, progress: &mut Progress, position: DVec3, station: &mut f64) {
+    let place = road.place_of(position, Some((*station, 20.0)));
+    *station = place.station;
+    let inside = place.right.abs() <= road.width_at(place.station) / 2.0;
+    match gates.step(progress, place.station, inside, 5.0) {
+        Passed::Lap(lap) => println!("lap {lap} is done"),
+        Passed::Gate(index) => println!("gate {index} is passed"),
+        Passed::Nothing => {}
+    }
+}
+```
+
+Two stations of one vehicle, a step apart, have the gate between them or not: no speed is too high for a gate. Only the gate that comes next counts, only forwards, and only while `inside` is true. The last number is the longest way in one step that counts as driven, in metres: a vehicle that the game puts somewhere else has not passed the gates between.
+
 ## Not there yet
 
-- Gates and laps.
 - A branch that leaves a road and comes back to it.
 - The order of the vehicles in a race.
 - A file format for a road, and editing a road in the editor. A game reads its own table and makes the `Road` from it.
