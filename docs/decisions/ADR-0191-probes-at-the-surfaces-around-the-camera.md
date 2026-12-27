@@ -72,7 +72,17 @@ A walk along a closed corridor changed a part by up to 25.8 without taking the m
 | Sunlit room | 6.82, 6.74, 6.68 ms | 7.15, 7.19, 7.71 ms |
 | Open floor of 2,000 m with a pillar | 6.94, 6.78, 6.86 ms | 7.21, 7.07, 7.87 ms |
 
-That is 0.3 to 0.5 ms more, and in two noisy rounds 1.0. On a walk a frame takes about 1.5 ms more than at rest, against 0.8 ms with the grid alone. In every fourth frame the CPU needs 1.1 ms to bring together what the rays found, and the table of the cells, 0.7 MB, goes to the GPU. In its second frame a large scene makes 11 pipelines and 17 textures again, for the shaders that read these probes; no later frame makes any. The RTX 2080 SUPER is measured in the final pass.
+That is 0.3 to 0.5 ms more, and in two noisy rounds 1.0. On a walk a frame takes about 1.5 ms more than at rest, against 0.8 ms with the grid alone. In every fourth frame the CPU needs 1.1 ms to bring together what the rays found, and the table of the cells, 0.7 MB, goes to the GPU. In its second frame a large scene makes 11 pipelines and 17 textures again, for the shaders that read these probes; no later frame makes any.
+
+**On an RTX 2080 SUPER**, 2560 × 1440, the commit before (c7a462cb) and this change (5db211b4) in turns, six rounds of 200 frames at rest and two on a walk of 2.5 cm a frame. The GPU time of all passes of a frame; the clock of the card was 1950 to 1980 MHz. The hall is that of #1462; the room and the floor were built for this measurement:
+
+| Scene | At rest, before | At rest, now | On a walk, before | On a walk, now |
+|---|---|---|---|---|
+| Hall with windows | 1.54 to 1.56 ms | 1.55 to 1.61 ms | 1.53 to 1.55 ms | 2.25 to 2.26 ms |
+| Sunlit room of 8 × 4 × 12 m | 1.46 to 1.48 ms | 1.47 to 1.48 ms | 1.46 to 1.48 ms | 1.47 to 1.48 ms |
+| Open floor of 2,000 m with a pillar | 0.89 to 0.90 ms | 1.07 to 1.11 ms | 0.90 to 0.91 ms | 1.61 ms |
+
+That is nothing to 0.2 ms more at rest and 0.7 ms more on a walk, in the pass that measures these probes. The room has one grid and none of them. By the clock of the processor a frame is 0.01 to 0.3 ms longer at rest and 0.8 to 0.9 ms on a walk.
 
 **A new place**, 60 m away in the same hall: four of five spots have their final light within 10 % in the first 20 frames, the fifth after 40. With the grid alone it took up to 220. The probes rest after 1,050 to 1,440 frames in place of 600. In a new scene of the editor, with its ground, the picture rests after 1,884 to 1,905 frames, about half a minute at 60 frames a second. With all probes in use it can take 2,000.
 
