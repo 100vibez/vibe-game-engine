@@ -108,12 +108,6 @@ fn req_editor_291_unopened_shared_set_is_refused_and_file_shown() {
     session.stop();
 }
 
-fn fd_count() -> usize {
-    std::fs::read_dir("/proc/self/fd")
-        .expect("descriptors")
-        .count()
-}
-
 #[test]
 fn req_editor_291_descriptors_close_after_stop_crash_and_refusal() {
     if std::env::var_os("VGE_TEST_EDITOR_FDS_ISOLATED").is_none() {
@@ -132,7 +126,7 @@ fn check_play_descriptors() {
     let mut session = session_playing_with(&dir, Some("shared_frames::program_engine_game"));
     session.set_game_gpu(FrameGpu::of(&device));
     session.set_build_in_background(false);
-    let baseline = fd_count();
+    let baseline = descriptors_before_play(&mut session);
     for ending in 0..3 {
         assert!(session.play());
         wait_until(&mut session, |s, _| s.game_in_viewport());
@@ -145,11 +139,7 @@ fn check_play_descriptors() {
         device
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("GPU finishes");
-        assert_eq!(
-            fd_count(),
-            baseline,
-            "descriptor count after ending {ending}"
-        );
+        assert_descriptors(&baseline, &format!("after ending {ending}"));
     }
 }
 
