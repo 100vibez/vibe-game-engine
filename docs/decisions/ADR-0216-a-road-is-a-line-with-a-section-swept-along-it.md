@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-27 |
-| Serves | [REQ-ASSET-037](../requirements/assets/REQ-ASSET-037.md), issue #1596 |
+| Serves | [REQ-ASSET-037](../requirements/assets/REQ-ASSET-037.md), [REQ-ASSET-038](../requirements/assets/REQ-ASSET-038.md), issue #1596 |
 | Rests on | — |
 
 ## Context
