@@ -1,7 +1,7 @@
 //! The fixed step of the frame (REQ-CORE-002).
 
 use crate::step_poses::{note_end_of_steps, note_start_of_steps};
-use crate::Time;
+use crate::{Time, WorldClock};
 use std::time::Duration;
 
 /// The rate of the phase [`Phase::FixedStep`](crate::Phase::FixedStep).
@@ -108,6 +108,9 @@ pub(crate) fn run_fixed_steps(
     world.resource_mut::<Time>().set_delta(step);
     note_start_of_steps(world);
     for _ in 0..steps {
+        if let Some(mut clock) = world.get_resource_mut::<WorldClock>() {
+            clock.advance(step);
+        }
         run_step(world);
     }
     note_end_of_steps(world);

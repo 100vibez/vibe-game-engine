@@ -59,6 +59,7 @@ impl App {
     /// Creates a new application with an empty world and the systems that start a frame.
     ///
     /// The resources [`Time`], [`Clock`](crate::Clock), [`FixedTime`](crate::FixedTime),
+    /// [`WorldClock`](crate::WorldClock),
     /// [`CursorGrab`], [`InputSource`](crate::InputSource) and [`EndRequest`] are there. The input state comes with the plugin of `vibe-input`, which
     /// a `Game` and the default plugins of the engine add.
     #[must_use]
@@ -67,6 +68,7 @@ impl App {
         world.insert_resource(Time::default());
         world.insert_resource(Clock::default());
         world.insert_resource(crate::FixedTime::default());
+        world.insert_resource(crate::WorldClock::default());
         world.insert_resource(EventLists::default());
         world.insert_resource(CursorGrab::default());
         world.insert_resource(WindowCursor::default());

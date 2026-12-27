@@ -8,7 +8,7 @@ The order of systems inside a phase, events and the fixed step are described in 
 
 `App::new()` gives an app with an empty world and these parts of the engine, and nothing else:
 
-- the resources `Time`, `Clock`, `FixedTime`, `CursorGrab`, `InputSource` and `EndRequest`;
+- the resources `Time`, `Clock`, `FixedTime`, `WorldClock`, `CursorGrab`, `InputSource` and `EndRequest`;
 - the event type `WindowReport`, which carries what the window reported;
 - three systems in the phase `Input`: the one that writes `Time`, the one that drops the events that every reader has had, and the one that turns a new size of the window into the resource `PendingResize`.
 
@@ -177,6 +177,38 @@ assert_eq!(time.elapsed(), Duration::from_millis(40));
 ```
 
 While the phase `FixedStep` runs, `Time::delta` is the length of one step, `FixedTime::step`, 1/60 of a second by default; after it, `delta` is the length of the frame again. See [The fixed step](ecs.md#the-fixed-step).
+
+### The time of the world
+
+`Time` goes on from the start of the program. The time in the world of a game is the resource `WorldClock` ([REQ-CORE-035](../requirements/core/REQ-CORE-035.md)). It moves by one fixed step at a time, and a game can stop it, set it and save it. Use it for what should be the same after a saved game is loaded, or after a part of the world was removed and loaded again: a gust, a ring that closes, the movement of plants.
+
+| Method | What it does |
+|---|---|
+| `now()` | The time at the last step, for systems of the phase `FixedStep` |
+| `drawn(&fixed_time)` | The time of the picture, between the last two steps, for systems that draw |
+| `set(time)` | Goes to a time, earlier or later |
+| `pause()`, `resume()`, `is_paused()` | Stops the clock and lets it go on. Physics and `Time` do not stop |
+
+```rust
+use std::time::Duration;
+use vibe_engine::ecs::{Query, Res};
+use vibe_engine::prelude::*;
+
+/// A reed that swings once in four seconds. It needs no memory: its place follows from the time.
+fn sway(clock: Res<WorldClock>, fixed: Res<FixedTime>, mut reeds: Query<&mut Transform>) {
+    let turns = clock.drawn(&fixed).as_secs_f64() / 4.0;
+    let angle = 0.2 * (turns.fract() * std::f64::consts::TAU).sin() as f32;
+    for mut reed in &mut reeds {
+        reed.rotation = Quat::from_rotation_z(angle);
+    }
+}
+
+let mut app = App::new();
+app.add_system(sway);
+
+// Go on from a saved game.
+app.world_mut().resource_mut::<WorldClock>().set(Duration::from_secs(90));
+```
 
 ## Without a window
 
