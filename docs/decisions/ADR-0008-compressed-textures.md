@@ -134,7 +134,7 @@ The floats were measured on the desktop with `FineNormals::Floats`, not in a bro
 | Floats from 0 to 1, as before | 16.6 % | 13.9 % | 30.8 % | 26.1 % |
 | Floats with a sign | 3.8 % | 3.6 % | 7.3 % | 6.9 % |
 
-The range of the highlight is about 54 of 255 levels with a roughness of 0.07 and about 100 with 0.03. The Apple M5 is measured in the final pass. No browser was used: the floats were asked for on the desktop with `FineNormals::Floats`.
+The range of the highlight is about 54 of 255 levels with a roughness of 0.07 and about 100 with 0.03. On an Apple M5 the whole numbers give 3.8 % and the floats 3.9 % with a roughness of 0.07, and 6.3 % and 7.0 % with 0.03. No browser was used: the floats were asked for on the desktop with `FineNormals::Floats`.
 
 **Options that were not taken.**
 

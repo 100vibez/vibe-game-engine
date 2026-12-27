@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1493 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-109](../requirements/rendering/REQ-RND-109.md), [REQ-RND-094](../requirements/rendering/REQ-RND-094.md), issues #1390 and #1389 |
 | Changes | [ADR-0174](ADR-0174-light-of-lamps-in-the-air.md): its limit "The fog under a roof keeps the light of the sky", and the samples of the sun. [ADR-0100](ADR-0100-a-probe-grid-follows-the-view-into-the-scene.md): where the grid is for a camera near the floor of a high scene, and for a flat view from outside |
@@ -62,7 +62,7 @@ The path-traced pictures are from a public test room of 8 × 4 × 20 m with wall
 
 **Outdoors the air is darker near the ground**, since the ground gives back less light than the sky. The old value was 38 to 52 % too bright there.
 
-**Cost.** On an Apple M5 at 2560 × 1440, with no other work but services of the system. The times of single passes overlap on this card, so whole frames with and without the light in the air were timed in turns: medians of 200 pairs, three runs. The last form was timed once while other programs were at work; its quiet time is measured in the final pass.
+**Cost.** On an Apple M5 at 2560 × 1440, with no other work but services of the system. The times of single passes overlap on this card, so whole frames with and without the light in the air were timed in turns: medians of 200 pairs, three runs. The last form was timed once while other programs were at work; the scenes were not kept, so its quiet time was measured later in others (below).
 
 | View | Before | First form | Second form | Last form, one run |
 |---|---|---|---|---|
@@ -76,6 +76,19 @@ The path-traced pictures are from a public test room of 8 × 4 × 20 m with wall
 The first form looked once at the sun in a cell of thin fog and asked the probes at the middle of a cell. The second also stopped a column at its own surface, and the last does not. In thin fog the second look takes about 0.07 ms and the way the probes are asked 0.03 to 0.06 ms. In the worst view they take up to 0.01 and 0.01 to 0.03 ms.
 
 The aim of ADR-0174 was 1.0 ms. The worst view found, up to the sky in fog of 0.04, is above it, so the limit is now 1.05 ms (REQ-RND-109, criterion 9): the outline on the wall of a dark room is seen, 0.03 ms are not. One round while other programs were at work gave 1.07 ms. A shorter run with only two of the views read about 0.05 ms less for every form, for a reason that was not found. In the worst view no column has an end. Without the end at the surfaces, the mean of each probe and the parts that follow the light, the pass took up to 2.6 ms.
+
+**The last form on a quiet Apple M5**, in scenes built anew: a room of 8 × 4 × 12 m with three windows, and a street 10 m wide between houses of 8 to 14 m on a ground of 120 m, both under a sun of 100,000 lux. The same size and way of timing, three rounds. The numbers do not compare one by one with the table above:
+
+| View | At the merge of this record (1e3679df) | On 27 December (c0d11814) |
+|---|---|---|
+| Room with windows and the sun, fog of 0.04 per metre | 0.81 to 0.82 ms | 0.81 ms |
+| Along the street, 0.01 | 0.83 ms | 0.87 ms |
+| Up to the sky from this street, 0.01 | 0.97 ms | 1.02 ms |
+| The same, 0.04 | **1.07 to 1.08 ms** | **1.14 ms** |
+| The same, 0.005 | 0.95 ms, once 1.10 | 0.99 to 1.04 ms |
+| The same, 0.002 | 0.94 to 0.95 ms | 1.00 ms |
+
+**The limit of 1.05 ms does not hold in this view.** It was passed by 0.03 ms at the merge, and is by 0.09 ms now. The 0.04 to 0.07 ms that came since in the street came with the probes at surfaces (#1570): just before it, the rounds without other load read as at the merge. The room has one grid and no such probes, and has none of it. The strength of the sun counts: with one so weak that it does not show beside the sky, the same view took 0.77 ms.
 
 On an RTX 2080 SUPER, with the same scenes, size and way of timing, three runs. The last form is measured in the final pass:
 

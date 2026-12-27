@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1553 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-112](../requirements/rendering/REQ-RND-112.md), issue #1496, tracker #1353 |
 | Changed by | [ADR-0206](ADR-0206-a-lamp-under-a-pixel-is-waited-for.md): a lamp of one pixel no longer goes on and off |
@@ -73,7 +73,7 @@ The part of its light that a lamp gives to bloom, in a turn of 1.3 pixels a fram
 
 **The time** of the smoothing at 2560 × 1440 on the RTX 2080 SUPER, the median of 200 frames in two runs: with 4 small lamps 0.66 to 0.67 ms, as before, and with 1,000 it is 0.68 ms, where it was 0.66 to 0.67. That is at most 0.02 ms more. No memory is added.
 
-**On an Apple M5:** measured in the final pass. ADR-0182 has a place in this shader that is slow there, so its time has to be looked at.
+**On an Apple M5**, the median of 200 frames, three runs of each version in turns that agree within 0.002 ms: 1.30 ms before and 1.31 ms now with 4 small lamps, and 1.29 and 1.33 ms with 1,000. That is at most 0.04 ms more, within the 0.05 ms that REQ-RND-112 allows on the other card. The place in this shader that is slow there (ADR-0182) is not made worse. A first number of about 0.2 ms, read while the change was written, does not show.
 
 ## Limits
 

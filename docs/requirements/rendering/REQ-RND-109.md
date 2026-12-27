@@ -38,7 +38,7 @@ The fog had the light of the open sky everywhere. A room without a window glowed
 | 3 | Also the unit tests in `crates/vibe-renderer/src/gi/reach.rs`: a walk of 200 m, and the border of the grid |
 | 7 | The first half: `scripts/same_pictures.sh` against the commit before. None of its pictures has light in the air, so the second half is not verified by a kept picture |
 | 10 | `req_rnd_109_the_air_beside_a_door_does_not_step` in `crates/vibe-engine/tests/render_features/air_beside_a_door.rs` |
-| 9 | Measured by hand: whole frames with and without the light in the air, in ADR-0190. No test holds it (#1512) |
+| 9 | Measured by hand: whole frames with and without the light in the air, in ADR-0190. **Not met in one view:** up to the sky from a street, in fog of 0.04 per metre, it takes 1.14 ms. No test holds it (#1512) |
 
 ## Notes
 

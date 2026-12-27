@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
+| Status | Accepted with the merge of #1563 on 2026-12-26 |
 | Date | 2026-12-27 |
 | Serves | [REQ-RND-119](../requirements/rendering/REQ-RND-119.md), issue #1336 |
 | Supersedes | Nothing |
@@ -82,7 +82,7 @@ So the strength of `ACES` and the clean steps of `AgX` exclude each other in cur
 | Street at night | 0.075 ms | 0.078 ms |
 | Colour chart by day | 0.055 ms | 0.070 ms |
 
-- The Apple M5 is measured in the final pass of this batch of work.
+- **On an Apple M5** the pass takes 0.27 ms with `ACES` and 0.37 ms with `AgX`, in a street and in a room by day, three turns within 0.003 ms. Whole frames show the same difference, 0.10 ms. So `AgX` costs far more there than on the other card.
 - A debug view keeps the curve of the project, as it has no grading.
 - In a game, the resource `SceneGrade` carries the value; while a scene has the setting, what is written goes with that scene.
 

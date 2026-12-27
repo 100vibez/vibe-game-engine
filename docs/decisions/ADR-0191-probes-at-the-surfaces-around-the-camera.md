@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1570 on 2026-12-27 |
 | Date | 2026-12-27 |
 | Serves | [REQ-RND-110](../requirements/rendering/REQ-RND-110.md), issues #1462 and #1455 |
 | Changes | [ADR-0100](ADR-0100-a-probe-grid-follows-the-view-into-the-scene.md): its limit "Then only the sky lights it, as if it stood in the open". The first criterion of [REQ-RND-069](../requirements/rendering/REQ-RND-069.md) |
