@@ -37,7 +37,7 @@ Temporal smoothing takes a third of the finest detail from a still picture, and 
 | 1 to 6 | The `req_rnd_135_*` cases in `crates/vibe-engine/tests/render_features/sharpness.rs`, on the GPU |
 | 5 | Also `req_rnd_135_*` in `crates/vibe-renderer/src/film/tests.rs` (reading and writing) |
 | 7 | `req_rnd_135_*` in `crates/vibe-editor/tests/project_settings.rs` and `crates/vibe-editor/tests/environment/film.rs` |
-| 8 to 10 | Measured by hand; the numbers are in the decision record. The RTX 2080 SUPER is measured in the final pass |
+| 8 to 10 | Measured by hand; the numbers are in the decision record. Criterion 10 on the RTX 2080 SUPER: 0.05 to 0.06 ms |
 
 ## Notes
 

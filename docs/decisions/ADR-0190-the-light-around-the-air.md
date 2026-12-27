@@ -90,7 +90,7 @@ The aim of ADR-0174 was 1.0 ms. The worst view found, up to the sky in fog of 0.
 
 **The limit of 1.05 ms does not hold in this view.** It was passed by 0.03 ms at the merge, and is by 0.09 ms now. The 0.04 to 0.07 ms that came since in the street came with the probes at surfaces (#1570): just before it, the rounds without other load read as at the merge. The room has one grid and no such probes, and has none of it. The strength of the sun counts: with one so weak that it does not show beside the sky, the same view took 0.77 ms.
 
-On an RTX 2080 SUPER, with the same scenes, size and way of timing, three runs. The last form is measured in the final pass:
+On an RTX 2080 SUPER, with the same scenes, size and way of timing, three runs. The last form has its own table below:
 
 | View | Before | First form | Second form |
 |---|---|---|---|
@@ -98,6 +98,19 @@ On an RTX 2080 SUPER, with the same scenes, size and way of timing, three runs. 
 | Open street with the sun, 0.01 | 0.23 to 0.24 ms | 0.50 to 0.52 ms | 0.51 to 0.58 ms |
 | Up to the sky from this street, 0.01 | 0.20 to 0.22 ms | 0.47 to 0.50 ms | 0.53 to 0.59 ms |
 | The same, 0.04 | 0.21 to 0.23 ms | 0.50 to 0.53 ms | 0.57 to 0.62 ms |
+
+**The last form on the RTX 2080 SUPER** (923a68ee, 27 December), in a room and a street built to the description above, so the numbers do not compare one by one with the table before. Whole frames with and without the light in the air, in turns: the median of the differences of 200 pairs, three rounds. The clock of the card was 1965 to 1980 MHz:
+
+| View | Last form | Its pass alone |
+|---|---|---|
+| Room with windows and the sun, fog of 0.04 per metre | 0.33 to 0.34 ms | 0.28 ms |
+| Along the street, 0.01 | 0.41 to 0.44 ms | 0.39 ms |
+| Up to the sky from this street, 0.01 | 0.38 to 0.41 ms | 0.35 to 0.36 ms |
+| The same, 0.04 | 0.38 to 0.41 ms | 0.35 to 0.36 ms |
+| The same, 0.005 | 0.37 to 0.41 ms | 0.35 to 0.36 ms |
+| The same, 0.002 | 0.37 to 0.41 ms | 0.35 to 0.36 ms |
+
+The thickness of the fog does not show on this card. The limit of REQ-RND-109, criterion 9, is for the Apple M5.
 
 Lamps in view together with probes, volumes of probes, and 3840 × 2160 are not measured. The new texture takes 5.5 MB.
 

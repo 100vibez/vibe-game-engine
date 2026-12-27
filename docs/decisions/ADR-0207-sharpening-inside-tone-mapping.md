@@ -58,7 +58,7 @@ In sunlight alone, the order is the same for a still picture: 0.0072 without, 0.
 
 **Small lamps at night**, eight of them past which the camera turns fast: 14 and not 13 jumps, and the largest is 3.1 of 255 in both. Standing, driving ahead and turning slowly change nothing.
 
-**Time** at 0.5 on an Apple M5, 2560 × 1440: tone mapping takes 0.60 and not 0.48 ms, and with local exposure 0.69 and not 0.56 ms. At 0 the shader reads nothing more. The RTX 2080 SUPER is measured in the final pass.
+**Time** at 0.5 on an Apple M5, 2560 × 1440: tone mapping takes 0.60 and not 0.48 ms, and with local exposure 0.69 and not 0.56 ms. At 0 the shader reads nothing more. On an RTX 2080 SUPER, in a street under the sun at the same size, tone mapping takes 0.19 and not 0.13 ms, and with local exposure 0.21 and not 0.16 ms: 0.06 and 0.05 ms more, as the median of the differences of 200 pairs of frames in three rounds, with the clock of the card at 1995 MHz.
 
 ## Limits
 

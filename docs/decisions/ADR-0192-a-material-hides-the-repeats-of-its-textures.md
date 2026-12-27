@@ -105,8 +105,19 @@ The content weights above, these walks and the times below were measured before 
 | 3840 × 2160 | 0.67, 0.68 ms | 0.93, 0.93 ms | 0.65, 0.60 ms | 0.75, 0.75 ms | 2.0 ms |
 
 - Whole frames take 0.00 to 0.18 ms more at 1080, 0.23 to 0.56 at 1440 and 0.60 to 0.88 at 2160.
-- The card changes its speed with the load, and these runs had it at a high level: the ordinary plane at 1080 took 0.22 to 0.30 ms, and up to 0.40 ms in a program with a lighter load. The limits are for the full clock under steady load. The clock itself and the time at the lower level: measured in the final pass.
-- What a material without the option costs against a shader built without it (the limit of 1 %): measured in the final pass.
+- The card changes its speed with the load, and these runs had it at a high level: the ordinary plane at 1080 took 0.22 to 0.30 ms, and up to 0.40 ms in a program with a lighter load. The limits are for the full clock under steady load.
+
+**The clock, the lower level and the limit of 1 %** (RTX 2080 SUPER, 27 December). The scene of the tables above was not kept (#1528), so this one was built anew: a floor with five textures of 512 pixels that fills the picture, seen from 1.7 m above it. The numbers do not compare one by one with the table above. The median of the differences of 200 pairs of frames, taken in turn, three rounds, at 923a68ee:
+
+| More with the option | Deferred, compressed | Deferred, uncompressed | Forward, compressed | Forward, uncompressed | Clock of the card | Limit |
+|---|---|---|---|---|---|---|
+| 1920 × 1080 | 0.25 ms | 0.25 ms | 0.20 ms | 0.21 to 0.22 ms | 1980 to 1995 MHz | 0.5 ms |
+| 2560 × 1440 | 0.36 ms | 0.36 ms | 0.31 ms | 0.32 ms | 1965 to 1980 MHz | none |
+| 3840 × 2160 | 0.51 to 0.52 ms | 0.58 to 0.60 ms | 0.47 ms | 0.47 ms | 1890 to 1965 MHz | 2.0 ms |
+
+- **Both limits hold at the full clock.** Frames that follow one another without a pause keep the card at 1890 to 1995 MHz.
+- **At the lower level a pass takes up to five times as long.** With a pause of 14 ms before each pair of frames, the card falls to 405 to 705 MHz at 1080 and to 915 to 1245 MHz at 2160. The option then adds 0.65 to 0.92 ms at 1080, 0.93 to 1.09 ms at 1440 and 0.84 to 1.00 ms at 2160, and the floor without it takes 0.54 to 0.55 ms in the G-buffer at 1080, where it takes 0.18 to 0.22 ms at the full clock. The limit of 0.5 ms is not for this level: the card slows down because the frame leaves it time.
+- **A material without the option costs nothing that can be measured.** The pass that draws the floor, with the shader before the option (1e3679df) and with the shipped one (cc20da5c), six rounds each in turns: between 1.7 % less and 0.9 % more over the twelve cases, and at most 0.9 % more at 1080 (0.227 against 0.225 ms, deferred and uncompressed) and 0.1 % more at 2160. Two rounds of one shader differ by as much. The limit of 1 % holds.
 
 ## Limits
 

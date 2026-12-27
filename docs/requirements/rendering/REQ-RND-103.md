@@ -49,7 +49,7 @@ The lamps are 100 times brighter than white, before black; in criterion 14 they 
 
 **The lamp of one pixel in criterion 3 is one of 0.9 pixels** at the end of the turn, because the turn takes it farther away. The samples of some frames miss it. It gave half of its light until lamps under a pixel were waited for ([ADR-0206](../../decisions/ADR-0206-a-lamp-under-a-pixel-is-waited-for.md)).
 
-**Criterion 9 allowed 0.05 ms until lamps under a pixel were waited for.** That adds 0.05 ms on an Apple M5, to the 0.02 ms from before. ADR-0206 has the numbers and what was tried. The RTX 2080 SUPER is measured in the final pass.
+**Criterion 9 allowed 0.05 ms until lamps under a pixel were waited for.** That adds 0.05 ms on an Apple M5, to the 0.02 ms from before. ADR-0206 has the numbers and what was tried. On an RTX 2080 SUPER it adds less than 0.01 ms.
 
 **Criterion 2 is measured before the rounding** (#1516). There the glow changes by 0.42 to 0.47 of a step in its worst part, over 256 frames, on an RTX 2080 SUPER and on the software driver. That part is beside a lamp, where the glow stands at 42 of 255, so the change is about 2 % of its light; the mean change over all parts is under 0.002 of a step. The rounded picture cannot say this: without noise, a flat part of 8 × 8 pixels shows a small change of its light as nothing or as a whole step, and the same frames read 0.38 to 0.59 by the span of 16 frames that is taken. What the noise before the rounding may add between frames is criterion 12 of [REQ-RND-108](REQ-RND-108.md).
 
