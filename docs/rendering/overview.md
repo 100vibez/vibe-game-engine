@@ -118,6 +118,8 @@ Each extra stop of `output.exposure` doubles the brightness.
 
 `RenderConfig::for_2d()` is the frame of a game without 3D objects: `surface`, `transparent`, `aerial_perspective` and `tonemapping` are `None`, the picture has no [dithering](post-processing.md#dithering), and everything else is as in the default frame. An empty frame clears the picture and depth and displays the background.
 
+A project with a [render settings file](../editor/projects-and-scenes.md) names these values there, because the file stands over the configuration of the code. A file that leaves `dithering` out has the pattern of every new project. A game with pixel art writes `"dithering": "Off"`: the noise moves some pixels of a flat colour by one step, and pixel art is meant to show the bytes of its pictures.
+
 ```rust,no_run
 use vibe_engine::prelude::*;
 

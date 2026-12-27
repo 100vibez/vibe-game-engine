@@ -229,7 +229,7 @@ Black stays black and white stays white, and a grey stays grey in every pixel: i
 
 Dithering does not replace film grain: it is one step high and takes away bands, and grain is a look.
 
-The picture is rounded once, by the pass that writes the display, after the grain. With fast smoothing, or with a pass of the game after tone mapping, the picture stays light in floats until that last pass. This takes 14.7 MB more at 2560 × 1440, and 0.03 to 0.07 ms on an RTX 2080 SUPER, measured on a machine that did other work.
+The picture is rounded once, by the pass that writes the display, after the grain. With fast smoothing, or with a pass of the game after tone mapping, the picture stays light in floats until that last pass. This takes 14.7 MB more at 2560 × 1440. On an RTX 2080 SUPER it adds 0.02 ms with fast smoothing and 0.01 ms with a pass of the game, and such a pass itself takes about 0.03 ms more, because it reads and writes floats.
 
 It costs 0.045 ms at 2560 × 1440 on an RTX 2080 SUPER with temporal smoothing and 0.055 ms without smoothing, which is four fifths of the time of tone mapping without it. Off, the pass rounds as it did before dithering; no cost of that could be measured.
 
