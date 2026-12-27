@@ -9,8 +9,8 @@ use vibe_engine::renderer::{
 
 use crate::common::*;
 use crate::daylight::{config, sun, sunny_scene};
-use crate::light_around_air::settle;
 use crate::probe_grid::SUN_DIRECTION;
+use crate::rest::settle;
 
 mod path_traced;
 

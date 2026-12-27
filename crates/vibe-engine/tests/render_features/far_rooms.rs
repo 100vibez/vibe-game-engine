@@ -10,7 +10,7 @@ use vibe_engine::renderer::{
 };
 
 use crate::common::*;
-use crate::light_around_air::settle;
+use crate::rest::settle;
 
 /// Pixels of the picture: a board 84 m away is 6 of them wide.
 const SIZE: (u32, u32) = (1280, 720);

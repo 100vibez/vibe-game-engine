@@ -1,7 +1,8 @@
 //! The light in the air beside the outline of a door (REQ-RND-109, criterion 10).
 
 use crate::common::*;
-use crate::light_around_air::{in_fog_under, settle};
+use crate::light_around_air::in_fog_under;
+use crate::rest::settle;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{LitAir, Skybox};
