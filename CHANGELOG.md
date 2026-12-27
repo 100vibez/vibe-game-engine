@@ -70,6 +70,9 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- A still picture with temporal smoothing is no longer brighter by up to 0.1 %. What a pixel remembers
+  about thin things was read as light. See
+  [ADR-0205](docs/decisions/ADR-0205-thin-things-come-and-go-step-by-step.md#correction).
 - A lamp smaller than a pixel keeps its glow under temporal smoothing, down to half a pixel. When
   it is turned off, its glow fades within 40 frames and is not gone at once. See
   [the guide](docs/rendering/post-processing.md),

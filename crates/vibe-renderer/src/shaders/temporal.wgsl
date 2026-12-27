@@ -150,9 +150,11 @@ fn stored_at(place: vec2<i32>, last: vec2<i32>) -> vec4<f32> {
     return textureLoad(history, clamp(place, vec2<i32>(0), last), 0);
 }
 
-/// A stored pixel of the history as its squeezed light (rgb) and its true brightness (a).
+/// A stored pixel of the history as its squeezed light (rgb) and its true brightness (a). The memory
+/// in the last bits is no light: read with it, a still picture gets brighter in every frame (#1571).
 fn squeezed(old: vec4<f32>) -> vec4<f32> {
-    return vec4<f32>(squeeze(old.rgb), bright_of(old.a));
+    let light = bitcast<vec3<f32>>(bitcast<vec3<u32>>(old.rgb) & ~MEMORY_BITS);
+    return vec4<f32>(squeeze(light), bright_of(old.a));
 }
 
 /// Reads the history with a sharp filter (Catmull-Rom), at a place counted in pixels, whose
