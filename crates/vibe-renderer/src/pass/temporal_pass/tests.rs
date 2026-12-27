@@ -273,6 +273,27 @@ fn req_rnd_021_the_light_of_a_surface_stays_what_it_is() {
     }
 }
 
+// REQ-RND-021, criterion 1: what a still pixel remembers is in the last bits of its colours, and
+// adds no light. Put on top of a rounded colour, it added up over the frames of the history, and this
+// surface was brighter by 0.04 % (#1571).
+#[test]
+fn req_rnd_021_the_memory_of_a_still_pixel_adds_no_light() {
+    let grey = [0.7, 0.7, 0.7, 1.0].map(f32_to_f16);
+    let pixels = vec![grey; (SIZE * SIZE) as usize];
+    let Some(frames) = run_frames(&vec![&pixels[..]; 200], SIZE, 0.0) else {
+        return;
+    };
+    let (_, history) = frames.last().expect("200 frames");
+    let true_light = from_half(grey[0]);
+    let most = history
+        .iter()
+        .flat_map(|pixel| &pixel[..3])
+        .map(|bits| (f32::from_bits(*bits) / true_light - 1.0).abs())
+        .fold(0.0, f32::max);
+    // The rounding and the bits themselves are at most 0.00005 of the light.
+    assert!(most < 0.0001, "a still light changes by {most} of itself");
+}
+
 // REQ-RND-021: a still pixel gets its own history. A place that goes through the coordinates of
 // the picture and back comes out a little beside the pixel, for widths that are no power of two.
 // Beside a dark pixel, the squeezed light of a bright one loses a part of its brightness by that.

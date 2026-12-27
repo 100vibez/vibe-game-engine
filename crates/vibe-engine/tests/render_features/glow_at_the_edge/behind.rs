@@ -20,7 +20,8 @@ fn beside_a_slanted_wall(slant: f32, before: f32) -> Option<f32> {
         let wall = wall.position_vec(front - turned * Vec3::Z * 0.01);
         wall.rotation(turned).material(matte(0.0, 0.0, 0.0)).build();
     };
-    FAR.just_outside(slanted, glowing(Vec3::ONE, LIGHT))
+    let way = FAR.in_each_frame();
+    way.just_outside(slanted, glowing(Vec3::ONE, LIGHT))
 }
 
 const SLANTS: [f32; 9] = [0.0, 20.0, 30.0, 45.0, 60.0, -20.0, -30.0, -45.0, -60.0];
@@ -70,7 +71,9 @@ fn req_rnd_106_a_narrow_post_hides_a_small_lamp() {
             let size = Vec3::new(wide / metre, 6.0, 0.02);
             scene.cube(Vec3::NEG_Z * (DISTANCE - 1.0), size, matte(0.0, 0.0, 0.0));
         };
-        let part = require_gpu!(FAR.just_outside(post, glowing(Vec3::ONE, LIGHT)));
+        let part = require_gpu!(FAR
+            .in_each_frame()
+            .just_outside(post, glowing(Vec3::ONE, LIGHT)));
         println!("a post of {wide} pixels: {part:.3}");
         parts.push(part);
     }
@@ -84,12 +87,16 @@ fn req_rnd_106_a_narrow_post_hides_a_small_lamp() {
 /// all its light, while the edge of a wall that moves by `step` pixels in a frame uncovers it. The
 /// lamp is `outside` pixels past the edge.
 fn most_at_once_from_behind_a_wall(outside: f32, step: f32) -> Option<[f32; 2]> {
-    let pixel = DISTANCE / WAY.focal();
-    let mut scene = FAR.scene(glowing(Vec3::ONE, LIGHT));
+    let way = Way {
+        size: 3.0,
+        ..ACROSS
+    };
+    let pixel = DISTANCE / way.focal();
+    let mut scene = way.scene(glowing(Vec3::ONE, LIGHT));
     let wall = Vec3::new(6.0, 5.0, 0.02);
     scene.cube(Vec3::NEG_Z * (DISTANCE - 0.3), wall, matte(0.0, 0.0, 0.0));
-    let mut views = FAR.renderer_of(&scene, only_glow())?;
-    turn(&mut views, FAR.turned(outside));
+    let mut view = way.renderer_of(&scene, only_glow())?;
+    turn(&mut view, way.turned(outside));
     let edge_to = |view: &mut HeadlessRenderer, edge: f32| {
         let mut all = view.world_mut().query::<&mut Transform>();
         let all = all.iter_mut(view.world_mut());
@@ -97,17 +104,12 @@ fn most_at_once_from_behind_a_wall(outside: f32, step: f32) -> Option<[f32; 2]> 
             place.position.x = edge * pixel - wall.x / 2.0;
         }
     };
-    for view in &mut views {
-        edge_to(view, 4.0);
-        view.run(40).expect("frames should render");
-    }
+    edge_to(&mut view, 4.0);
+    view.run(way.settling()).expect("frames should render");
     // Until the lamp is free, and until the smoothing of the picture has all of it.
     let light = (0..=(8.0 / step) as i32 + 24).map(|i| {
-        let edge = 4.0 - step * i as f32;
-        for view in &mut views {
-            edge_to(view, edge);
-        }
-        sum(&mut views)
+        edge_to(&mut view, 4.0 - step * i as f32);
+        sum(&mut view)
     });
     let light: Vec<f32> = light.collect();
     let (first, last) = (light[0], light[light.len() - 1]);

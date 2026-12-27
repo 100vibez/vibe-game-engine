@@ -57,13 +57,15 @@ impl RenderState {
     }
 
     /// Hands the volumes of light probes to the frame, when they changed. With the first one,
-    /// the frame is put together again with a surface shader that reads them.
+    /// or in a scene with probes at its surfaces, the frame is put together again with a surface
+    /// shader that reads them.
     pub(super) fn probe_volumes(
         &mut self,
         data: &ExtractedSceneData,
         now: &mut Arc<[VolumePlace]>,
     ) {
-        if !data.probe_volumes.is_empty() && self.features.read_probe_volumes() {
+        let reads = !data.probe_volumes.is_empty() || self.features.has_surface_probes();
+        if reads && self.features.read_probe_volumes() {
             self.rebuild_pipeline();
         }
         if **now != *data.probe_volumes {

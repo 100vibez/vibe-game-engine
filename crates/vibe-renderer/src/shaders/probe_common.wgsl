@@ -1,6 +1,8 @@
 // What all shaders with probes have in common. They declare
-// `var<uniform> probe_grids: ProbeGrids` and `var<storage, read> probe_volumes:
-// array<ProbeVolume>`, the volumes in the order in which they are read (ADR-0119). The volumes
+// `var<uniform> probe_grids: ProbeGrids`. The volumes, in the order in which they are read
+// (ADR-0119), and the probes at surfaces (ADR-0191) come from `volume_at`, `surface_probes`,
+// `surface_place`, `surface_in_order` and `order_of_surface`, of probe_tables.wgsl with
+// probe_volume_list.wgsl, or of probes_grid.wgsl for a shader that reads neither. The volumes
 // are not part of the uniform: read from a uniform with an index that changes, they cost a
 // surface far more than from a storage buffer.
 
@@ -31,7 +33,7 @@ struct ProbeGrid {
 
 // The grid of the probes being measured, and the grid of the copy that the picture passes
 // from when the scene of the rays changed (ADR-0140). The copy's states follow the measured
-// ones in `probe_states`, its volumes follow theirs in `probe_volumes`, and its light and
+// ones in `probe_states`, its volumes follow theirs in `volume_at`, and its light and
 // depths are layer 1 of the pictures.
 struct ProbeGrids {
     now: ProbeGrid,
@@ -85,13 +87,15 @@ struct ProbeVolume {
     high: vec3<f32>,
 }
 
-// Where a probe stands, in the grid or in a volume.
+// Where a probe stands, in the grid, in a volume or at a surface.
 struct ProbePlace {
     // Place of the probe of cell 0: of the world for the grid, of its volume for a volume.
     origin: vec3<f32>,
     spacing: f32,
     // The cell that it stands for: in the world for the grid, in its volume for a volume.
     cell: vec3<i32>,
+    // What its state names it: the cell, and for a probe at a surface its level too.
+    name: vec3<i32>,
 }
 
 struct ProbeState {
@@ -99,7 +103,7 @@ struct ProbeState {
     offset: vec3<f32>,
     // How often it was measured.
     samples: f32,
-    // The cell that it was measured for.
+    // The name of the place that it was measured for (`ProbePlace`).
     cell: vec3<i32>,
     // Bit 0: it is of use. Bits 1 to 3: how often it was moved. Bits 4 to 8: the number of the
     // light, and bits 9 to 23: that of the scene (`stamp_of_now`). The rest: how often its
@@ -145,22 +149,27 @@ fn cell_of_probe(index: u32) -> vec3<i32> {
     return first + (((wrapped - first) % count) + count) % count;
 }
 
-/// Where a probe stands: in the grid, or in the volume whose probes it is one of.
+/// Where a probe stands: in the grid, in the volume whose probes it is one of, or at a surface.
+/// The probes at surfaces have the numbers after those of the volumes.
 fn probe_place(index: u32) -> ProbePlace {
     if index < VOLUME_PROBES_FROM {
         let cell = cell_of_probe(index);
-        return ProbePlace(vec3<f32>(0.0), probe_grids.now.spacing, cell);
+        return ProbePlace(vec3<f32>(0.0), probe_grids.now.spacing, cell, cell);
+    }
+    let slot = index - VOLUME_PROBES_FROM;
+    if surface_probes() > 0u && slot >= probe_grids.now.volume_probes {
+        return surface_place(slot);
     }
     for (var v = 0u; v < min(probe_grids.now.volume_count, MAX_PROBE_VOLUMES); v = v + 1u) {
-        let volume = probe_volumes[v];
+        let volume = volume_at(v);
         let count = volume.count;
         let i = i32(index) - i32(volume.first_probe);
         if i >= 0 && i < count.x * count.y * count.z {
             let cell = vec3<i32>(i % count.x, (i / count.x) % count.y, i / (count.x * count.y));
-            return ProbePlace(volume.origin, volume.spacing, cell);
+            return ProbePlace(volume.origin, volume.spacing, cell, cell);
         }
     }
-    return ProbePlace(vec3<f32>(0.0), probe_grids.now.spacing, vec3<i32>(-1));
+    return ProbePlace(vec3<f32>(0.0), probe_grids.now.spacing, vec3<i32>(-1), vec3<i32>(-1));
 }
 
 /// Where a probe is, moved by `offset` cells from the middle of its cell.
@@ -168,27 +177,36 @@ fn probe_position(place: ProbePlace, offset: vec3<f32>) -> vec3<f32> {
     return place.origin + (vec3<f32>(place.cell) + offset) * place.spacing;
 }
 
-/// All probes that are measured: those of the volumes and those of the grid.
+/// All probes that are measured: those of the volumes, those at surfaces and those of the grid.
 fn measured_probes() -> u32 {
     let count = probe_grids.now.count;
-    return u32(count.x * count.y * count.z) + probe_grids.now.volume_probes;
+    return u32(count.x * count.y * count.z) + probe_grids.now.volume_probes + surface_probes();
 }
 
-/// The probe at a place in the order of measuring: first those of the volumes, then those of
-/// the grid.
+/// The probe at a place in the order of measuring: first those of the volumes, then those at
+/// surfaces, then those of the grid.
 fn probe_in_order(order: u32) -> u32 {
     if order < probe_grids.now.volume_probes {
         return VOLUME_PROBES_FROM + order;
     }
-    return order - probe_grids.now.volume_probes;
+    let after = order - probe_grids.now.volume_probes;
+    if after < surface_probes() {
+        return VOLUME_PROBES_FROM + surface_in_order(after);
+    }
+    return after - surface_probes();
 }
 
 /// The place of a probe in the order of measuring.
 fn order_of_probe(index: u32) -> u32 {
-    if index >= VOLUME_PROBES_FROM {
-        return index - VOLUME_PROBES_FROM;
+    let volume_probes = probe_grids.now.volume_probes;
+    if index < VOLUME_PROBES_FROM {
+        return index + volume_probes + surface_probes();
     }
-    return index + probe_grids.now.volume_probes;
+    let slot = index - VOLUME_PROBES_FROM;
+    if surface_probes() > 0u && slot >= volume_probes {
+        return volume_probes + order_of_surface(slot);
+    }
+    return slot;
 }
 
 /// How much a volume counts at a place: fully inside its box, and less over one of its cells
@@ -212,7 +230,7 @@ fn stamp_of_now() -> u32 {
 /// that it saw while the content arrived (issue #892).
 fn begins_anew(state: ProbeState, index: u32) -> bool {
     let scene = (state.flags >> 9u) & SCENE_MASK;
-    return any(state.cell != probe_place(index).cell) || scene != probe_grids.now.scene;
+    return any(state.cell != probe_place(index).name) || scene != probe_grids.now.scene;
 }
 
 /// How often a probe was measured, as far as that is still true.

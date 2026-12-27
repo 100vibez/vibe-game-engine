@@ -15,7 +15,7 @@ fn req_rnd_106_the_same_at_1440_lines() {
         lines: 1440,
         size: 10.0,
         step: 2.5,
-        ..WAY
+        ..ACROSS
     };
     views_go_evenly(way, way.renderer(only_glow()), HARDER);
 }
@@ -34,9 +34,5 @@ fn req_rnd_106_the_same_in_a_narrow_view() {
 // REQ-RND-106, criteria 1 and 2: bloom then reads the picture of the frame itself.
 #[test]
 fn req_rnd_106_the_same_without_a_smoothing_over_time() {
-    let scene = SMALL.scene(glowing(Vec3::ONE, LIGHT));
-    let views = SMALL.renderer_with(&scene, only_glow(), |config| {
-        config.smoothing = Smoothing::None;
-    });
-    views_go_evenly(SMALL, views, (MOST_AT_ONCE, 0.3));
+    goes_evenly(Way { size: 4.0, ..WAY }.in_each_frame());
 }

@@ -40,7 +40,7 @@ const MAX_LAMPS_PER_RAY: u32 = 64u;
 @group(0) @binding(2) var probe_light: texture_2d_array<f32>;
 @group(0) @binding(3) var probe_depth: texture_2d_array<f32>;
 @group(0) @binding(4) var probe_sampler: sampler;
-@group(0) @binding(5) var<storage, read> probe_volumes: array<ProbeVolume>;
+@group(0) @binding(5) var<storage, read> probe_tables: ProbeTables;
 @group(1) @binding(0) var<storage, read> nodes: array<Node>;
 @group(1) @binding(1) var<storage, read> triangles: array<Triangle>;
 // Light that arrives, as the probes store it (rgb), and distance (a). The distance is negative for a back.
@@ -150,6 +150,49 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
         let distance = length(to_light);
         if trace(position, to_light / distance, distance * 0.99, true, chosen_skip).distance >= FAR {
             light += chosen * total * f32(lighting.num_lamps) / f32(asked);
+        }
+    }
+    return light;
+}
+
+/// How often a ray goes on where no probes are.
+const STEPS_BEYOND: u32 = 3u;
+
+/// A direction away from a surface, more often along its normal, as a matt surface takes light.
+fn matt_direction(normal: vec3<f32>, seed: u32) -> vec3<f32> {
+    let z = 1.0 - 2.0 * random(seed);
+    let around = 2.0 * PI * random(seed + 15485863u);
+    let flat = sqrt(max(1.0 - z * z, 0.0));
+    let away = normal + vec3<f32>(cos(around) * flat, sin(around) * flat, z);
+    return select(normalize(away), normal, dot(away, away) < 1e-6);
+}
+
+/// Light that arrives at a place that no probes cover: the ray goes on by chance until it finds
+/// the sky or a place that probes cover. A closed room is dark there, and open ground is lit.
+fn light_beyond_probes(from_place: vec3<f32>, from_normal: vec3<f32>, spacing: f32, seed: u32) -> vec3<f32> {
+    var position = from_place;
+    var normal = from_normal;
+    var light = vec3<f32>(0.0);
+    var left = vec3<f32>(1.0);
+    for (var i = 0u; i < STEPS_BEYOND; i = i + 1u) {
+        let turn = seed + (i + 1u) * 104729u;
+        let direction = matt_direction(normal, turn);
+        let hit = trace(position, direction, FAR, false, 0u);
+        if hit.distance >= FAR {
+            return light + left * textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb;
+        }
+        if hit.is_back {
+            return light;
+        }
+        let t = triangles[hit.triangle];
+        normal = normalize(cross(t.edge1, t.edge2));
+        position += direction * hit.distance + normal * 0.002 * spacing;
+        left *= unpack4x8unorm(t.albedo).rgb;
+        let probes = light_from_probes(position, normal, -direction, normal, normal);
+        light += left * (direct_light(position, normal, turn + 1299709u) / PI + probes.first * probes.trust);
+        left *= 1.0 - probes.trust;
+        if probes.trust >= 1.0 {
+            return light;
         }
     }
     return light;
@@ -286,6 +329,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let direct = direct_light(position, normal, seed);
     // What the probes measured before brings light that has bounced more often.
     let bounced = light_from_probes(position, normal, -direction, normal, normal);
+    var arrives = bounced.first * bounced.trust;
+    if bounced.trust < 1.0 {
+        arrives += (1.0 - bounced.trust) * light_beyond_probes(position, normal, place.spacing, seed);
+    }
     var glow = t.emissive * lighting.exposure;
     if t.glow > 0u && glows[2u * t.glow].w == 0u {
         // The body of a lamp that is lit: the lamp is counted.
@@ -296,7 +343,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let chance = glow_chance(origin, t.glow) / area * hit.distance * hit.distance / facing;
         glow *= by_chance() / (by_chance() + f32(GLOW_RAYS) * chance);
     }
-    let light = glow + albedo * (direct / PI + bounced.first);
+    let light = glow + albedo * (direct / PI + arrives);
     // Not more than the probes can store.
     rays[slot] = vec4<f32>(min(light * stored, vec3<f32>(65504.0)), hit.distance);
 }

@@ -131,7 +131,7 @@ fn req_rnd_106_a_lamp_in_the_middle_has_the_same_glow_with_and_without_an_edge()
             edge,
             ..BloomSettings::default()
         };
-        let mut renderer = EVEN.renderer(bloom)?.swap_remove(1);
+        let mut renderer = EVEN.renderer(bloom)?;
         let picture = renderer.render(20).expect("frame should render");
         Some((picture, renderer.frame_counts().draw_calls))
     };
@@ -154,7 +154,7 @@ fn req_rnd_106_at_an_edge_of_0_nothing_is_drawn_beside_the_picture() {
             edge,
             ..BloomSettings::default()
         };
-        let mut renderer = WAY.renderer(bloom)?.swap_remove(1);
+        let mut renderer = WAY.renderer(bloom)?;
         renderer.move_camera(Vec3::ZERO, WAY.turned(WAY.size));
         renderer.run(3).expect("frames should render");
         Some(renderer.frame_counts().draw_calls)
@@ -185,11 +185,11 @@ fn req_rnd_106_bright_places_that_are_no_lamps_do_not_get_darker_at_the_edge() {
                 edge,
                 ..only_glow()
             };
-            let mut views = WAY.renderer_of(&scene, bloom)?;
-            let picture = views[1].render(40).expect("frame should render");
+            let mut view = WAY.renderer_of(&scene, bloom)?;
+            let picture = view.render(40).expect("frame should render");
             let (width, line) = (picture.width(), picture.height() / 2);
-            let at = |away: u32| linear(picture.get_pixel(width - 1 - away, line).0[1]);
-            Some([0, 8, 16, 32].map(|away| at(away) / STOPS[1].exp2()))
+            let at = |away: u32| light_of(picture.get_pixel(width - 1 - away, line).0[1]);
+            Some([0, 8, 16, 32].map(at))
         };
         let (before, now) = (require_gpu!(line(0.0)), line(6.0).expect("a GPU"));
         assert!(before[0] > 1.5, "{name} is above white: {before:?}");
@@ -220,11 +220,11 @@ fn req_rnd_106_a_glowing_wall_in_the_sun_keeps_the_light_of_the_sun_at_the_edge(
             edge,
             ..BloomSettings::default()
         };
-        let mut views = WAY.renderer_of(&scene, bloom)?;
-        let picture = views[1].render(40).expect("frame should render");
+        let mut view = WAY.renderer_of(&scene, bloom)?;
+        let picture = view.render(40).expect("frame should render");
         let (width, line) = (picture.width(), picture.height() / 2);
-        let at = |away: u32| linear(picture.get_pixel(width - 1 - away, line).0[1]);
-        Some([0, 4, 8, 16].map(|away| at(away) / STOPS[1].exp2()))
+        let at = |away: u32| light_of(picture.get_pixel(width - 1 - away, line).0[1]);
+        Some([0, 4, 8, 16].map(at))
     };
     let mut lost = Vec::new();
     for (own, sun) in [(3.0, 0.0), (3.0, 2.0), (1.5, 2.0), (5.0, 1.0)] {
@@ -254,8 +254,8 @@ fn req_rnd_106_the_exposure_decides_what_is_above_white_beside_the_picture() {
                 ..AutoExposure::default()
             });
         };
-        let mut views = WAY.renderer_with(&scene, only_glow(), change)?;
-        Some(glow(WAY, &mut views, &[outside])[0])
+        let mut view = WAY.renderer_with(&scene, only_glow(), change)?;
+        Some(glow(WAY, &mut view, &[outside])[0])
     };
     for outside in [-8.0, WAY.size] {
         let plain = require_gpu!(glow_at(0.0, outside));
@@ -280,8 +280,7 @@ fn req_rnd_106_the_edge_can_change_while_the_scene_runs() {
             ..RenderConfig::default()
         };
         let scene = WAY.scene(glowing(Vec3::ONE, LIGHT));
-        let mut views = WAY.renderer_with(&scene, only_glow(), |all| *all = config(edges[0]))?;
-        let mut view = views.swap_remove(1);
+        let mut view = WAY.renderer_with(&scene, only_glow(), |all| *all = config(edges[0]))?;
         view.move_camera(Vec3::ZERO, WAY.turned(WAY.size));
         view.run(40).expect("frames should render");
         view.set_config(config(edges[1]));

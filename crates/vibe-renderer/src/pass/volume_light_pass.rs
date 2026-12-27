@@ -20,13 +20,15 @@ const HEADER_BYTES: u64 = 8;
 /// Pixels along each side of a workgroup, as in `volume_light.wgsl`.
 const GROUP: u32 = 8;
 /// The entry points that read the samples, in the order in which they run.
-const ENTRIES: [&str; 3] = ["first_volume", "second_volume", "grid"];
+const ENTRIES: [&str; 4] = ["first_volume", "second_volume", SURFACES, "grid"];
+/// The one that reads the probes at surfaces, for a scene that has them (ADR-0191).
+const SURFACES: &str = "surfaces";
 
 /// Finds the light of the probes for each pixel.
 pub struct VolumeLightPass {
-    pipelines: [ComputePipeline; 3],
+    pipelines: [ComputePipeline; ENTRIES.len()],
     /// The same, for the copy that the picture passes from (ADR-0140).
-    old_pipelines: [ComputePipeline; 3],
+    old_pipelines: [ComputePipeline; ENTRIES.len()],
     upsample: ComputePipeline,
     frame_layout: BindGroupLayout,
     probes_layout: BindGroupLayout,
@@ -112,7 +114,8 @@ impl VolumeLightPass {
                 targets.samples.as_entire_binding(),
             ]),
         });
-        let passing = probes.passing;
+        let (passing, at_surfaces) = (probes.passing, probes.at_surfaces);
+        let runs = |entry: &&str| at_surfaces || **entry != *SURFACES;
         let probes = self.probes_group(ctx.bind_groups, &probes);
         let mut pass = ctx
             .encoder
@@ -123,8 +126,9 @@ impl VolumeLightPass {
         pass.set_bind_group(0, &frame, &[]);
         pass.set_bind_group(1, &probes, &[]);
         let half = (size.width.div_ceil(2), size.height.div_ceil(2));
-        let old = self.old_pipelines.iter().filter(|_| passing);
-        for pipeline in self.pipelines.iter().chain(old) {
+        let old = ENTRIES.iter().zip(&self.old_pipelines);
+        let all = (ENTRIES.iter().zip(&self.pipelines)).chain(old.filter(|_| passing));
+        for (_, pipeline) in all.filter(|(entry, _)| runs(entry)) {
             pass.set_pipeline(pipeline);
             pass.dispatch_workgroups(half.0.div_ceil(GROUP), half.1.div_ceil(GROUP), 1);
         }
@@ -162,6 +166,9 @@ fn source() -> String {
         shader_file!("volume_light.wgsl"),
         shader_file!("rgb9e5.wgsl"),
         shader_file!("probes_volumes.wgsl"),
+        shader_file!("probes_surfaces.wgsl"),
+        shader_file!("probe_tables.wgsl"),
+        shader_file!("probe_cells.wgsl"),
         shader_file!("probes.wgsl"),
         shader_file!("probe_common.wgsl"),
         shader_file!("octahedral.wgsl"),

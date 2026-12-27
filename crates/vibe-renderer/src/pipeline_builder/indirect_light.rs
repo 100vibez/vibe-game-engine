@@ -53,6 +53,12 @@ impl Probes {
         pass.as_ref().and_then(IndirectLightPass::rounds)
     }
 
+    /// Whether the scene has probes at the surfaces around the camera.
+    pub fn at_surfaces(&self) -> bool {
+        let pass = self.node.lock().expect("probes lock poisoned");
+        pass.as_ref().is_some_and(IndirectLightPass::has_surfaces)
+    }
+
     /// Says whether nobody sees the picture (`FrameFeatures::draw_unseen`).
     pub fn draw_unseen(&self, on: bool) {
         self.unseen.store(on, Ordering::Relaxed);

@@ -21,7 +21,7 @@ fn req_rnd_106_a_small_body_that_glows_hides_a_small_lamp() {
             let ball = |scene: &mut TestScene| {
                 scene.sphere(front, 0.25, glowing(Vec3::ONE, own));
             };
-            FAR.just_outside(ball, lamp)
+            FAR.in_each_frame().just_outside(ball, lamp)
         };
         let all = require_gpu!(both(glowing(Vec3::ONE, LIGHT)));
         let without = both(matte(0.0, 0.0, 0.0)).expect("a GPU");
@@ -74,8 +74,7 @@ fn largest_step_behind_a_shrinking_body(
     config.bloom = Bloom::Glow(BloomSettings::default());
     config.smoothing = Smoothing::Temporal;
     let mut view = gpu_driver::open(|| {
-        let width = way.lines * 16 / 9;
-        HeadlessRenderer::new(scene.doc.clone(), config.clone(), width, way.lines)
+        HeadlessRenderer::new(scene.doc.clone(), config.clone(), way.width(), way.lines)
     })?;
     view.move_camera(Vec3::ZERO, way.turned(20.0));
     let shape = |view: &mut HeadlessRenderer, size: Vec3| {
@@ -108,11 +107,14 @@ fn req_rnd_106_a_body_that_gets_small_goes_on_hiding_a_lamp() {
     let mut jumps = Vec::new();
     for (lines, size) in [(540, 3.0), (540, 6.0), (1080, 3.0), (1080, 6.0)] {
         for own in [0.5, 2.0, 5.0] {
-            let way = Way { lines, size, ..WAY };
+            let way = Way {
+                lines,
+                size,
+                ..ACROSS
+            };
             let behind = |lamp| largest_step_behind_a_shrinking_body(way, own, None, lamp);
             let step = require_gpu!(behind(glowing(Vec3::ONE, LIGHT)));
-            let alone = behind(matte(0.0, 0.0, 0.0)).expect("a GPU");
-            println!("{lines} lines, a lamp of {size} pixels behind {own}: {step:.2} of 255, without it {alone:.2}");
+            println!("{lines} lines, a lamp of {size} pixels behind {own}: {step:.2} of 255");
             if step > 2.0 {
                 jumps.push((lines, size, own, step));
             }
@@ -128,7 +130,11 @@ fn req_rnd_106_a_body_that_gets_small_goes_on_hiding_a_large_lamp() {
     for lines in [540, 1080] {
         for (name, long) in [("a ball", None), ("a bar", Some(60.0))] {
             let size = 24.0;
-            let way = Way { lines, size, ..WAY };
+            let way = Way {
+                lines,
+                size,
+                ..ACROSS
+            };
             let behind = |lamp| largest_step_behind_a_shrinking_body(way, 0.5, long, lamp);
             let step = require_gpu!(behind(glowing(Vec3::ONE, LIGHT)));
             println!("{lines} lines, a lamp of {size} pixels behind {name}: {step:.2} of 255");
@@ -154,8 +160,8 @@ fn glow_with(way: Way, away: f32, other: bool) -> Option<f32> {
         let nearer = Vec3::new(0.0, way.size / 2.0 + 5.5, way.size + 5.0) * pixel;
         scene.sphere(place + nearer, 3.0 * pixel, glowing(Vec3::ONE, 0.01));
     }
-    let mut views = way.renderer_of(&scene, only_glow())?;
-    Some(glow(way, &mut views, &[WAY.size])[0])
+    let mut view = way.renderer_of(&scene, only_glow())?;
+    Some(glow(way, &mut view, &[WAY.size])[0])
 }
 
 // REQ-RND-106, criterion 4: a lamp does not hide itself, at any size and distance.
@@ -166,7 +172,7 @@ fn req_rnd_106_a_small_lamp_does_not_hide_itself() {
         .into_iter()
         .flat_map(|size| [(size, 1.0), (size, 5.0)])
     {
-        let way = Way { size, ..WAY };
+        let way = Way { size, ..WAY }.in_each_frame();
         let alone = require_gpu!(glow_with(way, away, false));
         let part = glow_with(way, away, true).expect("a GPU") / alone;
         println!("{size} pixels, {away} times as far: {part:.4} of {alone:.0}");

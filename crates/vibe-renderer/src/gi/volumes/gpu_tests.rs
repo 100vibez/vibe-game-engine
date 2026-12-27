@@ -65,7 +65,12 @@ fn weights(volume: &VolumeLayout, places: &[Vec3]) -> Option<Vec<f32>> {
 
 /// The pipeline of `ENTRY`, with the shared part of the probes.
 fn pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
-    let source = [ENTRY, include_str!("../../shaders/probe_common.wgsl")].concat();
+    let source = [
+        ENTRY,
+        crate::gi::ONLY_VOLUMES,
+        include_str!("../../shaders/probe_common.wgsl"),
+    ]
+    .concat();
     let module = crate::shader::create_shader_module(device, &source, "Volume Weights");
     device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: None,

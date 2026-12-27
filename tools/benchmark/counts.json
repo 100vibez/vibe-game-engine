@@ -10,20 +10,20 @@
       "first_frame": {
         "draw_calls": 128,
         "triangles": 2452713,
-        "buffers": 81,
-        "textures": 65,
-        "bind_groups": 92,
-        "pipelines": 52,
-        "uploaded_bytes": 38683604
+        "buffers": 91,
+        "textures": 67,
+        "bind_groups": 95,
+        "pipelines": 53,
+        "uploaded_bytes": 39363524
       },
       "frames": {
         "draw_calls": 978,
         "triangles": 55294606,
-        "buffers": 0,
-        "textures": 0,
-        "bind_groups": 0,
-        "pipelines": 0,
-        "uploaded_bytes": 492448
+        "buffers": 2,
+        "textures": 17,
+        "bind_groups": 73,
+        "pipelines": 11,
+        "uploaded_bytes": 5264160
       }
     },
     {
@@ -31,20 +31,20 @@
       "first_frame": {
         "draw_calls": 128,
         "triangles": 2452713,
-        "buffers": 81,
-        "textures": 65,
-        "bind_groups": 92,
-        "pipelines": 52,
-        "uploaded_bytes": 38725880
+        "buffers": 91,
+        "textures": 67,
+        "bind_groups": 95,
+        "pipelines": 53,
+        "uploaded_bytes": 39405800
       },
       "frames": {
         "draw_calls": 978,
         "triangles": 55294606,
-        "buffers": 0,
-        "textures": 0,
-        "bind_groups": 0,
-        "pipelines": 0,
-        "uploaded_bytes": 2762376
+        "buffers": 2,
+        "textures": 17,
+        "bind_groups": 73,
+        "pipelines": 11,
+        "uploaded_bytes": 7534088
       }
     },
     {
@@ -52,20 +52,20 @@
       "first_frame": {
         "draw_calls": 395,
         "triangles": 2452713,
-        "buffers": 273,
-        "textures": 257,
-        "bind_groups": 156,
-        "pipelines": 52,
-        "uploaded_bytes": 53314516
+        "buffers": 283,
+        "textures": 259,
+        "bind_groups": 159,
+        "pipelines": 53,
+        "uploaded_bytes": 53994436
       },
       "frames": {
         "draw_calls": 8649,
         "triangles": 55294606,
-        "buffers": 0,
-        "textures": 0,
-        "bind_groups": 0,
-        "pipelines": 0,
-        "uploaded_bytes": 492448
+        "buffers": 2,
+        "textures": 17,
+        "bind_groups": 73,
+        "pipelines": 11,
+        "uploaded_bytes": 5264160
       }
     }
   ]

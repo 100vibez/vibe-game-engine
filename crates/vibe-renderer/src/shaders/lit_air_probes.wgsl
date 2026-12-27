@@ -1,7 +1,7 @@
 // Finds the light around the air from the probes (ADR-0190), in the cells of the volume. Larger
 // ones leave bands along the walls, and deeper ones mix in the light behind them.
 // Joined with lit_air_places.wgsl, lit_air_ray.wgsl, lit_air_seen.wgsl or lit_air_all_seen.wgsl,
-// probes_volumes.wgsl, probes.wgsl,
+// lit_air_surfaces.wgsl, probes_volumes.wgsl, probes_surfaces.wgsl, probe_tables.wgsl, probes.wgsl,
 // probe_common.wgsl and octahedral.wgsl. lit_air.wgsl reads it (`lit_air_around.wgsl`).
 
 // NOTE: must match CameraUniformPbr in uniforms.rs.
@@ -22,7 +22,7 @@ struct CameraUniform {
 @group(0) @binding(5) var probe_light: texture_2d_array<f32>;
 @group(0) @binding(6) var probe_depth: texture_2d_array<f32>;
 @group(0) @binding(7) var probe_sampler: sampler;
-@group(0) @binding(8) var<storage, read> probe_volumes: array<ProbeVolume>;
+@group(0) @binding(8) var<storage, read> probe_tables: ProbeTables;
 @group(0) @binding(9) var sky_matt: texture_cube<f32>;
 // The light from all sides of each probe (`lit_air_probe_means.wgsl`)
 @group(0) @binding(10) var probe_means: texture_2d_array<f32>;
@@ -85,6 +85,12 @@ fn around_from(which: ProbeSet, place: vec3<f32>, to_eye: vec3<f32>, grid_share:
     var trust = 0.0;
     for (var i = 0u; i < 2u; i++) {
         let is_grid = covering.chosen[i] == count;
+        if is_grid && surface_probes() > 0u {
+            let near = surfaces_around_air(which, place, to_eye);
+            let share = (1.0 - trust) * near.trust;
+            light += share * near.first;
+            trust += share;
+        }
         let covers = select(covering.weights[i], grid_share, is_grid);
         if covers > 0.0 {
             // The air has no side, so no probe is behind it.

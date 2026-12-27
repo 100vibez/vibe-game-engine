@@ -90,7 +90,7 @@ struct ProbeCage {
 /// ones.
 struct ProbeSet {
     grid: ProbeGrid,
-    // Where its states begin in `probe_states`, and its volumes in `probe_volumes`.
+    // Where its states begin in `probe_states`, and its volumes in `volume_at`.
     states: u32,
     volumes: u32,
     // Its layer of the pictures.
