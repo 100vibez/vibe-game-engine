@@ -37,7 +37,7 @@ Every move of that grid also started a new epoch of measuring, in which every pr
 | 3 | `an_orthographic_view_far_back_has_the_grid_of_one_near` in `follow.rs`; inspection: `view_line` in `crates/vibe-renderer/src/pass/indirect_light_pass.rs` begins the line of an orthographic camera at `cascade_center` |
 | 4 | `the_grid_moves_only_when_the_view_is_more_than_a_cell_away` in `follow.rs`, `after_a_move_only_the_new_cells_begin_anew` in `crates/vibe-renderer/src/gi/grid.rs` |
 | 5 | Picture test `req_rnd_066_the_floor_below_a_high_view_has_the_light_of_the_probes` in `crates/vibe-engine/tests/render_features/probe_grid.rs`, on the GPU |
-| 1, 6 | `a_turn_past_the_horizon_does_not_throw_the_grid_ahead` in `follow.rs`; picture test `req_rnd_109_a_turn_past_the_horizon_has_no_step` in `light_around_air.rs`, on the GPU |
+| 1, 6 | `a_turn_past_the_horizon_does_not_throw_the_grid_ahead` in `follow.rs`; picture tests `req_rnd_109_a_turn_past_the_horizon_has_no_step` and `req_rnd_066_a_turn_past_the_horizon_leaves_the_light_of_the_walls` in `light_around_air.rs`, on the GPU |
 
 Before the change, the picture test of criterion 5 fails on an Apple M5: from 15 m above, the shade measures 0.0379, the light of the sky alone, against 0.0326 from 8 m.
 

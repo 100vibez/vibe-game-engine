@@ -159,38 +159,40 @@ fn req_rnd_102_a_ball_lights_a_room_the_same_whatever_its_size() {
     assert!(least > 20.0 && most / least < 1.05, "{means:?}");
 }
 
-// Criterion 7.
+// Criterion 7, for each body in a test of its own: they run side by side.
 #[test]
-fn req_rnd_102_a_ball_a_tube_and_a_panel_give_the_light_that_they_send_out() {
-    type Add = Box<dyn Fn(&mut TestScene)>;
-    type Exact = Box<dyn Fn((Vec3, Vec3)) -> f32>;
+fn req_rnd_102_a_ball_gives_the_light_that_it_sends_out() {
+    assert_gives_its_light("ball", &|scene| ball(scene, 0.05), &exact::ball);
+}
+
+#[test]
+fn req_rnd_102_a_tube_gives_the_light_that_it_sends_out() {
     let tube = Vec3::new(1.0, 0.04, 0.04);
+    assert_gives_its_light("tube", &|scene| slab(scene, tube), &exact::slab(tube));
+}
+
+#[test]
+fn req_rnd_102_a_panel_gives_the_light_that_it_sends_out() {
     let panel = Vec3::new(1.0, 0.02, 1.5);
-    let cases: [(&str, Add, Exact); 3] = [
-        ("ball", Box::new(|s| ball(s, 0.05)), Box::new(exact::ball)),
-        (
-            "tube",
-            Box::new(move |s| slab(s, tube)),
-            Box::new(exact::slab(tube)),
-        ),
-        (
-            "panel",
-            Box::new(move |s| slab(s, panel)),
-            Box::new(exact::slab(panel)),
-        ),
-    ];
+    assert_gives_its_light("panel", &|scene| slab(scene, panel), &exact::slab(panel));
+}
+
+/// Fails unless the body that `add` puts into the room gives it the light that `body` computes.
+fn assert_gives_its_light(
+    name: &str,
+    add: &dyn Fn(&mut TestScene),
+    body: &dyn Fn((Vec3, Vec3)) -> f32,
+) {
     let facing = [Vec3::Y, Vec3::Y, -Vec3::X, Vec3::Z];
     let spots = [0, 1, 2, 3].map(|i| (PLACES[i], facing[i]));
-    for (name, add, body) in cases {
-        let exact = exact::light(spots, &*body);
-        let sum = |light: &[f32; 4]| light.iter().sum::<f32>();
-        // A wall reads probes that stand in front of it, nearer to the body than it is. So it gets
-        // a little more light, and less of that the closer together they are.
-        for (spacing, most) in [(None, 0.12), (Some(0.25), 0.07)] {
-            let found = require_gpu!(light_at_places(&*add, 20, spacing));
-            let part = sum(&found) / sum(&exact);
-            println!("{name}, {spacing:?}: {found:.2?}, exact {exact:.2?}, together {part:.3}");
-            assert!((part - 1.0).abs() < most, "{name}, {spacing:?}: {part}");
-        }
+    let exact = exact::light(spots, body);
+    let sum = |light: &[f32; 4]| light.iter().sum::<f32>();
+    // A wall reads probes that stand in front of it, nearer to the body than it is. So it gets
+    // a little more light, and less of that the closer together they are.
+    for (spacing, most) in [(None, 0.12), (Some(0.25), 0.07)] {
+        let found = require_gpu!(light_at_places(add, 20, spacing));
+        let part = sum(&found) / sum(&exact);
+        println!("{name}, {spacing:?}: {found:.2?}, exact {exact:.2?}, together {part:.3}");
+        assert!((part - 1.0).abs() < most, "{name}, {spacing:?}: {part}");
     }
 }
