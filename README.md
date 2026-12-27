@@ -23,7 +23,7 @@
 
 ## Quick start
 
-Install [stable Rust](https://rustup.rs/) and Git. You need a desktop display and a GPU driver with Vulkan, Metal or DirectX 12. On Ubuntu, install `libasound2-dev` and `libudev-dev` too.
+Install [stable Rust](https://rustup.rs/) and Git. [Git LFS](https://git-lfs.com/) is needed only for the models of the games under `games/`. You need a desktop display and a GPU driver with Vulkan, Metal or DirectX 12. On Ubuntu, install `libasound2-dev` and `libudev-dev` too.
 
 ```sh
 git clone https://github.com/100vibez/vibe-game-engine.git

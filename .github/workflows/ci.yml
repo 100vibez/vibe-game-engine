@@ -300,6 +300,11 @@ jobs:
       - name: Check links between pages
         run: python3 scripts/check_links.py
 
+      # games/README.md: a model or a picture of a game is a pointer of Git LFS in git. The
+      # checkout above does not fetch the files of Git LFS, and this check needs none.
+      - name: Check that the large files of games are pointers
+        run: python3 scripts/check_kit_files.py
+
       # CONTRIBUTING.md 7.8: every ignored test has its entry in the record. Here and not in a
       # job of the Rust checks, because pages have ignored examples too.
       - name: Check the record of ignored tests

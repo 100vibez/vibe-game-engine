@@ -3,6 +3,7 @@
 //! bends.
 
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::{QualityTier, SunShadows};
 
 fn main() {
     env_logger::init();
@@ -29,10 +30,16 @@ fn main() {
     } else {
         (1600, 900)
     };
+    // The sun throws shadows: without them the kart seems to float over the road.
+    let config = RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::Medium),
+        ..Default::default()
+    };
     Game::new()
         .title("Kart track: a grey kart on the main lap")
         .window_size(width, height)
         .scene_document(scene)
+        .render_pipeline_config(config)
         .plugin(kart_track::game::KartTrackPlugin)
         .run();
 }
