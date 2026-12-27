@@ -6,6 +6,7 @@
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-111](../requirements/rendering/REQ-RND-111.md), issue #1442, tracker #1353 |
 | Extends | [ADR-0187](ADR-0187-glow-of-what-is-beside-the-picture.md): what is in the small picture |
+| Extended by | [ADR-0195](ADR-0195-glow-beside-the-picture-over-time.md): the smoothing over time, with which a square has no stairs |
 
 ## Context
 
@@ -48,7 +49,7 @@ The largest jump of a part of 24 × 24 pixels at 1920 × 1080, in steps of 255, 
 
 "None" is none above 2.
 
-**What is not met: a square still jumps by up to 3.6.** The goal is none above 2. A solid square of the same size does nearly the same, up to 2.7, and a ball does not, whether it is solid or transparent. The upright side of a square crosses a whole column of samples at once, so its glow falls in stairs. This is the limit "Stairs in the fading" of ADR-0187, and issue #1522 has it. The same sprite in the middle of the picture has one jump of 2.0 in four walks. In the means, a walk without a jump counts as 0.
+**What was not met: a square still jumped by up to 3.6.** The goal is none above 2. [ADR-0195](ADR-0195-glow-beside-the-picture-over-time.md) meets it. A solid square of the same size does nearly the same, up to 2.7, and a ball does not, whether it is solid or transparent. The upright side of a square crosses a whole column of samples at once, so its glow falls in stairs. This is the limit "Stairs in the fading" of ADR-0187, and issue #1522 has it. The same sprite in the middle of the picture has one jump of 2.0 in four walks. In the means, a walk without a jump counts as 0.
 
 ## The time and the memory
 
@@ -75,7 +76,7 @@ The one new texture has 4 samples of 2 bytes: 4.7 MiB at 1080 lines, 8.6 MiB at 
 - **The colour of thin glass.** In the picture, thin glass gives its colour to the light behind it. Beside the picture it dims a lamp by the mean brightness of that colour, and the lamp keeps its own.
 - **Texts in the world** are not drawn beside the picture. The glow of a bright one ends at once at the edge.
 - **A double-sided transparent body** may show its back before its front, as in the picture.
-- **Squares have stairs.** A side that is exactly upright or level crosses a whole column or row of samples at once. This is the limit of ADR-0187 for solid bodies too (#1522).
+- **Squares had stairs**, until [ADR-0195](ADR-0195-glow-beside-the-picture-over-time.md).
 - **Bright reflections** still leave at once (ADR-0187).
 
 These are on the list of #1522.

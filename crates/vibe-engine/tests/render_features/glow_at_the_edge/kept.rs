@@ -2,8 +2,9 @@
 
 use super::*;
 
-/// The small picture, its samples, and its two depths.
-const OF_THE_SMALL_PICTURE: u64 = 4;
+/// The light and the places of the small picture, both with their samples, its two depths, the
+/// light of the last frames in two, and what bloom reads.
+const OF_THE_SMALL_PICTURE: u64 = 9;
 
 /// The textures of a material without any, each of one pixel. A new size makes all of
 /// bloom again, and them too.

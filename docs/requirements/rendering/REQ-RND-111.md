@@ -21,13 +21,13 @@ When a sprite, a block of tiles, a transparent body or the disc of the sun leave
 
 A jump is counted as in REQ-RND-106.
 
-1. In a slow turn of 3 degrees a second, no part of the picture jumps by more than 2 of 255 because a transparent body or the sun goes out or comes in. A square sprite jumps by at most 4: its sides fade in stairs, as those of a solid square do, and #1522 has that. Thin sprites that are brighter than white only together count as one light. Beside the picture, a transparent body glows as a solid one that sends out as much light, within 2 %.
+1. In a slow turn of 3 degrees a second, no part of the picture jumps by more than 2 of 255 because a transparent body, a sprite or the sun goes out or comes in. Thin sprites that are brighter than white only together count as one light. Beside the picture, a transparent body glows as a solid one that sends out as much light, within 2 %.
 2. In every frame in which such a light moves by a pixel, or by two for the sun, at most 12 % of its glow goes or comes, and 8 % for the sun.
 3. What is before a light hides the same part of it beside the picture as in the picture, within 3 % of its glow: a solid wall, a wall sprite, and a sprite or a transparent body that lets half of the light through. What is behind a light takes nothing from it, also when the light is a few pixels wide.
 4. With `edge` at 0, nothing of this is drawn.
 5. At 2560 × 1440 on an RTX 2080 SUPER, the default border adds to the time of bloom on the GPU at most:
-   - 0.35 ms with 1,000 small bright sprites, and with 1,000 dark ones beside 30 lamps;
-   - 0.4 ms with 30 lamps behind a transparent body over the whole picture;
+   - 0.42 ms with 1,000 small bright sprites, and with 1,000 dark ones beside 30 lamps;
+   - 0.45 ms with 30 lamps behind a transparent body over the whole picture;
    - 0.08 ms with the sun.
 
 ## What is not covered

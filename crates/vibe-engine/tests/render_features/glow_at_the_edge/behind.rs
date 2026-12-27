@@ -118,7 +118,7 @@ fn most_at_once_from_behind_a_wall(outside: f32, step: f32) -> Option<[f32; 2]> 
 }
 
 // REQ-RND-106, criteria 1 and 4: a small lamp beside the picture that comes out from behind a wall
-// changes the picture less in a frame than one in the picture does.
+// changes the picture less in a frame than one in the picture does, also as a part of its own glow.
 #[test]
 fn req_rnd_106_a_small_lamp_comes_out_from_behind_a_wall_evenly() {
     let mut worse = Vec::new();
@@ -129,13 +129,11 @@ fn req_rnd_106_a_small_lamp_comes_out_from_behind_a_wall_evenly() {
             println!(
                 "{step} pixels in a frame, at most: beside {beside:.3?}, {outside} {inside:.3?}"
             );
-            if beside[0] > inside[0] {
+            if beside[0] > inside[0] || beside[1] > inside[1] {
                 worse.push((step, outside, inside, beside));
             }
         }
-        if step < 1.0 {
-            assert!(beside[1] < 0.16, "{beside:?} of its own light at once");
-        }
+        assert!(beside[1] < 0.16, "{beside:?} of its own light at once");
     }
     assert!(worse.is_empty(), "more than in the picture: {worse:?}");
 }

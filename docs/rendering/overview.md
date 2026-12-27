@@ -77,7 +77,7 @@ The last column shows what those choices produce.
 | `local_exposure` — `BilateralGrid(LocalExposureSettings)` or `None` | `None` | `BilateralGrid` |
 | `bloom` — `Glow(BloomSettings)` or `None` | `None` | `Glow` |
 | `tonemapping` — `None`, `Reinhard`, `ACES`, `Filmic` or `AgX`; [a scene can choose another](post-processing.md#the-tone-curve-of-a-scene) | `ACES` | `ACES` |
-| `output` — scale, exposure in stops, and [dithering](post-processing.md#dithering) | 1×, 0 stops, `Still` | 1×, 0 stops, `Still` |
+| `output` — scale, exposure in stops, [dithering](post-processing.md#dithering) and [sharpness](post-processing.md#sharpness) | 1×, 0 stops, `Still`, 0 | 1×, 0 stops, `Still`, 0 |
 | `debug` — [debug views](post-processing.md#debug-views) | Off | Off |
 | `added` — [game features](#order-of-passes) | Empty | Empty |
 
@@ -117,6 +117,8 @@ Each extra stop of `output.exposure` doubles the brightness.
 ## A 2D game
 
 `RenderConfig::for_2d()` is the frame of a game without 3D objects: `surface`, `transparent`, `aerial_perspective` and `tonemapping` are `None`, the picture has no [dithering](post-processing.md#dithering), and everything else is as in the default frame. An empty frame clears the picture and depth and displays the background.
+
+A project with a [render settings file](../editor/projects-and-scenes.md) names these values there, because the file stands over the configuration of the code. A file that leaves `dithering` out has the pattern of every new project. A game with pixel art writes `"dithering": "Off"`: the noise moves some pixels of a flat colour by one step, and pixel art is meant to show the bytes of its pictures.
 
 ```rust,no_run
 use vibe_engine::prelude::*;

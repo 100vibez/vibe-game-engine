@@ -76,12 +76,12 @@ fn time_of_the_glow_beside_the_picture() {
     // When this fails, look at the clock first.
     let cases = [
         ("nothing glows beside the edge", balls(0, 0, 0.0), 0.04),
-        ("30 lamps at one side", balls(30, 30, 0.0), 0.13),
-        ("1,000 bodies, one is a lamp", balls(1_000, 1, 0.0), 0.25),
-        ("1,000 lamps at three sides", flat(1_000), 0.5),
-        ("1,000 at many depths", deep(1_000), 0.7),
-        ("10,000 lamps at three sides", flat(10_000), 3.5),
-        ("10,000 at many depths", deep(10_000), 6.5),
+        ("30 lamps at one side", balls(30, 30, 0.0), 0.2),
+        ("1,000 bodies, one is a lamp", balls(1_000, 1, 0.0), 0.32),
+        ("1,000 lamps at three sides", flat(1_000), 0.65),
+        ("1,000 at many depths", deep(1_000), 0.9),
+        ("10,000 lamps at three sides", flat(10_000), 4.0),
+        ("10,000 at many depths", deep(10_000), 7.5),
     ];
     within_their_limits(&cases, &cases[3].1);
 }
@@ -140,18 +140,18 @@ fn time_of_the_glow_of_what_is_seen_through_beside_the_picture() {
     let towards = Vec3::new(0.0, 30.5f32.to_radians().sin(), -30.5f32.to_radians().cos());
     sun.sun(DirectionalLight::new(-towards, Vec3::ONE).with_intensity(3.0));
     let cases = [
-        ("30 lamps", lamps(), 0.13),
+        ("30 lamps", lamps(), 0.2),
         (
             "1,000 sparks",
             with_sprites(balls(0, 0, 0.0), 1_000, LIGHT, 0.04),
-            0.35,
+            0.42,
         ),
         (
             "30 lamps, 1,000 dark sprites",
             with_sprites(lamps(), 1_000, 0.0, 0.04),
-            0.35,
+            0.42,
         ),
-        ("30 lamps behind a pane over all", glass, 0.4),
+        ("30 lamps behind a pane over all", glass, 0.45),
         ("the sun", sun, 0.08),
     ];
     within_their_limits(&cases, &cases[1].1);

@@ -70,6 +70,12 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- The picture can be sharpened, which brings back fine detail that temporal smoothing takes:
+  `"sharpness": 0.5` in the render settings of the project, or a value of its own in a scene's
+  `SceneFilm`. The default is 0, and pictures stay as they were. `RenderChoices` is no longer
+  `Eq`, because the value has decimals. See
+  [Sharpness](docs/rendering/post-processing.md#sharpness) and
+  [REQ-RND-135](docs/requirements/rendering/REQ-RND-135.md).
 - A lamp smaller than a pixel keeps its glow under temporal smoothing, down to half a pixel. When
   it is turned off, its glow fades within 40 frames and is not gone at once. See
   [the guide](docs/rendering/post-processing.md),
@@ -110,10 +116,13 @@ carry no commitment to ship a particular feature.
   [Bloom](docs/rendering/post-processing.md#bloom),
   [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md) and
   [REQ-RND-111](docs/requirements/rendering/REQ-RND-111.md).
-- The border of bloom takes 77 MiB less at 2560 × 1440 until a light first comes near the edge of
-  the picture. See [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md).
+- The border of bloom takes its memory, 146 MiB at 2560 × 1440, only when a light first comes near
+  the edge of the picture. See [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md).
 - The glow of distant lamps no longer flickers while the camera turns under temporal
   smoothing. See [REQ-RND-112](docs/requirements/rendering/REQ-RND-112.md).
+- The glow of a lamp just beside the picture no longer wavers or falls in stairs when the lamp
+  moves slowly, and a lamp that comes out from behind a wall there brightens as evenly as one
+  in the picture. See [REQ-RND-106](docs/requirements/rendering/REQ-RND-106.md).
 - Light that bounces changes in steps that the eye does not see, from the first picture of
   a scene on. By default 90 % of the light of a lamp that is switched has arrived after
   1.2 to 2 seconds at 60 frames a second, where it took 0.6 to 1.5. Set
@@ -131,6 +140,10 @@ carry no commitment to ship a particular feature.
 
 ### Game systems
 
+- A game whose first scene or world cannot be loaded says so on the screen, with its name and the
+  reason. It showed an empty world and nothing else. See
+  [the guide](docs/scenes/scene-driven-games.md) and
+  [REQ-SCENE-002](docs/requirements/scene/REQ-SCENE-002.md).
 - A build has the assets in the fields that your component types declare as assets. Such a
   file was left out without a word. A build now fails when the file is missing, and names the
   scene and the entity. See [the guide](docs/scenes/scene-driven-games.md#a-build-of-a-project)

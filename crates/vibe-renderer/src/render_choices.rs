@@ -83,7 +83,7 @@ pub enum ExposureChoice {
 /// assert_eq!(RenderChoices::default().config(), RenderConfig::default());
 /// # Ok::<(), serde_json::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct RenderChoices {
     /// How solid objects are drawn and lit.
@@ -129,6 +129,10 @@ pub struct RenderChoices {
     /// The noise before the picture is rounded to the steps of its target, which takes the
     /// bands out of colours that change slowly (REQ-RND-108).
     pub dithering: Dithering,
+    /// How much the picture is sharpened, from 0, not at all, to 1 (REQ-RND-135). Temporal
+    /// smoothing takes about a third of the finest detail; 0.5 brings most of it back. Above
+    /// 0.75 edges get bright and dark rims.
+    pub sharpness: f32,
 }
 
 impl Default for RenderChoices {
@@ -154,6 +158,7 @@ impl Default for RenderChoices {
             bloom: false,
             tonemapping: Tonemapping::ACES,
             dithering: Dithering::default(),
+            sharpness: 0.0,
         }
     }
 }
@@ -257,6 +262,7 @@ impl RenderChoices {
         };
         config.tonemapping = self.tonemapping;
         config.output.dithering = self.dithering;
+        config.output.sharpness = self.sharpness;
     }
 }
 

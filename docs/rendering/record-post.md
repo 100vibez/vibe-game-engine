@@ -150,7 +150,8 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 
 ### Known limits
 
-- No depth test for disocclusion, no reactive mask, no sharpening, no upscaling
+- No depth test for disocclusion, no reactive mask, no upscaling. Sharpening is a choice in tone
+  mapping, off by default (ADR-0207)
   (`main` in `shaders/temporal.wgsl`). Transparent objects have no motion of their own
   (`docs/rendering/post-processing.md:132`). Fine-detail flicker is not measured (REQ-RND-021).
 - `devlog/research/study-temporal-upscaling.md:15` gives an older falloff than the code's 3.0, and
@@ -177,15 +178,14 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
   improve existing TAA [AMD 2025a](record-sources.md#amd2025a).
   Samples adapted to the moving average converge better than blue noise under TAA
   [Donnelly 2024](record-sources.md#donnelly2024).
-- **Gap to 2027–2030.** The engine has the 2014–2016 core but no disocclusion test, reactive mask,
-  anti-flicker term or sharpening (inference). The survey measured 0.14 ms at 1920×1080 on an RTX
+- **Gap to 2027–2030.** The engine has the 2014–2016 core but no disocclusion test, reactive mask or
+  anti-flicker term (inference); sharpening is off by default (ADR-0207). The survey measured 0.14 ms at 1920×1080 on an RTX
   2080 Ti [Yang 2020](record-sources-m-z.md#yang2020) against the engine's 0.51 ms on an RTX 2080 Super;
   the GPUs differ, so this only suggests headroom (inference). `rgba32float` is filterable in WebGPU
   only with the optional `"float32-filterable"` [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026). Upscaling:
   see the [architecture page](record-architecture.md#temporal-upscaling-and-frame-generation).
 - **Directions.**
-  1. Harden the resolve: depth test, reactive mask from transparent passes, anti-flicker, optional
-     sharpening. No new API feature; every change trades ghosting against flicker, so a flicker
+  1. Harden the resolve: depth test, reactive mask from transparent passes, anti-flicker. No new API feature; every change trades ghosting against flicker, so a flicker
      measure comes first.
   2. k-DOP clipping: on a GTX 1080 Ti, 60–80 µs more than a YCoCg box with a 16-DOP and about 200 µs
      more with a 32-DOP [Ikkala 2024](record-sources-e-l.md#ikkala2024).
@@ -417,7 +417,13 @@ Halos: "a large bright region is a little brighter along its edges than in its m
     `shaders/glow_beside_over.wgsl`). The sun is a disc at the far plane (`bloom/beside/sun.rs`)
     (REQ-RND-111, ADR-0193).
   - The small picture, its samples and its depths are made in the first frame of a size that has a light
-    beside the edge: 77 MiB at 2560×1440 (`Pictures` in `bloom/beside.rs`, REQ-RND-106).
+    beside the edge: 146 MiB at 2560×1440 (`Pictures` in `bloom/beside/pictures.rs`, REQ-RND-106).
+  - Under temporal smoothing the small picture is smoothed too: its camera shifts in each frame, and a
+    frame counts 1/8 in the light of the last ones, which moves with the bodies and is cut at the
+    brightest of the nine pixels around. How much a body counts in the hand-over is found where the
+    body is (`bloom/beside/smooth.rs`, `shaders/glow_beside_smooth.wgsl`, ADR-0195). The limit of 128
+    and the largest number of the format act before the light of a small body is spread
+    (`as_bloom_reads` in `shaders/glow_beside_wide.wgsl`).
   - The first level reads the small picture only at the sides that have a lamp in this frame
     (`Band::sides` in `bloom/beside/band.rs`).
 - **Composite.** In the tone map, `mix(scene, bloom, strength)`: bloom moves light and adds none
@@ -449,7 +455,7 @@ bloom is", Implemented. ADR-0177 (#1337), accepted 2026-12-25 (#1352), replaces 
 against flicker of ADR-0126. REQ-RND-106 "The glow of a lamp leaves the picture and comes into it
 without a jump", Implemented (#1362). ADR-0187 adds the light beside the picture. REQ-RND-111 "The
 glow of sprites, transparent bodies and the sun leaves the picture without a jump", Implemented
-(#1442), ADR-0193.
+(#1442), ADR-0193. ADR-0195 smooths the light beside the picture over time (#1487).
 
 ### Tests and measured costs
 
@@ -461,7 +467,8 @@ the M5 in the same table 0.57 / 0.60 ms (`devlog/measurements/2026-12-rtx-2080-s
 `:168`). M5, 1920×1080, 20 December 2026: 0.48 ms (`devlog/measurements/2026-12-m5-lamps/README.md:125`).
 RTX 2080 Super, 2560×1440, 24 December 2026: 0.145 ms, and 0.137 ms before the weights (ADR-0177).
 The same on 26 December 2026: 0.135 ms without the border, 0.157 ms with it, 0.228 ms in a street with small
-lamps beside the edge, 0.460 ms with 1,000 glowing bodies there (ADR-0187). On an M5 the border adds
+lamps beside the edge, 0.460 ms with 1,000 glowing bodies there (ADR-0187). With the smoothing over time, 27 December 2026, the border adds
+0.16 ms with 30 lamps and 0.53 ms with 1,000 (ADR-0195). Before it, on an M5 the border adds
 0.19 ms with 30 lamps and 1.1 ms with 1,000.
 
 ### Known limits

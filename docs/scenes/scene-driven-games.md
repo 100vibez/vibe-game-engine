@@ -121,7 +121,9 @@ The format is described in [Scene Format](scene-format.md). A scene can also be 
 
 The scene is loaded once, before any system of the game runs ([REQ-SCENE-008](../requirements/scene/REQ-SCENE-008.md)). A startup system of the game, added with `App::add_startup_system`, and every system of the first frame find the entities of the scene, whether the plugin was given to `Game` before the scene or after it.
 
-When the scene cannot be read or spawned, the engine writes the error to the log once, does not try again, and inserts the resource `InitialSceneError` with the error ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)). The game goes on with a world that has no entity of the scene:
+When the scene cannot be read or spawned, the engine writes the error to the log once, does not try again, and inserts the resource `InitialSceneError` with the error ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)). A panel over the picture tells the player the name of the scene and the reason, until a scene or a world is loaded. A game that sets up no logger writes the same to its error output.
+
+The game goes on with a world that has no entity of the scene. A system can show something of its own and remove the resource, which takes the panel away:
 
 ```rust,ignore
 fn stop_without_a_scene(failure: OptionalRes<InitialSceneError>) {

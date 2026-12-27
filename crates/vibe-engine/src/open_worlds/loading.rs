@@ -219,7 +219,7 @@ impl Worlds {
                 let (name, error) = (open.name.clone(), Arc::clone(error));
                 self.open.remove(&request);
                 log::error!("The world '{name}' is not opened: {error}");
-                self.failed(world, request, error);
+                self.failed(world, request, &name, error);
             }
             _ => {}
         }

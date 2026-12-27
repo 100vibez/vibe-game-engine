@@ -171,7 +171,9 @@ pub struct ToneMappingUniform {
     /// The colour grading of the scene (ADR-0178).
     pub(crate) grade: GradeUniform,
     /// The vignette of the scene (ADR-0180).
-    pub(crate) vignette: [f32; 4],
+    pub(crate) vignette: [f32; 3],
+    /// How much the picture is sharpened, from 0 to 1 (ADR-0207).
+    pub(crate) sharpness: f32,
 }
 
 impl ToneMappingUniform {
@@ -202,7 +204,8 @@ impl ToneMappingUniform {
             encode_srgb: 0.0,
             rounding: [0.0; 2],
             grade: GradeUniform::default(),
-            vignette: [0.0; 4],
+            vignette: [0.0; 3],
+            sharpness: 0.0,
         }
     }
 
@@ -607,7 +610,8 @@ fn full_screen(
     };
     let tone = shader_file!("tonemapping.wgsl");
     let rounding = shader_file!("rounding.wgsl");
-    let parts = [tone, vignette, film.grain_shader(), rounding];
+    let sharpen = shader_file!("sharpen.wgsl");
+    let parts = [tone, sharpen, vignette, film.grain_shader(), rounding];
     let shader_module = create_shader_module(device, &parts.concat(), "Tone Mapping Shader");
     device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Tone Mapping Render Pipeline"),
