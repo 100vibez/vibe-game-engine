@@ -50,17 +50,19 @@ station of the first lap, `KART_FILM_DRIFT=1` lets the driver drift in the two b
 ## The kart of a kit
 
 The kart is a grey box on four wheels. It is drawn as a model when the program finds a
-folder of kits: the folder that `KART_KITS` names, or `assets/kits` of this program when it
-is there. A kit is a folder of parts, one file for each, and a list of them:
+folder of kits: the folder that `KART_KITS` names, or `games/gust-guild/kits` of the
+repository when it is there (`games/README.md`; its models need Git LFS). A kit is a folder
+of parts, one file for each, and a list of them:
 
 ```text
 <folder>/candidate-3/mid/parts.json
 <folder>/candidate-3/mid/shell.glb, wheel1_1.glb, ...
 ```
 
-`KART_KIT` names another kit than `candidate-3` and `KART_KIT_TIER` another tier than `mid`
-(`low` has fewer triangles). The list gives each part its parent, the place of its pivot in
-metres and the axis that it turns about:
+Of the folders `candidate-<number>` the one with the highest number is taken. `KART_KIT`
+names another kit, and `KART_KIT_TIER` another tier than `mid` (`low` has fewer triangles).
+The list gives each part its parent, the place of its pivot in metres from the root of the
+kit, and the axis that it turns about:
 
 ```json
 { "wheel1_1": { "parent": "root", "pivot": [0.61, 0.30, 0.60], "axis": [1, 0, 0] } }

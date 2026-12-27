@@ -9,7 +9,8 @@
 //! any number of times.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use uuid::Uuid;
@@ -31,7 +32,7 @@ pub struct Part {
     pub name: String,
     /// The part that it moves with. `None` for a part of the kit itself.
     pub parent: Option<String>,
-    /// Where its origin is, in metres, from the origin of its parent.
+    /// Where its origin is, in metres, from the root of the kit.
     pub pivot: Vec3,
     /// The axis that it turns about. Zero for a part that does not turn.
     pub axis: Vec3,
@@ -142,13 +143,18 @@ impl Kit {
         let mut scene = SceneDocument::new(folder);
         scene.add_entity(EntityData::with_id(root, folder));
         let mut parts = BTreeMap::new();
+        // The list gives every pivot from the root of the kit. A part is placed from its
+        // parent.
+        let pivot_of = |name: &str| self.parts.iter().find(|part| part.name == name);
         for part in &self.parts {
             let parent = part.parent.as_deref().map_or(root, id);
+            let from = part.parent.as_deref().and_then(pivot_of);
+            let place = part.pivot - from.map_or(Vec3::ZERO, |parent| parent.pivot);
             let mesh = Mesh::asset(format!("{folder}/{}.glb", part.name));
             let mesh = ComponentData::from_value(&mesh).expect("a mesh is plain data");
             let entity = EntityData::with_id(id(&part.name), &part.name)
                 .with_parent(parent)
-                .with_transform(Transform::from_position(part.pivot))
+                .with_transform(Transform::from_position(place))
                 .with_component("Mesh", mesh);
             parts.insert(part.name.clone(), scene.add_entity(entity));
         }
@@ -164,16 +170,44 @@ fn three(value: &Value) -> Option<Vec3> {
     Some(Vec3::new(number(0)?, number(1)?, number(2)?))
 }
 
-/// The folder of the kits in the program's own assets: where they are once they are part of
-/// the repository.
-pub const OWN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/kits");
+/// The folder of the kits in the repository (`games/README.md`).
+pub const OWN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../games/gust-guild/kits");
 
-/// The folder of the unpacked kits: the one that the environment names, or the program's
-/// own when it is there. `None` when there is neither, and the kart is the grey box.
+/// The folder of the unpacked kits: the one that the environment names, or the one of the
+/// repository when it is there. `None` when there is neither, and the kart is the grey box.
 #[must_use]
 pub fn folder() -> Option<PathBuf> {
     let named = std::env::var_os(FOLDER).map(PathBuf::from);
     named.or_else(|| Some(PathBuf::from(OWN)).filter(|own| own.is_dir()))
+}
+
+/// The newest version of a kit in a folder of kits: of the folders `<name>-<number>`, the
+/// one with the highest number.
+#[must_use]
+pub fn newest(folder: &Path, name: &str) -> Option<String> {
+    let version = |entry: std::fs::DirEntry| {
+        let file = entry.file_name().into_string().ok()?;
+        let number = file
+            .strip_prefix(name)?
+            .strip_prefix('-')?
+            .parse::<u32>()
+            .ok()?;
+        Some((number, file))
+    };
+    let versions = std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .filter_map(version);
+    versions.max().map(|(_, file)| file)
+}
+
+/// Whether a file is a model, and not the pointer that a checkout without Git LFS has in
+/// its place: a model starts with the four letters of its format.
+#[must_use]
+pub fn is_model(file: &Path) -> bool {
+    let mut start = [0_u8; 4];
+    let read = std::fs::File::open(file).and_then(|mut file| file.read_exact(&mut start));
+    read.is_ok() && &start == b"glTF"
 }
 
 #[cfg(test)]
@@ -183,7 +217,7 @@ mod tests {
     const LIST: &str = r#"{
         "shell": { "parent": "root", "pivot": [0.0, 0.0, 0.0], "axis": [0, 0, 0], "triangles": 9 },
         "driver": { "parent": "root", "pivot": [0.024, 0.526, -0.164], "axis": [0.0, 0.0, 1.0] },
-        "head": { "parent": "driver", "pivot": [0.035, 0.437, 0.1], "axis": [0.0, 1.0, 0.0] }
+        "head": { "parent": "driver", "pivot": [0.059, 0.963, -0.064], "axis": [0.0, 1.0, 0.0] }
     }"#;
 
     #[test]
@@ -201,10 +235,9 @@ mod tests {
         assert_eq!(entity("shell").parent, Some(placed.root));
         assert_eq!(entity("driver").parent, Some(placed.root));
         assert_eq!(entity("head").parent, Some(placed.parts["driver"]));
-        assert_eq!(
-            entity("head").transform.position,
-            Vec3::new(0.035, 0.437, 0.1)
-        );
+        // The pivots of the list are from the root: the head is placed from the driver.
+        let from_driver = entity("head").transform.position;
+        assert!(from_driver.abs_diff_eq(Vec3::new(0.035, 0.437, 0.1), 1.0e-6));
         let mesh = entity("head").get_component("Mesh").expect("a mesh");
         let wanted = ComponentData::from_value(&Mesh::asset("kart/mid/head.glb"));
         assert_eq!(mesh.0, wanted.expect("a mesh is plain data").0);

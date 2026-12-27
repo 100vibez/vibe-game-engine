@@ -1,4 +1,5 @@
-//! What is drawn of the kart: a grey box on four wheels.
+//! What is drawn of the kart: a grey box on four wheels, or the kart of a kit of parts where
+//! there is one.
 //!
 //! The body that drives keeps its nose along its way. In a drift the box is drawn with its
 //! nose turned into the bend, and its front wheels turned back along the way of the kart:
@@ -8,6 +9,7 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::path::Path;
 
 use uuid::Uuid;
 use vibe_engine::assets::AssetRoot;
@@ -112,8 +114,9 @@ pub fn follow(
     }
 }
 
-/// The kit of the kart, and which tier of it, when the environment names none.
-const KIT: (&str, &str) = ("candidate-3", "mid");
+/// The kit of the kart, of which the newest version is taken, and which tier of it, when
+/// the environment names none.
+const KIT: (&str, &str) = ("candidate", "mid");
 /// How near the pivot of a part has to be to a wheel of the kart to be that wheel, in metres.
 const NEAR: f32 = 0.05;
 
@@ -149,6 +152,27 @@ pub enum NoKit {
     Scene(String),
 }
 
+/// Reads the list of the parts of the kit that is asked for, and gives it with the folder of
+/// its tier inside the folder of the kits.
+fn listed(folder: &Path) -> Result<(Kit, String), NoKit> {
+    let named = |variable: &str| std::env::var(variable).ok();
+    let kit = named("KART_KIT").or_else(|| kit::newest(folder, KIT.0));
+    let kit = kit.ok_or_else(|| NoKit::List(format!("no kit {}-<number>", KIT.0)))?;
+    let tier = format!("{kit}/{}", named("KART_KIT_TIER").unwrap_or(KIT.1.into()));
+    let list = folder.join(&tier).join("parts.json");
+    let text = std::fs::read_to_string(&list)
+        .map_err(|error| NoKit::List(format!("{}: {error}", list.display())))?;
+    let kit = Kit::read(&text).map_err(|error| NoKit::List(error.to_string()))?;
+    if let Some(part) = kit.parts.first() {
+        let file = folder.join(&tier).join(format!("{}.glb", part.name));
+        if !kit::is_model(&file) {
+            let why = "is not a model; without Git LFS it is a pointer, see games/README.md";
+            return Err(NoKit::List(format!("{} {why}", file.display())));
+        }
+    }
+    Ok((kit, tier))
+}
+
 /// Places the kart of the kit that the environment names: `KART_KITS` is the folder of the
 /// unpacked kits, `KART_KIT` the kit in it and `KART_KIT_TIER` its tier.
 ///
@@ -158,16 +182,7 @@ pub enum NoKit {
 /// engine does not place its scene.
 pub fn place_kit(app: &mut App) -> Result<(), NoKit> {
     let folder = kit::folder().ok_or(NoKit::NotAsked)?;
-    let named = |variable, otherwise: &str| std::env::var(variable).unwrap_or(otherwise.into());
-    let tier = format!(
-        "{}/{}",
-        named("KART_KIT", KIT.0),
-        named("KART_KIT_TIER", KIT.1)
-    );
-    let list = folder.join(&tier).join("parts.json");
-    let text = std::fs::read_to_string(&list)
-        .map_err(|error| NoKit::List(format!("{}: {error}", list.display())))?;
-    let kit = Kit::read(&text).map_err(|error| NoKit::List(error.to_string()))?;
+    let (kit, tier) = listed(&folder)?;
     let placed = kit.scene(&tier);
     app.insert_resource(AssetRoot::new(&folder));
     let instance = Uuid::new_v4();
