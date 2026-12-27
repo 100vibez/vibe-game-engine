@@ -50,6 +50,8 @@ The pictures of the benchmark, compared byte for byte: 6 of 31 are equal between
 
 The tests of the whole workspace, as the checks of a pull request run them, with the feature on the desktop: of 5,714 tests 5,703 passed. One test of the editor's window failed and ten tests that draw with the GPU ran into their limit of 30 s, while the machine ran every test at once. The eleven were run again two at a time, in both builds: with the feature 8 pass and 3 run into the limit, without it 7 pass and 4 run into the limit, and each test takes the same time in both builds to within a second (23.1 against 23.4 s, 29.0 against 29.6 s, 24.7 against 24.3 s). They are at the limit on that machine either way; the feature does not slow them.
 
+**The stored table on both machines.** The five tests of [REQ-PHYS-044](../requirements/physics/REQ-PHYS-044.md) compare each of 300 steps of five scenes with numbers that were stored on the desktop with the x86-64 processor: a heap of 96 bodies, a character on a slope and against a block, and a kart of 190 kg through two bends, in 3D; a heap of 60 bodies and a character in the plane. On 28 December 2026 the same five tests were run on the Apple M5 under macOS, from the same commit, and all five passed: every place and every turn of every body, after every step, has the same bits on both machines.
+
 ## Consequences
 
 - The same program gives the same physics on every machine it was tested on. "The same program" includes the version of the compiler and of every library.

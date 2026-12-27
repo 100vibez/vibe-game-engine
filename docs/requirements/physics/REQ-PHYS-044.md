@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-044 |
 | Area | Physics |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #1597; the trackers #1585, #1589 and #1590 |
 | Crates | `vibe-physics`, `vibe-physics-2d`, `vibe-engine` |
 
@@ -35,7 +35,7 @@ Each scene runs in steps of 1/60 s for 5 s. One number is made from every bit of
 
 - Criteria 1 to 3 and 5: the tests `req_phys_044_*` in `crates/vibe-physics/tests/same_step.rs`.
 - Criterion 4 and 5: the tests `req_phys_044_*` in `crates/vibe-physics-2d/src/tests/same_step.rs`.
-- Criterion 6: the checks of a pull request run the tests on x86-64 under Linux. On arm64 they are run by hand on an Apple M5 under macOS, because no check of a pull request runs the tests there; the run is recorded in [ADR-0215](../../decisions/ADR-0215-the-same-step-on-every-machine-by-default.md).
+- Criterion 6: the checks of a pull request run the tests on x86-64 under Linux. On arm64 they are run by hand on an Apple M5 under macOS, because no check of a pull request runs the tests there. All five passed there on 28 December 2026; the run is recorded in [ADR-0215](../../decisions/ADR-0215-the-same-step-on-every-machine-by-default.md).
 - Criterion 7: `cargo test -p vibe-physics --no-default-features`.
 
 ## Notes
