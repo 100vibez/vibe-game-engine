@@ -44,8 +44,13 @@ fn box_distance(node: Node, origin: vec3<f32>, inverse: vec3<f32>, limit: f32) -
 /// Probes keep their original interval: a probe lying on a face sees it (ADR-0107).
 /// Exact surface queries exclude both interval endpoints.
 fn walk_bvh(origin: vec3<f32>, direction: vec3<f32>, minimum: f32, limit: f32, mask: u32, any_hit: bool, surface_query: bool) -> BvhHit {
+    return walk_bvh_from(0u, origin, direction, minimum, limit, mask, any_hit, surface_query);
+}
+
+/// The same in one of several trees that share the buffers: `root` is its first box.
+fn walk_bvh_from(root: u32, origin: vec3<f32>, direction: vec3<f32>, minimum: f32, limit: f32, mask: u32, any_hit: bool, surface_query: bool) -> BvhHit {
     var hit = BvhHit(limit, 0u, false, vec2f(0.0));
-    if nodes[0].first == 0xffffffffu {
+    if nodes[root].first == 0xffffffffu {
         hit.distance = FAR;
         return hit;
     }
@@ -53,7 +58,7 @@ fn walk_bvh(origin: vec3<f32>, direction: vec3<f32>, minimum: f32, limit: f32, m
     let inverse = 1.0 / select(direction, vec3<f32>(1e-12), abs(direction) < vec3<f32>(1e-12));
     var stack: array<u32, STACK_SIZE>;
     var waiting = 0u;
-    var index = 0u;
+    var index = root;
     loop {
         let node = nodes[index];
         if node.count > 0u {

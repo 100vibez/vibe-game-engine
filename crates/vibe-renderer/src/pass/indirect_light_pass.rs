@@ -34,6 +34,14 @@ struct State {
     /// The probes at the surfaces around the camera, in a scene whose grid follows the view.
     surfaces: Option<LiveSurfaces>,
     schedule: Schedule,
+    layers: crate::gi::layers::Layers,
+    /// Whether the scene that arrived in this frame is measured as a change.
+    kept: bool,
+    drop_old: bool,
+    /// The number of the sky of the last frame.
+    sky: u64,
+    /// The rounds that the scene as it is now needs until old light has left.
+    layer_rounds: u32,
     /// Lamps and sky of the last frame.
     light: u64,
     /// Whether the rays have a scene.
@@ -99,6 +107,11 @@ impl IndirectLightPass {
                 volumes: VolumeLayout::default(),
                 surfaces: None,
                 schedule: Schedule::default(),
+                layers: Default::default(),
+                kept: false,
+                drop_old: false,
+                sky: 0,
+                layer_rounds: 0,
                 light: 0,
                 built: false,
                 coming: None,
@@ -126,7 +139,7 @@ impl IndirectLightPass {
         let places = state.surfaces.as_ref().is_some_and(|all| !all.rests());
         rests(
             &state.schedule,
-            state.coming.is_some() || state.outdated || places,
+            state.coming.is_some() || state.outdated || places || state.layers.active(),
             state.transition.copy().is_some() || (state.grid.is_some() && !state.probes.settled()),
             &state.arrivals,
         )
@@ -198,9 +211,18 @@ impl State {
         else {
             return false;
         };
-        self.probes.set_scene(device, &bvh, glow);
-        // `plan` answers a new scene with a new number of the light, as this needs.
-        self.schedule.set_rounds(rounds);
+        let kept = self.grid.is_some() && bvh.corners() == self.corners && self.fresh == Fresh::Done && self.layers.known() && self.grid.is_some_and(|grid| !self.schedule.arrives(self.all_probes(&grid)));
+        if kept {
+            self.probes.keep_scene(device, &bvh, glow);
+            self.layer_rounds = rounds.0;
+        } else {
+            self.probes.set_scene(device, &bvh, glow);
+            self.probes.drop_old_scene();
+            self.layers.forget();
+            self.schedule.set_rounds(rounds);
+            self.layer_rounds = rounds.0;
+        }
+        self.kept = kept;
         self.skipped.new_scene(owners);
         // A grid that follows the view keeps its place while the corners stay (ADR-0140).
         let corners = bvh.corners();
@@ -224,6 +246,8 @@ impl State {
             return;
         }
         self.probes.forget(encoder);
+        self.layers.forget();
+        self.probes.drop_old_scene();
         self.schedule.stop();
         self.transition.stop();
         self.arrivals.forget();
@@ -246,8 +270,8 @@ impl State {
         let bodies = table.left_out_glow();
         let glow = (self.skipped).leave_out_glow(queue, &mut self.probes, bodies);
         let others = self.skipped.update(device, &mut self.probes, sets);
-        let before = std::mem::replace(&mut self.light, resources.light_version);
-        others || glow || before != self.light
+        self.light = resources.light_version;
+        others || glow
     }
 
     /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
@@ -266,11 +290,23 @@ impl State {
         (grid, moved): (&ProbeGrid, bool),
         replaced: Option<&ProbeResources>,
         (light, (sky, sky_sampler), resources): FrameLight<'_>,
+        first: bool,
     ) {
         let probes = self.all_probes(grid);
         let arrives = self.schedule.arrives(probes);
         let at_surfaces = self.at_surfaces();
-        let frame = (self.schedule).next_frame_with(grid, &self.volumes, at_surfaces);
+        let rested = self.schedule.rests();
+        let mut frame = (self.schedule).next_frame_with(grid, &self.volumes, at_surfaces);
+        if self.layers.active() || self.layers.folded {
+            frame.update_count = crate::gi::grid_per_frame().min(probes);
+        }
+        let exposure = resources.trial_light.as_ref().map_or(1.0, |l| l.0.uniform.exposure);
+        let (mut layers, entries) = self.layers.frame(exposure, self.schedule.rest_total());
+        layers.known = self.schedule.known();
+        if !first { layers.op_count = 0; }
+        let every = if at_surfaces > 0 { crate::gi::vx("VX_GRID_EVERY", 4).max(1) } else { 1 };
+        let due = at_surfaces as f32 + (probes - at_surfaces) as f32 / every as f32;
+        self.layers.measured(frame.update_count as f32 / due.max(1.0), rested);
         if let Some(surfaces) = &mut self.surfaces {
             surfaces.measured(frame.update_count, probes);
         }
@@ -289,10 +325,14 @@ impl State {
             steps: self.steps,
             arrived: self.schedule.arrived(),
             passage: self.schedule.passage(),
-            arrives,
+            arrives: arrives || self.layers.active() || self.schedule.renews(),
             probes,
+            layers,
+            entries: &entries,
         };
+        if first && self.layers.folded && !self.layers.spans() { self.drop_old = true; }
         self.measure(ctx, &frame, replaced, &sources);
+        if std::mem::take(&mut self.drop_old) { self.probes.drop_old_scene(); }
     }
 
     /// Measures the probes of a frame, and keeps what the picture passes from when they
@@ -449,7 +489,9 @@ impl Node for IndirectLightPass {
         let view = view_line(resources, &table);
         let held = self.hold.load(Ordering::Relaxed);
         let laid = state.grid;
+        state.kept = false;
         let scene_changed = state.update_scene(ctx.device, &table, view, held);
+        let scene_kept = scene_changed && state.kept;
         let (volumes_changed, replaced) =
             state.update_volumes((ctx.device, ctx.queue), resources, view.from);
         let light_changed = state.follow_light((ctx.device, ctx.queue), (resources, &table));
@@ -460,21 +502,40 @@ impl Node for IndirectLightPass {
             let volumes = volumes_changed || state.fresh == Fresh::Measuring(0);
             let eye = surfaces::looks_from(resources, view);
             let new = state.follow_surfaces(ctx, &grid, (eye, scene_changed));
-            let changes = (scene_changed, volumes, light_changed, moved || new);
+            // What is neither a lamp nor a sun changes all light: the sky and what glows.
+            let sky_now = resources.trial_light.as_ref().map_or(0, |l| l.1);
+            let other = light_changed || std::mem::replace(&mut state.sky, sky_now) != sky_now;
+            let changes = (scene_changed && !scene_kept, volumes, other, moved || new);
             state.plan(&grid, changes);
+            if let Some(light) = &resources.trial_light {
+                state.layers.enough = state.layer_rounds as f32 * 0.36 + 4.0;
+                state.layers.next_frame(&light.0, scene_kept);
+                if other || (scene_changed && !scene_kept) || volumes {
+                    state.layers.give_up();
+                } else {
+                    let rested = !state.schedule.arrives(state.all_probes(&grid));
+                    state.layers.fold(rested);
+                    if state.layers.folded && !state.layers.active() {
+                        let probes = state.all_probes(&grid);
+                        state.schedule.renew(probes);
+                    }
+                }
+                state.layers.say();
+            }
             let state = &mut *state;
             let elsewhere = laid != state.grid || volumes_changed;
             let light: FrameLight<'_> = (&light, (&**sky, &**sky_sampler), resources);
-            state.measure_turn(ctx, (&grid, elsewhere), replaced.as_ref(), light);
+            state.measure_turn(ctx, (&grid, elsewhere), replaced.as_ref(), light, true);
             // More turns need the token of the frame: the queue's answer for each part that
             // is handed over goes to it (REQ-RND-107).
-            let more = unseen && !state.schedule.rests();
+            let turns = if unseen { UNSEEN_TURNS } else { crate::gi::vx("VX_TURNS", 1) };
+            let more = turns > 1 && !(state.schedule.rests() && !state.layers.active());
             let token = resources.submission.as_deref().filter(|_| more);
-            for token in (1..UNSEEN_TURNS).filter_map(|_| token) {
+            for token in (1..turns).filter_map(|_| token) {
                 // Each turn writes the same uniforms, so the one before has to be on its way.
                 let label = "Indirect Light Of An Unseen Frame";
                 token.hand_over(ctx.device, ctx.queue, ctx.encoder, label);
-                state.measure_turn(ctx, (&grid, false), None, light);
+                state.measure_turn(ctx, (&grid, false), None, light, false);
             }
         } else {
             state.measure_nothing(ctx.queue, scene_changed);

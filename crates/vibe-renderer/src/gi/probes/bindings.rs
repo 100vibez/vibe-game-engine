@@ -2,7 +2,7 @@
 
 use wgpu::{BindGroup, BindGroupLayout, Buffer, ComputePipeline, Device, Sampler};
 
-use super::resources::{ProbeResources, DEPTH_PIXELS, LIGHT_PIXELS};
+use super::resources::{ProbeResources, DEPTH_PIXELS};
 use super::storage;
 use crate::work::CountedDevice;
 
@@ -85,6 +85,7 @@ pub(super) fn create_read_group(
         wgpu::BindingResource::TextureView(&resources.depth),
         wgpu::BindingResource::Sampler(sampler),
         resources.volumes.as_entire_binding(),
+        resources.work.as_entire_binding(),
     ];
     group(device, &trace.get_bind_group_layout(0), bindings)
 }
@@ -111,7 +112,13 @@ pub(super) fn update_layout(device: &Device) -> BindGroupLayout {
         picture(),
         picture(),
         buffer(wgpu::BufferBindingType::Storage { read_only: true }),
-        picture(),
+        wgpu::BindingType::StorageTexture {
+            access: wgpu::StorageTextureAccess::WriteOnly,
+            format: wgpu::TextureFormat::Rgba16Float,
+            view_dimension: wgpu::TextureViewDimension::D2Array,
+        },
+        writable(),
+        writable(),
     ];
     let entries: Vec<_> = (0..)
         .zip(types)
@@ -134,12 +141,7 @@ pub(super) fn create_update_group(
     resources: &ProbeResources,
     rays: &Buffer,
 ) -> BindGroup {
-    let light = storage(
-        device,
-        "Probe Light Memory",
-        resources.capacity * LIGHT_PIXELS.pow(2),
-        16,
-    );
+    let light = &resources.light_memory;
     let depth = storage(
         device,
         "Probe Depth Memory",
@@ -156,6 +158,8 @@ pub(super) fn create_update_group(
         wgpu::BindingResource::TextureView(&resources.measured_depth),
         resources.volumes.as_entire_binding(),
         wgpu::BindingResource::TextureView(&resources.last_light),
+        resources.layer_memory.as_entire_binding(),
+        resources.work.as_entire_binding(),
     ];
     group(device, layout, bindings)
 }

@@ -129,6 +129,20 @@ struct Work {
 }
 
 impl Bvh {
+    /// This scene with an older one behind it in the same lists. The first box of the older one is
+    /// the number of boxes of this one. What glowed there has no row in the list of the glow.
+    pub(crate) fn and_older(&self, old: &Self) -> Self {
+        let (boxes, faces) = (self.nodes.len() as u32, self.triangles.len() as u32);
+        let mut both = self.clone();
+        both.nodes.extend(old.nodes.iter().map(|node| BvhNode {
+            first: node.first + if node.count > 0 { faces } else { boxes },
+            ..*node
+        }));
+        let faces = old.triangles.iter();
+        both.triangles.extend(faces.map(|face| TraceTriangle { glow: 0, ..*face }));
+        both
+    }
+
     /// Builds the tree. Splits are chosen so that rays have little to do (surface area
     /// heuristic with bins, Wald 2007).
     #[must_use]

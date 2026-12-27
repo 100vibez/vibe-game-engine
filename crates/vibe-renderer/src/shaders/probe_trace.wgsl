@@ -41,6 +41,7 @@ const MAX_LAMPS_PER_RAY: u32 = 64u;
 @group(0) @binding(3) var probe_depth: texture_2d_array<f32>;
 @group(0) @binding(4) var probe_sampler: sampler;
 @group(0) @binding(5) var<storage, read> probe_tables: ProbeTables;
+@group(0) @binding(6) var<storage, read> work: Work;
 @group(1) @binding(0) var<storage, read> nodes: array<Node>;
 @group(1) @binding(1) var<storage, read> triangles: array<Triangle>;
 // Light that arrives, as the probes store it (rgb), and distance (a). The distance is negative for a back.
@@ -107,28 +108,48 @@ fn sum_of(color: vec3<f32>) -> f32 {
     return color.r + color.g + color.b;
 }
 
-/// Light from the sun and from lamps that arrives at a place.
-fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> {
+/// Whose light a ray brings: which entries, in which scene, from which last light.
+struct Who {
+    range: vec4<u32>,
+    // The first box of its scene: 0 in the scene as it is now.
+    root: u32,
+    layer: i32,
+    // A second layer that is added, or none.
+    also: i32,
+    // Whether the sky and what glows count.
+    whole: bool,
+    // Whether rays towards what glows add their part (`look_at_glow`).
+    helped: bool,
+}
+
+fn trace_in(root: u32, origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool, skip: u32) -> Hit {
+    // The marks of the lamps are those of the objects as they are now.
+    let marks = select(0u, skip, root == 0u);
+    let hit = walk_bvh_from(root, origin, direction, 0.0, limit, marks, any_hit, false);
+    return Hit(hit.distance, hit.triangle, hit.is_back);
+}
+
+/// Light of the entries of a range that arrives at a place. Entries can be less than nothing.
+fn direct_light(who: Who, position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> {
     var light = vec3<f32>(0.0);
-    for (var i = 0u; i < min(lighting.num_directional, 4u); i = i + 1u) {
-        let to_light = -normalize(lighting.directional_lights[i].direction.xyz);
+    let first_lamp = who.range.x + who.range.z;
+    let count = who.range.y - who.range.z;
+    for (var i = who.range.x; i < first_lamp; i = i + 1u) {
+        let to_light = -normalize(lamps[i].direction.xyz);
         let facing = dot(normal, to_light);
-        if facing > 0.0 && trace(position, to_light, FAR, true, 0u).distance >= FAR {
-            light += lighting.directional_lights[i].color.rgb * facing;
+        if facing > 0.0 && trace_in(who.root, position, to_light, FAR, true, 0u).distance >= FAR {
+            light += lamps[i].color.rgb * facing;
         }
     }
-
-    // One ray for all lamps. The lamp is chosen by chance, and bright ones more often, so
-    // that the average over many rays is right (reservoir sampling).
+    if count == 0u { return light; }
     var chosen = vec3<f32>(0.0);
     var chosen_place = vec3<f32>(0.0);
     var chosen_skip = 0u;
     var total = 0.0;
-    // With very many lamps, a part of them has to be enough for one ray.
-    let asked = min(lighting.num_lamps, MAX_LAMPS_PER_RAY);
-    let first = u32(random(seed) * f32(lighting.num_lamps));
+    let asked = min(count, MAX_LAMPS_PER_RAY);
+    let first = u32(random(seed) * f32(count));
     for (var i = 0u; i < asked; i = i + 1u) {
-        let lamp = lamps[(first + i) % lighting.num_lamps];
+        let lamp = lamps[first_lamp + (first + i) % count];
         let place = lamp.position;
         let angle = dot(normalize(position - place.xyz), lamp.direction.xyz);
         let cone = clamp((angle - lamp.cone.y) / max(lamp.cone.x - lamp.cone.y, 1e-4), 0.0, 1.0);
@@ -137,7 +158,7 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
         let distance = length(to_light);
         let facing = max(dot(normal, to_light / max(distance, 1e-4)), 0.0);
         let arrives = color * lamp_falloff(distance, place.w) * facing;
-        let weight = sum_of(arrives);
+        let weight = sum_of(abs(arrives));
         total += weight;
         if weight > 0.0 && random(seed + (i + 1u) * 7919u) * total <= weight {
             chosen = arrives / weight;
@@ -148,9 +169,20 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
     if total > 0.0 {
         let to_light = chosen_place - position;
         let distance = length(to_light);
-        if trace(position, to_light / distance, distance * 0.99, true, chosen_skip).distance >= FAR {
-            light += chosen * total * f32(lighting.num_lamps) / f32(asked);
+        if trace_in(who.root, position, to_light / distance, distance * 0.99, true, chosen_skip).distance >= FAR {
+            light += chosen * total * f32(count) / f32(asked);
         }
+    }
+    return light;
+}
+
+/// What the probes of the layers of `who` give to a place.
+fn bounced_light(who: Who, position: vec3<f32>, normal: vec3<f32>, direction: vec3<f32>) -> ProbeLight {
+    rays_layer = who.layer;
+    var light = light_from_probes(position, normal, -direction, normal, normal);
+    if who.also >= 0 {
+        rays_layer = who.also;
+        light.first += light_from_probes(position, normal, -direction, normal, normal).first;
     }
     return light;
 }
@@ -169,7 +201,7 @@ fn matt_direction(normal: vec3<f32>, seed: u32) -> vec3<f32> {
 
 /// Light that arrives at a place that no probes cover: the ray goes on by chance until it finds
 /// the sky or a place that probes cover. A closed room is dark there, and open ground is lit.
-fn light_beyond_probes(from_place: vec3<f32>, from_normal: vec3<f32>, spacing: f32, seed: u32) -> vec3<f32> {
+fn light_beyond_probes(who: Who, from_place: vec3<f32>, from_normal: vec3<f32>, spacing: f32, seed: u32) -> vec3<f32> {
     var position = from_place;
     var normal = from_normal;
     var light = vec3<f32>(0.0);
@@ -177,9 +209,9 @@ fn light_beyond_probes(from_place: vec3<f32>, from_normal: vec3<f32>, spacing: f
     for (var i = 0u; i < STEPS_BEYOND; i = i + 1u) {
         let turn = seed + (i + 1u) * 104729u;
         let direction = matt_direction(normal, turn);
-        let hit = trace(position, direction, FAR, false, 0u);
+        let hit = trace_in(who.root, position, direction, FAR, false, 0u);
         if hit.distance >= FAR {
-            return light + left * textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb;
+            return light + select(vec3<f32>(0.0), left * textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb, who.whole);
         }
         if hit.is_back {
             return light;
@@ -188,8 +220,8 @@ fn light_beyond_probes(from_place: vec3<f32>, from_normal: vec3<f32>, spacing: f
         normal = normalize(cross(t.edge1, t.edge2));
         position += direction * hit.distance + normal * 0.002 * spacing;
         left *= unpack4x8unorm(t.albedo).rgb;
-        let probes = light_from_probes(position, normal, -direction, normal, normal);
-        light += left * (direct_light(position, normal, turn + 1299709u) / PI + probes.first * probes.trust);
+        let probes = bounced_light(who, position, normal, direction);
+        light += left * (direct_light(who, position, normal, turn + 1299709u) / PI + probes.first * probes.trust);
         left *= 1.0 - probes.trust;
         if probes.trust >= 1.0 {
             return light;
@@ -231,10 +263,11 @@ fn look_at_glow(slot: u32, total: u32) {
     let row = total + 2u * slot;
     rays[row] = vec4<f32>(0.0);
     rays[row + 1u] = vec4<f32>(0.0);
-    if glows[0].x == 0u {
+    if glows[0].x == 0u || probe >= work.count {
         return;
     }
-    let index = probe_in_order((probe_grids.now.first_probe + probe) % measured_probes());
+    let index = work.list[probe];
+    if valid_samples(probe_states[index], index) >= probe_grids.rest_total { return; }
     let state = probe_states[index];
     let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
     let origin = probe_position(probe_place(index), offset);
@@ -288,6 +321,72 @@ fn look_at_glow(slot: u32, total: u32) {
     rays[row + 1u] = vec4<f32>(direction, 0.0);
 }
 
+/// The light that a hit sends back.
+fn light_of(who: Who, hit: Hit, origin: vec3<f32>, direction: vec3<f32>, spacing: f32, seed: u32) -> vec3<f32> {
+    if hit.distance >= FAR {
+        if !who.whole { return vec3<f32>(0.0); }
+        return textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb;
+    }
+    if hit.is_back { return vec3<f32>(0.0); }
+    let t = triangles[hit.triangle];
+    let normal = normalize(cross(t.edge1, t.edge2));
+    let position = origin + direction * hit.distance + normal * 0.002 * spacing;
+    let albedo = unpack4x8unorm(t.albedo).rgb;
+    let direct = direct_light(who, position, normal, seed);
+    let bounced = bounced_light(who, position, normal, direction);
+    var arrives = bounced.first * bounced.trust;
+    if bounced.trust < 1.0 {
+        arrives += (1.0 - bounced.trust) * light_beyond_probes(who, position, normal, spacing, seed);
+    }
+    var glow = vec3<f32>(0.0);
+    if who.whole {
+        glow = t.emissive * lighting.exposure;
+        if t.glow > 0u && who.root == 0u && glows[2u * t.glow].w == 0u {
+            glow = vec3<f32>(0.0);
+        } else if t.glow > 0u && who.helped {
+            let area = 0.5 * length(cross(t.edge1, t.edge2));
+            let facing = max(-dot(direction, normal), 1e-4);
+            let chance = glow_chance(origin, t.glow) / area * hit.distance * hit.distance / facing;
+            glow *= by_chance() / (by_chance() + f32(GLOW_RAYS) * chance);
+        }
+    }
+    return glow + albedo * (direct / PI + arrives);
+}
+
+/// The change that another scene of the rays makes, together with the lights of layer 0.
+fn light_of_scenes(now: Hit, before: Hit, origin: vec3<f32>, direction: vec3<f32>, spacing: f32, seed: u32) -> vec3<f32> {
+    let miss = now.distance >= FAR && before.distance >= FAR;
+    if miss { return vec3<f32>(0.0); }
+    let new_lights = Who(probe_grids.ranges[6], 0u, 3, 4, true, false);
+    let old_lights = Who(probe_grids.ranges[0], probe_grids.old_root, 3, -1, true, false);
+    var alike = now.is_back == before.is_back && abs(now.distance - before.distance) <= 1e-4 * now.distance;
+    if alike && !now.is_back {
+        let a = triangles[now.triangle];
+        let b = triangles[before.triangle];
+        alike = a.albedo == b.albedo && all(a.emissive == b.emissive);
+    }
+    if !alike {
+        return light_of(new_lights, now, origin, direction, spacing, seed)
+            - light_of(old_lights, before, origin, direction, spacing, seed);
+    }
+    if now.is_back { return vec3<f32>(0.0); }
+    let t = triangles[now.triangle];
+    let normal = normalize(cross(t.edge1, t.edge2));
+    let position = origin + direction * now.distance + normal * 0.002 * spacing;
+    let direct = direct_light(new_lights, position, normal, seed) - direct_light(old_lights, position, normal, seed);
+    var only = new_lights;
+    only.layer = 4;
+    only.also = -1;
+    let bounced = bounced_light(only, position, normal, direction);
+    return unpack4x8unorm(t.albedo).rgb * (direct / PI + bounced.first * bounced.trust);
+}
+
+/// Where a layer has its rays: after those of the rest and their glow.
+fn layer_rays(layer: u32) -> u32 {
+    let each = probe_grids.now.update_count * probe_grids.now.rays;
+    return each + 2u * GLOW_RAYS * probe_grids.now.update_count + layer * each;
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let total = probe_grids.now.update_count * probe_grids.now.rays;
@@ -297,53 +396,38 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     let ray = slot % probe_grids.now.rays;
-    let order = (probe_grids.now.first_probe + slot / probe_grids.now.rays) % measured_probes();
-    let index = probe_in_order(order);
+    if slot / probe_grids.now.rays >= work.count { return; }
+    let index = work.list[slot / probe_grids.now.rays];
     let place = probe_place(index);
     let state = probe_states[index];
     let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
     let origin = probe_position(place, offset);
-    // The number of this measurement of the probe chooses the lamps that its rays look at, so
-    // that they do not depend on the frame in which it is made.
     let measured = measurement(index);
-
+    let seed = (index * probe_grids.now.rays + ray) * 31u + measured * 1013u;
     let direction = ray_direction(ray, turn_of_probe(index));
     let hit = trace(origin, direction, FAR, false, 0u);
+    var before = hit;
+    let two = probe_grids.geometry != 0u;
+    if two { before = trace_in(probe_grids.old_root, origin, direction, FAR, false, 0u); }
     // The probes keep their light without the exposure of the camera (ADR-0140).
     let stored = 1.0 / (PROBE_LIGHT_UNIT * probe_grids.exposure);
-    if hit.distance >= FAR {
-        rays[slot] = vec4<f32>(textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb * stored, FAR);
-        return;
+    let most = vec3<f32>(65504.0);
+    var light = vec3<f32>(0.0);
+    if valid_samples(state, index) < probe_grids.rest_total {
+        light = light_of(Who(probe_grids.ranges[0], select(0u, probe_grids.old_root, two), 3, -1, true, !two), before, origin, direction, place.spacing, seed);
     }
-    if hit.is_back {
-        // The probe is inside of something, or sees the inside of it. A back at distance 0
-        // keeps its sign.
-        rays[slot] = vec4<f32>(0.0, 0.0, 0.0, -max(hit.distance, TOUCHING));
-        return;
+    var far = hit.distance;
+    if hit.is_back { far = -max(hit.distance, TOUCHING); }
+    rays[slot] = vec4<f32>(min(light * stored, most), far);
+    for (var layer = 0u; layer < LAYERS; layer = layer + 1u) {
+        if ((probe_grids.active_layers >> layer) & 1u) == 0u { continue; }
+        var change: vec3<f32>;
+        if layer == 0u && two {
+            change = light_of_scenes(hit, before, origin, direction, place.spacing, seed);
+        } else {
+            let who = Who(probe_grids.ranges[1u + layer], 0u, 4 + i32(layer), -1, false, false);
+            change = light_of(who, hit, origin, direction, place.spacing, seed);
+        }
+        rays[layer_rays(layer) + slot] = vec4<f32>(clamp(change * stored, -most, most), 0.0);
     }
-    let t = triangles[hit.triangle];
-    let normal = normalize(cross(t.edge1, t.edge2));
-    let position = origin + direction * hit.distance + normal * 0.002 * place.spacing;
-    let albedo = unpack4x8unorm(t.albedo).rgb;
-    let seed = (index * probe_grids.now.rays + ray) * 31u + measured * 1013u;
-    let direct = direct_light(position, normal, seed);
-    // What the probes measured before brings light that has bounced more often.
-    let bounced = light_from_probes(position, normal, -direction, normal, normal);
-    var arrives = bounced.first * bounced.trust;
-    if bounced.trust < 1.0 {
-        arrives += (1.0 - bounced.trust) * light_beyond_probes(position, normal, place.spacing, seed);
-    }
-    var glow = t.emissive * lighting.exposure;
-    if t.glow > 0u && glows[2u * t.glow].w == 0u {
-        // The body of a lamp that is lit: the lamp is counted.
-        glow = vec3<f32>(0.0);
-    } else if t.glow > 0u {
-        let area = 0.5 * length(cross(t.edge1, t.edge2));
-        let facing = max(-dot(direction, normal), 1e-4);
-        let chance = glow_chance(origin, t.glow) / area * hit.distance * hit.distance / facing;
-        glow *= by_chance() / (by_chance() + f32(GLOW_RAYS) * chance);
-    }
-    let light = glow + albedo * (direct / PI + arrives);
-    // Not more than the probes can store.
-    rays[slot] = vec4<f32>(min(light * stored, vec3<f32>(65504.0)), hit.distance);
 }

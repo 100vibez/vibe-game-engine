@@ -24,7 +24,7 @@ const MEASURED: u32 = 0;
 pub(super) const COPY: u32 = 1;
 pub(super) const SHOWN: u32 = 2;
 /// Layers of the picture of the light: after the sets, what was measured last.
-const LIGHT_SETS: u32 = SETS + 1;
+const LIGHT_SETS: u32 = SETS + 1 + super::super::layers::LAYERS as u32;
 /// Layers of the picture of the depths, which are not mixed.
 const DEPTH_SETS: u32 = 2;
 
@@ -54,6 +54,9 @@ pub struct ProbeResources {
     pub(super) measured_light: Arc<TextureView>,
     pub(super) measured_depth: Arc<TextureView>,
     pub(super) last_light: TextureView,
+    pub(super) layer_memory: Buffer,
+    pub(super) light_memory: Buffer,
+    pub(super) work: Buffer,
     /// The light of the two sets that are mixed, and the layer of the mixed one.
     pub(super) both_light: TextureView,
     pub(super) mixed_light: TextureView,
@@ -102,6 +105,9 @@ impl ProbeResources {
             measured_light: Arc::new(view(&light, 0..1)),
             measured_depth: Arc::new(view(&depth, 0..1)),
             last_light: view(&light, SETS..LIGHT_SETS),
+            layer_memory: super::storage(device, "Layer Memory", probes * 64 * super::super::layers::LAYERS as u32, 32),
+            light_memory: super::storage(device, "Probe Light Memory", probes * 64, 16),
+            work: super::storage(device, "Probe Work", (8 + 1024 + 256) / 4 + probes, 16),
             both_light: view(&light, 0..2),
             mixed_light: view(&light, SHOWN..SETS),
             shown: super::storage(device, "Shown Light", probes * LIGHT_PIXELS.pow(2), 12),
