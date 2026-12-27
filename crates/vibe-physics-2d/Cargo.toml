@@ -22,5 +22,10 @@ rapier2d.workspace = true
 # A world with bodies of both crates (REQ-PHYS-007).
 vibe-physics = { path = "../vibe-physics" }
 
+[features]
+default = ["same-on-every-machine"]
+# The same step on every machine (REQ-PHYS-044, ADR-0215), as in `vibe-physics`.
+same-on-every-machine = ["rapier2d/enhanced-determinism"]
+
 [lints]
 workspace = true

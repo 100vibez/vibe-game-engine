@@ -36,6 +36,7 @@ mod character;
 mod components;
 mod config;
 mod events;
+mod exact;
 mod impacts;
 #[cfg(dim3)]
 mod mass;

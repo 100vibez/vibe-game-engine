@@ -3414,6 +3414,7 @@ dependencies = [
  "foldhash 0.2.0",
  "glamx",
  "hashbrown 0.17.2",
+ "indexmap",
  "log",
  "num-derive 0.5.1",
  "num-traits",

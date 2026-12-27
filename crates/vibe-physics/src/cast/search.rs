@@ -486,7 +486,21 @@ fn exact_turn(pose: &Pose) -> DQuat {
 
 #[cfg(dim2)]
 fn exact_turn(pose: &Pose) -> DQuat {
-    DQuat::from_rotation_z(f64::from(pose.rotation.im).atan2(f64::from(pose.rotation.re)))
+    // The turn about Z by the angle whose cosine and sine the pose holds, from the half
+    // angle by square roots alone: an arc tangent would come from the library of the
+    // machine (REQ-PHYS-044).
+    let (re, im) = (f64::from(pose.rotation.re), f64::from(pose.rotation.im));
+    let length = (re * re + im * im).sqrt();
+    let (cosine, sine) = (re / length, im / length);
+    // Each half from the sum that loses no digits, the other half from it.
+    let (half_sine, half_cosine) = if cosine >= 0.0 {
+        let half_cosine = f64::midpoint(1.0, cosine).sqrt();
+        (sine / (2.0 * half_cosine), half_cosine)
+    } else {
+        let half_sine = f64::midpoint(1.0, -cosine).sqrt();
+        (half_sine.copysign(sine), sine.abs() / (2.0 * half_sine))
+    };
+    DQuat::from_xyzw(0.0, 0.0, half_sine, half_cosine).normalize()
 }
 
 /// A normal in the numbers of the library. What is less than the rounding of a part of the
