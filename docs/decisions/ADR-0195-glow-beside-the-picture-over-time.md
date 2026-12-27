@@ -68,7 +68,7 @@ About 0.015 of each step is the way of the lamp itself, as the glow falls with i
 |---|---|---|---|---|
 | Turn of 3 degrees a second | 2, 2, 1, 0 (2.2) | **none** | 2.1 to 2.4 | 1.1 to 1.2 |
 | Turn back, 5 degrees a second | 0, 0, 1, 1 (2.0) | **none** | 2.5 to 2.6 | 1.7 to 1.8 |
-| Turn of 20 degrees a second | 6, 6, 6, 6 (3.6) | 6, 6, 7, 6 (3.1) | 19.3 | 18.6 to 19.5 |
+| Turn of 20 degrees a second | 6, 6, 6, 6 (3.6) | 3, 4, 3, 3 (2.4) | 19.3 | 18.5 to 19.5 |
 | Along the street | 4, 4, 4, 3 (3.9) | the same: a lit wall (#1490) | 26.0 | 25.6 to 26.0 |
 | Still camera, and the first frames | none | none | 0.5 and 0.7 | the same |
 
@@ -96,7 +96,7 @@ The first form smoothed the whole small picture and took 0.18 ms more with 30 la
 
 **On an Apple M5:** measured in the final pass.
 
-**The memory grows.** The small picture now also has the places with their samples, the light of the last frames twice, and the light that bloom reads: 64 bytes more for each of its pixels, to 72 before. From the first light beside the picture on, it takes 80 MiB at 1080 lines, 146 MiB at 1440 and 321 MiB at 2160, where it took 42, 77 and 170. Three quarters of its pixels lie in the middle of the picture, where nothing reads them. Issue #1491 is about keeping only the band around the edge, and is the next step. A scene in which nothing glows at the edge takes none of it.
+**The memory grows.** The small picture now also has the places with their samples, the light of the last frames twice, and the light that bloom reads: 64 bytes more for each of its pixels, to 72 before. From the first light beside the picture on, it takes 80 MiB at 1080 lines, 146 MiB at 1440 and 321 MiB at 2160, where it took 42, 77 and 170. Three quarters of its pixels lie in the middle of the picture, where nothing reads them. Issue #1491 is about keeping only the band around the edge. A scene in which nothing glows at the edge takes none of it. The frame in which the first lamp comes takes 1.3 ms longer than the next one, where it took 1.05.
 
 ## Limits
 
