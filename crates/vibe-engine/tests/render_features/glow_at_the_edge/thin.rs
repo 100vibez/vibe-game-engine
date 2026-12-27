@@ -35,11 +35,11 @@ fn req_rnd_106_a_thin_bar_leaves_as_evenly_as_a_wide_one() {
     ] {
         for wide in [1.3, 2.3, 3.4, 6.0, 12.0] {
             let step = 0.1;
-            let way = Way { step, up, ..WAY };
+            let way = Way { step, up, ..ACROSS };
             let scene = bar(way, wide, degrees);
-            let mut views = require_gpu!(way.renderer_of(&scene, only_glow()));
+            let mut view = require_gpu!(way.renderer_of(&scene, only_glow()));
             let places: Vec<f32> = (0..=20).map(|i| 12.0 + i as f32 * step).collect();
-            let at_once = largest_step(&glow(way, &mut views, &places));
+            let at_once = largest_step(&glow(way, &mut view, &places));
             println!("{name}, {wide} pixels: {at_once:.3} of the glow at once");
             if at_once > most {
                 worse.push((name, wide, at_once));

@@ -20,7 +20,7 @@ fn more(smoothing: Smoothing, outside: f32, strength: f32, brighter: f32) -> Opt
         config.output.exposure = stops;
         let doc = way.scene(glowing(Vec3::ONE, strength)).doc;
         let mut view = gpu_driver::open(|| {
-            HeadlessRenderer::new(doc.clone(), config.clone(), way.lines * 16 / 9, way.lines)
+            HeadlessRenderer::new(doc.clone(), config.clone(), way.width(), way.lines)
         })?;
         view.move_camera(Vec3::ZERO, way.turned(outside));
         let picture = view.render(40).expect("frames should render");

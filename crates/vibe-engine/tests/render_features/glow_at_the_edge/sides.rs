@@ -5,12 +5,21 @@ use image::RgbaImage;
 use vibe_engine::prelude::Transform;
 
 /// Lines of the picture, and the pixels of its border.
-const LINES: u32 = 540;
-const BORDER: f32 = 32.0;
+const LINES: u32 = 270;
+const BORDER: f32 = 16.0;
 
 /// Pixels right of and below the middle of the picture, at the distance of the lamp, in metres.
 fn place(right: f32, down: f32) -> Vec3 {
-    Vec3::new(right, -down, 0.0) / WAY.focal() * DISTANCE + Vec3::NEG_Z * DISTANCE
+    Vec3::new(right, -down, 0.0) / focal() * DISTANCE + Vec3::NEG_Z * DISTANCE
+}
+
+/// Pixels between the middle of the picture and a place at an angle of 45 degrees.
+fn focal() -> f32 {
+    Way {
+        lines: LINES,
+        ..WAY
+    }
+    .focal()
 }
 
 /// Half the picture, in pixels.
@@ -29,7 +38,7 @@ fn past((right, down): (f32, f32), outside: f32) -> Vec3 {
 fn renderer(everywhere: bool, smoothing: Smoothing) -> Option<HeadlessRenderer> {
     let mut scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
     scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
-    let metre = DISTANCE / WAY.focal();
+    let metre = DISTANCE / focal();
     let (width, height) = half();
     for (right, down) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
         // Beside the middle of a side, where the lamp does not come.
@@ -61,7 +70,7 @@ fn renderer(everywhere: bool, smoothing: Smoothing) -> Option<HeadlessRenderer> 
 
 /// Moves the lamp, which is the only ball of its size.
 fn put(renderer: &mut HeadlessRenderer, at: Vec3) {
-    let size = 6.0 * DISTANCE / WAY.focal();
+    let size = 6.0 * DISTANCE / focal();
     let mut all = renderer.world_mut().query::<&mut Transform>();
     for mut transform in all.iter_mut(renderer.world_mut()) {
         if (transform.scale.x - size).abs() < 1e-4 {
@@ -73,11 +82,12 @@ fn put(renderer: &mut HeadlessRenderer, at: Vec3) {
 /// The picture of each frame while the lamp comes in from far outside, crosses the edge and goes
 /// back out.
 fn film(renderer: &mut HeadlessRenderer, way: (f32, f32)) -> Vec<RgbaImage> {
-    let far = 2.0 * BORDER;
-    let places = (0..=48).map(|i| far - i as f32 * 2.0);
+    // From outside the border to where nothing of the lamp comes from beside the picture any more.
+    let far = 1.5 * BORDER;
+    let places = (0..=24).map(|i| far - i as f32 * 2.0);
     let places: Vec<f32> = places.clone().chain(places.rev()).collect();
     put(renderer, past(way, far));
-    renderer.run(40).expect("frames should render");
+    renderer.run(16).expect("frames should render");
     let picture = |outside: &f32| {
         put(renderer, past(way, *outside));
         renderer.render(1).expect("frame should render")

@@ -17,7 +17,7 @@ fn scene() -> TestScene {
     scene
 }
 
-fn views(scene: &TestScene) -> Option<Views> {
+fn view(scene: &TestScene) -> Option<HeadlessRenderer> {
     SUN.renderer_with(scene, only_glow(), |config| {
         config.debug.uniform_sky = None;
     })
@@ -26,8 +26,8 @@ fn views(scene: &TestScene) -> Option<Views> {
 // REQ-RND-111, criteria 1 and 2
 #[test]
 fn req_rnd_111_the_sun_goes_over_the_edge_evenly() {
-    let mut views = require_gpu!(views(&scene()));
-    let light = glow(SUN, &mut views, &SUN.places());
+    let mut view = require_gpu!(view(&scene()));
+    let light = glow(SUN, &mut view, &SUN.places());
     let step = largest_step(&light);
     let place = |outside| at(&SUN.places(), &light, outside);
     let (inside, just_out, far) = (place(-10.0), place(10.0), place(1e6));
@@ -40,8 +40,8 @@ fn req_rnd_111_the_sun_goes_over_the_edge_evenly() {
 #[test]
 fn req_rnd_111_a_wall_hides_the_sun_beside_the_picture() {
     let glow_at = |scene: &TestScene, outside: f32| {
-        let mut views = views(scene)?;
-        Some(glow(SUN, &mut views, &[outside])[0])
+        let mut view = view(scene)?;
+        Some(glow(SUN, &mut view, &[outside])[0])
     };
     let mut hidden = scene();
     let wall = Vec3::new(4.0, 4.0, 0.1);
