@@ -121,10 +121,14 @@ fn from_ycocg(c: vec3<f32>) -> vec3<f32> {
 /// colour behind the point are left, where a 16-bit float has 10, and they are rounded. A colour
 /// without light is stored as very little: a GPU may take a number that has nothing but these bits
 /// for 0.
+///
+/// The history is read with these bits in the light. So this is the number closest to the light among
+/// those that end in them: put on top of a rounded light, they would make a still picture brighter in
+/// every frame (#1571).
 fn with_memory(light: vec3<f32>, memory: u32) -> vec3<f32> {
     let parts = (vec3<u32>(memory) >> MEMORY_PLACES) & MEMORY_BITS;
     let some = max(light, vec3<f32>(1e-30));
-    let rounded = bitcast<vec3<u32>>(some) + (MEMORY_BITS + 1u) / 2u;
+    let rounded = bitcast<vec3<u32>>(some) + (MEMORY_BITS + 1u) / 2u - parts;
     return bitcast<vec3<f32>>((rounded & ~MEMORY_BITS) | parts);
 }
 
@@ -150,11 +154,9 @@ fn stored_at(place: vec2<i32>, last: vec2<i32>) -> vec4<f32> {
     return textureLoad(history, clamp(place, vec2<i32>(0), last), 0);
 }
 
-/// A stored pixel of the history as its squeezed light (rgb) and its true brightness (a). The memory
-/// in the last bits is no light: read with it, a still picture gets brighter in every frame (#1571).
+/// A stored pixel of the history as its squeezed light (rgb) and its true brightness (a).
 fn squeezed(old: vec4<f32>) -> vec4<f32> {
-    let light = bitcast<vec3<f32>>(bitcast<vec3<u32>>(old.rgb) & ~MEMORY_BITS);
-    return vec4<f32>(squeeze(light), bright_of(old.a));
+    return vec4<f32>(squeeze(old.rgb), bright_of(old.a));
 }
 
 /// Reads the history with a sharp filter (Catmull-Rom), at a place counted in pixels, whose

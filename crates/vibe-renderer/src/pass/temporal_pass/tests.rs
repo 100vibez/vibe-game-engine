@@ -274,7 +274,7 @@ fn req_rnd_021_the_light_of_a_surface_stays_what_it_is() {
 }
 
 // REQ-RND-021, criterion 1: what a still pixel remembers is in the last bits of its colours, and
-// does not count as light. Read with the light, it adds up over the frames of the history, and this
+// adds no light. Put on top of a rounded colour, it added up over the frames of the history, and this
 // surface was brighter by 0.04 % (#1571).
 #[test]
 fn req_rnd_021_the_memory_of_a_still_pixel_adds_no_light() {

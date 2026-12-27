@@ -93,7 +93,7 @@ The numbers of #1523, which ADR-0186 did not have: on the RTX 2080 SUPER, the sm
 
 ## Correction
 
-The memory of a pixel is in the last bits of its colours, and the history was read with these bits in the light. They only add. With one more bit for each colour, as this decision has it, a still pixel gained up to 0.1 % of its light over the frames that it keeps (#1571). The display does not show that, but in an even picture it was more than the whole error of the smoothing. The bits are now cleared when the history is read.
+The memory of a pixel is in the last bits of its colours, and the history was read with these bits in the light. They only add. With one more bit for each colour, as this decision has it, a still pixel gained up to 0.1 % of its light over the frames that it keeps (#1571). The display does not show that, but in an even picture it was more than the whole error of the smoothing. A pixel now stores the number closest to its light among those that end in its memory, so the bits add nothing on average. That takes no time that can be measured: 1.38 ms before and after, at 2560 × 1440 on an Apple M5. Clearing the bits at each of the 12 reads gives the same picture, but takes 0.27 ms more.
 
 The error of a still picture with smoothing, as a part of the error without (REQ-RND-021, criterion 1, at half size, Apple M5). The limit is 0.5:
 
