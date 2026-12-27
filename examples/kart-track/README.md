@@ -79,8 +79,9 @@ the whole kit is turned by half a turn about the up axis, and nothing is mirrore
 with the role of a wheel (`wheel-front-left`, `wheel-rear-right`, ...) becomes that wheel of
 the kart: it goes up and down with the suspension, steers about the up axis and rolls about
 its own axis, one turn for each 1.88 m of road. A part with the role `trail` is not shown:
-it belongs to speed, which this program does not show yet. The other parts stay as the kit
-has them.
+it belongs to speed, which this program does not show yet. A part with the role `fan` is
+shown parked, at the first end of its turn: it opens with the charge of a drift, which this
+program does not have yet. The other parts stay as the kit has them.
 
 How the kart drives does not change: the physics is that of the grey box. When the list is
 missing or wrong the program says why in the log and draws the grey box.

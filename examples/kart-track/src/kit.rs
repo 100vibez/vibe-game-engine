@@ -48,6 +48,8 @@ pub struct Part {
     pub scale: Vec3,
     /// The axis that it turns about. Zero for a part that does not turn.
     pub axis: Vec3,
+    /// The two ends of its turn about that axis, in degrees from how its file has it.
+    pub turn: Option<[f32; 2]>,
 }
 
 impl Part {
@@ -68,8 +70,17 @@ impl Part {
 
     /// Where the part is at rest from the root of the kit: its size, then its turn, then
     /// its pivot.
+    ///
+    /// A fan is in its file as it is when the drift is charged, and the first end of its
+    /// turn is where it is parked. This program has no charge yet, so a fan is parked.
     fn rest(&self) -> Mat4 {
-        Mat4::from_scale_rotation_translation(self.scale, self.rotation, self.pivot)
+        let parked = match (self.role.as_str(), self.turn, self.axis.try_normalize()) {
+            ("fan", Some([parked, _]), Some(axis)) => {
+                Quat::from_axis_angle(axis, parked.to_radians())
+            }
+            _ => Quat::IDENTITY,
+        };
+        Mat4::from_scale_rotation_translation(self.scale, parked * self.rotation, self.pivot)
     }
 }
 
@@ -216,9 +227,12 @@ fn read_part(name: &str, part: &Value) -> Result<Part, KitError> {
         Value::Null => Quat::IDENTITY,
         turn => {
             let turn: [f32; 4] = numbers(turn).ok_or_else(|| field("rotation"))?;
-            Quat::from_array(turn)
-                .try_normalize()
-                .ok_or_else(|| field("rotation"))?
+            let turn = Quat::from_array(turn);
+            // A turn of length one, or near it: one of no length is no turn.
+            if turn.length() < 0.5 {
+                return Err(field("rotation"));
+            }
+            turn.normalize()
         }
     };
     let scale = match &part["scale"] {
@@ -237,6 +251,10 @@ fn read_part(name: &str, part: &Value) -> Result<Part, KitError> {
         rotation,
         scale,
         axis: Vec3::from(numbers::<3>(&part["axis"]).ok_or_else(|| field("axis"))?),
+        turn: match &part["turn"] {
+            Value::Null => None,
+            turn => Some(numbers::<2>(turn).ok_or_else(|| field("turn"))?),
+        },
     })
 }
 
@@ -309,6 +327,8 @@ mod tests {
         "wheel-1_-1": { "parent": "root", "file": "kart-mid-wheel.glb", "role": "wheel-rear-right",
             "pivot": [-0.63, 0.3, -0.6], "axis": [1, 0, 0],
             "rotation": [0, 1, 0, 0], "scale": [1, 1, 2] },
+        "fan1": { "parent": "root", "file": "kart-mid-fan.glb", "role": "fan",
+            "pivot": [-0.049, 0.505, -0.927], "axis": [0, 0, 1], "turn": [-55, 0] },
         "silk1": { "parent": "root", "file": "kart-mid-silk.glb", "role": "trail",
             "pivot": [0.63, 0.252, -0.892], "axis": [0, 0, 0] }
     } }"#;
@@ -317,8 +337,8 @@ mod tests {
     fn a_list_becomes_a_scene_with_each_part_at_its_pivot_under_its_parent() {
         let kit = Kit::read(LIST).expect("the list is a list");
         let placed = kit.scene("kart/mid");
-        // The kit, and five parts: the trail is not shown at rest.
-        assert_eq!(placed.scene.entity_count(), 6);
+        // The kit, and six parts: the trail is not shown at rest.
+        assert_eq!(placed.scene.entity_count(), 7);
         assert!(!placed.parts.contains_key("silk1"));
         let entity = |name: &str| {
             let id = placed.parts[name];
@@ -353,6 +373,24 @@ mod tests {
             .transform
             .scale
             .abs_diff_eq(Vec3::new(1.0, 1.0, 2.0), 1.0e-6));
+    }
+
+    #[test]
+    fn a_fan_is_parked_at_the_first_end_of_its_turn() {
+        let kit = Kit::read(LIST).expect("the list is a list");
+        let placed = kit.scene("kart/mid");
+        let fan = placed
+            .scene
+            .get_entity(placed.parts["fan1"])
+            .expect("a fan");
+        let parked = Quat::from_rotation_z((-55.0_f32).to_radians());
+        assert!(fan.transform.rotation.abs_diff_eq(parked, 1.0e-6));
+        // A wheel has a turn too, and stays as its file has it.
+        let wheel = placed
+            .scene
+            .get_entity(placed.parts["wheel1_1"])
+            .expect("a wheel");
+        assert_eq!(wheel.transform.rotation, Quat::IDENTITY);
     }
 
     #[test]
