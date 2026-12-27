@@ -12,6 +12,8 @@ To find what was adopted, check the linked decision's state, the current
   and [renderer plan](../roadmap/render-engine.md).
 - [Rays and indirect light](study-rays-and-indirect-light.md) → [measurements](../measurements/2026-12-rtx-2080-super-rays/README.md)
   and [remaining questions](../roadmap/rendering-backlog.md).
+- [Bounced light that changes](study-changing-bounced-light.md) continues it: what a change of
+  the light costs, and levels for the hardware (issue #1580).
 - [Texture repeats](study-texture-repeats.md) and [decals](study-decals.md) →
   [review against the state of the art](review-texture-repeats-and-decals.md).
 - [Generated sound and music](review-generated-sound-and-music.md) → [computed sounds](../../docs/decisions/ADR-0118-sounds-computed-from-a-description.md)
