@@ -49,6 +49,7 @@ mod window;
 mod window_handle;
 mod window_loop;
 mod window_report;
+mod world_clock;
 
 pub mod components;
 
@@ -71,6 +72,7 @@ pub use time::Time;
 pub use window::{WindowConfig, WindowTheme};
 pub use window_handle::WindowHandle;
 pub use window_report::{InputSource, MouseButton, ScrollUnit, TouchPhase, WindowReport};
+pub use world_clock::WorldClock;
 
 pub use crate::ecs::World;
 pub use vibe_ecs::{component, event, resource, system_group};
