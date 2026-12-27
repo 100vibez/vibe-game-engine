@@ -1,5 +1,6 @@
 //! A section swept along a road into triangles (REQ-ASSET-038, REQ-ASSET-040).
 
+mod lay;
 mod options;
 
 use std::collections::BTreeMap;
