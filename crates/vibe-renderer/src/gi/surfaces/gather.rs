@@ -23,7 +23,7 @@ pub struct Gathered {
 }
 
 /// The cells of the surfaces that rays from `eye` found. Many rays find the same one, and a walk
-/// does this in every frame, so nothing is sorted.
+/// does this every few frames, so nothing is sorted.
 pub fn gather(
     eye: Vec3,
     found: impl IntoIterator<Item = Surface>,

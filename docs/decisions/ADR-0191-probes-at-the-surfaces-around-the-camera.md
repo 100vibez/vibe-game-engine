@@ -16,7 +16,7 @@ The grid of a large scene is 52.5 m wide and stands around the camera. A closed 
 **Where the grid follows the camera, there are also probes at the surfaces that can be seen from the camera's place, in all directions.** They are read first, the grid after them. Volumes placed by hand still come before both. There is no setting.
 
 - **Cells.** Space is divided into cells, 1 m wide near the camera and twice as wide with each level, at most about 0.16 of their distance. A cell with a surface has a probe at each of its eight corners, and neighbours share theirs.
-- **Finding them.** 16,384 rays go from the camera in all directions, in each frame of a movement and 48 times after it. A turn alone needs no new probes. Every second ray is aimed into cells where narrow ones are expected, because even rays find few of them far away.
+- **Finding them.** 16,384 rays go from the camera in all directions, in every fourth frame of a movement and 48 times after it: the answer of the GPU is read four frames later. A turn alone needs no new probes. Every second ray is aimed into cells where narrow ones are expected, because even rays find few of them far away.
 - **Rooms.** Under a roof a cell is also no wider than 0.34 of the room: the least of its extent along the normal of the surface and along two directions in it. Wider cells stay as something to fall back on. Rays of the probes do not read those, but go on until they find the sky or a place that is known.
 - **Probes that count.** Each ray also looks for the corners of its cell. A corner that no surface of the cell sees does not count, nor does a probe behind the surface that is lit.
 - **What is not there yet.** New probes count after six rounds of measuring. Until then a place reads the cells beside its own, and only then a wider one or the grid. A wall that comes into view has about the light of the wall beside it.
@@ -71,7 +71,7 @@ A walk along a closed corridor changed a part by up to 25.8 without taking the m
 | Sunlit room | 6.82, 6.74, 6.68 ms | 7.15, 7.19, 7.71 ms |
 | Open floor of 2,000 m with a pillar | 6.94, 6.78, 6.86 ms | 7.21, 7.07, 7.87 ms |
 
-That is 0.3 to 0.5 ms more, and in two noisy rounds 1.0. On a walk a frame takes about 1.5 ms more than at rest, against 0.8 ms with the grid alone; of this, 1.1 ms are the CPU bringing together what the rays found. The RTX 2080 SUPER is measured in the final pass.
+That is 0.3 to 0.5 ms more, and in two noisy rounds 1.0. On a walk a frame takes about 1.5 ms more than at rest, against 0.8 ms with the grid alone. In every fourth frame the CPU needs 1.1 ms to bring together what the rays found, and the table of the cells, 0.7 MB, goes to the GPU. In its second frame a large scene makes 11 pipelines and 17 textures again, for the shaders that read these probes; no later frame makes any. The RTX 2080 SUPER is measured in the final pass.
 
 **A new place**, 60 m away in the same hall: four of five spots have their final light within 10 % in the first 20 frames, the fifth after 40. With the grid alone it took up to 220. The probes rest after 1,050 to 1,440 frames in place of 600.
 
