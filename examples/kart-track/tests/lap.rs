@@ -67,6 +67,8 @@ fn a_tyre_rolls_over_the_start_line_without_a_step() {
     println!(
         "over the start line the tyre is within {at_line:.2} mm of the road and moves by {step_at_line:.3} mm in a centimetre; half a lap away {elsewhere:.2} mm and {step_elsewhere:.3} mm"
     );
+    // The tyre is where the line of the road says, within a millimetre.
+    assert!(at_line < 1.0, "{at_line} mm from the road");
     // No step: the line is driven over like any other place of the road.
     assert!(step_at_line < 0.2, "{step_at_line} mm in a centimetre");
     assert!(step_at_line <= step_elsewhere * 1.5 + 0.02);
