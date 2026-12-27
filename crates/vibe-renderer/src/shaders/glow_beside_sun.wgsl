@@ -1,5 +1,5 @@
 // The disc of the sun in the small picture of what glows beside the picture (REQ-RND-111, ADR-0193).
-// It follows fog.wgsl, sun_disc.wgsl and glow_beside_seen.wgsl.
+// It follows fog.wgsl, sun_disc.wgsl, glow_beside_seen.wgsl and glow_beside_wide.wgsl.
 
 // NOTE: This struct must match SunDisc in bloom/beside/sun.rs exactly!
 struct SunDisc {
@@ -20,7 +20,7 @@ struct SkyboxUniform {
     sun: vec4<f32>,
 }
 
-@group(0) @binding(0) var<uniform> wide_view_proj: mat4x4<f32>;
+@group(0) @binding(0) var<uniform> wide: Wide;
 @group(0) @binding(1) var<uniform> camera: CameraUniform;
 @group(0) @binding(2) var<uniform> disc: SunDisc;
 @group(0) @binding(3) var<uniform> fog: FogParams;
@@ -52,11 +52,11 @@ fn vs_sun(@builtin(vertex_index) index: u32) -> SunVertex {
     let place = select(vec2<f32>(cos(turn), sin(turn)) * 1.0032, vec2<f32>(0.0), index % 3u == 0u);
     let off = disc.right.xyz * place.x + disc.up.xyz * place.y;
     var out: SunVertex;
-    out.clip_position = wide_view_proj * vec4<f32>(disc.middle.xyz + off * disc.middle.w, 1.0);
+    out.clip_position = wide.drawn * vec4<f32>(disc.middle.xyz + off * disc.middle.w, 1.0);
     // What hides it is found where it is.
     out.clip_position.z = 0.0;
     out.place = place;
-    out.own = wide_view_proj * vec4<f32>(disc.middle.xyz + off, 1.0);
+    out.own = wide.drawn * vec4<f32>(disc.middle.xyz + off, 1.0);
     return out;
 }
 
@@ -64,8 +64,9 @@ fn vs_sun(@builtin(vertex_index) index: u32) -> SunVertex {
 fn fs_sun(in: SunVertex) -> @location(0) vec4<f32> {
     let radiance = sun_radiance(min(length(in.place), 1.0), skybox.sun.w);
     let through = fog_between(disc.middle.xyz, camera.camera_position.xyz).through;
-    let light = min(radiance * skybox.params.x * through, MAX_LIGHT);
-    let above_white = max(light - 1.0 / exposure.x, 0.0);
+    let sent = vec3<f32>(radiance * skybox.params.x * through);
+    let light = as_bloom_reads(sent, wide.most.x, exposure.x);
+    let above_white = max(light.x - 1.0 / exposure.x, 0.0);
     // Not behind the far plane by a rounding, where the depth is that of nothing.
     let depth = min(in.own.z / in.own.w, 1.0);
     let seen = part_seen(hiding, in.own, depth, true);

@@ -213,6 +213,8 @@ pub(super) struct ToneSettings {
     pub film: FilmOfPass,
     /// The noise before the rounding to the steps of the target.
     pub dithering: Dithering,
+    /// The sharpness of the project, or `None` where nothing may sharpen.
+    pub sharpness: Option<f32>,
 }
 
 impl ToneSettings {
@@ -222,6 +224,7 @@ impl ToneSettings {
         pass.set_exposure(2.0_f32.powf(self.exposure));
         pass.set_grade(self.grade);
         pass.set_dithering(self.dithering);
+        pass.set_sharpness(self.sharpness);
         if let Some(local) = self.local {
             pass.set_local_exposure(local);
         }

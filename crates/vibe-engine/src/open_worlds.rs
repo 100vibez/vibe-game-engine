@@ -22,7 +22,6 @@ use vibe_core::ecs::World;
 use vibe_core::App;
 
 use crate::asset_identities::place_of_scene;
-use crate::game::InitialSceneError;
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, SceneError, SceneHandle};
 use crate::scene_settings::settle;
@@ -227,7 +226,7 @@ impl Worlds {
     /// first startup system opens. `None` for a game that names no world (REQ-SCENE-053).
     ///
     /// A world that cannot be opened makes the request [`WorldState::Failed`], and the
-    /// engine inserts [`InitialSceneError`] with the same error in that frame, before the
+    /// engine inserts [`InitialSceneError`](crate::InitialSceneError) with the same error in that frame, before the
     /// systems of the game run.
     #[must_use]
     pub fn initial(&self) -> Option<WorldRequest> {
@@ -348,17 +347,27 @@ impl Worlds {
         if let Some(mut open) = self.open.remove(&request) {
             open.always_loaded.remove(world);
         }
-        self.failed(world, request, Arc::new(error));
+        self.failed(world, request, name, Arc::new(error));
     }
 
     /// Makes the request failed. The failure of the world that the game starts with is
-    /// also the resource [`InitialSceneError`].
-    fn failed(&mut self, world: &mut World, request: WorldRequest, error: Arc<SceneError>) {
+    /// also the resource [`InitialSceneError`](crate::InitialSceneError).
+    fn failed(
+        &mut self,
+        world: &mut World,
+        request: WorldRequest,
+        name: &str,
+        error: Arc<SceneError>,
+    ) {
         if self.initial == Some(request) {
-            let error = Arc::clone(&error);
-            world.insert_resource(InitialSceneError { error });
+            crate::first_scene::failed(world, name, Arc::clone(&error));
         }
         self.states.insert(request, WorldState::Failed(error));
+    }
+
+    /// Whether a world is open.
+    pub(crate) fn has_open(&self) -> bool {
+        self.states.values().any(WorldState::is_open)
     }
 
     /// Whether a world is open, or on its way. One that is being closed is not.

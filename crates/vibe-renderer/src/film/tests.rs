@@ -32,6 +32,21 @@ fn req_rnd_108_a_scene_has_the_noise_of_its_project_unless_it_chooses_one() {
     assert_eq!(SceneDithering::ALL.len(), 4);
 }
 
+// REQ-RND-135, criterion 5
+#[test]
+fn req_rnd_135_a_scene_has_the_sharpness_of_its_project_unless_it_has_its_own() {
+    let read = |file: &str| serde_json::from_str::<SceneFilm>(file).expect("read");
+    let of = |file: &str| read(file).frame(0.0).sharpness(0.3);
+    assert_eq!(of(r#"{ "grain": 0.2 }"#), 0.3, "a file from before");
+    assert_eq!(of(r#"{ "sharpness": 0.7 }"#), 0.3);
+    assert_eq!(of(r#"{ "sharpening": "Own" }"#), 0.0);
+    assert_eq!(of(r#"{ "sharpening": "Own", "sharpness": 0.7 }"#), 0.7);
+    assert_eq!(of(r#"{ "sharpening": "Own", "sharpness": 7.0 }"#), 1.0);
+    let own = read(r#"{ "sharpening": "Own", "sharpness": 0.7 }"#);
+    let written = serde_json::to_string(&own).expect("written");
+    assert_eq!(read(&written), own);
+}
+
 fn grain(grain: f32) -> SceneFilm {
     SceneFilm {
         grain,
@@ -46,7 +61,7 @@ fn req_rnd_101_strange_numbers_take_the_nearest_that_makes_sense() {
         grain,
         grain_size,
         vignette,
-        dithering: SceneDithering::AsProject,
+        ..SceneFilm::default()
     };
     let cases = [
         (film(f32::NAN, f32::NAN, f32::NAN), SceneFilm::default()),

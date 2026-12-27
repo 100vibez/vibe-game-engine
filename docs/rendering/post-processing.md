@@ -195,6 +195,38 @@ fn old_film(mut commands: Commands) {
 }
 ```
 
+## Sharpness
+
+Temporal smoothing makes fine detail softer: the grain of stone, the joints of a wall, the leaves of a tree. Sharpening gives most of it back in a still picture, and a part of it in motion. It is off until a project or a scene asks for it.
+
+A project sets it in the row Sharpness of the editor's Project Settings, which writes `Config/Rendering.json`:
+
+```json
+"sharpness": 0.5
+```
+
+| Value | What the picture gets |
+|---|---|
+| `0` | Nothing. The picture stays as it is. This is the default |
+| `0.25` | A little |
+| `0.5` | The value that comes nearest to a picture without any smoothing error. **Begin here** |
+| `0.75` | More contrast in the detail than it really has |
+| `1` | Hard. Edges get bright and dark rims |
+
+A scene can have its own with `sharpening` and `sharpness` of its `SceneFilm`. In the editor's Environment pane, choose **Own** in the row Sharpening of the film, and the row Sharpness appears:
+
+```json
+"SceneFilm": { "sharpening": "Own", "sharpness": 0.3 }
+```
+
+`AsProject` there, or no film, leaves the value of the project. A scene with its own `0` is not sharpened.
+
+In code the value of the project is `config.output.sharpness`, and that of the scene `SceneFilm::sharpness` with `SceneSharpening::Own`.
+
+It works before the glow, the film grain and the dithering, so it makes none of them stronger. Menus and texts on the screen and [debug views](#debug-views) are not sharpened. Something thinner than a pixel that flickers will flicker more with it ([ADR-0207](../decisions/ADR-0207-sharpening-inside-tone-mapping.md)).
+
+It adds 0.12 to 0.13 ms at 2560 × 1440 on an Apple M5. Off, it reads nothing.
+
 ## Dithering
 
 A display of 8 bits has 255 steps from black to white. A colour that changes slowly, as on a dark wall away from a lamp or in a night sky, crosses only a few of them, and each crossing would show as the edge of a band. Before the picture is rounded to these steps, tone mapping adds noise that is one step high: dithering. The mean of a few pixels is then the colour itself, and the bands are gone.
@@ -229,7 +261,7 @@ Black stays black and white stays white, and a grey stays grey in every pixel: i
 
 Dithering does not replace film grain: it is one step high and takes away bands, and grain is a look.
 
-The picture is rounded once, by the pass that writes the display, after the grain. With fast smoothing, or with a pass of the game after tone mapping, the picture stays light in floats until that last pass. This takes 14.7 MB more at 2560 × 1440, and 0.03 to 0.07 ms on an RTX 2080 SUPER, measured on a machine that did other work.
+The picture is rounded once, by the pass that writes the display, after the grain. With fast smoothing, or with a pass of the game after tone mapping, the picture stays light in floats until that last pass. This takes 14.7 MB more at 2560 × 1440. On an RTX 2080 SUPER it adds 0.02 ms with fast smoothing and 0.01 ms with a pass of the game, and such a pass itself takes about 0.03 ms more, because it reads and writes floats.
 
 It costs 0.045 ms at 2560 × 1440 on an RTX 2080 SUPER with temporal smoothing and 0.055 ms without smoothing, which is four fifths of the time of tone mapping without it. Off, the pass rounds as it did before dithering; no cost of that could be measured.
 

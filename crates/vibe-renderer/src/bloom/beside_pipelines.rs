@@ -53,6 +53,7 @@ impl BesidePipelines {
         let source = [
             shader_file!("fog.wgsl"),
             shader_file!("glow_beside_seen.wgsl"),
+            shader_file!("glow_beside_wide.wgsl"),
             shader_file!("glow_beside.wgsl"),
         ]
         .join("\n");
@@ -61,7 +62,7 @@ impl BesidePipelines {
             let entries = (vertex, fragment);
             let glows = vertex == "vs_glow";
             let shader = (&layouts[usize::from(!glows)], &module);
-            let light = [Some(light_target())];
+            let light = light_targets(true);
             let targets: &[_] = if glows { &light } else { &[] };
             let depth = if glows { read_depth() } else { write_depth() };
             create_sides(device, shader, entries, (targets, &depth))
@@ -181,12 +182,40 @@ const MOST: wgpu::BlendComponent = wgpu::BlendComponent {
 };
 
 /// The target of what glows and is not seen through.
-pub(super) fn light_target() -> wgpu::ColorTargetState {
+fn light_target() -> wgpu::ColorTargetState {
     wgpu::ColorTargetState {
         format: TextureFormat::Rgba16Float,
         blend: Some(wgpu::BlendState {
             color: MOST,
             alpha: MOST,
+        }),
+        write_mask: wgpu::ColorWrites::ALL,
+    }
+}
+
+/// The targets of a pass for what is not seen through: its light, and where it was. `has_place` is
+/// whether it writes the second.
+pub(super) fn light_targets(has_place: bool) -> [Option<wgpu::ColorTargetState>; 2] {
+    let mut place = place_target();
+    if !has_place {
+        place.write_mask = wgpu::ColorWrites::empty();
+    }
+    [Some(light_target()), Some(place)]
+}
+
+/// The target of `place_of_light` in glow_beside_wide.wgsl: the sum of all bodies at a pixel, each
+/// by its light.
+pub(super) fn place_target() -> wgpu::ColorTargetState {
+    let sum = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    };
+    wgpu::ColorTargetState {
+        format: TextureFormat::Rgba16Float,
+        blend: Some(wgpu::BlendState {
+            color: sum,
+            alpha: sum,
         }),
         write_mask: wgpu::ColorWrites::ALL,
     }
