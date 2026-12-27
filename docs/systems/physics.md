@@ -129,6 +129,7 @@ fn follow(
 | `LockedAxes` | The body does not move along, or turn about, an axis that is locked. A body that moves on an axis when it is locked stops on it |
 | `Ccd` | `Ccd::Enabled` keeps a fast body from passing through a thin collider between two steps |
 | `CollisionGroups { memberships, filters }` | Decides which colliders this collider touches. See [Collision groups](#collision-groups) |
+| `BodyMass { mass, centre, inertia }` | The body has this mass, centre of mass and inertia, and the density of its collider does not count. See [A mass in numbers](#a-mass-in-numbers). 3D only |
 
 `GravityScale`, `Damping`, `LockedAxes`, `Ccd` and `CollisionGroups` can each be put on the entity before its body exists, with it or later. A change counts from the next step. Removing the component gives the default back: gravity scale 1, no damping, no locked axis, CCD off, every group ([REQ-PHYS-008](../requirements/physics/REQ-PHYS-008.md)).
 
@@ -246,6 +247,68 @@ let shot_of_player = CollisionGroups::new(0b010, 0b100);
 ```
 
 A pair that does not touch has no contact and sends no collision event. `ray_cast` and `point_intersections` do not look at the groups; a [query with a filter](#queries) can.
+
+### A mass in numbers
+
+Without `BodyMass` a body takes its mass from the shape and the density of its collider. With it, the body has exactly the mass in kg, the centre of mass in metres in its own frame, and the inertia in kg·m² about its X, Y and Z axis that the component gives ([REQ-PHYS-040](../requirements/physics/REQ-PHYS-040.md)). A vehicle is tuned this way: its mass and the height of its centre of mass are known numbers, and its collider is only a shell.
+
+```rust,no_run
+use vibe_engine::physics::BodyMass;
+use vibe_engine::prelude::*;
+
+fn spawn_kart(mut commands: Commands) {
+    commands.spawn((
+        Transform::from_xyz(0.0, 1.0, 0.0),
+        RigidBodyType::Dynamic,
+        Collider::cuboid(0.8, 0.5, 0.96),
+        // 190 kg. The centre of mass is 0.27 m over the origin of the body.
+        BodyMass::new(190.0, Vec3::new(90.0, 99.0, 72.0)).with_centre(Vec3::new(0.0, 0.27, 0.0)),
+    ));
+}
+```
+
+When only the mass and the size are known, `BodyMass::of_box(190.0, Vec3::new(1.6, 1.42, 2.1))` gives the inertia of a box of one density.
+
+The component can be put on the entity before its body exists, with it or later. It counts in the step that follows, before the pushes of that step, and removing it gives the mass of the collider back. A scene file and the editor do not know the component yet.
+
+### A push at a point
+
+`ExternalForce` and `ExternalImpulse` push a body at its centre of mass. A push somewhere else also turns the body: a wheel that pushes at the road leans a car in a bend. `PhysicsWorld` gives what this needs, in 3D ([REQ-PHYS-040](../requirements/physics/REQ-PHYS-040.md)):
+
+| Method | Gives |
+|---|---|
+| `centre_of_mass(entity)` | Where the centre of mass of the body is, in the world |
+| `velocity_at_point(entity, point)` | How fast a point that moves with the body moves, in m/s: the speed of the body plus what its turning adds there |
+| `apply_impulse_at_point(entity, impulse, point)` | Pushes a dynamic body once, with an impulse in N·s at a point in the world. `false` for any other entity |
+
+`ExternalForce::at_point(force, point, centre_of_mass)` is the force for every step with the torque that it has about the centre of mass.
+
+A system that pushes this way runs in the fixed step, before the systems of the physics, so that the push changes the speed with which the next step starts.
+
+```rust,no_run
+use vibe_engine::core::PhysicsSystems;
+use vibe_engine::physics::PhysicsWorld;
+use vibe_engine::prelude::*;
+
+/// Marks the crates that are pushed.
+struct Pushed;
+component!(Pushed);
+
+fn push_the_corner(mut physics: ResMut<PhysicsWorld>, crates: Query<Entity, With<Pushed>>) {
+    for entity in &crates {
+        let Some(centre) = physics.centre_of_mass(entity) else {
+            continue;
+        };
+        physics.apply_impulse_at_point(entity, Vec3::Z * 5.0, centre + Vec3::X * 0.5);
+    }
+}
+
+fn main() {
+    let mut app = App::new();
+    app.add_plugin(DefaultPlugins);
+    app.add_system_in(Phase::FixedStep, push_the_corner.before(PhysicsSystems::Dim3));
+}
+```
 
 ### Impulses
 

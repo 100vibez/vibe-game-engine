@@ -300,6 +300,14 @@ mod dim3 {
         pub fn new(force: Vec3, torque: Vec3) -> Self {
             Self { force, torque }
         }
+
+        /// A force that pushes at a point of the body, in the world: the force, and the
+        /// torque that it has about the centre of mass
+        /// ([`PhysicsWorld::centre_of_mass`](crate::PhysicsWorld::centre_of_mass)).
+        #[must_use]
+        pub fn at_point(force: Vec3, point: Vec3, centre_of_mass: Vec3) -> Self {
+            Self::new(force, (point - centre_of_mass).cross(force))
+        }
     }
 
     /// 3D external impulse component (one-shot, cleared after application).
@@ -453,6 +461,8 @@ pub enum Ccd {
 }
 
 // The types of the dimension that the crate is built for.
+#[cfg(dim3)]
+pub use body_mass::BodyMass;
 #[cfg(dim2)]
 pub use dim2::*;
 #[cfg(dim3)]
@@ -460,6 +470,8 @@ pub use dim3::*;
 #[cfg(dim3)]
 pub use model_shape::{CookError, CookedShape, MeshOfModel, ModelShape, ModelShapeState};
 
+#[cfg(dim3)]
+mod body_mass;
 #[cfg(dim3)]
 mod collider;
 mod collider_impacts;

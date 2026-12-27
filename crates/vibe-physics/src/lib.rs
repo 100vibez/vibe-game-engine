@@ -37,12 +37,16 @@ mod components;
 mod config;
 mod events;
 mod impacts;
+#[cfg(dim3)]
+mod mass;
 mod modifiers;
 #[cfg(dim2)]
 mod one_way;
 mod order;
 mod place;
 mod plugin;
+#[cfg(dim3)]
+mod points;
 mod query;
 mod shape;
 mod step;
@@ -63,6 +67,8 @@ pub mod prelude {
     pub use crate::components::*;
     pub use crate::config::PhysicsConfig;
     pub use crate::events::*;
+    #[cfg(dim3)]
+    pub use crate::mass::sync_body_mass;
     pub use crate::modifiers::{sync_body_modifiers, sync_collision_groups};
     #[cfg(dim2)]
     pub use crate::one_way::{sync_one_way, OneWay, PassOneWay};
@@ -79,6 +85,8 @@ pub use character::{move_characters, CharacterController, CharacterMotion, Chara
 pub use components::*;
 pub use config::*;
 pub use events::*;
+#[cfg(dim3)]
+pub use mass::sync_body_mass;
 pub use modifiers::{sync_body_modifiers, sync_collision_groups};
 #[cfg(dim2)]
 pub use one_way::{sync_one_way, OneWay, PassOneWay};
