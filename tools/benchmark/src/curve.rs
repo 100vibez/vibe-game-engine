@@ -6,6 +6,7 @@
 mod film;
 mod numbers;
 mod scenes;
+mod torch;
 mod traced;
 
 use std::path::Path;
@@ -27,6 +28,12 @@ const SIZE: (u32, u32) = (640, 360);
 const NO_SMOOTHING: &str = "--no-smoothing";
 /// Shows at once what was measured.
 const NO_STEPS: &str = "--no-steps";
+/// Carries the lamp through the scene, in place of the changes.
+const TORCH: &str = "--torch";
+/// Measures only what the GPU needs while the lamp is carried.
+const TORCH_TIMES: &str = "--torch-times";
+/// The size at which the times of the GPU are taken.
+const TIMED_SIZE: (u32, u32) = (2560, 1440);
 /// Draws the path-traced pictures that are missing.
 const PATH_TRACED: &str = "--path-traced";
 
@@ -37,6 +44,8 @@ struct Order {
     smoothing_off: bool,
     steps_off: bool,
     path_traced: bool,
+    torch: bool,
+    torch_times: bool,
 }
 
 impl Order {
@@ -50,6 +59,8 @@ impl Order {
                 NO_SMOOTHING => order.smoothing_off = true,
                 NO_STEPS => order.steps_off = true,
                 PATH_TRACED => order.path_traced = true,
+                TORCH => order.torch = true,
+                TORCH_TIMES => order.torch_times = true,
                 _ if known => order.names.push(argument.clone()),
                 _ => return Err(format!("no scene, change or option {argument}")),
             }
@@ -110,27 +121,63 @@ struct Report<'a> {
 pub fn run(arguments: &[String]) -> Result<(), String> {
     let order = Order::read(arguments)?;
     std::fs::create_dir_all(FOLDER).map_err(|err| err.to_string())?;
-    println!("scene  change     seen most/mean | within 10 %   5 %   2 % | last change  rests | largest step | from path-traced");
+    let torch = order.torch || order.torch_times;
+    let head = if torch {
+        ""
+    } else {
+        "scene  change     seen most/mean | within 10 %   5 %   2 % | last change  rests | largest step | from path-traced"
+    };
+    println!("{head}");
     let places = scenes::all();
     for place in &places {
         if order.wants(place.name, places.iter().map(|place| place.name)) {
-            film_place(place, &order)?;
+            if order.torch_times {
+                torch::times(place, order.config(place), TIMED_SIZE)?;
+            } else if order.torch {
+                carry_lamp(place, &order)?;
+            } else {
+                film_place(place, &order)?;
+            }
         }
     }
     println!("Curves: {FOLDER}");
     Ok(())
 }
 
-fn film_place(place: &Place, order: &Order) -> Result<(), String> {
+/// A renderer for a place, with the light that bounces or without it.
+fn renderer(place: &Place, order: &Order, bounced: bool) -> Result<HeadlessRenderer, String> {
     let (width, height) = SIZE;
-    let document = place.document.clone();
-    let mut renderer = HeadlessRenderer::new(document, order.config(place), width, height)?;
+    let mut config = order.config(place);
+    if !bounced {
+        config.indirect_light = IndirectLight::SkyOnly;
+        config.debug.uniform_sky = Some(0.0);
+    }
+    let mut renderer = HeadlessRenderer::new(place.document.clone(), config, width, height)?;
     if order.steps_off {
         renderer.world_mut().insert_resource(SceneBouncedLight {
             largest_step: 0.0,
             ..Default::default()
         });
     }
+    Ok(renderer)
+}
+
+fn carry_lamp(place: &Place, order: &Order) -> Result<(), String> {
+    let mut both = (
+        renderer(place, order, true)?,
+        renderer(place, order, false)?,
+    );
+    film::prepare(place, &mut both.0);
+    film::prepare(place, &mut both.1);
+    let found = torch::film(place, both)?;
+    found.print(place.name);
+    let path = Path::new(FOLDER).join(format!("{}-torch.json", place.name));
+    let json = serde_json::to_string(&found).map_err(|err| err.to_string())?;
+    std::fs::write(&path, json).map_err(|err| format!("{}: {err}", path.display()))
+}
+
+fn film_place(place: &Place, order: &Order) -> Result<(), String> {
+    let mut renderer = renderer(place, order, true)?;
     let gpu = renderer.gpu();
     film::film(
         place,
