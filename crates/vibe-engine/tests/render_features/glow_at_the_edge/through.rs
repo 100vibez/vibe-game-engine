@@ -8,7 +8,7 @@ use vibe_engine::renderer::{Sprite, SpriteFacing};
 
 /// White squares of `size` pixels, `strength` times as bright as white, that cover `cover` of what
 /// is behind them.
-fn square(size: f32, strength: f32, cover: f32) -> Sprite {
+pub(super) fn square(size: f32, strength: f32, cover: f32) -> Sprite {
     Sprite {
         color: Vec3::splat(strength).extend(cover).into(),
         pixels_per_unit: WAY.focal() / (size * DISTANCE),
@@ -31,7 +31,7 @@ fn dark() -> TestScene {
     scene
 }
 
-fn with_sprite(sprite: &Sprite) -> TestScene {
+pub(super) fn with_sprite(sprite: &Sprite) -> TestScene {
     let mut scene = dark();
     add(&mut scene, sprite, 0.0);
     scene
