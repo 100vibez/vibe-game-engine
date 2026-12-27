@@ -70,6 +70,9 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- A still picture with temporal smoothing is no longer brighter by up to 0.1 %. What a pixel remembers
+  about thin things counted as light. See
+  [ADR-0205](docs/decisions/ADR-0205-thin-things-come-and-go-step-by-step.md#correction).
 - The picture can be sharpened, which brings back fine detail that temporal smoothing takes:
   `"sharpness": 0.5` in the render settings of the project, or a value of its own in a scene's
   `SceneFilm`. The default is 0, and pictures stay as they were. `RenderChoices` is no longer
