@@ -72,6 +72,43 @@ struct ProbeGrids {
     // to a new one.
     arrived: f32,
     passage: f32,
+    ranges: array<vec4<u32>, 8>,
+    ops: array<vec4<u32>, 8>,
+    active_layers: u32,
+    moving: u32,
+    geometry: u32,
+    op_count: u32,
+    rest_total: f32,
+    move_keep: f32,
+    grid_every: u32,
+    need: u32,
+    reset_layers: u32,
+    change: u32,
+    pad_a: u32,
+    pad_b: u32,
+}
+
+const LAYERS: u32 = 5u;
+
+struct LayerPixel {
+    // The average, and how often it was measured.
+    average: vec4<f32>,
+    last: vec4<f32>,
+}
+
+struct Work {
+    count: u32,
+    cursor: u32,
+    epoch: u32,
+    next_cursor: u32,
+    next_epoch: u32,
+    pad_c: u32,
+    pad_d: u32,
+    pad_e: u32,
+    list: array<u32, 1024>,
+    blocks: array<u32, 256>,
+    // How often it was measured, the scene and the change that it saw last, the part of the change.
+    probes: array<vec4<u32>>,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).

@@ -290,7 +290,7 @@ impl SurfaceProbes {
                 beside,
             });
             probe.cells += 1;
-            ready = ready.max(probe.since + ROUNDS_TO_USE);
+            ready = ready.max(probe.since + crate::gi::vx("VX_USE", ROUNDS_TO_USE as u32) as f32);
             probe.slot
         });
         let seen = self.cells.entry(cell).or_default();

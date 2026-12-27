@@ -248,6 +248,7 @@ fn picture_source<'a>(picture: &'a SkyPicture, sky: &Skybox, intensity: f32) -> 
 /// Tells the passes whether the light is another one than in the frame before.
 pub(super) fn tell_light_versions(lighting: &Lighting, sky: u64, passes: &mut PassResources) {
     passes.light_version = light_version(lighting, sky);
+    passes.trial_light = Some(std::sync::Arc::new(lighting.clone()));
     passes.lamp_maps_version = lamp_maps_version(lighting);
 }
 

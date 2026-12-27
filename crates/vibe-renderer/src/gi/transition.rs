@@ -66,6 +66,7 @@ pub(crate) struct ProbeGrids {
     pub arrived: f32,
     /// In how many measurements after that the average until then gives way to a new one.
     pub passage: f32,
+    pub layers: super::layers::LayersUniform,
 }
 
 impl ProbeGrids {

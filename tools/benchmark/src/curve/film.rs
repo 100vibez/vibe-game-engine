@@ -169,12 +169,12 @@ pub fn parts_of(light: &[f32], (width, height): (u32, u32)) -> Parts {
     parts.iter().map(|sum| sum / pixels).collect()
 }
 
-fn picture(renderer: &mut HeadlessRenderer) -> Result<Parts, String> {
+pub fn picture(renderer: &mut HeadlessRenderer) -> Result<Parts, String> {
     Ok(parts(&renderer.render_hdr(1)?))
 }
 
 /// The mean of the next pictures.
-fn at_rest(renderer: &mut HeadlessRenderer) -> Result<Parts, String> {
+pub fn at_rest(renderer: &mut HeadlessRenderer) -> Result<Parts, String> {
     let mut sum = picture(renderer)?;
     for _ in 1..LAST {
         for (sum, now) in sum.iter_mut().zip(picture(renderer)?) {

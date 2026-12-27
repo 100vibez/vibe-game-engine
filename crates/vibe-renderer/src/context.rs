@@ -331,6 +331,8 @@ impl RenderContext {
         // - Group 6: Fog
         let required_limits = wgpu::Limits {
             max_bind_groups: 8, // Default is 4, the PBR pipeline needs 7
+            max_storage_buffers_per_shader_stage: 16, // TRIAL
+            max_storage_buffer_binding_size: 1 << 28, // TRIAL
             ..wgpu::Limits::default()
         };
 

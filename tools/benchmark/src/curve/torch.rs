@@ -71,7 +71,7 @@ pub struct Unsteady {
 }
 
 /// The place on `way` after so many metres. The way begins again at its end.
-fn on_way(way: &[Vec3], metres: f32) -> Vec3 {
+pub fn on_way(way: &[Vec3], metres: f32) -> Vec3 {
     let legs = || way.windows(2).map(|leg| (leg[0], leg[1]));
     let whole: f32 = legs().map(|(from, to)| from.distance(to)).sum();
     let mut left = metres % whole.max(f32::EPSILON);
@@ -85,7 +85,7 @@ fn on_way(way: &[Vec3], metres: f32) -> Vec3 {
     way.last().copied().unwrap_or_default()
 }
 
-fn metres(frame: usize) -> f32 {
+pub fn metres(frame: usize) -> f32 {
     frame as f32 * SPEED / FRAMES
 }
 
@@ -95,11 +95,13 @@ fn frame_at(place: usize) -> usize {
 }
 
 fn carry(renderer: &mut HeadlessRenderer, place: &Place, frame: usize) -> Result<(), String> {
-    let world = renderer.world_mut();
-    let lamp = named(world, LAMP)?;
-    let mut transform = world.get_mut::<Transform>(lamp).ok_or("no lamp")?;
-    transform.position = on_way(&place.way, metres(frame));
-    Ok(())
+    super::cases::set(renderer, place, frame)
+}
+
+/// Everything where it is at the start, but the lamps stay dark.
+fn carry_still(renderer: &mut HeadlessRenderer, place: &Place) -> Result<(), String> {
+    carry(renderer, place, 0)?;
+    super::cases::all_lamps(renderer, 0.0)
 }
 
 /// The light of each pixel, 1 for white.
@@ -145,12 +147,13 @@ impl Walk {
         renderer: &mut HeadlessRenderer,
         dark: Option<&Pixels>,
     ) -> Result<Self, String> {
-        switch(renderer.world_mut(), 0.0)?;
+        super::cases::all_lamps(renderer, 0.0)?;
+        carry_still(renderer, place)?;
         wait_for_rest(renderer)?;
         let own = mean(renderer)?;
         let dark = dark.unwrap_or(&own).clone();
         let more = add(&dark, &own, -1.0);
-        switch(renderer.world_mut(), 1.0)?;
+        super::cases::all_lamps(renderer, 1.0)?;
         let mut rested = Vec::new();
         for at in 0..PLACES {
             carry(renderer, place, frame_at(at))?;
@@ -263,8 +266,17 @@ fn away(now: &[f32], other: &[f32]) -> f32 {
 pub fn film(
     place: &Place,
     (mut with, mut without): (HeadlessRenderer, HeadlessRenderer),
+    layer: Option<HeadlessRenderer>,
 ) -> Result<Torch, String> {
-    let with = Walk::film(place, &mut with, None)?;
+    let with = match layer {
+        Some(mut layer) => {
+            switch(with.world_mut(), 0.0)?;
+            wait_for_rest(&mut with)?;
+            let dark = mean(&mut with)?;
+            Walk::film(place, &mut layer, Some(&dark))?
+        }
+        None => Walk::film(place, &mut with, None)?,
+    };
     let without = Walk::film(place, &mut without, Some(&with.dark))?;
     // The light of the lamp that bounced. Both pictures have the same light without the lamp, and
     // the same that comes straight from it.
@@ -273,6 +285,15 @@ pub fn film(
     let walked: Vec<Parts> = pairs
         .map(|(all, straight)| bounced(all, straight))
         .collect();
+    // The largest step of the bounced light alone of a part in a frame.
+    let steps: Vec<f32> = (1..walked.len())
+        .map(|t| (0..walked[t].len()).map(|i| {
+            let was = with.walked[t - 1][i];
+            (seen(was + walked[t][i] - walked[t - 1][i]) - seen(was)).abs()
+        }).fold(0.0, f32::max))
+        .collect();
+    let most = steps.iter().copied().enumerate().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or_default();
+    println!("  largest step of the bounced light of a part: {:.2} of 255, in frame {}; median frame {:.2}", most.1, most.0 + 1, share(&steps, 0.5));
     let places = (0..PLACES).map(|at| {
         let frame = frame_at(at);
         let rested = bounced(&with.rested[at], &without.rested[at]);
@@ -301,7 +322,7 @@ pub fn film(
 
 impl Torch {
     pub fn print(&self, scene: &str) {
-        println!("{scene}: a lamp carried at {SPEED} m/s");
+        println!("{scene}: {} at {SPEED} m/s", super::cases::case());
         println!("  after | from its light at rest: 19 of 20 parts, all | bounced light alone: of all, away, strength | behind by");
         for at in &self.places {
             let (frames, left) = at.behind;
@@ -333,6 +354,59 @@ impl Torch {
     }
 }
 
+/// TRIAL: how far the light at rest is from the first one after the lamp was switched many times,
+/// and after a sun that went away in small steps and came back.
+pub fn drift(place: &Place, renderer: &mut HeadlessRenderer) -> Result<(), String> {
+    wait_for_rest(renderer)?;
+    let first = parts_of(&mean(renderer)?, SIZE);
+    let mut say = |renderer: &mut HeadlessRenderer, what: &str| -> Result<(), String> {
+        wait_for_rest(renderer)?;
+        let now = parts_of(&mean(renderer)?, SIZE);
+        let (most, all) = distance(&now, &first);
+        let more = now.iter().sum::<f32>() / first.iter().sum::<f32>() - 1.0;
+        println!("{:6} {what:24} {:5.1} % {:5.1} % {:+5.1} %", place.name, 100.0 * most, 100.0 * all, 100.0 * more);
+        Ok(())
+    };
+    say(renderer, "nothing changed")?;
+    for (times, wait) in [(1, 400), (10, 45), (40, 17), (10, 200)] {
+        for _ in 0..times {
+            for on in [0.0, 1.0] {
+                switch(renderer.world_mut(), on)?;
+                renderer.run(wait)?;
+            }
+        }
+        say(renderer, &format!("{times} x off, on, {wait} frames"))?;
+    }
+    for frame in (0..600).chain((0..600).rev()) {
+        super::cases::set_sun(renderer, place, 2.5 * frame as f32 / 60.0);
+        renderer.run(1)?;
+    }
+    say(renderer, "sun 25 degrees and back")
+}
+
+/// TRIAL: the steps of all pixels in the frames after a lamp went on, to find the one in which its
+/// layer goes into the light at rest.
+pub fn fold(place: &Place, renderer: &mut HeadlessRenderer) -> Result<(), String> {
+    switch(renderer.world_mut(), 0.0)?;
+    wait_for_rest(renderer)?;
+    switch(renderer.world_mut(), 1.0)?;
+    let shown = |all: Vec<f32>| all.into_iter().map(seen).collect::<Vec<f32>>();
+    let mut last = shown(pixels(renderer)?);
+    let mut steps = Vec::new();
+    for frame in 1..700 {
+        let now = shown(pixels(renderer)?);
+        let mut away: Vec<f32> = now.iter().zip(&last).map(|(a, b)| (a - b).abs()).collect();
+        let mean = away.iter().sum::<f32>() / away.len() as f32;
+        away.sort_by(f32::total_cmp);
+        let (most, worst) = (away[away.len() - 1], away[away.len() * 99 / 100]);
+        eprintln!("shown {frame} mean {mean:.5} 1% {worst:.5} most {most:.5}");
+        steps.push([mean, worst, most]);
+        last = now;
+    }
+    println!("{}: filmed {} frames", place.name, steps.len());
+    Ok(())
+}
+
 /// The GPU's times of the passes while the lamp rests and while it is carried: prints the frame
 /// and each pass that takes longer in the walk.
 pub fn times(
@@ -344,6 +418,25 @@ pub fn times(
     super::film::prepare(place, &mut renderer);
     carry(&mut renderer, place, 0)?;
     wait_for_rest(&mut renderer)?;
+    if std::env::var("VX_CLOCK").is_ok() {
+        // Whole frames by the clock, four times in turn: at rest and in the walk.
+        let mut found = [Vec::new(), Vec::new()];
+        for _ in 0..4 {
+            for (walks, found) in found.iter_mut().enumerate() {
+                carry(&mut renderer, place, 0)?;
+                wait_for_rest(&mut renderer)?;
+                let start = std::time::Instant::now();
+                for frame in 0..300 {
+                    if walks > 0 { carry(&mut renderer, place, frame)?; }
+                    renderer.run(1)?;
+                }
+                renderer.probes_rest();
+                found.push(start.elapsed().as_secs_f32() * 1e3 / 300.0);
+            }
+        }
+        println!("{:6} ms a frame by the clock: at rest {:.2?} in the walk {:.2?}", place.name, found[0], found[1]);
+        return Ok(());
+    }
     renderer.set_measuring(true);
     let still = passes(&mut renderer, WALK, |_, _| Ok(()))?;
     let walk = passes(&mut renderer, WALK, |renderer, frame| {

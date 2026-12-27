@@ -50,6 +50,7 @@ impl TracedScene {
         changed
     }
 
+    #[allow(dead_code)]
     pub fn boxes(&self) -> BindingResource<'_> {
         self.boxes.as_entire_binding()
     }

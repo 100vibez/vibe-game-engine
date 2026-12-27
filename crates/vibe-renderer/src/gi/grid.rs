@@ -12,6 +12,10 @@ use super::volumes::VolumeLayout;
 pub const PROBES_PER_FRAME: u32 = 1024;
 /// Rays of a probe in one frame.
 pub const RAYS_PER_PROBE: u32 = 96;
+/// TRIAL.
+pub(crate) fn per_frame() -> u32 {
+    super::vx("VX_PROBES", PROBES_PER_FRAME)
+}
 /// Number of probes that a grid has at most.
 pub const MAX_PROBES: u32 = 4096;
 /// The probes of a grid that follows the view.
@@ -182,7 +186,7 @@ impl Schedule {
         self.scene = (self.scene + 1) % SCENES;
         self.measured = 0;
         self.scene_first = self.next;
-        self.again = (self.next != 0).then_some(probes);
+        self.again = (self.next != 0 && super::vx("VX_ONCE", 0) == 0).then_some(probes);
     }
 
     /// Follows a scene that arrived soon after another as a change of the light: the probes
@@ -214,7 +218,7 @@ impl Schedule {
     /// done yet goes on with `probes`.
     pub fn resume(&mut self, probes: u32) {
         self.again = self.again.map(|_| probes);
-        self.left = self.rounds.0 * probes.div_ceil(PROBES_PER_FRAME);
+        self.left = self.rounds.0 * probes.div_ceil(per_frame());
     }
 
     /// Says how often the probes of a scene are measured before they rest. Only together with
@@ -222,6 +226,10 @@ impl Schedule {
     /// has to pass [`Self::arrived`] exactly once (`averaged`, `probe_update.wgsl`). One that
     /// passed it by would add its light to an average that is never taken away, and be up to
     /// twice as bright.
+    pub(crate) fn rest_total(&self) -> f32 {
+        self.rounds.0 as f32
+    }
+
     pub(crate) fn set_rounds(&mut self, rounds: Rounds) {
         self.rounds = rounds;
     }
@@ -241,7 +249,7 @@ impl Schedule {
 
     /// How often a probe counts as measured when what it measures has arrived.
     pub(crate) fn arrived(&self) -> f32 {
-        SAMPLES_AFTER_CHANGE + self.rounds.to_arrive() as f32
+        super::vx("VX_KEEP", SAMPLES_AFTER_CHANGE as u32) as f32 + self.rounds.to_arrive() as f32
     }
 
     /// In how many measurements after that the average until then gives way to a new one.
@@ -251,7 +259,7 @@ impl Schedule {
 
     /// Whether the light of `probes` can still be far from that at rest.
     pub(crate) fn arrives(&self, probes: u32) -> bool {
-        self.left > (self.rounds.0 - self.rounds.to_arrive()) * probes.div_ceil(PROBES_PER_FRAME)
+        self.left > (self.rounds.0 - self.rounds.to_arrive()) * probes.div_ceil(per_frame())
     }
 
     /// How often each of `probes` was measured since the scene changed, or `u32::MAX` when
@@ -286,7 +294,7 @@ impl Schedule {
         let update_count = if self.rests() {
             0
         } else {
-            PROBES_PER_FRAME.min(probes)
+            per_frame().min(probes)
         };
         let uniform = ProbeGridUniform {
             first_cell: grid.first_cell.to_array(),
@@ -295,7 +303,7 @@ impl Schedule {
             scene: self.scene + 1,
             first_probe: self.next,
             update_count,
-            rays: RAYS_PER_PROBE,
+            rays: super::vx("VX_RAYS", RAYS_PER_PROBE),
             light: self.light,
             measured: self.measured,
             scene_first: self.scene_first,

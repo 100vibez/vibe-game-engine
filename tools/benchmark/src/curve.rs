@@ -3,6 +3,8 @@
 //!
 //! See the `README.md` of this tool.
 
+mod alone;
+mod cases;
 mod film;
 mod numbers;
 mod scenes;
@@ -128,7 +130,8 @@ pub fn run(arguments: &[String]) -> Result<(), String> {
         "scene  change     seen most/mean | within 10 %   5 %   2 % | last change  rests | largest step | from path-traced"
     };
     println!("{head}");
-    let places = scenes::all();
+    let mut places = scenes::all();
+    places.iter_mut().for_each(cases::extend);
     for place in &places {
         if order.wants(place.name, places.iter().map(|place| place.name)) {
             if order.torch_times {
@@ -163,13 +166,46 @@ fn renderer(place: &Place, order: &Order, bounced: bool) -> Result<HeadlessRende
 }
 
 fn carry_lamp(place: &Place, order: &Order) -> Result<(), String> {
+    if std::env::var("VX_DRIFT").is_ok() {
+        let mut one = renderer(place, order, true)?;
+        film::prepare(place, &mut one);
+        return torch::drift(place, &mut one);
+    }
+    if std::env::var("VX_FOLD").is_ok() {
+        let mut one = renderer(place, order, true)?;
+        film::prepare(place, &mut one);
+        return torch::fold(place, &mut one);
+    }
+    if std::env::var("VX_ALONE").is_ok() {
+        let mut whole = renderer(place, order, true)?;
+        let (width, height) = SIZE;
+        let mut config = order.config(place);
+        config.debug.uniform_sky = Some(0.0);
+        let mut dark = HeadlessRenderer::new(place.document.clone(), config, width, height)?;
+        dark.world_mut().insert_resource(SceneBouncedLight { largest_step: 0.0, ..Default::default() });
+        film::prepare(place, &mut whole);
+        film::prepare(place, &mut dark);
+        for (name, curve, error) in alone::run(place, &mut whole, &mut dark)? {
+            println!("{:6} {name:10} within 10/5/2 %: {:5} {:5} {:5} rests {:5} | the sum from the whole measured at once: {:.1} %", place.name, curve.within[0], curve.within[1], curve.within[2], curve.rests, 100.0 * error);
+            std::fs::write(format!("{FOLDER}/{}-{name}-alone.json", place.name), serde_json::to_string(&curve).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    }
     let mut both = (
         renderer(place, order, true)?,
         renderer(place, order, false)?,
     );
     film::prepare(place, &mut both.0);
     film::prepare(place, &mut both.1);
-    let found = torch::film(place, both)?;
+    let layer = if std::env::var("VX_LAYER").is_ok() {
+        let mut config = order.config(place);
+        config.debug.uniform_sky = Some(0.0);
+        let mut dark = HeadlessRenderer::new(place.document.clone(), config, SIZE.0, SIZE.1)?;
+        film::prepare(place, &mut dark);
+        alone::only_lamp(&mut dark)?;
+        Some(dark)
+    } else { None };
+    let found = torch::film(place, both, layer)?;
     found.print(place.name);
     let path = Path::new(FOLDER).join(format!("{}-torch.json", place.name));
     let json = serde_json::to_string(&found).map_err(|err| err.to_string())?;

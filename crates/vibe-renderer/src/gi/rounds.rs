@@ -24,7 +24,7 @@ pub(crate) struct Rounds(pub u32);
 
 impl Default for Rounds {
     fn default() -> Self {
-        Self(LEAST)
+        Self(super::vx("VX_ROUNDS", LEAST))
     }
 }
 
@@ -62,7 +62,8 @@ impl Rounds {
 
     fn for_walls(gives: f32) -> Self {
         let rounds = FOR_ALL / (1.0 - gives).max(1e-3);
-        Self((rounds.ceil() as u32).clamp(LEAST, MOST))
+        let least = super::vx("VX_ROUNDS", LEAST);
+        Self((rounds.ceil() as u32).clamp(least, MOST.max(least)))
     }
 }
 

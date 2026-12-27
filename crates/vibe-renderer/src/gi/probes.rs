@@ -69,6 +69,8 @@ pub struct LightSources<'a> {
     pub(crate) arrives: bool,
     /// All probes: those of the grid, of the volumes and at surfaces.
     pub(crate) probes: u32,
+    pub(crate) layers: super::layers::LayersUniform,
+    pub(crate) entries: &'a [crate::light_uniform::LampUniform],
 }
 
 /// Measures the light at the probes of a grid and of its volumes.
@@ -91,6 +93,14 @@ pub struct Probes {
     /// the exposure itself is there only from the second frame on.
     automatic: (Buffer, bool),
     scene: Option<TracedScene>,
+    old_scene: Option<TracedScene>,
+    entries: Buffer,
+    count_due: ComputePipeline,
+    choose: ComputePipeline,
+    list_due: ComputePipeline,
+    merge: ComputePipeline,
+    choose_layout: BindGroupLayout,
+    merge_layout: BindGroupLayout,
     on_surfaces: OnSurfaces,
     /// What the buffer of the grids holds after the grid being measured (ADR-0140).
     written: [u8; REST],
@@ -121,7 +131,7 @@ impl Probes {
         // It also carries the states when the probes are copied (ADR-0140).
         let rays = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Probe Rays"),
-            size: u64::from(PROBES_PER_FRAME * (RAYS_PER_PROBE + 2 * GLOW_RAYS)) * 16,
+            size: u64::from(PROBES_PER_FRAME * (RAYS_PER_PROBE * (1 + super::layers::LAYERS as u32) + 2 * GLOW_RAYS)) * 16,
             usage: wgpu::BufferUsages::STORAGE
                 | wgpu::BufferUsages::COPY_SRC
                 | wgpu::BufferUsages::COPY_DST,
@@ -131,6 +141,11 @@ impl Probes {
         let trace_module = shader::create_shader_module(device, &trace_source(), "Probe Trace");
         let trace = compute_with_constants(device, &trace_module, &[("PROBE_RAYS", 1.0)]);
         let update_module = shader::create_shader_module(device, &update_source(), "Probe Update");
+        let layers_module = shader::create_shader_module(device, &layers_source(), "Probe Layers");
+        let choose_layout = choose_layout(device);
+        let choosing = |entry| compute_with(device, &layers_module, entry, Some(&choose_layout));
+        let (count_due, choose, list_due) = (choosing("count_due"), choosing("choose"), choosing("list_due"));
+        let merge = compute_with(device, &layers_module, "merge", None);
         let update_layout = update_layout(device);
         let update = |entry| compute_with(device, &update_module, entry, Some(&update_layout));
         let (update_light, update_depth, update_state) = (
@@ -155,6 +170,14 @@ impl Probes {
             report: Report::new(device),
             automatic: (create_exposure_buffer(device), false),
             scene: None,
+            old_scene: None,
+            entries: storage(device, "Trial Entries", super::layers::MOST_ENTRIES as u32, 64),
+            choose_layout,
+            count_due,
+            list_due,
+            merge_layout: merge.get_bind_group_layout(0),
+            choose,
+            merge,
             on_surfaces: OnSurfaces::default(),
             written: rest_of(&ProbeGrids::none()),
         }
@@ -173,6 +196,19 @@ impl Probes {
     /// Replaces the scene that the rays go through. All its objects stop the light of lamps.
     pub(crate) fn set_scene(&mut self, device: &Device, bvh: &Bvh, glow: GlowTree) {
         self.scene = TracedScene::new(device, bvh, glow);
+    }
+
+    /// Keeps the scene of the rays as that of the light at rest, unless it has an older one.
+    pub(crate) fn keep_scene(&mut self, device: &Device, bvh: &Bvh, glow: GlowTree) {
+        let before = std::mem::replace(&mut self.scene, TracedScene::new(device, bvh, glow));
+        if self.old_scene.is_none() {
+            self.old_scene = before;
+        }
+    }
+
+    /// Nothing is of the older scene any more.
+    pub(crate) fn drop_old_scene(&mut self) {
+        self.old_scene = None;
     }
 
     /// Leaves out the glow of the objects of the scene of the rays for which `dark` says so, by
@@ -314,6 +350,8 @@ impl Probes {
             grids.share_step = steps.share;
         }
         self.resources.passing = grids.weight < 1.0 && grids.mixed == 0;
+        grids.layers = sources.layers;
+        queue.upload_buffer(&self.entries, 0, bytemuck::cast_slice(sources.entries));
         self.write_grids(queue, &grids);
         self.measure_turn(groups, encoder, frame, sources);
         let changes = sources.arrives || transition.copy().is_some();
@@ -382,9 +420,11 @@ impl Probes {
             sources.light.lighting.as_entire_binding(),
             wgpu::BindingResource::TextureView(sources.sky),
             wgpu::BindingResource::Sampler(sources.sky_sampler),
-            sources.light.lamps.as_entire_binding(),
+            self.entries.as_entire_binding(),
             scene.skipped(),
             scene.glows(),
+            self.old_scene.as_ref().unwrap_or(scene).boxes(),
+            self.old_scene.as_ref().unwrap_or(scene).triangles(),
         ];
         let sources_group = groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Probes"),
@@ -398,6 +438,39 @@ impl Probes {
             label: Some("Indirect Light"),
             timestamp_writes: None,
         });
+        if sources.layers.op_count > 0 {
+            let r = &self.resources;
+            let group = groups.get(&wgpu::BindGroupDescriptor {
+                label: Some("Merge Layers"),
+                layout: &self.merge_layout,
+                entries: &[
+                    wgpu::BindGroupEntry { binding: 0, resource: r.grid.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 4, resource: r.light_memory.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 5, resource: r.layer_memory.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&r.last_light) },
+                ],
+            });
+            pass.set_pipeline(&self.merge);
+            pass.set_bind_group(0, &group, &[]);
+            pass.dispatch_workgroups(r.capacity, 1, 1);
+        }
+        let r = &self.resources;
+        let group = groups.get(&wgpu::BindGroupDescriptor {
+            label: Some("Choose Probes"),
+            layout: &self.choose_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: r.grid.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: r.states.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: r.volumes.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: r.work.as_entire_binding() },
+            ],
+        });
+        let blocks = sources.probes.div_ceil(64);
+        for (pipeline, groups) in [(&self.count_due, blocks), (&self.choose, 1), (&self.list_due, blocks)] {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &group, &[]);
+            pass.dispatch_workgroups(groups, 1, 1);
+        }
         pass.set_pipeline(&self.trace);
         pass.set_bind_group(0, &self.read_group, &[]);
         pass.set_bind_group(1, &sources_group, &[]);
@@ -430,10 +503,45 @@ fn storage(device: &Device, label: &str, count: u32, size: u64) -> Buffer {
     })
 }
 
-/// The shader that adds what the rays found to the probes.
-fn update_source() -> String {
+fn choose_layout(device: &Device) -> BindGroupLayout {
+    let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None },
+        count: None,
+    };
+    let storage = |read_only| wgpu::BufferBindingType::Storage { read_only };
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Choose Probes"),
+        entries: &[
+            entry(0, wgpu::BufferBindingType::Uniform),
+            entry(1, storage(true)),
+            entry(2, storage(true)),
+            entry(3, storage(false)),
+        ],
+    })
+}
+
+/// TRIAL: a probe counts its own measurements.
+fn counted(source: String) -> String {
+    let from = source.find("fn measurement(index: u32) -> u32 {").expect("measurement");
+    let end = from + source[from..].find("\n}").expect("its end") + 2;
+    format!("{}fn measurement(index: u32) -> u32 {{\n    return work.probes[index].x;\n}}{}", &source[..from], &source[end..])
+}
+
+/// TRIAL: walks the older scene of the rays.
+fn old_walk() -> String {
+    let source = shader_file!("rays/bvh.wgsl");
+    let walk = &source[source.find("fn walk_bvh(").expect("the walk")..];
+    walk.replace("fn walk_bvh(", "fn walk_bvh_old(")
+        .replace("nodes[", "nodes_old[")
+        .replace("triangles[", "triangles_old[")
+        .replace("&& bvh_accept(i, vec2f(u, v), mask)", "")
+}
+
+fn layers_source() -> String {
     [
-        shader_file!("probe_update.wgsl"),
+        shader_file!("probe_layers.wgsl"),
         shader_file!("probe_common.wgsl"),
         shader_file!("probe_volume_list.wgsl"),
         shader_file!("probe_tables.wgsl"),
@@ -443,9 +551,24 @@ fn update_source() -> String {
     .concat()
 }
 
+/// The shader that adds what the rays found to the probes.
+fn update_source() -> String {
+    let keep = format!("SAMPLES_AFTER_CHANGE: f32 = {}.0", super::vx("VX_KEEP", 4));
+    counted(String::new() + &[
+        shader_file!("probe_update.wgsl"),
+        shader_file!("probe_common.wgsl"),
+        shader_file!("probe_volume_list.wgsl"),
+        shader_file!("probe_tables.wgsl"),
+        shader_file!("probe_cells.wgsl"),
+        shader_file!("octahedral.wgsl"),
+    ]
+    .concat()).replace("SAMPLES_AFTER_CHANGE: f32 = 4.0", &keep).replace("vec4<f32>(min(measured, most), 1.0)", if super::vx("VX_AVERAGE", 0) > 0 { "vec4<f32>(min(memory.light, most), 1.0)" } else { "vec4<f32>(min(measured, most), 1.0)" })
+}
+
 /// The shader that measures the light at the probes.
 fn trace_source() -> String {
-    [
+    let keep = format!("SAMPLES_AFTER_CHANGE: f32 = {}.0", super::vx("VX_KEEP", 4));
+    counted(old_walk() + &[
         shader_file!("rays/bvh.wgsl"),
         shader_file!("probe_trace.wgsl"),
         shader_file!("probes_volumes.wgsl"),
@@ -457,7 +580,7 @@ fn trace_source() -> String {
         shader_file!("probe_common.wgsl"),
         shader_file!("octahedral.wgsl"),
     ]
-    .concat()
+    .concat()).replace("SAMPLES_AFTER_CHANGE: f32 = 4.0", &keep).replace("vec4<f32>(min(measured, most), 1.0)", if super::vx("VX_AVERAGE", 0) > 0 { "vec4<f32>(min(memory.light, most), 1.0)" } else { "vec4<f32>(min(measured, most), 1.0)" })
 }
 
 #[cfg(test)]
@@ -492,5 +615,18 @@ mod tests {
             .filter_map(|(_, o)| o.name.as_deref())
             .collect();
         assert_eq!(names, ["PROBE_RAYS"]);
+    }
+}
+
+#[cfg(test)]
+mod trial_tests {
+    use wgpu::naga;
+    #[test]
+    fn trial_shaders_are_valid() {
+        for (name, source) in [("layers", super::layers_source()), ("trace", super::trace_source()), ("update", super::update_source())] {
+            let module = naga::front::wgsl::parse_str(&source).unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&source)));
+            let all = naga::valid::Capabilities::all();
+            naga::valid::Validator::new(naga::valid::ValidationFlags::all(), all).validate(&module).unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&source)));
+        }
     }
 }

@@ -28,6 +28,7 @@ mod even;
 mod follow;
 mod glow;
 mod grid;
+pub(crate) mod layers;
 mod probes;
 mod proxy;
 mod reach;
@@ -56,3 +57,10 @@ pub use volumes::{
     LaidVolume, ProbeVolume, ProbeVolumeUniform, VolumeLayout, VolumePlace, MAX_VOLUMES,
     MAX_VOLUME_PROBES, VOLUME_PROBES_FROM,
 };
+
+pub(crate) use grid::per_frame as grid_per_frame;
+
+/// TRIAL ONLY: a number from the environment.
+pub(crate) fn vx(name: &str, or: u32) -> u32 {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or)
+}

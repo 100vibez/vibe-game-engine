@@ -44,7 +44,7 @@ impl LiveSurfaces {
             probes,
             first,
             now: Moment::default(),
-            looks: LOOKS,
+            looks: crate::gi::vx("VX_LOOKS", LOOKS),
             number: 0,
             eye: Vec3::ZERO,
             changes: false,
@@ -70,7 +70,7 @@ impl LiveSurfaces {
             self.probes.look_anew();
         }
         if anew || eye.distance(self.eye) > MOVED {
-            (self.eye, self.looks) = (eye, LOOKS);
+            (self.eye, self.looks) = (eye, crate::gi::vx("VX_LOOKS", LOOKS));
         }
         if self.changes {
             let step = share.map_or(2.0, |share| share.min(1.0)) * WHOLE_SHARE as f32;
