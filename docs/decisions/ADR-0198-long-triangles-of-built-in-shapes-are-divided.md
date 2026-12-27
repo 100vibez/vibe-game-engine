@@ -25,7 +25,7 @@ Three tests of the ground of a new scene and of the grid on it failed on an RTX 
 
 **2. The card does not give the depth of a floor at the horizon to the step.** The grid counts as nearer than its plane by 0.2 % of the distance. In the depth that is 33 steps at a hundred metres and 3 at a kilometre, and in the row under the horizon single pixels of the floor were nearer than the grid, which left gaps in the lines.
 
-**3. The card reads a stored colour less exactly.** The renderer stores the colours of surfaces encoded in 8 bits before it lights them. A shader that reads the 256 values gets, on the card, multiples of 1/512 around the floor's colour of 0.3, with an error of up to 0.39 % of the value from a quarter of the range up; on the software driver the error is within 0.1 %. So the steps between two stored values are not even on the card: around 0.3 they are 2/512 and 3/512 in turn, where the exact ones are all near 2.25/512.
+**3. The card reads a stored colour less exactly.** The renderer stores the colours of surfaces encoded in 8 bits before it lights them. A shader that reads the 256 values gets, on the card, multiples of 1/512 around the floor's colour of 0.3. So the steps between two stored values are not even on the card: around 0.3 they are 2/512 and 3/512 in turn, where the exact ones are all near 2.25/512. Among the values that the floor and its pattern use, the largest step is 1.40 times the exact one on the card and 0.99 on the software driver.
 
 ## Options considered
 
@@ -38,7 +38,7 @@ Three tests of the ground of a new scene and of the grid on it failed on an RTX 
 
 **For the grid's depth.** A least lift in steps of the depth (chosen), or the grid deciding by itself from the depth that it reads. The second changes what hides the grid near the camera, where nothing was wrong.
 
-**For the reading of colours.** Storing the colours with an encoding of the renderer's own, read by the shader, would be the same on every card. It changes every picture a little and every pass that reads those colours, and is not part of this record. The test of the pattern's neutral colour measures how exactly the card reads and allows the larger step where the card has it (below).
+**For the reading of colours.** Storing the colours with an encoding of the renderer's own, read by the shader, would be the same on every card. It changes every picture a little and every pass that reads those colours, and is not part of this record. The test of the pattern's neutral colour measures how even the steps are that the card reads, and allows the larger step where the card has it (below).
 
 ## Decision
 
@@ -46,7 +46,7 @@ Three tests of the ground of a new scene and of the grid on it failed on an RTX 
 2. **n is 64 at most, and a divided shape has 262,144 triangles at most.** A cube with a side of more than about 5.8 km keeps longer triangles.
 3. **The shape is divided anew when its scale changes n.** A change of place alone moves the shape as before. The meshes are kept by shape and n.
 4. **The grid counts as nearer by not less than 32 steps of the depth in perspective.** With 8 steps the row under the horizon still had gaps on the card, from 12 on none. From about a hundred metres on, the 32 steps are more than the 0.2 %. At a kilometre 32 steps are about 19 m along the ray, which is some centimetres of height where the ground is seen that flat. In orthographic projection nothing changes.
-5. **The test of the neutral colour allows three levels between the channels of a pixel where the card reads a stored colour with an error of more than 0.2 %,** and two as before where it reads exactly. The three colours are stored a step apart at most; with steps of 3/512 that is 1.37 levels before rounding in place of 1, and up to 3 after both pictures were rounded.
+5. **The test of the neutral colour allows three levels between the channels of a pixel where the largest step of the stored colours around the floor's, as the card reads them, is more than 1.2 times the exact step,** and two as before where the steps are even. The three colours are stored a step apart at most; with steps of 3/512 that is 1.37 levels before rounding in place of 1, and up to 3 after both pictures were rounded.
 
 Nothing of a scene's file, of a public type or of the renderer's shaders changes. The division is in `crates/vibe-engine/src/render/mesh_parts.rs`, where the engine makes the meshes of built-in shapes for the card.
 
@@ -60,5 +60,5 @@ Nothing of a scene's file, of a public type or of the renderer's shaders changes
 
 - A model from a file is not divided. Triangles longer than some hundred metres in a model show what is drawn on them unsteadily on such a card.
 - A built-in shape that would need more than 64 parts, or more than 262,144 triangles, keeps longer triangles.
-- The card's reading of stored colours stays as it is: around a base colour of 0.3 a step is up to a third larger than the exact one.
+- The card's reading of stored colours stays as it is: around a base colour of 0.3 a step is up to 1.4 times the exact one.
 - Measured on one card and one driver (RTX 2080 SUPER, driver 615.78.08) and on the software driver. Whether other cards place a pixel on a large triangle more exactly was not measured.

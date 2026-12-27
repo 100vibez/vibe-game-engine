@@ -135,11 +135,13 @@ fn read() -> Vec<f32> {
         .collect()
 }
 
-/// The largest error of the card in reading a stored value from a quarter of the range up,
-/// as a share of the light that the value stands for.
-pub fn largest_error() -> f32 {
+/// The largest step between two neighbouring stored values as the card reads them, as a
+/// share of the exact step, among the values that a floor of the albedo 0.3 and its pattern
+/// use (140 to 158 of 255). 1 on a card that reads exactly.
+pub fn largest_step() -> f32 {
     let exact = |value: usize| ((value as f64 / 255.0 + 0.055) / 1.055).powf(2.4);
-    let errors = read().into_iter().enumerate().skip(64);
-    let shares = errors.map(|(value, got)| ((f64::from(got) - exact(value)) / exact(value)).abs());
-    shares.fold(0.0, f64::max) as f32
+    let read = read();
+    let steps = (140..158)
+        .map(|value| f64::from(read[value + 1] - read[value]) / (exact(value + 1) - exact(value)));
+    steps.fold(0.0, f64::max) as f32
 }

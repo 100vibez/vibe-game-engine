@@ -50,15 +50,11 @@ fn req_editor_289_ground_is_subtle_neutral_and_fades_at_the_horizon() {
     }
     // The three colours of a pixel are stored a step apart at most, and a step is one level
     // of the picture: two levels after both pictures were rounded. A graphics card that
-    // reads a stored colour less exactly makes some steps half as large again, which can be
-    // three levels: an RTX 2080 SUPER reads it as a float of 8 bits, up to 0.4 % off, the
-    // software driver within 0.1 % (ADR-0198).
-    let error = reading::largest_error();
-    let apart = if error > 0.002 { 3 } else { 2 };
-    eprintln!(
-        "the card reads a stored colour within {:.2} %: {apart} levels apart",
-        error * 100.0
-    );
+    // reads the stored colours in uneven steps makes some of them a third larger, which can
+    // be three levels: an RTX 2080 SUPER reads them as multiples of 1/512 (ADR-0198).
+    let step = reading::largest_step();
+    let apart = if step > 1.2 { 3 } else { 2 };
+    eprintln!("the largest step of a stored colour is {step:.2} of the exact one: {apart} levels");
     for y in 92..360 {
         for x in 0..640 {
             let d = differences(&b, &a, x, y);
