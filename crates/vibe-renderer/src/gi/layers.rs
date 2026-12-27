@@ -8,8 +8,8 @@ const LAMPS: usize = 3;
 const SUNS: usize = 4;
 /// Frames for which a light counts as moving after it changed last.
 const MOVES: u32 = 8;
-/// Frames in which a change that stays counts as new: half a second.
-const NEW_FOR: u32 = 30;
+/// Frames in which a change that stays counts as new: two seconds.
+const NEW_FOR: u32 = 120;
 /// The mark of a sun among the entries.
 const SUN: f32 = 2.0;
 pub const MOST_ENTRIES: usize = 1024;
