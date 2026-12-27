@@ -21,6 +21,7 @@ The grid of a large scene is 52.5 m wide and stands around the camera. A closed 
 - **Probes that count.** Each ray also looks for the corners of its cell. A corner that no surface of the cell sees does not count, nor does a probe behind the surface that is lit.
 - **What is not there yet.** New probes count after six rounds of measuring. Until then a place reads the cells beside its own, and only then a wider one or the grid. A wall that comes into view has about the light of the wall beside it.
 - **Nothing at once.** Cells come and go by the step that the scene allows bounced light ([ADR-0184](ADR-0184-bounced-light-changes-in-small-steps.md)).
+- **An orthographic camera** looks from before the nearest object that it shows: as far as a camera with perspective stands that shows the same height, at most 15 m, and not from behind its near plane. The cells in the middle of its picture are then 2 m wide or less, and its light does not depend on how far away it is (issue #1577). At first it looked from the middle of that object, from where rays find only the inside of it, and the scene had the light of the grid alone.
 - **The budget** is 11,616 probes: 3,872 of the grid, and 7,744 for volumes and surfaces together. 1,024 are measured in a frame with 96 rays each, as before.
 - **The lattice** of the cells is shifted off whole and half metres, where walls and floors stand.
 
@@ -88,6 +89,7 @@ With the fault of #843 put back by hand, the grid alone has 48 % and fails. With
 - Streets covered by roofs can need up to twice the budget. The far narrow cells are then missing, and wider ones light those places.
 - Walls stay a little blotchy at rest where the light comes from a small, bright window far away.
 - The light in the air has the edge and the height of the grid as before (#1510, #1511).
+- An orthographic camera whose place of looking lies inside a large body, as a hill, finds only that body. The rest has the light of the grid.
 - Not measured: the time in a browser, 3840 × 2160, and a town.
 
 ## Sources

@@ -30,6 +30,7 @@ A closed room more than 26 m from the camera was full of daylight, and the brigh
 |---|---|
 | 1, 3 | The `req_rnd_110_*` cases in `crates/vibe-engine/tests/render_features/far_rooms.rs` |
 | 2 | The hall: `req_rnd_110_the_light_of_a_far_room_is_that_of_the_path_tracer` in the same file. The sunlit room is measured by hand (ADR-0191): 17 of 18 places are within 23 %, and one is 25.3 % too bright, so this criterion is not fully met |
+| 2, orthographic views | `req_editor_144_an_orthographic_view_has_the_light_of_perspective` in `crates/vibe-editor/tests/viewport_renderer/view.rs` compares them with perspective; `req_rnd_110_an_orthographic_camera_looks_from_before_the_nearest_object` in `crates/vibe-renderer/src/pass/indirect_light_pass/surfaces.rs` |
 | 4 | The sizes of the buffers in `crates/vibe-renderer/src/gi/surfaces/tables.rs` |
 
 ## Notes
