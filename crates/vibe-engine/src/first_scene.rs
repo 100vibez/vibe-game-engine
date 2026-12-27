@@ -8,11 +8,48 @@ use std::sync::Arc;
 
 use vibe_core::ecs::World;
 
-use crate::game::InitialSceneError;
 use crate::open_worlds::Worlds;
 use crate::scene::SceneError;
 use crate::scenes::Scenes;
 use crate::ui::{Menu, MenuLook};
+
+/// The reason why the initial scene of a game is not in the world.
+///
+/// The engine inserts this resource when the scene given to [`Game::scene`](crate::Game::scene),
+/// [`Game::scene_embedded`](crate::Game::scene_embedded) or
+/// [`Game::scene_document`](crate::Game::scene_document) cannot be read or spawned. It tries
+/// once, before the first system of the game runs, and writes the error to the log once. The
+/// game goes on with a world that has no entity of the scene.
+///
+/// The person is told too: a panel over the picture has the name of the scene and the error,
+/// until a scene or a world is loaded. A game that shows something of its own removes this
+/// resource, and the panel goes. Without a logger the error is also on the error output.
+///
+/// It is also the failure of the world given to [`Game::world`](crate::Game::world) (REQ-SCENE-053). The
+/// engine inserts it in the frame in which the request [`Worlds::initial`](crate::Worlds::initial)
+/// fails, before the systems of the game run: in the first frame without a pack of scenes,
+/// and later with one, once the world was read. Nothing of the world is then in the running
+/// world.
+///
+/// # Example
+///
+/// ```
+/// use vibe_engine::ecs::*;
+/// use vibe_engine::InitialSceneError;
+///
+/// fn stop_without_a_scene(failure: OptionalRes<InitialSceneError>) {
+///     if let Some(failure) = failure.get() {
+///         eprintln!("no scene: {}", failure.error);
+///     }
+/// }
+/// ```
+#[derive(Debug)]
+pub struct InitialSceneError {
+    /// What went wrong. The state of the request [`Scenes::initial`](crate::Scenes::initial), or of
+    /// [`Worlds::initial`](crate::Worlds::initial), has the same error.
+    pub error: Arc<SceneError>,
+}
+vibe_core::resource!(InitialSceneError);
 
 const TITLE: &str = "The game could not load its first scene";
 /// The size of the text, in the units of the window size.
