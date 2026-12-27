@@ -9,16 +9,16 @@
       "scene": "objects-2500",
       "first_frame": {
         "draw_calls": 128,
-        "triangles": 2452683,
+        "triangles": 2452713,
         "buffers": 81,
         "textures": 65,
         "bind_groups": 92,
         "pipelines": 51,
-        "uploaded_bytes": 38641100
+        "uploaded_bytes": 38683604
       },
       "frames": {
         "draw_calls": 978,
-        "triangles": 55293790,
+        "triangles": 55294606,
         "buffers": 0,
         "textures": 0,
         "bind_groups": 0,
@@ -30,16 +30,16 @@
       "scene": "lights-64",
       "first_frame": {
         "draw_calls": 128,
-        "triangles": 2452683,
+        "triangles": 2452713,
         "buffers": 81,
         "textures": 65,
         "bind_groups": 92,
         "pipelines": 51,
-        "uploaded_bytes": 38683376
+        "uploaded_bytes": 38725880
       },
       "frames": {
         "draw_calls": 978,
-        "triangles": 55293790,
+        "triangles": 55294606,
         "buffers": 0,
         "textures": 0,
         "bind_groups": 0,
@@ -51,16 +51,16 @@
       "scene": "materials-64",
       "first_frame": {
         "draw_calls": 395,
-        "triangles": 2452683,
+        "triangles": 2452713,
         "buffers": 273,
         "textures": 257,
         "bind_groups": 156,
         "pipelines": 51,
-        "uploaded_bytes": 53272012
+        "uploaded_bytes": 53314516
       },
       "frames": {
         "draw_calls": 8649,
-        "triangles": 55293790,
+        "triangles": 55294606,
         "buffers": 0,
         "textures": 0,
         "bind_groups": 0,
