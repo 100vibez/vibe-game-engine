@@ -170,11 +170,13 @@ impl Schedule {
 
     /// Measures the light at rest once more after layers went into it. What was known is right but
     /// for noise, so it gives way evenly to the new measurements, as after a light has arrived.
-    pub(crate) fn renew(&mut self, probes: u32) {
+    ///
+    /// Probes that lost nearly all their light need all rounds. `lost` is whether there can be any.
+    pub(crate) fn renew(&mut self, probes: u32, lost: bool) {
         self.light = self.light.wrapping_add(1);
         self.renews = true;
-        // Some may need all rounds: those that lost nearly all their light.
-        self.left = self.rounds.0 * probes.div_ceil(per_frame());
+        let known = if lost { 0 } else { self.rounds.to_arrive() };
+        self.left = (self.rounds.0 - known) * probes.div_ceil(per_frame());
     }
 
     /// How often a probe counts as measured that has not seen the last change yet.

@@ -58,6 +58,8 @@ pub struct Layers {
     change: u32,
     frame: u32,
     pub folded: bool,
+    /// Whether what went into the light at rest since it was renewed can have taken light away.
+    pub lost: bool,
     /// The rounds after which the light of before has left a layer.
     pub enough: f32,
 }
@@ -224,6 +226,7 @@ impl Layers {
     pub fn fold(&mut self, rested: bool) {
         if rested && self.layers[0].active && self.layers[0].visits >= self.enough {
             let o = std::mem::take(&mut self.layers[0]);
+            self.lost |= self.spans || o.entries.iter().any(|e| e.color[..3].iter().any(|c| *c < 0.0));
             for e in o.entries { add(&mut self.rest, e); }
             self.ops.push([2, 0, 0, 0]);
             self.spans = false;

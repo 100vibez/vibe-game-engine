@@ -517,7 +517,8 @@ impl Node for IndirectLightPass {
                     state.layers.fold(rested);
                     if state.layers.folded && !state.layers.active() {
                         let probes = state.all_probes(&grid);
-                        state.schedule.renew(probes);
+                        let lost = std::mem::take(&mut state.layers.lost);
+                        state.schedule.renew(probes, lost);
                     }
                 }
                 state.layers.say();
