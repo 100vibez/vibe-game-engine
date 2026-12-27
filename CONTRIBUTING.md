@@ -66,6 +66,10 @@ The crates are listed in `AGENTS.md`, section "Crate Structure".
   - Dedicated tests
   - Code review by a maintainer
 
+### 3.3 Files of Games
+
+The models and pictures of a game are under `games/`, not in a crate, and the large ones are kept by Git LFS. Install it once with `git lfs install`; without it a checkout has pointers in the place of those files, the programs draw their plain fallback, and `git add` of a new model would put the whole file into git. No test reads `games/`, and CI does not fetch the files of Git LFS. The layout and the rules are in [`games/README.md`](games/README.md).
+
 ---
 
 ## 4. Development Workflow
