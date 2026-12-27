@@ -1,0 +1,46 @@
+# ADR-0214: A vehicle on wheels that are not bodies
+
+| Field | Value |
+|---|---|
+| Status | Proposed |
+| Date | 2026-12-27 |
+| Serves | [REQ-PHYS-040](../requirements/physics/REQ-PHYS-040.md), [REQ-PHYS-041](../requirements/physics/REQ-PHYS-041.md), [REQ-PHYS-042](../requirements/physics/REQ-PHYS-042.md), issue #1595 |
+| Rests on | [ADR-0025](ADR-0025-character-controller.md) |
+
+## Context
+
+Two games need a vehicle: a kart of 190 kg on a track with banks and jumps (#1590) and a sports car of 1,425 kg on a valley road (#1589). Their designer gives each as a sheet of numbers: mass, centre of mass, springs in N/m, travel in millimetres, a grip, and the accelerations that a person at the wheel should feel. The engine had bodies, colliders and casts, and no wheel.
+
+The step is 1/60 s. At 86 m/s a wheel of 0.35 m turns about 240° in one step and moves 1.4 m.
+
+## Options considered
+
+1. **One body, and wheels that are casts.** In each step every wheel looks for the ground with a cast, and the engine computes the force of its spring and of its tyre and pushes the body with them.
+2. **Wheels as bodies on joints.** Each wheel is a cylinder that the simulation holds to the body with a joint and a spring, and that rolls on the ground by friction. At the speeds above a wheel turns most of a circle in a step: the contact of a rolling cylinder jumps, and the grip of a tyre becomes whatever the solver of contacts leaves. The joints are not shown by the engine today, and the mass of a wheel (5% of the body) against that of the body makes them soft.
+3. **A body that is moved by rules**, as the character is ([ADR-0025](ADR-0025-character-controller.md)): the game says where it goes. It cannot lean, land on its springs or be pushed by another body without a rule for each, and the sheet of the car asks for the transfer of load between the axles.
+4. **The vehicle that comes with Rapier** (`DynamicRayCastVehicleController`). It is option 1, with these differences from what the sheets need: one ray for each wheel; a spring whose stiffness is scaled by the mass of the body and has no load at rest, so the numbers of a sheet do not go in; a grip to the front that is half of the grip to the side by a constant; the leaning that a tyre force causes is cut to a tenth by a constant that cannot be set; the ground is not pushed back.
+
+## Decision
+
+Option 1, in `crates/vibe-physics/src/vehicle/`, as a system that runs before the step of the simulation.
+
+- **The body** is one dynamic body with a mass in numbers (`BodyMass`). Its collider is a shell over the ground.
+- **The ground under a wheel** is found by a ball of the radius of the tyre, cast down along the up axis of the body from the end of the bump to the end of the droop. Between two faces of a road the normal of a ball turns from one to the other; that of a ray jumps. A contact steeper than a limit (60°) is a wall beside the wheel and not its ground; then a ray under the centre of the wheel looks for the ground.
+- **The spring** gives the load at rest, plus the stiffness times the travel, minus the damper times the speed at which the body leaves the ground; a second spring is added from a given travel. It is never a pull. At the end of the bump the body is stopped as by a contact without a bounce, one step ahead: it comes no nearer to the ground in a step than the wheel has travel left.
+- **The tyre** asks for the impulse that stops its contact from moving to the side in this step, and along the wheel for the impulse of the drive and for that of the brake, which is never more than what stops the wheel. All wheels are solved together in rounds (Catto 2006, "Fast and Simple Physics using Sequential Impulses", Game Developers Conference). The two impulses of a tyre stay within its grip: the grip of the kind of ground, times the load, of which no more than three loads at rest count. A tune says how they share it: both in proportion, or turning first with a margin for the drive. A tyre with a peak slip angle holds less to the side under that angle.
+- **Gravity** of the coming step is counted when the tyres hold, so a vehicle stands on a slope.
+- **What a game asks** is for each wheel: a steering angle, a drive force, a brake force and a scale of the grip. Which wheels drive, the split of the brake and the steering by speed are above this.
+- **What a game reads** is for each wheel: ground, kind of surface, travel, load, the two forces, the part of the grip in use, slip angle, speed, point, normal and the angle rolled.
+- **Movable ground** gets the opposite impulse of each wheel.
+- **Arithmetic.** The code uses sums, products, divisions and square roots, and its own sine, cosine and arc tangent made of these, so that it adds no difference between two machines (issue #1597).
+
+Four things are as in the vehicle systems that ship with other engines and physics libraries, which were read for this: wheels as casts and not bodies; a shape and not a ray for the cast where the ground has edges; the spring given at rest, in N/m, per wheel; and the load that counts for the grip cut off at a few loads at rest. One thing they offer was left out: steps of the vehicle inside a step of the simulation. The impulses here are found against the speed at the end of the step, which holds at 1/60 s for the stiffest spring of the two sheets (206 kN/m on 356 kg).
+
+## Consequences
+
+- A wheel has no mass and no spin of its own. A tyre does not spin up under power or lock under the brake; what a person sees of that is drawn by the game from the grip in use.
+- A wheel stands on one point. A kerb lower than the travel is rolled over; one higher is met by the shell.
+- The mass of a movable ground is not counted when the forces are found, so a light body under a wheel is pushed harder than it should be.
+- A vehicle that sleeps is not computed, and does not notice that its ground was moved away. A drive that is asked of a wheel wakes it.
+- Not there yet: a bar between the two wheels of an axle against leaning, and a tyre in the shape of a cylinder (issue #1518).
+- 3D only.
