@@ -80,6 +80,7 @@ pub struct FrameFeatures {
     surface_light: Option<SurfaceLight>,
     reflections: Option<ScreenSpaceReflections>,
     has_water: bool,
+    has_looks: bool,
     water: Option<super::water::WaterMirror>,
     transparent: Option<SortedBlended>,
     /// The sprites, from [`Self::draw_sprites`] on.
@@ -108,6 +109,11 @@ impl FrameFeatures {
     /// Changes whether the graph needs a level-water capture. Returns whether to rebuild it.
     pub fn set_water(&mut self, present: bool) -> bool {
         std::mem::replace(&mut self.has_water, present) != present
+    }
+
+    /// Changes whether surfaces read looks (ADR-0218). Returns whether to rebuild the graph.
+    pub fn set_looks(&mut self, present: bool) -> bool {
+        std::mem::replace(&mut self.has_looks, present) != present
     }
 
     /// Changes how the picture of the scene looks. Returns whether to rebuild the graph.
@@ -324,6 +330,7 @@ impl FrameFeatures {
         let probes = self.draws_reflection_probes && solid;
         let base = surface_shader(config);
         let shader = SurfaceShader {
+            looks: self.has_looks,
             reflection_probes: probes,
             probe_volumes: base.probes && self.reads_probe_volumes,
             ..base
@@ -482,6 +489,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
         lit_air: config.lit_air == LitAirChoice::Volume,
         reflection_probes: false,
+        looks: false,
     }
 }
 

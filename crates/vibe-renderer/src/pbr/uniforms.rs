@@ -302,6 +302,12 @@ impl ModelUniformPbr {
         self.texture_params[0] = flags as f32;
     }
 
+    /// Sets the row of the look of the material, 0 to 15, above the flags (ADR-0218).
+    pub fn set_look(&mut self, row: u32) {
+        let flags = self.texture_params[0] as u32 & 0xff;
+        self.texture_params[0] = (flags | (row.min(15) << 8)) as f32;
+    }
+
     /// Sets the ambient occlusion strength.
     ///
     /// # Arguments

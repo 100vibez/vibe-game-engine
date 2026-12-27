@@ -17,6 +17,8 @@ use super::{world_rotation, world_transform};
 /// space.
 pub(crate) struct CollectedLights {
     pub ambient: Option<AmbientLight>,
+    /// How the lights light the surfaces that name a look, if the scene has looks.
+    pub looks: Option<vibe_renderer::SurfaceLooks>,
     pub directional: Vec<DirectionalLight>,
     pub point: Vec<(Vec3, PointLight)>,
     pub spot: Vec<(Vec3, SpotLight)>,
@@ -66,6 +68,7 @@ pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
     });
     CollectedLights {
         ambient,
+        looks: super::looks::looks(world),
         directional,
         point,
         spot,

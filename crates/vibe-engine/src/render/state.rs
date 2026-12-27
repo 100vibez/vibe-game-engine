@@ -118,6 +118,8 @@ pub struct RenderState {
 
     /// The buffers of the view and the scene, made in the first frame.
     frame_buffers: Option<super::extraction::FrameBuffers>,
+    /// Which row of the table of looks each name has (ADR-0218).
+    looks: vibe_renderer::LookNames,
 
     frame_index: u64,
     over_time: focus::OverTime,
@@ -222,6 +224,7 @@ impl RenderState {
             graph_pipeline,
             features,
             frame_buffers: None,
+            looks: Default::default(),
             frame_index: 0,
             over_time: Default::default(),
             prev_view: glam::Mat4::IDENTITY,
@@ -431,6 +434,7 @@ impl RenderState {
             None
         };
 
+        let lighting_looks = scene_data.lights.looks.as_ref();
         let data = FrameData {
             camera: &camera_for_buffer,
             sky_camera: &scene_data.camera,
@@ -440,6 +444,7 @@ impl RenderState {
             lighting: &lighting,
             fog: &scene_data.fog,
             config: &self.settings.config,
+            looks: lighting_looks.map(|looks| self.looks.rows(looks)),
         };
         let buffers = match &mut self.frame_buffers {
             Some(buffers) => {

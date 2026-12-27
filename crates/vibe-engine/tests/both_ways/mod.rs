@@ -19,9 +19,10 @@ use vibe_engine::physics::{
 };
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
-    AmbientLight, Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView,
-    PointLight, ProbeVolume, ReflectionProbe, SceneBloom, SceneBouncedLight, SceneFilm, SceneGrade,
-    SceneSmoothing, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
+    AmbientLight, Camera, CameraExposure, DirectionalLight, LevelWater, Material, Mesh,
+    PixelArtView, PointLight, ProbeVolume, ReflectionProbe, SceneBloom, SceneBouncedLight,
+    SceneFilm, SceneGrade, SceneSmoothing, Skybox, SpotLight, Sprite, SurfaceLooks, TextInWorld,
+    TextOnScreen,
 };
 use vibe_engine::scene::{
     read_setting, AlwaysLoaded, BuiltScene, ComponentRegistry, InLayer, RuntimeScene,
@@ -83,10 +84,7 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
             Writer::text::<vibe_engine::prelude::ExcludeFromLampShadow>(),
         ),
         ("InLayer", Writer::text::<InLayer>()),
-        (
-            "LevelWater",
-            Writer::text::<vibe_engine::renderer::LevelWater>(),
-        ),
+        ("LevelWater", Writer::text::<LevelWater>()),
         ("Material", Writer::text::<Material>()),
         ("Menu", Writer::text::<Menu>()),
         ("Mesh", Writer::text::<Mesh>()),
@@ -105,6 +103,7 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("Sprite", Writer::text::<Sprite>()),
         ("SpriteAnimation", Writer::text::<SpriteAnimation>()),
         ("Surface", Writer::text::<Surface>()),
+        ("SurfaceLooks", Writer::text::<SurfaceLooks>()),
         ("TextInWorld", Writer::text::<TextInWorld>()),
         ("TextOnScreen", Writer::text::<TextOnScreen>()),
         ("TileLayer", Writer::text::<TileLayer>()),
