@@ -1,11 +1,12 @@
-//! A road or a track as a line with a bank and a width (REQ-ASSET-037), and its section
-//! swept along it into triangles (REQ-ASSET-038).
+//! A road or a track as a line with a bank and a width (REQ-ASSET-037), its section swept
+//! along it into triangles (REQ-ASSET-038), and its gates (REQ-ASSET-039).
 //!
 //! A road is given by its centre line and by numbers along it. Everything else is made
 //! from these: where the road is at a station, which way is across it and up from it, and
 //! where a point of the world is on it.
 
 mod exact;
+mod gates;
 mod keys;
 mod line;
 mod section;
@@ -13,6 +14,7 @@ mod sweep;
 
 use glam::DVec3;
 
+pub use gates::{Gates, Passed, Progress};
 pub use keys::Keys;
 pub use line::CentreLine;
 pub use section::{Anchor, Band, Section, SectionPoint};
