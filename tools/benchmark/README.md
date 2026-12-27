@@ -146,6 +146,8 @@ A picture of 640×360 is divided into 576 parts of 20×20 pixels. The final ligh
 
 After `camera` the whole picture is another one, and its first frames have direct light and shadows that are new too.
 
+The distance from the path-traced light counts all light, not only what bounces: the edges of the sun's shadows, and the far end of the hall, where the engine draws no shadow of the sun beyond 50 m, are in it.
+
 `--no-smoothing` leaves out the temporal smoothing and `--no-steps` shows at once what was measured, to see what each adds to the wait. The curves are `target/benchmark/light-curve/<scene>-<change>.json`, with every picture. The numbers are frames, not times, and two runs on one machine give the same ones: 19 curves of two runs on an Apple M5 were equal in every digit.
 
 `--path-traced` needs Blender, as [the reference pictures](../reference/README.md) do, and draws 13 pictures with `tools/reference/cycles.py`, in 6 minutes on an Apple M5. They are kept beside the curves, and drawn again when a scene changes. Without the option, those that are there are used.
