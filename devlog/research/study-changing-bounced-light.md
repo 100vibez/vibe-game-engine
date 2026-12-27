@@ -6,7 +6,7 @@ It continues [Rays and indirect light](study-rays-and-indirect-light.md), which 
 
 ## 1. How the sources were read
 
-Each text was read from the first line to the last, and each number was taken with its line and checked against the text by a program. Films, pictures and graphs were not seen, so numbers that stand only in a graph are missing. "Our reading" marks what we calculated from a source and what it does not say itself.
+The texts in the first row were read from the first line to the last. For 17 of the 24 each number was noted with its line, and a program found the quotes again in the text; the numbers of the other seven were noted by hand. Films, pictures and graphs were not seen, so numbers that stand only in a graph are missing. "Our reading" marks what we calculated from a source and what it does not say itself.
 
 | Read | Sources |
 |---|---|
