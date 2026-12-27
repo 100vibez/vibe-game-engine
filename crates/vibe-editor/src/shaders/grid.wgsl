@@ -40,7 +40,8 @@ struct Grid {
     // where they are whole again.
     horizon: vec4<f32>,
     // The size of the picture in pixels, and how much nearer than it is the grid counts in
-    // the depth, so that it is seen on a floor that lies in its plane.
+    // the depth, so that it is seen on a floor that lies in its plane: in the units of the
+    // clip space's z, to be divided by w (z), and the least of it in the depth itself (w).
     frame: vec4<f32>,
     // In metres below the plane: down to where a surface counts wholly as lying in it, and
     // from where it counts as empty space; and the brightness, in linear light, of the
@@ -219,7 +220,8 @@ fn draw(corner: Corner, multiply: bool) -> Drawn {
         drawn.colour = mix(colour, on_surface, weight);
     }
     // Beyond the far plane the grid still lies in front of the sky.
-    drawn.depth = clamp((clip.z - grid.frame.z) / clip.w, 0.0, 0.9999999);
+    let lift = max(grid.frame.z / clip.w, grid.frame.w);
+    drawn.depth = clamp(clip.z / clip.w - lift, 0.0, 0.9999999);
     return drawn;
 }
 

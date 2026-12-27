@@ -234,6 +234,10 @@ sun add up within 0.002 (`reference.rs:37-49`); `ambient_light_brightens_everyth
   (`crates/vibe-assets/src/gltf_loader/materials.rs:187-194`) into the w of the emission, negative
   with a map (`pbr/uniforms.rs:132`); see the [transparency page](record-transparency.md).
 - **Placement.** Mesh, Box (ADR-0041) and Ground (ADR-0155) (`material/texture_mapping.rs:10-18`).
+  The engine draws a built-in shape whose scale makes a triangle longer than 128 m with its
+  triangles divided, so that a card places a pixel on them exactly
+  (`crates/vibe-engine/src/render/mesh_parts.rs`; REQ-RND-120, Implemented; ADR-0198 (#1342),
+  proposed).
 - **Against sparkle.** At import, each smaller mip of the roughness texture gets the spread of the
   normal map, "(Toksvig 2005)" (`crates/vibe-assets/src/gpu_texture/spread.rs:1-7`). A material can
   let the curvature between pixels widen α², with strength 0.15 and at most 0.04; off by default

@@ -19,6 +19,7 @@ use crate::asset_loading::{Named, Stores};
 use crate::render::asset_paths::TextureIds;
 use crate::render::extraction::RenderableEntity;
 use crate::render::lamp_body::LampBodies;
+use crate::render::mesh_parts::Edges;
 use crate::render::model::{self, Model, ModelPart};
 use crate::render::textures::{of_files, MaterialTextures, TextureId, MATERIAL_CONTENTS};
 
@@ -30,6 +31,9 @@ pub(super) struct KnownEntity {
     mesh: Arc<MeshSource>,
     model: Option<AssetId>,
     transform: Mat4,
+    /// Of a primitive shape: what decides into how many parts its triangles are divided,
+    /// and into how many they are (REQ-RND-120).
+    divided: Option<(Edges, u32)>,
     /// The box around what glows of it, before its transform, if something does.
     glow: Option<(Vec3, Vec3)>,
     /// One row for each material, and the objects that use it.
@@ -49,7 +53,8 @@ pub(super) struct KnownEntities {
 }
 
 impl KnownEntity {
-    /// Whether only the place of an entity can be different from what is known.
+    /// Whether only the place of an entity can be different from what is known. A scale
+    /// that divides the triangles of its shape otherwise is more than another place.
     fn is_same(&self, other: &RenderableEntity) -> bool {
         let same_material = match (&self.material, &other.material) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
@@ -58,7 +63,10 @@ impl KnownEntity {
         };
         let same_assets = self.textures == other.textures && self.model == other.model;
         let same_mesh = Arc::ptr_eq(&self.mesh, &other.mesh);
-        self.entity == other.entity && same_material && same_mesh && same_assets
+        let same_parts = self
+            .divided
+            .is_none_or(|(edges, parts)| edges.parts(other.transform) == parts);
+        self.entity == other.entity && same_material && same_mesh && same_assets && same_parts
     }
 }
 
@@ -171,6 +179,10 @@ impl RenderState {
             });
             let size = new.size();
             let mut rows = self.add_entity(&mut new, (before, entity.transform), entity, stores);
+            let divided = match entity.mesh.as_ref() {
+                MeshSource::Primitive(shape) => self.mesh_cache.parts(shape, entity.transform),
+                MeshSource::Asset(_) => None,
+            };
             if new.rows.len() > room {
                 new.shrink_to(size);
                 rows.clear();
@@ -187,6 +199,7 @@ impl RenderState {
                 mesh: Arc::clone(&entity.mesh),
                 model: entity.model,
                 transform: entity.transform,
+                divided,
                 rows,
             });
         }
@@ -213,7 +226,8 @@ impl RenderState {
         match (&entity.material, entity.mesh.as_ref(), entity.model) {
             (Some(material), source, model) => {
                 let textures = of_files(entity.textures);
-                for (part_index, mesh) in self.meshes_of(source, model, stores).iter().enumerate() {
+                let meshes = self.meshes_of(source, model, places.1, stores);
+                for (part_index, mesh) in meshes.iter().enumerate() {
                     let piece = Piece {
                         entity: entity.entity,
                         piece: part_index as u32,
@@ -376,16 +390,18 @@ impl RenderState {
 
     /// The meshes that an entity with a `Material` draws. It does not show the textures of
     /// the file of a model, so they are not asked for.
+    /// The triangles of a primitive shape are divided by its scale in `transform`.
     fn meshes_of(
         &mut self,
         source: &MeshSource,
         model: Option<AssetId>,
+        transform: Mat4,
         stores: Stores<'_>,
     ) -> Arc<[GpuMesh]> {
         match (source, model) {
             (MeshSource::Primitive(primitive), _) => {
                 let device = &self.context.device;
-                Arc::new([self.mesh_cache.primitive(device, primitive)])
+                Arc::new([self.mesh_cache.primitive(device, primitive, transform)])
             }
             (MeshSource::Asset(file), Some(id)) => match self.model(id, file, stores) {
                 Some(model) => model.meshes(),
