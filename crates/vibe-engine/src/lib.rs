@@ -370,6 +370,8 @@ mod book {
     mod systems_input {}
     #[doc = include_str!("../../../docs/systems/physics.md")]
     mod systems_physics {}
+    #[doc = include_str!("../../../docs/systems/roads.md")]
+    mod systems_roads {}
     #[doc = include_str!("../../../docs/systems/text.md")]
     mod systems_text {}
     #[doc = include_str!("../../../docs/systems/ui.md")]
