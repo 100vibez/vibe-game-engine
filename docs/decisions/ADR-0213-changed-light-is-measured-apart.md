@@ -38,7 +38,7 @@ A game runs on very different hardware, so the method has levels. All of them re
 
 ## What others write
 
-The [study](../../devlog/research/study-changing-bounced-light.md) compares the published methods source by source. Two ideas are taken from them: light is kept in layers that are added (Seyb et al. 2020 for stored light), and rays go where the light is uncertain. No source was found that measures a change of the light as a difference over probes at rest.
+The [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-changing-bounced-light.md) compares the published methods source by source. Two ideas are taken from them: light is kept in layers that are added (Seyb et al. 2020 for stored light), and rays go where the light is uncertain. No source was found that measures a change of the light as a difference over probes at rest.
 
 ## The four trials
 
