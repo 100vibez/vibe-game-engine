@@ -22,6 +22,8 @@ pub struct Point {
     pub mean: f32,
     /// The largest change of a part since the picture before, in steps of 255.
     pub step: f32,
+    /// `distance` and `mean` from the path-traced light, if there is any.
+    pub traced: Option<(f32, f32)>,
 }
 
 /// The curve of a change and what can be read from it. Frames count from 1, the first picture
@@ -39,6 +41,8 @@ pub struct Curve {
     pub largest_step: f32,
     /// The frame in which the engine rested.
     pub rests: u32,
+    /// How far the final light is from the path-traced one, as `Point::traced`.
+    pub traced: Option<(f32, f32)>,
     pub points: Vec<Point>,
 }
 
@@ -73,7 +77,13 @@ fn last_that(points: &[Point], far: impl Fn(&Point) -> bool) -> u32 {
 
 impl Curve {
     /// The curve of `pictures`, with the picture before them, if there was one, and the final one.
-    pub fn new(before: Option<&Parts>, pictures: &[Parts], last: &Parts, rests: u32) -> Self {
+    /// `traced` is the path-traced light.
+    pub fn new(
+        (before, pictures, last): (Option<&Parts>, &[Parts], &Parts),
+        traced: Option<&Parts>,
+        rests: u32,
+    ) -> Self {
+        let from_traced = |now: &Parts| traced.map(|traced| distance(now, traced));
         let mut points = Vec::with_capacity(pictures.len());
         for (i, now) in pictures.iter().enumerate() {
             let (distance, mean) = distance(now, last);
@@ -83,6 +93,7 @@ impl Curve {
                 distance,
                 mean,
                 step,
+                traced: from_traced(now),
             });
         }
         let within = [0.1, 0.05, 0.02].map(|limit| last_that(&points, |p| p.distance > limit));
@@ -95,6 +106,7 @@ impl Curve {
             last_change: last_that(&points, |p| p.step > HALF_A_STEP),
             largest_step: points.iter().skip(1).fold(0.0, |most, p| most.max(p.step)),
             rests,
+            traced: from_traced(last),
             points,
         }
     }
@@ -110,7 +122,7 @@ mod tests {
         let pictures: Vec<Parts> = [0.5, 0.98, 0.8, 0.92, 0.97, 0.99, 1.0]
             .map(|light| vec![light * 0.2; 20])
             .to_vec();
-        let curve = Curve::new(Some(&vec![0.0; 20]), &pictures, &vec![0.2; 20], 9);
+        let curve = Curve::new((Some(&vec![0.0; 20]), &pictures, &vec![0.2; 20]), None, 9);
         assert_eq!(curve.within, [3, 4, 5]);
         assert_eq!((curve.rests, curve.points.len()), (9, 7));
         let (most, mean) = curve.seen.expect("a picture before");
@@ -139,7 +151,11 @@ mod tests {
     fn the_last_change_is_the_last_that_can_be_seen() {
         let light = |steps: f32| vec![((100.0 + steps) / 255.0).powf(2.2); 4];
         let pictures = [light(0.0), light(1.0), light(2.0), light(2.1), light(2.2)];
-        let curve = Curve::new(None, &pictures, &pictures[4], 5);
+        let curve = Curve::new((None, &pictures, &pictures[4]), Some(&pictures[4]), 5);
+        assert_eq!(
+            (curve.traced, curve.points[4].traced),
+            (Some((0.0, 0.0)), Some((0.0, 0.0)))
+        );
         assert_eq!((curve.last_change, curve.seen), (3, None));
         assert!((curve.largest_step - 1.0).abs() < 1e-2);
     }

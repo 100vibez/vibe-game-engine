@@ -6,6 +6,7 @@
 mod film;
 mod numbers;
 mod scenes;
+mod traced;
 
 use std::path::Path;
 
@@ -26,6 +27,8 @@ const SIZE: (u32, u32) = (640, 360);
 const NO_SMOOTHING: &str = "--no-smoothing";
 /// Shows at once what was measured.
 const NO_STEPS: &str = "--no-steps";
+/// Draws the path-traced pictures that are missing.
+const PATH_TRACED: &str = "--path-traced";
 
 /// What is asked for: some scenes, some changes, and what is switched off.
 #[derive(Debug, Default, PartialEq)]
@@ -33,6 +36,7 @@ struct Order {
     names: Vec<String>,
     smoothing_off: bool,
     steps_off: bool,
+    path_traced: bool,
 }
 
 impl Order {
@@ -45,6 +49,7 @@ impl Order {
             match argument.as_str() {
                 NO_SMOOTHING => order.smoothing_off = true,
                 NO_STEPS => order.steps_off = true,
+                PATH_TRACED => order.path_traced = true,
                 _ if known => order.names.push(argument.clone()),
                 _ => return Err(format!("no scene, change or option {argument}")),
             }
@@ -105,7 +110,7 @@ struct Report<'a> {
 pub fn run(arguments: &[String]) -> Result<(), String> {
     let order = Order::read(arguments)?;
     std::fs::create_dir_all(FOLDER).map_err(|err| err.to_string())?;
-    println!("scene  change     seen most/mean | within 10 %   5 %   2 % | last change  rests | largest step");
+    println!("scene  change     seen most/mean | within 10 %   5 %   2 % | last change  rests | largest step | from path-traced");
     let places = scenes::all();
     for place in &places {
         if order.wants(place.name, places.iter().map(|place| place.name)) {
@@ -131,6 +136,7 @@ fn film_place(place: &Place, order: &Order) -> Result<(), String> {
         place,
         &mut renderer,
         &order.changes(place),
+        |state| traced::light(place, state, (SIZE, Path::new(FOLDER), order.path_traced)),
         |change, curve, light| {
             print(place.name, change.name(), &curve);
             let report = Report {
@@ -155,9 +161,13 @@ fn print(scene: &str, change: &str, curve: &Curve) {
         Some((most, mean)) => format!("{most:6.1} {mean:6.1}"),
         None => "     -      -".to_string(),
     };
+    let traced = match curve.traced {
+        Some((parts, mean)) => format!("{:.1} % {:.1} %", 100.0 * parts, 100.0 * mean),
+        None => "-".to_string(),
+    };
     let [ten, five, two] = curve.within;
     println!(
-        "{scene:6} {change:10} {seen}  | {ten:9} {five:7} {two:5} | {:11} {:6} | {:.2}",
+        "{scene:6} {change:10} {seen}  | {ten:9} {five:7} {two:5} | {:11} {:6} | {:12.2} | {traced}",
         curve.last_change, curve.rests, curve.largest_step
     );
 }

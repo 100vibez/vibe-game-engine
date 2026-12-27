@@ -9,6 +9,7 @@ use vibe_engine::renderer::{AmbientLight, DirectionalLight, PointLight};
 
 use super::numbers::{Curve, Parts};
 use super::scenes::{Place, DOOR, LAMP};
+use super::traced::State;
 
 /// The side of a part of the picture, in pixels.
 const PART: u32 = 20;
@@ -29,10 +30,10 @@ pub enum Change {
     LampOn,
     /// The sun moves by 10 degrees in one frame.
     Sun,
-    /// The camera is set 60 m away.
-    Camera,
     /// A door opens to a lit room.
     Door,
+    /// The camera is set 60 m away.
+    Camera,
     /// A level that was loaded is shown, once its light was measured as often as a game waits.
     Level,
 }
@@ -43,8 +44,8 @@ impl Change {
         Self::LampOff,
         Self::LampOn,
         Self::Sun,
-        Self::Camera,
         Self::Door,
+        Self::Camera,
         Self::Level,
     ];
 
@@ -79,7 +80,7 @@ impl Change {
             Self::Sun => {
                 let mut suns = world.query::<&mut DirectionalLight>();
                 for mut sun in suns.iter_mut(world) {
-                    sun.direction = Quat::from_rotation_y(10.0_f32.to_radians()) * sun.direction;
+                    sun.direction = moved_sun(sun.direction);
                 }
             }
             Self::Camera => {
@@ -97,6 +98,31 @@ impl Change {
         }
         Ok(())
     }
+
+    /// How the scene stands after the change.
+    fn follows(self, state: State) -> State {
+        match self {
+            Self::LampOff | Self::LampOn => State {
+                lamp_off: self == Self::LampOff,
+                ..state
+            },
+            Self::Sun => State {
+                sun_moved: true,
+                ..state
+            },
+            Self::Door => State {
+                door_open: true,
+                ..state
+            },
+            Self::Camera => State { far: true, ..state },
+            Self::NewScene | Self::Level => state,
+        }
+    }
+}
+
+/// Where the light of the sun goes once it has moved.
+pub fn moved_sun(direction: Vec3) -> Vec3 {
+    Quat::from_rotation_y(10.0_f32.to_radians()) * direction
 }
 
 fn named(world: &mut World, name: &str) -> Result<Entity, String> {
@@ -122,7 +148,7 @@ fn look(renderer: &mut HeadlessRenderer, (eye, target): (Vec3, Vec3)) {
 }
 
 /// The mean light of each part of a picture, 1 for white.
-fn parts(picture: &Rgba32FImage) -> Parts {
+pub fn parts(picture: &Rgba32FImage) -> Parts {
     let (across, down) = (picture.width() / PART, picture.height() / PART);
     let mut parts = vec![0.0; (across * down) as usize];
     for (x, y, pixel) in picture.enumerate_pixels() {
@@ -151,11 +177,12 @@ fn at_rest(renderer: &mut HeadlessRenderer) -> Result<Parts, String> {
 }
 
 /// Films a scene through `changes`, in their order, and calls `found` with the curve of each and
-/// the final light of the parts.
+/// the final light of the parts. `traced` gives the path-traced light of a state of the scene.
 pub fn film(
     place: &Place,
     renderer: &mut HeadlessRenderer,
     changes: &[Change],
+    traced: impl Fn(State) -> Result<Option<Parts>, String>,
     mut found: impl FnMut(Change, Curve, &Parts) -> Result<(), String>,
 ) -> Result<(), String> {
     renderer.world_mut().insert_resource(AmbientLight {
@@ -164,7 +191,10 @@ pub fn film(
     });
     look(renderer, place.view);
     let mut before = None;
+    let mut state = State::default();
     for change in changes {
+        state = change.follows(state);
+        let traced = traced(state)?;
         change.make(place, renderer)?;
         let mut pictures = Vec::new();
         while renderer.probes_rest() != Some(true) || pictures.is_empty() {
@@ -180,7 +210,7 @@ pub fn film(
         let last = at_rest(renderer)?;
         found(
             *change,
-            Curve::new(before.as_ref(), &pictures, &last, rests),
+            Curve::new((before.as_ref(), &pictures, &last), traced.as_ref(), rests),
             &last,
         )?;
         before = Some(last);

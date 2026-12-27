@@ -6,11 +6,17 @@ use vibe_engine::renderer::{CameraExposure, DirectionalLight, Material, PointLig
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 /// The part of the light that every surface gives back.
-const GREY: f32 = 0.5;
+pub const GREY: f32 = 0.5;
 /// The name of the box that is taken away when the door opens.
 pub const DOOR: &str = "Door";
 /// The name of the lamp that is switched.
 pub const LAMP: &str = "Lamp";
+
+/// The vertical angle of view, in degrees.
+pub const FIELD_OF_VIEW: f32 = 60.0;
+/// How far a lamp reaches. The engine lets its light end there, and a path tracer does not: at a
+/// tenth of it 2 % are missing.
+const REACH: f32 = 200.0;
 
 /// A scene, and what can change in it.
 pub struct Place {
@@ -23,6 +29,13 @@ pub struct Place {
     /// Where the camera is set, 60 m away. A small room has no such place.
     pub far: Option<(Vec3, Vec3)>,
     pub has_door: bool,
+    pub ev100: f32,
+    /// The names of the boxes and two corners of each.
+    pub boxes: Vec<(&'static str, Vec3, Vec3)>,
+    /// The names of the lamps, their places and their candela.
+    pub lamps: Vec<(&'static str, Vec3, f32)>,
+    /// Where the light of the sun goes, and its lux.
+    pub sun: (Vec3, f32),
 }
 
 /// The scenes in the order in which they are measured.
@@ -30,19 +43,32 @@ pub fn all() -> Vec<Place> {
     vec![room(), hall(), street()]
 }
 
-struct Builder(SceneDocument);
+/// A place that is being built.
+struct Builder(Place);
 
 impl Builder {
-    fn new(name: &str, (eye, target): (Vec3, Vec3), ev100: f32) -> Self {
+    fn new(name: &'static str, view: (Vec3, Vec3), (ev100, sky): (f32, f32)) -> Self {
+        let (eye, target) = view;
         let mut scene = SceneDocument::new(name);
         let _ = scene
             .spawn("Camera")
             .position_vec(eye)
             .looking_at(target)
-            .camera_perspective(60.0)
+            .camera_perspective(FIELD_OF_VIEW)
             .component("CameraExposure", &CameraExposure::new(ev100))
             .build();
-        Self(scene)
+        Self(Place {
+            name,
+            document: scene,
+            sky,
+            view,
+            far: None,
+            has_door: false,
+            ev100,
+            boxes: Vec::new(),
+            lamps: Vec::new(),
+            sun: (Vec3::NEG_Y, 0.0),
+        })
     }
 
     /// A box between two corners.
@@ -50,16 +76,18 @@ impl Builder {
         self.named("Box", low, high);
     }
 
-    fn named(&mut self, name: &str, low: [f32; 3], high: [f32; 3]) {
+    fn named(&mut self, name: &'static str, low: [f32; 3], high: [f32; 3]) {
         let (low, high) = (Vec3::from(low), Vec3::from(high));
         let size = high - low;
+        self.0.boxes.push((name, low, high));
+        self.0.has_door |= name == DOOR;
         let grey = Material {
             base_color: Vec4::new(GREY, GREY, GREY, 1.0),
             metallic: 0.0,
             roughness: 1.0,
             ..Default::default()
         };
-        let _ = (self.0.spawn(name))
+        let _ = (self.0.document.spawn(name))
             .position_vec((low + high) / 2.0)
             .scale(size.x, size.y, size.z)
             .mesh_cube()
@@ -67,11 +95,12 @@ impl Builder {
             .build();
     }
 
-    fn lamp(&mut self, name: &str, place: Vec3, candela: f32) {
-        let light = PointLight::new(Vec3::ONE, 40.0)
+    fn lamp(&mut self, name: &'static str, place: Vec3, candela: f32) {
+        let light = PointLight::new(Vec3::ONE, REACH)
             .with_intensity(candela)
             .with_shadows(true);
-        let _ = (self.0.spawn(name))
+        self.0.lamps.push((name, place, candela));
+        let _ = (self.0.document.spawn(name))
             .position_vec(place)
             .component("PointLight", &light)
             .build();
@@ -81,7 +110,8 @@ impl Builder {
         let light = DirectionalLight::new(direction, Vec3::ONE)
             .with_intensity(lux)
             .with_shadows(true);
-        let _ = (self.0.spawn("Sun"))
+        self.0.sun = (direction, lux);
+        let _ = (self.0.document.spawn("Sun"))
             .component("DirectionalLight", &light)
             .build();
     }
@@ -106,7 +136,7 @@ fn wall_with_door(
 /// a lamp, the second a brighter lamp.
 fn room() -> Place {
     let view = (Vec3::new(-2.4, 1.6, 2.1), Vec3::new(2.6, 1.0, -1.2));
-    let mut scene = Builder::new("room", view, 8.0);
+    let mut scene = Builder::new("room", view, (8.0, 600.0));
     let s = &mut scene;
     s.block([-3.2, -0.2, -2.7], [7.4, 0.0, 2.7]);
     s.block([-3.2, 3.0, -2.7], [7.4, 3.2, 2.7]);
@@ -123,14 +153,7 @@ fn room() -> Place {
     s.lamp(LAMP, Vec3::new(0.0, 2.6, 0.8), 150.0);
     s.lamp("Lamp Of The Other Room", Vec3::new(5.2, 2.6, 0.0), 900.0);
     s.sun(Vec3::new(0.75, -0.6, -0.1), 4_000.0);
-    Place {
-        name: "room",
-        document: scene.0,
-        sky: 600.0,
-        view,
-        far: None,
-        has_door: true,
-    }
+    scene.0
 }
 
 /// The hall of ADR-0191, 6 × 4 × 108 m on a plain of 200 × 200 m, with windows every 12 m on its
@@ -140,7 +163,7 @@ fn hall() -> Place {
     let eye = Vec3::new(0.0, 2.0, 12.0);
     let there = Vec3::new(0.0, 2.0, -48.0);
     let view = (eye, eye + look);
-    let mut scene = Builder::new("hall", view, 9.0);
+    let mut scene = Builder::new("hall", view, (9.0, 5_000.0));
     let s = &mut scene;
     s.block([-100.0, -1.4, -140.0], [100.0, -0.4, 60.0]);
     s.block([-3.4, -0.4, -94.4], [8.4, 0.0, 14.4]);
@@ -164,14 +187,8 @@ fn hall() -> Place {
     s.lamp(LAMP, Vec3::new(-1.5, 3.4, 2.0), 500.0);
     s.lamp("Lamp Of The Other Room", Vec3::new(5.7, 3.4, 5.2), 4_000.0);
     s.sun(Vec3::new(0.8, -0.55, -0.2), 20_000.0);
-    Place {
-        name: "hall",
-        document: scene.0,
-        sky: 5_000.0,
-        view,
-        far: Some((there, there + look)),
-        has_door: true,
-    }
+    s.0.far = Some((there, there + look));
+    scene.0
 }
 
 /// Houses on both sides of a street of 9 m, 110 m long, by day, with a passage under one of them.
@@ -181,7 +198,7 @@ fn street() -> Place {
     let eye = Vec3::new(0.0, 1.7, 4.0);
     let there = Vec3::new(0.0, 1.7, -56.0);
     let view = (eye, eye + look);
-    let mut scene = Builder::new("street", view, 11.0);
+    let mut scene = Builder::new("street", view, (11.0, 3_000.0));
     let s = &mut scene;
     s.block([-60.0, -1.0, -120.0], [60.0, 0.0, 20.0]);
     for house in 0..16 {
@@ -200,14 +217,8 @@ fn street() -> Place {
     }
     s.lamp(LAMP, Vec3::new(3.0, 3.6, -8.0), 40_000.0);
     s.sun(Vec3::new(0.7, -0.7, -0.25), 20_000.0);
-    Place {
-        name: "street",
-        document: scene.0,
-        sky: 3_000.0,
-        view,
-        far: Some((there, there + look)),
-        has_door: false,
-    }
+    s.0.far = Some((there, there + look));
+    scene.0
 }
 
 #[cfg(test)]
