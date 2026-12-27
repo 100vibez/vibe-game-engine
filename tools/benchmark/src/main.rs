@@ -3,6 +3,7 @@
 //! See the `README.md` of this tool.
 
 mod counts;
+mod curve;
 mod game_2d;
 mod materials;
 mod options;
@@ -50,6 +51,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
     }
     if arguments.first().is_some_and(|s| s == "stability") {
         return stability::run(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|s| s == "light-curve") {
+        return curve::run(&arguments[1..]);
     }
     match arguments {
         [command] if command == "counts" => return counts::check(None),
