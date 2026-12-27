@@ -17,11 +17,12 @@ Most of the light does not change when a lamp is switched. It is measured again 
 
 **The light at rest stays. What a change adds or takes away is measured in a layer of its own, and the picture shows the sum.**
 
-- **Layers.** Each probe has up to five. Two are for changes that stay: a lamp switched, an object set elsewhere. One is for lamps that move and one for suns that move. The fifth takes the older changes until they are known well.
+- **Layers.** Each probe has up to five. Two are for changes that stay: a lamp switched, an object set elsewhere or in another colour. One is for lamps that move and one for suns that move. The fifth takes the older changes until they are known well.
 - **What a layer holds.** The light after the change less the light before it, so it can be negative. The same rays measure both, so what does not change cancels out, with its noise. When an object moves, the rays go into the new scene, and the layer holds how its light differs from the light at rest.
 - **What moves** keeps a short average, so the light stays near the lamp. A light counts as moving until it was still for 8 frames.
-- **Folding.** A layer that was measured 64 times goes into the light at rest. The picture does not change by this: the sum is the same.
+- **Folding.** Once a layer has arrived, it goes into the light at rest. The picture does not change by this: the sum is the same. Then the light at rest is **renewed**: its old average gives way evenly to new measurements, so the noise of the difference leaves it again. A probe that lost nearly all its light starts over, because what it knows is only the noise of what went.
 - **Rays by need.** Probes that rest are not measured. A probe that has not seen a change yet comes first, and one that the change hardly reaches waits longer.
+- **What is neither a lamp, a sun nor an object**, above all the sky, changes all light. It is measured as before this decision, for now.
 - **A new scene** has nothing at rest. It is measured as before, unseen for the time that REQ-RND-105 allows, or it brings its light with it (#1598).
 
 ### Levels
@@ -64,12 +65,27 @@ All on an Apple M5, in a room, a hall and a street. The limits: within 10 % afte
 | Distance from the light at rest: room, hall, street | up to 12.8, 34.5, 4.0 % | up to 3.4, 1.8, 2.0 % |
 | Flicker of a pixel, in steps of 255 | 0.186, 0.264, 0.054 | 0.083, 0.022, 0.036 |
 
+### What the picture tests found after the trials
+
+The trials filmed three grey scenes. All 646 picture tests, run with the code of trial 3 on an Apple M5, found 15 failures and with them faults that the films did not show:
+
+| Fault in the code of the trial | Repair, tried on a branch |
+|---|---|
+| A changed colour or glow had no effect on the bounced light | A ray compares the colour and the glow too, not only the distance |
+| Where an object changed, the light "before" was computed with the scene "after" | Both scenes lie in one list, and a ray starts at the first box of its scene. It also saves two bindings |
+| A change of the sky, or of a glow that comes and goes with a lamp, was not followed | Such a change measures all light |
+| A strong lamp that went off left its noise behind, up to a white picture after light of 1,000 times white | The renewal above |
+
+With the repairs 645 of the 646 pass. The floor that changes its colour then ends as a fresh start does, pixel for pixel. The last one misses by little: a part changes by 4.13 of 255 in a frame, where 4.0 are allowed, with the small steps of ADR-0184 switched off.
+
+**So the numbers of the trials for doors and other objects come from code with a fault**, and the renewal makes the probes rest later than in the trials. The tables above are measured again with the code that goes to `develop`; REQ-RND-143 is decided by those numbers.
+
 ## Consequences
 
 - **Memory.** The trial needs 12,800 bytes more for each probe, beside 6,752 before: 149 MB for the hall. It has to get smaller for level (a).
 - **Bindings.** The trial uses more than 8 storage buffers in a compute stage, the limit that WebGPU promises. They have to be joined before the web and level (a) can use it.
 - **Time.** 0.6 to 1.2 ms a frame more than before while a torch is carried.
-- **Noise adds up** with each folding. After 61 switches the light was within 1.5 % of where it began. After hours it may need to be measured again now and then.
+- **Noise added up** with each folding in the trial: after 61 switches the light was within 1.5 % of where it began. The renewal is there to end this; it is not measured yet.
 - **The light at rest is no truer than before.** In the hall 19 of 20 parts are within 32 % of the path-traced light, as before.
 - **The sun's jump** can change a part by 7.7 of 255 in one frame in the hall; before it was 5.4. A sun that moves like a day does not jump.
 - **Not measured:** a phone, a tablet, a browser, the RTX 2080 SUPER, scenes with many moving things, hours of play.

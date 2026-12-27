@@ -29,7 +29,7 @@ The three scenes are the room, the hall and the street of the measuring tool (`c
 
 ## Verification
 
-Each criterion gets a test in `crates/vibe-engine/tests/render_features/` with the code that meets it. The trials on #1580 measured the method on an Apple M5, with local switches:
+Each criterion gets a test in `crates/vibe-engine/tests/render_features/` with the code that meets it. The trials on #1580 measured the method on an Apple M5, with local switches. The code had faults that the picture tests found later (ADR-0213), so doors and the time until rest are measured again:
 
 | Criterion | Measured |
 |---|---|
