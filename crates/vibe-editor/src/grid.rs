@@ -26,6 +26,14 @@ use crate::viewport::OrbitCamera;
 /// that it is seen on a floor that lies in its plane. The depth of a perspective picture loses
 /// precision with the square of the distance, so the margin grows with it.
 const LIFT: f32 = 0.002;
+/// The step of the depth near its far end, where a perspective picture has its distant
+/// things: that of a 32-bit float under 1, and of 24 bits.
+const DEPTH_STEP: f32 = 1.0 / 16_777_216.0;
+/// The least by which the grid counts as nearer in perspective, in steps of the depth. At a
+/// kilometre [`LIFT`] is three steps, and a graphics card does not give the depth of a floor
+/// to the step where it is seen at the horizon: on an RTX 2080 SUPER the grid had gaps there
+/// with 8 steps and none from 12 on (ADR-0198).
+const LEAST_LIFT: f32 = 32.0;
 /// How much nearer than it is the grid counts in orthographic projection, in metres. There
 /// the depth is a linear function of the distance and as precise near as far: what the grid
 /// works out and what the floor's triangles give differ by the rounding of 32-bit floats, a
@@ -155,7 +163,7 @@ impl GridUniform {
             major: MAJOR,
             sizes: [minor, major, axis, GIVE_WAY * scale],
             horizon: [HORIZON[0] * scale, HORIZON[1] * scale, 0.0, 0.0],
-            frame: [width, height, depth_lift(camera), 0.0],
+            frame: [width, height, depth_lift(camera), least_lift(camera)],
             surface: [
                 SURFACE_BAND[0],
                 SURFACE_BAND[1],
@@ -177,6 +185,16 @@ fn depth_lift(camera: &OrbitCamera) -> f32 {
         Projection::Orthographic { near, far, .. } => {
             ORTHOGRAPHIC_LIFT / (far - near).max(f32::EPSILON)
         }
+    }
+}
+
+/// The least by which the grid's depth is taken down in perspective, in the units of the
+/// depth itself: [`LEAST_LIFT`] of its steps. None in orthographic projection, whose depth is
+/// as precise far away as near.
+fn least_lift(camera: &OrbitCamera) -> f32 {
+    match camera.lens().projection {
+        Projection::Perspective { .. } => LEAST_LIFT * DEPTH_STEP,
+        Projection::Orthographic { .. } => 0.0,
     }
 }
 
@@ -412,7 +430,7 @@ mod tests {
     fn grid_depth(camera: &OrbitCamera, point: Vec3) -> f32 {
         let grid = GridUniform::new(camera, [300, 200], 1.0);
         let clip = camera.view_projection_matrix(1.5) * point.extend(1.0);
-        (clip.z - grid.frame[2]) / clip.w
+        clip.z / clip.w - (grid.frame[2] / clip.w).max(grid.frame[3])
     }
 
     /// The depth of a point as the scene's triangles give it.
@@ -422,7 +440,8 @@ mod tests {
     }
 
     /// REQ-EDITOR-180, criterion 7: in orthographic projection the grid counts 2 millimetres
-    /// nearer than it is, from close and from far, and in perspective 0.2 % of its distance:
+    /// nearer than it is, from close and from far, and in perspective 0.2 % of its distance,
+    /// and not less than 32 steps of the depth:
     /// something a centimetre above its plane is in front of it in the Top and Front views.
     #[test]
     fn req_editor_180_the_grid_is_lifted_by_millimetres_in_orthographic_projection() {
@@ -449,6 +468,17 @@ mod tests {
         let lifted = scene_depth(&camera, point + toward * distance * LIFT);
         let grid = grid_depth(&camera, point);
         assert!((grid - lifted).abs() < 1e-6, "{grid} and {lifted}");
+        // Far away, where that share is less than the depth can tell, by 32 of its steps.
+        let far = Vec3::new(0.0, 0.0, -1500.0);
+        let lift = scene_depth(&camera, far) - grid_depth(&camera, far);
+        assert!(
+            (lift / DEPTH_STEP - LEAST_LIFT).abs() < 1.0,
+            "{}",
+            lift / DEPTH_STEP
+        );
+        let share = scene_depth(&camera, far)
+            - scene_depth(&camera, far + (camera.position() - far) * LIFT);
+        assert!(share < lift, "{share} and {lift}");
     }
 
     /// REQ-EDITOR-180, criterion 4: the lines on the axes have the colours of the axes.

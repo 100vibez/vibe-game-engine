@@ -84,6 +84,12 @@ carry no commitment to ship a particular feature.
   [the guide](docs/rendering/post-processing.md),
   [REQ-RND-103](docs/requirements/rendering/REQ-RND-103.md) and
   [ADR-0206](docs/decisions/ADR-0206-a-lamp-under-a-pixel-is-waited-for.md).
+- A built-in shape that is scaled to hundreds of metres is drawn in triangles of at most
+  128 m, so that what is drawn on it stays still on a graphics card when the camera turns:
+  the pattern of the ground of a new scene flickered on an RTX 2080 SUPER. The grid of the
+  editor has no gaps at the horizon on such a card. See
+  [REQ-RND-120](docs/requirements/rendering/REQ-RND-120.md) and
+  [ADR-0198](docs/decisions/ADR-0198-long-triangles-of-built-in-shapes-are-divided.md).
 - A scene can choose its tone curve in place of that of the project: `tone_curve` of
   `SceneGrade`, or the row Tone Curve of Color Grading in the Environment pane. `AgX`
   brings bright warm light towards white where the default turns it yellow. A scene

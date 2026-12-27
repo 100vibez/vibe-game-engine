@@ -20,6 +20,7 @@ pub use lamp_shadow::ExcludeFromLampShadow;
 mod gpu_encoder;
 mod headless;
 mod mesh_cache;
+mod mesh_parts;
 mod model;
 mod overlay;
 mod scene_renderer;

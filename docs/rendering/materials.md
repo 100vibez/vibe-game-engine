@@ -92,6 +92,8 @@ let floor = Material {
 
 `Box` is for meshes with flat faces: boxes, planes, walls. A face is placed by the normals of its corners, so on a round mesh the faces between two directions are stretched. The editor offers both in the Inspector of a material.
 
+A floor of kilometres can be one cube: the engine draws a built-in shape in triangles of at most 128 m, because some graphics cards place a pixel on a longer triangle so inexactly that its texture moves when the camera turns ([REQ-RND-120](../requirements/rendering/REQ-RND-120.md) has the limits). A model from a file is not divided, so give a large model triangles of no more than about a hundred metres.
+
 ### Hiding the repeats of a texture
 
 On a long wall the same stain comes back every metre. With `hide_repeats` the material mixes copies of its textures with other offsets, so that no mark comes back in rows ([REQ-RND-085](../requirements/rendering/REQ-RND-085.md), [ADR-0192](../decisions/ADR-0192-a-material-hides-the-repeats-of-its-textures.md)). The size and the direction of the grain stay, and all textures of the material stay together. In the Inspector it is "Hide Repeats".

@@ -48,11 +48,18 @@ fn req_editor_289_ground_is_subtle_neutral_and_fades_at_the_horizon() {
         eprintln!("{x},{y} spread {spread}, max {largest}, sums {sums:?} over 9600");
         valid &= (3..=6).contains(&spread) && largest <= 4 && sums.iter().all(|v| v.abs() <= 9600);
     }
+    // The three colours of a pixel are stored a step apart at most, and a step is one level
+    // of the picture: two levels after both pictures were rounded. A graphics card that
+    // reads the stored colours in uneven steps makes some of them a third larger, which can
+    // be three levels: an RTX 2080 SUPER reads them as multiples of 1/512 (ADR-0198).
+    let step = reading::largest_step();
+    let apart = if step > 1.2 { 3 } else { 2 };
+    eprintln!("the largest step of a stored colour is {step:.2} of the exact one: {apart} levels");
     for y in 92..360 {
         for x in 0..640 {
             let d = differences(&b, &a, x, y);
             assert!(
-                d.iter().max().expect("rgb") - d.iter().min().expect("rgb") <= 2,
+                d.iter().max().expect("rgb") - d.iter().min().expect("rgb") <= apart,
                 "{x},{y} {d:?}"
             );
             assert!(y >= 102 || d.iter().all(|v| v.abs() <= 2), "{x},{y} {d:?}");
@@ -139,6 +146,7 @@ fn req_editor_289_saved_ground_appears_in_game_and_old_floors_stay_plain() {
     assert!(changed > 9600, "{changed}");
 }
 mod motion;
+mod reading;
 
 #[test]
 fn req_editor_289_ground_follows_world_points_when_the_eye_moves() {

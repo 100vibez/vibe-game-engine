@@ -7,21 +7,61 @@ use vibe_assets::{MeshPart, Model};
 use vibe_renderer::vertex::Vertex;
 use vibe_renderer::{GpuMesh, MeshData, PrimitiveType};
 
+use super::mesh_parts::{divided, Edges};
+
 /// Creates the GPU meshes of primitive shapes on first use and keeps them.
 #[derive(Default)]
 pub struct MeshCache {
-    primitives: Vec<(PrimitiveType, GpuMesh)>,
+    primitives: Vec<Shape>,
+}
+
+/// A primitive shape, and its GPU meshes by the parts into which each edge is divided.
+struct Shape {
+    primitive: PrimitiveType,
+    edges: Edges,
+    meshes: Vec<(u32, GpuMesh)>,
 }
 
 impl MeshCache {
-    /// Returns the GPU mesh of a primitive shape.
-    pub fn primitive(&mut self, device: &wgpu::Device, primitive: &PrimitiveType) -> GpuMesh {
-        if let Some((_, mesh)) = self.primitives.iter().find(|(key, _)| key == primitive) {
+    /// Returns the GPU mesh of a primitive shape. Its triangles are divided when the scale
+    /// in `transform` makes them long (REQ-RND-120).
+    pub fn primitive(
+        &mut self,
+        device: &wgpu::Device,
+        primitive: &PrimitiveType,
+        transform: Mat4,
+    ) -> GpuMesh {
+        let known = self
+            .primitives
+            .iter()
+            .position(|shape| shape.primitive == *primitive);
+        let index = known.unwrap_or_else(|| {
+            self.primitives.push(Shape {
+                primitive: primitive.clone(),
+                edges: Edges::of(&MeshData::from_primitive(primitive)),
+                meshes: Vec::new(),
+            });
+            self.primitives.len() - 1
+        });
+        let shape = &mut self.primitives[index];
+        let parts = shape.edges.parts(transform);
+        if let Some((_, mesh)) = shape.meshes.iter().find(|(key, _)| *key == parts) {
             return mesh.clone();
         }
-        let mesh = GpuMesh::from_mesh_data(device, &MeshData::from_primitive(primitive));
-        self.primitives.push((primitive.clone(), mesh.clone()));
+        let data = divided(&MeshData::from_primitive(primitive), parts);
+        let mesh = GpuMesh::from_mesh_data(device, &data);
+        shape.meshes.push((parts, mesh.clone()));
         mesh
+    }
+
+    /// Of a primitive shape whose mesh was asked for: what decides into how many parts its
+    /// triangles are divided, and into how many `transform` divides them.
+    pub fn parts(&self, primitive: &PrimitiveType, transform: Mat4) -> Option<(Edges, u32)> {
+        let shape = self
+            .primitives
+            .iter()
+            .find(|shape| shape.primitive == *primitive)?;
+        Some((shape.edges, shape.edges.parts(transform)))
     }
 }
 

@@ -48,6 +48,7 @@ mod lamp_exclusions;
 mod lamp_map_cost;
 mod lamp_map_stripes;
 mod lamps;
+mod large_shapes;
 mod level_water;
 mod light_around_air;
 mod light_before_the_picture;
