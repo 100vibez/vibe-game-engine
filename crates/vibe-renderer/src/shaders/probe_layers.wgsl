@@ -103,14 +103,23 @@ const RENEWED_FROM: f32 = 0.1;
 
 /// Decides what a probe measures after layers went into its light at rest.
 ///
-/// One that changed noticeably is renewed: what it knows gives way evenly to new measurements. One
-/// that lost nearly all its light knows mostly the noise of what went, so it measures as after a
-/// change of the light. Both get the rays that a fresh start has at that time.
+/// One that lost nearly all its light knows mostly the noise of what went, so it measures at once as
+/// after a change of the light. One that changed noticeably is to be renewed once nothing changes
+/// any more (`renew_now`): new measurements bring other noise, which is seen beside a change.
 fn renew(index: u32) {
     let before = f32(atomicLoad(&was));
     if f32(atomicLoad(&differs)) < RENEWED_FROM * before { return; }
     let lost = f32(atomicLoad(&stays)) < 0.05 * before;
-    let samples = min(probe_states[index].samples, select(probe_grids.arrived, 4.0, lost));
+    if lost {
+        measure_from(index, 4.0);
+    } else {
+        work.probes[index].x |= RENEWAL_DUE;
+    }
+}
+
+/// Lets a probe go on as if it was measured so often, with the rays of a fresh start at that time.
+fn measure_from(index: u32, times: f32) {
+    let samples = min(probe_states[index].samples, times);
     probe_states[index].samples = samples;
     work.probes[index].x = u32(samples);
 }
@@ -120,8 +129,13 @@ fn merge(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_id) 
     let index = group.x;
     let place = index * 64u + pixel.y * 8u + pixel.x;
     let to = vec2<u32>(index % PROBE_COLUMNS, index / PROBE_COLUMNS) * 8u + pixel.xy;
+    var renew_now = false;
     for (var i = 0u; i < probe_grids.op_count; i = i + 1u) {
         let op = probe_grids.ops[i];
+        if op.x == 4u {
+            renew_now = true;
+            continue;
+        }
         if op.x == 3u {
             layer_memory[op.y * probe_grids.old_states * 64u + place].average.a = 0.0;
             continue;
@@ -148,5 +162,8 @@ fn merge(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_id) 
         textureStore(last_light, to, 1u + op.z, vec4<f32>(target_layer.last.rgb, 1.0));
     }
     workgroupBarrier();
-    if all(pixel.xy == vec2<u32>(0u)) && atomicLoad(&differs) > 0u { renew(index); }
+    if any(pixel.xy != vec2<u32>(0u)) { return; }
+    if atomicLoad(&differs) > 0u { renew(index); }
+    // What it knows gives way evenly to new measurements.
+    if renew_now && (work.probes[index].x & RENEWAL_DUE) != 0u { measure_from(index, probe_grids.arrived); }
 }

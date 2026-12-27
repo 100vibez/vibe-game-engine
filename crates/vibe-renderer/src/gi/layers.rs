@@ -234,6 +234,9 @@ impl Layers {
         }
     }
 
+    /// Nothing changes any more: the probes that a change reached are renewed.
+    pub fn renew(&mut self) { self.ops.push([4, 0, 0, 0]); }
+
     /// All light has to be measured anew: every layer goes into the light at rest as it is.
     pub fn give_up(&mut self) {
         for s in 0..LAYERS {

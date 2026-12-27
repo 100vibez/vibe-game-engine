@@ -263,7 +263,9 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     let samples = valid_samples(state, index);
     var distances = min(valid_distances(state, index) + 1.0, 255.0);
     let turn = turn_of_probe(index);
-    let times = measurement(index) + 1u;
+    // Measured from another light on, it is new anyway.
+    let due = select(0u, work.probes[index].x & RENEWAL_DUE, samples >= probe_grids.rest_total);
+    let times = (measurement(index) + 1u) | due;
     if begins_anew(state, index) {
         state = ProbeState(vec3<f32>(0.0), 0.0, place.name, 0u);
     }

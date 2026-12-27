@@ -535,7 +535,7 @@ fn counted(source: String) -> String {
     let end = from + source[from..].find("\n}").expect("its end") + 2;
     format!("{}fn measurement(index: u32) -> u32 {{\n    let state = probe_states[index];
     if begins_anew(state, index) {{ return 0u; }}
-    return work.probes[index].x;\n}}{}", &source[..from], &source[end..])
+    return work.probes[index].x & ~RENEWAL_DUE;\n}}{}", &source[..from], &source[end..])
 }
 
 fn layers_source() -> String {

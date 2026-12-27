@@ -90,6 +90,8 @@ struct ProbeGrids {
 }
 
 const LAYERS: u32 = 5u;
+// The bit beside the number of measurements of a probe that says that it is to be renewed.
+const RENEWAL_DUE: u32 = 0x80000000u;
 
 struct LayerPixel {
     // The average, and how often it was measured.
