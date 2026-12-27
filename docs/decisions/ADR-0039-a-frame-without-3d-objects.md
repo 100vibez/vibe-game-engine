@@ -51,7 +51,7 @@ The public names are for the maintainer to choose: `Surface::None`, `RenderConfi
 
 ### What keeps a colour exact
 
-The lit picture has 16-bit floats. Two values of a picture file that follow each other are at least 0.0003 apart in linear light, and a 16-bit float is at least nine times as fine everywhere between 0 and 1. The display format, or the tone mapping for a format that does not do it, encodes with the same curve. There is no dither. So no value is lost, which the tests show for all 256.
+The lit picture has 16-bit floats. Two values of a picture file that follow each other are at least 0.0003 apart in linear light, and a 16-bit float is at least nine times as fine everywhere between 0 and 1. The display format, or the tone mapping for a format that does not do it, encodes with the same curve. The configuration for 2D games has no dither; a project has it unless it says `"dithering": "Off"` ([ADR-0188](ADR-0188-noise-before-the-rounding.md)), and that holds for a 2D project with a render settings file too. Without dither no value is lost, which the tests show for all 256.
 
 ## Consequences
 

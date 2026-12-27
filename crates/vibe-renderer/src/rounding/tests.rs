@@ -265,6 +265,11 @@ fn req_rnd_108_a_project_has_the_still_pattern_unless_it_says_otherwise_and_a_2d
     );
     let choices = |file: &str| serde_json::from_str::<crate::RenderChoices>(file).expect("read");
     assert_eq!(choices("{}").config().output.dithering, Dithering::Still);
+    // A file that leaves the value out has the default of a new project, also the file of a
+    // 2D project: no rule reads its surface and its tone curve (ADR-0188, amendment of
+    // 2026-12-27). A game with pixel art writes "Off".
+    let flat = choices(r#"{ "surface": "None", "tonemapping": "None" }"#);
+    assert_eq!(flat.config().output.dithering, Dithering::Still);
     for (name, noise) in [
         ("Off", Dithering::Off),
         ("Still", Dithering::Still),

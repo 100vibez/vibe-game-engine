@@ -74,7 +74,7 @@ In the means the two are even. But nearly all the error of the lattice is one wa
 
 No form adds a jump, and the parts above the tool's limit for flicker stay the same. In motion both read alike. Standing still, the pattern that stays changes nothing from frame to frame, and the new pattern changes a pixel by 0.82 of a step on average in every frame. Both are values of the setting. **The default is the pattern that stays**, because a picture that stands still then stays the same from frame to frame, which the project asks of every part of the renderer. Whether the new pattern looks better in motion is a judgement by eye on films; the default is one line of code (`Dithering`, the variant marked as the default).
 
-**Where the rounding happens.** A target that encodes on write rounds after its own conversion, and the conversion of the RTX 2080 SUPER rounds about 5 % of the pixels otherwise than the formula of the standard. The shader therefore rounds itself and writes a whole step, which every target stores as that step. The picture is then the same on every kind of target and on every driver that we tried.
+**Where the rounding happens.** A target that encodes on write rounds after its own conversion, and the conversion of the RTX 2080 SUPER rounds about 5 % of the pixels otherwise than the formula of the standard. The shader therefore rounds itself and writes a whole step, which every target stores as that step. The picture is then the same on every kind of target. On the drivers that we tried it was the same too, by measurement and not by construction: only the tile is exact. The shader uses `pow` and `sqrt`, and a pixel whose sum lies within their error of a whole number can differ between two drivers, so no test should compare the bytes of real pictures across drivers.
 
 **Fast smoothing and other passes after tone mapping** read the rounded picture and write 8 bits again. Fast smoothing changes only pixels at an edge that is many steps high, and leaves the noise as it is. Keeping the picture as floats until the last pass would cost memory and time for no measured gain, and was not built. (The gain was measured later, with film grain, and it was built: see the amendment of 2026-12-26 below.)
 
@@ -134,7 +134,7 @@ What of it can go:
 
 - The rounding in the shader cannot: without it a target that encodes on write rounds otherwise than one that does not (above).
 - The read cannot without the lattice, which was rejected, and holding the tile otherwise gained less than 0.01 ms.
-- Most of the rounding in the shader, 0.010 ms, is the way back from the stored value to light, which a target that encodes on write needs. A view of the target that does not encode would save it: the lattice without the way back added 0.018 ms in place of 0.028 with temporal smoothing, and 0.021 in place of 0.035 without smoothing. That changes how every pass after tone mapping sees the target, and is a matter of its own (#1517).
+- Most of the rounding in the shader, 0.010 ms, is the way back from the stored value to light, which a target that encodes on write needs. A view of the target that does not encode would save it: the lattice without the way back added 0.018 ms in place of 0.028 with temporal smoothing, and 0.021 in place of 0.035 without smoothing. That changes how every pass after tone mapping sees the target. It is not built: the amendment of 2026-12-27 has the reasons.
 
 How it was measured: three renderers, with no noise, the pattern that stays and a new pattern, draw the night street of the stability tool in turns in one program, 300 frames, with GPU timestamps of the tone mapping pass; the number is the median over the frames of the difference to the renderer with no noise in the same turn. One renderer after the other, as we measured first, gave numbers that moved by 0.01 to 0.04 ms with the load of the machine.
 
@@ -206,3 +206,45 @@ The two forms that round twice were drawn with the last pass of this change, fed
 - A feature at `Point::AfterToneMapping` reads and writes light in floats, on every target, and what it draws is under the grain. One that makes its texture from `FrameBuilder::tone_mapped_desc` needs no change; one that named a format of 8 bits itself has to take the format from there.
 
 **Limits.** The time is measured on a loaded machine only. A display of 10 bits and an HDR display are not drawn to today; the picture between the passes would serve both as it is.
+
+## Amendment of 2026-12-27 (issue #1517): what was left open, decided or measured
+
+**A view of the target that does not encode is not built.** It would save the way back from the stored value to light: 0.010 ms of tone mapping with temporal smoothing and 0.014 ms without smoothing, as measured with the lattice (above). Against it:
+
+- Every pass that blends into the target of the display, as menus, texts and the drawing of the editor do, would have to draw through the view that encodes, while tone mapping draws through the other. A pass that takes the wrong one blends stored values where it should blend light, and the picture is wrong without any error.
+- A target that does not encode on write, as the surface of a browser, gains nothing.
+- Since the amendment of 2026-12-26 tone mapping does not round at all where a pass follows it, so there the way back is already gone: it then takes 0.110 ms in place of 0.133 (below).
+
+**A render settings file that leaves `dithering` out has the pattern that stays, also in a 2D project.** A file that leaves a value out has the default of a new project for every value, also for the surface and the tone curve that a 2D project has to name there. A rule that reads two other values to choose a third would be the only one of its kind. `RenderConfig::for_2d()` keeps `Off`. A 2D game with pixel art and a render settings file writes `"dithering": "Off"`; the guide says so, and [ADR-0039](ADR-0039-a-frame-without-3d-objects.md) no longer says that there is no dither. The repository has no 2D project with such a file: its 2D examples set their configuration in code.
+
+**The fifth more without smoothing does not show in another scene.** Tone mapping was timed at 2560 × 1440 on the RTX 2080 SUPER, on a machine at rest (load 1.5 to 3), in a scene of a floor and a box in the sun, with the pattern that stays: GPU timestamps, the median of 300 frames, three turns that agree within 0.001 ms. The clock of the card was read in the middle of each run:
+
+| What comes before tone mapping | Tone mapping | Clock |
+|---|---|---|
+| No smoothing | 0.133 ms | 1980 MHz |
+| Temporal smoothing | 0.133 ms | 1965 to 1980 MHz |
+| No smoothing, and a pass that copies the picture just before | 0.133 to 0.134 ms | 1965 to 1980 MHz |
+| No smoothing, and a heavier frame (shadows of the sun, ambient occlusion and reflections at their highest) | 0.131 to 0.132 ms | 1965 to 1980 MHz |
+| The settings of the night street, temporal smoothing | 0.135 ms | 1965 MHz |
+| The same without smoothing | 0.135 ms | 1965 MHz |
+
+Neither of the two causes that were named does anything of that size here: the clock is the same in every run, and a picture that was just written and read makes tone mapping 0.001 ms slower, not faster. With and without smoothing the pass takes the same time. So the fifth is not a property of tone mapping without smoothing. It belongs to that measurement of the street; the street was not timed again, so what made the difference there is not known.
+
+**The times of the amendment of 2026-12-26, on a machine at rest.** The same scene, card and method:
+
+| | Before that change | With it |
+|---|---|---|
+| No pass after tone mapping: tone mapping | 0.133 ms | 0.133 ms |
+| Fast smoothing: tone mapping and the last pass | 0.133 + 0.070 = 0.203 ms | 0.110 + 0.115 = 0.225 ms |
+| A pass of the game after tone mapping: tone mapping and the copy to the display | 0.133 + 0.039 = 0.172 ms | 0.110 + 0.069 = 0.179 ms |
+| The pass of the game itself, which only copies the picture | 0.039 ms | 0.066 ms |
+
+- With fast smoothing the change costs 0.022 ms, not the 0.03 to 0.07 ms that were read on a machine under load. Tone mapping is 0.023 ms shorter, because it does not round, and the last pass 0.045 ms longer.
+- After a pass of the game the two passes of the engine cost 0.008 ms more. The copy to the display, which now adds the noise and rounds, takes 0.030 ms more than the plain copy of before.
+- A pass of the game after tone mapping now reads and writes floats of 16 bits in place of 8 bits. One that only copies the picture takes 0.027 ms more for that.
+- "Before" is commit 1efaec8a, the one before the change, built and timed on the same day with the same test.
+
+**Sentences made exact.** "The same on every driver" is by measurement (above, in place). The largest single wave of what the tile leaves is 0.044 to 0.049 of a step for the wall and the three gradients of the table; for flat greys that lie exactly on a step or on half a step it is 0.050 to 0.052, computed from the tile in the review of #1524.
+
+**Still open**, on the list of #1517: everything on an Apple M5, a display of 10 bits, a scaled picture, a tile of 32 × 32, whether fast smoothing should find its edges in encoded values, and the tile that is made twice where a pass follows tone mapping (4 KB each; one tile for both passes would change the public constructors of the two passes).
+
