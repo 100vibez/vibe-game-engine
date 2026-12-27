@@ -1,6 +1,6 @@
 # Bounced light that changes while the game runs
 
-27 December 2026, issue #1580. What published methods do when light changes, two trials with our own probes, and a ladder of levels for the hardware that a game runs on. Nothing here is decided: the decision is ADR-0213 once the trials 3 and 4 are done.
+27 December 2026, issue #1580. What published methods do when light changes, two trials with our own probes, and a ladder of levels for the hardware that a game runs on. The decision, with the trials 3 and 4, is [ADR-0213](../../docs/decisions/ADR-0213-changed-light-is-measured-apart.md).
 
 It continues [Rays and indirect light](study-rays-and-indirect-light.md), which compared the picture at rest. The pages of the renderer's record with the technique of today are [Indirect Light](../../docs/rendering/record-indirect.md) and its [sources](../../docs/rendering/record-sources.md).
 

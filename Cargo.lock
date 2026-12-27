@@ -2364,6 +2364,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kart-track"
+version = "0.1.0"
+dependencies = [
+ "env_logger",
+ "glam 0.33.12",
+ "log",
+ "vibe-engine",
+]
+
+[[package]]
 name = "kittest"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

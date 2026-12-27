@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-27 |
-| Serves | [REQ-ASSET-037](../requirements/assets/REQ-ASSET-037.md), issue #1596 |
+| Serves | [REQ-ASSET-037](../requirements/assets/REQ-ASSET-037.md), [REQ-ASSET-038](../requirements/assets/REQ-ASSET-038.md), [REQ-ASSET-039](../requirements/assets/REQ-ASSET-039.md), issue #1596 |
 | Rests on | — |
 
 ## Context
@@ -33,7 +33,7 @@ Option 2, in `crates/vibe-assets/src/road/`. It is data and arithmetic: no windo
 - **The section** is a list of bands across the road: each from one point to the next, where a point is so many metres from the middle or from an edge and so many metres over the surface. A band has a material for the picture and a kind of surface for the ground, or only one of them: a deck, a strip beside it, a rail.
 - **The sweep** puts the section at rows along the line and joins the rows by triangles. The rows of the picture and those of the ground have their own spacing. A closed road ends on the points of its first row, not on a copy of them: there is no seam.
 - **The place of a point** on the road is its station, how far it is to the right of the middle and how far over the surface. With the station of the step before as a hint it is a search of a few pieces, not of the line.
-- **Gates** are stations. A vehicle passes a gate when its station crosses it forwards.
+- **Gates** are stations. A vehicle passes a gate when its station crosses it forwards ([REQ-ASSET-039](../requirements/assets/REQ-ASSET-039.md)).
 
 The sines and cosines of the bank are computed by the crate's own series, with plus, minus, times and divide only, so that two machines sweep the same triangles to the bit. Why that matters, and what else it needs, is the subject of issue #1597.
 

@@ -9,8 +9,8 @@ use vibe_engine::renderer::{
 
 use crate::common::*;
 use crate::daylight::{config, sun, sunny_scene};
-use crate::light_around_air::settle;
 use crate::probe_grid::SUN_DIRECTION;
+use crate::rest::settle;
 
 mod path_traced;
 
@@ -181,7 +181,7 @@ fn foot_against_path_traced() -> Option<[f32; 2]> {
     let mut config = with_probes(true);
     config.debug.uniform_sky = Some(EVEN_SKY);
     let mut renderer = scene.renderer(&config)?;
-    settle(&mut renderer);
+    settle(&mut renderer, (WIDTH, HEIGHT));
     let shot = scene.shoot_with(&mut renderer, "thin_floor_foot", 1);
     let light = renderer.render_hdr(1).expect("a frame should render");
     let side = PILLAR.z / 2.0 + 0.01;
