@@ -14,6 +14,9 @@ use crate::shown;
 
 /// How far behind the middle of the kart the camera is, and how far over it, in metres.
 const PLACE: (f32, f32) = (4.0, 1.62);
+/// For a look at the kart from its right side: how far from it and how far over the road
+/// the camera is, and how far over the road it looks, in metres.
+const SIDE: (f32, f32, f32) = (3.4, 0.9, 0.45);
 /// How far ahead of the kart the camera looks, in metres.
 const LEAD: f32 = 12.0;
 /// How much of the way from where the kart goes to where its nose points the camera looks.
@@ -32,11 +35,14 @@ pub struct Chase {
     heading: Vec3,
     /// Where it is.
     place: Vec3,
+    /// It looks at the kart from its right side, not from behind.
+    pub from_the_side: bool,
 }
 resource!(Chase);
 
 /// Puts the camera behind the kart: 4 m back and 1.62 m up, looking 12 m ahead along where
-/// the kart goes, a little towards where its nose points.
+/// the kart goes, a little towards where its nose points. Or at its right side, looking at
+/// it.
 pub fn follow(
     time: Res<Time>,
     mut chase: ResMut<Chase>,
@@ -69,9 +75,16 @@ pub fn follow(
         chase.place = kart.position - wanted * PLACE.0 + Vec3::Y * PLACE.1;
     }
     chase.heading = (chase.heading + (wanted - chase.heading) * part(TIMES.1)).normalize_or(wanted);
-    let place = kart.position - chase.heading * PLACE.0 + Vec3::Y * PLACE.1;
+    let (place, looked_at) = if chase.from_the_side {
+        let beside = chase.heading.cross(Vec3::Y) * SIDE.0;
+        let place = kart.position + beside + Vec3::Y * SIDE.1;
+        (place, kart.position + Vec3::Y * SIDE.2)
+    } else {
+        let place = kart.position - chase.heading * PLACE.0 + Vec3::Y * PLACE.1;
+        (place, kart.position + chase.heading * LEAD)
+    };
     chase.place = chase.place + (place - chase.place) * part(TIMES.0);
-    let forward = (kart.position + chase.heading * LEAD - chase.place).normalize_or(chase.heading);
+    let forward = (looked_at - chase.place).normalize_or(chase.heading);
     let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
     let axes = Mat3::from_cols(right, right.cross(forward), -forward);
     let lean = (kart.rotation * Vec3::X).y.clamp(-1.0, 1.0).asin() * LEAN;

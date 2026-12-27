@@ -44,7 +44,49 @@ eight gates in their order.
 With `KART_FILM=<folder>` the driver that follows the middle of the track drives one lap
 and every second frame is written to the folder as a picture, 30 for a second of driving,
 whatever the machine needs for a frame. `KART_FILM_END=<station>` ends the film after a
-station of the first lap, and `KART_FILM_DRIFT=1` lets the driver drift in the two bends.
+station of the first lap, `KART_FILM_DRIFT=1` lets the driver drift in the two bends, and
+`KART_FILM_SIDE=1` puts the camera at the right side of the kart.
+
+## The kart of a kit
+
+The kart is a grey box on four wheels. It is drawn as a model when the program finds a
+folder of kits: the folder that `KART_KITS` names, or `games/gust-guild/kits` of the
+repository when it is there (`games/README.md`; its models need Git LFS). A kit is a folder
+of model files and a list of its parts:
+
+```text
+<folder>/candidate-5/mid/parts.json
+<folder>/candidate-5/mid/candidate-mid-shell.glb, candidate-mid-wheel1_1.glb, ...
+```
+
+Of the folders `candidate-<number>` the one with the highest number is taken. `KART_KIT`
+names another kit (`KART_KIT=field-2/pip` is one of the eight racers), and `KART_KIT_TIER`
+another tier than `mid` (`low` has fewer triangles). The list has format 2
+(`games/gust-guild/kits/PARTS-FORMAT-2.md`). It gives each part its file, its parent, what
+it is, the place of its pivot in metres from the root of the kit, and the axis that it
+turns about:
+
+```json
+{ "format": 2, "kit": "candidate", "tier": "mid", "parts": {
+  "wheel1_1": { "parent": "root", "file": "candidate-mid-wheel1_1.glb",
+                "role": "wheel-front-left", "pivot": [0.61, 0.30, 0.60], "axis": [1, 0, 0] } } }
+```
+
+The program makes one entity of each part, under the part that the list names as its parent,
+at its pivot, with the turn and the size that the list gives it at rest. A kit has its nose
+along +Z and +X at the driver's left; the engine drives along -Z with +X at the right. So
+the whole kit is turned by half a turn about the up axis, and nothing is mirrored. A part
+with the role of a wheel (`wheel-front-left`, `wheel-rear-right`, ...) becomes that wheel of
+the kart: it goes up and down with the suspension, steers about the up axis and rolls about
+its own axis, one turn for each 1.88 m of road. A part with the role `trail` is not shown:
+it belongs to speed, which this program does not show yet. A part with the role `fan` is
+shown parked, at the first end of its turn: it opens with the charge of a drift, which this
+program does not have yet. The other parts stay as the kit has them.
+
+How the kart drives does not change: the physics is that of the grey box. When the list is
+missing or wrong the program says why in the log and draws the grey box.
+
+The first start with a kit prepares its pictures and takes about ten seconds longer.
 
 ## Explore the program
 

@@ -6,7 +6,10 @@ use vibe_engine::prelude::*;
 use vibe_engine::renderer::{QualityTier, SunShadows};
 
 fn main() {
-    env_logger::init();
+    // What this program says is shown without a setting: which kit the kart is, or why it
+    // is the grey box. `RUST_LOG` changes it as usual.
+    let levels = env_logger::Env::default().default_filter_or("error,kart_track=info");
+    env_logger::Builder::from_env(levels).init();
     let mut scene = SceneDocument::new("Kart track");
     scene
         .spawn_camera()

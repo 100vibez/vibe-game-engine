@@ -2370,6 +2370,8 @@ dependencies = [
  "env_logger",
  "glam 0.33.12",
  "log",
+ "serde_json",
+ "uuid",
  "vibe-engine",
 ]
 
