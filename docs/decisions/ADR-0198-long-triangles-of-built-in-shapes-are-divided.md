@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
+| Status | Accepted with the merge of #1574 on 2026-12-27 |
 | Date | 2026-12-27 |
 | Serves | [REQ-RND-120](../requirements/rendering/REQ-RND-120.md), [REQ-EDITOR-289](../requirements/editor/REQ-EDITOR-289.md), [REQ-EDITOR-180](../requirements/editor/REQ-EDITOR-180.md), issue #1342 |
 | Supersedes | Nothing |

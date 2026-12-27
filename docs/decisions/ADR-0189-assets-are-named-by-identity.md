@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. The maintainer decided on 26 December 2026 that assets are named by identity; merging the pull request that adds this record accepts the form below |
+| Status | Accepted with the merge of #1472 on 2026-12-26 |
 | Status of the [amendment on copies](#amendment-the-editor-gives-a-copy-its-own-identity) | Proposed on 26 December 2026 with #1503; merging its pull request accepts it |
 | Date | 2026-12-26 |
 | Serves | [REQ-ASSET-014](../requirements/assets/REQ-ASSET-014.md), issue #1465; [REQ-EDITOR-276](../requirements/editor/REQ-EDITOR-276.md), issue #1376 |
@@ -58,7 +58,7 @@ There is no file with a table. The `.vmeta` files are the truth, and the engine 
 
 Hidden folders are left out, and so are folders that a program marked as its cache with a file `CACHEDIR.TAG`, as Cargo does: the folder of a project can have one with 100,000 files. The name of that file counts, not what is in it. When the asset root itself has one, a warning says that no asset has an identity. The amendment on the folders that are read has the rule for links.
 
-Measured on an Apple M5, a program built without optimisation, with other programs at work (load 6 to 11): **10,000 `.vmeta` files in 100 folders take 0.17 to 0.20 s**. The files were in the memory of the system. Linux, and a first reading there, were measured later: the amendment on the first reading has the numbers. The first reading on the Apple M5, a slow disk and Windows (#1373) were not measured.
+Measured on an Apple M5, a program built without optimisation, with other programs at work (load 6 to 11): **10,000 `.vmeta` files in 100 folders take 0.17 to 0.20 s**. The files were in the memory of the system. Linux, and a first reading there, were measured later: the amendment on the first reading has the numbers. A slow disk and Windows (#1373) were not measured.
 
 **A build has the table in its pack.** The program that packs a project resolves with the same resolver, and writes the GUID and the name of each packed asset that has an identity. The game reads that with the pack, and needs no `.vmeta`. A name that gives no asset, or two, stops the build.
 
@@ -168,15 +168,17 @@ The engine's rows are `AssetRoot::scan_identities`, timed by the measuring test 
 - The image adds a layer: the file system of the disk under that of the image.
 - The program and its libraries were in memory.
 
-A disk that turns, a disk over a network, and the first reading on the Apple M5 were not measured.
+**On an Apple M5** (macOS 27.3, APFS, built with optimisation) the first reading takes **0.94 to 0.95 s** in five runs, and a later one 0.11 s. The files were in an image of 512 MB with a file system of its own. Before each first reading the image was copied without copying its blocks, so that the system had no page of the copy, and attached anew. The disk read 86 to 89 MiB. That is three to six times as long as on Linux, and close to the second at which this record says to look again. How much of it is the image and how much the file system is not known.
+
+A disk that turns and a disk over a network were not measured.
 
 **Decision: there is no cache file.**
 
-- The whole first reading of 10,000 assets takes 0.15 to 0.3 s, once after the start of a computer, and 0.05 s at every later start. It runs on a thread of its own beside the start of the game. A built game does not do it at all: its table is in its pack.
+- The whole first reading of 10,000 assets takes 0.15 to 0.3 s on Linux and 0.95 s on an Apple M5, once after the start of a computer, and 0.05 to 0.11 s at every later start. It runs on a thread of its own beside the start of the game. A built game does not do it at all: its table is in its pack.
 - A cache has to know that it is still good. Asking for the name and the time of every file takes 0.05 to 0.08 s at a first reading and 0.02 s later, by the disk's rows above. A cache that is checked so would save about 0.1 s of a first reading on btrfs and 0.2 s on ext4, and 0.025 s of every later one.
 - Asking only for the times of the folders, 101 here, costs next to nothing. But a `.vmeta` that is written again in place does not change the time of its folder, and the table would then be wrong without a sign. That is the fault this record refused a table file for.
 - Against these gains stand a second place for the truth, a file that must stay out of version control, and a rule for the editor and a game that write it at the same time.
 
-**The editor** (two cases from the review of #1494). The first picture after a project is opened waits for the reading: up to 0.3 s once, by these numbers, and 0.05 s when the files are in memory. Each time the window gets the focus the files are read again on a thread: 0.05 s of one processor with 10,000 assets, and nothing waits for it. Neither changes.
+**The editor** (two cases from the review of #1494). The first picture after a project is opened waits for the reading: up to 0.3 s once, by these numbers, and 0.95 s on an Apple M5, and 0.05 s when the files are in memory. Each time the window gets the focus the files are read again on a thread: 0.05 s of one processor with 10,000 assets, and nothing waits for it. Neither changes.
 
 **Look again** when a project has many times more assets than 10,000, or when a first reading is measured above about one second, as a disk that turns may give.

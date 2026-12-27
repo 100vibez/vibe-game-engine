@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
+| Status | Accepted with the merge of #1543 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-021](../requirements/rendering/REQ-RND-021.md), criteria 10, 12 and 13; issues #1478, #1403, #1476 and #1477, tracker #1353 |
 | Supersedes | In [ADR-0186](ADR-0186-thin-things-under-temporal-smoothing.md): the second rule of the memory (the marks have been right for 15 frames, and any wrong one starts the count again), the size of the memory (20 bits), and the jump when the memory is turned off |

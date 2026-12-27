@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1524 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-108](../requirements/rendering/REQ-RND-108.md), issue #1350 |
 | Supersedes | Nothing |
@@ -155,7 +155,7 @@ Every number is against the renderer with dithering off in the same program, not
 - A render settings file of a project stands over the configuration of the code ([REQ-RND-052](../requirements/rendering/REQ-RND-052.md)), and a file that does not name the dithering has `Still`. A 2D game on a project therefore says `"dithering": "Off"` in that file, as it says there that it has no tone mapping.
 - The tile repeats every 64 pixels. We have not seen the repeat in a picture, and have not looked for it on a display with a strong gain.
 - No pass of the engine rounds a second time since the amendment of 2026-12-26. A feature of a game after tone mapping that draws into a texture of 8 bits of its own, and not into one made from `FrameBuilder::tone_mapped_desc`, rounds there without noise.
-- Not measured: the time on the Apple M5, a picture that is scaled after it was drawn, and a display of 10 bits (the engine draws to none today; the steps are tested in a target of 10 bits).
+- Not measured: a picture that is scaled after it was drawn, and a display of 10 bits (the engine draws to none today; the steps are tested in a target of 10 bits).
 - Not in this: noise in other targets of whole numbers (the textures of the surface, the maps of shadows), and noise that follows what the eye sees over time beyond a new place of the tile.
 
 ## Amendment of 2026-12-26 (issue #1452): one rounding, by the pass that writes the display
@@ -195,7 +195,7 @@ The two forms that round twice were drawn with the last pass of this change, fed
 | No grain | 0.240, 0.266, 0.282 ms | 0.303, 0.338, 0.311 ms | +0.063, +0.072, +0.029 ms |
 | Grain 0.25 | 0.279, 0.305, 0.326 ms | 0.312, 0.347, 0.319 ms | +0.033, +0.042, −0.006 ms |
 
-  Tone mapping got 0.01 to 0.03 ms shorter, because the noise and the rounding left it, and the last pass 0.03 to 0.08 ms longer: it has them now, and it reads floats of 8 bytes. A run on a machine at rest, and the Apple M5, are for the final pass of the batch.
+  Tone mapping got 0.01 to 0.03 ms shorter, because the noise and the rounding left it, and the last pass 0.03 to 0.08 ms longer: it has them now, and it reads floats of 8 bytes. The amendment of 2026-12-27 has a run on a machine at rest, and the Apple M5.
 - Floats of 16 bits do not hold every value that a tone curve writes. Two of their values are 0.08 of a step apart just above half of white, 0.055 of a step at white, and less than 0.01 below 20 of 255. Measured with the ACES curve on a picture from black to white: 2.1 % of the pixels take the neighbouring step (3.7 % in the part of the picture with the most), none moves by more, and the mean of a plain colour moves by 0.055 of a step at most. Without a tone curve the values are held exactly and no pixel differs. The requirement states limits above these numbers (criterion 8).
 
 **What changes for a game.**
@@ -205,7 +205,7 @@ The two forms that round twice were drawn with the last pass of this change, fed
 - Fast smoothing now finds its edges in light on every target. Before, it read light on a target that encodes on write, which is what a desktop has, and encoded values on one that does not, as the surface of a browser.
 - A feature at `Point::AfterToneMapping` reads and writes light in floats, on every target, and what it draws is under the grain. One that makes its texture from `FrameBuilder::tone_mapped_desc` needs no change; one that named a format of 8 bits itself has to take the format from there.
 
-**Limits.** The time is measured on a loaded machine only. A display of 10 bits and an HDR display are not drawn to today; the picture between the passes would serve both as it is.
+**Limits.** A display of 10 bits and an HDR display are not drawn to today; the picture between the passes would serve both as it is.
 
 ## Amendment of 2026-12-27 (issue #1517): what was left open, decided or measured
 
@@ -246,5 +246,15 @@ Neither of the two causes that were named does anything of that size here: the c
 
 **Sentences made exact.** "The same on every driver" is by measurement (above, in place). The largest single wave of what the tile leaves is 0.044 to 0.049 of a step for the wall and the three gradients of the table; for flat greys that lie exactly on a step or on half a step it is 0.050 to 0.052, computed from the tile in the review of #1524.
 
-**Still open**, on the list of #1517: everything on an Apple M5, a display of 10 bits, a scaled picture, a tile of 32 × 32, whether fast smoothing should find its edges in encoded values, and the tile that is made twice where a pass follows tone mapping (4 KB each; one tile for both passes would change the public constructors of the two passes).
+**On an Apple M5**, at 2560 × 1440 on a quiet machine, the same kind of scene, the median of 200 frames drawn in turns, three turns within 0.003 ms. The times of passes can overlap on that GPU, so whole frames were timed too:
+
+| | Without | With | More | More in a whole frame |
+|---|---|---|---|---|
+| Dithering, temporal smoothing: tone mapping | 0.286 ms | 0.358 ms | 0.072 ms | 0.06 to 0.08 ms |
+| Dithering, no smoothing: tone mapping | 0.200 ms | 0.271 ms | 0.071 ms | 0.06 to 0.07 ms |
+| One rounding, fast smoothing: tone mapping and the last pass | 0.254 + 0.147 = 0.401 ms | 0.176 + 0.249 = 0.425 ms | 0.024 ms | 0.01 to 0.04 ms |
+
+A new pattern in every frame takes as long as the pattern that stays. The limits of criterion 13 are for the RTX 2080 SUPER. The test of criterion 12, the change between frames, passes on the M5. The copy to the display after a pass of the game was not timed there.
+
+**Still open**, on the list of #1517: on an Apple M5 that copy, a display of 10 bits, a scaled picture, a tile of 32 × 32, whether fast smoothing should find its edges in encoded values, and the tile that is made twice where a pass follows tone mapping (4 KB each; one tile for both passes would change the public constructors of the two passes).
 
