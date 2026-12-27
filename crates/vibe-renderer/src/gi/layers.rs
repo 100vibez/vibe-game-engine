@@ -8,6 +8,8 @@ const LAMPS: usize = 3;
 const SUNS: usize = 4;
 /// Frames for which a light counts as moving after it changed last.
 const MOVES: u32 = 8;
+/// Frames in which a change that stays counts as new: half a second.
+const NEW_FOR: u32 = 30;
 /// The mark of a sun among the entries.
 const SUN: f32 = 2.0;
 pub const MOST_ENTRIES: usize = 1024;
@@ -232,6 +234,13 @@ impl Layers {
             self.folded = true;
             if vx("VX_SAY", 0) > 0 { eprintln!("frame {}: folded, {} lights at rest", self.frame, self.rest.len()); }
         }
+    }
+
+    /// Whether a change that stays came in the last frames. A layer knows least then, and the picture
+    /// has the longest way to go, so it is worth a second turn.
+    pub fn is_new(&self) -> bool {
+        let new = |l: &Layer| l.active && self.frame - l.born < NEW_FOR;
+        new(&self.layers[0]) || STATICS.clone().any(|s| new(&self.layers[s]))
     }
 
     /// Nothing changes any more: the probes that a change reached are renewed.

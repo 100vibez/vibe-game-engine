@@ -40,6 +40,8 @@ struct State {
     drop_old: bool,
     /// The number of the sky of the last frame.
     sky: u64,
+    /// Whether nobody sees this frame.
+    unseen_turns: bool,
     /// The rounds that the scene as it is now needs until old light has left.
     layer_rounds: u32,
     /// Lamps and sky of the last frame.
@@ -111,6 +113,7 @@ impl IndirectLightPass {
                 kept: false,
                 drop_old: false,
                 sky: 0,
+                unseen_turns: false,
                 layer_rounds: 0,
                 light: 0,
                 built: false,
@@ -299,6 +302,10 @@ impl State {
         let mut frame = (self.schedule).next_frame_with(grid, &self.volumes, at_surfaces);
         if self.layers.active() || self.layers.folded {
             frame.update_count = crate::gi::grid_per_frame().min(probes);
+            if !first && !self.unseen_turns {
+                // The second turn of a new change: all of it would take more than 3 ms on an Apple M5.
+                frame.update_count = frame.update_count.min(crate::gi::grid_per_frame() / 2);
+            }
         }
         let exposure = resources.trial_light.as_ref().map_or(1.0, |l| l.0.uniform.exposure);
         let (mut layers, entries) = self.layers.frame(exposure, self.schedule.rest_total());
@@ -529,7 +536,11 @@ impl Node for IndirectLightPass {
             state.measure_turn(ctx, (&grid, elsewhere), replaced.as_ref(), light, true);
             // More turns need the token of the frame: the queue's answer for each part that
             // is handed over goes to it (REQ-RND-107).
-            let turns = if unseen { UNSEEN_TURNS } else { crate::gi::vx("VX_TURNS", 1) };
+            state.unseen_turns = unseen;
+            let turns = match unseen {
+                true => UNSEEN_TURNS,
+                false => 1 + u32::from(state.layers.is_new()),
+            };
             let more = turns > 1 && !(state.schedule.rests() && !state.layers.active());
             let token = resources.submission.as_deref().filter(|_| more);
             for token in (1..turns).filter_map(|_| token) {
