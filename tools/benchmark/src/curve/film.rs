@@ -15,7 +15,7 @@ use super::traced::State;
 const PART: u32 = 20;
 /// Pictures after the light rests of which the final light is the mean: twice as many as the
 /// temporal smoothing has places in a pixel.
-const LAST: usize = 32;
+pub const LAST: usize = 32;
 /// Pictures after which the temporal smoothing has settled.
 const SETTLED: u32 = 64;
 /// The probes of a scene rest after fewer frames than these.
@@ -125,7 +125,7 @@ pub fn moved_sun(direction: Vec3) -> Vec3 {
     Quat::from_rotation_y(10.0_f32.to_radians()) * direction
 }
 
-fn named(world: &mut World, name: &str) -> Result<Entity, String> {
+pub fn named(world: &mut World, name: &str) -> Result<Entity, String> {
     let mut names = world.query::<(Entity, &Name)>();
     let found = names.iter(world).find(|(_, own)| own.0 == name);
     let (entity, _) = found.ok_or_else(|| format!("the scene has no {name}"))?;
@@ -133,7 +133,7 @@ fn named(world: &mut World, name: &str) -> Result<Entity, String> {
 }
 
 /// Switches the lamp by its colour, so that it keeps its brightness.
-fn switch(world: &mut World, on: f32) -> Result<(), String> {
+pub fn switch(world: &mut World, on: f32) -> Result<(), String> {
     let lamp = named(world, LAMP)?;
     let mut light = world.get_mut::<PointLight>(lamp).ok_or("no lamp")?;
     light.color = Vec3::splat(on);
@@ -149,12 +149,20 @@ fn look(renderer: &mut HeadlessRenderer, (eye, target): (Vec3, Vec3)) {
 
 /// The mean light of each part of a picture, 1 for white.
 pub fn parts(picture: &Rgba32FImage) -> Parts {
-    let (across, down) = (picture.width() / PART, picture.height() / PART);
+    let light: Vec<f32> = picture
+        .pixels()
+        .map(|pixel| pixel.0[..3].iter().sum::<f32>() / 3.0)
+        .collect();
+    parts_of(&light, picture.dimensions())
+}
+
+/// The mean light of each part of a picture whose pixels have this light.
+pub fn parts_of(light: &[f32], (width, height): (u32, u32)) -> Parts {
+    let (across, down) = (width / PART, height / PART);
     let mut parts = vec![0.0; (across * down) as usize];
-    for (x, y, pixel) in picture.enumerate_pixels() {
-        let (column, row) = (x / PART, y / PART);
-        if column < across && row < down {
-            parts[(row * across + column) as usize] += pixel.0[..3].iter().sum::<f32>() / 3.0;
+    for (y, row) in (0..down * PART).zip(light.chunks(width as usize)) {
+        for (x, light) in (0..across * PART).zip(row) {
+            parts[(y / PART * across + x / PART) as usize] += light;
         }
     }
     let pixels = (PART * PART) as f32;
@@ -176,6 +184,29 @@ fn at_rest(renderer: &mut HeadlessRenderer) -> Result<Parts, String> {
     Ok(sum.iter().map(|sum| sum / LAST as f32).collect())
 }
 
+/// Takes away the even light that every scene has and sets the camera to its place.
+pub fn prepare(place: &Place, renderer: &mut HeadlessRenderer) {
+    renderer.world_mut().insert_resource(AmbientLight {
+        color: Vec3::ZERO,
+        intensity: 0.0,
+    });
+    look(renderer, place.view);
+}
+
+/// Draws until the light rests, if there are probes, and the temporal smoothing has settled.
+pub fn wait_for_rest(renderer: &mut HeadlessRenderer) -> Result<(), String> {
+    renderer.run(1)?;
+    let mut frames = 1;
+    while renderer.probes_rest() == Some(false) {
+        if frames >= AT_MOST {
+            return Err(format!("no rest after {AT_MOST} frames"));
+        }
+        renderer.run(1)?;
+        frames += 1;
+    }
+    renderer.run(SETTLED)
+}
+
 /// Films a scene through `changes`, in their order, and calls `found` with the curve of each and
 /// the final light of the parts. `traced` gives the path-traced light of a state of the scene.
 pub fn film(
@@ -185,11 +216,7 @@ pub fn film(
     traced: impl Fn(State) -> Result<Option<Parts>, String>,
     mut found: impl FnMut(Change, Curve, &Parts) -> Result<(), String>,
 ) -> Result<(), String> {
-    renderer.world_mut().insert_resource(AmbientLight {
-        color: Vec3::ZERO,
-        intensity: 0.0,
-    });
-    look(renderer, place.view);
+    prepare(place, renderer);
     let mut before = None;
     let mut state = State::default();
     for change in changes {

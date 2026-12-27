@@ -29,6 +29,8 @@ pub struct Place {
     /// Where the camera is set, 60 m away. A small room has no such place.
     pub far: Option<(Vec3, Vec3)>,
     pub has_door: bool,
+    /// The way on which the lamp is carried, from corner to corner.
+    pub way: Vec<Vec3>,
     pub ev100: f32,
     /// The names of the boxes and two corners of each.
     pub boxes: Vec<(&'static str, Vec3, Vec3)>,
@@ -64,6 +66,7 @@ impl Builder {
             view,
             far: None,
             has_door: false,
+            way: Vec::new(),
             ev100,
             boxes: Vec::new(),
             lamps: Vec::new(),
@@ -153,6 +156,14 @@ fn room() -> Place {
     s.lamp(LAMP, Vec3::new(0.0, 2.6, 0.8), 150.0);
     s.lamp("Lamp Of The Other Room", Vec3::new(5.2, 2.6, 0.0), 900.0);
     s.sun(Vec3::new(0.75, -0.6, -0.1), 4_000.0);
+    let corner = |x, z| Vec3::new(x, 1.5, z);
+    s.0.way = vec![
+        corner(-2.2, 1.7),
+        corner(2.2, 1.7),
+        corner(2.2, -1.7),
+        corner(-2.2, -1.7),
+        corner(-2.2, 1.7),
+    ];
     scene.0
 }
 
@@ -188,6 +199,7 @@ fn hall() -> Place {
     s.lamp("Lamp Of The Other Room", Vec3::new(5.7, 3.4, 5.2), 4_000.0);
     s.sun(Vec3::new(0.8, -0.55, -0.2), 20_000.0);
     s.0.far = Some((there, there + look));
+    s.0.way = vec![Vec3::new(0.8, 1.5, 9.0), Vec3::new(0.8, 1.5, -21.0)];
     scene.0
 }
 
@@ -218,6 +230,7 @@ fn street() -> Place {
     s.lamp(LAMP, Vec3::new(3.0, 3.6, -8.0), 40_000.0);
     s.sun(Vec3::new(0.7, -0.7, -0.25), 20_000.0);
     s.0.far = Some((there, there + look));
+    s.0.way = vec![Vec3::new(1.0, 1.5, 0.0), Vec3::new(1.0, 1.5, -30.0)];
     scene.0
 }
 

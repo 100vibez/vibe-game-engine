@@ -2,9 +2,9 @@
 //!
 //! See the `README.md` of this tool.
 
-mod compare;
+pub mod compare;
 mod film;
-mod findings;
+pub mod findings;
 #[cfg(test)]
 #[path = "../../../crates/vibe-engine/tests/gpu_driver/mod.rs"]
 mod gpu_driver;

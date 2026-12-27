@@ -47,7 +47,7 @@ pub struct Curve {
 }
 
 /// A light as a picture with a gamma of 2.2 and no tone curve shows it, from 0 to 255.
-fn seen(light: f32) -> f32 {
+pub fn seen(light: f32) -> f32 {
     255.0 * light.clamp(0.0, 1.0).powf(1.0 / 2.2)
 }
 
