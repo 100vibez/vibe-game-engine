@@ -451,6 +451,7 @@ impl Probes {
                 entries: &[
                     wgpu::BindGroupEntry { binding: 0, resource: r.grid.as_entire_binding() },
                     wgpu::BindGroupEntry { binding: 1, resource: r.states.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 3, resource: r.work.as_entire_binding() },
                     wgpu::BindGroupEntry { binding: 4, resource: r.light_memory.as_entire_binding() },
                     wgpu::BindGroupEntry { binding: 5, resource: r.layer_memory.as_entire_binding() },
                     wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&r.last_light) },
@@ -534,9 +535,6 @@ fn counted(source: String) -> String {
     let end = from + source[from..].find("\n}").expect("its end") + 2;
     format!("{}fn measurement(index: u32) -> u32 {{\n    let state = probe_states[index];
     if begins_anew(state, index) {{ return 0u; }}
-    // Light that is renewed gets the rays that a fresh start has at that time.
-    let other = ((state.flags >> 4u) & LIGHT_MASK) != (probe_grids.now.light & LIGHT_MASK);
-    if other && probe_grids.known > 4.0 {{ return u32(valid_samples(state, index)); }}
     return work.probes[index].x;\n}}{}", &source[..from], &source[end..])
 }
 

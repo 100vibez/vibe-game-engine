@@ -173,15 +173,9 @@ impl Schedule {
     ///
     /// Probes that lost nearly all their light need all rounds. `lost` is whether there can be any.
     pub(crate) fn renew(&mut self, probes: u32, lost: bool) {
-        self.light = self.light.wrapping_add(1);
         self.renews = true;
         let known = if lost { 0 } else { self.rounds.to_arrive() };
         self.left = (self.rounds.0 - known) * probes.div_ceil(per_frame());
-    }
-
-    /// How often a probe counts as measured that has not seen the last change yet.
-    pub(crate) fn known(&self) -> f32 {
-        if self.renews { self.arrived() } else { SAMPLES_AFTER_CHANGE }
     }
 
     /// Whether the light at rest is being renewed.

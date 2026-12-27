@@ -181,7 +181,9 @@ fn update_light(
             var often = known.a;
             if ((probe_grids.moving >> layer) & 1u) != 0u { often = min(often, probe_grids.move_keep); }
             if layer == 0u && new_scene { often = min(often, 4.0); }
-            let part = select(4.0 / (often + 8.0), 1.0, often < 1.0);
+            // A layer has no light of before to forget, so its measurements soon count more evenly
+            // than those of `new_light_part`: a quarter less noise.
+            let part = select(min(4.0 / (often + 8.0), 2.0 / (often + 2.0)), 1.0, often < 1.0);
             known = vec4<f32>(mix(known.rgb, light, part), often + 1.0);
             layer_memory[at] = LayerPixel(known, vec4<f32>(light, 1.0));
             textureStore(last_light, tile, 1u + layer, vec4<f32>(light, 1.0));

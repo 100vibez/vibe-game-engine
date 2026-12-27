@@ -86,9 +86,7 @@ struct ProbeGrids {
     change: u32,
     // The first box of the older scene of the rays.
     old_root: u32,
-    // How often a probe counts as measured that has not seen the last change of the light yet
-    // (`Schedule::known`).
-    known: f32,
+    pad_b: u32,
 }
 
 const LAYERS: u32 = 5u;
@@ -175,6 +173,10 @@ const VOLUME_PROBES_FROM: u32 = 4096u;
 // reach a million cd/m², far above a white wall in the sun (30,000).
 const PROBE_LIGHT_UNIT: f32 = 16.0;
 
+
+// How often a probe counts as measured after the light changed. It goes on from what it
+// knew, but follows the new light quickly.
+const SAMPLES_AFTER_CHANGE: f32 = 4.0;
 
 /// The cell that a probe of the grid stands for, while the grid is where it is. Cells keep
 /// their place in the buffers while the grid moves with the camera.
@@ -276,7 +278,7 @@ fn valid_samples(state: ProbeState, index: u32) -> f32 {
         return 0.0;
     }
     if ((state.flags >> 4u) & LIGHT_MASK) != (probe_grids.now.light & LIGHT_MASK) {
-        return min(state.samples, probe_grids.known);
+        return min(state.samples, SAMPLES_AFTER_CHANGE);
     }
     return state.samples;
 }

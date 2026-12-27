@@ -40,8 +40,7 @@ pub struct LayersUniform {
     pub change: u32,
     /// The first box of the older scene of the rays.
     pub old_root: u32,
-    /// How often a probe counts as measured after a change of all light.
-    pub known: f32,
+    pub pad: u32,
 }
 
 #[derive(Default)]

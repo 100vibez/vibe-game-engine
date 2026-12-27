@@ -88,12 +88,33 @@ fn list_due(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_i
     }
 }
 
-// The light at rest of a probe before and after a layer went into it.
+// The light at rest of a probe before and after layers went into it, and what they changed.
 var<workgroup> was: atomic<u32>;
 var<workgroup> stays: atomic<u32>;
+var<workgroup> differs: atomic<u32>;
 
-/// Of a probe that lost nearly all its light, what is left is mostly the noise of what went. It
-/// measures as after a change, so that this leaves it before its average begins.
+fn counted_light(light: vec3<f32>) -> u32 {
+    return u32(clamp(dot(light, vec3<f32>(1.0)) * 4096.0, 0.0, 6e7));
+}
+
+/// The part of the light of a probe that has to change for it to be renewed. Elsewhere the noise of
+/// a layer is small, and new measurements would only put other noise in the place of the old.
+const RENEWED_FROM: f32 = 0.1;
+
+/// Decides what a probe measures after layers went into its light at rest.
+///
+/// One that changed noticeably is renewed: what it knows gives way evenly to new measurements. One
+/// that lost nearly all its light knows mostly the noise of what went, so it measures as after a
+/// change of the light. Both get the rays that a fresh start has at that time.
+fn renew(index: u32) {
+    let before = f32(atomicLoad(&was));
+    if f32(atomicLoad(&differs)) < RENEWED_FROM * before { return; }
+    let lost = f32(atomicLoad(&stays)) < 0.05 * before;
+    let samples = min(probe_states[index].samples, select(probe_grids.arrived, 4.0, lost));
+    probe_states[index].samples = samples;
+    work.probes[index].x = u32(samples);
+}
+
 @compute @workgroup_size(8, 8)
 fn merge(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_id) pixel: vec3<u32>) {
     let index = group.x;
@@ -111,9 +132,9 @@ fn merge(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_id) 
         if op.x == 2u {
             let old = light_memory[place].light;
             let light = old + source_layer.average.rgb;
-            let scale = 4096.0;
-            atomicAdd(&was, u32(clamp(dot(old, vec3<f32>(1.0)) * scale, 0.0, 6e7)));
-            atomicAdd(&stays, u32(clamp(dot(light, vec3<f32>(1.0)) * scale, 0.0, 6e7)));
+            atomicAdd(&was, counted_light(old));
+            atomicAdd(&stays, counted_light(light));
+            atomicAdd(&differs, counted_light(abs(source_layer.average.rgb)));
             light_memory[place].light = light;
             textureStore(last_light, to, 0u, vec4<f32>(clamp(light, vec3<f32>(0.0), vec3<f32>(65504.0)), 1.0));
             continue;
@@ -127,8 +148,5 @@ fn merge(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_id) 
         textureStore(last_light, to, 1u + op.z, vec4<f32>(target_layer.last.rgb, 1.0));
     }
     workgroupBarrier();
-    if all(pixel.xy == vec2<u32>(0u)) && atomicLoad(&was) > 0u
-        && f32(atomicLoad(&stays)) < 0.05 * f32(atomicLoad(&was)) {
-        probe_states[index].samples = min(probe_states[index].samples, 4.0);
-    }
+    if all(pixel.xy == vec2<u32>(0u)) && atomicLoad(&differs) > 0u { renew(index); }
 }

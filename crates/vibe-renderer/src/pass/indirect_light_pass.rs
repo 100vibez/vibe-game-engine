@@ -302,7 +302,6 @@ impl State {
         }
         let exposure = resources.trial_light.as_ref().map_or(1.0, |l| l.0.uniform.exposure);
         let (mut layers, entries) = self.layers.frame(exposure, self.schedule.rest_total());
-        layers.known = self.schedule.known();
         if !first { layers.op_count = 0; }
         let every = if at_surfaces > 0 { crate::gi::vx("VX_GRID_EVERY", 4).max(1) } else { 1 };
         let due = at_surfaces as f32 + (probes - at_surfaces) as f32 / every as f32;
