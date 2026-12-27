@@ -232,7 +232,7 @@ impl Shakes {
         if first.len() == now.len() {
             self.sums.resize(now.len(), 0.0);
             for (i, sum) in self.sums.iter_mut().enumerate() {
-                *sum += (middle[i] - 0.5 * (first[i] + now[i])).abs();
+                *sum += (middle[i] - f32::midpoint(first[i], now[i])).abs();
             }
             self.frames += 1;
         }
@@ -437,7 +437,9 @@ mod tests {
     fn light_that_changes_evenly_does_not_shake() {
         let shakes = |lights: &[f32]| {
             let mut shakes = Shakes::default();
-            lights.iter().for_each(|light| shakes.add(vec![*light; 4]));
+            for light in lights {
+                shakes.add(vec![*light; 4]);
+            }
             shakes.found()
         };
         assert!(shakes(&[100.0, 101.0, 102.0, 103.0]).0 < 1e-3);
