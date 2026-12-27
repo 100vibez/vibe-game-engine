@@ -1,0 +1,7 @@
+{
+ "issue":1596,"sides":"mirror","edge":"width_m/2","offsetFromEdge":0.60,
+ "width":0.50,"height":0.55,"kind":"rail","material":"red post and cream rope",
+ "collision":true,"draw":false,"profile":"round upper corners r0.09, flat inner wall",
+ "decor":{"draw":true,"collision":false,"archive":"rail-3-shared.zip","axisOffsetFromEdge":0.85,"startOverride":{"stations":[-1.20,1.20],"axisAbsR":7.60,"outerLimitAtZero":7.80},"periodAtEdge":2,
+ "repeat":["post1","tie1","span0"],"startTie":"tie0","endTie":"tie3","shareEndPost":true,"dividerMinSeparation":10}
+}

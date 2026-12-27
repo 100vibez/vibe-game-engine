@@ -1,0 +1,45 @@
+{
+  "format": 2,
+  "kit": "spool",
+  "tier": "mid",
+  "parts": {
+    "lookout": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 7536,
+      "role": "lookout",
+      "colour": "spool-mid-0-colour.png",
+      "normal": "spool-mid-0-normal.png",
+      "orm": "spool-mid-0-orm.png",
+      "file": "spool-mid-lookout.glb"
+    },
+    "stall": {
+      "parent": "root",
+      "pivot": [
+        -16.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2996,
+      "role": "stall",
+      "colour": "spool-mid-0-colour.png",
+      "normal": "spool-mid-0-normal.png",
+      "orm": "spool-mid-0-orm.png",
+      "file": "spool-mid-stall.glb"
+    }
+  }
+}

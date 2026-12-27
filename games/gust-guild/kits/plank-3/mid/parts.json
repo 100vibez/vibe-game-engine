@@ -1,0 +1,83 @@
+{
+  "format": 2,
+  "kit": "plank",
+  "tier": "mid",
+  "parts": {
+    "board": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 118,
+      "role": "board",
+      "colour": "plank-mid-0-colour.png",
+      "normal": "plank-mid-0-normal.png",
+      "orm": "plank-mid-0-orm.png",
+      "file": "plank-mid-board.glb"
+    },
+    "bed": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 92,
+      "role": "bed",
+      "colour": "plank-mid-0-colour.png",
+      "normal": "plank-mid-0-normal.png",
+      "orm": "plank-mid-0-orm.png",
+      "file": "plank-mid-bed.glb"
+    },
+    "edge": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 316,
+      "role": "edge",
+      "colour": "plank-mid-0-colour.png",
+      "normal": "plank-mid-0-normal.png",
+      "orm": "plank-mid-0-orm.png",
+      "file": "plank-mid-edge.glb"
+    },
+    "nose": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 192,
+      "role": "nose",
+      "colour": "plank-mid-0-colour.png",
+      "normal": "plank-mid-0-normal.png",
+      "orm": "plank-mid-0-orm.png",
+      "file": "plank-mid-nose.glb"
+    }
+  }
+}

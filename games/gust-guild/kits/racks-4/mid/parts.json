@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "kit": "racks",
+  "tier": "mid",
+  "parts": {
+    "pier": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2487,
+      "role": "pier",
+      "colour": "racks-mid-0-colour.png",
+      "normal": "racks-mid-0-normal.png",
+      "orm": "racks-mid-0-orm.png",
+      "file": "racks-mid-pier.glb"
+    }
+  }
+}

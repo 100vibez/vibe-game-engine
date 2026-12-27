@@ -1,0 +1,126 @@
+{
+  "issue": 1596,
+  "kit": "pile-4-shared.zip",
+  "sites": [
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        10.02,
+        -5.8
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        5.05,
+        -5.8
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        10.02,
+        -2.5
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        5.05,
+        -2.5
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        10.02,
+        0.8
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        5.05,
+        0.8
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        10.02,
+        4.1
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        5.05,
+        4.1
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        6.29,
+        -9.8
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        8.8,
+        -7.6
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        4.92,
+        -7.2
+      ]
+    }
+  ],
+  "frame": "local pairs are kit X,Z in metres. X = minus sheet across. Survey r stays positive right. Y is world vertical.",
+  "logs": [
+    -0.36,
+    0.36
+  ],
+  "bandBelowHead": 1.48,
+  "bootTop": -3.02,
+  "capThickness": 0.35,
+  "deckThickness": 0.4,
+  "bracing": "every 6 m down for visible length > 8, clip above waves"
+}

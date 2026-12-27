@@ -1,0 +1,107 @@
+{
+  "format": 2,
+  "kit": "dye",
+  "tier": "low",
+  "parts": {
+    "cloth": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 176,
+      "role": "cloth",
+      "colour": "dye-low-0-colour.png",
+      "normal": "dye-low-0-normal.png",
+      "roughness": 1.0,
+      "metal": 0.0,
+      "file": "dye-low-cloth.glb"
+    },
+    "sampleYard": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "sampleyard",
+      "colour": "dye-low-0-colour.png",
+      "normal": "dye-low-0-normal.png",
+      "roughness": 1.0,
+      "metal": 0.0,
+      "file": "dye-low-sampleyard.glb"
+    },
+    "sampleState0": {
+      "parent": "root",
+      "pivot": [
+        -5.0,
+        1.9,
+        3.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "samplestate",
+      "colour": "dye-low-0-colour.png",
+      "normal": "dye-low-0-normal.png",
+      "roughness": 1.0,
+      "metal": 0.0,
+      "file": "dye-low-samplestate0.glb"
+    },
+    "sampleState1": {
+      "parent": "root",
+      "pivot": [
+        -5.0,
+        1.9,
+        9.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "samplestate",
+      "colour": "dye-low-0-colour.png",
+      "normal": "dye-low-0-normal.png",
+      "roughness": 1.0,
+      "metal": 0.0,
+      "file": "dye-low-samplestate1.glb"
+    },
+    "samplePost": {
+      "parent": "root",
+      "pivot": [
+        -5.0,
+        0.0,
+        3.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 44,
+      "role": "samplepost",
+      "colour": "dye-low-0-colour.png",
+      "normal": "dye-low-0-normal.png",
+      "roughness": 1.0,
+      "metal": 0.0,
+      "file": "dye-low-samplepost.glb"
+    }
+  }
+}

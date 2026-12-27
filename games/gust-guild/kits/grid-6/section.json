@@ -1,0 +1,1 @@
+{"issue":1596,"s":0,"repeat":1440,"height":0.004,"surface":"decal","collision":false,"bands":[{"s":[-0.5,0.5],"width":14,"material":"checks 0.50 pitch atlas 2/3"},{"sCentres":[-15,-11,-7,-3],"rCentres":[-2.1,2.1],"width":1.8,"length":2,"material":"cream atlas 3","stroke":0.08,"open":"+s"}],"join":"wrap s modulo 1440","railPosts":[-1.2,1.2]}

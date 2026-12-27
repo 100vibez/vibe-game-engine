@@ -1,0 +1,50 @@
+{
+  "issue": 1596,
+  "kit": "pile-4-shared.zip",
+  "sites": [
+    {
+      "s": 45,
+      "r": -2.38,
+      "H": 3.412,
+      "head": 2.662,
+      "length": 7.662,
+      "base": -5,
+      "route": "plank"
+    },
+    {
+      "s": 45,
+      "r": 2.38,
+      "H": 3.412,
+      "head": 2.662,
+      "length": 7.662,
+      "base": -5,
+      "route": "plank"
+    },
+    {
+      "s": 1140,
+      "r": 8.1859,
+      "H": 7.451439125168693,
+      "head": 6.701439125168693,
+      "length": 11.701439125168694,
+      "base": -5
+    },
+    {
+      "s": 1200,
+      "r": 7.87155,
+      "H": 5.795199111328339,
+      "head": 5.045199111328339,
+      "length": 10.045199111328339,
+      "base": -5
+    }
+  ],
+  "frame": "world vertical, route tangent projected into XZ",
+  "logs": [
+    -0.36,
+    0.36
+  ],
+  "bandBelowHead": 1.48,
+  "bootTop": -3.02,
+  "capThickness": 0.35,
+  "deckThickness": 0.4,
+  "bracing": "every 6 m down for visible length > 8, clip above waves"
+}

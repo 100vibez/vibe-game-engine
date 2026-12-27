@@ -1,0 +1,100 @@
+{
+  "format": 2,
+  "kit": "press",
+  "tier": "mid",
+  "parts": {
+    "frame": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2004,
+      "role": "frame",
+      "colour": "press-mid-0-colour.png",
+      "normal": "press-mid-0-normal.png",
+      "orm": "press-mid-0-orm.png",
+      "file": "press-mid-frame.glb"
+    },
+    "sock": {
+      "parent": "root",
+      "pivot": [
+        -2.5,
+        7.31,
+        2.05
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 388,
+      "turn": [
+        -30,
+        0
+      ],
+      "role": "sock",
+      "colour": "press-mid-0-colour.png",
+      "normal": "press-mid-0-normal.png",
+      "orm": "press-mid-0-orm.png",
+      "file": "press-mid-sock.glb"
+    },
+    "stem": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        5.43,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 40,
+      "role": "stem",
+      "colour": "press-mid-0-colour.png",
+      "normal": "press-mid-0-normal.png",
+      "orm": "press-mid-0-orm.png",
+      "file": "press-mid-stem.glb",
+      "stretchAxis": [
+        0,
+        1,
+        0
+      ],
+      "stretch": [
+        1,
+        4
+      ]
+    },
+    "stamp": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        2.74,
+        0.0
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 1418,
+      "slide": [
+        -2.64,
+        0
+      ],
+      "role": "stamp",
+      "colour": "press-mid-0-colour.png",
+      "normal": "press-mid-0-normal.png",
+      "orm": "press-mid-0-orm.png",
+      "file": "press-mid-stamp.glb"
+    }
+  }
+}

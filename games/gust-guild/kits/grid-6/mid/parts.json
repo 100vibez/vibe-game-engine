@@ -1,0 +1,140 @@
+{
+  "format": 2,
+  "kit": "grid",
+  "tier": "mid",
+  "parts": {
+    "gantry": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 3292,
+      "role": "gantry",
+      "colour": "grid-mid-0-colour.png",
+      "normal": "grid-mid-0-normal.png",
+      "orm": "grid-mid-0-orm.png",
+      "file": "grid-mid-gantry.glb"
+    },
+    "lens0": {
+      "parent": "root",
+      "pivot": [
+        -1.935,
+        5.84,
+        -0.548
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 216,
+      "role": "lamp",
+      "colour": "grid-mid-0-colour.png",
+      "normal": "grid-mid-0-normal.png",
+      "orm": "grid-mid-0-orm.png",
+      "file": "grid-mid-lens0.glb"
+    },
+    "lens1": {
+      "parent": "root",
+      "pivot": [
+        -0.645,
+        5.84,
+        -0.548
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 216,
+      "role": "lamp",
+      "colour": "grid-mid-0-colour.png",
+      "normal": "grid-mid-0-normal.png",
+      "orm": "grid-mid-0-orm.png",
+      "file": "grid-mid-lens0.glb"
+    },
+    "lens2": {
+      "parent": "root",
+      "pivot": [
+        0.645,
+        5.84,
+        -0.548
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 216,
+      "role": "lamp",
+      "colour": "grid-mid-0-colour.png",
+      "normal": "grid-mid-0-normal.png",
+      "orm": "grid-mid-0-orm.png",
+      "file": "grid-mid-lens0.glb"
+    },
+    "lens3": {
+      "parent": "root",
+      "pivot": [
+        1.935,
+        5.84,
+        -0.548
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 216,
+      "role": "lamp",
+      "colour": "grid-mid-0-colour.png",
+      "normal": "grid-mid-0-normal.png",
+      "orm": "grid-mid-0-orm.png",
+      "file": "grid-mid-lens3.glb"
+    },
+    "crown": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 720,
+      "role": "crown",
+      "colour": "grid-mid-0-colour.png",
+      "normal": "grid-mid-0-normal.png",
+      "orm": "grid-mid-0-orm.png",
+      "file": "grid-mid-crown.glb"
+    },
+    "grid": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 160,
+      "role": "grid",
+      "colour": "grid-mid-0-colour.png",
+      "normal": "grid-mid-0-normal.png",
+      "orm": "grid-mid-0-orm.png",
+      "file": "grid-mid-grid.glb"
+    }
+  }
+}
