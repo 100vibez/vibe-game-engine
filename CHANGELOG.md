@@ -70,6 +70,8 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- An orthographic view of a large scene has the light of its rooms and shades as a view with
+  perspective has it. See [REQ-RND-110](docs/requirements/rendering/REQ-RND-110.md).
 - A still picture with temporal smoothing is no longer brighter by up to 0.1 %. What a pixel remembers
   about thin things counted as light. See
   [ADR-0205](docs/decisions/ADR-0205-thin-things-come-and-go-step-by-step.md#correction).

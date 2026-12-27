@@ -458,7 +458,8 @@ impl Node for IndirectLightPass {
             state.grid = Some(grid);
             // The volumes may have changed while the scene was prepared.
             let volumes = volumes_changed || state.fresh == Fresh::Measuring(0);
-            let new = state.follow_surfaces(ctx, &grid, (view.from, scene_changed));
+            let eye = surfaces::looks_from(resources, view);
+            let new = state.follow_surfaces(ctx, &grid, (eye, scene_changed));
             let changes = (scene_changed, volumes, light_changed, moved || new);
             state.plan(&grid, changes);
             let state = &mut *state;
