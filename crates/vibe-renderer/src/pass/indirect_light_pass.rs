@@ -508,7 +508,7 @@ impl Node for IndirectLightPass {
             let changes = (scene_changed && !scene_kept, volumes, other, moved || new);
             state.plan(&grid, changes);
             if let Some(light) = &resources.trial_light {
-                state.layers.enough = state.layer_rounds as f32 * 0.36 + 4.0;
+                state.layers.enough = crate::gi::Rounds(state.layer_rounds).to_arrive() as f32;
                 state.layers.next_frame(&light.0, scene_kept);
                 if other || (scene_changed && !scene_kept) || volumes {
                     state.layers.give_up();
