@@ -29,10 +29,11 @@ Each body is a dynamic box without gravity, in steps of 1/60 s. "The kart" is a 
 4. An impulse of 99 N·s along Z, one metre to the +X side of the centre of mass, turns the body at 1 rad/s about -Y ± 0.0001 and moves it at 99/190 m/s. `PhysicsWorld::velocity_at_point` then gives 99/190 + 1 m/s along Z for the point that was pushed.
 5. `ExternalForce::at_point` gives the force and its torque about the centre of mass: 190 N along Y, one metre to the +Z side, has a torque of (-190, 0, 0) N·m, and after one second the body rises at 1 m/s ± 0.001 and turns at 190/90 rad/s about -X ± 0.01.
 6. A static body and an entity without a body are not pushed: `apply_impulse_at_point` gives `false`. For an entity without a body the centre of mass and the velocity of a point are `None`.
-7. A `BodyMass` that is added to a body that exists, or changed, counts from the next step. A `Collider` that is changed afterwards does not bring its own mass back.
+7. A `BodyMass` that is added to a body that exists, or changed, counts from the next step on. A `Collider` that is changed afterwards does not bring its own mass back.
 8. A body that lost its `BodyMass` has, after the next step, the mass and the centre of mass that its collider gives it.
 9. A body that is made after the component has its mass. Without a body the component does nothing.
 10. `BodyMass::of_box` gives the inertia of a box of one density: for 190 kg and sides of (1.6, 1.42, 2.1) m it is (101.75, 110.36, 72.46) ± 0.01.
+11. The mass counts in the step in which it is given, before the pushes of that step: a body that is made with a `BodyMass` of 190 kg and an `ExternalImpulse` of 190 N·s along Z goes at 1 m/s ± 0.00001 after its first step.
 
 ## Verification
 

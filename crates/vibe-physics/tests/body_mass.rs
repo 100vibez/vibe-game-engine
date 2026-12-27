@@ -207,6 +207,23 @@ fn req_phys_040_a_body_made_after_the_component_has_its_mass() {
 }
 
 #[test]
+fn req_phys_040_a_push_in_the_first_step_moves_the_body_by_its_mass() {
+    let mut app = app_without_gravity();
+    let push = ExternalImpulse {
+        impulse: Vec3::Z * 190.0,
+        ..ExternalImpulse::default()
+    };
+    let entity = kart(&mut app, 0.0);
+    app.world_mut().insert(entity, push);
+
+    steps(&mut app, 1);
+
+    // Counted a step later, the mass would not be there for the push of the first step.
+    let speed = body(&app, entity).linvel();
+    assert!(near(speed, Vec3::Z, 1.0e-5), "{speed}");
+}
+
+#[test]
 fn req_phys_040_the_box_of_one_density_has_the_inertia_of_the_formula() {
     // A kart of 1.6 m width, 1.42 m height and 2.1 m length.
     let mass = BodyMass::of_box(190.0, Vec3::new(1.6, 1.42, 2.1));

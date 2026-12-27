@@ -252,14 +252,24 @@ A pair that does not touch has no contact and sends no collision event. `ray_cas
 
 Without `BodyMass` a body takes its mass from the shape and the density of its collider. With it, the body has exactly the mass in kg, the centre of mass in metres in its own frame, and the inertia in kg·m² about its X, Y and Z axis that the component gives ([REQ-PHYS-040](../requirements/physics/REQ-PHYS-040.md)). A vehicle is tuned this way: its mass and the height of its centre of mass are known numbers, and its collider is only a shell.
 
-```rust,ignore
-// A kart of 190 kg. Its centre of mass is 0.27 m over its origin.
-let mass = BodyMass::new(190.0, Vec3::new(90.0, 99.0, 72.0)).with_centre(Vec3::new(0.0, 0.27, 0.0));
-// When only the mass and the size are known: the inertia of a box of one density.
-let first_guess = BodyMass::of_box(190.0, Vec3::new(1.6, 1.42, 2.1));
+```rust,no_run
+use vibe_engine::physics::BodyMass;
+use vibe_engine::prelude::*;
+
+fn spawn_kart(mut commands: Commands) {
+    commands.spawn((
+        Transform::from_xyz(0.0, 1.0, 0.0),
+        RigidBodyType::Dynamic,
+        Collider::cuboid(0.8, 0.5, 0.96),
+        // 190 kg. The centre of mass is 0.27 m over the origin of the body.
+        BodyMass::new(190.0, Vec3::new(90.0, 99.0, 72.0)).with_centre(Vec3::new(0.0, 0.27, 0.0)),
+    ));
+}
 ```
 
-The component can be put on the entity before its body exists, with it or later. A change counts from the next step, and removing it gives the mass of the collider back. A scene file and the editor do not know the component yet.
+When only the mass and the size are known, `BodyMass::of_box(190.0, Vec3::new(1.6, 1.42, 2.1))` gives the inertia of a box of one density.
+
+The component can be put on the entity before its body exists, with it or later. It counts in the step that follows, before the pushes of that step, and removing it gives the mass of the collider back. A scene file and the editor do not know the component yet.
 
 ### A push at a point
 
@@ -275,15 +285,29 @@ The component can be put on the entity before its body exists, with it or later.
 
 A system that pushes this way runs in the fixed step, before the systems of the physics, so that the push changes the speed with which the next step starts.
 
-```rust,ignore
+```rust,no_run
+use vibe_engine::core::PhysicsSystems;
+use vibe_engine::physics::PhysicsWorld;
+use vibe_engine::prelude::*;
+
+/// Marks the crates that are pushed.
+struct Pushed;
+component!(Pushed);
+
 fn push_the_corner(mut physics: ResMut<PhysicsWorld>, crates: Query<Entity, With<Pushed>>) {
     for entity in &crates {
-        let Some(centre) = physics.centre_of_mass(entity) else { continue };
+        let Some(centre) = physics.centre_of_mass(entity) else {
+            continue;
+        };
         physics.apply_impulse_at_point(entity, Vec3::Z * 5.0, centre + Vec3::X * 0.5);
     }
 }
 
-app.add_system_in(Phase::FixedStep, push_the_corner.before(PhysicsSystems::Dim3));
+fn main() {
+    let mut app = App::new();
+    app.add_plugin(DefaultPlugins);
+    app.add_system_in(Phase::FixedStep, push_the_corner.before(PhysicsSystems::Dim3));
+}
 ```
 
 ### Impulses

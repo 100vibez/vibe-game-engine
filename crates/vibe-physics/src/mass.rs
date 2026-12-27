@@ -50,15 +50,18 @@ fn give(world: &mut PhysicsWorld, entity: Entity, mass: &BodyMass) {
     let Some(body) = world.body_mut(entity) else {
         return;
     };
-    if !has(body, &wanted) {
+    let mut is_changed = !has(body, &wanted);
+    if is_changed {
         body.set_additional_mass_properties(wanted, true);
     }
     let handle = world.collider_handle(entity);
-    let Some(collider) = handle.and_then(|handle| world.colliders.get_mut(handle)) else {
-        return;
-    };
-    if collider.density() != 0.0 {
+    let collider = handle.and_then(|handle| world.colliders.get_mut(handle));
+    if let Some(collider) = collider.filter(|collider| collider.density() != 0.0) {
         collider.set_density(0.0);
+        is_changed = true;
+    }
+    if is_changed {
+        count_at_once(world, entity);
     }
 }
 
@@ -70,5 +73,21 @@ fn take_away(world: &mut PhysicsWorld, entity: Entity, density: Option<f32>) {
     let collider = handle.and_then(|handle| world.colliders.get_mut(handle));
     if let (Some(collider), Some(density)) = (collider, density) {
         collider.set_density(density);
+    }
+    count_at_once(world, entity);
+}
+
+/// Makes the body count its mass now. The library would count it in its next step: until
+/// then an impulse of this step, which is applied before the step, would move the body by
+/// the mass that it had before.
+fn count_at_once(world: &mut PhysicsWorld, entity: Entity) {
+    let Some(handle) = world.body_handle(entity) else {
+        return;
+    };
+    let PhysicsWorld {
+        bodies, colliders, ..
+    } = world;
+    if let Some(body) = bodies.get_mut(handle) {
+        body.recompute_mass_properties_from_colliders(colliders);
     }
 }
