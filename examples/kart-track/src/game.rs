@@ -49,6 +49,14 @@ impl Plugin for KartTrackPlugin {
         app.add_system(read_keys);
         app.add_system_in(Phase::FixedStep, drive.before(PhysicsSystems::Dim3));
         app.add_system_in(Phase::FixedStep, count_laps.after(PhysicsSystems::Dim3));
+        // The kart of a kit where the environment names one, the grey box otherwise.
+        let kit = shown::place_kit(app);
+        if let Err(why) = &kit {
+            if !matches!(why, shown::NoKit::NotAsked) {
+                log::warn!("no kit, the kart is the grey box: {why:?}");
+            }
+        }
+        app.insert_resource(shown::Grey(kit.is_err()));
         app.add_system(shown::follow);
         app.add_system(chase::follow);
         app.add_system(show_numbers);
@@ -198,6 +206,7 @@ fn place_kart(
     course: Res<Course>,
     colliders: Res<ModelColliders>,
     keys: Res<Keys>,
+    grey: Res<shown::Grey>,
     mut karts: Query<(&mut Kart, &mut Transform, &mut Velocity)>,
     mut waited: ResMut<Grid>,
     mut commands: Commands,
@@ -226,7 +235,9 @@ fn place_kart(
         Velocity::default(),
         Kart::default(),
     ));
-    shown::spawn(&mut commands);
+    if grey.0 {
+        shown::spawn(&mut commands);
+    }
 }
 
 /// Reads the keys.

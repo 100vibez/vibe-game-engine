@@ -4,7 +4,8 @@
 //! frame is a sixtieth of a second whatever the machine needs for it, and every second
 //! frame is written to the folder as a picture: 30 pictures for a second of driving. The
 //! program ends a second after the lap, or after the station `KART_FILM_END`. With
-//! `KART_FILM_DRIFT=1` the driver drifts in the two bends that the drift is judged in.
+//! `KART_FILM_DRIFT=1` the driver drifts in the two bends that the drift is judged in, and
+//! with `KART_FILM_SIDE=1` the camera is at the right side of the kart.
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
@@ -17,6 +18,7 @@ use vibe_engine::ecs::{Commands, Query, ResMut};
 use vibe_engine::prelude::*;
 use vibe_engine::render::RenderCaptureRequest;
 
+use crate::chase::Chase;
 use crate::game::{Kart, Keys};
 
 /// The frames of driving between two pictures.
@@ -59,6 +61,9 @@ pub fn set_up(app: &mut App) {
         frames: 0,
         after: None,
     });
+    if std::env::var_os("KART_FILM_SIDE").is_some() {
+        app.world_mut().resource_mut::<Chase>().from_the_side = true;
+    }
     app.add_system(roll);
 }
 

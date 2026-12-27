@@ -44,7 +44,39 @@ eight gates in their order.
 With `KART_FILM=<folder>` the driver that follows the middle of the track drives one lap
 and every second frame is written to the folder as a picture, 30 for a second of driving,
 whatever the machine needs for a frame. `KART_FILM_END=<station>` ends the film after a
-station of the first lap, and `KART_FILM_DRIFT=1` lets the driver drift in the two bends.
+station of the first lap, `KART_FILM_DRIFT=1` lets the driver drift in the two bends, and
+`KART_FILM_SIDE=1` puts the camera at the right side of the kart.
+
+## The kart of a kit
+
+The kart is a grey box on four wheels. It is drawn as a model when the program finds a
+folder of kits: the folder that `KART_KITS` names, or `assets/kits` of this program when it
+is there. A kit is a folder of parts, one file for each, and a list of them:
+
+```text
+<folder>/candidate-3/mid/parts.json
+<folder>/candidate-3/mid/shell.glb, wheel1_1.glb, ...
+```
+
+`KART_KIT` names another kit than `candidate-3` and `KART_KIT_TIER` another tier than `mid`
+(`low` has fewer triangles). The list gives each part its parent, the place of its pivot in
+metres and the axis that it turns about:
+
+```json
+{ "wheel1_1": { "parent": "root", "pivot": [0.61, 0.30, 0.60], "axis": [1, 0, 0] } }
+```
+
+The program makes one entity of each part, under the part that the list names as its parent,
+at its pivot. A kit has its nose along +Z and the engine drives along -Z, so the whole kit
+is turned by half a turn about the up axis; nothing is mirrored. A part whose pivot is
+where a wheel of the kart is becomes that wheel: it goes up and down with the suspension,
+steers about the up axis and rolls about its own axis, one turn for each 1.88 m of road.
+The other parts stay as the kit has them.
+
+How the kart drives does not change: the physics is that of the grey box. When the list is
+missing or wrong the program says why in the log and draws the grey box.
+
+The first start with a kit prepares its pictures and takes about ten seconds longer.
 
 ## Explore the program
 

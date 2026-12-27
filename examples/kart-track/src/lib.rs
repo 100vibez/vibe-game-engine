@@ -13,6 +13,7 @@ pub mod exact;
 pub mod film;
 pub mod game;
 pub mod kart;
+pub mod kit;
 pub mod shown;
 pub mod sim;
 pub mod track;

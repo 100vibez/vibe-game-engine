@@ -7,14 +7,18 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-use vibe_engine::ecs::{Commands, Query, Without};
-use vibe_engine::physics::{VehicleDrive, VehicleState};
+use uuid::Uuid;
+use vibe_engine::assets::AssetRoot;
+use vibe_engine::ecs::{Commands, Entity, Query, Res, ResMut, Without};
+use vibe_engine::physics::{VehicleDrive, VehicleState, Wheel};
 use vibe_engine::prelude::*;
+use vibe_engine::scene::{derived_id, EntityIdMap, SceneSpawner};
 
 use crate::game::Kart;
 use crate::kart::{self, TYRE};
+use crate::kit::{self, Kit};
 
 /// The size of the box, in metres: across, up and along.
 const BODY: Vec3 = Vec3::new(1.1, 0.42, 1.92);
@@ -22,6 +26,11 @@ const BODY: Vec3 = Vec3::new(1.1, 0.42, 1.92);
 const BODY_HEIGHT: f32 = 0.52;
 /// How wide a tyre is, in metres.
 const TYRE_WIDTH: f32 = 0.3;
+
+/// Whether the kart is drawn as the grey box on four wheels: when there is no kit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Grey(pub bool);
+resource!(Grey);
 
 /// A part of the kart that is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +42,7 @@ pub enum Shown {
 }
 component!(Shown);
 
-/// Makes the parts that are drawn.
+/// Makes the grey parts that are drawn when there is no kit.
 pub fn spawn(commands: &mut Commands) {
     let grey = |grey: f32| Material::color(Vec4::new(grey, grey, grey, 1.0));
     commands.spawn((
@@ -100,5 +109,136 @@ pub fn follow(
                     * Quat::from_rotation_z(FRAC_PI_2);
             }
         }
+    }
+}
+
+/// The kit of the kart, and which tier of it, when the environment names none.
+const KIT: (&str, &str) = ("candidate-3", "mid");
+/// How near the pivot of a part has to be to a wheel of the kart to be that wheel, in metres.
+const NEAR: f32 = 0.05;
+
+/// A wheel of the kit.
+#[derive(Debug, Clone, Copy)]
+struct KitWheel {
+    entity: Entity,
+    /// Its pivot and the axis that it rolls about, as the kit has them.
+    pivot: Vec3,
+    axis: Vec3,
+    /// How far it has rolled, in radians.
+    rolled: f32,
+}
+
+/// The kart of a kit that is drawn in the place of the grey box.
+#[derive(Debug, Clone)]
+pub struct ShownKit {
+    /// The entity of the kit: every part is under it.
+    root: Entity,
+    /// Its wheels in the order of the wheels of the kart, where the kit has one there.
+    wheels: [Option<KitWheel>; 4],
+}
+resource!(ShownKit);
+
+/// Why there is no kart of a kit.
+#[derive(Debug)]
+pub enum NoKit {
+    /// The environment names no folder of kits.
+    NotAsked,
+    /// The list of the parts cannot be read, or is not one.
+    List(String),
+    /// The engine did not place the scene of the kit.
+    Scene(String),
+}
+
+/// Places the kart of the kit that the environment names: `KART_KITS` is the folder of the
+/// unpacked kits, `KART_KIT` the kit in it and `KART_KIT_TIER` its tier.
+///
+/// # Errors
+///
+/// When no folder is named, when the list of the parts is missing or wrong, and when the
+/// engine does not place its scene.
+pub fn place_kit(app: &mut App) -> Result<(), NoKit> {
+    let folder = kit::folder().ok_or(NoKit::NotAsked)?;
+    let named = |variable, otherwise: &str| std::env::var(variable).unwrap_or(otherwise.into());
+    let tier = format!(
+        "{}/{}",
+        named("KART_KIT", KIT.0),
+        named("KART_KIT_TIER", KIT.1)
+    );
+    let list = folder.join(&tier).join("parts.json");
+    let text = std::fs::read_to_string(&list)
+        .map_err(|error| NoKit::List(format!("{}: {error}", list.display())))?;
+    let kit = Kit::read(&text).map_err(|error| NoKit::List(error.to_string()))?;
+    let placed = kit.scene(&tier);
+    app.insert_resource(AssetRoot::new(&folder));
+    let instance = Uuid::new_v4();
+    SceneSpawner::spawn_instance(
+        app.world_mut(),
+        &placed.scene,
+        instance,
+        Transform::default(),
+    )
+    .map_err(|error| NoKit::Scene(error.to_string()))?;
+    let ids = app.world().resource::<EntityIdMap>();
+    let entity = |id: Uuid| ids.get_entity(derived_id(instance, &[id]));
+    let root = entity(placed.root).ok_or_else(|| NoKit::Scene("no entity of the kit".into()))?;
+    let tune = kart::tune();
+    let mut wheels = [None; 4];
+    for part in &kit.parts {
+        // The kit has its nose along +Z and the kart along -Z: half a turn about Y.
+        let place = Vec3::new(-part.pivot.x, part.pivot.y, -part.pivot.z);
+        let is_here = |wheel: &Wheel| wheel.centre.distance(place) < NEAR;
+        let Some(wheel) = tune.wheels.iter().position(is_here) else {
+            continue;
+        };
+        wheels[wheel] = entity(placed.parts[&part.name]).map(|entity| KitWheel {
+            entity,
+            pivot: part.pivot,
+            axis: part.axis,
+            rolled: 0.0,
+        });
+    }
+    log::info!(
+        "the kart is the kit {tier}, with {} wheels",
+        wheels.iter().flatten().count()
+    );
+    app.insert_resource(ShownKit { root, wheels });
+    app.add_system(follow_with_kit);
+    Ok(())
+}
+
+/// Puts the kit where the kart is, and turns its wheels.
+fn follow_with_kit(
+    time: Res<Time>,
+    mut kit: ResMut<ShownKit>,
+    karts: Query<(&Kart, &Transform, &VehicleDrive, Option<&VehicleState>)>,
+    mut parts: Query<&mut Transform, Without<Kart>>,
+) {
+    let Some((kart, transform, drive, state)) = karts.iter().next() else {
+        return;
+    };
+    if let Some(mut root) = parts.get_mut(kit.root) {
+        root.position = transform.position;
+        root.rotation = turn(kart, transform) * Quat::from_rotation_y(PI);
+    }
+    for (index, wheel) in kit.wheels.iter_mut().enumerate() {
+        let Some(wheel) = wheel else { continue };
+        let state = state.and_then(|state| state.wheels.get(index));
+        let (travel, speed) = state.map_or((0.0, 0.0), |state| (state.travel, state.speed));
+        wheel.rolled = (wheel.rolled + speed / TYRE * time.delta_secs()) % TAU;
+        let steer = drive.wheels.get(index).map_or(0.0, |wheel| wheel.steer);
+        let against = if index < 2 {
+            kart.driver.shown_slip
+        } else {
+            0.0
+        };
+        let Some(mut part) = parts.get_mut(wheel.entity) else {
+            continue;
+        };
+        part.position = wheel.pivot + Vec3::Y * travel;
+        // It steers about Y first, then rolls about its own axis.
+        let roll = wheel.axis.try_normalize().map_or(Quat::IDENTITY, |axis| {
+            Quat::from_axis_angle(axis, wheel.rolled)
+        });
+        part.rotation = Quat::from_rotation_y(steer - against) * roll;
     }
 }
