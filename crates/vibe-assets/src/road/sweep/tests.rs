@@ -2,6 +2,7 @@
 //! the corners of the bands themselves. `lanes.rs` has the tests with lanes.
 
 mod lanes;
+mod lay;
 
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;

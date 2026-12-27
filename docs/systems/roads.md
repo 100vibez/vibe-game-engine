@@ -138,6 +138,69 @@ fn sweep(road: &Road) -> SweptRoad {
 
 To draw a swept road and to collide with it, put its meshes into the store of models under a name, in a startup system. The road is then a model like one from a file: `Mesh::asset(name)` draws it, and a `Collider` with the shape `ColliderShape::ModelTriMesh` of that name collides with it.
 
+## What stands beside a road and what lies on it
+
+A thing with a body is **placed**: a post, a pile, a gantry is a model that stands, unbent, at a point of the road. A thing that is flat or thin is **laid**: a mark of paint or a line follows the road with every one of its corners ([REQ-ASSET-041](../requirements/assets/REQ-ASSET-041.md), [ADR-0217](../decisions/ADR-0217-a-road-is-dressed-by-ranges-lanes-points-and-laid-meshes.md)). Laid, a box of 2 m on a bend of 15 m would shear; placed, a mark of 4 m would stand off the road at a crest.
+
+### Points along an edge
+
+`road.along_edge(&point, spacing, from)` gives points along the line that a point of the section draws along the road, `spacing` metres apart **along that line**, the first one at the station `from`. The posts of a rail are 2 m apart along the rail: on the outside of a bend that is less than 2 m of the road, and on the inside more. Around a ring of 100 m a rail at 107 m has 336 posts and one at 93 m has 292.
+
+```rust,no_run
+use glam::{DQuat, DVec3};
+use vibe_engine::assets::road::{Road, SectionPoint};
+
+/// Where the posts of a rail stand, 0.85 m outside the right edge and 2 m apart.
+fn posts(road: &Road) -> Vec<(DVec3, DQuat)> {
+    let posts = road.along_edge(&SectionPoint::right(0.85, 0.0), 2.0, 0.0);
+    // A post leans with the road. `frame.upright()` would stand it straight up.
+    let place = |frame: &vibe_engine::assets::road::RoadFrame| (frame.centre, frame.turn());
+    posts.frames.iter().map(place).collect()
+}
+```
+
+Each point is a `RoadFrame`: its `centre` is the point, its `forward` is along the line, and `frame.turn()` is the turn for a model that has its front along -Z. `frame.upright()` is the same place with the up of the world, for what stands straight on a road that leans, as a pile under it. `posts.stations` has the station of each point.
+
+On a closed road the points go once around, and the spacing is changed a little so that the last point is as far from the first as every point is from the next: `posts.spacing` says what it became. On an open road the points go on to the end.
+
+### A mesh laid on the road
+
+`road.lay(&mesh, station, &band, &options)` lays a mesh on a band of the road. The mesh is read as it would lie on a straight, level road that goes along -Z from the origin: `x` is metres to the right of the centre line, `y` metres over the band, and `-z` metres along the road from `station`. On such a road it is moved and nothing else; on any other road every corner goes to its own place.
+
+```rust,no_run
+use vibe_engine::assets::road::{Band, DrawnMesh, Road, SectionPoint, SweepOptions};
+
+/// A line of paint across the start of a lap: 0.3 m long, 4 mm over the road.
+fn start_line(road: &Road, options: &SweepOptions) -> DrawnMesh {
+    let half = road.width_at(0.0) as f32 / 2.0;
+    let line = DrawnMesh {
+        positions: vec![
+            [-half, 0.004, 0.15],
+            [half, 0.004, 0.15],
+            [half, 0.004, -0.15],
+            [-half, 0.004, -0.15],
+        ],
+        normals: vec![[0.0, 1.0, 0.0]; 4],
+        uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+        indices: vec![0, 1, 2, 0, 2, 3],
+    };
+    // The band and the options that the road was swept with.
+    let deck = Band::new(vec![SectionPoint::left(0.0, 0.0), SectionPoint::right(0.0, 0.0)]);
+    road.lay(&line, 0.0, &deck, options)
+}
+```
+
+**The triangles are cut** where the band has its rows, its lanes and the line across each of its quads, and every piece lies on one facet of what is drawn. A triangle is flat and the road is not: a mark of 4 m over a crest with a radius of 100 m, put down by its corners alone, is 16 mm under the road in its middle. Cut, it is 4 mm over every facet. So give `lay` the band and the `SweepOptions` that the road was swept with. A machine that draws the road in fewer rows lays its marks with its own options, and they lie on what it draws.
+
+- `lay` lays on what is drawn. `lay_on_ground` lays on the rows of the ground, for a mesh that bodies and wheels meet.
+- `lay_at(&mesh, (station, &point), &band, &options)` has the origin of the mesh at a point of the section: `x` is then metres to the right of that point and `y` metres over it. A rope between two posts is laid from the point where the posts stand, and stays there where the road gets wider. To make a mesh of 2 m fit the bay between two posts, multiply its `z` by the stations between them over 2.
+- The band has to go from left to right, as a deck does. What reaches beyond it lies on its outermost lane, carried on.
+- Normals turn with the road, and the places on a picture are carried to the new corners.
+- On a closed road the stations go around: a mark from half a metre before the start line to half a metre after it is one call.
+- A model that has its front along +Z is turned by half a turn about Y before it is laid, as before it is placed.
+
+The result is a mesh like one of the sweep: put it into the store of models and draw it.
+
 ## Gates and laps
 
 `Gates` are stations that have to be passed in their order ([REQ-ASSET-039](../requirements/assets/REQ-ASSET-039.md)). The last one ends a lap; on a closed road that is the line across the start.

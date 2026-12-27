@@ -5,6 +5,7 @@
 //! from these: where the road is at a station, which way is across it and up from it, and
 //! where a point of the world is on it.
 
+mod edge;
 mod exact;
 mod gates;
 mod keys;
@@ -12,8 +13,9 @@ mod line;
 mod section;
 mod sweep;
 
-use glam::DVec3;
+use glam::{DMat3, DQuat, DVec3};
 
+pub use edge::EdgePoints;
 pub use gates::{Gates, Passed, Progress};
 pub use keys::Keys;
 pub use line::CentreLine;
@@ -57,6 +59,31 @@ pub struct RoadFrame {
     pub right: DVec3,
     /// Out of the surface of the road.
     pub up: DVec3,
+}
+
+impl RoadFrame {
+    /// The same place with the up of the world as its up, and forward level: for what
+    /// stands upright on a road that leans or climbs, as a pile under it. A road does not
+    /// point straight up, so its forward has a level part.
+    #[must_use]
+    pub fn upright(&self) -> Self {
+        let level = DVec3::new(self.forward.x, 0.0, self.forward.z);
+        let forward = level / level.length();
+        Self {
+            centre: self.centre,
+            forward,
+            right: forward.cross(DVec3::Y),
+            up: DVec3::Y,
+        }
+    }
+
+    /// The turn that brings the axes of the engine onto the frame: +X onto right, +Y onto
+    /// up and -Z onto forward. A model with its front along -Z that is given this turn
+    /// faces along the road.
+    #[must_use]
+    pub fn turn(&self) -> DQuat {
+        DQuat::from_mat3(&DMat3::from_cols(self.right, self.up, -self.forward))
+    }
 }
 
 /// Where a point of the world is on a road.
