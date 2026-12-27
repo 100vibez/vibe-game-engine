@@ -42,6 +42,23 @@ The rules of the light:
 4. Lamps are banded by the same steps on their own cosine. Their fall with distance stays smooth.
 5. Bounced and ambient light stay smooth. They are multiplied by `shade` where the band of the sun is the lowest, by `cast` where only a shadow keeps the sun away, and by neither in the sun. Without a sun they are not coloured.
 
+## Levels
+
+The scene is the same on every level (#1585). A level only leaves parts out.
+
+| Level | The look there |
+|---|---|
+| Lowest: a phone of some years ago, a television | Surfaces lit as they are drawn. Bands for the sun and lamps, colours of bands, `shade` and `cast`: all of this step, with no picture read and no pass |
+| Middle | The same in the pass that lights all pixels at once. Later the rim by a step in depth and the outline |
+| Top | The same. Later outlines wider than 3 pixels |
+
+The target that the designer of the first cartoon game gives for the lowest level is one sun with two broad bands and a cool shadow, one hard glint, a modest rim of the sun, a studio from numbers on gold, an oval shadow under each racer in place of shadow maps, and a line of 1 to 2 pixels on chosen things, at 1280 × 720 and 30 pictures a second. Of that, the engine cannot give today:
+
+- **The oval shadow under a thing.** Without shadow maps nothing darkens the ground under a racer, and `cast` has no shadow to colour. `shade` does not need a shadow map and holds.
+- **The hard glint.** The highlight is the smooth one of the material. A setting for it is proposed with the rim.
+- **The rim, the studio on gold, the line:** the next steps of #1606 and #1609. The line on the lowest level is not decided before a device is measured.
+- **The device itself.** No phone is in the tests, the engine has no texture format that a phone reads (ADR-0008 names it as later), and the time of this step is measured on a desktop card only.
+
 ## Consequences
 
 - **How many looks.** Fifteen with names and one for materials that name none. The channel is a half float: with rows up to 15 it keeps 128 steps of occlusion or more.
