@@ -173,7 +173,8 @@ impl Schedule {
     pub(crate) fn renew(&mut self, probes: u32) {
         self.light = self.light.wrapping_add(1);
         self.renews = true;
-        self.left = (self.rounds.0 - self.rounds.to_arrive()) * probes.div_ceil(per_frame());
+        // Some may need all rounds: those that lost nearly all their light.
+        self.left = self.rounds.0 * probes.div_ceil(per_frame());
     }
 
     /// How often a probe counts as measured that has not seen the last change yet.
@@ -280,7 +281,7 @@ impl Schedule {
 
     /// Whether the light of `probes` can still be far from that at rest.
     pub(crate) fn arrives(&self, probes: u32) -> bool {
-        self.left > (self.rounds.0 - self.rounds.to_arrive()) * probes.div_ceil(per_frame())
+        !self.renews && self.left > (self.rounds.0 - self.rounds.to_arrive()) * probes.div_ceil(per_frame())
     }
 
     /// How often each of `probes` was measured since the scene changed, or `u32::MAX` when

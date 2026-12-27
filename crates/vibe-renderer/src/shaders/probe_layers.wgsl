@@ -1,6 +1,6 @@
 // TRIAL 3 of #1580, local only: chooses the probes of a frame, and lets layers go into others.
 @group(0) @binding(0) var<uniform> probe_grids: ProbeGrids;
-@group(0) @binding(1) var<storage, read> probe_states: array<ProbeState>;
+@group(0) @binding(1) var<storage, read_write> probe_states: array<ProbeState>;
 @group(0) @binding(2) var<storage, read> probe_tables: ProbeTables;
 @group(0) @binding(3) var<storage, read_write> work: Work;
 @group(0) @binding(4) var<storage, read_write> light_memory: array<LightMemory>;
@@ -88,6 +88,12 @@ fn list_due(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_i
     }
 }
 
+// The light at rest of a probe before and after a layer went into it.
+var<workgroup> was: atomic<u32>;
+var<workgroup> stays: atomic<u32>;
+
+/// Of a probe that lost nearly all its light, what is left is mostly the noise of what went. It
+/// measures as after a change, so that this leaves it before its average begins.
 @compute @workgroup_size(8, 8)
 fn merge(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_id) pixel: vec3<u32>) {
     let index = group.x;
@@ -103,7 +109,11 @@ fn merge(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_id) 
         layer_memory[op.y * probe_grids.old_states * 64u + place] = LayerPixel(vec4<f32>(0.0), vec4<f32>(0.0));
         textureStore(last_light, to, 1u + op.y, vec4<f32>(0.0, 0.0, 0.0, 1.0));
         if op.x == 2u {
-            let light = light_memory[place].light + source_layer.average.rgb;
+            let old = light_memory[place].light;
+            let light = old + source_layer.average.rgb;
+            let scale = 4096.0;
+            atomicAdd(&was, u32(clamp(dot(old, vec3<f32>(1.0)) * scale, 0.0, 6e7)));
+            atomicAdd(&stays, u32(clamp(dot(light, vec3<f32>(1.0)) * scale, 0.0, 6e7)));
             light_memory[place].light = light;
             textureStore(last_light, to, 0u, vec4<f32>(clamp(light, vec3<f32>(0.0), vec3<f32>(65504.0)), 1.0));
             continue;
@@ -115,5 +125,10 @@ fn merge(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_id) 
         target_layer.last = vec4<f32>(target_layer.last.rgb + source_layer.last.rgb, 1.0);
         layer_memory[into] = target_layer;
         textureStore(last_light, to, 1u + op.z, vec4<f32>(target_layer.last.rgb, 1.0));
+    }
+    workgroupBarrier();
+    if all(pixel.xy == vec2<u32>(0u)) && atomicLoad(&was) > 0u
+        && f32(atomicLoad(&stays)) < 0.05 * f32(atomicLoad(&was)) {
+        probe_states[index].samples = min(probe_states[index].samples, 4.0);
     }
 }
