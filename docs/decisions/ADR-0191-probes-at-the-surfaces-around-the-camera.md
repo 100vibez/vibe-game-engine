@@ -59,6 +59,8 @@ The sunlit room of #1455, 6 × 4 × 24 m, without a volume, at 18 places: 17 are
 | The same with windows | 136 | 0.31 |
 | Turn and tilt of 0.25° in a frame, 20 m above a land with 400 houses | 8.5 | 0.13 |
 
+A jump in the hall with windows changes one part by 1.49 in one frame and by 0.99 in another. The pictures show why: the horizon, and then the bright underside, come into view at the top of a window as the eye passes its height. The light of the walls stays.
+
 A walk along a closed corridor changed a part by up to 25.8 without taking the movement out; now it changes nothing.
 
 **Time**, whole frames at rest, 200 frames in turns with the state before, three rounds, while other programs were at work:
