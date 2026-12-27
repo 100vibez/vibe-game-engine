@@ -1,0 +1,47 @@
+# REQ-RND-143: Bounced light follows a change within two seconds
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-143 |
+| Area | Rendering |
+| Priority | High |
+| Status | Proposed |
+| Source | Issue #1580 |
+| Crates | `vibe-renderer` |
+
+## Requirement
+
+With `indirect_light` set to `IndirectLight::Probes`, the bounced light of a scene whose light was at rest SHALL be near its new end within two seconds of any change of a light, the sun, an object or the camera, and SHALL stay near the light of the moment while the change goes on.
+
+## Rationale
+
+Every change makes all probes measure their light again. In a hall of 108 m a lamp that is switched on needs 849 frames until 19 of 20 parts of the picture are within 10 % of their end, and 1,029 for 5 %: 14 and 17 seconds. The light behind a torch that is carried is 19 to 35 % wrong for the whole walk, and it flickers all the time.
+
+## Acceptance criteria
+
+The three scenes are the room, the hall and the street of the measuring tool (`cargo run -p vibe-benchmark -- light-curve`). A part is a square of 24 × 24 pixels. "Within 10 %" means that 19 of 20 parts are within 10 % of their light at rest after the change. Frames are counted at 60 a second.
+
+1. With 1,024 probes a frame: when a lamp is switched on or off, a door opens, the sun jumps by 10°, or the camera is set 60 m away, the bounced light is within 10 % after 30 frames and within 5 % after 120, in all three scenes.
+2. While a torch is carried through a scene at 1.5 m/s, the bounced light at each of eight places of the walk is within 5 % of the light at rest with the torch at that place.
+3. While the light changes, no part changes by more than REQ-RND-105 allows, and what was measured apart goes into the light at rest without any step: at most 0.05 of 255 in that frame.
+4. After 60 lamps were switched off and on again, 19 of 20 parts are within 2 % of the light at rest before.
+5. Measuring takes at most 3 ms a frame more than at rest on an Apple M5 at 2560 × 1440 while a torch is carried, and nothing once the probes rest.
+
+## Verification
+
+Each criterion gets a test in `crates/vibe-engine/tests/render_features/` with the code that meets it. The trials on #1580 measured the method on an Apple M5, with local switches:
+
+| Criterion | Measured |
+|---|---|
+| 1 | Met by lamps, doors and the camera in all three scenes. The camera in the street is on the edge: 21 to 30 frames for 10 % in three runs. The sun is within 10 % after 16 frames. **Within 5 % it misses in the hall: 135 frames** |
+| 2 | 0.5 to 3.4 % |
+| 3 | No step when the light goes over (0.000 of 255) |
+| 4 | After 61 times: 1.5 % in the room, 0.5 % in the hall, 0.2 % in the street |
+| 5 | 1.4 to 3.0 ms for the whole frame, with the shadow of the torch |
+
+## Notes
+
+- A level that is loaded, and the first scene of a game, have no light at rest yet. REQ-RND-105, criterion 6, says how long they wait unseen. #1598 stores the light at rest with the level.
+- A scene that is made during play and shown at once is not covered: the hall takes 387 frames to 10 % there ([ADR-0213](../../decisions/ADR-0213-changed-light-is-measured-apart.md)).
+- A weak GPU measures 256 probes a frame. Lamps and doors keep the limits of criterion 1 there; the hall's sun and the street's camera do not.
+- How near the light at rest is to the true one is not part of this: see REQ-RND-110 and #1569.
