@@ -129,6 +129,7 @@ fn follow(
 | `LockedAxes` | The body does not move along, or turn about, an axis that is locked. A body that moves on an axis when it is locked stops on it |
 | `Ccd` | `Ccd::Enabled` keeps a fast body from passing through a thin collider between two steps |
 | `CollisionGroups { memberships, filters }` | Decides which colliders this collider touches. See [Collision groups](#collision-groups) |
+| `BodyMass { mass, centre, inertia }` | The body has this mass, centre of mass and inertia, and the density of its collider does not count. See [A mass in numbers](#a-mass-in-numbers). 3D only |
 
 `GravityScale`, `Damping`, `LockedAxes`, `Ccd` and `CollisionGroups` can each be put on the entity before its body exists, with it or later. A change counts from the next step. Removing the component gives the default back: gravity scale 1, no damping, no locked axis, CCD off, every group ([REQ-PHYS-008](../requirements/physics/REQ-PHYS-008.md)).
 
@@ -247,6 +248,68 @@ let shot_of_player = CollisionGroups::new(0b010, 0b100);
 
 A pair that does not touch has no contact and sends no collision event. `ray_cast` and `point_intersections` do not look at the groups; a [query with a filter](#queries) can.
 
+### A mass in numbers
+
+Without `BodyMass` a body takes its mass from the shape and the density of its collider. With it, the body has exactly the mass in kg, the centre of mass in metres in its own frame, and the inertia in kg·m² about its X, Y and Z axis that the component gives ([REQ-PHYS-040](../requirements/physics/REQ-PHYS-040.md)). A vehicle is tuned this way: its mass and the height of its centre of mass are known numbers, and its collider is only a shell.
+
+```rust,no_run
+use vibe_engine::physics::BodyMass;
+use vibe_engine::prelude::*;
+
+fn spawn_kart(mut commands: Commands) {
+    commands.spawn((
+        Transform::from_xyz(0.0, 1.0, 0.0),
+        RigidBodyType::Dynamic,
+        Collider::cuboid(0.8, 0.5, 0.96),
+        // 190 kg. The centre of mass is 0.27 m over the origin of the body.
+        BodyMass::new(190.0, Vec3::new(90.0, 99.0, 72.0)).with_centre(Vec3::new(0.0, 0.27, 0.0)),
+    ));
+}
+```
+
+When only the mass and the size are known, `BodyMass::of_box(190.0, Vec3::new(1.6, 1.42, 2.1))` gives the inertia of a box of one density.
+
+The component can be put on the entity before its body exists, with it or later. It counts in the step that follows, before the pushes of that step, and removing it gives the mass of the collider back. A scene file and the editor do not know the component yet.
+
+### A push at a point
+
+`ExternalForce` and `ExternalImpulse` push a body at its centre of mass. A push somewhere else also turns the body: a wheel that pushes at the road leans a car in a bend. `PhysicsWorld` gives what this needs, in 3D ([REQ-PHYS-040](../requirements/physics/REQ-PHYS-040.md)):
+
+| Method | Gives |
+|---|---|
+| `centre_of_mass(entity)` | Where the centre of mass of the body is, in the world |
+| `velocity_at_point(entity, point)` | How fast a point that moves with the body moves, in m/s: the speed of the body plus what its turning adds there |
+| `apply_impulse_at_point(entity, impulse, point)` | Pushes a dynamic body once, with an impulse in N·s at a point in the world. `false` for any other entity |
+
+`ExternalForce::at_point(force, point, centre_of_mass)` is the force for every step with the torque that it has about the centre of mass.
+
+A system that pushes this way runs in the fixed step, before the systems of the physics, so that the push changes the speed with which the next step starts.
+
+```rust,no_run
+use vibe_engine::core::PhysicsSystems;
+use vibe_engine::physics::PhysicsWorld;
+use vibe_engine::prelude::*;
+
+/// Marks the crates that are pushed.
+struct Pushed;
+component!(Pushed);
+
+fn push_the_corner(mut physics: ResMut<PhysicsWorld>, crates: Query<Entity, With<Pushed>>) {
+    for entity in &crates {
+        let Some(centre) = physics.centre_of_mass(entity) else {
+            continue;
+        };
+        physics.apply_impulse_at_point(entity, Vec3::Z * 5.0, centre + Vec3::X * 0.5);
+    }
+}
+
+fn main() {
+    let mut app = App::new();
+    app.add_plugin(DefaultPlugins);
+    app.add_system_in(Phase::FixedStep, push_the_corner.before(PhysicsSystems::Dim3));
+}
+```
+
 ### Impulses
 
 ```rust,no_run
@@ -328,6 +391,80 @@ To carry a 3D character, give a horizontal box platform a `RigidBodyType::Kinema
 A jump leaves the deck before it moves and takes no speed from it. When walking off, the character follows the rim until the shape loses support. A landing starts carry on the following step ([REQ-PHYS-033](../requirements/physics/REQ-PHYS-033.md)).
 
 A character has no limit of force when it pushes, and cannot crouch or swim. `vibe-physics-2d` has the same controller ([A character in 2D](#a-character-in-2d)).
+
+## Vehicles
+
+A `Vehicle` makes a dynamic body stand and drive on wheels ([REQ-PHYS-042](../requirements/physics/REQ-PHYS-042.md), [ADR-0214](../decisions/ADR-0214-a-vehicle-on-wheels-that-are-not-bodies.md)). 3D only. A wheel is not a body: in each fixed step, before the step of the simulation, a ball of the size of the tyre is cast down to find the ground, a spring pushes the body up there, and the tyre pushes it along the ground within its grip. The collider of the body is a shell that does not touch the road.
+
+```rust,no_run
+use vibe_engine::physics::{BodyMass, Vehicle, Wheel};
+use vibe_engine::prelude::*;
+
+// A kart of 190 kg. The origin of the body is on the road when it stands.
+fn spawn_kart(mut commands: Commands) {
+    let wheel = |x: f32, z: f32| Wheel {
+        centre: Vec3::new(x, 0.3, z), // at rest, in the frame of the body
+        radius: 0.3,
+        rest_load: 466.0, // N: a quarter of the weight
+        spring: 12_000.0, // N/m
+        damper: 850.0,    // N·s/m
+        droop: 0.035,     // m down from rest
+        bump: 0.065,      // m up from rest
+        ..Wheel::default()
+    };
+    commands.spawn((
+        Transform::default(),
+        RigidBodyType::Dynamic,
+        // A shell whose floor is 0.15 m over the road.
+        Collider::cuboid(0.8, 0.5, 0.96).with_local_pose(Vec3::new(0.0, 0.65, 0.0), Vec3::ZERO),
+        BodyMass::new(190.0, Vec3::new(90.0, 99.0, 72.0)).with_centre(Vec3::new(0.0, 0.27, 0.0)),
+        Vehicle {
+            // Forward is -Z: front left, front right, rear left, rear right.
+            wheels: vec![
+                wheel(-0.61, -0.6),
+                wheel(0.61, -0.6),
+                wheel(-0.63, 0.6),
+                wheel(0.63, 0.6),
+            ],
+            grip: vec![1.55, 0.8], // on SurfaceKind(0) and SurfaceKind(1)
+            ..Vehicle::default()
+        },
+    ));
+}
+```
+
+| `Wheel` | Meaning |
+|---|---|
+| `centre`, `radius` | Where the centre of the wheel is at rest, in the frame of the body, and the radius of the tyre, in metres |
+| `rest_load` | What the wheel carries when the vehicle stands, in N. With the shares of the weight as rest loads the vehicle stands at rest |
+| `spring`, `damper` | In N/m and N·s/m |
+| `droop`, `bump` | How far the wheel goes down and up from rest, in metres. Lower than the droop it is in the air. At the end of the bump the body is stopped without a bounce |
+| `second_spring`, `second_from` | A second spring, in N/m, that is added from this travel on |
+| `peak_slip` | The slip angle, in radians, at which the tyre has its whole grip to the side. `0`: the whole grip at any angle |
+
+| `Vehicle` | Default | Meaning |
+|---|---|---|
+| `wheels` | none | The wheels |
+| `grip` | `[1.0]` | The grip on each `SurfaceKind`, as a part of the load. A kind past the end has the grip of kind 0 ([REQ-PHYS-041](../requirements/physics/REQ-PHYS-041.md)) |
+| `sharing` | `InProportion` | What gives way when driving and turning together ask for more than the grip: both by the same part, or `SideFirst { margin }`: turning first, and the drive gets `margin` of what is left |
+| `steepest_ground` | `60` | Steeper ground, in degrees from the floor of the body, is a wall and not ground |
+| `most_load_for_grip` | `3` | The most load that counts for the grip, in rest loads |
+
+**What the game asks.** `VehicleDrive` has one `WheelDrive` for each wheel: `steer` in radians (positive turns the wheel to the left), `drive` in N (negative drives back), `brake` in N (it stops the wheel and holds it, and never turns it back) and `grip` (a scale, `1.0`). The steps read it until the game changes it. Which wheels drive, how the brake is split between the axles and how far the wheels steer at a speed are the game's rules: a system of the game writes `VehicleDrive` in `FixedStep`, before `PhysicsSystems::Dim3`.
+
+**What the game reads.** `VehicleState` has one `WheelState` for each wheel: `ground` (the entity it stands on, `None` in the air), `surface`, `travel`, `load`, `forward_force`, `side_force`, `grip_used` (0 to 1; at 1 the tyre slides), `slip` (the slip angle), `speed`, `point`, `normal` and `rolled` (the angle for the picture of the wheel).
+
+**The kind of a surface.** `SurfaceKind(n)` on the entity of a collider says what the ground is; the game gives the numbers their meaning. A collider without it is of kind 0.
+
+**Good to know.**
+
+- A vehicle stands on a slope with its brakes, and across a slope without them.
+- A vehicle at rest sleeps and costs nothing. A `drive` that is asked of a wheel wakes it.
+- Ground that is made in the same step as the vehicle is found from the next step, as by every cast: make the ground first.
+- While a wheel stands on ground the vehicle adds gravity to its body itself, and holds the body with a force against the gravity of the simulation. `ExternalForce` on the same entity still works.
+- Ground that can move is pushed back by the wheels.
+- A wheel has no spin of its own: wheelspin and a locked wheel are drawn by the game from `grip_used`.
+- Not there yet: a bar against leaning between the wheels of an axle, a tyre in the shape of a cylinder, and entries in scene files and the editor.
 
 ## Configuration
 

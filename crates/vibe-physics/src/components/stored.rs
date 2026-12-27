@@ -15,3 +15,5 @@ vibe_core::component!(GravityScale);
 vibe_core::component!(Damping);
 vibe_core::component!(CollisionGroups);
 vibe_core::component!(Ccd);
+#[cfg(dim3)]
+vibe_core::component!(super::BodyMass);
