@@ -129,6 +129,8 @@ It names a scene and the render settings of its project, relative to the file. S
 cargo run --release -p vibe-benchmark -- light-curve                   # all scenes and changes
 cargo run --release -p vibe-benchmark -- light-curve hall lamp-off sun # one scene, two changes
 cargo run --release -p vibe-benchmark -- light-curve --path-traced     # with the path-traced light beside it
+cargo run --release -p vibe-benchmark -- light-curve --torch           # a lamp that is carried through the scenes
+cargo run --release -p vibe-benchmark -- light-curve --torch-times     # what the GPU needs for it
 ```
 
 Changes a scene that is at rest and measures each picture after it: how far is it from the light that the engine ends with? The three scenes, `room`, `hall` and `street`, are boxes of one grey under an even sky (`src/curve/scenes.rs`). The changes follow one another in this order, each once the probes rest: `new-scene`, `lamp-off`, `lamp-on`, `sun` (moved by 10°), `door` (opened to a lit room), `camera` (set 60 m away) and `level` (handed over and measured before it is shown, as a game loads one). When only some are named, the others are left out, and the scene is as if they had not happened. A small room has no place 60 m away, and the street has no door.
@@ -204,3 +206,20 @@ cargo run --release -p vibe-benchmark -- sponza --textures=off            # or b
 ```
 
 Compressed textures are kept in `target/benchmark/textures`. `--first-start` deletes that folder first, so the run shows how long a game takes when it is started for the first time.
+
+### A lamp that is carried
+
+`--torch` takes the lamp of each scene in the hand, 1.5 m above the ground, and walks with it at 1.5 m/s for 15 seconds, in place of the changes. The camera stands still. At eight places of the first ten seconds the picture is compared with the one that the engine ends with when the lamp stays there.
+
+| Column | Meaning |
+|---|---|
+| from its light at rest | How far 19 of 20 parts are from the light with the lamp at rest there, at most, and all light together |
+| of all | The bounced light of the lamp, as a part of all light of the picture |
+| away, strength | How far that bounced light alone is from the one at rest, and how much of it there is |
+| behind by | After how many frames, of the 300 that follow, the bounced light is most like that of this place, and how far it still is from it then. Where much is left, it is noise that decides and the number says little |
+| flicker | As `stability` measures it, in pictures with a gamma of 2.2 and no tone curve |
+| shakes | How far a pixel is from the mean of the frame before and the one after, in steps of 255. Light that changes evenly has none of it |
+
+The light that comes straight from the lamp is filmed in a black world without bounced light and taken away. The lines "nothing bounces" are that film on the light of the scene without the lamp: what is left there is the lamp itself and the temporal smoothing.
+
+`--torch-times` prints the passes that take longer in the walk than at rest, at 2560×1440. Run it with nothing else on the GPU. The time of a pass is what it added to the frame, so work that runs beside another pass can be counted there.
