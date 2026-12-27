@@ -107,6 +107,8 @@ fn add_physics(app: &mut App) {
         sync_changed_velocities,
         apply_forces,
         crate::character::move_characters,
+        #[cfg(dim3)]
+        crate::vehicle::drive_vehicles,
         keep_poses_before_step,
         physics_step,
         sync_transforms_to_ecs,
