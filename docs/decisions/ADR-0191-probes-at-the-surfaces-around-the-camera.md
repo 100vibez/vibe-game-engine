@@ -74,7 +74,7 @@ A walk along a closed corridor changed a part by up to 25.8 without taking the m
 
 That is 0.3 to 0.5 ms more, and in two noisy rounds 1.0. On a walk a frame takes about 1.5 ms more than at rest, against 0.8 ms with the grid alone. In every fourth frame the CPU needs 1.1 ms to bring together what the rays found, and the table of the cells, 0.7 MB, goes to the GPU. In its second frame a large scene makes 11 pipelines and 17 textures again, for the shaders that read these probes; no later frame makes any. The RTX 2080 SUPER is measured in the final pass.
 
-**A new place**, 60 m away in the same hall: four of five spots have their final light within 10 % in the first 20 frames, the fifth after 40. With the grid alone it took up to 220. The probes rest after 1,050 to 1,440 frames in place of 600.
+**A new place**, 60 m away in the same hall: four of five spots have their final light within 10 % in the first 20 frames, the fifth after 40. With the grid alone it took up to 220. The probes rest after 1,050 to 1,440 frames in place of 600. In a new scene of the editor, with its ground, the picture rests after 1,884 to 1,905 frames, about half a minute at 60 frames a second. With all probes in use it can take 2,000.
 
 **Memory.** Computed from the sizes of the buffers: a scene whose grid follows the camera takes 54 MB more for probes and 0.7 MB for the table of the cells. A smaller scene takes nothing more.
 
