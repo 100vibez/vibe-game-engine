@@ -537,6 +537,8 @@ impl Node for IndirectLightPass {
             // More turns need the token of the frame: the queue's answer for each part that
             // is handed over goes to it (REQ-RND-107).
             state.unseen_turns = unseen;
+            // The picture takes one step in a frame, so a second turn that is seen only measures.
+            state.steps = state.steps.map(|_| Steps { light: 0.0, share: 0.0 });
             let turns = match unseen {
                 true => UNSEEN_TURNS,
                 false => 1 + u32::from(state.layers.is_new()),

@@ -333,6 +333,32 @@ impl Torch {
     }
 }
 
+/// TRIAL: how far the light at rest is from the first one after the lamp was switched many times,
+/// and after a sun that went away in small steps and came back.
+pub fn drift(place: &Place, renderer: &mut HeadlessRenderer) -> Result<(), String> {
+    wait_for_rest(renderer)?;
+    let first = parts_of(&mean(renderer)?, SIZE);
+    let mut say = |renderer: &mut HeadlessRenderer, what: &str| -> Result<(), String> {
+        wait_for_rest(renderer)?;
+        let now = parts_of(&mean(renderer)?, SIZE);
+        let (most, all) = distance(&now, &first);
+        let more = now.iter().sum::<f32>() / first.iter().sum::<f32>() - 1.0;
+        println!("{:6} {what:24} {:5.1} % {:5.1} % {:+5.1} %", place.name, 100.0 * most, 100.0 * all, 100.0 * more);
+        Ok(())
+    };
+    say(renderer, "nothing changed")?;
+    for (times, wait) in [(1, 400), (10, 45), (40, 17), (10, 200)] {
+        for _ in 0..times {
+            for on in [0.0, 1.0] {
+                switch(renderer.world_mut(), on)?;
+                renderer.run(wait)?;
+            }
+        }
+        say(renderer, &format!("{times} x off, on, {wait} frames"))?;
+    }
+    Ok(())
+}
+
 /// The GPU's times of the passes while the lamp rests and while it is carried: prints the frame
 /// and each pass that takes longer in the walk.
 pub fn times(

@@ -163,6 +163,11 @@ fn renderer(place: &Place, order: &Order, bounced: bool) -> Result<HeadlessRende
 }
 
 fn carry_lamp(place: &Place, order: &Order) -> Result<(), String> {
+    if std::env::var("VX_DRIFT").is_ok() {
+        let mut one = renderer(place, order, true)?;
+        film::prepare(place, &mut one);
+        return torch::drift(place, &mut one);
+    }
     let mut both = (
         renderer(place, order, true)?,
         renderer(place, order, false)?,
