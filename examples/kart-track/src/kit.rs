@@ -280,6 +280,12 @@ pub fn folder() -> Option<PathBuf> {
     named.or_else(|| Some(PathBuf::from(OWN)).filter(|own| own.is_dir()))
 }
 
+/// The tier of the kits that are drawn: the one that `KART_KIT_TIER` names, or `mid`.
+#[must_use]
+pub fn tier() -> String {
+    std::env::var("KART_KIT_TIER").unwrap_or_else(|_| "mid".into())
+}
+
 /// The newest version of a kit in a folder of kits: of the folders `<name>-<number>`, the
 /// one with the highest number.
 #[must_use]

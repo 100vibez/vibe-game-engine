@@ -139,7 +139,7 @@ pub fn follow(
 
 /// The kit of the kart, of which the newest version is taken, and which tier of it, when
 /// the environment names none.
-const KIT: (&str, &str) = ("candidate", "mid");
+const KIT: &str = "candidate";
 
 /// A wheel of the kit.
 #[derive(Debug, Clone, Copy)]
@@ -178,9 +178,9 @@ pub enum NoKit {
 /// its tier inside the folder of the kits.
 fn listed(folder: &Path) -> Result<(Kit, String), NoKit> {
     let named = |variable: &str| std::env::var(variable).ok();
-    let kit = named("KART_KIT").or_else(|| kit::newest(folder, KIT.0));
-    let kit = kit.ok_or_else(|| NoKit::List(format!("no kit {}-<number>", KIT.0)))?;
-    let tier = format!("{kit}/{}", named("KART_KIT_TIER").unwrap_or(KIT.1.into()));
+    let kit = named("KART_KIT").or_else(|| kit::newest(folder, KIT));
+    let kit = kit.ok_or_else(|| NoKit::List(format!("no kit {KIT}-<number>")))?;
+    let tier = format!("{kit}/{}", kit::tier());
     let list = folder.join(&tier).join("parts.json");
     let text = std::fs::read_to_string(&list)
         .map_err(|error| NoKit::List(format!("{}: {error}", list.display())))?;

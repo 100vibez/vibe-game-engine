@@ -1,6 +1,8 @@
-# Spool Square · deck 3
+# Spool Square · deck 5
 
 Format 2. Metres, +Y up, +Z forward, +X driver’s left as seen from behind. Survey r increases right, so x = −Δr from the chosen anchor. Preserve surveyed world sites. Every pivot is relative to the kit root even for children. Load parts.json → parts by file, placing repeated references independently. Texture names and factors match the GLB. An absent normal means [0,0,1] in tangent space. Low maps are at most 512².
+
+On both edges the 0.35 m scallop strip runs from U .125 inward tips to U .250 straight at runoff. The atlas already has that coverage. Use the same outward order on both sides. The worked GLB is already left-positive. Never negate its vertices on import.
 
 Road surface at main s65, y=0. Edge drops 0.40 m.
 
@@ -10,7 +12,7 @@ Use main.csv, cloth.csv and plank.csv. Station is 3D arc length. Use the banked 
 
 Weld the union of main and branch across each overlap. Blend height and bank, omit buried trim, never draw coplanar sheets. Run dividing rails only beyond the 10 m separation limit and clear merge gates. See rail-section.json for the companion to the already frozen rail-3-shared.zip. Sweep its invisible rounded collider, instance the visible parts by edge arc length at 2 m. Share the end post and interior tie. Keep 0.60 m runoff free. At the start ease the visible rail axis to ±7.60 at s −1.20 and +1.20. One rope crosses zero clear of both feet. Keep collision on the runoff boundary.
 
-Pass 3 · deck-4-shared.zip supersedes deck 1. Standard sRGB white studio test of the actual matte material, unchanged specular IOR. Fit resized to 516 × 370. Median 10 × 8 pixels at deck (465,179), runoff (284,147), trim (328,153). Target → mid → low.
+Historical colour calibration. Standard sRGB white studio test of the actual matte material, unchanged specular IOR. Fit resized to 516 × 370. Median 10 × 8 pixels at deck (465,179), runoff (284,147), trim (328,153). Target → mid → low.
 
 - Deck 85/57/141 → 86/55.5/140 → 85/55/139
 
