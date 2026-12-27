@@ -392,6 +392,80 @@ A jump leaves the deck before it moves and takes no speed from it. When walking 
 
 A character has no limit of force when it pushes, and cannot crouch or swim. `vibe-physics-2d` has the same controller ([A character in 2D](#a-character-in-2d)).
 
+## Vehicles
+
+A `Vehicle` makes a dynamic body stand and drive on wheels ([REQ-PHYS-042](../requirements/physics/REQ-PHYS-042.md), [ADR-0214](../decisions/ADR-0214-a-vehicle-on-wheels-that-are-not-bodies.md)). 3D only. A wheel is not a body: in each fixed step, before the step of the simulation, a ball of the size of the tyre is cast down to find the ground, a spring pushes the body up there, and the tyre pushes it along the ground within its grip. The collider of the body is a shell that does not touch the road.
+
+```rust,no_run
+use vibe_engine::physics::{BodyMass, Vehicle, Wheel};
+use vibe_engine::prelude::*;
+
+// A kart of 190 kg. The origin of the body is on the road when it stands.
+fn spawn_kart(mut commands: Commands) {
+    let wheel = |x: f32, z: f32| Wheel {
+        centre: Vec3::new(x, 0.3, z), // at rest, in the frame of the body
+        radius: 0.3,
+        rest_load: 466.0, // N: a quarter of the weight
+        spring: 12_000.0, // N/m
+        damper: 850.0,    // N·s/m
+        droop: 0.035,     // m down from rest
+        bump: 0.065,      // m up from rest
+        ..Wheel::default()
+    };
+    commands.spawn((
+        Transform::default(),
+        RigidBodyType::Dynamic,
+        // A shell whose floor is 0.15 m over the road.
+        Collider::cuboid(0.8, 0.5, 0.96).with_local_pose(Vec3::new(0.0, 0.65, 0.0), Vec3::ZERO),
+        BodyMass::new(190.0, Vec3::new(90.0, 99.0, 72.0)).with_centre(Vec3::new(0.0, 0.27, 0.0)),
+        Vehicle {
+            // Forward is -Z: front left, front right, rear left, rear right.
+            wheels: vec![
+                wheel(-0.61, -0.6),
+                wheel(0.61, -0.6),
+                wheel(-0.63, 0.6),
+                wheel(0.63, 0.6),
+            ],
+            grip: vec![1.55, 0.8], // on SurfaceKind(0) and SurfaceKind(1)
+            ..Vehicle::default()
+        },
+    ));
+}
+```
+
+| `Wheel` | Meaning |
+|---|---|
+| `centre`, `radius` | Where the centre of the wheel is at rest, in the frame of the body, and the radius of the tyre, in metres |
+| `rest_load` | What the wheel carries when the vehicle stands, in N. With the shares of the weight as rest loads the vehicle stands at rest |
+| `spring`, `damper` | In N/m and N·s/m |
+| `droop`, `bump` | How far the wheel goes down and up from rest, in metres. Lower than the droop it is in the air. At the end of the bump the body is stopped without a bounce |
+| `second_spring`, `second_from` | A second spring, in N/m, that is added from this travel on |
+| `peak_slip` | The slip angle, in radians, at which the tyre has its whole grip to the side. `0`: the whole grip at any angle |
+
+| `Vehicle` | Default | Meaning |
+|---|---|---|
+| `wheels` | none | The wheels |
+| `grip` | `[1.0]` | The grip on each `SurfaceKind`, as a part of the load. A kind past the end has the grip of kind 0 ([REQ-PHYS-041](../requirements/physics/REQ-PHYS-041.md)) |
+| `sharing` | `InProportion` | What gives way when driving and turning together ask for more than the grip: both by the same part, or `SideFirst { margin }`: turning first, and the drive gets `margin` of what is left |
+| `steepest_ground` | `60` | Steeper ground, in degrees from the floor of the body, is a wall and not ground |
+| `most_load_for_grip` | `3` | The most load that counts for the grip, in rest loads |
+
+**What the game asks.** `VehicleDrive` has one `WheelDrive` for each wheel: `steer` in radians (positive turns the wheel to the left), `drive` in N (negative drives back), `brake` in N (it stops the wheel and holds it, and never turns it back) and `grip` (a scale, `1.0`). The steps read it until the game changes it. Which wheels drive, how the brake is split between the axles and how far the wheels steer at a speed are the game's rules: a system of the game writes `VehicleDrive` in `FixedStep`, before `PhysicsSystems::Dim3`.
+
+**What the game reads.** `VehicleState` has one `WheelState` for each wheel: `ground` (the entity it stands on, `None` in the air), `surface`, `travel`, `load`, `forward_force`, `side_force`, `grip_used` (0 to 1; at 1 the tyre slides), `slip` (the slip angle), `speed`, `point`, `normal` and `rolled` (the angle for the picture of the wheel).
+
+**The kind of a surface.** `SurfaceKind(n)` on the entity of a collider says what the ground is; the game gives the numbers their meaning. A collider without it is of kind 0.
+
+**Good to know.**
+
+- A vehicle stands on a slope with its brakes, and across a slope without them.
+- A vehicle at rest sleeps and costs nothing. A `drive` that is asked of a wheel wakes it.
+- Ground that is made in the same step as the vehicle is found from the next step, as by every cast: make the ground first.
+- While a wheel stands on ground the vehicle adds gravity to its body itself, and holds the body with a force against the gravity of the simulation. `ExternalForce` on the same entity still works.
+- Ground that can move is pushed back by the wheels.
+- A wheel has no spin of its own: wheelspin and a locked wheel are drawn by the game from `grip_used`.
+- Not there yet: a bar against leaning between the wheels of an axle, a tyre in the shape of a cylinder, and entries in scene files and the editor.
+
 ## Configuration
 
 `PhysicsConfig` is a resource. Systems can change it, and the next step uses the new values.

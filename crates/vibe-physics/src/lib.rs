@@ -54,6 +54,8 @@ mod step_poses;
 mod sync;
 mod systems;
 #[cfg(dim3)]
+mod vehicle;
+#[cfg(dim3)]
 mod wire;
 mod world;
 
@@ -77,6 +79,11 @@ pub mod prelude {
     pub use crate::step::physics_step;
     pub use crate::sync::{sync_new_bodies, sync_new_colliders, sync_removed_bodies};
     pub use crate::systems::{apply_forces, sync_transforms_to_ecs, sync_velocities_from_rapier};
+    #[cfg(dim3)]
+    pub use crate::vehicle::{
+        drive_vehicles, GripSharing, SurfaceKind, Vehicle, VehicleDrive, VehicleState, Wheel,
+        WheelDrive, WheelState,
+    };
     pub use crate::world::PhysicsWorld;
 }
 
@@ -95,6 +102,11 @@ pub use query::{QueryFilter, RayHit, ShapeHit};
 pub use step::physics_step;
 pub use sync::*;
 pub use systems::*;
+#[cfg(dim3)]
+pub use vehicle::{
+    drive_vehicles, GripSharing, SurfaceKind, Vehicle, VehicleDrive, VehicleState, Wheel,
+    WheelDrive, WheelState,
+};
 pub use world::*;
 
 /// Compiles the code samples of the README, which are for 3D. Those of the 2D crate are not
