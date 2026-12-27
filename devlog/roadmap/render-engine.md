@@ -147,6 +147,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] Bloom spreads a part of all light, without a threshold, and adds no light (#969, ADR-0126, REQ-RND-076).
 - [x] A scene sets the strength and the width of its bloom (#1337, ADR-0177, REQ-RND-097).
 - [x] A scene sets the colours of its picture: white balance, tints, contrast, saturation (#1340, ADR-0178, REQ-RND-098).
+- [x] A project or a scene sharpens its picture, which brings back most of the fine detail that temporal smoothing takes (#1328, ADR-0207, REQ-RND-135).
 - [x] A scene chooses its tone curve; `AgX` keeps the hue of bright warm light (#1336, ADR-0197, REQ-RND-119).
 - [x] The glow of a lamp leaves the picture and comes into it without a jump (#1362, ADR-0187, REQ-RND-106), and so does that of sprites, transparent bodies and the sun (#1442, ADR-0193, REQ-RND-111).
 - [x] Small lamps give bloom their light under temporal smoothing, down to half a pixel (#1338, #1384, #1383, ADR-0182, ADR-0206, REQ-RND-103). Open: faint points in the picture itself, and the slow start of a small lamp that is turned on (#1383).

@@ -146,6 +146,10 @@ pub struct OutputSettings {
     /// The noise before the picture is rounded to the steps of its target (REQ-RND-108). A
     /// scene can choose another ([`SceneFilm::dithering`](crate::SceneFilm)).
     pub dithering: Dithering,
+    /// How much the picture is sharpened before the noise and the rounding, from 0, not at
+    /// all, to 1 (REQ-RND-135). A scene can have its own
+    /// ([`SceneFilm::sharpness`](crate::SceneFilm)).
+    pub sharpness: f32,
 }
 
 /// How the exposure follows the brightness of the picture.
@@ -180,6 +184,7 @@ impl Default for OutputSettings {
             depth_format: wgpu::TextureFormat::Depth32Float,
             exposure: 0.0,
             dithering: Dithering::default(),
+            sharpness: 0.0,
         }
     }
 }

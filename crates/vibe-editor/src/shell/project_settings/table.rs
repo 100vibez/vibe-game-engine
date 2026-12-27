@@ -123,6 +123,7 @@ pub(super) fn categories() -> Vec<Category> {
                 local_exposure(),
                 bloom(),
                 tonemapping(),
+                sharpness(),
                 dithering(),
             ],
         },
@@ -328,6 +329,21 @@ fn tonemapping() -> Setting {
         hint: "The curve that turns the light of the picture into the colours of the display.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.tonemapping, &CURVES),
         copy: |from, to| to.tonemapping = from.tonemapping,
+        shown: always,
+    }
+}
+
+fn sharpness() -> Setting {
+    Setting {
+        name: "Sharpness",
+        hint: "Brings back fine detail that smoothing takes from the picture. 0 changes \
+               nothing, 0.5 is a good value with temporal smoothing, and near 1 edges get \
+               bright and dark rims. A scene can have its own.",
+        draw: |ui, name, choices| {
+            let slider = egui::Slider::new(&mut choices.sharpness, 0.0..=1.0).max_decimals(2);
+            ui.add(slider).accessible_name(name)
+        },
+        copy: |from, to| to.sharpness = from.sharpness,
         shown: always,
     }
 }

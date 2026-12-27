@@ -41,7 +41,9 @@ struct ToneMappingUniform {
     rounding_first: f32,
     grade: Grade,
     /// The vignette: its strength, and the squares of the tangents of half the view.
-    vignette: vec4<f32>,
+    vignette: vec3<f32>,
+    /// How much the picture is sharpened, from 0 to 1.
+    sharpness: f32,
 }
 
 /// The colour grading of the scene (`GradeUniform` in `grading.rs`).
@@ -280,7 +282,9 @@ fn in_glow(uv: vec2<f32>) -> vec2<f32> {
 fn glowing(in: VertexOutput) -> vec3<f32> {
     // The picture has the size of the target. Its pixel is read as it is, because a filter may
     // add a little of the pixels beside it, which shows next to a hard edge.
-    let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
+    let pixel = vec2<i32>(in.position.xy);
+    let light = textureLoad(hdr_texture, pixel, 0).rgb;
+    let scene = sharpened(light, pixel, params.exposure * automatic.x, params.sharpness);
     let bloom = textureSample(bloom_texture, hdr_sampler, in_glow(in.uv)).rgb;
     // The glow is a part of the light that is spread around, so it adds none (ADR-0126). Under
     // temporal smoothing it also has what the smoothing took from small lamps (REQ-RND-103).
@@ -467,9 +471,11 @@ fn glow_stops(luma: f32, exposure: f32) -> f32 {
 fn fs_local(in: VertexOutput) -> @location(0) vec4<f32> {
     let grain = grain_here(in.position);
     let exposure = params.exposure * automatic.x;
-    let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
+    let pixel = vec2<i32>(in.position.xy);
+    let scene = textureLoad(hdr_texture, pixel, 0).rgb;
     let bloom = textureSample(bloom_texture, hdr_sampler, in_glow(in.uv)).rgb;
-    let sharp = scene * exp2(local_stops(luminance(scene), in.uv, exposure));
+    let stops = local_stops(luminance(scene), in.uv, exposure);
+    let sharp = sharpened(scene, pixel, exposure, params.sharpness) * exp2(stops);
     let glow = bloom * exp2(glow_stops(luminance(bloom), exposure));
     let light = mix(sharp, glow, params.bloom_intensity) * exposure;
     return display(light, in.uv, grain, in.position);

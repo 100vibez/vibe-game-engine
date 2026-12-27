@@ -8,7 +8,8 @@ use image::RgbaImage;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    DirectionalLight, RenderConfig, SceneDithering, SceneFilm, Smoothing, Tonemapping,
+    DirectionalLight, RenderConfig, SceneDithering, SceneFilm, SceneSharpening, Smoothing,
+    Tonemapping,
 };
 
 use crate::common::*;
@@ -18,6 +19,8 @@ const NOTHING: SceneFilm = SceneFilm {
     grain_size: 1.0,
     vignette: 0.0,
     dithering: SceneDithering::AsProject,
+    sharpening: SceneSharpening::AsProject,
+    sharpness: 0.0,
 };
 const GRAIN: SceneFilm = SceneFilm {
     grain: 1.0,

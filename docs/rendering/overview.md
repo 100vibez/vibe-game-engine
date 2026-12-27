@@ -77,7 +77,7 @@ The last column shows what those choices produce.
 | `local_exposure` — `BilateralGrid(LocalExposureSettings)` or `None` | `None` | `BilateralGrid` |
 | `bloom` — `Glow(BloomSettings)` or `None` | `None` | `Glow` |
 | `tonemapping` — `None`, `Reinhard`, `ACES`, `Filmic` or `AgX`; [a scene can choose another](post-processing.md#the-tone-curve-of-a-scene) | `ACES` | `ACES` |
-| `output` — scale, exposure in stops, and [dithering](post-processing.md#dithering) | 1×, 0 stops, `Still` | 1×, 0 stops, `Still` |
+| `output` — scale, exposure in stops, [dithering](post-processing.md#dithering) and [sharpness](post-processing.md#sharpness) | 1×, 0 stops, `Still`, 0 | 1×, 0 stops, `Still`, 0 |
 | `debug` — [debug views](post-processing.md#debug-views) | Off | Off |
 | `added` — [game features](#order-of-passes) | Empty | Empty |
 

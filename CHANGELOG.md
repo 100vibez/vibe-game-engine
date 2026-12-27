@@ -70,6 +70,12 @@ carry no commitment to ship a particular feature.
 
 ### Rendering
 
+- The picture can be sharpened, which brings back fine detail that temporal smoothing takes:
+  `"sharpness": 0.5` in the render settings of the project, or a value of its own in a scene's
+  `SceneFilm`. The default is 0, and pictures stay as they were. `RenderChoices` is no longer
+  `Eq`, because the value has decimals. See
+  [Sharpness](docs/rendering/post-processing.md#sharpness) and
+  [REQ-RND-135](docs/requirements/rendering/REQ-RND-135.md).
 - A lamp smaller than a pixel keeps its glow under temporal smoothing, down to half a pixel. When
   it is turned off, its glow fades within 40 frames and is not gone at once. See
   [the guide](docs/rendering/post-processing.md),
