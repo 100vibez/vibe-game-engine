@@ -13,6 +13,8 @@ mod impacts;
 mod invalid_shapes;
 mod modifiers;
 mod one_way;
+#[cfg(feature = "same-on-every-machine")]
+mod same_step;
 mod segments;
 mod storage_order;
 

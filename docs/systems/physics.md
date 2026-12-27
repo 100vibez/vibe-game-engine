@@ -62,6 +62,20 @@ The plugin runs these systems in this order, in every fixed step:
 
 **The order within a system.** Each system that writes to Rapier goes over its entities in the order of `Entity`, which is the order in which the game made them: bodies and colliders are removed and created in that order, and the characters move in it. The order in which the ECS keeps the entities does not count, so a component that the physics does not read changes nothing in a step, whenever it is added ([REQ-PHYS-035](../requirements/physics/REQ-PHYS-035.md)). Two runs that make the same entities in the same order give the same steps on one computer; see the requirement for what is not promised.
 
+**The same step on every machine.** Two computers with different processors give the same steps too, bit for bit, when both run the same build of the game, make the same entities in the same order and give them the same inputs in the same steps ([REQ-PHYS-044](../requirements/physics/REQ-PHYS-044.md), [ADR-0215](../decisions/ADR-0215-the-same-step-on-every-machine-by-default.md)). A lap that is driven from recorded inputs is then the same lap on a desktop and on a laptop with another processor. It was tested between x86-64 under Linux and arm64 under macOS, and not on a phone.
+
+This is the feature `same-on-every-machine` of `vibe-engine`, `vibe-physics` and `vibe-physics-2d`, which is on by default. It costs the arithmetic of `glam` its SIMD in the whole game, the renderer included: in the heaviest scene of the benchmark, with 10,000 objects, a frame took 9.95 ms and not 9.77 ms on a desktop. The step of the physics itself takes the same time. A game that does not need equal results on two machines can switch it off:
+
+```toml
+[dependencies]
+vibe-engine = { version = "0.1", default-features = false, features = [
+    "encoder-block-compression",
+    "encoder-texture-compressor",
+] }
+```
+
+What breaks the promise from the side of the game: a sine, a cosine or a power of `f32` on the way to an input of the physics (they come from the library of the machine; the functions of `glam` are safe while the feature is on), a step that follows the time of a frame, and entities that are made in another order.
+
 ## The drawn pose
 
 On a display with 144 pictures in a second, most frames have no fixed step in them. If the pose of the last step were drawn, a body would stand still in those frames and jump in the others. So the renderer draws a mix of the poses before and after the last step, `FixedTime::interpolation` of the way from the first to the second. A body with a constant velocity then moves by the same distance in each picture ([REQ-PHYS-003](../requirements/physics/REQ-PHYS-003.md), [ADR-0022](../decisions/ADR-0022-poses-between-two-steps.md)).

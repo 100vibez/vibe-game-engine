@@ -19,8 +19,17 @@ serde.workspace = true
 rapier2d.workspace = true
 
 [dev-dependencies]
-# A world with bodies of both crates (REQ-PHYS-007).
-vibe-physics = { path = "../vibe-physics" }
+# A world with bodies of both crates (REQ-PHYS-007). Without its defaults: it has the same
+# step on every machine when this crate has, and not because this crate is tested.
+vibe-physics = { path = "../vibe-physics", default-features = false }
+
+[features]
+default = ["same-on-every-machine"]
+# The same step on every machine (REQ-PHYS-044, ADR-0215), as in `vibe-physics`.
+same-on-every-machine = [
+    "rapier2d/enhanced-determinism",
+    "vibe-physics/same-on-every-machine",
+]
 
 [lints]
 workspace = true
