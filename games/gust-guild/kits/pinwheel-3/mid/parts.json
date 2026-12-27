@@ -1,0 +1,87 @@
+{
+  "format": 2,
+  "kit": "pinwheel",
+  "tier": "mid",
+  "parts": {
+    "planter": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 1170,
+      "role": "planter",
+      "colour": "pinwheel-mid-0-colour.png",
+      "normal": "pinwheel-mid-0-normal.png",
+      "orm": "pinwheel-mid-0-orm.png",
+      "file": "pinwheel-mid-planter.glb"
+    },
+    "stem": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 3870,
+      "role": "stem",
+      "colour": "pinwheel-mid-0-colour.png",
+      "normal": "pinwheel-mid-0-normal.png",
+      "orm": "pinwheel-mid-0-orm.png",
+      "file": "pinwheel-mid-stem.glb"
+    },
+    "rotor": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        3.55,
+        -2.0
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 288,
+      "turn": [
+        0,
+        360
+      ],
+      "role": "rotor",
+      "colour": "pinwheel-mid-0-colour.png",
+      "normal": "pinwheel-mid-0-normal.png",
+      "orm": "pinwheel-mid-0-orm.png",
+      "file": "pinwheel-mid-rotor.glb"
+    },
+    "stripe": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        30.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 48,
+      "role": "stripe",
+      "colour": "pinwheel-mid-0-colour.png",
+      "normal": "pinwheel-mid-0-normal.png",
+      "orm": "pinwheel-mid-0-orm.png",
+      "file": "pinwheel-mid-stripe.glb"
+    }
+  }
+}

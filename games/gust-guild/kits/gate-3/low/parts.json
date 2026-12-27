@@ -1,0 +1,380 @@
+{
+  "format": 2,
+  "kit": "gate",
+  "tier": "low",
+  "parts": {
+    "gate": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 688,
+      "role": "gate",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-gate.glb"
+    },
+    "gateLamp0": {
+      "parent": "root",
+      "pivot": [
+        -1.275,
+        4.99,
+        -0.35
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-gatelamp0.glb"
+    },
+    "gateLamp1": {
+      "parent": "root",
+      "pivot": [
+        -0.765,
+        4.99,
+        -0.35
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-gatelamp0.glb"
+    },
+    "gateLamp2": {
+      "parent": "root",
+      "pivot": [
+        -0.255,
+        4.99,
+        -0.35
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-gatelamp0.glb"
+    },
+    "gateLamp3": {
+      "parent": "root",
+      "pivot": [
+        0.255,
+        4.99,
+        -0.35
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-gatelamp0.glb"
+    },
+    "gateLamp4": {
+      "parent": "root",
+      "pivot": [
+        0.765,
+        4.99,
+        -0.35
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-gatelamp0.glb"
+    },
+    "gateLamp5": {
+      "parent": "root",
+      "pivot": [
+        1.275,
+        4.99,
+        -0.35
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-gatelamp0.glb"
+    },
+    "forecast": {
+      "parent": "root",
+      "pivot": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 456,
+      "role": "forecast",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-forecast.glb"
+    },
+    "forecastLamp0": {
+      "parent": "root",
+      "pivot": [
+        3.3625,
+        3.89,
+        -0.25
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-forecastlamp0.glb"
+    },
+    "forecastLamp1": {
+      "parent": "root",
+      "pivot": [
+        3.6175,
+        3.89,
+        -0.25
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-forecastlamp0.glb"
+    },
+    "forecastLamp2": {
+      "parent": "root",
+      "pivot": [
+        3.8725,
+        3.89,
+        -0.25
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-forecastlamp0.glb"
+    },
+    "forecastLamp3": {
+      "parent": "root",
+      "pivot": [
+        4.1275,
+        3.89,
+        -0.25
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-forecastlamp0.glb"
+    },
+    "forecastLamp4": {
+      "parent": "root",
+      "pivot": [
+        4.3825,
+        3.89,
+        -0.25
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-forecastlamp0.glb"
+    },
+    "forecastLamp5": {
+      "parent": "root",
+      "pivot": [
+        4.6375,
+        3.89,
+        -0.25
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 6,
+      "role": "lamp",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-forecastlamp0.glb"
+    },
+    "diagonal": {
+      "parent": "root",
+      "pivot": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 4,
+      "role": "diagonal",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-diagonal.glb"
+    },
+    "cross": {
+      "parent": "root",
+      "pivot": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 8,
+      "role": "cross",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-cross.glb"
+    },
+    "roll": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        4.35,
+        0.0
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 92,
+      "turn": [
+        0,
+        996.44834
+      ],
+      "role": "roll",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-roll.glb"
+    },
+    "batten": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        4.06,
+        0.0
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 16,
+      "slide": [
+        -4,
+        0
+      ],
+      "role": "batten",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-batten.glb"
+    },
+    "sail": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.12,
+        0.0
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 4,
+      "slide": [
+        0,
+        4
+      ],
+      "role": "sail",
+      "colour": "gate-low-0-colour.png",
+      "normal": "gate-low-0-normal.png",
+      "orm": "gate-low-0-orm.png",
+      "file": "gate-low-sail.glb"
+    }
+  }
+}

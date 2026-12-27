@@ -1,0 +1,315 @@
+{
+  "format": 2,
+  "kit": "signal",
+  "tier": "mid",
+  "parts": {
+    "post": {
+      "parent": "root",
+      "pivot": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 144,
+      "role": "post",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-post.glb"
+    },
+    "arrow": {
+      "parent": "root",
+      "pivot": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 35,
+      "role": "arrow",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-arrow.glb"
+    },
+    "timer0": {
+      "parent": "root",
+      "pivot": [
+        0.6699999999999999,
+        0.785,
+        -0.064
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "timer",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-timer0.glb"
+    },
+    "timer1": {
+      "parent": "root",
+      "pivot": [
+        0.49,
+        0.785,
+        -0.064
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "timer",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-timer0.glb"
+    },
+    "timer2": {
+      "parent": "root",
+      "pivot": [
+        0.31000000000000005,
+        0.785,
+        -0.064
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "timer",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-timer0.glb"
+    },
+    "timer3": {
+      "parent": "root",
+      "pivot": [
+        0.1299999999999999,
+        0.785,
+        -0.064
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "timer",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-timer0.glb"
+    },
+    "timer4": {
+      "parent": "root",
+      "pivot": [
+        -0.050000000000000044,
+        0.785,
+        -0.064
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "timer",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-timer0.glb"
+    },
+    "timer5": {
+      "parent": "root",
+      "pivot": [
+        -0.22999999999999998,
+        0.785,
+        -0.064
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "timer",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-timer0.glb"
+    },
+    "hood0": {
+      "parent": "root",
+      "pivot": [
+        0.6599999999999999,
+        1.32,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 90,
+      "role": "hood",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-hood0.glb"
+    },
+    "lamp0": {
+      "parent": "root",
+      "pivot": [
+        0.6599999999999999,
+        1.32,
+        -0.031
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 36,
+      "role": "lamp",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-lamp0.glb"
+    },
+    "hood1": {
+      "parent": "root",
+      "pivot": [
+        0.24,
+        1.32,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 90,
+      "role": "hood",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-hood0.glb"
+    },
+    "lamp1": {
+      "parent": "root",
+      "pivot": [
+        0.24,
+        1.32,
+        -0.031
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 36,
+      "role": "lamp",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-lamp1.glb"
+    },
+    "hood2": {
+      "parent": "root",
+      "pivot": [
+        -0.17999999999999994,
+        1.32,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 90,
+      "role": "hood",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-hood0.glb"
+    },
+    "lamp2": {
+      "parent": "root",
+      "pivot": [
+        -0.17999999999999994,
+        1.32,
+        -0.031
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 36,
+      "role": "lamp",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-lamp2.glb"
+    },
+    "patch": {
+      "parent": "root",
+      "pivot": [
+        -0.0,
+        0.0,
+        5.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "patch",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-patch.glb"
+    },
+    "fleck": {
+      "parent": "root",
+      "pivot": [
+        -0.0,
+        0.0,
+        8.0
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 2,
+      "slide": [
+        0,
+        0.35
+      ],
+      "role": "fleck",
+      "colour": "signal-mid-0-colour.png",
+      "normal": "signal-mid-0-normal.png",
+      "orm": "signal-mid-0-orm.png",
+      "file": "signal-mid-fleck.glb"
+    }
+  }
+}

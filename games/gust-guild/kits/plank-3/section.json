@@ -1,0 +1,104 @@
+{
+  "issue": 1596,
+  "route": "plank",
+  "stations": [
+    0,
+    112.1052
+  ],
+  "dock": [
+    1200,
+    1330
+  ],
+  "bands": [
+    {
+      "offset": "paint edge + outward 0.30",
+      "side": -1,
+      "width": 0.6,
+      "height": 0,
+      "depth": 0.4,
+      "surface": "runoff",
+      "material": "edge",
+      "repeat": 5,
+      "scallopPitch": 1.25,
+      "boltPitch": 2.5,
+      "part": "edge",
+      "rotationY": 180
+    },
+    {
+      "offset": "paint edge + outward 0.30",
+      "side": 1,
+      "width": 0.6,
+      "height": 0,
+      "depth": 0.4,
+      "surface": "runoff",
+      "material": "edge",
+      "repeat": 5,
+      "scallopPitch": 1.25,
+      "boltPitch": 2.5,
+      "part": "edge",
+      "rotationY": 0
+    },
+    {
+      "offset": 0,
+      "width": "profile.csv width",
+      "height": 0,
+      "depth": 0.18,
+      "surface": "plank drive",
+      "material": "board",
+      "repeat": 1.0,
+      "openJoint": 0.03,
+      "crown": 0.0095,
+      "part": "board",
+      "scaleX": "width/3.80"
+    },
+    {
+      "offset": 0,
+      "width": "profile.csv width",
+      "height": -0.18,
+      "depth": 0.22,
+      "surface": "structural",
+      "material": "bed",
+      "repeat": 2,
+      "part": "bed",
+      "scaleX": "width/3.80"
+    }
+  ],
+  "join": {
+    "method": "plan union, single shared dock and seam vertices",
+    "clear": [
+      28.27,
+      88.82
+    ],
+    "rawY": [
+      44,
+      62
+    ],
+    "profile": "profile.csv",
+    "blend": "smoothstep(clamp(min((s-28.5)/15.5,(88.5-s)/26.5),0,1))",
+    "smoothReturn": "13 INDEX.md",
+    "noses": "nose clipped at dividers"
+  },
+  "rail": {
+    "internalPlank": [
+      33.5,
+      84
+    ],
+    "internalMain": [
+      1229.5,
+      1298.5
+    ],
+    "offset": 0.85,
+    "gateBreak": 45,
+    "tie": "foot"
+  },
+  "gate": {
+    "s": 45,
+    "patch": [
+      43,
+      47
+    ],
+    "kit": "05"
+  },
+  "support": "pile-4 narrow logs, 4 m spacing",
+  "collision": "single flush drive surface, no hardware"
+}

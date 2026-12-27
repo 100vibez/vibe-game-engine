@@ -1,0 +1,64 @@
+{
+  "format": 2,
+  "kit": "factory",
+  "tier": "mid",
+  "parts": {
+    "hall": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 5187,
+      "role": "hall",
+      "colour": "factory-mid-0-colour.png",
+      "normal": "factory-mid-0-normal.png",
+      "orm": "factory-mid-0-orm.png",
+      "file": "factory-mid-hall.glb"
+    },
+    "shed": {
+      "parent": "root",
+      "pivot": [
+        30.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 134,
+      "role": "shed",
+      "colour": "factory-mid-0-colour.png",
+      "normal": "factory-mid-0-normal.png",
+      "orm": "factory-mid-0-orm.png",
+      "file": "factory-mid-shed.glb"
+    },
+    "crate": {
+      "parent": "root",
+      "pivot": [
+        36.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 184,
+      "role": "crate",
+      "colour": "factory-mid-0-colour.png",
+      "normal": "factory-mid-0-normal.png",
+      "orm": "factory-mid-0-orm.png",
+      "file": "factory-mid-crate.glb"
+    }
+  }
+}

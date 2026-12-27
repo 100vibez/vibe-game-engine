@@ -1,0 +1,96 @@
+{
+  "issue": 1596,
+  "kit": "pile-4-shared.zip",
+  "sites": [
+    {
+      "s": 384,
+      "r": -7.82245,
+      "H": 12.763219579388938,
+      "head": 12.013219579388938,
+      "length": 17.013219579388938,
+      "base": -5,
+      "side": -1,
+      "select": "use only nearer paved edge"
+    },
+    {
+      "s": 384,
+      "r": 7.82245,
+      "H": 11.708580420611064,
+      "head": 10.958580420611064,
+      "length": 15.958580420611064,
+      "base": -5,
+      "side": 1,
+      "select": "use only nearer paved edge"
+    },
+    {
+      "s": 684,
+      "r": -8.8,
+      "H": 11.893625118078258,
+      "head": 11.143625118078258,
+      "length": 16.14362511807826,
+      "base": -5,
+      "side": -1,
+      "select": "use only nearer paved edge"
+    },
+    {
+      "s": 684,
+      "r": 8.8,
+      "H": 11.635174881921742,
+      "head": 10.885174881921742,
+      "length": 15.885174881921742,
+      "base": -5,
+      "side": 1,
+      "select": "use only nearer paved edge"
+    },
+    {
+      "s": 894,
+      "r": -7.8,
+      "H": 1.7824152588163105,
+      "head": 1.0324152588163105,
+      "length": 6.032415258816311,
+      "base": -5,
+      "side": -1,
+      "select": "use only nearer paved edge"
+    },
+    {
+      "s": 894,
+      "r": 7.8,
+      "H": 1.6869847411836894,
+      "head": 0.9369847411836894,
+      "length": 5.936984741183689,
+      "base": -5,
+      "side": 1,
+      "select": "use only nearer paved edge"
+    },
+    {
+      "s": 1140,
+      "r": -8.1859,
+      "H": 8.283360874831306,
+      "head": 7.533360874831306,
+      "length": 12.533360874831306,
+      "base": -5,
+      "side": -1,
+      "select": "use only nearer paved edge"
+    },
+    {
+      "s": 1140,
+      "r": 8.1859,
+      "H": 7.451439125168693,
+      "head": 6.701439125168693,
+      "length": 11.701439125168694,
+      "base": -5,
+      "side": 1,
+      "select": "use only nearer paved edge"
+    }
+  ],
+  "frame": "world vertical, route tangent projected into XZ",
+  "logs": [
+    -0.36,
+    0.36
+  ],
+  "bandBelowHead": 1.48,
+  "bootTop": -3.02,
+  "capThickness": 0.35,
+  "deckThickness": 0.4,
+  "bracing": "every 6 m down for visible length > 8, clip above waves"
+}

@@ -1,0 +1,26 @@
+{
+  "issue": 1596,
+  "kit": "pile-4-shared.zip",
+  "sites": [
+    {
+      "s": 954,
+      "r": -12.2,
+      "forwardOffset": 5.2,
+      "H": -1.2306,
+      "length": 3.0194,
+      "head": -1.9806,
+      "base": -5,
+      "layout": "drum support centre, distribute pairs under diameter 9.04"
+    }
+  ],
+  "frame": "world vertical, route tangent projected into XZ",
+  "logs": [
+    -0.36,
+    0.36
+  ],
+  "bandBelowHead": 1.48,
+  "bootTop": -3.02,
+  "capThickness": 0.35,
+  "deckThickness": 0.4,
+  "bracing": "every 6 m down for visible length > 8, clip above waves"
+}

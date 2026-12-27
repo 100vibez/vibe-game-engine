@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "kit": "vats",
+  "tier": "mid",
+  "parts": {
+    "island": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 4001,
+      "role": "island",
+      "colour": "vats-mid-0-colour.png",
+      "normal": "vats-mid-0-normal.png",
+      "orm": "vats-mid-0-orm.png",
+      "file": "vats-mid-island.glb"
+    }
+  }
+}

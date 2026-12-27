@@ -13,5 +13,11 @@ thiserror.workspace = true
 serde.workspace = true
 rapier3d.workspace = true
 
+[features]
+default = ["same-on-every-machine"]
+# The same step on every machine (REQ-PHYS-044, ADR-0215): see docs/systems/physics.md. It
+# reaches `glam` in the whole build, which then uses no SIMD.
+same-on-every-machine = ["rapier3d/enhanced-determinism"]
+
 [lints]
 workspace = true

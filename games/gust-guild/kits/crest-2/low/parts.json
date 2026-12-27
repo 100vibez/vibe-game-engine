@@ -1,0 +1,47 @@
+{
+  "format": 2,
+  "kit": "crest",
+  "tier": "low",
+  "parts": {
+    "lip": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 34,
+      "role": "lip",
+      "colour": "crest-low-0-colour.png",
+      "normal": "crest-low-0-normal.png",
+      "roughness": 1.0,
+      "metal": 0.0,
+      "file": "crest-low-lip.glb"
+    },
+    "sampleStripe": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2,
+      "role": "samplestripe",
+      "colour": "crest-low-0-colour.png",
+      "normal": "crest-low-0-normal.png",
+      "roughness": 1.0,
+      "metal": 0.0,
+      "file": "crest-low-samplestripe.glb"
+    }
+  }
+}

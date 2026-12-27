@@ -1,0 +1,156 @@
+{
+  "format": 2,
+  "kit": "whale",
+  "tier": "low",
+  "parts": {
+    "kite": {
+      "parent": "root",
+      "pivot": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 1212,
+      "role": "kite",
+      "colour": "whale-low-0-colour.png",
+      "normal": "whale-low-0-normal.png",
+      "orm": "whale-low-0-orm.png",
+      "file": "whale-low-kite.glb"
+    },
+    "flag-1_0": {
+      "parent": "root",
+      "pivot": [
+        9.05,
+        9.63305,
+        3.15
+      ],
+      "axis": [
+        0.2814818175300434,
+        -0.4557190625811403,
+        0.8444454525901303
+      ],
+      "triangles": 4,
+      "turn": [
+        -12,
+        12
+      ],
+      "role": "flag",
+      "colour": "whale-low-0-colour.png",
+      "normal": "whale-low-0-normal.png",
+      "orm": "whale-low-0-orm.png",
+      "file": "whale-low-flag-1_0.glb"
+    },
+    "flag-1_1": {
+      "parent": "root",
+      "pivot": [
+        9.715,
+        8.556415000000001,
+        5.145
+      ],
+      "axis": [
+        0.2814818175300434,
+        -0.4557190625811403,
+        0.8444454525901303
+      ],
+      "triangles": 4,
+      "turn": [
+        -12,
+        12
+      ],
+      "role": "flag",
+      "colour": "whale-low-0-colour.png",
+      "normal": "whale-low-0-normal.png",
+      "orm": "whale-low-0-orm.png",
+      "file": "whale-low-flag-1_1.glb"
+    },
+    "socket-1": {
+      "parent": "root",
+      "pivot": [
+        15.0,
+        0.0,
+        21.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 60,
+      "role": "socket",
+      "colour": "whale-low-0-colour.png",
+      "normal": "whale-low-0-normal.png",
+      "orm": "whale-low-0-orm.png",
+      "file": "whale-low-socket1.glb"
+    },
+    "flag1_0": {
+      "parent": "root",
+      "pivot": [
+        -9.05,
+        12.126949999999999,
+        3.15
+      ],
+      "axis": [
+        -0.2658030749502818,
+        -0.5417446386165243,
+        0.7974092248508454
+      ],
+      "triangles": 4,
+      "turn": [
+        -12,
+        12
+      ],
+      "role": "flag",
+      "colour": "whale-low-0-colour.png",
+      "normal": "whale-low-0-normal.png",
+      "orm": "whale-low-0-orm.png",
+      "file": "whale-low-flag1_0.glb"
+    },
+    "flag1_1": {
+      "parent": "root",
+      "pivot": [
+        -9.715,
+        10.771585,
+        5.145
+      ],
+      "axis": [
+        -0.2658030749502818,
+        -0.5417446386165243,
+        0.7974092248508454
+      ],
+      "triangles": 4,
+      "turn": [
+        -12,
+        12
+      ],
+      "role": "flag",
+      "colour": "whale-low-0-colour.png",
+      "normal": "whale-low-0-normal.png",
+      "orm": "whale-low-0-orm.png",
+      "file": "whale-low-flag1_1.glb"
+    },
+    "socket1": {
+      "parent": "root",
+      "pivot": [
+        -15.0,
+        0.0,
+        21.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 60,
+      "role": "socket",
+      "colour": "whale-low-0-colour.png",
+      "normal": "whale-low-0-normal.png",
+      "orm": "whale-low-0-orm.png",
+      "file": "whale-low-socket1.glb"
+    }
+  }
+}

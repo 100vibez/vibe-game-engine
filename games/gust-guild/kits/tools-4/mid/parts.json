@@ -1,0 +1,141 @@
+{
+  "format": 2,
+  "kit": "tools",
+  "tier": "mid",
+  "parts": {
+    "cork": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 360,
+      "slide": [
+        0,
+        0.35
+      ],
+      "role": "cork",
+      "colour": "tools-mid-0-colour.png",
+      "normal": "tools-mid-0-normal.png",
+      "orm": "tools-mid-0-orm.png",
+      "file": "tools-mid-cork.glb"
+    },
+    "rattle": {
+      "parent": "root",
+      "pivot": [
+        -1.1,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 1632,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        0,
+        0.18
+      ],
+      "role": "rattle",
+      "colour": "tools-mid-0-colour.png",
+      "normal": "tools-mid-0-normal.png",
+      "orm": "tools-mid-0-orm.png",
+      "file": "tools-mid-rattle.glb"
+    },
+    "nozzle": {
+      "parent": "root",
+      "pivot": [
+        1.1,
+        -0.0,
+        -0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 360,
+      "role": "nozzle",
+      "colour": "tools-mid-0-colour.png",
+      "normal": "tools-mid-0-normal.png",
+      "orm": "tools-mid-0-orm.png",
+      "file": "tools-mid-nozzle.glb"
+    },
+    "pleats": {
+      "parent": "root",
+      "pivot": [
+        0.9080000000000001,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 100,
+      "role": "pleats",
+      "colour": "tools-mid-0-colour.png",
+      "normal": "tools-mid-0-normal.png",
+      "orm": "tools-mid-0-orm.png",
+      "file": "tools-mid-pleats.glb"
+    },
+    "cheek-1": {
+      "parent": "root",
+      "pivot": [
+        0.9080000000000001,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ],
+      "triangles": 368,
+      "turn": [
+        0,
+        -8
+      ],
+      "role": "cheek",
+      "colour": "tools-mid-0-colour.png",
+      "normal": "tools-mid-0-normal.png",
+      "orm": "tools-mid-0-orm.png",
+      "file": "tools-mid-cheek-1.glb"
+    },
+    "cheek1": {
+      "parent": "root",
+      "pivot": [
+        0.9080000000000001,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ],
+      "triangles": 368,
+      "turn": [
+        0,
+        8
+      ],
+      "role": "cheek",
+      "colour": "tools-mid-0-colour.png",
+      "normal": "tools-mid-0-normal.png",
+      "orm": "tools-mid-0-orm.png",
+      "file": "tools-mid-cheek1.glb"
+    }
+  }
+}

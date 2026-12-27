@@ -1,0 +1,216 @@
+{
+  "format": 2,
+  "kit": "rail",
+  "tier": "low",
+  "parts": {
+    "post0": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 32,
+      "role": "post",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-post0.glb"
+    },
+    "tie0": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 130,
+      "role": "tie",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-tie0.glb"
+    },
+    "span0": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 108,
+      "role": "span",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-span0.glb"
+    },
+    "post1": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        2.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 32,
+      "role": "post",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-post0.glb"
+    },
+    "tie1": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        2.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 120,
+      "role": "tie",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-tie1.glb"
+    },
+    "span1": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        2.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 108,
+      "role": "span",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-span0.glb"
+    },
+    "post2": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        4.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 32,
+      "role": "post",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-post0.glb"
+    },
+    "tie2": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        4.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 120,
+      "role": "tie",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-tie1.glb"
+    },
+    "span2": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        4.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 108,
+      "role": "span",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-span0.glb"
+    },
+    "post3": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        6.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 32,
+      "role": "post",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-post0.glb"
+    },
+    "tie3": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        6.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 130,
+      "role": "tie",
+      "colour": "rail-low-0-colour.png",
+      "normal": "rail-low-0-normal.png",
+      "orm": "rail-low-0-orm.png",
+      "file": "rail-low-tie3.glb"
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "format": 2,
+  "kit": "mill",
+  "tier": "mid",
+  "parts": {
+    "shed": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 2220,
+      "role": "shed",
+      "colour": "mill-mid-0-colour.png",
+      "normal": "mill-mid-0-normal.png",
+      "orm": "mill-mid-0-orm.png",
+      "file": "mill-mid-shed.glb"
+    },
+    "sails": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        6.35,
+        -3.49
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 360,
+      "turn": [
+        0,
+        360
+      ],
+      "role": "sails",
+      "colour": "mill-mid-0-colour.png",
+      "normal": "mill-mid-0-normal.png",
+      "orm": "mill-mid-0-orm.png",
+      "file": "mill-mid-sails.glb"
+    },
+    "pennants": {
+      "parent": "root",
+      "pivot": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 26,
+      "role": "pennants",
+      "colour": "mill-mid-0-colour.png",
+      "normal": "mill-mid-0-normal.png",
+      "orm": "mill-mid-0-orm.png",
+      "file": "mill-mid-pennants.glb"
+    },
+    "bird": {
+      "parent": "root",
+      "pivot": [
+        14.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 4,
+      "role": "bird",
+      "colour": "mill-mid-0-colour.png",
+      "normal": "mill-mid-0-normal.png",
+      "orm": "mill-mid-0-orm.png",
+      "file": "mill-mid-bird.glb"
+    }
+  }
+}

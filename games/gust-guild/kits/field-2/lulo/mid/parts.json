@@ -1,0 +1,754 @@
+{
+  "format": 2,
+  "kit": "lulo",
+  "tier": "mid",
+  "parts": {
+    "axles": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 56,
+      "role": "axles",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-axles.glb"
+    },
+    "rearR": {
+      "parent": "root",
+      "pivot": [
+        -0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-right",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-rearr.glb"
+    },
+    "rearL": {
+      "parent": "root",
+      "pivot": [
+        0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-left",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-rearl.glb"
+    },
+    "frontR": {
+      "parent": "root",
+      "pivot": [
+        -0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-right",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-frontr.glb"
+    },
+    "frontL": {
+      "parent": "root",
+      "pivot": [
+        0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-left",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-frontl.glb"
+    },
+    "mount-1": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 124,
+      "role": "mount",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-mount-1.glb"
+    },
+    "fanR0": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        42.3,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr0.glb"
+    },
+    "fanR1": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        32.9,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr1.glb"
+    },
+    "fanR2": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        23.5,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr2.glb"
+    },
+    "fanR3": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        14.1,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr3.glb"
+    },
+    "fanR4": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        4.7,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr4.glb"
+    },
+    "fanR5": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -4.7,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr5.glb"
+    },
+    "fanR6": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -14.1,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr6.glb"
+    },
+    "fanR7": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -23.5,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr7.glb"
+    },
+    "fanR8": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -32.9,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr8.glb"
+    },
+    "fanR9": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -42.3,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanr9.glb"
+    },
+    "mount1": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 124,
+      "role": "mount",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-mount1.glb"
+    },
+    "fanL0": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -42.3,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl0.glb"
+    },
+    "fanL1": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -32.9,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl1.glb"
+    },
+    "fanL2": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -23.5,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl2.glb"
+    },
+    "fanL3": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -14.1,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl3.glb"
+    },
+    "fanL4": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -4.7,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl4.glb"
+    },
+    "fanL5": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        4.7,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl5.glb"
+    },
+    "fanL6": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        14.1,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl6.glb"
+    },
+    "fanL7": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        23.5,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl7.glb"
+    },
+    "fanL8": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        32.9,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl8.glb"
+    },
+    "fanL9": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        42.3,
+        0
+      ],
+      "role": "fan",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-fanl9.glb"
+    },
+    "hull": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 4260,
+      "role": "body",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-hull.glb"
+    },
+    "driver": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 4656,
+      "role": "driver",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-driver.glb"
+    },
+    "head": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        1.093,
+        -0.035
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 13288,
+      "turn": [
+        -10,
+        10
+      ],
+      "role": "head",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-head.glb"
+    },
+    "scarf": {
+      "parent": "root",
+      "pivot": [
+        0.072,
+        0.956,
+        -0.133
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 368,
+      "turn": [
+        0,
+        5
+      ],
+      "role": "scarf",
+      "colour": "lulo-mid-0-colour.png",
+      "normal": "lulo-mid-0-normal.png",
+      "orm": "lulo-mid-0-orm.png",
+      "file": "lulo-mid-scarf.glb"
+    }
+  }
+}

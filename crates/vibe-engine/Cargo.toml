@@ -9,9 +9,10 @@ description = "Vibe Game Engine - A cross-platform 3D game engine"
 vibe-core = { path = "../vibe-core" }
 vibe-renderer = { path = "../vibe-renderer" }
 vibe-input = { path = "../vibe-input" }
-vibe-physics = { path = "../vibe-physics" }
+# Without its defaults: the feature `same-on-every-machine` of this crate turns its one on.
+vibe-physics = { path = "../vibe-physics", default-features = false }
 # Colliders from tile maps, with the feature `physics-2d` (ADR-0108).
-vibe-physics-2d = { path = "../vibe-physics-2d", optional = true }
+vibe-physics-2d = { path = "../vibe-physics-2d", optional = true, default-features = false }
 vibe-audio = { path = "../vibe-audio" }
 vibe-assets = { path = "../vibe-assets", default-features = false }
 vibe-scene = { path = "../vibe-scene" }
@@ -36,7 +37,14 @@ block_compression = { workspace = true, optional = true }
 wgpu = { workspace = true, features = ["noop"] }
 
 [features]
-default = ["encoder-block-compression", "encoder-texture-compressor"]
+default = ["encoder-block-compression", "encoder-texture-compressor", "same-on-every-machine"]
+# The same step of the physics on every machine (REQ-PHYS-044, ADR-0215). It reaches `glam`
+# in the whole build, which then uses no SIMD. A game that wants the SIMD back and does not
+# need equal results on two machines leaves it out.
+same-on-every-machine = [
+    "vibe-physics/same-on-every-machine",
+    "vibe-physics-2d?/same-on-every-machine",
+]
 # The encoders for textures, see `TextureSettings`.
 encoder-block-compression = ["dep:block_compression", "vibe-assets/encoder-block-compression"]
 encoder-texture-compressor = ["vibe-assets/encoder-texture-compressor"]

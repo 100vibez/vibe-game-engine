@@ -18,6 +18,7 @@
 //! distance. So the direction between them has a length, and the normal is exact.
 
 mod flat;
+mod numbers;
 
 use glam::{DQuat, DVec3};
 
@@ -25,6 +26,7 @@ use crate::rapier::math::{Pose, Real, Vector};
 use crate::rapier::parry::shape::{Shape, SupportMap};
 
 use flat::Flat;
+use numbers::{exact, exact_turn, round_size, rounded, rounded_normal};
 
 /// How near the shapes are at a hit, in metres.
 const NEAR: f64 = 1.0e-6;
@@ -444,56 +446,6 @@ fn nearest(which: &[usize], ways: &[DVec3; 4]) -> Option<([f64; 4], DVec3)> {
     };
     let gap = way - to(1) - to(2) - to(3);
     is_between.then_some(([first, parts[0], parts[1], parts[2]], gap))
-}
-
-/// The size of a shape with round sides that has no exact points, and else zero.
-#[cfg(dim3)]
-fn round_size(shape: &dyn Shape) -> f64 {
-    let cylinder = shape.as_cylinder().map(|it| it.radius.max(it.half_height));
-    let cone = shape.as_cone().map(|it| it.radius.max(it.half_height));
-    cylinder.or(cone).map_or(0.0, f64::from)
-}
-
-#[cfg(dim2)]
-fn round_size(_: &dyn Shape) -> f64 {
-    0.0
-}
-
-#[cfg(dim3)]
-fn exact(point: Vector) -> DVec3 {
-    point.into()
-}
-
-#[cfg(dim2)]
-fn exact(point: Vector) -> DVec3 {
-    DVec3::new(point.x.into(), point.y.into(), 0.0)
-}
-
-#[cfg(dim3)]
-fn rounded(point: DVec3) -> Vector {
-    point.as_vec3()
-}
-
-#[cfg(dim2)]
-fn rounded(point: DVec3) -> Vector {
-    point.truncate().as_vec2()
-}
-
-#[cfg(dim3)]
-fn exact_turn(pose: &Pose) -> DQuat {
-    pose.rotation.as_dquat().normalize()
-}
-
-#[cfg(dim2)]
-fn exact_turn(pose: &Pose) -> DQuat {
-    DQuat::from_rotation_z(f64::from(pose.rotation.im).atan2(f64::from(pose.rotation.re)))
-}
-
-/// A normal in the numbers of the library. What is less than the rounding of a part of the
-/// length 1 is noise, and is left out: a level side has a level normal.
-fn rounded_normal(normal: DVec3) -> Vector {
-    const STEPS_OF_ONE: f64 = 16_777_216.0;
-    rounded((normal * STEPS_OF_ONE).round() / STEPS_OF_ONE)
 }
 
 #[cfg(all(test, dim3))]

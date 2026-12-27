@@ -393,7 +393,9 @@ impl Step<'_> {
             .max_slope_degrees
             .clamp(0.0, 90.0)
             .to_radians();
-        normal.dot(Vector::Y) >= limit.cos() - 1.0e-4
+        // The cosine of the engine, not of the machine: the same answer on every machine.
+        let (_, cosine) = crate::exact::sin_cos(limit);
+        normal.dot(Vector::Y) >= cosine - 1.0e-4
     }
 
     fn skin(&self) -> f32 {

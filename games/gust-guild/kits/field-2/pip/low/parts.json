@@ -1,0 +1,340 @@
+{
+  "format": 2,
+  "kit": "pip",
+  "tier": "low",
+  "parts": {
+    "shell": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 3166,
+      "role": "body",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-shell.glb"
+    },
+    "wheel-1_-1": {
+      "parent": "root",
+      "pivot": [
+        -0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-right",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-wheel-1_-1.glb"
+    },
+    "wheel-1_1": {
+      "parent": "root",
+      "pivot": [
+        -0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-right",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-wheel-1_1.glb"
+    },
+    "bracket-1": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 78,
+      "role": "bracket",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-bracket-1.glb"
+    },
+    "fan-1": {
+      "parent": "root",
+      "pivot": [
+        -0.358,
+        0.549,
+        -0.927
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "triangles": 176,
+      "turn": [
+        55,
+        0
+      ],
+      "role": "fan",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-fan-1.glb"
+    },
+    "wheel1_-1": {
+      "parent": "root",
+      "pivot": [
+        0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-left",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-wheel1_-1.glb"
+    },
+    "wheel1_1": {
+      "parent": "root",
+      "pivot": [
+        0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-left",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-wheel1_1.glb"
+    },
+    "bracket1": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 158,
+      "role": "bracket",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-bracket1.glb"
+    },
+    "fan1": {
+      "parent": "root",
+      "pivot": [
+        -0.049,
+        0.505,
+        -0.927
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "triangles": 176,
+      "turn": [
+        -55,
+        0
+      ],
+      "role": "fan",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-fan1.glb"
+    },
+    "Pip": {
+      "parent": "root",
+      "pivot": [
+        0.024,
+        0.526,
+        -0.164
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "triangles": 1440,
+      "turn": [
+        -3,
+        3
+      ],
+      "role": "driver",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-pip.glb"
+    },
+    "head": {
+      "parent": "Pip",
+      "pivot": [
+        0.059,
+        0.963,
+        -0.064
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 2104,
+      "turn": [
+        -10,
+        10
+      ],
+      "role": "head",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-head.glb"
+    },
+    "silk-1": {
+      "parent": "root",
+      "pivot": [
+        -0.63,
+        0.252,
+        -0.8919999999999999
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 148,
+      "role": "trail",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-silk-1.glb"
+    },
+    "silk1": {
+      "parent": "root",
+      "pivot": [
+        0.63,
+        0.252,
+        -0.8919999999999999
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 148,
+      "role": "trail",
+      "colour": "pip-low-0-colour.png",
+      "normal": "pip-low-0-normal.png",
+      "orm": "pip-low-0-orm.png",
+      "file": "pip-low-silk1.glb"
+    }
+  }
+}

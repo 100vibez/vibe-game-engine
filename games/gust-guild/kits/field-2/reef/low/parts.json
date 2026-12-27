@@ -1,0 +1,334 @@
+{
+  "format": 2,
+  "kit": "reef",
+  "tier": "low",
+  "parts": {
+    "axles": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 28,
+      "role": "axles",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-axles.glb"
+    },
+    "rearR": {
+      "parent": "root",
+      "pivot": [
+        -0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 608,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-right",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-rearr.glb"
+    },
+    "rearL": {
+      "parent": "root",
+      "pivot": [
+        0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 608,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-left",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-rearl.glb"
+    },
+    "frontR": {
+      "parent": "root",
+      "pivot": [
+        -0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 608,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-right",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-frontr.glb"
+    },
+    "frontL": {
+      "parent": "root",
+      "pivot": [
+        0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 608,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-left",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-frontl.glb"
+    },
+    "mount-1": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 62,
+      "role": "mount",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-mount-1.glb"
+    },
+    "mount1": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 62,
+      "role": "mount",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-mount1.glb"
+    },
+    "hull": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 1486,
+      "role": "body",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-hull.glb"
+    },
+    "driver": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 1200,
+      "role": "driver",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-driver.glb"
+    },
+    "head": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        1.093,
+        -0.035
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 3544,
+      "turn": [
+        -10,
+        10
+      ],
+      "role": "head",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-head.glb"
+    },
+    "scarf": {
+      "parent": "root",
+      "pivot": [
+        0.072,
+        0.956,
+        -0.133
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 144,
+      "turn": [
+        0,
+        5
+      ],
+      "role": "scarf",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-scarf.glb"
+    },
+    "fanR": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 120,
+      "visibility": "charged",
+      "role": "fan",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-fanr.glb"
+    },
+    "fanL": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 120,
+      "visibility": "charged",
+      "role": "fan",
+      "colour": "reef-low-0-colour.png",
+      "normal": "reef-low-0-normal.png",
+      "orm": "reef-low-0-orm.png",
+      "file": "reef-low-fanl.glb"
+    }
+  }
+}
