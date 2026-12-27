@@ -20,8 +20,8 @@ use crate::world::PhysicsWorld;
 /// reflect the active branches even in a frame without a step.
 ///
 /// It adds the systems of physics to the phase `FixedStep`, in this order: remove what
-/// lost its components, make new bodies and colliders, apply forces, step, write the
-/// results to the components. It also keeps the poses before and after the step in
+/// lost its components, make new bodies and colliders, give them what their other components
+/// ask for, apply forces, step, write the results to the components. It also keeps the poses before and after the step in
 /// [`StepPoses`], which the renderer draws a mix of. So the simulation advances by the fixed step of the engine
 /// (`vibe_core::FixedTime`), whatever the rate of the display.
 ///
@@ -99,12 +99,16 @@ fn add_physics(app: &mut App) {
         sync_new_colliders,
         sync_body_modifiers,
         sync_collision_groups,
+        #[cfg(dim3)]
+        crate::mass::sync_body_mass,
         #[cfg(dim2)]
         crate::one_way::sync_one_way,
         sync_changed_transforms,
         sync_changed_velocities,
         apply_forces,
         crate::character::move_characters,
+        #[cfg(dim3)]
+        crate::vehicle::drive_vehicles,
         keep_poses_before_step,
         physics_step,
         sync_transforms_to_ecs,
