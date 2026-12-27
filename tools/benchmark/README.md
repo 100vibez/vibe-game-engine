@@ -12,6 +12,7 @@ cargo run --release -p vibe-benchmark -- compare A B     # what changed between 
 cargo run -p vibe-benchmark -- counts --check tools/benchmark/counts.json   # did the work change? See below
 scripts/same_pictures.sh                                 # do the pictures stay the same? See below
 cargo run --release -p vibe-benchmark -- stability tools/benchmark/stability/street.json   # does the picture jump or flicker? See below
+cargo run --release -p vibe-benchmark -- light-curve      # how long does bounced light take after a change? See below
 ```
 
 It opens no window and does not wait for a display. The scene with Intel Sponza needs its glTF version. `python3 scripts/fetch_sponza.py` downloads it from Intel, checks it and unpacks it into `external/sponza/`, where it is found. `VIBE_SPONZA`, with the path of the `.gltf` file, names a copy in another place.
@@ -121,6 +122,33 @@ It names a scene and the render settings of its project, relative to the file. S
 | `set_from` | Where the camera waits, to be set to the beginning in one frame | It waits at the beginning |
 | `new_scene` | Whether the light probes forget what they measured with the first frame, as when another scene is handed over. The scene stays the same | `false` |
 | `change` | Render settings that are others, for example `{"bloom": false}` | None |
+
+## The curve of bounced light
+
+```bash
+cargo run --release -p vibe-benchmark -- light-curve                   # all scenes and changes
+cargo run --release -p vibe-benchmark -- light-curve hall lamp-off sun # one scene, two changes
+cargo run --release -p vibe-benchmark -- light-curve --path-traced     # with the path-traced light beside it
+```
+
+Changes a scene that is at rest and measures each picture after it: how far is it from the light that the engine ends with? The three scenes, `room`, `hall` and `street`, are boxes of one grey under an even sky (`src/curve/scenes.rs`). The changes follow one another in this order, each once the probes rest: `new-scene`, `lamp-off`, `lamp-on`, `sun` (moved by 10°), `door` (opened to a lit room), `camera` (set 60 m away) and `level` (handed over and measured before it is shown, as a game loads one). When only some are named, the others are left out, and the scene is as if they had not happened. A small room has no place 60 m away, and the street has no door.
+
+A picture of 640×360 is divided into 576 parts of 20×20 pixels. The final light of a part is its mean in 32 pictures at rest.
+
+| Column | Meaning |
+|---|---|
+| seen | How much the change is seen: the largest and the mean difference of a part before and after it, in steps of 255 |
+| within 10 %, 5 %, 2 % | The last frame in which more than 1 in 20 parts were farther from their final light |
+| last change | The last frame in which a part changed by more than half a step of 255 |
+| rests | The frame in which the engine stopped measuring light |
+| largest step | The largest change of a part from one picture to the next, after the first picture |
+| from path-traced | How far the final light is from the path-traced one: 19 of 20 parts at most, and all light together |
+
+After `camera` the whole picture is another one, and its first frames have direct light and shadows that are new too.
+
+`--no-smoothing` leaves out the temporal smoothing and `--no-steps` shows at once what was measured, to see what each adds to the wait. The curves are `target/benchmark/light-curve/<scene>-<change>.json`, with every picture. The numbers are frames, not times, and two runs on one machine give the same ones: 19 curves of two runs on an Apple M5 were equal in every digit.
+
+`--path-traced` needs Blender, as [the reference pictures](../reference/README.md) do, and draws 13 pictures with `tools/reference/cycles.py`, in 6 minutes on an Apple M5. They are kept beside the curves, and drawn again when a scene changes. Without the option, those that are there are used.
 
 ## The same pictures
 
