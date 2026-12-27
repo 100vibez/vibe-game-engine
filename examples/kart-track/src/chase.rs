@@ -4,7 +4,8 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use glam::Mat3;
-use vibe_engine::ecs::{Query, Res, ResMut, Without};
+use vibe_engine::core::StepPoses;
+use vibe_engine::ecs::{Entity, Query, Res, ResMut, Without};
 use vibe_engine::physics::Velocity;
 use vibe_engine::prelude::*;
 
@@ -39,17 +40,21 @@ resource!(Chase);
 pub fn follow(
     time: Res<Time>,
     mut chase: ResMut<Chase>,
-    karts: Query<(&Kart, &Transform, &Velocity)>,
+    poses: Res<StepPoses>,
+    fixed: Res<FixedTime>,
+    karts: Query<(Entity, &Kart, &Transform, &Velocity)>,
     mut cameras: Query<(&mut Transform, &mut Camera), Without<Kart>>,
 ) {
-    let Some((driven, kart, velocity)) = karts.iter().next() else {
+    let Some((entity, driven, body, velocity)) = karts.iter().next() else {
         return;
     };
+    // Where the kart is in the picture, not where its last step left it.
+    let kart = shown::drawn(&poses, &fixed, entity, body);
     let Some((mut transform, mut camera)) = cameras.iter_mut().next() else {
         return;
     };
     let level = |vector: Vec3| Vec3::new(vector.x, 0.0, vector.z);
-    let nose = level(shown::turn(driven, kart) * Vec3::NEG_Z).normalize_or_zero();
+    let nose = level(shown::turn(driven, kart.rotation) * Vec3::NEG_Z).normalize_or_zero();
     let going = level(velocity.linear);
     let going = if going.length() > 1.0 {
         going.normalize()
@@ -69,7 +74,7 @@ pub fn follow(
     let forward = (kart.position + chase.heading * LEAD - chase.place).normalize_or(chase.heading);
     let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
     let axes = Mat3::from_cols(right, right.cross(forward), -forward);
-    let lean = kart.right().y.clamp(-1.0, 1.0).asin() * LEAN;
+    let lean = (kart.rotation * Vec3::X).y.clamp(-1.0, 1.0).asin() * LEAN;
     transform.position = chase.place;
     transform.rotation = Quat::from_mat3(&axes) * Quat::from_rotation_z(lean);
 }
