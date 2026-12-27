@@ -1,8 +1,10 @@
 //! A kit: the model files of one thing, with the list of its parts.
 //!
-//! The list (`parts.json`) names for each part its parent, its pivot in metres and the axis
-//! that it turns about. The file of a part is `<name>.glb` beside the list, with the part's
-//! pivot at its own origin. A kit has its nose along +Z; the engine has it along -Z.
+//! The list (`parts.json`, format 2) names for each part its file, its parent, its role, its
+//! pivot in metres from the root of the kit, and the axis that it turns about. The file is
+//! beside the list, with the part's pivot at its own origin. A kit has its nose along +Z and
+//! +X at the driver's left; the engine has the nose along -Z and +X at the right, so a kit
+//! is placed with half a turn about Y and is never mirrored.
 //!
 //! The engine has no reader for such a list and needs none: the list becomes a scene
 //! document, with an entity for each part under its parent, and the engine places a scene
@@ -21,6 +23,8 @@ use vibe_engine::scene::{ComponentData, EntityData, SceneDocument};
 pub const FOLDER: &str = "KART_KITS";
 /// The name that a part gives as its parent when it has none.
 const ROOT: &str = "root";
+/// The format of the list that is read here.
+const FORMAT: u64 = 2;
 /// The ids of a kit's entities are made from their names under this id, so the same list
 /// gives the same document each time.
 const IDS: Uuid = Uuid::from_u128(0x6b61_7274_2d6b_6974_2d70_6172_7473_0001);
@@ -28,14 +32,45 @@ const IDS: Uuid = Uuid::from_u128(0x6b61_7274_2d6b_6974_2d70_6172_7473_0001);
 /// One part of a kit.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Part {
-    /// Its name, which is the name of its file without `.glb`.
+    /// Its name in the list. Two parts can have the same file.
     pub name: String,
     /// The part that it moves with. `None` for a part of the kit itself.
     pub parent: Option<String>,
-    /// Where its origin is, in metres, from the root of the kit.
+    /// Its model file, beside the list.
+    pub file: String,
+    /// What it is: `body`, `driver`, `wheel-front-left`, `fan`, `trail` and so on.
+    pub role: String,
+    /// Where its origin is at rest, in metres, from the root of the kit.
     pub pivot: Vec3,
+    /// How it is turned at rest, in the frame of the kit.
+    pub rotation: Quat,
+    /// Its size along its own axes. One for a part as its file has it.
+    pub scale: Vec3,
     /// The axis that it turns about. Zero for a part that does not turn.
     pub axis: Vec3,
+}
+
+impl Part {
+    /// For a wheel: whether it is a front wheel, and whether it is at the driver's left.
+    #[must_use]
+    pub fn wheel(&self) -> Option<(bool, bool)> {
+        let (end, side) = self.role.strip_prefix("wheel-")?.split_once('-')?;
+        let is_front = matches!(end, "front" | "rear").then_some(end == "front")?;
+        let is_left = matches!(side, "left" | "right").then_some(side == "left")?;
+        Some((is_front, is_left))
+    }
+
+    /// Whether the part is shown while nothing happens. A trail is shown at speed only.
+    #[must_use]
+    pub fn is_shown_at_rest(&self) -> bool {
+        self.role != "trail"
+    }
+
+    /// Where the part is at rest from the root of the kit: its size, then its turn, then
+    /// its pivot.
+    fn rest(&self) -> Mat4 {
+        Mat4::from_scale_rotation_translation(self.scale, self.rotation, self.pivot)
+    }
 }
 
 /// What is wrong with a list of parts.
@@ -104,22 +139,19 @@ impl Kit {
     pub fn read(text: &str) -> Result<Self, KitError> {
         let list: Value =
             serde_json::from_str(text).map_err(|error| KitError::NotAList(error.to_string()))?;
-        let list = list
+        if list["format"].as_u64() != Some(FORMAT) {
+            let why = format!(
+                "its format is {}, and format {FORMAT} is read",
+                list["format"]
+            );
+            return Err(KitError::NotAList(why));
+        }
+        let list = list["parts"]
             .as_object()
-            .ok_or_else(|| KitError::NotAList("it is not an object".to_owned()))?;
+            .ok_or_else(|| KitError::NotAList("it has no parts".to_owned()))?;
         let mut parts = Vec::new();
         for (name, part) in list {
-            let field = |field| KitError::Field {
-                part: name.clone(),
-                field,
-            };
-            let parent = part["parent"].as_str().ok_or_else(|| field("parent"))?;
-            parts.push(Part {
-                name: name.clone(),
-                parent: (parent != ROOT).then(|| parent.to_owned()),
-                pivot: three(&part["pivot"]).ok_or_else(|| field("pivot"))?,
-                axis: three(&part["axis"]).ok_or_else(|| field("axis"))?,
-            });
+            parts.push(read_part(name, part)?);
         }
         parts.sort_by(|a: &Part, b: &Part| a.name.cmp(&b.name));
         for part in &parts {
@@ -143,18 +175,23 @@ impl Kit {
         let mut scene = SceneDocument::new(folder);
         scene.add_entity(EntityData::with_id(root, folder));
         let mut parts = BTreeMap::new();
-        // The list gives every pivot from the root of the kit. A part is placed from its
+        // The list gives every part from the root of the kit. A part is placed from its
         // parent.
         let pivot_of = |name: &str| self.parts.iter().find(|part| part.name == name);
-        for part in &self.parts {
+        for part in self.parts.iter().filter(|part| part.is_shown_at_rest()) {
             let parent = part.parent.as_deref().map_or(root, id);
             let from = part.parent.as_deref().and_then(pivot_of);
-            let place = part.pivot - from.map_or(Vec3::ZERO, |parent| parent.pivot);
-            let mesh = Mesh::asset(format!("{folder}/{}.glb", part.name));
+            let from = from.map_or(Mat4::IDENTITY, Part::rest);
+            let (scale, rotation, position) =
+                (from.inverse() * part.rest()).to_scale_rotation_translation();
+            let place = Transform::from_position(position)
+                .with_rotation(rotation)
+                .with_scale(scale);
+            let mesh = Mesh::asset(format!("{folder}/{}", part.file));
             let mesh = ComponentData::from_value(&mesh).expect("a mesh is plain data");
             let entity = EntityData::with_id(id(&part.name), &part.name)
                 .with_parent(parent)
-                .with_transform(Transform::from_position(place))
+                .with_transform(place)
                 .with_component("Mesh", mesh);
             parts.insert(part.name.clone(), scene.add_entity(entity));
         }
@@ -162,12 +199,56 @@ impl Kit {
     }
 }
 
-/// Three numbers of a list as a vector.
-fn three(value: &Value) -> Option<Vec3> {
-    let numbers = value.as_array()?;
-    let number = |index: usize| Some(numbers.get(index)?.as_f64()? as f32);
-    (numbers.len() == 3).then_some(())?;
-    Some(Vec3::new(number(0)?, number(1)?, number(2)?))
+/// One part of a list.
+fn read_part(name: &str, part: &Value) -> Result<Part, KitError> {
+    let field = |field| KitError::Field {
+        part: name.to_owned(),
+        field,
+    };
+    let parent = part["parent"].as_str().ok_or_else(|| field("parent"))?;
+    let file = part["file"].as_str().ok_or_else(|| field("file"))?;
+    // A file is beside its list: a name that leads elsewhere is not followed.
+    if file.is_empty() || file.contains(['/', '\\']) || file.contains("..") {
+        return Err(field("file"));
+    }
+    // A turn and a size at rest are there for the parts that have them.
+    let rotation = match &part["rotation"] {
+        Value::Null => Quat::IDENTITY,
+        turn => {
+            let turn: [f32; 4] = numbers(turn).ok_or_else(|| field("rotation"))?;
+            Quat::from_array(turn)
+                .try_normalize()
+                .ok_or_else(|| field("rotation"))?
+        }
+    };
+    let scale = match &part["scale"] {
+        Value::Null => Vec3::ONE,
+        scale => Vec3::from(numbers::<3>(scale).ok_or_else(|| field("scale"))?),
+    };
+    Ok(Part {
+        name: name.to_owned(),
+        parent: (parent != ROOT).then(|| parent.to_owned()),
+        file: file.to_owned(),
+        role: part["role"]
+            .as_str()
+            .ok_or_else(|| field("role"))?
+            .to_owned(),
+        pivot: Vec3::from(numbers::<3>(&part["pivot"]).ok_or_else(|| field("pivot"))?),
+        rotation,
+        scale,
+        axis: Vec3::from(numbers::<3>(&part["axis"]).ok_or_else(|| field("axis"))?),
+    })
+}
+
+/// The numbers of a list of a known length.
+fn numbers<const N: usize>(value: &Value) -> Option<[f32; N]> {
+    let list = value.as_array()?;
+    (list.len() == N).then_some(())?;
+    let mut numbers = [0.0; N];
+    for (number, value) in numbers.iter_mut().zip(list) {
+        *number = value.as_f64()? as f32;
+    }
+    Some(numbers)
 }
 
 /// The folder of the kits in the repository (`games/README.md`).
@@ -212,19 +293,33 @@ pub fn is_model(file: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::f32::consts::PI;
+
     use super::*;
 
-    const LIST: &str = r#"{
-        "shell": { "parent": "root", "pivot": [0.0, 0.0, 0.0], "axis": [0, 0, 0], "triangles": 9 },
-        "driver": { "parent": "root", "pivot": [0.024, 0.526, -0.164], "axis": [0.0, 0.0, 1.0] },
-        "head": { "parent": "driver", "pivot": [0.059, 0.963, -0.064], "axis": [0.0, 1.0, 0.0] }
-    }"#;
+    const LIST: &str = r#"{ "format": 2, "kit": "kart", "tier": "mid", "parts": {
+        "shell": { "parent": "root", "file": "kart-mid-shell.glb", "role": "body",
+            "pivot": [0.0, 0.0, 0.0], "axis": [0, 0, 0], "triangles": 9 },
+        "driver": { "parent": "root", "file": "kart-mid-pip.glb", "role": "driver",
+            "pivot": [0.024, 0.526, -0.164], "axis": [0.0, 0.0, 1.0] },
+        "head": { "parent": "driver", "file": "kart-mid-head.glb", "role": "head",
+            "pivot": [0.059, 0.963, -0.064], "axis": [0.0, 1.0, 0.0] },
+        "wheel1_1": { "parent": "root", "file": "kart-mid-wheel.glb", "role": "wheel-front-left",
+            "pivot": [0.61, 0.3, 0.6], "axis": [1, 0, 0] },
+        "wheel-1_-1": { "parent": "root", "file": "kart-mid-wheel.glb", "role": "wheel-rear-right",
+            "pivot": [-0.63, 0.3, -0.6], "axis": [1, 0, 0],
+            "rotation": [0, 1, 0, 0], "scale": [1, 1, 2] },
+        "silk1": { "parent": "root", "file": "kart-mid-silk.glb", "role": "trail",
+            "pivot": [0.63, 0.252, -0.892], "axis": [0, 0, 0] }
+    } }"#;
 
     #[test]
     fn a_list_becomes_a_scene_with_each_part_at_its_pivot_under_its_parent() {
         let kit = Kit::read(LIST).expect("the list is a list");
         let placed = kit.scene("kart/mid");
-        assert_eq!(placed.scene.entity_count(), 4);
+        // The kit, and five parts: the trail is not shown at rest.
+        assert_eq!(placed.scene.entity_count(), 6);
+        assert!(!placed.parts.contains_key("silk1"));
         let entity = |name: &str| {
             let id = placed.parts[name];
             placed
@@ -239,10 +334,48 @@ mod tests {
         let from_driver = entity("head").transform.position;
         assert!(from_driver.abs_diff_eq(Vec3::new(0.035, 0.437, 0.1), 1.0e-6));
         let mesh = entity("head").get_component("Mesh").expect("a mesh");
-        let wanted = ComponentData::from_value(&Mesh::asset("kart/mid/head.glb"));
+        let wanted = ComponentData::from_value(&Mesh::asset("kart/mid/kart-mid-head.glb"));
         assert_eq!(mesh.0, wanted.expect("a mesh is plain data").0);
         let root = placed.scene.get_entity(placed.root).expect("the kit");
         assert!(root.parent.is_none() && !root.has_component("Mesh"));
+        // Two parts of one file, each with its own turn and size at rest.
+        let (left, right) = (entity("wheel1_1"), entity("wheel-1_-1"));
+        assert_eq!(
+            left.get_component("Mesh").map(|mesh| &mesh.0),
+            right.get_component("Mesh").map(|mesh| &mesh.0)
+        );
+        assert_eq!(left.transform.rotation, Quat::IDENTITY);
+        assert!(right
+            .transform
+            .rotation
+            .abs_diff_eq(Quat::from_rotation_y(PI), 1.0e-6));
+        assert!(right
+            .transform
+            .scale
+            .abs_diff_eq(Vec3::new(1.0, 1.0, 2.0), 1.0e-6));
+    }
+
+    #[test]
+    fn a_wheel_says_by_its_role_where_it_is() {
+        let kit = Kit::read(LIST).expect("the list is a list");
+        let wheel = |name: &str| kit.parts.iter().find(|part| part.name == name)?.wheel();
+        assert_eq!(wheel("wheel1_1"), Some((true, true)));
+        assert_eq!(wheel("wheel-1_-1"), Some((false, false)));
+        assert_eq!(wheel("shell"), None);
+    }
+
+    #[test]
+    fn a_list_of_another_format_and_a_file_that_leads_elsewhere_are_refused() {
+        let old = LIST.replace("\"format\": 2", "\"format\": 1");
+        assert!(matches!(Kit::read(&old), Err(KitError::NotAList(_))));
+        let bare = r#"{ "shell": { "parent": "root", "pivot": [0, 0, 0], "axis": [0, 0, 0] } }"#;
+        assert!(matches!(Kit::read(bare), Err(KitError::NotAList(_))));
+        let away = LIST.replace("kart-mid-shell.glb", "../shell.glb");
+        let wanted = KitError::Field {
+            part: "shell".to_owned(),
+            field: "file",
+        };
+        assert_eq!(Kit::read(&away), Err(wanted));
     }
 
     #[test]
@@ -266,7 +399,7 @@ mod tests {
 
     #[test]
     fn a_part_without_a_pivot_is_named() {
-        let list = LIST.replace("\"pivot\": [0.035, 0.437, 0.1],", "");
+        let list = LIST.replace("\"pivot\": [0.059, 0.963, -0.064],", "");
         let wanted = KitError::Field {
             part: "head".to_owned(),
             field: "pivot",

@@ -140,15 +140,14 @@ pub fn follow(
 /// The kit of the kart, of which the newest version is taken, and which tier of it, when
 /// the environment names none.
 const KIT: (&str, &str) = ("candidate", "mid");
-/// How near the pivot of a part has to be to a wheel of the kart to be that wheel, in metres.
-const NEAR: f32 = 0.05;
 
 /// A wheel of the kit.
 #[derive(Debug, Clone, Copy)]
 struct KitWheel {
     entity: Entity,
-    /// Its pivot and the axis that it rolls about, as the kit has them.
+    /// Its pivot, its turn at rest and the axis that it rolls about, as the kit has them.
     pivot: Vec3,
+    rest: Quat,
     axis: Vec3,
     /// How far it has rolled, in radians.
     rolled: f32,
@@ -187,7 +186,7 @@ fn listed(folder: &Path) -> Result<(Kit, String), NoKit> {
         .map_err(|error| NoKit::List(format!("{}: {error}", list.display())))?;
     let kit = Kit::read(&text).map_err(|error| NoKit::List(error.to_string()))?;
     if let Some(part) = kit.parts.first() {
-        let file = folder.join(&tier).join(format!("{}.glb", part.name));
+        let file = folder.join(&tier).join(&part.file);
         if !kit::is_model(&file) {
             let why = "is not a model; without Git LFS it is a pointer, see games/README.md";
             return Err(NoKit::List(format!("{} {why}", file.display())));
@@ -222,15 +221,20 @@ pub fn place_kit(app: &mut App) -> Result<(), NoKit> {
     let tune = kart::tune();
     let mut wheels = [None; 4];
     for part in &kit.parts {
-        // The kit has its nose along +Z and the kart along -Z: half a turn about Y.
-        let place = Vec3::new(-part.pivot.x, part.pivot.y, -part.pivot.z);
-        let is_here = |wheel: &Wheel| wheel.centre.distance(place) < NEAR;
+        let Some((is_front, is_left)) = part.wheel() else {
+            continue;
+        };
+        // The kart has its nose along -Z and its right side along +X.
+        let is_here =
+            |wheel: &Wheel| (wheel.centre.z < 0.0) == is_front && (wheel.centre.x < 0.0) == is_left;
         let Some(wheel) = tune.wheels.iter().position(is_here) else {
             continue;
         };
-        wheels[wheel] = entity(placed.parts[&part.name]).map(|entity| KitWheel {
+        let placed = placed.parts.get(&part.name).copied().and_then(entity);
+        wheels[wheel] = placed.map(|entity| KitWheel {
             entity,
             pivot: part.pivot,
+            rest: part.rotation,
             axis: part.axis,
             rolled: 0.0,
         });
@@ -287,6 +291,6 @@ fn follow_with_kit(
         let roll = wheel.axis.try_normalize().map_or(Quat::IDENTITY, |axis| {
             Quat::from_axis_angle(axis, wheel.rolled)
         });
-        part.rotation = Quat::from_rotation_y(steer - against) * roll;
+        part.rotation = Quat::from_rotation_y(steer - against) * roll * wheel.rest;
     }
 }
