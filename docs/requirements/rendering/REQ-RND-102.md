@@ -38,7 +38,7 @@ Many scenes have a lamp and a glowing body for its bulb. Both light the room the
 | 3 | `glowing_bulbs.rs`, `req_rnd_102_a_lamp_with_a_body_that_blinks_is_a_change_of_the_light_alone`, and `req_rnd_105_a_lamp_with_a_glowing_body_is_switched_evenly` in `even_light.rs` |
 | 4, 6 | The unit tests in `crates/vibe-engine/src/render/lamp_body/tests.rs`, and `req_rnd_102_a_lamp_that_is_carried_past_a_glowing_ball_does_not_take_its_light` in `even_light.rs` |
 | 5 | `crates/vibe-editor/tests/glow_of_lamp.rs`, and `req_rnd_102_a_picture_says_whose_light_each_glowing_body_is` in `glowing_bulbs.rs` |
-| 7 | `req_rnd_102_a_ball_a_tube_and_a_panel_give_the_light_that_they_send_out` in `glowing_shapes.rs`, which computes the light, on the GPU |
+| 7 | `req_rnd_102_a_ball_gives_the_light_that_it_sends_out`, and the same for `a_tube` and `a_panel`, in `glowing_shapes.rs`, which computes the light, on the GPU |
 | 8 | `time_of_measuring_with_glowing_bodies` in `glowing_cost.rs`, a measurement (`devlog/testing/ignored-tests.md`); the numbers are in the decision record |
 
 ## Notes

@@ -102,7 +102,7 @@ fn at_rest(scene: TestScene) -> Option<HeadlessRenderer> {
         color: Vec3::ZERO,
         intensity: 0.0,
     });
-    settle(&mut renderer);
+    settle(&mut renderer, SIZE);
     Some(renderer)
 }
 

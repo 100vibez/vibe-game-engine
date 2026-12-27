@@ -377,30 +377,47 @@ fn req_editor_170_the_viewport_shows_the_sky_of_a_new_scene() {
 /// thread.
 const SETTLES_WITHIN: u32 = 2000;
 
-/// REQ-EDITOR-095, criterion 3: File > New Scene while the probes of the scene before still
-/// measure gives a picture that settles within [`SETTLES_WITHIN`] pictures and stays settled,
-/// so that an idle editor draws nothing (issue #791); and so does that scene with a floor.
-#[test]
-fn req_editor_095_a_new_scene_settles_while_the_probes_measured() {
-    let dir = TempDir::new().expect("temp dir");
-    let root = crate::support::project(&dir, "game", "Game");
-    let mut session = session(&dir);
+/// The size of the pictures that only have to settle. Nobody looks at them, and the software driver
+/// draws small ones faster; the probes measure the same at any size.
+const SMALL: [u32; 2] = [160, 90];
+
+/// The viewport of a scene with surfaces, whose probes still measure it.
+fn while_the_probes_measure(dir: &TempDir) -> (Viewport, EditorShell) {
+    let root = crate::support::project(dir, "game", "Game");
+    let mut session = session(dir);
     session.open_project(&root).expect("the project opens");
     let floor_and_box = with_a_box(new_scene(&mut session));
     *session.active_document_mut().expect("a scene") = floor_and_box;
     let mut shell = EditorShell::new(session);
-    shell.viewport.size_px = SIZE;
+    shell.viewport.size_px = SMALL;
     let mut viewport = Viewport::new();
     for _ in 0..5 {
         assert!(viewport.draw(&mut shell), "the probes measure");
     }
+    (viewport, shell)
+}
 
+/// REQ-EDITOR-095, criterion 3: File > New Scene while the probes of the scene before still
+/// measure gives a picture that settles within [`SETTLES_WITHIN`] pictures and stays settled,
+/// so that an idle editor draws nothing (issue #791). Its probes measure its floor.
+#[test]
+fn req_editor_095_a_new_scene_settles_while_the_probes_measured() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut viewport, mut shell) = while_the_probes_measure(&dir);
     shell.session.new_daylight_scene();
+    let scene = shell.session.active_document().expect("a scene");
+    assert!(scene.find_entity_by_name("Floor").is_some(), "a floor");
     assert_settles(&mut viewport, &mut shell);
-    // With a floor of 200 m, which the probes measure, too.
+}
+
+/// The same for a new scene without its floor, which has nothing for the probes to measure.
+#[test]
+fn req_editor_095_a_scene_without_surfaces_settles_while_the_probes_measured() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut viewport, mut shell) = while_the_probes_measure(&dir);
+    shell.session.new_daylight_scene();
     let scene = shell.session.active_document_mut().expect("a scene");
-    let floor = scene.spawn_plane().scale(200.0, 1.0, 200.0);
-    floor.material(matte(ALBEDO, ALBEDO, ALBEDO)).build();
+    scene.entities.retain(|entity| entity.name != "Floor");
     assert_settles(&mut viewport, &mut shell);
 }
 

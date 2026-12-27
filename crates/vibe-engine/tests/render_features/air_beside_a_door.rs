@@ -80,7 +80,7 @@ fn req_rnd_109_the_air_beside_a_door_does_not_step() {
     let eye = |step: u32| Vec3::new(0.01 * step as f32, 1.6, -10.0);
     let scene = room_with_a_door(eye(0));
     let mut renderer = require_gpu!(in_fog_under(None, &scene, (LitAir::Volume, 0.04), SIZE));
-    settle(&mut renderer);
+    settle(&mut renderer, SIZE);
     let mut before: Option<Vec<Vec<f32>>> = None;
     let mut change = 0.0_f32;
     for step in 0..20 {
