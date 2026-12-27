@@ -88,6 +88,21 @@ missing or wrong the program says why in the log and draws the grey box.
 
 The first start with a kit prepares its pictures and takes about ten seconds longer.
 
+## The survey and the engine
+
+The tables of the track ([`main.csv`](assets/main.csv), and `cloth.csv` and `plank.csv` for
+the two cuts) are the designer's survey as it was written: a plan seen from above, with +X
+to the right and +Z up the page, and Y up. That is a left-handed frame and the engine is
+right-handed, so [one function](src/survey.rs) turns the sign of Z, once. Everything of the
+survey goes through it. Without it the track would be its own mirror picture.
+
+A kit has its own frame, a right-handed one, with its nose along +Z and +X at the driver's
+left. It is placed by half a turn about the up axis and is not mirrored. The design sheets
+give three points of the survey to check a reader with, and the tests of `survey.rs` hold
+them: a piece of a kit that a sheet places lands within a tenth of a millimetre of the
+sheet's point, the first bend goes left and the lap is one turn to the right, as on the
+plan.
+
 ## Explore the program
 
 See [the track](src/track.rs), [the kart](src/kart.rs), [the rules of the driver](src/driver.rs)

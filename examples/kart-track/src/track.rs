@@ -1,11 +1,8 @@
 //! The track: a road of the engine, made from the table of its centre line.
 
-use glam::DVec3;
-use vibe_engine::assets::road::{Band, CentreLine, Gates, Keys, Road, Section, SectionPoint};
+use vibe_engine::assets::road::{Band, Gates, Road, Section, SectionPoint};
 
-/// The table of the main lap: a sample every half metre, with the bank in degrees and the
-/// width in metres. Its map has +X to the right and +Z up the page.
-const TABLE: &str = include_str!("../assets/main.csv");
+use crate::survey;
 
 /// The kinds of surface of the track.
 pub mod surface {
@@ -31,35 +28,9 @@ pub const DRIFT_BENDS: [(f64, f64); 2] = [(195.0, 240.0), (340.0, 390.0)];
 pub const TIMED: [(f64, f64); 2] = [(195.0, 265.0), (340.0, 430.0)];
 
 /// The road of the main lap.
-///
-/// # Panics
-///
-/// When the table that is built into the program is not a table of a road.
 #[must_use]
 pub fn road() -> Road {
-    let rows: Vec<[f64; 6]> = TABLE.lines().skip(1).filter_map(row).collect();
-    // The engine has -Z forward where +X is to the right: the sign of Z is turned, or the
-    // track would be its own mirror picture and its bends would go the other way.
-    let point = |row: &[f64; 6]| DVec3::new(row[1], row[2], -row[3]);
-    let points: Vec<DVec3> = rows.iter().map(point).collect();
-    let line = CentreLine::through(&points, true).expect("the table is a closed line");
-    let key = |column: usize| {
-        let keys = rows.iter().enumerate().take(rows.len() - 1);
-        let keys = keys.map(|(index, row)| (line.station_of_point(index), row[column]));
-        Keys::new(keys.collect()).expect("the table has numbers")
-    };
-    let (bank, width) = (key(4), key(5));
-    Road { line, bank, width }
-}
-
-/// One row of the table: station, x, y, z, bank, width.
-fn row(line: &str) -> Option<[f64; 6]> {
-    let mut numbers = line.split(',').map(|number| number.trim().parse::<f64>());
-    let mut row = [0.0; 6];
-    for number in &mut row {
-        *number = numbers.next()?.ok()?;
-    }
-    Some(row)
+    survey::road(survey::MAIN, true)
 }
 
 /// The deck from edge to edge. The sweep of the engine cuts it into lanes of a metre or
