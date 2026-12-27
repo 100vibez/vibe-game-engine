@@ -25,7 +25,7 @@ fn with_edge(edge: f32) -> Option<HeadlessRenderer> {
         edge,
         ..BloomSettings::default()
     };
-    Some(WAY.renderer(bloom)?.swap_remove(0))
+    WAY.renderer(bloom)
 }
 
 // REQ-RND-106, criterion 8

@@ -28,17 +28,14 @@ const DISTANCE: f32 = 20.0;
 /// How many times brighter than white it is.
 const LIGHT: f32 = 100.0;
 
-/// The exposures of the pictures, in stops, the darkest first. A picture of 8 bits cannot hold the
-/// middle of a glow and its far parts, so each pixel is read from the brightest that shows it.
-const STOPS: [f32; 3] = [-8.0, -3.0, 2.0];
-
-/// The same scene at each of [`STOPS`].
-type Views = Vec<HeadlessRenderer>;
+/// The exposure of the pictures, in stops. With the tone curve that [`linear`] turns back, a picture
+/// of 8 bits holds the middle of a glow and its far parts.
+const STOPS: f32 = -3.0;
 
 /// The way of a lamp across an edge of the picture.
 #[derive(Debug, Clone, Copy)]
 struct Way {
-    /// Lines of the picture, which is 16 to 9.
+    /// Lines of the picture.
     lines: u32,
     /// How wide the lamp is, in pixels.
     size: f32,
@@ -48,6 +45,9 @@ struct Way {
     up: bool,
     /// The vertical field of view, in degrees.
     view: f32,
+    /// How many times as wide as high the picture is.
+    across: f32,
+    smoothing: Smoothing,
 }
 
 /// A lamp that is large enough to cover all samples of its pixels.
@@ -57,10 +57,23 @@ const WAY: Way = Way {
     step: 1.0,
     up: false,
     view: 60.0,
+    across: 16.0 / 9.0,
+    smoothing: Smoothing::Temporal,
+};
+
+/// A lamp that crosses the edge, in a square picture with the same angle at its side as [`WAY`]. It
+/// has little more than half the pixels, and these ways take hundreds of frames.
+const ACROSS: Way = Way {
+    view: 90.0,
+    across: 1.0,
+    ..WAY
 };
 
 /// A lamp that goes out within a few frames where nothing beside the picture counts.
-const SMALL: Way = Way { size: 4.0, ..WAY };
+const SMALL: Way = Way {
+    size: 4.0,
+    ..ACROSS
+};
 
 impl Way {
     /// Pixels between the middle of the picture and a place at an angle of 45 degrees.
@@ -73,7 +86,26 @@ impl Way {
         if self.up {
             height
         } else {
-            height * 16.0 / 9.0
+            height * self.across
+        }
+    }
+
+    fn width(self) -> u32 {
+        (self.lines as f32 * self.across).round() as u32
+    }
+
+    /// The same without a smoothing over time. For what holds in each frame by itself, such as what
+    /// hides a lamp: the light needs no frames to settle.
+    fn in_each_frame(self) -> Self {
+        let smoothing = Smoothing::None;
+        Self { smoothing, ..self }
+    }
+
+    /// Frames until the light of a scene that stays is all there.
+    fn settling(self) -> u32 {
+        match self.smoothing {
+            Smoothing::Temporal => 40,
+            _ => 1,
         }
     }
 
@@ -94,24 +126,30 @@ impl Way {
         (0..=frames).map(|i| i as f32 * self.step - reach).collect()
     }
 
-    /// The lamp straight ahead in the dark. The camera turns, and the lamp stays.
-    fn scene(self, lamp: Material) -> TestScene {
+    /// The dark, without a lamp.
+    fn dark(self) -> TestScene {
         let mut scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
         scene.doc.entities.clear();
         let camera = scene.doc.spawn("Camera").position_vec(Vec3::ZERO);
         let camera = camera.looking_at(Vec3::NEG_Z);
         camera.camera_perspective(self.view).build();
         scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
+        scene
+    }
+
+    /// The lamp straight ahead in the dark. The camera turns, and the lamp stays.
+    fn scene(self, lamp: Material) -> TestScene {
+        let mut scene = self.dark();
         let size = self.size / self.focal() * DISTANCE;
         scene.sphere(Vec3::NEG_Z * DISTANCE, size, lamp);
         scene
     }
 
-    fn renderer(self, bloom: BloomSettings) -> Option<Views> {
+    fn renderer(self, bloom: BloomSettings) -> Option<HeadlessRenderer> {
         self.renderer_of(&self.scene(glowing(Vec3::ONE, LIGHT)), bloom)
     }
 
-    fn renderer_of(self, scene: &TestScene, bloom: BloomSettings) -> Option<Views> {
+    fn renderer_of(self, scene: &TestScene, bloom: BloomSettings) -> Option<HeadlessRenderer> {
         self.renderer_with(scene, bloom, |_| {})
     }
 
@@ -120,22 +158,17 @@ impl Way {
         scene: &TestScene,
         bloom: BloomSettings,
         change: impl FnOnce(&mut RenderConfig),
-    ) -> Option<Views> {
+    ) -> Option<HeadlessRenderer> {
         let mut config = RenderConfig::default();
         config.debug.uniform_sky = Some(0.0);
-        config.tonemapping = Tonemapping::None;
+        config.tonemapping = Tonemapping::Reinhard;
         config.bloom = Bloom::Glow(bloom);
-        config.smoothing = Smoothing::Temporal;
+        config.smoothing = self.smoothing;
+        config.output.exposure = STOPS;
         change(&mut config);
-        let new = |stops: f32| {
-            let mut config = config.clone();
-            config.output.exposure = stops;
-            let width = self.lines * 16 / 9;
-            gpu_driver::open(|| {
-                HeadlessRenderer::new(scene.doc.clone(), config.clone(), width, self.lines)
-            })
-        };
-        STOPS.into_iter().map(new).collect()
+        gpu_driver::open(|| {
+            HeadlessRenderer::new(scene.doc.clone(), config.clone(), self.width(), self.lines)
+        })
     }
 }
 
@@ -148,7 +181,7 @@ fn only_glow() -> BloomSettings {
     }
 }
 
-/// The light that a value of a picture stands for.
+/// The light that a value of a picture without a tone curve stands for.
 fn linear(value: u8) -> f32 {
     let value = f32::from(value) / 255.0;
     if value <= 0.04045 {
@@ -158,39 +191,42 @@ fn linear(value: u8) -> f32 {
     }
 }
 
+/// The light that a value of a picture of [`Way::renderer`] stands for.
+fn light_of(value: u8) -> f32 {
+    assert!(value < 250, "dark enough");
+    let shown = linear(value);
+    shown / (1.0 - shown) / STOPS.exp2()
+}
+
 /// All light in the next frame.
-fn sum(views: &mut [HeadlessRenderer]) -> f32 {
-    let pictures = views.iter_mut().map(|view| {
-        let picture = view.render(1).expect("frame should render");
-        picture.pixels().map(|pixel| pixel.0[1]).collect()
-    });
-    let pictures: Vec<Vec<u8>> = pictures.collect();
-    let light = |pixel: usize| {
-        let shown = pictures.iter().zip(STOPS).rev();
-        let mut shown = shown.map(|(picture, stops)| (picture[pixel], stops));
-        let (value, stops) = shown.find(|(value, _)| *value < 250).expect("dark enough");
-        linear(value) / stops.exp2()
-    };
-    (0..pictures[0].len()).map(light).sum()
+fn sum(view: &mut HeadlessRenderer) -> f32 {
+    let picture = view.render(1).expect("frame should render");
+    picture.pixels().map(|pixel| light_of(pixel.0[1])).sum()
 }
 
-fn turn(views: &mut [HeadlessRenderer], turned: Quat) {
-    for view in views {
-        view.move_camera(Vec3::ZERO, turned);
-    }
+fn turn(view: &mut HeadlessRenderer, turned: Quat) {
+    view.move_camera(Vec3::ZERO, turned);
 }
 
-/// The light of the glow in each frame, while the lamp is at one of `places` after the other.
-fn glow(way: Way, views: &mut [HeadlessRenderer], places: &[f32]) -> Vec<f32> {
-    turn(views, way.turned(places[0]));
-    for view in views.iter_mut() {
-        view.run(40).expect("frames should render");
-    }
+/// The light of the glow in each frame, while the lamp is at one of `places` after the other. The
+/// light of the first place has had the time to settle.
+fn glow(way: Way, view: &mut HeadlessRenderer, places: &[f32]) -> Vec<f32> {
+    turn(view, way.turned(places[0]));
+    view.run(way.settling()).expect("frames should render");
     let light = places.iter().map(|outside| {
-        turn(views, way.turned(*outside));
-        sum(views)
+        turn(view, way.turned(*outside));
+        sum(view)
     });
     light.collect()
+}
+
+/// The light of the glow on the way over `places` and back.
+fn out_and_back(way: Way, view: &mut HeadlessRenderer, places: &[f32]) -> [Vec<f32>; 2] {
+    let back = places.iter().rev();
+    let both: Vec<f32> = places.iter().chain(back).copied().collect();
+    let mut out = glow(way, view, &both);
+    let back = out.split_off(places.len());
+    [out, back]
 }
 
 /// The largest change from one frame to the next, as a part of the most light.
@@ -201,11 +237,10 @@ fn largest_step(light: &[f32]) -> f32 {
 }
 
 /// The light of the glow on the way out and on the way in, each with the places of the lamp.
-fn both_ways(way: Way, renderer: &mut Views) -> [(&'static str, Vec<f32>, Vec<f32>); 2] {
+fn both_ways(way: Way, view: &mut HeadlessRenderer) -> [(&'static str, Vec<f32>, Vec<f32>); 2] {
     let places = way.places();
-    let out = glow(way, renderer, &places);
+    let [out, into] = out_and_back(way, view, &places);
     let back: Vec<f32> = places.iter().rev().copied().collect();
-    let into = glow(way, renderer, &back);
     [("out", places, out), ("in", back, into)]
 }
 
@@ -226,11 +261,11 @@ fn goes_evenly(way: Way) {
     views_go_evenly(way, way.renderer(only_glow()), (MOST_AT_ONCE, 0.3));
 }
 
-/// The same with the renderers of `way`. The glow changes by at most `most` of it in a frame, and
+/// The same with a renderer of `way`. The glow changes by at most `most` of it in a frame, and
 /// at least `left` of it stays when the lamp has just left.
-fn views_go_evenly(way: Way, views: Option<Views>, (most, least): (f32, f32)) {
-    let mut views = require_gpu!(views);
-    for (name, places, light) in both_ways(way, &mut views) {
+fn views_go_evenly(way: Way, view: Option<HeadlessRenderer>, (most, least): (f32, f32)) {
+    let mut view = require_gpu!(view);
+    for (name, places, light) in both_ways(way, &mut view) {
         let step = largest_step(&light);
         // At the side of the picture, a ball is seen wider than in the middle.
         let past = way.size + 1.0;
@@ -267,7 +302,7 @@ fn req_rnd_106_the_same_at_twice_the_lines() {
         lines: 1080,
         size: 8.0,
         step: 2.0,
-        ..WAY
+        ..ACROSS
     };
     goes_evenly(twice);
 }
@@ -278,7 +313,7 @@ fn req_rnd_106_a_large_lamp_goes_over_the_edge_evenly() {
     let large = Way {
         size: 60.0,
         step: 4.0,
-        ..WAY
+        ..ACROSS
     };
     let mut views = require_gpu!(large.renderer(only_glow()));
     let [(name, places, light), _] = both_ways(large, &mut views);
@@ -297,7 +332,7 @@ fn req_rnd_106_a_small_far_lamp_goes_and_comes_evenly() {
     let small = Way {
         size: 3.0,
         step: 0.8,
-        ..WAY
+        ..ACROSS
     };
     goes_evenly(small);
 }

@@ -38,8 +38,8 @@ impl Strip {
             let size = 4.0 * place.length() / way.focal();
             scene.sphere(*place, size, glowing(Vec3::ONE, 0.01));
         }
-        let mut views = way.renderer_of(&scene, only_glow())?;
-        Some(glow(way, &mut views, &[12.0])[0])
+        let mut view = way.renderer_of(&scene, only_glow())?;
+        Some(glow(way, &mut view, &[12.0])[0])
     }
 
     /// A place `away` metres from the camera and `beside` pixels farther out than the strip.
@@ -52,7 +52,7 @@ impl Strip {
 // body near the tube, which hides nothing.
 #[test]
 fn req_rnd_106_a_tube_that_runs_away_is_hidden_by_what_is_before_its_far_half() {
-    let way = WAY;
+    let way = WAY.in_each_frame();
     let pixel = DISTANCE / way.focal();
     let tube = Strip {
         away: DISTANCE,
@@ -84,7 +84,7 @@ fn req_rnd_106_a_strip_that_runs_away_does_not_hide_itself() {
         (1080, 60.0, 0.3, 1.0),
         (1080, 40.0, 0.05, -1.7),
     ] {
-        let way = Way { lines, ..WAY };
+        let way = Way { lines, ..WAY }.in_each_frame();
         let strip = Strip {
             away,
             size: Vec3::new(wide, 0.02, 10.0),
