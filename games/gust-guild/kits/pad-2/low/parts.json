@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "kit": "pad",
+  "tier": "low",
+  "parts": {
+    "socket": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 296,
+      "role": "socket",
+      "colour": "pad-low-0-colour.png",
+      "normal": "pad-low-0-normal.png",
+      "orm": "pad-low-0-orm.png",
+      "file": "pad-low-socket.glb"
+    }
+  }
+}

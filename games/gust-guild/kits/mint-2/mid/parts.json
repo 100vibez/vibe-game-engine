@@ -1,0 +1,754 @@
+{
+  "format": 2,
+  "kit": "mint",
+  "tier": "mid",
+  "parts": {
+    "axles": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 56,
+      "role": "axles",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-axles.glb"
+    },
+    "rearR": {
+      "parent": "root",
+      "pivot": [
+        -0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-right",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-rearr.glb"
+    },
+    "rearL": {
+      "parent": "root",
+      "pivot": [
+        0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-left",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-rearl.glb"
+    },
+    "frontR": {
+      "parent": "root",
+      "pivot": [
+        -0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-right",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-frontr.glb"
+    },
+    "frontL": {
+      "parent": "root",
+      "pivot": [
+        0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-left",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-frontl.glb"
+    },
+    "mount-1": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 124,
+      "role": "mount",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-mount-1.glb"
+    },
+    "fanR0": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        42.3,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr0.glb"
+    },
+    "fanR1": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        32.9,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr1.glb"
+    },
+    "fanR2": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        23.5,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr2.glb"
+    },
+    "fanR3": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        14.1,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr3.glb"
+    },
+    "fanR4": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        4.7,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr4.glb"
+    },
+    "fanR5": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -4.7,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr5.glb"
+    },
+    "fanR6": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -14.1,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr6.glb"
+    },
+    "fanR7": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -23.5,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr7.glb"
+    },
+    "fanR8": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -32.9,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr8.glb"
+    },
+    "fanR9": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -42.3,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanr9.glb"
+    },
+    "mount1": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 124,
+      "role": "mount",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-mount1.glb"
+    },
+    "fanL0": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -42.3,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl0.glb"
+    },
+    "fanL1": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -32.9,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl1.glb"
+    },
+    "fanL2": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -23.5,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl2.glb"
+    },
+    "fanL3": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -14.1,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl3.glb"
+    },
+    "fanL4": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -4.7,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl4.glb"
+    },
+    "fanL5": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        4.7,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl5.glb"
+    },
+    "fanL6": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        14.1,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl6.glb"
+    },
+    "fanL7": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        23.5,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl7.glb"
+    },
+    "fanL8": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        32.9,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl8.glb"
+    },
+    "fanL9": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        42.3,
+        0
+      ],
+      "role": "fan",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-fanl9.glb"
+    },
+    "hull": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 4260,
+      "role": "body",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-hull.glb"
+    },
+    "driver": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 4656,
+      "role": "driver",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-driver.glb"
+    },
+    "head": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        1.093,
+        -0.035
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 13288,
+      "turn": [
+        -10,
+        10
+      ],
+      "role": "head",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-head.glb"
+    },
+    "scarf": {
+      "parent": "root",
+      "pivot": [
+        0.072,
+        0.956,
+        -0.133
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 368,
+      "turn": [
+        0,
+        5
+      ],
+      "role": "scarf",
+      "colour": "mint-mid-0-colour.png",
+      "normal": "mint-mid-0-normal.png",
+      "orm": "mint-mid-0-orm.png",
+      "file": "mint-mid-scarf.glb"
+    }
+  }
+}

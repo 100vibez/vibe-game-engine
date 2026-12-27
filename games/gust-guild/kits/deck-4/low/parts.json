@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "kit": "deck",
+  "tier": "low",
+  "parts": {
+    "section": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 140,
+      "role": "section",
+      "colour": "deck-low-0-colour.png",
+      "normal": "deck-low-0-normal.png",
+      "roughness": 1.0,
+      "metal": 0.0,
+      "file": "deck-low-section.glb"
+    }
+  }
+}

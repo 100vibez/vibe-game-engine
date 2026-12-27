@@ -1,0 +1,32 @@
+{
+  "issue": 1596,
+  "kit": "pile-4-shared.zip",
+  "sites": [
+    {
+      "s": 0,
+      "r": -8.6,
+      "H": 0.0,
+      "head": -0.75,
+      "length": 4.25,
+      "base": -5
+    },
+    {
+      "s": 0,
+      "r": 8.6,
+      "H": 0.0,
+      "head": -0.75,
+      "length": 4.25,
+      "base": -5
+    }
+  ],
+  "frame": "world vertical, route tangent projected into XZ",
+  "logs": [
+    -0.36,
+    0.36
+  ],
+  "bandBelowHead": 1.48,
+  "bootTop": -3.02,
+  "capThickness": 0.35,
+  "deckThickness": 0.4,
+  "bracing": "every 6 m down for visible length > 8, clip above waves"
+}

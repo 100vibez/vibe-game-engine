@@ -1,0 +1,83 @@
+{
+  "format": 2,
+  "kit": "glider",
+  "tier": "low",
+  "parts": {
+    "ramp": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 84,
+      "role": "ramp",
+      "colour": "glider-low-0-colour.png",
+      "normal": "glider-low-0-normal.png",
+      "orm": "glider-low-0-orm.png",
+      "file": "glider-low-ramp.glb"
+    },
+    "tiles": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 144,
+      "role": "tiles",
+      "colour": "glider-low-0-colour.png",
+      "normal": "glider-low-0-normal.png",
+      "orm": "glider-low-0-orm.png",
+      "file": "glider-low-tiles.glb"
+    },
+    "roadPreview": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 4,
+      "role": "roadpreview",
+      "colour": "glider-low-0-colour.png",
+      "normal": "glider-low-0-normal.png",
+      "orm": "glider-low-0-orm.png",
+      "file": "glider-low-roadpreview.glb"
+    },
+    "portal": {
+      "parent": "root",
+      "pivot": [
+        0.5,
+        0.5357142857142857,
+        10.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 964,
+      "role": "portal",
+      "colour": "glider-low-0-colour.png",
+      "normal": "glider-low-0-normal.png",
+      "orm": "glider-low-0-orm.png",
+      "file": "glider-low-portal.glb"
+    }
+  }
+}

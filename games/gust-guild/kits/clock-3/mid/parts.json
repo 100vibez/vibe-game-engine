@@ -1,0 +1,71 @@
+{
+  "format": 2,
+  "kit": "clock",
+  "tier": "mid",
+  "parts": {
+    "drum": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 5088,
+      "role": "drum",
+      "colour": "clock-mid-0-colour.png",
+      "normal": "clock-mid-0-normal.png",
+      "orm": "clock-mid-0-orm.png",
+      "file": "clock-mid-drum.glb"
+    },
+    "bracket": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 244,
+      "role": "bracket",
+      "colour": "clock-mid-0-colour.png",
+      "normal": "clock-mid-0-normal.png",
+      "orm": "clock-mid-0-orm.png",
+      "file": "clock-mid-bracket.glb"
+    },
+    "hand": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        3.68,
+        -5.2
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "triangles": 1456,
+      "contactRadius": 0.55,
+      "centreSegment": 10.65,
+      "reach": 11.2,
+      "turn": [
+        0,
+        90
+      ],
+      "role": "hand",
+      "colour": "clock-mid-0-colour.png",
+      "normal": "clock-mid-0-normal.png",
+      "orm": "clock-mid-0-orm.png",
+      "file": "clock-mid-hand.glb"
+    }
+  }
+}

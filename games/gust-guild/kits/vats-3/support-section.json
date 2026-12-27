@@ -1,0 +1,106 @@
+{
+  "issue": 1596,
+  "kit": "pile-4-shared.zip",
+  "sites": [
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        6,
+        -8
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        8.68,
+        -5
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        4.37,
+        -5
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        10.23,
+        -0.5
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        4.37,
+        -0.5
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        9.28,
+        4
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        4.37,
+        4
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        8.35,
+        7.3
+      ]
+    },
+    {
+      "H": 3,
+      "head": 2.25,
+      "length": 7.25,
+      "base": -5,
+      "local": [
+        4.37,
+        7.3
+      ]
+    }
+  ],
+  "frame": "local pairs are kit X,Z in metres. X = minus sheet across. Survey r stays positive right. Y is world vertical.",
+  "logs": [
+    -0.36,
+    0.36
+  ],
+  "bandBelowHead": 1.48,
+  "bootTop": -3.02,
+  "capThickness": 0.35,
+  "deckThickness": 0.4,
+  "bracing": "every 6 m down for visible length > 8, clip above waves"
+}

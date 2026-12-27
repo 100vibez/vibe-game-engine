@@ -1,0 +1,12 @@
+{
+ "issue":1596, "units":"m", "from":"centre", "sides":"mirror", "edge":"width_m/2",
+ "repeat":{"station_m":10,"texture_v":"s/10, wrap", "scallop_pitch_m":1.25,"texture":"part section material 0"},
+ "bands":[
+ {"width":"edge - 0.35","height":0,"kind":"deck","material":"indigo","u_left_to_right":[0.25,0.88],"draw":true,"collision":true},
+ {"width":0.35,"height":0,"kind":"deck","material":"scallop","u_out":[0.25,0.125],"draw":true,"collision":true},
+ {"width":0.6,"height":0,"kind":"runoff","material":"violet trim","u_out":[0.125,0.01],"draw":true,"collision":true},
+ {"width":0,"height":[0,-0.4],"kind":"fascia","material":"red binding","u_down":[0.91,0.986],"draw":true,"collision":false}],
+ "joins":[{"run":"cloth","out":744,"in":873},{"run":"plank","out":1200,"in":1330}],
+ "weld":"one blended surface over union, outside edges only, divider only at separation >=10 m",
+ "boundary":"rail-section.json"
+}

@@ -1,0 +1,723 @@
+{
+  "format": 2,
+  "kit": "tock",
+  "tier": "mid",
+  "parts": {
+    "axles": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 56,
+      "role": "axles",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-axles.glb"
+    },
+    "rearR": {
+      "parent": "root",
+      "pivot": [
+        -0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-right",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-rearr.glb"
+    },
+    "rearL": {
+      "parent": "root",
+      "pivot": [
+        0.63,
+        0.3,
+        -0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-rear-left",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-rearl.glb"
+    },
+    "frontR": {
+      "parent": "root",
+      "pivot": [
+        -0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-right",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-frontr.glb"
+    },
+    "frontL": {
+      "parent": "root",
+      "pivot": [
+        0.61,
+        0.3,
+        0.6
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1600,
+      "turn": [
+        0,
+        360
+      ],
+      "slide": [
+        -0.035,
+        0.065
+      ],
+      "slideAxis": [
+        0,
+        1,
+        0
+      ],
+      "steer": [
+        -33.4,
+        33.4
+      ],
+      "steerAxis": [
+        0,
+        1,
+        0
+      ],
+      "role": "wheel-front-left",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-frontl.glb"
+    },
+    "mount-1": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 124,
+      "role": "mount",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-mount-1.glb"
+    },
+    "fanR0": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        50.4,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr0.glb"
+    },
+    "fanR1": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        39.2,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr1.glb"
+    },
+    "fanR2": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        28.0,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr2.glb"
+    },
+    "fanR3": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        16.8,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr3.glb"
+    },
+    "fanR4": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        5.6,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr4.glb"
+    },
+    "fanR5": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -5.6,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr5.glb"
+    },
+    "fanR6": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -16.8,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr6.glb"
+    },
+    "fanR7": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -28.0,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr7.glb"
+    },
+    "fanR8": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -39.2,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr8.glb"
+    },
+    "fanR9": {
+      "parent": "root",
+      "pivot": [
+        -0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -50.4,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanr9.glb"
+    },
+    "mount1": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 124,
+      "role": "mount",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-mount1.glb"
+    },
+    "fanL0": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -50.4,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl0.glb"
+    },
+    "fanL1": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -39.2,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl1.glb"
+    },
+    "fanL2": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -28.0,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl2.glb"
+    },
+    "fanL3": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -16.8,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl3.glb"
+    },
+    "fanL4": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        -5.6,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl4.glb"
+    },
+    "fanL5": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        5.6,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl5.glb"
+    },
+    "fanL6": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        16.8,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl6.glb"
+    },
+    "fanL7": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        28.0,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl7.glb"
+    },
+    "fanL8": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        39.2,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl8.glb"
+    },
+    "fanL9": {
+      "parent": "root",
+      "pivot": [
+        0.425,
+        0.72,
+        -0.87
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 36,
+      "turn": [
+        50.4,
+        0
+      ],
+      "role": "fan",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-fanl9.glb"
+    },
+    "shell": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 4782,
+      "role": "body",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-shell.glb"
+    },
+    "nib": {
+      "parent": "root",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 11910,
+      "role": "driver",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-nib.glb"
+    },
+    "claw-1": {
+      "parent": "root",
+      "pivot": [
+        -0.354,
+        0.945,
+        0.062
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 1224,
+      "turn": [
+        0,
+        -12
+      ],
+      "role": "claw",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-claw-1.glb"
+    },
+    "claw1": {
+      "parent": "root",
+      "pivot": [
+        0.354,
+        0.945,
+        0.062
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "triangles": 1224,
+      "turn": [
+        0,
+        12
+      ],
+      "role": "claw",
+      "colour": "tock-mid-0-colour.png",
+      "orm": "tock-mid-0-orm.png",
+      "file": "tock-mid-claw1.glb"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "issue": 1596,
+  "unit": "m",
+  "branch": "cloth.csv",
+  "sMain": [
+    744,
+    873
+  ],
+  "sLocal": [
+    0,
+    109.21
+  ],
+  "weld": "union on entry and exit, use main height across shared edge and blend bank, divert rail only when clear by 10m",
+  "bands": [
+    {
+      "run": "main",
+      "width": "main.csv",
+      "height": 0,
+      "kind": "deck",
+      "material": "turquoise",
+      "u": [
+        0.562,
+        0.586
+      ],
+      "draw": true,
+      "collision": true
+    },
+    {
+      "run": "cloth",
+      "width": "cloth.csv",
+      "height": 0,
+      "kind": "cloth",
+      "material": "gold",
+      "u": [
+        0.012,
+        0.557
+      ],
+      "draw": true,
+      "collision": true
+    }
+  ],
+  "repeat": {
+    "begin": 32,
+    "end": 76,
+    "pitch": 2,
+    "profile": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        0.06
+      ],
+      [
+        2,
+        0
+      ]
+    ],
+    "collision": false,
+    "replaceTop": true
+  },
+  "checks": [
+    808,
+    55
+  ]
+}
