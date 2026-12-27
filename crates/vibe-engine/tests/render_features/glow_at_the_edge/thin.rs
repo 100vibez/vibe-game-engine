@@ -19,16 +19,17 @@ fn bar(way: Way, wide: f32, degrees: f32) -> TestScene {
     scene
 }
 
-// REQ-RND-106, criterion 3: a thin body loses its glow no more at once than one of 12 pixels.
+// REQ-RND-106, criteria 3 and 10: a thin body loses its glow no more at once than one of 12 pixels.
 //
-// An upright bar passes the samples of a pixel with its whole length at once, so its glow falls in
-// steps. With a thinner one each step would be a larger part.
+// An upright bar passes the samples of a pixel with its whole length at once. Without the smoothing
+// over time its glow falls in stairs of 0.11, and by nothing between them. By its way alone it falls
+// by about 0.015 in a frame.
 #[test]
 fn req_rnd_106_a_thin_bar_leaves_as_evenly_as_a_wide_one() {
     let mut worse = Vec::new();
     for (name, up, degrees, most) in [
-        ("upright", false, 0.0, 0.125),
-        ("level", true, 90.0, 0.09),
+        ("upright", false, 0.0, 0.035),
+        ("level", true, 90.0, 0.03),
         ("slanted", false, 45.0, 0.02),
         ("slanted, above", true, 45.0, 0.02),
     ] {

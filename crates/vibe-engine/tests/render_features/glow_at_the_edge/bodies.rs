@@ -78,8 +78,7 @@ fn largest_step_behind_a_shrinking_body(
         HeadlessRenderer::new(scene.doc.clone(), config.clone(), width, way.lines)
     })?;
     view.move_camera(Vec3::ZERO, way.turned(20.0));
-    view.run(40).expect("frames should render");
-    let pictures = (0..26).map(size).map(|size| {
+    let shape = |view: &mut HeadlessRenderer, size: Vec3| {
         let mut all = view.world_mut().query::<&mut Transform>();
         for mut place in all.iter_mut(view.world_mut()) {
             if place.position == front {
@@ -87,6 +86,12 @@ fn largest_step_behind_a_shrinking_body(
                 place.rotation = Quat::from_rotation_z(slant);
             }
         }
+    };
+    // Slanted from the start, as the light over time would keep the turn for some frames.
+    shape(&mut view, size(0));
+    view.run(40).expect("frames should render");
+    let pictures = (0..26).map(size).map(|size| {
+        shape(&mut view, size);
         parts(&view.render(1).expect("a frame should render"))
     });
     let pictures: Vec<Vec<f32>> = pictures.collect();

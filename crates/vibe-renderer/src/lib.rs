@@ -122,7 +122,7 @@ pub use backends::SUPPORTED_BACKENDS_NOTE;
 pub use bloom::{BloomPipeline, BloomSettings, SceneBloom, BLOOM_SHADER, GLOW_LISTS};
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
-pub use film::{FilmFrame, FilmParts, SceneFilm};
+pub use film::{FilmFrame, FilmParts, SceneFilm, SceneSharpening};
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use grading::{SceneGrade, SceneToneCurve};
 pub use lens::{LensBlur, LensSettings};

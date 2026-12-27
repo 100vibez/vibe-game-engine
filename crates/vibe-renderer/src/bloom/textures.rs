@@ -90,7 +90,7 @@ impl BloomPipeline {
 
     /// The pipelines for what glows beside the picture that a frame needs for the first time.
     pub(crate) fn unmade_beside(&self, resources: &PassResources) -> Option<Unmade> {
-        self.beside.as_ref()?.unmade(resources)
+        self.beside.as_ref()?.unmade(resources, self.smoothed)
     }
 
     /// Draws what glows beside the picture of this frame, for the next [`Self::render`].
@@ -105,7 +105,7 @@ impl BloomPipeline {
             return Ok(());
         };
         let before = beside.sides();
-        beside.draw(ctx, resources, exposure)?;
+        beside.draw(ctx, resources, (exposure, self.smoothed))?;
         // Parameters that are made later in this frame have the sides already.
         let first = self.downsample_params.first();
         if let Some(first) = first.filter(|_| beside.sides() != before) {

@@ -173,8 +173,16 @@ pub(crate) struct ExtractedMenu {
     pub state: MenuState,
 }
 
-/// Collects the visible menus, from the back to the front.
+/// Collects the visible menus, from the back to the front. In front of all is the panel that
+/// says why the first scene is not there.
 pub(crate) fn collect_menus(world: &mut World) -> Vec<ExtractedMenu> {
+    let first_scene = crate::first_scene::panel(world).map(|menu| ExtractedMenu {
+        menu: ExtractedText {
+            text: menu,
+            font: None,
+        },
+        state: MenuState::default(),
+    });
     let menus = copies_of::<Menu>(world);
     let mut menus = seen(world, menus);
     menus.sort_unstable_by_key(|(entity, copy)| (copy.text.order, *entity));
@@ -183,5 +191,5 @@ pub(crate) fn collect_menus(world: &mut World) -> Vec<ExtractedMenu> {
         menu,
         state: state(entity),
     });
-    menus.collect()
+    menus.chain(first_scene).collect()
 }

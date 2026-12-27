@@ -161,8 +161,9 @@ fn req_rnd_106_at_an_edge_of_0_nothing_is_drawn_beside_the_picture() {
     };
     let without = require_gpu!(draws(0.0));
     let with = draws(BloomSettings::default().edge).expect("a GPU");
-    // The lamp is wide enough to hide others, so it is drawn for the depth and for its light.
-    assert_eq!(with, without + 2);
+    // The lamp is wide enough to hide others, so it is drawn for the depth and for its light. The
+    // third smooths the small picture over time.
+    assert_eq!(with, without + 3);
 }
 
 // REQ-RND-106, criterion 5: light above white that is no glowing body, as that of the sky beside the
@@ -293,6 +294,11 @@ fn req_rnd_106_the_edge_can_change_while_the_scene_runs() {
     let on = require_gpu!(green([6.0, 6.0]));
     let off = green([0.0, 0.0]).expect("a GPU");
     assert!(on > 2 * off, "the lamp glows into the picture: {on}, {off}");
-    assert_eq!(green([0.0, 6.0]), Some(on), "from 0 to 6");
+    // The light over time differs a little from that of the first frame.
+    let changed = green([0.0, 6.0]).expect("a GPU");
+    assert!(
+        changed.abs_diff(on) * 500 < on,
+        "from 0 to 6: {changed}, {on}"
+    );
     assert_eq!(green([6.0, 0.0]), Some(off), "from 6 to 0");
 }

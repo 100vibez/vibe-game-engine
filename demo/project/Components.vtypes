@@ -720,6 +720,8 @@
         "dithering": "AsProject",
         "grain": 0.0,
         "grain_size": 1.0,
+        "sharpening": "AsProject",
+        "sharpness": 0.0,
         "vignette": 0.0
       },
       "fields": {
@@ -730,6 +732,13 @@
             "Off",
             "Still",
             "NewEachFrame"
+          ]
+        },
+        "sharpening": {
+          "kind": "choice",
+          "choices": [
+            "AsProject",
+            "Own"
           ]
         }
       }

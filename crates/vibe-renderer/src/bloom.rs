@@ -62,12 +62,6 @@ pub use settings::{BloomSettings, SceneBloom};
 /// Embedded bloom shader source.
 pub const BLOOM_SHADER: &str = include_str!("shaders/bloom.wgsl");
 
-/// The most light, after the exposure, that four pixels beside each other have on average in
-/// the glow when nothing smooths the picture over time. White is about 1. A glint on a thin
-/// edge has thousands in one frame and nothing in the next; a lamp in the picture has less
-/// than this (ADR-0177).
-const LIGHT_LIMIT: f32 = 128.0;
-
 /// The result of a pass, and what the target has times the blend constant.
 const WEIGHTED_SUM: wgpu::BlendComponent = wgpu::BlendComponent {
     src_factor: wgpu::BlendFactor::One,
@@ -423,7 +417,7 @@ impl BloomPipeline {
             sides: self.beside.as_ref().map_or(0, Beside::sides),
             threshold: self.settings.threshold,
             knee: self.settings.knee,
-            limit: if self.smoothed { 0.0 } else { LIGHT_LIMIT },
+            limit: settings::light_limit(self.smoothed),
             ..plain(1.0)
         };
         let levels = self.weights.len();

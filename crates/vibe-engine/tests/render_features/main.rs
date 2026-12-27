@@ -90,6 +90,7 @@ mod settings;
 mod settling;
 mod shadow_maps;
 mod shadows;
+mod sharpness;
 mod sized_lamp_maps;
 mod sky_table;
 mod small_lamps;

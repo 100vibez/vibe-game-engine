@@ -57,6 +57,7 @@ mod asset_reload;
 mod asset_stores;
 mod asset_uses;
 mod convenience;
+mod first_scene;
 mod footsteps;
 mod game_fonts;
 pub use convenience::DefaultPlugins;

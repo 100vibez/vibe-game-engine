@@ -141,6 +141,21 @@ pub(super) fn border(height: u32, edge: f32) -> u32 {
     (wanted + step / 2) / step * step
 }
 
+/// The most light, after the exposure, that four pixels beside each other have on average in
+/// the glow when nothing smooths the picture over time. White is about 1. A glint on a thin
+/// edge has thousands in one frame and nothing in the next; a lamp in the picture has less
+/// than this (ADR-0177).
+const LIGHT_LIMIT: f32 = 128.0;
+
+/// The most light that bloom reads. 0 is no limit, when the picture is smoothed over time.
+pub(super) fn light_limit(is_smoothed: bool) -> f32 {
+    if is_smoothed {
+        0.0
+    } else {
+        LIGHT_LIMIT
+    }
+}
+
 /// The weight of each level of the glow, from the one of half the size on, for a picture of
 /// `height` pixels and a glow of `width` percent of it. They add up to 1, so that no light is
 /// added.

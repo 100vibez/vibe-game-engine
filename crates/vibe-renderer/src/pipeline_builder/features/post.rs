@@ -89,9 +89,17 @@ impl FrameFeatures {
             local,
             film: self.film(config),
             dithering: self.dithering(config),
+            sharpness: Self::sharpness(config),
         };
         set(&mut self.tonemapping, Some(tone));
         self.update_display(config);
+    }
+
+    /// The sharpness of the project. The colours of a debug view are values to be read, also in a
+    /// scene that sharpens: it has none.
+    fn sharpness(config: &RenderConfig) -> Option<f32> {
+        let read = config.debug.mode.is_some();
+        (!read).then_some(config.output.sharpness)
     }
 
     /// What brings the finished picture to the display, and the features of the game.

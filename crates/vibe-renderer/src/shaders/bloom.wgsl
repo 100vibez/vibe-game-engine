@@ -174,7 +174,7 @@ fn light_without_bodies(uv: vec2<f32>, size: vec2<f32>, taken: f32) -> vec3<f32>
 
 // The light above white of glowing bodies near the edge, from the small picture. It takes over from
 // the picture inside, and fades outside, so that a lamp on its way out loses its glow over a
-// distance.
+// distance. How much of it counts is in it already (glow_beside_smooth.wgsl).
 //
 // The small picture has the pixels of the first level. There the filter with 13 places gives each
 // of the nine pixels around `place` the same weight as the mean of these four places does.
@@ -189,9 +189,7 @@ fn glow_beside(place: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
             glow += light * 0.25;
         }
     }
-    let far = past_edge(place, size);
-    let near = smoothstep(0.0, 1.0, 1.0 - max(far, 0.0) / params.border);
-    return glow * near * taken_over(far);
+    return glow;
 }
 
 // The light at a place of a picture of `size` pixels. See `light_without_bodies` for `taken`.
