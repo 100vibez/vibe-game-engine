@@ -87,6 +87,27 @@ The walk with the torch was measured again too. The light is 1.6 to 3.2 % from i
 
 **Not measured again yet:** many switches in a row.
 
+### How it is built
+
+In four steps, each a pull request that keeps the engine whole:
+
+| Step | What | State |
+|---|---|---|
+| 1 | **Rays by need**: the GPU lists the probes that still have to be measured, and each probe counts its own measurements | Built |
+| 2 | Layers for lamps and suns, with the folding and the renewal | – |
+| 3 | A layer for doors and other objects, with the older scene of the rays | – |
+| 4 | A second turn for a change that is new | – |
+
+**Step 1.** The list lies at the head of the buffer of the rays, and the counts lie behind the states of the probes, so no stage needs another storage buffer: the rays read eight already, as many as WebGPU promises. Measured on an Apple M5 at 640 × 360:
+
+| Street | Before: frames to 10 / 5 / 2 % | With step 1 |
+|---|---|---|
+| Camera set 60 m away | 35 / 63 / 83 | 31 / 59 / 73 |
+
+While the camera walks through the street at 2560 × 1440, the pass of the bounced light takes 0.67 to 0.69 ms of the GPU, before 0.73 to 0.81 (median, two runs each). The time of the whole frame does not differ by more than its spread.
+
+A lamp, the sun or a door still makes all probes due, so there it changes nothing yet: in the hall a lamp takes 695 to 899 frames to 10 %, before 849 and 851.
+
 ## Consequences
 
 - **Memory.** The trial needs 12,800 bytes more for each probe, beside 6,752 before: 149 MB for the hall. It has to get smaller for level (a).
