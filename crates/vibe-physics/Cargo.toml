@@ -13,5 +13,9 @@ thiserror.workspace = true
 serde.workspace = true
 rapier3d.workspace = true
 
+[features]
+# The same step on every machine: see docs/systems/physics.md.
+same-on-every-machine = ["rapier3d/enhanced-determinism"]
+
 [lints]
 workspace = true
