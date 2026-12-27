@@ -86,6 +86,10 @@ pub struct Band {
     pub drawn: bool,
     /// Whether bodies and wheels meet it.
     pub collides: bool,
+    /// The part of a picture that lies across it: where on the picture its first point is
+    /// and where its last one, from 0 at one side of the picture to 1 at the other.
+    /// `None`: the picture lies on it in metres.
+    pub picture: Option<(f64, f64)>,
 }
 
 impl Band {
@@ -99,6 +103,7 @@ impl Band {
             material: 0,
             drawn: true,
             collides: true,
+            picture: None,
         }
     }
 
@@ -107,6 +112,16 @@ impl Band {
     pub fn of(mut self, surface: u8, material: u8) -> Self {
         self.surface = surface;
         self.material = material;
+        self
+    }
+
+    /// The same band with a part of a picture across it: its first point is at `from` and
+    /// its last one at `to`, and the points between them by their way across the band. So
+    /// two bands can share a picture, each with its own part, and a band that gets wider
+    /// stretches its part and shows no more of the picture.
+    #[must_use]
+    pub fn textured(mut self, from: f64, to: f64) -> Self {
+        self.picture = Some((from, to));
         self
     }
 

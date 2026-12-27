@@ -23,6 +23,8 @@ What is drawn and what collides are swept apart, with their own rows. A phone ca
 
 ## Acceptance criteria
 
+The counts are those of a sweep without lanes (`SweepOptions::without_lanes`): two corners in a row for a band of two points. With the lanes that `Road::sweep` makes when nothing else is asked, a band has more corners between them ([REQ-ASSET-040](REQ-ASSET-040.md)).
+
 1. A level road of 100 m by 8 m with a flat deck gives, at rows half a metre apart, a ground of 201 rows of two corners at x = ±4 and 400 triangles that all face up. Drawn at rows two metres apart it has 51 rows; each corner has a normal of length one, and the way across the band and the station, in metres, as its place on a picture.
 2. A closed road has no row twice: with `n` rows its ground has `2n` corners and `2n` triangles, every line across the road is a side of two triangles, and only the `2n` lines along the two edges are a side of one. What is drawn has the first row again as its last one, with the length of the road as its station on a picture.
 3. Where the keys give a bank of 15° and a width of 10 m, the two corners of the row are 10 m apart and the right one is 10 · sin 15° higher. At 30° and 12 m they are (10.39, 6) apart.

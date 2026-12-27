@@ -18,7 +18,7 @@ pub use gates::{Gates, Passed, Progress};
 pub use keys::Keys;
 pub use line::CentreLine;
 pub use section::{Anchor, Band, Section, SectionPoint};
-pub use sweep::{DrawnMesh, GroundMesh, SweptRoad};
+pub use sweep::{DrawnMesh, GroundMesh, SweepOptions, SweptRoad};
 
 /// Why a centre line cannot be made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

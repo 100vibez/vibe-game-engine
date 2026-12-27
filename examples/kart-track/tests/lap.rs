@@ -158,3 +158,12 @@ fn a_drift_is_faster_through_the_tight_bend_than_grip() {
     // has nothing to win there. It must not lose either.
     assert!(wide_in_drift.0 <= wide.0 + 0.05);
 }
+
+#[test]
+fn the_deck_of_the_track_has_the_lanes_of_the_engine() {
+    let swept = track::road().sweep(&track::section(), 2.0, track::GROUND_ROWS);
+    // 2,880 rows of 14 lanes of two triangles: the track is 14 m wide at its widest, and
+    // the program gives the sweep a deck of one piece.
+    let deck = &swept.ground[&track::surface::DECK];
+    assert_eq!(deck.indices.len(), 2_880 * 14 * 2);
+}
