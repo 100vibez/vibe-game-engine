@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Built with the pull request that adds this record (#1379) |
+| Status | Accepted with the merge of #1534 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-EDITOR-302](../requirements/editor/REQ-EDITOR-302.md), issue #1379 |
 

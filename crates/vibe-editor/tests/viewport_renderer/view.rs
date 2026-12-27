@@ -164,13 +164,21 @@ fn linear_luminance([r, g, b, _]: [u8; 4]) -> f64 {
     0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
 }
 
+/// Pictures after which the light of the floor has arrived: in a new scene, and after another
+/// view of a scene whose light was measured. The picture settles only after about 1,740, when
+/// no probe is measured any more, and five views that settle do not fit into a run on the
+/// software driver (issue #1583). From these on, the light in the shade stayed within 0.6 %
+/// and 0.3 % of that of the settled picture, and in the sun within 0.1 %, on an Apple M5.
+const ARRIVES_IN_A_NEW_SCENE: u32 = 500;
+const ARRIVES_IN_ANOTHER_VIEW: u32 = 100;
+
 /// The light of the floor in the sun and in the shadow of the box, seen from above from
-/// `distance`, in perspective or not.
+/// `distance`, in perspective or not, after `pictures`.
 fn top_light(
     viewport: &mut Viewport,
     shell: &mut EditorShell,
-    orthographic: bool,
-    distance: f32,
+    (orthographic, distance): (bool, f32),
+    pictures: u32,
 ) -> [f64; 2] {
     // The shadow of a place inside the box, beside the box in every view and 1.5 m inside the
     // edges of the shadow, so that the square of [`PATCH`] lies in the shade, and a place in
@@ -181,7 +189,10 @@ fn top_light(
     (camera.target, camera.distance) = (Vec3::ZERO, distance);
     camera.orthographic = orthographic;
     camera.look_along(AxisView::Top);
-    let (picture, _) = viewport.settle(shell);
+    for _ in 1..pictures {
+        viewport.draw(shell);
+    }
+    let picture = viewport.render(shell);
     let air = shell.session.render_choices().aerial_perspective;
     save(&format!("top_{orthographic}_{distance}_{air}"), &picture);
     [sunny, shade].map(|point| luminance_at(&picture, shell, point))
@@ -209,12 +220,14 @@ fn req_editor_144_an_orthographic_view_has_the_light_of_perspective() {
     let dir = TempDir::new().expect("temp dir");
     let mut shell = daylight_floor(&dir);
     let mut viewport = Viewport::new();
-    let perspective = top_light(&mut viewport, &mut shell, false, 15.0);
+    let new_scene = ARRIVES_IN_A_NEW_SCENE;
+    let perspective = top_light(&mut viewport, &mut shell, (false, 15.0), new_scene);
     assert!(
         perspective[1] < 0.5 * perspective[0],
         "no shadow: {perspective:?}"
     );
-    let top = top_light(&mut viewport, &mut shell, true, 15.0);
+    let another = ARRIVES_IN_ANOTHER_VIEW;
+    let top = top_light(&mut viewport, &mut shell, (true, 15.0), another);
     assert_same_light(top, perspective, "15 m");
 
     // Bloom spreads a part of the light over a distance on the screen (ADR-0126): from
@@ -223,9 +236,9 @@ fn req_editor_144_an_orthographic_view_has_the_light_of_perspective() {
     choices.aerial_perspective = false;
     choices.bloom = false;
     assert!(shell.session.set_render_choices(choices));
-    let perspective = top_light(&mut viewport, &mut shell, false, 15.0);
+    let perspective = top_light(&mut viewport, &mut shell, (false, 15.0), another);
     for distance in [15.0, 150.0] {
-        let top = top_light(&mut viewport, &mut shell, true, distance);
+        let top = top_light(&mut viewport, &mut shell, (true, distance), another);
         assert_same_light(top, perspective, &format!("{distance} m without the air"));
     }
 }

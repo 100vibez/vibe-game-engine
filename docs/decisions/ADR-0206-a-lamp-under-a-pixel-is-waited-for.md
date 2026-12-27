@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
+| Status | Accepted with the merge of #1558 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-103](../requirements/rendering/REQ-RND-103.md), criteria 3, 9 and 11 to 14; issue #1383, tracker #1353 |
 | Supersedes | In [ADR-0194](ADR-0194-true-brightness-of-lamps-in-motion.md): the limit "a lamp of one pixel still goes on and off". In [ADR-0182](ADR-0182-true-brightness-beside-the-smoothed-picture.md): the rule "never above the brightest of the nine pixels of this frame" for lamps under a pixel, what the alpha of the history holds, and the first and third limit |

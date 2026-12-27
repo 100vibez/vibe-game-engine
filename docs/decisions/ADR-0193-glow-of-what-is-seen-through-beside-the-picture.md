@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1538 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-111](../requirements/rendering/REQ-RND-111.md), issue #1442, tracker #1353 |
 | Extends | [ADR-0187](ADR-0187-glow-of-what-is-beside-the-picture.md): what is in the small picture |
@@ -69,7 +69,17 @@ The processor looks at the colour of each sprite only when bloom has a border: 0
 
 The one new texture has 4 samples of 2 bytes: 4.7 MiB at 1080 lines, 8.6 MiB at 1440 and 18.9 MiB at 2160. It is made when something that is seen through first comes into the band beside a light.
 
-**On an Apple M5:** measured in the final pass.
+**On an Apple M5**, what the border adds to bloom, two runs on a quiet machine at 2797d133, before ADR-0195:
+
+| Beside the picture | More |
+|---|---|
+| 30 lamps, nothing seen through | 0.19 ms |
+| 1,000 sparks | 0.39 ms |
+| 30 lamps and 1,000 dark sprites | 0.75 ms |
+| 30 lamps behind a pane over the whole picture | 0.68 and 0.69 ms |
+| The sun alone | 0.03 ms |
+
+So the second pass takes about 0.5 ms there with a pane or with dark sprites beside lamps, three times as long as on the other card. ADR-0195 has the times since.
 
 ## Limits
 

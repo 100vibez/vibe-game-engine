@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
+| Status | Accepted with the merge of #1527 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-RND-085](../requirements/rendering/REQ-RND-085.md), issue #765 |
 | Supersedes | Nothing |

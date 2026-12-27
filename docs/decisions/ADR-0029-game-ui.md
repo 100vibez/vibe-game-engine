@@ -164,7 +164,9 @@ The public names are for the maintainer to choose: `Menu`, `MenuItem`, `MenuLook
 | Ten more fonts, each making the order again | 0.03 to 0.04 ms for all ten | |
 | The first text after the order was made again | 0.10 to 0.12 ms | |
 
-So the second set, which a world with menus no longer has, cost about 0.12 MB and up to a fifth of a millisecond once for the texts in such a font; the bytes of the font files were shared before as they are now. A game with many fonts and no menu has one set, as before. Making the order again takes about 3 µs for a font, and the next text reads the tables of its fonts again, about 0.05 ms once. Not measured: the time of a frame in a game, and the Apple M5, which is measured in the final pass.
+So the second set, which a world with menus no longer has, cost about 0.12 MB and up to a fifth of a millisecond once for the texts in such a font; the bytes of the font files were shared before as they are now. A game with many fonts and no menu has one set, as before. Making the order again takes about 3 µs for a font, and the next text reads the tables of its fonts again, about 0.05 ms once. Not measured: the time of a frame in a game.
+
+On an Apple M5, in a release build, with another font of these languages (23 MB) and a text of four characters, in five runs of one program: a new set 1 to 3 µs, adding the font 1 to 2 µs, the first text in it 0.005 to 0.010 ms, the same text again 0.002 to 0.009 ms, ten more fonts 0.014 to 0.026 ms together, and the first text after that 0.005 to 0.011 ms. The first of the five runs, with nothing in memory, took 13 µs, 20 µs and 0.27 ms for the first three.
 
 **Options that were not taken.**
 

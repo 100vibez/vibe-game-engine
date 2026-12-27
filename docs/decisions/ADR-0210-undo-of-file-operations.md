@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Built with the pull request that adds this record (#1380) |
+| Status | Accepted with the merge of #1550 on 2026-12-26 |
 | Date | 2026-12-26 |
 | Serves | [REQ-EDITOR-304](../requirements/editor/REQ-EDITOR-304.md), issue #1380 |
 | Rests on | [ADR-0142](ADR-0142-moving-an-asset-and-its-references.md), [ADR-0209](ADR-0209-deleted-assets-go-to-the-trash-of-the-system.md) |

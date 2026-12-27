@@ -161,24 +161,34 @@ fn a_camera_that_stays_or_makes_a_step_changes_few_probes() {
     assert!(stayed * 50 > kept.len() * 49, "{stayed} of {}", kept.len());
 }
 
+/// Walks 118 m over the floor with `most` probes: there are never more, none is lost, and there
+/// are some below the camera at the end. One test for each number: together they took 22 to 26 s
+/// of the 30 that a test may take in the checks of a pull request.
+fn walk_far_with(most: u32) {
+    let mut probes = SurfaceProbes::new(SURFACE_PROBES - most);
+    for step in 0..60 {
+        let eye = EYE + Vec3::X * 2.0 * step as f32;
+        look(&mut probes, eye, 4 * step..4 * step + 4);
+        assert!(probes.count() <= most);
+        assert_eq!(probes.count() + probes.free.len() as u32, most);
+    }
+    let eye = EYE + Vec3::X * 118.0;
+    let below = Place::around(Vec3::new(eye.x, 0.225, eye.z), 0);
+    let placed = |seen: &Seen| seen.placed.is_some_and(|placed| !placed.goes());
+    assert!(
+        probes.cells.get(&below).is_some_and(placed),
+        "{most}: none below the camera"
+    );
+}
+
 #[test]
 fn a_long_walk_never_needs_more_probes_than_there_are() {
-    for most in [600, 2048] {
-        let mut probes = SurfaceProbes::new(SURFACE_PROBES - most);
-        for step in 0..60 {
-            let eye = EYE + Vec3::X * 2.0 * step as f32;
-            look(&mut probes, eye, 4 * step..4 * step + 4);
-            assert!(probes.count() <= most);
-            assert_eq!(probes.count() + probes.free.len() as u32, most);
-        }
-        let eye = EYE + Vec3::X * 118.0;
-        let below = Place::around(Vec3::new(eye.x, 0.225, eye.z), 0);
-        let placed = |seen: &Seen| seen.placed.is_some_and(|placed| !placed.goes());
-        assert!(
-            probes.cells.get(&below).is_some_and(placed),
-            "{most}: none below the camera"
-        );
-    }
+    walk_far_with(2048);
+}
+
+#[test]
+fn a_long_walk_never_needs_more_probes_than_there_are_when_they_are_few() {
+    walk_far_with(600);
 }
 
 #[test]

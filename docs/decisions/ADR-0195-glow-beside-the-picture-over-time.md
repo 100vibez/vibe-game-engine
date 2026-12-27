@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted with the merge of #1566 on 2026-12-27 |
 | Date | 2026-12-27 |
 | Serves | [REQ-RND-106](../requirements/rendering/REQ-RND-106.md) and [REQ-RND-111](../requirements/rendering/REQ-RND-111.md), issues #1482, #1483, #1484, #1485, #1487 and #1522, tracker #1353 |
 | Extends | [ADR-0187](ADR-0187-glow-of-what-is-beside-the-picture.md) and [ADR-0193](ADR-0193-glow-of-what-is-seen-through-beside-the-picture.md): what happens to the small picture before bloom reads it |
@@ -94,7 +94,23 @@ What the border adds to bloom at 2560 × 1440, the median of 200 frames, two run
 
 The first form smoothed the whole small picture and took 0.18 ms more with 30 lamps. Now only the band around the edge is smoothed, 56 pixels into the picture at 1440 lines, and only at the sides that have a lamp. A side without one stays dark. Most of what is left is the second target with 4 samples, for how the bodies move, which is as large as the small picture. #1491 makes it smaller.
 
-**On an Apple M5:** measured in the final pass.
+**On an Apple M5**, two runs of each in turns on a quiet machine, "Before" at 2797d133 and "Now" at c0d11814:
+
+| Beside the picture | Before | Now |
+|---|---|---|
+| Nothing glows | 0.031 and 0.032 ms | 0.031 ms |
+| 30 lamps at one side | 0.189 and 0.192 ms | 0.241 and 0.242 ms |
+| 1,000 bodies, one is a lamp | 0.196 and 0.203 ms | 0.256 and 0.257 ms |
+| 1,000 lamps at three sides | 1.07 ms | 1.17 ms |
+| 1,000 lamps at many depths | 1.45 and 1.46 ms | 1.54 ms |
+| 10,000 lamps at three sides | 12.6 and 12.7 ms | 13.5 and 13.7 ms |
+| 10,000 at many depths | 22.4 ms | 23.0 and 23.1 ms |
+| 1,000 sparks | 0.39 ms | 0.49 ms |
+| 30 lamps and 1,000 dark sprites | 0.75 ms | 0.94 ms |
+| 30 lamps behind a pane | 0.68 and 0.69 ms | 0.95 ms |
+| The sun | 0.032 and 0.033 ms | 0.033 and 0.034 ms |
+
+These are times of the passes of bloom, which can overlap on that GPU. The limits are for the RTX 2080 SUPER. The frame in which the first lamp comes takes 1.2 ms longer than the next one there, where it took 0.1 to 0.2.
 
 **The memory grows.** The small picture now also has the places with their samples, the light of the last frames twice, and the light that bloom reads: 64 bytes more for each of its pixels, to 72 before. From the first light beside the picture on, it takes 80 MiB at 1080 lines, 146 MiB at 1440 and 321 MiB at 2160, where it took 42, 77 and 170. Three quarters of its pixels lie in the middle of the picture, where nothing reads them. Issue #1491 is about keeping only the band around the edge. A scene in which nothing glows at the edge takes none of it. The frame in which the first lamp comes takes 1.3 ms longer than the next one, where it took 1.05.
 

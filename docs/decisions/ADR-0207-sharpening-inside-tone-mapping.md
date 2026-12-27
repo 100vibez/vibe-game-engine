@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds it is the maintainer's acceptance |
+| Status | Accepted with the merge of #1568 on 2026-12-27 |
 | Date | 2026-12-27 |
 | Serves | [REQ-RND-135](../requirements/rendering/REQ-RND-135.md), issue #1328, tracker #1353 |
 | Supersedes | Nothing |
