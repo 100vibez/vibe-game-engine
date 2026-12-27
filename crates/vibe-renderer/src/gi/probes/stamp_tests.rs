@@ -46,6 +46,7 @@ fn after(frames: [ProbeGridUniform; 2]) -> Option<(bool, f32, f32)> {
     let (device, queue) = (&context.device, &context.queue);
     let source = [
         ENTRY,
+        crate::gi::ONLY_VOLUMES,
         &shader_file!("probe_common.wgsl"),
         &shader_file!("octahedral.wgsl"),
     ]

@@ -1,6 +1,6 @@
 // Reading the light of the probes of the volumes and of the grid (ADR-0119). One version of
-// `light_from_probes`; `probes_grid.wgsl` is the other. Joined with probes.wgsl and
-// probe_common.wgsl.
+// `light_from_probes`; `probes_grid.wgsl` is the other. Joined with probes_surfaces.wgsl,
+// probes.wgsl and probe_common.wgsl.
 
 /// The first two volumes that cover a place, densest first, and their weights. A volume
 /// that is not there has the number of volumes, and the weight 1: then the grid is read.
@@ -13,7 +13,7 @@ fn covering_volumes(position: vec3<f32>, which: ProbeSet) -> CoveringVolumes {
     let count = min(which.grid.volume_count, MAX_PROBE_VOLUMES);
     var covering = CoveringVolumes(vec2<u32>(count), vec2<f32>(1.0));
     for (var v = 0u; v < count; v = v + 1u) {
-        let weight = probe_volume_weight(probe_volumes[which.volumes + v], position);
+        let weight = probe_volume_weight(volume_at(which.volumes + v), position);
         if weight <= 0.0 {
             continue;
         }
@@ -67,6 +67,9 @@ fn light_of_set(
     second_place: vec2<f32>,
     both: bool,
 ) -> ProbeLight {
+    if surface_probes() > 0u {
+        return light_with_surfaces(which, AskedLight(position, normal, to_viewer, first_place, second_place, both));
+    }
     // The first two volumes that cover the place. Only their weights are computed here, so
     // that the probes are read outside of the loop.
     let count = min(which.grid.volume_count, MAX_PROBE_VOLUMES);
@@ -93,7 +96,7 @@ fn light_of_set(
 /// The probes of volume `v` of a which, or of its grid when there is no such volume.
 fn cage_of(v: u32, which: ProbeSet) -> ProbeCage {
     if v < min(which.grid.volume_count, MAX_PROBE_VOLUMES) {
-        return volume_cage(probe_volumes[which.volumes + v], which);
+        return volume_cage(volume_at(which.volumes + v), which);
     }
     return grid_cage(which);
 }

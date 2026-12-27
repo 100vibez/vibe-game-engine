@@ -2,8 +2,28 @@
 // One version of `light_from_probes`; `probes_volumes.wgsl` is the other. Joined with
 // probes.wgsl and probe_common.wgsl.
 
-// No volumes. `probe_common.wgsl` names them for measuring, which surfaces do not do.
-var<private> probe_volumes: array<ProbeVolume, 1>;
+// No volumes and no probes at surfaces. `probe_common.wgsl` asks for them for measuring, which
+// surfaces do not do.
+fn volume_at(_v: u32) -> ProbeVolume {
+    let none = vec3<f32>(0.0);
+    return ProbeVolume(none, 1.0, vec3<i32>(0), 0u, none, none);
+}
+
+fn surface_probes() -> u32 {
+    return 0u;
+}
+
+fn surface_place(_slot: u32) -> ProbePlace {
+    return ProbePlace(vec3<f32>(0.0), 1.0, vec3<i32>(-1), vec3<i32>(-1));
+}
+
+fn surface_in_order(order: u32) -> u32 {
+    return order;
+}
+
+fn order_of_surface(slot: u32) -> u32 {
+    return slot;
+}
 
 /// Light that arrives at a surface from around two directions, from the grid; while the
 /// picture passes from the copy of the probes, mixed with the copy's (ADR-0140).

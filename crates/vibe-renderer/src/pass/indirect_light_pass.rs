@@ -10,7 +10,7 @@ use glam::Vec3;
 
 use crate::csm::cascade_center;
 use crate::gi::{
-    Arrival, Arrivals, LightSources, ProbeGrid, ProbeGridUniform, ProbeResources,
+    Arrival, Arrivals, LightSources, LiveSurfaces, ProbeGrid, ProbeGridUniform, ProbeResources,
     ProbeVolumeUniform, Probes, Schedule, Steps, Transition, ViewLine, VolumeLayout, MAX_VOLUMES,
 };
 use crate::objects::ObjectTable;
@@ -19,6 +19,7 @@ use super::node::{LightBuffers, Node, NodeContext, NodeError, PassResources};
 
 mod fresh;
 mod picture;
+mod surfaces;
 mod traced;
 
 use fresh::Fresh;
@@ -30,6 +31,8 @@ struct State {
     grid: Option<ProbeGrid>,
     /// The volumes of probes that are read, and where their probes are (ADR-0119).
     volumes: VolumeLayout,
+    /// The probes at the surfaces around the camera, in a scene whose grid follows the view.
+    surfaces: Option<LiveSurfaces>,
     schedule: Schedule,
     /// Lamps and sky of the last frame.
     light: u64,
@@ -94,6 +97,7 @@ impl IndirectLightPass {
                 probes: Probes::new(device),
                 grid: None,
                 volumes: VolumeLayout::default(),
+                surfaces: None,
                 schedule: Schedule::default(),
                 light: 0,
                 built: false,
@@ -119,12 +123,21 @@ impl IndirectLightPass {
     #[must_use]
     pub fn rests(&self) -> bool {
         let state = self.state.lock().expect("probes lock poisoned");
+        let places = state.surfaces.as_ref().is_some_and(|all| !all.rests());
         rests(
             &state.schedule,
-            state.coming.is_some() || state.outdated,
+            state.coming.is_some() || state.outdated || places,
             state.transition.copy().is_some() || (state.grid.is_some() && !state.probes.settled()),
             &state.arrivals,
         )
+    }
+
+    /// Whether the scene has probes at the surfaces around the camera, which surfaces read
+    /// together with the volumes.
+    #[must_use]
+    pub(crate) fn has_surfaces(&self) -> bool {
+        let state = self.state.lock().expect("probes lock poisoned");
+        state.surfaces.is_some()
     }
 
     /// How often each probe has measured the scene that the rays have now: `u32::MAX` at rest, 0
@@ -136,7 +149,7 @@ impl IndirectLightPass {
         let Some(grid) = state.grid.filter(|_| !coming) else {
             return (coming || state.fresh != Fresh::Done).then_some(0);
         };
-        let probes = grid.probes() + state.volumes.probes();
+        let probes = state.all_probes(&grid);
         Some(state.schedule.rounds(probes))
     }
 }
@@ -200,29 +213,6 @@ impl State {
         );
         true
     }
-
-    /// Brings the volumes of probes up to date with the scene's. Returns whether they
-    /// changed, and the buffers of the probes if they had to grow for them.
-    fn update_volumes(
-        &mut self,
-        device: &Device,
-        queue: &wgpu::Queue,
-        resources: &PassResources,
-        eye: Vec3,
-    ) -> (bool, Option<ProbeResources>) {
-        let volumes = VolumeLayout::lay_out(&resources.probe_volumes, eye, &self.volumes);
-        if volumes == self.volumes {
-            return (false, None);
-        }
-        let replaced = self.probes.replace_volumes(device, queue, &volumes);
-        log::debug!(
-            "Indirect light: {} volumes, {} probes",
-            volumes.volumes().len(),
-            volumes.probes()
-        );
-        self.volumes = volumes;
-        (true, replaced)
-    }
 }
 
 impl State {
@@ -263,7 +253,7 @@ impl State {
     /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
     /// the light, or the place of the grid.
     fn plan(&mut self, grid: &ProbeGrid, changes: Changes) {
-        let probes = (grid.probes(), self.volumes.probes());
+        let probes = (grid.probes() + self.at_surfaces(), self.volumes.probes());
         let transition = self.transition.copy().is_some();
         let planned = (&mut self.schedule, &mut self.arrivals);
         plan(planned, probes, transition, changes);
@@ -277,9 +267,13 @@ impl State {
         replaced: Option<&ProbeResources>,
         (light, (sky, sky_sampler), resources): FrameLight<'_>,
     ) {
-        let probes = grid.probes() + self.volumes.probes();
+        let probes = self.all_probes(grid);
         let arrives = self.schedule.arrives(probes);
-        let frame = self.schedule.next_frame(grid, &self.volumes);
+        let at_surfaces = self.at_surfaces();
+        let frame = (self.schedule).next_frame_with(grid, &self.volumes, at_surfaces);
+        if let Some(surfaces) = &mut self.surfaces {
+            surfaces.measured(frame.update_count, probes);
+        }
         self.fresh.next_frame(frame.update_count, probes, moved);
         let sources = LightSources {
             light,
@@ -296,6 +290,7 @@ impl State {
             arrived: self.schedule.arrived(),
             passage: self.schedule.passage(),
             arrives,
+            probes,
         };
         self.measure(ctx, &frame, replaced, &sources);
     }
@@ -336,6 +331,7 @@ impl State {
         self.schedule.stop();
         self.transition.stop();
         self.arrivals.forget();
+        self.forget_surfaces(queue);
         self.before = None;
         if scene_changed {
             self.fresh = Fresh::Done;
@@ -455,14 +451,16 @@ impl Node for IndirectLightPass {
         let laid = state.grid;
         let scene_changed = state.update_scene(ctx.device, &table, view, held);
         let (volumes_changed, replaced) =
-            state.update_volumes(ctx.device, ctx.queue, resources, view.from);
+            state.update_volumes((ctx.device, ctx.queue), resources, view.from);
         let light_changed = state.follow_light((ctx.device, ctx.queue), (resources, &table));
         if let Some(mut grid) = state.grid {
             let moved = grid.follow(view);
             state.grid = Some(grid);
             // The volumes may have changed while the scene was prepared.
             let volumes = volumes_changed || state.fresh == Fresh::Measuring(0);
-            state.plan(&grid, (scene_changed, volumes, light_changed, moved));
+            let new = state.follow_surfaces(ctx, &grid, (view.from, scene_changed));
+            let changes = (scene_changed, volumes, light_changed, moved || new);
+            state.plan(&grid, changes);
             let state = &mut *state;
             let elsewhere = laid != state.grid || volumes_changed;
             let light: FrameLight<'_> = (&light, (&**sky, &**sky_sampler), resources);

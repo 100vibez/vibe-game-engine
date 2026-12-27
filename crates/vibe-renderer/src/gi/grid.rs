@@ -14,6 +14,9 @@ pub const PROBES_PER_FRAME: u32 = 1024;
 pub const RAYS_PER_PROBE: u32 = 96;
 /// Number of probes that a grid has at most.
 pub const MAX_PROBES: u32 = 4096;
+/// The probes of a grid that follows the view.
+const FOLLOWING: IVec3 = IVec3::new(22, 8, 22);
+pub(crate) const FOLLOWING_PROBES: u32 = (FOLLOWING.x * FOLLOWING.y * FOLLOWING.z) as u32;
 /// Numbers that the scenes of the rays get in turn, as many as a probe has bits for
 /// (`SCENE_MASK`, `probe_common.wgsl`). None is 0: a probe that was never measured has 0.
 const SCENES: u32 = 0x7fff;
@@ -89,7 +92,7 @@ impl ProbeGrid {
                 follows: None,
             };
         }
-        let count = IVec3::new(22, 8, 22);
+        let count = FOLLOWING;
         Self {
             first_cell: first_cell((min, max), (count, spacing), view, None),
             count,
@@ -206,7 +209,11 @@ impl Schedule {
     /// Measures again after the grid moved. The probes of the cells that came into the grid
     /// begin anew, because their places in the buffers belonged to other cells; the others
     /// keep what they measured, since their light did not change.
+    ///
+    /// The same goes for probes at surfaces that are new, or gone. A beginning anew that is not
+    /// done yet goes on with `probes`.
     pub fn resume(&mut self, probes: u32) {
+        self.again = self.again.map(|_| probes);
         self.left = self.rounds.0 * probes.div_ceil(PROBES_PER_FRAME);
     }
 
@@ -264,7 +271,17 @@ impl Schedule {
     /// The uniform of a frame, and how many probes it measures: those of the volumes and
     /// those of the grid, in turn.
     pub fn next_frame(&mut self, grid: &ProbeGrid, volumes: &VolumeLayout) -> ProbeGridUniform {
-        let probes = grid.probes() + volumes.probes();
+        self.next_frame_with(grid, volumes, 0)
+    }
+
+    /// [`Self::next_frame`] with so many probes at surfaces, which come after the volumes.
+    pub(crate) fn next_frame_with(
+        &mut self,
+        grid: &ProbeGrid,
+        volumes: &VolumeLayout,
+        surfaces: u32,
+    ) -> ProbeGridUniform {
+        let probes = grid.probes() + volumes.probes() + surfaces;
         self.begin_from_the_first(probes);
         let update_count = if self.rests() {
             0

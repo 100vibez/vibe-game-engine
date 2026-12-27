@@ -136,6 +136,15 @@ impl FrameFeatures {
         !std::mem::replace(&mut self.reads_probe_volumes, true)
     }
 
+    /// Whether the scene is so large that it has probes at the surfaces around the camera, which
+    /// surfaces read together with the volumes ([`Self::read_probe_volumes`], ADR-0191).
+    #[must_use]
+    pub fn has_surface_probes(&self) -> bool {
+        self.indirect_light
+            .as_ref()
+            .is_some_and(Probes::at_surfaces)
+    }
+
     /// Puts the pass for texts in the world into the frames that are put together from now on,
     /// and returns whether it was not there. A game without such a text does not pay for it.
     pub fn draw_world_text(&mut self) -> bool {

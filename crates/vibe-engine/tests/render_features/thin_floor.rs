@@ -3,11 +3,16 @@
 
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{AerialPerspective, IndirectLight, Material, Occlusion, QualityTier};
+use vibe_engine::renderer::{
+    AerialPerspective, IndirectLight, Material, Occlusion, QualityTier, RenderConfig,
+};
 
 use crate::common::*;
 use crate::daylight::{config, sun, sunny_scene};
+use crate::light_around_air::settle;
 use crate::probe_grid::SUN_DIRECTION;
+
+mod path_traced;
 
 /// Frames after which every probe has been measured about 25 times.
 const FRAMES: u32 = 100;
@@ -17,10 +22,10 @@ const PILLAR: Vec3 = Vec3::new(4.0, 6.0, 4.0);
 const FOOT: [f32; 5] = [0.03, 0.06, 0.1, 0.15, 0.2];
 /// The height of the pillar's side to which its foot is compared.
 const MIDDLE: f32 = 0.6;
-/// What the foot of the pillar may lose against the light of the sky alone, which has the
-/// contact shade of the ambient occlusion: a part of its light. One 8-bit step of the shaded
-/// side is about 0.015.
-const FOOT_LOSS: f32 = 0.08;
+/// How far the light at the foot of the pillar may be from the path traced one, as a part of it.
+const FOOT_ERROR: f32 = 0.25;
+/// The brightness of the even sky over the foot of the pillar, as in the path traced picture.
+const EVEN_SKY: f32 = 5000.0;
 /// How much the open floor may vary, in steps of the 8-bit picture.
 const FLOOR_STEPS: f32 = 1.0;
 
@@ -39,30 +44,22 @@ fn floor_with_pillar(eye: Vec3, target: Vec3) -> TestScene {
     scene
 }
 
-/// A picture with the light of the probes, or with that of the sky alone, with the ambient
-/// occlusion of the demo.
-fn shot(scene: &TestScene, name: &str, probes: bool) -> Option<Shot> {
+/// The light of the probes, or that of the sky alone, with the ambient occlusion of the demo.
+fn with_probes(probes: bool) -> RenderConfig {
     let mut config = config();
     config.aerial_perspective = AerialPerspective::None;
     config.occlusion = Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings());
     if probes {
         config.indirect_light = IndirectLight::Probes;
     }
-    let mut renderer: HeadlessRenderer = scene.renderer(&config)?;
-    let name = format!("thin_floor_{name}_{probes}");
-    Some(scene.shoot_with(&mut renderer, &name, FRAMES))
+    config
 }
 
-/// The 8-bit luminance of the pixel of a world position, averaged with its neighbours to the
-/// sides, which have the same height on an upright face.
-fn luma8(shot: &Shot, world: Vec3) -> f32 {
-    let (x, y) = shot.pixel(world);
-    let mut sum = 0.0;
-    for px in x - 1..=x + 1 {
-        let p = shot.image.get_pixel(px, y).0;
-        sum += luma(Vec3::new(f32::from(p[0]), f32::from(p[1]), f32::from(p[2])));
-    }
-    sum / 3.0
+/// A picture with the light of the probes, or with that of the sky alone.
+fn shot(scene: &TestScene, name: &str, probes: bool) -> Option<Shot> {
+    let mut renderer: HeadlessRenderer = scene.renderer(&with_probes(probes))?;
+    let name = format!("thin_floor_{name}_{probes}");
+    Some(scene.shoot_with(&mut renderer, &name, FRAMES))
 }
 
 /// Whether a place on the floor is in the open: at least `margin` from the pillar and from
@@ -176,33 +173,32 @@ fn solve(mut rows: [[f64; 7]; 6]) -> [f64; 6] {
     std::array::from_fn(|row| rows[row][6])
 }
 
-/// The light of the shaded side of the pillar near the floor, as a part of the light at
-/// [`MIDDLE`]: for each place along the side and each height of [`FOOT`].
-fn foot(shot: &Shot) -> Vec<f32> {
+/// The light of the shaded side of the pillar near the floor, seen from close by, against the path
+/// traced one: the least and the most over all places along the side and all heights of [`FOOT`],
+/// each as a part of the light at [`MIDDLE`].
+fn foot_against_path_traced() -> Option<[f32; 2]> {
+    let scene = floor_with_pillar(Vec3::new(2.0, 1.0, 6.0), Vec3::new(0.0, 0.4, 2.0));
+    let mut config = with_probes(true);
+    config.debug.uniform_sky = Some(EVEN_SKY);
+    let mut renderer = scene.renderer(&config)?;
+    settle(&mut renderer);
+    let shot = scene.shoot_with(&mut renderer, "thin_floor_foot", 1);
+    let light = renderer.render_hdr(1).expect("a frame should render");
     let side = PILLAR.z / 2.0 + 0.01;
-    let mut parts = Vec::new();
-    for i in 0..13 {
-        let x = -1.5 + 0.25 * i as f32;
-        let middle = luma8(shot, Vec3::new(x, MIDDLE, side));
-        for height in FOOT {
-            parts.push(luma8(shot, Vec3::new(x, height, side)) / middle);
+    let at = |place: usize, height: f32| {
+        let x = -1.5 + 0.25 * place as f32;
+        let (x, y) = shot.pixel(Vec3::new(x, height, side));
+        let near = (x - 1..=x + 1).map(|x| light.get_pixel(x, y).0[1]);
+        near.sum::<f32>()
+    };
+    let mut range = [f32::INFINITY, 0.0];
+    for (height, shares) in FOOT.into_iter().zip(path_traced::SHARES) {
+        for (place, share) in shares.into_iter().enumerate() {
+            let part = at(place, height) / at(place, MIDDLE) / share;
+            range = [range[0].min(part), range[1].max(part)];
         }
     }
-    parts
-}
-
-/// The least part of the light of the sky alone that the foot of the pillar has, seen from close
-/// by, over all places along its shaded side and all heights of [`FOOT`].
-fn foot_against_sky() -> Option<f32> {
-    let close = floor_with_pillar(Vec3::new(2.0, 1.0, 6.0), Vec3::new(0.0, 0.4, 2.0));
-    let with = shot(&close, "foot", true)?;
-    let alone = shot(&close, "foot", false).expect("there is a GPU");
-    let parts = foot(&with).into_iter().zip(foot(&alone));
-    Some(
-        parts
-            .map(|(with, alone)| with / alone)
-            .fold(f32::INFINITY, f32::min),
-    )
+    Some(range)
 }
 
 /// The unevenness of the open floor seen from the ground and from 60 m above, with the probes
@@ -238,14 +234,15 @@ fn floor_unevenness() -> [f32; 4] {
 // REQ-RND-069, criteria 1 and 2
 #[test]
 fn req_rnd_069_a_thin_floor_is_even_and_the_foot_of_a_pillar_has_no_band() {
-    let foot = require_gpu!(foot_against_sky());
+    let foot = require_gpu!(foot_against_path_traced());
     let floor = floor_unevenness();
     let seen = format!(
-        "the foot has {foot:.3} of the light of the sky alone; the floor varies by {:.2} steps \
+        "the foot has {:.3} to {:.3} of the path traced light; the floor varies by {:.2} steps \
          from the ground and {:.2} from above, {:.2} and {:.2} with the sky alone",
-        floor[0], floor[2], floor[1], floor[3]
+        foot[0], foot[1], floor[0], floor[2], floor[1], floor[3]
     );
     println!("{seen}");
-    assert!(foot > 1.0 - FOOT_LOSS, "{seen}");
+    let right = foot.iter().all(|part| (part - 1.0).abs() < FOOT_ERROR);
+    assert!(right, "{seen}");
     assert!(floor[0] < FLOOR_STEPS && floor[2] < FLOOR_STEPS, "{seen}");
 }
