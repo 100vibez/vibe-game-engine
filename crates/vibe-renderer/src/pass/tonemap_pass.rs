@@ -284,6 +284,23 @@ impl TonemapPass {
         self.sharpness = sharpness.map(in_range);
     }
 
+    /// The values of the shader for this frame, with the film of the scene.
+    fn uniform_of_frame(&self, resources: &PassResources, no_bloom: bool) -> ToneMappingUniform {
+        let mut uniform = self.uniform;
+        if no_bloom {
+            uniform.set_bloom_intensity(0.0);
+        }
+        if let Some(film) = resources.film.filter(|_| self.film.vignette) {
+            uniform.vignette = film.vignette(&resources.camera_projection_unjittered);
+        }
+        if let Some(project) = self.sharpness {
+            let film = resources.film;
+            uniform.sharpness = film.map_or(project, |film| film.sharpness(project));
+        }
+        uniform.rounding = self.rounding.of_frame(resources.frame_index);
+        uniform
+    }
+
     /// Sets the colour grading of the scene, if it has one.
     pub fn set_grade(&mut self, grade: Option<SceneGrade>) {
         self.uniform.grade = grade.map(|grade| grade.uniform()).unwrap_or_default();
@@ -380,19 +397,7 @@ impl Node for TonemapPass {
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("surface_view".into()))?;
 
-        // Update uniform buffer - disable bloom if using fallback texture
-        let mut uniform = self.uniform;
-        if using_fallback {
-            uniform.set_bloom_intensity(0.0);
-        }
-        if let Some(film) = resources.film.filter(|_| self.film.vignette) {
-            uniform.vignette = film.vignette(&resources.camera_projection_unjittered);
-        }
-        if let Some(project) = self.sharpness {
-            let film = resources.film;
-            uniform.sharpness = film.map_or(project, |film| film.sharpness(project));
-        }
-        uniform.rounding = self.rounding.of_frame(resources.frame_index);
+        let uniform = self.uniform_of_frame(resources, using_fallback);
         ToneMappingPipeline::update_uniform_buffer(ctx.queue, &self.uniform_buffer, &uniform);
 
         let automatic = resources.outputs.borrow().exposure.clone();

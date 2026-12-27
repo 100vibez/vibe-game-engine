@@ -54,7 +54,9 @@ Two ways were shown to the maintainer on 24 December 2026: textures read half a 
 
 In sunlight alone, the order is the same for a still picture: 0.0072 without, 0.0063 at 0.5 and 0.0095 at 1. While the camera moves, 0.75 is best there, with 0.0064. **0.5 is the value that we recommend.** The step from 0.75 to 1 is much larger than the others, because the part that is taken away is divided by what is left.
 
-**The street of `vibe-benchmark stability`** at 0 and at 0.5, 1920 × 1080: the same number of jumps (0 still, 3 along the street, 0 in the turn), the same largest steps in the walk and the turn (26.0 and 2.1 of 255), and 0.6 and not 0.5 still. The mean change of a pixel in a frame grows by less than 0.004 of 255. This was measured with the form by colour, and has to be measured again with the present one.
+**The street of `vibe-benchmark stability`** at 0 and at 0.5, 1920 × 1080: the same number of jumps (0 still, 3 along the street, 0 in the turn), the same largest steps in the walk and the turn (26.0 and 2.1 of 255), and 0.6 and not 0.5 still. The mean change of a pixel in a frame grows by less than 0.004 of 255.
+
+**Small lamps at night**, eight of them past which the camera turns fast: 14 and not 13 jumps, and the largest is 3.1 of 255 in both. Standing, driving ahead and turning slowly change nothing.
 
 **Time** at 0.5 on an Apple M5, 2560 × 1440: tone mapping takes 0.60 and not 0.48 ms, and with local exposure 0.69 and not 0.56 ms. At 0 the shader reads nothing more. The RTX 2080 SUPER is measured in the final pass.
 
