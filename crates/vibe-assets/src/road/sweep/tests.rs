@@ -1,4 +1,7 @@
-//! A section swept along a road (REQ-ASSET-038).
+//! A section swept along a road (REQ-ASSET-038). The lanes are off here: these tests count
+//! the corners of the bands themselves. `lanes.rs` has the tests with lanes.
+
+mod lanes;
 
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
@@ -7,6 +10,11 @@ use glam::{DVec3, Vec3};
 
 use super::*;
 use crate::road::{CentreLine, Keys, SectionPoint};
+
+/// Rows at these spacings, and no lanes.
+fn plain(drawn_spacing: f64, ground_spacing: f64) -> SweepOptions {
+    SweepOptions::new(drawn_spacing, ground_spacing).without_lanes()
+}
 
 /// A level road of 100 m along -Z that is 8 m wide.
 fn straight() -> Road {
@@ -61,7 +69,7 @@ fn facing(mesh: &GroundMesh, triangle: [u32; 3]) -> Vec3 {
 
 #[test]
 fn req_asset_038_a_deck_is_swept_into_rows_of_triangles_that_face_up() {
-    let swept = straight().sweep(&Section::deck(), 2.0, 0.5);
+    let swept = straight().sweep_with(&Section::deck(), &plain(2.0, 0.5));
 
     let ground = &swept.ground[&0];
     // 201 rows of two corners, half a metre apart, and two triangles between each pair.
@@ -85,7 +93,7 @@ fn req_asset_038_a_deck_is_swept_into_rows_of_triangles_that_face_up() {
 fn req_asset_038_a_closed_road_joins_its_last_row_to_its_first() {
     let road = ring();
     let rows = (road.line.length() / 0.5).ceil() as usize;
-    let swept = road.sweep(&Section::deck(), 0.5, 0.5);
+    let swept = road.sweep_with(&Section::deck(), &plain(0.5, 0.5));
 
     let ground = &swept.ground[&0];
     assert_eq!(ground.positions.len(), rows * 2);
@@ -120,7 +128,7 @@ fn req_asset_038_the_rows_follow_the_bank_and_the_width() {
     let mut road = straight();
     road.bank = Keys::new(vec![(0.0, 0.0), (100.0, 30.0)]).expect("keys");
     road.width = Keys::new(vec![(0.0, 8.0), (100.0, 12.0)]).expect("keys");
-    let swept = road.sweep(&Section::deck(), 50.0, 50.0);
+    let swept = road.sweep_with(&Section::deck(), &plain(50.0, 50.0));
 
     // Half way: a bank of 15 degrees and a width of 10 m. At the end: 30 degrees, 12 m.
     let ground = &swept.ground[&0];
@@ -160,7 +168,7 @@ fn req_asset_038_bands_go_to_the_mesh_of_their_material_and_of_their_kind() {
             .of(8, 8)
             .untouched(),
         );
-    let swept = straight().sweep(&section, 50.0, 50.0);
+    let swept = straight().sweep_with(&section, &plain(50.0, 50.0));
 
     let drawn: Vec<u8> = swept.drawn.keys().copied().collect();
     let ground: Vec<u8> = swept.ground.keys().copied().collect();
@@ -174,7 +182,7 @@ fn req_asset_038_bands_go_to_the_mesh_of_their_material_and_of_their_kind() {
 
 #[test]
 fn req_asset_038_a_wall_at_each_edge_faces_the_road() {
-    let swept = straight().sweep(&with_walls(), 50.0, 50.0);
+    let swept = straight().sweep_with(&with_walls(), &plain(50.0, 50.0));
 
     // The left wall first: it faces +X, to the road. The right one faces -X.
     let walls = &swept.ground[&3];
@@ -200,7 +208,7 @@ fn req_asset_038_a_band_with_a_bend_has_a_normal_between_its_two_sides() {
     let section = Section {
         bands: vec![Band::new(kerb)],
     };
-    let swept = straight().sweep(&section, 100.0, 100.0);
+    let swept = straight().sweep_with(&section, &plain(100.0, 100.0));
 
     let drawn = &swept.drawn[&0];
     assert_eq!(drawn.normals[0], [0.0, 1.0, 0.0]);

@@ -21,9 +21,6 @@ pub mod surface {
 pub const GROUND_ROWS: f64 = 0.5;
 /// How wide the strip beside the deck is, in metres.
 const RUNOFF: f64 = 0.6;
-/// How many lanes of a metre the deck has on each side of its middle. The road is nowhere
-/// narrower than 11 m, so the last lane is half a metre wide or more.
-const LANES: i32 = 5;
 /// The stations of the gates of a lap. The last one is the line across the start.
 const GATES: [f64; 8] = [160.0, 340.0, 520.0, 700.0, 900.0, 1100.0, 1330.0, 1440.0];
 
@@ -65,18 +62,13 @@ fn row(line: &str) -> Option<[f64; 6]> {
     Some(row)
 }
 
-/// The deck from edge to edge, in lanes of a metre.
-///
-/// In a bend the inner edge of a road is shorter than the outer one, so it climbs and
-/// falls more steeply. A deck of one piece across would be two triangles between two rows,
-/// one with the slope of each edge, and a wheel would feel a change of slope twice in every
-/// row: at 22 m/s its damper pushed with 200 N more and less, 44 times a second. Between
-/// the edges of a lane of a metre the slopes differ fourteen times less.
+/// The deck from edge to edge. The sweep of the engine cuts it into lanes of a metre or
+/// less, so that a wheel does not feel a change of slope twice in every row of a bend.
 fn deck() -> Band {
-    let mut points = vec![SectionPoint::left(0.0, 0.0)];
-    points.extend((-LANES..=LANES).map(|lane| SectionPoint::centre(f64::from(lane), 0.0)));
-    points.push(SectionPoint::right(0.0, 0.0));
-    Band::new(points)
+    Band::new(vec![
+        SectionPoint::left(0.0, 0.0),
+        SectionPoint::right(0.0, 0.0),
+    ])
 }
 
 /// A cut across the track: the flat deck, a strip beside it at each edge, and a rail of

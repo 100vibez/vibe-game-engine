@@ -1,4 +1,6 @@
-//! A section swept along a road into triangles (REQ-ASSET-038).
+//! A section swept along a road into triangles (REQ-ASSET-038, REQ-ASSET-040).
+
+mod options;
 
 use std::collections::BTreeMap;
 
@@ -7,17 +9,20 @@ use glam::{DVec2, DVec3};
 use super::section::{Band, Section};
 use super::{Road, RoadFrame};
 
+pub use options::SweepOptions;
+
 /// Triangles to draw: for each corner its place, its normal and its place on a picture.
 ///
-/// A picture is laid on the road in metres: `uvs` has the way across the band first and
-/// the station second.
+/// `uvs` has the place across the band first and the place along the road second. Across,
+/// a picture lies in metres, or a band has its own part of it ([`Band::textured`]). Along,
+/// it repeats every [`SweepOptions::picture_length`] metres.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DrawnMesh {
     /// The places of the corners, in the world.
     pub positions: Vec<[f32; 3]>,
     /// The normals of the surface at the corners, of length one.
     pub normals: Vec<[f32; 3]>,
-    /// Across the band and along the road, in metres.
+    /// Across the band and along the road.
     pub uvs: Vec<[f32; 2]>,
     /// Three corners for each triangle, counter-clockwise as seen from its front.
     pub indices: Vec<u32>,
@@ -40,6 +45,10 @@ pub struct SweptRoad {
     /// What bodies and wheels meet, by kind of surface: one mesh for the whole road for
     /// each kind, so that nothing is cut across the road.
     pub ground: BTreeMap<u8, GroundMesh>,
+    /// On a closed road: the part of a repeat of the picture by which its end does not meet
+    /// its start at the start line, from 0 to a half. Zero when the picture fits the road a
+    /// whole number of times, and on an open road.
+    pub picture_break: f64,
 }
 
 /// The road at one row of the sweep.
@@ -50,6 +59,13 @@ struct Row {
 }
 
 impl Road {
+    /// Sweeps a section along the road, with lanes of a metre and a picture in metres:
+    /// [`Road::sweep_with`] and [`SweepOptions::new`].
+    #[must_use]
+    pub fn sweep(&self, section: &Section, drawn_spacing: f64, ground_spacing: f64) -> SweptRoad {
+        self.sweep_with(section, &SweepOptions::new(drawn_spacing, ground_spacing))
+    }
+
     /// Sweeps a section along the road.
     ///
     /// The section is placed at rows, and neighbouring rows are joined by triangles. The
@@ -60,22 +76,60 @@ impl Road {
     /// first row again at the end, with the length of the road as its station, so that a
     /// picture along the road runs on to the end.
     ///
-    /// The ground does not depend on what a machine can draw. Give it the same spacing on
-    /// every machine.
+    /// **Lanes.** Each stretch of a band between two of its points is cut into lanes no
+    /// wider than [`SweepOptions::lane_width`], as many in every row. A quad from one row
+    /// to the next is flat only where the road is straight and leans the same at both
+    /// rows. Where its lean changes, or where it climbs in a bend, the two triangles of
+    /// the quad make a fold, and a wheel that crosses a wide one goes over an edge that the
+    /// road does not have. Lanes make the folds small. They multiply the triangles of the
+    /// band by their number.
+    ///
+    /// The ground does not depend on what a machine can draw. Give it the same spacing and
+    /// the same lanes on every machine.
     #[must_use]
-    pub fn sweep(&self, section: &Section, drawn_spacing: f64, ground_spacing: f64) -> SweptRoad {
-        let mut swept = SweptRoad::default();
-        let rows = self.rows(drawn_spacing, false);
-        for band in section.bands.iter().filter(|band| band.drawn) {
-            let mesh = swept.drawn.entry(band.material).or_default();
-            self.draw(band, &rows, mesh);
-        }
-        let rows = self.rows(ground_spacing, self.line.is_closed());
-        for band in section.bands.iter().filter(|band| band.collides) {
-            let mesh = swept.ground.entry(band.surface).or_default();
-            self.lay(band, &rows, mesh);
+    pub fn sweep_with(&self, section: &Section, options: &SweepOptions) -> SweptRoad {
+        let mut swept = SweptRoad {
+            picture_break: self.picture_break(options.picture_length),
+            ..SweptRoad::default()
+        };
+        let drawn = self.rows(options.drawn_spacing, false);
+        let ground = self.rows(options.ground_spacing, self.line.is_closed());
+        for band in &section.bands {
+            let lanes = lanes(band, [&drawn, &ground], options.lane_width);
+            if band.drawn {
+                let mesh = swept.drawn.entry(band.material).or_default();
+                draw(band, &lanes, &drawn, options.picture_length, mesh);
+            }
+            if band.collides {
+                let mesh = swept.ground.entry(band.surface).or_default();
+                lay(band, &lanes, &ground, self.line.is_closed(), mesh);
+            }
         }
         swept
+    }
+
+    /// A length near `about` metres that fits the road a whole number of times: for
+    /// [`SweepOptions::with_picture_every`], so that a picture along a closed road meets
+    /// itself at the start line.
+    #[must_use]
+    pub fn picture_length_near(&self, about: f64) -> f64 {
+        let length = self.line.length();
+        length / (length / about).round().max(1.0)
+    }
+
+    /// The part of a repeat by which a picture does not meet itself at the start line.
+    fn picture_break(&self, picture_length: f64) -> f64 {
+        if !self.line.is_closed() {
+            return 0.0;
+        }
+        let repeats = self.line.length() / picture_length;
+        let off = (repeats - repeats.round()).abs();
+        // A length is a sum of many parts: what is off by less than its rounding fits.
+        if off < 1.0e-9 * repeats.max(1.0) {
+            0.0
+        } else {
+            off
+        }
     }
 
     /// The rows of a sweep, with one at the end of the road. With `ends_on_first` there is
@@ -96,43 +150,106 @@ impl Road {
         };
         (0..count).map(row).collect()
     }
+}
 
-    /// Adds a band to what is drawn.
-    fn draw(&self, band: &Band, rows: &[Row], mesh: &mut DrawnMesh) {
-        let first = mesh.positions.len() as u32;
-        for row in rows {
-            let across: Vec<DVec2> = band.points.iter().map(|point| at(point, row)).collect();
-            let mut way = 0.0;
-            for (index, point) in across.iter().enumerate() {
-                way += index
-                    .checked_sub(1)
-                    .map_or(0.0, |before| point.distance(across[before]));
-                let normal = normal_at(&across, index);
-                let normal = row.frame.right * normal.x + row.frame.up * normal.y;
-                mesh.positions.push(narrow(place(row, *point)));
-                mesh.normals.push(narrow(normal));
-                mesh.uvs.push([way as f32, row.station as f32]);
-            }
-        }
-        let corners = corners(band.points.len(), rows.len(), false);
-        mesh.indices
-            .extend(corners.flatten().map(|corner| first + corner));
-    }
+/// How many lanes each stretch of a band has, between a point and the next: as many as
+/// keep a lane no wider than `width` in the row where the stretch is widest.
+fn lanes(band: &Band, rows: [&Vec<Row>; 2], width: Option<f64>) -> Vec<usize> {
+    let stretches = band.points.len().saturating_sub(1);
+    let Some(width) = width.filter(|width| *width > 0.0) else {
+        return vec![1; stretches];
+    };
+    let widest = |stretch: usize| {
+        let wide =
+            |row: &Row| at(&band.points[stretch], row).distance(at(&band.points[stretch + 1], row));
+        let all = rows.into_iter().flatten().map(wide);
+        all.fold(0.0, f64::max)
+    };
+    // A width is a sum and can be off in its last digits: 8 m have 8 lanes of a metre.
+    let count =
+        |stretch: usize| (widest(stretch) / width * (1.0 - 1.0e-12)).ceil().max(1.0) as usize;
+    (0..stretches).map(count).collect()
+}
 
-    /// Adds a band to the ground.
-    fn lay(&self, band: &Band, rows: &[Row], mesh: &mut GroundMesh) {
-        let first = mesh.positions.len() as u32;
-        for row in rows {
-            let points = band
-                .points
-                .iter()
-                .map(|point| narrow(place(row, at(point, row))));
-            mesh.positions.extend(points);
-        }
-        let corners = corners(band.points.len(), rows.len(), self.line.is_closed());
-        mesh.indices
-            .extend(corners.map(|triangle| triangle.map(|corner| first + corner)));
+/// The points of a band across a row, with those that its lanes add between them.
+fn across(band: &Band, lanes: &[usize], row: &Row) -> Vec<DVec2> {
+    let mut points = Vec::with_capacity(lanes.iter().sum::<usize>() + 1);
+    for (stretch, count) in lanes.iter().enumerate() {
+        let (from, to) = (
+            at(&band.points[stretch], row),
+            at(&band.points[stretch + 1], row),
+        );
+        let part = |lane: usize| from.lerp(to, lane as f64 / *count as f64);
+        points.extend((0..*count).map(part));
     }
+    points.extend(band.points.last().map(|last| at(last, row)));
+    points
+}
+
+/// Adds a band to what is drawn.
+fn draw(band: &Band, lanes: &[usize], rows: &[Row], picture_length: f64, mesh: &mut DrawnMesh) {
+    let first = mesh.positions.len() as u32;
+    let mut points = 0;
+    for row in rows {
+        let across = across(band, lanes, row);
+        points = across.len();
+        let ways = ways(&across);
+        for (index, point) in across.iter().enumerate() {
+            let normal = normal_at(&across, index);
+            let normal = row.frame.right * normal.x + row.frame.up * normal.y;
+            let side = side_on_picture(band, &ways, index);
+            mesh.positions.push(narrow(place(row, *point)));
+            mesh.normals.push(narrow(normal));
+            mesh.uvs
+                .push([side as f32, (row.station / picture_length) as f32]);
+        }
+    }
+    let corners = corners(points, rows.len(), false);
+    mesh.indices
+        .extend(corners.flatten().map(|corner| first + corner));
+}
+
+/// Where a point of a band is across a picture: its way across in metres, or its part of
+/// the picture when the band has one, from the band's first point to its last.
+fn side_on_picture(band: &Band, ways: &[f64], index: usize) -> f64 {
+    let Some((from, to)) = band.picture else {
+        return ways[index];
+    };
+    let whole = ways.last().copied().unwrap_or(0.0);
+    let part = if whole > 0.0 {
+        ways[index] / whole
+    } else {
+        0.0
+    };
+    from + (to - from) * part
+}
+
+/// The way across a band to each of its points, from its first one, in metres.
+fn ways(across: &[DVec2]) -> Vec<f64> {
+    let mut way = 0.0;
+    let mut ways = Vec::with_capacity(across.len());
+    for (index, point) in across.iter().enumerate() {
+        way += index
+            .checked_sub(1)
+            .map_or(0.0, |before| point.distance(across[before]));
+        ways.push(way);
+    }
+    ways
+}
+
+/// Adds a band to the ground.
+fn lay(band: &Band, lanes: &[usize], rows: &[Row], closed: bool, mesh: &mut GroundMesh) {
+    let first = mesh.positions.len() as u32;
+    let mut points = 0;
+    for row in rows {
+        let across = across(band, lanes, row);
+        points = across.len();
+        mesh.positions
+            .extend(across.into_iter().map(|point| narrow(place(row, point))));
+    }
+    let corners = corners(points, rows.len(), closed);
+    mesh.indices
+        .extend(corners.map(|triangle| triangle.map(|corner| first + corner)));
 }
 
 /// A point of a section across a row: to the right and up.

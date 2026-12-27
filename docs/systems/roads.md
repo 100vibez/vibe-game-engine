@@ -87,10 +87,54 @@ A band faces up where its points go from left to right, as seen along the road. 
 
 `road.sweep(&section, drawn_spacing, ground_spacing)` puts the section at rows along the road and joins the rows by triangles:
 
-- `swept.drawn` has one `DrawnMesh` for each material: positions, normals, texture coordinates (across the band, and metres along the road) and indices.
+- `swept.drawn` has one `DrawnMesh` for each material: positions, normals, texture coordinates (across the band, and along the road) and indices.
 - `swept.ground` has one `GroundMesh` for each kind of surface: positions and triangles.
 
 The rows of the picture and of the ground have their own spacing. Give the ground the same spacing on every machine, whatever the machine can draw: the ground is what a lap is driven on. A closed road ends on the corners of its first row, so a wheel rolls over the start without a step.
+
+### Lanes
+
+A quad between two rows is two triangles. It is flat only where the road is straight and leans the same at both rows. Where the lean changes, or where the road climbs in a bend, the two triangles make a fold, and a wheel that drives over a wide quad feels a change of slope twice in every row. So the sweep cuts every stretch of a band between two of its points into lanes of a metre or less, as many in every row, in the ground and in what is drawn ([REQ-ASSET-040](../requirements/assets/REQ-ASSET-040.md), [ADR-0217](../decisions/ADR-0217-a-road-is-dressed-by-ranges-lanes-points-and-laid-meshes.md)).
+
+On a deck of 12 m whose lean changes by 20° in 100 m, a quad from edge to edge is 5 mm away from the smooth road in its middle. With lanes of a metre it is 0.4 mm.
+
+Lanes cost triangles: a band has as many times more as it has lanes. A deck of 8 m with rows half a metre apart has 3,200 triangles of ground in 100 m and not 400; the track of the kart program, 1,440 m long and 11 to 14 m wide, has 80,640 and not 5,760. Lanes about as wide as the rows of the ground are long are enough. `SweepOptions` says otherwise:
+
+```rust,no_run
+use vibe_engine::assets::road::{Road, Section, SweepOptions, SweptRoad};
+
+fn sweep(road: &Road, is_straight: bool) -> SweptRoad {
+    let options = SweepOptions::new(2.0, 0.5);
+    // A road that is straight and does not change its lean needs no lanes.
+    let options = if is_straight {
+        options.without_lanes()
+    } else {
+        options.with_lanes(0.5)
+    };
+    road.sweep_with(&Section::deck(), &options)
+}
+```
+
+A band keeps its own points: lanes are cut between them. The ground and what is drawn have the same lanes.
+
+### Where a picture lies
+
+Across a band a picture lies in metres, from the first point of the band. `Band::textured(from, to)` gives the band a part of the picture: its first point is at `from` and its last one at `to`, wherever the road gets wider. So a deck, a kerb and a rail can share one picture.
+
+Along the road a picture lies in metres too, and `SweepOptions::with_picture_every(metres)` makes it repeat every so many metres. On a closed road it should meet itself at the start line. `Road::picture_length_near(about)` gives the length nearest to `about` that fits the road a whole number of times, and `SweptRoad::picture_break` says by how much of a repeat a picture does not fit, 0 when it does.
+
+```rust,no_run
+use vibe_engine::assets::road::{Band, Road, Section, SectionPoint, SweepOptions, SweptRoad};
+
+fn sweep(road: &Road) -> SweptRoad {
+    // The deck has the middle half of the picture, in a pattern of about 10 m.
+    let deck = vec![SectionPoint::left(0.0, 0.0), SectionPoint::right(0.0, 0.0)];
+    let section = Section::default().with(Band::new(deck).textured(0.25, 0.75));
+    let pattern = road.picture_length_near(10.0);
+    let options = SweepOptions::new(2.0, 0.5).with_picture_every(pattern);
+    road.sweep_with(&section, &options)
+}
+```
 
 To draw a swept road and to collide with it, put its meshes into the store of models under a name, in a startup system. The road is then a model like one from a file: `Mesh::asset(name)` draws it, and a `Collider` with the shape `ColliderShape::ModelTriMesh` of that name collides with it.
 
