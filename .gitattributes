@@ -1,2 +1,8 @@
 # A scene file is JSON inside (REQ-SCENE-032). This line makes the web view colour it.
 *.vscene linguist-language=JSON
+
+# The models of a game and their pictures are kept by Git LFS (games/README.md). Lists,
+# tables and notes of a kit are text and stay in git itself.
+games/*/kits/**/*.glb filter=lfs diff=lfs merge=lfs -text
+games/*/kits/**/*.png filter=lfs diff=lfs merge=lfs -text
+games/*/kits/**/*.uv0 filter=lfs diff=lfs merge=lfs -text

@@ -13,6 +13,7 @@ use std::path::Path;
 
 use uuid::Uuid;
 use vibe_engine::assets::AssetRoot;
+use vibe_engine::core::{Pose, StepPoses};
 use vibe_engine::ecs::{Commands, Entity, Query, Res, ResMut, Without};
 use vibe_engine::physics::{VehicleDrive, VehicleState, Wheel};
 use vibe_engine::prelude::*;
@@ -71,24 +72,46 @@ pub fn spawn(commands: &mut Commands) {
 
 /// Which way the nose of the box points: that of the kart, turned by the drift.
 #[must_use]
-pub fn turn(kart: &Kart, transform: &Transform) -> Quat {
-    transform.rotation * Quat::from_rotation_y(kart.driver.shown_slip)
+pub fn turn(kart: &Kart, body: Quat) -> Quat {
+    body * Quat::from_rotation_y(kart.driver.shown_slip)
+}
+
+/// Where the body of the kart is in the picture, and how it is turned.
+///
+/// The engine draws a body between its two last steps, so that it moves in every picture of
+/// a display that draws more pictures than the physics steps. The `Transform` of the body is
+/// its pose after the last step: what follows the body in the picture and is not under it
+/// takes this pose, or it stands still in the pictures without a step and jumps in the
+/// others.
+#[must_use]
+pub fn drawn(poses: &StepPoses, fixed: &FixedTime, kart: Entity, transform: &Transform) -> Pose {
+    let drawn = poses.drawn(kart, transform, fixed.interpolation());
+    drawn.unwrap_or(Pose::of(transform))
 }
 
 /// Puts the parts where the kart is.
 pub fn follow(
-    karts: Query<(&Kart, &Transform, &VehicleDrive, Option<&VehicleState>)>,
+    poses: Res<StepPoses>,
+    fixed: Res<FixedTime>,
+    karts: Query<(
+        Entity,
+        &Kart,
+        &Transform,
+        &VehicleDrive,
+        Option<&VehicleState>,
+    )>,
     mut parts: Query<(&Shown, &mut Transform), Without<Kart>>,
 ) {
-    let Some((kart, transform, drive, state)) = karts.iter().next() else {
+    let Some((entity, kart, transform, drive, state)) = karts.iter().next() else {
         return;
     };
-    let turn = turn(kart, transform);
+    let body = drawn(&poses, &fixed, entity, transform);
+    let turn = turn(kart, body.rotation);
     let tune = kart::tune();
     for (part, mut shown) in &mut parts {
         match *part {
             Shown::Body => {
-                shown.position = transform.position + turn * (Vec3::Y * BODY_HEIGHT);
+                shown.position = body.position + turn * (Vec3::Y * BODY_HEIGHT);
                 shown.rotation = turn;
                 shown.scale = BODY;
             }
@@ -105,7 +128,7 @@ pub fn follow(
                     0.0
                 };
                 let centre = tune.wheels[wheel].centre + Vec3::Y * travel;
-                shown.position = transform.position + turn * centre;
+                shown.position = body.position + turn * centre;
                 shown.rotation = turn
                     * Quat::from_rotation_y(steer - against)
                     * Quat::from_rotation_z(FRAC_PI_2);
@@ -224,16 +247,26 @@ pub fn place_kit(app: &mut App) -> Result<(), NoKit> {
 /// Puts the kit where the kart is, and turns its wheels.
 fn follow_with_kit(
     time: Res<Time>,
+    poses: Res<StepPoses>,
+    fixed: Res<FixedTime>,
     mut kit: ResMut<ShownKit>,
-    karts: Query<(&Kart, &Transform, &VehicleDrive, Option<&VehicleState>)>,
+    karts: Query<(
+        Entity,
+        &Kart,
+        &Transform,
+        &VehicleDrive,
+        Option<&VehicleState>,
+    )>,
     mut parts: Query<&mut Transform, Without<Kart>>,
 ) {
-    let Some((kart, transform, drive, state)) = karts.iter().next() else {
+    let Some((entity, kart, transform, drive, state)) = karts.iter().next() else {
         return;
     };
+    // Where the kart is drawn between two steps, not where its last step left it.
+    let body = drawn(&poses, &fixed, entity, transform);
     if let Some(mut root) = parts.get_mut(kit.root) {
-        root.position = transform.position;
-        root.rotation = turn(kart, transform) * Quat::from_rotation_y(PI);
+        root.position = body.position;
+        root.rotation = turn(kart, body.rotation) * Quat::from_rotation_y(PI);
     }
     for (index, wheel) in kit.wheels.iter_mut().enumerate() {
         let Some(wheel) = wheel else { continue };
