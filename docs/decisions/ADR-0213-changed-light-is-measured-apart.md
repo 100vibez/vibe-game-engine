@@ -81,7 +81,11 @@ The trials filmed three grey scenes. All 646 picture tests, run with the code of
 
 **With the repairs all 646 pass.** The floor that changes its colour then ends as a fresh start does, pixel for pixel.
 
-The numbers of the trials for doors and other objects came from code with a fault. The single changes were measured again, see the last column above: doors keep the limits. The probes rest after 536 to 737 frames in the room and 1,108 to 1,563 in the hall. **Not measured again yet:** the walk with the torch, the time of a frame, and many switches in a row. They come with the code.
+The numbers of the trials for doors and other objects came from code with a fault. The single changes were measured again, see the last column above: doors keep the limits. The probes rest after 536 to 737 frames in the room and 1,108 to 1,563 in the hall. 
+
+The walk with the torch was measured again too. The light is 1.6 to 3.2 % from its rest in the room, 0.5 to 2.2 % in the street and 1.0 to 2.3 % in the hall, **but 6.4 % at one of the eight places in the hall**, where the trial had at most 1.8 %. The cause is not known yet. The flicker is as in the trial. The passes of the GPU take 1.4 to 1.7 ms more than at rest, with the shadow of the torch.
+
+**Not measured again yet:** many switches in a row.
 
 ## Consequences
 
