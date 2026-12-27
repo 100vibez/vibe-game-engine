@@ -60,20 +60,20 @@ The program was `vibe-benchmark` with a local change that chooses the set and th
 |---|---|---|---|---|
 | Nothing: no shadow, no smoothing, light from the sky | 2.1 | 3.1 | 0.9 | 1.4 |
 | Least: shadows of the sun at Low, fast smoothing | 2.5 | 3.9 | 1.2 | 1.9 |
-| Low: every effect that has a Low at Low, temporal smoothing, bloom, light from the sky | 5.1 | 8.6 | 3.0 | 4.9 |
-| Low with bounced light | 6.8 | 12.0 | 6.3 | 9.7 |
+| Low: sun, lamps, occlusion and reflections at Low, temporal smoothing, bloom, light from the sky; no contact shadows and no exposure of regions | 5.1 | 8.6 | 3.0 | 4.9 |
+| New project, with sun, lamps, occlusion and reflections at Low | 6.8 | 12.0 | 6.3 | 9.7 |
 | New project: what a project starts with today | 7.7 | 13.5 | 6.8 | 10.2 |
-| Ultra: every effect that has an Ultra at Ultra | 11.6 | 23.2 | 9.7 | 15.9 |
+| New project, with those four at Ultra | 11.6 | 23.2 | 9.7 | 15.9 |
 
-- **Standard is met by a new project** in these two scenes: 13.5 ms of the 16.7 ms, with nothing
-  else of a game running. That leaves little room in Sponza.
+- **A new project keeps the frame of Standard** in these two scenes: at most 13.5 of the 16.7 ms.
+  Nothing else of a game runs there, so Sponza leaves little room.
 - **Ultra is not a set for the M5**: 23.2 ms at 1080p. No set of today was measured on a card that
   is stronger than the RTX 2080 SUPER, so nothing shows that Ultra fits Extended.
 - **The step from Low to High is small** where bounced light is on: 6.8 against 7.7 ms at 720p.
   Bounced light, temporal smoothing and bloom have no lower step, so choosing Low saves little.
 - **Basic cannot be read from this table.** How many times slower a phone is, is not known here. If
   it were ten times, the 22 ms of Basic would be 2.2 ms on the M5. Then even "Least" would miss it
-  in Sponza, and "Low" would take more than twice as long. The table has both CPU and GPU time.
+  in Sponza, and "Low" would take more than twice as long. This is an example and not an estimate. The table has both CPU and GPU time.
 
 ## Each area today
 
