@@ -2,7 +2,8 @@
 //!
 //! With `COPPER_ARCHES=<folder>` the program puts the car beside the grate and writes, from
 //! close by: the front wheels at full lock to the left and to the right, each from both
-//! front corners, and then every frame of the car dropped from 0.3 m onto its wheels, from
+//! front corners and from the driver's seat, where the hands and the arms follow the wheel,
+//! and then every frame of the car dropped from 0.3 m onto its wheels, from
 //! its left side, with the travel of the four wheels in the log. In the frame with the most
 //! travel the wheels are at the stops of the springs.
 
@@ -23,12 +24,15 @@ use crate::game::{Car, Driven, Keys};
 const FRAMES: (u32, u32) = (60, 50);
 /// How high the car is dropped from, in metres.
 const DROP: f32 = 0.3;
-/// The pictures of the lock: the steering, and the side of the car that the eye is on.
-const LOCKS: [(&str, f32, f32); 4] = [
+/// The pictures of the lock: the steering, and the side of the car that the eye is on. No
+/// side is the driver's seat.
+const LOCKS: [(&str, f32, f32); 6] = [
     ("lock-left-from-the-left", 1.0, -1.0),
     ("lock-left-from-the-right", 1.0, 1.0),
     ("lock-right-from-the-left", -1.0, -1.0),
     ("lock-right-from-the-right", -1.0, 1.0),
+    ("lock-left-from-the-seat", 1.0, 0.0),
+    ("lock-right-from-the-seat", -1.0, 0.0),
 ];
 
 /// The pictures of the arches that are being made.
@@ -124,7 +128,9 @@ fn shoot(
             steer: *steer,
             ..Controls::default()
         };
-        chase.fixed = Some(at_the_corner(&car, *side));
+        let from_the_seat = *side == 0.0;
+        chase.fixed = (!from_the_seat).then(|| at_the_corner(&car, *side));
+        chase.from_the_seat = from_the_seat;
         if within == FRAMES.0 - 2 {
             log::info!("{name}: the wheels are turned by {:?}", driven.steers);
             picture(format!("{name}.png"));
@@ -137,6 +143,7 @@ fn shoot(
         car.position += up * DROP;
         *velocity = Velocity::default();
         chase.fixed = Some(at_the_side(&car));
+        chase.from_the_seat = false;
     } else if dropped <= FRAMES.1 {
         let travel = driven.travel.map(|travel| (travel * 1000.0).round());
         log::info!("drop-{dropped:02}: the travel of the wheels in mm {travel:?}");
