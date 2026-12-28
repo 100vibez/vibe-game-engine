@@ -209,16 +209,19 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
 /// farther than the levels of the engine have them: where they end, the lane under the
 /// trees would lie in full sun.
 fn shadows(level: QualityTier) -> CsmConfig {
-    let (cascades, reach) = match level {
-        QualityTier::Low => (2.0, 110.0),
-        QualityTier::Medium => (3.0, 180.0),
-        _ => (4.0, 260.0),
+    // The maps are smaller than the levels of the engine have them: the cutout leaves of
+    // the crowns fill every pixel of a map several times, and a map of 2,048 made every
+    // fourth frame takes three times as long as the frames between. At 1,024 the shadows
+    // of the leaves on the lane look the same from the fixed eyes.
+    let (cascades, reach, size) = match level {
+        QualityTier::Low => (2.0, 90.0, 1024.0),
+        QualityTier::Medium => (2.0, 120.0, 1024.0),
+        _ => (4.0, 260.0, 1536.0),
     };
     CsmConfig {
         cascade_count: knob("CASCADES", cascades) as u32,
         shadow_distance: knob("SHADOW_REACH", reach).min(SHADOWS_END),
-        cascade_resolution: knob("SHADOW_SIZE", 2048.0) as u32,
-        cascade_resolution: knob("SHADOW_SIZE", 2048.0) as u32,
+        cascade_resolution: knob("SHADOW_SIZE", size) as u32,
         ..level.csm_config()
     }
 }
