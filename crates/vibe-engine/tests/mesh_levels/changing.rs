@@ -149,7 +149,16 @@ fn req_rnd_155_the_map_of_a_lamp_that_is_kept_follows_the_choice() {
     renderer.run(2).expect("frames");
     let mut fresh = start(MeshLevels::Finest).expect("a GPU");
     let expected = picture(&mut fresh);
-    assert!(expected != without);
+    // Below the ball the picture has the floor alone, so what differs there is the shadow.
+    let floor = |picture: &RgbaImage| -> Vec<u8> {
+        let rows = (SIZE / 2 + 15..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y)));
+        rows.map(|(x, y)| picture.get_pixel(x, y).0[0]).collect()
+    };
+    let pairs = floor(&expected).into_iter().zip(floor(&without));
+    let shaded = pairs
+        .filter(|(with, without)| without.saturating_sub(*with) > 20)
+        .count();
+    assert!(shaded > 50, "the ball throws a shadow: {shaded} pixels");
     assert!(picture(&mut renderer) == expected);
     renderer.set_config(config(at_once(1.0)));
     renderer.run(2).expect("frames");
