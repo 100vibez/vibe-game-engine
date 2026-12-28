@@ -28,6 +28,10 @@ BODY = "copper-shell-second"
 OVERLAYS = {
     "terrain-2-overlay.zip": "78007a27d87ba784e82026e20ea32bc0f682dd6e359788a0aeff5d8a3b0569be",
     "copper-materials-1.zip": "1345f85f19dd4a0aa11a93af5e0b7c8de3cd2975204030859c585da2919401be",
+    # What was added to the scenery, with the longer list of its places.
+    "scenery/copper-scenery.zip": (
+        "5ecc117c51236515b5f09013b0981a94247b2c4ad8f843f4f4b99ec02725dc82"
+    ),
 }
 # The far hills come with a painted sphere of sky around them, which is not drawn: the sky is
 # that of the engine. Everything of that file farther from the start than this is left out.
@@ -35,13 +39,13 @@ FAR_HILLS = "valley-2/{tier}/backdrop.glb"
 END_OF_HILLS = 3600.0
 
 
-def unpack(archive: Path, digest: str | None, to: Path) -> None:
+def unpack(archive: Path, digest: str | None, to: Path, is_overlay: bool = False) -> None:
     """Unpacks one archive into its own folder, after a check of its digest."""
     found = hashlib.sha256(archive.read_bytes()).hexdigest()
     if digest is not None and found != digest:
         sys.exit(f"{archive.name} is not the file that this example was made with")
     # An overlay has the names of the kits inside, the other archives have not.
-    folder = to if archive.name in OVERLAYS else to / archive.name.split(".zip")[0].split("-shared")[0]
+    folder = to if is_overlay else to / archive.name.split(".zip")[0].split("-shared")[0]
     with zipfile.ZipFile(archive) as files:
         for name in files.namelist():
             if not (folder / name).resolve().is_relative_to(folder.resolve()):
@@ -101,14 +105,14 @@ def main() -> None:
     digests = json.loads((source / MANIFEST).read_text(encoding="utf-8"))["sha256"]
     for name in [*digests, *BESIDE]:
         unpack(source / name, digests.get(name), to)
+    shutil.copyfile(source / MANIFEST, to / MANIFEST)
     for name, digest in OVERLAYS.items():
-        unpack(source / name, digest, to)
+        unpack(source / name, digest, to, is_overlay=True)
     for tier in ("mid", "low"):
         leave_out_the_sky(to / FAR_HILLS.format(tier=tier))
         file = f"{tier}/copper-shell-{tier}.glb"
         (to / BODY / tier).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(body / file, to / BODY / file)
-    shutil.copyfile(source / MANIFEST, to / MANIFEST)
     print(f"the kits are in {to}")
 
 
