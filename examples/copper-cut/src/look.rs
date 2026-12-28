@@ -1,0 +1,172 @@
+//! The look of the first drive: early morning after a shower. A low warm sun through the
+//! trees, a cool shade, blue-grey air towards the far ridges, a wet road that mirrors the sky
+//! and the tail lamps, and copper paint.
+//!
+//! Everything here is a setting of the engine as it is. The numbers of the light and of the
+//! air are the designer's ("Light" of the first drive); those of the wet road are of the
+//! wet-road board and of the pavement kit.
+
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::fog::{FogMode, FogSettings};
+use vibe_engine::renderer::{
+    AerialPerspective, Bloom, LitAir, Occlusion, QualityTier, Reflections, SceneBloom, SceneGrade,
+    Skybox, Smoothing, SsrSettings, SunShadows, Tonemapping,
+};
+
+/// The sun stands 16 degrees over the ground, 28 degrees to the left of where the road
+/// leaves.
+const SUN_HIGH: f32 = 16.0;
+const SUN_ASIDE: f32 = 28.0;
+/// The air hides 1 − e^(−distance ÷ this many metres) of what is far away: about a third at
+/// 800 m, six tenths at 1,600 m and five sixths at 3,000 m.
+const AIR_REACH: f32 = 1650.0;
+
+/// The direction towards the sun. The road leaves along +Z and its left is +X.
+pub fn towards_sun() -> Vec3 {
+    let (high, aside) = (SUN_HIGH.to_radians(), SUN_ASIDE.to_radians());
+    Vec3::new(
+        high.cos() * aside.sin(),
+        high.sin(),
+        high.cos() * aside.cos(),
+    )
+}
+
+/// The sun of the morning: one warm key that throws shadows. The shade gets its cool
+/// colour from the sky.
+pub fn sun() -> DirectionalLight {
+    DirectionalLight::new(-towards_sun(), Vec3::new(1.0, 0.80, 0.58))
+        .with_intensity(3.5)
+        .with_shadows(true)
+}
+
+/// Gives the scene its sun, its sky, its air and its grade.
+pub fn dress(scene: &mut SceneDocument) {
+    scene
+        .spawn("Sun")
+        .position(0.0, 80.0, 0.0)
+        .component("DirectionalLight", &sun())
+        .build();
+    // Blue-grey air, thicker below the road, where the mist lies in the valley.
+    let air = FogSettings {
+        enabled: true,
+        mode: FogMode::Exponential,
+        color: [0.78, 0.86, 1.0],
+        density: 1.0 / AIR_REACH,
+        height_falloff: 0.02,
+        base_height: 0.0,
+        lit: true,
+        anisotropy: 0.7,
+        ..Default::default()
+    };
+    // Warm where the sun is, cool in the shade, and not grey.
+    let grade = SceneGrade {
+        contrast: 1.12,
+        saturation: 1.10,
+        shadows: [0.95, 0.99, 1.07],
+        highlights: [1.05, 1.0, 0.93],
+        ..Default::default()
+    };
+    // The glow of the lamps stays close to them, so that their shape is kept.
+    let glow = SceneBloom {
+        strength: 8.0,
+        ..Default::default()
+    };
+    scene
+        .spawn("Look")
+        .component("Skybox", &Skybox::procedural())
+        .component("FogSettings", &air)
+        .component("SceneGrade", &grade)
+        .component("SceneBloom", &glow)
+        .build();
+}
+
+/// The level of hardware that `COPPER_LEVEL` names (`low`, `medium`, `high`), or high.
+pub fn level() -> QualityTier {
+    match std::env::var("COPPER_LEVEL").as_deref() {
+        Ok("low") => QualityTier::Low,
+        Ok("medium") => QualityTier::Medium,
+        _ => QualityTier::High,
+    }
+}
+
+/// The settings of the renderer for this look. The exposure is fixed, so that it is the
+/// same from the first bend to the valley.
+pub fn render_config() -> RenderConfig {
+    let level = level();
+    let low = level == QualityTier::Low;
+    RenderConfig {
+        sun_shadows: SunShadows::of(level),
+        reflections: Reflections::ScreenSpace(wet_reflections(level)),
+        occlusion: Occlusion::ScreenSpace(level.ssao_settings()),
+        aerial_perspective: AerialPerspective::Volume(Default::default()),
+        // Shafts of the sun in the air are the first thing to leave out.
+        lit_air: if low { LitAir::None } else { LitAir::Volume },
+        smoothing: Smoothing::Temporal,
+        bloom: Bloom::Glow(Default::default()),
+        tonemapping: Tonemapping::AgX,
+        ..Default::default()
+    }
+}
+
+/// Reflections on the screen that reach the damp lane: its roughness is 0.43 with 0.06 of
+/// variation, so the search goes on to 0.55.
+fn wet_reflections(level: QualityTier) -> SsrSettings {
+    SsrSettings {
+        roughness_threshold: 0.55,
+        max_distance: 60.0,
+        ..level.ssr_settings()
+    }
+}
+
+/// Standing water in a pool: level, dark and smooth (roughness 0.12). It mirrors the sky
+/// and what is on the screen.
+pub fn pool() -> Material {
+    Material {
+        base_color: Vec4::new(0.015, 0.017, 0.018, 1.0),
+        metallic: 0.0,
+        roughness: 0.12,
+        ..Default::default()
+    }
+}
+
+/// The thin coat of water across the road between the stations 108 and 129, by `amount`
+/// from 0 to 1: the damp pavement of the kit, darker (0.90 more at the full coat) and
+/// smoother (0.17 against 0.43).
+pub fn coated(pavement: Material, amount: f32) -> Material {
+    let amount = amount.clamp(0.0, 1.0);
+    let darker = 1.0 - 0.10 * amount;
+    let smoother = 1.0 - amount * (1.0 - 0.17 / 0.43);
+    Material {
+        base_color: (pavement.base_color.truncate() * darker).extend(pavement.base_color.w),
+        roughness: pavement.roughness * smoother,
+        ..pavement
+    }
+}
+
+/// How much of the coat a station of the road has: up over 108 to 113 m, full to 123 m,
+/// down to 129 m.
+pub fn coat_at(station: f32) -> f32 {
+    let step = |from: f32, to: f32| {
+        let part = ((station - from) / (to - from)).clamp(0.0, 1.0);
+        part * part * (3.0 - 2.0 * part)
+    };
+    step(108.0, 113.0) * (1.0 - step(123.0, 129.0))
+}
+
+/// The copper paint, for a part whose material is set here and not by its file: a metal,
+/// smooth enough to mirror the trees.
+pub fn copper_paint() -> Material {
+    Material {
+        base_color: Vec4::new(0.617, 0.127, 0.019, 1.0),
+        metallic: 1.0,
+        roughness: 0.33,
+        ..Default::default()
+    }
+}
+
+/// The light of a tail lamp on the road behind the car, for its red return on the wet
+/// surface. It sits at the lamp. `brake` from 0 (running) to 1.
+pub fn tail_light(brake: f32) -> PointLight {
+    PointLight::new(Vec3::new(1.0, 0.07, 0.03), 4.0)
+        .with_intensity(0.25 + 0.75 * brake.clamp(0.0, 1.0))
+}
