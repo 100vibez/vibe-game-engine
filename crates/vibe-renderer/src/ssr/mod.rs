@@ -25,6 +25,7 @@
 //! ```
 
 mod gathered;
+mod mirror;
 mod pipeline;
 mod resolve;
 mod scene_mips;
@@ -33,6 +34,7 @@ mod surroundings;
 mod uniforms;
 
 pub(crate) use gathered::{Brought, Gathered};
+pub use mirror::Mirror;
 pub use pipeline::SsrPipeline;
 pub use resolve::{SsrResolveParams, SsrResolvePipeline};
 pub(crate) use scene_mips::SceneMips;

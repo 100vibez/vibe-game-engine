@@ -17,6 +17,7 @@
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Buffer, Device, Queue, RenderPipeline, Sampler, TextureView};
 
+use super::mirror::Mirror;
 use super::scene_mips::level_count;
 use crate::pass::KeptBindGroups;
 use crate::shader;
@@ -87,7 +88,7 @@ impl Gathered {
     /// The picture for `width` by `height` rays. One by one where the level of the
     /// reflections does without it: the resolve still has something to bind.
     #[must_use]
-    pub fn new(device: &Device, width: u32, height: u32) -> Self {
+    pub fn new(device: &Device, (width, height): (u32, u32), mirror: Mirror) -> Self {
         let (count, (width, height)) = sizes(width, height);
         let made = FORMATS.map(|format| texture(device, (width, height), count, format));
         let levels = (0..count as usize).map(|level| {
@@ -114,7 +115,7 @@ impl Gathered {
         Self {
             parts,
             levels,
-            first: first_pipeline(device),
+            first: first_pipeline(device, mirror),
             smaller: smaller_pipeline(device),
             params,
             sampler,
@@ -324,7 +325,7 @@ pub(crate) fn read_layout(device: &Device) -> BindGroupLayout {
 }
 
 /// The layout and the pipeline of the first size: what each ray brought back.
-fn first_pipeline(device: &Device) -> (BindGroupLayout, RenderPipeline) {
+fn first_pipeline(device: &Device, mirror: Mirror) -> (BindGroupLayout, RenderPipeline) {
     let params = wgpu::BindGroupLayoutEntry {
         binding: 0,
         visibility: wgpu::ShaderStages::FRAGMENT,
@@ -339,11 +340,7 @@ fn first_pipeline(device: &Device) -> (BindGroupLayout, RenderPipeline) {
         label: Some("SSR Gather Layout"),
         entries: &[params, read(1), read(2), read(3), read(4), filtering(5)],
     });
-    let source = [
-        shader_file!("ssr_cone.wgsl"),
-        shader_file!("ssr_gather.wgsl"),
-    ]
-    .concat();
+    let source = mirror.gather_source();
     let shader = shader::create_shader_module(device, &source, "SSR Gather Shader");
     let pipeline = pipeline(device, &layout, &shader, "SSR Gather Pipeline");
     (layout, pipeline)
@@ -418,8 +415,7 @@ mod tests {
     // REQ-RND-153
     #[test]
     fn the_shaders_of_the_gathered_picture_are_valid() {
-        let cone = include_str!("../shaders/ssr_cone.wgsl");
-        check(&[cone, include_str!("../shaders/ssr_gather.wgsl")].concat());
+        check(&super::Mirror::Surface.gather_source());
         check(include_str!("../shaders/ssr_gathered_mips.wgsl"));
     }
 

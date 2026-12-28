@@ -25,7 +25,7 @@ impl GBufferPipeline {
         device: &Device,
         queue: &Queue,
         depth_format: TextureFormat,
-        deferred: bool,
+        (deferred, coats): (bool, bool),
     ) -> Self {
         let camera_bind_group_layout = camera_layout(device);
         let objects_layout = create_objects_layout(device);
@@ -61,6 +61,7 @@ impl GBufferPipeline {
             layout: pipeline_layout,
             targets,
             depth_format,
+            coats: (deferred, coats),
         };
 
         let textures = DefaultTextures::new(device, queue);
@@ -115,11 +116,12 @@ fn camera_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
-/// The shader of the pass, for objects that hide the repeats of their maps or for others.
-fn source(hides_repeats: bool) -> String {
+/// The shader of the pass, for objects that hide the repeats of their maps or for others, and
+/// for a frame that is lit afterwards or not, with clear coats or without (ADR-0223).
+fn source(hides_repeats: bool, (deferred, coats): (bool, bool)) -> String {
     [
         shader::material_reads(hides_repeats),
-        shader_file!("gbuffer.wgsl"),
+        shader::gbuffer(deferred, coats).into(),
     ]
     .concat()
 }
@@ -130,12 +132,18 @@ struct Source {
     layout: wgpu::PipelineLayout,
     targets: Vec<Option<ColorTargetState>>,
     depth_format: TextureFormat,
+    /// Whether surfaces are lit afterwards, and whether some have clear coats.
+    coats: (bool, bool),
 }
 
 impl Source {
     fn create(&self, device: &Device, drawing: Drawing) -> RenderPipeline {
         let shader = self.shaders.get(drawing, || {
-            shader::create_material_shader(device, &source(drawing.hides_repeats), "GBuffer")
+            shader::create_material_shader(
+                device,
+                &source(drawing.hides_repeats, self.coats),
+                "GBuffer",
+            )
         });
         device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("GBuffer Pipeline"),
@@ -186,13 +194,16 @@ mod tests {
     // Without a GPU, as the pass puts the shaders together.
     #[test]
     fn req_rnd_085_both_shaders_of_the_pass_are_valid() {
-        for hides_repeats in [false, true] {
-            let source = super::shader::material_shader_source(&super::source(hides_repeats));
+        let frames = [(false, false), (true, false), (false, true), (true, true)];
+        let all = [false, true].map(|hides_repeats| frames.map(|frame| (hides_repeats, frame)));
+        for (hides_repeats, frame) in all.into_iter().flatten() {
+            let source = super::source(hides_repeats, frame);
+            let source = super::shader::material_shader_source(&source);
             let module = wgsl::parse_str(&source)
                 .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
             let mut validator = valid::Validator::new(Default::default(), Default::default());
             let checked = validator.validate(&module);
-            assert!(checked.is_ok(), "{hides_repeats}: {checked:?}");
+            assert!(checked.is_ok(), "{hides_repeats} {frame:?}: {checked:?}");
         }
     }
 }

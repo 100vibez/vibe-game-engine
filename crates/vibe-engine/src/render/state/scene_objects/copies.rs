@@ -115,7 +115,10 @@ impl RenderState {
         };
         match id {
             TextureId::File(asset) => self.copies.undecoded.push((asset, name, reason)),
-            TextureId::InModel(..) | TextureId::Spread(..) | TextureId::Glass(..) => {
+            TextureId::InModel(..)
+            | TextureId::Spread(..)
+            | TextureId::Glass(..)
+            | TextureId::Coat(..) => {
                 log::warn!("Failed to load texture '{name}': {reason}");
             }
         }

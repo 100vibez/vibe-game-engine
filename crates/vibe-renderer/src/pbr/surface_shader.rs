@@ -14,6 +14,8 @@ use std::borrow::Cow;
 
 use wgpu::{BindGroupLayoutEntry, BindingType, ShaderStages};
 
+use crate::slots::ClearCoat;
+
 /// What reflection probes show, which the version with probes and the resolve pass of the
 /// reflections on the screen read.
 #[cfg(test)]
@@ -49,6 +51,8 @@ pub struct SurfaceShader {
     pub reflection_probes: bool,
     /// Looks of surfaces: light in bands and a colour for shadows (ADR-0218).
     pub looks: bool,
+    /// The clear layer over materials (ADR-0223).
+    pub clear_coat: ClearCoat,
 }
 
 /// The entry points that a shader of surfaces is made for.
@@ -110,12 +114,14 @@ impl SurfaceShader {
         parts.extend(self.map_parts());
         parts.extend(self.optional_parts());
         parts.extend(self.look_parts(entry));
+        parts.extend(self.coat_parts(entry));
         let hides_repeats = entry == SurfaceEntry::ForwardHidingRepeats;
         if hides_repeats || entry == SurfaceEntry::Forward {
             parts.extend([
                 crate::shader::material_reads(hides_repeats),
                 shader_file!("texture_mapping.wgsl"),
                 shader_file!("curvature.wgsl"),
+                shader_file!("coat_row.wgsl"),
             ]);
         }
         parts.push(match entry {
@@ -210,6 +216,20 @@ impl SurfaceShader {
             parts.push(shader_file!("surface/look_deferred.wgsl"));
         }
         parts
+    }
+
+    /// The files of the clear coat. The reflections on the screen serve it with deferred
+    /// lighting alone, whose G-buffer has room for it.
+    fn coat_parts(self, entry: SurfaceEntry) -> Vec<Cow<'static, str>> {
+        if self.clear_coat == ClearCoat::None {
+            return vec![shader_file!("surface/coat_none.wgsl")];
+        }
+        let by_lamps = self.clear_coat == ClearCoat::Layer;
+        let on_screen = by_lamps && entry == SurfaceEntry::Deferred;
+        let says = format!(
+            "const COAT_BY_LAMPS: bool = {by_lamps};\nconst COAT_ON_SCREEN: bool = {on_screen};\n"
+        );
+        vec![says.into(), shader_file!("surface/coat_layer.wgsl")]
     }
 
     /// The files of the air of the sky and of the light in the air.

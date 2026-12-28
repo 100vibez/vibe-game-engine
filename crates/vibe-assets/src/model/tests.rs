@@ -112,19 +112,23 @@ fn textures(folder: &Path) -> Vec<ModelTexture> {
 
 /// A material with every kind of value, and one that is blended.
 fn materials() -> (ModelMaterial, ModelMaterial) {
-    let mut placements = [TexturePlacement::default(); 6];
+    let mut placements = [TexturePlacement::default(); 7];
     placements[TextureSlot::Transmission as usize] = TexturePlacement {
         coordinates: 1,
         offset: [0.25, -0.5],
         rotation: 0.75,
         scale: [30.0, 2.0],
     };
+    placements[TextureSlot::ClearCoat as usize].scale = [4.0, 5.0];
     let glass = ModelMaterial {
         placements,
         name: Some("glass".into()),
         base_color: [0.5, 0.25, 1.0, 0.75],
         transmission: 0.9,
         transmission_texture_index: Some(1),
+        clearcoat: 0.6,
+        clearcoat_roughness: 0.04,
+        clearcoat_texture_index: Some(0),
         alpha_mode: AlphaMode::Mask { cutoff: 0.3 },
         base_color_texture_index: Some(0),
         double_sided: true,

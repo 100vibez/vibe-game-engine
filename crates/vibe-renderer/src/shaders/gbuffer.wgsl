@@ -25,7 +25,8 @@ struct ModelUniform {
     texture_params: vec4<f32>,
     // Model matrix of the frame before.
     previous_model: mat4x4<f32>,
-    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z).
+    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z). The
+    // clear coat (w, `row_coat`).
     texture_mapping: vec4<f32>,
 }
 
@@ -72,7 +73,7 @@ struct VertexOutput {
 struct GBufferOutput {
     // Normals with and without the normal map, unfolded, in view space
     @location(0) normals: vec4<f32>,
-    // Roughness (x), F0 colour (yzw)
+    // Roughness (x), and F0 colour (yzw) or the clear coat (yz), see `reflectance_of`
     @location(1) reflectance: vec4<f32>,
     // Base colour (rgb) and metallic (a). Only for deferred lighting, like the next one.
     @location(2) base_color: vec4<f32>,
@@ -137,7 +138,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     let surface_sample = read_map(metallic_roughness_texture, metallic_roughness_sampler, surface_uv);
     let mapped = read_normal(normal_texture, normal_sampler, normal_uv, flags);
     let emissive_sample = read_map(emissive_texture, emissive_sampler, emissive_uv).rgb;
-    let occlusion_sample = read_map(occlusion_texture, occlusion_sampler, occlusion_uv).r;
+    let occlusion_sample = read_map(occlusion_texture, occlusion_sampler, occlusion_uv).rgb;
     let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);
 
     let weight = ground_weight(in.uv);
@@ -177,7 +178,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     }
     var occlusion = 1.0;
     if (flags & HAS_OCCLUSION_TEXTURE) != 0u {
-        occlusion = mix(1.0, occlusion_sample, model.texture_params.y);
+        occlusion = mix(1.0, occlusion_sample.r, model.texture_params.y);
     }
 
     var out: GBufferOutput;
@@ -185,7 +186,11 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
         oct_encode(to_view(normal * side)),
         oct_encode(to_view(flat_normal * side)),
     );
-    out.reflectance = vec4<f32>(roughness, mix(vec3<f32>(0.04), base_color.rgb, metallic));
+    var coat = coat_with_picture(row_coat(model.texture_mapping.w), occlusion_sample, flags);
+    coat = widened_coat(coat, curvature);
+    let viewer = viewer_of(in) * side;
+    let cosines = saturate(vec2<f32>(dot(normal, viewer), dot(flat_normal, viewer)));
+    out.reflectance = reflectance_of(roughness, base_color.rgb, metallic, coat, cosines);
     // Stagger the three rounding boundaries in the eight-bit sRGB buffer. Otherwise
     // a tiny change of grey can step all three channels at once (ADR-0155).
     var colour = base_color.rgb;

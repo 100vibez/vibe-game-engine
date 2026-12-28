@@ -3,8 +3,8 @@
 //
 // `SurfaceShader::source` (pbr/surface_shader.rs) joins it with one file of each slot that
 // reaches into it, and with the entry points. The slots are called through `sun_reaches`,
-// `lamp_reaches`, `contact_reaches`, `screen_occlusion_at`, `light_around` and
-// `air_between`.
+// `lamp_reaches`, `contact_reaches`, `screen_occlusion_at`, `light_around`, `air_between`
+// and the functions of the clear coat (`coat_none.wgsl`).
 
 // ============================================================================
 // Constants
@@ -179,6 +179,8 @@ struct SurfaceEnergy {
 var<private> energy: SurfaceEnergy;
 // Normal of the surface itself, without its normal map.
 var<private> flat_normal: vec3<f32>;
+// How open the sky is in the mirror direction, as far as the light probes know.
+var<private> sky_open: f32;
 
 fn surface_energy(NdotV: f32, roughness: f32, F0: vec3<f32>) -> SurfaceEnergy {
     let table = sample_brdf_lut(NdotV, roughness);
@@ -325,7 +327,8 @@ fn calculate_directional_lights(
             reach = min(shadow_factor, contact_reaches(world_pos, N, L));
         }
         // The look of the surface decides what the light makes of it (ADR-0218).
-        result = result + sun_lit(N, V, L, radiance, albedo, metallic, roughness, F0, reach, i == 0u);
+        let lit = sun_lit(N, V, L, radiance, albedo, metallic, roughness, F0, reach, i == 0u);
+        result = result + sun_on_coat(lit, V, L, radiance * reach);
     }
 
     return result;
@@ -353,7 +356,8 @@ fn calculate_lamps(
             continue;
         }
         let L = light_vec / max(distance, 1e-5);
-        if lamp_is_behind(dot(N, L), dot(flat_normal, L)) {
+        let flat_cosine = dot(flat_normal, L);
+        if lamp_is_behind(dot(N, L), flat_cosine) && coat_is_dark(flat_cosine) {
             continue;
         }
         let cone = spot_light_falloff(-L, lamp.direction.xyz, lamp.cone.x, lamp.cone.y);
@@ -362,7 +366,8 @@ fn calculate_lamps(
         }
         let radiance = lamp.color.rgb * cone * point_light_attenuation(distance, lamp.position.w);
         let reach = lamp_reaches(lamp, lamp_index, pixel, world_pos, flat_normal, light_vec);
-        result += lamp_lit(N, V, L, radiance, albedo, metallic, roughness, F0, reach);
+        let lit = lamp_lit(N, V, L, radiance, albedo, metallic, roughness, F0, reach);
+        result += lamp_on_coat(lit, V, L, radiance * reach);
     }
     return result;
 }
@@ -391,6 +396,8 @@ struct Surface {
     pixel: vec2<i32>,
     // Row of the look in the table of the scene, 0 for a material that names none (ADR-0218)
     look: u32,
+    // How much of a clear coat lies over it, and the roughness of the coat (REQ-RND-152)
+    coat: vec2<f32>,
     // How far the normal turns to the next pixel across and down
     turn_across: vec3<f32>,
     turn_down: vec3<f32>,
@@ -417,6 +424,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     flat_normal = surface.flat_normal;
     energy = surface_energy(max(dot(N, V), 1e-4), roughness, F0);
     look_begins(surface);
+    coat_begins(surface);
 
     // Light from the sun and from lamps
     let sun = sun_reaches(surface.position, flat_normal);
@@ -429,20 +437,24 @@ fn light_of(surface: Surface) -> vec3<f32> {
 
     // Light from the surroundings. Metals have no diffuse reflection.
     let reflected = compute_reflection_direction(V, N);
+    sky_open = 1.0;
     let surroundings = light_around(surface.position, N, V, reflected, roughness);
     let matt = lighting.ambient_color.xyz + energy.entered * surroundings.matt;
-    light += shaded(albedo * (1.0 - metallic) * matt * occlusion);
-    let mirrored = energy.reflected * surroundings.mirrored * occlusion;
-    light += mirrored;
+    light += under_coat(shaded(albedo * (1.0 - metallic) * matt * occlusion));
+    let base_mirrored = under_coat(energy.reflected * surroundings.mirrored * occlusion);
+    light += base_mirrored;
+    let coat_mirrored = coat_mirrors(surface.position, V, occlusion);
+    light += coat_mirrored;
+    let mirrored = mirrored_on_screen(base_mirrored, coat_mirrored);
 
     // The air and fog are light, too, so they come before tone mapping. The fog of the
     // scene is nearer to the camera than the air of the sky, which reaches far.
     // The glow arrives with the exposure of the camera, as the lights have it.
     let eye = eye_of(surface.position);
-    let glow = surface.emissive;
+    let glow = under_coat(surface.emissive);
     // The background already contains the light between the eye and the
     // pane. Add back just the share lost when tinting that background.
-    through_pane = transmission * (1.0 - metallic) * energy.entered * surface.albedo;
+    through_pane = under_coat(transmission * (1.0 - metallic) * energy.entered * surface.albedo);
     var air = air_between(surface.position);
     air.light *= 1.0 - through_pane;
     var foggy = through_air(light + glow, air);

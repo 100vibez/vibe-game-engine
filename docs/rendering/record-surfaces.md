@@ -221,7 +221,7 @@ outward into the square −1 to 1 (`shaders/gbuffer.wgsl:80-85`); each normal is
 space with the transposed view (`shaders/surface/deferred.wgsl:21-24`).
 
 **Readers.** Deferred light reads all targets and depth, but only red of `roughness`
-(`shaders/surface/deferred.wgsl:35-50`). SSR reads F0 (`shaders/ssr_resolve.wgsl:458`, `:480`).
+(`shaders/surface/deferred.wgsl:35-50`). SSR reads F0 (`shaders/ssr_resolve.wgsl:452`, `:473`).
 
 ### Defaults and settings
 

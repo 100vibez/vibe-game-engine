@@ -58,7 +58,9 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> Gathered {
     let full_size = vec2<i32>(textureDimensions(gbuffer_roughness));
     let block = full_size / vec2<i32>(textureDimensions(ssr_mask));
     let place = min(ray * block + vec2<i32>(params.traced_pixel), full_size - 1);
-    let roughness = textureLoad(gbuffer_roughness, place, 0).r;
+    // The roughness of what mirrors there: the surface, or its clear coat. The normal is
+    // not needed here.
+    let roughness = mirror_of(vec4<f32>(0.0), textureLoad(gbuffer_roughness, place, 0)).z;
     let hit_uv = textureLoad(ssr_hit_uv, ray, 0).xy;
     let travelled = distance(hit_uv * params.screen_size, vec2<f32>(place) + 0.5);
     // The light at the hit, a part of the cone wide: the smaller sizes of this picture

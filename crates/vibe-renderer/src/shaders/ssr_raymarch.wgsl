@@ -270,8 +270,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Sample GBuffer
     let depth = load_depth_at(uv);
-    let normal_raw = load_normal_at(uv);
-    let roughness = textureSampleLevel(gbuffer_roughness, gbuffer_sampler, uv, 0.0).r;
+    let normals = textureLoad(gbuffer_normal, vec2<i32>(traced), 0);
+    let reflectance = textureSampleLevel(gbuffer_roughness, gbuffer_sampler, uv, 0.0);
+    let mirror = mirror_of(normals, reflectance);
+    let normal_raw = oct_decode(mirror.xy);
+    let roughness = mirror.z;
 
     // Early out for sky/background
     if depth >= 1.0 {
@@ -280,9 +283,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         return;
     }
 
-    // Early out for rough surfaces. With a second layer on a surface, such as a clear
-    // coat, this is the place for the lowest roughness of the layers: a ray is sent where
-    // any of them takes a reflection.
+    // Early out for rough surfaces. The roughness is that of what mirrors (`mirror_of`):
+    // the surface, or its clear coat.
     if roughness > params.roughness_threshold {
         textureStore(output_hit_uv, pixel, vec4<f32>(0.0));
         textureStore(output_mask, pixel, vec4<f32>(0.0));
@@ -333,8 +335,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Trace ray
     var result = trace_ray(ray_start_ndc, ray_end_ndc, reflect_dir, tex_size);
 
-    // The fade towards the limit of roughness is the resolve's (`reflection_of`): a
-    // surface may have a second layer, and each asks with its own roughness.
+    // The fade towards the limit of roughness is the resolve's (`reflection_of`), with
+    // the roughness that it resolves for.
 
     // Store results
     textureStore(output_hit_uv, pixel, vec4<f32>(result.uv, result.depth, 0.0));

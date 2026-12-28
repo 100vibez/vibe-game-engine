@@ -90,6 +90,14 @@ impl Rays {
         }
     }
 
+    /// The direction from the camera through the middle of a pixel.
+    pub fn direction(&self, (x, y): (u32, u32)) -> Vec3 {
+        let ndc_x = (x as f32 + 0.5) / SIZE.0 as f32 * 2.0 - 1.0;
+        let ndc_y = 1.0 - (y as f32 + 0.5) / SIZE.1 as f32 * 2.0;
+        let far = self.to_world.project_point3(Vec3::new(ndc_x, ndc_y, 0.5));
+        (far - self.eye).normalize()
+    }
+
     /// How much a ball faces the camera at a pixel: 1 in its middle, 0 at its outline. There
     /// the pixels hold a part of the background, the normal turns fast, and the mirrored sky
     /// is brighter, with a look or without.
@@ -101,11 +109,8 @@ impl Rays {
     }
 
     /// The normal of a ball where the ray through the middle of a pixel meets it.
-    pub fn normal(&self, (x, y): (u32, u32), centre: Vec3) -> Option<Vec3> {
-        let ndc_x = (x as f32 + 0.5) / SIZE.0 as f32 * 2.0 - 1.0;
-        let ndc_y = 1.0 - (y as f32 + 0.5) / SIZE.1 as f32 * 2.0;
-        let far = self.to_world.project_point3(Vec3::new(ndc_x, ndc_y, 0.5));
-        let direction = (far - self.eye).normalize();
+    pub fn normal(&self, pixel: (u32, u32), centre: Vec3) -> Option<Vec3> {
+        let direction = self.direction(pixel);
         let to_centre = centre - self.eye;
         let along = to_centre.dot(direction);
         let beside = to_centre.length_squared() - along * along;

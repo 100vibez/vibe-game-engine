@@ -10,8 +10,8 @@ use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
 use crate::rounding::Dithering;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
-    LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
+    LitAir, LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -106,6 +106,9 @@ pub struct RenderChoices {
     pub contact_shadows: bool,
     /// Reflections on the screen. Off leaves the reflections of the sky.
     pub reflections: Quality,
+    /// The clear layer over materials that have one, such as the paint of a car. `Low` has the
+    /// sun and the sky in it alone, and every quality above has all lights and reflections.
+    pub clear_coat: Quality,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
     /// The air between the camera and the surfaces, as a volume of its default size.
@@ -148,6 +151,7 @@ impl Default for RenderChoices {
             ambient_occlusion: Quality::Off,
             contact_shadows: false,
             reflections: Quality::Off,
+            clear_coat: Quality::High,
             transparent: Transparent::SortedBlended,
             aerial_perspective: true,
             lit_air: false,
@@ -218,12 +222,7 @@ impl RenderChoices {
         } else {
             ContactShadows::None
         };
-        config.reflections = self
-            .reflections
-            .tier()
-            .map_or(Reflections::SkyOnly, |tier| {
-                Reflections::ScreenSpace(tier.ssr_settings())
-            });
+        self.apply_reflections(config);
         config.transparent = self.transparent;
         config.aerial_perspective = if self.aerial_perspective {
             AerialPerspective::default()
@@ -236,6 +235,20 @@ impl RenderChoices {
             LitAir::None
         };
         self.apply_post_processing(config);
+    }
+
+    /// Puts the choices of what surfaces mirror into `config`.
+    fn apply_reflections(&self, config: &mut RenderConfig) {
+        config.reflections = self
+            .reflections
+            .tier()
+            .map_or(Reflections::SkyOnly, |tier| {
+                Reflections::ScreenSpace(tier.ssr_settings())
+            });
+        config.clear_coat = self
+            .clear_coat
+            .tier()
+            .map_or(ClearCoat::None, ClearCoat::of);
     }
 
     /// Puts the choices from smoothing to the noise before the rounding into `config`.
@@ -320,6 +333,21 @@ mod tests {
             .contains("sun_shadow"));
         let word = serde_json::from_str::<RenderChoices>(r#"{ "sun_shadows": "Highest" }"#);
         assert!(word.expect_err("unknown").to_string().contains("Highest"));
+    }
+
+    // REQ-RND-152, criterion 7
+    #[test]
+    fn req_rnd_152_the_clear_coat_is_a_choice_with_two_forms() {
+        let read = |text: &str| -> RenderChoices {
+            serde_json::from_str(text).expect("the choice is read")
+        };
+        let form = |text: &str| read(text).config().clear_coat;
+        // A file from before the choice was there.
+        assert_eq!(form("{}"), ClearCoat::Layer);
+        assert_eq!(form(r#"{ "clear_coat": "High" }"#), ClearCoat::Layer);
+        assert_eq!(form(r#"{ "clear_coat": "Medium" }"#), ClearCoat::Layer);
+        assert_eq!(form(r#"{ "clear_coat": "Low" }"#), ClearCoat::SunAndSky);
+        assert_eq!(form(r#"{ "clear_coat": "Off" }"#), ClearCoat::None);
     }
 
     // REQ-RND-055, criterion 4

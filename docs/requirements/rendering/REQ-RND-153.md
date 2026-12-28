@@ -45,4 +45,4 @@ The width of the cone is that of REQ-RND-079: `2 · L · tan(2 · atan(roughness
 
 Beside the foot of a body that stands on a rough floor, the blurred mirror image of the body reaches the floor as wide as the cone of the rays around, which can be wider than the lobe there would take it: the mean is over the rays of neighbouring pixels, and near a contact those are shorter than the pixel's own. This follows from the method and has not been measured.
 
-A second layer of a material, such as a clear coat, asks for its own reflection with its own roughness at one place in the resolve (`reflection_of` in `ssr_resolve.wgsl`). This requirement does not add that layer.
+Where a pixel has a clear coat (REQ-RND-152), the reflections on the screen serve the coat, and the roughness that counts here is the coat's: a smooth coat keeps a sharp border over paint of any roughness.
