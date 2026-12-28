@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use vibe_engine::core::{Clock, EndRequest};
-use vibe_engine::ecs::{Commands, Query, Res, ResMut};
+use vibe_engine::ecs::{Commands, OptionalRes, Query, Res, ResMut};
 use vibe_engine::physics::Velocity;
 use vibe_engine::prelude::*;
 use vibe_engine::render::RenderCaptureRequest;
@@ -44,12 +44,26 @@ pub struct Film {
     frames: u32,
     /// The frames since the end.
     after: Option<u32>,
+    /// The frames in which everything was read.
+    ready: u32,
 }
 resource!(Film);
 
 /// The frames that a car stands at a fixed eye before its picture is taken: its springs
 /// have settled, and the picture has its shadows.
 const SETTLES: u32 = 150;
+
+/// The frames without work on models and pictures before a film begins: while the engine
+/// still reads them it draws no scene, and keeps no picture.
+const READY: u32 = 30;
+
+/// Counts the frames in which every model and picture is in the scene, and says whether
+/// they are enough to begin.
+fn is_ready(ready: &mut u32, queue: &OptionalRes<AssetQueue>) -> bool {
+    let idle = queue.get().is_none_or(AssetQueue::is_idle);
+    *ready = if idle { (*ready + 1).min(READY) } else { 0 };
+    *ready >= READY
+}
 
 /// The pictures of the fixed eyes that are being made.
 #[derive(Debug, Clone)]
@@ -58,6 +72,8 @@ pub struct Checks {
     folder: PathBuf,
     /// The frames since the program began.
     frames: u32,
+    /// The frames in which everything was read.
+    ready: u32,
 }
 resource!(Checks);
 
@@ -73,6 +89,7 @@ pub fn set_up(app: &mut App) {
         app.insert_resource(Checks {
             folder: PathBuf::from(folder),
             frames: 0,
+            ready: 0,
         });
         app.add_system(check);
         return;
@@ -86,6 +103,7 @@ pub fn set_up(app: &mut App) {
         end: end.and_then(|end| end.parse().ok()),
         frames: 0,
         after: None,
+        ready: 0,
     });
     let mut chase = app.world_mut().resource_mut::<Chase>();
     chase.from_the_side = std::env::var_os("COPPER_FILM_SIDE").is_some();
@@ -100,12 +118,13 @@ fn check(
     mut clock: ResMut<Clock>,
     mut keys: ResMut<Keys>,
     mut end: ResMut<EndRequest>,
+    queue: OptionalRes<AssetQueue>,
     cars: Query<&Car>,
     mut commands: Commands,
 ) {
     clock.set_frame(Duration::from_secs(1) / 60);
     keys.check = None;
-    if cars.iter().next().is_none() {
+    if cars.iter().next().is_none() || !is_ready(&mut checks.ready, &queue) {
         return;
     }
     let (turn, frame) = (checks.frames / SETTLES, checks.frames % SETTLES);
@@ -132,10 +151,14 @@ fn roll(
     mut keys: ResMut<Keys>,
     mut end: ResMut<EndRequest>,
     driven: Res<Driven>,
+    queue: OptionalRes<AssetQueue>,
     cars: Query<(&Car, &Velocity)>,
     mut commands: Commands,
 ) {
     clock.set_frame(Duration::from_secs(1) / 60);
+    if !is_ready(&mut film.ready, &queue) {
+        return;
+    }
     keys.autopilot = true;
     let Some((_, velocity)) = cars.iter().next() else {
         return;

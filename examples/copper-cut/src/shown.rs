@@ -1,18 +1,19 @@
-//! What is drawn of the car where its models are not there: a box on four wheels.
+//! What is drawn of the car: its models, or where they are not there a box on four wheels.
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use vibe_engine::core::StepPoses;
-use vibe_engine::ecs::{Commands, Entity, Query, Res, Without};
+use vibe_engine::ecs::{Commands, Entity, Query, Res, With, Without};
 use vibe_engine::physics::{VehicleDrive, VehicleState};
 use vibe_engine::prelude::*;
 
 use crate::car;
 use crate::chase::drawn;
-use crate::game::Car;
+use crate::game::{Car, Driven, Plain};
+use crate::scenery::{self, CarPose, Kits};
 
 /// How wide a tyre is, in metres.
 const TYRE_WIDTH: f32 = 0.3;
@@ -87,4 +88,72 @@ pub fn follow(
             }
         }
     }
+}
+
+/// The root of the models of the car.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Models(pub Entity);
+resource!(Models);
+
+/// How far the steering wheel turns for a turn of the inner front wheel: 44 degrees at the
+/// full lock of 32, so that both hands stay on it.
+const STEERING_WHEEL: f32 = 44.0 / 32.0;
+
+/// Places the models of the road and of the car, when their kits are found, and adds the
+/// systems that move the car's. Says which plain parts are still drawn.
+pub fn dress(app: &mut App) -> Plain {
+    let Some(kits) = Kits::find() else {
+        log::info!("no folder of kits: the road is plain and the car is a box");
+        return Plain::default();
+    };
+    app.insert_resource(kits.root());
+    let world = app.world_mut();
+    let placed = scenery::pieces(&kits).and_then(|pieces| {
+        scenery::place(world, pieces);
+        scenery::place_lamp(world, &kits)?;
+        scenery::place_car(world, &kits)
+    });
+    match placed {
+        Ok(root) => {
+            app.insert_resource(Models(root));
+            app.add_system(follow_with_models);
+            app.add_system(scenery::pose_car);
+            app.add_system(scenery::choose_view);
+            Plain {
+                road: false,
+                car: false,
+            }
+        }
+        Err(error) => {
+            log::warn!("the kits are not placed: {error}");
+            Plain::default()
+        }
+    }
+}
+
+/// Puts the models of the car where the car is in the picture, and says how its parts
+/// stand. The models have their nose along +Z: half a turn from the body of the physics.
+pub fn follow_with_models(
+    step: (Res<StepPoses>, Res<FixedTime>),
+    driven: Res<Driven>,
+    models: Res<Models>,
+    cars: Query<(Entity, &Transform), With<Car>>,
+    mut roots: Query<(&mut Transform, &mut CarPose), Without<Car>>,
+) {
+    let Some((entity, transform)) = cars.iter().next() else {
+        return;
+    };
+    let Some((mut root, mut pose)) = roots.get_mut(models.0) else {
+        return;
+    };
+    let body = drawn(&step.0, &step.1, entity, transform);
+    root.position = body.position;
+    root.rotation = body.rotation * Quat::from_rotation_y(PI);
+    *pose = CarPose {
+        travel: driven.travel,
+        steer: f32::midpoint(driven.steers[0], driven.steers[1]),
+        rolled: driven.rolled,
+        steering_wheel: driven.steer * STEERING_WHEEL,
+        rpm: driven.rpm,
+    };
 }

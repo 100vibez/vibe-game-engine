@@ -25,6 +25,8 @@ pub struct Block {
     pub speed: bool,
     /// The line of numbers is written.
     pub numbers: bool,
+    /// The car is parked, or the title is shown: the speed and the gear are not written.
+    pub parked: bool,
 }
 resource!(Block);
 
@@ -47,6 +49,7 @@ pub fn set_up(app: &mut App) {
     app.insert_resource(Block {
         speed: true,
         numbers: std::env::var_os("COPPER_NUMBERS").is_some(),
+        parked: false,
     });
     app.add_startup_system(make);
     app.add_system(write);
@@ -81,7 +84,7 @@ fn write(
     driven: Res<Driven>,
     mut texts: Query<(&Written, &mut TextOnScreen)>,
 ) {
-    let shows = block.speed && chase.fixed.is_none();
+    let shows = block.speed && !block.parked && chase.fixed.is_none();
     for (written, mut shown) in &mut texts {
         let text = match written {
             Written::Speed if shows => format!("{:.0}", (driven.speed.abs() * 3.6).round()),

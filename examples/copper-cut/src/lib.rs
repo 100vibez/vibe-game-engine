@@ -9,6 +9,7 @@ pub mod car;
 pub mod chase;
 pub mod driving;
 pub mod film;
+pub mod flow;
 pub mod game;
 pub mod gearbox;
 pub mod ground;

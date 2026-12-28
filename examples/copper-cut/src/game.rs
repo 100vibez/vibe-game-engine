@@ -23,7 +23,7 @@ use crate::chase::{Chase, CHECKS};
 use crate::driving::{Controls, Driver};
 use crate::gearbox::Gear;
 use crate::road::Course;
-use crate::{car, chase, film, road, screen, shown, world};
+use crate::{car, chase, film, flow, road, screen, shown, world};
 
 /// How far before where it is the car is put back on the road, in metres.
 const BACK: f64 = 8.0;
@@ -48,10 +48,15 @@ impl Plugin for CopperCutPlugin {
         app.insert_resource(Waited::default());
         app.insert_resource(Chase::default());
         app.insert_resource(Driven::default());
-        app.insert_resource(Plain::default());
+        app.insert_resource(EngineNow::default());
+        let plain = shown::dress(app);
+        app.insert_resource(plain);
         app.add_startup_system(make_road);
         app.add_system(place_car);
         app.add_system(read_keys);
+        if !film::is_asked() {
+            flow::set_up(app);
+        }
         app.add_system_in(Phase::FixedStep, drive.before(PhysicsSystems::Dim3));
         app.add_system_in(Phase::FixedStep, read_car.after(PhysicsSystems::Dim3));
         app.add_system(shown::follow);
@@ -157,6 +162,30 @@ pub struct Driven {
     pub rolled: [f32; 4],
 }
 resource!(Driven);
+
+/// What the engine does, after each step: for the sound.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EngineNow {
+    /// How fast it turns, in turns a minute: the same number as the dial has. It idles at
+    /// 950.
+    pub rpm: f32,
+    /// How much of what it can give reaches the wheels, from 0 to 1: 0 with the throttle
+    /// released, while braking, and in a change of gear.
+    pub torque: f32,
+    /// Whether the gearbox is in the 90 ms of a change, without drive.
+    pub is_shifting: bool,
+}
+resource!(EngineNow);
+
+impl Default for EngineNow {
+    fn default() -> Self {
+        Self {
+            rpm: crate::gearbox::TURNS.0,
+            torque: 0.0,
+            is_shifting: false,
+        }
+    }
+}
 
 /// A model of one mesh.
 fn model(parts: Vec<MeshPart>, materials: Vec<ModelMaterial>) -> Model {
@@ -363,11 +392,45 @@ fn drive(
     }
 }
 
+/// What the engine does, for the sound.
+fn engine_now(car: &Car) -> EngineNow {
+    let gearbox = car.driver.gearbox;
+    let steered = car.driver.steer;
+    let pedal = match gearbox.gear {
+        Gear::Reverse => car.controls.brake,
+        Gear::Forward(_) if car.controls.brake > 0.0 => 0.0,
+        Gear::Forward(_) => car.controls.throttle * (1.0 - 0.75 * steered * steered),
+    };
+    let is_shifting = gearbox.change.is_some();
+    EngineNow {
+        rpm: gearbox.rpm,
+        torque: if is_shifting {
+            0.0
+        } else {
+            pedal.clamp(0.0, 1.0)
+        },
+        is_shifting,
+    }
+}
+
+/// Rolls the wheels of the car by one step, and reads their loads and their travel.
+fn read_wheels(car: &mut Car, state: Option<&VehicleState>, step: f32) -> ([f32; 4], [f32; 4]) {
+    let tune = car::tune();
+    let wheels = state.map_or(&[][..], |state| &state.wheels);
+    let (mut loads, mut travel) = ([0.0; 4], [0.0; 4]);
+    for (wheel, seen) in wheels.iter().enumerate().take(4) {
+        let turned = seen.speed / tune.wheels[wheel].radius * step;
+        car.rolled[wheel] = (car.rolled[wheel] + turned) % TAU;
+        (loads[wheel], travel[wheel]) = (seen.load, seen.travel);
+    }
+    (loads, travel)
+}
+
 /// Finds the car on the road after each step, and says what it does.
 fn read_car(
     course: Res<Course>,
     time: Res<FixedTime>,
-    mut driven: ResMut<Driven>,
+    mut says: (ResMut<Driven>, ResMut<EngineNow>),
     mut cars: Query<(
         &mut Car,
         &Transform,
@@ -383,35 +446,32 @@ fn read_car(
     let place = course.road.place_of(transform.position.as_dvec3(), near);
     car.station = Some(place.station);
     car.right = place.right;
-    let tune = car::tune();
-    let wheels = state.map_or(&[][..], |state| &state.wheels);
-    let (mut loads, mut travel, mut steers) = ([0.0; 4], [0.0; 4], [0.0; 4]);
-    for (wheel, seen) in wheels.iter().enumerate().take(4) {
-        let turned = seen.speed / tune.wheels[wheel].radius * time.step().as_secs_f32();
-        car.rolled[wheel] = (car.rolled[wheel] + turned) % TAU;
-        (loads[wheel], travel[wheel]) = (seen.load, seen.travel);
-    }
+    let (loads, travel) = read_wheels(&mut car, state, time.step().as_secs_f32());
+    let mut steers = [0.0; 4];
     for (steer, wheel) in steers.iter_mut().zip(&asked.wheels) {
         *steer = wheel.steer;
     }
+    let inner = if steers[0].abs() > steers[1].abs() {
+        0
+    } else {
+        1
+    };
     let half = f64::from(car::WHEELBASE) / 2.0;
+    let axles = [place.station + half, place.station - half];
     let gearbox = car.driver.gearbox;
-    *driven = Driven {
+    *says.1 = engine_now(&car);
+    *says.0 = Driven {
         rpm: gearbox.rpm,
         gear: gearbox.gear,
         in_change: gearbox.change.is_some(),
         throttle: car.controls.throttle,
         brake: car.controls.brake,
         drive: asked.wheels.iter().map(|wheel| wheel.drive).sum(),
-        steer: if steers[0].abs() > steers[1].abs() {
-            steers[0]
-        } else {
-            steers[1]
-        },
+        steer: steers[inner],
         steers,
         speed: velocity.linear.dot(transform.forward()),
         station: course.surveyed(place.station),
-        axles: [place.station + half, place.station - half].map(|axle| course.surveyed(axle)),
+        axles: axles.map(|axle| course.surveyed(axle)),
         right: place.right,
         loads,
         travel,
