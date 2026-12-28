@@ -114,7 +114,7 @@ fn req_rnd_155_a_change_outlives_a_new_table_and_not_a_new_model() {
     while seen.last() != Some(&new) {
         assert!(seen.len() < 20, "{seen:?}");
         let camera = frame(&mut renderer).camera;
-        let is_old = camera.triangles % triangles(16) == 0;
+        let is_old = camera.triangles.is_multiple_of(triangles(16));
         assert!(is_old || camera == new, "{camera:?} after {seen:?}");
         seen.push(camera);
     }
