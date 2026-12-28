@@ -110,3 +110,21 @@ fn normal_xy(stored: vec2<f32>, flags: u32) -> vec2<f32> {
     }
     return stored * 2.0 - 1.0;
 }
+
+// The light that a thin surface passes to its far side (REQ-RND-154). It takes the place of
+// the light that a surface sends out: in the row of the object, whose strength of emission is
+// then zero, and in the slot of the emissive texture. The bits are those of `TextureFlags`.
+const IS_THIN: u32 = 128u;
+const THROUGH_HAS_COLOUR: u32 = 65536u;
+const THROUGH_HAS_SHARE: u32 = 131072u;
+
+/// The share of the light that a thin surface passes, by colour: that of the row, times the
+/// colour of the picture, its alpha, or both, as the flags say. Zero for another surface.
+fn light_through(row: vec3<f32>, picture: vec4<f32>, flags: u32) -> vec3<f32> {
+    if (flags & IS_THIN) == 0u {
+        return vec3<f32>(0.0);
+    }
+    let colour = select(vec3<f32>(1.0), picture.rgb, (flags & THROUGH_HAS_COLOUR) != 0u);
+    let share = select(1.0, picture.a, (flags & THROUGH_HAS_SHARE) != 0u);
+    return row * colour * share;
+}

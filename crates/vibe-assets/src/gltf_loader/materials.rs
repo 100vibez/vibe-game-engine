@@ -6,12 +6,14 @@ use crate::model::{
     AlphaMode, ModelError, ModelMaterial, ModelTexture, TexturePlacement, TextureSlot,
 };
 
+use super::light_through;
+
 /// The name of the extension of glTF that places a texture.
-const TRANSFORM: &str = "KHR_texture_transform";
+pub(super) const TRANSFORM: &str = "KHR_texture_transform";
 
 /// The transform of a texture in a file (`KHR_texture_transform`).
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Transform {
+pub(super) struct Transform {
     offset: [f32; 2],
     rotation: f32,
     scale: [f32; 2],
@@ -32,7 +34,7 @@ impl Transform {
 
     /// The transform among the extensions of a normal or an occlusion texture, which the
     /// glTF library keeps as it read them.
-    fn among(transform: Option<&gltf::json::Value>) -> Option<Self> {
+    pub(super) fn among(transform: Option<&gltf::json::Value>) -> Option<Self> {
         let transform = transform?;
         let pair = |name: &str, or: f32| {
             let values = transform.get(name).and_then(gltf::json::Value::as_array);
@@ -95,10 +97,10 @@ fn in_file<'a>(
 
 /// The index of a texture and where it lies on the mesh. A mesh carries the first two sets
 /// of texture coordinates of a file (REQ-ASSET-044): a texture on a later set is left out.
-fn placed(
+pub(super) fn placed(
     material: &gltf::Material,
     slot: TextureSlot,
-    texture: &gltf::Texture,
+    texture: usize,
     coordinates: u32,
     transform: Option<Transform>,
 ) -> Option<(usize, TexturePlacement)> {
@@ -126,7 +128,7 @@ fn placed(
             scale: transform.scale,
         },
     );
-    Some((texture.index(), placement))
+    Some((texture, placement))
 }
 
 /// Parses a GLTF material into our material structure. `file` is the same material as the
@@ -140,18 +142,18 @@ pub(super) fn parse_material(
     let occlusion = material.occlusion_texture();
     let glass = material.transmission();
 
-    let mut indices = [None; 6];
-    let mut placements = [TexturePlacement::default(); 6];
+    let mut indices = [None; 7];
+    let mut placements = [TexturePlacement::default(); 7];
     for (slot, found) in TextureSlot::ALL.into_iter().zip(in_file(material, file)) {
         let placed = found.and_then(|(texture, coordinates, transform)| {
-            placed(material, slot, &texture, coordinates, transform)
+            placed(material, slot, texture.index(), coordinates, transform)
         });
         if let Some((index, placement)) = placed {
             indices[slot as usize] = Some(index);
             placements[slot as usize] = placement;
         }
     }
-    let [base, metal, normal_index, occlusion_index, emissive_index, glass_index] = indices;
+    let [base, metal, normal_index, occlusion_index, emissive_index, glass_index, _] = indices;
 
     let read = ModelMaterial {
         transmission: glass
@@ -184,7 +186,9 @@ pub(super) fn parse_material(
         occlusion_texture_index: occlusion_index,
         emissive_texture_index: emissive_index,
         placements,
+        ..Default::default()
     };
+    let read = light_through::read(read, material, file);
     warn_about_left_out(&read);
     read
 }

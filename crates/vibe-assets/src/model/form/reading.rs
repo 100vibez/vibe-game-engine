@@ -147,7 +147,7 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         *index = input.maybe(Reader::len)?;
     }
     let [base, metal, normal, occlusion, emissive_texture, glass] = indices;
-    let mut placements = [TexturePlacement::default(); 6];
+    let mut placements = [TexturePlacement::default(); 7];
     for placement in &mut placements {
         *placement = TexturePlacement {
             coordinates: input.u32()?,
@@ -175,6 +175,10 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         occlusion_texture_index: occlusion,
         emissive_texture_index: emissive_texture,
         placements,
+        diffuse_transmission: input.f32()?,
+        diffuse_transmission_color: input.floats::<3>()?,
+        diffuse_transmission_texture_index: input.maybe(Reader::len)?,
+        diffuse_transmission_color_texture_index: input.maybe(Reader::len)?,
     })
 }
 

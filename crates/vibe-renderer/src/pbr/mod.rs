@@ -37,6 +37,7 @@
 mod bindings;
 mod forward;
 mod surface_shader;
+mod through;
 mod uniforms;
 
 // Re-export public types from submodules

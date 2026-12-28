@@ -111,6 +111,11 @@ impl MergedMesh {
             (TextureSlot::Emissive, TextureFlags::SECOND_EMISSIVE),
             // Read as one picture with the emissive map (ADR-0154).
             (TextureSlot::Transmission, TextureFlags::SECOND_EMISSIVE),
+            // In the place of the emissive map (REQ-RND-154).
+            (
+                TextureSlot::DiffuseTransmission,
+                TextureFlags::SECOND_EMISSIVE,
+            ),
         ];
         let read = maps
             .iter()

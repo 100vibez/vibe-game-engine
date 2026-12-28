@@ -1,0 +1,70 @@
+# REQ-RND-154: Leaves pass light and keep their shape in the distance
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-154 |
+| Area | Rendering |
+| Priority | High |
+| Status | Implemented |
+| Source | Issues #1391 and #1668 |
+| Crates | `vibe-assets`, `vibe-renderer`, `vibe-engine` |
+
+## Requirement
+
+A thin surface whose material says so SHALL be lit on its near side by the light that arrives on its far side, and the colour picture of a material that cuts holes SHALL cover the same share of its surface at every distance.
+
+## Rationale
+
+A leaf, a sheet of paper or a curtain between the camera and the sun is bright: a part of the light passes through it and leaves on the other side, in the colour of the material. Without that, a tree seen against a low sun is one dark mass, and making the leaves brighter to mend it turns them lime green in the shade. A file of glTF says how much light passes with `KHR_materials_diffuse_transmission`.
+
+The leaves of a plant are cut out of squares by the alpha of a picture. The smaller sizes of the picture are averages, also in the alpha, so a leaf tip two texels wide falls under the cutoff in the distance. The crown of a tree then gets thinner the farther it is, and its outline against the sky loses the tips first.
+
+[ADR-0225](../../decisions/ADR-0225-light-through-thin-surfaces-in-the-place-of-the-emission.md) says how both are built.
+
+## Acceptance criteria
+
+1. The reader of model files keeps of `KHR_materials_diffuse_transmission` the factor, the colour, and their textures with the set of texture coordinates and the transform of each (REQ-ASSET-044). The form of a model in a pack (REQ-ASSET-018) carries them, and the build of a pack does not report the extension as left out.
+2. A material has one picture for the light that passes. The two textures of the extension are both kept if they are one texture that lies on the mesh in one way; otherwise that of the colour is kept and that of the factor is left out. A material with an emission and a material of clear glass (REQ-RND-081) keep those and pass no light to their far side. The reader names each case in the log, with the material.
+3. The share of the light that a thin surface passes, by colour, is in the row of an object where the emission of another surface is, and in the deferred surface data where its glow is; a thin surface sends out no light of its own. Neither the row nor the surface data grows, and no pass reads a texture more.
+4. A directional light behind a thin surface adds to its near side `share · entered · E · cos / π`, within 3 %: `E` is the irradiance of a surface that faces the light, `cos` the cosine between the light and the normal on the far side, and `entered` what enters the surface from the side of the camera. What the near side reflects without a gloss is less by the largest channel of the share. Both hold under deferred and under forward lighting.
+5. The light of the sun that passes is shadowed by the shadow map of the sun, as the light on the near side is: a thin surface behind a wall passes none of it, within a thousandth, and a thin surface is not in its own shadow.
+6. At every level but the lowest, a lamp behind a thin surface is passed like a directional light, with the shadow of the lamp, and the light of the surroundings on the far side is passed, too: under an even sky a white thin surface is as bright as a white surface that passes nothing, within 3 %.
+7. `RenderConfig::light_through` chooses the level: `All` (the default), `Directional` (the directional lights alone, which reads no texture), and `None`, which draws a thin surface like any other, bit for bit. `RenderChoices::light_through` is the quality of a project: `Off` is `None`, `Low` is `Directional`, and every quality above is `All`.
+8. The colour texture of a material of a model with a cutoff has smaller sizes whose alpha is scaled so that the share of texels at or above the cutoff is that of the full size, to the nearest texel. Texels of one alpha are drawn or left out together, so a size can cover more than that, and a texel without alpha stays a hole. The full size and all colours are as before. A picture that another material shows without a cutoff is a texture of its own, made as before.
+9. A scene without a thin material and without a cutout is drawn as before this requirement, byte for byte.
+
+## Verification
+
+Every test makes its model or its picture itself. The tests of the reader are in `crates/vibe-assets/src/gltf_loader/tests/light_through.rs`, those of the picture in `crates/vibe-assets/src/gpu_texture/coverage.rs`, those of the row in `crates/vibe-renderer/src/pbr/through.rs`, and those that draw in `crates/vibe-engine/tests/render_features/models/thin.rs` and `cutout.rs`.
+
+| Criterion | Test |
+|---|---|
+| 1 | `req_rnd_154_the_factor_the_colour_and_their_texture_are_read`, `req_rnd_154_the_texture_lies_where_the_file_puts_it`, `req_rnd_154_the_extension_is_not_among_what_a_file_leaves_out`, `req_asset_018_a_model_goes_through_the_form_unchanged`, and on the GPU `req_rnd_154_the_picture_of_a_sheet_gives_the_colour_and_the_share` |
+| 2 | `req_rnd_154_two_textures_that_differ_are_read_as_that_of_the_colour`, `req_rnd_154_a_material_that_glows_or_is_glass_passes_no_light_to_its_far_side`, `req_rnd_154_a_part_that_glows_or_is_glass_is_not_thin` |
+| 3 | `req_rnd_154_the_share_takes_the_place_of_the_emission_in_the_row`, `req_rnd_154_no_share_and_a_pane_leave_the_row_as_it_is`, `req_rnd_154_a_thin_part_of_a_model_has_its_share_in_the_row` |
+| 4 | `req_rnd_154_a_sheet_passes_its_share_of_the_light_behind_it` |
+| 5 | `req_rnd_154_a_sheet_in_the_shadow_of_a_wall_passes_no_sunlight` |
+| 6 | `req_rnd_154_a_lamp_behind_a_sheet_lights_it_at_every_level_but_the_lowest`, `req_rnd_154_under_an_even_sky_a_white_sheet_is_as_bright_thin_as_not` |
+| 7 | `req_rnd_154_without_the_level_a_thin_sheet_is_drawn_like_any_other`, `req_rnd_154_light_through_thin_surfaces_is_a_choice_with_two_forms`, and the two tests of criterion 6 |
+| 8 | `req_rnd_154_smaller_sizes_of_a_cutout_cover_what_the_full_size_covers`, `req_rnd_154_coverage_is_kept_downwards_too`, `req_rnd_154_the_colour_of_a_cutout_is_a_texture_of_its_own`, and on the GPU `req_rnd_154_thin_blades_are_drawn_in_the_distance` |
+| 9 | `scripts/same_pictures.sh origin/develop`, run for the pull request |
+
+That the log names what is left out (criterion 2) was checked by inspection.
+
+## Notes
+
+The light that passes is spread evenly, with the cosine on the far side and no wrap: it is what the extension describes, and it can be checked against a formula. Nothing is scattered inside the material, and it has no thickness.
+
+One departure from the extension: the light that the near side loses is the largest channel of the share, and not the factor. A pixel of the deferred surface data has room for the share by colour and not for the factor beside it. For a white colour the two are equal; for another colour the near side keeps a little more light than the extension gives it.
+
+Alpha to coverage is not built: it needs surfaces drawn with several samples a pixel, and no surface path of the engine does that.
+
+Not covered:
+
+- A `Material` that a game makes in code: the share comes from the file of a model, as clear glass does (REQ-RND-081). `ModelUniformPbr::set_light_through` sets it in a row.
+- A thin surface with an emission, and thin clear glass (criterion 2).
+- The shadow of a thin surface is as dark as that of any other (as that of glass, #1392), and bounced light does not pass through it.
+- Where probes of indirect light know the light of a place, the far side is taken to get what the near side gets. Outside them it gets the sky of its own side.
+- The contact shadows of the screen do not shadow the light that passes, and the look of a material (ADR-0218) does not shape it.
+- The colour picture of a `Material` with `alpha_cutoff` that names a picture file of its own, the alpha factor of a material's colour, and the bilinear filter between texels are not in the count of criterion 8.
+- Wind, and levels of detail of plants.

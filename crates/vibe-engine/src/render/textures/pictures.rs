@@ -31,6 +31,9 @@ pub(in crate::render) enum TextureId {
     Spread(Picture, Picture),
     /// Linear transmission in alpha, with the optional emission in RGB.
     Glass(Picture, Option<Picture>),
+    /// The colour of a picture for a material that cuts holes at this alpha, a byte: its
+    /// smaller sizes cover what the full size covers (REQ-RND-154).
+    Cutout(Picture, u8),
 }
 
 impl TextureId {
@@ -44,7 +47,7 @@ impl TextureId {
         match self {
             Self::File(asset) => Some(Picture::File(asset)),
             Self::InModel(model, copy, image) => Some(Picture::InModel(model, copy, image)),
-            Self::Spread(..) | Self::Glass(..) => None,
+            Self::Spread(..) | Self::Glass(..) | Self::Cutout(..) => None,
         }
     }
 
@@ -53,6 +56,7 @@ impl TextureId {
         match self {
             Self::Spread(roughness, normals) => [Some(roughness), Some(normals)],
             Self::Glass(map, glow) => [Some(map), glow],
+            Self::Cutout(picture, _) => [Some(picture), None],
             _ => [self.picture(), None],
         }
     }

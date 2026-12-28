@@ -82,6 +82,34 @@ pub enum ContactShadows {
     None,
 }
 
+/// Light that passes through thin surfaces, such as leaves, to their far side (REQ-RND-154).
+/// A thin surface is one whose material says so: see
+/// [`ModelUniformPbr::set_light_through`](crate::ModelUniformPbr::set_light_through).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LightThrough {
+    /// The sun, the other directional lights, the lamps and the light of the surroundings
+    /// pass.
+    All,
+    /// The sun and the other directional lights pass, with the shadow of the sun. It reads
+    /// no texture, and is written with the GPU of a phone in mind.
+    Directional,
+    /// None passes: a thin surface is lit like any other.
+    #[default]
+    None,
+}
+
+impl LightThrough {
+    /// The version of a quality tier: the directional lights alone at
+    /// [`QualityTier::Low`], and all light above it.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        match tier {
+            QualityTier::Low => Self::Directional,
+            QualityTier::Medium | QualityTier::High | QualityTier::Ultra => Self::All,
+        }
+    }
+}
+
 /// Light that arrives from around a place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum IndirectLight {

@@ -34,6 +34,11 @@ impl TextureFlags {
     /// and not from 0 to 1 (bit 5). It is a property of the texture, not of the material: who
     /// binds the texture sets it (REQ-ASSET-031, criterion 8).
     pub const NORMAL_HAS_SIGN: u32 = 1 << 5;
+    /// The surface is thin and passes light to its far side (bit 7, REQ-RND-154). The row
+    /// then holds the share that passes where it holds the emission of another surface, and
+    /// the slot of the emissive texture a picture for it: see
+    /// [`ModelUniformPbr::set_light_through`](crate::ModelUniformPbr::set_light_through).
+    pub const IS_THIN: u32 = 1 << 7;
     /// The metallic-roughness map is read at the second texture coordinate of the vertex
     /// (bit 12, REQ-ASSET-044). Bits 8 to 11 hold the look of the material. The mesh decides
     /// it and not the material: see [`SecondCoordinates`](crate::SecondCoordinates).
@@ -44,4 +49,9 @@ impl TextureFlags {
     pub const SECOND_EMISSIVE: u32 = 1 << 14;
     /// The occlusion map is read at the second texture coordinate (bit 15).
     pub const SECOND_OCCLUSION: u32 = 1 << 15;
+    /// The colour of the picture of a thin surface multiplies the share of the light that it
+    /// passes (bit 16).
+    pub const THROUGH_HAS_COLOUR: u32 = 1 << 16;
+    /// The alpha of the picture of a thin surface multiplies the share (bit 17).
+    pub const THROUGH_HAS_SHARE: u32 = 1 << 17;
 }

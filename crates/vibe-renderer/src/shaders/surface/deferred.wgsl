@@ -8,7 +8,8 @@
 // Base colour (rgb) and metallic (a)
 @group(2) @binding(4) var gbuffer_base_color: texture_2d<f32>;
 // Light that the surface sends out (rgb), and occlusion of the material with the row of its
-// look (a)
+// look (a). For a thin surface the share of the light that it passes (rgb), and a minus sign
+// on the other number (REQ-RND-154).
 @group(2) @binding(5) var gbuffer_emissive: texture_2d<f32>;
 @group(2) @binding(6) var gbuffer_depth: texture_depth_2d;
 
@@ -47,10 +48,14 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
     surface.albedo = base_color.rgb;
     surface.metallic = base_color.a;
     surface.roughness = textureLoad(gbuffer_reflectance, pixel, 0).r;
-    surface.emissive = emissive.rgb;
-    surface.occlusion = occlusion_of(emissive.a);
+    // A thin surface sends out no light of its own.
+    let is_thin = emissive.a < 0.0;
+    let packed = abs(emissive.a);
+    surface.emissive = select(emissive.rgb, vec3<f32>(0.0), is_thin);
+    surface.through = select(vec3<f32>(0.0), emissive.rgb, is_thin);
+    surface.occlusion = occlusion_of(packed);
     surface.pixel = pixel;
-    surface.look = look_of(emissive.a);
+    surface.look = look_of(packed);
     surface.turn_across = turn_across_of(surface.normal);
     surface.turn_down = turn_down_of(surface.normal);
     let light = light_of(surface);

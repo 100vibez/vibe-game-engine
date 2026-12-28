@@ -8,6 +8,7 @@ mod clips;
 mod inspection;
 pub use inspection::InspectedModel;
 mod left_out;
+mod light_through;
 mod materials;
 mod nodes;
 

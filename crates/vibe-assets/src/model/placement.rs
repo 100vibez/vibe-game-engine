@@ -20,17 +20,21 @@ pub enum TextureSlot {
     Emissive,
     /// How much light passes through.
     Transmission,
+    /// How much light a thin surface passes to its far side, and its colour: one picture
+    /// for both (REQ-RND-154).
+    DiffuseTransmission,
 }
 
 impl TextureSlot {
     /// Every slot, in its order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::BaseColor,
         Self::MetallicRoughness,
         Self::Normal,
         Self::Occlusion,
         Self::Emissive,
         Self::Transmission,
+        Self::DiffuseTransmission,
     ];
 
     /// The slot as a message names it.
@@ -43,6 +47,7 @@ impl TextureSlot {
             Self::Occlusion => "occlusion",
             Self::Emissive => "emissive",
             Self::Transmission => "transmission",
+            Self::DiffuseTransmission => "diffuse transmission",
         }
     }
 }
@@ -134,6 +139,9 @@ impl ModelMaterial {
             TextureSlot::Occlusion => self.occlusion_texture_index,
             TextureSlot::Emissive => self.emissive_texture_index,
             TextureSlot::Transmission => self.transmission_texture_index,
+            TextureSlot::DiffuseTransmission => self
+                .diffuse_transmission_color_texture_index
+                .or(self.diffuse_transmission_texture_index),
         }
     }
 
@@ -150,7 +158,9 @@ impl ModelMaterial {
     /// of the first slot with a texture when the base colour has none. The second is the
     /// first placement after it that differs. A slot that needs a third is left out. The
     /// emissive and the transmission texture are read as one picture: a transmission texture
-    /// that lies otherwise than the emissive one is left out.
+    /// that lies otherwise than the emissive one is left out. The texture of the light that a
+    /// thin surface passes takes the place of the emissive one (REQ-RND-154), and the reader
+    /// gives a material only one of the two.
     #[must_use]
     pub fn coordinate_streams(&self) -> CoordinateStreams {
         let mut streams = CoordinateStreams::default();

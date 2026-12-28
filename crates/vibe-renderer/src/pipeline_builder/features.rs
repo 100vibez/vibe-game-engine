@@ -490,6 +490,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         lit_air: config.lit_air == LitAirChoice::Volume,
         reflection_probes: false,
         looks: false,
+        light_through: config.light_through,
     }
 }
 

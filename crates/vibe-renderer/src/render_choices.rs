@@ -10,8 +10,8 @@ use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
 use crate::rounding::Dithering;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
-    LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LightThrough,
+    LitAir, LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -106,6 +106,10 @@ pub struct RenderChoices {
     pub contact_shadows: bool,
     /// Reflections on the screen. Off leaves the reflections of the sky.
     pub reflections: Quality,
+    /// Light that passes through thin surfaces, such as leaves. `Low` has the sun and the
+    /// other directional lights, and every quality above also the lamps and the light of the
+    /// surroundings.
+    pub light_through: Quality,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
     /// The air between the camera and the surfaces, as a volume of its default size.
@@ -148,6 +152,7 @@ impl Default for RenderChoices {
             ambient_occlusion: Quality::Off,
             contact_shadows: false,
             reflections: Quality::Off,
+            light_through: Quality::High,
             transparent: Transparent::SortedBlended,
             aerial_perspective: true,
             lit_air: false,
@@ -176,6 +181,7 @@ impl RenderChoices {
             ambient_occlusion: Quality::Medium,
             contact_shadows: true,
             reflections: Quality::Medium,
+            light_through: Quality::High,
             smoothing: SmoothingChoice::Temporal,
             local_exposure: true,
             bloom: true,
@@ -224,6 +230,8 @@ impl RenderChoices {
             .map_or(Reflections::SkyOnly, |tier| {
                 Reflections::ScreenSpace(tier.ssr_settings())
             });
+        let through = self.light_through.tier();
+        config.light_through = through.map_or(LightThrough::None, LightThrough::of);
         config.transparent = self.transparent;
         config.aerial_perspective = if self.aerial_perspective {
             AerialPerspective::default()
@@ -290,6 +298,7 @@ mod tests {
             occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
             contact_shadows: ContactShadows::ScreenSpace(ContactShadowSettings::default()),
             reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
+            light_through: LightThrough::All,
             local_exposure: LocalExposure::BilateralGrid(LocalExposureSettings::default()),
             bloom: Bloom::Glow(BloomSettings::default()),
             smoothing: Smoothing::Temporal,
@@ -320,6 +329,24 @@ mod tests {
             .contains("sun_shadow"));
         let word = serde_json::from_str::<RenderChoices>(r#"{ "sun_shadows": "Highest" }"#);
         assert!(word.expect_err("unknown").to_string().contains("Highest"));
+    }
+
+    // REQ-RND-154, criterion 7
+    #[test]
+    fn req_rnd_154_light_through_thin_surfaces_is_a_choice_with_two_forms() {
+        let read = |text: &str| -> RenderChoices {
+            serde_json::from_str(text).expect("the choice is read")
+        };
+        let form = |text: &str| read(text).config().light_through;
+        // A file from before the choice was there.
+        assert_eq!(form("{}"), LightThrough::All);
+        assert_eq!(form(r#"{ "light_through": "Ultra" }"#), LightThrough::All);
+        assert_eq!(form(r#"{ "light_through": "Medium" }"#), LightThrough::All);
+        assert_eq!(
+            form(r#"{ "light_through": "Low" }"#),
+            LightThrough::Directional
+        );
+        assert_eq!(form(r#"{ "light_through": "Off" }"#), LightThrough::None);
     }
 
     // REQ-RND-055, criterion 4

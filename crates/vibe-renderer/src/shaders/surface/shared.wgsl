@@ -230,6 +230,8 @@ struct Surroundings {
     matt: vec3<f32>,
     /// What is seen in the mirror direction, blurred by the roughness.
     mirrored: vec3<f32>,
+    /// What arrives on the far side of a surface that passes light (REQ-RND-154).
+    behind: vec3<f32>,
 }
 
 // ============================================================================
@@ -394,6 +396,8 @@ struct Surface {
     // How far the normal turns to the next pixel across and down
     turn_across: vec3<f32>,
     turn_down: vec3<f32>,
+    // Share of the light that a thin surface passes to its far side, by colour (REQ-RND-154)
+    through: vec3<f32>,
 }
 
 /// Light that a surface sends to the camera, before tone mapping.
@@ -406,11 +410,17 @@ override FOG_FROM_WATER: bool = false;
 // Only thin panes in the transparent pass send this share through the surface.
 var<private> transmission: f32;
 var<private> through_pane: vec3<f32>;
+// What the surface passes to its far side, spread evenly (the slot `light_through`).
+var<private> light_passing: vec3<f32>;
 
 fn light_of(surface: Surface) -> vec3<f32> {
     let N = surface.normal;
     let V = surface.viewer;
-    let albedo = surface.albedo * (1.0 - transmission);
+    // What a thin surface passes on, it does not reflect. The largest channel is taken,
+    // since a pixel holds the share by colour and not the factor of the file (ADR-0225).
+    light_passing = passing(surface);
+    let kept = 1.0 - max(light_passing.r, max(light_passing.g, light_passing.b));
+    let albedo = surface.albedo * (1.0 - transmission) * kept;
     let metallic = surface.metallic;
     let roughness = clamp(surface.roughness, MIN_ROUGHNESS, 1.0);
     let F0 = mix(vec3<f32>(DIELECTRIC_F0), surface.albedo, metallic);
@@ -422,6 +432,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let sun = sun_reaches(surface.position, flat_normal);
     var light = calculate_directional_lights(surface.position, N, V, albedo, metallic, roughness, F0, sun);
     light += calculate_lamps(surface.position, N, V, albedo, metallic, roughness, F0, surface.pixel);
+    light += sun_through(surface, sun) + lamps_through(surface);
 
     // Occlusion only blocks light from the surroundings.
     let screen = screen_occlusion_at(surface.pixel);
@@ -432,6 +443,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let surroundings = light_around(surface.position, N, V, reflected, roughness);
     let matt = lighting.ambient_color.xyz + energy.entered * surroundings.matt;
     light += shaded(albedo * (1.0 - metallic) * matt * occlusion);
+    light += around_through(surroundings.behind, occlusion);
     let mirrored = energy.reflected * surroundings.mirrored * occlusion;
     light += mirrored;
 

@@ -20,7 +20,7 @@ use crate::render::asset_paths::TextureIds;
 use crate::render::extraction::RenderableEntity;
 use crate::render::lamp_body::LampBodies;
 use crate::render::mesh_parts::Edges;
-use crate::render::model::{self, Model, ModelPart};
+use crate::render::model::{self, Model, ModelPart, Thin};
 use crate::render::textures::{of_files, MaterialTextures, TextureId, MATERIAL_CONTENTS};
 
 /// An entity whose objects are in the table.
@@ -98,6 +98,7 @@ struct Piece<'a> {
     textures: MaterialTextures,
     kind: SurfaceKind,
     glass: [f32; 2],
+    thin: Thin,
     double_sided: bool,
 }
 
@@ -236,6 +237,7 @@ impl RenderState {
                         textures,
                         kind: surface_kind(material),
                         glass: [0.0; 2],
+                        thin: Thin::default(),
                         double_sided: false,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
@@ -251,6 +253,7 @@ impl RenderState {
                         textures: part.textures,
                         kind: part.kind,
                         glass: part.glass,
+                        thin: part.thin,
                         double_sided: part.double_sided,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
@@ -337,6 +340,7 @@ impl RenderState {
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
         values.emissive_color[3] = piece.glass[0];
         values.texture_mapping[3] = piece.glass[1];
+        values.set_light_through(piece.thin.share, piece.thin.picture);
         values.move_to(transform);
         values.set_look(self.looks.row_of(piece.material.look.as_deref()));
         let mut flags = values.texture_params[0] as u32;

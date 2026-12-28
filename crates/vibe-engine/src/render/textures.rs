@@ -15,6 +15,7 @@ use super::texture_upload::{LevelData, Uploads};
 use super::TextureSettings;
 use fine::Fine;
 
+mod cutout;
 mod fine;
 mod glass;
 mod pictures;

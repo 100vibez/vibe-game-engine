@@ -15,10 +15,13 @@ use super::mesh_cache::{merge_by_material, MergedMesh};
 use super::textures::{MaterialTextures, PictureSource, TextureId, Textures};
 use crate::asset_loading::{Found, Named, Stores};
 
+mod cutout;
 mod glass;
 mod images;
+mod through;
 
 use images::{spread_normals, spread_pairs, used_images};
+pub(super) use through::Thin;
 
 /// Everything in a model that uses the same material.
 pub(super) struct ModelPart {
@@ -30,6 +33,8 @@ pub(super) struct ModelPart {
     pub kind: SurfaceKind,
     /// Transmission (negative with a map) and full coverage after the cutoff (ADR-0154).
     pub glass: [f32; 2],
+    /// The light that the part passes to its far side, if it is thin (REQ-RND-154).
+    pub thin: through::Thin,
     /// Whether the file says that both sides are visible.
     pub double_sided: bool,
 }
@@ -243,6 +248,9 @@ impl Model {
         for pair in spread_pairs(&materials) {
             waits |= self.ask_for_spread(stores, scene, pair, textures, copies);
         }
+        for material in &materials {
+            waits |= self.ask_for_cutout(stores, scene, material, textures, copies);
+        }
         waits
     }
 
@@ -323,6 +331,10 @@ impl Model {
                 material.emissive_texture = Some(texture_name(&self.file, image));
                 factor = -factor;
             }
+            if let Some((name, id)) = self.cutout(stores, scene, source, textures) {
+                ids[0] = Some(id);
+                material.base_color_texture = Some(name);
+            }
             let blend = source.alpha_mode == AlphaMode::Blend;
             ModelPart {
                 mesh: mesh.clone(),
@@ -332,6 +344,7 @@ impl Model {
                     SurfaceKind::Transparent
                 },
                 glass: [factor, f32::from(!blend && factor != 0.0)],
+                thin: through::of(source, ids[3].is_some()),
                 double_sided: source.double_sided,
                 material,
                 textures: ids,
@@ -409,6 +422,11 @@ fn texture_name(path: &str, image: usize) -> String {
 /// The textures of a material that are applied, and what they hold.
 fn material_textures(material: &ModelMaterial) -> [(Option<usize>, TextureContent); 5] {
     let of = |slot| material.applied_texture(slot);
+    let glow = if through::is_thin(material) {
+        TextureSlot::DiffuseTransmission
+    } else {
+        TextureSlot::Emissive
+    };
     [
         (of(TextureSlot::BaseColor), TextureContent::Color),
         (
@@ -416,7 +434,8 @@ fn material_textures(material: &ModelMaterial) -> [(Option<usize>, TextureConten
             TextureContent::MetallicRoughness,
         ),
         (of(TextureSlot::Normal), TextureContent::Normal),
-        (of(TextureSlot::Emissive), TextureContent::Color),
+        // The picture of the light that a thin material passes is in the slot of the emission.
+        (of(glow), TextureContent::Color),
         (of(TextureSlot::Occlusion), TextureContent::Occlusion),
     ]
 }

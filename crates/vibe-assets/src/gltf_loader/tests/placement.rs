@@ -205,6 +205,9 @@ fn textured(slots: &[(TextureSlot, TexturePlacement)]) -> crate::ModelMaterial {
             Occlusion => &mut material.occlusion_texture_index,
             Emissive => &mut material.emissive_texture_index,
             Transmission => &mut material.transmission_texture_index,
+            TextureSlot::DiffuseTransmission => {
+                &mut material.diffuse_transmission_color_texture_index
+            }
         };
         *index = Some(0);
         material.placements[*slot as usize] = *placement;

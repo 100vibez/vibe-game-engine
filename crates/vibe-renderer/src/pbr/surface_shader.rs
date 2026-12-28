@@ -49,6 +49,8 @@ pub struct SurfaceShader {
     pub reflection_probes: bool,
     /// Looks of surfaces: light in bands and a colour for shadows (ADR-0218).
     pub looks: bool,
+    /// Light that passes through thin surfaces to their far side (REQ-RND-154).
+    pub light_through: crate::LightThrough,
 }
 
 /// The entry points that a shader of surfaces is made for.
@@ -110,6 +112,7 @@ impl SurfaceShader {
         parts.extend(self.map_parts());
         parts.extend(self.optional_parts());
         parts.extend(self.look_parts(entry));
+        parts.extend(self.through_parts());
         let hides_repeats = entry == SurfaceEntry::ForwardHidingRepeats;
         if hides_repeats || entry == SurfaceEntry::Forward {
             parts.extend([
@@ -210,6 +213,18 @@ impl SurfaceShader {
             parts.push(shader_file!("surface/look_deferred.wgsl"));
         }
         parts
+    }
+
+    /// The files of the light that passes through thin surfaces.
+    fn through_parts(self) -> Vec<Cow<'static, str>> {
+        let sun = shader_file!("surface/through_sun.wgsl");
+        match self.light_through {
+            crate::LightThrough::None => vec![shader_file!("surface/through_none.wgsl")],
+            crate::LightThrough::Directional => {
+                vec![sun, shader_file!("surface/through_sun_only.wgsl")]
+            }
+            crate::LightThrough::All => vec![sun, shader_file!("surface/through_all.wgsl")],
+        }
     }
 
     /// The files of the air of the sky and of the light in the air.

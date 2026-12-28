@@ -112,7 +112,7 @@ fn textures(folder: &Path) -> Vec<ModelTexture> {
 
 /// A material with every kind of value, and one that is blended.
 fn materials() -> (ModelMaterial, ModelMaterial) {
-    let mut placements = [TexturePlacement::default(); 6];
+    let mut placements = [TexturePlacement::default(); 7];
     placements[TextureSlot::Transmission as usize] = TexturePlacement {
         coordinates: 1,
         offset: [0.25, -0.5],
@@ -132,8 +132,16 @@ fn materials() -> (ModelMaterial, ModelMaterial) {
         emissive_strength: 4.0,
         ..ModelMaterial::default()
     };
+    // A thin one, too (REQ-RND-154).
+    let mut placements = [TexturePlacement::default(); 7];
+    placements[TextureSlot::DiffuseTransmission as usize].scale = [4.0, 0.5];
     let blended = ModelMaterial {
         alpha_mode: AlphaMode::Blend,
+        diffuse_transmission: 0.4,
+        diffuse_transmission_color: [0.25, 0.75, 0.125],
+        diffuse_transmission_texture_index: Some(1),
+        diffuse_transmission_color_texture_index: Some(0),
+        placements,
         ..ModelMaterial::default()
     };
     (blended, glass)
