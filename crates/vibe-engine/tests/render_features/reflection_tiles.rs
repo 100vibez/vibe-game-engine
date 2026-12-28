@@ -89,22 +89,36 @@ fn panels(glow: f32) -> TestScene {
     scene
 }
 
-/// The pixels of an upright face that are `inside` pixels or more inside its outline. The
-/// face has its middle at `middle` and is `size` wide and high. Where the picture cuts the face, its pixels go up to the picture's edge.
-fn face(scene: &TestScene, middle: Vec3, size: (f32, f32), inside: i64) -> Vec<(u32, u32)> {
+/// The pixels of an upright face that are `inside` pixels or more inside its outline, the
+/// sides measured along each row: the camera looks down, so the sides of the face lean.
+/// The face has its middle at `middle` and is `size` wide and high. Where the picture cuts
+/// the face, its pixels go up to the picture's edge.
+fn face(scene: &TestScene, middle: Vec3, size: (f32, f32), inside: f32) -> Vec<(u32, u32)> {
     let corner = |right: f32, up: f32| {
         let place = middle + Vec3::new(right * size.0 / 2.0, up * size.1 / 2.0, 0.0);
-        let (x, y) = scene.on_screen(place, ODD.0, ODD.1);
-        (x.floor() as i64, y.floor() as i64)
+        scene.on_screen(place, ODD.0, ODD.1)
     };
     let (top_left, top_right) = (corner(-1.0, 1.0), corner(1.0, 1.0));
     let (low_left, low_right) = (corner(-1.0, -1.0), corner(1.0, -1.0));
-    let columns = (top_left.0.max(low_left.0) + inside).max(0)
-        ..(top_right.0.min(low_right.0) - inside).min(i64::from(ODD.0));
-    let rows = (top_left.1.max(top_right.1) + inside).max(0)
-        ..(low_left.1.min(low_right.1) - inside).min(i64::from(ODD.1));
-    rows.flat_map(|y| columns.clone().map(move |x| (x as u32, y as u32)))
-        .collect()
+    // Where a side is in the row of a pixel: the nearer to the middle of its two ends there.
+    let side = |top: (f32, f32), low: (f32, f32), y: f32| {
+        let at = |y: f32| top.0 + (low.0 - top.0) * (y - top.1) / (low.1 - top.1);
+        (at(y), at(y + 1.0))
+    };
+    let first = (top_left.1.max(top_right.1) + inside).ceil().max(0.0) as u32;
+    let last = (low_left.1.min(low_right.1) - inside)
+        .floor()
+        .min(ODD.1 as f32) as u32;
+    let row = |y: u32| {
+        let (left, right) = (
+            side(top_left, low_left, y as f32),
+            side(top_right, low_right, y as f32),
+        );
+        let from = (left.0.max(left.1) + inside).ceil().max(0.0) as u32;
+        let to = (right.0.min(right.1) - inside).floor().min(ODD.0 as f32) as u32;
+        (from..to).map(move |x| (x, y))
+    };
+    (first..last).flat_map(row).collect()
 }
 
 /// The reverse of criterion 3: a panel in front of the floor, whose own rays find nothing,
@@ -127,7 +141,7 @@ fn req_rnd_153_a_panel_does_not_take_the_reflection_of_the_floor_behind_it() {
         .into_iter()
         .zip(["in the picture", "at its right edge"])
     {
-        let face = face(&lit_scene, panel, PANEL, 3);
+        let face = face(&lit_scene, panel, PANEL, 3.0);
         assert!(face.len() > 4000, "{name}: {} pixels", face.len());
         let taken = |(x, y): &(u32, u32)| (at(&lit, *x, *y) - at(&dark, *x, *y)).abs();
         let worst = face.iter().map(taken).fold(0.0, f32::max);
@@ -162,7 +176,7 @@ fn a_box(glow: f32) -> TestScene {
 
 /// The most that the front of the box changes with the wall, among its pixels `inside`
 /// pixels or more inside its outline, as a part of `mirrored`.
-fn shared(lit: &Rgba32FImage, dark: &Rgba32FImage, inside: i64, mirrored: f32) -> f32 {
+fn shared(lit: &Rgba32FImage, dark: &Rgba32FImage, inside: f32, mirrored: f32) -> f32 {
     let front = BOX.0 + Vec3::Z * BOX.1.z / 2.0;
     let face = face(&a_box(0.0), front, (BOX.1.x, BOX.1.y), inside);
     assert!(face.len() > 1000, "{} pixels", face.len());
@@ -192,12 +206,12 @@ fn req_rnd_153_faces_that_meet_share_light_only_near_their_edge() {
         "the floor mirrors the wall with {mirrored}"
     );
     let (near, deep) = (
-        shared(&lit, &dark, 3, mirrored),
-        shared(&lit, &dark, 24, mirrored),
+        shared(&lit, &dark, 3.0, mirrored),
+        shared(&lit, &dark, 24.0, mirrored),
     );
     let lit = require_gpu!(light(&a_box(4.0), Some(sharp), ODD));
     let dark = require_gpu!(light(&a_box(0.0), Some(sharp), ODD));
-    let without = shared(&lit, &dark, 3, mirrored);
+    let without = shared(&lit, &dark, 3.0, mirrored);
     println!(
         "the front of the box takes {near:.4} of what the floor mirrors 3 pixels inside its \
          outline, {deep:.4} from 24 pixels inside, {without:.4} without the picture"
