@@ -62,13 +62,13 @@ Option 1 for the place, option 1 for what decides, and option 2 for the change, 
 
   | `mesh_levels` | ms a frame | Triangles of a frame | Triangles of the camera | Draw calls of a frame |
   |---|---|---|---|---|
-  | Off | 12.86 | 3,675,518 | 3,290,431 | 517 |
-  | Ultra | 12.48 | 3,363,523 | | 523 |
-  | High | 12.05 | 3,075,731 | 2,690,644 | 525 |
-  | Medium | 12.04 to 12.15 | 3,038,359 | | 524 |
-  | Low | 11.96 | 2,998,264 | | 520 |
+  | Off | 12.83 to 12.90 | 3,675,518 | 3,290,431 | 517 |
+  | Ultra | 12.49 to 12.52 | 3,363,523 | 2,978,436 | 523 |
+  | High | 12.06 to 12.11 | 3,075,731 | 2,690,644 | 525 |
+  | Medium | 12.01 to 12.05 | 3,038,359 | 2,640,461 | 524 |
+  | Low | 11.98 to 11.99 | 2,998,264 | 2,608,677 | 520 |
 
-  With the levels chosen by hand for that place the frame takes 12.05 ms and draws 3,099,934 triangles. On a way of 20 m through the wood at 20 m/s, where levels change and shadow maps are drawn again, the mean is 13.58 ms with Off and 13.12 to 13.15 ms with High.
+  With the levels chosen by hand for that place the frame takes 12.06 to 12.10 ms and draws 3,099,934 triangles. On a way of 20 m through the wood at 20 m/s, where levels change and shadow maps are drawn again, the mean is 13.56 to 13.62 ms with Off and 13.11 to 13.12 ms with High.
 
 - **Shadows can differ from the shape that is seen**, because the map has a coarser level. A coarse level that lies outside of the finer one can put a shadow on it. Make coarse levels that stay within the finer ones where that is seen.
 - **All levels are in the memory of the GPU** as long as the model is.
