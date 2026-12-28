@@ -14,6 +14,11 @@ pub mod surface {
     pub const RAIL: u8 = 3;
 }
 
+/// Where a rail has a bay with its middle at a station, so that no post stands beside what
+/// is there: the station and the side of the road, -1 for the left and 1 for the right.
+/// At 444 m the trailing foot of the press of the Print Works stands beside the right rail.
+pub const FREE_BAYS: [(f64, f64); 1] = [(444.0, 1.0)];
+
 /// How far apart the rows of the ground are, in metres: the spacing of the table.
 pub const GROUND_ROWS: f64 = 0.5;
 /// How wide the strip beside the deck is, in metres.

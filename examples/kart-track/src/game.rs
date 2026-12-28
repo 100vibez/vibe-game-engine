@@ -40,12 +40,15 @@ impl Plugin for KartTrackPlugin {
             start: track::start_line(&road),
             road,
         };
+        // The track in the colours of its kit where the kit is there, grey otherwise, and
+        // the rails that the kit names beside it.
+        let mut dressed = dress::asked();
+        dressed.1 = dress::rails::asked(app, dressed.0.as_ref(), &course.road);
+        app.insert_resource(dressed);
         app.insert_resource(course);
         app.insert_resource(Keys::default());
         app.insert_resource(Grid::default());
         app.insert_resource(chase::Chase::default());
-        // The track in the colours of its kit where the kit is there, grey otherwise.
-        app.insert_resource(dress::asked());
         app.add_startup_system(make_track);
         app.add_system(place_kart);
         app.add_system(read_keys);
@@ -167,7 +170,7 @@ fn make_track(
 ) {
     let road = &course.road;
     let plan = match &dressed.0 {
-        Some(deck) => deck.plan(road),
+        Some(deck) => deck.plan(road, dressed.1.as_ref()),
         None => grey(),
     };
     let mut swept = road.sweep_with(&plan.section, &plan.options);

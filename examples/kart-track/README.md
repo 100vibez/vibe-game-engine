@@ -98,8 +98,37 @@ gives each band of its cut that part of the picture, repeating every 10 m; 1,440
 repeats, so the picture meets itself at the start line.
 
 The ground does not change: a lap is driven on the same triangles, dressed or grey, and the
-tests drive the same laps. The rail is still drawn as the wall that it is for a kart, in the
-binding of the deck; the posts and ropes of the rail kit come next.
+tests drive the same laps.
+
+### The rails
+
+The deck kit has a second table, `rail-section.json`, with the rule of the rails and the
+name of the rail kit. With that kit in the folder, a post stands every 2 m outside each
+edge of the track, 0.85 m from it, with a tie on it and a rope to the next post: 1,439
+bays around the lap, 741 on the left and 698 on the right, because the lap turns to the
+right and the left rail is the longer one. Every post, tie and rope is a copy of the one
+model of the kit, placed by the road: the engine draws equal models together.
+
+- The posts are the same way apart **along their own line**, not along the middle of the
+  road, and the spacing is fitted so that a run of them ends on a post.
+- Over the start line the rule leaves a bay of 2.40 m with no post on the line. Its two
+  posts stand 7.60 m from the middle of the road, 1.20 m before and after the line along
+  their own line on a plan; the road bends there, so the posts of the left rail are not
+  opposite those of the right one.
+- At 444 m the right rail has a bay with its middle there, so that no post stands beside
+  the foot of the press: `FREE_BAYS` in [`track.rs`](src/track.rs).
+- A rope is straight from post to post, and as long as they are apart.
+
+For a kart the rail is the wall that the track had before, which is then not drawn: under
+the posts lies a ledge in the red of the binding, and the binding goes down from its far
+side. A kart is stopped 0.60 m outside the edge of the track, a quarter of a metre before
+the rope that the driver sees. Without the rail kit the wall is drawn, in the binding.
+
+Every bay is the whole model, near and far. With the eye anywhere on the lap, at most
+about 517 bays are within 160 m (at 944 m): 533,000 triangles in the mid tier, 134,000 in
+the low one.
+A film says at its end what its last picture asked of the machine, in draw calls and
+triangles.
 
 `KART_KIT_TIER=low` is for a small machine: the pictures of 512 pixels, rows of the picture
 every 2 m and not every metre, and lanes of the picture of up to 4 m, where the ground

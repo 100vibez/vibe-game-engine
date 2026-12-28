@@ -4,6 +4,8 @@
 //! lies on which band of the cut across the track (`section.json`). The ground of the track
 //! does not change with it: a lap is driven on the same triangles, dressed or grey.
 
+pub mod rails;
+
 use std::path::Path;
 
 use serde_json::Value;
@@ -33,6 +35,8 @@ pub struct Cut {
     pub runoff: (f64, [f64; 2]),
     /// The picture of the binding at the side of the deck, from its top down.
     pub binding: [f64; 2],
+    /// How far the binding goes down from the deck, in metres: a height below it.
+    pub drop: f64,
 }
 
 impl Cut {
@@ -75,19 +79,33 @@ impl Cut {
             scallop: (width(scallop)?, pair(scallop, "u_out")?),
             runoff: (width(runoff)?, pair(runoff, "u_out")?),
             binding: pair(binding, "u_down")?,
+            drop: pair(binding, "height")?[1],
         })
     }
 
     /// The cut across the dressed track. Its ground is that of [`track::section`], band for
     /// band; the deck, the scallops and the strips beside them are drawn with their parts of
     /// the picture. The rail is drawn as the wall that it is for a kart, in the binding of
-    /// the deck, until the posts and ropes of the rail kit stand there.
+    /// the deck: this is the cut where no posts and ropes of a rail kit stand there.
     #[must_use]
     pub fn section(&self) -> Section {
+        self.beside(None)
+    }
+
+    /// The same cut beside rails that stand on a ledge: `ledge` is how far outside an edge
+    /// of the road the ledge begins and how wide it is. The wall is then touched and not
+    /// seen, as the kit has it: what a person sees there are the posts and the ropes, on a
+    /// ledge in the red of the binding, and the binding that goes down from its far side.
+    #[must_use]
+    pub fn beside_rails(&self, ledge: (f64, f64)) -> Section {
+        self.beside(Some(ledge))
+    }
+
+    fn beside(&self, ledge: Option<(f64, f64)>) -> Section {
         let [top, bottom] = self.binding;
         let mut section = Section::default();
         for mut band in track::section().bands {
-            if band.surface == track::surface::RAIL {
+            if band.surface == track::surface::RAIL && ledge.is_none() {
                 band.material = 0;
                 band.picture = Some((top, bottom));
             } else {
@@ -95,6 +113,27 @@ impl Cut {
             }
             section = section.with(band);
         }
+        if let Some((from, wide)) = ledge {
+            let seen = |points: [SectionPoint; 2], picture: (f64, f64)| {
+                Band::new(points.to_vec())
+                    .textured(picture.0, picture.1)
+                    .untouched()
+            };
+            let (to, down) = (from + wide, self.drop);
+            // The binding has a dark piping at its top and its bottom, and its red between.
+            let red = f64::midpoint(top, bottom);
+            let (left, right) = (SectionPoint::left, SectionPoint::right);
+            section = section
+                .with(seen([left(to, down), left(to, 0.0)], (bottom, top)))
+                .with(seen([left(to, 0.0), left(from, 0.0)], (red, red)))
+                .with(seen([right(from, 0.0), right(to, 0.0)], (red, red)))
+                .with(seen([right(to, 0.0), right(to, down)], (top, bottom)));
+        }
+        self.flat(section)
+    }
+
+    /// Adds the flat bands of the kit to a cut: runoff, scallops and deck.
+    fn flat(&self, section: Section) -> Section {
         let (scallop, [scallop_in, scallop_out]) = self.scallop;
         let (runoff, [runoff_in, runoff_out]) = self.runoff;
         let flat = |from, to, picture: (f64, f64)| {
@@ -215,10 +254,10 @@ impl Deck {
     /// The dressed track on a road: the cut of the kit, the rows of the tier, the ground as
     /// ever, and a picture that meets itself at the start line.
     #[must_use]
-    pub fn plan(&self, road: &Road) -> Plan {
+    pub fn plan(&self, road: &Road, rails: Option<&rails::Rails>) -> Plan {
         let (material, textures) = self.material();
         Plan {
-            section: self.cut.section(),
+            section: self.cut.beside(rails.map(|rails| rails.ledge)),
             options: SweepOptions::new(self.detail.rows, track::GROUND_ROWS)
                 .with_picture_every(road.picture_length_near(self.cut.every)),
             picture_lanes: self.detail.lanes,
@@ -251,7 +290,9 @@ impl Deck {
 }
 
 /// The deck kit that the track is dressed with, where there is one.
-pub struct Dressed(pub Option<Deck>);
+///
+/// With it, the rails that the kit names, where they are placed beside the track.
+pub struct Dressed(pub Option<Deck>, pub Option<rails::Rails>);
 vibe_engine::resource!(Dressed);
 
 /// The deck kit of the folder of the kits, in the tier that the environment names. Without
@@ -259,14 +300,14 @@ vibe_engine::resource!(Dressed);
 #[must_use]
 pub fn asked() -> Dressed {
     let Some(folder) = kit::folder() else {
-        return Dressed(None);
+        return Dressed(None, None);
     };
     let deck = Deck::find(&folder, &kit::tier());
     match &deck {
         Ok(deck) => log::info!("the track is dressed with the kit {}", deck.name),
         Err(why) => log::warn!("no deck kit, the track is grey: {why}"),
     }
-    Dressed(deck.ok())
+    Dressed(deck.ok(), None)
 }
 
 #[cfg(test)]

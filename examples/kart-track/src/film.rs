@@ -14,9 +14,9 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use vibe_engine::core::{Clock, EndRequest};
-use vibe_engine::ecs::{Commands, Query, ResMut};
+use vibe_engine::ecs::{Commands, OptionalRes, Query, ResMut};
 use vibe_engine::prelude::*;
-use vibe_engine::render::RenderCaptureRequest;
+use vibe_engine::render::{RenderCaptureRequest, RenderState};
 
 use crate::chase::Chase;
 use crate::game::{Kart, Keys};
@@ -74,6 +74,7 @@ fn roll(
     mut keys: ResMut<Keys>,
     mut end: ResMut<EndRequest>,
     karts: Query<&Kart>,
+    renderer: OptionalRes<RenderState>,
     mut commands: Commands,
 ) {
     clock.set_frame(Duration::from_secs(1) / 60);
@@ -90,6 +91,12 @@ fn roll(
         *after += 1;
         if *after > AFTER {
             log::info!("the film has {} pictures", film.frames / EVERY);
+            if let Some(renderer) = renderer.get() {
+                // What the last picture asked of the machine, to compare builds with.
+                let work = renderer.frame_counts();
+                let (calls, triangles) = (work.draw_calls, work.triangles);
+                log::info!("the last picture: {calls} draw calls, {triangles} triangles");
+            }
             end.ask();
             return;
         }

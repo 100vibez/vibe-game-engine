@@ -43,7 +43,7 @@ fn the_table_of_the_deck_kit_is_read() {
     assert_eq!(cut.deck, [0.25, 0.88]);
     assert_eq!(cut.scallop, (0.35, [0.125, 0.25]));
     assert_eq!(cut.runoff, (0.6, [0.125, 0.01]));
-    assert_eq!(cut.binding, [0.91, 0.986]);
+    assert_eq!((cut.binding, cut.drop), ([0.91, 0.986], -0.4));
 }
 
 #[test]
@@ -64,6 +64,34 @@ fn the_dressed_track_has_the_ground_of_the_grey_one() {
     assert_eq!(dressed.ground, grey.ground);
     // And one material: the deck, the scallops, the strips and the rails share a picture.
     assert_eq!(dressed.drawn.keys().collect::<Vec<_>>(), [&0]);
+}
+
+#[test]
+fn beside_rails_the_wall_is_touched_and_not_seen_and_a_ledge_lies_under_the_posts() {
+    let road = track::road();
+    let cut = cut();
+    let grey = road.sweep(&track::section(), 2.0, track::GROUND_ROWS);
+    let beside = cut.beside_rails((0.6, 0.5));
+    let swept = road.sweep(&beside, 2.0, track::GROUND_ROWS);
+    // A kart meets the same wall.
+    assert_eq!(swept.ground, grey.ground);
+    // Nothing that is drawn stands above the deck: of the rows at the start line, the
+    // highest point is at the height of the road, where the wall was 0.55 m high.
+    let drawn = &swept.drawn[&0];
+    let line = road.frame(0.0);
+    let from_the_line = |point: &[f32; 3]| glam::Vec3::from(*point).as_dvec3() - line.centre;
+    let near = drawn.positions.iter().map(from_the_line);
+    let near = near.filter(|point| point.length() < 9.0 && point.dot(line.forward).abs() < 3.0);
+    let highest = near
+        .map(|point| point.dot(line.up))
+        .fold(f64::MIN, f64::max);
+    assert!((0.0..0.05).contains(&highest), "{highest}");
+    // The ledge reaches 1.10 m outside each edge, and the binding goes 0.40 m down there.
+    let far = beside.bands.iter().filter(|band| band.drawn);
+    let far = far.flat_map(|band| &band.points);
+    let outermost = far.clone().map(|point| point.out).fold(0.0, f64::max);
+    let lowest = far.map(|point| point.up).fold(0.0, f64::min);
+    assert_eq!((outermost, lowest), (1.1, -0.4));
 }
 
 #[test]
