@@ -123,8 +123,8 @@ Variables of the environment change what is drawn:
 | `COPPER_KITS` | Another folder of unpacked kits |
 
 Medium is the level for an Apple M5: at 1920 x 1080 a frame takes 10 to 12 ms. The high level
-looks better in single pictures, but there, seen from behind the car, about one frame in nine
-takes longer than 17.5 ms, and the drive is no longer smooth.
+looks better in single pictures, but more of its frames take longer than 17.5 ms, and the
+drive is less smooth.
 
 ## Pictures from the fixed eyes
 
