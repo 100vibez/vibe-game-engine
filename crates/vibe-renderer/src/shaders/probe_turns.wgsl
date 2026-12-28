@@ -54,9 +54,17 @@ fn is_measured(layer: u32) -> bool {
 // more when nothing changes any longer.
 const RENEWAL_DUE: u32 = 0x80000000u;
 
+/// Whether a probe has not measured the scene of the rays yet that is a change. Then what it knows
+/// about distances and about layer 0 counts little.
+fn sees_new_scene(index: u32) -> bool {
+    let known = bitcast<u32>(probe_states[turns_at(index)].cell.y);
+    return probe_grids.scene_change != 0u && known != probe_grids.scene_change;
+}
+
 /// Where a probe keeps what it knows about its measurements: in a state after those of the three
 /// sets. Its flags are how often it was measured, with `RENEWAL_DUE`; its samples are how much of
-/// the light around it is light that changed; its cell has the last change that it saw, and its offset
+/// the light around it is light that changed; its cell has the last change and the last scene that it
+/// saw (`scene_change`), and its offset
 /// whether it is due (`probe_choose.wgsl`). The state
 /// after the last one holds the block that the next choice begins with, and in its cell how often
 /// the choice came around.

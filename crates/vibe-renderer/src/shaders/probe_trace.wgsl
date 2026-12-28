@@ -75,8 +75,9 @@ fn bvh_accept(triangle: u32, _barycentrics: vec2f, skip: u32) -> bool {
     return ((word >> (object % 32u)) & 1u) == 0u;
 }
 
-fn trace(origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool, skip: u32) -> Hit {
-    let hit = walk_bvh(origin, direction, 0.0, limit, skip, any_hit, false);
+/// What a ray hits in the scene whose first box is `scene`.
+fn trace(scene: u32, origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool, skip: u32) -> Hit {
+    let hit = walk_bvh_from(scene, origin, direction, 0.0, limit, skip, any_hit, false);
     return Hit(hit.distance, hit.triangle, hit.is_back);
 }
 
@@ -112,18 +113,27 @@ fn sum_of(color: vec3<f32>) -> f32 {
 struct Whose {
     // Its lights in the list: the first, how many, and how many suns, which come first.
     lights: vec3<u32>,
-    // Which light the probes give that the ray finds (`rays_read`).
+    // The first box of its scene of the rays.
+    scene: u32,
+    // Which light the probes give that the ray finds (`rays_read`), and which one besides, or -1.
     read: i32,
+    also: i32,
     // Whether the sky and what glows belong to it.
     is_rest: bool,
 }
 
 fn at_rest() -> Whose {
-    return Whose(probe_grids.lights_of[0].xyz, LAST_LAYER, true);
+    return Whose(probe_grids.lights_of[0].xyz, probe_grids.older_scene, LAST_LAYER, -1, true);
 }
 
 fn of_layer(layer: u32) -> Whose {
-    return Whose(probe_grids.lights_of[1u + layer].xyz, LAST_LAYER + 1 + i32(layer), false);
+    return Whose(probe_grids.lights_of[1u + layer].xyz, 0u, LAST_LAYER + 1 + i32(layer), -1, false);
+}
+
+/// The light at rest and that of layer 0 together: all light but that of newer changes, in the scene
+/// as it is now.
+fn with_the_change() -> Whose {
+    return Whose(probe_grids.lights_of[1u + LAYERS].xyz, 0u, LAST_LAYER, LAST_LAYER + 1, true);
 }
 
 /// Light from suns and lamps that arrives at a place. That of a layer can be less than nothing.
@@ -134,7 +144,7 @@ fn direct_light(whose: Whose, position: vec3<f32>, normal: vec3<f32>, seed: u32)
     for (var i = whose.lights.x; i < first_lamp; i = i + 1u) {
         let to_light = -normalize(lamps[i].direction.xyz);
         let facing = dot(normal, to_light);
-        if facing > 0.0 && trace(position, to_light, FAR, true, 0u).distance >= FAR {
+        if facing > 0.0 && trace(whose.scene, position, to_light, FAR, true, 0u).distance >= FAR {
             light += lamps[i].color.rgb * facing;
         }
     }
@@ -172,7 +182,7 @@ fn direct_light(whose: Whose, position: vec3<f32>, normal: vec3<f32>, seed: u32)
     if total > 0.0 {
         let to_light = chosen_place - position;
         let distance = length(to_light);
-        if trace(position, to_light / distance, distance * 0.99, true, chosen_skip).distance >= FAR {
+        if trace(whose.scene, position, to_light / distance, distance * 0.99, true, chosen_skip).distance >= FAR {
             light += chosen * total * f32(count) / f32(asked);
         }
     }
@@ -182,7 +192,12 @@ fn direct_light(whose: Whose, position: vec3<f32>, normal: vec3<f32>, seed: u32)
 /// What the probes measured last brings light that has bounced more often.
 fn bounced_light(whose: Whose, position: vec3<f32>, normal: vec3<f32>, direction: vec3<f32>) -> ProbeLight {
     rays_read = whose.read;
-    return light_from_probes(position, normal, -direction, normal, normal);
+    var light = light_from_probes(position, normal, -direction, normal, normal);
+    if whose.also >= 0 {
+        rays_read = whose.also;
+        light.first += light_from_probes(position, normal, -direction, normal, normal).first;
+    }
+    return light;
 }
 
 /// How often a ray goes on where no probes are.
@@ -207,7 +222,7 @@ fn light_beyond_probes(whose: Whose, from_place: vec3<f32>, from_normal: vec3<f3
     for (var i = 0u; i < STEPS_BEYOND; i = i + 1u) {
         let turn = seed + (i + 1u) * 104729u;
         let direction = matt_direction(normal, turn);
-        let hit = trace(position, direction, FAR, false, 0u);
+        let hit = trace(whose.scene, position, direction, FAR, false, 0u);
         if hit.distance >= FAR {
             if whose.is_rest {
                 light += left * textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb;
@@ -269,8 +284,9 @@ fn look_at_glow(slot: u32) {
     }
     let index = probe_in_slot(probe);
     let state = probe_states[index];
-    if valid_samples(state, index) >= probe_grids.rounds {
-        // What glows belongs to the light at rest, and that is known.
+    if valid_samples(state, index) >= probe_grids.rounds || probe_grids.older_scene != 0u {
+        // What glows belongs to the light at rest, and that is known. These rays do not know what
+        // glows in an older scene; the others find it there.
         return;
     }
     let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
@@ -314,7 +330,7 @@ fn look_at_glow(slot: u32) {
     let direction = away / max(distance, 1e-6);
     let facing = -dot(direction, normalize(across));
     // Also false for a number that is none.
-    if !(facing > 0.0) || trace(origin, direction, distance * 0.999, true, 0u).distance < FAR {
+    if !(facing > 0.0) || trace(0u, origin, direction, distance * 0.999, true, 0u).distance < FAR {
         return;
     }
     let chance = chosen / area * distance * distance / max(facing, 1e-4);
@@ -364,10 +380,46 @@ fn glow_of(hit: Hit, origin: vec3<f32>, direction: vec3<f32>, normal: vec3<f32>)
         // The body of a lamp that is lit: the lamp is counted.
         return vec3<f32>(0.0);
     }
+    if probe_grids.older_scene != 0u {
+        return glow;
+    }
     let area = 0.5 * length(cross(t.edge1, t.edge2));
     let facing = max(-dot(direction, normal), 1e-4);
     let chance = glow_chance(origin, t.glow) / area * hit.distance * hit.distance / facing;
     return glow * by_chance() / (by_chance() + f32(GLOW_RAYS) * chance);
+}
+
+/// Whether a ray finds the same surface in two scenes.
+fn is_alike(now: Hit, before: Hit) -> bool {
+    if now.is_back != before.is_back || abs(now.distance - before.distance) > 1e-4 * now.distance {
+        return false;
+    }
+    if now.is_back || now.distance >= FAR {
+        return true;
+    }
+    let a = triangles[now.triangle];
+    let b = triangles[before.triangle];
+    return a.albedo == b.albedo && all(a.emissive == b.emissive);
+}
+
+/// The change that another scene of the rays makes, together with the lights of layer 0. Where a ray
+/// finds the same surface in both, only what falls onto it is compared: by the same choice of a
+/// lamp, so that what did not change brings no noise.
+fn light_of_scenes(now: Hit, before: Hit, origin: vec3<f32>, direction: vec3<f32>, spacing: f32, seed: u32) -> vec3<f32> {
+    if !is_alike(now, before) {
+        return light_of(with_the_change(), now, origin, direction, spacing, seed)
+            - light_of(at_rest(), before, origin, direction, spacing, seed);
+    }
+    if now.is_back || now.distance >= FAR {
+        return vec3<f32>(0.0);
+    }
+    let t = triangles[now.triangle];
+    let normal = normalize(cross(t.edge1, t.edge2));
+    let position = origin + direction * now.distance + normal * 0.002 * spacing;
+    let direct = direct_light(with_the_change(), position, normal, seed)
+        - direct_light(at_rest(), position, normal, seed);
+    let bounced = bounced_light(of_layer(0u), position, normal, direction);
+    return unpack4x8unorm(t.albedo).rgb * (direct / PI + bounced.first * bounced.trust);
 }
 
 @compute @workgroup_size(64)
@@ -393,14 +445,19 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let seed = (index * probe_grids.now.rays + ray) * 31u + measurement(index) * 1013u;
 
     let direction = ray_direction(ray, turn_of_probe(index));
-    let hit = trace(origin, direction, FAR, false, 0u);
+    let hit = trace(0u, origin, direction, FAR, false, 0u);
+    let spans = probe_grids.older_scene != 0u;
+    var before = hit;
+    if spans {
+        before = trace(probe_grids.older_scene, origin, direction, FAR, false, 0u);
+    }
     // The probes keep their light without the exposure of the camera (ADR-0140), and not more
     // than they can store.
     let stored = 1.0 / (PROBE_LIGHT_UNIT * probe_grids.exposure);
     let most = vec3<f32>(65504.0);
     var light = vec3<f32>(0.0);
     if valid_samples(state, index) < probe_grids.rounds {
-        light = light_of(at_rest(), hit, origin, direction, place.spacing, seed);
+        light = light_of(at_rest(), before, origin, direction, place.spacing, seed);
     }
     // The distance is negative when the probe is inside of something, or sees the inside of it. A
     // back at distance 0 keeps its sign.
@@ -408,8 +465,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     rays[rays_of_slot(chosen) + ray] = vec4<f32>(min(light * stored, most), distance);
     for (var layer = 0u; layer < LAYERS; layer = layer + 1u) {
         if is_measured(layer) {
-            let change = light_of(of_layer(layer), hit, origin, direction, place.spacing, seed) * stored;
-            rays[rays_of_layer(layer, chosen) + ray] = vec4<f32>(clamp(change, -most, most), 0.0);
+            var change: vec3<f32>;
+            if layer == 0u && spans {
+                change = light_of_scenes(hit, before, origin, direction, place.spacing, seed);
+            } else {
+                change = light_of(of_layer(layer), hit, origin, direction, place.spacing, seed);
+            }
+            rays[rays_of_layer(layer, chosen) + ray] = vec4<f32>(clamp(change * stored, -most, most), 0.0);
         }
     }
 }

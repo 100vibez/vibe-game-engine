@@ -107,6 +107,8 @@ pub struct Probes {
     /// the exposure itself is there only from the second frame on.
     automatic: (Buffer, bool),
     scene: Option<TracedScene>,
+    /// The first box of an older scene of the rays behind it, or 0.
+    older_scene: u32,
     on_surfaces: OnSurfaces,
     /// What the buffer of the grids holds after the grid being measured (ADR-0140).
     written: [u8; REST],
@@ -176,6 +178,7 @@ impl Probes {
             report: Report::new(device),
             automatic: (create_exposure_buffer(device), false),
             scene: None,
+            older_scene: 0,
             on_surfaces: OnSurfaces::default(),
             written: rest_of(&ProbeGrids::none()),
         }
@@ -192,8 +195,10 @@ impl Probes {
     }
 
     /// Replaces the scene that the rays go through. All its objects stop the light of lamps.
-    pub(crate) fn set_scene(&mut self, device: &Device, bvh: &Bvh, glow: GlowTree) {
+    /// `older` is the first box of an older scene behind it ([`Bvh::and_older`]), or 0.
+    pub(crate) fn set_scene(&mut self, device: &Device, bvh: &Bvh, glow: GlowTree, older: u32) {
         self.scene = TracedScene::new(device, bvh, glow);
+        self.older_scene = older;
     }
 
     /// Hands the rays another list of lights ([`Layers::new_lights`]).
@@ -344,6 +349,9 @@ impl Probes {
         }
         grids.grid_every = GRID_EVERY;
         sources.layers.tell(&mut grids, sources.first_turn);
+        if sources.layers.spans() {
+            grids.older_scene = self.older_scene;
+        }
         self.resources.passing = grids.weight < 1.0 && grids.mixed == 0;
         self.write_grids(queue, &grids);
         self.measure_turn(groups, encoder, frame, sources);

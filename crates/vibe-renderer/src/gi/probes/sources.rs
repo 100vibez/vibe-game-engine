@@ -68,7 +68,7 @@ mod tests {
         let turns = shader_file!("probe_turns.wgsl");
         assert!(turns.contains(&format!("const LAYERS: u32 = {LAYERS}u;")));
         let common = shader_file!("probe_common.wgsl");
-        let lists = LAYERS + 1;
+        let lists = LAYERS + 2;
         assert!(common.contains(&format!("lights_of: array<vec4<u32>, {lists}>")));
         assert!(common.contains(&format!("steps: array<vec4<u32>, {MOST_STEPS}>")));
         let layers = shader_file!("probe_layers.wgsl");

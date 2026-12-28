@@ -129,6 +129,30 @@ struct Work {
 }
 
 impl Bvh {
+    /// This scene with an older one behind it in the same lists, for rays that go through either
+    /// (ADR-0213). The first box of the older one is the number of boxes of this one, and the first
+    /// of its objects has the number `objects`. What glows there has no row in the list of what
+    /// glows, and those of its objects that are `dark` do not glow.
+    pub(crate) fn and_older(&self, older: &Self, objects: u32, dark: impl Fn(u32) -> bool) -> Self {
+        let (boxes, faces) = (self.nodes.len() as u32, self.triangles.len() as u32);
+        let mut both = self.clone();
+        both.nodes.extend(older.nodes.iter().map(|node| BvhNode {
+            first: node.first + if node.count > 0 { faces } else { boxes },
+            ..*node
+        }));
+        let triangles = older.triangles.iter().map(|triangle| {
+            let is_dark = triangle.glow > 0 && dark(triangle.instance);
+            TraceTriangle {
+                instance: triangle.instance + objects,
+                emissive: if is_dark { [0.0; 3] } else { triangle.emissive },
+                glow: 0,
+                ..*triangle
+            }
+        });
+        both.triangles.extend(triangles);
+        both
+    }
+
     /// Builds the tree. Splits are chosen so that rays have little to do (surface area
     /// heuristic with bins, Wald 2007).
     #[must_use]

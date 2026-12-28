@@ -137,7 +137,7 @@ fn new_layer_part(times: f32) -> f32 {
 
 /// Adds what the rays of a frame found of a layer to one pixel, and returns the average.
 /// `is_new` is whether the probe has no light yet.
-fn update_layer(layer: u32, place: u32, to: vec2<u32>, direction: vec3<f32>, weights: f32, is_new: bool) -> vec3<f32> {
+fn update_layer(layer: u32, index: u32, place: u32, to: vec2<u32>, direction: vec3<f32>, weights: f32, is_new: bool) -> vec3<f32> {
     let at = in_layer(layer, place);
     var known = layer_light(at);
     if is_new {
@@ -149,7 +149,8 @@ fn update_layer(layer: u32, place: u32, to: vec2<u32>, direction: vec3<f32>, wei
             light += max(dot(direction, directions[ray]), 0.0) * changed[layer * MOST_RAYS + ray];
         }
         light /= max(weights, 1e-5);
-        let times = select(known.times, min(known.times, KEPT_OF_MOVING), layer >= MOVING_FROM);
+        let changes = layer >= MOVING_FROM || (layer == 0u && sees_new_scene(index));
+        let times = select(known.times, min(known.times, KEPT_OF_MOVING), changes);
         known = LayerLight(mix(known.average, light, new_layer_part(times)), light, times + 1.0);
         textureStore(last_light, to, 1u + layer, vec4<f32>(light, 1.0));
     } else if !is_new {
@@ -198,7 +199,7 @@ fn update_light(
         light = memory.light;
     }
     for (var layer = 0u; layer < LAYERS; layer = layer + 1u) {
-        light += update_layer(layer, place, to, direction, weights, samples < 1.0);
+        light += update_layer(layer, index, place, to, direction, weights, samples < 1.0);
     }
     textureStore(light_picture, to, vec4<f32>(clamp(light, vec3<f32>(0.0), most), 1.0));
     if rests {
@@ -207,6 +208,12 @@ fn update_light(
     // The rays take what was measured last, and not the average. Probes read each other: with the
     // average, they would give each other the light of a lamp that is off for good (issue #1322).
     textureStore(last_light, to, 0u, vec4<f32>(min(measured, most), 1.0));
+}
+
+/// How often a probe measured its distances, as far as they count: in another scene of the rays, few.
+fn known_distances(index: u32) -> f32 {
+    let samples = valid_distances(probe_states[index], index);
+    return select(samples, min(samples, SAMPLES_AFTER_CHANGE), sees_new_scene(index));
 }
 
 @compute @workgroup_size(16, 16)
@@ -221,7 +228,7 @@ fn update_depth(
     read_rays(group.x, local, DEPTH_PIXELS * DEPTH_PIXELS);
     workgroupBarrier();
     let index = probe_in_slot(group.x);
-    let samples = valid_distances(probe_states[index], index);
+    let samples = known_distances(index);
     let direction = pixel_direction(pixel.xy, DEPTH_PIXELS);
     // Larger distances than that between probes in opposite corners are never asked for.
     let limit = 2.0 * probe_place(index).spacing;
@@ -260,7 +267,7 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     let spacing = place.spacing;
     var state = probe_states[index];
     let samples = valid_samples(state, index);
-    var distances = min(valid_distances(state, index) + 1.0, 255.0);
+    var distances = min(known_distances(index) + 1.0, 255.0);
     let turn = turn_of_probe(index);
     let rests = samples >= probe_grids.rounds;
     // A probe that measures its light at rest again is new in any case.
@@ -334,7 +341,7 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     let use_flag = select(1u, 0u, inside);
     state.flags = use_flag | (moves << 1u) | stamp_of_now() | (u32(distances) << 24u);
     probe_states[index] = state;
-    let known = vec3<i32>(bitcast<i32>(probe_grids.change), 0, 0);
+    let known = vec3<i32>(bitcast<i32>(probe_grids.change), bitcast<i32>(probe_grids.scene_change), 0);
     let part = changed_part(index, id.x);
     probe_states[turns_at(index)] = ProbeState(vec3<f32>(0.0), part, known, times | renewal);
 }

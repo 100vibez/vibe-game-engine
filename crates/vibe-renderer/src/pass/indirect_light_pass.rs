@@ -26,7 +26,7 @@ mod traced;
 use fresh::Fresh;
 use picture::picture_of;
 use plan::{grid_for, plan, view_line, Changes};
-use traced::{take_prepared, Skipped, ToTrace, Traced};
+use traced::{take_prepared, Older, RayScene, Skipped, ToTrace, Traced};
 
 struct State {
     probes: Probes,
@@ -42,6 +42,10 @@ struct State {
     sky: u64,
     /// Whether the rays have a scene.
     built: bool,
+    /// The scene that the rays have, and the older one whose light the light at rest is, while
+    /// the change between them is measured (ADR-0213).
+    scene: Option<Arc<RayScene>>,
+    older: Option<Arc<RayScene>>,
     /// A newer scene that is being prepared.
     coming: Option<JoinHandle<Traced>>,
     /// The objects that lamps shine through.
@@ -106,6 +110,8 @@ impl IndirectLightPass {
                 layers: Layers::default(),
                 sky: 0,
                 built: false,
+                scene: None,
+                older: None,
                 coming: None,
                 skipped: Skipped::default(),
                 outdated: false,
@@ -166,7 +172,7 @@ fn rests(schedule: &Schedule, coming: bool, transition: bool, arrivals: &Arrival
 }
 
 impl State {
-    /// Brings the scene of the rays up to date. Returns whether it changed.
+    /// Brings the scene of the rays up to date. Returns whether another one arrived.
     ///
     /// The first time, the frame waits for it. Later, it is prepared in the background, and the
     /// rays use the old one until then. Of moving objects, only those within 2 cm of their place
@@ -179,7 +185,7 @@ impl State {
         table: &ObjectTable,
         view: ViewLine,
         held: bool,
-    ) -> bool {
+    ) -> ArrivedScene {
         // One after the other: both have to happen.
         let missed = table.missed_since(&mut self.read);
         self.outdated |= missed || table.trace_changed();
@@ -188,25 +194,30 @@ impl State {
             let scene = ToTrace::new(table);
             self.outdated = false;
             if self.built {
-                self.coming = Some(std::thread::spawn(move || scene.build()));
+                let older = self.light_is_of();
+                self.coming = Some(std::thread::spawn(move || scene.build().with(older)));
             } else {
                 self.built = true;
                 ready = Some(scene.build());
             }
         }
-        let Some(Traced {
-            bvh,
-            glow,
-            owners,
-            rounds,
-        }) = ready
-        else {
-            return false;
+        let Some(mut traced) = ready else {
+            return ArrivedScene::None;
         };
-        self.probes.set_scene(device, &bvh, glow);
-        // `plan` answers a new scene with a new number of the light, as this needs.
-        self.schedule.set_rounds(rounds);
-        self.skipped.new_scene(owners);
+        let bvh = &Arc::clone(&traced.scene).bvh;
+        let older = self.light_is_of().filter(|_| self.can_keep_light(&traced));
+        let arrived = if let Some(older) = older {
+            self.keep_light(device, traced, older);
+            ArrivedScene::Change
+        } else {
+            self.older = None;
+            self.skipped.new_scene(traced.scene.owners.clone());
+            self.scene = Some(traced.scene);
+            self.probes.set_scene(device, bvh, traced.glow, 0);
+            // `plan` answers a new scene with a new number of the light, as this needs.
+            self.schedule.set_rounds(traced.rounds);
+            ArrivedScene::Anew
+        };
         // A grid that follows the view keeps its place while the corners stay (ADR-0140).
         let corners = bvh.corners();
         self.grid = grid_for(corners, (self.corners, self.grid), view);
@@ -216,8 +227,48 @@ impl State {
             bvh.triangles.len(),
             self.grid
         );
-        true
+        arrived
     }
+
+    /// The scene of the rays whose light the light at rest is, and what does not glow in it.
+    fn light_is_of(&self) -> Option<Older> {
+        let older = self.older.as_ref().filter(|_| self.layers.spans());
+        let scene = older.or(self.scene.as_ref())?;
+        Some((Arc::clone(scene), self.skipped.dark().clone()))
+    }
+
+    /// Whether the probes know the light so well that another scene of the rays can be measured as
+    /// a change of it. Its corners have to stay, since the grid stands by them.
+    fn can_keep_light(&self, traced: &Traced) -> bool {
+        let same_place = traced.scene.bvh.corners() == self.corners;
+        let knows = self.fresh == Fresh::Done && self.layers.has_begun();
+        let arrives = |grid: &ProbeGrid| self.schedule.arrives(self.all_probes(grid));
+        let is_known = self.grid.as_ref().is_some_and(|grid| !arrives(grid));
+        let is_alone = self.transition.copy().is_none() && !self.arrivals.following();
+        same_place && knows && is_known && is_alone && self.schedule.has_rounds(traced.rounds)
+    }
+
+    /// Takes another scene of the rays, and keeps the light at rest with the one that it is of.
+    fn keep_light(&mut self, device: &Device, mut traced: Traced, older: Older) {
+        let both = traced.behind(&older);
+        let boxes = traced.scene.bvh.nodes.len() as u32;
+        self.probes.set_scene(device, &both, traced.glow, boxes);
+        self.skipped
+            .new_scene([&*traced.scene.owners, &*older.0.owners].concat());
+        self.scene = Some(traced.scene);
+        self.older = Some(older.0);
+        self.layers.take_scene();
+    }
+}
+
+/// What a scene of the rays that arrived in a frame means for the probes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ArrivedScene {
+    None,
+    /// The probes begin anew.
+    Anew,
+    /// The probes keep their light, and measure the change (ADR-0213).
+    Change,
 }
 
 impl State {
@@ -276,13 +327,19 @@ impl State {
     fn fold_layers(&mut self, grid: &ProbeGrid, everything: bool) {
         if everything {
             self.layers.give_up();
+            self.older = None;
             return;
         }
         let probes = self.all_probes(grid);
         let rested = !self.schedule.arrives(probes);
+        // A scene that is being prepared goes on from the older one.
+        let rested = rested && !(self.layers.spans() && self.coming.is_some());
         let enough = self.schedule.to_arrive();
         if let Folded::All { lost } = self.layers.fold(rested, enough) {
             self.schedule.renew(probes, lost);
+        }
+        if !self.layers.spans() {
+            self.older = None;
         }
     }
 
@@ -440,7 +497,9 @@ impl Node for IndirectLightPass {
         let view = view_line(resources, &table);
         let held = self.hold.load(Ordering::Relaxed);
         let laid = state.grid;
-        let scene_changed = state.update_scene(ctx.device, &table, view, held);
+        let arrived = state.update_scene(ctx.device, &table, view, held);
+        let (scene_changed, begins) =
+            (arrived != ArrivedScene::None, arrived == ArrivedScene::Anew);
         let (volumes_changed, replaced) =
             state.update_volumes((ctx.device, ctx.queue), resources, view.from);
         let light_changed = state.follow_light((ctx.device, ctx.queue), (resources, &table));
@@ -451,9 +510,9 @@ impl Node for IndirectLightPass {
             let volumes = volumes_changed || state.fresh == Fresh::Measuring(0);
             let eye = surfaces::looks_from(resources, view);
             let new = state.follow_surfaces(ctx, &grid, (eye, scene_changed));
-            let changes = (scene_changed, volumes, light_changed, moved || new);
+            let changes = (begins, volumes, light_changed, moved || new);
             state.plan(&grid, changes);
-            state.fold_layers(&grid, scene_changed || volumes || light_changed);
+            state.fold_layers(&grid, begins || volumes || light_changed);
             state.hand_over_lights(ctx);
             let elsewhere = laid != state.grid || volumes_changed;
             let light: FrameLight<'_> = (&light, (&**sky, &**sky_sampler), resources);

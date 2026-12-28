@@ -108,11 +108,23 @@ pub(crate) struct Layers {
     change: u32,
     frame: u32,
     lost: bool,
+    /// Another number after each scene of the rays that was taken for a change.
+    scene: u32,
+    /// Whether the light at rest is that of an older scene of the rays. The change from it to the
+    /// scene as it is now is in the layer that leaves.
+    spans: bool,
+    /// Whether a scene arrived in this frame that is a change.
+    takes_scene: bool,
     /// Whether the GPU has the lights of all lists.
     listed: bool,
 }
 
 impl Layers {
+    /// Whether they know the lights of a frame before.
+    pub fn has_begun(&self) -> bool {
+        self.known.is_some()
+    }
+
     /// Whether a layer is measured.
     pub fn active(&self) -> bool {
         self.layers.iter().any(|layer| layer.active)
@@ -122,8 +134,34 @@ impl Layers {
     pub fn forget(&mut self) {
         *self = Self {
             change: self.change + 1,
+            scene: self.scene,
             ..Self::default()
         };
+    }
+
+    /// Whether the light at rest is that of an older scene of the rays.
+    pub fn spans(&self) -> bool {
+        self.spans
+    }
+
+    /// Takes the scene of the rays that arrived in this frame for a change, before
+    /// [`Self::next_frame`]. The light at rest stays that of the scene before.
+    pub fn take_scene(&mut self) {
+        self.takes_scene = true;
+    }
+
+    /// The change to another scene of the rays is measured in the layer that leaves, together with
+    /// the lights that changed until now. A second scene goes on from the average of the first.
+    fn span_scenes(&mut self) {
+        for steady in STEADY {
+            if self.layers[steady].active {
+                self.merge(steady, LEAVING);
+            }
+        }
+        (self.scene, self.change) = (self.scene + 1, self.change + 1);
+        (self.spans, self.listed) = (true, false);
+        let leaving = &mut self.layers[LEAVING];
+        (leaving.active, leaving.rounds, leaving.born) = (true, 0.0, self.frame);
     }
 
     /// Goes on by a frame with its `light`. A layer has arrived after `enough` rounds.
@@ -133,6 +171,7 @@ impl Layers {
     pub fn next_frame(&mut self, light: &Lighting, enough: f32) -> bool {
         self.steps.clear();
         self.frame += 1;
+        let takes_scene = std::mem::take(&mut self.takes_scene);
         let mut now = of_frame(light);
         let Some(mut known) = self.known.take() else {
             self.know(now);
@@ -148,6 +187,9 @@ impl Layers {
             self.give_up();
             self.know(now);
             return false;
+        }
+        if takes_scene {
+            self.span_scenes();
         }
         for (known, now) in known.iter_mut().zip(&mut now) {
             self.follow(known, now);
@@ -340,6 +382,7 @@ impl Layers {
             return Folded::No;
         }
         self.fold_layer(LEAVING);
+        self.lost |= std::mem::take(&mut self.spans);
         if self.active() {
             return Folded::No;
         }
@@ -370,7 +413,7 @@ impl Layers {
         for known in self.known.iter_mut().flatten() {
             known.base = None;
         }
-        self.lost = false;
+        (self.lost, self.spans) = (false, false);
     }
 
     /// Tells the shaders of the layers. Only the first turn of a frame takes the steps.
@@ -379,6 +422,7 @@ impl Layers {
             grids.active_layers |= u32::from(layer.active) << i;
         }
         grids.change = self.change;
+        grids.scene_change = if self.spans { self.scene } else { 0 };
         let mut first = 0;
         for (range, lights) in grids.lights_of.iter_mut().zip(self.lists()) {
             let suns = lights.iter().filter(|light| is_sun(light)).count() as u32;
@@ -397,10 +441,20 @@ impl Layers {
         !self.steps.is_empty()
     }
 
-    /// The lights at rest, and those of each layer.
-    fn lists(&self) -> impl Iterator<Item = &Vec<LampUniform>> {
-        let layers = self.layers.iter().map(|layer| &layer.lights);
-        std::iter::once(&self.rest).chain(layers)
+    /// The lights at rest, those of each layer, and those at rest together with the layer that
+    /// leaves: with these, the scene of the rays is measured as it is now.
+    fn lists(&self) -> Vec<Vec<LampUniform>> {
+        let mut after = Vec::new();
+        if self.spans {
+            after.clone_from(&self.rest);
+            let leaving = &self.layers[LEAVING].lights;
+            leaving.iter().for_each(|light| add(&mut after, *light));
+        }
+        let layers = self.layers.iter().map(|layer| layer.lights.clone());
+        std::iter::once(self.rest.clone())
+            .chain(layers)
+            .chain([after])
+            .collect()
     }
 
     /// The lights of all lists, one after another, the suns of each first, when they are others
@@ -412,13 +466,14 @@ impl Layers {
 
     fn lights(&self) -> Vec<LampUniform> {
         let of_kind = |suns: bool| {
-            move |lights: &&Vec<LampUniform>| {
+            move |lights: &Vec<LampUniform>| {
                 let kind = lights.iter().filter(move |light| is_sun(light) == suns);
                 kind.copied().collect::<Vec<_>>()
             }
         };
         self.lists()
-            .flat_map(|list| [of_kind(true)(&list), of_kind(false)(&list)].concat())
+            .iter()
+            .flat_map(|list| [of_kind(true)(list), of_kind(false)(list)].concat())
             .collect()
     }
 }

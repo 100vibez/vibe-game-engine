@@ -81,9 +81,15 @@ struct ProbeGrids {
     change: u32,
     // How seldom a probe of the grid has its turn while layers are measured.
     grid_every: u32,
+    // The first box of the older scene of the rays, whose light the light at rest is. 0 when the
+    // light at rest is that of the scene as it is.
+    older_scene: u32,
+    // Another number after each scene of the rays that is measured as a change, 0 without one.
+    scene_change: u32,
     // Which lights of the list are at rest, and which each layer has: the first, how many, and how
-    // many suns, which come first.
-    lights_of: array<vec4<u32>, 6>,
+    // many suns, which come first. The last ones are those at rest and of layer 0 together, while
+    // there is an older scene.
+    lights_of: array<vec4<u32>, 7>,
     // What is done with the layers before the frame measures (`merge`, `probe_layers.wgsl`).
     steps: array<vec4<u32>, 12>,
 }

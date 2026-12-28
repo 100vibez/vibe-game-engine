@@ -243,6 +243,11 @@ impl Schedule {
         self.rounds = rounds;
     }
 
+    /// Whether the probes are measured as often as this.
+    pub(crate) fn has_rounds(&self, rounds: Rounds) -> bool {
+        self.rounds == rounds
+    }
+
     /// Measures nothing more: there are no probes, because the scene has no surfaces, or
     /// they were forgotten. What comes next begins with the first probe.
     pub fn stop(&mut self) {

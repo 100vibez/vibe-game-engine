@@ -75,9 +75,14 @@ pub(crate) struct ProbeGrids {
     pub change: u32,
     /// How seldom a probe of the grid has its turn while layers are measured.
     pub grid_every: u32,
+    /// The first box of the older scene of the rays, whose light the light at rest is, or 0.
+    pub older_scene: u32,
+    /// Another number after each scene of the rays that is measured as a change, 0 without.
+    pub scene_change: u32,
+    pub _unused: [u32; 2],
     /// The lights at rest and of each layer in the list of all: the first, how many, and how many
     /// suns, which come first.
-    pub lights_of: [[u32; 4]; LAYERS + 1],
+    pub lights_of: [[u32; 4]; LAYERS + 2],
     /// What is done with the layers before the frame measures.
     pub steps: [[u32; 4]; MOST_STEPS],
 }

@@ -24,8 +24,8 @@ fn lit(lamps: &[[f32; 2]], sun: f32) -> Lighting {
 /// The lights at rest and in all layers together are the lights as they are.
 fn check(layers: &Layers, light: &Lighting) {
     let mut all = Vec::new();
-    for light in layers.lists().flatten() {
-        add(&mut all, *light);
+    for light in layers.lists().into_iter().take(1 + LAYERS).flatten() {
+        add(&mut all, light);
     }
     let mut now = Vec::new();
     for light in of_frame(light) {
