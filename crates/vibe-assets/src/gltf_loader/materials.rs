@@ -107,7 +107,8 @@ fn placed(
         .unwrap_or(coordinates);
     if coordinates > 1 {
         log::warn!(
-            "The {} texture of material '{}' uses texture coordinates {coordinates},              which are not supported, and is left out",
+            "The {} texture of material '{}' uses texture coordinates {coordinates}, \
+             which are not supported, and is left out",
             slot.name(),
             material.name().unwrap_or("unnamed")
         );

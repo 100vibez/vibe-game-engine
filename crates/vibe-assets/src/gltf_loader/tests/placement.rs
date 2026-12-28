@@ -63,12 +63,15 @@ fn placements_of_the_file() -> [(TextureSlot, TexturePlacement); 5] {
 #[test]
 fn req_asset_044_the_transform_and_the_coordinates_of_each_texture_are_read() {
     let materials = format!(
-        r#""extensionsUsed":["KHR_texture_transform"],"extensionsRequired":["KHR_texture_transform"],
+        r#""extensionsUsed":["KHR_texture_transform","KHR_materials_transmission"],
+        "extensionsRequired":["KHR_texture_transform"],
         "materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{base},
             "metallicRoughnessTexture":{{"index":0,"texCoord":1}}}},
             "normalTexture":{normal},"occlusionTexture":{occlusion},"emissiveTexture":{emissive}}},
-            {{"emissiveTexture":{{"index":0}}}}],
+            {{"emissiveTexture":{{"index":0}}}},
+            {{"extensions":{{"KHR_materials_transmission":{{"transmissionTexture":{glass}}}}}}}],
         "textures":[{{"source":0}}],"images":[{{"uri":"my%20image.png"}}]"#,
+        glass = transformed(r#"{"offset":[0.5,0],"scale":[1,3]}"#),
         base = transformed(r#"{"scale":[30,20]}"#),
         normal = transformed(r#"{"offset":[0.25,0.5],"rotation":1.5,"scale":[2,4]}"#),
         occlusion = transformed(r#"{"offset":[0,1.5]}"#)
@@ -84,6 +87,16 @@ fn req_asset_044_the_transform_and_the_coordinates_of_each_texture_are_read() {
     }
     // A texture without a transform lies as the mesh has its first coordinates.
     assert_eq!(scene.materials[1].placement(TextureSlot::Emissive), plain);
+    let glass = TexturePlacement {
+        offset: [0.5, 0.0],
+        scale: [1.0, 3.0],
+        ..plain
+    };
+    assert_eq!(scene.materials[2].transmission_texture_index, Some(0));
+    assert_eq!(
+        scene.materials[2].placement(TextureSlot::Transmission),
+        glass
+    );
 }
 
 // REQ-ASSET-044, criterion 2: the direction of the turn and the order of the three steps.
@@ -109,7 +122,7 @@ fn req_asset_044_a_coordinate_is_scaled_then_turned_then_moved() {
     );
 }
 
-// REQ-ASSET-044, criterion 3
+// REQ-ASSET-044, criteria 3 and 8
 #[test]
 fn req_asset_044_the_second_coordinates_of_a_mesh_are_read() {
     let folder = tempfile::tempdir().expect("create folder");
@@ -135,17 +148,32 @@ fn req_asset_044_the_second_coordinates_of_a_mesh_are_read() {
             {"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
             {"bufferView":1,"componentType":5126,"count":3,"type":"VEC2"},
             {"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],
-        "meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1,"TEXCOORD_1":2}},
-            {"attributes":{"POSITION":0,"TEXCOORD_0":1}}]}],
+        "extensionsUsed":["KHR_texture_transform"],
+        "images":[{"uri":"data:image/png;base64,AQID"}],"textures":[{"source":0}],
+        "materials":[{"occlusionTexture":{"index":0,"texCoord":1}},
+            {"occlusionTexture":{"index":0,"extensions":{"KHR_texture_transform":{"scale":[2,2]}}}}],
+        "meshes":[{"primitives":[
+            {"attributes":{"POSITION":0,"TEXCOORD_0":1,"TEXCOORD_1":2},"material":0},
+            {"attributes":{"POSITION":0,"TEXCOORD_0":1},"material":0},
+            {"attributes":{"POSITION":0,"TEXCOORD_0":1,"TEXCOORD_1":2},"material":1},
+            {"attributes":{"POSITION":0,"TEXCOORD_0":1,"TEXCOORD_1":2}}]}],
         "nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}"#;
     let path = folder.path().join("model.gltf");
     std::fs::write(&path, json).expect("write model");
-    let model = GltfLoader::load_from_file(&path).expect("load model");
-    let [both, one] = [&model.meshes[0].parts[0], &model.meshes[0].parts[1]];
+    let reader = crate::AssetReader::default();
+    let bytes = std::fs::read(&path).expect("read model");
+    let (model, left_out) = GltfLoader::read_for_pack(&reader, &path, &bytes).expect("load model");
+    let [both, one, unused, bare] = &model.meshes[0].parts[..] else {
+        panic!("four parts");
+    };
     assert_eq!(both.uvs.as_deref(), Some(&first[..]));
     assert_eq!(both.second_uvs.as_deref(), Some(&second[..]));
     assert_eq!(one.uvs.as_deref(), Some(&first[..]));
     assert_eq!(one.second_uvs, None);
+    // A set that no texture of the part lies on takes no memory.
+    assert_eq!((&unused.second_uvs, &bare.second_uvs), (&None, &None));
+    // Criterion 8: neither the set nor the transform is among what the model does not carry.
+    assert_eq!(left_out, Vec::<String>::new());
 }
 
 // REQ-ASSET-044, criterion 6

@@ -139,17 +139,16 @@ pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<Option<usize>, Merged
     merged
 }
 
-/// The coordinates at which a texture with this placement is read on the vertices of a part.
-/// A part without the set of coordinates that the placement names has zeros.
+/// The coordinates at which a texture with this placement is read, one for each vertex of a
+/// part. A vertex without one in the set that the placement names has zero.
 fn placed(part: &MeshPart, placement: &TexturePlacement) -> Vec<Vec2> {
     let set = match placement.coordinates {
         0 => &part.uvs,
         _ => &part.second_uvs,
     };
-    match set {
-        Some(uvs) => uvs.iter().map(|uv| placement.applied(*uv).into()).collect(),
-        None => vec![Vec2::ZERO; part.positions.len()],
-    }
+    let placed = set.iter().flatten().map(|uv| placement.applied(*uv).into());
+    let missing = std::iter::repeat(Vec2::ZERO);
+    placed.chain(missing).take(part.positions.len()).collect()
 }
 
 /// The triangles of a part under a transform, or `None` if an index names no vertex.
@@ -391,5 +390,28 @@ mod tests {
         let (along_u, maps) = direction(&material);
         assert!(along_u.abs_diff_eq(Vec3::NEG_Y, 1e-5), "{along_u}");
         assert_eq!(maps, TextureFlags::SECOND_NORMAL);
+    }
+
+    // REQ-ASSET-044, criterion 4: one coordinate for each vertex, whatever the file has.
+    #[test]
+    fn req_asset_044_every_vertex_has_its_coordinates_when_a_set_is_short_or_long() {
+        let mut material = ModelMaterial {
+            base_color_texture_index: Some(0),
+            occlusion_texture_index: Some(0),
+            ..Default::default()
+        };
+        material.placements[TextureSlot::Occlusion as usize].coordinates = 1;
+        let mut model = square(material);
+        let part = &mut model.meshes[0].parts[0];
+        part.uvs = Some(vec![[0.5, 0.5]; 2]);
+        part.second_uvs = Some(vec![[0.25, 0.75]; 9]);
+        let other = part.clone();
+        model.meshes[0].parts.push(other);
+        let merged = merge_by_material(&model);
+        let mesh = &merged[&Some(0)];
+        assert_eq!(mesh.data.vertices.len(), 8);
+        let short = [[0.5, 0.5], [0.5, 0.5], [0.0, 0.0], [0.0, 0.0]];
+        assert_eq!(first_coordinates(mesh), [short, short].concat());
+        assert_eq!(mesh.second.as_deref(), Some(&[[0.25, 0.75]; 8][..]));
     }
 }

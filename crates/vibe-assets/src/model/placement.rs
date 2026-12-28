@@ -190,6 +190,16 @@ impl ModelMaterial {
         streams
     }
 
+    /// Whether a texture of the material lies on the second set of texture coordinates.
+    #[must_use]
+    pub fn reads_second_set(&self) -> bool {
+        let on_second = |slot: &TextureSlot| self.placement(*slot).coordinates == 1;
+        let textured = |slot: &TextureSlot| self.texture_index(*slot).is_some();
+        TextureSlot::ALL
+            .iter()
+            .any(|slot| textured(slot) && on_second(slot))
+    }
+
     /// The index of the texture of a slot that is applied: none for a slot without a texture,
     /// and none for one that [`Self::coordinate_streams`] leaves out.
     #[must_use]

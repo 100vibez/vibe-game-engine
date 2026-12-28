@@ -343,8 +343,8 @@ impl RenderState {
         if bound.as_ref().is_some_and(|bound| bound.normal_has_sign) {
             flags |= TextureFlags::NORMAL_HAS_SIGN;
         }
-        // A material that hides the repeats of its maps reads them all at the first coordinate.
-        if !piece.material.hide_repeats {
+        // A surface that hides the repeats of its maps reads them all at the first coordinate.
+        if !self.hides_repeats(piece) {
             flags |= piece.mesh.second_maps();
         }
         values.set_texture_flags(flags);

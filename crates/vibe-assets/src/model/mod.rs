@@ -71,7 +71,8 @@ pub struct MeshPart {
     pub uvs: Option<Vec<[f32; 2]>>,
 
     /// The second set of texture coordinates (optional), for the textures whose
-    /// [`TexturePlacement`] names it (REQ-ASSET-044).
+    /// [`TexturePlacement`] names it (REQ-ASSET-044). The reader of glTF keeps it only for a
+    /// part with such a texture.
     pub second_uvs: Option<Vec<[f32; 2]>>,
 
     /// Index buffer for indexed rendering (optional).

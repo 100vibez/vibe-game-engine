@@ -23,10 +23,10 @@ Before this was implemented the reader took the first set of coordinates only an
 
 1. For each texture of a material (base colour, metallic-roughness, normal, occlusion, emissive, transmission) the reader keeps the set of texture coordinates, 0 or 1, and the offset, the rotation and the scale of `KHR_texture_transform`. A set of coordinates in the transform replaces that of the texture. A file that requires the extension loads.
 2. A texture is read at the coordinate of the mesh scaled, then turned, then moved: `u' = cos(r)·sx·u + sin(r)·sy·v + ox` and `v' = cos(r)·sy·v - sin(r)·sx·u + oy`, for the scale `s`, the rotation `r` and the offset `o`. A texture without a transform is read at the coordinate itself.
-3. The reader keeps the second set of texture coordinates of a part of a mesh (`TEXCOORD_1`), if the part has one.
-4. The mesh of a material carries up to two texture coordinates for each vertex. The first is that of the base colour texture, or of the first texture in the order of criterion 1 if the base colour has none. The second is that of the first texture that lies otherwise. Every map is read at its own of the two, in every pass that reads it, and the tangents follow the coordinate of the normal map. A mesh whose textures all lie alike carries one coordinate and no memory for a second.
-5. A texture that lies in a third way is not applied, and the log names its slot and its material. A transmission map is in one picture with the emissive map (ADR-0154): if it lies otherwise than the emissive map it is not applied, and the log says so.
-6. A texture on a third or later set of texture coordinates is not applied, and the log names its slot and its material.
+3. The reader keeps the second set of texture coordinates of a part of a mesh (`TEXCOORD_1`) if a texture of the material of the part lies on it. A set that no texture reads takes no memory.
+4. The mesh of a material carries up to two texture coordinates for each vertex. The first is that of the base colour texture, or of the first texture in the order of criterion 1 if the base colour has none. The second is that of the first texture that lies otherwise. Every map is read at its own of the two, in every pass that reads it, and the tangents follow the coordinate of the normal map. A mesh whose textures all lie alike carries one coordinate and no memory for a second. A vertex for which the file has no coordinate in a set has zero.
+5. A texture that lies in a third way is not applied, and the reader of the file names its slot and its material in the log. A transmission map is in one picture with the emissive map (ADR-0154): if it lies otherwise than the emissive map it is not applied, and the reader says so in the log.
+6. A texture on a third or later set of texture coordinates is not applied, and the reader of the file names its slot and its material in the log.
 7. The roughness of a material takes the spread of its normal map (ADR-0098) only if both maps lie alike.
 8. The form of a model in a pack (REQ-ASSET-018) carries the second coordinates of the parts and the placement of each texture. The build step does not report `KHR_texture_transform` or `TEXCOORD_1` as left out.
 
@@ -39,13 +39,13 @@ Every test makes its model itself. Tests of the reader are in `crates/vibe-asset
 | 1 | `req_asset_044_the_transform_and_the_coordinates_of_each_texture_are_read` |
 | 2 | `req_asset_044_a_coordinate_is_scaled_then_turned_then_moved`, `req_asset_044_the_mesh_of_a_material_has_the_coordinates_of_its_textures`, and on the GPU `req_asset_044_a_map_is_read_where_its_transform_puts_it` |
 | 3 | `req_asset_044_the_second_coordinates_of_a_mesh_are_read` |
-| 4 | `req_asset_044_a_mesh_carries_two_coordinates_for_the_textures_of_its_material`, `req_asset_044_the_mesh_of_a_material_has_the_coordinates_of_its_textures`, `req_asset_044_tangents_follow_the_coordinates_of_the_normal_map`, and on the GPU `req_asset_044_a_map_on_the_second_coordinates_is_read_there` for a solid and a blended surface |
+| 4 | `req_asset_044_a_mesh_carries_two_coordinates_for_the_textures_of_its_material`, `req_asset_044_the_mesh_of_a_material_has_the_coordinates_of_its_textures`, `req_asset_044_tangents_follow_the_coordinates_of_the_normal_map`, `req_asset_044_every_vertex_has_its_coordinates_when_a_set_is_short_or_long`, and on the GPU `req_asset_044_a_map_on_the_second_coordinates_is_read_there` for a solid and a blended surface |
 | 5 | `req_asset_044_a_texture_that_lies_in_a_third_way_is_left_out` and `req_asset_044_a_texture_that_lies_in_a_third_way_is_not_in_the_material` |
 | 6 | `req_asset_044_a_texture_on_a_third_set_of_coordinates_is_left_out`, and `req_rnd_081_zero_factor_and_unavailable_map` for a transmission map |
 | 7 | `req_asset_044_the_roughness_takes_the_spread_of_a_normal_map_only_where_both_lie_alike` |
-| 8 | `req_asset_018_a_model_goes_through_the_form_unchanged` and `req_asset_018_what_the_form_does_not_carry_is_returned_by_the_build` |
+| 8 | `req_asset_018_a_model_goes_through_the_form_unchanged`, `req_asset_018_what_the_form_does_not_carry_is_returned_by_the_build` and `req_asset_044_the_second_coordinates_of_a_mesh_are_read` |
 
-That the log names what is left out (criteria 5 and 6) was checked by inspection. The pass that draws the glow of bodies beside the screen reads the emissive map at its own coordinate (criterion 4) by the same two functions of `texture_mapping.wgsl` as the surface shaders; no test draws it with a second coordinate.
+That the log names what is left out (criteria 5 and 6) was checked by inspection. The reader writes these lines, so a game sees them when it reads the file or builds its pack, and not when it reads the pack. The GPU tests draw the solid and the blended surface of a frame. The pass of the glow of bodies beside the screen, the pictures of reflection probes and the material views read a map at its own coordinate (criterion 4) by the same two functions of `texture_mapping.wgsl`; no test draws them with a second coordinate.
 
 ## Notes
 
@@ -58,7 +58,7 @@ The second coordinate is in a vertex buffer of its own, so that a mesh without o
 Not covered:
 
 - More than two coordinates for one material (criterion 5), and sets of coordinates after the second (criterion 6).
-- A material that hides the repeats of its maps (REQ-RND-085) reads all of them at the first coordinate.
+- A surface that is drawn with the repeats of its maps hidden (REQ-RND-085) reads all of them at the first coordinate.
 - A `Material` on an entity that draws the mesh of a model is read at the coordinates of the mesh: its maps lie as those of the material of the file do.
 - The thumbnails of the editor draw a mesh with the first set of coordinates of the file, without the transform.
 - Transforms that change in time, and the sampler settings of the file (REQ-RND-010).
