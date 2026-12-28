@@ -54,6 +54,7 @@ fn main() -> Result<(), String> {
                 CarView::Outside
             };
             scenery::show_view(renderer.world_mut(), view);
+            look::expose(renderer.world_mut(), check.from_the_seat);
             draw(
                 &mut renderer,
                 car,

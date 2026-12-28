@@ -134,6 +134,8 @@ pub fn dress(app: &mut App) -> Plain {
             app.insert_resource(Reading::default());
             app.insert_resource(InView::default());
             app.add_system(choose_view.before(crate::chase::follow));
+            // The seat is exposed brighter than the road from outside.
+            crate::look::set_up(app);
             Plain {
                 road: false,
                 car: false,

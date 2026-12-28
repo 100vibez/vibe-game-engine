@@ -8,8 +8,10 @@
 
 mod sky;
 
+use crate::chase::Chase;
+
 use vibe_engine::core::Parent;
-use vibe_engine::ecs::{Entity, World};
+use vibe_engine::ecs::{Entity, Query, Res, ResMut, World};
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
@@ -43,6 +45,13 @@ const SHADOWS_END: f32 = 300.0;
 /// whole road. It is on the cameras and not a number of stops at the end of the frame: the
 /// passes between, the smoothing over time first of all, expect light that is exposed.
 const EV100: f32 = 11.2;
+/// The driver's seat is exposed this many stops brighter than the road from outside, as a
+/// camera in a dark cabin is: the dash and the console are then as light as in the
+/// designer's picture from the seat. The sky through the screen keeps its clouds and
+/// turns paler. `COPPER_LOOK_SEAT_STOPS=0` turns it off.
+const SEAT_STOPS: f32 = 0.9;
+/// The seconds in which the exposure follows a change of view, so that it does not jump.
+const SEAT_EASE: f32 = 0.5;
 /// The light of the shade from everywhere, in candela a square metre: cool, and enough to
 /// read the rock and the tread of the tyres.
 const SHADE: f32 = 400.0;
@@ -131,6 +140,74 @@ fn expose_cameras(scene: &mut SceneDocument) {
     }
 }
 
+/// The exposure of a view that is `stops` brighter than the road from outside.
+fn exposed(stops: f32) -> CameraExposure {
+    CameraExposure::new(knob("EV", EV100) - stops)
+}
+
+/// How many stops brighter the driver's seat is exposed.
+fn seat_stops() -> f32 {
+    knob("SEAT_STOPS", SEAT_STOPS).max(0.0)
+}
+
+/// Exposes every camera for a view at once: for a picture that stands still.
+pub fn expose(world: &mut World, from_the_seat: bool) {
+    let exposure = exposed(if from_the_seat { seat_stops() } else { 0.0 });
+    let mut cameras = world.query::<&mut CameraExposure>();
+    for mut camera in cameras.iter_mut(world) {
+        *camera = exposure;
+    }
+}
+
+/// What the exposure of the seat is by now.
+#[derive(Debug, Clone, Copy)]
+pub struct SeatExposure {
+    /// The stops of the seat, read once.
+    stops: f32,
+    /// The stops that the cameras have. `None` before the first frame.
+    now: Option<f32>,
+}
+resource!(SeatExposure);
+
+/// Adds what the look does while the game runs: the exposure follows the view.
+pub fn set_up(app: &mut App) {
+    app.insert_resource(SeatExposure {
+        stops: seat_stops(),
+        now: None,
+    });
+    app.add_system(expose_view);
+}
+
+/// The stops after `seconds` on the way from `was` to `aim`, at the pace that covers
+/// `whole` stops in `SEAT_EASE` seconds. Even in stops is even to the eye.
+fn eased(was: f32, aim: f32, whole: f32, seconds: f32) -> f32 {
+    let step = whole / SEAT_EASE * seconds;
+    was + (aim - was).clamp(-step, step)
+}
+
+/// Follows the choice of the camera: the seat is exposed brighter than the road from
+/// outside, and a change of view takes `SEAT_EASE` seconds.
+// A system takes its parameters by value.
+#[allow(clippy::needless_pass_by_value)]
+pub fn expose_view(
+    chase: Res<Chase>,
+    time: Res<Time>,
+    mut seat: ResMut<SeatExposure>,
+    mut cameras: Query<&mut CameraExposure>,
+) {
+    let aim = if chase.from_the_seat { seat.stops } else { 0.0 };
+    let stops = seat
+        .now
+        .map_or(aim, |was| eased(was, aim, seat.stops, time.delta_secs()));
+    if seat.now == Some(stops) {
+        return;
+    }
+    seat.now = Some(stops);
+    for mut camera in &mut cameras {
+        *camera = exposed(stops);
+    }
+}
+
 /// Blue-grey air, thicker below the road, where the mist lies in the valley.
 fn air() -> FogSettings {
     FogSettings {
@@ -206,6 +283,9 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
     }
     if knob("SSR", 1.0) <= 0.0 {
         config.reflections = Reflections::SkyOnly;
+    }
+    if knob("SSAO", 1.0) <= 0.0 {
+        config.occlusion = Occlusion::None;
     }
     if knob("HAZE", 1.0) <= 0.0 {
         config.aerial_perspective = AerialPerspective::None;
@@ -358,4 +438,33 @@ pub fn light_tail_lamps(world: &mut World, car: Entity) {
 pub fn tail_light(brake: f32) -> PointLight {
     PointLight::new(Vec3::new(1.0, 0.07, 0.03), 5.0)
         .with_intensity(knob("LAMP", 40.0) + 120.0 * brake.clamp(0.0, 1.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_of_view_takes_half_a_second_and_ends_at_the_aim() {
+        let frame = 1.0 / 60.0;
+        let mut stops = 0.0;
+        let mut frames = 0;
+        while stops < SEAT_STOPS {
+            let next = eased(stops, SEAT_STOPS, SEAT_STOPS, frame);
+            assert!(next - stops <= SEAT_STOPS / 30.0 + 1e-6, "no frame jumps");
+            stops = next;
+            frames += 1;
+        }
+        assert!((29..=31).contains(&frames), "{frames} frames");
+        assert_eq!(eased(stops, SEAT_STOPS, SEAT_STOPS, frame), SEAT_STOPS);
+        // Back again, and a change half way turns round without a jump.
+        let back = eased(0.45, 0.0, SEAT_STOPS, frame);
+        assert!((0.45 - back - SEAT_STOPS / 30.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn without_stops_the_seat_is_exposed_as_the_road() {
+        assert_eq!(eased(0.0, 0.0, 0.0, 1.0 / 60.0), 0.0);
+        assert_eq!(exposed(0.0), CameraExposure::new(knob("EV", EV100)));
+    }
 }
