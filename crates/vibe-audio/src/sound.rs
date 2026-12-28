@@ -12,6 +12,9 @@ use std::time::Duration;
 
 use rodio::{ChannelCount, Decoder, SampleRate, Source};
 
+use crate::made::{Made, Make};
+use crate::voice::{Samples, STEREO};
+
 /// Why the bytes of a file are not a sound.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SoundError(String);
@@ -24,7 +27,8 @@ impl fmt::Display for SoundError {
 
 impl std::error::Error for SoundError {}
 
-/// A sound decoded whole: its samples, its channels and its rate.
+/// A sound decoded whole: its samples, its channels and its rate. Or one whose samples a game
+/// computes while they play ([`made_by`](Self::made_by)).
 ///
 /// A source that is not streamed plays one. Decoding is done once, on a loading thread of
 /// the engine, so that playing it, and playing it again, costs nothing. Sources that name
@@ -39,6 +43,8 @@ pub struct Sound {
     pub(crate) samples: Vec<f32>,
     pub(crate) channels: ChannelCount,
     pub(crate) rate: SampleRate,
+    /// For a sound that a game makes, what starts a play. It has no samples of its own.
+    pub(crate) made: Option<Make>,
 }
 
 impl Sound {
@@ -59,7 +65,67 @@ impl Sound {
             samples,
             channels,
             rate,
+            made: None,
         })
+    }
+
+    /// A sound whose samples the game computes while they play, for what no file and no
+    /// `.vsound` description can follow: the engine of a car, whose pulses come faster with
+    /// its turns.
+    ///
+    /// `make` starts a play. It gets the frames that the output takes in a second, and gives
+    /// a function that the engine calls for each frame: the left and the right sample, or
+    /// `None` at the end. A source that loops starts a new play then. A source that is not
+    /// placed in the world keeps the two sides, and one that is placed mixes them into one.
+    ///
+    /// The engine calls both on the thread of the sound device or, at the start of a play,
+    /// on that of the game. The frames of a buffer must be ready before the last buffer has
+    /// played: do not lock, allocate or read a file there. Share the numbers of the game as
+    /// atomics, and move to a new value over some milliseconds, as a jump is heard as a
+    /// click.
+    ///
+    /// Put the sound into `Assets<Sound>` under a name that is not a file, and name it in an
+    /// [`AudioSource`](crate::AudioSource).
+    ///
+    /// ```
+    /// use std::sync::atomic::{AtomicU32, Ordering};
+    /// use std::sync::Arc;
+    /// use vibe_audio::Sound;
+    ///
+    /// // A tooth of a saw, as often in a second as the game says.
+    /// let pitch = Arc::new(AtomicU32::new(80));
+    /// let of_the_game = pitch.clone();
+    /// let hum = Sound::made_by(move |rate| {
+    ///     let pitch = pitch.clone();
+    ///     let mut at = 0.0;
+    ///     move || {
+    ///         at = (at + pitch.load(Ordering::Relaxed) as f32 / rate as f32) % 1.0;
+    ///         Some([0.2 * (at - 0.5); 2])
+    ///     }
+    /// });
+    /// assert_eq!(hum.channels(), 2);
+    /// of_the_game.store(120, Ordering::Relaxed);
+    /// ```
+    #[must_use]
+    pub fn made_by<Play, Frames>(make: Play) -> Self
+    where
+        Play: Fn(u32) -> Frames + Send + Sync + 'static,
+        Frames: FnMut() -> Option<[f32; 2]> + Send + 'static,
+    {
+        Self {
+            samples: Vec::new(),
+            channels: STEREO,
+            rate: SampleRate::MIN,
+            made: Some(Arc::new(move |rate| Box::new(make(rate)))),
+        }
+    }
+
+    /// One play of the sound, from its beginning, for an output of `rate` frames a second.
+    pub(crate) fn play(self: Arc<Self>, rate: SampleRate, looped: bool) -> Box<dyn Source + Send> {
+        match &self.made {
+            Some(make) => Box::new(Made::new(make.clone(), rate, looped)),
+            None => Box::new(Samples::new(self, looped)),
+        }
     }
 
     /// The number of channels: 1 for mono, 2 for stereo.
@@ -68,13 +134,18 @@ impl Sound {
         self.channels.get()
     }
 
-    /// The frames of the sound in a second.
+    /// The frames of the sound in a second. 0 for a sound that a game makes, which has the
+    /// rate of the output that plays it.
     #[must_use]
     pub fn sample_rate(&self) -> u32 {
+        if self.made.is_some() {
+            return 0;
+        }
         self.rate.get()
     }
 
-    /// The length of the sound.
+    /// The length of the sound. Zero for a sound that a game makes: nobody knows it before
+    /// it has played.
     #[must_use]
     pub fn duration(&self) -> Duration {
         let frames = self.samples.len() / usize::from(self.channels.get());

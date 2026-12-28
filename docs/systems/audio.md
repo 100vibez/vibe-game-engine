@@ -431,6 +431,28 @@ let samples: Vec<f32> = jump.render(1, 48_000);
 | `EnvelopeLevels` | The level of an `Envelope` at each sample |
 | `Mix` | The sum of a few sounds, each from its own sample and with its own gain |
 
+## Sounds made by the game
+
+A sound that must follow the game from sample to sample, such as the engine of a car, is a function of the game ([REQ-AUDIO-031](../requirements/audio/REQ-AUDIO-031.md)). `Sound::made_by` takes a function that starts a play. It gets the frames that the output takes in a second and gives a function that the engine calls for each frame, until that gives `None`:
+
+```rust,ignore
+let turns = Arc::new(AtomicU32::new(950)); // the game writes it, the sound reads it
+let of_the_game = turns.clone();
+let engine = Sound::made_by(move |rate| {
+    let turns = turns.clone();
+    let mut at = 0.0;
+    move || {
+        at = (at + turns.load(Ordering::Relaxed) as f32 / 15.0 / rate as f32) % 1.0;
+        Some([(1.0 - at).powi(8) * 0.3; 2])
+    }
+});
+let handle = holds.hold::<Sound>(&mut names, "made/engine");
+sounds.insert_with_id(handle.id(), engine);
+commands.spawn(AudioSource::new("made/engine").not_spatial());
+```
+
+Volume, pitch, place, pause and the limit on voices work as for a file. The function runs on the thread of the sound device, so it must not lock, allocate or read a file: a late buffer is a gap in every sound.
+
 ## Sounds of surfaces: hits
 
 A surface of the world, such as wood, metal, stone or glass, describes in a file `.vsurface` what a hit on it sounds like. The engine computes each hit from that description, the speed of the hit, the size of the object and a seed, so that no two hits sound the same and a harder one is louder and brighter ([REQ-AUDIO-010](../requirements/audio/REQ-AUDIO-010.md), [ADR-0124](../decisions/ADR-0124-sounds-of-the-world-made-by-models.md)). The engine plays them when things collide ([When things collide](#when-things-collide)). `ImpactDescription::render` gives the samples of a hit, and `synth::ImpactVoice` gives them one at a time.

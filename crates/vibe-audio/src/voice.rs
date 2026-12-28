@@ -357,6 +357,7 @@ mod tests {
             samples,
             channels: NonZero::new(channels).expect("not zero"),
             rate: NonZero::new(1000).expect("not zero"),
+            made: None,
         })
     }
 

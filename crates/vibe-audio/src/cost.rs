@@ -106,6 +106,7 @@ fn wav() -> Arc<Sound> {
         samples,
         channels: std::num::NonZero::new(1).expect("one"),
         rate: std::num::NonZero::new(RATE).expect("a rate"),
+        made: None,
     })
 }
 

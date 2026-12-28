@@ -216,7 +216,7 @@ impl AudioOutput {
     pub(crate) fn play_recording(&self, sound: Arc<crate::Sound>) -> Player {
         let mixing = self.mixing.as_ref().expect("recording output is open");
         let (player, queue) = Player::new();
-        player.append(crate::voice::Samples::new(sound, false));
+        player.append(sound.play(mixing.rate(), false));
         mixing.mixer().add(queue);
         player
     }
@@ -324,6 +324,7 @@ impl AudioOutput {
         };
         let samples: Box<dyn Source + Send> = match play {
             Play::File(samples) => samples,
+            Play::Sound(sound) => sound.play(mixing.rate(), source.looped),
             Play::Computed(description) => {
                 let seed = source.seed.unwrap_or_else(|| self.seeds.next_u64());
                 let rate = mixing.rate();
