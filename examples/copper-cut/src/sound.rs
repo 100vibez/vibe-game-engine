@@ -11,9 +11,11 @@ mod iron;
 mod mixer;
 mod motor;
 mod parts;
+pub mod pools;
 pub mod run;
+mod splash;
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use vibe_engine::assets::{AssetNames, Assets};
@@ -111,6 +113,10 @@ pub struct Heard {
     seconds: f64,
     /// The stations of the front and the rear axle after the last step.
     axles: Option<[f64; 2]>,
+    /// The stations of the wheels after the last step, of those that stood on the road.
+    wheels: [Option<f64>; 4],
+    /// The seconds at which each axle was last in water.
+    wet: [f64; 2],
 }
 resource!(Heard);
 
@@ -161,6 +167,9 @@ fn follow(
         right: driven.right,
         half: course.road.width_at(course.at(driven.station)) / 2.0,
         wet_load: cars.iter().next().map_or(0.0, car_wet_load),
+        wheels: cars.iter().next().map_or([None; 4], |state| {
+            wheels_on(&course, state, course.at(driven.station))
+        }),
         inside: chase.from_the_seat,
     });
 }
@@ -181,8 +190,20 @@ struct Said {
     half: f64,
     /// How much of its weight the car puts on the wet road.
     wet_load: f32,
+    /// Its wheels, of those that stand on the road.
+    wheels: [Option<Rolls>; 4],
     /// The ear is in the car.
     inside: bool,
+}
+
+/// Where a wheel stands on the road.
+#[derive(Debug, Clone, Copy)]
+struct Rolls {
+    /// The station of the survey, and how far it is from the right edge of the road.
+    station: f64,
+    inward: f64,
+    /// The load on it, 1 when the car stands.
+    load: f32,
 }
 
 impl Heard {
@@ -206,6 +227,7 @@ impl Heard {
         // A car that is put back does not drive over what is between.
         if (said.axles[0] - last[0]).abs() > MOST_IN_A_STEP {
             now.resets.fetch_add(1, Ordering::Relaxed);
+            self.wheels = [None; 4];
             return;
         }
         for axle in 0..2 {
@@ -213,7 +235,50 @@ impl Heard {
                 strike(now, axle, began + part * said.step);
             }
         }
+        self.splash(said, began);
     }
+
+    /// Tells of each axle that came into a pool in this step. Two wheels of an axle are one
+    /// slap, and the next one needs a moment without water.
+    fn splash(&mut self, said: &Said, began: f64) {
+        for (wheel, rolls) in said.wheels.iter().enumerate() {
+            let last = std::mem::replace(&mut self.wheels[wheel], rolls.map(|on| on.station));
+            let (Some(last), Some(on)) = (last, rolls) else {
+                continue;
+            };
+            let Some(part) = pools::wet_from(last, on.station, on.inward) else {
+                continue;
+            };
+            let (axle, at) = (wheel / 2, began + part * said.step);
+            let is_new = at - std::mem::replace(&mut self.wet[axle], at) > CLEAR;
+            // A wheel that creeps into the water makes no slap.
+            let strength = (said.speed.abs() / 16.0).powi(2).min(1.6) * on.load.min(1.5);
+            if is_new && strength > 0.01 {
+                self.now.slaps[axle].set(strength);
+                tell(&self.now.pools[axle], at);
+            }
+        }
+    }
+}
+
+/// The seconds without water after which an axle can splash again.
+const CLEAR: f64 = 0.12;
+
+/// Where the wheels of the car stand, near the station `near` of the road.
+fn wheels_on(course: &Course, state: &VehicleState, near: f64) -> [Option<Rolls>; 4] {
+    let mut rolls = [None; 4];
+    for (rolls, wheel) in rolls.iter_mut().zip(&state.wheels) {
+        if wheel.ground.is_none() || wheel.load <= 0.0 {
+            continue;
+        }
+        let place = (course.road).place_of(wheel.point.as_dvec3(), Some((near, 20.0)));
+        *rolls = Some(Rolls {
+            station: course.surveyed(place.station),
+            inward: course.road.width_at(place.station) / 2.0 - place.right,
+            load: wheel.load / (MASS * EARTH / 4.0),
+        });
+    }
+    rolls
 }
 
 /// A car that is this far from where it was a step ago was put there, in metres.
@@ -240,9 +305,14 @@ pub fn car(now: Arc<Now>) -> Sound {
 
 /// Writes the moment of a hit, in seconds of the game, for the front (0) or the rear axle.
 pub fn strike(now: &Now, axle: usize, seconds: f64) {
+    tell(&now.hits[axle], seconds);
+}
+
+/// Writes a moment, in seconds of the game.
+fn tell(moment: &AtomicU64, seconds: f64) {
     // 0 is "none yet", so that the first microsecond counts as the second.
     let at = ((seconds * 1.0e6) as u64).max(1);
-    now.hits[axle].store(at, Ordering::Relaxed);
+    moment.store(at, Ordering::Relaxed);
 }
 
 #[cfg(test)]

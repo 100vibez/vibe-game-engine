@@ -1,14 +1,19 @@
 //! Writes the sound of the proof run to a file, to listen to it without a drive.
 //!
 //! `cargo run --release -p copper-cut --bin listen -- <file.wav> [seat]` is heard from behind
-//! the car, or with `seat` from the driver's seat.
+//! the car, or with `seat` from the driver's seat. With `gutter` the right wheels go through
+//! the pools at the edge of the road, which the line of the proof run leaves out.
 
-use copper_cut::sound::run::{proof_run, RATE};
+use copper_cut::autopilot::LANE;
+use copper_cut::sound::run::{run_along, GUTTER, RATE};
 
 fn main() -> Result<(), String> {
     let mut asked = std::env::args().skip(1);
     let file = asked.next().ok_or("name a file for the sound")?;
-    let run = proof_run(asked.next().as_deref() == Some("seat"));
+    let asked: Vec<String> = asked.collect();
+    let is_asked = |word: &str| asked.iter().any(|asked| asked == word);
+    let right = if is_asked("gutter") { GUTTER } else { LANE };
+    let run = run_along(right, is_asked("seat"));
     let bytes = wave(&run.frames);
     std::fs::write(&file, bytes).map_err(|error| format!("{file}: {error}"))?;
     println!("{file}: {} s", run.frames.len() / RATE as usize);

@@ -5,7 +5,8 @@ use std::sync::atomic::Ordering;
 
 use vibe_engine::physics::VehicleState;
 
-use super::{car_wet_load, Heard, Mixer, Said};
+use super::{car_wet_load, wheels_on, Heard, Mixer, Said};
+use crate::autopilot::LANE;
 use crate::car::WHEELBASE;
 use crate::driving::Controls;
 use crate::game::{engine_now, Car};
@@ -30,6 +31,8 @@ pub struct Run {
     /// The seconds at which the front and the rear axle went over the iron. Their hits come
     /// [`HIT_DELAY`](super::HIT_DELAY) later.
     pub iron: [f64; 2],
+    /// The seconds at which each axle came into a pool.
+    pub pools: [Vec<f64>; 2],
 }
 
 impl Run {
@@ -50,7 +53,21 @@ impl Run {
 /// When the road of the first drive cannot be read.
 #[must_use]
 pub fn proof_run(inside: bool) -> Run {
-    let mut sim = Sim::on_road(road::START);
+    run_along(LANE, inside)
+}
+
+/// The middle of a car whose right wheels go through the pools of the gutter, in metres to
+/// the right of the middle of the road.
+pub const GUTTER: f64 = 2.3;
+
+/// The proof run on the line that is `right` metres to the right of the middle of the road.
+///
+/// # Panics
+///
+/// When the road of the first drive cannot be read.
+#[must_use]
+pub fn run_along(right: f64, inside: bool) -> Run {
+    let mut sim = Sim::on_road_at(road::START, right);
     let mut heard = Heard::default();
     let mut mixer = Mixer::new(&heard.now, RATE);
     let mut run = Run::default();
@@ -68,6 +85,12 @@ pub fn proof_run(inside: bool) -> Run {
         run.frames
             .extend((0..RATE / STEPS).map(|_| mixer.frame(&heard.now)));
         run.stations.push(sim.surveyed());
+        for (seen, told) in run.pools.iter_mut().zip(&heard.now.pools) {
+            let at = told.load(Ordering::Relaxed) as f64 / 1.0e6;
+            if at > 0.0 && seen.last() != Some(&at) {
+                seen.push(at);
+            }
+        }
         stood += u32::from(has_arrived);
         if stood > STANDS * STEPS {
             break;
@@ -98,6 +121,7 @@ fn said(sim: &Sim, controls: Controls, inside: bool) -> Said {
         right,
         half: course.road.width_at(place) / 2.0,
         wet_load: state.map_or(0.0, car_wet_load),
+        wheels: state.map_or([None; 4], |state| wheels_on(course, state, place)),
         inside,
     }
 }
@@ -149,5 +173,36 @@ mod tests {
                 assert!(hit > before + 5.0, "before {before}, hit {hit}, {inside}");
             }
         }
+    }
+    #[test]
+    fn the_pools_slap_in_the_gutter_and_not_on_the_line_of_the_proof_run() {
+        assert!(proof_run(false).pools.iter().all(Vec::is_empty));
+        let run = run_along(GUTTER, false);
+        let [front, rear] = &run.pools;
+        // An axle splashes again after 0.12 s without water, so that pools close to each
+        // other are one splash at this speed.
+        for axle in [front, rear] {
+            assert!((6..=15).contains(&axle.len()), "{axle:?}");
+            assert!(
+                axle.windows(2).all(|two| two[1] - two[0] > 0.12),
+                "{axle:?}"
+            );
+        }
+        // The first pool of both: the rear axle comes 2.7 m later.
+        assert!((0.1..0.6).contains(&(rear[0] - front[0])));
+        let dry = run_along(LANE, false);
+        let slap = |run: &Run, at: f64| {
+            let from = ((at + 0.045) * f64::from(RATE)) as usize;
+            let part = &run.frames[from..from + 2400];
+            // What the engine has little of.
+            let high = part.windows(2).map(|two| [two[1][1] - two[0][1]; 2]);
+            level(&high.collect::<Vec<_>>())
+        };
+        let heard = front
+            .iter()
+            .filter(|at| slap(&run, **at) > slap(&dry, **at) + 3.0);
+        let heard = heard.count();
+        println!("{heard} of {} slaps stand out", front.len());
+        assert!(heard * 3 >= front.len() * 2, "{heard} of {}", front.len());
     }
 }

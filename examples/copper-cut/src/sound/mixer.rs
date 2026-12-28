@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use super::iron::Hit;
 use super::motor::Cylinders;
 use super::parts::{decibels, Echo, Glide, Low, Noise};
+use super::splash::Splash;
 
 /// The turns of the engine in a minute when nothing is asked of it.
 pub const IDLE: f32 = 950.0;
@@ -56,6 +57,10 @@ pub struct Now {
     /// The moments in which the front and the rear axle were on the iron, in microseconds
     /// of the time of the game. 0 before the first.
     pub hits: [AtomicU64; 2],
+    /// The same for the moments in which an axle came into a pool, and how strong its slap
+    /// is: 1 for a wheel with its rest load at 16 m/s.
+    pub pools: [AtomicU64; 2],
+    pub slaps: [Number; 2],
     /// Raised by one when the car is put back: hits that are still to come are forgotten.
     pub resets: AtomicU32,
 }
@@ -84,6 +89,10 @@ pub struct Mixer {
     hits: [Option<Hit>; 2],
     /// The hits of the game that were seen, and the resets.
     seen: [u64; 2],
+    /// The splashes, three for each axle: the next pool comes before the last one is quiet.
+    splashes: [Option<Splash>; 6],
+    seen_pools: [u64; 2],
+    splashed: usize,
     resets: u32,
     /// Which frame the start of the game's time is, as the first of two hits set it.
     began: Option<f64>,
@@ -111,6 +120,9 @@ impl Mixer {
             motor: Cylinders::new(IDLE, rate),
             hits: [None, None],
             seen: [0, 1].map(|axle: usize| now.hits[axle].load(Ordering::Relaxed)),
+            splashes: Default::default(),
+            seen_pools: [0, 1].map(|axle: usize| now.pools[axle].load(Ordering::Relaxed)),
+            splashed: 0,
             resets: now.resets.load(Ordering::Relaxed),
             began: None,
             echo: Echo::new(0.1, rate),
@@ -146,20 +158,29 @@ impl Mixer {
             self.began = None;
             // What rings goes on; what was still to come does not.
             let hits = self.hits.iter_mut();
-            hits.for_each(|hit| *hit = hit.take().filter(super::iron::Hit::has_begun));
+            hits.for_each(|hit| *hit = hit.take().filter(Hit::has_begun));
+            let splashes = self.splashes.iter_mut();
+            splashes.for_each(|splash| *splash = splash.take().filter(Splash::has_begun));
         }
         for axle in 0..2 {
             let at = now.hits[axle].load(Ordering::Relaxed);
             if at != std::mem::replace(&mut self.seen[axle], at) && at != 0 {
-                self.strike(axle, at);
+                self.hits[axle] = Some(Hit::new(axle == 1, self.wait_for(at), self.rate));
+            }
+            let at = now.pools[axle].load(Ordering::Relaxed);
+            if at != std::mem::replace(&mut self.seen_pools[axle], at) && at != 0 {
+                let wait = self.wait_for(at);
+                let strength = now.slaps[axle].get().clamp(0.0, 2.0);
+                self.splashes[self.splashed % 6] = Some(Splash::new(strength, wait, self.rate));
+                self.splashed += 1;
             }
         }
     }
 
-    /// Plans the hit of an axle that was on the iron at `at` microseconds of the game. The
+    /// The frames until what an axle did at `at` microseconds of the game is heard. The
     /// second of two is as far from the first as the axles were in the game, whenever its
     /// news came.
-    fn strike(&mut self, axle: usize, at: u64) {
+    fn wait_for(&mut self, at: u64) -> u64 {
         let at = at as f64 / 1.0e6 * f64::from(self.rate);
         let soon = self.frame as f64 + f64::from(HIT_DELAY * self.rate);
         let planned = self.began.map(|began| began + at);
@@ -168,8 +189,7 @@ impl Mixer {
             _ => soon,
         };
         self.began = Some(start - at);
-        let wait = (start - self.frame as f64).round().max(0.0) as u64;
-        self.hits[axle] = Some(Hit::new(axle == 1, wait, self.rate));
+        (start - self.frame as f64).round().max(0.0) as u64
     }
 
     /// The next frame: the left and the right sample.
@@ -189,11 +209,19 @@ impl Mixer {
         let rock = self.rock(motor.outlets[0] + motor.outlets[1] + motor.intake, read);
         let [near, far] = self.wash(read, inside);
         let beside = of(1.0, 0.355);
+        let water = self.water() * beside;
         let iron = iron * of(1.0, 0.8);
         // The two outlets are a little apart, and the rock is at the left.
         let left = straight[0] + straight[1] * 0.75 + middle + iron + rock * beside + near * beside;
-        let right =
-            straight[1] + straight[0] * 0.75 + middle + iron + rock * 0.35 * beside + far * beside;
+        // The pools are at the right.
+        let left = left + water * 0.5;
+        let right = straight[1]
+            + straight[0] * 0.75
+            + middle
+            + iron
+            + rock * 0.35 * beside
+            + far * beside
+            + water;
         let mut frame = [left, right];
         for (sample, still) in frame.iter_mut().zip(&mut self.still) {
             // The pulses push one way only. What does not move is not heard, and would take
@@ -220,6 +248,18 @@ impl Mixer {
         }
         if is_struck {
             self.ducked.now = decibels(DUCKED.0);
+        }
+        sum
+    }
+
+    /// The splashes that sound now.
+    fn water(&mut self) -> f32 {
+        let mut sum = 0.0;
+        for splash in &mut self.splashes {
+            match splash.as_mut().and_then(Splash::next) {
+                Some(sample) => sum += sample,
+                None => *splash = None,
+            }
         }
         sum
     }
