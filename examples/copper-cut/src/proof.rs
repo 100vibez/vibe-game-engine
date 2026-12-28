@@ -33,7 +33,7 @@ const END: f64 = 415.0;
 const SETTLED: u32 = 90;
 /// The two levels, in the order of the drives.
 const LEVELS: [QualityTier; 2] = [QualityTier::Medium, QualityTier::High];
-/// The program ends after this time, whatever happens.
+/// Loading may take this time, and so may the drives: then the program ends.
 const LONGEST: Duration = Duration::from_secs(110);
 
 /// The frames of one drive.
@@ -105,6 +105,24 @@ impl Proof {
             held: None,
         }
     }
+
+    /// Counts a frame in which everything is there, or not, and says whether the drives begin
+    /// now. The time to load is not taken from theirs.
+    fn gets_ready(&mut self, is_there: bool, now: Instant) -> bool {
+        self.ready = if is_there { self.ready + 1 } else { 0 };
+        let begins = self.ready == READY;
+        if begins {
+            self.began = now;
+        }
+        begins
+    }
+
+    /// Whether the second drive has not begun: the station is read in the fixed step, so on
+    /// a fast screen it is still that of the end for some frames after the restart.
+    fn waits_for_the_start(&self, station: f64) -> bool {
+        let has_begun = self.drives[self.turn].iter().any(|d| !d.frames.is_empty());
+        self.turn > 0 && !has_begun && station > HALF
+    }
 }
 
 /// Adds the measured drive when it is asked for.
@@ -149,8 +167,7 @@ fn run(
     }
     if proof.ready < READY {
         let is_there = queue.get().is_none_or(AssetQueue::is_idle) && !cars.is_empty();
-        proof.ready = if is_there { proof.ready + 1 } else { 0 };
-        if proof.ready == READY {
+        if proof.gets_ready(is_there, now) {
             state.1.set(look::render_config_at(LEVELS[0]));
         }
         return;
@@ -167,6 +184,9 @@ fn run(
         if let Some(picture) = picture {
             commands.insert_resource(picture);
         }
+        return;
+    }
+    if proof.waits_for_the_start(driven.station) {
         return;
     }
     if let Some(key) = wanted(&flow, &keys, &chase, driven.station) {
@@ -237,12 +257,25 @@ mod tests {
     use vibe_engine::core::CorePlugin;
     use vibe_engine::input::InputPlugin;
 
-    /// Moves the car as the game does with these keys, 3 m in a frame.
-    fn pretend(keys: Res<Keys>, mut driven: ResMut<Driven>) {
+    /// Where the car is. The game reads its station from that in the fixed step only.
+    #[derive(Debug, Default)]
+    struct Place {
+        station: f64,
+        frame: u32,
+    }
+    resource!(Place);
+
+    /// Moves the car as the game does with these keys, 3 m in a frame, on a screen that is
+    /// four times as fast as the fixed step.
+    fn pretend(keys: Res<Keys>, mut place: ResMut<Place>, mut driven: ResMut<Driven>) {
         if keys.back_to_start {
-            driven.station = 2.5;
+            place.station = 2.5;
         } else if keys.autopilot {
-            driven.station += 3.0;
+            place.station += 3.0;
+        }
+        place.frame += 1;
+        if place.frame.is_multiple_of(4) {
+            driven.station = place.station;
         }
     }
 
@@ -259,6 +292,7 @@ mod tests {
             ..Default::default()
         });
         app.insert_resource(Flow::default());
+        app.insert_resource(Place::default());
         app.insert_resource(screen::Block {
             speed: true,
             numbers: false,
