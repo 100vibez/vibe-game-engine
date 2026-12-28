@@ -84,6 +84,7 @@ fn scene(kits: &Kits, size: (u32, u32)) -> Result<(HeadlessRenderer, Entity), St
     scenery::place(world, scenery::pieces(kits)?);
     scenery::place_lamp(world, kits)?;
     let car = scenery::place_car(world, kits)?;
+    look::light_tail_lamps(world, car);
     Ok((renderer, car))
 }
 
