@@ -140,26 +140,43 @@ fn drive(renderer: &mut HeadlessRenderer, car: Entity) -> Result<(), String> {
     for level in [QualityTier::Medium, QualityTier::High] {
         renderer.set_config(look::render_config_at(level));
         for view in [CarView::Seat, CarView::Outside] {
-            scenery::show_view(renderer.world_mut(), view);
-            let mut frames = Drive::default();
-            for (step, (station, body)) in places.iter().enumerate() {
-                if let Some(mut place) = renderer.world_mut().get_mut::<Transform>(car) {
-                    *place = model(body);
-                }
-                let (place, turned) = camera(body, view);
-                renderer.move_camera(place, turned);
-                // The first picture of a drive waits for what a new view needs.
-                if step == 0 {
-                    renderer.run(BEFORE)?;
-                }
-                let start = Instant::now();
-                renderer.run(1)?;
-                frames.add(start.elapsed(), *station);
-            }
+            let frames = drive_once(renderer, car, &places, view)?;
             println!("{}", frames.report(&format!("{level:?}, {view:?}")));
         }
     }
     Ok(())
+}
+
+/// Draws the drive in one view.
+fn drive_once(
+    renderer: &mut HeadlessRenderer,
+    car: Entity,
+    places: &[(f64, Transform)],
+    view: CarView,
+) -> Result<Drive, String> {
+    scenery::show_view(renderer.world_mut(), view);
+    // The first picture of a drive waits for what a new view needs.
+    if let Some((_, body)) = places.first() {
+        put(renderer, car, body, view);
+        renderer.run(BEFORE)?;
+    }
+    let mut frames = Drive::default();
+    for (station, body) in places {
+        put(renderer, car, body, view);
+        let start = Instant::now();
+        renderer.run(1)?;
+        frames.add(start.elapsed(), *station);
+    }
+    Ok(frames)
+}
+
+/// Puts the car somewhere and the camera where the view has it.
+fn put(renderer: &mut HeadlessRenderer, car: Entity, body: &Transform, view: CarView) {
+    if let Some(mut place) = renderer.world_mut().get_mut::<Transform>(car) {
+        *place = model(body);
+    }
+    let (place, turned) = camera(body, view);
+    renderer.move_camera(place, turned);
 }
 
 /// Draws the picture of one eye and prints what its frame costs.

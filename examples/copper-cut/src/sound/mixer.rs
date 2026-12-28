@@ -144,11 +144,9 @@ impl Mixer {
         if resets != self.resets {
             self.resets = resets;
             self.began = None;
-            for hit in &mut self.hits {
-                if hit.as_ref().is_some_and(|hit| !hit.has_begun()) {
-                    *hit = None;
-                }
-            }
+            // What rings goes on; what was still to come does not.
+            let hits = self.hits.iter_mut();
+            hits.for_each(|hit| *hit = hit.take().filter(super::iron::Hit::has_begun));
         }
         for axle in 0..2 {
             let at = now.hits[axle].load(Ordering::Relaxed);
