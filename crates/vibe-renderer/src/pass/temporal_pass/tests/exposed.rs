@@ -36,7 +36,9 @@ fn req_rnd_021_the_picture_does_not_depend_on_the_unit_of_the_light() {
         return;
     };
     // There is something to mix: pixels at the edges lie between 0.02 and 1.5.
-    let between = near_one.iter().filter(|light| (0.03..1.45).contains(*light));
+    let between = near_one
+        .iter()
+        .filter(|light| (0.03..1.45).contains(*light));
     assert!(between.count() > 100, "the bars have soft edges");
     for (at, (one, other)) in near_one.iter().zip(&real).enumerate() {
         let off = (one - other).abs();
