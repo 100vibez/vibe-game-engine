@@ -24,6 +24,7 @@
 //! ssr.resolve(&mut encoder, &ibl_textures);
 //! ```
 
+mod mirror;
 mod pipeline;
 mod resolve;
 mod scene_mips;
@@ -31,6 +32,7 @@ mod settings;
 mod surroundings;
 mod uniforms;
 
+pub use mirror::Mirror;
 pub use pipeline::SsrPipeline;
 pub use resolve::{SsrResolveParams, SsrResolvePipeline};
 pub(crate) use scene_mips::SceneMips;

@@ -2,9 +2,33 @@
 
 use std::sync::Arc;
 
+use vibe_assets::gpu_texture::TextureContent;
 use vibe_assets::{AssetId, EncodedImage, Model, PictureSettings};
 
-use super::MaterialTextures;
+/// The textures of a material: base colour, metallic and roughness, normal, emissive and
+/// occlusion.
+pub(in crate::render) type MaterialTextures = [Option<TextureId>; 5];
+
+/// The textures of a material with what each holds. The picture of a clear coat takes the slot
+/// of the occlusion, and has three channels (ADR-0223).
+pub(in crate::render) fn with_contents(
+    textures: &MaterialTextures,
+) -> impl Iterator<Item = (Option<TextureId>, TextureContent)> + use<> {
+    let slots = (*textures).into_iter().zip(MATERIAL_CONTENTS);
+    slots.map(|(id, content)| match id {
+        Some(TextureId::Coat(..)) => (id, TextureContent::Color),
+        _ => (id, content),
+    })
+}
+
+/// What each texture of a material holds, in the order of [`MaterialTextures`].
+pub(in crate::render) const MATERIAL_CONTENTS: [TextureContent; 5] = [
+    TextureContent::Color,
+    TextureContent::MetallicRoughness,
+    TextureContent::Normal,
+    TextureContent::Color,
+    TextureContent::Occlusion,
+];
 
 /// A picture: in a file of its own, or inside the file of a model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -31,6 +55,9 @@ pub(in crate::render) enum TextureId {
     Spread(Picture, Picture),
     /// Linear transmission in alpha, with the optional emission in RGB.
     Glass(Picture, Option<Picture>),
+    /// The clear coat of the first picture in green and blue, with the optional occlusion in
+    /// red (ADR-0223).
+    Coat(Picture, Option<Picture>),
 }
 
 impl TextureId {
@@ -44,7 +71,7 @@ impl TextureId {
         match self {
             Self::File(asset) => Some(Picture::File(asset)),
             Self::InModel(model, copy, image) => Some(Picture::InModel(model, copy, image)),
-            Self::Spread(..) | Self::Glass(..) => None,
+            Self::Spread(..) | Self::Glass(..) | Self::Coat(..) => None,
         }
     }
 
@@ -52,7 +79,7 @@ impl TextureId {
     pub(in crate::render) fn pictures(self) -> [Option<Picture>; 2] {
         match self {
             Self::Spread(roughness, normals) => [Some(roughness), Some(normals)],
-            Self::Glass(map, glow) => [Some(map), glow],
+            Self::Glass(map, other) | Self::Coat(map, other) => [Some(map), other],
             _ => [self.picture(), None],
         }
     }

@@ -270,8 +270,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Sample GBuffer
     let depth = load_depth_at(uv);
-    let normal_raw = load_normal_at(uv);
-    let roughness = textureSampleLevel(gbuffer_roughness, gbuffer_sampler, uv, 0.0).r;
+    let normals = textureLoad(gbuffer_normal, vec2<i32>(traced), 0);
+    let reflectance = textureSampleLevel(gbuffer_roughness, gbuffer_sampler, uv, 0.0);
+    let mirror = mirror_of(normals, reflectance);
+    let normal_raw = oct_decode(mirror.xy);
+    let roughness = mirror.z;
 
     // Early out for sky/background
     if depth >= 1.0 {

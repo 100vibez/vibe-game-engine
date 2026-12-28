@@ -34,6 +34,9 @@ impl TextureFlags {
     /// and not from 0 to 1 (bit 5). It is a property of the texture, not of the material: who
     /// binds the texture sets it (REQ-ASSET-031, criterion 8).
     pub const NORMAL_HAS_SIGN: u32 = 1 << 5;
+    /// The picture in the slot of the occlusion holds factors of the clear coat in green and of
+    /// its roughness in blue (bit 6). Who binds the texture sets it, too (ADR-0223).
+    pub const HAS_CLEAR_COAT: u32 = 1 << 6;
     /// The metallic-roughness map is read at the second texture coordinate of the vertex
     /// (bit 12, REQ-ASSET-044). Bits 8 to 11 hold the look of the material. The mesh decides
     /// it and not the material: see [`SecondCoordinates`](crate::SecondCoordinates).

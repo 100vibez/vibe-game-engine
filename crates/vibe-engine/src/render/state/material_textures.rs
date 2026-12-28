@@ -9,9 +9,7 @@ use vibe_renderer::{create_material_texture_bind_group, Material};
 use super::RenderState;
 use crate::asset_loading::{Found, Named, Stores};
 use crate::render::copies::BoundTextures;
-use crate::render::textures::{
-    MaterialTextures, Picture, PictureSource, TextureId, MATERIAL_CONTENTS,
-};
+use crate::render::textures::{with_contents, MaterialTextures, Picture, PictureSource, TextureId};
 
 impl RenderState {
     /// Asks the threads for the textures of a material that are pictures in files of their
@@ -30,8 +28,7 @@ impl RenderState {
             &material.ao_texture,
         ];
         let mut waits = false;
-        let textures_of = textures.iter().copied().zip(MATERIAL_CONTENTS);
-        for ((id, content), path) in textures_of.zip(paths) {
+        for ((id, content), path) in with_contents(textures).zip(paths) {
             let name = path.as_deref().unwrap_or("texture");
             waits |= match id {
                 Some(TextureId::File(asset)) => {
@@ -130,7 +127,7 @@ impl RenderState {
         }
 
         let waits = self.make_textures(material, textures, stores);
-        let textures_of = textures.iter().copied().zip(MATERIAL_CONTENTS);
+        let textures_of = with_contents(textures);
 
         // Textures that are not set or failed to load use the fallback.
         let mut views = self.default_textures.material_views();

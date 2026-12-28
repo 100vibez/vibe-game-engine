@@ -34,6 +34,7 @@ fn light_around(
             let rough = smoothstep(0.3, 0.9, roughness);
             let mirrored = mix(sky_light * open, probes.second, rough);
             sky_light = mix(sky_light, mirrored, probes.trust);
+            sky_open = mix(1.0, open, probes.trust);
         }
     }
     result.mirrored = local.rgb + sky_light * (1.0 - local.a);

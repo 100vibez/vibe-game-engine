@@ -4,7 +4,8 @@
 // hit, weighted by how much the surface reflects. Where no ray hits, the scene
 // keeps its sky reflection. Inside the box of a reflection probe, that reflection
 // shows what the probe saw (ADR-0095); `reflection_probes.wgsl` is joined after
-// this file.
+// this file, after the files that say what a pixel mirrors (`ssr_mirror_f0.wgsl`,
+// `ssr_resolve_f0.wgsl`, or those of a frame with a clear coat).
 
 // ============================================================================
 // Uniform Structures
@@ -96,18 +97,6 @@ fn sample_reflection(hit_uv: vec2<f32>, origin: vec2<f32>, roughness: f32) -> ve
     return textureSampleLevel(scene_color, scene_sampler, hit_uv, level).rgb;
 }
 
-/// Returns how much of the reflected light reaches the camera.
-///
-/// Analytic fit of the BRDF lookup table the opaque pass uses, by Karis.
-fn environment_brdf(f0: vec3<f32>, roughness: f32, n_dot_v: f32) -> vec3<f32> {
-    let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
-    let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
-    let r = roughness * c0 + c1;
-    let a = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
-    let scale_bias = vec2<f32>(-1.04, 1.04) * a + r.zw;
-    return f0 * scale_bias.x + scale_bias.y;
-}
-
 /// Folds a place on a square back to a direction (octahedral map).
 fn oct_decode(place: vec2<f32>) -> vec3<f32> {
     var v = vec3<f32>(place, 1.0 - abs(place.x) - abs(place.y));
@@ -185,8 +174,12 @@ fn mix_hits(rays: Rays, pixel: vec2<i32>, normal: vec3<f32>, roughness: f32) -> 
         let place = min(ray * rays.block + vec2<i32>(params.traced_pixel), last_pixel);
         let away = abs(vec2<f32>(place - pixel)) / vec2<f32>(rays.block);
         let near = max(1.0 - away, vec2<f32>(0.0));
-        let other_normal = oct_decode(textureLoad(gbuffer_normal, place, 0).xy);
-        let other_roughness = textureLoad(gbuffer_roughness, place, 0).r;
+        let other = mirror_of(
+            textureLoad(gbuffer_normal, place, 0),
+            textureLoad(gbuffer_roughness, place, 0),
+        );
+        let other_normal = oct_decode(other.xy);
+        let other_roughness = other.z;
         let alike = pow(saturate(dot(normal, other_normal)), 32.0)
             * saturate(1.0 - 10.0 * abs(roughness - other_roughness));
         // Never nothing, for a pixel that no ray around it is like.
@@ -230,9 +223,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     let reflectance = textureLoad(gbuffer_roughness, pixel, 0);
-    let roughness = reflectance.r;
-    let f0 = reflectance.gba;
-    let normal = oct_decode(textureLoad(gbuffer_normal, pixel, 0).xy);
+    let mirror = mirror_of(textureLoad(gbuffer_normal, pixel, 0), reflectance);
+    let roughness = mirror.z;
+    let normal = oct_decode(mirror.xy);
     let reflection = mix_hits(rays, pixel, normal, roughness);
     if reflection.confidence <= 0.001 {
         return vec4<f32>(scene.rgb, 1.0);
@@ -246,7 +239,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let local = light_from_reflection_probes(world_place(uv, pixel), reflected, roughness);
     let sky_color = local.rgb + distant * (1.0 - local.a);
 
-    let brdf = environment_brdf(f0, roughness, saturate(dot(normal, -ray)));
+    let brdf = reflected_share(reflectance, pixel, saturate(dot(normal, -ray)), -ray);
     // Only as much of the sky is taken away as was added. Indoors that is little. Its
     // brightness is in the alpha of the scene.
     let brightness = vec3<f32>(0.2126, 0.7152, 0.0722);

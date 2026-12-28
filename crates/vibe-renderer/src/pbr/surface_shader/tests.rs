@@ -27,6 +27,7 @@ fn every_key() -> impl Iterator<Item = SurfaceShader> {
         volume_light: bits & 256 != 0,
         lit_air: false,
         looks: false,
+        clear_coat: ClearCoat::None,
     })
 }
 
@@ -62,6 +63,16 @@ fn cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
                 .flat_map(|key| {
                     let looks = SurfaceShader { looks: true, ..key };
                     ENTRIES.map(|entry| (looks, entry))
+                }),
+        )
+        // With clear coats, beside every way to find the light that is mirrored.
+        .chain(
+            every_key()
+                .filter(|key| !key.probe_volumes && !key.contact_shadows)
+                .flat_map(|key| [ClearCoat::Layer, ClearCoat::SunAndSky].map(|coat| (key, coat)))
+                .flat_map(|(key, clear_coat)| {
+                    let coated = SurfaceShader { clear_coat, ..key };
+                    ENTRIES.map(|entry| (coated, entry))
                 }),
         )
 }

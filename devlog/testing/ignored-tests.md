@@ -159,6 +159,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 |---|---|---|---|
 | `time_of_a_look_on_every_pixel` | `crates/vibe-engine/tests/render_features/surface_looks/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_a_look_on_every_pixel -- --ignored --nocapture` | #1606 |
 
+### `measure-clear-coat`: the time of a clear coat on every pixel
+
+- **Why:** it measures what a clear coat on every pixel adds to the passes of a frame together at 1920×1080, for criterion 9 of REQ-RND-152: without a coat, with the coat of the lowest level and with all of it, under the sun alone and with eight lamps that each reach every pixel. The times depend on the GPU and its clocks.
+- **Needs:** a GPU with timestamps, all features, and a quiet machine. It measures the GPU alone, so a release build is not needed. Without a GPU the test passes and prints "skipped"; with `VIBE_REQUIRE_GPU=1` it panics.
+- **Asserts:** the limit of the criterion under the sun alone, which is that of an Apple M5. It fails when the GPU gives no times. On another GPU the test prints its times and may fail.
+- **Decision:** ADR-0223, REQ-RND-152.
+- **Revisit:** when the shader of surfaces, the reflections on the screen or the clear coat change.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `time_of_a_clear_coat_on_every_pixel` | `crates/vibe-engine/tests/render_features/clear_coat/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_a_clear_coat_on_every_pixel -- --ignored --nocapture` | #1515 |
+
 ### `measure-rounding`: what the rounding to the display leaves with film grain
 
 - **Why:** it prints what is left of the rounding on a dark wall with film grain when the picture is rounded once after the grain, as the engine does, and for the two forms that round twice and were not taken. The numbers are those of the amendment of ADR-0188 of 2026-12-26. The forms that round twice read a picture of 8 bits through a filter, and what that leaves differs from driver to driver, so the numbers cannot be a limit.
@@ -485,7 +497,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `crates/vibe-renderer/src/graph/pass.rs` | `module` | d6b2e7fb |
 | `crates/vibe-renderer/src/graph/resource.rs` | `BufferDesc` | d6b2e7fb |
 | `crates/vibe-renderer/src/graph/resource.rs` | `TextureDesc` | d6b2e7fb |
-| `crates/vibe-renderer/src/material.rs` | `MaterialTextures` | cdc0a4cf |
+| `crates/vibe-renderer/src/material/textures.rs` | `MaterialTextures` | cdc0a4cf |
 | `crates/vibe-renderer/src/pass/mod.rs` | `module` | 56af34e4 |
 | `crates/vibe-scene/src/builder.rs` | `module` | 4a7e17d1 |
 | `crates/vibe-scene/src/registry.rs` | `module` | 4a7e17d1 |

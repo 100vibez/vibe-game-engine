@@ -132,6 +132,7 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
     let emissive = input.floats::<3>()?;
     let emissive_strength = input.f32()?;
     let transmission = input.f32()?;
+    let (clearcoat, clearcoat_roughness) = (input.f32()?, input.f32()?);
     let (normal_scale, occlusion_strength) = (input.f32()?, input.f32()?);
     let double_sided = input.flag()?;
     let alpha_mode = match input.u8()? {
@@ -142,20 +143,11 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         2 => AlphaMode::Blend,
         _ => return Err(ModelError::NotTheForm("an alpha mode is unknown".into())),
     };
-    let mut indices = [None; 6];
+    let mut indices = [None; 7];
     for index in &mut indices {
         *index = input.maybe(Reader::len)?;
     }
-    let [base, metal, normal, occlusion, emissive_texture, glass] = indices;
-    let mut placements = [TexturePlacement::default(); 6];
-    for placement in &mut placements {
-        *placement = TexturePlacement {
-            coordinates: input.u32()?,
-            offset: input.floats::<2>()?,
-            rotation: input.f32()?,
-            scale: input.floats::<2>()?,
-        };
-    }
+    let [base, metal, normal, occlusion, emissive_texture, glass, coat] = indices;
     Ok(ModelMaterial {
         name,
         base_color,
@@ -165,6 +157,9 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         emissive_strength,
         transmission,
         transmission_texture_index: glass,
+        clearcoat,
+        clearcoat_roughness,
+        clearcoat_texture_index: coat,
         normal_scale,
         occlusion_strength,
         double_sided,
@@ -174,8 +169,22 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         normal_texture_index: normal,
         occlusion_texture_index: occlusion,
         emissive_texture_index: emissive_texture,
-        placements,
+        placements: placements(input)?,
     })
+}
+
+/// Where the textures of a material lie, in the order of its slots.
+fn placements(input: &mut Reader) -> Result<[TexturePlacement; 7], ModelError> {
+    let mut placements = [TexturePlacement::default(); 7];
+    for placement in &mut placements {
+        *placement = TexturePlacement {
+            coordinates: input.u32()?,
+            offset: input.floats::<2>()?,
+            rotation: input.f32()?,
+            scale: input.floats::<2>()?,
+        };
+    }
+    Ok(placements)
 }
 
 fn texture(input: &mut Reader, folder: Option<&Path>) -> Result<ModelTexture, ModelError> {

@@ -93,6 +93,7 @@ fn pictures_shown(model: &Model, root: &Path) -> Vec<String> {
             material.emissive_texture_index,
             material.occlusion_texture_index,
             material.transmission_texture_index,
+            material.clearcoat_texture_index,
         ]
     });
     let files = shown.flatten().filter_map(|index| {

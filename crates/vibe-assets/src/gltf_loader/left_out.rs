@@ -1,13 +1,14 @@
 //! What a glTF file has that a model does not carry (REQ-ASSET-018, criterion 8).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use gltf::animation::Property;
 use gltf::mesh::Mode;
 use gltf::Semantic;
 
 /// The extensions that the reader takes into a model.
-const READ: [&str; 3] = [
+const READ: [&str; 4] = [
+    super::clear_coat::NAME,
     "KHR_materials_emissive_strength",
     "KHR_materials_transmission",
     "KHR_texture_transform",
@@ -52,6 +53,7 @@ pub(super) fn of(document: &gltf::Document) -> Vec<String> {
         let names: Vec<_> = attributes.into_iter().collect();
         found.push(format!("vertex attributes: {}", names.join(", ")));
     }
+    found.extend(of_clear_coats(document));
     let extensions: Vec<_> = document
         .extensions_used()
         .filter(|name| !READ.contains(name))
@@ -60,4 +62,17 @@ pub(super) fn of(document: &gltf::Document) -> Vec<String> {
         found.push(format!("extensions: {}", extensions.join(", ")));
     }
     found
+}
+
+/// What the clear coats of the file have that a model does not carry, with the number of the
+/// materials.
+fn of_clear_coats(document: &gltf::Document) -> impl Iterator<Item = String> {
+    let mut materials = BTreeMap::new();
+    let coats = document.materials().map(|m| super::clear_coat::of(&m));
+    for what in coats.flat_map(|coat| coat.left_out) {
+        *materials.entry(what).or_insert(0) += 1;
+    }
+    materials
+        .into_iter()
+        .map(|(what, count)| format!("{what}: {count}"))
 }

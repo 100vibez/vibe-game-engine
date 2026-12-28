@@ -33,6 +33,9 @@ use crate::slots::{
 };
 
 mod post;
+mod surface;
+
+use surface::surface_shader;
 
 /// What the scene and its camera ask of the picture. A change puts the frame together again.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -81,6 +84,8 @@ pub struct FrameFeatures {
     reflections: Option<ScreenSpaceReflections>,
     has_water: bool,
     has_looks: bool,
+    /// Whether a material has a clear coat, from [`Self::draw_coats`] on.
+    draws_coats: bool,
     water: Option<super::water::WaterMirror>,
     transparent: Option<SortedBlended>,
     /// The sprites, from [`Self::draw_sprites`] on.
@@ -252,7 +257,8 @@ impl FrameFeatures {
         set(&mut self.indirect_light, probes.then_some(()));
         let background = deferred.is_none().then_some(config.background);
         set(&mut self.background, background);
-        set(&mut self.surface_depth, deferred);
+        let depth = self.surface_parts(config, deferred);
+        set(&mut self.surface_depth, depth);
         set(&mut self.from_depth, Some(()));
         let (screen_space, game) = match &config.occlusion {
             Occlusion::ScreenSpace(settings) => (Some(settings.clone()), None),
@@ -267,7 +273,8 @@ impl FrameFeatures {
             (sun.is_some() && contact).then_some(()),
         );
         let shader = self.update_surface_light(config, deferred);
-        set(&mut self.reflections, config.ssr_settings());
+        let reflections = self.screen_reflections(config, deferred);
+        set(&mut self.reflections, reflections);
         let water = self.has_water && deferred.is_some() && config.debug.mode.is_none();
         set(&mut self.water, water.then_some(shader));
         let transparent = config.transparent == Transparent::SortedBlended;
@@ -331,6 +338,7 @@ impl FrameFeatures {
         let base = surface_shader(config);
         let shader = SurfaceShader {
             looks: self.has_looks,
+            clear_coat: self.clear_coat(config),
             reflection_probes: probes,
             probe_volumes: base.probes && self.reads_probe_volumes,
             ..base
@@ -468,28 +476,6 @@ fn chosen<F: RenderFeature>(feature: &mut Option<F>) -> Option<&mut dyn RenderFe
 impl std::fmt::Debug for FrameFeatures {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FrameFeatures").finish_non_exhaustive()
-    }
-}
-
-/// The versions of the slots that the shader of surfaces contains.
-fn surface_shader(config: &RenderConfig) -> SurfaceShader {
-    let sun_shadows = matches!(config.sun_shadows, SunShadows::Cascades(_));
-    SurfaceShader {
-        sun_shadows,
-        lamp_shadows: matches!(config.lamp_shadows, LampShadows::SharedMaps { .. }),
-        ray_shadows: false,
-        // Contact shadows follow the sun.
-        contact_shadows: sun_shadows
-            && matches!(config.contact_shadows, ContactShadows::ScreenSpace(_)),
-        // A version of the game delivers the same texture as the engine's.
-        occlusion: config.occlusion != Occlusion::None,
-        probes: config.indirect_light == IndirectLight::Probes,
-        probe_volumes: false,
-        volume_light: false,
-        air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
-        lit_air: config.lit_air == LitAirChoice::Volume,
-        reflection_probes: false,
-        looks: false,
     }
 }
 
