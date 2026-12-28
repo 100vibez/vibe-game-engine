@@ -5,6 +5,7 @@
 
 use copper_cut::{film, look};
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::Smoothing;
 
 fn main() {
     let levels = env_logger::Env::default().default_filter_or("error,copper_cut=info");
@@ -23,11 +24,18 @@ fn main() {
     } else {
         (1600, 900)
     };
+    let mut config = look::render_config();
+    // For a film: another smoothing of edges than that of the look.
+    match std::env::var("COPPER_FILM_SMOOTHING").as_deref() {
+        Ok("fast") => config.smoothing = Smoothing::Fast(Default::default()),
+        Ok("none") => config.smoothing = Smoothing::None,
+        _ => {}
+    }
     Game::new()
         .title("The Copper Cut: the first 420 m")
         .window_size(width, height)
         .scene_document(scene)
-        .render_pipeline_config(look::render_config())
+        .render_pipeline_config(config)
         .plugin(copper_cut::game::CopperCutPlugin)
         .run();
 }

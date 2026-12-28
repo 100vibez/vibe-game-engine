@@ -64,6 +64,22 @@ pub fn proof_speed(surveyed: f64) -> f64 {
 pub struct Autopilot<'a> {
     /// The road that it follows, with the stations of its survey.
     pub course: &'a Course,
+    /// The line that it drives on: metres to the right of the middle of the road.
+    pub lane: f64,
+    /// A steady speed in m/s in the place of the speeds of the proof run.
+    pub pace: Option<f64>,
+}
+
+impl<'a> Autopilot<'a> {
+    /// The driver of the proof run in the right lane.
+    #[must_use]
+    pub fn proof_run(course: &'a Course) -> Self {
+        Self {
+            course,
+            lane: LANE,
+            pace: None,
+        }
+    }
 }
 
 impl Autopilot<'_> {
@@ -75,7 +91,7 @@ impl Autopilot<'_> {
         // Towards a point of its lane that is further ahead the faster the car goes.
         let road = &self.course.road;
         let ahead = road.frame(station + 4.0 + 0.45 * f64::from(speed));
-        let aim = ahead.centre + ahead.right * LANE - place;
+        let aim = ahead.centre + ahead.right * self.lane - place;
         let left = DVec3::Y.cross(forward);
         let (along, aside) = (aim.dot(forward), aim.dot(left));
         // The circle through the car and the point, that leaves the car along its nose.
@@ -83,7 +99,8 @@ impl Autopilot<'_> {
         let full = Turning::steered(1.0, speed).bend;
         // The speed of the proof run a little ahead, where the car is when it has answered.
         let surveyed = self.course.surveyed(station) + 0.4 * f64::from(speed);
-        let wanted = proof_speed(surveyed).min(self.fastest(station));
+        let wanted = self.pace.unwrap_or_else(|| proof_speed(surveyed));
+        let wanted = wanted.min(self.fastest(station));
         let over = (f64::from(speed) - wanted) as f32;
         let stops = wanted <= 0.0 && speed < 1.0;
         let brake = (over * 0.6 - 0.15).clamp(0.0, 1.0) * BRAKE;

@@ -25,6 +25,9 @@ pub struct Sim {
     /// The station of the car on the road of the engine, and how far it is to the right
     /// of the middle of the road.
     pub place: Option<(f64, f64)>,
+    /// The line of the driver that follows the road, in metres to the right of its middle,
+    /// and a steady speed in m/s in the place of the speeds of the proof run.
+    pub line: (f64, Option<f64>),
 }
 
 impl Sim {
@@ -42,6 +45,7 @@ impl Sim {
             driver: Driver::default(),
             course: None,
             place: None,
+            line: (crate::autopilot::LANE, None),
         }
     }
 
@@ -68,6 +72,7 @@ impl Sim {
             driver: Driver::default(),
             course: Some(course),
             place: None,
+            line: (crate::autopilot::LANE, None),
         }
     }
 
@@ -109,7 +114,12 @@ impl Sim {
             || course.road.place_of(nose.0, None).station,
             |(station, _)| station,
         );
-        let controls = Autopilot { course }.controls(station, nose, self.speed());
+        let driver = Autopilot {
+            course,
+            lane: self.line.0,
+            pace: self.line.1,
+        };
+        let controls = driver.controls(station, nose, self.speed());
         self.step(controls);
         controls
     }
@@ -145,6 +155,18 @@ impl Sim {
     #[must_use]
     pub fn speed(&self) -> f32 {
         self.velocity().dot(self.transform().forward())
+    }
+
+    /// How far each wheel is pushed in from its rest, in metres.
+    #[must_use]
+    pub fn travel(&self) -> [f32; 4] {
+        let mut travel = [0.0; 4];
+        let state = self.app.world().get::<VehicleState>(self.car);
+        let wheels = state.map_or(&[][..], |state| &state.wheels);
+        for (travel, wheel) in travel.iter_mut().zip(wheels) {
+            *travel = wheel.travel;
+        }
+        travel
     }
 
     /// The load on each wheel, in N: front left, front right, rear left, rear right.

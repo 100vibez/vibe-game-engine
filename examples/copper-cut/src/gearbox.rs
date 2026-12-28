@@ -2,7 +2,10 @@
 //!
 //! The car speeds up by the table of its build sheet, whatever the gear. The gearbox says
 //! which of its seven ratios would be engaged at that speed and how fast the engine turns
-//! with it, and it takes the drive away for the 90 ms of a change.
+//! with it, and it takes the drive away for the 90 ms of a change. At full throttle it
+//! changes up at 8,000 turns, as the sheet has it. With less throttle it changes earlier,
+//! which the sheet does not say: a steady 70 km/h is driven in third at 3,650 turns and
+//! not in first at 7,000.
 
 use crate::car::TYRES;
 
@@ -13,8 +16,14 @@ pub const RATIOS: ([f32; 7], f32) = ([3.10, 2.14, 1.62, 1.28, 1.05, 0.89, 0.78],
 pub const TURNS: (f32, f32, f32) = (950.0, 8000.0, 8400.0);
 /// The seconds without drive in a change.
 pub const CUT: f32 = 0.09;
-/// The gearbox changes down when the engine would turn slower than this in the lower gear.
-const DOWN_UNDER: f32 = 4800.0;
+/// With the throttle released the gearbox changes up at this speed of the engine. With
+/// more throttle it waits longer, to 8,000 at full throttle.
+const UP_RELEASED: f32 = 4800.0;
+/// The gearbox changes down when the engine would turn slower than this in the lower gear:
+/// with the throttle released, and at full throttle, where it gives the lower gear at once.
+const DOWN_UNDER: (f32, f32) = (3000.0, 4800.0);
+/// The seconds that the gearbox keeps a gear after a change, under 8,000 turns.
+const KEEPS: f32 = 0.6;
 /// The seconds in which the engine follows the wheels: its own weight.
 const FOLLOWS: f32 = 0.06;
 
@@ -61,6 +70,8 @@ pub struct Gearbox {
     pub change: Option<(f32, u8)>,
     /// How fast the engine turns, in turns a minute.
     pub rpm: f32,
+    /// The seconds since the last change.
+    since: f32,
 }
 
 impl Default for Gearbox {
@@ -69,6 +80,7 @@ impl Default for Gearbox {
             gear: Gear::Forward(1),
             change: None,
             rpm: TURNS.0,
+            since: KEEPS,
         }
     }
 }
@@ -94,13 +106,19 @@ impl Gearbox {
             if left - step <= 0.0 {
                 self.gear = Gear::Forward(next);
                 self.change = None;
+                self.since = 0.0;
             }
             return false;
         }
+        self.since += step;
         let now = turns(gear, speed);
-        if now >= TURNS.1 && gear < 7 {
+        let pedal = throttle.clamp(0.0, 1.0);
+        let up = UP_RELEASED + (TURNS.1 - UP_RELEASED) * pedal;
+        let down = DOWN_UNDER.0 + (DOWN_UNDER.1 - DOWN_UNDER.0) * pedal;
+        let may = self.since >= KEEPS;
+        if gear < 7 && (now >= TURNS.1 || (may && now >= up)) {
             self.change = Some((CUT, gear + 1));
-        } else if gear > 1 && turns(gear - 1, speed) < DOWN_UNDER {
+        } else if gear > 1 && may && turns(gear - 1, speed) < down {
             self.change = Some((CUT, gear - 1));
         }
         self.follow(now, throttle, step);
@@ -169,6 +187,28 @@ mod tests {
         // It does not change back at once: second has 5,560 turns there.
         assert!(gearbox.step(22.4, 1.0, false, step));
         assert_eq!(gearbox.change, None);
+    }
+
+    #[test]
+    fn with_little_throttle_it_changes_up_early_and_full_throttle_gives_the_lower_gear() {
+        let mut gearbox = Gearbox::default();
+        let step = 1.0 / 60.0;
+        // 12 m/s steady is first gear: 4,314 turns, as the sheet of the dial has it.
+        for _ in 0..120 {
+            gearbox.step(12.0, 0.1, false, step);
+        }
+        assert_eq!(gearbox.gear, Gear::Forward(1));
+        // 19.4 m/s, 70 km/h, with a tenth of the throttle: third, at 3,650 turns.
+        for _ in 0..240 {
+            gearbox.step(19.4, 0.1, false, step);
+        }
+        assert_eq!(gearbox.gear, Gear::Forward(3));
+        assert!((gearbox.rpm - 3645.0).abs() < 30.0, "{}", gearbox.rpm);
+        // Full throttle there: second, at 4,810 turns.
+        for _ in 0..60 {
+            gearbox.step(19.4, 1.0, false, step);
+        }
+        assert_eq!(gearbox.gear, Gear::Forward(2));
     }
 
     #[test]

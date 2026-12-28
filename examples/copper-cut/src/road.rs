@@ -209,6 +209,57 @@ pub fn section() -> Section {
         ))
 }
 
+/// What the plain road is drawn with, beyond the kinds of surface: the paint of the edge
+/// lines and the grass of the verges of the straight.
+pub mod plain {
+    /// The white paint of an edge line.
+    pub const PAINT: u8 = 4;
+    /// The grass of a verge.
+    pub const GRASS: u8 = 5;
+}
+
+/// A cut across the straight after 420 m: the asphalt with a white line at each edge, and
+/// a verge of grass that falls away gently at each side, so that the valley and the sky
+/// are ahead and no end of the ground is seen from the road.
+#[must_use]
+pub fn runoff_section() -> Section {
+    let (left, right, centre) = (
+        SectionPoint::left,
+        SectionPoint::right,
+        SectionPoint::centre,
+    );
+    let low = -CROWN;
+    let asphalt = vec![left(0.0, low), centre(0.0, 0.0), right(0.0, low)];
+    // A line lies 12 cm wide, 13 cm inside the edge, a finger over the asphalt.
+    let line = |edge: fn(f64, f64) -> SectionPoint| {
+        let points = vec![edge(-0.25, low + 0.012), edge(-0.13, low + 0.009)];
+        Band::new(points)
+            .of(surface::ASPHALT, plain::PAINT)
+            .untouched()
+    };
+    let verge = |edge: fn(f64, f64) -> SectionPoint| {
+        let points = vec![
+            edge(-0.1, low - 0.04),
+            edge(0.0, low - 0.004),
+            edge(6.0, low - 0.25),
+            edge(40.0, low - 6.0),
+        ];
+        Band::new(points).of(surface::GRAVEL, plain::GRASS)
+    };
+    // A band is given from the left to the right.
+    let mirrored = |band: Band| {
+        let mut points = band.points.clone();
+        points.reverse();
+        Band { points, ..band }
+    };
+    Section::default()
+        .with(Band::new(asphalt).of(surface::ASPHALT, surface::ASPHALT))
+        .with(mirrored(line(left)))
+        .with(line(right))
+        .with(mirrored(verge(left)))
+        .with(verge(right))
+}
+
 /// The walls beside the first drive, as boxes without ends to run into: for each stretch
 /// of wall the triangles of its inner face, its top and its back, 0.4 m behind.
 ///

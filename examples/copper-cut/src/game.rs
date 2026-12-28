@@ -23,19 +23,21 @@ use crate::chase::{Chase, CHECKS};
 use crate::driving::{Controls, Driver};
 use crate::gearbox::Gear;
 use crate::road::Course;
-use crate::{car, chase, film, flow, road, screen, shown, world};
+use crate::{car, chase, film, flow, pace, road, screen, shown, world};
 
 /// How far before where it is the car is put back on the road, in metres.
 const BACK: f64 = 8.0;
 /// How far under the road the car is when it is put back by itself, in metres.
 const FALLEN: f64 = 7.0;
-/// The colours of the plain road: asphalt, gravel, stone, and what rises and falls
-/// beside it.
-const PLAIN: [[f32; 3]; 4] = [
-    [0.16, 0.16, 0.17],
+/// The colours of the plain road: asphalt, gravel, stone, what rises and falls beside it,
+/// the paint of an edge line and the grass of a verge.
+const PLAIN: [[f32; 3]; 6] = [
+    [0.05, 0.05, 0.055],
     [0.42, 0.38, 0.33],
     [0.5, 0.49, 0.46],
     [0.3, 0.33, 0.27],
+    [0.8, 0.8, 0.78],
+    [0.1, 0.17, 0.05],
 ];
 
 /// Adds the road, the car and their systems to a game.
@@ -54,7 +56,7 @@ impl Plugin for CopperCutPlugin {
         app.add_startup_system(make_road);
         app.add_system(place_car);
         app.add_system(read_keys);
-        if !film::is_asked() {
+        if !film::is_asked() && !pace::is_asked() {
             flow::set_up(app);
         }
         app.add_system_in(Phase::FixedStep, drive.before(PhysicsSystems::Dim3));
@@ -63,6 +65,7 @@ impl Plugin for CopperCutPlugin {
         app.add_system(chase::follow);
         screen::set_up(app);
         film::set_up(app);
+        pace::set_up(app);
     }
 }
 
@@ -380,7 +383,7 @@ fn drive(
         let forward = transform.forward();
         let speed = velocity.linear.dot(forward);
         let nose = (transform.position.as_dvec3(), forward.as_dvec3());
-        let driver = Autopilot { course: &course };
+        let driver = Autopilot::proof_run(&course);
         let controls = match car.station {
             Some(station) if keys.autopilot => driver.controls(station, nose, speed),
             _ => keys.controls,

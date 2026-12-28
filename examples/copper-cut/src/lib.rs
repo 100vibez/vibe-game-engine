@@ -14,6 +14,7 @@ pub mod game;
 pub mod gearbox;
 pub mod ground;
 pub mod look;
+pub mod pace;
 pub mod road;
 pub mod scenery;
 pub mod screen;

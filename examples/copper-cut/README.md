@@ -56,6 +56,8 @@ of braking, seven gears that change at 8,000 turns with 90 ms without drive.
 | `COPPER_FILM_END=<station>` | The film ends at this station of the survey |
 | `COPPER_CHECKS=<folder>` | Writes `A.png`, `C.png` and `B.png` from the three fixed eyes |
 | `COPPER_NUMBERS=1` | The line of numbers is on from the start |
+| `COPPER_FILM_SMOOTHING=fast` or `none` | Another smoothing of edges than that of the look |
+| `COPPER_PACE=1` | The proof run with the clock of the machine: logs the times between frames |
 
 ## The models
 

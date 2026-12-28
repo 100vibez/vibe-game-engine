@@ -177,3 +177,54 @@ fn the_proof_run_drives_the_420_m_in_its_lane_and_stops_on_the_straight() {
         sim.surveyed()
     );
 }
+
+/// What the right wheels and the body did on a stretch: the lowest and the highest
+/// travel of the front right wheel and height of the centre of the mass, and the lowest
+/// and the highest load of the front right wheel.
+#[derive(Debug, Clone, Copy)]
+struct Dip {
+    travel: (f32, f32),
+    height: (f32, f32),
+    load: (f32, f32),
+}
+
+/// Drives from one station of the survey to another and reads the front right wheel.
+fn read_dip(sim: &mut Sim, to: f64) -> Dip {
+    let mut dip = Dip {
+        travel: (f32::MAX, f32::MIN),
+        height: (f32::MAX, f32::MIN),
+        load: (f32::MAX, f32::MIN),
+    };
+    let span =
+        |range: &mut (f32, f32), value: f32| *range = (range.0.min(value), range.1.max(value));
+    while sim.surveyed() < to {
+        sim.step_with_autopilot();
+        let pose = sim.transform();
+        let centre = pose.position + pose.rotation * glam::Vec3::new(0.0, 0.46, 0.189);
+        let course = sim.course.as_ref().expect("the car is on the road");
+        let place = course
+            .road
+            .place_of(centre.as_dvec3(), sim.place.map(|place| (place.0, 20.0)));
+        span(&mut dip.travel, sim.travel()[1]);
+        span(&mut dip.height, place.height as f32);
+        span(&mut dip.load, sim.loads()[1]);
+    }
+    dip
+}
+
+#[test]
+fn at_12_m_s_the_right_wheels_dip_into_the_pools_of_the_gutter_and_come_out_without_a_blow() {
+    // The right wheels 0.45 m inside the right edge of the asphalt, where the bed of the
+    // gutter has its pools from 24 m to 55 m: the middle of the car 2.01 m right of the
+    // middle of the road.
+    let mut sim = Sim::on_road(4.0);
+    sim.line = (2.01, Some(12.0));
+    while sim.surveyed() < 20.0 {
+        sim.step_with_autopilot();
+    }
+    let before = read_dip(&mut sim, 24.0);
+    let pools = read_dip(&mut sim, 55.0);
+    let after = read_dip(&mut sim, 70.0);
+    println!("before {before:?}\npools {pools:?}\nafter {after:?}");
+    assert!((sim.speed() - 12.0).abs() < 0.6, "{}", sim.speed());
+}

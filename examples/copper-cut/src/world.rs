@@ -56,7 +56,7 @@ pub fn made(course: &Course) -> Made {
     let options = SweepOptions::new(DRAWN_ROWS, road::GROUND_ROWS);
     let [first, after] = road::parts();
     let mut first = first.sweep_with(&road::section(), &options);
-    let mut after = after.sweep_with(&road::section(), &options);
+    let mut after = after.sweep_with(&road::runoff_section(), &options);
     let contacts = ground::read(&ground::folder());
     if let Err(error) = &contacts {
         log::warn!("the asphalt is swept from the survey, without the bed of the gutter: {error}");
