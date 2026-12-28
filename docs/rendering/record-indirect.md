@@ -76,6 +76,11 @@ are exact and then stop, and rays use a software BVH (`gi/mod.rs:9-13`).
   yet, in turn. The list lies at the head of the buffer of the rays, and each probe counts its own
   measurements behind the three sets of states (`shaders/probe_choose.wgsl`,
   `shaders/probe_turns.wgsl`, `gi/probes/choose.rs`; ADR-0213).
+- **Lamps and suns that change.** The light at rest stays, and what changed is measured beside it in
+  five layers that hold differences; the picture is the sum. The rays of a layer look only at its
+  lights and read only its own last light. After enough rounds a layer is added to the light at
+  rest (`gi/layers.rs`, `gi/probes/changes.rs`, `shaders/probe_layers.wgsl`,
+  `shaders/probe_layer_memory.wgsl`; ADR-0213, REQ-RND-143).
 - **Rest.** After 140 measurements per probe the grid rests, and once the shown light arrived the
   compute passes are skipped (`gi/grid.rs`, `gi/probes/mixed.rs`).
 - **Reading.** All 8 probes of the cell (ADR-0097), weighted by closeness, a backface term,
@@ -83,10 +88,10 @@ are exact and then stop, and rays use a software BVH (`gi/mod.rs:9-13`).
   `(normal*0.2 + to_viewer*0.8) * 0.225 * spacing` (`shaders/probes.wgsl:35-68`, `:180`). A read
   gives light around the normal and around the reflected direction
   (`shaders/surface/indirect_probes.wgsl:27`).
-- **Changes.** Light changes keep the history; a grid move starts only new cells; a change of the ray
+- **Changes.** A change of the sky, of what glows, or of more than 64 lights at once measures all light
+  anew and keeps the history; a grid move starts only new cells; a change of the ray
   scene or of the volumes makes every probe begin anew (`gi/grid.rs:142-197`; ADR-0138). The
-  lighting uniform holds the exposure (`shaders/probe_trace.wgsl:50-51`), so a change of exposure
-  counts as a change of light (inference).
+  lists of lights hold no exposure, so a change of exposure is no change of light.
 - **Transition and arrivals.** When probes begin anew, the old ones are copied, and for 118 frames
   surfaces read both; the new ones reach weight 0.6 after 29 frames and 1.0 after 90 more
   (`gi/transition.rs:1-34`; ADR-0140). A scene change within 29 frames of the last is followed as
@@ -103,7 +108,7 @@ closed room without lamps becomes dark (`docs/decisions/ADR-0006-light-and-frame
 
 In: BVH, lighting uniform, sky cube, lamps (`gi/probes.rs:239-247`). Out: the graph texture
 `probes` (`pipeline_builder/scene.rs:128-129`), standing for grid uniform, states, and light and
-depth atlases in `Rgba16Float`, 64 probes a row, 4 layers of light and 2 of depth (`gi/probes/resources.rs:13-41`, `:163`).
+depth atlases in `Rgba16Float`, 64 probes a row, 9 layers of light and 2 of depth (`gi/probes/resources.rs:13-41`, `:163`).
 Surfaces read group 6, bindings 4–8 (`shaders/surface/probe_bindings.wgsl:4-8`). Limits: 4096 grid
 probes (`gi/grid.rs:14`); 1024 probes × 96 rays a frame; 4 directional lights and 64 lamps a ray.
 
