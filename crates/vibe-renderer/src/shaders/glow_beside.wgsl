@@ -1,7 +1,7 @@
 // What glows just beside the picture, for bloom (REQ-RND-106, ADR-0187): the light above white
 // of glowing bodies in a small picture that is wider than the one of the camera, and before it the
 // depth of the bodies that hide them. It follows texture_mapping.wgsl, curvature.wgsl, fog.wgsl,
-// glow_beside_seen.wgsl and glow_beside_wide.wgsl.
+// glow_beside_seen.wgsl, glow_beside_wide.wgsl and level_change.wgsl.
 
 // NOTE: This struct must match ModelUniformPbr in uniforms.rs exactly!
 struct ModelUniform {
@@ -172,8 +172,12 @@ fn vs_hide(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     return out;
 }
 
-// Whether a place is a hole of a masked material.
-fn is_hole(row: u32, sampled: f32) -> bool {
+// Whether a pixel is a hole of a masked material, or belongs to the other level of detail while one
+// gives way to another.
+fn is_hole(row: u32, sampled: f32, pixel: vec2<f32>) -> bool {
+    if is_left_to_other_level(objects[row].texture_mapping.w, pixel) {
+        return true;
+    }
     var alpha = objects[row].base_color.a;
     if (u32(objects[row].texture_params.x) & HAS_BASE_COLOR_TEXTURE) != 0u {
         alpha *= sampled;
@@ -194,7 +198,7 @@ fn glow_of(in: VertexOutput, small_hide: bool) -> Glow {
     // Sampled unconditionally, as derivatives need uniform control flow.
     let sampled = textureSample(base_color_texture, base_color_sampler, in.uv).a;
     let picture = textureSample(emissive_texture, emissive_sampler, in.glow_uv).rgb;
-    if is_hole(in.row, sampled) {
+    if is_hole(in.row, sampled, in.clip_position.xy) {
         discard;
     }
     var seen = 1.0;
@@ -250,7 +254,7 @@ struct Over {
 fn fs_over(in: VertexOutput) -> Over {
     let sampled = textureSample(base_color_texture, base_color_sampler, in.uv);
     let picture = textureSample(emissive_texture, emissive_sampler, in.glow_uv);
-    if is_hole(in.row, sampled.a) {
+    if is_hole(in.row, sampled.a, in.clip_position.xy) {
         discard;
     }
     let flags = u32(objects[in.row].texture_params.x);
@@ -296,7 +300,7 @@ fn fs_glow_behind(in: VertexOutput) -> Glow {
 @fragment
 fn fs_hide_masked(in: VertexOutput) {
     let sampled = textureSample(base_color_texture, base_color_sampler, in.uv).a;
-    if is_hole(in.row, sampled) {
+    if is_hole(in.row, sampled, in.clip_position.xy) {
         discard;
     }
 }

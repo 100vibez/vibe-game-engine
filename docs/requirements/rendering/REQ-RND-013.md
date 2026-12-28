@@ -19,7 +19,7 @@ The assessment of 2026-12-03 found that most of a frame with many objects goes i
 
 ## Acceptance criteria
 
-1. The report contains the number of draw calls, of drawn triangles, of created buffers, textures, bind groups and pipelines, and of bytes sent to the GPU.
+1. The report contains the number of draw calls, of drawn triangles, of created buffers, textures, bind groups and pipelines, and of bytes sent to the GPU. The draw calls and triangles of what the camera sees and of each shadow map of the sun are there on their own too (REQ-RND-155).
 2. It is available to a game, and to a test that draws without a window.
 3. The same scene, settings and size give the same numbers in two runs.
 4. With one more visible object, the draw calls and triangles grow by what that object needs in every pass that draws it.

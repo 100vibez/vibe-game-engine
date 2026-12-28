@@ -1,12 +1,14 @@
 //! A scene renderer says when its picture has settled (REQ-RND-053).
 
-use vibe_engine::math::Vec3;
+use serde_json::json;
+use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::renderer::{
     AutoExposure, Exposure, IndirectLight, RenderConfig, SceneFilm, Skybox, Smoothing,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 use crate::common::{matte, sun_light};
+use crate::models::write_gltf;
 use crate::scene_renderer::{eye, lens, Caller};
 
 /// More pictures than any effect of the engine needs to settle.
@@ -197,4 +199,34 @@ fn req_rnd_053_a_scene_without_surfaces_settles_while_the_probes_measured() {
         caller.draw(1);
         assert!(caller.renderer.is_settled(), "unsettled again at {picture}");
     }
+}
+
+/// While one level of detail gives way to another the picture has not settled, and a viewport
+/// that draws only until it has does not stay in the middle of it (REQ-RND-155).
+#[test]
+fn req_rnd_155_a_change_of_level_is_waited_for() {
+    // Two squares of 2 m, and nothing below half of the height of the picture.
+    let nodes = json!([{"mesh": 0, "name": "sign_LOD0"}, {"name": "sign_LOD1"}]);
+    let content = json!({
+        "scenes": [{"nodes": [0, 1]}], "nodes": nodes,
+        "materials": [{"emissiveFactor": [1, 1, 1]}, {"emissiveFactor": [1, 1, 1]}]
+    });
+    let mut sign = SceneDocument::new("Sign");
+    let model = write_gltf("sign_with_levels", content);
+    sign.spawn("Sign").mesh_asset(&model).build();
+    let Some(mut caller) = caller(RenderConfig::default(), &sign) else {
+        return;
+    };
+    let look_from = |caller: &mut Caller, z: f32| {
+        caller
+            .renderer
+            .look_from(Vec3::Z * z, Quat::IDENTITY, lens());
+        pictures_to_settle(caller)
+    };
+    look_from(&mut caller, 8.5);
+    let triangles = |caller: &Caller| caller.renderer.frame_counts().camera.triangles;
+    assert_eq!(triangles(&caller), 4);
+    let pictures = look_from(&mut caller, 10.0);
+    assert!((5..60).contains(&pictures), "after {pictures} pictures");
+    assert_eq!(triangles(&caller), 0);
 }

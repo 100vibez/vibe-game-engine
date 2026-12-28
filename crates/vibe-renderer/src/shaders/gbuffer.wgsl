@@ -150,6 +150,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     if alpha_cutoff > 0.0 && base_color.a < alpha_cutoff {
         discard;
     }
+    if is_left_to_other_level(model.texture_mapping.w, in.clip_position.xy) {
+        discard;
+    }
 
     var metallic = model.metallic_roughness.x;
     var roughness = model.metallic_roughness.y;
