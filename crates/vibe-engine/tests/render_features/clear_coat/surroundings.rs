@@ -123,7 +123,7 @@ fn req_rnd_152_reflections_on_the_screen_serve_the_coat() {
     assert!((none - bare).abs() < 0.01, "{none} without the slot");
 }
 
-/// Criterion 6: where the reflections on the screen serve a polished metal under its coat, they
+/// Criterion 6: where the reflections on the screen serve a polished surface under its coat, they
 /// lose what the coat reflects.
 #[test]
 fn req_rnd_152_reflections_on_the_screen_pass_through_the_coat() {
@@ -131,19 +131,35 @@ fn req_rnd_152_reflections_on_the_screen_pass_through_the_coat() {
         roughness: SMOOTH,
         ..coated(coat)
     };
+    let black = |coat| Material {
+        base_color: Vec4::new(0.0, 0.0, 0.0, 1.0),
+        metallic: 0.0,
+        ..metal(coat)
+    };
     for case in [
         (Surface::Deferred, ClearCoat::SunAndSky),
         (Surface::Forward, ClearCoat::SunAndSky),
         (Surface::Forward, ClearCoat::Layer),
     ] {
-        // The camera sees the place at 75 degrees from the normal, where the coat reflects 24 %.
-        let bare = require_gpu!(mirrored_block(0.8, metal(0.0), case));
-        let under = mirrored_block(0.8, metal(1.0), case).expect("there is a GPU");
-        assert!(bare > 5.0, "{case:?}: a block of 10 is mirrored as {bare}");
-        let left = under / bare;
-        assert!(
-            (left - 0.76).abs() < 0.04,
-            "{case:?}: the coat leaves {left}"
-        );
+        // The camera sees the place at 75 and at 82 degrees from the normal, where the coat
+        // reflects 24 and 45 %.
+        for (eye, expected) in [(0.8, 0.76), (0.42, 0.55)] {
+            let bare = require_gpu!(mirrored_block(eye, metal(0.0), case));
+            let share =
+                |bare: f32, floor| mirrored_block(eye, floor, case).expect("there is a GPU") / bare;
+            assert!(bare > 5.0, "{case:?}: a block of 10 is mirrored as {bare}");
+            let left = share(bare, metal(1.0));
+            assert!(
+                (left - expected).abs() < 0.04,
+                "{case:?}, {eye}: the coat leaves {left}"
+            );
+            // What is no metal reflects most of its light at such an angle by itself.
+            let bare = mirrored_block(eye, black(0.0), case).expect("there is a GPU");
+            let left = share(bare, black(1.0));
+            assert!(
+                (left - expected).abs() < 0.04,
+                "{case:?}, {eye}: the coat leaves {left} of what is no metal"
+            );
+        }
     }
 }

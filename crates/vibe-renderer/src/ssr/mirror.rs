@@ -11,6 +11,8 @@ pub enum Mirror {
     /// The surface. The G-buffer holds its reflectance: a frame without a clear coat.
     #[default]
     Surface,
+    /// The surface. The G-buffer holds how much it reflects under its coat, all told.
+    Share,
     /// The surface, whose reflectance follows from its base colour and metallic. The G-buffer
     /// holds the coat in its place.
     UnderCoat,
@@ -22,12 +24,12 @@ impl Mirror {
     /// Whether the G-buffer holds the clear coat of each pixel.
     #[must_use]
     pub fn reads_coat(self) -> bool {
-        self != Self::Surface
+        matches!(self, Self::UnderCoat | Self::Coat)
     }
 
     fn on_screen(self) -> Cow<'static, str> {
         match self {
-            Self::Surface => "".into(),
+            Self::Surface | Self::Share => "".into(),
             Self::UnderCoat => "const COAT_ON_SCREEN: bool = false;\n".into(),
             Self::Coat => "const COAT_ON_SCREEN: bool = true;\n".into(),
         }
@@ -53,17 +55,17 @@ impl Mirror {
 
     /// The shader that puts what the rays hit into the picture.
     pub(super) fn resolve_source(self) -> String {
-        let reflectance = if self.reads_coat() {
-            shader_file!("ssr_resolve_coat.wgsl")
-        } else {
-            shader_file!("ssr_resolve_f0.wgsl")
+        let share = match self {
+            Self::Surface => shader_file!("ssr_resolve_f0.wgsl"),
+            Self::Share => shader_file!("ssr_resolve_share.wgsl"),
+            Self::UnderCoat | Self::Coat => shader_file!("ssr_resolve_coat.wgsl"),
         };
         [
             shader_file!("ssr_resolve.wgsl"),
             shader_file!("environment_brdf.wgsl"),
             self.on_screen(),
             self.normal_and_roughness(),
-            reflectance,
+            share,
             shader_file!("reflection_probes.wgsl"),
         ]
         .concat()
@@ -112,7 +114,12 @@ mod tests {
     // Without a GPU, as the pipelines put the shaders together.
     #[test]
     fn the_shaders_of_every_mirror_are_valid() {
-        for mirror in [Mirror::Surface, Mirror::UnderCoat, Mirror::Coat] {
+        for mirror in [
+            Mirror::Surface,
+            Mirror::Share,
+            Mirror::UnderCoat,
+            Mirror::Coat,
+        ] {
             check(&mirror.trace_source());
             check(&mirror.resolve_source());
         }

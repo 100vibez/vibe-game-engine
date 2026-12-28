@@ -119,6 +119,7 @@ mod tests {
     #[test]
     fn req_rnd_152_a_broken_reference_to_a_texture_names_none() {
         for reference in [
+            r#"{"index":2}"#,
             r#"{"index":4294967296}"#,
             r#"{"index":-1}"#,
             r#"{"texCoord":0}"#,

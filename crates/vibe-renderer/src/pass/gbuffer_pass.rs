@@ -36,8 +36,9 @@ use pipeline::GBufferPipeline;
 pub const NORMALS_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// Reflectance texture format: roughness in red, and the colour reflected at
 /// normal incidence (F0) in green, blue and alpha. In a frame with clear coats
-/// that is lit afterwards, how much of a coat there is in green, and its roughness in blue
-/// (ADR-0223).
+/// that is lit afterwards, how much of a coat there is in green, and its roughness in blue. In
+/// another frame with clear coats, how much of the surroundings the surface reflects under its
+/// coat (ADR-0223).
 pub const ROUGHNESS_FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 
 /// Base colour and metallic. Dark colours need the sRGB curve.

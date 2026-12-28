@@ -106,6 +106,18 @@ mod tests {
         }
     }
 
+    // REQ-RND-152, criterion 2: a square of the longest sides of the two would take gigabytes.
+    #[test]
+    fn req_rnd_152_two_long_pictures_do_not_make_a_large_one() {
+        let (tall, wide) = ((2, 16384), (16384, 2));
+        for (coat, occlusion) in [(tall, wide), (wide, tall)] {
+            let pictures = (picture(coat, [255; 4]), picture(occlusion, [128; 4]));
+            let both = combined("test", &pictures.0, Some(&pictures.1)).expect("combined");
+            let both = image::load_from_memory(&both).expect("decoded");
+            assert_eq!((both.width(), both.height()), coat);
+        }
+    }
+
     // REQ-RND-152, criterion 2
     #[test]
     fn req_rnd_152_a_coat_without_occlusion_is_not_darkened() {

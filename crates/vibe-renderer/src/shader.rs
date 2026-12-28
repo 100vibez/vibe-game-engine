@@ -45,21 +45,30 @@ pub(crate) fn material_reads(hides_repeats: bool) -> std::borrow::Cow<'static, s
 }
 
 /// The shader of the G-buffer. Its second picture holds the light that surfaces reflect straight
-/// back or, in a frame with clear coats whose surfaces are lit afterwards, the coats (ADR-0223).
+/// back. In a frame with clear coats it holds the coats, if surfaces are lit afterwards, or else
+/// the part of the surroundings that surfaces reflect under them (ADR-0223).
 pub(crate) fn gbuffer(deferred: bool, coats: bool) -> String {
     let reflectance = match (deferred, coats) {
         (_, false) => shader_file!("gbuffer_f0.wgsl"),
         (true, true) => shader_file!("gbuffer_coat.wgsl"),
-        (false, true) => shader_file!("gbuffer_f0_under_coat.wgsl"),
+        (false, true) => shader_file!("gbuffer_share.wgsl"),
     };
     let mut surface = shader_file!("gbuffer.wgsl").into_owned();
     if coats && !deferred {
         // The other frames keep the vertices as they are, to the last bit of their places.
-        let (field, value) = ("row: u32,\n}", "    out.row = row;\n");
-        let place = "row: u32,\n    @location(6) world_position: vec3<f32>,\n}";
-        surface = surface.replace(field, place);
-        let given = format!("{value}    out.world_position = world_position.xyz;\n");
-        surface = surface.replace(value, &given);
+        for (after, more) in [
+            (
+                "@interpolate(flat) row: u32,",
+                " @location(6) world_position: vec3<f32>,",
+            ),
+            (
+                "out.row = row;",
+                " out.world_position = world_position.xyz;",
+            ),
+        ] {
+            debug_assert_eq!(surface.matches(after).count(), 1, "{after}");
+            surface = surface.replace(after, &format!("{after}{more}"));
+        }
     }
     [
         surface.into(),

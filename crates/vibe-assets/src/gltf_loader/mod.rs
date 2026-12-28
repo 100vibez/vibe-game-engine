@@ -169,7 +169,12 @@ impl GltfLoader {
 
         // Load materials
         for material in document.materials() {
-            materials.push(materials::parse_material(&material));
+            let mut material = materials::parse_material(&material);
+            // The library checks the references that it knows, and not this one.
+            material.clearcoat_texture_index = material
+                .clearcoat_texture_index
+                .filter(|texture| *texture < document.textures().len());
+            materials.push(material);
         }
 
         // Load textures

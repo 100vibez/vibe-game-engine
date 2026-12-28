@@ -57,6 +57,13 @@ pub(super) fn sized(picture: RgbaImage, (width, height): (u32, u32)) -> RgbaImag
         return picture;
     }
     let filter = image::imageops::FilterType::Triangle;
+    // The library changes the height first, and a flat wide picture would grow to its old width
+    // by the new height on the way to a tall narrow one.
+    let picture = if width < picture.width() && height > picture.height() {
+        image::imageops::resize(&picture, width, picture.height(), filter)
+    } else {
+        picture
+    };
     image::imageops::resize(&picture, width, height, filter)
 }
 

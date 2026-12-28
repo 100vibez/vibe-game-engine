@@ -24,9 +24,9 @@ The paint of a car is a rough metallic colour under a smooth clear layer. The en
 3. A plate of a coloured metal of roughness 0.5 with a full coat of roughness 0.05, under the sun or a lamp, shows two highlights. The light that the coat adds has the same red, green and blue, and added up over the highlight it is within 3 % of the formulas of ADR-0223. 30 cm beside its middle, seen from 3 m, it is below 1 % of its peak, where the highlight of the metal is still above half of its own. This holds in deferred and in forward lighting.
 4. A strong normal map on the plate changes the light of the metal by more than 20 % on average, and the added-up highlight of the coat by less than 2 %.
 5. Under an even sky of 1, no pixel of a white coated ball, of metal or not, is brighter than 1.01, and its middle is above 0.95. A black surface under a full smooth coat, seen from the front, shows 4 % of the sky.
-6. With reflections on the screen, a rough floor under a smooth coat mirrors a glowing block that the floor alone does not show. Where they serve a polished metal under its coat instead, it mirrors the block less brightly by what the coat reflects, within 4 % of the light.
+6. With reflections on the screen, a rough floor under a smooth coat mirrors a glowing block that the floor alone does not show. Where they serve a polished surface under its coat instead, a metal or not, it mirrors the block less brightly by what the coat reflects, within 4 % of the light, seen at 75 and at 82 degrees from its normal.
 7. The choice has three forms: all of the coat; at the lowest level the sun's highlight, the sky and the reflection probes, without lamps and without reflections on the screen; and none.
-8. A coat of 0 changes no bit of a picture, whatever its roughness, and every picture of a scene without a coat is the same as before. A coated object leaves the light of a surface beside it as it is. When a coat comes to an object and goes again, a polished metal beside it and the object itself have the light of before within 1 %, with reflections on the screen.
+8. A coat of 0 changes no bit of a picture, whatever its roughness, and every picture of a scene that has had no coat is the same as before. A coated object leaves the light of a surface beside it as it is. When a coat comes to an object and goes again, a polished metal beside it and the object itself have the light of before within 1 %, with reflections on the screen.
 9. The time of a full coat on every pixel at 1920 × 1080 is measured at each level. All of the coat takes at most 0.5 ms more under the sun alone, on the Apple M5.
 10. Coated spheres are compared with the path tracer: a white metal under a full coat gives back the light of an even sky within 1 %, and the mean light of coated metal spheres in the sun is as near to the path tracer as that of the same metal without a coat, within 3 %.
 
@@ -49,6 +49,6 @@ The paint of a car is a rough metallic colour under a smooth clear layer. The en
 
 Not covered: a coat with a colour, a thickness or another refractive index, a normal map of the coat, the darkening of the surface by light that is caught under the coat, and drops of water.
 
-With forward lighting the reflections on the screen serve the surface under the coat, because the G-buffer of that way to light has the reflectance of the surface alone. The coat mirrors the sky and the reflection probes there.
+With forward lighting the reflections on the screen serve the surface under the coat, because the G-buffer of that way to light has no room for the coat. The coat mirrors the sky and the reflection probes there.
 
 How open the sky is to the coat follows the light probes in the direction in which the surface under it mirrors, so a strong normal map can change the brightness of the sky in the coat near an opening of a dark room.

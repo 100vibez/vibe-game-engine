@@ -47,8 +47,8 @@ impl FrameFeatures {
         deferred: Option<bool>,
     ) -> Option<(SsrSettings, Mirror)> {
         let mirror = match self.clear_coat(config) {
-            _ if deferred != Some(true) => Mirror::Surface,
             ClearCoat::None => Mirror::Surface,
+            _ if deferred != Some(true) => Mirror::Share,
             ClearCoat::SunAndSky => Mirror::UnderCoat,
             ClearCoat::Layer => Mirror::Coat,
         };

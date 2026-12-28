@@ -58,7 +58,7 @@ let paint = Material {
 ```
 
 - The layer is as clear as glass: it reflects 4 % of the light seen from the front, and nearly all of it at a grazing angle. What it reflects does not reach the surface below.
-- A normal map does not reach the layer: flakes and grain lie under it.
+- A normal map does not reach the layer: flakes and grain lie under it. Only how open the sky is to the layer is taken from the surface.
 - `config.clear_coat` says how much of it is drawn: `ClearCoat::Layer`, the default, `ClearCoat::SunAndSky`, in which lamps and the reflections on the screen have no part, or `ClearCoat::None`. In the settings of a project it is `clear_coat`, with a quality.
 - With `Surface::Forward` the reflections on the screen serve the surface under the layer, and the layer mirrors the sky and the reflection probes. They lose what the layer reflects.
 - A scene does not pay for it until its first material with such a layer. From then on the frame keeps the shaders of the layer, also when the material goes again.

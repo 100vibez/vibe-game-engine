@@ -239,8 +239,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let local = light_from_reflection_probes(world_place(uv, pixel), reflected, roughness);
     let sky_color = local.rgb + distant * (1.0 - local.a);
 
-    let part = reflected_part(reflectance, pixel, -ray);
-    let brdf = environment_brdf(part.rgb, roughness, saturate(dot(normal, -ray))) * part.a;
+    let brdf = reflected_share(reflectance, pixel, saturate(dot(normal, -ray)), -ray);
     // Only as much of the sky is taken away as was added. Indoors that is little. Its
     // brightness is in the alpha of the scene.
     let brightness = vec3<f32>(0.2126, 0.7152, 0.0722);
