@@ -143,7 +143,7 @@ the volume from the camera (`ADR-0072:90`).
 (`docs/rendering/post-processing.md:136`). Defaults (`fog.rs:148-160`): `enabled` false, `mode`
 `ExponentialSquared`, `color` (1, 1, 1) (albedo when lit, light when not; `fog.rs:111-116`),
 `density` 0.01, `start` 10, `end` 100, `height_falloff` 0.1, `base_height` 0, `lit` true,
-`anisotropy` 0.6, clamped to ±0.9 (`fog.rs:139-143`, `:316`). A new project has no fog.
+`anisotropy` 0.6, clamped to ±0.9 (`fog.rs:139-143`, `:316`), `clear_distance` 0 (REQ-RND-151). A new project has no fog.
 
 ### Inputs, outputs and limits
 

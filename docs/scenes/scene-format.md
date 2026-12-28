@@ -361,7 +361,8 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
   "start": 10.0,
   "end": 100.0,
   "height_falloff": 0.1,
-  "base_height": 0.0
+  "base_height": 0.0,
+  "clear_distance": 0.0
 },
 "SceneBloom": { "strength": 20.0, "width": 4.5, "edge": 6.0 },
 "SceneGrade": {

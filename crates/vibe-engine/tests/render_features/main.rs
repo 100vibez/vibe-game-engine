@@ -21,6 +21,7 @@ mod camera_and_meshes;
 mod camera_lens;
 mod camera_view;
 mod changes;
+mod clear_air;
 mod common;
 mod daylight;
 mod daylight_picture;

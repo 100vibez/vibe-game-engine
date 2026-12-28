@@ -398,7 +398,7 @@ let fog = FogSettings {
 scene.spawn("Fog").component("FogSettings", &fog).build();
 ```
 
-`FogMode::Linear` uses `start` and `end` instead of `density`. The modes apply to the way through the fog: with a height falloff, the density falls above `base_height`, and the way is integrated along the ray, so a ray that rises leaves the fog.
+`FogMode::Linear` uses `start` and `end` instead of `density`. In the two exponential modes, `clear_distance` leaves the first metres from the camera without fog: what is nearer keeps its light, and the fog of what is farther counts from there (REQ-RND-151). It is 0 by default. The modes apply to the way through the fog: with a height falloff, the density falls above `base_height`, and the way is integrated along the ray, so a ray that rises leaves the fog.
 
 The fog is lit by the scene's first directional light and by the sky and the ambient light around it, and `color` is its albedo (ADR-0129, REQ-RND-077): it follows the time of day and the colour of the sun, and glows towards the sun, the more so the larger `anisotropy` is (the `g` of the Henyey-Greenstein phase function, 0.6 by default). With `lit: false`, `color` is the light of the fog as the camera shows it, whatever the lights: for a stylised fog. By itself the fog has no shadows and no light of lamps; [light in the air](#light-in-the-air) adds both.
 

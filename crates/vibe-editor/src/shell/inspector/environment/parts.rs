@@ -295,6 +295,10 @@ fn fog(component: &Component<'_>, row: &mut impl FnMut(&str, &str)) {
     for key in distances {
         row(key, &words(key));
     }
+    if !linear {
+        // The distance from the camera that these modes leave clear (REQ-RND-151).
+        row("clear_distance", "Clear Up To");
+    }
     row("color", "Color");
     row("height_falloff", "Height Falloff");
     row("base_height", "Base Height");
