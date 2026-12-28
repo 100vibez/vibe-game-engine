@@ -38,14 +38,17 @@ engine through them is a little longer, so `Course::at` and `Course::surveyed` c
 into the other.
 
 The wheels ride on the triangles of `assets/copper-cut-420-contacts` on the first 420 m:
-the same triangles as the pavement that is drawn, with the bed of the gutter and its pools.
+the pavement with the bed of the gutter, which only goes down from the grade, and its 15
+pools, at most 27 mm deep.
 `COPPER_CONTACTS` names another folder of them. Beside the asphalt, and on the straight
 after 420 m, the ground is swept from the survey with the section of the road sheet. The
 wall at the right from 278 m to 312 m is from `walls.csv`.
 
 The car has the numbers of its build sheet as data (`car.rs`, `driving.rs`, `gearbox.rs`):
 1,425 kg with 43% on the front wheels, rear drive, at most 7.2 m/s² of drive and 10.5 m/s²
-of braking, seven gears that change at 8,000 turns with 90 ms without drive.
+of braking, seven gears with 90 ms without drive in a change. The gearbox changes up at
+4,800 turns with the pedal released and at 8,000 with the pedal down, and in between by the
+pedal.
 
 ## Films
 
