@@ -40,6 +40,8 @@ pub struct Leveled {
     pub entity: Entity,
     /// Its rows in the table.
     pub rows: Range<u32>,
+    /// Its objects in the table.
+    pub objects: Range<usize>,
     /// The ball around it at its finest, before its transform.
     pub local: Bounds,
     /// Its size as a part of the height of the picture at which each level gives way to the
@@ -53,14 +55,14 @@ pub struct Leveled {
 /// Who asks for a level.
 #[derive(Debug, Clone, Copy)]
 pub enum Viewer {
-    /// The camera of the frame.
+    /// The camera of the frame. While one level gives way to another it has both, and the
+    /// shader cuts them (`level_change.wgsl`).
     Camera,
-    /// A lamp at a place. The angle that it sees makes things larger by `focal`: 1
+    /// What the camera sees, with each thing whole in its new level.
+    Shown,
+    /// A lamp or a reflection probe at a place. The angle that it sees makes things larger by `focal`: 1
     /// for a side of a cube.
     Place { eye: Vec3, focal: f32 },
-    /// A probe at a place. It draws with the shader of the camera's surfaces, so of a thing that
-    /// changes its level it has both, as the camera has.
-    Probe { eye: Vec3 },
     /// A shadow map of the sun: the distance from its middle to its edge, and the size of one
     /// of its texels.
     SunMap { reach: f32, texel: f32 },
@@ -123,6 +125,22 @@ fn size_from(eye: Vec3, focal: f32, ball: &Bounds) -> f32 {
     ball.radius * focal / distance
 }
 
+/// The level of a thing on a shadow map of the sun that reaches as far, with texels of a size.
+fn level_on_sun_map(
+    radius: f32,
+    (reach, texel): (f32, f32),
+    thing: &Leveled,
+    larger: f32,
+) -> usize {
+    // The map shows no such thing.
+    if radius * 2.0 < texel {
+        return usize::MAX;
+    }
+    // The map does not know how large the picture shows the thing, so what the camera may see
+    // keeps its shadow.
+    level_at(radius / reach * IN_SHADOWS, &thing.sizes, larger).min(thing.count - 1)
+}
+
 impl Chosen {
     /// The next choice for a thing whose level by its size is `level`, or `back` if it has to
     /// be larger by [`WAY_BACK`]. `step` is the part of a change-over that a frame takes.
@@ -143,7 +161,9 @@ impl Chosen {
         let Some(step) = step.filter(|_| is_seen) else {
             return known(level);
         };
-        if let Some((before, gone)) = self.leaving {
+        // A jump over more than one level ends what was going on.
+        let leaving = self.leaving.filter(|_| level.abs_diff(self.level) <= 1);
+        if let Some((before, gone)) = leaving {
             let gone = gone + step;
             return Self {
                 leaving: (gone < 1.0).then_some((before, gone)),
@@ -203,6 +223,7 @@ impl ObjectTable {
         let is_flat = projection.w_axis.w != 0.0;
         let focal = projection.y_axis.y.abs();
         let step = (by_size.change_seconds > 0.0).then(|| seconds / by_size.change_seconds);
+        let mut changing = Vec::new();
         for index in 0..self.levels.things.len() {
             let ball = self.ball_of(index);
             let size = if is_flat {
@@ -219,9 +240,17 @@ impl ObjectTable {
             self.levels.chosen[index] = new;
             // A new table has rows that say nothing of a change.
             if old.leaving.is_some() || new.leaving.is_some() {
-                self.write_change(queue, index);
+                changing.push(index);
             }
         }
+        self.write_changes(queue, &changing);
+    }
+
+    /// Whether one level gives way to another somewhere, which takes more frames.
+    #[must_use]
+    pub fn changes_levels(&self) -> bool {
+        let mut chosen = self.levels.chosen.iter();
+        chosen.any(|chosen| chosen.leaving.is_some())
     }
 
     /// The ball around a thing, in the world.
@@ -233,47 +262,45 @@ impl ObjectTable {
             .transformed(&Mat4::from_cols_array_2d(&row.model))
     }
 
-    /// With other settings every map that is kept shows other levels.
+    /// With other settings every map that is kept shows other levels. A coarse level may lie
+    /// outside of the finest.
     fn note_new_settings(&mut self) {
-        for index in 0..self.levels.things.len() {
-            let ball = self.ball_of(index);
-            self.still_changes.push(ball);
-            self.changes.push(ball);
-            let entity = self.levels.things[index].entity;
-            self.changed_entities.push(Some(entity));
+        for object in self.objects.iter().filter(|o| o.in_levels.is_some()) {
+            self.still_changes.push(object.bounds);
+            self.changes.push(object.bounds);
+            self.changed_entities.push(Some(object.entity));
         }
     }
 
     /// Ends the change-overs, and shows the finest level of everything.
     fn finish_changes(&mut self, queue: &Queue) {
-        for index in 0..self.levels.chosen.len() {
-            let old = std::mem::take(&mut self.levels.chosen[index]);
-            if old.leaving.is_some() {
-                self.write_change(queue, index);
-            }
-        }
+        let chosen = self.levels.chosen.iter_mut().enumerate();
+        let changed = chosen.filter_map(|(index, chosen)| {
+            let old = std::mem::take(chosen);
+            old.leaving.map(|_| index)
+        });
+        let changed: Vec<usize> = changed.collect();
+        self.write_changes(queue, &changed);
     }
 
-    /// Writes how far a change of level has come into the rows of a thing.
-    fn write_change(&mut self, queue: &Queue, thing: usize) {
-        let rows = self.levels.things[thing].rows.clone();
-        let (first, last) = (rows.start as usize, rows.end as usize);
-        for row in first..last {
-            self.rows[row].set_change(None);
+    /// Writes how far the change of level of these things has come into their rows. The things
+    /// are in the order of the table.
+    fn write_changes(&mut self, queue: &Queue, things: &[usize]) {
+        for &thing in things {
+            for index in self.levels.things[thing].objects.clone() {
+                let change = self.change_of(&self.objects[index]);
+                let row = self.objects[index].row as usize;
+                self.rows[row].set_change(change);
+            }
         }
-        let objects = self.objects.iter();
-        let parts = objects.filter(|o| {
-            o.in_levels
-                .as_ref()
-                .is_some_and(|l| l.thing == thing as u32)
-        });
-        for object in parts {
-            let change = self.change_of(object);
-            self.rows[object.row as usize].set_change(change);
+        let rows = |thing: &usize| &self.levels.things[*thing].rows;
+        for run in things.chunk_by(|a, b| rows(b).start - rows(a).end <= 4) {
+            let first = rows(&run[0]).start as usize;
+            let last = rows(&run[run.len() - 1]).end as usize;
+            let offset = first * std::mem::size_of::<ModelUniformPbr>();
+            let bytes = bytemuck::cast_slice(&self.rows[first..last]);
+            queue.upload_buffer(&self.rows_buffer, offset as u64, bytes);
         }
-        let offset = first * std::mem::size_of::<ModelUniformPbr>();
-        let bytes = bytemuck::cast_slice(&self.rows[first..last]);
-        queue.upload_buffer(&self.rows_buffer, offset as u64, bytes);
     }
 
     /// How far an object has come or gone, if one level gives way to another and only one of
@@ -294,7 +321,7 @@ impl ObjectTable {
     }
 
     /// How the camera draws the object: a solid one that comes or goes has holes.
-    pub(super) fn kind_now(&self, object: &DrawObject) -> SurfaceKind {
+    pub(crate) fn kind_now(&self, object: &DrawObject) -> SurfaceKind {
         match object.kind {
             SurfaceKind::Opaque if self.is_changing(object) => SurfaceKind::Masked,
             kind => kind,
@@ -317,17 +344,11 @@ impl ObjectTable {
         let Some(part) = object.in_levels.as_ref() else {
             return true;
         };
-        let thing = part.thing as usize;
-        let changes = |chosen: &Chosen| chosen.leaving.is_some();
-        match viewer {
-            Viewer::Camera => self.is_shown(object) || self.is_changing(object),
-            Viewer::Probe { .. } if self.levels.chosen.get(thing).is_some_and(changes) => {
-                self.is_shown(object) || self.is_changing(object)
-            }
-            _ => part
-                .levels
-                .contains(&levels.get(thing).copied().unwrap_or(0)),
+        if matches!(viewer, Viewer::Camera) {
+            return self.is_shown(object) || self.is_changing(object);
         }
+        let level = levels.get(part.thing as usize);
+        part.levels.contains(&level.copied().unwrap_or(0))
     }
 
     /// The level of each thing for a viewer.
@@ -338,15 +359,11 @@ impl ObjectTable {
         let level_for = |(index, thing): (usize, &Leveled)| {
             let level = |size| level_at(size, &thing.sizes, by_size.nearer);
             match viewer {
-                Viewer::Camera => self.levels.chosen[index].level,
-                Viewer::Probe { eye } => level(size_from(eye, 1.0, &self.ball_of(index))),
+                Viewer::Camera | Viewer::Shown => self.levels.chosen[index].level,
                 Viewer::Place { eye, focal } => level(size_from(eye, focal, &self.ball_of(index))),
-                // The map shows no such thing.
-                Viewer::SunMap { texel, .. } if self.ball_of(index).radius < texel => usize::MAX,
-                // The map does not know how large the picture shows the thing, so what the
-                // camera may see keeps its shadow.
-                Viewer::SunMap { reach, .. } => {
-                    level(self.ball_of(index).radius / reach * IN_SHADOWS).min(thing.count - 1)
+                Viewer::SunMap { reach, texel } => {
+                    let radius = self.ball_of(index).radius;
+                    level_on_sun_map(radius, (reach, texel), thing, by_size.nearer)
                 }
             }
         };

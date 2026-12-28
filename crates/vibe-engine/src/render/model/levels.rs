@@ -52,11 +52,12 @@ impl ModelLevels {
         self.meshes[mesh].clone()
     }
 
-    /// The model as a thing of the table, with its rows there.
-    pub fn thing(&self, entity: Entity, rows: Range<u32>) -> Leveled {
+    /// The model as a thing of the table, with its rows and objects there.
+    pub fn thing(&self, entity: Entity, rows: Range<u32>, objects: Range<usize>) -> Leveled {
         Leveled {
             entity,
             rows,
+            objects,
             local: self.ball,
             sizes: Arc::clone(&self.sizes),
             count: self.count,

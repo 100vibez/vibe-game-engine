@@ -59,8 +59,18 @@ impl Model {
             .iter()
             .map(|node| node.name.as_deref().and_then(level_in))
             .collect();
+        // What hangs on a node of a level is a part of that level, whatever its own name.
+        let mut hangs: Vec<bool> = Vec::with_capacity(self.nodes.len());
+        for node in &self.nodes {
+            let is_in = |parent: usize| named[parent].is_some() || hangs[parent];
+            hangs.push(
+                node.parent
+                    .is_some_and(|parent| parent < hangs.len() && is_in(parent)),
+            );
+        }
         let mut things: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-        for (thing, level) in named.iter().flatten() {
+        let own = named.iter().zip(&hangs).filter(|(_, hangs)| !**hangs);
+        for (thing, level) in own.filter_map(|(named, _)| named.as_ref()) {
             things.entry(thing).or_default().push(*level);
         }
         let shown_in = |(thing, level): &(String, usize)| {
@@ -197,6 +207,28 @@ mod tests {
         let nodes = [("fern_LOD1", None, true), ("fern_LOD3", None, false)];
         assert_eq!(levels(&nodes), [(0, 0..3)]);
         assert_eq!(model(&nodes).level_count(), 4);
+    }
+
+    // REQ-RND-155, criterion 1
+    #[test]
+    fn req_rnd_155_a_part_of_a_level_ends_no_other_thing() {
+        // The stone that hangs on the finest tree says nothing about the stone beside it.
+        let nodes = [
+            ("tree_LOD0", None, true),
+            ("stone_LOD1", Some(0), true),
+            ("tree_LOD1", None, true),
+            ("stone_LOD0", None, true),
+        ];
+        assert_eq!(levels(&nodes), [(0, 0..1), (1, 0..1), (2, 1..2), (3, 0..2)]);
+        // With an empty finest level the model shows the first that has a mesh.
+        let nodes = [
+            ("fern_LOD0", None, false),
+            ("fern_LOD1", None, true),
+            ("fern_LOD2", None, true),
+        ];
+        let shown = model(&nodes).placed_meshes();
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0].mesh_index, 1);
     }
 
     // REQ-RND-155, criterion 2

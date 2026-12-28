@@ -246,11 +246,11 @@ fn model(path: &Path) -> Result<Detail, String> {
     let mut slots = BTreeSet::new();
     let mut collect =
         |i: usize| slots.extend(scene.meshes[i].parts.iter().map(|p| p.material_index));
-    let placed = scene.placed_meshes();
+    let placed = scene.meshes_in_levels();
     if placed.is_empty() {
         (0..scene.meshes.len()).for_each(collect);
     } else {
-        for node in placed {
+        for (node, _) in placed {
             collect(node.mesh_index);
         }
     }
@@ -258,6 +258,10 @@ fn model(path: &Path) -> Result<Detail, String> {
         Some(1) => "1 triangle".to_owned(),
         Some(n) => format!("{n} triangles"),
         None => "Triangle count unavailable".to_owned(),
+    };
+    let count = match scene.level_count() {
+        1 => count,
+        levels => format!("{count} in the finest of {levels} levels of detail"),
     };
     let mut lines = vec![count, "Import scale: 1×".to_owned()];
     for slot in slots {

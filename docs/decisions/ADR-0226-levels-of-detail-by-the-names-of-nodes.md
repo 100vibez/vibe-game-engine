@@ -36,14 +36,15 @@ Whatever chooses a level has to leave four things as they are: equal things are 
 
 Option 1 for the place, option 1 for what decides, and option 2 for the change, which the setting can switch off.
 
-- **Names.** A node whose name ends in `_LOD0`, `_LOD1` and so on belongs to that level with all that hangs on it, a node without such an end to every level. Several things in one file may have different numbers of levels: a thing without a node for a coarser level keeps the one before. An empty node draws nothing.
-- **Size** is the diameter of the ball around the finest level, as a part of the height of the picture. It is above 1 for a tree that one stands under. `lod_sizes` in the import settings of the file says at which sizes the levels change; one number more says when nothing is drawn.
+- **Names.** A node whose name ends in `_LOD0`, `_LOD1` and so on belongs to that level with all that hangs on it, a node without such an end to every level. There are at most 16 levels, `_LOD0` to `_LOD15`. Several things in one file may have different numbers of levels: a thing without a node for a coarser level keeps the one before. An empty node draws nothing.
+- **Size** is the diameter of the ball around the finest level, as a part of the height of the picture. It is above 1 for a tree that one stands under. It is the size that the thing has in the middle of the picture, so turning the camera changes no level. `lod_sizes` in the import settings of the file says at which sizes the levels change; one number more says when nothing is drawn.
 - **Hysteresis.** The finer level comes back at 15 % more than the size at which it went.
 - **The change** takes 0.25 s, and only for a step of one level of a thing in view. The part of the pixels that the new level has is in seven free bits of the number that holds the clear coat, and the shaders of surfaces leave out the others. A solid part is among the surfaces with holes as long as it lasts, so the depth of all others is still written without a shader.
-- **The table of objects has every level from the start**, and each list takes the level of its view. A change writes the rows of one thing and makes no table and no GPU object. Equal levels have equal batches.
+- **The table of objects has every level from the start**, and each list takes the level of its view. A change writes the rows of the things that change and makes no table and no buffer. The first change of all can make the pipeline for surfaces with holes, if nothing has used it yet. Equal levels have equal batches.
 - **A shadow map of the sun** takes the level of half of the size that the thing has on the map: its radius against the reach of the map. That follows from the map and the thing alone, so a map that is kept shows what a new one would. A thing smaller than a texel of the map is not drawn there.
-- **Lamps and reflection probes** choose from their place, without hysteresis.
-- **Rays, bounced light, colliders and boxes** have the finest level.
+- **Lamps and reflection probes** choose from their place, without hysteresis. A probe and a mirrored view draw each thing whole, also while the camera sees it change.
+- **Rays, bounced light, colliders and boxes** have the finest level that has a mesh. A collider for a mesh that is named can have any level.
+- **A picture is not settled** while a level changes, so a viewport that draws only when something is new does not stop in the middle of a change.
 
 ## Levels
 
@@ -57,11 +58,23 @@ Option 1 for the place, option 1 for what decides, and option 2 for the change, 
 
 ## Consequences
 
-@COST@
+- **Cost.** Measured on an Apple M5 with a release build, without a window, at 1920 × 1080 with the settings of quality Medium, in a corner of a wood of scanned trees whose coarse levels were made by hand:
+
+  | `mesh_levels` | ms a frame | Triangles of a frame | Triangles of the camera | Draw calls of a frame |
+  |---|---|---|---|---|
+  | Off | 12.86 | 3,675,518 | 3,290,431 | 517 |
+  | Ultra | 12.48 | 3,363,523 | | 523 |
+  | High | 12.05 | 3,075,731 | 2,690,644 | 525 |
+  | Medium | 12.04 to 12.15 | 3,038,359 | | 524 |
+  | Low | 11.96 | 2,998,264 | | 520 |
+
+  With the levels chosen by hand for that place the frame takes 12.05 ms and draws 3,099,934 triangles. On a way of 20 m through the wood at 20 m/s, where levels change and shadow maps are drawn again, the mean is 13.58 ms with Off and 13.12 to 13.15 ms with High.
 
 - **Shadows can differ from the shape that is seen**, because the map has a coarser level. A coarse level that lies outside of the finer one can put a shadow on it. Make coarse levels that stay within the finer ones where that is seen.
 - **All levels are in the memory of the GPU** as long as the model is.
 - **Bounced light of a ray that starts on a coarse level** meets the finest one.
-- **What moves while its level changes** has the motion of both levels.
+- **A file that has such names already** for another reason is now read as levels, and shows one of them at a time. Off shows the finest.
+- **Water with levels of its own** changes at once.
+- **The editor picks a thing by its finest level**, also where a coarser one or nothing is drawn.
 - **The choice is made on the CPU** for every thing with levels in each frame.
 - **Not built:** making coarse levels from a fine one, pictures of a thing in place of it (#1621), and loading levels one by one.

@@ -7,16 +7,16 @@ mod gpu_driver;
 
 use image::RgbaImage;
 use vibe_engine::assets::{
-    AssetNames, Assets, MeshInModel, MeshPart, Model, ModelMaterial, ModelNode,
+    AlphaMode, AssetNames, Assets, MeshInModel, MeshPart, Model, ModelMaterial, ModelNode,
 };
 use vibe_engine::core::Transform;
-use vibe_engine::math::{Mat4, Quat, Vec3};
+use vibe_engine::math::{Mat4, Quat, Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::mesh::PrimitiveType;
 use vibe_engine::renderer::work::{FrameCounts, ViewCounts};
 use vibe_engine::renderer::{
-    DirectionalLight, Mesh, MeshData, MeshLevelSettings, MeshLevels, QualityTier, RenderConfig,
-    SunShadows, Surface,
+    DirectionalLight, Material, Mesh, MeshData, MeshLevelSettings, MeshLevels, QualityTier,
+    ReflectionProbe, RenderConfig, SunShadows, Surface, Transparent,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -136,7 +136,7 @@ fn show_at(renderer: &mut HeadlessRenderer, size: f32) {
 fn colours(picture: &RgbaImage) -> [usize; 2] {
     let count = |a: usize, b: usize| {
         let pixels = picture.pixels();
-        pixels.filter(|p| p[a] > 100 && p[a] > 2 * p[b]).count()
+        pixels.filter(|p| p[a] > 100 && p[a] / 2 > p[b]).count()
     };
     [count(0, 1), count(1, 0)]
 }
@@ -283,4 +283,105 @@ fn req_rnd_155_a_shadow_map_chooses_for_itself_and_is_kept() {
     let second = frame(&mut renderer);
     assert_eq!(second.camera.triangles, triangles(16));
     assert!(second.sun_maps.iter().all(|map| map.draw_calls == 0));
+}
+
+/// Adds a box of a material with this middle and size.
+fn add_box(renderer: &mut HeadlessRenderer, middle: Vec3, size: Vec3, material: Material) {
+    let place = Transform::from_position(middle).with_scale(size);
+    renderer.world_mut().spawn((place, Mesh::cube(), material));
+}
+
+// REQ-RND-155, criterion 6
+#[test]
+fn req_rnd_155_a_reflection_probe_keeps_no_trace_of_a_change() {
+    let config = config(MeshLevels::BySize(MeshLevelSettings {
+        nearer: 1.0,
+        change_seconds: 1.0,
+    }));
+    let mut only_near = model(&[level(16, RED), level(16, RED)], &[0.45]);
+    only_near.nodes[1].mesh = None;
+    // The probe is beside the ball and sees its finest level. The mirror behind both shows it.
+    let picture_after = |starts_near: bool| {
+        let ball = [Vec3::new(-1.0, 0.0, -2.0)];
+        let mut renderer = scene(only_near.clone(), &ball, &config)?;
+        let mirror = Material {
+            base_color: Vec4::ONE,
+            metallic: 1.0,
+            roughness: 0.0,
+            ..Default::default()
+        };
+        let (middle, size) = (Vec3::new(0.0, 0.0, -5.0), Vec3::new(8.0, 8.0, 0.2));
+        add_box(&mut renderer, middle, size, mirror);
+        let probe = (
+            Transform::from_xyz(0.5, 0.0, -2.0),
+            ReflectionProbe::default(),
+        );
+        renderer.world_mut().spawn(probe);
+        renderer.set_frame_seconds(0.02);
+        let far = Vec3::new(0.0, 0.0, 2.5);
+        let near = if starts_near { Vec3::Z * 1.0 } else { far };
+        renderer.move_camera(near, Quat::IDENTITY);
+        frame(&mut renderer);
+        renderer.move_camera(far, Quat::IDENTITY);
+        renderer.run(90).expect("frames");
+        Some(picture(&mut renderer))
+    };
+    let Some(changed) = picture_after(true) else {
+        return;
+    };
+    let still = picture_after(false).expect("a GPU");
+    assert!(colours(&still)[0] > 40, "{:?}", colours(&still));
+    let differ = changed.pixels().zip(still.pixels());
+    let differ = differ.filter(|(a, b)| (0..3).any(|i| a[i].abs_diff(b[i]) > 8));
+    assert_eq!(differ.count(), 0);
+}
+
+// REQ-RND-155, criterion 7
+#[test]
+fn req_rnd_155_a_coarse_level_elsewhere_moves_no_shadow() {
+    let config = RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        ..config(MeshLevels::Finest)
+    };
+    // A ball of 40 m, farther away than the shadow maps reach without more. The coarse level
+    // would be right before the camera.
+    let large = Mat4::from_scale(Vec3::splat(40.0));
+    let before_the_camera = Vec3::new(0.0, 240.0, 895.0);
+    let mut two = model(&[level(16, RED), level(16, RED)], &[0.5]);
+    two.nodes[0].transform = large.to_cols_array_2d();
+    two.nodes[1].transform = Mat4::from_translation(before_the_camera).to_cols_array_2d();
+    let mut one = model(&[level(16, RED)], &[]);
+    one.nodes[0].transform = large.to_cols_array_2d();
+    let mut pictures = Vec::new();
+    for model in [two, one] {
+        let place = [Vec3::new(0.0, 60.0, -900.0)];
+        let Some(mut renderer) = scene(model, &place, &config) else {
+            return;
+        };
+        let (middle, size) = (Vec3::new(0.0, -20.0, -900.0), Vec3::new(400.0, 1.0, 400.0));
+        add_box(&mut renderer, middle, size, Material::default());
+        renderer.move_camera(Vec3::new(0.0, 300.0, 0.0), Quat::from_rotation_x(-0.3));
+        pictures.push(picture(&mut renderer));
+        let maps = renderer.frame_counts().sun_maps;
+        assert!(maps.iter().any(|map| map.draw_calls > 0), "{maps:?}");
+    }
+    assert!(pictures[0] == pictures[1]);
+}
+
+// REQ-RND-155, criterion 8
+#[test]
+fn req_rnd_155_the_counts_have_what_the_frame_draws() {
+    let mut model = model(&[level(16, RED)], &[]);
+    model.materials[0].alpha_mode = AlphaMode::Blend;
+    model.materials[0].base_color[3] = 0.5;
+    for (transparent, expected) in [(Transparent::SortedBlended, 1), (Transparent::None, 0)] {
+        let config = RenderConfig {
+            transparent,
+            ..RenderConfig::default()
+        };
+        let Some(mut renderer) = scene(model.clone(), &[Vec3::NEG_Z * 4.0], &config) else {
+            return;
+        };
+        assert_eq!(frame(&mut renderer).camera.draw_calls, expected);
+    }
 }

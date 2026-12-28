@@ -170,7 +170,10 @@ impl Capture {
                 && object.kind != SurfaceKind::Transparent
                 && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
         };
-        let viewer = Viewer::Probe { eye: place.center };
+        let viewer = Viewer::Place {
+            eye: place.center,
+            focal: 1.0,
+        };
         let list = table.list_for(queue, Some(place.center), viewer, sees);
         let mut pass = begin_capture(
             encoder,
@@ -368,6 +371,7 @@ impl SideSource {
         });
         let constants = [
             ("ALL_LAMPS", 1.0),
+            ("WHOLE_LEVELS", 1.0),
             ("FOG_FROM_WATER", f64::from(self.entry == "fs_above_water")),
         ];
         device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {

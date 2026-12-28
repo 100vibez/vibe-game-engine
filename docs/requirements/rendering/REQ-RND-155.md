@@ -19,30 +19,30 @@ Most triangles of a landscape belong to things that cover a few pixels. They cos
 
 ## Acceptance criteria
 
-1. A node of a model file whose name ends in `_LOD` and a number, in capitals or not, belongs to that level with everything that hangs on it. A number that a modelling program puts after a point to keep names apart belongs to the name before. A node without such an end belongs to every level. A thing without a node for a coarser level keeps the one before, and an empty node draws nothing.
+1. A node of a model file whose name ends in `_LOD` and a number, in capitals or not, belongs to that level with everything that hangs on it, whatever the names of that. Levels go from 0 to 15. A number that a modelling program puts after a point to keep names apart belongs to the name before. A node without such an end belongs to every level. A thing without a node for a coarser level keeps the one before, and an empty node draws nothing.
 2. The import setting `lod_sizes` says at which size on the screen each level gives way to the next, and with one number more, below which nothing is drawn. Sizes that are missing are half of the one before, the first 0.5. Sizes that are not above 0 or do not get smaller are reported and not used. A pack has the setting.
-3. The size is the diameter of the ball around the finest level as a part of the height of the picture, so the scale of an instance and the zoom of a camera count. All parts of an instance have the same level.
+3. The size is the diameter of the ball around the finest level as a part of the height of the picture, so the scale of an instance and the zoom of a camera count. It is taken as in the middle of the picture: a camera that turns changes no level. All parts of an instance have the same level.
 4. The finer level comes back at 15 % more than the size at which it went.
-5. If the choice of the frame has a change-over, a step of one level in view takes that time. No pixel is empty meanwhile: two levels of the same shape and material give the same picture during the change as after it, with deferred and with forward lighting. The part of the new level grows evenly. Out of view, and over more than one level, it changes at once.
-6. The shadow maps of the sun, the shadow maps of lamps and the reflection probes choose levels of their own. The choice for a map of the sun depends on the map and the thing alone: a camera that sees another level has no map drawn again.
+5. If the choice of the frame has a change-over, a step of one level in view takes that time. No pixel is empty meanwhile: two levels of the same shape and material give the same picture during the change as after it, with deferred and with forward lighting. The part of the new level grows evenly. Out of view, and over more than one level, it changes at once. The picture has not settled ([REQ-RND-053](REQ-RND-053.md)) before the change has ended.
+6. The shadow maps of the sun, the shadow maps of lamps and the reflection probes choose levels of their own. The choice for a map of the sun depends on the map and the thing alone: a camera that sees another level has no map drawn again. A probe that is captured during a change has no trace of it.
 7. With the choice at its lowest value the finest level is drawn, and the picture is that of a file that has this level alone. The other values multiply the sizes. A scene without levels has the same picture, bit for bit, at every value.
-8. Instances in the same level are drawn with one call. The counts of a frame have the draw calls and triangles of what the camera sees and of each shadow map of the sun.
-9. Rays, bounced light, colliders and the boxes of models have the finest level.
+8. Instances in the same level are drawn with one call. The counts of a frame have the draw calls and triangles of what the frame draws for the camera and of each shadow map of the sun.
+9. Rays, bounced light, colliders and the boxes of models have the finest level that has a mesh. A collider for a mesh that is named has that mesh, whatever its level.
 
 ## Verification
 
 | Criterion | How |
 |---|---|
-| 1 | `req_rnd_155_the_name_of_a_node_says_its_level` and `req_rnd_155_nodes_are_shared_out_among_the_levels` in `crates/vibe-assets/src/model/levels.rs` |
+| 1 | `req_rnd_155_the_name_of_a_node_says_its_level` and `req_rnd_155_nodes_are_shared_out_among_the_levels` in `crates/vibe-assets/src/model/levels.rs`, with `req_rnd_155_a_part_of_a_level_ends_no_other_thing` |
 | 2 | `req_rnd_155_sizes_that_are_not_given_are_halves` in the same file, `req_rnd_155_only_sizes_that_get_smaller_are_taken_from_the_settings` in `crates/vibe-engine/src/asset_loader/settings.rs`, `req_rnd_155_a_pack_has_the_sizes_of_the_levels_of_a_model` in `crates/vibe-assets/tests/import_settings.rs`. The line in the log was checked by inspection |
 | 3 | `req_rnd_155_a_level_follows_from_the_size` in `crates/vibe-renderer/src/objects/levels/tests.rs`, `req_rnd_155_the_size_on_the_screen_chooses_the_level` in `crates/vibe-engine/tests/mesh_levels.rs` |
 | 4 | `req_rnd_155_a_thing_at_the_border_does_not_flicker` in `levels/tests.rs`, and the second test of criterion 3 |
-| 5 | `req_rnd_155_only_a_step_in_view_has_a_change_over` in `levels/tests.rs`, `req_rnd_155_a_row_keeps_a_change_beside_the_coat` in `crates/vibe-renderer/src/pbr/level_change.rs`, `req_rnd_155_one_level_gives_way_to_the_next_without_a_hole` in `mesh_levels.rs` |
-| 6 | `req_rnd_155_a_shadow_map_chooses_for_itself_and_is_kept` in `mesh_levels.rs`, `req_rnd_155_the_eye_of_a_lamp_follows_from_its_matrix` in `levels/tests.rs` |
+| 5 | `req_rnd_155_only_a_step_in_view_has_a_change_over` in `levels/tests.rs`, `req_rnd_155_a_row_keeps_a_change_beside_the_coat` in `crates/vibe-renderer/src/pbr/level_change.rs`, `req_rnd_155_one_level_gives_way_to_the_next_without_a_hole` in `mesh_levels.rs`, `req_rnd_155_a_change_of_level_is_waited_for` in `crates/vibe-engine/tests/render_features/settling.rs` |
+| 6 | `req_rnd_155_a_shadow_map_chooses_for_itself_and_is_kept` and `req_rnd_155_a_reflection_probe_keeps_no_trace_of_a_change` in `mesh_levels.rs`, `req_rnd_155_a_shadow_map_leaves_out_what_is_smaller_than_a_texel` and `req_rnd_155_the_eye_of_a_lamp_follows_from_its_matrix` in `levels/tests.rs` |
 | 7 | `req_rnd_155_off_draws_the_finest_as_a_model_without_levels` in `mesh_levels.rs`; `scripts/same_pictures.sh` against `develop`, reported in the pull request |
-| 8 | `req_rnd_155_things_in_the_same_level_are_drawn_together` and the tests of criteria 3 and 6 in `mesh_levels.rs` |
-| 9 | `req_rnd_155_the_table_has_every_level_and_light_sees_the_finest` in `crates/vibe-engine/src/render/state/scene_objects/level_tests.rs`; colliders and boxes read `Model::placed_meshes`, whose finest level the second test of criterion 1 has |
+| 8 | `req_rnd_155_things_in_the_same_level_are_drawn_together` `req_rnd_155_the_counts_have_what_the_frame_draws` and the tests of criteria 3 and 6 in `mesh_levels.rs` |
+| 9 | `req_rnd_155_the_table_has_every_level_and_light_sees_the_finest` in `crates/vibe-engine/src/render/state/scene_objects/level_tests.rs`, `req_rnd_155_a_collider_has_the_finest_level_or_the_mesh_that_is_named` in `crates/vibe-engine/src/model_colliders/geometry.rs`, `req_rnd_155_a_coarse_level_elsewhere_moves_no_shadow` in `mesh_levels.rs` |
 
 ## Notes
 
-Not covered: making coarse levels from a fine one, stand-ins for whole places (#1621), scattered plants (#1622), loading levels one by one, and leaving out what other things hide.
+Not covered: making coarse levels from a fine one, stand-ins for whole places (#1621), scattered plants (#1622), loading levels one by one, and leaving out what other things hide. The editor picks a thing by its finest level, also where a coarser one or nothing is drawn.

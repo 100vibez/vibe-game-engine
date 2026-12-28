@@ -7,7 +7,7 @@ use wgpu::Queue;
 
 use super::{BlendOrder, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::culling::Frustum;
-use crate::work::{CountedQueue, ViewCounts};
+use crate::work::{count_camera, CountedQueue, ViewCounts};
 
 /// Instances that are drawn with one call.
 #[derive(Debug, Clone, PartialEq)]
@@ -56,15 +56,14 @@ impl ObjectTable {
     /// Lists what a view sees.
     ///
     /// With `eye`, batches that are close to it come first, so that they hide what is
-    /// behind them. Of a thing with levels of detail it has the one that the camera sees, and
-    /// both while one gives way to another.
+    /// behind them. Of a thing with levels of detail it has the one that the camera sees.
     pub fn list(
         &self,
         queue: &Queue,
         eye: Option<Vec3>,
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
-        self.list_for(queue, eye, Viewer::Camera, sees)
+        self.list_for(queue, eye, Viewer::Shown, sees)
     }
 
     /// The same with the levels of detail that `viewer` chooses.
@@ -152,15 +151,11 @@ impl ObjectTable {
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             }
         };
-        let lists = CameraLists {
+        CameraLists {
             opaque: self.list_all(queue, Some(eye), sees(SurfaceKind::Opaque)),
             masked: self.list_all(queue, Some(eye), sees(SurfaceKind::Masked)),
             transparent: self.list_back_to_front(queue, order, sees(SurfaceKind::Transparent)),
-        };
-        for list in [&lists.opaque, &lists.masked, &lists.transparent] {
-            crate::work::count_camera(self.counts_of(list));
         }
-        lists
     }
 
     /// Writes row numbers for the GPU, and returns the place of the first.
@@ -181,6 +176,19 @@ impl ObjectTable {
             bytemuck::cast_slice(rows),
         );
         first
+    }
+
+    /// Counts what the camera sees of its lists: the solid things and those that are seen
+    /// through, as far as the frame draws them.
+    pub fn count_camera(&self, lists: &CameraLists, solid: bool, transparent: bool) {
+        let solid = [&lists.opaque, &lists.masked].map(|list| (list, solid));
+        for (list, _) in solid
+            .into_iter()
+            .chain([(&lists.transparent, transparent)])
+            .filter(|l| l.1)
+        {
+            count_camera(self.counts_of(list));
+        }
     }
 
     /// The draw calls of a list and their triangles.

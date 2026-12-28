@@ -49,6 +49,14 @@ pub(super) type BatchKey = (
 );
 
 impl DrawObject {
+    /// Whether it is a part of the finest level of detail, or in no level. What depends on where
+    /// things are, and not on what is drawn of them, takes these.
+    #[must_use]
+    pub fn is_finest(&self) -> bool {
+        let part = self.in_levels.as_ref();
+        part.is_none_or(|part| part.levels.contains(&0))
+    }
+
     pub(super) fn batch_key(&self) -> BatchKey {
         (
             Arc::as_ptr(&self.vertex_buffer),

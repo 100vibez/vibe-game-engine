@@ -71,6 +71,9 @@ fn req_rnd_155_only_a_step_in_view_has_a_change_over() {
     // The way back waits until the change is over.
     let back = leaving(&[0.6, 0.4, 0.9, 0.9, 0.9, 0.9], step);
     assert_eq!(back[4..], [(1, None), (0, Some((1, 0.0)))]);
+    // A jump ends a change that goes on.
+    let jump = leaving(&[0.6, 0.4, 0.05], step);
+    assert_eq!(jump[1..], [(1, Some((0, 0.0))), (3, None)]);
     // Without time for it, over two levels, and out of view it changes at once.
     assert_eq!(leaving(&[0.6, 0.4], None)[1], (1, None));
     assert_eq!(leaving(&[0.6, 0.2], step)[1], (2, None));
@@ -91,4 +94,21 @@ fn req_rnd_155_the_eye_of_a_lamp_follows_from_its_matrix() {
     };
     assert!(found.distance(eye) < 1e-2, "{found}");
     assert!((focal - 1.0).abs() < 1e-4, "{focal}");
+}
+
+// REQ-RND-155, criterion 6
+#[test]
+fn req_rnd_155_a_shadow_map_leaves_out_what_is_smaller_than_a_texel() {
+    let thing = Leveled {
+        entity: vibe_core::ecs::World::new().spawn(()),
+        rows: 0..1,
+        objects: 0..1,
+        local: Bounds::default(),
+        sizes: SIZES.into(),
+        count: 3,
+    };
+    let level = |radius| level_on_sun_map(radius, (100.0, 0.2), &thing, 1.0);
+    assert_eq!(level(0.09), usize::MAX);
+    // The last size, below which the picture does not draw the thing, is not for shadows.
+    assert_eq!([0.11, 30.0, 60.0, 120.0].map(level), [2, 2, 1, 0]);
 }

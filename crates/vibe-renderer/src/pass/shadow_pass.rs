@@ -299,16 +299,14 @@ impl Node for ShadowPass {
 /// they reach (REQ-RND-006, criterion 5; REQ-RND-072).
 fn placement(resources: &PassResources, table: &ObjectTable, config: &CsmConfig) -> (Vec3, f32) {
     let projection = &resources.camera_projection_unjittered;
+    let finest = || table.objects().iter().filter(|o| o.is_finest());
     let center = cascade_center(
         resources.camera_position,
         (&resources.camera_view, projection),
         (resources.camera_near, resources.camera_far),
-        table
-            .objects()
-            .iter()
-            .map(|o| (o.bounds.center, o.bounds.radius)),
+        finest().map(|o| (o.bounds.center, o.bounds.radius)),
     );
-    let objects = table.objects().iter().map(|o| o.bounds);
+    let objects = finest().map(|o| o.bounds);
     let scale = reach_scale(config, (center, projection), resources.camera_far, objects);
     (center, scale)
 }

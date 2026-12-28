@@ -5,11 +5,13 @@ use std::ops::Range;
 use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
-use vibe_renderer::objects::{DrawObject, InLevels, Leveled, ObjectTable, SurfaceKind};
-use vibe_renderer::{GpuMesh, Material, ModelUniformPbr};
+use vibe_renderer::objects::{
+    CameraLists, DrawObject, InLevels, Leveled, ObjectTable, SurfaceKind,
+};
+use vibe_renderer::{GpuMesh, Material, ModelUniformPbr, Surface, Transparent};
 
 use super::super::{ray_snapshot::RasterPiece, RenderState};
-use crate::render::extraction::ExtractedSceneData;
+use crate::render::extraction::CameraData;
 use crate::render::model::ModelLevels;
 use crate::render::textures::MaterialTextures;
 
@@ -62,8 +64,9 @@ impl NewTable {
     pub fn end_thing(&mut self, entity: Entity, rows: &[(u32, Range<usize>)]) {
         let levels = self.levels.take();
         if let (Some(levels), Some(first), Some(last)) = (levels, rows.first(), rows.last()) {
+            let objects = first.1.start..last.1.end;
             let rows = first.0..last.0 + 1;
-            self.leveled.push(levels.thing(entity, rows));
+            self.leveled.push(levels.thing(entity, rows, objects));
         }
     }
 
@@ -92,17 +95,33 @@ impl RenderState {
         self.models.get(&model?)?.levels().cloned()
     }
 
-    /// Chooses the levels of detail that the camera sees in a frame, `seconds` after the one
-    /// before.
-    pub(in crate::render::state) fn choose_levels(
+    /// What the camera sees in a frame, `seconds` after the one before, with the levels of
+    /// detail that it chooses.
+    pub(in crate::render::state) fn camera_lists(
         &self,
         table: &mut ObjectTable,
-        scene: &ExtractedSceneData,
+        camera: &CameraData,
         seconds: f32,
-    ) {
-        let camera = &scene.camera;
-        let camera = (&camera.view, &camera.projection, camera.position);
-        let settings = self.settings.config.mesh_levels;
-        table.choose_levels(&self.context.queue, camera, settings, seconds);
+    ) -> CameraLists {
+        let config = &self.settings.config;
+        let queue = &self.context.queue;
+        // The projection may have the small shift of temporal smoothing, which moves no size.
+        let (view, eye) = (&camera.view, camera.position);
+        table.choose_levels(
+            queue,
+            (view, &camera.projection, eye),
+            config.mesh_levels,
+            seconds,
+        );
+        let lists = table.camera_lists(queue, (view, &camera.projection), eye);
+        let transparent = config.transparent != Transparent::None;
+        table.count_camera(&lists, config.surface != Surface::None, transparent);
+        lists
+    }
+
+    /// Whether a level of detail gives way to another.
+    pub(in crate::render) fn changes_levels(&self) -> bool {
+        let table = self.objects.read().expect("object table lock poisoned");
+        table.changes_levels()
     }
 }

@@ -91,7 +91,7 @@ The levels change at a size on the screen: the diameter of the ball around the m
 }
 ```
 
-With three levels there are two changes. The third number is the size below which the tree is not drawn at all. A tree under which one stands is larger than the picture, so numbers above 1 are useful.
+With three levels there are two changes. The third number is the size below which the tree is not drawn at all. A tree under which one stands is larger than the picture, so numbers above 1 are useful. The size is that in the middle of the picture, so turning the camera changes nothing. There can be 16 levels, `_LOD0` to `_LOD15`.
 
 - A level gives way to the next within a quarter of a second, in a fine pattern of pixels. Coarse levels that have the outline and the colour of the finer one are not noticed.
 - Shadows are drawn from coarser levels than the picture. Keep a coarse level within the finer one, or it can put a shadow on it.

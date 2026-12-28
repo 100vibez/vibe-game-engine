@@ -25,7 +25,7 @@ use wgpu::{
 };
 
 use crate::culling::Frustum;
-use crate::objects::{create_objects_layout, SurfaceKind};
+use crate::objects::{create_objects_layout, SurfaceKind, Viewer};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::shader;
 use crate::texture_utils::DefaultTextures;
@@ -402,7 +402,11 @@ impl ObjectMotion {
             ],
             immediate_size: 0,
         });
-        let source = shader_file!("object_motion.wgsl");
+        let source = [
+            shader_file!("object_motion.wgsl"),
+            shader_file!("level_change.wgsl"),
+        ];
+        let source = source.concat();
         let module = shader::create_material_shader(device, &source, "Object Motion");
         let pipeline = |entry_point| create_motion_pipeline(device, &layout, &module, entry_point);
         Self {
@@ -424,7 +428,7 @@ impl ObjectMotion {
         let table = resources.object_table()?;
         let drawn = resources.camera_projection * resources.camera_view;
         let frustum = Frustum::from_view_proj(&drawn);
-        let list = table.list(ctx.queue, None, |object| {
+        let list = table.list_for(ctx.queue, None, Viewer::Camera, |object| {
             object.moving
                 && object.kind != SurfaceKind::Transparent
                 && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
@@ -460,7 +464,7 @@ impl ObjectMotion {
         });
         pass.set_bind_group(0, &self.views_group, &[]);
         table.draw(&mut pass, &list, 1, Some((2, &self.untextured)), |object| {
-            if object.kind == SurfaceKind::Masked {
+            if table.kind_now(object) == SurfaceKind::Masked {
                 &self.masked
             } else {
                 &self.solid
