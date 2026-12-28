@@ -44,16 +44,17 @@ pub(crate) fn material_reads(hides_repeats: bool) -> std::borrow::Cow<'static, s
     }
 }
 
-/// The shader of the G-buffer, whose second picture holds the clear coats of the frame or, in a
-/// frame without one, the light that surfaces reflect straight back (ADR-0223).
-pub(crate) fn gbuffer(coats: bool) -> String {
-    let reflectance = if coats {
-        shader_file!("gbuffer_coat.wgsl")
-    } else {
-        shader_file!("gbuffer_f0.wgsl")
+/// The shader of the G-buffer. Its second picture holds the light that surfaces reflect straight
+/// back or, in a frame with clear coats whose surfaces are lit afterwards, the coats (ADR-0223).
+pub(crate) fn gbuffer(deferred: bool, coats: bool) -> String {
+    let reflectance = match (deferred, coats) {
+        (_, false) => shader_file!("gbuffer_f0.wgsl"),
+        (true, true) => shader_file!("gbuffer_coat.wgsl"),
+        (false, true) => shader_file!("gbuffer_f0_under_coat.wgsl"),
     };
     [
         shader_file!("gbuffer.wgsl"),
+        shader_file!("environment_brdf.wgsl"),
         shader_file!("coat_row.wgsl"),
         reflectance,
     ]

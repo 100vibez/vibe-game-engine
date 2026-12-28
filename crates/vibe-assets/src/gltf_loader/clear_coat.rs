@@ -52,10 +52,11 @@ pub(super) fn of(material: &gltf::Material) -> ClearCoat {
 /// The texture of the slot `name`, and its set of coordinates.
 fn texture(block: &Value, name: &str) -> Option<(usize, u32)> {
     let info = block.get(name)?;
-    let number = |name: &str| info.get(name).and_then(Value::as_u64);
-    let index = usize::try_from(number("index")?).ok()?;
-    let coordinates = u32::try_from(number("texCoord").unwrap_or(0)).ok()?;
-    Some((index, coordinates))
+    // No number of glTF is larger than 32 bits, and a pack keeps no larger one.
+    let number = |value: &Value| u32::try_from(value.as_u64()?).ok();
+    let index = number(info.get("index")?)?;
+    let coordinates = info.get("texCoord").map_or(Some(0), number)?;
+    Some((usize::try_from(index).ok()?, coordinates))
 }
 
 #[cfg(test)]
@@ -68,7 +69,7 @@ mod tests {
     /// Reads a file with one material, whose clear coat is `block`, and names what is left out.
     fn read(block: &str) -> (ModelMaterial, Vec<String>) {
         let file = format!(
-            r#"{{"asset":{{"version":"2.0"}},"extensionsUsed":["{0}"],
+            r#"{{"asset":{{"version":"2.0"}},"extensionsUsed":["{0}"],"extensionsRequired":["{0}"],
             "images":[{{"uri":"a.png"}},{{"uri":"b.png"}}],
             "textures":[{{"source":0}},{{"source":1}}],
             "materials":[{{"extensions":{{"{0}":{block}}}}}]}}"#,
@@ -111,6 +112,37 @@ mod tests {
             assert_eq!(left_out, nothing, "{block}");
         }
         assert_eq!(values(&ModelMaterial::default()), (0.0, 0.0, None));
+    }
+
+    // REQ-RND-152, criterion 1: a number that is too large for a pack would name another
+    // texture there.
+    #[test]
+    fn req_rnd_152_a_broken_reference_to_a_texture_names_none() {
+        for reference in [
+            r#"{"index":4294967296}"#,
+            r#"{"index":-1}"#,
+            r#"{"texCoord":0}"#,
+            r#"{"index":0,"texCoord":"0"}"#,
+        ] {
+            let (material, _) = read(&format!(
+                r#"{{"clearcoatFactor":1,"clearcoatTexture":{reference},"clearcoatRoughnessTexture":{reference}}}"#
+            ));
+            assert_eq!(values(&material), (1.0, 0.0, None), "{reference}");
+        }
+    }
+
+    // REQ-RND-152, criterion 1: both ways to read a file take one that requires the coat, and
+    // still refuse one that requires what nobody knows.
+    #[test]
+    fn req_rnd_152_a_file_may_require_the_coat() {
+        let requires = |name: &str| {
+            format!(
+                r#"{{"asset":{{"version":"2.0"}},"extensionsUsed":["{name}"],"extensionsRequired":["{name}"]}}"#
+            )
+        };
+        assert!(GltfLoader::load_from_bytes(requires(super::NAME).as_bytes()).is_ok());
+        assert!(GltfLoader::load_glb_from_bytes(requires(super::NAME).as_bytes()).is_ok());
+        assert!(GltfLoader::load_from_bytes(requires("EXT_unknown").as_bytes()).is_err());
     }
 
     // REQ-RND-152, criterion 1

@@ -65,6 +65,7 @@ struct VertexOutput {
     @location(2) bitangent_sign: f32,
     @location(3) uv: vec2<f32>,
     @location(4) @interpolate(flat) row: u32,
+    @location(6) world_position: vec3<f32>,
 }
 
 struct GBufferOutput {
@@ -115,6 +116,7 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     out.bitangent_sign = mapped.tangent.w;
     out.uv = mapped.uv;
     out.row = row;
+    out.world_position = world_position.xyz;
     return out;
 }
 
@@ -180,7 +182,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     );
     var coat = coat_with_picture(row_coat(model.texture_mapping.w), occlusion_sample, flags);
     coat = widened_coat(coat, curvature);
-    out.reflectance = reflectance_of(roughness, base_color.rgb, metallic, coat);
+    let viewer = normalize(camera.camera_position.xyz - in.world_position) * side;
+    let cosines = saturate(vec2<f32>(dot(normal, viewer), dot(flat_normal, viewer)));
+    out.reflectance = reflectance_of(roughness, base_color.rgb, metallic, coat, cosines);
     // Stagger the three rounding boundaries in the eight-bit sRGB buffer. Otherwise
     // a tiny change of grey can step all three channels at once (ADR-0155).
     var colour = base_color.rgb;

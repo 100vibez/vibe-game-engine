@@ -60,8 +60,8 @@ let paint = Material {
 - The layer is as clear as glass: it reflects 4 % of the light seen from the front, and nearly all of it at a grazing angle. What it reflects does not reach the surface below.
 - A normal map does not reach the layer: flakes and grain lie under it.
 - `config.clear_coat` says how much of it is drawn: `ClearCoat::Layer`, the default, `ClearCoat::SunAndSky`, in which lamps and the reflections on the screen have no part, or `ClearCoat::None`. In the settings of a project it is `clear_coat`, with a quality.
-- With `Surface::Forward` the reflections on the screen serve the surface under the layer, and the layer mirrors the sky and the reflection probes.
-- A scene without such a material does not pay for it.
+- With `Surface::Forward` the reflections on the screen serve the surface under the layer, and the layer mirrors the sky and the reflection probes. They lose what the layer reflects.
+- A scene does not pay for it until its first material with such a layer. From then on the frame keeps the shaders of the layer, also when the material goes again.
 
 ## Textures
 
@@ -221,7 +221,7 @@ A positive transmission factor draws the part in the transparent pass, even with
 
 When a material uses both emission and transmission pictures, prepare them at the same size and with the same sampling settings. The renderer combines the two, using the transmission picture's settings and the emission picture's size. An explicit `Material` on the entity replaces the file material, including transmission.
 
-`KHR_materials_clearcoat` gives a part [a clear coat](#a-clear-coat): its two factors, and one picture that holds the factor of the coat in red and that of its roughness in green. A file that names two different pictures for them is drawn with the factors alone, and a normal map of the coat is not read; the build of a pack names both. The picture and the occlusion picture share one texture, of the size of the larger, with the sampling settings of the picture of the coat.
+`KHR_materials_clearcoat` gives a part [a clear coat](#a-clear-coat): its two factors, and one picture that holds the factor of the coat in red and that of its roughness in green. A file that names two different pictures for them is drawn with the factors alone, and a normal map of the coat is not read; the build of a pack names both. The picture and the occlusion picture share one texture, of the size of the one with more pixels, with the sampling settings of the picture of the coat.
 
 Vibe reads `KHR_materials_emissive_strength` for [emissive materials](light-units.md). A second set of texture coordinates and texture transforms are unsupported. The samplers of the file (its filters, and whether a texture repeats) are not read either: the settings beside the model say it for all pictures inside it. In a running game, a model using its own materials appears once its meshes and textures are ready. Other objects continue to draw [while it loads](basics.md#whether-an-asset-is-loaded).
 

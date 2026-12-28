@@ -74,21 +74,21 @@ fn under_lamp_off(material: Material) -> TestScene {
     scene
 }
 
-/// A rough dark floor under a coat, with a glowing block on it, seen where the floor mirrors
-/// the block.
-fn mirrored_block(coat: f32, clear_coat: ClearCoat) -> Option<f32> {
-    let mut scene = TestScene::new(Vec3::new(0.0, 1.5, 4.0), Vec3::new(0.0, 0.5, 0.0));
+/// How bright a floor with a glowing block on it is where it mirrors the block. `eye` is the
+/// height of the camera, 3 m from that place.
+fn mirrored_block(
+    eye: f32,
+    floor: Material,
+    (surface, clear_coat): (Surface, ClearCoat),
+) -> Option<f32> {
+    let mut scene = TestScene::new(Vec3::new(0.0, eye, 4.0), Vec3::new(0.0, 0.5, 0.0));
     scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
-    let floor = Material {
-        clearcoat: coat,
-        clearcoat_roughness: SMOOTH,
-        ..matte(0.02, 0.02, 0.02)
-    };
     scene.cube(Vec3::new(0.0, -0.5, 0.0), Vec3::new(20.0, 1.0, 20.0), floor);
     let glow = glowing(Vec3::ONE, 10.0);
     scene.cube(Vec3::new(0.0, 1.0, -1.0), Vec3::new(3.0, 2.0, 0.5), glow);
     let config = RenderConfig {
         reflections: Reflections::ScreenSpace(QualityTier::High.ssr_settings()),
+        surface,
         clear_coat,
         ..Default::default()
     };
@@ -101,8 +101,14 @@ fn mirrored_block(coat: f32, clear_coat: ClearCoat) -> Option<f32> {
 /// no block, and the coat a sharp one. On the lowest level it mirrors the sky alone.
 #[test]
 fn req_rnd_152_reflections_on_the_screen_serve_the_coat() {
-    let bare = require_gpu!(mirrored_block(0.0, ClearCoat::Layer));
-    let shown = |level| mirrored_block(1.0, level).expect("there is a GPU");
+    let floor = |coat| Material {
+        clearcoat: coat,
+        clearcoat_roughness: SMOOTH,
+        ..matte(0.02, 0.02, 0.02)
+    };
+    let draw = |coat, level| mirrored_block(1.5, floor(coat), (Surface::Deferred, level));
+    let bare = require_gpu!(draw(0.0, ClearCoat::Layer));
+    let shown = |level| draw(1.0, level).expect("there is a GPU");
     let (layer, lowest, none) = (
         shown(ClearCoat::Layer),
         shown(ClearCoat::SunAndSky),
@@ -115,4 +121,29 @@ fn req_rnd_152_reflections_on_the_screen_serve_the_coat() {
     );
     assert!((lowest - bare).abs() < 0.05, "{lowest} on the lowest level");
     assert!((none - bare).abs() < 0.01, "{none} without the slot");
+}
+
+/// Criterion 6: where the reflections on the screen serve a polished metal under its coat, they
+/// lose what the coat reflects.
+#[test]
+fn req_rnd_152_reflections_on_the_screen_pass_through_the_coat() {
+    let metal = |coat| Material {
+        roughness: SMOOTH,
+        ..coated(coat)
+    };
+    for case in [
+        (Surface::Deferred, ClearCoat::SunAndSky),
+        (Surface::Forward, ClearCoat::SunAndSky),
+        (Surface::Forward, ClearCoat::Layer),
+    ] {
+        // The camera sees the place at 75 degrees from the normal, where the coat reflects 24 %.
+        let bare = require_gpu!(mirrored_block(0.8, metal(0.0), case));
+        let under = mirrored_block(0.8, metal(1.0), case).expect("there is a GPU");
+        assert!(bare > 5.0, "{case:?}: a block of 10 is mirrored as {bare}");
+        let left = under / bare;
+        assert!(
+            (left - 0.76).abs() < 0.04,
+            "{case:?}: the coat leaves {left}"
+        );
+    }
 }

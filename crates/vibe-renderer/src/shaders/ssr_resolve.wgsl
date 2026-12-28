@@ -97,18 +97,6 @@ fn sample_reflection(hit_uv: vec2<f32>, origin: vec2<f32>, roughness: f32) -> ve
     return textureSampleLevel(scene_color, scene_sampler, hit_uv, level).rgb;
 }
 
-/// Returns how much of the reflected light reaches the camera.
-///
-/// Analytic fit of the BRDF lookup table the opaque pass uses, by Karis.
-fn environment_brdf(f0: vec3<f32>, roughness: f32, n_dot_v: f32) -> vec3<f32> {
-    let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
-    let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
-    let r = roughness * c0 + c1;
-    let a = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
-    let scale_bias = vec2<f32>(-1.04, 1.04) * a + r.zw;
-    return f0 * scale_bias.x + scale_bias.y;
-}
-
 /// Folds a place on a square back to a direction (octahedral map).
 fn oct_decode(place: vec2<f32>) -> vec3<f32> {
     var v = vec3<f32>(place, 1.0 - abs(place.x) - abs(place.y));
@@ -251,7 +239,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let local = light_from_reflection_probes(world_place(uv, pixel), reflected, roughness);
     let sky_color = local.rgb + distant * (1.0 - local.a);
 
-    let part = reflected_part(reflectance, pixel);
+    let part = reflected_part(reflectance, pixel, -ray);
     let brdf = environment_brdf(part.rgb, roughness, saturate(dot(normal, -ray))) * part.a;
     // Only as much of the sky is taken away as was added. Indoors that is little. Its
     // brightness is in the alpha of the scene.

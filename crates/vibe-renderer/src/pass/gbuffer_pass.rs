@@ -35,8 +35,9 @@ use pipeline::GBufferPipeline;
 /// Normals texture format (view-space normals in Rgba16Float).
 pub const NORMALS_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// Reflectance texture format: roughness in red, and the colour reflected at
-/// normal incidence (F0) in green, blue and alpha. In a frame with clear coats, how much of a
-/// coat there is in green, and its roughness in blue (ADR-0223).
+/// normal incidence (F0) in green, blue and alpha. In a frame with clear coats
+/// that is lit afterwards, how much of a coat there is in green, and its roughness in blue
+/// (ADR-0223).
 pub const ROUGHNESS_FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 
 /// Base colour and metallic. Dark colours need the sRGB curve.
@@ -88,7 +89,7 @@ impl GBufferPass {
     /// * `width` - Render target width
     /// * `height` - Render target height
     /// * `deferred` - Whether to draw what deferred lighting needs
-    /// * `coats` - Whether the second picture holds clear coats, for deferred lighting only
+    /// * `coats` - Whether surfaces have clear coats, which the second picture then regards
     #[must_use]
     pub fn new(
         device: &Device,
@@ -108,7 +109,7 @@ impl GBufferPass {
             roughness_view: None,
             material_views: None,
             deferred,
-            coats: deferred && coats,
+            coats,
             gbuffer_pipeline: None,
             width,
             height,

@@ -66,3 +66,25 @@ fn req_rnd_152_the_coat_of_a_file_is_drawn_with_its_picture() {
     assert!((half[1] - half[0]).abs() < 1e-3, "{half:?}");
     assert!((occluded[0] / half[0] - 0.5).abs() < 0.02, "{occluded:?}");
 }
+
+/// Criterion 2: a model whose occlusion picture cannot be read is drawn, with the picture of its
+/// coat.
+#[test]
+fn req_rnd_152_a_coat_does_not_wait_for_a_lost_occlusion() {
+    const HALF: [u8; 4] = [128, 40, 0, 255];
+    let [kept, lost] = ["coat_alone", "coat_lost"].map(|name| {
+        write_image(&format!("{name}_coat"), HALF, HALF);
+        black(name, |material| {
+            let coat = &mut material["extensions"]["KHR_materials_clearcoat"];
+            coat["clearcoatTexture"] = json!({"index": 0});
+            coat["clearcoatRoughnessTexture"] = json!({"index": 0});
+            if name == "coat_lost" {
+                material["occlusionTexture"] = json!({"index": 1});
+            }
+        })
+    });
+    let kept = require_gpu!(parts(&kept));
+    let lost = parts(&lost).expect("there is a GPU");
+    assert!(kept[0] > 0.015, "{kept:?}");
+    assert!((lost[0] - kept[0]).abs() < 1e-4, "{lost:?} for {kept:?}");
+}

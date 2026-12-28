@@ -28,7 +28,7 @@ impl FrameFeatures {
     }
 
     /// What the first half of the surface draws, if there is a surface. `deferred` says whether
-    /// it is lit afterwards, from a G-buffer that then holds the coats.
+    /// it is lit afterwards.
     pub(super) fn surface_parts(
         &self,
         config: &RenderConfig,
@@ -36,7 +36,7 @@ impl FrameFeatures {
     ) -> Option<SurfaceParts> {
         deferred.map(|deferred| SurfaceParts {
             deferred,
-            coats: deferred && self.clear_coat(config) != ClearCoat::None,
+            coats: self.clear_coat(config) != ClearCoat::None,
         })
     }
 

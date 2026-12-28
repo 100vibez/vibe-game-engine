@@ -117,7 +117,7 @@ pub(super) struct SurfaceDepth {
 pub(super) struct SurfaceParts {
     /// The surfaces are lit afterwards.
     pub deferred: bool,
-    /// The G-buffer holds the clear coats of the surfaces.
+    /// Surfaces have clear coats.
     pub coats: bool,
 }
 

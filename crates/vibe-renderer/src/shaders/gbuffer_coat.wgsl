@@ -3,6 +3,12 @@
 // its channels are free for the coat.
 
 /// Roughness (x), how much of a coat there is (y), and the roughness of the coat (z).
-fn reflectance_of(roughness: f32, base_color: vec3<f32>, metallic: f32, coat: vec2<f32>) -> vec4<f32> {
+fn reflectance_of(
+    roughness: f32,
+    base_color: vec3<f32>,
+    metallic: f32,
+    coat: vec2<f32>,
+    cosines: vec2<f32>,
+) -> vec4<f32> {
     return vec4<f32>(roughness, coat, 0.0);
 }

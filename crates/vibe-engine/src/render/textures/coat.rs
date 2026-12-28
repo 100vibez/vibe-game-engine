@@ -33,11 +33,15 @@ fn combined(name: &str, coat: &[u8], occlusion: Option<&[u8]>) -> image::ImageRe
         || RgbaImage::from_pixel(1, 1, Rgba([255; 4])),
         image::DynamicImage::into_rgba8,
     );
-    // The finer of the two decides.
-    let size = (
-        coat.width().max(occlusion.width()),
-        coat.height().max(occlusion.height()),
-    );
+    // The one with more pixels decides. The larger of both widths and heights could be a picture
+    // far larger than either.
+    let pixels = |(width, height): (u32, u32)| u64::from(width) * u64::from(height);
+    let sizes = (coat.dimensions(), occlusion.dimensions());
+    let size = if pixels(sizes.1) > pixels(sizes.0) {
+        sizes.1
+    } else {
+        sizes.0
+    };
     let mut pixels = sized(coat, size);
     let occlusion = sized(occlusion, size);
     for (out, occlusion) in pixels.pixels_mut().zip(occlusion.pixels()) {
@@ -88,7 +92,11 @@ mod tests {
         let both = image::load_from_memory(&both)
             .expect("decoded")
             .into_rgba8();
-        assert_eq!(both.dimensions(), (4, 8), "the finer of the two decides");
+        assert_eq!(
+            both.dimensions(),
+            (2, 8),
+            "the one with more pixels decides"
+        );
         for pixel in both.pixels() {
             for (found, given) in [(pixel[0], 50.0), (pixel[1], 200.0), (pixel[2], 100.0)] {
                 let read = read(found) * 255.0;

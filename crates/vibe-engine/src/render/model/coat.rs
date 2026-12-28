@@ -2,8 +2,8 @@
 use std::sync::Arc;
 
 use super::{
-    texture_name, waits_for, Copies, Model, ModelData, ModelMaterial, Stores, TextureContent,
-    TextureId, Textures,
+    texture_name, waits_for, Copies, Found, Model, ModelData, ModelMaterial, Stores,
+    TextureContent, TextureId, Textures,
 };
 
 impl Model {
@@ -24,8 +24,14 @@ impl Model {
             Some((image, id.picture()?))
         };
         let (image, coat) = picture(material.clearcoat_texture_index?)?;
-        let occlusion = material.occlusion_texture_index.and_then(picture);
-        let occlusion = occlusion.map(|(_, picture)| picture);
+        // A texture is kept while each of its pictures has data. One whose file cannot be read
+        // must not be among them, or the model would wait for ever.
+        let can_be_read = |texture: &usize| {
+            let file = stores.image_of(self.id, scene, *texture);
+            !file.is_some_and(|file| matches!(stores.image(file), Found::Failed))
+        };
+        let occlusion = material.occlusion_texture_index.filter(can_be_read);
+        let occlusion = occlusion.and_then(picture).map(|(_, picture)| picture);
         Some((image, TextureId::Coat(coat, occlusion)))
     }
 

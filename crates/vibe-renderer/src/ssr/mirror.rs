@@ -60,6 +60,7 @@ impl Mirror {
         };
         [
             shader_file!("ssr_resolve.wgsl"),
+            shader_file!("environment_brdf.wgsl"),
             self.on_screen(),
             self.normal_and_roughness(),
             reflectance,
