@@ -195,7 +195,9 @@ fn req_asset_044_a_texture_on_a_third_set_of_coordinates_is_left_out() {
 
 /// A material with a texture in each of these slots, which lies as given.
 fn textured(slots: &[(TextureSlot, TexturePlacement)]) -> crate::ModelMaterial {
-    use TextureSlot::{BaseColor, Emissive, MetallicRoughness, Normal, Occlusion, Transmission};
+    use TextureSlot::{
+        BaseColor, ClearCoat, Emissive, MetallicRoughness, Normal, Occlusion, Transmission,
+    };
     let mut material = crate::ModelMaterial::default();
     for (slot, placement) in slots {
         let index = match slot {
@@ -205,6 +207,7 @@ fn textured(slots: &[(TextureSlot, TexturePlacement)]) -> crate::ModelMaterial {
             Occlusion => &mut material.occlusion_texture_index,
             Emissive => &mut material.emissive_texture_index,
             Transmission => &mut material.transmission_texture_index,
+            ClearCoat => &mut material.clearcoat_texture_index,
             TextureSlot::DiffuseTransmission => {
                 &mut material.diffuse_transmission_color_texture_index
             }
@@ -278,4 +281,50 @@ fn req_asset_044_a_texture_that_lies_in_a_third_way_is_left_out() {
     let mut unused = textured(&[(BaseColor, PLAIN)]);
     unused.placements[Normal as usize] = REPEATED;
     assert_eq!(unused.coordinate_streams().second, None);
+}
+
+// REQ-RND-152, criterion 2: the picture of the coat is in one picture with the occlusion map,
+// so it lies as that does.
+#[test]
+fn req_rnd_152_the_picture_of_a_coat_lies_as_the_occlusion_does() {
+    use TextureSlot::{BaseColor, ClearCoat, Emissive, Occlusion, Transmission};
+    let apart = textured(&[(Occlusion, PLAIN), (ClearCoat, ON_SECOND)]);
+    let streams = apart.coordinate_streams();
+    assert_eq!((streams.second, streams.left_out), (None, vec![ClearCoat]));
+    assert_eq!(apart.applied_texture(ClearCoat), None);
+    assert_eq!(apart.applied_texture(Occlusion), Some(0));
+
+    let together = textured(&[
+        (BaseColor, PLAIN),
+        (Occlusion, REPEATED),
+        (ClearCoat, REPEATED),
+    ]);
+    let streams = together.coordinate_streams();
+    assert_eq!(streams.on_second, [Occlusion, ClearCoat]);
+    assert!(streams.left_out.is_empty());
+
+    let alone = textured(&[(BaseColor, PLAIN), (ClearCoat, ON_SECOND)]);
+    assert_eq!(alone.coordinate_streams().on_second, [ClearCoat]);
+    assert!(alone.reads_second_set());
+
+    // Each pair for itself: glass that lies apart does not take the coat with it.
+    let both = textured(&[
+        (Occlusion, PLAIN),
+        (Emissive, PLAIN),
+        (Transmission, REPEATED),
+        (ClearCoat, PLAIN),
+    ]);
+    assert_eq!(both.coordinate_streams().left_out, [Transmission]);
+
+    // What lies apart from its partner takes no coordinate from the others, and no memory.
+    let free = textured(&[
+        (BaseColor, PLAIN),
+        (Emissive, PLAIN),
+        (Transmission, REPEATED),
+        (ClearCoat, ON_SECOND),
+    ]);
+    let streams = free.coordinate_streams();
+    assert_eq!(streams.on_second, [ClearCoat]);
+    assert_eq!(streams.left_out, [Transmission]);
+    assert!(free.reads_second_set() && !apart.reads_second_set());
 }

@@ -31,6 +31,7 @@ tracks planned work.
 | Task | Use | Limit |
 |---|---|---|
 | [Shade a material](materials.md#properties) | Metallic-roughness shading, normal, occlusion and emissive maps | The maps of a [model material](materials.md#materials-of-models) lie in at most two ways on its mesh |
+| [Paint a car](materials.md#a-clear-coat) | A clear layer with a highlight and reflections of its own, from the material or from glTF | No normal map, colour or thickness of its own. In forward lighting, reflections on the screen do not reach it |
 | [Show holes or glass](materials.md#transparency) | Alpha cut-out, sorted blending or thin glTF transmission | Sorting by centre can give the wrong order for intersecting surfaces. Thin panes do not refract light. |
 | [Light leaves from behind](materials.md#leaves-paper-and-cloth-light-through-thin-things) | Light through thin materials of model files, in three levels; cutouts that keep their shape in the distance | A thin material cannot glow or be glass. Its shadow is full, and bounced light does not pass. Not for a `Material` made in code |
 

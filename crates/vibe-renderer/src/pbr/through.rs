@@ -32,11 +32,17 @@ impl ModelUniformPbr {
         self.set_texture_flags(flags | TextureFlags::IS_THIN | (picture & PICTURE));
     }
 
+    /// Whether the surface is a thin one that passes light to its far side.
+    #[must_use]
+    pub fn is_thin(&self) -> bool {
+        self.texture_params[0] as u32 & TextureFlags::IS_THIN != 0
+    }
+
     /// The share of the light that the surface passes to its far side, zero for one that is
     /// not thin.
     #[must_use]
     pub fn light_through(&self) -> glam::Vec3 {
-        if self.texture_params[0] as u32 & TextureFlags::IS_THIN == 0 {
+        if !self.is_thin() {
             return glam::Vec3::ZERO;
         }
         glam::Vec3::from_slice(&self.emissive_color[..3])

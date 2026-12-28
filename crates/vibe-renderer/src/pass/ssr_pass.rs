@@ -31,7 +31,7 @@
 use wgpu::{Device, Sampler, TextureView};
 
 use crate::pipeline_config::AntiAliasingMode;
-use crate::ssr::{SceneMips, Surroundings};
+use crate::ssr::{Mirror, SceneMips, Surroundings};
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
 };
@@ -58,6 +58,8 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 pub struct SsrPass {
     /// The underlying SSR pipeline.
     pipeline: Option<SsrPipeline>,
+    /// Which layer of a surface the reflections serve.
+    mirror: Mirror,
     /// Current SSR settings.
     settings: SsrSettings,
     /// Current render target dimensions.
@@ -82,10 +84,17 @@ impl SsrPass {
     /// * `width` - Width of the render target
     /// * `height` - Height of the render target
     /// * `settings` - SSR configuration settings
+    /// * `mirror` - Which layer of a surface the reflections serve
     #[must_use]
-    pub fn new(device: &Device, width: u32, height: u32, settings: &SsrSettings) -> Self {
-        let pipeline = SsrPipeline::new(device, width, height, settings);
-        let resolve_pipeline = SsrResolvePipeline::new(device, HDR_FORMAT);
+    pub fn new(
+        device: &Device,
+        width: u32,
+        height: u32,
+        settings: &SsrSettings,
+        mirror: Mirror,
+    ) -> Self {
+        let pipeline = SsrPipeline::new(device, width, height, settings, mirror);
+        let resolve_pipeline = SsrResolvePipeline::new(device, HDR_FORMAT, mirror);
         let scene_copy = SceneMips::new(device, width, height);
 
         // Create G-buffer sampler
@@ -113,6 +122,7 @@ impl SsrPass {
 
         Self {
             pipeline: Some(pipeline),
+            mirror,
             settings: *settings,
             width,
             height,
@@ -132,7 +142,8 @@ impl SsrPass {
     /// * `height` - Height of the render target
     #[must_use]
     pub fn with_defaults(device: &Device, width: u32, height: u32) -> Self {
-        Self::new(device, width, height, &SsrSettings::default())
+        let settings = SsrSettings::default();
+        Self::new(device, width, height, &settings, Mirror::Surface)
     }
 
     /// Returns the current settings.
@@ -339,13 +350,17 @@ impl Node for SsrPass {
             scene_copy.view(),
             scene_copy.sampler(),
         );
+        let (reflections, base_color) = {
+            let outputs = resources.outputs.borrow();
+            (outputs.reflections.clone(), outputs.base_color.clone())
+        };
         let resolve_gbuffer_bind_group = resolve_pipeline.gbuffer_bind_group(
             ctx.bind_groups,
             roughness_view,
             normal_view,
             gbuffer_sampler,
+            base_color.as_deref().filter(|_| self.mirror.reads_coat()),
         );
-        let reflections = resources.outputs.borrow().reflections.clone();
         let surroundings = Surroundings {
             sky: (prefilter_view, prefilter_sampler),
             probes: reflections.as_ref(),

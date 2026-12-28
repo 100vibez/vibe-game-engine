@@ -139,8 +139,7 @@ pub struct ModelUniformPbr {
     /// Model matrix of the frame before, for the motion on the screen.
     pub previous_model: [[f32; 4]; 4],
     /// How the textures are placed (REQ-RND-046): how many times they repeat across (x) and
-    /// down (y), z selects Mesh (0), Box (1) or Ground (2), and
-    /// 1 in w for a pane with full coverage after the cutoff.
+    /// down (y), z is Mesh (0), Box (1) or Ground (2), w is `set_pane` with `set_coat`.
     pub texture_mapping: [f32; 4],
 }
 
@@ -234,6 +233,7 @@ impl ModelUniformPbr {
         };
         let [across, down] = material.uv_scale.to_array();
         uniform.texture_mapping = [across, down, mode, 0.0];
+        uniform.set_coat(material.clearcoat, material.clearcoat_roughness);
         uniform
     }
 

@@ -1,0 +1,97 @@
+//! The versions of the slots that reach into the surface, and what follows from the clear coat
+//! (REQ-RND-152, ADR-0223).
+
+use super::super::scene::SurfaceParts;
+use super::FrameFeatures;
+use crate::pbr::SurfaceShader;
+use crate::pipeline_config::RenderConfig;
+use crate::slots::{
+    AerialPerspective, ClearCoat, ContactShadows, IndirectLight, LampShadows, LightThrough,
+    LitAir as LitAirChoice, Occlusion, SunShadows,
+};
+use crate::ssr::{Mirror, SsrSettings};
+
+impl FrameFeatures {
+    /// Puts clear coats into the shader of surfaces from now on, and returns whether they were
+    /// not there. A scene without a coated material does not pay for them.
+    pub fn draw_coats(&mut self) -> bool {
+        !std::mem::replace(&mut self.draws_coats, true)
+    }
+
+    /// The version of the clear coat, or none while no material has one.
+    pub(super) fn clear_coat(&self, config: &RenderConfig) -> ClearCoat {
+        if self.draws_coats {
+            config.clear_coat
+        } else {
+            ClearCoat::None
+        }
+    }
+
+    /// Puts the light through thin surfaces into the shader of surfaces from now on, and
+    /// returns whether it was not there. A scene without a thin material does not pay for it
+    /// (REQ-RND-154).
+    pub fn draw_thin(&mut self) -> bool {
+        !std::mem::replace(&mut self.draws_thin, true)
+    }
+
+    /// The version of the light through thin surfaces, or none while no material is thin.
+    pub(super) fn light_through(&self, config: &RenderConfig) -> LightThrough {
+        if self.draws_thin {
+            config.light_through
+        } else {
+            LightThrough::None
+        }
+    }
+
+    /// What the first half of the surface draws, if there is a surface. `deferred` says whether
+    /// it is lit afterwards.
+    pub(super) fn surface_parts(
+        &self,
+        config: &RenderConfig,
+        deferred: Option<bool>,
+    ) -> Option<SurfaceParts> {
+        deferred.map(|deferred| SurfaceParts {
+            deferred,
+            coats: self.clear_coat(config) != ClearCoat::None,
+        })
+    }
+
+    /// The reflections on the screen, if they are chosen, and the layer that they serve.
+    pub(super) fn screen_reflections(
+        &self,
+        config: &RenderConfig,
+        deferred: Option<bool>,
+    ) -> Option<(SsrSettings, Mirror)> {
+        let mirror = match self.clear_coat(config) {
+            ClearCoat::None => Mirror::Surface,
+            _ if deferred != Some(true) => Mirror::Share,
+            ClearCoat::SunAndSky => Mirror::UnderCoat,
+            ClearCoat::Layer => Mirror::Coat,
+        };
+        Some((config.ssr_settings()?, mirror))
+    }
+}
+
+/// The versions of the slots that the shader of surfaces contains.
+pub(super) fn surface_shader(config: &RenderConfig) -> SurfaceShader {
+    let sun_shadows = matches!(config.sun_shadows, SunShadows::Cascades(_));
+    SurfaceShader {
+        sun_shadows,
+        lamp_shadows: matches!(config.lamp_shadows, LampShadows::SharedMaps { .. }),
+        ray_shadows: false,
+        // Contact shadows follow the sun.
+        contact_shadows: sun_shadows
+            && matches!(config.contact_shadows, ContactShadows::ScreenSpace(_)),
+        // A version of the game delivers the same texture as the engine's.
+        occlusion: config.occlusion != Occlusion::None,
+        probes: config.indirect_light == IndirectLight::Probes,
+        probe_volumes: false,
+        volume_light: false,
+        air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
+        lit_air: config.lit_air == LitAirChoice::Volume,
+        reflection_probes: false,
+        looks: false,
+        clear_coat: ClearCoat::None,
+        light_through: LightThrough::None,
+    }
+}

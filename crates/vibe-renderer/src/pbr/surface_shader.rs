@@ -14,6 +14,8 @@ use std::borrow::Cow;
 
 use wgpu::{BindGroupLayoutEntry, BindingType, ShaderStages};
 
+use crate::slots::{ClearCoat, LightThrough};
+
 /// What reflection probes show, which the version with probes and the resolve pass of the
 /// reflections on the screen read.
 #[cfg(test)]
@@ -49,8 +51,10 @@ pub struct SurfaceShader {
     pub reflection_probes: bool,
     /// Looks of surfaces: light in bands and a colour for shadows (ADR-0218).
     pub looks: bool,
+    /// The clear layer over materials (ADR-0223).
+    pub clear_coat: ClearCoat,
     /// Light that passes through thin surfaces to their far side (REQ-RND-154).
-    pub light_through: crate::LightThrough,
+    pub light_through: LightThrough,
 }
 
 /// The entry points that a shader of surfaces is made for.
@@ -112,6 +116,7 @@ impl SurfaceShader {
         parts.extend(self.map_parts());
         parts.extend(self.optional_parts());
         parts.extend(self.look_parts(entry));
+        parts.extend(self.coat_parts(entry));
         parts.extend(self.through_parts());
         let hides_repeats = entry == SurfaceEntry::ForwardHidingRepeats;
         if hides_repeats || entry == SurfaceEntry::Forward {
@@ -119,6 +124,7 @@ impl SurfaceShader {
                 crate::shader::material_reads(hides_repeats),
                 shader_file!("texture_mapping.wgsl"),
                 shader_file!("curvature.wgsl"),
+                shader_file!("coat_row.wgsl"),
             ]);
         }
         parts.push(match entry {
@@ -215,15 +221,29 @@ impl SurfaceShader {
         parts
     }
 
+    /// The files of the clear coat. The reflections on the screen serve it with deferred
+    /// lighting alone, whose G-buffer has room for it.
+    fn coat_parts(self, entry: SurfaceEntry) -> Vec<Cow<'static, str>> {
+        if self.clear_coat == ClearCoat::None {
+            return vec![shader_file!("surface/coat_none.wgsl")];
+        }
+        let by_lamps = self.clear_coat == ClearCoat::Layer;
+        let on_screen = by_lamps && entry == SurfaceEntry::Deferred;
+        let says = format!(
+            "const COAT_BY_LAMPS: bool = {by_lamps};\nconst COAT_ON_SCREEN: bool = {on_screen};\n"
+        );
+        vec![says.into(), shader_file!("surface/coat_layer.wgsl")]
+    }
+
     /// The files of the light that passes through thin surfaces.
     fn through_parts(self) -> Vec<Cow<'static, str>> {
         let sun = shader_file!("surface/through_sun.wgsl");
         match self.light_through {
-            crate::LightThrough::None => vec![shader_file!("surface/through_none.wgsl")],
-            crate::LightThrough::Directional => {
+            LightThrough::None => vec![shader_file!("surface/through_none.wgsl")],
+            LightThrough::Directional => {
                 vec![sun, shader_file!("surface/through_sun_only.wgsl")]
             }
-            crate::LightThrough::All => vec![sun, shader_file!("surface/through_all.wgsl")],
+            LightThrough::All => vec![sun, shader_file!("surface/through_all.wgsl")],
         }
     }
 

@@ -3,14 +3,11 @@
 
 use gltf::json::Value;
 
-use super::materials::{placed, Transform, TRANSFORM};
-use crate::model::{ModelMaterial, TexturePlacement, TextureSlot};
+use super::materials::{is_carried, placement, InFile, Transform, TRANSFORM};
+use crate::model::{ModelMaterial, TextureSlot};
 
 /// The name of the extension.
-const EXTENSION: &str = "KHR_materials_diffuse_transmission";
-
-/// A texture of the extension: its index and where it lies on the mesh.
-type Placed = Option<(usize, TexturePlacement)>;
+pub(super) const EXTENSION: &str = "KHR_materials_diffuse_transmission";
 
 /// Adds what the extension of `file` says to `read`, the material read so far.
 ///
@@ -48,12 +45,14 @@ pub(super) fn read(
         return read;
     }
     let slot = TextureSlot::DiffuseTransmission;
-    let texture = |key: &str| -> Placed {
+    let texture = |key: &str| -> Option<InFile> {
         let info = extension.get(key)?;
         let index = usize::try_from(info.get("index")?.as_u64()?).ok()?;
         let coordinates = info.get("texCoord").and_then(Value::as_u64).unwrap_or(0);
         let transform = Transform::among(info.get("extensions").and_then(|e| e.get(TRANSFORM)));
-        placed(material, slot, index, coordinates as u32, transform)
+        // A set whose number does not fit is one that no mesh has.
+        let at = placement(u32::try_from(coordinates).unwrap_or(u32::MAX), transform);
+        is_carried(material, slot, at.coordinates).then_some((index, at))
     };
     let colour = texture("diffuseTransmissionColorTexture");
     let mut share = texture("diffuseTransmissionTexture");

@@ -35,6 +35,7 @@
 //! ```
 
 mod bindings;
+mod coat;
 mod forward;
 mod surface_shader;
 mod through;

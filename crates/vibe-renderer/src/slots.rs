@@ -146,6 +146,33 @@ pub enum Reflections {
     SkyOnly,
 }
 
+/// The clear layer over the colour of a material, such as the paint of a car
+/// ([`Material::clearcoat`](crate::Material::clearcoat), REQ-RND-152). A frame without such a
+/// material does not pay for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ClearCoat {
+    /// Every light has its highlight in the layer, and the layer mirrors the sky, the reflection
+    /// probes and, with deferred lighting, what [`Reflections::ScreenSpace`] finds.
+    Layer,
+    /// Only the sun has a highlight in the layer, and the layer mirrors the sky and the
+    /// reflection probes. Lamps light the surface under it alone.
+    SunAndSky,
+    /// Materials are drawn without the layer.
+    #[default]
+    None,
+}
+
+impl ClearCoat {
+    /// The version of a quality tier: the lowest has the sun and the sky alone.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        match tier {
+            QualityTier::Low => Self::SunAndSky,
+            QualityTier::Medium | QualityTier::High | QualityTier::Ultra => Self::Layer,
+        }
+    }
+}
+
 /// Objects that show what is behind them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Transparent {

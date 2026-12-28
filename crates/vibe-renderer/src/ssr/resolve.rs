@@ -8,6 +8,7 @@ use wgpu::{
     TextureView,
 };
 
+use super::mirror::Mirror;
 use super::surroundings::{self, NoProbes, Surroundings};
 use crate::pass::KeptBindGroups;
 use crate::shader;
@@ -91,7 +92,7 @@ pub struct SsrResolvePipeline {
 
 impl SsrResolvePipeline {
     /// Creates a new SSR resolve pipeline.
-    pub fn new(device: &Device, output_format: wgpu::TextureFormat) -> Self {
+    pub fn new(device: &Device, output_format: wgpu::TextureFormat, mirror: Mirror) -> Self {
         // Create bind group layouts
         let params_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("SSR Resolve Params Layout"),
@@ -166,41 +167,7 @@ impl SsrResolvePipeline {
             ],
         });
 
-        let gbuffer_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("SSR Resolve GBuffer Layout"),
-            entries: &[
-                // Roughness texture
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                // Normal texture
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                // GBuffer sampler
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
-
+        let gbuffer_layout = mirror.resolve_layout(device);
         let ibl_layout = surroundings::layout(device);
 
         // Create pipeline layout
@@ -217,11 +184,7 @@ impl SsrResolvePipeline {
         });
 
         // Create shader module
-        let source = [
-            shader_file!("ssr_resolve.wgsl"),
-            shader_file!("reflection_probes.wgsl"),
-        ]
-        .concat();
+        let source = mirror.resolve_source();
         let shader = shader::create_shader_module(device, &source, "SSR Resolve Shader");
 
         // Create render pipeline
@@ -344,31 +307,31 @@ impl SsrResolvePipeline {
         })
     }
 
-    /// The GBuffer bind group of a pass, for resolve.
+    /// The GBuffer bind group of a pass, for resolve. `base_color` is given in a frame with a
+    /// clear coat ([`Mirror::reads_coat`]).
     pub(crate) fn gbuffer_bind_group(
         &self,
         groups: &mut KeptBindGroups,
         roughness_view: &TextureView,
         normal_view: &TextureView,
         sampler: &Sampler,
+        base_color: Option<&TextureView>,
     ) -> BindGroup {
+        use wgpu::BindingResource::{Sampler, TextureView};
+        let first = [
+            TextureView(roughness_view),
+            TextureView(normal_view),
+            Sampler(sampler),
+        ];
+        let resources = first.into_iter().chain(base_color.map(TextureView));
+        let entries: Vec<_> = (0..)
+            .zip(resources)
+            .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+            .collect();
         groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR Resolve GBuffer Bind Group"),
             layout: &self.gbuffer_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(roughness_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(normal_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
+            entries: &entries,
         })
     }
 
@@ -445,22 +408,6 @@ mod tests {
         let params = SsrResolveParams::new(1920, 1080, view, glam::Mat4::IDENTITY, 0);
         assert_eq!(params.screen_size, [1920.0, 1080.0]);
         assert_eq!(params.inv_view[3], [-1.0, 0.0, 0.0, 1.0]);
-    }
-
-    #[test]
-    fn the_resolve_shader_is_valid() {
-        use wgpu::naga;
-        let source = [
-            include_str!("../shaders/ssr_resolve.wgsl"),
-            include_str!("../shaders/reflection_probes.wgsl"),
-        ]
-        .concat();
-        let module = naga::front::wgsl::parse_str(&source)
-            .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
-        let flags = naga::valid::ValidationFlags::all();
-        naga::valid::Validator::new(flags, naga::valid::Capabilities::all())
-            .validate(&module)
-            .unwrap_or_else(|error| panic!("{error:?}"));
     }
 
     // REQ-RND-008

@@ -4,6 +4,7 @@
 //! file. It runs in the build step, in the editor and in a game without a pack.
 
 mod buffers;
+mod clear_coat;
 mod clips;
 mod inspection;
 pub use inspection::InspectedModel;
@@ -24,6 +25,27 @@ thread_local! {
     /// How often the reader read a file on this thread, for the tests that a game with a pack
     /// does not call it (REQ-ASSET-018, criterion 2).
     pub(crate) static CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Takes the bytes of a file apart and checks them.
+///
+/// The library refuses a file that requires an extension that it does not know. The clear coat
+/// and the light through thin surfaces are of these, and this reader reads them itself
+/// (REQ-RND-152, REQ-RND-154).
+fn open(bytes: &[u8]) -> Result<gltf::Gltf, ModelError> {
+    let read = gltf::Gltf::from_slice_without_validation(bytes).map_err(parse_error)?;
+    let mut json = read.document.into_json();
+    json.extensions_required
+        .retain(|name| name != clear_coat::NAME && name != light_through::EXTENSION);
+    Ok(gltf::Gltf {
+        document: gltf::Document::from_json(json).map_err(parse_error)?,
+        blob: read.blob,
+    })
+}
+
+#[allow(clippy::needless_pass_by_value)]
+fn parse_error(error: gltf::Error) -> ModelError {
+    ModelError::ParseError(error.to_string())
 }
 
 /// GLTF file loader.
@@ -95,8 +117,7 @@ impl GltfLoader {
         path: &Path,
         bytes: &[u8],
     ) -> Result<(Model, Vec<String>), ModelError> {
-        let gltf =
-            gltf::Gltf::from_slice(bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
+        let gltf = open(bytes)?;
         let left_out = left_out::of(&gltf.document);
         let buffers = buffers::read(&gltf.document, gltf.blob, path.parent(), reader)?;
         let model = Self::parse_gltf_document(gltf.document, buffers, path.parent())?;
@@ -113,18 +134,17 @@ impl GltfLoader {
     ///
     /// A `Model` containing all loaded meshes, materials, and textures.
     pub fn load_glb_from_bytes(bytes: &[u8]) -> Result<Model, ModelError> {
-        // Use import_slice which correctly handles GLB format and extracts
-        // the BIN chunk properly (passing full GLB bytes as blob is wrong)
-        let (document, buffer_data, _images) =
-            gltf::import_slice(bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
+        let gltf::Gltf { document, blob } = open(bytes)?;
+        let buffer_data = gltf::import_buffers(&document, None, blob).map_err(parse_error)?;
+        // A file with a picture that cannot be read is refused here.
+        gltf::import_images(&document, None, &buffer_data).map_err(parse_error)?;
 
         Self::parse_gltf_document(document, buffer_data, None)
     }
 
     /// Load a JSON GLTF file from bytes (without external resources).
     fn load_gltf_json_from_bytes(bytes: &[u8]) -> Result<Model, ModelError> {
-        let gltf =
-            gltf::Gltf::from_slice(bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
+        let gltf = open(bytes)?;
 
         // For JSON GLTF, we can't easily load external buffers without a base path
         // This will only work for GLTF files with embedded data URIs
@@ -151,7 +171,12 @@ impl GltfLoader {
 
         // Load materials
         for (material, file) in document.materials().zip(&document.as_json().materials) {
-            materials.push(materials::parse_material(&material, file));
+            let mut material = materials::parse_material(&material, file);
+            // The library checks the references that it knows, and not this one.
+            material.clearcoat_texture_index = material
+                .clearcoat_texture_index
+                .filter(|texture| *texture < document.textures().len());
+            materials.push(material);
         }
 
         // Load textures

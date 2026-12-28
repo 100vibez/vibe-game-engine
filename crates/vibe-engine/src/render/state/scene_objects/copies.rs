@@ -118,6 +118,7 @@ impl RenderState {
             TextureId::InModel(..)
             | TextureId::Spread(..)
             | TextureId::Glass(..)
+            | TextureId::Coat(..)
             | TextureId::Cutout(..) => {
                 log::warn!("Failed to load texture '{name}': {reason}");
             }

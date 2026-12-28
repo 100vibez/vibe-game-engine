@@ -15,6 +15,8 @@ use super::texture_upload::{LevelData, Uploads};
 use super::TextureSettings;
 use fine::Fine;
 
+mod coat;
+mod combined;
 mod cutout;
 mod fine;
 mod glass;
@@ -23,20 +25,11 @@ mod renewal;
 mod repeats;
 mod spread;
 
-pub(super) use pictures::{of_files, Picture, PictureSource, TextureId};
-
-/// The textures of a material: base colour, metallic and roughness, normal, emissive and
-/// occlusion.
-pub(super) type MaterialTextures = [Option<TextureId>; 5];
-
-/// What each texture of a material holds, in the order of [`MaterialTextures`].
-pub(super) const MATERIAL_CONTENTS: [TextureContent; 5] = [
-    TextureContent::Color,
-    TextureContent::MetallicRoughness,
-    TextureContent::Normal,
-    TextureContent::Color,
-    TextureContent::Occlusion,
-];
+#[cfg(test)]
+pub(super) use pictures::MATERIAL_CONTENTS;
+pub(super) use pictures::{
+    of_files, with_contents, MaterialTextures, Picture, PictureSource, TextureId,
+};
 
 /// A texture is known by its picture, and by what it is used for. One image can hold
 /// roughness and occlusion, for example, and becomes a texture for each.

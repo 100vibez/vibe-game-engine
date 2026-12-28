@@ -20,6 +20,8 @@ pub enum TextureSlot {
     Emissive,
     /// How much light passes through.
     Transmission,
+    /// How much of a clear coat there is, and its roughness.
+    ClearCoat,
     /// How much light a thin surface passes to its far side, and its colour: one picture
     /// for both (REQ-RND-154).
     DiffuseTransmission,
@@ -27,15 +29,28 @@ pub enum TextureSlot {
 
 impl TextureSlot {
     /// Every slot, in its order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::BaseColor,
         Self::MetallicRoughness,
         Self::Normal,
         Self::Occlusion,
         Self::Emissive,
         Self::Transmission,
+        Self::ClearCoat,
         Self::DiffuseTransmission,
     ];
+
+    /// The slot whose picture this one is put into, as the renderer has no room for one more:
+    /// transmission lies in that of the emission (ADR-0154), and the clear coat in that of the
+    /// occlusion (ADR-0223).
+    #[must_use]
+    pub fn shares(self) -> Option<Self> {
+        match self {
+            Self::Transmission => Some(Self::Emissive),
+            Self::ClearCoat => Some(Self::Occlusion),
+            _ => None,
+        }
+    }
 
     /// The slot as a message names it.
     #[must_use]
@@ -47,6 +62,7 @@ impl TextureSlot {
             Self::Occlusion => "occlusion",
             Self::Emissive => "emissive",
             Self::Transmission => "transmission",
+            Self::ClearCoat => "clear coat",
             Self::DiffuseTransmission => "diffuse transmission",
         }
     }
@@ -139,6 +155,7 @@ impl ModelMaterial {
             TextureSlot::Occlusion => self.occlusion_texture_index,
             TextureSlot::Emissive => self.emissive_texture_index,
             TextureSlot::Transmission => self.transmission_texture_index,
+            TextureSlot::ClearCoat => self.clearcoat_texture_index,
             TextureSlot::DiffuseTransmission => self
                 .diffuse_transmission_color_texture_index
                 .or(self.diffuse_transmission_texture_index),
@@ -157,57 +174,56 @@ impl ModelMaterial {
     /// Only slots with a texture count. The first coordinate is that of the base colour, or
     /// of the first slot with a texture when the base colour has none. The second is the
     /// first placement after it that differs. A slot that needs a third is left out. The
-    /// emissive and the transmission texture are read as one picture: a transmission texture
-    /// that lies otherwise than the emissive one is left out. The texture of the light that a
-    /// thin surface passes takes the place of the emissive one (REQ-RND-154), and the reader
-    /// gives a material only one of the two.
+    /// emissive and the transmission texture are read as one picture, and so are the occlusion
+    /// and the clear coat texture: the second of a pair is left out if it lies otherwise, and
+    /// takes no coordinate. The texture of the light that a thin surface passes takes the
+    /// place of the emissive one (REQ-RND-154), and the reader gives a material only one of
+    /// the two.
     #[must_use]
     pub fn coordinate_streams(&self) -> CoordinateStreams {
-        let mut streams = CoordinateStreams::default();
-        let mut textured = TextureSlot::ALL
+        let (apart, mut textured): (Vec<_>, Vec<_>) = TextureSlot::ALL
             .into_iter()
-            .filter(|slot| self.texture_index(*slot).is_some());
-        let Some(first) = textured.next() else {
-            return streams;
+            .filter(|slot| self.texture_index(*slot).is_some())
+            .partition(|slot| self.lies_apart(*slot));
+        let mut streams = CoordinateStreams {
+            left_out: apart,
+            ..Default::default()
         };
-        streams.first = self.placement(first);
+        if textured.is_empty() {
+            return streams;
+        }
+        streams.first = self.placement(textured.remove(0));
         for slot in textured {
             let placement = self.placement(slot);
             if placement == streams.first {
                 continue;
             }
-            match streams.second {
-                None => {
-                    streams.second = Some(placement);
-                    streams.on_second.push(slot);
-                }
-                Some(second) if second == placement => streams.on_second.push(slot),
-                Some(_) => streams.left_out.push(slot),
+            if *streams.second.get_or_insert(placement) == placement {
+                streams.on_second.push(slot);
+            } else {
+                streams.left_out.push(slot);
             }
-        }
-        let apart = self.emissive_texture_index.is_some()
-            && self.transmission_texture_index.is_some()
-            && self.placement(TextureSlot::Emissive) != self.placement(TextureSlot::Transmission);
-        if apart && !streams.leaves_out(TextureSlot::Transmission) {
-            streams
-                .on_second
-                .retain(|slot| *slot != TextureSlot::Transmission);
-            streams.left_out.push(TextureSlot::Transmission);
-        }
-        if streams.on_second.is_empty() {
-            streams.second = None;
         }
         streams
     }
 
-    /// Whether a texture of the material lies on the second set of texture coordinates.
+    /// Whether the texture of `slot` lies otherwise than the one that it is one picture with
+    /// ([`TextureSlot::shares`]).
+    #[must_use]
+    pub fn lies_apart(&self, slot: TextureSlot) -> bool {
+        slot.shares().is_some_and(|other| {
+            let both = self.texture_index(slot).and(self.texture_index(other));
+            both.is_some() && self.placement(slot) != self.placement(other)
+        })
+    }
+
+    /// Whether a texture of the material that is applied lies on the second set of texture
+    /// coordinates.
     #[must_use]
     pub fn reads_second_set(&self) -> bool {
-        let on_second = |slot: &TextureSlot| self.placement(*slot).coordinates == 1;
-        let textured = |slot: &TextureSlot| self.texture_index(*slot).is_some();
-        TextureSlot::ALL
-            .iter()
-            .any(|slot| textured(slot) && on_second(slot))
+        let streams = self.coordinate_streams();
+        streams.first.coordinates == 1
+            || streams.second.is_some_and(|second| second.coordinates == 1)
     }
 
     /// The index of the texture of a slot that is applied: none for a slot without a texture,
