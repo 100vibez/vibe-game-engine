@@ -81,5 +81,11 @@ fn draw(renderer: &mut HeadlessRenderer, car: Entity, eye: &Eye, to: &Path) -> R
         counts.draw_calls,
         counts.triangles
     );
+    // What each pass costs, on request: this slows the frames down that it measures.
+    if std::env::var_os("COPPER_PASSES").is_some() {
+        for pass in renderer.measure_passes()? {
+            println!("  {pass:?}");
+        }
+    }
     Ok(())
 }

@@ -26,6 +26,21 @@ fn an_entry_of_the_manifest_gives_the_file_of_the_tier_at_its_place() {
 }
 
 #[test]
+fn a_tree_behind_the_first_line_is_drawn_with_its_light_model() {
+    let file = |right: f64| {
+        let entry = json!({
+            "id": "tree", "kit": "chestnut", "archive": "chestnut-3-shared.zip",
+            "files": {"low": "low/tree.glb", "mid": "mid/tree.glb"}, "surveyRight": right,
+            "translation": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1],
+        });
+        piece(&no_kits(), &entry).expect("the entry is whole").file
+    };
+    assert_eq!(file(-7.5), "chestnut-3/mid/tree.glb");
+    assert_eq!(file(10.4), "chestnut-3/low/tree.glb");
+    assert_eq!(file(-15.0), "chestnut-3/low/tree.glb");
+}
+
+#[test]
 fn an_entry_without_a_file_for_the_tier_is_named() {
     let entry = json!({"id": "wall-1", "archive": "wall.zip", "files": {"low": "low/wall.glb"}});
     let error = piece(&no_kits(), &entry).expect_err("there is no file for the tier");

@@ -132,6 +132,10 @@ fn vector(value: &Value) -> Option<Vec3> {
 /// The list of everything that stands along the road, with its places.
 const MANIFEST: &str = "copper-cut-420.json";
 
+/// How far from the middle of the road the first line of the trees ends, in metres. It
+/// stands within 7.5 m, and the trees behind it are at more than 10 m.
+const FIRST_LINE: f64 = 9.0;
+
 /// The pieces of the scenery, as the manifest lists them: a file with a place, a turn and a
 /// size in the world, with nothing to convert.
 ///
@@ -151,8 +155,15 @@ fn piece(kits: &Kits, part: &Value) -> Result<Piece, String> {
     let missing = |field: &str| format!("{id} in {MANIFEST} has no {field}");
     let archive = part["archive"].as_str().ok_or_else(|| missing("archive"))?;
     let folder = archive.trim_end_matches(".zip").trim_end_matches("-shared");
-    let file = part["files"][&kits.tier].as_str();
-    let file = file.ok_or_else(|| missing(&kits.tier))?;
+    // What stands behind the first line is drawn with its light model.
+    let aside = part["surveyRight"].as_f64().unwrap_or(0.0).abs();
+    let tier = if aside > FIRST_LINE {
+        "low"
+    } else {
+        &kits.tier
+    };
+    let file = part["files"][tier].as_str();
+    let file = file.ok_or_else(|| missing(tier))?;
     let turn = &part["rotation"];
     let number = |index: usize| turn.get(index).and_then(Value::as_f64).map(|n| n as f32);
     let turn = (|| {
