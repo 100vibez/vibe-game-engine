@@ -9,8 +9,9 @@
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
-    AerialPerspective, AmbientLight, Bloom, LitAir, LocalExposure, Occlusion, QualityTier,
-    Reflections, SceneBloom, SceneGrade, Skybox, Smoothing, SsrSettings, SunShadows, Tonemapping,
+    AerialPerspective, AmbientLight, Bloom, CameraExposure, LitAir, LocalExposure, Occlusion,
+    QualityTier, Reflections, SceneBloom, SceneGrade, Skybox, Smoothing, SsrSettings, SunShadows,
+    Tonemapping,
 };
 
 /// The sun stands 16 degrees over the ground, 28 degrees to the left of where the road
@@ -26,12 +27,13 @@ const AIR_REACH: f32 = 1650.0;
 /// their file gives in candela a square metre, have the brightness beside the sun that real
 /// lamps have.
 const SUN_LUX: f32 = 25_000.0;
-/// The exposure, in stops, fixed for the whole road: a sunlit white wall is a little under
-/// white in the picture.
-const EXPOSURE: f32 = -12.44;
+/// The exposure of the cameras, as a photographer sets it (EV at ISO 100), fixed for the
+/// whole road. It is on the cameras and not a number of stops at the end of the frame: the
+/// passes between, the smoothing over time first of all, expect light that is exposed.
+const EV100: f32 = 11.2;
 /// The light of the shade from everywhere, in candela a square metre: cool, and enough to
 /// read the rock and the tread of the tyres.
-const SHADE: f32 = 1400.0;
+const SHADE: f32 = 400.0;
 
 /// A number of the look, which `COPPER_LOOK_<NAME>` replaces while the look is tuned.
 fn knob(name: &str, value: f32) -> f32 {
@@ -60,8 +62,21 @@ pub fn sun() -> DirectionalLight {
         .with_shadows(true)
 }
 
-/// Gives the scene its sun, its sky, its air and its grade.
+/// Gives the scene its sun, its sky, its air and its grade, and the cameras that it has
+/// their exposure. Call it after the cameras are in the scene.
 pub fn dress(scene: &mut SceneDocument) {
+    let exposure = CameraExposure::new(knob("EV", EV100));
+    let cameras: Vec<_> = scene
+        .entities
+        .iter()
+        .filter(|entity| entity.components.contains_key("Camera"))
+        .map(|entity| entity.id)
+        .collect();
+    for camera in cameras {
+        if let Err(error) = scene.set_component(camera, "CameraExposure", &exposure) {
+            log::warn!("a camera keeps the exposure it had: {error}");
+        }
+    }
     scene
         .spawn("Sun")
         .position(0.0, 80.0, 0.0)
@@ -81,9 +96,9 @@ pub fn dress(scene: &mut SceneDocument) {
     };
     // Warm where the sun is, cool in the shade, and not grey.
     let grade = SceneGrade {
-        temperature: knob("KELVIN", 6500.0),
+        temperature: knob("KELVIN", 7400.0),
         contrast: knob("CONTRAST", 1.10),
-        saturation: knob("SATURATION", 1.25),
+        saturation: knob("SATURATION", 1.0),
         shadows: [0.95, 0.99, 1.07],
         highlights: [1.05, 1.0, 0.93],
         ..Default::default()
@@ -142,8 +157,9 @@ pub fn render_config() -> RenderConfig {
         tonemapping: Tonemapping::ACES,
         ..Default::default()
     };
-    config.output.exposure = knob("EXPOSURE", EXPOSURE);
-    if knob("LOCAL", 0.0) > 0.0 {
+    if !low && knob("LOCAL", 1.0) > 0.0 {
+        // The shade is shown a stop brighter than a light meter would; this holds the
+        // bright parts where they were.
         config.local_exposure = LocalExposure::BilateralGrid(Default::default());
     }
     if knob("AGX", 0.0) > 0.0 {
@@ -152,6 +168,21 @@ pub fn render_config() -> RenderConfig {
     if knob("SSR", 1.0) <= 0.0 {
         config.reflections = Reflections::SkyOnly;
     }
+    if knob("AO", 1.0) <= 0.0 {
+        config.occlusion = Occlusion::None;
+    }
+    if knob("TAA", 1.0) <= 0.0 {
+        config.smoothing = Smoothing::None;
+    }
+    if knob("HAZE", 1.0) <= 0.0 {
+        config.aerial_perspective = AerialPerspective::None;
+    }
+    if knob("SHAFTS", 1.0) <= 0.0 {
+        config.lit_air = LitAir::None;
+    }
+    if knob("BLOOM", 1.0) <= 0.0 {
+        config.bloom = Bloom::None;
+    }
     config
 }
 
@@ -159,8 +190,8 @@ pub fn render_config() -> RenderConfig {
 /// variation, so the search goes on to 0.55.
 fn wet_reflections(level: QualityTier) -> SsrSettings {
     SsrSettings {
-        roughness_threshold: 0.55,
-        max_distance: 60.0,
+        roughness_threshold: knob("SSR_ROUGH", 0.55),
+        max_distance: knob("SSR_REACH", 60.0),
         ..level.ssr_settings()
     }
 }
