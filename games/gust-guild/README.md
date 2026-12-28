@@ -33,7 +33,7 @@ checksum is that of the archive.
 | `clack-3` | 52 | 2.5 | `0746753b09ddc2401525c85e04e34d0d0b6a997aa00b94c80fa5783074925634` |
 | `clock-3` | 18 | 2.2 | `72b63272908d8203df388f0332d82459ecdc3d726e4223c7bd56d25218badfe9` |
 | `crest-2` | 13 | 2.5 | `2156a37df9fe466b693fd33dab566cd700bd0a4bdbe2932690beaa0128b1fdee` |
-| `deck-4` | 12 | 2.8 | `d6400ae3dc18c295f871a64d49dca6e29631aca91007c99c2eef8baab231a9bf` |
+| `deck-5` | 12 | 2.8 | `9db0ae1aeab26f3aed9d06af878a17e946b80272344afa39ffe4f5083c1ed28a` |
 | `dye-3` | 20 | 2.3 | `8cc903a0e1fdf6b7ef2f8ea5eecb69a46ba4f5e5b640959c397b400d81d6583d` |
 | `factory-4` | 17 | 2.6 | `6487720c5d17ea8340b827b7d9c33e82abdfcf0ad6adeea567fa78531aed6bc0` |
 | `field-2` | 399 | 33.4 | `9cfd3c308b775508c06725c45322638fa47ea2788daff6f152e5b078335321d5` |
