@@ -44,6 +44,9 @@ impl Plugin for KartTrackPlugin {
         // the rails that the kit names beside it.
         let mut dressed = dress::asked();
         dressed.1 = dress::rails::asked(app, dressed.0.as_ref(), &course.road);
+        if dressed.0.is_some() {
+            dressed.2 = dress::start::asked(app, &course.road);
+        }
         app.insert_resource(dressed);
         app.insert_resource(course);
         app.insert_resource(Keys::default());
@@ -174,12 +177,12 @@ fn make_track(
         None => grey(),
     };
     let mut swept = road.sweep_with(&plan.section, &plan.options);
+    let mut drawn_with = plan.options;
     if let Some(lanes) = plan.picture_lanes {
         // A small machine draws wider lanes. The ground keeps its own: a lap is driven on
         // the same triangles on every machine.
-        swept.drawn = road
-            .sweep_with(&plan.section, &plan.options.with_lanes(lanes))
-            .drawn;
+        drawn_with = plan.options.with_lanes(lanes);
+        swept.drawn = road.sweep_with(&plan.section, &drawn_with).drawn;
     }
     let drawn = |(material, mesh): (u8, vibe_engine::assets::road::DrawnMesh)| MeshPart {
         positions: mesh.positions,
@@ -202,6 +205,22 @@ fn make_track(
         Transform::default(),
         Mesh::asset("made/track"),
     ));
+    if let Some(start) = &dressed.2 {
+        // The marks of the grid lie on what this machine draws of the deck.
+        let laid = start.laid(road, &drawn_with);
+        let (colour, normal) = &start.pictures;
+        let (material, textures) = dress::material(colour, normal.as_deref());
+        let handle = holds.hold::<Model>(&mut names, "made/grid");
+        models.insert_with_id(
+            handle.id(),
+            model(vec![drawn((0, laid))], vec![material], textures),
+        );
+        commands.spawn((
+            Name::new("Grid"),
+            Transform::default(),
+            Mesh::asset("made/grid"),
+        ));
+    }
     for (kind, mesh) in swept.ground {
         let part = MeshPart {
             positions: mesh.positions,

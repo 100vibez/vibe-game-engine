@@ -5,6 +5,7 @@
 //! does not change with it: a lap is driven on the same triangles, dressed or grey.
 
 pub mod rails;
+pub mod start;
 
 use std::path::Path;
 
@@ -226,28 +227,13 @@ impl Deck {
         };
         let home = folder.join(&kit);
         let cut = Cut::read(&text(&home.join("section.json"))?)?;
-        let list: Value = serde_json::from_str(&text(&home.join(tier).join("parts.json"))?)
-            .map_err(|error| error.to_string())?;
-        let picture = |field: &str| {
-            let name = list["parts"]["section"][field].as_str()?;
-            let is_inside = !name.contains(['/', '\\']) && !name.contains("..");
-            is_inside.then(|| home.join(tier).join(name))
-        };
-        let read = |file: std::path::PathBuf| {
-            let bytes = std::fs::read(&file).unwrap_or_default();
-            // A checkout without Git LFS has a pointer in the place of a picture.
-            let why = "is not a picture; without Git LFS it is a pointer, see games/README.md";
-            let is_picture = bytes.starts_with(b"\x89PNG");
-            is_picture
-                .then_some(bytes)
-                .ok_or(format!("{} {why}", file.display()))
-        };
+        let (colour, normal) = pictures(&home.join(tier), "section")?;
         Ok(Self {
             name: format!("{kit}/{tier}"),
             cut,
             detail: Detail::of(tier),
-            colour: read(picture("colour").ok_or("the list names no picture of the colours")?)?,
-            normal: picture("normal").map(read).transpose()?,
+            colour,
+            normal,
         })
     }
 
@@ -269,30 +255,71 @@ impl Deck {
     /// The one material of the dressed track, with its pictures: cloth, which does not
     /// shine.
     fn material(&self) -> (ModelMaterial, Vec<ModelTexture>) {
-        let texture = |(index, data): (usize, &Vec<u8>)| ModelTexture {
-            name: None,
-            data: data.clone(),
-            mime_type: Some("image/png".into()),
-            path: None,
-            image_index: index,
-        };
-        let pictures = std::iter::once(&self.colour).chain(&self.normal);
-        let material = ModelMaterial {
-            base_color: [1.0; 4],
-            metallic: 0.0,
-            roughness: 1.0,
-            base_color_texture_index: Some(0),
-            normal_texture_index: self.normal.as_ref().map(|_| 1),
-            ..ModelMaterial::default()
-        };
-        (material, pictures.enumerate().map(texture).collect())
+        material(&self.colour, self.normal.as_deref())
     }
+}
+
+/// The pictures of a part of a kit, as the list of a tier names them: the colours, and the
+/// small slopes of the surface where the part has them. `home` is the folder of the tier.
+///
+/// # Errors
+///
+/// When the list is not one or names no picture of the colours, and when a picture is not
+/// a picture. The message says which.
+pub fn pictures(home: &Path, part: &str) -> Result<(Vec<u8>, Option<Vec<u8>>), String> {
+    let file = home.join("parts.json");
+    let list =
+        std::fs::read_to_string(&file).map_err(|why| format!("{}: {why}", file.display()))?;
+    let list: Value = serde_json::from_str(&list).map_err(|error| error.to_string())?;
+    let picture = |field: &str| {
+        let name = list["parts"][part][field].as_str()?;
+        let is_inside = !name.contains(['/', '\\']) && !name.contains("..");
+        is_inside.then(|| home.join(name))
+    };
+    let read = |file: std::path::PathBuf| {
+        let bytes = std::fs::read(&file).unwrap_or_default();
+        // A checkout without Git LFS has a pointer in the place of a picture.
+        let why = "is not a picture; without Git LFS it is a pointer, see games/README.md";
+        let is_picture = bytes.starts_with(b"\x89PNG");
+        is_picture
+            .then_some(bytes)
+            .ok_or(format!("{} {why}", file.display()))
+    };
+    let colour = picture("colour").ok_or("the list names no picture of the colours")?;
+    Ok((read(colour)?, picture("normal").map(read).transpose()?))
+}
+
+/// A material with the pictures of a part of a kit, for a model that is made here.
+#[must_use]
+pub fn material(colour: &[u8], normal: Option<&[u8]>) -> (ModelMaterial, Vec<ModelTexture>) {
+    let texture = |(index, data): (usize, &[u8])| ModelTexture {
+        name: None,
+        data: data.to_vec(),
+        mime_type: Some("image/png".into()),
+        path: None,
+        image_index: index,
+    };
+    let material = ModelMaterial {
+        base_color: [1.0; 4],
+        metallic: 0.0,
+        roughness: 1.0,
+        base_color_texture_index: Some(0),
+        normal_texture_index: normal.map(|_| 1),
+        ..ModelMaterial::default()
+    };
+    let pictures = std::iter::once(colour).chain(normal);
+    (material, pictures.enumerate().map(texture).collect())
 }
 
 /// The deck kit that the track is dressed with, where there is one.
 ///
-/// With it, the rails that the kit names, where they are placed beside the track.
-pub struct Dressed(pub Option<Deck>, pub Option<rails::Rails>);
+/// With it, the rails that the kit names, where they are placed beside the track, and the
+/// start, where its arch is placed at the line.
+pub struct Dressed(
+    pub Option<Deck>,
+    pub Option<rails::Rails>,
+    pub Option<start::Start>,
+);
 vibe_engine::resource!(Dressed);
 
 /// The deck kit of the folder of the kits, in the tier that the environment names. Without
@@ -300,14 +327,14 @@ vibe_engine::resource!(Dressed);
 #[must_use]
 pub fn asked() -> Dressed {
     let Some(folder) = kit::folder() else {
-        return Dressed(None, None);
+        return Dressed(None, None, None);
     };
     let deck = Deck::find(&folder, &kit::tier());
     match &deck {
         Ok(deck) => log::info!("the track is dressed with the kit {}", deck.name),
         Err(why) => log::warn!("no deck kit, the track is grey: {why}"),
     }
-    Dressed(deck.ok(), None)
+    Dressed(deck.ok(), None, None)
 }
 
 #[cfg(test)]
