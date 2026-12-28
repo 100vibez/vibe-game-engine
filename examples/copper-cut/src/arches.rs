@@ -89,6 +89,18 @@ fn at_the_side(car: &Transform) -> Eye {
     }
 }
 
+/// Holds the steering at `lock.0` and puts the eye at the side `lock.1` of the car, or in
+/// the driver's seat for no side.
+fn turn_the_wheels(lock: (f32, f32), car: &Transform, keys: &mut Keys, chase: &mut Chase) {
+    keys.controls = Controls {
+        steer: lock.0,
+        ..Controls::default()
+    };
+    let from_the_seat = lock.1 == 0.0;
+    chase.fixed = (!from_the_seat).then(|| at_the_corner(car, lock.1));
+    chase.from_the_seat = from_the_seat;
+}
+
 /// One frame of the pictures.
 fn shoot(
     mut arches: ResMut<Arches>,
@@ -124,13 +136,7 @@ fn shoot(
     };
     let (shot, within) = (frame / FRAMES.0, frame % FRAMES.0);
     if let Some((name, steer, side)) = LOCKS.get(shot as usize) {
-        keys.controls = Controls {
-            steer: *steer,
-            ..Controls::default()
-        };
-        let from_the_seat = *side == 0.0;
-        chase.fixed = (!from_the_seat).then(|| at_the_corner(&car, *side));
-        chase.from_the_seat = from_the_seat;
+        turn_the_wheels((*steer, *side), &car, keys, chase);
         if within == FRAMES.0 - 2 {
             log::info!("{name}: the wheels are turned by {:?}", driven.steers);
             picture(format!("{name}.png"));
