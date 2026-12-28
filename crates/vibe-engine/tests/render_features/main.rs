@@ -81,6 +81,7 @@ mod probe_volumes;
 mod probe_walk;
 mod read_once;
 mod reference;
+mod reflection_borders;
 mod reflection_cones;
 mod reflection_probes;
 mod rest;

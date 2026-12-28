@@ -31,7 +31,7 @@
 use wgpu::{Device, Sampler, TextureView};
 
 use crate::pipeline_config::AntiAliasingMode;
-use crate::ssr::{SceneMips, Surroundings};
+use crate::ssr::{Brought, Gathered, SceneMips, Surroundings};
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
 };
@@ -67,6 +67,9 @@ pub struct SsrPass {
     gbuffer_sampler: Option<Sampler>,
     /// The copy of the scene that the resolve reads, with its smaller sizes.
     scene_copy: Option<SceneMips>,
+    /// What the rays brought back, with its smaller sizes (REQ-RND-153). One pixel where
+    /// the settings do without it.
+    gathered: Gathered,
     /// Resolve pipeline for compositing SSR.
     resolve_pipeline: Option<SsrResolvePipeline>,
     /// Point sampler for HiZ sampling.
@@ -87,6 +90,7 @@ impl SsrPass {
         let pipeline = SsrPipeline::new(device, width, height, settings);
         let resolve_pipeline = SsrResolvePipeline::new(device, HDR_FORMAT);
         let scene_copy = SceneMips::new(device, width, height);
+        let gathered = gathered_for(device, width, height, settings);
 
         // Create G-buffer sampler
         let gbuffer_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -118,6 +122,7 @@ impl SsrPass {
             height,
             gbuffer_sampler: Some(gbuffer_sampler),
             scene_copy: Some(scene_copy),
+            gathered,
             resolve_pipeline: Some(resolve_pipeline),
             hiz_sampler: Some(hiz_sampler),
         }
@@ -148,6 +153,10 @@ impl SsrPass {
     /// * `device` - The wgpu device
     /// * `settings` - New settings to apply
     pub fn update_settings(&mut self, device: &Device, settings: &SsrSettings) {
+        let had = (self.settings.cone_borders, self.settings.half_resolution);
+        if had != (settings.cone_borders, settings.half_resolution) {
+            self.gathered = gathered_for(device, self.width, self.height, settings);
+        }
         self.settings = *settings;
 
         if let Some(pipeline) = &mut self.pipeline {
@@ -184,6 +193,16 @@ impl SsrPass {
     pub fn pipeline(&self) -> Option<&SsrPipeline> {
         self.pipeline.as_ref()
     }
+}
+
+/// The picture of what the rays bring back, for a picture of `width` by `height`: one pixel
+/// for each ray, or one pixel in all where the settings do without it.
+fn gathered_for(device: &Device, width: u32, height: u32, settings: &SsrSettings) -> Gathered {
+    if !settings.cone_borders {
+        return Gathered::new(device, 1, 1);
+    }
+    let block = if settings.half_resolution { 2 } else { 1 };
+    Gathered::new(device, width / block, height / block)
 }
 
 impl Node for SsrPass {
@@ -318,6 +337,18 @@ impl Node for SsrPass {
             hdr_view.texture().size(),
         );
         scene_copy.make_smaller_sizes(ctx.bind_groups, ctx.encoder);
+        if self.settings.cone_borders {
+            let brought = Brought {
+                hit_uv: &pipeline.output_textures.hit_uv_view,
+                mask: &pipeline.output_textures.mask_view,
+                roughness: roughness_view,
+                scene: (scene_copy.view(), scene_copy.sampler()),
+                screen_size: (self.width, self.height),
+                traced_pixel: ssr_params.traced_pixel,
+            };
+            let (groups, queue) = (&mut *ctx.bind_groups, ctx.queue);
+            self.gathered.gather(groups, ctx.encoder, queue, &brought);
+        }
 
         let mut resolve_params = SsrResolveParams::new(
             self.width,
@@ -327,6 +358,8 @@ impl Node for SsrPass {
             self.settings.debug_mode,
         );
         resolve_params.traced_pixel = ssr_params.traced_pixel;
+        resolve_params.cone_borders = u32::from(self.settings.cone_borders);
+        resolve_params.roughness_limit = self.settings.roughness_threshold;
         let resolve_params_bind_group = resolve_pipeline.params_bind_group(ctx.bind_groups);
         let resolve_ssr_bind_group = resolve_pipeline.ssr_bind_group(
             ctx.bind_groups,
@@ -353,6 +386,8 @@ impl Node for SsrPass {
         };
         let resolve_ibl_bind_group =
             resolve_pipeline.ibl_bind_group(ctx.bind_groups, &surroundings);
+        let gathered_bind_group =
+            resolve_pipeline.gathered_bind_group(ctx.bind_groups, &self.gathered, hiz_view);
 
         resolve_pipeline.resolve(
             ctx.encoder,
@@ -363,7 +398,7 @@ impl Node for SsrPass {
             &resolve_ssr_bind_group,
             &resolve_scene_bind_group,
             &resolve_gbuffer_bind_group,
-            &resolve_ibl_bind_group,
+            (&resolve_ibl_bind_group, &gathered_bind_group),
         );
 
         Ok(())
