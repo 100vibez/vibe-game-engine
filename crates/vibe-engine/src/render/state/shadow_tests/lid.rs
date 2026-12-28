@@ -58,6 +58,7 @@ fn perforated_lid() -> Model {
                 positions,
                 normals: None,
                 uvs: None,
+                second_uvs: None,
                 indices: Some(indices),
                 material_index: None,
             }],

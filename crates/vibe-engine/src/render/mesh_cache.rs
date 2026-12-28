@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 
 use glam::{Mat3, Mat4, Vec2, Vec3};
-use vibe_assets::{MeshPart, Model};
+use vibe_assets::{
+    CoordinateStreams, MeshPart, Model, ModelMaterial, TexturePlacement, TextureSlot,
+};
+use vibe_renderer::material::TextureFlags;
 use vibe_renderer::vertex::Vertex;
 use vibe_renderer::{GpuMesh, MeshData, PrimitiveType};
 
@@ -65,39 +68,100 @@ impl MeshCache {
     }
 }
 
+/// The mesh of one material of a model.
+pub(super) struct MergedMesh {
+    pub data: MeshData,
+    /// The second texture coordinate of each vertex, when a map of the material reads one
+    /// (REQ-ASSET-044).
+    pub second: Option<Vec<[f32; 2]>>,
+    /// How the two coordinates come from the file, and which map reads which.
+    streams: CoordinateStreams,
+}
+
+impl MergedMesh {
+    fn new(streams: CoordinateStreams) -> Self {
+        Self {
+            data: MeshData {
+                vertices: Vec::new(),
+                indices: Vec::new(),
+            },
+            second: streams.second.map(|_| Vec::new()),
+            streams,
+        }
+    }
+
+    /// The mesh on the GPU, with its second coordinates and the maps that read them.
+    pub fn on_gpu(&self, device: &wgpu::Device) -> GpuMesh {
+        let mesh = GpuMesh::from_mesh_data(device, &self.data);
+        match &self.second {
+            Some(second) => mesh.with_second_coordinates(device, second, self.second_maps()),
+            None => mesh,
+        }
+    }
+
+    /// The maps that read the second coordinate, as the row of an object says it.
+    fn second_maps(&self) -> u32 {
+        let maps = [
+            (
+                TextureSlot::MetallicRoughness,
+                TextureFlags::SECOND_METALLIC_ROUGHNESS,
+            ),
+            (TextureSlot::Normal, TextureFlags::SECOND_NORMAL),
+            (TextureSlot::Occlusion, TextureFlags::SECOND_OCCLUSION),
+            (TextureSlot::Emissive, TextureFlags::SECOND_EMISSIVE),
+            // Read as one picture with the emissive map (ADR-0154).
+            (TextureSlot::Transmission, TextureFlags::SECOND_EMISSIVE),
+        ];
+        let read = maps
+            .iter()
+            .filter(|(slot, _)| self.streams.reads_second(*slot));
+        read.fold(0, |maps, (_, bit)| maps | bit)
+    }
+}
+
 /// Merges everything that uses the same material, by the index of the material
 /// in the file.
-pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<Option<usize>, MeshData> {
+pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<Option<usize>, MergedMesh> {
+    let streams = |material: Option<usize>| {
+        let material = material.and_then(|index| scene.materials.get(index));
+        material.map_or_else(Default::default, ModelMaterial::coordinate_streams)
+    };
     let mut merged = BTreeMap::new();
     for node in scene.placed_meshes() {
         let transform = Mat4::from_cols_array_2d(&node.transform);
         for primitive in &scene.meshes[node.mesh_index].parts {
             let mesh = merged
                 .entry(primitive.material_index)
-                .or_insert_with(|| MeshData {
-                    vertices: Vec::new(),
-                    indices: Vec::new(),
-                });
+                .or_insert_with(|| MergedMesh::new(streams(primitive.material_index)));
             append_primitive(mesh, primitive, transform);
         }
     }
     merged
 }
 
-fn append_primitive(merged: &mut MeshData, primitive: &MeshPart, transform: Mat4) {
-    let positions: Vec<Vec3> = primitive
-        .positions
-        .iter()
-        .map(|p| transform.transform_point3(Vec3::from(*p)))
-        .collect();
+/// The coordinates at which a texture with this placement is read, one for each vertex of a
+/// part. A vertex without one in the set that the placement names has zero.
+fn placed(part: &MeshPart, placement: &TexturePlacement) -> Vec<Vec2> {
+    let set = match placement.coordinates {
+        0 => &part.uvs,
+        _ => &part.second_uvs,
+    };
+    let placed = set.iter().flatten().map(|uv| placement.applied(*uv).into());
+    let missing = std::iter::repeat(Vec2::ZERO);
+    placed.chain(missing).take(part.positions.len()).collect()
+}
+
+/// The triangles of a part under a transform, or `None` if an index names no vertex.
+fn triangles(primitive: &MeshPart, transform: Mat4) -> Option<Vec<u32>> {
+    let count = primitive.positions.len();
     let mut indices = primitive
         .indices
         .clone()
-        .unwrap_or_else(|| (0..positions.len() as u32).collect());
+        .unwrap_or_else(|| (0..count as u32).collect());
     indices.truncate(indices.len() / 3 * 3);
-    if indices.iter().any(|i| *i as usize >= positions.len()) {
+    if indices.iter().any(|i| *i as usize >= count) {
         log::warn!("Skipping a glTF primitive with invalid indices");
-        return;
+        return None;
     }
     // Mirrored nodes turn triangles inside out.
     if transform.determinant() < 0.0 {
@@ -107,6 +171,18 @@ fn append_primitive(merged: &mut MeshData, primitive: &MeshPart, transform: Mat4
             .iter_mut()
             .for_each(|t| t.swap(1, 2));
     }
+    Some(indices)
+}
+
+fn append_primitive(merged: &mut MergedMesh, primitive: &MeshPart, transform: Mat4) {
+    let Some(indices) = triangles(primitive, transform) else {
+        return;
+    };
+    let positions: Vec<Vec3> = primitive
+        .positions
+        .iter()
+        .map(|p| transform.transform_point3(Vec3::from(*p)))
+        .collect();
 
     let normals = match &primitive.normals {
         Some(normals) => {
@@ -118,22 +194,30 @@ fn append_primitive(merged: &mut MeshData, primitive: &MeshPart, transform: Mat4
         }
         None => smooth_normals(&positions, &indices),
     };
-    let uvs: Vec<Vec2> = match &primitive.uvs {
-        Some(uvs) => uvs.iter().copied().map(Vec2::from).collect(),
-        None => vec![Vec2::ZERO; positions.len()],
-    };
-    let tangents = tangents(&positions, &normals, &uvs, &indices);
+    let uvs = placed(primitive, &merged.streams.first);
+    let second = merged
+        .streams
+        .second
+        .map(|second| placed(primitive, &second));
+    // Tangents follow the coordinates at which the normal map is read.
+    let of_normals = second
+        .as_ref()
+        .filter(|_| merged.streams.reads_second(TextureSlot::Normal));
+    let tangents = tangents(&positions, &normals, of_normals.unwrap_or(&uvs), &indices);
 
-    let base = merged.vertices.len() as u32;
+    let base = merged.data.vertices.len() as u32;
     for (i, position) in positions.iter().enumerate() {
-        merged.vertices.push(Vertex {
+        merged.data.vertices.push(Vertex {
             position: position.to_array(),
             normal: normals[i].to_array(),
             uv: uvs[i].to_array(),
             tangent: tangents[i],
         });
     }
-    merged.indices.extend(indices.iter().map(|i| base + i));
+    if let (Some(all), Some(second)) = (&mut merged.second, second) {
+        all.extend(second.iter().map(Vec2::to_array));
+    }
+    merged.data.indices.extend(indices.iter().map(|i| base + i));
 }
 
 /// Averages triangle normals per vertex, weighted by triangle area.
@@ -210,5 +294,124 @@ mod tests {
                 assert!(bitangent.abs_diff_eq(Vec3::Y, 1e-5), "{bitangent}");
             }
         }
+    }
+
+    /// The square of the test above as a model, with a second set of coordinates.
+    fn square(material: ModelMaterial) -> Model {
+        let part = MeshPart {
+            positions: vec![[0.0; 3], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]],
+            normals: Some(vec![[0.0, 0.0, 1.0]; 4]),
+            uvs: Some(vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]),
+            second_uvs: Some(SECOND.to_vec()),
+            indices: Some(vec![0, 1, 2, 0, 2, 3]),
+            material_index: Some(0),
+        };
+        Model {
+            nodes: vec![vibe_assets::ModelNode::of_mesh(
+                0,
+                Mat4::IDENTITY.to_cols_array_2d(),
+            )],
+            clips: Vec::new(),
+            meshes: vec![vibe_assets::MeshInModel {
+                name: None,
+                parts: vec![part],
+            }],
+            materials: vec![material],
+            textures: Vec::new(),
+            picture_settings: Default::default(),
+            emissive_luminance: 1.0,
+        }
+    }
+
+    const SECOND: [[f32; 2]; 4] = [[0.5, 0.5], [0.75, 0.5], [0.75, 0.25], [0.5, 0.25]];
+
+    fn first_coordinates(mesh: &MergedMesh) -> Vec<[f32; 2]> {
+        mesh.data.vertices.iter().map(|vertex| vertex.uv).collect()
+    }
+
+    // REQ-ASSET-044, criteria 2 and 4
+    #[test]
+    fn req_asset_044_the_mesh_of_a_material_has_the_coordinates_of_its_textures() {
+        let mut material = ModelMaterial {
+            base_color_texture_index: Some(0),
+            occlusion_texture_index: Some(0),
+            ..Default::default()
+        };
+        material.placements[TextureSlot::BaseColor as usize] = TexturePlacement {
+            offset: [0.5, 0.0],
+            scale: [2.0, 4.0],
+            ..Default::default()
+        };
+        material.placements[TextureSlot::Occlusion as usize].coordinates = 1;
+        let merged = merge_by_material(&square(material));
+        let mesh = &merged[&Some(0)];
+        let transformed = [[0.5, 4.0], [2.5, 4.0], [2.5, 0.0], [0.5, 0.0]];
+        assert_eq!(first_coordinates(mesh), transformed);
+        assert_eq!(mesh.second.as_deref(), Some(&SECOND[..]));
+        assert_eq!(mesh.second_maps(), TextureFlags::SECOND_OCCLUSION);
+
+        // The textures of a material that all lie alike need no second coordinate, and a
+        // base colour on the second set of the file is the first coordinate of the mesh.
+        let mut material = ModelMaterial {
+            base_color_texture_index: Some(0),
+            emissive_texture_index: Some(0),
+            ..Default::default()
+        };
+        for slot in [TextureSlot::BaseColor, TextureSlot::Emissive] {
+            material.placements[slot as usize].coordinates = 1;
+        }
+        let merged = merge_by_material(&square(material));
+        let mesh = &merged[&Some(0)];
+        assert_eq!(first_coordinates(mesh), SECOND);
+        assert!(mesh.second.is_none());
+        assert_eq!(mesh.second_maps(), 0);
+    }
+
+    // REQ-ASSET-044, criterion 4
+    #[test]
+    fn req_asset_044_tangents_follow_the_coordinates_of_the_normal_map() {
+        let mut material = ModelMaterial {
+            base_color_texture_index: Some(0),
+            normal_texture_index: Some(0),
+            ..Default::default()
+        };
+        let direction = |material: &ModelMaterial| {
+            let merged = merge_by_material(&square(material.clone()));
+            let mesh = &merged[&Some(0)];
+            let [x, y, z, _] = mesh.data.vertices[0].tangent;
+            (Vec3::new(x, y, z), mesh.second_maps())
+        };
+        let (along_u, maps) = direction(&material);
+        assert!(along_u.abs_diff_eq(Vec3::X, 1e-5), "{along_u}");
+        assert_eq!(maps, 0);
+
+        // A quarter turn takes (u, v) to (v, -u), and V grows downwards on the square.
+        material.placements[TextureSlot::Normal as usize].rotation = std::f32::consts::FRAC_PI_2;
+        let (along_u, maps) = direction(&material);
+        assert!(along_u.abs_diff_eq(Vec3::NEG_Y, 1e-5), "{along_u}");
+        assert_eq!(maps, TextureFlags::SECOND_NORMAL);
+    }
+
+    // REQ-ASSET-044, criterion 4: one coordinate for each vertex, whatever the file has.
+    #[test]
+    fn req_asset_044_every_vertex_has_its_coordinates_when_a_set_is_short_or_long() {
+        let mut material = ModelMaterial {
+            base_color_texture_index: Some(0),
+            occlusion_texture_index: Some(0),
+            ..Default::default()
+        };
+        material.placements[TextureSlot::Occlusion as usize].coordinates = 1;
+        let mut model = square(material);
+        let part = &mut model.meshes[0].parts[0];
+        part.uvs = Some(vec![[0.5, 0.5]; 2]);
+        part.second_uvs = Some(vec![[0.25, 0.75]; 9]);
+        let other = part.clone();
+        model.meshes[0].parts.push(other);
+        let merged = merge_by_material(&model);
+        let mesh = &merged[&Some(0)];
+        assert_eq!(mesh.data.vertices.len(), 8);
+        let short = [[0.5, 0.5], [0.5, 0.5], [0.0, 0.0], [0.0, 0.0]];
+        assert_eq!(first_coordinates(mesh), [short, short].concat());
+        assert_eq!(mesh.second.as_deref(), Some(&[[0.25, 0.75]; 8][..]));
     }
 }

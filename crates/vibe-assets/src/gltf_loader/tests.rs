@@ -4,6 +4,8 @@ use super::materials::base64_decode;
 use super::*;
 use crate::model::{AlphaMode, ModelMaterial, ModelTexture};
 
+mod placement;
+
 #[test]
 fn test_gltf_texture_creation() {
     let texture = ModelTexture {
@@ -52,6 +54,7 @@ fn test_gltf_primitive_creation() {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         normals: Some(vec![[0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]]),
         uvs: Some(vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+        second_uvs: None,
         indices: Some(vec![0, 1, 2]),
         material_index: Some(0),
     };
@@ -71,6 +74,7 @@ fn test_gltf_mesh_creation() {
             positions: vec![[0.0, 0.0, 0.0]],
             normals: None,
             uvs: None,
+            second_uvs: None,
             indices: None,
             material_index: None,
         }],
@@ -233,22 +237,6 @@ fn an_unreadable_image_keeps_the_places_of_the_others() {
     assert_eq!(scene.textures[2].image_index, 2);
 }
 
-// REQ-RND-010, criterion 6
-#[test]
-fn a_second_set_of_texture_coordinates_is_left_out() {
-    let scene = load(
-        r#""materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0,"texCoord":1}},
-            "normalTexture":{"index":0,"texCoord":1},"occlusionTexture":{"index":0,"texCoord":1},
-            "emissiveTexture":{"index":0}}],
-        "textures":[{"source":0}],"images":[{"uri":"my%20image.png"}]"#,
-    );
-    let material = &scene.materials[0];
-    assert_eq!(material.base_color_texture_index, None);
-    assert_eq!(material.normal_texture_index, None);
-    assert_eq!(material.occlusion_texture_index, None);
-    assert_eq!(material.emissive_texture_index, Some(0));
-}
-
 // REQ-RND-011, criteria 1 to 3
 #[test]
 fn the_alpha_mode_is_read_with_its_defaults() {
@@ -310,7 +298,7 @@ fn the_luminance_of_an_emissive_value_depends_on_the_program_that_wrote_the_file
 }
 
 #[test]
-fn req_rnd_081_transmission_uses_the_texture_index_and_first_coordinates() {
+fn req_rnd_081_transmission_uses_the_texture_index_and_coordinates_of_a_mesh() {
     let scene = load(
         r#"
         "extensionsUsed":["KHR_materials_transmission"],
@@ -323,7 +311,7 @@ fn req_rnd_081_transmission_uses_the_texture_index_and_first_coordinates() {
             {"extensions":{"KHR_materials_transmission":{"transmissionFactor":0,"transmissionTexture":{"index":0}}}},
             {"pbrMetallicRoughness":{"baseColorTexture":{"index":1}},
              "extensions":{"KHR_materials_transmission":{"transmissionFactor":0.5,"transmissionTexture":{"index":1}}}},
-            {"extensions":{"KHR_materials_transmission":{"transmissionFactor":1,"transmissionTexture":{"index":0,"texCoord":1}}}}
+            {"extensions":{"KHR_materials_transmission":{"transmissionFactor":1,"transmissionTexture":{"index":0,"texCoord":2}}}}
         ]"#,
     );
     let actual: Vec<_> = scene

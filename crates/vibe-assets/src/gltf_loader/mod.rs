@@ -149,8 +149,8 @@ impl GltfLoader {
         let mut textures = Vec::new();
 
         // Load materials
-        for material in document.materials() {
-            materials.push(materials::parse_material(&material));
+        for (material, file) in document.materials().zip(&document.as_json().materials) {
+            materials.push(materials::parse_material(&material, file));
         }
 
         // Load textures
@@ -184,18 +184,26 @@ impl GltfLoader {
                     .read_tex_coords(0)
                     .map(|uvs| uvs.into_f32().collect::<Vec<[f32; 2]>>());
 
+                // Get material index
+                let material_index = primitive.material().index();
+
+                // The second set, if a texture of the part lies on it (REQ-ASSET-044)
+                let material = material_index.and_then(|index| materials.get(index));
+                let second_uvs = material
+                    .filter(|material: &&crate::ModelMaterial| material.reads_second_set())
+                    .and_then(|_| reader.read_tex_coords(1))
+                    .map(|uvs| uvs.into_f32().collect::<Vec<[f32; 2]>>());
+
                 // Read indices (optional)
                 let indices = reader
                     .read_indices()
                     .map(|i| i.into_u32().collect::<Vec<u32>>());
 
-                // Get material index
-                let material_index = primitive.material().index();
-
                 primitives.push(MeshPart {
                     positions,
                     normals,
                     uvs,
+                    second_uvs,
                     indices,
                     material_index,
                 });

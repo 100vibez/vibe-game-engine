@@ -7,9 +7,10 @@ use gltf::mesh::Mode;
 use gltf::Semantic;
 
 /// The extensions that the reader takes into a model.
-const READ: [&str; 2] = [
+const READ: [&str; 3] = [
     "KHR_materials_emissive_strength",
     "KHR_materials_transmission",
+    "KHR_texture_transform",
 ];
 
 /// What the file of `document` has that the reader leaves out of the model, each as a short
@@ -42,7 +43,7 @@ pub(super) fn of(document: &gltf::Document) -> Vec<String> {
         .filter(|s| {
             !matches!(
                 s,
-                Semantic::Positions | Semantic::Normals | Semantic::TexCoords(0)
+                Semantic::Positions | Semantic::Normals | Semantic::TexCoords(0 | 1)
             )
         })
         .map(|semantic| semantic.to_string())

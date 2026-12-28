@@ -274,6 +274,7 @@ fn model(index: usize) -> Model {
                 positions: vec![[-1.0 + shift, -1.0, 0.0], [1.0, -1.0, 0.0], [0.0, 1.0, 0.0]],
                 normals: None,
                 uvs: None,
+                second_uvs: None,
                 indices: Some(vec![0, 1, 2]),
                 material_index: None,
             }],

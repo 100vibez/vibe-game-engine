@@ -58,6 +58,8 @@ struct VertexInput {
     @location(1) normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
     @location(3) tangent: vec4<f32>,
+    // In a buffer of its own, see `Vertex::with_second_coordinates`.
+    @location(4) uv1: vec2<f32>,
 }
 
 struct VertexOutput {
@@ -74,6 +76,9 @@ struct VertexOutput {
     @location(4) @interpolate(perspective, centroid) own: vec4<f32>,
     // Where the same point was in the frame before.
     @location(5) @interpolate(perspective, centroid) before: vec4<f32>,
+    // Where the emissive map is read: the second coordinate of the vertex if the map lies
+    // there, and the first one otherwise (REQ-ASSET-044).
+    @location(6) glow_uv: vec2<f32>,
 }
 
 // Only the part of the fog that hides a light counts here, not the light of the fog itself.
@@ -85,6 +90,13 @@ fn mapped_uv(in: VertexInput, row: u32) -> vec2<f32> {
     let model = objects[row].model;
     let mapping = objects[row].texture_mapping;
     return map_vertex(in.position, in.normal, in.uv, in.tangent, model, mapping).uv;
+}
+
+fn mapped_glow_uv(in: VertexInput, row: u32) -> vec2<f32> {
+    let mapping = objects[row].texture_mapping;
+    let mapped = map_vertex(in.position, in.normal, in.uv, in.tangent, objects[row].model, mapping);
+    let second = map_second(mapped, in.uv1, mapping);
+    return coordinate_of(mapped.uv, second, u32(objects[row].texture_params.x), SECOND_EMISSIVE);
 }
 
 // The direction in which the camera looks at a point.
@@ -137,6 +149,7 @@ fn glowing_vertex(in: VertexInput, instance: u32) -> VertexOutput {
         out.clip_position.z = 0.0;
     }
     out.uv = mapped_uv(in, row);
+    out.glow_uv = mapped_glow_uv(in, row);
     out.light = sent * camera.exposure.x * seen;
     out.spread = 1.0 / (wider * wider_narrow);
     out.row = row;
@@ -154,6 +167,7 @@ fn vs_hide(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     var out: VertexOutput;
     out.clip_position = wide.drawn * vec4<f32>(in_the_world(in.position, row), 1.0);
     out.uv = mapped_uv(in, row);
+    out.glow_uv = mapped_glow_uv(in, row);
     out.row = row;
     return out;
 }
@@ -179,7 +193,7 @@ struct Glow {
 fn glow_of(in: VertexOutput, small_hide: bool) -> Glow {
     // Sampled unconditionally, as derivatives need uniform control flow.
     let sampled = textureSample(base_color_texture, base_color_sampler, in.uv).a;
-    let picture = textureSample(emissive_texture, emissive_sampler, in.uv).rgb;
+    let picture = textureSample(emissive_texture, emissive_sampler, in.glow_uv).rgb;
     if is_hole(in.row, sampled) {
         discard;
     }
@@ -235,7 +249,7 @@ struct Over {
 @fragment
 fn fs_over(in: VertexOutput) -> Over {
     let sampled = textureSample(base_color_texture, base_color_sampler, in.uv);
-    let picture = textureSample(emissive_texture, emissive_sampler, in.uv);
+    let picture = textureSample(emissive_texture, emissive_sampler, in.glow_uv);
     if is_hole(in.row, sampled.a) {
         discard;
     }

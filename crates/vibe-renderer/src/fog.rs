@@ -76,6 +76,9 @@ pub enum FogMode {
 /// - **Exponential**: part that is seen through it = exp(-density * s)
 /// - **`ExponentialSquared`**: part that is seen through it = exp(-(density * s)^2)
 ///
+/// In the two exponential modes the first `clear_distance` metres from the camera hold no fog:
+/// the way through it begins there. Linear fog has its `start` for that.
+///
 /// # Height Fog
 ///
 /// Height fog adds vertical falloff, making fog denser near the ground: its density falls by
@@ -133,6 +136,10 @@ pub struct FogSettings {
     /// Henyey-Greenstein phase function, from -0.9 to 0.9. 0 scatters alike in all directions;
     /// the fog seen towards the sun is brighter the larger it is.
     pub anisotropy: f32,
+    /// The distance from the camera that the exponential modes leave clear, in metres: what is
+    /// nearer keeps its light as it is, and the fog of what is farther counts from there. 0, the
+    /// default, has the fog begin at the camera. Linear fog uses `start`.
+    pub clear_distance: f32,
 }
 vibe_core::resource!(FogSettings);
 
@@ -155,6 +162,7 @@ impl Default for FogSettings {
             base_height: 0.0,
             lit: true,
             anisotropy: DEFAULT_ANISOTROPY,
+            clear_distance: 0.0,
         }
     }
 }
@@ -240,6 +248,13 @@ impl FogSettings {
         self
     }
 
+    /// Leaves the first `distance` metres from the camera clear, in the exponential modes.
+    #[must_use]
+    pub fn with_clear_distance(mut self, distance: f32) -> Self {
+        self.clear_distance = distance;
+        self
+    }
+
     /// Enables or disables the fog.
     #[must_use]
     pub fn with_enabled(mut self, enabled: bool) -> Self {
@@ -269,7 +284,8 @@ pub struct FogUniform {
     pub sun_direction: [f32; 4],
     /// The light of that sun after the exposure: its colour times its illuminance (xyz).
     pub sun_light: [f32; 4],
-    /// The ambient light of the scene after the exposure (xyz).
+    /// The ambient light of the scene after the exposure (xyz), and the distance from the
+    /// camera that the exponential modes leave clear (w).
     pub ambient: [f32; 4],
 }
 
@@ -284,6 +300,14 @@ impl FogUniform {
 impl Default for FogUniform {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// The distance that the shader leaves clear: none in linear fog, and never less than none.
+fn clear_distance(settings: &FogSettings) -> f32 {
+    match settings.mode {
+        FogMode::Linear => 0.0,
+        FogMode::Exponential | FogMode::ExponentialSquared => settings.clear_distance.max(0.0),
     }
 }
 
@@ -317,7 +341,7 @@ impl From<&FogSettings> for FogUniform {
             ],
             sun_direction: [0.0; 4],
             sun_light: [0.0; 4],
-            ambient: [0.0; 4],
+            ambient: [0.0, 0.0, 0.0, clear_distance(settings)],
         }
     }
 }
@@ -330,7 +354,7 @@ impl FogUniform {
         let (towards, light) = sun.unwrap_or((Vec3::Y, Vec3::ZERO));
         self.sun_direction = towards.normalize_or_zero().extend(0.0).to_array();
         self.sun_light = light.extend(0.0).to_array();
-        self.ambient = ambient.extend(0.0).to_array();
+        self.ambient = ambient.extend(self.ambient[3]).to_array();
         self
     }
 }

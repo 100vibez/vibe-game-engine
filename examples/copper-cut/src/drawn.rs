@@ -109,6 +109,7 @@ fn plain(drawn: BTreeMap<u8, DrawnMesh>) -> Model {
         positions: mesh.positions,
         normals: Some(mesh.normals),
         uvs: Some(mesh.uvs),
+        second_uvs: None,
         indices: Some(mesh.indices),
         material_index: Some(usize::from(material)),
     };
@@ -162,6 +163,7 @@ fn make_road(
             positions: piece.positions,
             normals: None,
             uvs: None,
+            second_uvs: None,
             indices: Some(piece.indices),
             material_index: None,
         };
@@ -202,6 +204,7 @@ pub fn tiled(mesh: &DrawnMesh) -> MeshPart {
         positions: Vec::new(),
         normals: Some(Vec::new()),
         uvs: Some(Vec::new()),
+        second_uvs: None,
         indices: Some(Vec::new()),
         material_index: Some(0),
     };
