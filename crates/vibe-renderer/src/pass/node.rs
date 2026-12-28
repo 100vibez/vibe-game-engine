@@ -22,6 +22,10 @@ use crate::sky::AirSource;
 use crate::sprite::SpriteFrame;
 use crate::text::WorldTextFrame;
 
+mod scene_light;
+
+pub use scene_light::SceneLight;
+
 /// Unique identifier for a node in the pass system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NodeId(pub u32);
@@ -123,8 +127,8 @@ pub struct PassResources {
     pub world_text: Option<WorldTextFrame>,
     /// What the camera sees of it.
     pub camera_lists: Arc<CameraLists>,
-    /// Another number whenever a light or the sky changes. The shadow maps of lamps do not count.
-    pub light_version: u64,
+    /// What lights the scene, for the probes.
+    pub scene_light: SceneLight,
     /// Another number whenever other lamps have a shadow map than before.
     pub lamp_maps_version: u64,
     /// The reflection probes of the scene (ADR-0095).
@@ -217,7 +221,7 @@ impl Default for PassResources {
             sprites: None,
             world_text: None,
             camera_lists: Arc::default(),
-            light_version: 0,
+            scene_light: SceneLight::default(),
             lamp_maps_version: 0,
             reflection_probes: ProbeScene::default(),
             probe_volumes: Arc::new([]),

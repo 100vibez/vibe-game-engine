@@ -27,6 +27,7 @@ mod even;
 mod follow;
 mod glow;
 mod grid;
+mod layers;
 mod probes;
 mod proxy;
 mod reach;
@@ -41,7 +42,9 @@ pub use even::SceneBouncedLight;
 pub(crate) use even::Steps;
 pub use follow::ViewLine;
 pub(crate) use glow::GlowTree;
+pub(crate) use grid::PROBES_PER_FRAME;
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
+pub(crate) use layers::{Folded, Layers, GRID_EVERY};
 #[cfg(test)]
 use probes::read_back as probes_read_back;
 pub(crate) use probes::{skip_table, Picture};

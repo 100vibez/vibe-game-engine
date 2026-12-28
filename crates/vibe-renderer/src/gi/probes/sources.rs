@@ -4,6 +4,22 @@
 pub(super) fn update_source() -> String {
     [
         shader_file!("probe_update.wgsl"),
+        shader_file!("probe_layer_memory.wgsl"),
+        shader_file!("probe_turns.wgsl"),
+        shader_file!("probe_common.wgsl"),
+        shader_file!("probe_volume_list.wgsl"),
+        shader_file!("probe_tables.wgsl"),
+        shader_file!("probe_cells.wgsl"),
+        shader_file!("octahedral.wgsl"),
+    ]
+    .concat()
+}
+
+/// The shader that adds layers of changed light to each other and to the light at rest.
+pub(super) fn layers_source() -> String {
+    [
+        shader_file!("probe_layers.wgsl"),
+        shader_file!("probe_layer_memory.wgsl"),
         shader_file!("probe_turns.wgsl"),
         shader_file!("probe_common.wgsl"),
         shader_file!("probe_volume_list.wgsl"),
@@ -43,6 +59,20 @@ mod tests {
         let shader = shader_file!("probe_update.wgsl");
         let most = format!("const MOST_RAYS: u32 = {}u;", super::super::RAYS_PER_PROBE);
         assert!(shader.contains(&most));
+    }
+
+    // ADR-0213: the program and the shaders count the same layers and the same steps.
+    #[test]
+    fn the_shaders_have_the_layers_of_the_program() {
+        use crate::gi::layers::{LAYERS, MOST_STEPS};
+        let turns = shader_file!("probe_turns.wgsl");
+        assert!(turns.contains(&format!("const LAYERS: u32 = {LAYERS}u;")));
+        let common = shader_file!("probe_common.wgsl");
+        let lists = LAYERS + 1;
+        assert!(common.contains(&format!("lights_of: array<vec4<u32>, {lists}>")));
+        assert!(common.contains(&format!("steps: array<vec4<u32>, {MOST_STEPS}>")));
+        let layers = shader_file!("probe_layers.wgsl");
+        assert!(layers.contains(&format!("i < {MOST_STEPS}u")));
     }
 
     #[test]

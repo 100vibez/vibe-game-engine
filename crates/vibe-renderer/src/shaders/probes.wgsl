@@ -101,6 +101,8 @@ struct ProbeSet {
 const SHOWN_LAYER: i32 = 2;
 /// The layer of the light that was measured last (`probe_update.wgsl`).
 const LAST_LAYER: i32 = 3;
+/// Which light the rays of the probes read: that at rest, or behind it that of a layer.
+var<private> rays_read: i32 = LAST_LAYER;
 
 /// The probes being measured, and for a surface what is shown of them. That is mixed with the
 /// copy while the picture passes from it and both have their probes at the same places.
@@ -273,7 +275,7 @@ fn light_in_cage(
     }
 
     let light_size = vec2<f32>(textureDimensions(probe_light));
-    let light_layer = select(cage.layer, LAST_LAYER, PROBE_RAYS);
+    let light_layer = select(cage.layer, rays_read, PROBE_RAYS);
     let depth_size = vec2<f32>(textureDimensions(probe_depth));
     var first_sum = vec3<f32>(0.0);
     var second_sum = vec3<f32>(0.0);

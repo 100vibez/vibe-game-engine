@@ -148,6 +148,8 @@ pub struct Schedule {
     scene_first: u32,
     /// Frames until everything is measured well enough.
     left: u32,
+    /// Whether what is measured is the light that the probes have already ([`Self::renew`]).
+    renews: bool,
     /// The probes of the scene, when its beginning anew did not start from the first probe:
     /// once each of them was measured, it begins anew once more, from the first (ADR-0140).
     again: Option<u32>,
@@ -158,7 +160,22 @@ impl Schedule {
     /// measured, but follow the new light quickly.
     pub fn restart(&mut self, probes: u32) {
         self.light = self.light.wrapping_add(1);
+        self.renews = false;
         self.resume(probes);
+    }
+
+    /// Measures the light at rest once more where layers of changed light went into it
+    /// (ADR-0213). What the probes know is right but for noise, and gives way evenly to the new
+    /// measurements. When light was `lost`, some probes know only noise and need all rounds.
+    pub(crate) fn renew(&mut self, probes: u32, lost: bool) {
+        self.renews = true;
+        let known = if lost { 0 } else { self.rounds.to_arrive() };
+        self.left = (self.rounds.0 - known) * probes.div_ceil(PROBES_PER_FRAME);
+    }
+
+    /// Whether the light at rest is measured once more.
+    pub(crate) fn renews(&self) -> bool {
+        self.renews && !self.rests()
     }
 
     /// Measures everything anew, because the scene of the rays changed. Each probe forgets
@@ -249,6 +266,11 @@ impl Schedule {
         self.rounds.of_passage() as f32
     }
 
+    /// After how many rounds a layer of changed light has arrived.
+    pub(crate) fn to_arrive(&self) -> f32 {
+        self.rounds.to_arrive() as f32
+    }
+
     /// How often a probe is measured before it rests.
     pub(crate) fn before_rest(&self) -> f32 {
         self.rounds.0 as f32
@@ -256,7 +278,8 @@ impl Schedule {
 
     /// Whether the light of `probes` can still be far from that at rest.
     pub(crate) fn arrives(&self, probes: u32) -> bool {
-        self.left > (self.rounds.0 - self.rounds.to_arrive()) * probes.div_ceil(PROBES_PER_FRAME)
+        let after = (self.rounds.0 - self.rounds.to_arrive()) * probes.div_ceil(PROBES_PER_FRAME);
+        !self.renews && self.left > after
     }
 
     /// How often each of `probes` was measured since the scene changed, or `u32::MAX` when

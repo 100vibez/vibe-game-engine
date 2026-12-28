@@ -7,9 +7,11 @@ use wgpu::{
     TextureView,
 };
 
+use crate::light_uniform::LampUniform;
 use crate::shader;
 
 use super::grid::{ProbeGridUniform, MAX_PROBES, PROBES_PER_FRAME, RAYS_PER_PROBE};
+use super::layers::{Layers, GRID_EVERY, LAYERS};
 use super::transition::{ProbeGrids, Transition};
 use super::volumes::VolumeLayout;
 use super::{Bvh, GlowTree, Steps};
@@ -17,6 +19,7 @@ use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 mod bindings;
+mod changes;
 mod choose;
 mod look;
 mod mixed;
@@ -31,6 +34,7 @@ use bindings::{
     compute_with, compute_with_constants, create_read_group, create_update_group, entries,
     update_layout,
 };
+use changes::Changes;
 use choose::{Choose, RAYS_AT};
 use mixed::{MixedProbes, Shown};
 pub(crate) use picture::Picture;
@@ -75,6 +79,10 @@ pub struct LightSources<'a> {
     pub(crate) arrives: bool,
     /// All probes: those of the grid, of the volumes and at surfaces.
     pub(crate) probes: u32,
+    /// The lamps and suns, at rest and changed.
+    pub(crate) layers: &'a Layers,
+    /// Whether this is the first turn of the frame, which adds layers to others.
+    pub(crate) first_turn: bool,
 }
 
 /// Measures the light at the probes of a grid and of its volumes.
@@ -83,6 +91,7 @@ pub struct Probes {
     sampler: Sampler,
     rays: Buffer,
     choose: Choose,
+    changes: Changes,
     trace: ComputePipeline,
     read_group: BindGroup,
     sources_layout: BindGroupLayout,
@@ -105,6 +114,9 @@ pub struct Probes {
 
 /// Rays of a probe in one frame that look at glowing bodies.
 const GLOW_RAYS: u32 = 8;
+/// What the rays of a probe bring in a frame: the light at rest and that of each layer, and two rows
+/// for each ray towards a glowing body (`probe_turns.wgsl`).
+const ROWS_OF_PROBE: u32 = RAYS_PER_PROBE * (1 + LAYERS as u32) + 2 * GLOW_RAYS;
 
 /// The bytes of the grids after the grid being measured: the copy and its weight.
 const REST: usize = size_of::<ProbeGrids>() - size_of::<ProbeGridUniform>();
@@ -128,7 +140,7 @@ impl Probes {
         // It also carries the states when the probes are copied (ADR-0140).
         let rays = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Probe Rays"),
-            size: u64::from(RAYS_AT + PROBES_PER_FRAME * (RAYS_PER_PROBE + 2 * GLOW_RAYS)) * 16,
+            size: u64::from(RAYS_AT + PROBES_PER_FRAME * ROWS_OF_PROBE) * 16,
             usage: wgpu::BufferUsages::STORAGE
                 | wgpu::BufferUsages::COPY_SRC
                 | wgpu::BufferUsages::COPY_DST,
@@ -147,6 +159,7 @@ impl Probes {
         );
         Self {
             choose: Choose::new(device, &resources, &rays),
+            changes: Changes::new(device),
             read_group: create_read_group(device, &trace, &resources, &sampler),
             sources_layout: trace.get_bind_group_layout(1),
             update_group: create_update_group(device, &update_layout, &resources, &rays),
@@ -181,6 +194,11 @@ impl Probes {
     /// Replaces the scene that the rays go through. All its objects stop the light of lamps.
     pub(crate) fn set_scene(&mut self, device: &Device, bvh: &Bvh, glow: GlowTree) {
         self.scene = TracedScene::new(device, bvh, glow);
+    }
+
+    /// Hands the rays another list of lights ([`Layers::new_lights`]).
+    pub(crate) fn set_lights(&mut self, device: &Device, queue: &Queue, lights: &[LampUniform]) {
+        self.changes.set_lights(device, queue, lights);
     }
 
     /// Leaves out the glow of the objects of the scene of the rays for which `dark` says so, by
@@ -324,6 +342,8 @@ impl Probes {
             grids.light_step = steps.light;
             grids.share_step = steps.share;
         }
+        grids.grid_every = GRID_EVERY;
+        sources.layers.tell(&mut grids, sources.first_turn);
         self.resources.passing = grids.weight < 1.0 && grids.mixed == 0;
         self.write_grids(queue, &grids);
         self.measure_turn(groups, encoder, frame, sources);
@@ -391,7 +411,7 @@ impl Probes {
             sources.light.lighting.as_entire_binding(),
             wgpu::BindingResource::TextureView(sources.sky),
             wgpu::BindingResource::Sampler(sources.sky_sampler),
-            sources.light.lamps.as_entire_binding(),
+            self.changes.lights().as_entire_binding(),
             scene.skipped(),
             scene.glows(),
         ];
@@ -407,6 +427,9 @@ impl Probes {
             label: Some("Indirect Light"),
             timestamp_writes: None,
         });
+        if sources.first_turn && sources.layers.has_steps() {
+            self.changes.merge(groups, &mut pass, &self.resources);
+        }
         self.choose.run(&mut pass, sources.probes);
         pass.set_pipeline(&self.trace);
         pass.set_bind_group(0, &self.read_group, &[]);
