@@ -35,6 +35,7 @@ fn add(scene: &mut Scene, primitive: PrimitiveType, position: [f32; 3], scale: [
             base_color: [0.8; 3],
             metallic: 0.0,
             roughness: 1.0,
+            coat: None,
         }),
     });
 }

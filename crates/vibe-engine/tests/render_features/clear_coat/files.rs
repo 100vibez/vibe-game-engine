@@ -1,0 +1,68 @@
+//! Clear coats of models, as their files give them.
+
+use serde_json::{json, Value};
+
+use super::*;
+use crate::models::{write_gltf, write_image};
+
+/// A black metal under a coat, in the notation of glTF: two squares of it.
+fn black(name: &str, change: impl Fn(&mut Value)) -> String {
+    let mut material = json!({
+        "pbrMetallicRoughness": {
+            "baseColorFactor": [0, 0, 0, 1], "metallicFactor": 1, "roughnessFactor": 1
+        },
+        "extensions": {"KHR_materials_clearcoat": {
+            "clearcoatFactor": 1.0, "clearcoatRoughnessFactor": 1.0
+        }}
+    });
+    change(&mut material);
+    let extensions = json!(["KHR_materials_clearcoat"]);
+    write_gltf(
+        name,
+        json!({
+            "extensionsUsed": extensions, "materials": [material, material],
+            "textures": [{"source": 0}, {"source": 1}],
+            "images": [{"uri": format!("{name}_coat.png")}, {"uri": format!("{name}_occlusion.png")}]
+        }),
+    )
+}
+
+/// The light of the left and of the right part of a model under an even sky of 1.
+fn parts(path: &str) -> Option<[f32; 2]> {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO);
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
+    scene.doc.spawn("Model").mesh_asset(path).build();
+    let light = light(&scene, &RenderConfig::default(), 1.0)?;
+    let part = |x| at(&light, scene.pixel(Vec3::new(x, 0.0, 0.0), SIZE.0, SIZE.1)).x;
+    Some([part(-1.0), part(1.0)])
+}
+
+/// Criterion 2: the coat of a file is drawn, red of its picture says how much of it there is,
+/// and the picture leaves the occlusion as it was.
+#[test]
+fn req_rnd_152_the_coat_of_a_file_is_drawn_with_its_picture() {
+    const HALF: [u8; 4] = [128, 40, 0, 255];
+    let written = ["coat_plain", "coat_half", "coat_occluded"].map(|name| {
+        write_image(&format!("{name}_coat"), HALF, HALF);
+        write_image(&format!("{name}_occlusion"), HALF, HALF);
+        black(name, |material| {
+            let coat = &mut material["extensions"]["KHR_materials_clearcoat"];
+            if name != "coat_plain" {
+                coat["clearcoatTexture"] = json!({"index": 0});
+                coat["clearcoatRoughnessTexture"] = json!({"index": 0});
+            }
+            if name == "coat_occluded" {
+                material["occlusionTexture"] = json!({"index": 1});
+            }
+        })
+    });
+    let [plain, half, occluded] = written.map(|path| parts(&path));
+    let (plain, half) = (require_gpu!(plain), half.expect("there is a GPU"));
+    let occluded = occluded.expect("there is a GPU");
+    // A rough coat mirrors a little less than a smooth one, and the picture makes it smoother.
+    assert!(plain[0] > 0.01 && plain[0] < 0.045, "the coat: {plain:?}");
+    let full = 0.04;
+    assert!((half[0] / full - 0.5).abs() < 0.05, "half of it: {half:?}");
+    assert!((half[1] - half[0]).abs() < 1e-3, "{half:?}");
+    assert!((occluded[0] / half[0] - 0.5).abs() < 0.02, "{occluded:?}");
+}

@@ -164,6 +164,8 @@ pub fn document(scene: &Scene) -> SceneDocument {
             entity = entity.material(Material {
                 metallic: surface.metallic,
                 roughness: surface.roughness,
+                clearcoat: surface.coat.map_or(0.0, |coat| coat.amount),
+                clearcoat_roughness: surface.coat.map_or(0.0, |coat| coat.roughness),
                 ..Material::from_rgb(r, g, b)
             });
         }

@@ -109,6 +109,17 @@ pub struct Surface {
     pub base_color: [f32; 3],
     pub metallic: f32,
     pub roughness: f32,
+    /// A clear layer over the surface.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub coat: Option<Coat>,
+}
+
+/// A clear layer of a refractive index of 1.5 (REQ-RND-152).
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Coat {
+    /// How much of the surface it covers, from 0 to 1.
+    pub amount: f32,
+    pub roughness: f32,
 }
 
 /// The light that has to arrive from a place.
@@ -124,6 +135,8 @@ pub struct Known {
 const SPONZA_SUN: f32 = 4.0;
 
 const ROUGHNESS: [f32; 5] = [0.1, 0.3, 0.5, 0.75, 1.0];
+/// The clear coats of the scenes that have them. The paint of a car has the first.
+const COAT_ROUGHNESS: [f32; 5] = [0.05, 0.1, 0.2, 0.4, 0.8];
 
 impl Scene {
     fn new(name: &'static str, purpose: &'static str) -> Self {
@@ -160,8 +173,24 @@ impl Scene {
                     base_color,
                     metallic,
                     roughness,
+                    coat: None,
                 }),
             });
+        }
+        self
+    }
+
+    /// Puts a full clear coat over the spheres, whose roughness rises, and gives what lies
+    /// under it one roughness.
+    fn under_coats(mut self) -> Self {
+        for (object, roughness) in self.objects.iter_mut().zip(COAT_ROUGHNESS) {
+            if let Some(surface) = &mut object.material {
+                surface.roughness = 0.5;
+                surface.coat = Some(Coat {
+                    amount: 1.0,
+                    roughness,
+                });
+            }
         }
         self
     }
@@ -244,6 +273,19 @@ pub fn all(sponza: Option<String>) -> Vec<Scene> {
             [0.1, 0.3, 0.7],
             0.0,
         ),
+        Scene::furnace(
+            "furnace-coat",
+            "Whether a clear coat takes from the surface what it reflects",
+            1.0,
+        )
+        .under_coats(),
+        Scene::sunlit(
+            "sun-coat",
+            "The sharp highlight of a clear coat on the wide one of a metal",
+            [1.0, 0.71, 0.29],
+            1.0,
+        )
+        .under_coats(),
         point_light(),
         occlusion::corner(),
         occlusion::thin(),
