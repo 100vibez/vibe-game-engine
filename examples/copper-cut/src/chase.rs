@@ -332,12 +332,13 @@ mod tests {
     }
 
     /// Where a direction from the eye falls in its picture, as parts of its width from
-    /// the left and of its height from the top. The picture is 16 wide and 9 high.
+    /// the left and of its height from the top. The picture is that of the sheets, 1256
+    /// wide and 680 high.
     fn in_picture(eye: &Eye, towards: Vec3) -> (f32, f32) {
         let seen = looking(eye.place, eye.aim, 0.0).inverse() * towards;
         let reach = (eye.view.to_radians() / 2.0).tan();
         let (aside, up) = (seen.x / -seen.z / reach, seen.y / -seen.z / reach);
-        (0.5 + aside * 9.0 / 32.0, 0.5 - up / 2.0)
+        (0.5 + aside * 680.0 / 1256.0 / 2.0, 0.5 - up / 2.0)
     }
 
     #[test]
@@ -347,22 +348,27 @@ mod tests {
         let (across, down) = in_picture(&eye, crate::look::towards_sun());
         assert!((across * 1256.0 - 357.5).abs() < 1.0, "{}", across * 1256.0);
         assert!((down * 680.0 - 69.1).abs() < 1.0, "{}", down * 680.0);
-        // The car stands where a car is put at 40 m. The middle of its body, 0.6 m over
-        // the road, is in the middle of the width and 70% down.
+        // The car stands where a car is put at 40 m. The box around its body is whole in
+        // the picture: in the middle of the width, a third of it wide, with its roof at
+        // the middle of the height and the road under its tail over the lower edge.
         let car = stands(&CHECKS[0]);
         let on_road = car.position - car.up() * 0.08;
-        let (across, down) = in_picture(&eye, on_road + car.up() * 0.6 - eye.place);
-        assert!((across - 0.5).abs() < 0.02, "{across} of the width");
-        assert!((down - 0.70).abs() < 0.04, "{down} of the height");
-        // The road under its tail, 2.2 m behind its middle, is over the lower edge still.
-        let tail = on_road - car.forward() * 2.2 - eye.place;
-        let (_, down) = in_picture(&eye, tail);
-        assert!(down < 1.0, "{down} of the height");
-        // Both sides of the body, 0.98 m from its middle, are well inside the picture.
-        for side in [-0.98, 0.98] {
-            let (across, _) = in_picture(&eye, tail + car.right() * side);
-            assert!((0.25..0.75).contains(&across), "{across} of the width");
+        let (wide, high, long, _) = crate::car::BODY;
+        let (mut across, mut down) = ((1.0_f32, 0.0_f32), (1.0_f32, 0.0_f32));
+        for corner in 0..8 {
+            let side = |bit: i32| if corner >> bit & 1 == 0 { -0.5 } else { 0.5 };
+            let from_eye = on_road - eye.place
+                + car.right() * wide * side(0)
+                + car.up() * high * (side(1) + 0.5)
+                + car.forward() * long * side(2);
+            let (x, y) = in_picture(&eye, from_eye);
+            across = (across.0.min(x), across.1.max(x));
+            down = (down.0.min(y), down.1.max(y));
         }
+        let middle = f32::midpoint(across.0, across.1);
+        assert!((middle - 0.5).abs() < 0.02, "{middle} of the width");
+        assert!((0.30..0.36).contains(&(across.1 - across.0)), "{across:?}");
+        assert!((0.47..0.55).contains(&down.0) && down.1 < 1.0, "{down:?}");
     }
 
     #[test]
