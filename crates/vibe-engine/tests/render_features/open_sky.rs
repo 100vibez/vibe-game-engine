@@ -1,0 +1,121 @@
+//! REQ-RND-156, ADR-0227: a surface gets the light of the part of the sky that it sees.
+
+use vibe_engine::math::Vec3;
+use vibe_engine::renderer::{
+    AmbientLight, DirectionalLight, Material, QualityTier, RenderConfig, SkyOpenness,
+};
+
+use crate::common::*;
+use crate::surface_looks::{renderer, SIZE};
+
+/// A box of the scene, by its corners.
+type Block = [Vec3; 2];
+
+/// The part of the light that what hides the sky sends back at the most.
+const RETURNED: f32 = 0.18;
+
+fn v(x: f32, y: f32, z: f32) -> Vec3 {
+    Vec3::new(x, y, z)
+}
+
+/// A scene of boxes on a wide ground, seen by a camera that looks at a place.
+fn scene(eye: Vec3, place: Vec3, boxes: &[Block]) -> TestScene {
+    let mut scene = TestScene::new(eye, place);
+    let ground = [v(-150.0, -2.0, -150.0), v(150.0, 0.0, 150.0)];
+    for [low, high] in boxes.iter().chain([&ground]) {
+        let material = Material {
+            roughness: 1.0,
+            metallic: 0.0,
+            ..Default::default()
+        };
+        scene.cube((*low + *high) / 2.0, *high - *low, material);
+    }
+    // Without a sun, the engine adds one of its own.
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
+    scene
+}
+
+/// The light of a place under an even sky, or `None` without a GPU.
+fn light(scene: &TestScene, place: Vec3, openness: SkyOpenness) -> Option<f32> {
+    let mut config = RenderConfig {
+        sky_openness: openness,
+        ..Default::default()
+    };
+    config.debug.uniform_sky = Some(1.0);
+    let mut renderer = renderer(scene, &config)?;
+    renderer.world_mut().insert_resource(AmbientLight {
+        color: Vec3::ZERO,
+        intensity: 0.0,
+    });
+    // Threads make the narrow cells. In the end no picture differs from the one before.
+    let mut before = None;
+    for _ in 0..200 {
+        let picture = renderer.render_hdr(20).expect("a frame should render");
+        let (x, y) = scene.pixel(place, SIZE.0, SIZE.1);
+        let now = picture.get_pixel(x, y).0[1];
+        if before == Some(now) {
+            return Some(now);
+        }
+        before = Some(now);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    panic!("the light at {place} does not come to rest");
+}
+
+/// Whether a ray meets a box.
+fn is_hidden(from: Vec3, ray: Vec3, [low, high]: &Block) -> bool {
+    let (a, b) = ((*low - from) / ray, (*high - from) / ray);
+    let near = a.min(b).max_element();
+    near > 0.0 && near < a.max(b).min_element()
+}
+
+/// The part of the sky's light that reaches a floor, by many rays.
+fn counted(place: Vec3, boxes: &[Block]) -> f32 {
+    let rays = 20_000;
+    let golden = std::f32::consts::PI * (3.0 - 5.0_f32.sqrt());
+    // As dense as the light that a floor gets from each direction.
+    let is_open = |index: &usize| {
+        let flat = ((*index as f32 + 0.5) / rays as f32).sqrt();
+        let (sine, cosine) = (*index as f32 * golden).sin_cos();
+        let ray = v(cosine * flat, (1.0 - flat * flat).sqrt(), sine * flat);
+        !boxes
+            .iter()
+            .any(|block| is_hidden(place + Vec3::Y * 0.001, ray, block))
+    };
+    (0..rays).filter(is_open).count() as f32 / rays as f32
+}
+
+// REQ-RND-156, criterion 1
+#[test]
+fn req_rnd_156_a_floor_has_the_light_of_the_sky_that_it_sees() {
+    let along = |x: f32, to: f32| [v(x, 0.0, -100.0), v(to, 8.0, 100.0)];
+    let room = [
+        [v(-4.0, 0.0, -4.0), v(-3.0, 4.0, 4.0)],
+        [v(3.0, 0.0, -4.0), v(4.0, 4.0, 4.0)],
+        [v(-4.0, 0.0, -4.0), v(4.0, 4.0, -3.0)],
+        [v(-4.0, 0.0, 3.0), v(4.0, 4.0, 4.0)],
+        [v(-4.0, 4.0, -4.0), v(4.0, 5.0, 4.0)],
+    ];
+    let scenes: [(&str, Vec<Block>); 4] = [
+        ("open ground", vec![]),
+        ("a cut", vec![along(-9.0, -3.3), along(3.3, 9.0)]),
+        ("a span", vec![[v(-40.0, 5.0, -3.0), v(40.0, 6.0, 3.0)]]),
+        ("a closed room", room.to_vec()),
+    ];
+    let place = v(0.3, 0.0, 0.2);
+    for (name, boxes) in scenes {
+        let scene = scene(v(0.5, 2.0, 2.6), place, &boxes);
+        let Some(whole) = light(&scene, place, SkyOpenness::None) else {
+            return;
+        };
+        let open = counted(place, &boxes);
+        for tier in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
+            let light = light(&scene, place, SkyOpenness::Cells(tier)).expect("a GPU") / whole;
+            println!("{name}, {tier:?}: {light:.3}, counted {open:.3}");
+            let returned = (1.0 - open) * RETURNED * (2.0 * open).min(1.0);
+            let allowed = if boxes.is_empty() { 0.02 } else { 0.14 };
+            let off = (light - open - returned).abs();
+            assert!(off < allowed, "{name}, {tier:?}: {light}, counted {open}");
+        }
+    }
+}

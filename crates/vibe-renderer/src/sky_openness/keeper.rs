@@ -48,8 +48,9 @@ impl Keeper {
         }
     }
 
-    pub fn windows(&self) -> &[Window] {
-        &self.windows
+    /// The windows, the narrowest first.
+    pub fn windows(&self) -> impl Iterator<Item = &Window> {
+        self.windows.iter().rev()
     }
 
     /// Whether a block is there, if only for an older state of the scene.
@@ -108,6 +109,21 @@ impl Keeper {
         }
         if std::mem::take(&mut self.is_changed) {
             self.ask();
+        }
+        new
+    }
+
+    /// Waits for the widest cells, so that the first picture of a scene has its shade. They are
+    /// the first that are made.
+    pub fn wait_for_widest(&mut self) -> Vec<OpenBlock> {
+        let mut new = self.update();
+        let widest = self.windows.first().cloned();
+        let blocks = || widest.iter().flat_map(Window::blocks);
+        while self.occluders.is_some() && !blocks().all(|block| self.is_ready(block)) {
+            let Some((scene, block)) = self.makers.wait() else {
+                break;
+            };
+            new.extend(self.accept(scene, block));
         }
         new
     }
@@ -176,7 +192,7 @@ mod tests {
     fn made(keeper: &mut Keeper) -> Vec<OpenBlock> {
         let mut all = keeper.update();
         while !keeper.rests() {
-            let (scene, block) = keeper.makers.wait();
+            let (scene, block) = keeper.makers.wait().expect("a maker");
             all.extend(keeper.accept(scene, block));
         }
         all

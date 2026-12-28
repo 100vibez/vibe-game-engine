@@ -371,6 +371,8 @@ pub(crate) struct FrameEffects<'a> {
     /// The light of the probes at each pixel, when the shader reads it in place of the probes
     /// (ADR-0119).
     pub volume_light: Option<&'a Buffer>,
+    /// The part of the sky that each place sees (ADR-0227).
+    pub open_sky: Option<&'a crate::pass::OpenSkyOutput>,
     /// The volume of the air between the camera and the surfaces, and its sampler.
     pub air: Option<(&'a TextureView, &'a Sampler)>,
     /// The light in the air, whose texture has the volume of the air too (ADR-0174).
@@ -415,6 +417,13 @@ pub(crate) fn fog_bind_group(
         if effects.probe_volumes {
             resources.push((15, probes.volumes.as_entire_binding()));
         }
+    }
+    if let Some(open) = effects.open_sky {
+        resources.extend([
+            (20, TextureView(&open.cells)),
+            (21, Sampler(&open.sampler)),
+            (22, open.uniform.as_entire_binding()),
+        ]);
     }
     resources.extend(air_resources(effects));
     if let Some(looks) = effects.looks {

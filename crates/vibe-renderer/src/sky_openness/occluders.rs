@@ -48,6 +48,15 @@ impl Occluders {
         Self { tree, covers }
     }
 
+    /// The tree of the objects of a scene, whose triangles have the number of their object. `covers`
+    /// is the part of the light that each object holds back.
+    pub(crate) fn of_objects(triangles: Vec<TraceTriangle>, covers: &[f32]) -> Self {
+        let tree = Bvh::new(triangles);
+        let cover = |triangle: &TraceTriangle| covers[triangle.instance as usize];
+        let covers = tree.triangles.iter().map(cover).collect();
+        Self { tree, covers }
+    }
+
     /// Whether a triangle is in a box, or so close that its plane goes through it.
     pub(super) fn is_near(&self, from: Vec3, to: Vec3) -> bool {
         let is_apart = |min: Vec3, max: Vec3| min.cmpgt(to).any() || max.cmplt(from).any();

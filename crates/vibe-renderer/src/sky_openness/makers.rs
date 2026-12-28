@@ -69,10 +69,9 @@ impl Makers {
         self.done.try_iter()
     }
 
-    /// Waits for the next block.
-    #[cfg(test)]
-    pub fn wait(&self) -> (u64, OpenBlock) {
-        self.done.recv().expect("a maker is there")
+    /// Waits for the next block. `None` if no thread could be started.
+    pub fn wait(&self) -> Option<(u64, OpenBlock)> {
+        self.done.recv().ok()
     }
 }
 

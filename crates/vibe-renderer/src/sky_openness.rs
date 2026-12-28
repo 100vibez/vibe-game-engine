@@ -7,8 +7,11 @@ mod block;
 mod keeper;
 mod makers;
 mod occluders;
+mod uniform;
 mod window;
 
 pub use block::{BlockPlace, OpenBlock, BLOCK_CELLS, REACH};
+pub(crate) use keeper::Keeper;
 pub use occluders::{Occluder, Occluders};
+pub(crate) use uniform::OpenSkyUniform;
 pub use window::{Window, WINDOW_BLOCKS};

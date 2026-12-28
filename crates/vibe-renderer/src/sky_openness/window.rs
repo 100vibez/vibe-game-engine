@@ -40,6 +40,18 @@ impl Window {
         }
     }
 
+    /// Metres of a side of a cell.
+    #[must_use]
+    pub fn cell_size(&self) -> f32 {
+        self.place(IVec3::ZERO).cell_size()
+    }
+
+    /// The blocks of the window, along x, then y, then z.
+    pub fn blocks(&self) -> impl Iterator<Item = BlockPlace> + '_ {
+        let numbers = self.first.into_iter().flat_map(numbers_from);
+        numbers.map(|number| self.place(number))
+    }
+
     /// Moves the window with the camera. Returns the blocks that came into it, those nearest to
     /// the camera first.
     pub fn follow(&mut self, eye: Vec3) -> Vec<BlockPlace> {

@@ -11,7 +11,8 @@ use crate::game_feature::Added;
 use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LitAir, LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
+    LitAir, LocalExposure, Occlusion, Reflections, SkyOpenness, Smoothing, SunShadows, Surface,
+    Transparent,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -206,6 +207,8 @@ pub struct RenderConfig {
     pub ray_shadow_denoiser: crate::rays::RayShadowDenoiser,
     /// Light that arrives from around a place.
     pub indirect_light: IndirectLight,
+    /// How much of the sky each surface sees.
+    pub sky_openness: SkyOpenness,
     /// How solid objects are drawn and lit.
     pub surface: Surface,
     /// The colour behind everything in a frame without a surface ([`Surface::None`]). With the
@@ -261,6 +264,7 @@ impl Default for RenderConfig {
             ray_shadows: None,
             ray_shadow_denoiser: Default::default(),
             indirect_light: IndirectLight::SkyOnly,
+            sky_openness: SkyOpenness::None,
             surface: Surface::Deferred,
             background: [0; 3],
             occlusion: Occlusion::None,
