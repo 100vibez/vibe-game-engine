@@ -77,6 +77,7 @@ pub mod pixel_layer;
 pub mod shader;
 pub mod shadow;
 pub mod sky;
+pub mod sky_openness;
 pub mod sprite;
 pub mod text;
 pub mod texture_utils;
