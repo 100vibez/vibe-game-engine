@@ -57,3 +57,74 @@ fn texture(block: &Value, name: &str) -> Option<(usize, u32)> {
     let coordinates = u32::try_from(number("texCoord").unwrap_or(0)).ok()?;
     Some((index, coordinates))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::super::GltfLoader;
+    use crate::{AssetReader, ModelMaterial};
+
+    /// Reads a file with one material, whose clear coat is `block`, and names what is left out.
+    fn read(block: &str) -> (ModelMaterial, Vec<String>) {
+        let file = format!(
+            r#"{{"asset":{{"version":"2.0"}},"extensionsUsed":["{0}"],
+            "images":[{{"uri":"a.png"}},{{"uri":"b.png"}}],
+            "textures":[{{"source":0}},{{"source":1}}],
+            "materials":[{{"extensions":{{"{0}":{block}}}}}]}}"#,
+            super::NAME
+        );
+        let (reader, path) = (AssetReader::default(), Path::new("coat.gltf"));
+        let (mut model, left_out) =
+            GltfLoader::read_for_pack(&reader, path, file.as_bytes()).expect("the file is read");
+        (model.materials.remove(0), left_out)
+    }
+
+    fn values(material: &ModelMaterial) -> (f32, f32, Option<usize>) {
+        let (coat, roughness) = (material.clearcoat, material.clearcoat_roughness);
+        (coat, roughness, material.clearcoat_texture_index)
+    }
+
+    // REQ-RND-152, criterion 1
+    #[test]
+    fn req_rnd_152_a_model_gets_the_coat_of_its_file() {
+        let nothing = Vec::<String>::new();
+        for (block, expected) in [
+            (r#"{"clearcoatFactor":0.35,"clearcoatRoughnessFactor":0.08}"#, (0.35, 0.08, None)),
+            // The extension says that a factor that is not named is 0.
+            ("{}", (0.0, 0.0, None)),
+            (r#"{"clearcoatRoughnessFactor":0.1}"#, (0.0, 0.1, None)),
+            (r#"{"clearcoatFactor":7,"clearcoatRoughnessFactor":-1}"#, (1.0, 0.0, None)),
+            (
+                r#"{"clearcoatFactor":1,"clearcoatTexture":{"index":1},"clearcoatRoughnessTexture":{"index":1}}"#,
+                (1.0, 0.0, Some(1)),
+            ),
+        ] {
+            let (material, left_out) = read(block);
+            assert_eq!(values(&material), expected, "{block}");
+            assert_eq!(left_out, nothing, "{block}");
+        }
+        assert_eq!(values(&ModelMaterial::default()), (0.0, 0.0, None));
+    }
+
+    // REQ-RND-152, criterion 1
+    #[test]
+    fn req_rnd_152_the_build_names_what_it_leaves_out_of_a_coat() {
+        let (material, left_out) = read(
+            r#"{"clearcoatFactor":1,"clearcoatTexture":{"index":0},"clearcoatNormalTexture":{"index":1}}"#,
+        );
+        assert_eq!(values(&material), (1.0, 0.0, None));
+        assert_eq!(
+            left_out,
+            [
+                "clear coat textures that are not one for the coat and its roughness: 1",
+                "normal maps of clear coats: 1"
+            ]
+        );
+        let (material, left_out) = read(
+            r#"{"clearcoatFactor":1,"clearcoatTexture":{"index":0},"clearcoatRoughnessTexture":{"index":1}}"#,
+        );
+        assert_eq!(material.clearcoat_texture_index, None);
+        assert_eq!(left_out.len(), 1, "{left_out:?}");
+    }
+}

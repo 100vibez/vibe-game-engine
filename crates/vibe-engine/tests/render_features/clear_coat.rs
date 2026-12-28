@@ -1,5 +1,6 @@
 //! REQ-RND-152, ADR-0223: a clear coat over a material. What the tests share.
 
+mod cost;
 mod files;
 mod highlight;
 mod levels;

@@ -222,16 +222,7 @@ impl RenderChoices {
         } else {
             ContactShadows::None
         };
-        config.reflections = self
-            .reflections
-            .tier()
-            .map_or(Reflections::SkyOnly, |tier| {
-                Reflections::ScreenSpace(tier.ssr_settings())
-            });
-        config.clear_coat = self
-            .clear_coat
-            .tier()
-            .map_or(ClearCoat::None, ClearCoat::of);
+        self.apply_reflections(config);
         config.transparent = self.transparent;
         config.aerial_perspective = if self.aerial_perspective {
             AerialPerspective::default()
@@ -244,6 +235,20 @@ impl RenderChoices {
             LitAir::None
         };
         self.apply_post_processing(config);
+    }
+
+    /// Puts the choices of what surfaces mirror into `config`.
+    fn apply_reflections(&self, config: &mut RenderConfig) {
+        config.reflections = self
+            .reflections
+            .tier()
+            .map_or(Reflections::SkyOnly, |tier| {
+                Reflections::ScreenSpace(tier.ssr_settings())
+            });
+        config.clear_coat = self
+            .clear_coat
+            .tier()
+            .map_or(ClearCoat::None, ClearCoat::of);
     }
 
     /// Puts the choices from smoothing to the noise before the rounding into `config`.
@@ -328,6 +333,21 @@ mod tests {
             .contains("sun_shadow"));
         let word = serde_json::from_str::<RenderChoices>(r#"{ "sun_shadows": "Highest" }"#);
         assert!(word.expect_err("unknown").to_string().contains("Highest"));
+    }
+
+    // REQ-RND-152, criterion 7
+    #[test]
+    fn req_rnd_152_the_clear_coat_is_a_choice_with_two_forms() {
+        let read = |text: &str| -> RenderChoices {
+            serde_json::from_str(text).expect("the choice is read")
+        };
+        let form = |text: &str| read(text).config().clear_coat;
+        // A file from before the choice was there.
+        assert_eq!(form("{}"), ClearCoat::Layer);
+        assert_eq!(form(r#"{ "clear_coat": "High" }"#), ClearCoat::Layer);
+        assert_eq!(form(r#"{ "clear_coat": "Medium" }"#), ClearCoat::Layer);
+        assert_eq!(form(r#"{ "clear_coat": "Low" }"#), ClearCoat::SunAndSky);
+        assert_eq!(form(r#"{ "clear_coat": "Off" }"#), ClearCoat::None);
     }
 
     // REQ-RND-055, criterion 4

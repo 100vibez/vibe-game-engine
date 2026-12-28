@@ -11,6 +11,8 @@ Compare shading and transparency in the [Feature Matrix](https://github.com/100v
 | `base_color` | White, opaque | Surface colour, with opacity in alpha |
 | `metallic` | `0.0` | `0` for plastic, wood or stone; `1` for metal |
 | `roughness` | `0.5` | `0` for a mirror, `1` for a matte surface |
+| `clearcoat` | `0.0` | How much of a [clear layer](#a-clear-coat) lies over the surface, as on the paint of a car |
+| `clearcoat_roughness` | `0.0` | Roughness of that layer |
 | `emissive` | Black | Colour the surface gives off |
 | `emissive_intensity` | `1.0` | Multiplies `emissive` to give [luminance in cd/m²](light-units.md#units). [Bloom](post-processing.md#bloom) spreads light at every brightness by default |
 | `normal_scale` | `1.0` | Strength of the normal map. `0` makes it flat |
@@ -37,6 +39,29 @@ let lamp = Material {
 ```
 
 An emissive surface lights other objects only with `indirect_light`, and then with all the light that it gives off, whatever its size ([Surfaces that glow](ibl.md#surfaces-that-glow)). It throws no shadows. Add a light next to it for that.
+
+## A clear coat
+
+The paint of a car, varnished wood and a glazed pot have a clear layer over their colour. It reflects a second highlight, sharp and without a colour, and a faint image of the surroundings, while the surface under it keeps its own roughness ([REQ-RND-152](../requirements/rendering/REQ-RND-152.md), [ADR-0223](../decisions/ADR-0223-a-clear-coat-over-a-material.md)).
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let paint = Material {
+    base_color: Vec4::new(0.5, 0.02, 0.02, 1.0),
+    metallic: 0.6,
+    roughness: 0.4,
+    clearcoat: 1.0,
+    clearcoat_roughness: 0.05,
+    ..Default::default()
+};
+```
+
+- The layer is as clear as glass: it reflects 4 % of the light seen from the front, and nearly all of it at a grazing angle. What it reflects does not reach the surface below.
+- A normal map does not reach the layer: flakes and grain lie under it.
+- `config.clear_coat` says how much of it is drawn: `ClearCoat::Layer`, the default, `ClearCoat::SunAndSky`, in which lamps and the reflections on the screen have no part, or `ClearCoat::None`. In the settings of a project it is `clear_coat`, with a quality.
+- With `Surface::Forward` the reflections on the screen serve the surface under the layer, and the layer mirrors the sky and the reflection probes.
+- A scene without such a material does not pay for it.
 
 ## Textures
 
@@ -195,6 +220,8 @@ For a thin pane, use `KHR_materials_transmission` ([REQ-RND-081](../requirements
 A positive transmission factor draws the part in the transparent pass, even with `OPAQUE` or `MASK`. Both faces draw. Selecting `Transparent::None` hides the part. It casts no shadow and contributes no geometry or glow to indirect light or reflection probes. The light of the fog and air in front of the pane is counted once.
 
 When a material uses both emission and transmission pictures, prepare them at the same size and with the same sampling settings. The renderer combines the two, using the transmission picture's settings and the emission picture's size. An explicit `Material` on the entity replaces the file material, including transmission.
+
+`KHR_materials_clearcoat` gives a part [a clear coat](#a-clear-coat): its two factors, and one picture that holds the factor of the coat in red and that of its roughness in green. A file that names two different pictures for them is drawn with the factors alone, and a normal map of the coat is not read; the build of a pack names both. The picture and the occlusion picture share one texture, of the size of the larger, with the sampling settings of the picture of the coat.
 
 Vibe reads `KHR_materials_emissive_strength` for [emissive materials](light-units.md). A second set of texture coordinates and texture transforms are unsupported. The samplers of the file (its filters, and whether a texture repeats) are not read either: the settings beside the model say it for all pictures inside it. In a running game, a model using its own materials appears once its meshes and textures are ready. Other objects continue to draw [while it loads](basics.md#whether-an-asset-is-loaded).
 

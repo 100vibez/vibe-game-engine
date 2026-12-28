@@ -52,18 +52,7 @@ pub(super) fn of(document: &gltf::Document) -> Vec<String> {
         let names: Vec<_> = attributes.into_iter().collect();
         found.push(format!("vertex attributes: {}", names.join(", ")));
     }
-    let mut of_coats = BTreeMap::new();
-    for what in document
-        .materials()
-        .flat_map(|m| super::clear_coat::of(&m).left_out)
-    {
-        *of_coats.entry(what).or_insert(0) += 1;
-    }
-    found.extend(
-        of_coats
-            .iter()
-            .map(|(what, count)| format!("{what}: {count}")),
-    );
+    found.extend(of_clear_coats(document));
     let extensions: Vec<_> = document
         .extensions_used()
         .filter(|name| !READ.contains(name))
@@ -72,4 +61,17 @@ pub(super) fn of(document: &gltf::Document) -> Vec<String> {
         found.push(format!("extensions: {}", extensions.join(", ")));
     }
     found
+}
+
+/// What the clear coats of the file have that a model does not carry, with the number of the
+/// materials.
+fn of_clear_coats(document: &gltf::Document) -> impl Iterator<Item = String> {
+    let mut materials = BTreeMap::new();
+    let coats = document.materials().map(|m| super::clear_coat::of(&m));
+    for what in coats.flat_map(|coat| coat.left_out) {
+        *materials.entry(what).or_insert(0) += 1;
+    }
+    materials
+        .into_iter()
+        .map(|(what, count)| format!("{what}: {count}"))
 }
