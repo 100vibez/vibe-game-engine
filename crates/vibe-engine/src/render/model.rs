@@ -18,8 +18,10 @@ use crate::asset_loading::{Found, Named, Stores};
 mod coat;
 mod glass;
 mod images;
+mod levels;
 
 use images::{spread_normals, spread_pairs, used_images};
+pub(super) use levels::ModelLevels;
 
 /// Everything in a model that uses the same material.
 pub(super) struct ModelPart {
@@ -40,6 +42,7 @@ pub(super) struct ModelPart {
 pub(super) struct ModelCopies {
     meshes: Vec<GpuMesh>,
     sources: Vec<ModelMaterial>,
+    levels: Option<ModelLevels>,
     /// The data that they are made from.
     scene: Arc<ModelData>,
 }
@@ -69,7 +72,8 @@ pub(super) fn request(
     copies.makers.make(work, lost);
 }
 
-/// Makes the meshes of a model, one for each material that the file uses.
+/// Makes the meshes of a model, one for each material that the file uses, in each level of
+/// detail.
 fn make_copies(
     device: &wgpu::Device,
     scene: Arc<ModelData>,
@@ -84,8 +88,12 @@ fn make_copies(
     let source = |index: &Option<usize>| index.and_then(|index| scene.materials.get(index));
     let sources: Vec<ModelMaterial> = meshes
         .keys()
-        .map(|index| source(index).unwrap_or(&file_default).clone())
+        .map(|(index, ..)| source(index).unwrap_or(&file_default).clone())
         .collect();
+
+    let merged = meshes.iter();
+    let merged = merged.map(|((_, first, end), mesh)| (*first..*end, mesh));
+    let levels = ModelLevels::of(&scene, merged);
 
     // Preparing a mesh takes long, so each has a thread.
     let prepare_mesh = |mesh: &MergedMesh| {
@@ -104,6 +112,7 @@ fn make_copies(
     Ok(ModelCopies {
         meshes,
         sources,
+        levels,
         scene,
     })
 }
@@ -126,6 +135,7 @@ pub(super) struct Model {
     meshes: Arc<[GpuMesh]>,
     /// What the file says about the material of each mesh.
     sources: Vec<ModelMaterial>,
+    levels: Option<ModelLevels>,
     /// The data that the meshes are made from, until the parts are made from it too.
     scene: Option<Arc<ModelData>>,
     parts: Option<Arc<[ModelPart]>>,
@@ -139,8 +149,12 @@ impl Model {
         file: String,
         copies: Result<ModelCopies, String>,
     ) -> Self {
+        let mut levels = None;
         let (meshes, sources, scene, parts) = match copies {
-            Ok(made) => (made.meshes.into(), made.sources, Some(made.scene), None),
+            Ok(made) => {
+                levels = made.levels;
+                (made.meshes.into(), made.sources, Some(made.scene), None)
+            }
             Err(err) => {
                 log::error!("Cannot draw the model '{file}': {err}");
                 (Arc::from([]), Vec::new(), None, Some(Arc::from([])))
@@ -152,6 +166,7 @@ impl Model {
             file,
             meshes,
             sources,
+            levels,
             scene,
             parts,
         }
@@ -185,7 +200,12 @@ impl Model {
         parts.flat_map(|part| part.textures.into_iter().flatten())
     }
 
-    /// The meshes of the model, one for each material of the file.
+    /// The levels of detail of the model, if it has any.
+    pub fn levels(&self) -> Option<&ModelLevels> {
+        self.levels.as_ref()
+    }
+
+    /// The meshes of the model, one for each material of the file in each level of detail.
     pub fn meshes(&self) -> Arc<[GpuMesh]> {
         Arc::clone(&self.meshes)
     }

@@ -19,7 +19,7 @@ use crate::{
 /// [`Self::normal_bits`], [`Self::filter`], [`Self::edges`], [`Self::generate_mips`] and
 /// [`Self::compression`]. Those
 /// of a model are for the pictures inside its file. Of a model, it also reads
-/// [`Self::emissive_luminance`]. The other settings have no effect there.
+/// [`Self::emissive_luminance`] and [`Self::lod_sizes`]. The other settings have no effect there.
 ///
 /// # Examples
 ///
@@ -86,6 +86,13 @@ pub struct ImportSettings {
     /// Number of LOD levels to generate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lod_levels: Option<u32>,
+
+    /// The size of a model on the screen at which each of its levels of detail gives way to the
+    /// next, as a part of the height of the picture. One number more than there are changes says
+    /// when the model is not drawn at all. Without it, each level takes over at half of the
+    /// size before, from 0.5 on (REQ-RND-155).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lod_sizes: Option<Vec<f32>>,
 
     /// Whether to quantize vertices for compression.
     #[serde(default, skip_serializing_if = "Option::is_none")]

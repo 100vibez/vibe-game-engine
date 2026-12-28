@@ -121,19 +121,22 @@ impl MergedMesh {
     }
 }
 
-/// Merges everything that uses the same material, by the index of the material
-/// in the file.
-pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<Option<usize>, MergedMesh> {
+/// What a merged mesh is made of: a material, by its index in the file, in the levels of detail
+/// from the first number to before the second.
+pub(super) type MergedOf = (Option<usize>, usize, usize);
+
+/// Merges everything that uses the same material in the same levels of detail.
+pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<MergedOf, MergedMesh> {
     let streams = |material: Option<usize>| {
         let material = material.and_then(|index| scene.materials.get(index));
         material.map_or_else(Default::default, ModelMaterial::coordinate_streams)
     };
     let mut merged = BTreeMap::new();
-    for node in scene.placed_meshes() {
+    for (node, levels) in scene.meshes_in_levels() {
         let transform = Mat4::from_cols_array_2d(&node.transform);
         for primitive in &scene.meshes[node.mesh_index].parts {
             let mesh = merged
-                .entry(primitive.material_index)
+                .entry((primitive.material_index, levels.start, levels.end))
                 .or_insert_with(|| MergedMesh::new(streams(primitive.material_index)));
             append_primitive(mesh, primitive, transform);
         }
@@ -321,6 +324,7 @@ mod tests {
             materials: vec![material],
             textures: Vec::new(),
             picture_settings: Default::default(),
+            level_sizes: Vec::new(),
             emissive_luminance: 1.0,
         }
     }
@@ -346,7 +350,7 @@ mod tests {
         };
         material.placements[TextureSlot::Occlusion as usize].coordinates = 1;
         let merged = merge_by_material(&square(material));
-        let mesh = &merged[&Some(0)];
+        let mesh = &merged[&(Some(0), 0, 1)];
         let transformed = [[0.5, 4.0], [2.5, 4.0], [2.5, 0.0], [0.5, 0.0]];
         assert_eq!(first_coordinates(mesh), transformed);
         assert_eq!(mesh.second.as_deref(), Some(&SECOND[..]));
@@ -363,7 +367,7 @@ mod tests {
             material.placements[slot as usize].coordinates = 1;
         }
         let merged = merge_by_material(&square(material));
-        let mesh = &merged[&Some(0)];
+        let mesh = &merged[&(Some(0), 0, 1)];
         assert_eq!(first_coordinates(mesh), SECOND);
         assert!(mesh.second.is_none());
         assert_eq!(mesh.second_maps(), 0);
@@ -379,7 +383,7 @@ mod tests {
         };
         let direction = |material: &ModelMaterial| {
             let merged = merge_by_material(&square(material.clone()));
-            let mesh = &merged[&Some(0)];
+            let mesh = &merged[&(Some(0), 0, 1)];
             let [x, y, z, _] = mesh.data.vertices[0].tangent;
             (Vec3::new(x, y, z), mesh.second_maps())
         };
@@ -410,7 +414,7 @@ mod tests {
         let other = part.clone();
         model.meshes[0].parts.push(other);
         let merged = merge_by_material(&model);
-        let mesh = &merged[&Some(0)];
+        let mesh = &merged[&(Some(0), 0, 1)];
         assert_eq!(mesh.data.vertices.len(), 8);
         let short = [[0.5, 0.5], [0.5, 0.5], [0.0, 0.0], [0.0, 0.0]];
         assert_eq!(first_coordinates(mesh), [short, short].concat());

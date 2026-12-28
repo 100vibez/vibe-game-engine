@@ -95,7 +95,7 @@ pub(super) fn categories() -> Vec<Category> {
         Category {
             name: "Pipeline",
             icon: icons::VIEWPORT,
-            settings: vec![surface(), background(), transparent()],
+            settings: vec![surface(), background(), transparent(), mesh_levels()],
         },
         Category {
             name: "Shadows",
@@ -262,6 +262,17 @@ fn reflections() -> Setting {
         hint: "Reflections traced on the screen. Off leaves the reflections of the sky.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.reflections, &QUALITIES),
         copy: |from, to| to.reflections = from.reflections,
+        shown: always,
+    }
+}
+
+fn mesh_levels() -> Setting {
+    Setting {
+        name: "Levels of detail",
+        hint:
+            "How soon models that have levels change to coarser ones. Off draws the finest always.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.mesh_levels, &QUALITIES),
+        copy: |from, to| to.mesh_levels = from.mesh_levels,
         shown: always,
     }
 }

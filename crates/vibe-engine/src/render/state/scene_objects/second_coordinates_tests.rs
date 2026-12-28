@@ -77,6 +77,7 @@ fn square(textured: ModelMaterial, first: [[f32; 2]; 4], second: [[f32; 2]; 4]) 
         materials: vec![material],
         textures: vec![red_and_green()],
         picture_settings: Default::default(),
+        level_sizes: Vec::new(),
         // Half of white at the exposure of a sunlit scene.
         emissive_luminance: 20_000.0,
     }
