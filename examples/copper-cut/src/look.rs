@@ -6,6 +6,8 @@
 //! air are the designer's ("Light" of the first drive); those of the wet road are of the
 //! wet-road board and of the pavement kit.
 
+mod sky;
+
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
@@ -27,6 +29,9 @@ const AIR_REACH: f32 = 1650.0;
 /// their file gives in candela a square metre, have the brightness beside the sun that real
 /// lamps have.
 const SUN_LUX: f32 = 25_000.0;
+/// The light of the sky on level ground, without the sun, in lux: a sky with lit clouds
+/// gives more than a clear one.
+const SKY_LUX: f32 = 7000.0;
 /// The exposure of the cameras, as a photographer sets it (EV at ISO 100), fixed for the
 /// whole road. It is on the cameras and not a number of stops at the end of the frame: the
 /// passes between, the smoothing over time first of all, expect light that is exposed.
@@ -65,35 +70,12 @@ pub fn sun() -> DirectionalLight {
 /// Gives the scene its sun, its sky, its air and its grade, and the cameras that it has
 /// their exposure. Call it after the cameras are in the scene.
 pub fn dress(scene: &mut SceneDocument) {
-    let exposure = CameraExposure::new(knob("EV", EV100));
-    let cameras: Vec<_> = scene
-        .entities
-        .iter()
-        .filter(|entity| entity.components.contains_key("Camera"))
-        .map(|entity| entity.id)
-        .collect();
-    for camera in cameras {
-        if let Err(error) = scene.set_component(camera, "CameraExposure", &exposure) {
-            log::warn!("a camera keeps the exposure it had: {error}");
-        }
-    }
+    expose_cameras(scene);
     scene
         .spawn("Sun")
         .position(0.0, 80.0, 0.0)
         .component("DirectionalLight", &sun())
         .build();
-    // Blue-grey air, thicker below the road, where the mist lies in the valley.
-    let air = FogSettings {
-        enabled: true,
-        mode: FogMode::Exponential,
-        color: [0.78, 0.86, 1.0],
-        density: 1.0 / knob("AIR", AIR_REACH),
-        height_falloff: knob("AIR_FALL", 0.02),
-        base_height: 0.0,
-        lit: true,
-        anisotropy: 0.7,
-        ..Default::default()
-    };
     // Warm where the sun is, cool in the shade, and not grey.
     let grade = SceneGrade {
         temperature: knob("KELVIN", 7400.0),
@@ -116,18 +98,60 @@ pub fn dress(scene: &mut SceneDocument) {
     };
     scene
         .spawn("Look")
-        .component(
-            "Skybox",
-            &Skybox {
-                intensity: knob("SKY", 1.0),
-                ..Skybox::procedural()
-            },
-        )
-        .component("FogSettings", &air)
+        .component("Skybox", &the_sky())
+        .component("FogSettings", &air())
         .component("SceneGrade", &grade)
         .component("SceneBloom", &glow)
         .component("AmbientLight", &shade)
         .build();
+}
+
+/// Gives every camera of the scene the exposure of the look.
+fn expose_cameras(scene: &mut SceneDocument) {
+    let exposure = CameraExposure::new(knob("EV", EV100));
+    let cameras: Vec<_> = scene
+        .entities
+        .iter()
+        .filter(|entity| entity.components.contains_key("Camera"))
+        .map(|entity| entity.id)
+        .collect();
+    for camera in cameras {
+        if let Err(error) = scene.set_component(camera, "CameraExposure", &exposure) {
+            log::warn!("a camera keeps the exposure it had: {error}");
+        }
+    }
+}
+
+/// Blue-grey air, thicker below the road, where the mist lies in the valley.
+fn air() -> FogSettings {
+    FogSettings {
+        enabled: true,
+        mode: FogMode::Exponential,
+        color: [0.78, 0.86, 1.0],
+        density: 1.0 / knob("AIR", AIR_REACH),
+        height_falloff: knob("AIR_FALL", 0.02),
+        base_height: 0.0,
+        lit: true,
+        anisotropy: 0.7,
+        ..Default::default()
+    }
+}
+
+/// The sky: the picture of [`sky`], with the light that the sky of such a morning gives
+/// the ground, or the clear sky of the engine where the picture cannot be written.
+fn the_sky() -> Skybox {
+    let picture = if knob("SKY_PICTURE", 1.0) > 0.0 {
+        sky::picture(towards_sun())
+    } else {
+        None
+    };
+    match picture {
+        Some(path) => Skybox {
+            illuminance: knob("SKY_LUX", SKY_LUX),
+            ..Skybox::from_picture(path.to_string_lossy())
+        },
+        None => Skybox::procedural(),
+    }
 }
 
 /// The level of hardware that `COPPER_LEVEL` names (`low`, `medium`, `high`), or high.
@@ -166,26 +190,14 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
         // bright parts where they were.
         config.local_exposure = LocalExposure::BilateralGrid(Default::default());
     }
-    if knob("AGX", 0.0) > 0.0 {
-        config.tonemapping = Tonemapping::AgX;
-    }
     if knob("SSR", 1.0) <= 0.0 {
         config.reflections = Reflections::SkyOnly;
-    }
-    if knob("AO", 1.0) <= 0.0 {
-        config.occlusion = Occlusion::None;
-    }
-    if knob("TAA", 1.0) <= 0.0 {
-        config.smoothing = Smoothing::None;
     }
     if knob("HAZE", 1.0) <= 0.0 {
         config.aerial_perspective = AerialPerspective::None;
     }
     if knob("SHAFTS", 1.0) <= 0.0 {
         config.lit_air = LitAir::None;
-    }
-    if knob("BLOOM", 1.0) <= 0.0 {
-        config.bloom = Bloom::None;
     }
     config
 }
