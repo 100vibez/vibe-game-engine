@@ -17,4 +17,5 @@ pub mod kart;
 pub mod kit;
 pub mod shown;
 pub mod sim;
+pub mod survey;
 pub mod track;
