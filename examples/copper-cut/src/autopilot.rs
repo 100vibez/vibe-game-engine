@@ -9,6 +9,8 @@ use crate::road::Course;
 
 /// The lane that it drives in: metres to the right of the middle of the road.
 pub const LANE: f64 = 1.65;
+/// The speed of the proof run under which the driver stops the car, in m/s.
+const STOPS: f64 = 0.5;
 /// The speed that it does not pass, in m/s: 100 km/h.
 pub const CRUISE: f64 = 27.8;
 /// The part of the grip of the tyres that it plans its bends with.
@@ -102,7 +104,10 @@ impl Autopilot<'_> {
         let wanted = self.pace.unwrap_or_else(|| proof_speed(surveyed));
         let wanted = wanted.min(self.fastest(station));
         let over = (f64::from(speed) - wanted) as f32;
-        let stops = wanted <= 0.0 && speed < 1.0;
+        // At the end of the run, under a walking pace, it lets go of both pedals: the car
+        // holds itself where it stands and the engine goes back to its idle. With a little
+        // throttle against the hill it would crawl on.
+        let stops = wanted < STOPS && speed < 1.0;
         let brake = (over * 0.6 - 0.15).clamp(0.0, 1.0) * BRAKE;
         Controls {
             steer: (bend / full).clamp(-1.0, 1.0),
