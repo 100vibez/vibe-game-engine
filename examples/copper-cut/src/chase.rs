@@ -28,7 +28,7 @@ const TIMES: (f32, f32) = (0.08, 0.15);
 const VIEW: (f32, f32, f32) = (43.0, 49.0, 35.0);
 /// The eye of the driver in the car: to the right of its middle, over the road, and
 /// behind the middle of the axles, in metres. Its angle of view, in degrees. And the
-/// seconds in which it follows a shock up or down.
+/// seconds in which its height over the road follows a shock up or down.
 pub const SEAT: (Vec3, f32, f32) = (Vec3::new(-0.36, 1.02, 0.18), 58.0, 0.04);
 /// How far the eye of the driver looks down from the axis of the body, in degrees.
 ///
@@ -126,7 +126,7 @@ pub struct Chase {
     heading: Vec3,
     /// Where it is from the car.
     offset: Vec3,
-    /// How high the eye of the driver is.
+    /// How high the eye of the driver is over the road.
     height: Option<f32>,
     /// It looks from the driver's seat, not from behind the car.
     pub from_the_seat: bool,
@@ -205,13 +205,21 @@ impl Chase {
 
     /// One frame in the seat: where the eye is. It turns and leans with the body, and
     /// follows a shock up or down in 0.04 s.
-    fn seat(&mut self, car: &Pose, part: f32) -> Vec3 {
+    ///
+    /// What follows late is the height of the eye over the road, not its height in the
+    /// world: a body that climbs with the road keeps its height over it, so on a hill the
+    /// eye stays at its point of the body. Late in the height of the world it stood under
+    /// that point by what the road climbs in 0.03 s, 57 mm at 1.8 m/s. `near` is the
+    /// station of the car at its last step.
+    fn seat(&mut self, car: &Pose, course: &Course, near: Option<f64>, part: f32) -> Vec3 {
         let eye = car.position + car.rotation * SEAT.0;
+        let near = near.map(|station| (station, 20.0));
+        let over = course.road.place_of(eye.as_dvec3(), near).height as f32;
         let height = self
             .height
-            .map_or(eye.y, |height| height + (eye.y - height) * part);
+            .map_or(over, |height| height + (over - height) * part);
         self.height = Some(height);
-        Vec3::new(eye.x, height, eye.z)
+        eye + Vec3::Y * (height - over)
     }
 }
 
@@ -301,7 +309,7 @@ pub fn follow(
     let (place, aim) = chase.behind(&car, (nose, going), rises, parts);
     if in_the_seat {
         *camera = Camera::perspective(SEAT.1, 0.1, 4000.0);
-        transform.position = chase.seat(&car, part(SEAT.2));
+        transform.position = chase.seat(&car, &course, seen.station, part(SEAT.2));
         transform.rotation = car.rotation * Quat::from_rotation_x(-SEAT_DOWN.to_radians());
         return;
     }
@@ -334,6 +342,68 @@ mod tests {
         assert!(chase.in_the_seat(Some(true)));
         assert_eq!(chase.heading, Vec3::X, "and no change keeps it");
         assert!(!chase.in_the_seat(Some(false)));
+    }
+
+    /// A body that rides `over` metres over the road at a station, its nose along the road
+    /// and its floor along the surface.
+    fn riding(course: &Course, station: f64, over: f64) -> Pose {
+        let frame = course.road.frame(station);
+        let axes = Mat3::from_cols(
+            frame.right.as_vec3(),
+            frame.up.as_vec3(),
+            -frame.forward.as_vec3(),
+        );
+        Pose {
+            position: (frame.centre + frame.up * over).as_vec3(),
+            rotation: Quat::from_mat3(&axes),
+        }
+    }
+
+    #[test]
+    fn the_eye_of_the_seat_stays_at_its_point_of_the_body_on_the_climb() {
+        let course = Course::first_drive();
+        let part = 1.0 - (-1.0_f32 / 60.0 / SEAT.2).exp();
+        let mut chase = Chase::default();
+        let (mut worst, mut climbed) = (0.0_f32, 0.0_f32);
+        // 25 m/s at 60 frames a second, from 30 m to 400 m of the road.
+        let mut before = None;
+        for frame in 0..888 {
+            let station = 30.0 + f64::from(frame) * 25.0 / 60.0;
+            let car = riding(&course, station, 0.3);
+            let point = car.position + car.rotation * SEAT.0;
+            let eye = chase.seat(&car, &course, Some(station), part);
+            worst = worst.max((eye - point).length());
+            climbed = climbed.max(before.map_or(0.0, |y: f32| (point.y - y).abs()));
+            before = Some(point.y);
+        }
+        assert!(
+            climbed * 60.0 > 1.0,
+            "the road climbs: {climbed} m in a frame"
+        );
+        assert!(worst < 0.001, "the eye is {worst} m from its point");
+    }
+
+    #[test]
+    fn the_eye_of_the_seat_follows_a_shock_in_its_time() {
+        let course = Course::first_drive();
+        let part = 1.0 - (-1.0_f32 / 60.0 / SEAT.2).exp();
+        let mut chase = Chase::default();
+        let low = riding(&course, 100.0, 0.3);
+        let high = riding(&course, 100.0, 0.33);
+        let under = |eye: Vec3| (high.position + high.rotation * SEAT.0 - eye).length();
+        chase.seat(&low, &course, Some(100.0), part);
+        // The body is 30 mm higher at once: the eye is a third of the way after a frame,
+        // and there to a millimetre after 0.15 s.
+        let first = under(chase.seat(&high, &course, Some(100.0), part));
+        assert!(
+            (0.018..0.022).contains(&first),
+            "{first} m under after a frame"
+        );
+        let mut last = first;
+        for _ in 0..8 {
+            last = under(chase.seat(&high, &course, Some(100.0), part));
+        }
+        assert!(last < 0.001, "{last} m under after 0.15 s");
     }
 
     #[test]
