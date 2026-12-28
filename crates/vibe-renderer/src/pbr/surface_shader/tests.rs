@@ -165,20 +165,82 @@ fn req_rnd_024_every_shader_of_a_surface_reads_lamps_only_through_the_lists() {
     }
 }
 
-#[test]
-fn every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings() {
-    // Thousands of shaders take one thread half a minute without optimisation.
-    const THREADS: usize = 4;
-    let check = |first: usize| {
-        for (key, entry) in cases().skip(first).step_by(THREADS) {
+/// Thousands of shaders take one test up to half a minute without optimisation, so they are
+/// shared out: a test for each entry, and one more for what is special in it.
+mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    /// Whether the shader has a part that few scenes choose: lit air, looks or a clear coat.
+    fn is_special(key: SurfaceShader) -> bool {
+        key.lit_air || key.looks || key.clear_coat != ClearCoat::None
+    }
+
+    fn share(entry: SurfaceEntry, special: bool) -> impl Iterator<Item = SurfaceShader> {
+        let own = cases().filter(move |(key, e)| *e == entry && is_special(*key) == special);
+        own.map(|(key, _)| key)
+    }
+
+    fn check(entry: SurfaceEntry, special: bool) {
+        for key in share(entry, special) {
             let [declared, used] = bindings(key, entry);
             assert_eq!(declared, used, "declared and not used: {key:?} {entry:?}");
             assert_eq!(used, layout(key), "{key:?} {entry:?}");
         }
-    };
-    std::thread::scope(|scope| {
-        for first in 0..THREADS {
-            scope.spawn(move || check(first));
+    }
+
+    #[test]
+    fn forward_plain() {
+        check(SurfaceEntry::Forward, false);
+    }
+
+    #[test]
+    fn forward_special() {
+        check(SurfaceEntry::Forward, true);
+    }
+
+    #[test]
+    fn forward_hiding_repeats_plain() {
+        check(SurfaceEntry::ForwardHidingRepeats, false);
+    }
+
+    #[test]
+    fn forward_hiding_repeats_special() {
+        check(SurfaceEntry::ForwardHidingRepeats, true);
+    }
+
+    #[test]
+    fn deferred_plain() {
+        check(SurfaceEntry::Deferred, false);
+    }
+
+    #[test]
+    fn deferred_special() {
+        check(SurfaceEntry::Deferred, true);
+    }
+
+    #[test]
+    fn text_plain() {
+        check(SurfaceEntry::Text, false);
+    }
+
+    #[test]
+    fn text_special() {
+        check(SurfaceEntry::Text, true);
+    }
+
+    #[test]
+    fn the_shares_have_every_shader_once() {
+        let shares = ENTRIES.map(|entry| {
+            let both = share(entry, false).chain(share(entry, true));
+            both.map(move |key| (key, entry))
+        });
+        let mut seen = HashSet::new();
+        for case in shares.into_iter().flatten() {
+            assert!(seen.insert(case), "twice: {case:?}");
         }
-    });
+        assert_eq!(seen, cases().collect());
+        assert_eq!(seen.len(), 4864);
+    }
 }
