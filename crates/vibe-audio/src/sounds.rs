@@ -5,18 +5,21 @@
 //! `.vsound` file into `Assets<SoundDescription>`. The systems of sound find it there by the
 //! name in the source, and read no file.
 
+use std::sync::Arc;
+
 use rodio::Source;
 use vibe_assets::{AssetNames, Assets, LoadState};
 
 use crate::components::{is_computed_file, AudioSource};
 use crate::sound::{stream, Sound, StreamedSound};
-use crate::voice::Samples;
 use crate::SoundDescription;
 
 /// What a source plays once its sound is loaded.
 pub(crate) enum Play {
     /// The samples of a file, from its beginning.
     File(Box<dyn Source + Send>),
+    /// A decoded sound, or one that the game makes at the rate of the output.
+    Sound(Arc<Sound>),
     /// A description, whose samples are computed with the seed of the play.
     Computed(SoundDescription),
 }
@@ -105,7 +108,7 @@ impl SoundStores<'_> {
             return Found::Waiting;
         };
         match sounds.share(handle.id()) {
-            Some(sound) => Found::Ready(Play::File(Box::new(Samples::new(sound, source.looped)))),
+            Some(sound) => Found::Ready(Play::Sound(sound)),
             None => Found::of(&sounds.load_state(&handle)),
         }
     }

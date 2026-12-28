@@ -63,6 +63,7 @@ fn req_audio_012_displaced_source_finishes_fading_after_despawn_and_suspension_e
         samples: vec![0.5; 1024],
         channels: std::num::NonZero::new(1).expect("mono"),
         rate: std::num::NonZero::new(48000).expect("rate"),
+        made: None,
     };
     let settings = *app.world().resource::<AudioSettings>();
     let play = Play::File(Box::new(FileSamples::new(Arc::new(sound), true)));

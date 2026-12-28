@@ -50,6 +50,7 @@ mod cost;
 mod ended;
 mod impacts;
 mod limit;
+mod made;
 mod output;
 mod plugin;
 mod sound;

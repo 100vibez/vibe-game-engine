@@ -498,6 +498,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `docs/scenes/scene-driven-games.md` | `The scene` | #238 |
 | `docs/scenes/scene-format.md` | `Tags` | #235 |
 | `docs/systems/audio.md` | `Sounds are assets` | #610 |
+| `docs/systems/audio.md` | `Sounds made by the game` | #610 |
 | `docs/systems/text.md` | `Text on the screen` | #506 |
 
 ### `doc-runs-a-game`: start a game
