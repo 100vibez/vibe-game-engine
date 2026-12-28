@@ -9,8 +9,8 @@
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
-    AerialPerspective, AmbientLight, Bloom, LitAir, Occlusion, QualityTier, Reflections,
-    SceneBloom, SceneGrade, Skybox, Smoothing, SsrSettings, SunShadows, Tonemapping,
+    AerialPerspective, AmbientLight, Bloom, LitAir, LocalExposure, Occlusion, QualityTier,
+    Reflections, SceneBloom, SceneGrade, Skybox, Smoothing, SsrSettings, SunShadows, Tonemapping,
 };
 
 /// The sun stands 16 degrees over the ground, 28 degrees to the left of where the road
@@ -33,6 +33,14 @@ const EXPOSURE: f32 = -12.44;
 /// read the rock and the tread of the tyres.
 const SHADE: f32 = 1400.0;
 
+/// A number of the look, which `COPPER_LOOK_<NAME>` replaces while the look is tuned.
+fn knob(name: &str, value: f32) -> f32 {
+    std::env::var(format!("COPPER_LOOK_{name}"))
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(value)
+}
+
 /// The direction towards the sun. The road leaves along +Z and its left is +X.
 pub fn towards_sun() -> Vec3 {
     let (high, aside) = (SUN_HIGH.to_radians(), SUN_ASIDE.to_radians());
@@ -46,8 +54,9 @@ pub fn towards_sun() -> Vec3 {
 /// The sun of the morning: one warm key that throws shadows. The shade gets its cool
 /// colour from the sky.
 pub fn sun() -> DirectionalLight {
-    DirectionalLight::new(-towards_sun(), Vec3::new(1.0, 0.74, 0.48))
-        .with_intensity(SUN_LUX)
+    let warm = knob("WARM", 0.74);
+    DirectionalLight::new(-towards_sun(), Vec3::new(1.0, warm, warm * warm * 0.88))
+        .with_intensity(knob("SUN", SUN_LUX))
         .with_shadows(true)
 }
 
@@ -63,8 +72,8 @@ pub fn dress(scene: &mut SceneDocument) {
         enabled: true,
         mode: FogMode::Exponential,
         color: [0.78, 0.86, 1.0],
-        density: 1.0 / AIR_REACH,
-        height_falloff: 0.02,
+        density: 1.0 / knob("AIR", AIR_REACH),
+        height_falloff: knob("AIR_FALL", 0.02),
         base_height: 0.0,
         lit: true,
         anisotropy: 0.7,
@@ -72,26 +81,33 @@ pub fn dress(scene: &mut SceneDocument) {
     };
     // Warm where the sun is, cool in the shade, and not grey.
     let grade = SceneGrade {
-        contrast: 1.10,
-        saturation: 1.25,
+        temperature: knob("KELVIN", 6500.0),
+        contrast: knob("CONTRAST", 1.10),
+        saturation: knob("SATURATION", 1.25),
         shadows: [0.95, 0.99, 1.07],
         highlights: [1.05, 1.0, 0.93],
         ..Default::default()
     };
     // The glow of the lamps stays close to them, so that their shape is kept.
     let glow = SceneBloom {
-        strength: 2.0,
+        strength: knob("GLOW", 2.0),
         width: 2.5,
         ..Default::default()
     };
     // The shade is cool and stays readable: the rock and the tread of the tyres.
     let shade = AmbientLight {
         color: Vec3::new(0.70, 0.82, 1.0),
-        intensity: SHADE,
+        intensity: knob("SHADE", SHADE),
     };
     scene
         .spawn("Look")
-        .component("Skybox", &Skybox::procedural())
+        .component(
+            "Skybox",
+            &Skybox {
+                intensity: knob("SKY", 1.0),
+                ..Skybox::procedural()
+            },
+        )
         .component("FogSettings", &air)
         .component("SceneGrade", &grade)
         .component("SceneBloom", &glow)
@@ -126,7 +142,16 @@ pub fn render_config() -> RenderConfig {
         tonemapping: Tonemapping::ACES,
         ..Default::default()
     };
-    config.output.exposure = EXPOSURE;
+    config.output.exposure = knob("EXPOSURE", EXPOSURE);
+    if knob("LOCAL", 0.0) > 0.0 {
+        config.local_exposure = LocalExposure::BilateralGrid(Default::default());
+    }
+    if knob("AGX", 0.0) > 0.0 {
+        config.tonemapping = Tonemapping::AgX;
+    }
+    if knob("SSR", 1.0) <= 0.0 {
+        config.reflections = Reflections::SkyOnly;
+    }
     config
 }
 
