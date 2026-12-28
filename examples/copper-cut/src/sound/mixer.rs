@@ -1,0 +1,274 @@
+//! What is heard of the car: the engine, the iron grate, the engine once more from the rock
+//! at the left, and the tyres on the wet road. The game writes what the car does now, and
+//! the thread of the sound device reads it.
+
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+
+use super::iron::Hit;
+use super::motor::Cylinders;
+use super::parts::{decibels, Echo, Glide, Low, Noise};
+
+/// The turns of the engine in a minute when nothing is asked of it.
+pub const IDLE: f32 = 950.0;
+/// The seconds from the moment in which an axle is on the iron to its hit. The game tells
+/// of an axle up to a frame late, and the second hit must still be in time for the first.
+pub const HIT_DELAY: f32 = 0.04;
+/// The frames between two readings of what the game wrote.
+const READ_EVERY: u32 = 64;
+/// How far the tyres go down for the iron, and the seconds in which they come back.
+const DUCKED: (f32, f32) = (-5.0, 0.12);
+
+/// A number that the game writes and the sound reads.
+#[derive(Debug, Default)]
+pub struct Number(AtomicU32);
+
+impl Number {
+    /// Writes the number.
+    pub fn set(&self, value: f32) {
+        self.0.store(value.to_bits(), Ordering::Relaxed);
+    }
+
+    /// Reads the number.
+    pub fn get(&self) -> f32 {
+        f32::from_bits(self.0.load(Ordering::Relaxed))
+    }
+}
+
+/// What the car does now.
+#[derive(Debug, Default)]
+pub struct Now {
+    /// The turns of the engine in a minute.
+    pub rpm: Number,
+    /// What of the drive reaches the wheels, from 0 to 1.
+    pub torque: Number,
+    /// The drive is cut for a shift.
+    pub cut: AtomicBool,
+    /// The speed over the ground, in m/s.
+    pub speed: Number,
+    /// How much of its weight the car puts on the wet road, 1 when it stands.
+    pub wet_load: Number,
+    /// How much of the engine the rock at the left gives back, from 0 to 1.
+    pub rock: Number,
+    /// The seconds that the sound needs to the rock and back.
+    pub rock_delay: Number,
+    /// The ear is in the car.
+    pub inside: AtomicBool,
+    /// The moments in which the front and the rear axle were on the iron, in microseconds
+    /// of the time of the game. 0 before the first.
+    pub hits: [AtomicU64; 2],
+    /// Raised by one when the car is put back: hits that are still to come are forgotten.
+    pub resets: AtomicU32,
+}
+
+/// The values of [`Now`] as they were last read.
+#[derive(Debug, Clone, Copy, Default)]
+struct Read {
+    rpm: f32,
+    torque: f32,
+    cut: bool,
+    speed: f32,
+    wet_load: f32,
+    rock: f32,
+    rock_delay: f32,
+    inside: bool,
+}
+
+/// Makes the frames of the sound.
+#[derive(Debug, Clone)]
+pub struct Mixer {
+    rate: f32,
+    /// The frames given so far.
+    frame: u64,
+    read: Read,
+    motor: Cylinders,
+    hits: [Option<Hit>; 2],
+    /// The hits of the game that were seen, and the resets.
+    seen: [u64; 2],
+    resets: u32,
+    /// Which frame the start of the game's time is, as the first of two hits set it.
+    began: Option<f64>,
+    echo: Echo,
+    rock: Glide,
+    rock_delay: Glide,
+    rock_tone: [Low; 2],
+    noise: Noise,
+    wash: Glide,
+    wash_tone: [Low; 2],
+    wash_floor: Low,
+    ducked: Glide,
+    inside: Glide,
+    still: [Low; 2],
+}
+
+impl Mixer {
+    /// A mixer for an output of `rate` frames a second. What `now` holds is the start.
+    pub fn new(now: &Now, rate: u32) -> Self {
+        let rate = rate as f32;
+        Self {
+            rate,
+            frame: 0,
+            read: Read::default(),
+            motor: Cylinders::new(IDLE, rate),
+            hits: [None, None],
+            seen: [0, 1].map(|axle: usize| now.hits[axle].load(Ordering::Relaxed)),
+            resets: now.resets.load(Ordering::Relaxed),
+            began: None,
+            echo: Echo::new(0.1, rate),
+            rock: Glide::new(0.0, 0.05, rate),
+            rock_delay: Glide::new(now.rock_delay.get(), 0.08, rate),
+            rock_tone: [Low::default(); 2],
+            noise: Noise(0x2545_f491),
+            wash: Glide::new(0.0, 0.04, rate),
+            wash_tone: [Low::default(); 2],
+            wash_floor: Low::default(),
+            ducked: Glide::new(1.0, DUCKED.1 / 3.0, rate),
+            // From one ear to the other in 80 ms.
+            inside: Glide::new(0.0, 0.08 / 3.0, rate),
+            still: [Low::default(); 2],
+        }
+    }
+
+    /// Takes over what the game wrote.
+    fn read(&mut self, now: &Now) {
+        self.read = Read {
+            rpm: now.rpm.get().clamp(300.0, 9000.0),
+            torque: now.torque.get().clamp(0.0, 1.0),
+            cut: now.cut.load(Ordering::Relaxed),
+            speed: now.speed.get().abs(),
+            wet_load: now.wet_load.get().clamp(0.0, 1.5),
+            rock: now.rock.get().clamp(0.0, 1.0),
+            rock_delay: now.rock_delay.get().clamp(0.012, 0.085),
+            inside: now.inside.load(Ordering::Relaxed),
+        };
+        let resets = now.resets.load(Ordering::Relaxed);
+        if resets != self.resets {
+            self.resets = resets;
+            self.began = None;
+            for hit in &mut self.hits {
+                if hit.as_ref().is_some_and(|hit| !hit.has_begun()) {
+                    *hit = None;
+                }
+            }
+        }
+        for axle in 0..2 {
+            let at = now.hits[axle].load(Ordering::Relaxed);
+            if at != std::mem::replace(&mut self.seen[axle], at) && at != 0 {
+                self.strike(axle, at);
+            }
+        }
+    }
+
+    /// Plans the hit of an axle that was on the iron at `at` microseconds of the game. The
+    /// second of two is as far from the first as the axles were in the game, whenever its
+    /// news came.
+    fn strike(&mut self, axle: usize, at: u64) {
+        let at = at as f64 / 1.0e6 * f64::from(self.rate);
+        let soon = self.frame as f64 + f64::from(HIT_DELAY * self.rate);
+        let planned = self.began.map(|began| began + at);
+        let start = match planned {
+            Some(start) if (soon - start).abs() < f64::from(HIT_DELAY * self.rate) => start,
+            _ => soon,
+        };
+        self.began = Some(start - at);
+        let wait = (start - self.frame as f64).round().max(0.0) as u64;
+        self.hits[axle] = Some(Hit::new(axle == 1, wait, self.rate));
+    }
+
+    /// The next frame: the left and the right sample.
+    pub fn frame(&mut self, now: &Now) -> [f32; 2] {
+        if self.frame.is_multiple_of(u64::from(READ_EVERY)) {
+            self.read(now);
+        }
+        self.frame += 1;
+        let read = self.read;
+        let inside = self.inside.to(f32::from(u8::from(read.inside)));
+        let of = |outside: f32, in_the_car: f32| outside + (in_the_car - outside) * inside;
+        let motor = self.motor.next(read.rpm, read.torque, read.cut);
+        let (tail, intake) = (of(1.0, 0.5), of(0.8, 1.13));
+        let straight = motor.outlets.map(|x| x * tail);
+        let middle = motor.intake * intake;
+        let iron = self.iron();
+        let rock = self.rock(motor.outlets[0] + motor.outlets[1] + motor.intake, read);
+        let [near, far] = self.wash(read, inside);
+        let beside = of(1.0, 0.355);
+        let iron = iron * of(1.0, 0.8);
+        // The two outlets are a little apart, and the rock is at the left.
+        let left = straight[0] + straight[1] * 0.75 + middle + iron + rock * beside + near * beside;
+        let right =
+            straight[1] + straight[0] * 0.75 + middle + iron + rock * 0.35 * beside + far * beside;
+        let mut frame = [left, right];
+        for (sample, still) in frame.iter_mut().zip(&mut self.still) {
+            // The pulses push one way only. What does not move is not heard, and would take
+            // room from what is.
+            *sample -= still.next(*sample, 28.0, self.rate);
+            *sample = held(*sample * LEVEL);
+        }
+        frame
+    }
+
+    /// The hits that sound now.
+    fn iron(&mut self) -> f32 {
+        let mut sum = 0.0;
+        let mut is_struck = false;
+        for hit in &mut self.hits {
+            let Some(sounding) = hit else {
+                continue;
+            };
+            match sounding.next() {
+                Some(sample) => sum += sample,
+                None => *hit = None,
+            }
+            is_struck |= hit.as_ref().is_some_and(Hit::has_begun);
+        }
+        if is_struck {
+            self.ducked.now = decibels(DUCKED.0);
+        }
+        sum
+    }
+
+    /// The engine from the rock at the left: later, duller and 14 dB lower.
+    fn rock(&mut self, engine: f32, read: Read) -> f32 {
+        let delay = self.rock_delay.to(read.rock_delay);
+        let late = self.echo.next(engine * 0.5, delay * self.rate);
+        let once = self.rock_tone[0].next(late, 3000.0, self.rate);
+        let dull = self.rock_tone[1].next(once, 3000.0, self.rate);
+        dull * self.rock.to(read.rock) * decibels(-14.0)
+    }
+
+    /// The tyres on the wet road, brighter the faster the car goes.
+    fn wash(&mut self, read: Read, inside: f32) -> [f32; 2] {
+        let rolling = ((read.speed - 0.5) / 4.5).clamp(0.0, 1.0);
+        let fast = (read.speed / 25.0).min(1.0);
+        let level = self.wash.to(rolling * (0.45 + 0.55 * fast) * read.wet_load);
+        let ducked = self.ducked.to(1.0);
+        let bright = 1500.0 + 6500.0 * fast;
+        let top = bright + (bright.min(2400.0) - bright) * inside;
+        let mut sides = [0.0; 2];
+        for (side, tone) in self.wash_tone.iter_mut().enumerate() {
+            let hiss = tone.next(self.noise.next(), top, self.rate);
+            sides[side] = hiss * level * ducked * WASH;
+        }
+        // Without the rumble at the bottom it is water, not wind.
+        let floor = f32::midpoint(sides[0], sides[1]);
+        let floor = self.wash_floor.next(floor, 380.0, self.rate);
+        sides.map(|side| side - floor)
+    }
+}
+
+/// The level of the whole.
+const LEVEL: f32 = 0.34;
+/// The level of the tyres.
+const WASH: f32 = 0.3;
+/// The highest sample: 3 dB below the top.
+const TOP: f32 = 0.707;
+
+/// Keeps a sample below the top. Up to half of it nothing changes, and from there on it
+/// comes nearer and nearer to the top.
+fn held(sample: f32) -> f32 {
+    let half = TOP / 2.0;
+    let over = sample.abs() - half;
+    if over <= 0.0 {
+        return sample;
+    }
+    (half + half * (over / half).tanh()).copysign(sample)
+}

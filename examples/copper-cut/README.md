@@ -59,6 +59,22 @@ of braking, seven gears that change at 8,000 turns with 90 ms without drive.
 | `COPPER_FILM_SMOOTHING=fast` or `none` | Another smoothing of edges than that of the look |
 | `COPPER_PACE=1` | The proof run with the clock of the machine: logs the times between frames |
 
+## The sound
+
+The sound of the car is computed while it drives; there is no sound file. `sound.rs` tells it
+in each step what the car does, and `sound/` makes the samples: the pulses of the eight
+cylinders from the same turns as the dial, the iron grate under each axle at 118 m, the
+return of the engine from the slate at the left, and the tyres on the wet road.
+
+## Measured drives
+
+| Command | What it does |
+|---|---|
+| `cargo run --release -p copper-cut --bin stills -- drive` | Draws the first 420 m without a window, from the seat and from behind, at the medium and the high level, and says how long the frames took |
+| `COPPER_PROOF=<folder> cargo run --release -p copper-cut` | Drives them twice in the window without a sound, presses the keys for the view and the restart, writes the three fixed eyes, says how long the frames took, and ends within two minutes |
+
+`COPPER_LEVEL` chooses `low`, `medium` or `high`.
+
 ## The models
 
 The models of the road and of the car are not in the repository. Without them the road is

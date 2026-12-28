@@ -1,0 +1,189 @@
+//! The sound of the drive. No file is played: the game makes every sample.
+//!
+//! The four parts, in the order in which the driver misses them: the engine at the turns of
+//! the dial, the iron grate at station 118 with one hit for each axle, the engine as the
+//! slate at the left gives it back, and the tyres on the wet road.
+
+// A system takes its parameters by value.
+#![allow(clippy::needless_pass_by_value)]
+
+mod iron;
+mod mixer;
+mod motor;
+mod parts;
+
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
+use vibe_engine::assets::{AssetNames, Assets};
+use vibe_engine::audio::{AudioSource, Sound};
+use vibe_engine::core::{FixedTime, PhysicsSystems};
+use vibe_engine::ecs::{Commands, Query, Res, ResMut, SystemOrder};
+use vibe_engine::physics::VehicleState;
+use vibe_engine::prelude::*;
+
+use crate::car::MASS;
+use crate::chase::Chase;
+use crate::game::{Car, Driven, EngineNow};
+use crate::road::{surface, Course};
+
+pub use mixer::{Mixer, Now, HIT_DELAY, IDLE};
+
+/// The station of the iron grate, in metres.
+pub const GRATE: f64 = 118.0;
+/// How much of the engine the slate gives back, at the stations of the road: all of it
+/// along the two cuts, nothing where the slate is low or ends.
+const SLATE: [(f64, f32); 8] = [
+    (0.0, 1.0),
+    (118.0, 1.0),
+    (125.0, 0.0),
+    (165.0, 0.0),
+    (180.0, 1.0),
+    (290.0, 1.0),
+    (312.0, 0.0),
+    (420.0, 0.0),
+];
+/// The slate is this far from the edge of the road, in metres: the gravel and the ditch.
+const BESIDE: f64 = 0.9 + 0.28;
+/// The speed of sound, in m/s.
+const SOUND: f64 = 343.0;
+
+/// How much of the engine the slate gives back at a station.
+#[must_use]
+pub fn slate_at(station: f64) -> f32 {
+    let after = SLATE.iter().position(|key| key.0 >= station);
+    let Some(after) = after else {
+        return 0.0;
+    };
+    let (from, to) = (SLATE[after.max(1) - 1], SLATE[after.max(1)]);
+    let part = ((station - from.0) / (to.0 - from.0)).clamp(0.0, 1.0) as f32;
+    // A smooth way from key to key, without a corner that is heard.
+    let part = part * part * (3.0 - 2.0 * part);
+    from.1 + (to.1 - from.1) * part
+}
+
+/// The seconds that the sound of the car needs to the slate and back. `half` is half the
+/// width of the road, `right` how far the car is to the right of its middle, in metres.
+#[must_use]
+pub fn slate_delay(half: f64, right: f64) -> f32 {
+    ((2.0 * (half + BESIDE + right) / SOUND) as f32).clamp(0.012, 0.085)
+}
+
+/// When an axle went over the grate in a step, as a part of the step from 0 to 1. The step
+/// took it from the station `from` to the station `to`, forwards or backwards.
+#[must_use]
+pub fn crossing(from: f64, to: f64) -> Option<f64> {
+    let (before, after) = (from - GRATE, to - GRATE);
+    let is_over = (before < 0.0 && after >= 0.0) || (before > 0.0 && after <= 0.0);
+    is_over.then(|| before / (before - after))
+}
+
+/// What the sound of the car is told, and what is kept from step to step.
+#[derive(Debug, Default)]
+pub struct Heard {
+    /// What the car does now.
+    now: Arc<Now>,
+    /// The seconds of the steps so far.
+    seconds: f64,
+    /// The stations of the front and the rear axle after the last step.
+    axles: Option<[f64; 2]>,
+}
+resource!(Heard);
+
+/// Adds the sound of the car. It needs the car and the road of the game.
+pub struct CarSoundPlugin;
+
+impl Plugin for CarSoundPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Heard::default());
+        app.add_startup_system(start);
+        app.add_system_in(Phase::FixedStep, follow.after(PhysicsSystems::Dim3));
+    }
+}
+
+/// The name of the sound. No file has it.
+const NAME: &str = "made/car";
+
+/// Makes the sound and plays it. It is not placed in the world: the ear is always at the
+/// car, and the sound itself says what is left and right.
+fn start(
+    heard: Res<Heard>,
+    mut names: ResMut<AssetNames>,
+    mut holds: ResMut<AssetHolds>,
+    mut sounds: ResMut<Assets<Sound>>,
+    mut commands: Commands,
+) {
+    let handle = holds.hold::<Sound>(&mut names, NAME);
+    sounds.insert_with_id(handle.id(), car(heard.now.clone()));
+    commands.spawn((
+        Name::new("Sound of the car"),
+        AudioSource::new(NAME).not_spatial().with_priority(100),
+    ));
+}
+
+/// Tells the sound what the car does, after each step.
+fn follow(
+    (time, course, chase): (Res<FixedTime>, Res<Course>, Res<Chase>),
+    (engine, driven): (Res<EngineNow>, Res<Driven>),
+    cars: Query<&VehicleState, With<Car>>,
+    mut heard: ResMut<Heard>,
+) {
+    let step = time.step().as_secs_f64();
+    let began = heard.seconds;
+    heard.seconds += step;
+    let now = heard.now.clone();
+    now.rpm.set(engine.rpm);
+    now.torque.set(engine.torque);
+    now.cut.store(engine.is_shifting, Ordering::Relaxed);
+    now.inside.store(chase.from_the_seat, Ordering::Relaxed);
+    now.speed.set(driven.speed);
+    now.wet_load.set(cars.iter().next().map_or(0.0, wet_load));
+    let half = course.road.width_at(course.at(driven.station)) / 2.0;
+    now.rock.set(slate_at(driven.station));
+    now.rock_delay.set(slate_delay(half, driven.right));
+    let Some(last) = heard.axles.replace(driven.axles) else {
+        return;
+    };
+    // A car that is put back does not drive over what is between.
+    if (driven.axles[0] - last[0]).abs() > MOST_IN_A_STEP {
+        now.resets.fetch_add(1, Ordering::Relaxed);
+        return;
+    }
+    for axle in 0..2 {
+        if let Some(part) = crossing(last[axle], driven.axles[axle]) {
+            strike(&now, axle, began + part * step);
+        }
+    }
+}
+
+/// A car that is this far from where it was a step ago was put there, in metres.
+const MOST_IN_A_STEP: f64 = 3.0;
+/// The pull of the earth, in m/s².
+const EARTH: f32 = 9.81;
+
+/// How much of its weight the car puts on the wet pavement: 1 when it stands there.
+fn wet_load(state: &VehicleState) -> f32 {
+    let on_the_road = (state.wheels.iter())
+        .filter(|wheel| wheel.ground.is_some() && wheel.surface.0 == surface::ASPHALT);
+    on_the_road.map(|wheel| wheel.load).sum::<f32>() / (MASS * EARTH)
+}
+
+/// The sound of the car for an output, which follows `now`.
+#[must_use]
+pub fn car(now: Arc<Now>) -> Sound {
+    Sound::made_by(move |rate| {
+        let now = now.clone();
+        let mut mixer = Mixer::new(&now, rate);
+        move || Some(mixer.frame(&now))
+    })
+}
+
+/// Writes the moment of a hit, in seconds of the game, for the front (0) or the rear axle.
+pub fn strike(now: &Now, axle: usize, seconds: f64) {
+    // 0 is "none yet", so that the first microsecond counts as the second.
+    let at = ((seconds * 1.0e6) as u64).max(1);
+    now.hits[axle].store(at, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+mod tests;

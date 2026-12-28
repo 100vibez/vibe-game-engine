@@ -329,7 +329,7 @@ fn place_car(
 }
 
 /// Reads the keys.
-fn read_keys(
+pub(crate) fn read_keys(
     keyboard: Res<Keyboard>,
     mut keys: ResMut<Keys>,
     mut chase: ResMut<Chase>,

@@ -14,10 +14,15 @@ pub mod game;
 pub mod gearbox;
 pub mod ground;
 pub mod look;
+<<<<<<< HEAD
 pub mod pace;
+=======
+pub mod proof;
+>>>>>>> 23923a11 (feat(copper-cut): the sound of the car, and a drive that measures itself)
 pub mod road;
 pub mod scenery;
 pub mod screen;
 pub mod shown;
 pub mod sim;
+pub mod sound;
 pub mod world;

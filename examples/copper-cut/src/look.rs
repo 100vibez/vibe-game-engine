@@ -142,7 +142,11 @@ pub fn level() -> QualityTier {
 /// The settings of the renderer for this look. The exposure is fixed, so that it is the
 /// same from the first bend to the valley.
 pub fn render_config() -> RenderConfig {
-    let level = level();
+    render_config_at(level())
+}
+
+/// The same settings at a level of hardware.
+pub fn render_config_at(level: QualityTier) -> RenderConfig {
     let low = level == QualityTier::Low;
     let mut config = RenderConfig {
         sun_shadows: SunShadows::of(level),

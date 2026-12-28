@@ -37,5 +37,7 @@ fn main() {
         .scene_document(scene)
         .render_pipeline_config(config)
         .plugin(copper_cut::game::CopperCutPlugin)
+        .plugin(copper_cut::sound::CarSoundPlugin)
+        .plugin(copper_cut::proof::ProofPlugin)
         .run();
 }

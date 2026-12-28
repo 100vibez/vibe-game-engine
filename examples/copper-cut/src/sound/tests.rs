@@ -1,0 +1,219 @@
+//! The numbers of the sound sheet, measured on the samples. How it sounds is for an ear.
+
+use super::*;
+
+const RATE: u32 = 48_000;
+
+/// What the car does at the turns `rpm`, on a dry road without a rock beside it.
+fn at(rpm: f32, torque: f32) -> Now {
+    let now = Now::default();
+    now.rpm.set(rpm);
+    now.torque.set(torque);
+    now.rock_delay.set(0.036);
+    now
+}
+
+/// The frames of `seconds`, after half a second in which everything has settled.
+fn settled(now: &Now, seconds: f32) -> Vec<[f32; 2]> {
+    let mut mixer = Mixer::new(now, RATE);
+    render(&mut mixer, now, 0.5);
+    render(&mut mixer, now, seconds)
+}
+
+fn render(mixer: &mut Mixer, now: &Now, seconds: f32) -> Vec<[f32; 2]> {
+    let frames = (seconds * RATE as f32) as usize;
+    (0..frames).map(|_| mixer.frame(now)).collect()
+}
+
+/// The level in decibels.
+fn level(frames: &[[f32; 2]]) -> f32 {
+    let power: f32 = frames.iter().flatten().map(|x| x * x).sum();
+    10.0 * (power / (2 * frames.len()) as f32).log10()
+}
+
+/// How much of the pitch is in both sides together.
+fn tone(frames: &[[f32; 2]], pitch: f32) -> f32 {
+    let turn = std::f32::consts::TAU * pitch / RATE as f32;
+    let (mut a, mut b) = (0.0, 0.0);
+    for (index, [left, right]) in frames.iter().enumerate() {
+        let (sin, cos) = (turn * index as f32).sin_cos();
+        a += (left + right) * cos;
+        b += (left + right) * sin;
+    }
+    a.hypot(b) / frames.len() as f32
+}
+
+#[test]
+fn the_engine_fires_four_times_for_each_turn_of_the_dial() {
+    for (rpm, fires) in [(950.0, 63.3), (4200.0, 280.0), (7500.0, 500.0)] {
+        let mut motor = motor::Cylinders::new(rpm, RATE as f32);
+        for _ in 0..RATE * 3 {
+            motor.next(rpm, 1.0, false);
+        }
+        let found = motor.fired() as f32 / 3.0;
+        assert!((found - fires).abs() < 0.5, "{rpm}: {found}");
+    }
+}
+
+#[test]
+fn the_note_and_its_double_are_heard_on_one_speaker() {
+    let frames = settled(&at(4200.0, 1.0), 1.0);
+    let beside = tone(&frames, 317.0);
+    for pitch in [280.0, 560.0] {
+        let found = tone(&frames, pitch);
+        assert!(found > 5.0 * beside, "{pitch}: {found} {beside}");
+    }
+}
+
+#[test]
+fn a_lift_is_heard_while_the_turns_are_still_the_same() {
+    let now = at(6000.0, 1.0);
+    let mut mixer = Mixer::new(&now, RATE);
+    render(&mut mixer, &now, 0.5);
+    let pull = level(&render(&mut mixer, &now, 0.2));
+    now.torque.set(0.0);
+    render(&mut mixer, &now, 0.15);
+    let lift = level(&render(&mut mixer, &now, 0.2));
+    assert!(pull - lift > 6.0, "{pull} {lift}");
+    // The compression growls on.
+    assert!(lift > -40.0, "{lift}");
+}
+
+#[test]
+fn the_cut_of_a_shift_takes_16_decibels_and_gives_them_back() {
+    let now = at(6000.0, 1.0);
+    let mut mixer = Mixer::new(&now, RATE);
+    render(&mut mixer, &now, 0.5);
+    let before = level(&render(&mut mixer, &now, 0.2));
+    now.cut.store(true, Ordering::Relaxed);
+    render(&mut mixer, &now, 0.03);
+    let cut = level(&render(&mut mixer, &now, 0.05));
+    now.cut.store(false, Ordering::Relaxed);
+    render(&mut mixer, &now, 0.05);
+    let after = level(&render(&mut mixer, &now, 0.2));
+    assert!((before - cut - 16.0).abs() < 2.0, "{before} {cut}");
+    assert!((before - after).abs() < 1.0, "{before} {after}");
+}
+
+/// The frames at which something louder than `floor` begins, after 60 ms of quiet.
+fn begins(frames: &[f32], floor: f32) -> Vec<usize> {
+    let mut found: Vec<usize> = Vec::new();
+    let mut last = None;
+    for (index, sample) in frames.iter().enumerate() {
+        if sample.abs() > floor {
+            if last.is_none_or(|last| index - last > 2_880) {
+                found.push(index);
+            }
+            last = Some(index);
+        }
+    }
+    found
+}
+
+#[test]
+fn two_axles_at_12_metres_a_second_are_10800_frames_apart_whenever_their_news_comes() {
+    // The news of the first axle comes 3 ms late and that of the second 14 ms.
+    let now = at(950.0, 0.0);
+    let quiet = at(950.0, 0.0);
+    let (mut mixer, mut without) = (Mixer::new(&now, RATE), Mixer::new(&quiet, RATE));
+    let mut heard = Vec::new();
+    for frame in 0..RATE {
+        if frame == 9_600 + 144 {
+            strike(&now, 0, 0.2);
+        }
+        if frame == 9_600 + 10_800 + 672 {
+            strike(&now, 1, 0.425);
+        }
+        // What the engine gives is the same in both, so that the iron is left.
+        heard.push(mixer.frame(&now)[0] - without.frame(&quiet)[0]);
+    }
+    let found = begins(&heard, 0.004);
+    assert_eq!(found.len(), 2, "{found:?}");
+    let apart = found[1] - found[0];
+    assert!(apart.abs_diff(10_800) <= 24, "{apart} frames apart");
+}
+
+#[test]
+fn a_reset_forgets_a_hit_that_is_still_to_come() {
+    let now = at(950.0, 0.0);
+    let quiet = at(950.0, 0.0);
+    let (mut mixer, mut without) = (Mixer::new(&now, RATE), Mixer::new(&quiet, RATE));
+    let mut loudest = 0.0_f32;
+    for frame in 0..RATE / 2 {
+        match frame {
+            4_800 => strike(&now, 0, 0.1),
+            5_300 => drop(now.resets.fetch_add(1, Ordering::Relaxed)),
+            _ => {}
+        }
+        loudest = loudest.max((mixer.frame(&now)[0] - without.frame(&quiet)[0]).abs());
+    }
+    assert!(loudest < 1.0e-4, "{loudest}");
+}
+
+#[test]
+fn the_slate_gives_the_engine_back_at_the_left_and_not_between_the_cuts() {
+    let sides = |rock: f32| {
+        let now = at(4200.0, 1.0);
+        now.rock.set(rock);
+        let frames = settled(&now, 1.0);
+        let side = |index: usize| frames.iter().map(|f| f[index] * f[index]).sum::<f32>();
+        (side(0), side(1))
+    };
+    let ((left, right), (open_left, open_right)) = (sides(1.0), sides(0.0));
+    assert!(left / open_left > 1.02 * right / open_right);
+    for (station, share) in [
+        (0.0, 1.0),
+        (118.0, 1.0),
+        (140.0, 0.0),
+        (200.0, 1.0),
+        (330.0, 0.0),
+    ] {
+        assert!((slate_at(station) - share).abs() < 1.0e-6, "{station}");
+    }
+    // At station 40 the road is 3.3 m wide on each side of its middle, and the car is 1.65 m
+    // to the right: 6.13 m to the slate, 35.7 ms there and back.
+    assert!((slate_delay(3.3, 1.65) - 0.0357).abs() < 2.0e-4);
+}
+
+#[test]
+fn the_wet_road_is_silent_at_rest_and_without_load_and_under_the_engine_at_speed() {
+    let wash = |speed: f32, load: f32| {
+        let now = at(950.0, 0.0);
+        now.speed.set(speed);
+        now.wet_load.set(load);
+        let quiet = at(950.0, 0.0);
+        let (with, without) = (settled(&now, 1.0), settled(&quiet, 1.0));
+        let apart = with.iter().zip(&without);
+        let apart: Vec<[f32; 2]> = apart.map(|(a, b)| [a[0] - b[0], a[1] - b[1]]).collect();
+        level(&apart)
+    };
+    assert!(wash(0.0, 1.0) < -90.0 && wash(16.0, 0.0) < -90.0);
+    let pull = level(&settled(&at(5750.0, 1.0), 1.0));
+    let under = pull - wash(16.0, 1.0);
+    assert!((under - 18.0).abs() < 2.5, "{under}");
+    assert!(wash(25.0, 1.0) > wash(8.0, 1.0));
+}
+
+#[test]
+fn an_axle_crosses_the_grate_once_within_the_step() {
+    assert_eq!(
+        crossing(117.9, 118.1).map(|part| (part * 100.0).round()),
+        Some(50.0)
+    );
+    assert_eq!(crossing(118.0, 118.2), None);
+    assert_eq!(crossing(117.0, 117.9), None);
+    assert!(crossing(118.1, 117.9).is_some());
+}
+
+#[test]
+fn nothing_is_louder_than_3_decibels_under_the_top() {
+    let now = at(8400.0, 1.0);
+    now.rock.set(1.0);
+    now.speed.set(25.0);
+    now.wet_load.set(1.4);
+    let mut mixer = Mixer::new(&now, RATE);
+    strike(&now, 0, 1.0);
+    strike(&now, 1, 1.05);
+    let frames = render(&mut mixer, &now, 1.0);
+    assert!(frames.iter().flatten().all(|x| x.abs() <= 0.708));
+}
