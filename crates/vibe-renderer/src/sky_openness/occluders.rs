@@ -28,10 +28,25 @@ pub(super) struct Way {
     pub open: f32,
     /// Whether the nearest wall was hit from behind: the ray began inside of something.
     pub from_inside: bool,
+    /// The nearest wall.
+    pub wall: Option<Wall>,
+}
+
+/// Where a ray ends, and what is there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Wall {
+    pub distance: f32,
+    /// The part of the light that comes through what is in front of the wall. What is behind it is
+    /// not told apart, so it can be too small.
+    pub through: f32,
+    /// Its normal, towards the side that the ray comes from.
+    pub normal: Vec3,
+    /// Its colour.
+    pub albedo: Vec3,
 }
 
 impl Occluders {
-    /// The tree of these triangles. The same triangles in the same order make the same tree.
+    /// The tree of these triangles, which are white. The same triangles in the same order make the same tree.
     #[must_use]
     pub fn new(occluders: impl IntoIterator<Item = Occluder>) -> Self {
         let mut covers = Vec::new();
@@ -39,7 +54,7 @@ impl Occluders {
             covers.push(occluder.cover.clamp(0.0, 1.0));
             TraceTriangle {
                 instance: number,
-                ..TraceTriangle::new(occluder.corners, Vec3::ZERO, Vec3::ZERO)
+                ..TraceTriangle::new(occluder.corners, Vec3::ONE, Vec3::ZERO)
             }
         });
         let tree = Bvh::new(triangles.collect());
@@ -94,11 +109,13 @@ impl Occluders {
         let mut way = Way {
             open: 1.0,
             from_inside: false,
+            wall: None,
         };
         if self.tree.nodes.is_empty() {
             return way;
         }
         let inverse = direction.recip();
+        let mut nearest: Option<(Hit, &TraceTriangle)> = None;
         let mut wall = reach;
         // One box waits for each level of the tree at the most.
         let mut waiting = [0_u32; 64];
@@ -118,26 +135,40 @@ impl Occluders {
                 count += 2;
                 continue;
             }
-            for index in node.first as usize..(node.first + node.count) as usize {
-                let Some(hit) = hit(&self.tree.triangles[index], origin, direction) else {
-                    continue;
-                };
-                if hit.distance >= wall {
-                    continue;
-                }
-                let cover = self.covers[index];
-                if cover < 1.0 {
-                    way.open *= 1.0 - cover;
-                } else {
-                    wall = hit.distance;
-                    way.from_inside = hit.is_back;
-                }
+            let triangles = node.first as usize..(node.first + node.count) as usize;
+            let covers = &self.covers[triangles.clone()];
+            for (triangle, cover) in self.tree.triangles[triangles].iter().zip(covers) {
+                let hit = hit(triangle, origin, direction).filter(|hit| hit.distance < wall);
+                let (is_wall, is_hit) = (*cover >= 1.0, hit.is_some());
+                way.open *= 1.0 - cover * f32::from(is_hit && !is_wall);
+                nearest = hit
+                    .filter(|_| is_wall)
+                    .map(|hit| (hit, triangle))
+                    .or(nearest);
+                wall = nearest.as_ref().map_or(reach, |(hit, _)| hit.distance);
             }
         }
-        if wall < reach {
-            way.open = 0.0;
+        if let Some((hit, triangle)) = nearest {
+            way.from_inside = hit.is_back;
+            let through = std::mem::replace(&mut way.open, 0.0);
+            way.wall = Some(Wall::of(triangle, direction, (hit.distance, through)));
         }
         way
+    }
+}
+
+impl Wall {
+    fn of(triangle: &TraceTriangle, ray: Vec3, (distance, through): (f32, f32)) -> Self {
+        let across = Vec3::from(triangle.edge1).cross(triangle.edge2.into());
+        let normal = across.normalize_or_zero();
+        let side = if normal.dot(ray) > 0.0 { -1.0 } else { 1.0 };
+        let [r, g, b, _] = triangle.albedo.to_le_bytes();
+        Self {
+            distance,
+            through,
+            normal: normal * side,
+            albedo: Vec3::new(r.into(), g.into(), b.into()) / 255.0,
+        }
     }
 }
 

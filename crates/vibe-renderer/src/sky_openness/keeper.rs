@@ -5,8 +5,12 @@ use std::sync::Arc;
 
 use glam::Vec3;
 
+use super::block::BRIGHTNESS;
 use super::makers::{Job, Makers};
 use super::{BlockPlace, Occluders, OpenBlock, Window, REACH};
+
+/// The cosine of the angle, a degree, by which the sun turns before the blocks are made again.
+const SAME_SUN: f32 = 0.999_848;
 
 /// What is known of a block in a window.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -15,6 +19,8 @@ struct Known {
     made_for: Option<u64>,
     /// The state of the scene for which it is asked, if that is a newer one.
     asked_for: Option<u64>,
+    /// The light of the sun that comes back in it ([`OpenBlock::colour`]).
+    colour: Vec3,
 }
 
 /// The blocks around the camera, in windows of cells of several sizes.
@@ -25,6 +31,8 @@ pub(crate) struct Keeper {
     makers: Makers,
     /// The things of the scene, once it has any.
     occluders: Option<Arc<Occluders>>,
+    /// The direction to the sun that the blocks are made for.
+    to_sun: Option<Vec3>,
     /// Counts the states of the scene.
     scene: u64,
     eye: Vec3,
@@ -42,6 +50,7 @@ impl Keeper {
             known: HashMap::new(),
             makers: Makers::new(),
             occluders: None,
+            to_sun: None,
             scene: 0,
             eye: Vec3::ZERO,
             is_changed: false,
@@ -60,6 +69,13 @@ impl Keeper {
             .is_some_and(|known| known.made_for.is_some())
     }
 
+    /// The colour of the light of the sun that comes back around the camera, with a brightness of
+    /// 1. It is one for all cells.
+    pub fn sunlit(&self) -> Vec3 {
+        let all: Vec3 = self.known.values().map(|known| known.colour).sum();
+        all / all.dot(BRIGHTNESS).max(1e-6)
+    }
+
     /// Whether every block is there for the scene as it is.
     pub fn rests(&self) -> bool {
         self.known.values().all(|known| known.asked_for.is_none())
@@ -73,6 +89,7 @@ impl Keeper {
                 let new = Known {
                     made_for: None,
                     asked_for: Some(self.scene),
+                    colour: Vec3::ZERO,
                 };
                 self.known.insert(block, new);
                 self.is_changed = true;
@@ -96,6 +113,24 @@ impl Keeper {
             if known.made_for.is_none() || changed.iter().any(is_near) {
                 known.asked_for = Some(self.scene);
             }
+        }
+        self.is_changed = true;
+    }
+
+    /// Takes the direction to the sun. All blocks are made again when it has turned by more than a
+    /// degree, or came or went.
+    pub fn take_sun(&mut self, to_sun: Option<Vec3>) {
+        let stays = match (self.to_sun, to_sun) {
+            (Some(before), Some(now)) => before.dot(now) > SAME_SUN,
+            (before, now) => before == now,
+        };
+        if stays {
+            return;
+        }
+        self.to_sun = to_sun;
+        self.scene += 1;
+        for known in self.known.values_mut() {
+            known.asked_for = Some(self.scene);
         }
         self.is_changed = true;
     }
@@ -135,6 +170,7 @@ impl Keeper {
             return None;
         }
         known.made_for = Some(scene);
+        known.colour = block.colour;
         if known.asked_for.is_some_and(|asked_for| asked_for <= scene) {
             known.asked_for = None;
         }
@@ -165,6 +201,7 @@ impl Keeper {
             place,
             scene: self.scene,
             occluders: Arc::clone(occluders),
+            to_sun: self.to_sun,
         };
         self.makers.ask(missing.into_iter().map(job).collect());
     }

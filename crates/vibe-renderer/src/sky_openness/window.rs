@@ -90,6 +90,14 @@ impl Window {
         block.number.rem_euclid(WINDOW_BLOCKS).as_uvec3() * BLOCK_CELLS
     }
 
+    /// The number of a block among those of its window, wherever the window is. NOTE: must match
+    /// `up_bits` in `surface/indirect_sky_open.wgsl`.
+    #[must_use]
+    pub fn slot_of(block: BlockPlace) -> u32 {
+        let at = block.number.rem_euclid(WINDOW_BLOCKS);
+        (at.x + WINDOW_BLOCKS.x * (at.y + WINDOW_BLOCKS.y * at.z)) as u32
+    }
+
     /// The corners of the window in the world.
     #[must_use]
     pub fn corners(&self) -> Option<[Vec3; 2]> {

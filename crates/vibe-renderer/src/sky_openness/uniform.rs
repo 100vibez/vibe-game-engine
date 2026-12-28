@@ -1,6 +1,7 @@
 //! What the shader of surfaces knows of the windows.
 
 use bytemuck::{Pod, Zeroable};
+use glam::Vec3;
 
 use super::{BlockPlace, Window, WINDOW_BLOCKS};
 
@@ -25,17 +26,18 @@ struct LevelUniform {
 pub(crate) struct OpenSkyUniform {
     levels: [LevelUniform; MAX_LEVELS],
     count: u32,
-    steps: u32,
-    padding: [u32; 2],
+    padding: [u32; 3],
+    /// What the light of the sun becomes when it comes back, at a brightness of 1.
+    sunlit: [f32; 4],
 }
 
 impl OpenSkyUniform {
-    /// The windows, the narrowest first, and how far each block is `shown`. A smooth surface looks
-    /// at `steps` places along its mirrored ray.
+    /// The windows, the narrowest first, and how far each block is `shown`. `sunlit` is the colour
+    /// of the light of the sun that comes back, with a brightness of 1.
     pub fn new<'a>(
         windows: impl Iterator<Item = &'a Window>,
         shown: impl Fn(BlockPlace) -> f32,
-        steps: u32,
+        sunlit: Vec3,
     ) -> Self {
         let mut uniform = Self::zeroed();
         for (level, window) in uniform.levels.iter_mut().zip(windows) {
@@ -49,7 +51,7 @@ impl OpenSkyUniform {
             }
             uniform.count += 1;
         }
-        uniform.steps = steps;
+        uniform.sunlit = sunlit.extend(0.0).to_array();
         uniform
     }
 }
@@ -63,7 +65,7 @@ fn index(block: glam::IVec3) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::{IVec3, Vec3};
+    use glam::IVec3;
 
     #[test]
     fn the_blocks_of_a_window_are_counted_as_the_shader_does() {
@@ -75,10 +77,10 @@ mod tests {
         }
         let one = first + IVec3::new(2, 1, 3);
         let shown = |block: BlockPlace| f32::from(block.number == one);
-        let uniform = OpenSkyUniform::new([&window].into_iter(), shown, 3);
-        assert_eq!((uniform.count, uniform.steps), (1, 3));
+        let uniform = OpenSkyUniform::new([&window].into_iter(), shown, Vec3::ONE);
+        assert_eq!(uniform.count, 1);
         assert_eq!(uniform.levels[0].shown[index(one - first)], 1.0);
         assert_eq!(uniform.levels[0].shown.iter().sum::<f32>(), 1.0);
-        assert_eq!(size_of::<OpenSkyUniform>(), 592);
+        assert_eq!(size_of::<OpenSkyUniform>(), 608);
     }
 }

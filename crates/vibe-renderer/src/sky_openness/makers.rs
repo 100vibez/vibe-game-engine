@@ -3,6 +3,8 @@
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 
+use glam::Vec3;
+
 use super::{BlockPlace, Occluders, OpenBlock};
 
 /// A block to make, and the state of the scene that it is for.
@@ -11,6 +13,7 @@ pub(super) struct Job {
     pub place: BlockPlace,
     pub scene: u64,
     pub occluders: Arc<Occluders>,
+    pub to_sun: Option<Vec3>,
 }
 
 /// What the threads share with the frame.
@@ -87,7 +90,7 @@ impl Drop for Makers {
 
 fn work(shared: &Shared, done: &Sender<(u64, OpenBlock)>) {
     while let Some(job) = next(shared) {
-        let block = OpenBlock::new(job.place, &job.occluders);
+        let block = OpenBlock::new(job.place, &job.occluders, job.to_sun);
         if done.send((job.scene, block)).is_err() {
             return;
         }

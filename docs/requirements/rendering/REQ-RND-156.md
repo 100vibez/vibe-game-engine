@@ -28,17 +28,20 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 7. A card with a mask holds back the mean part of the light that its mask covers, and several cards one after the other each hold back their part.
 8. A block of the volume follows from the triangles around it alone. Made twice, it is equal in every byte.
 9. On an Apple M5 at 1920 × 1080 the frame takes at most 0.5 ms more at Medium and 1 ms more at High. In motion the picture keeps to the limits of [REQ-RND-110](REQ-RND-110.md).
+10. A place in the shade gets light back from a wall that the sun lights, within 0.05 of a count of 20,000 rays, as a part of the light of the sun. Without a sun it gets none.
 
 ## Verification
 
 | Criterion | How |
 |---|---|
 | 1 | `req_rnd_156_a_place_sees_as_much_of_the_sky_as_many_rays_find` and `req_rnd_156_a_closed_room_sees_nothing_and_a_cell_in_a_wall_sees_the_free_side` in `crates/vibe-renderer/src/sky_openness/block/tests.rs` |
+| 2 | `req_rnd_156_a_smooth_floor_mirrors_the_sky_only_where_it_is_open` in `crates/vibe-engine/tests/render_features/open_sky.rs`; `req_rnd_156_the_bits_of_a_place_tell_a_narrow_strip_of_sky_from_the_walls_beside_it` in `block/tests.rs`; `req_rnd_156_every_direction_finds_the_rays_around_it` in `crates/vibe-renderer/src/sky_openness/up_table.rs` |
 | 5 | `req_rnd_156_a_drive_asks_once_for_each_block_and_none_loses_its_place` in `crates/vibe-renderer/src/sky_openness/window.rs` |
 | 7, 8 | `req_rnd_156_a_card_of_leaves_holds_back_its_cover` and `req_rnd_156_a_block_is_the_same_however_often_it_is_made` in `block/tests.rs` |
+| 10 | `req_rnd_156_a_place_in_the_shade_gets_the_sun_back_from_a_wall_that_it_lights` in `block/tests.rs` |
 
 ## Notes
 
-The 14 % are measured and come from the form in which a cell is stored: four numbers, the part of the directions that is open and their mean. The worst cases are 12 % in the cut and at the wall and 13 % under the span. Without this requirement the shade of such places is two to five times too bright. A form with nine numbers would come nearer and cost more memory and more reads at each pixel. It is left for a higher level later.
+The 14 % are measured and come from the form in which a cell is stored: four numbers, the part of the directions that is open and their mean. The worst cases are 12 % in the cut and at the wall and 13 % under the span. Without this requirement the shade of such places is two to five times too bright. For matt light a form with nine numbers could come nearer, at the cost of more memory and more reads at each pixel. It is left for a higher level later. For mirrored light neither form is enough: on the floor of a cut that leaves 10 % of all directions open, a mirrored ray whose surroundings are 98 % open was given 11 % from four numbers and 32 % from nine. So a cell also keeps a bit for each ray that goes up.
 
-Not covered: light that bounces, which the light probes measure ([REQ-RND-020](REQ-RND-020.md)) and which is estimated here, and storing the volume in a pack (#1676).
+Not covered: light that bounces more than once, which the light probes measure ([REQ-RND-020](REQ-RND-020.md)), and storing the volume in a pack (#1676).

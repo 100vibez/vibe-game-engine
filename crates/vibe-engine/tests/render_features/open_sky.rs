@@ -18,17 +18,21 @@ fn v(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
 }
 
+/// A rough white material, whose light is almost all matt.
+fn matt() -> Material {
+    Material {
+        roughness: 1.0,
+        metallic: 0.0,
+        ..Default::default()
+    }
+}
+
 /// A scene of boxes on a wide ground, seen by a camera that looks at a place.
-fn scene(eye: Vec3, place: Vec3, boxes: &[Block]) -> TestScene {
+fn scene(eye: Vec3, place: Vec3, boxes: &[Block], material: &Material) -> TestScene {
     let mut scene = TestScene::new(eye, place);
     let ground = [v(-150.0, -2.0, -150.0), v(150.0, 0.0, 150.0)];
     for [low, high] in boxes.iter().chain([&ground]) {
-        let material = Material {
-            roughness: 1.0,
-            metallic: 0.0,
-            ..Default::default()
-        };
-        scene.cube((*low + *high) / 2.0, *high - *low, material);
+        scene.cube((*low + *high) / 2.0, *high - *low, material.clone());
     }
     // Without a sun, the engine adds one of its own.
     scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
@@ -104,7 +108,7 @@ fn req_rnd_156_a_floor_has_the_light_of_the_sky_that_it_sees() {
     ];
     let place = v(0.3, 0.0, 0.2);
     for (name, boxes) in scenes {
-        let scene = scene(v(0.5, 2.0, 2.6), place, &boxes);
+        let scene = scene(v(0.5, 2.0, 2.6), place, &boxes, &matt());
         let Some(whole) = light(&scene, place, SkyOpenness::None) else {
             return;
         };
@@ -118,4 +122,91 @@ fn req_rnd_156_a_floor_has_the_light_of_the_sky_that_it_sees() {
             assert!(off < allowed, "{name}, {tier:?}: {light}, counted {open}");
         }
     }
+}
+
+/// A name, what stands on the ground, the eye, the place that it looks at, and whether the mirrored
+/// ray is open.
+type MirrorCase = (&'static str, Vec<[Vec3; 2]>, Vec3, Vec3, bool);
+
+fn mirror_cases() -> [MirrorCase; 6] {
+    let span = vec![[v(-40.0, 5.0, -4.0), v(40.0, 6.0, 4.0)]];
+    let cut = vec![
+        [v(-9.0, 0.0, -100.0), v(-3.3, 8.0, 100.0)],
+        [v(3.3, 0.0, -100.0), v(9.0, 8.0, 100.0)],
+    ];
+    [
+        (
+            "open ground, steep",
+            vec![],
+            v(0.0, 3.0, 3.0),
+            v(0.0, 0.0, 0.0),
+            true,
+        ),
+        (
+            "open ground, flat",
+            vec![],
+            v(0.0, 1.0, 12.0),
+            v(0.0, 0.0, 0.0),
+            true,
+        ),
+        (
+            "into the span",
+            span.clone(),
+            v(0.0, 3.0, 2.0),
+            v(0.0, 0.0, 0.0),
+            false,
+        ),
+        (
+            "out under the span",
+            span,
+            v(0.0, 1.0, 9.0),
+            v(0.0, 0.0, -1.0),
+            true,
+        ),
+        (
+            "up out of the cut",
+            cut.clone(),
+            v(0.0, 3.0, 1.0),
+            v(0.0, 0.0, 0.0),
+            true,
+        ),
+        (
+            "into the wall of the cut",
+            cut,
+            v(-2.5, 1.5, 0.0),
+            v(1.0, 0.0, 0.0),
+            false,
+        ),
+    ]
+}
+
+// REQ-RND-156, criterion 2
+#[test]
+fn req_rnd_156_a_smooth_floor_mirrors_the_sky_only_where_it_is_open() {
+    let smooth = Material {
+        roughness: 0.1,
+        metallic: 1.0,
+        ..Default::default()
+    };
+    let mut wrong = Vec::new();
+    for (name, boxes, eye, place, is_open) in mirror_cases() {
+        let away = (place - eye).normalize();
+        let ray = v(away.x, -away.y, away.z);
+        // What the case says is what a ray finds.
+        let hidden = |block| is_hidden(place + ray * 0.01, ray + Vec3::splat(1e-6), block);
+        assert_eq!(!boxes.iter().any(hidden), is_open, "{name}");
+        let scene = scene(eye, place, &boxes, &smooth);
+        let Some(whole) = light(&scene, place, SkyOpenness::None) else {
+            return;
+        };
+        for tier in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
+            let light = light(&scene, place, SkyOpenness::Cells(tier)).expect("a GPU") / whole;
+            println!("{name}, {tier:?}: {light:.3}, open {is_open}");
+            let is_right = if is_open { light > 0.7 } else { light < 0.4 };
+            if !is_right {
+                wrong.push(format!("{name}, {tier:?}: {light:.3}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

@@ -1,12 +1,12 @@
-//! The texture with the cells of all windows.
+//! The texture and the buffer with the cells of all windows.
 
 use std::sync::Arc;
 
 use glam::UVec3;
-use wgpu::{Device, Sampler, Texture, TextureView};
+use wgpu::{Buffer, Device, Sampler, Texture, TextureView};
 
 use super::OpenBlock;
-use crate::sky_openness::{Window, BLOCK_CELLS, WINDOW_BLOCKS};
+use crate::sky_openness::{up_table, Window, BLOCK_CELLS, UP_HEAD, WINDOW_BLOCKS};
 use crate::work::{CountedDevice, CountedQueue};
 
 /// Rows of a window. NOTE: must match `OPEN_ROWS` in `surface/indirect_sky_open.wgsl`.
@@ -15,10 +15,14 @@ const ROWS: u32 = WINDOW_BLOCKS.y as u32 * BLOCK_CELLS + 2;
 /// The windows above one another, the narrowest cells first. Along x and z a window goes around
 /// the texture. Along y it goes around within its own rows, so the last row stands before the
 /// first one again and the first after the last, for the filter.
+///
+/// The light of the sun that comes back stands in the same way above all of them.
 pub(super) struct Cells {
     texture: Texture,
     pub view: Arc<TextureView>,
     pub sampler: Arc<Sampler>,
+    /// The bits of the cells ([`OpenBlock::up`]), block after block, behind [`up_table`].
+    pub up: Arc<Buffer>,
     /// How often the smallest cell is doubled for each window.
     doubled: Vec<u32>,
 }
@@ -31,7 +35,7 @@ impl Cells {
             label: Some("Open Sky Cells"),
             size: wgpu::Extent3d {
                 width: width(WINDOW_BLOCKS.x),
-                height: ROWS * doubled.len() as u32,
+                height: 2 * ROWS * doubled.len() as u32,
                 depth_or_array_layers: width(WINDOW_BLOCKS.z),
             },
             mip_level_count: 1,
@@ -50,12 +54,26 @@ impl Cells {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        let blocks = WINDOW_BLOCKS.element_product() as usize * doubled.len();
+        let cells = blocks * BLOCK_CELLS.pow(3) as usize;
+        let up = device.make_buffer(&wgpu::BufferDescriptor {
+            label: Some("Open Sky Bits"),
+            size: ((UP_HEAD + cells) * size_of::<[u32; 2]>()) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         Self {
+            up: Arc::new(up),
             view: Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default())),
             texture,
             sampler: Arc::new(sampler),
             doubled: doubled.to_vec(),
         }
+    }
+
+    /// Writes what stays the same, before the first block.
+    pub fn begin(&self, queue: &wgpu::Queue) {
+        queue.upload_buffer(&self.up, 0, bytemuck::cast_slice(&up_table()));
     }
 
     /// Puts a block at its place in the window of its cells.
@@ -65,23 +83,29 @@ impl Cells {
             return;
         };
         let cell = Window::cell_of(block.place);
-        let start = level as u32 * ROWS;
-        let to = UVec3::new(cell.x, start + 1 + cell.y, cell.z);
-        self.copy(queue, block, 0..BLOCK_CELLS, to);
-        if cell.y == 0 {
-            self.copy(queue, block, 0..1, to.with_y(start + ROWS - 1));
+        for (part, data) in [&block.cells, &block.lit].into_iter().enumerate() {
+            let start = (level + part * levels.len()) as u32 * ROWS;
+            let to = UVec3::new(cell.x, start + 1 + cell.y, cell.z);
+            self.copy(queue, data, 0..BLOCK_CELLS, to);
+            if cell.y == 0 {
+                self.copy(queue, data, 0..1, to.with_y(start + ROWS - 1));
+            }
+            if cell.y + BLOCK_CELLS == ROWS - 2 {
+                let last = BLOCK_CELLS - 1;
+                self.copy(queue, data, last..BLOCK_CELLS, to.with_y(start));
+            }
         }
-        if cell.y + BLOCK_CELLS == ROWS - 2 {
-            let last = BLOCK_CELLS - 1;
-            self.copy(queue, block, last..BLOCK_CELLS, to.with_y(start));
-        }
+        let blocks = WINDOW_BLOCKS.element_product() as usize;
+        let before = level * blocks + Window::slot_of(block.place) as usize;
+        let offset = (UP_HEAD + before * block.up.len()) * size_of::<[u32; 2]>();
+        queue.upload_buffer(&self.up, offset as u64, bytemuck::cast_slice(&block.up));
     }
 
     /// Copies some rows of a block.
-    fn copy(&self, queue: &wgpu::Queue, block: &OpenBlock, rows: std::ops::Range<u32>, to: UVec3) {
+    fn copy(&self, queue: &wgpu::Queue, cells: &[[i8; 4]], rows: std::ops::Range<u32>, to: UVec3) {
         let row_bytes = BLOCK_CELLS * 4;
         // The data ends with the last row that is copied.
-        let data: &[u8] = bytemuck::cast_slice(&block.cells);
+        let data: &[u8] = bytemuck::cast_slice(cells);
         let texture = wgpu::TexelCopyTextureInfo {
             texture: &self.texture,
             mip_level: 0,

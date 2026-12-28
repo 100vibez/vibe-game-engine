@@ -406,25 +406,8 @@ pub(crate) fn fog_bind_group(
     if let Some(light) = effects.volume_light {
         resources.push((16, light.as_entire_binding()));
     }
-    if let Some((probes, sampler)) = effects.probes.filter(|_| effects.volume_light.is_none()) {
-        resources.extend([
-            (4, probes.grid.as_entire_binding()),
-            (5, probes.states.as_entire_binding()),
-            (6, TextureView(&probes.light)),
-            (7, TextureView(&probes.depth)),
-            (8, Sampler(sampler)),
-        ]);
-        if effects.probe_volumes {
-            resources.push((15, probes.volumes.as_entire_binding()));
-        }
-    }
-    if let Some(open) = effects.open_sky {
-        resources.extend([
-            (20, TextureView(&open.cells)),
-            (21, Sampler(&open.sampler)),
-            (22, open.uniform.as_entire_binding()),
-        ]);
-    }
+    resources.extend(probe_resources(effects));
+    resources.extend(effects.open_sky.into_iter().flat_map(open_sky_resources));
     resources.extend(air_resources(effects));
     if let Some(looks) = effects.looks {
         resources.push((19, looks.as_entire_binding()));
@@ -445,6 +428,36 @@ pub(crate) fn fog_bind_group(
         layout,
         entries: &entries,
     })
+}
+
+/// The probes, unless the light of the volume stands for them.
+fn probe_resources<'a>(effects: &'a FrameEffects<'_>) -> Vec<(u32, wgpu::BindingResource<'a>)> {
+    use wgpu::BindingResource::{Sampler, TextureView};
+    let Some((probes, sampler)) = effects.probes.filter(|_| effects.volume_light.is_none()) else {
+        return Vec::new();
+    };
+    let mut resources = vec![
+        (4, probes.grid.as_entire_binding()),
+        (5, probes.states.as_entire_binding()),
+        (6, TextureView(&probes.light)),
+        (7, TextureView(&probes.depth)),
+        (8, Sampler(sampler)),
+    ];
+    if effects.probe_volumes {
+        resources.push((15, probes.volumes.as_entire_binding()));
+    }
+    resources
+}
+
+/// The cells of the openness of the sky, their sampler, where they are, and their bits.
+fn open_sky_resources(open: &crate::pass::OpenSkyOutput) -> [(u32, wgpu::BindingResource<'_>); 4] {
+    use wgpu::BindingResource::{Sampler, TextureView};
+    [
+        (20, TextureView(&open.cells)),
+        (21, Sampler(&open.sampler)),
+        (22, open.uniform.as_entire_binding()),
+        (23, open.up.as_entire_binding()),
+    ]
 }
 
 /// The texture of the air. With the light in the air, it holds the air of the sky too.

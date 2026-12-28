@@ -2,6 +2,7 @@
 
 use glam::{IVec3, UVec3, Vec3};
 
+use super::occluders::Wall;
 use super::Occluders;
 
 /// Cells along each side of a block. Blocks lie on a lattice that is the same in every scene.
@@ -12,7 +13,10 @@ pub const BLOCK_CELLS: u32 = 16;
 pub const REACH: f32 = 128.0;
 
 /// Rays of a cell.
-const RAYS: usize = 128;
+pub(super) const RAYS: usize = 128;
+
+/// How far from a wall the way to the sun begins, in metres.
+const OFF_THE_WALL: f32 = 0.02;
 
 /// The part of the rays that may begin inside of something. With more, the cell is in a wall or in
 /// the ground.
@@ -61,38 +65,81 @@ impl BlockPlace {
 /// Each has four numbers from -1 to 1 in eight bits. The last is the part of all directions that is
 /// open. The first three are the mean of the open directions, times four, which has a length of 1
 /// when one half of all directions is open.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// [`Self::lit`] is the light of the sun that comes back from what hides the sky, once: for each
+/// cell the direction from which it comes, whose length is 1 if all comes from there, and the root
+/// of its brightness as a part of the sun's.
+#[derive(Debug, Clone, PartialEq)]
 pub struct OpenBlock {
     pub place: BlockPlace,
     pub cells: Vec<[i8; 4]>,
+    pub lit: Vec<[i8; 4]>,
+    /// A bit for each ray that goes up, the steepest first, which is set if it reaches the sky.
+    /// The four numbers do not hold a narrow strip of sky, which a smooth surface mirrors.
+    pub up: Vec<[u32; 2]>,
+    /// The light of [`Self::lit`] in red, green and blue, of all cells together.
+    pub colour: Vec3,
 }
 
 impl OpenBlock {
     /// What the cells of a block see past the `occluders`, which are at least all within
-    /// [`REACH`] of it.
+    /// [`REACH`] of it. `to_sun` is the direction to the sun, if there is one.
     #[must_use]
-    pub fn new(place: BlockPlace, occluders: &Occluders) -> Self {
-        let rays = directions();
-        let mut cells = vec![Open::default(); (BLOCK_CELLS as usize).pow(3)];
+    pub fn new(place: BlockPlace, occluders: &Occluders, to_sun: Option<Vec3>) -> Self {
+        let looks = Looks::new(occluders, to_sun);
+        let mut cells = vec![Seen::default(); (BLOCK_CELLS as usize).pow(3)];
         for number in cells_below(BLOCK_CELLS / GROUP) {
             let first = number * GROUP;
-            let group = group(place, first, occluders, &rays);
-            for (cell, open) in cells_below(GROUP).zip(group) {
-                cells[index(first + cell, BLOCK_CELLS)] = open;
+            for (cell, seen) in cells_below(GROUP).zip(looks.group(place, first)) {
+                cells[index(first + cell, BLOCK_CELLS)] = seen;
             }
         }
-        let cells = cells.into_iter().map(stored).collect();
-        Self { place, cells }
+        Self {
+            place,
+            colour: cells.iter().map(|seen| seen.colour).sum(),
+            lit: cells.iter().map(|seen| stored_lit(seen.lit)).collect(),
+            cells: cells.iter().map(|seen| stored(seen.open)).collect(),
+            up: cells.iter().map(|seen| halves(seen.up)).collect(),
+        }
     }
 }
 
-/// How open the sky is around a place.
+/// Light from all directions, as far as four numbers hold it.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-struct Open {
-    /// The part of all directions.
+struct Around {
+    /// Its mean.
     part: f32,
-    /// The sum of the open directions, by the number of all.
+    /// The mean of the directions, each times its light.
     towards: Vec3,
+}
+
+/// What a place sees.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Seen {
+    /// 1 where the sky is open.
+    open: Around,
+    /// The brightness of what the sun lights, as a part of the sun's.
+    lit: Around,
+    /// The mean of the same in red, green and blue.
+    colour: Vec3,
+    /// The bits of the rays that go up and reach the sky.
+    up: u64,
+}
+
+impl Around {
+    fn add(&mut self, other: Self, times: f32) {
+        self.part += other.part * times;
+        self.towards += other.towards * times;
+    }
+}
+
+impl Seen {
+    /// Adds the light. The bits have no mean and stay.
+    fn add(&mut self, other: &Self, times: f32) {
+        self.open.add(other.open, times);
+        self.lit.add(other.lit, times);
+        self.colour += other.colour * times;
+    }
 }
 
 /// Cells along each side of a group.
@@ -109,36 +156,8 @@ fn index(cell: UVec3, side: u32) -> usize {
     (cell.x + side * (cell.y + side * cell.z)) as usize
 }
 
-/// The cells of a group. Where nothing is near, the sky changes slowly, and the cells between the
-/// eight corners follow from them.
-fn group(place: BlockPlace, first: UVec3, occluders: &Occluders, rays: &[Vec3; RAYS]) -> Vec<Open> {
-    let size = place.cell_size();
-    let from = place.middle(first) - size;
-    let to = place.middle(first + (GROUP - 1)) + size;
-    if occluders.is_near(from, to) {
-        let open = |cell| open_at(place.middle(first + cell), size, occluders, rays);
-        return cells_below(GROUP).map(open).collect();
-    }
-    let corner = |corner: UVec3| {
-        let middle = place.middle(first + corner * (GROUP - 1));
-        seen_from(middle, occluders, rays).unwrap_or_default()
-    };
-    let corners: Vec<Open> = cells_below(2).map(corner).collect();
-    let between = |cell: UVec3| {
-        let part = cell.as_vec3() / (GROUP - 1) as f32;
-        let mut open = Open::default();
-        for (corner, seen) in cells_below(2).zip(&corners) {
-            let sides = Vec3::select(corner.cmpeq(UVec3::ONE), part, 1.0 - part);
-            open.part += seen.part * sides.element_product();
-            open.towards += seen.towards * sides.element_product();
-        }
-        open
-    };
-    cells_below(GROUP).map(between).collect()
-}
-
 /// Directions that are spread evenly.
-fn directions() -> [Vec3; RAYS] {
+pub(super) fn directions() -> [Vec3; RAYS] {
     let mut around = (1.0_f32, 0.0_f32);
     std::array::from_fn(|index| {
         let up = 1.0 - (2 * index + 1) as f32 / RAYS as f32;
@@ -153,48 +172,134 @@ fn directions() -> [Vec3; RAYS] {
     })
 }
 
-/// What a cell sees. One in a wall sees what the nearest free place sees, so that a surface beside
-/// it does not get the dark of the inside.
-fn open_at(middle: Vec3, size: f32, occluders: &Occluders, rays: &[Vec3; RAYS]) -> Open {
-    let axes = [
-        Vec3::Y,
-        Vec3::X,
-        Vec3::NEG_X,
-        Vec3::Z,
-        Vec3::NEG_Z,
-        Vec3::NEG_Y,
-    ];
-    let beside = [0.5, 1.0]
-        .into_iter()
-        .flat_map(|far| axes.map(|axis| axis * far * size));
-    let places = std::iter::once(Vec3::ZERO).chain(beside);
-    let mut seen = places.filter_map(|beside| seen_from(middle + beside, occluders, rays));
-    seen.next().unwrap_or_default()
+/// How bright a colour is to the eye.
+pub(super) const BRIGHTNESS: Vec3 = Vec3::new(0.2126, 0.7152, 0.0722);
+
+/// The rays of a cell, and what they meet.
+struct Looks<'a> {
+    occluders: &'a Occluders,
+    to_sun: Option<Vec3>,
+    rays: [Vec3; RAYS],
 }
 
-/// What a place sees, or `None` inside of something.
-fn seen_from(place: Vec3, occluders: &Occluders, rays: &[Vec3; RAYS]) -> Option<Open> {
-    let mut open = Open::default();
-    let mut from_inside = 0;
-    for ray in rays {
-        let way = occluders.follow(place, *ray, REACH);
-        from_inside += usize::from(way.from_inside);
-        if from_inside as f32 > MOST_FROM_INSIDE * RAYS as f32 {
-            return None;
+impl<'a> Looks<'a> {
+    fn new(occluders: &'a Occluders, to_sun: Option<Vec3>) -> Self {
+        Self {
+            occluders,
+            to_sun,
+            rays: directions(),
         }
-        open.part += way.open;
-        open.towards += *ray * way.open;
     }
-    let all = RAYS as f32;
-    Some(Open {
-        part: open.part / all,
-        towards: open.towards / all,
-    })
+
+    /// The cells of a group. Where nothing is near, the light changes slowly, and the cells
+    /// between the eight corners follow from them.
+    fn group(&self, place: BlockPlace, first: UVec3) -> Vec<Seen> {
+        let size = place.cell_size();
+        let from = place.middle(first) - size;
+        let to = place.middle(first + (GROUP - 1)) + size;
+        if self.occluders.is_near(from, to) {
+            let seen = |cell| self.of_cell(place.middle(first + cell), size);
+            return cells_below(GROUP).map(seen).collect();
+        }
+        let corner = |corner: UVec3| {
+            let middle = place.middle(first + corner * (GROUP - 1));
+            self.from(middle).unwrap_or_default()
+        };
+        let corners: Vec<Seen> = cells_below(2).map(corner).collect();
+        let between = |cell: UVec3| {
+            let part = cell.as_vec3() / (GROUP - 1) as f32;
+            let mut all = Seen::default();
+            for (corner, seen) in cells_below(2).zip(&corners) {
+                let sides = Vec3::select(corner.cmpeq(UVec3::ONE), part, 1.0 - part);
+                all.add(seen, sides.element_product());
+                all.up |= seen.up * u64::from(sides.min_element() > 0.5);
+            }
+            all
+        };
+        cells_below(GROUP).map(between).collect()
+    }
+
+    /// What a cell sees. One in a wall sees what the nearest free place sees, so that a surface
+    /// beside it does not get the dark of the inside.
+    fn of_cell(&self, middle: Vec3, size: f32) -> Seen {
+        let axes = [
+            Vec3::Y,
+            Vec3::X,
+            Vec3::NEG_X,
+            Vec3::Z,
+            Vec3::NEG_Z,
+            Vec3::NEG_Y,
+        ];
+        let beside = [0.5, 1.0]
+            .into_iter()
+            .flat_map(|far| axes.map(|axis| axis * far * size));
+        let places = std::iter::once(Vec3::ZERO).chain(beside);
+        let mut seen = places.filter_map(|beside| self.from(middle + beside));
+        seen.next().unwrap_or_default()
+    }
+
+    /// What a place sees, or `None` inside of something.
+    fn from(&self, place: Vec3) -> Option<Seen> {
+        let mut seen = Seen::default();
+        let mut from_inside = 0;
+        for (number, ray) in self.rays.iter().enumerate() {
+            let way = self.occluders.follow(place, *ray, REACH);
+            from_inside += usize::from(way.from_inside);
+            if from_inside as f32 > MOST_FROM_INSIDE * RAYS as f32 {
+                return None;
+            }
+            let one = |part: f32| Around {
+                part,
+                towards: *ray * part,
+            };
+            let colour = way
+                .wall
+                .map(|wall| self.lit(place + *ray * wall.distance, &wall));
+            let colour = colour.unwrap_or_default();
+            let of_ray = Seen {
+                open: one(way.open),
+                lit: one(colour.dot(BRIGHTNESS)),
+                colour,
+                up: 0,
+            };
+            seen.add(&of_ray, 1.0 / RAYS as f32);
+            if number < RAYS / 2 && way.open >= 0.5 {
+                seen.up |= 1 << number;
+            }
+        }
+        Some(seen)
+    }
+
+    /// The light of the sun that a wall sends back, as a part of the sun's.
+    fn lit(&self, place: Vec3, wall: &Wall) -> Vec3 {
+        let Some(to_sun) = self.to_sun else {
+            return Vec3::ZERO;
+        };
+        let cosine = wall.normal.dot(to_sun);
+        if cosine <= 0.0 {
+            return Vec3::ZERO;
+        }
+        let sun = self
+            .occluders
+            .follow(place + wall.normal * OFF_THE_WALL, to_sun, REACH);
+        wall.albedo * (cosine * sun.open * wall.through)
+    }
 }
 
-fn stored(open: Open) -> [i8; 4] {
+fn stored(open: Around) -> [i8; 4] {
     let towards = open.towards * 4.0;
     let numbers = [towards.x, towards.y, towards.z, open.part];
+    numbers.map(|number| (number.clamp(-1.0, 1.0) * 127.0).round() as i8)
+}
+
+/// The low half of the bits and the high one.
+fn halves(bits: u64) -> [u32; 2] {
+    [bits as u32, (bits >> 32) as u32]
+}
+
+fn stored_lit(lit: Around) -> [i8; 4] {
+    let direction = lit.towards / lit.part.max(1e-6);
+    let numbers = [direction.x, direction.y, direction.z, lit.part.sqrt()];
     numbers.map(|number| (number.clamp(-1.0, 1.0) * 127.0).round() as i8)
 }
 

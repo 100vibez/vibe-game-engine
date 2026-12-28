@@ -11,6 +11,7 @@ use wgpu::{Buffer, Device, Sampler, TextureView};
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::gi::{scene_triangles, TraceObject};
+use crate::light_uniform::LightingUniform;
 use crate::objects::ObjectTable;
 use crate::sky_openness::{BlockPlace, Keeper, Occluders, OpenBlock, OpenSkyUniform};
 use crate::work::{CountedDevice, CountedQueue};
@@ -29,6 +30,7 @@ pub struct OpenSkyOutput {
     pub cells: Arc<TextureView>,
     pub sampler: Arc<Sampler>,
     pub uniform: Arc<Buffer>,
+    pub up: Arc<Buffer>,
 }
 
 /// An object that hides the sky, by its mesh, its place and its cover, each by its bits.
@@ -61,17 +63,14 @@ struct State {
 /// The pass that keeps the volume.
 pub struct OpenSkyPass {
     state: Mutex<State>,
-    /// Places along a mirrored ray that a smooth surface looks at.
-    steps: u32,
 }
 
-/// How often the smallest cell is doubled for the cells of each level, and the places along a
-/// mirrored ray.
-fn levels(tier: QualityTier) -> (&'static [u32], u32) {
+/// How often the smallest cell is doubled for the cells of each level.
+fn levels(tier: QualityTier) -> &'static [u32] {
     match tier {
-        QualityTier::Low => (&[2, 4], 0),
-        QualityTier::Medium => (&[1, 2, 4], 3),
-        QualityTier::High | QualityTier::Ultra => (&[0, 1, 2, 4], 3),
+        QualityTier::Low => &[2, 4],
+        QualityTier::Medium => &[1, 2, 4],
+        QualityTier::High | QualityTier::Ultra => &[0, 1, 2, 4],
     }
 }
 
@@ -79,7 +78,7 @@ impl OpenSkyPass {
     /// Creates the pass and its texture.
     #[must_use]
     pub fn new(device: &Device, tier: QualityTier) -> Self {
-        let (doubled, steps) = levels(tier);
+        let doubled = levels(tier);
         let uniform = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Open Sky"),
             size: size_of::<OpenSkyUniform>() as u64,
@@ -87,7 +86,6 @@ impl OpenSkyPass {
             mapped_at_creation: false,
         });
         Self {
-            steps,
             state: Mutex::new(State {
                 keeper: Keeper::new(doubled),
                 cells: Cells::new(device, doubled),
@@ -110,6 +108,15 @@ impl OpenSkyPass {
         let is_made = state.coming.is_none() && !state.is_outdated && state.keeper.rests();
         is_made && state.shown.values().all(|shown| *shown >= 1.0)
     }
+}
+
+/// The direction to the first directional light, whose colour the shader takes.
+fn to_sun(light: &LightingUniform) -> Option<Vec3> {
+    let [sun, ..] = &light.directional_lights;
+    let [x, y, z, _] = sun.direction;
+    let shines = light.num_directional > 0 && sun.color[..3].iter().any(|part| *part > 0.0);
+    let to_sun = -Vec3::new(x, y, z);
+    (shines && to_sun != Vec3::ZERO).then_some(to_sun)
 }
 
 /// The corners of the box of an object in the world.
@@ -185,6 +192,7 @@ impl State {
     fn follow_blocks(&mut self, queue: &wgpu::Queue, delta_time: f32) {
         let is_first = self.shown.is_empty();
         let new = if is_first {
+            self.cells.begin(queue);
             self.keeper.wait_for_widest()
         } else {
             self.keeper.update()
@@ -201,9 +209,9 @@ impl State {
         self.shown.retain(|block, _| keeper.is_ready(*block));
     }
 
-    fn write_uniform(&mut self, queue: &wgpu::Queue, steps: u32) {
+    fn write_uniform(&mut self, queue: &wgpu::Queue) {
         let shown = |block| self.shown.get(&block).copied().unwrap_or_default();
-        let uniform = OpenSkyUniform::new(self.keeper.windows(), shown, steps);
+        let uniform = OpenSkyUniform::new(self.keeper.windows(), shown, self.keeper.sunlit());
         if self.written != Some(uniform) {
             queue.upload_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
             self.written = Some(uniform);
@@ -220,13 +228,17 @@ impl Node for OpenSkyPass {
         let table = resources.object_table()?;
         let mut state = self.state.lock().expect("open sky lock poisoned");
         state.keeper.follow(resources.camera_position);
+        state
+            .keeper
+            .take_sun(to_sun(&resources.scene_light.lights.uniform));
         state.follow_scene(&table);
         state.follow_blocks(ctx.queue, ctx.delta_time);
-        state.write_uniform(ctx.queue, self.steps);
+        state.write_uniform(ctx.queue);
         resources.outputs.borrow_mut().open_sky = Some(OpenSkyOutput {
             cells: Arc::clone(&state.cells.view),
             sampler: Arc::clone(&state.cells.sampler),
             uniform: Arc::clone(&state.uniform),
+            up: Arc::clone(&state.cells.up),
         });
         Ok(())
     }

@@ -8,10 +8,12 @@ mod keeper;
 mod makers;
 mod occluders;
 mod uniform;
+mod up_table;
 mod window;
 
 pub use block::{BlockPlace, OpenBlock, BLOCK_CELLS, REACH};
 pub(crate) use keeper::Keeper;
 pub use occluders::{Occluder, Occluders};
 pub(crate) use uniform::OpenSkyUniform;
+pub(crate) use up_table::{up_table, UP_HEAD};
 pub use window::{Window, WINDOW_BLOCKS};

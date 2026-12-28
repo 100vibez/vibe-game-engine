@@ -24,12 +24,14 @@ And for what makes the volume: rays on the GPU in the frame, or rays on the proc
 
 Option 3, made on the processor.
 
-- **Blocks.** The world is divided into blocks of 16 × 16 × 16 cells on a fixed lattice. A block follows from the triangles within 128 m alone. It knows nothing of the camera, the sun or the sky. The same function gives the same bytes each time, so that a block can be stored in a pack (#1676).
-- **Windows.** Cells of several sizes lie around the camera, 4 × 2 × 4 blocks of each: 1 m and 4 m for `Low`, 0.5 m as well for `Medium`, and 0.25 m as well for `High` and `Ultra`. A block keeps its place in the texture while the camera moves. All windows share one texture of 0.56 MB for each size.
+- **Blocks.** The world is divided into blocks of 16 × 16 × 16 cells on a fixed lattice. A block follows from the triangles within 128 m alone. It knows nothing of the camera or the sky, and only the light that comes back depends on the sun. The same function gives the same bytes each time, so that a block can be stored in a pack (#1676).
+- **Windows.** Cells of several sizes lie around the camera, 4 × 2 × 4 blocks of each: 1 m and 4 m for `Low`, 0.5 m as well for `Medium`, and 0.25 m as well for `High` and `Ultra`. A block keeps its place in the texture while the camera moves. All windows share one texture and one buffer, together 2.2 MB for each size: 4.3 MB for `Low`, 6.5 MB for `Medium` and 8.7 MB for `High` and `Ultra`.
 - **A cell** has four numbers of eight bits: the part of all directions that is open, and the mean of the open directions. 128 rays find them. A cell inside of a wall takes the numbers of the nearest free place. Where no triangle is near, only every third cell is made and the others follow from them.
+- **Mirrored light.** A cell also has one bit for each of the 64 rays that go up: whether it reaches the sky. Four numbers smear a narrow strip of sky, which a wet road mirrors.
+- **Light of the sun that comes back.** Where a ray meets a thing, one more ray asks whether the sun lights it. Its colour gives the light that comes back, once. A cell keeps its brightness and its mean direction in four numbers, and all cells share one colour. When the sun has turned by a degree, the blocks are made again.
 - **Masks.** A ray goes through a card of leaves weakened by the mean alpha of its picture.
-- **Reading.** A surface reads the cells three quarters of a cell in front of it. The matt light of the sky is taken times the open part around the normal. For the mirrored light the four numbers are read as a cap of open sky, and a smooth surface also asks three places along the mirrored ray, but not at `Low`.
-- **What hides the sky** sends back the light of middle grey under the sky that the place sees.
+- **Reading.** A surface reads the cells three quarters of a cell in front of it. The matt light of the sky is taken times the open part around the normal. For the mirrored light a smooth surface weighs the ten bits that are nearest to the mirrored ray, in up to eight cells; the roughness sets how sharply. From a roughness of 0.5 to 0.7 this passes into the four numbers, read as a cap of open sky.
+- **What hides the sky** sends back the light of the sun that falls on it, and that of middle grey under the sky that the place sees.
 - **Threads**, a quarter of the cores and at most four, make the blocks: wide cells first, near ones first. A block fades in within 0.4 s, and until then the next wider cells are read. The first picture waits for the widest cells.
 - **Changes.** A thing that comes, goes or begins to move makes only those blocks anew that it can shade.
 
@@ -38,7 +40,8 @@ Option 3, made on the processor.
 - The setting `sky_openness` chooses the level. It is off by default, and then nothing of this is in the frame or in the shader.
 - A block takes about 50 ms on one core of an Apple M5, over ground with 400,000 triangles. At 72 km/h `Medium` needs some 32 blocks a second. This is calculated and too much for a phone until blocks come from a pack.
 - Four numbers cannot tell a slit from a wide opening. The matt light is up to 14 % of the full sky off, under a span that is open on both sides most of all.
+- One bit stands for a cone of about 10° around its ray. Against 8,192 rays from the same place, in 2,200 flat directions of a measured scene, the part of the sky within 10° of the mirrored ray is 0.07 off on average and by more than 0.31 in one direction of twenty. This was calculated outside the engine. An even grid of 8 × 8 directions was worse (0.10), and 128 bits would be better (0.05).
 - What is smaller than a cell is not seen. A parapet of 0.55 m needs `High`.
 - The triangles are those of the simplified meshes that the probes use.
 - A thing that moves takes the light of the place where it is, and does not darken the ground under it. This is left to ambient occlusion.
-- Only light of the sky is weakened. Light of the sun that bounces is not there, as before.
+- Light of the sun comes back once, from things within 128 m, and in one colour for all cells. Lamps send none back. A stored block holds the light that comes back for one sun, and all else for every sun.

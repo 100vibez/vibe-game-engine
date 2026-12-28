@@ -290,7 +290,7 @@ impl SurfaceShader {
     /// The bindings of group 6: fog (0), ambient occlusion (1), the shadows of lamps (2, 3
     /// and 9), the probes (4 to 8) and their volumes (15) or the light of the pass
     /// `volume_light` (16), the volume of the air (10, 11), the reflection probes (12 to 14),
-    /// the table of the looks (19) and the openness of the sky (20 to 22).
+    /// the table of the looks (19) and the openness of the sky (20 to 23).
     #[must_use]
     pub fn effect_entries(self) -> Vec<BindGroupLayoutEntry> {
         let mut entries = vec![entry(0, UNIFORM)];
@@ -325,6 +325,7 @@ impl SurfaceShader {
             entries.push(entry(20, texture(FILTERED, D3)));
             entries.push(entry(21, FILTERING));
             entries.push(entry(22, UNIFORM));
+            entries.push(entry(23, STORAGE));
         }
         entries.extend(self.air_entries());
         if self.reflection_probes {
