@@ -44,7 +44,7 @@ A rough surface shows a blurred image, and the image ends as softly as it is blu
 | `High` | 96 | Full | 0.6 | Yes |
 | `Ultra` | 128 | Full | 0.7 | Yes |
 
-Only solid objects on screen can be reflected, and only the side that faces the camera. Reflections fade out near the edges of the screen. On a mirror their outlines can look slightly jagged. Beside the foot of an object that stands on a rough floor, its blurred image can reach a little wider than it should.
+Only solid objects on screen can be reflected, and only the side that faces the camera. Reflections fade out near the edges of the screen. On a mirror their outlines can look slightly jagged. Beside the foot of an object that stands on a rough floor, its blurred image can reach a little wider than it should. Along an edge where two rough, reflecting faces meet, each can show a little of what the other reflects.
 
 ## Bloom
 

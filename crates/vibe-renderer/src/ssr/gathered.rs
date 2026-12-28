@@ -9,10 +9,11 @@
 //! torn islands.
 //!
 //! This picture has one pixel for each ray: the light it brought back times its confidence,
-//! the confidence, the length of the ray on the screen, and whether a ray was sent. Its
-//! smaller sizes are the means over the rays around a pixel, each the mean of the four
-//! pixels that it covers, and the resolve reads the size whose pixels are as wide as the
-//! cone (`docs/decisions/ADR-0224-what-the-rays-brought-back-is-read-as-wide-as-the-cone.md`).
+//! the confidence, the length of the ray on the screen, whether a ray was sent, and how far
+//! from the camera it left. Its smaller sizes are the means over the rays around a pixel,
+//! each the mean of the four pixels that it covers, with the distances between which those
+//! rays left, and the resolve reads the size whose pixels are as wide as the cone, of the
+//! pixels that lie in its own surface (`docs/decisions/ADR-0224-what-the-rays-brought-back-is-read-as-wide-as-the-cone.md`).
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Buffer, Device, Queue, RenderPipeline, Sampler, TextureView};
@@ -26,8 +27,10 @@ use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use crate::HDR_FORMAT;
 
 /// The formats of the two parts of the picture: the light with the confidence, and the
-/// lengths of the rays with where a ray was sent.
-const FORMATS: [wgpu::TextureFormat; 2] = [HDR_FORMAT, wgpu::TextureFormat::Rg16Float];
+/// lengths of the rays with where a ray was sent and between which distances from the
+/// camera. A distance in 16 bits is right to one part in 2,048, and the resolve allows
+/// that much (`ROUNDED` in `ssr_resolve.wgsl`).
+const FORMATS: [wgpu::TextureFormat; 2] = [HDR_FORMAT, wgpu::TextureFormat::Rgba16Float];
 
 /// What the shader of the first size is told.
 #[repr(C)]
@@ -37,6 +40,22 @@ struct GatherParams {
     screen_size: [f32; 2],
     /// Which pixel of a block was traced. See [`super::SsrParams::traced_pixel`].
     traced_pixel: [u32; 2],
+    /// The four numbers of the inverse of the projection that turn a depth into a distance
+    /// from the camera. See [`Brought::inverse_projection`].
+    to_view: [f32; 4],
+}
+
+impl GatherParams {
+    /// What the shader is told for these inputs.
+    fn of(brought: &Brought<'_>) -> Self {
+        let inverse = brought.inverse_projection;
+        let (z, w) = (inverse.z_axis, inverse.w_axis);
+        Self {
+            screen_size: [brought.screen_size.0 as f32, brought.screen_size.1 as f32],
+            traced_pixel: brought.traced_pixel,
+            to_view: [z.z, w.z, z.w, w.w],
+        }
+    }
 }
 
 /// What the first size is made from.
@@ -47,6 +66,10 @@ pub(crate) struct Brought<'a> {
     pub mask: &'a TextureView,
     /// The roughness of the surfaces.
     pub roughness: &'a TextureView,
+    /// The depth of the picture, and the inverse of the projection that it was drawn with.
+    pub depth: &'a TextureView,
+    /// See [`Self::depth`].
+    pub inverse_projection: glam::Mat4,
     /// The copy of the scene with its smaller sizes, and its sampler.
     pub scene: (&'a TextureView, &'a Sampler),
     /// The size of the whole picture, in pixels.
@@ -122,13 +145,11 @@ impl Gathered {
         }
     }
 
-    /// The group through which the resolve reads this picture, with the pyramid of depth
-    /// that says which of its pixels lie in a surface.
+    /// The group through which the resolve reads this picture.
     pub fn read_group(
         &self,
         groups: &mut KeptBindGroups,
         layout: &BindGroupLayout,
-        depth_pyramid: &TextureView,
     ) -> wgpu::BindGroup {
         let view = |binding, view| wgpu::BindGroupEntry {
             binding,
@@ -144,7 +165,6 @@ impl Gathered {
                     binding: 2,
                     resource: wgpu::BindingResource::Sampler(&self.sampler),
                 },
-                view(3, depth_pyramid),
             ],
         })
     }
@@ -157,33 +177,9 @@ impl Gathered {
         queue: &Queue,
         brought: &Brought<'_>,
     ) {
-        let params = GatherParams {
-            screen_size: [brought.screen_size.0 as f32, brought.screen_size.1 as f32],
-            traced_pixel: brought.traced_pixel,
-        };
+        let params = GatherParams::of(brought);
         queue.upload_buffer(&self.params, 0, bytemuck::bytes_of(&params));
-        let views = [
-            brought.hit_uv,
-            brought.mask,
-            brought.roughness,
-            brought.scene.0,
-        ];
-        let mut entries = vec![wgpu::BindGroupEntry {
-            binding: 0,
-            resource: self.params.as_entire_binding(),
-        }];
-        entries.extend(
-            (1..)
-                .zip(views)
-                .map(|(binding, view)| wgpu::BindGroupEntry {
-                    binding,
-                    resource: wgpu::BindingResource::TextureView(view),
-                }),
-        );
-        entries.push(wgpu::BindGroupEntry {
-            binding: 5,
-            resource: wgpu::BindingResource::Sampler(brought.scene.1),
-        });
+        let entries = self.first_entries(brought);
         let group = groups.get(&wgpu::BindGroupDescriptor {
             label: Some("SSR Gather Bind Group"),
             layout: &self.first.0,
@@ -197,6 +193,23 @@ impl Gathered {
             "SSR Gather",
         );
         self.make_smaller_sizes(groups, encoder);
+    }
+
+    /// What the shader of the first size binds: the numbers, the four pictures, the sampler
+    /// of the copy of the scene, and the depth.
+    fn first_entries<'a>(&'a self, brought: &Brought<'a>) -> Vec<wgpu::BindGroupEntry<'a>> {
+        let view = wgpu::BindingResource::TextureView;
+        let resources = [
+            self.params.as_entire_binding(),
+            view(brought.hit_uv),
+            view(brought.mask),
+            view(brought.roughness),
+            view(brought.scene.0),
+            wgpu::BindingResource::Sampler(brought.scene.1),
+            view(brought.depth),
+        ];
+        let entry = |(binding, resource)| wgpu::BindGroupEntry { binding, resource };
+        (0..).zip(resources).map(entry).collect()
     }
 
     /// Makes each smaller size from the one before it.
@@ -309,18 +322,12 @@ fn filtering(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-/// The layout through which the resolve reads the picture: its two parts, their sampler,
-/// and the pyramid of depth, which is not filtered.
+/// The layout through which the resolve reads the picture: its two parts and their
+/// sampler.
 pub(crate) fn read_layout(device: &Device) -> BindGroupLayout {
-    let mut depth_pyramid = read(3);
-    depth_pyramid.ty = wgpu::BindingType::Texture {
-        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-        view_dimension: wgpu::TextureViewDimension::D2,
-        multisampled: false,
-    };
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("SSR Resolve Gathered Layout"),
-        entries: &[read(0), read(1), filtering(2), depth_pyramid],
+        entries: &[read(0), read(1), filtering(2)],
     })
 }
 
@@ -336,9 +343,23 @@ fn first_pipeline(device: &Device, mirror: Mirror) -> (BindGroupLayout, RenderPi
         },
         count: None,
     };
+    let mut depth = read(6);
+    depth.ty = wgpu::BindingType::Texture {
+        sample_type: wgpu::TextureSampleType::Depth,
+        view_dimension: wgpu::TextureViewDimension::D2,
+        multisampled: false,
+    };
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("SSR Gather Layout"),
-        entries: &[params, read(1), read(2), read(3), read(4), filtering(5)],
+        entries: &[
+            params,
+            read(1),
+            read(2),
+            read(3),
+            read(4),
+            filtering(5),
+            depth,
+        ],
     });
     let source = mirror.gather_source();
     let shader = shader::create_shader_module(device, &source, "SSR Gather Shader");

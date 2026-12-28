@@ -65,12 +65,12 @@ struct ResolveParams {
 @group(4) @binding(5) var scene_depth: texture_depth_2d;
 
 // What the rays brought back, with smaller sizes (`ssr_gather.wgsl`): light times
-// confidence and confidence; the length of a ray on the screen times its confidence and
-// where a ray was sent. And the pyramid of depth, whose sizes hold the nearest depth.
+// confidence and confidence; the length of a ray on the screen times its confidence, where
+// a ray was sent, how far from the camera the farthest ray of a pixel left, and how far the
+// nearest of what the pixel covers is.
 @group(5) @binding(0) var gathered_light: texture_2d<f32>;
 @group(5) @binding(1) var gathered_reach: texture_2d<f32>;
 @group(5) @binding(2) var gathered_sampler: sampler;
-@group(5) @binding(3) var depth_pyramid: texture_2d<f32>;
 
 // ============================================================================
 // Vertex Shader (Full-screen quad)
@@ -228,27 +228,69 @@ struct Surface {
     normal: vec3<f32>,
 }
 
-/// How much a pixel of one size of the depth pyramid lies in a surface, from 0 to 1. The
-/// pyramid holds the nearest depth of what a pixel covers, so one that a body in front of
-/// the surface reaches into is out. A pixel that covers the surface alone is at most half
-/// of its own width away from it.
+/// The depth of the picture that the plane of a surface has across it: `x` and `y` times
+/// where a place is in the picture, from -1 to 1 each way, plus `z`. A plane of the world
+/// is a plane in that depth too, for either kind of camera.
+fn depth_of_plane(surface: Surface) -> vec3<f32> {
+    let plane = vec4<f32>(surface.normal, -dot(surface.normal, surface.place));
+    let line = plane * params.inv_projection;
+    // A plane that the camera looks along has every depth.
+    let by_depth = select(-1.0, 1.0, line.z >= 0.0) * max(abs(line.z), 1e-9);
+    return -line.xyw / by_depth;
+}
+
+/// How far from the camera a depth of the picture is, as `ssr_gather.wgsl` wrote it.
+fn distance_at(depth: f32) -> f32 {
+    let inverse = params.inv_projection;
+    return abs((inverse[2].z * depth + inverse[3].z) / (inverse[2].w * depth + inverse[3].w));
+}
+
+/// A distance of 16 bits is right to one part in 2,048: that much is nothing.
+const ROUNDED: f32 = 1.0 + 1.0 / 2048.0;
+
+/// How much a pixel of the gathered picture lies in a surface, from 0 to 1. The pixel is
+/// `wide` pixels of the picture wide and has the number `texel` in its size, counted from
+/// the top left. `plane` is the depth of the surface's plane (`depth_of_plane`). `between`
+/// is what the gathered picture holds of the pixel: how far from the camera the farthest of
+/// its rays left, 0 where it has none, and how far the nearest of what it covers is.
 ///
-/// A pixel of size `level` covers `2^level` pixels of the picture each way, counted from
-/// the top left. The depth pyramid of a picture whose size is not a power of two has rows
-/// and columns at its far edges that no pixel of its smaller sizes covers: there the last
-/// pixel of the size is asked, which is the surface a little farther up.
-fn in_surface(surface: Surface, texel: vec2<i32>, level: i32) -> f32 {
-    let size_level = min(level, i32(textureNumLevels(depth_pyramid)) - 1);
-    let last = vec2<i32>(textureDimensions(depth_pyramid, size_level)) - 1;
-    let depth = textureLoad(depth_pyramid, min(texel, last), size_level).r;
-    let wide = exp2(f32(level));
-    let place = view_place((vec2<f32>(texel) + 0.5) * wide * params.inv_screen_size, depth);
-    let away = abs(dot(surface.normal, place.xyz - surface.place));
-    // What a pixel of the picture covers at that distance, for either kind of camera.
-    let covered = length(params.inv_projection[1].xyz) * 2.0 * params.inv_screen_size.y
-        / abs(place.w);
-    let half = 0.5 * wide * covered;
-    return 1.0 - smoothstep(1.5 * half, 3.0 * half, away);
+/// Across the pixel the plane lies between two distances, which it has at two corners. A
+/// pixel that a body in front of the surface reaches into has something nearer and is out.
+/// One that holds a ray that left behind the surface is out too: its mean is not that of
+/// the surface alone. What sent no ray behind the surface, the sky or a wall too rough for
+/// the search, is no part of a mean and puts no pixel out. A surface that bends may leave
+/// its plane by an eighth of the pixel's width.
+fn in_surface(
+    surface: Surface,
+    plane: vec3<f32>,
+    texel: vec2<i32>,
+    wide: f32,
+    between: vec2<f32>,
+) -> f32 {
+    let uv = (vec2<f32>(texel) + 0.5) * wide * params.inv_screen_size;
+    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    let middle = dot(plane.xy, ndc) + plane.z;
+    let to_a_corner = dot(abs(plane.xy), wide * params.inv_screen_size);
+    let one = distance_at(saturate(middle - to_a_corner));
+    let other = distance_at(saturate(middle + to_a_corner));
+    var beyond = max(min(one, other) - between.y * ROUNDED, 0.0);
+    if between.x > 0.0 {
+        beyond = max(beyond, between.x - max(one, other) * ROUNDED);
+    }
+    if beyond <= 0.0 {
+        return 1.0;
+    }
+    // That much along the camera's ray through the middle of the pixel is this far from
+    // the plane.
+    let near = params.inv_projection * vec4<f32>(ndc, 0.0, 1.0);
+    let far = params.inv_projection * vec4<f32>(ndc, 1.0, 1.0);
+    let ray = far.xyz / far.w - near.xyz / near.w;
+    let away = beyond * abs(dot(surface.normal, ray)) / max(abs(ray.z), 1e-6);
+    // Half of what the pixel covers where the plane is, for either kind of camera.
+    let inverse = params.inv_projection;
+    let divisor = inverse[2].w * saturate(middle) + inverse[3].w;
+    let half = wide * length(inverse[1].xyz) * params.inv_screen_size.y / abs(divisor);
+    return 1.0 - smoothstep(0.125 * half, 0.25 * half, away);
 }
 
 /// What was read of the gathered picture around a place, of its pixels that lie in a
@@ -261,9 +303,10 @@ struct Read {
 }
 
 /// Reads one size of the gathered picture between its four pixels nearest to `place`, which
-/// is in pixels of the picture. `block_level` is the size of the depth pyramid that has as
-/// many pixels as the first size of the gathered picture.
+/// is in pixels of the picture. A ray stands for `2^block_level` pixels of the picture each
+/// way.
 fn read_size(place: vec2<f32>, level: i32, surface: Surface, block_level: i32) -> Read {
+    let plane = depth_of_plane(surface);
     let last = vec2<i32>(textureDimensions(gathered_light, level)) - 1;
     let at = place / exp2(f32(level + block_level)) - 0.5;
     let first = vec2<i32>(floor(at));
@@ -273,9 +316,11 @@ fn read_size(place: vec2<f32>, level: i32, surface: Surface, block_level: i32) -
         let offset = vec2<i32>(i & 1, i >> 1u);
         let texel = clamp(first + offset, vec2<i32>(0), last);
         let near = mix(1.0 - part, part, vec2<f32>(offset));
-        let weight = near.x * near.y * in_surface(surface, texel, level + block_level);
+        let reach = textureLoad(gathered_reach, texel, level);
+        let wide = exp2(f32(level + block_level));
+        let weight = near.x * near.y * in_surface(surface, plane, texel, wide, reach.zw);
         read.light += textureLoad(gathered_light, texel, level) * weight;
-        read.sent += textureLoad(gathered_reach, texel, level).g * weight;
+        read.sent += reach.g * weight;
         read.lies += weight;
     }
     return read;
@@ -324,8 +369,9 @@ fn rays_around(place: vec2<f32>, level: f32) -> vec2<f32> {
 
 /// The size at which the rays around a pixel are looked for first: 32 rays wide.
 const FIRST_LOOK: f32 = 5.0;
-/// The answer of `cone_size` where no ray that the pixel could read hit anything.
-const NO_RAYS: f32 = -1e6;
+/// The answer of `cone_size` where the smaller sizes hold no ray that the pixel could read:
+/// narrower than a ray's pixel, so the pixel takes the rays nearest to it.
+const NO_RAYS: f32 = -1.0;
 /// The mean confidence from which the rays around a pixel say how long they are. Below it
 /// their length is mixed with that of the rays farther around.
 const ENOUGH_RAYS: f32 = 0.02;
@@ -375,10 +421,9 @@ fn found_by_the_rays(
     if params.cone_borders == 0u {
         return mix_hits(rays, pixel, normal, roughness);
     }
+    // Where the smaller sizes hold no ray around the pixel, its own rays still count: a few
+    // rays in a large picture are less than a mean over all of it can hold.
     let size = cone_size(vec2<f32>(pixel) + 0.5, roughness);
-    if size <= 0.5 * NO_RAYS {
-        return Reflection(vec3<f32>(0.0), 0.0);
-    }
     var read = Read(vec4<f32>(0.0), 0.0, 0.0);
     if size > 0.0 {
         read = read_cone(vec2<f32>(pixel) + 0.5, size, surface);

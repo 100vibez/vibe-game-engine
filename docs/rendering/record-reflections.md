@@ -251,7 +251,7 @@ not measured; bent normals and specular occlusion are not done
   linear march in NDC of at most `max_steps` reads level 0 of the depth pyramid, then binary search
   and a thickness test (`shaders/ssr_raymarch.wgsl:114-119`, `:186-232`). Confidence fades at screen
   edges and with travel (`shaders/ssr_raymarch.wgsl:239-248`); the fade near the roughness limit is
-  the resolve's (`shaders/ssr_resolve.wgsl:404-418`), with the roughness of what mirrors at the
+  the resolve's (`shaders/ssr_resolve.wgsl:449-463`), with the roughness of what mirrors at the
   pixel: the surface, or its clear coat (ADR-0223, ADR-0224).
 - **Half resolution.** One ray per 2×2 block; with TAA the traced pixel rotates over 4 frames
   (`ssr/uniforms.rs:76-92`). No SSR history (inference from its absence in `ssr/`).
@@ -259,15 +259,19 @@ not measured; bent normals and specular occlusion are not done
   (`ssr/scene_mips.rs:1-21`, `shaders/ssr_scene_mips.wgsl:1-5`; ADR-0133). Each pixel mixes the 4
   nearest hits by closeness, normal and roughness, reading the level whose texel matches the GGX cone
   (`shaders/ssr_resolve.wgsl:102-113`, `:188-222`). It takes away as much sky and probe reflection as
-  the opaque pass added, in proportion to confidence (`shaders/ssr_resolve.wgsl:469-481`).
+  the opaque pass added, in proportion to confidence (`shaders/ssr_resolve.wgsl:517-526`).
 - **Soft borders** (`cone_borders`, REQ-RND-153, ADR-0224; off at Low). A pass at the size of the
-  search writes what each ray brought back: light times confidence, confidence, and the length of
-  the ray on the screen (`ssr/gathered.rs`, `shaders/ssr_gather.wgsl`). Its first size is padded so
-  that every smaller size is exactly half of the one before, and each smaller size is the mean of
-  the four pixels it covers (`shaders/ssr_gathered_mips.wgsl`). The resolve takes the mean length of
-  the rays around a pixel, reads the picture at the size as wide as the cone is after that length,
-  and leaves out pixels of another surface with the depth pyramid
-  (`shaders/ssr_resolve.wgsl:240-252`, `:295-312`, `:341-362`). The copy of the scene spreads a
+  search writes what each ray brought back: light times confidence, confidence, the length of
+  the ray on the screen, how far from the camera the ray left and how far the nearest of what its
+  pixel covers is (`ssr/gathered.rs`, `shaders/ssr_gather.wgsl`). Its first size is padded so
+  that every smaller size is exactly half of the one before, and each smaller size has the mean of
+  the four pixels it covers, the farthest of their rays and the nearest of what they cover
+  (`shaders/ssr_gathered_mips.wgsl`). The resolve takes the mean length of the rays around a pixel,
+  reads the picture at the size as wide as the cone is after that length, and leaves out pixels
+  whose rays left from behind the plane of the surface or that cover something in front of it
+  (`shaders/ssr_resolve.wgsl:263-294`, `:308-357`, `:387-441`). Where no ray is found around a
+  pixel it keeps its four nearest rays. Two faces that meet at an edge are not told apart there
+  (ADR-0224, consequences). The copy of the scene spreads a
   quarter of the cone's width at the hit and the picture the rest (`shaders/ssr_cone.wgsl`).
 
 ### Defaults and settings
@@ -289,7 +293,8 @@ Medium (`render_choices.rs:157`).
 In: `hdr`, depth, normals, roughness, depth pyramid, reflection probes if present
 (`pipeline_builder/scene.rs:432-452`). Trace out: hit UV `Rgba16Float`, confidence `Rgba8Unorm`
 (`ssr/pipeline.rs:34-82`). With `cone_borders`, the picture of the reflection: light
-`Rgba16Float` and ray length `Rg16Float`, both with smaller sizes (`ssr/gathered.rs`). The resolve
+`Rgba16Float`, and ray length with two distances `Rgba16Float`, both with smaller sizes
+(`ssr/gathered.rs`). The resolve
 blends into `hdr` (`ssr/resolve.rs:214-222`).
 
 ### Requirements and decisions

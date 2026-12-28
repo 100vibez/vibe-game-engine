@@ -321,7 +321,7 @@ REQ-RND-008, sky reflections use the full blur range (Verified); REQ-RND-022; AD
 
 ### Tests and measured costs
 
-`roughest_surfaces_use_the_last_sky_mip_level` (`ssr/resolve.rs:436`); GPU `metal_reflects_the_sky`
+`roughest_surfaces_use_the_last_sky_mip_level` (`ssr/resolve.rs:441`); GPU `metal_reflects_the_sky`
 (`crates/vibe-engine/tests/render_features/lighting.rs:162`),
 `white_surface_is_as_bright_as_the_sky_that_lights_it` (`:179`). No separate measurement; the
 moving-sun frame of the sky section includes the filtering.

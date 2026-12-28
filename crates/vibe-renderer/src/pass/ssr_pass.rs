@@ -359,6 +359,8 @@ impl Node for SsrPass {
                 hit_uv: &pipeline.output_textures.hit_uv_view,
                 mask: &pipeline.output_textures.mask_view,
                 roughness: roughness_view,
+                depth: depth_view,
+                inverse_projection: projection.inverse(),
                 scene: (scene_copy.view(), scene_copy.sampler()),
                 screen_size: (self.width, self.height),
                 traced_pixel: ssr_params.traced_pixel,
@@ -408,7 +410,7 @@ impl Node for SsrPass {
         let resolve_ibl_bind_group =
             resolve_pipeline.ibl_bind_group(ctx.bind_groups, &surroundings);
         let gathered_bind_group =
-            resolve_pipeline.gathered_bind_group(ctx.bind_groups, &self.gathered, hiz_view);
+            resolve_pipeline.gathered_bind_group(ctx.bind_groups, &self.gathered);
 
         resolve_pipeline.resolve(
             ctx.encoder,

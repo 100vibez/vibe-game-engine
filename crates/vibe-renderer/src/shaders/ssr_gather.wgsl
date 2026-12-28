@@ -12,11 +12,18 @@
 // Everything is multiplied by the confidence of the ray, so that a smaller size holds how
 // much of its area was hit and what the hits brought. `ssr_cone.wgsl` is joined before this
 // file.
+//
+// A pixel of a smaller size is the mean of the rays that it covers, whatever they left from.
+// So the picture also holds between which distances from the camera they left: the resolve
+// reads a pixel only for a surface that both lie in.
 
 struct GatherParams {
     screen_size: vec2<f32>,
     // Which pixel of a block was traced, when there is one ray for several.
     traced_pixel: vec2<u32>,
+    // The depth of a pixel `d` is `(x * d + y) / (z * d + w)` in view space: those four
+    // numbers of the inverse of the projection.
+    to_view: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> params: GatherParams;
@@ -25,13 +32,40 @@ struct GatherParams {
 @group(0) @binding(3) var gbuffer_roughness: texture_2d<f32>;
 @group(0) @binding(4) var scene_color: texture_2d<f32>;
 @group(0) @binding(5) var scene_sampler: sampler;
+@group(0) @binding(6) var scene_depth: texture_depth_2d;
 
 struct Gathered {
     // The light that the ray brought back times its confidence, and the confidence.
     @location(0) light: vec4<f32>,
     // The length of the ray on the screen in pixels times its confidence, and 1 where a
-    // ray was sent: the sky and surfaces over the limit of roughness send none.
-    @location(1) reach: vec2<f32>,
+    // ray was sent: the sky and surfaces over the limit of roughness send none. Then how
+    // far from the camera the ray left, 0 where none was sent, and how far the nearest of
+    // what the pixel covers is.
+    @location(1) reach: vec4<f32>,
+}
+
+// How far from the camera is written for where there is nothing: more than any scene is
+// deep, and still a number of 16 bits.
+const NOTHING: f32 = 60000.0;
+
+/// How far from the camera a depth of the picture is, in metres.
+fn distance_of(depth: f32) -> f32 {
+    let view = (params.to_view.x * depth + params.to_view.y)
+        / (params.to_view.z * depth + params.to_view.w);
+    return min(abs(view), NOTHING);
+}
+
+/// The nearest depth of the pixels that a ray stands for: `block` of them each way, from
+/// `first`.
+fn nearest_depth(first: vec2<i32>, block: vec2<i32>, full_size: vec2<i32>) -> f32 {
+    var nearest = 1.0;
+    for (var y = 0; y < block.y; y = y + 1) {
+        for (var x = 0; x < block.x; x = x + 1) {
+            let pixel = min(first + vec2<i32>(x, y), full_size - 1);
+            nearest = min(nearest, textureLoad(scene_depth, pixel, 0));
+        }
+    }
+    return nearest;
 }
 
 @vertex
@@ -46,18 +80,22 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> Gathered {
     let ray = vec2<i32>(position.xy);
     // The picture is larger than the rays: see `sizes` in `ssr/gathered.rs`.
     if any(ray >= vec2<i32>(textureDimensions(ssr_mask))) {
-        return Gathered(vec4<f32>(0.0), vec2<f32>(0.0));
-    }
-    let mask = textureLoad(ssr_mask, ray, 0);
-    // The search writes an alpha of one for every ray that it sent.
-    var gathered = Gathered(vec4<f32>(0.0), vec2<f32>(0.0, mask.a));
-    let confidence = mask.r;
-    if confidence <= 0.0 {
-        return gathered;
+        return Gathered(vec4<f32>(0.0), vec4<f32>(0.0, 0.0, 0.0, NOTHING));
     }
     let full_size = vec2<i32>(textureDimensions(gbuffer_roughness));
     let block = full_size / vec2<i32>(textureDimensions(ssr_mask));
     let place = min(ray * block + vec2<i32>(params.traced_pixel), full_size - 1);
+    let mask = textureLoad(ssr_mask, ray, 0);
+    // The search writes an alpha of one for every ray that it sent.
+    let nearest = distance_of(nearest_depth(ray * block, block, full_size));
+    var gathered = Gathered(vec4<f32>(0.0), vec4<f32>(0.0, mask.a, 0.0, nearest));
+    if mask.a > 0.0 {
+        gathered.reach.z = distance_of(textureLoad(scene_depth, place, 0));
+    }
+    let confidence = mask.r;
+    if confidence <= 0.0 {
+        return gathered;
+    }
     // The roughness of what mirrors there: the surface, or its clear coat. The normal is
     // not needed here.
     let roughness = mirror_of(vec4<f32>(0.0), textureLoad(gbuffer_roughness, place, 0)).z;

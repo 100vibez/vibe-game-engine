@@ -85,6 +85,7 @@ mod reference;
 mod reflection_borders;
 mod reflection_cones;
 mod reflection_probes;
+mod reflection_tiles;
 mod rest;
 mod scene_bloom;
 mod scene_depth;

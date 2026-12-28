@@ -25,7 +25,10 @@ The search for a reflection on the screen follows one ray for each traced pixel,
 4. The criteria of REQ-RND-079 keep passing: a small bright light is spread by a rough floor, and a mirror stays sharp.
 5. At the lowest level the reflections have no picture of their own and draw nothing for it, and the search sends rays from surfaces up to roughness 0.15, where the cone is under a tenth of the length of the ray.
 6. Settings that were written before the choice existed read with it on.
-7. A metal ball of roughness 0.3 beside a lamp that glows, at the medium level: on the part of the ball that faces the lamp, the largest step of light between two neighbouring pixels is under a quarter of what it is without the picture of the reflection. (Measured: a fourteenth.)
+7. A metal ball of roughness 0.3 beside a lamp that glows, at the medium level: on the part of the ball that faces the lamp, the largest step of light between two neighbouring pixels is under a quarter of what it is without the picture of the reflection, between neighbours in a row and in a column, and the part keeps more than half of the light that the lamp gives it without the picture. (Measured: a sixth, and 83 % of the light.)
+8. Two flat panels of roughness 0.4 in front of the floor of criterion 1, which ends before them, in a picture of 481 by 271 pixels, one of them cut by the right edge of the picture. The rays of a panel find nothing. Whether the wall that the floor mirrors glows or not changes no pixel of a panel's face, from 3 pixels inside its outline, by more than 2 % of what it changes on the floor. (Without the test of the farthest ray: 34 %.)
+9. One mirror of about 3 by 3 pixels on a matte floor, in a picture of 1,920 by 1,080 pixels, with reflections of the high level at a strength of 0.004, at three places: its brightest pixel differs from the one without the picture of the reflection by less than a tenth of what the reflection adds. (Before: the mirror showed the sky alone.)
+10. A floor with a clear coat (REQ-RND-152), at the medium level: with a coat of roughness 0.4 over a surface of 0.05, the border of criterion 1 is at least half the width of the coat's cone; with a coat of 0.05 over a surface of 0.4 one step between two neighbouring pixels is more than 40 % of the whole, as on a mirror (the image in a coat is not even along a row, so the width from 10 % to 90 % is not asked there).
 
 ## Verification
 
@@ -38,6 +41,9 @@ The search for a reflection on the screen follows one ray for each traced pixel,
 | 5 | `the_lowest_level_does_without_the_picture_and_takes_near_mirrors_only` in `crates/vibe-renderer/src/ssr/settings.rs`; `req_rnd_153_the_lowest_level_draws_no_picture_of_the_reflection` in `reflection_borders.rs` |
 | 6 | `settings_from_before_the_borders_read_with_them` in `crates/vibe-renderer/src/ssr/settings.rs` |
 | 7 | `req_rnd_153_a_ball_shows_a_lamp_without_torn_edges` in `reflection_borders.rs` |
+| 8 | `req_rnd_153_a_panel_does_not_take_the_reflection_of_the_floor_behind_it` in `crates/vibe-engine/tests/render_features/reflection_tiles.rs` |
+| 9 | `req_rnd_153_one_small_mirror_keeps_what_its_rays_found` in `reflection_tiles.rs` |
+| 10 | `req_rnd_153_the_border_follows_the_coat` in `reflection_borders.rs` |
 
 ## Notes
 
@@ -45,4 +51,6 @@ The width of the cone is that of REQ-RND-079: `2 · L · tan(2 · atan(roughness
 
 Beside the foot of a body that stands on a rough floor, the blurred mirror image of the body reaches the floor as wide as the cone of the rays around, which can be wider than the lobe there would take it: the mean is over the rays of neighbouring pixels, and near a contact those are shorter than the pixel's own. This follows from the method and has not been measured.
 
-Where a pixel has a clear coat (REQ-RND-152), the reflections on the screen serve the coat, and the roughness that counts here is the coat's: a smooth coat keeps a sharp border over paint of any roughness.
+Where two faces that both send rays meet at an edge, each takes some of what the other mirrors, within a part of the blur's width from the edge: there the two are at the same distance from the camera, which is all that the picture of the rays knows of where a ray left. ADR-0224 has the measurement. The panels of criterion 8 are flat for that reason.
+
+Where a pixel has a clear coat (REQ-RND-152), the reflections on the screen serve the coat, and the roughness that counts here is the coat's: a smooth coat keeps a sharp border over paint of any roughness, and a rough coat has a soft one over a polished surface (criterion 10).

@@ -3,11 +3,13 @@
 //! edge shows the mirror image of that edge as a soft slope, not as a step from one pixel to
 //! the next; a mirror keeps it sharp; and a body that stands on the floor does not change
 //! the reflection of the floor beside it. The lowest level does without the picture that
-//! this takes.
+//! this takes. Under a clear coat the border follows the roughness of the coat.
 
 use crate::common::*;
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::{Material, QualityTier, Reflections, RenderConfig, SsrSettings};
+use vibe_engine::renderer::{
+    ClearCoat, Material, QualityTier, Reflections, RenderConfig, SsrSettings,
+};
 use vibe_engine::scene::SceneBuilderExt;
 
 /// The exposure of the camera, in EV100: the wall's mirror image is in the middle of the
@@ -51,19 +53,24 @@ fn with_reflections(settings: SsrSettings) -> RenderConfig {
 
 /// The scene of [`floor`].
 fn scene(roughness: f32, standing: Standing) -> TestScene {
-    let mut scene = TestScene::new(Vec3::new(0.0, 1.0, 4.0), Vec3::new(0.0, 0.2, 0.0));
-    scene.exposed(EXPOSURE);
     let metal = Material {
         base_color: Vec3::splat(0.9).extend(1.0),
         metallic: 1.0,
         roughness,
         ..Default::default()
     };
+    scene_with(metal, standing)
+}
+
+/// A floor of a material in front of a wall that glows.
+fn scene_with(floor: Material, standing: Standing) -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(0.0, 1.0, 4.0), Vec3::new(0.0, 0.2, 0.0));
+    scene.exposed(EXPOSURE);
     scene
         .doc
         .spawn_plane()
         .scale(20.0, 1.0, 20.0)
-        .material(metal)
+        .material(floor)
         .build();
     let (middle, width) = if standing == Standing::HalfWall {
         (-5.0, 10.0)
@@ -107,18 +114,29 @@ fn row(shot: &Shot) -> Vec<f32> {
     (cx - 80..=cx + 80).map(|x| light(shot, x, cy)).collect()
 }
 
+/// The least that the two sides of a border differ by, for it to be one: a black picture
+/// has none.
+const A_STEP: f32 = 0.02;
+
 /// A border in a row: over how many pixels the light goes from 10 % to 90 % of its step, and
-/// the largest step between two neighbours as a part of the whole.
+/// the largest step between two neighbours as a part of the whole. A row without a step
+/// from bright to dark, or with a light that is no number, has no border and fails.
 fn border(row: &[f32]) -> (usize, f32) {
+    assert!(row.iter().all(|light| light.is_finite()), "{row:?}");
     let mean = |part: &[f32]| part.iter().sum::<f32>() / part.len() as f32;
     let (bright, dark) = (mean(&row[..10]), mean(&row[row.len() - 10..]));
     let whole = bright - dark;
+    assert!(whole > A_STEP, "the sides of the border differ by {whole}");
     let part = |light: f32| (light - dark) / whole;
     let first_under = |limit: f32| row.iter().position(|light| part(*light) < limit);
-    let (from, to) = (first_under(0.9), first_under(0.1));
-    let width = to.unwrap_or(row.len()) - from.unwrap_or(0);
+    let from = first_under(0.9).expect("the row falls under 90 % of the step");
+    let to = first_under(0.1).expect("the row falls under 10 % of the step");
+    assert!(
+        to >= from,
+        "under 10 % at {to}, before under 90 % at {from}"
+    );
     let step = row.windows(2).map(|pair| (pair[0] - pair[1]).abs() / whole);
-    (width, step.fold(0.0, f32::max))
+    (to - from, step.fold(0.0, f32::max))
 }
 
 /// How wide the cone of a surface of `roughness` is in the picture where the row is, in
@@ -187,6 +205,8 @@ fn req_rnd_153_a_body_does_not_change_the_floor_beside_it() {
     let y = top + 6;
     let differs = |x: u32, y: u32| {
         let (a, b) = (light(&with, x, y), light(&without, x, y));
+        // The floor mirrors the wall there: a black picture would pass a comparison.
+        assert!(a.is_finite() && b > A_STEP, "({x}, {y}): {a} against {b}");
         (a - b).abs() / b
     };
     let beside: Vec<f32> = (edge + 4..edge + 44).map(|x| differs(x, y)).collect();
@@ -214,17 +234,19 @@ fn req_rnd_153_the_lowest_level_draws_no_picture_of_the_reflection() {
     };
     let low = QualityTier::Low.ssr_settings();
     assert!(!low.cone_borders);
+    assert!((low.roughness_threshold - 0.15).abs() < 1e-6);
     let without = require_gpu!(draws(low));
     let with = require_gpu!(draws(SsrSettings {
         cone_borders: true,
         ..low
     }));
     println!("draws of a frame: {without} at the lowest level, {with} with the picture");
-    assert!(with >= without + 2, "{with} against {without}");
+    // The first size and its five smaller ones, for the 240 by 135 rays of this picture.
+    assert_eq!(with, without + 6);
 }
 
 /// Two metal balls on a rough metal floor, between two lamps that glow.
-fn balls(settings: SsrSettings, name: &str) -> Option<Shot> {
+fn balls(reflections: Reflections, name: &str) -> Option<Shot> {
     let mut scene = TestScene::new(Vec3::new(0.0, 1.4, 4.5), Vec3::new(0.0, 0.7, 0.0));
     scene.exposed(EXPOSURE);
     let metal = |roughness: f32| Material {
@@ -249,44 +271,104 @@ fn balls(settings: SsrSettings, name: &str) -> Option<Shot> {
     );
     let blue = glowing(Vec3::new(0.3, 0.6, 1.0), GLOW);
     scene.cube(Vec3::new(2.4, 0.3, -0.5), Vec3::new(0.6, 0.6, 0.6), blue);
-    scene.shoot(
-        &format!("reflection_borders_{name}"),
-        &with_reflections(settings),
-        8,
-    )
+    let config = RenderConfig {
+        reflections,
+        ..Default::default()
+    };
+    scene.shoot(&format!("reflection_borders_{name}"), &config, 8)
 }
 
 /// The larger ball of [`balls`]: its middle and its radius.
 const BALL: (Vec3, f32) = (Vec3::new(-1.2, 0.8, 0.0), 0.8);
 
-/// The largest step of light between two neighbours in a row, on the part of the larger
-/// ball that faces the orange lamp, inside its outline and beside the glint of the sun.
-fn largest_step_on_the_ball(shot: &Shot) -> f32 {
+/// The pixels of the part of the larger ball that faces the orange lamp, inside its outline
+/// and beside the glint of the sun.
+fn facing_the_lamp(shot: &Shot) -> Vec<(u32, u32)> {
     let (cx, cy) = shot.pixel(BALL.0);
     let (rim, _) = shot.pixel(BALL.0 + Vec3::X * BALL.1);
     let radius = (rim - cx) as i32 - 3;
-    let mut largest: f32 = 0.0;
-    for dy in -radius..radius {
-        let reach = f64::from(radius * radius - dy * dy).sqrt() as i32;
+    let rows = (-radius..radius).flat_map(|dy| {
+        let reach = f64::from(radius * radius - dy * dy).sqrt() as u32;
         let y = (cy as i32 + dy) as u32;
-        for x in cx + reach as u32 * 3 / 5..cx + reach as u32 {
-            largest = largest.max((light(shot, x + 1, y) - light(shot, x, y)).abs());
-        }
+        (cx + reach * 3 / 5..cx + reach).map(move |x| (x, y))
+    });
+    rows.collect()
+}
+
+/// The largest step of light between two neighbours, in a row or in a column, on the part
+/// of the ball that faces the lamp, and the mean light of that part.
+fn steps_on_the_ball(shot: &Shot) -> (f32, f32) {
+    let part = facing_the_lamp(shot);
+    let (mut largest, mut sum) = (0.0_f32, 0.0);
+    for &(x, y) in &part {
+        let here = light(shot, x, y);
+        let (beside, under) = (light(shot, x + 1, y), light(shot, x, y + 1));
+        assert!(here.is_finite() && beside.is_finite() && under.is_finite());
+        largest = largest.max((beside - here).abs()).max((under - here).abs());
+        sum += here;
     }
-    largest
+    (largest, sum / part.len() as f32)
 }
 
 /// Criterion 7: on a curved surface the rays of neighbours go apart, some hit a lamp and
-/// some miss. The image of the lamp is a soft patch and not torn pieces.
+/// some miss. The image of the lamp is a soft patch and not torn pieces, and it is still
+/// there: most of the light that the lamp gives the ball without the picture.
 #[test]
 fn req_rnd_153_a_ball_shows_a_lamp_without_torn_edges() {
     let medium = QualityTier::Medium.ssr_settings();
-    let sharp = SsrSettings {
+    let sharp = Reflections::ScreenSpace(SsrSettings {
         cone_borders: false,
         ..medium
-    };
-    let torn = largest_step_on_the_ball(&require_gpu!(balls(sharp, "balls_sharp")));
-    let soft = largest_step_on_the_ball(&require_gpu!(balls(medium, "balls")));
+    });
+    let (_, sky) = steps_on_the_ball(&require_gpu!(balls(Reflections::SkyOnly, "balls_sky")));
+    let (torn, plain) = steps_on_the_ball(&require_gpu!(balls(sharp, "balls_sharp")));
+    let soft = require_gpu!(balls(Reflections::ScreenSpace(medium), "balls"));
+    let (soft, kept) = steps_on_the_ball(&soft);
     println!("the largest step on the ball: {soft:.4} with the picture, {torn:.4} without");
+    let (given, before) = (kept - sky, plain - sky);
+    println!("the lamp gives the ball {given:.5} with the picture, {before:.5} without");
+    assert!(torn > 0.01, "without the picture the image is torn: {torn}");
     assert!(soft < 0.25 * torn, "{soft} against {torn}");
+    // The mean is over the whole part, most of which the lamp does not reach.
+    assert!(before > 0.0005, "the lamp gives the ball {before}");
+    assert!(given > 0.5 * before, "{given} of {before}");
+}
+
+/// Criterion 10: under a clear coat the reflections on the screen serve the coat, and the
+/// border is as wide as the coat's cone: soft under a rough coat over a polished surface,
+/// sharp under a smooth coat over a rough one. A coat mirrors more the flatter it is
+/// looked at, so its image is not even along a row, and the width from 10 % to 90 % says
+/// little about a sharp border: there the one largest step is asked for.
+#[test]
+fn req_rnd_153_the_border_follows_the_coat() {
+    let coated = |surface: f32, coat: f32| Material {
+        base_color: Vec3::ZERO.extend(1.0),
+        metallic: 0.0,
+        roughness: surface,
+        clearcoat: 1.0,
+        clearcoat_roughness: coat,
+        ..Default::default()
+    };
+    let config = RenderConfig {
+        clear_coat: ClearCoat::Layer,
+        ..with_reflections(QualityTier::Medium.ssr_settings())
+    };
+    let shoot = |material: Material, name: &str| {
+        let mut scene = scene_with(material, Standing::HalfWall);
+        // A coat reflects a fifth of what the metal of the other tests does.
+        scene.exposed(EXPOSURE - 2.0);
+        scene.shoot(&format!("reflection_borders_{name}"), &config, 8)
+    };
+    let rough_coat = require_gpu!(shoot(coated(0.05, 0.4), "rough_coat"));
+    let (cone, (width, step)) = (cone_width(&rough_coat, 0.4), border(&row(&rough_coat)));
+    println!("a rough coat: cone {cone:.0} px, border {width} px, largest step {step:.3}");
+    assert!(
+        width as f32 >= 0.5 * cone,
+        "{width} px against a cone of {cone:.0}"
+    );
+    assert!(step < 0.12, "a step of {step:.3} of the whole");
+    let smooth_coat = require_gpu!(shoot(coated(0.4, 0.05), "smooth_coat"));
+    let (_, step) = border(&row(&smooth_coat));
+    println!("a smooth coat: largest step {step:.3}");
+    assert!(step > 0.4, "the largest step is {step:.3} of the whole");
 }

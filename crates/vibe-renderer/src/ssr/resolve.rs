@@ -355,19 +355,24 @@ impl SsrResolvePipeline {
         surroundings::bind_group(groups, &self.ibl_layout, surroundings, &self.no_probes)
     }
 
-    /// The group of what the rays brought back, with the pyramid of depth.
+    /// The group of what the rays brought back (group 5).
     pub(crate) fn gathered_bind_group(
         &self,
         groups: &mut KeptBindGroups,
         gathered: &Gathered,
-        depth_pyramid: &TextureView,
     ) -> BindGroup {
-        gathered.read_group(groups, &self.gathered_layout, depth_pyramid)
+        gathered.read_group(groups, &self.gathered_layout)
     }
 
     /// Renders the SSR resolve pass.
     ///
     /// Blends SSR results with IBL fallback and outputs to the target.
+    ///
+    /// The groups are those of this pipeline's own functions, in the order of their numbers.
+    /// The last pair is the surroundings (group 4, [`Self::ibl_bind_group`]) and what the
+    /// rays brought back (group 5). That one is made inside this crate alone, by the pass of
+    /// the reflections, which owns the picture that it reads: a caller outside the crate
+    /// draws reflections through that pass.
     #[allow(clippy::too_many_arguments)]
     pub fn resolve(
         &self,
