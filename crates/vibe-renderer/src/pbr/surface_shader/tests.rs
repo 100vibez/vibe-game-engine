@@ -167,9 +167,18 @@ fn req_rnd_024_every_shader_of_a_surface_reads_lamps_only_through_the_lists() {
 
 #[test]
 fn every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings() {
-    for (key, entry) in cases() {
-        let [declared, used] = bindings(key, entry);
-        assert_eq!(declared, used, "declared and not used: {key:?} {entry:?}");
-        assert_eq!(used, layout(key), "{key:?} {entry:?}");
-    }
+    // Thousands of shaders take one thread half a minute without optimisation.
+    const THREADS: usize = 4;
+    let check = |first: usize| {
+        for (key, entry) in cases().skip(first).step_by(THREADS) {
+            let [declared, used] = bindings(key, entry);
+            assert_eq!(declared, used, "declared and not used: {key:?} {entry:?}");
+            assert_eq!(used, layout(key), "{key:?} {entry:?}");
+        }
+    };
+    std::thread::scope(|scope| {
+        for first in 0..THREADS {
+            scope.spawn(move || check(first));
+        }
+    });
 }
