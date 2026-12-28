@@ -334,7 +334,7 @@ const TAIL_LAMPS: [Vec3; 2] = [Vec3::new(-0.62, 0.56, -2.34), Vec3::new(0.62, 0.
 
 /// Hangs a red light at each tail lamp of the car `car`, the root that the scenery made,
 /// when `COPPER_LOOK_TAIL_LIGHTS=1` asks for them. They are left out otherwise: a light that
-/// moves in every frame makes the engine draw the boxes of [`mirror_the_grove`] again for
+/// moves in every frame makes the engine draw the boxes of `mirror_the_grove` again for
 /// the whole drive, which cost 0.4 to 1 ms a frame. The red return on the wet film is the
 /// mirror image of the glowing lamps, and that stays.
 pub fn light_tail_lamps(world: &mut World, car: Entity) {
