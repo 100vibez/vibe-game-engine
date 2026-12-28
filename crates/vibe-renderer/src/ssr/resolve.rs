@@ -369,10 +369,10 @@ impl SsrResolvePipeline {
     /// Blends SSR results with IBL fallback and outputs to the target.
     ///
     /// The groups are those of this pipeline's own functions, in the order of their numbers.
-    /// The last pair is the surroundings (group 4, [`Self::ibl_bind_group`]) and what the
-    /// rays brought back (group 5). That one is made inside this crate alone, by the pass of
-    /// the reflections, which owns the picture that it reads: a caller outside the crate
-    /// draws reflections through that pass.
+    /// The last pair is the surroundings (group 4) and what the rays brought back (group 5).
+    /// Those two are made inside this crate alone, by the pass of the reflections, which
+    /// owns the picture that the second reads: a caller outside the crate draws reflections
+    /// through that pass.
     #[allow(clippy::too_many_arguments)]
     pub fn resolve(
         &self,
