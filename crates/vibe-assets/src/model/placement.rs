@@ -167,39 +167,32 @@ impl ModelMaterial {
     /// of the first slot with a texture when the base colour has none. The second is the
     /// first placement after it that differs. A slot that needs a third is left out. The
     /// emissive and the transmission texture are read as one picture, and so are the occlusion
-    /// and the clear coat texture: the second of a pair is left out if it lies otherwise.
+    /// and the clear coat texture: the second of a pair is left out if it lies otherwise, and
+    /// takes no coordinate.
     #[must_use]
     pub fn coordinate_streams(&self) -> CoordinateStreams {
-        let mut streams = CoordinateStreams::default();
-        let mut textured = TextureSlot::ALL
+        let (apart, mut textured): (Vec<_>, Vec<_>) = TextureSlot::ALL
             .into_iter()
-            .filter(|slot| self.texture_index(*slot).is_some());
-        let Some(first) = textured.next() else {
-            return streams;
+            .filter(|slot| self.texture_index(*slot).is_some())
+            .partition(|slot| self.lies_apart(*slot));
+        let mut streams = CoordinateStreams {
+            left_out: apart,
+            ..Default::default()
         };
-        streams.first = self.placement(first);
+        if textured.is_empty() {
+            return streams;
+        }
+        streams.first = self.placement(textured.remove(0));
         for slot in textured {
             let placement = self.placement(slot);
             if placement == streams.first {
                 continue;
             }
-            match streams.second {
-                None => {
-                    streams.second = Some(placement);
-                    streams.on_second.push(slot);
-                }
-                Some(second) if second == placement => streams.on_second.push(slot),
-                Some(_) => streams.left_out.push(slot),
-            }
-        }
-        for slot in TextureSlot::ALL {
-            if self.lies_apart(slot) && !streams.leaves_out(slot) {
-                streams.on_second.retain(|on_second| *on_second != slot);
+            if *streams.second.get_or_insert(placement) == placement {
+                streams.on_second.push(slot);
+            } else {
                 streams.left_out.push(slot);
             }
-        }
-        if streams.on_second.is_empty() {
-            streams.second = None;
         }
         streams
     }
@@ -214,14 +207,13 @@ impl ModelMaterial {
         })
     }
 
-    /// Whether a texture of the material lies on the second set of texture coordinates.
+    /// Whether a texture of the material that is applied lies on the second set of texture
+    /// coordinates.
     #[must_use]
     pub fn reads_second_set(&self) -> bool {
-        let on_second = |slot: &TextureSlot| self.placement(*slot).coordinates == 1;
-        let textured = |slot: &TextureSlot| self.texture_index(*slot).is_some();
-        TextureSlot::ALL
-            .iter()
-            .any(|slot| textured(slot) && on_second(slot))
+        let streams = self.coordinate_streams();
+        streams.first.coordinates == 1
+            || streams.second.is_some_and(|second| second.coordinates == 1)
     }
 
     /// The index of the texture of a slot that is applied: none for a slot without a texture,

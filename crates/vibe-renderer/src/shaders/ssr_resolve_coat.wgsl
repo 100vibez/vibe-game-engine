@@ -15,17 +15,16 @@ fn reflected_share(
     viewer: vec3<f32>,
 ) -> vec3<f32> {
     let coat = vec2<f32>(reflectance.y, max(reflectance.z, 0.04));
-    let clear = vec3<f32>(0.04);
     if COAT_ON_SCREEN && coat.x > 0.002 {
-        return environment_brdf(clear, coat.y, cosine) * coat.x;
+        return vec3<f32>(environment_coat(coat.y, cosine) * coat.x);
     }
     let base_color = textureLoad(gbuffer_base_color, pixel, 0);
-    let f0 = mix(clear, base_color.rgb, base_color.a);
+    let f0 = mix(vec3<f32>(0.04), base_color.rgb, base_color.a);
     let share = environment_brdf(f0, reflectance.r, cosine);
     if coat.x <= 0.0 {
         return share;
     }
     let normal = oct_decode(textureLoad(gbuffer_normal, pixel, 0).zw);
-    let taken = environment_brdf(clear, coat.y, saturate(dot(normal, viewer))).x;
+    let taken = environment_coat(coat.y, saturate(dot(normal, viewer)));
     return share * (1.0 - coat.x * taken);
 }

@@ -312,4 +312,16 @@ fn req_rnd_152_the_picture_of_a_coat_lies_as_the_occlusion_does() {
         (ClearCoat, PLAIN),
     ]);
     assert_eq!(both.coordinate_streams().left_out, [Transmission]);
+
+    // What lies apart from its partner takes no coordinate from the others, and no memory.
+    let free = textured(&[
+        (BaseColor, PLAIN),
+        (Emissive, PLAIN),
+        (Transmission, REPEATED),
+        (ClearCoat, ON_SECOND),
+    ]);
+    let streams = free.coordinate_streams();
+    assert_eq!(streams.on_second, [ClearCoat]);
+    assert_eq!(streams.left_out, [Transmission]);
+    assert!(free.reads_second_set() && !apart.reads_second_set());
 }

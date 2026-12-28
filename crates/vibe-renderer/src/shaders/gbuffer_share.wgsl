@@ -14,7 +14,7 @@ fn reflectance_of(
 ) -> vec4<f32> {
     var share = environment_brdf(mix(vec3<f32>(0.04), base_color, metallic), roughness, cosines.x);
     if coat.x > 0.0 {
-        let taken = environment_brdf(vec3<f32>(0.04), max(coat.y, 0.04), cosines.y).x;
+        let taken = environment_coat(max(coat.y, 0.04), cosines.y);
         share *= 1.0 - coat.x * taken;
     }
     return vec4<f32>(roughness, share);

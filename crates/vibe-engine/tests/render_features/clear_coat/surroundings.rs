@@ -142,8 +142,8 @@ fn req_rnd_152_reflections_on_the_screen_pass_through_the_coat() {
         (Surface::Forward, ClearCoat::Layer),
     ] {
         // The camera sees the place at 75 and at 82 degrees from the normal, where the coat
-        // reflects 24 and 45 %.
-        for (eye, expected) in [(0.8, 0.76), (0.42, 0.55)] {
+        // reflects 25 and 49 % (the table of the engine).
+        for (eye, expected) in [(0.8, 0.745), (0.42, 0.507)] {
             let bare = require_gpu!(mirrored_block(eye, metal(0.0), case));
             let share =
                 |bare: f32, floor| mirrored_block(eye, floor, case).expect("there is a GPU") / bare;

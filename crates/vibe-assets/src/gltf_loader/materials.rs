@@ -46,14 +46,29 @@ impl Transform {
             scale: pair("scale", 1.0),
             coordinates: transform
                 .get("texCoord")
-                .and_then(gltf::json::Value::as_u64)
-                .map(|set| set as u32),
+                .map(|set| set.as_u64().and_then(|set| u32::try_from(set).ok()))
+                // A set that is no number is one that no mesh has.
+                .map(|set| set.unwrap_or(u32::MAX)),
         })
     }
 }
 
-/// A texture as a file has it for a slot: its index, the set of coordinates and the transform.
-pub(super) type InFile = (usize, u32, Option<Transform>);
+/// A texture as a file has it for a slot: its index, and where it lies on the mesh.
+pub(super) type InFile = (usize, TexturePlacement);
+
+/// Where a texture on the set `coordinates` lies with its transform, which may name another set.
+pub(super) fn placement(coordinates: u32, transform: Option<Transform>) -> TexturePlacement {
+    let plain = TexturePlacement {
+        coordinates,
+        ..Default::default()
+    };
+    transform.map_or(plain, |transform| TexturePlacement {
+        coordinates: transform.coordinates.unwrap_or(coordinates),
+        offset: transform.offset,
+        rotation: transform.rotation,
+        scale: transform.scale,
+    })
+}
 
 /// The textures of a material as the file has them, for each slot.
 fn in_file(
@@ -62,8 +77,8 @@ fn in_file(
     coat: Option<InFile>,
 ) -> [Option<InFile>; 7] {
     let info = |info: gltf::texture::Info| {
-        let transform = Transform::of(&info);
-        (info.texture().index(), info.tex_coord(), transform)
+        let placement = placement(info.tex_coord(), Transform::of(&info));
+        (info.texture().index(), placement)
     };
     let pbr = material.pbr_metallic_roughness();
     let extensions_of_normal = file
@@ -81,15 +96,17 @@ fn in_file(
         material.normal_texture().map(|normal| {
             let transform =
                 extensions_of_normal.and_then(|e| Transform::among(e.others.get(TRANSFORM)));
-            (normal.texture().index(), normal.tex_coord(), transform)
+            (
+                normal.texture().index(),
+                placement(normal.tex_coord(), transform),
+            )
         }),
         material.occlusion_texture().map(|occlusion| {
             let transform =
                 extensions_of_occlusion.and_then(|e| Transform::among(e.others.get(TRANSFORM)));
             (
                 occlusion.texture().index(),
-                occlusion.tex_coord(),
-                transform,
+                placement(occlusion.tex_coord(), transform),
             )
         }),
         material.emissive_texture().map(info),
@@ -101,16 +118,9 @@ fn in_file(
     ]
 }
 
-/// The index of a texture and where it lies on the mesh. A mesh carries the first two sets
-/// of texture coordinates of a file (REQ-ASSET-044): a texture on a later set is left out.
-fn placed(
-    material: &gltf::Material,
-    slot: TextureSlot,
-    (texture, coordinates, transform): InFile,
-) -> Option<(usize, TexturePlacement)> {
-    let coordinates = transform
-        .and_then(|transform| transform.coordinates)
-        .unwrap_or(coordinates);
+/// Whether a mesh carries the coordinates that the texture of a slot reads: those are the first
+/// two sets of a file (REQ-ASSET-044). A texture on a later set is left out.
+fn is_carried(material: &gltf::Material, slot: TextureSlot, coordinates: u32) -> bool {
     if coordinates > 1 {
         log::warn!(
             "The {} texture of material '{}' uses texture coordinates {coordinates}, \
@@ -118,21 +128,8 @@ fn placed(
             slot.name(),
             material.name().unwrap_or("unnamed")
         );
-        return None;
     }
-    let placement = transform.map_or(
-        TexturePlacement {
-            coordinates,
-            ..Default::default()
-        },
-        |transform| TexturePlacement {
-            coordinates,
-            offset: transform.offset,
-            rotation: transform.rotation,
-            scale: transform.scale,
-        },
-    );
-    Some((texture, placement))
+    coordinates <= 1
 }
 
 /// Parses a GLTF material into our material structure. `file` is the same material as the
@@ -153,7 +150,8 @@ pub(super) fn parse_material(
         .into_iter()
         .zip(in_file(material, file, coat.texture))
     {
-        if let Some((index, placement)) = found.and_then(|found| placed(material, slot, found)) {
+        let found = found.filter(|(_, at)| is_carried(material, slot, at.coordinates));
+        if let Some((index, placement)) = found {
             indices[slot as usize] = Some(index);
             placements[slot as usize] = placement;
         }
@@ -182,13 +180,7 @@ pub(super) fn parse_material(
         occlusion_strength: occlusion
             .as_ref()
             .map_or(1.0, gltf::material::OcclusionTexture::strength),
-        alpha_mode: match material.alpha_mode() {
-            gltf::material::AlphaMode::Opaque => AlphaMode::Opaque,
-            gltf::material::AlphaMode::Mask => AlphaMode::Mask {
-                cutoff: material.alpha_cutoff().unwrap_or(0.5),
-            },
-            gltf::material::AlphaMode::Blend => AlphaMode::Blend,
-        },
+        alpha_mode: alpha_mode(material),
         base_color_texture_index: base,
         metallic_roughness_texture_index: metal,
         normal_texture_index: normal_index,
@@ -198,6 +190,16 @@ pub(super) fn parse_material(
     };
     warn_about_left_out(&read);
     read
+}
+
+fn alpha_mode(material: &gltf::Material) -> AlphaMode {
+    match material.alpha_mode() {
+        gltf::material::AlphaMode::Opaque => AlphaMode::Opaque,
+        gltf::material::AlphaMode::Mask => AlphaMode::Mask {
+            cutoff: material.alpha_cutoff().unwrap_or(0.5),
+        },
+        gltf::material::AlphaMode::Blend => AlphaMode::Blend,
+    }
 }
 
 /// Names in the log the textures of a material that are not applied (REQ-ASSET-044).

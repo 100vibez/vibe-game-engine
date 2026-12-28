@@ -148,15 +148,6 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         *index = input.maybe(Reader::len)?;
     }
     let [base, metal, normal, occlusion, emissive_texture, glass, coat] = indices;
-    let mut placements = [TexturePlacement::default(); 7];
-    for placement in &mut placements {
-        *placement = TexturePlacement {
-            coordinates: input.u32()?,
-            offset: input.floats::<2>()?,
-            rotation: input.f32()?,
-            scale: input.floats::<2>()?,
-        };
-    }
     Ok(ModelMaterial {
         name,
         base_color,
@@ -178,8 +169,22 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         normal_texture_index: normal,
         occlusion_texture_index: occlusion,
         emissive_texture_index: emissive_texture,
-        placements,
+        placements: placements(input)?,
     })
+}
+
+/// Where the textures of a material lie, in the order of its slots.
+fn placements(input: &mut Reader) -> Result<[TexturePlacement; 7], ModelError> {
+    let mut placements = [TexturePlacement::default(); 7];
+    for placement in &mut placements {
+        *placement = TexturePlacement {
+            coordinates: input.u32()?,
+            offset: input.floats::<2>()?,
+            rotation: input.f32()?,
+            scale: input.floats::<2>()?,
+        };
+    }
+    Ok(placements)
 }
 
 fn texture(input: &mut Reader, folder: Option<&Path>) -> Result<ModelTexture, ModelError> {

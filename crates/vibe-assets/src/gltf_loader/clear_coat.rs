@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::materials::{InFile, Transform};
+use super::materials::{placement, InFile, Transform};
 
 /// The name of the extension.
 pub(super) const NAME: &str = "KHR_materials_clearcoat";
@@ -61,8 +61,7 @@ fn texture(block: &Value, name: &str) -> Option<InFile> {
     let transform = extensions.and_then(|all| all.get("KHR_texture_transform"));
     Some((
         usize::try_from(index).ok()?,
-        coordinates,
-        Transform::among(transform),
+        placement(coordinates, Transform::among(transform)),
     ))
 }
 
@@ -147,6 +146,27 @@ mod tests {
         let (material, left_out) = coat(placed, "");
         assert_eq!(material.clearcoat_texture_index, None);
         assert_eq!(left_out.len(), 1, "{left_out:?}");
+
+        // Two ways to say the same place are one.
+        for (one, other) in [
+            (
+                r#","texCoord":1"#,
+                r#","extensions":{"KHR_texture_transform":{"texCoord":1}}"#,
+            ),
+            ("", r#","extensions":{"KHR_texture_transform":{}}"#),
+        ] {
+            let (material, left_out) = coat(one, other);
+            assert_eq!(material.clearcoat_texture_index, Some(1), "{other}");
+            assert!(left_out.is_empty(), "{left_out:?}");
+        }
+
+        // A set that is no number does not become the first one.
+        for set in ["4294967296", "-1", "\"0\""] {
+            let broken =
+                format!(r#","extensions":{{"KHR_texture_transform":{{"texCoord":{set}}}}}"#);
+            let (material, _) = coat(&broken, &broken);
+            assert_eq!(material.clearcoat_texture_index, None, "{set}");
+        }
 
         // A mesh carries the first two sets of coordinates.
         let third = r#","texCoord":2"#;
