@@ -5,6 +5,7 @@ use vibe_engine::physics::VehicleState;
 
 use super::{car_wet_load, Heard, Mixer, Said};
 use crate::car::WHEELBASE;
+use crate::driving::Controls;
 use crate::game::{engine_now, Car};
 use crate::road;
 use crate::sim::Sim;
@@ -48,11 +49,13 @@ pub fn proof_run(inside: bool) -> Run {
     let mut heard = Heard::default();
     let mut mixer = Mixer::new(&heard.now, RATE);
     let mut run = Run::default();
-    let mut stood = 0;
+    let (mut has_arrived, mut stood) = (false, 0);
     for step in 0..MOST {
-        let controls = if step < STANDS * STEPS {
-            sim.step(crate::driving::Controls::default());
-            crate::driving::Controls::default()
+        // The driver of the proof run goes on up the hill at a crawl. This one has arrived.
+        has_arrived |= sim.surveyed() > road::FIRST_DRIVE && sim.speed() < 0.5;
+        let controls = if step < STANDS * STEPS || has_arrived {
+            sim.step(Controls::default());
+            Controls::default()
         } else {
             sim.step_with_autopilot()
         };
@@ -60,8 +63,7 @@ pub fn proof_run(inside: bool) -> Run {
         run.frames
             .extend((0..RATE / STEPS).map(|_| mixer.frame(&heard.now)));
         run.stations.push(sim.surveyed());
-        let is_over = sim.surveyed() > road::FIRST_DRIVE && sim.speed().abs() < 0.05;
-        stood = if is_over { stood + 1 } else { 0 };
+        stood += u32::from(has_arrived);
         if stood > STANDS * STEPS {
             break;
         }
@@ -70,7 +72,7 @@ pub fn proof_run(inside: bool) -> Run {
 }
 
 /// What the game would tell the sound of this step.
-fn said(sim: &Sim, controls: crate::driving::Controls, inside: bool) -> Said {
+fn said(sim: &Sim, controls: Controls, inside: bool) -> Said {
     let course = sim.course.as_ref().expect("the car is on the road");
     let (place, right) = sim.place.unwrap_or_default();
     let half = f64::from(WHEELBASE) / 2.0;
@@ -113,9 +115,8 @@ mod tests {
             let most = most.fold(0.0_f32, |most, side| most.max(side.abs()));
             // The sheet leaves 3 dB.
             assert!((0.2..0.71).contains(&most), "{most}");
-            let seconds = |from: usize, to: usize| {
-                &run.frames[from * RATE as usize..to * RATE as usize]
-            };
+            let seconds =
+                |from: usize, to: usize| &run.frames[from * RATE as usize..to * RATE as usize];
             let idle = level(seconds(1, 2));
             let pull = level(seconds(3, 5));
             let whole = run.frames.len() / RATE as usize;
