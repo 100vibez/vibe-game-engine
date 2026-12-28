@@ -152,7 +152,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 - **Why:** it measures what a look on every pixel costs the G-buffer and the light of the surfaces at 2560×1440, for criterion 9 of REQ-RND-144: without a look in the scene, with a look that the wall does not name, and with the look on the wall, under the sun alone and with eight lamps that each reach every pixel. The times depend on the GPU and its clocks.
 - **Needs:** a GPU with timestamps, all features, and a quiet machine. It measures the GPU alone, so a release build is not needed. Without a GPU the test passes and prints "skipped"; with `VIBE_REQUIRE_GPU=1` it panics.
 - **Asserts:** the limits of the criterion under the sun alone, which are those of an RTX 2080 SUPER. It fails when the GPU gives no times. On another GPU the test prints its times and may fail.
-- **Decision:** ADR-0218, REQ-RND-144.
+- **Decision:** ADR-0218, REQ-RND-144, and REQ-RND-148 for the look with a highlight with an edge.
 - **Revisit:** when the shader of surfaces or the looks change.
 
 | Test | Source | Command | Added |

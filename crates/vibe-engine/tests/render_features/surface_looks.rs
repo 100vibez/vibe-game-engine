@@ -1,8 +1,9 @@
-//! Looks of surfaces: light in bands (REQ-RND-144) and a colour for shadows (REQ-RND-147),
-//! ADR-0218. What the tests share.
+//! Looks of surfaces: light in bands (REQ-RND-144), a colour for shadows (REQ-RND-147) and a
+//! highlight with an edge (REQ-RND-148), ADR-0218. What the tests share.
 
 mod bands;
 mod cost;
+mod highlight;
 mod in_scenes;
 mod shadow_colour;
 

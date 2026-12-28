@@ -55,6 +55,10 @@ pub struct LookHighlight {
     pub stretch: f32,
     /// Multiplies the highlight. A metal also gives it its own colour.
     pub tint: Vec3,
+    /// The roughness from which a surface has no highlight, from 0 to 1. It fades over the
+    /// 0.15 below. A rough surface has a highlight so wide that it would cover the whole of
+    /// it; at 1 every surface has one.
+    pub upto: f32,
 }
 
 impl Default for LookHighlight {
@@ -66,6 +70,7 @@ impl Default for LookHighlight {
             size: 1.0,
             stretch: 0.0,
             tint: Vec3::ONE,
+            upto: 0.6,
         }
     }
 }
@@ -160,14 +165,17 @@ impl SurfaceLook {
             None => [2.0, 0.0],
         };
         let ([at0, soft0], [at1, soft1]) = (edge(0), edge(1));
-        let (highlight, highlight_tint) = self.highlight.map_or([[0.0; 4]; 2], highlight_rows);
+        let [highlight, highlight_tint] = self.highlight.map_or([[0.0; 4]; 2], highlight_rows);
+        let upto = self
+            .highlight
+            .map_or(0.0, |highlight| highlight.upto.clamp(0.0, 1.0));
         LookUniform {
             highlight,
             highlight_tint,
             edges: [at0, soft0, at1, soft1],
             low: band(0).extend(1.0).to_array(),
             middle: band(1).extend(self.cast_soft.clamp(0.0, 1.0)).to_array(),
-            high: band(2).extend(0.0).to_array(),
+            high: band(2).extend(upto).to_array(),
             shade: self.shade.max(Vec3::ZERO).extend(0.0).to_array(),
             cast: self.cast.max(Vec3::ZERO).extend(0.0).to_array(),
         }
@@ -213,7 +221,8 @@ pub struct LookUniform {
     low: [f32; 4],
     /// Level and tint of the middle band (rgb), and `cast_soft` (a).
     middle: [f32; 4],
-    /// Level and tint of the highest band (rgb).
+    /// Level and tint of the highest band (rgb), and the roughness from which a surface has
+    /// no highlight with an edge (a).
     high: [f32; 4],
     /// The colour of the side turned away from the sun (rgb).
     shade: [f32; 4],
@@ -329,6 +338,7 @@ mod tests {
         .row();
         assert_eq!(row.highlight, [0.01, 0.05, 4.0, 0.25]);
         assert_eq!(row.highlight_tint, [1.0, 0.5, 0.0, 0.9]);
+        assert_eq!(row.high[3], 0.6);
     }
 
     #[test]

@@ -229,7 +229,36 @@ let body = Material { look: Some("paint".to_owned()), ..Material::from_rgb(0.8, 
 | `cast` | colour | white | The same in a cast shadow |
 
 - A scene holds at most 15 looks. `default_look` names the look of materials that name none.
-- The highlight of a surface, the fall of a lamp's light with distance, fog and the air are not changed. A metal keeps its highlight.
+- The fall of a lamp's light with distance, fog and the air are not changed. The highlight is that of the material, and a metal keeps it, unless the look has `highlight`.
+
+`highlight` gives the highlight of a light an edge ([REQ-RND-148](../requirements/rendering/REQ-RND-148.md)). Inside the edge it has one brightness, outside it there is none:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::{LookHighlight, SurfaceLook};
+
+let paint = SurfaceLook {
+    highlight: Some(LookHighlight {
+        at: 0.5,
+        level: 1.5,
+        tint: Vec3::new(1.0, 0.95, 0.8),
+        ..Default::default()
+    }),
+    ..SurfaceLook::named("paint")
+};
+```
+
+| Setting | Range | Default | Meaning |
+|---|---|---|---|
+| `at` | above 0 to 1 | 0.5 | Where the highlight ends, as a share of its brightness in the middle. A smaller value is a larger highlight |
+| `soft` | 0 to 1 | 0.05 | The width of the blend at the edge, in the same unit |
+| `level` | 0 to 4 | 1 | The brightness inside, as a share of what the light gives a white matt surface that faces it |
+| `size` | 0.25 to 4 | 1 | At 2 the highlight is twice as wide. Its size follows the roughness of the material |
+| `stretch` | −1 to 1 | 0 | Width × (1 + `stretch`) along the horizon of the picture, height × (1 − `stretch`) |
+| `tint` | colour | white | Multiplies the highlight. A metal also gives it its own colour |
+| `upto` | 0 to 1 | 0.6 | The roughness from which a surface has no highlight. It fades over the 0.15 below. At 1 every surface has one, and on a rough surface it covers all that faces the light |
+
+- A cast shadow has no highlight.
 - The colours of shadows multiply the light that is there. A scene without a sun has none, and a dark room stays dark.
 - A scene without looks is drawn exactly as before, and a surface without a look beside a banded one too.
 

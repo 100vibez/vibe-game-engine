@@ -108,8 +108,7 @@ pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use pixel_art::PixelArtView;
 mod water;
 pub use look::{
-    BandEdge, LookHighlight, LookNames, LookRows, LookUniform, SurfaceLook, SurfaceLooks,
-    MAX_LOOKS,
+    BandEdge, LookHighlight, LookNames, LookRows, LookUniform, SurfaceLook, SurfaceLooks, MAX_LOOKS,
 };
 pub use water::{LevelWater, WaterBody};
 

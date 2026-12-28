@@ -11,7 +11,8 @@ struct Look {
     // Level and tint of the middle band (rgb), and the width of the blend at the edge of a
     // cast shadow, as a share of what the filter of the shadow gives (a)
     middle: vec4<f32>,
-    // Level and tint of the highest band (rgb)
+    // Level and tint of the highest band (rgb), and the roughness from which a surface has no
+    // highlight with an edge (a)
     high: vec4<f32>,
     // Colour of bounced and ambient light on the side turned away from the sun (rgb)
     shade: vec4<f32>,
@@ -31,9 +32,10 @@ struct Looks {
 
 @group(6) @binding(19) var<uniform> looks: Looks;
 
-// The look of the surface that is lit, and how far its normal turns to the next pixel across
-// and down.
-var<private> look: Look;
+// The row of the look of the surface that is lit, and how far its normal turns to the next
+// pixel across and down. The settings are read from the table where they are used: a copy of
+// the whole row costs every pixel time, also one without a look.
+var<private> look_row: u32;
 var<private> turn_across: vec3<f32>;
 var<private> turn_down: vec3<f32>;
 // What the look makes of bounced and ambient light: the sun sets it.
@@ -51,14 +53,14 @@ fn of_one_surface(turn: vec3<f32>) -> vec3<f32> {
 }
 
 fn look_begins(surface: Surface) {
-    look = looks.rows[surface.look];
+    look_row = surface.look;
     turn_across = of_one_surface(surface.turn_across);
     turn_down = of_one_surface(surface.turn_down);
     shadow_colour = vec3<f32>(1.0);
 }
 
 fn has_look() -> bool {
-    return look.low.a > 0.0;
+    return looks.rows[look_row].low.a > 0.0;
 }
 
 /// The cosine between the surface and a light. A normal map cannot turn a surface towards a
@@ -90,15 +92,35 @@ struct Band {
 fn band_of(N: vec3<f32>, L: vec3<f32>, reach: f32) -> Band {
     let cosine = cosine_to(N, L);
     let change = min(abs(dot(turn_across, L)) + abs(dot(turn_down, L)), WIDEST_TURN);
-    let first = band_step(cosine, change, look.edges.x, look.edges.y);
-    let second = band_step(cosine, change, look.edges.z, look.edges.w);
-    let lit = mix(mix(look.low.rgb, look.middle.rgb, first), look.high.rgb, second);
-    let open = clamp((reach - 0.5) / max(look.middle.a, 1e-3) + 0.5, 0.0, 1.0);
-    return Band(mix(min(look.low.rgb, lit), lit, open), first, open);
+    let first = band_step(
+        cosine, change, looks.rows[look_row].edges.x, looks.rows[look_row].edges.y,
+    );
+    let second = band_step(
+        cosine, change, looks.rows[look_row].edges.z, looks.rows[look_row].edges.w,
+    );
+    let lit = mix(
+        mix(looks.rows[look_row].low.rgb, looks.rows[look_row].middle.rgb, first),
+        looks.rows[look_row].high.rgb,
+        second,
+    );
+    let open = clamp((reach - 0.5) / max(looks.rows[look_row].middle.a, 1e-3) + 0.5, 0.0, 1.0);
+    return Band(mix(min(looks.rows[look_row].low.rgb, lit), lit, open), first, open);
 }
 
 // The half vector turns by about this much from one pixel to the next on a flat surface.
 const LEAST_CHANGE: f32 = 5e-4;
+// The blend at the edge of a highlight, in pixels of turning normal.
+const HIGHLIGHT_BLEND: f32 = 1.5;
+// A highlight fades over this much roughness below the roughness at which it is gone.
+const HIGHLIGHT_FADE: f32 = 0.15;
+
+/// How much of its highlight with an edge a surface of this roughness has. A rough surface
+/// has none: its highlight would be as wide as the surface.
+fn highlight_of(roughness: f32) -> f32 {
+    let upto = looks.rows[look_row].high.a;
+    let fades = 1.0 - smoothstep(upto - HIGHLIGHT_FADE, upto, roughness);
+    return select(fades, 1.0, upto >= 1.0);
+}
 
 /// The sine between the normal and the half vector at which the highlight of a material with
 /// the squared width `a2` has the share `share` of its peak.
@@ -110,12 +132,12 @@ fn sine_at(share: f32, a2: f32) -> f32 {
 /// edge lies where the highlight of the material, as wide as `size` makes it, has the share
 /// `at` of its peak.
 fn edged_highlight(N: vec3<f32>, H: vec3<f32>, roughness: f32) -> f32 {
-    let width = min(roughness * roughness * look.highlight.w, 0.99);
+    let width = min(roughness * roughness * looks.rows[look_row].highlight.w, 0.99);
     let a2 = width * width;
     // How far the half vector is from the normal, in the surface.
     let aside = H - N * dot(N, H);
     var distance = dot(aside, aside);
-    let stretch = look.highlight_tint.a;
+    let stretch = looks.rows[look_row].highlight_tint.a;
     // The horizon of the picture, laid into the surface.
     let right = (vec4<f32>(1.0, 0.0, 0.0, 0.0) * camera.view).xyz;
     let across = right - N * dot(N, right);
@@ -126,11 +148,14 @@ fn edged_highlight(N: vec3<f32>, H: vec3<f32>, roughness: f32) -> f32 {
         let high = dot(aside, cross(N, level_way)) / (1.0 - stretch);
         distance = wide * wide + high * high;
     }
-    let at = look.highlight.x;
-    let inner = sine_at(min(at + 0.5 * look.highlight.y, 1.0), a2);
-    let outer = sine_at(max(at - 0.5 * look.highlight.y, 1e-3), a2);
+    let at = looks.rows[look_row].highlight.x;
+    let inner = sine_at(min(at + 0.5 * looks.rows[look_row].highlight.y, 1.0), a2);
+    let outer = sine_at(max(at - 0.5 * looks.rows[look_row].highlight.y, 1e-3), a2);
     let turn = min(length(turn_across) + length(turn_down), WIDEST_TURN);
-    let blend = 0.5 * max(outer - inner, max(turn, LEAST_CHANGE));
+    // Wider than the blend of a band: a highlight is many times brighter than the surface
+    // around it, and a thinner border does not stay at rest when the picture is smoothed over
+    // time.
+    let blend = 0.5 * max(outer - inner, HIGHLIGHT_BLEND * max(turn, LEAST_CHANGE));
     let edge = sine_at(at, a2);
     return 1.0 - smoothstep(edge - blend, edge + blend, sqrt(distance));
 }
@@ -155,12 +180,14 @@ fn banded(
         return diffuse * radiance;
     }
     let H = normalize(V + L);
-    if look.highlight.x > 0.0 {
+    if looks.rows[look_row].highlight.x > 0.0 {
         // One brightness inside the edge: a share of what the light gives a white matt surface
         // that faces it. A metal gives it its colour. It ends with the band of a cast shadow.
-        let colour = look.highlight_tint.rgb * mix(vec3<f32>(1.0), albedo, metallic);
-        let facing = clamp(NdotL * 20.0, 0.0, 1.0) * band.open;
-        let highlight = edged_highlight(N, H, roughness) * look.highlight.z / PI;
+        let colour = looks.rows[look_row].highlight_tint.rgb
+            * mix(vec3<f32>(1.0), albedo, metallic);
+        let facing = clamp(NdotL * 20.0, 0.0, 1.0) * band.open * highlight_of(roughness);
+        let highlight = edged_highlight(N, H, roughness)
+            * looks.rows[look_row].highlight.z / PI;
         return (diffuse + colour * highlight * facing) * radiance;
     }
     let D = distribution_ggx(N, H, roughness);
@@ -189,8 +216,8 @@ fn sun_lit(
     }
     let band = band_of(N, L, reach);
     if first {
-        let in_sight = mix(look.cast_shadow.rgb, vec3<f32>(1.0), band.open);
-        shadow_colour = mix(look.shade.rgb, in_sight, band.above);
+        let in_sight = mix(looks.rows[look_row].cast_shadow.rgb, vec3<f32>(1.0), band.open);
+        shadow_colour = mix(looks.rows[look_row].shade.rgb, in_sight, band.above);
     }
     return banded(N, V, L, radiance, albedo, metallic, roughness, F0, reach, band);
 }
@@ -200,8 +227,9 @@ fn lamp_is_behind(cosine: f32, flat_cosine: f32) -> bool {
     if !has_look() {
         return cosine <= 0.0 || flat_cosine <= 0.0;
     }
-    let dark = all(look.low.rgb == vec3<f32>(0.0));
-    return dark && cosine < look.edges.x - 0.5 * max(look.edges.y, WIDEST_TURN);
+    let dark = all(looks.rows[look_row].low.rgb == vec3<f32>(0.0));
+    return dark && cosine < looks.rows[look_row].edges.x
+        - 0.5 * max(looks.rows[look_row].edges.y, WIDEST_TURN);
 }
 
 /// Light of a lamp, of which `reach` arrives: in bands by its own cosine. Its fall with

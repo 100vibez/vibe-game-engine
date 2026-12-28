@@ -1,18 +1,19 @@
-//! REQ-RND-144, criterion 9: the time of a look on every pixel.
+//! REQ-RND-144, criterion 9, and REQ-RND-148, criterion 9: the time of a look on every pixel.
 
 use std::time::Duration;
 
 use super::*;
 use crate::common::require_gpu;
-use vibe_engine::renderer::PointLight;
+use vibe_engine::renderer::{LookHighlight, PointLight};
 
 /// Frames before the times count, and frames that count.
 const BEFORE: u32 = 30;
 const COUNTED: u32 = 200;
 
 /// A wall that fills the picture, under the sun and so many lamps that each reach all of it.
-/// The scene has a look if `looks`, and the wall names it if `named`.
-fn wall(looks: bool, named: bool, lamps: u32) -> TestScene {
+/// The scene has a look if `looks`, with a highlight with an edge if `edged`, and the wall
+/// names it if `named`.
+fn wall(looks: bool, named: bool, lamps: u32, edged: bool) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 4.0), Vec3::ZERO);
     scene.sun(sun_light());
     let grey = matte(0.5, 0.5, 0.5);
@@ -25,7 +26,11 @@ fn wall(looks: bool, named: bool, lamps: u32) -> TestScene {
         entity.component("PointLight", &light).build();
     }
     if looks {
-        add_looks(&mut scene, vec![look(&[(0.0, 0.02), (0.5, 0.02)])]);
+        let look = SurfaceLook {
+            highlight: edged.then(LookHighlight::default),
+            ..look(&[(0.0, 0.02), (0.5, 0.02)])
+        };
+        add_looks(&mut scene, vec![look]);
     }
     scene
 }
@@ -51,20 +56,22 @@ fn times(scene: &TestScene) -> Option<[Duration; 2]> {
     }))
 }
 
-/// What a look adds under the sun alone is held to the limits. The times with eight lamps
-/// that each reach every pixel, and of a wall without a look in a scene with looks, are
-/// printed.
+/// What a look adds under the sun alone is held to the limits, without and with a highlight
+/// with an edge. The times with eight lamps that each reach every pixel, and of a wall
+/// without a look in a scene with looks, are printed.
 #[test]
 #[ignore = "a measurement on a quiet GPU at 1440p"]
 fn time_of_a_look_on_every_pixel() {
     for lamps in [0, 8] {
-        let without = require_gpu!(times(&wall(false, false, lamps)));
-        let beside = times(&wall(true, false, lamps)).expect("there is a GPU");
-        let with = times(&wall(true, true, lamps)).expect("there is a GPU");
+        let without = require_gpu!(times(&wall(false, false, lamps, false)));
+        let beside = times(&wall(true, false, lamps, false)).expect("there is a GPU");
+        let with = times(&wall(true, true, lamps, false)).expect("there is a GPU");
+        let edged = times(&wall(true, true, lamps, true)).expect("there is a GPU");
         println!("{lamps} lamps, G-buffer and light of the surfaces:");
         println!("  no look in the scene {without:?}");
         println!("  a look in the scene, none on the wall {beside:?}");
         println!("  the look on the wall {with:?}");
+        println!("  the look with a highlight with an edge on the wall {edged:?}");
         if lamps == 0 {
             let more = |pass: usize| with[pass].saturating_sub(without[pass]);
             let (gbuffer, light) = (more(0), more(1));
@@ -73,6 +80,11 @@ fn time_of_a_look_on_every_pixel() {
                 "G-buffer: {gbuffer:?} more"
             );
             assert!(light <= Duration::from_micros(150), "light: {light:?} more");
+            let light = edged[1].saturating_sub(without[1]);
+            assert!(
+                light <= Duration::from_micros(150),
+                "light with the highlight: {light:?} more"
+            );
         }
     }
 }
