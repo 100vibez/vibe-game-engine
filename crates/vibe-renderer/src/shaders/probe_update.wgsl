@@ -33,10 +33,6 @@ const MOST_RAYS: u32 = 96u;
 var<workgroup> directions: array<vec3<f32>, MOST_RAYS>;
 var<workgroup> found: array<vec4<f32>, MOST_RAYS>;
 
-fn probe_in_slot(slot: u32) -> u32 {
-    return probe_in_order((probe_grids.now.first_probe + slot) % measured_probes());
-}
-
 /// Part that the new measurement of the light has. Later ones count more than early ones, which
 /// did not yet know the light that bounces, or still knew that of a lamp that is off.
 fn new_light_part(samples: f32) -> f32 {
@@ -114,9 +110,10 @@ fn tile_origin(index: u32, size: u32) -> vec2<u32> {
 fn read_rays(slot: u32, local: u32, invocations: u32) {
     let turn = turn_of_probe(probe_in_slot(slot));
     let count = min(probe_grids.now.rays, MOST_RAYS);
+    let first = rays_of_slot(slot);
     for (var ray = local; ray < count; ray = ray + invocations) {
         directions[ray] = ray_direction(ray, turn);
-        found[ray] = rays[slot * probe_grids.now.rays + ray];
+        found[ray] = rays[first + ray];
     }
 }
 
@@ -126,6 +123,9 @@ fn update_light(
     @builtin(local_invocation_id) pixel: vec3<u32>,
     @builtin(local_invocation_index) local: u32,
 ) {
+    if group.x >= chosen_probes() {
+        return;
+    }
     read_rays(group.x, local, LIGHT_PIXELS * LIGHT_PIXELS);
     workgroupBarrier();
     let index = probe_in_slot(group.x);
@@ -140,7 +140,7 @@ fn update_light(
     }
     let place = index * LIGHT_PIXELS * LIGHT_PIXELS + pixel.y * LIGHT_PIXELS + pixel.x;
     var measured = sum / max(weights, 1e-5);
-    let glows = probe_grids.now.update_count * probe_grids.now.rays + group.x * 2u * GLOW_RAYS;
+    let glows = glows_of_slot(group.x);
     for (var i = 0u; i < GLOW_RAYS; i = i + 1u) {
         let facing = max(dot(direction, rays[glows + 2u * i + 1u].xyz), 0.0);
         measured += facing / 3.14159265359 * rays[glows + 2u * i].rgb;
@@ -162,6 +162,9 @@ fn update_depth(
     @builtin(local_invocation_id) pixel: vec3<u32>,
     @builtin(local_invocation_index) local: u32,
 ) {
+    if group.x >= chosen_probes() {
+        return;
+    }
     read_rays(group.x, local, DEPTH_PIXELS * DEPTH_PIXELS);
     workgroupBarrier();
     let index = probe_in_slot(group.x);
@@ -196,7 +199,7 @@ fn update_depth(
 /// use.
 @compute @workgroup_size(64)
 fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
-    if id.x >= probe_grids.now.update_count {
+    if id.x >= chosen_probes() {
         return;
     }
     let index = probe_in_slot(id.x);
@@ -206,6 +209,7 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     let samples = valid_samples(state, index);
     var distances = min(valid_distances(state, index) + 1.0, 255.0);
     let turn = turn_of_probe(index);
+    let times = measurement(index) + 1u;
     if begins_anew(state, index) {
         state = ProbeState(vec3<f32>(0.0), 0.0, place.name, 0u);
     }
@@ -222,7 +226,7 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     // Directions in which the probe sees the back of a face that it lies on.
     var touching = vec3<f32>(0.0);
     for (var ray = 0u; ray < probe_grids.now.rays; ray = ray + 1u) {
-        let distance = rays[id.x * probe_grids.now.rays + ray].a;
+        let distance = rays[rays_of_slot(id.x) + ray].a;
         let direction = ray_direction(ray, turn);
         if distance < 0.0 {
             backs += 1.0;
@@ -274,4 +278,5 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     let use_flag = select(1u, 0u, inside);
     state.flags = use_flag | (moves << 1u) | stamp_of_now() | (u32(distances) << 24u);
     probe_states[index] = state;
+    probe_states[turns_at(index)].flags = times;
 }

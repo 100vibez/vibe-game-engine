@@ -21,10 +21,6 @@ fn surface_in_order(order: u32) -> u32 {
     return order;
 }
 
-fn order_of_surface(slot: u32) -> u32 {
-    return slot;
-}
-
 /// Light that arrives at a surface from around two directions, from the grid; while the
 /// picture passes from the copy of the probes, mixed with the copy's (ADR-0140).
 fn light_from_probes(

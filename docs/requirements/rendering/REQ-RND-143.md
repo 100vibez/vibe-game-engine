@@ -39,6 +39,8 @@ Each criterion gets a test in `crates/vibe-engine/tests/render_features/` with t
 | 4 | After 61 times: 1.5 % in the room, 0.5 % in the hall, 0.2 % in the street |
 | 5 | 1.4 to 1.7 ms in the passes of the GPU, with the shadow of the torch. In the trial, by the clock, 2.2 to 3.0 ms |
 
+**Built so far:** step 1 of ADR-0213. A probe that comes into the grid with the camera no longer waits for those that know their light: `req_rnd_143_probes_that_know_their_light_do_not_take_the_turn_of_new_ones` in `crates/vibe-renderer/src/gi/probes/choose/tests.rs`, on the GPU. It brings the camera in the street to 31 and 59 frames. No criterion is met by this step alone.
+
 ## Notes
 
 - A level that is loaded, and the first scene of a game, have no light at rest yet. REQ-RND-105, criterion 6, says how long they wait unseen. #1598 stores the light at rest with the level.

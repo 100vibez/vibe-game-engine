@@ -43,7 +43,8 @@ const MAX_LAMPS_PER_RAY: u32 = 64u;
 @group(0) @binding(5) var<storage, read> probe_tables: ProbeTables;
 @group(1) @binding(0) var<storage, read> nodes: array<Node>;
 @group(1) @binding(1) var<storage, read> triangles: array<Triangle>;
-// Light that arrives, as the probes store it (rgb), and distance (a). The distance is negative for a back.
+// The list of the probes that are measured (`probe_turns.wgsl`), and after it the rays: light that
+// arrives, as the probes store it (rgb), and distance (a). The distance is negative for a back.
 @group(1) @binding(2) var<storage, read_write> rays: array<vec4<f32>>;
 @group(1) @binding(3) var<uniform> lighting: LightingUniform;
 @group(1) @binding(4) var sky: texture_cube<f32>;
@@ -223,18 +224,18 @@ fn glow_chance(place: vec3<f32>, leaf: u32) -> f32 {
 
 /// One ray to a point of a glowing body. The rays that go anywhere find such bodies too:
 /// both count with weights that add up to one (balance heuristic, Veach 1995).
-fn look_at_glow(slot: u32, total: u32) {
+fn look_at_glow(slot: u32) {
     let probe = slot / GLOW_RAYS;
-    if probe >= probe_grids.now.update_count {
+    if probe >= chosen_probes() {
         return;
     }
-    let row = total + 2u * slot;
+    let row = glows_of_slot(probe) + 2u * (slot % GLOW_RAYS);
     rays[row] = vec4<f32>(0.0);
     rays[row + 1u] = vec4<f32>(0.0);
     if glows[0].x == 0u {
         return;
     }
-    let index = probe_in_order((probe_grids.now.first_probe + probe) % measured_probes());
+    let index = probe_in_slot(probe);
     let state = probe_states[index];
     let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
     let origin = probe_position(probe_place(index), offset);
@@ -293,12 +294,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let total = probe_grids.now.update_count * probe_grids.now.rays;
     let slot = id.x;
     if slot >= total {
-        look_at_glow(slot - total, total);
+        look_at_glow(slot - total);
         return;
     }
     let ray = slot % probe_grids.now.rays;
-    let order = (probe_grids.now.first_probe + slot / probe_grids.now.rays) % measured_probes();
-    let index = probe_in_order(order);
+    let chosen = slot / probe_grids.now.rays;
+    if chosen >= chosen_probes() {
+        return;
+    }
+    let row = rays_of_slot(chosen) + ray;
+    let index = probe_in_slot(chosen);
     let place = probe_place(index);
     let state = probe_states[index];
     let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
@@ -312,13 +317,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // The probes keep their light without the exposure of the camera (ADR-0140).
     let stored = 1.0 / (PROBE_LIGHT_UNIT * probe_grids.exposure);
     if hit.distance >= FAR {
-        rays[slot] = vec4<f32>(textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb * stored, FAR);
+        rays[row] = vec4<f32>(textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb * stored, FAR);
         return;
     }
     if hit.is_back {
         // The probe is inside of something, or sees the inside of it. A back at distance 0
         // keeps its sign.
-        rays[slot] = vec4<f32>(0.0, 0.0, 0.0, -max(hit.distance, TOUCHING));
+        rays[row] = vec4<f32>(0.0, 0.0, 0.0, -max(hit.distance, TOUCHING));
         return;
     }
     let t = triangles[hit.triangle];
@@ -345,5 +350,5 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let light = glow + albedo * (direct / PI + arrives);
     // Not more than the probes can store.
-    rays[slot] = vec4<f32>(min(light * stored, vec3<f32>(65504.0)), hit.distance);
+    rays[row] = vec4<f32>(min(light * stored, vec3<f32>(65504.0)), hit.distance);
 }
