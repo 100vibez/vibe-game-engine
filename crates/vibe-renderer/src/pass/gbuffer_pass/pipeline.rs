@@ -143,7 +143,7 @@ impl Source {
             vertex: wgpu::VertexState {
                 module: shader,
                 entry_point: Some("vs_main"),
-                buffers: &[Some(Vertex::desc())],
+                buffers: &Vertex::with_second_coordinates(),
                 compilation_options: Default::default(),
             },
             fragment: Some(wgpu::FragmentState {

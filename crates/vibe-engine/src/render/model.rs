@@ -5,20 +5,20 @@ use std::sync::Arc;
 use glam::{Vec3, Vec4};
 use vibe_assets::gpu_texture::TextureContent;
 use vibe_assets::AssetId;
-use vibe_assets::{AlphaMode, Model as ModelData, ModelMaterial};
+use vibe_assets::{AlphaMode, Model as ModelData, ModelMaterial, TextureSlot};
 use vibe_renderer::objects::SurfaceKind;
 use vibe_renderer::work::WorkCounter;
 use vibe_renderer::{GpuMesh, Material};
 
 use super::copies::{Copies, Made};
-use super::mesh_cache::merge_by_material;
+use super::mesh_cache::{merge_by_material, MergedMesh};
 use super::textures::{MaterialTextures, PictureSource, TextureId, Textures};
 use crate::asset_loading::{Found, Named, Stores};
 
 mod glass;
 mod images;
 
-use images::{spread_pairs, used_images};
+use images::{spread_normals, spread_pairs, used_images};
 
 /// Everything in a model that uses the same material.
 pub(super) struct ModelPart {
@@ -75,7 +75,7 @@ fn make_copies(
     counter: Option<&WorkCounter>,
 ) -> Result<ModelCopies, String> {
     let mut meshes = merge_by_material(&scene);
-    meshes.retain(|_, mesh| !mesh.indices.is_empty());
+    meshes.retain(|_, mesh| !mesh.data.indices.is_empty());
     if meshes.is_empty() {
         return Err("the file contains no triangles".to_string());
     }
@@ -87,9 +87,9 @@ fn make_copies(
         .collect();
 
     // Preparing a mesh takes long, so each has a thread.
-    let prepare_mesh = |mesh| {
+    let prepare_mesh = |mesh: &MergedMesh| {
         let _work = counter.map(WorkCounter::enter);
-        GpuMesh::from_mesh_data(device, mesh)
+        mesh.on_gpu(device)
     };
     let meshes: Vec<GpuMesh> = std::thread::scope(|scope| {
         let threads: Vec<_> = meshes
@@ -406,17 +406,18 @@ fn texture_name(path: &str, image: usize) -> String {
     format!("{path}#image{image}")
 }
 
-/// The textures of a material, and what they hold.
+/// The textures of a material that are applied, and what they hold.
 fn material_textures(material: &ModelMaterial) -> [(Option<usize>, TextureContent); 5] {
+    let of = |slot| material.applied_texture(slot);
     [
-        (material.base_color_texture_index, TextureContent::Color),
+        (of(TextureSlot::BaseColor), TextureContent::Color),
         (
-            material.metallic_roughness_texture_index,
+            of(TextureSlot::MetallicRoughness),
             TextureContent::MetallicRoughness,
         ),
-        (material.normal_texture_index, TextureContent::Normal),
-        (material.emissive_texture_index, TextureContent::Color),
-        (material.occlusion_texture_index, TextureContent::Occlusion),
+        (of(TextureSlot::Normal), TextureContent::Normal),
+        (of(TextureSlot::Emissive), TextureContent::Color),
+        (of(TextureSlot::Occlusion), TextureContent::Occlusion),
     ]
 }
 
@@ -430,7 +431,7 @@ fn to_material(
 ) -> (Material, MaterialTextures) {
     let found = material_textures(source).map(|(index, content)| {
         let is_roughness = content == TextureContent::MetallicRoughness;
-        let normals = source.normal_texture_index.filter(|_| is_roughness);
+        let normals = spread_normals(source).filter(|_| is_roughness);
         index.and_then(|index| texture(index, content, normals))
     });
     let ids = found

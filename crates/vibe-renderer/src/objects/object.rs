@@ -14,6 +14,8 @@ pub struct DrawObject {
     /// The entity that it belongs to.
     pub entity: Entity,
     pub vertex_buffer: Arc<Buffer>,
+    /// The second texture coordinates of the vertices, if the mesh has them (REQ-ASSET-044).
+    pub second_coordinates: Option<Arc<Buffer>>,
     pub index_buffer: Arc<Buffer>,
     pub indices: Range<u32>,
     /// Textures of the material, or `None` for none.

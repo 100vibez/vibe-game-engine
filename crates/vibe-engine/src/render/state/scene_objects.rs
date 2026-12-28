@@ -302,10 +302,13 @@ impl RenderState {
             });
         }
         self.add_ray_piece(new, &piece, row);
+        let second = piece.mesh.second_coordinates.as_ref();
+        let second = second.map(|second| Arc::clone(&second.buffer));
         let chunks = piece.mesh.chunks.iter();
         new.objects.extend(chunks.map(|chunk| DrawObject {
             entity: piece.entity,
             vertex_buffer: Arc::clone(&piece.mesh.vertex_buffer),
+            second_coordinates: second.clone(),
             index_buffer: Arc::clone(&piece.mesh.index_buffer),
             indices: chunk.indices.clone(),
             material: material.clone(),
@@ -336,10 +339,15 @@ impl RenderState {
         values.texture_mapping[3] = piece.glass[1];
         values.move_to(transform);
         values.set_look(self.looks.row_of(piece.material.look.as_deref()));
+        let mut flags = values.texture_params[0] as u32;
         if bound.as_ref().is_some_and(|bound| bound.normal_has_sign) {
-            let flags = values.texture_params[0] as u32 | TextureFlags::NORMAL_HAS_SIGN;
-            values.set_texture_flags(flags);
+            flags |= TextureFlags::NORMAL_HAS_SIGN;
         }
+        // A material that hides the repeats of its maps reads them all at the first coordinate.
+        if !piece.material.hide_repeats {
+            flags |= piece.mesh.second_maps();
+        }
+        values.set_texture_flags(flags);
         (values, bound.map(|bound| bound.group))
     }
 
@@ -460,5 +468,7 @@ mod memory_tests;
 mod ray_tests;
 #[cfg(test)]
 mod reload_tests;
+#[cfg(test)]
+mod second_coordinates_tests;
 #[cfg(test)]
 mod tests;

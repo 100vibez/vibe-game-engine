@@ -149,8 +149,8 @@ impl GltfLoader {
         let mut textures = Vec::new();
 
         // Load materials
-        for material in document.materials() {
-            materials.push(materials::parse_material(&material));
+        for (material, file) in document.materials().zip(&document.as_json().materials) {
+            materials.push(materials::parse_material(&material, file));
         }
 
         // Load textures
@@ -184,6 +184,11 @@ impl GltfLoader {
                     .read_tex_coords(0)
                     .map(|uvs| uvs.into_f32().collect::<Vec<[f32; 2]>>());
 
+                // The second set, for textures that lie on it (REQ-ASSET-044)
+                let second_uvs = reader
+                    .read_tex_coords(1)
+                    .map(|uvs| uvs.into_f32().collect::<Vec<[f32; 2]>>());
+
                 // Read indices (optional)
                 let indices = reader
                     .read_indices()
@@ -196,6 +201,7 @@ impl GltfLoader {
                     positions,
                     normals,
                     uvs,
+                    second_uvs,
                     indices,
                     material_index,
                 });

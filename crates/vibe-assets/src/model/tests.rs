@@ -13,6 +13,7 @@ fn model(folder: &Path) -> Model {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, -0.5]],
         normals: Some(vec![[0.0, 0.0, 1.0]; 3]),
         uvs: Some(vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+        second_uvs: Some(vec![[0.5, 0.5], [0.75, 0.5], [0.5, 0.25]]),
         indices: Some(vec![0, 1, 2]),
         material_index: Some(1),
     };
@@ -20,6 +21,7 @@ fn model(folder: &Path) -> Model {
         positions: vec![[2.0, 2.0, 2.0]; 3],
         normals: None,
         uvs: None,
+        second_uvs: None,
         indices: None,
         material_index: None,
     };
@@ -110,7 +112,15 @@ fn textures(folder: &Path) -> Vec<ModelTexture> {
 
 /// A material with every kind of value, and one that is blended.
 fn materials() -> (ModelMaterial, ModelMaterial) {
+    let mut placements = [TexturePlacement::default(); 6];
+    placements[TextureSlot::Transmission as usize] = TexturePlacement {
+        coordinates: 1,
+        offset: [0.25, -0.5],
+        rotation: 0.75,
+        scale: [30.0, 2.0],
+    };
     let glass = ModelMaterial {
+        placements,
         name: Some("glass".into()),
         base_color: [0.5, 0.25, 1.0, 0.75],
         transmission: 0.9,

@@ -453,14 +453,7 @@ impl Loader<'_> {
 /// The textures of a file that one of its materials shows.
 pub(crate) fn used_textures(scene: &Model) -> Vec<usize> {
     let of_material = |material: &vibe_assets::ModelMaterial| {
-        [
-            material.base_color_texture_index,
-            material.metallic_roughness_texture_index,
-            material.normal_texture_index,
-            material.emissive_texture_index,
-            material.occlusion_texture_index,
-            material.transmission_texture_index,
-        ]
+        vibe_assets::TextureSlot::ALL.map(|slot| material.applied_texture(slot))
     };
     let used = scene.materials.iter().flat_map(of_material);
     used.flatten().collect()

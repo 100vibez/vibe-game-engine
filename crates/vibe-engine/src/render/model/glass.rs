@@ -4,6 +4,7 @@ use super::{
     TextureId, Textures,
 };
 use std::sync::Arc;
+use vibe_assets::TextureSlot;
 
 impl Model {
     pub(super) fn glass_id(
@@ -15,7 +16,7 @@ impl Model {
         if material.transmission == 0.0 {
             return None;
         }
-        let index = material.transmission_texture_index?;
+        let index = material.applied_texture(TextureSlot::Transmission)?;
         let image = scene.textures.get(index)?.image_index;
         let map = self.texture_id(stores, scene, index, image).picture()?;
         let glow = material.emissive_texture_index.and_then(|i| {
@@ -38,7 +39,10 @@ impl Model {
         };
         let mut waits = false;
         let mut picture = |i| self.source(stores, scene, i, copies, &mut waits);
-        let Some(map) = material.transmission_texture_index.and_then(&mut picture) else {
+        let Some(map) = material
+            .applied_texture(TextureSlot::Transmission)
+            .and_then(&mut picture)
+        else {
             return waits;
         };
         let glow = material.emissive_texture_index.and_then(picture);

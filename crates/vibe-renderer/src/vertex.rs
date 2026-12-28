@@ -53,4 +53,25 @@ impl Vertex {
             ],
         }
     }
+
+    /// The buffers of a vertex for the shaders that read every map of a material: the vertex,
+    /// and in a buffer of its own the second texture coordinate (location 4), at which a map
+    /// is read that does not lie as the base colour does (REQ-ASSET-044).
+    ///
+    /// A mesh without second coordinates has no such buffer. Any buffer with eight bytes for
+    /// each vertex stands in for it then, as no map reads the coordinate: the passes bind the
+    /// vertex buffer itself.
+    #[must_use]
+    pub fn with_second_coordinates() -> [Option<wgpu::VertexBufferLayout<'static>>; 2] {
+        let second = wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<[f32; 2]>() as wgpu::BufferAddress,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &[wgpu::VertexAttribute {
+                offset: 0,
+                shader_location: 4,
+                format: wgpu::VertexFormat::Float32x2,
+            }],
+        };
+        [Some(Self::desc()), Some(second)]
+    }
 }

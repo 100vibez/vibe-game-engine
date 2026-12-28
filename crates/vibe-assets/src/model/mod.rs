@@ -7,6 +7,7 @@ mod clips;
 mod form;
 mod material;
 mod nodes;
+mod placement;
 
 use std::path::Path;
 
@@ -19,6 +20,7 @@ pub use form::MODEL_FORM_VERSION;
 pub(crate) use form::{decode, encode};
 pub use material::{AlphaMode, ModelMaterial, ModelTexture};
 pub use nodes::{ModelNode, PlacedMesh};
+pub use placement::{CoordinateStreams, TexturePlacement, TextureSlot};
 
 /// Why a model was not read.
 #[derive(Debug, Error)]
@@ -57,7 +59,7 @@ pub enum ModelError {
 }
 
 /// One part of a mesh: vertices with one material.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MeshPart {
     /// Vertex positions.
     pub positions: Vec<[f32; 3]>,
@@ -67,6 +69,10 @@ pub struct MeshPart {
 
     /// Texture coordinates (UV mapping, optional).
     pub uvs: Option<Vec<[f32; 2]>>,
+
+    /// The second set of texture coordinates (optional), for the textures whose
+    /// [`TexturePlacement`] names it (REQ-ASSET-044).
+    pub second_uvs: Option<Vec<[f32; 2]>>,
 
     /// Index buffer for indexed rendering (optional).
     pub indices: Option<Vec<u32>>,
