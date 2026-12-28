@@ -161,7 +161,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 
 ### `measure-clear-coat`: the time of a clear coat on every pixel
 
-- **Why:** it measures what a clear coat on every pixel costs the G-buffer, the light of the surfaces and the reflections on the screen at 1920×1080, for criterion 9 of REQ-RND-152: without a coat, with the coat of the lowest level and with all of it, under the sun alone and with eight lamps that each reach every pixel. The times depend on the GPU and its clocks.
+- **Why:** it measures what a clear coat on every pixel adds to the passes of a frame together at 1920×1080, for criterion 9 of REQ-RND-152: without a coat, with the coat of the lowest level and with all of it, under the sun alone and with eight lamps that each reach every pixel. The times depend on the GPU and its clocks.
 - **Needs:** a GPU with timestamps, all features, and a quiet machine. It measures the GPU alone, so a release build is not needed. Without a GPU the test passes and prints "skipped"; with `VIBE_REQUIRE_GPU=1` it panics.
 - **Asserts:** the limit of the criterion under the sun alone, which is that of an Apple M5. It fails when the GPU gives no times. On another GPU the test prints its times and may fail.
 - **Decision:** ADR-0223, REQ-RND-152.

@@ -90,11 +90,17 @@ mod tests {
     fn req_rnd_152_a_model_gets_the_coat_of_its_file() {
         let nothing = Vec::<String>::new();
         for (block, expected) in [
-            (r#"{"clearcoatFactor":0.35,"clearcoatRoughnessFactor":0.08}"#, (0.35, 0.08, None)),
+            (
+                r#"{"clearcoatFactor":0.35,"clearcoatRoughnessFactor":0.08}"#,
+                (0.35, 0.08, None),
+            ),
             // The extension says that a factor that is not named is 0.
             ("{}", (0.0, 0.0, None)),
             (r#"{"clearcoatRoughnessFactor":0.1}"#, (0.0, 0.1, None)),
-            (r#"{"clearcoatFactor":7,"clearcoatRoughnessFactor":-1}"#, (1.0, 0.0, None)),
+            (
+                r#"{"clearcoatFactor":7,"clearcoatRoughnessFactor":-1}"#,
+                (1.0, 0.0, None),
+            ),
             (
                 r#"{"clearcoatFactor":1,"clearcoatTexture":{"index":1},"clearcoatRoughnessTexture":{"index":1}}"#,
                 (1.0, 0.0, Some(1)),
