@@ -36,7 +36,6 @@ pub(super) fn parse_material(material: &gltf::Material) -> ModelMaterial {
     let pbr = material.pbr_metallic_roughness();
     let normal = material.normal_texture();
     let occlusion = material.occlusion_texture();
-
     let glass = material.transmission();
     ModelMaterial {
         transmission: glass
