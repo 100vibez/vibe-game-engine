@@ -5,6 +5,7 @@ use kart_track::exact::{angle, tangent};
 use vibe_engine::physics::{VehicleDrive, VehicleState, WheelDrive};
 
 use crate::car::{MASS, TRACKS, WHEELBASE};
+use crate::gearbox::Gearbox;
 
 /// The speed that the car does not pass, in m/s: 310 km/h.
 pub const TOP_SPEED: f32 = 86.0;
@@ -27,6 +28,9 @@ pub const SLOW_DOWN: (f32, f32) = (10.5, 0.62);
 const COAST: (f32, f32) = (0.55, 0.000_45);
 /// Backwards: how fast the car goes at most, in m/s, and how it speeds up, in m/s².
 const REVERSE: (f32, f32) = (6.0, 3.0);
+/// What holds the car where it stands with both pedals released, in m/s²: it does not roll
+/// down a hill before the driver wants to go.
+const HOLD: f32 = 4.0;
 /// The seconds in which the steering follows the driver.
 const STEER_TIME: f32 = 0.09;
 /// How far the inner front wheel turns at full steering, in degrees at a speed in m/s.
@@ -120,6 +124,8 @@ impl Turning {
 pub struct Driver {
     /// Where the steering is, from -1 at full right to 1 at full left.
     pub steer: f32,
+    /// The gearbox, and how fast the engine turns.
+    pub gearbox: Gearbox,
 }
 
 impl Driver {
@@ -138,11 +144,20 @@ impl Driver {
             steer: self.steer,
             ..controls
         };
-        ask(steered, speed, state, step)
+        let backwards = is_backwards(steered, speed);
+        let drives = self.gearbox.step(speed, steered.throttle, backwards, step);
+        ask(steered, speed, state, step, drives)
     }
 }
 
-/// What is asked of the four wheels.
+/// Whether the driver drives backwards: the brake alone, at a standstill.
+#[must_use]
+pub fn is_backwards(controls: Controls, speed: f32) -> bool {
+    controls.brake > 0.0 && controls.throttle <= 0.0 && speed < 0.5
+}
+
+/// What is asked of the four wheels. In a change of gear the engine does not drive:
+/// `drives` is false.
 ///
 /// The rear wheels drive, each by the part of the rear load that it carries. The brakes
 /// have 62% at the front. With both pedals released the car slows by itself. At a
@@ -153,18 +168,22 @@ pub fn ask(
     speed: f32,
     state: Option<&VehicleState>,
     step: f32,
+    drives: bool,
 ) -> VehicleDrive {
     let throttle = controls.throttle.clamp(0.0, 1.0);
     let brake = controls.brake.clamp(0.0, 1.0);
-    let backwards = brake > 0.0 && throttle <= 0.0 && speed < 0.5;
+    let backwards = is_backwards(controls, speed);
     // Steering takes drive away before the rear breaks out.
     let less = 1.0 - LESS_WHEN_STEERED * controls.steer * controls.steer;
     let forwards = (speed_up(speed) * throttle * less).min((TOP_SPEED - speed) / step);
+    let forwards = if drives { forwards } else { forwards.min(0.0) };
     let (drive, braking) = if backwards {
         let back = (REVERSE.1 * brake).min((REVERSE.0 + speed) / step);
         (-back.max(0.0), 0.0)
     } else {
+        let stands = throttle <= 0.0 && speed.abs() < 0.5;
         let coast = (COAST.0 + COAST.1 * speed * speed) * (1.0 - throttle);
+        let coast = if stands { HOLD } else { coast };
         let braking = if brake > 0.0 {
             SLOW_DOWN.0 * brake
         } else {
@@ -245,13 +264,13 @@ mod tests {
             throttle: 1.0,
             ..Controls::default()
         };
-        let asked = ask(full, 0.0, None, 1.0 / 60.0);
+        let asked = ask(full, 0.0, None, 1.0 / 60.0, true);
         let drive: f32 = asked.wheels.iter().map(|wheel| wheel.drive).sum();
         assert!((drive - MASS * 7.2).abs() < 0.5, "{drive}");
         assert_eq!((asked.wheels[0].drive, asked.wheels[1].drive), (0.0, 0.0));
         // At full lock a quarter of it is left.
         let turned = Controls { steer: 1.0, ..full };
-        let drive: f32 = ask(turned, 0.0, None, 1.0 / 60.0)
+        let drive: f32 = ask(turned, 0.0, None, 1.0 / 60.0, true)
             .wheels
             .iter()
             .map(|w| w.drive)
@@ -262,7 +281,7 @@ mod tests {
             brake: 1.0,
             ..Controls::default()
         };
-        let asked = ask(braking, 30.0, None, 1.0 / 60.0);
+        let asked = ask(braking, 30.0, None, 1.0 / 60.0, true);
         let all: f32 = asked.wheels.iter().map(|wheel| wheel.brake).sum();
         let front = asked.wheels[0].brake + asked.wheels[1].brake;
         assert!((all - MASS * 10.5).abs() < 0.5 && (front / all - 0.62).abs() < 1.0e-4);
@@ -274,18 +293,25 @@ mod tests {
             throttle: 1.0,
             ..Controls::default()
         };
-        let over = ask(full, TOP_SPEED + 0.5, None, 1.0 / 60.0);
+        let over = ask(full, TOP_SPEED + 0.5, None, 1.0 / 60.0, true);
         assert!(over.wheels[2].drive < 0.0);
         // Nothing held at 30 m/s: 0.55 + 0.00045 * 900 = 0.955 m/s².
-        let asked = ask(Controls::default(), 30.0, None, 1.0 / 60.0);
+        let asked = ask(Controls::default(), 30.0, None, 1.0 / 60.0, true);
         let all: f32 = asked.wheels.iter().map(|wheel| wheel.brake).sum();
         assert!((all - MASS * 0.955).abs() < 0.5, "{all}");
+        // In a change of gear the engine does not drive.
+        let cut = ask(full, 20.0, None, 1.0 / 60.0, false);
+        assert_eq!(cut.wheels[2].drive, 0.0);
+        // At a standstill with nothing held the car is held.
+        let held = ask(Controls::default(), 0.0, None, 1.0 / 60.0, true);
+        let all: f32 = held.wheels.iter().map(|wheel| wheel.brake).sum();
+        assert!((all - MASS * 4.0).abs() < 0.5, "{all}");
         // The brake at a standstill drives backwards.
         let back = Controls {
             brake: 1.0,
             ..Controls::default()
         };
-        let asked = ask(back, 0.0, None, 1.0 / 60.0);
+        let asked = ask(back, 0.0, None, 1.0 / 60.0, true);
         assert!(asked.wheels[2].drive < 0.0 && asked.wheels[0].brake == 0.0);
     }
 }

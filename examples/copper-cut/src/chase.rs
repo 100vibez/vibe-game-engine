@@ -1,17 +1,19 @@
-//! The two cameras: behind the car, and from the driver's seat.
+//! The cameras: in the driver's seat, behind the car, and at the fixed eyes of the design.
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-use glam::Mat3;
+use glam::{DVec3, Mat3};
 use vibe_engine::core::{Pose, StepPoses};
 use vibe_engine::ecs::{Entity, Query, Res, ResMut, Without};
 use vibe_engine::physics::Velocity;
 use vibe_engine::prelude::*;
 
 use crate::game::Car;
+use crate::road::{to_world, Course};
 
-/// How far behind the middle of the car the camera is, and how far over it, in metres.
+/// How far behind the middle of the car the camera is, and how far over the road, in
+/// metres.
 const PLACE: (f32, f32) = (5.7, 1.72);
 /// Where the camera looks: how far ahead of the car, and how far over the road, in metres.
 const AIM: (f32, f32) = (18.0, 0.55);
@@ -24,22 +26,192 @@ const TIMES: (f32, f32) = (0.08, 0.15);
 /// The angle of view from top to bottom, in degrees: at rest, and from 35 m/s on.
 const VIEW: (f32, f32, f32) = (43.0, 49.0, 35.0);
 /// The eye of the driver in the car: to the right of its middle, over the road, and
-/// behind the middle of the axles, in metres. And its angle of view, in degrees.
-const SEAT: (Vec3, f32) = (Vec3::new(-0.36, 1.02, 0.18), 58.0);
+/// behind the middle of the axles, in metres. Its angle of view, in degrees. And the
+/// seconds in which it follows a shock up or down.
+pub const SEAT: (Vec3, f32, f32) = (Vec3::new(-0.36, 1.02, 0.18), 58.0, 0.04);
+
+/// An eye that stands still.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Eye {
+    /// Where it is, and what it looks at.
+    pub place: Vec3,
+    /// What it looks at.
+    pub aim: Vec3,
+    /// Its angle of view from top to bottom, in degrees.
+    pub view: f32,
+    /// How far its picture is turned with the clock, in degrees.
+    pub roll: f32,
+}
+
+/// A fixed eye of the design: a picture that every build is compared by.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Check {
+    /// Its letter on the sheets.
+    pub name: &'static str,
+    /// The station of the survey at which the car stands.
+    pub station: f64,
+    /// The eye and what it looks at, as the survey has them.
+    pub eye: [f64; 3],
+    /// What it looks at.
+    pub aim: [f64; 3],
+    /// Its angle of view from top to bottom, and how far its picture is turned with the
+    /// clock, in degrees.
+    pub view: (f32, f32),
+    /// Whether it is the eye of the driver: the car is drawn as from the seat.
+    pub from_the_seat: bool,
+}
+
+/// The three fixed eyes of the first drive: A behind the car at 40 m, C beside the grate
+/// at 118.93 m, and B in the seat at 304 m.
+pub const CHECKS: [Check; 3] = [
+    Check {
+        name: "A",
+        station: 40.0,
+        eye: [2.963, 3.855, 34.272],
+        aim: [-1.617, 4.269, 57.749],
+        view: (43.0, 0.0),
+        from_the_seat: false,
+    },
+    Check {
+        name: "C",
+        station: 118.93,
+        eye: [-24.860, 9.013, 111.701],
+        aim: [-30.018, 8.271, 111.529],
+        view: (37.0, 7.0),
+        from_the_seat: false,
+    },
+    Check {
+        name: "B",
+        station: 304.0,
+        eye: [-98.198, 22.048, 268.137],
+        aim: [-83.100, 18.825, 293.860],
+        view: (58.0, 0.0),
+        from_the_seat: true,
+    },
+];
+
+impl Check {
+    /// The eye in the world of the engine.
+    #[must_use]
+    pub fn eye(&self) -> Eye {
+        let point = |point: [f64; 3]| to_world(DVec3::from(point)).as_vec3();
+        Eye {
+            place: point(self.eye),
+            aim: point(self.aim),
+            view: self.view.0,
+            roll: self.view.1,
+        }
+    }
+}
 
 /// What the camera keeps from frame to frame.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub struct Chase {
     /// Where it looks along the ground, of length one. Zero before the first frame.
     heading: Vec3,
-    /// Where it is.
-    place: Vec3,
+    /// Where it is from the car.
+    offset: Vec3,
+    /// How high the eye of the driver is.
+    height: Option<f32>,
     /// It looks from the driver's seat, not from behind the car.
     pub from_the_seat: bool,
     /// It looks at the car from its right side.
     pub from_the_side: bool,
+    /// It stands at a fixed eye.
+    pub fixed: Option<Eye>,
 }
 resource!(Chase);
+
+impl Default for Chase {
+    /// In the driver's seat.
+    fn default() -> Self {
+        Self {
+            heading: Vec3::ZERO,
+            offset: Vec3::ZERO,
+            height: None,
+            from_the_seat: true,
+            from_the_side: false,
+            fixed: None,
+        }
+    }
+}
+
+impl Chase {
+    /// Forgets where the camera was: in the next frame it is where it belongs, at once.
+    /// For when the car is put somewhere.
+    pub fn seed(&mut self) {
+        self.heading = Vec3::ZERO;
+        self.height = None;
+    }
+
+    /// One frame behind the car: where the camera is and what it looks at. `nose` and
+    /// `going` are level. `rises` says how much higher the road is where the camera is
+    /// and where it looks than under the car: the camera is 1.72 m over the road under
+    /// it, on a hill too.
+    fn behind(
+        &mut self,
+        car: &Pose,
+        (nose, going): (Vec3, Vec3),
+        rises: (f32, f32),
+        parts: (f32, f32),
+    ) -> (Vec3, Vec3) {
+        let wanted = (going * (1.0 - TO_NOSE) + nose * TO_NOSE).normalize_or(nose);
+        let boom = |heading: Vec3| Vec3::Y * (PLACE.1 + rises.0) - heading * PLACE.0;
+        if self.heading == Vec3::ZERO {
+            self.heading = wanted;
+            self.offset = boom(wanted);
+        }
+        self.heading = (self.heading + (wanted - self.heading) * parts.1).normalize_or(wanted);
+        if self.from_the_side {
+            let beside = self.heading.cross(Vec3::Y) * 6.5 + Vec3::Y * 1.2;
+            return (car.position + beside, car.position + Vec3::Y * 0.6);
+        }
+        // The place follows from the car, so that a steady speed does not lengthen the
+        // way to it.
+        let wanted = boom(self.heading);
+        self.offset += (wanted - self.offset) * parts.0;
+        let aim = car.position + self.heading * AIM.0 + Vec3::Y * (rises.1 + AIM.1);
+        (car.position + self.offset, aim)
+    }
+
+    /// One frame in the seat: where the eye is. It turns and leans with the body, and
+    /// follows a shock up or down in 0.04 s.
+    fn seat(&mut self, car: &Pose, part: f32) -> Vec3 {
+        let eye = car.position + car.rotation * SEAT.0;
+        let height = self
+            .height
+            .map_or(eye.y, |height| height + (eye.y - height) * part);
+        self.height = Some(height);
+        Vec3::new(eye.x, height, eye.z)
+    }
+}
+
+/// How much higher the road is than at a station, in metres: where the camera behind the
+/// car is, and where it looks.
+#[must_use]
+pub fn rises(course: &Course, station: f64) -> (f32, f32) {
+    let height = |along: f32| course.road.frame(station + f64::from(along)).centre.y;
+    let here = height(0.0);
+    (
+        (height(-PLACE.0) - here) as f32,
+        (height(AIM.0) - here) as f32,
+    )
+}
+
+/// Where a car is put for a fixed eye of the design.
+///
+/// For the eye of the driver the car is moved along the ground until its seat is at the
+/// eye: the sheet has the eye over the road with level axes, which on a hill is a hand
+/// from where the seat of a car is that stands there.
+#[must_use]
+pub fn stands(check: &Check) -> Transform {
+    let mut car = crate::road::recovery(check.station);
+    if check.from_the_seat {
+        let moved = check.eye().place - (car.position + car.rotation * SEAT.0);
+        car.position += Vec3::new(moved.x, 0.0, moved.z);
+    }
+    car
+}
 
 /// Where the body of the car is in the picture, and how it is turned: between its two last
 /// steps, as the engine draws it.
@@ -49,68 +221,126 @@ pub fn drawn(poses: &StepPoses, fixed: &FixedTime, car: Entity, transform: &Tran
     drawn.unwrap_or(Pose::of(transform))
 }
 
-/// Puts the camera behind the car: 5.7 m back and 1.72 m up, looking 18 m ahead along
-/// where the car goes, nearly half towards where its nose points. Or in the driver's seat,
-/// turning and leaning with the body.
+/// How a camera is turned that looks from a place at a point, its picture turned with the
+/// clock by `roll` radians.
+#[must_use]
+pub fn looking(place: Vec3, aim: Vec3, roll: f32) -> Quat {
+    let forward = (aim - place).normalize_or(Vec3::NEG_Z);
+    let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
+    let axes = Mat3::from_cols(right, right.cross(forward), -forward);
+    Quat::from_mat3(&axes) * Quat::from_rotation_z(roll)
+}
+
+/// Puts the camera where the driver sits, or behind the car: 5.7 m back and 1.72 m up,
+/// looking 18 m ahead along where the car goes, nearly half towards where its nose points.
+/// Or at a fixed eye.
 pub fn follow(
     time: Res<Time>,
     mut chase: ResMut<Chase>,
-    poses: Res<StepPoses>,
-    fixed: Res<FixedTime>,
+    step: (Res<StepPoses>, Res<FixedTime>),
+    course: Res<Course>,
     cars: Query<(Entity, &Car, &Transform, &Velocity)>,
     mut cameras: Query<(&mut Transform, &mut Camera), Without<Car>>,
 ) {
-    let Some((entity, _, body, velocity)) = cars.iter().next() else {
-        return;
-    };
-    // Where the car is in the picture, not where its last step left it.
-    let car = drawn(&poses, &fixed, entity, body);
     let Some((mut transform, mut camera)) = cameras.iter_mut().next() else {
         return;
     };
+    if let Some(eye) = chase.fixed {
+        *camera = Camera::perspective(eye.view, 0.1, 4000.0);
+        transform.position = eye.place;
+        transform.rotation = looking(eye.place, eye.aim, eye.roll.to_radians());
+        return;
+    }
+    let Some((entity, seen, body, velocity)) = cars.iter().next() else {
+        return;
+    };
+    // Where the car is in the picture, not where its last step left it.
+    let car = drawn(&step.0, &step.1, entity, body);
     let level = |vector: Vec3| Vec3::new(vector.x, 0.0, vector.z);
     let nose = level(car.rotation * Vec3::NEG_Z).normalize_or_zero();
     let going = level(velocity.linear);
     let fast = going.length();
-    let going = if fast > 1.0 && going.dot(nose) > 0.0 {
-        going / fast
-    } else {
-        nose
-    };
-    let wanted = (going * (1.0 - TO_NOSE) + nose * TO_NOSE).normalize_or(nose);
+    let is_going = fast > 1.0 && going.dot(nose) > 0.0;
+    let going = if is_going { going / fast } else { nose };
     let part = |seconds: f32| 1.0 - (-time.delta_secs() / seconds).exp();
-    if chase.heading == Vec3::ZERO {
-        chase.heading = wanted;
-        chase.place = car.position - wanted * PLACE.0 + Vec3::Y * PLACE.1;
-    }
-    chase.heading = (chase.heading + (wanted - chase.heading) * part(TIMES.1)).normalize_or(wanted);
+    let rises = seen
+        .station
+        .map_or((0.0, 0.0), |station| rises(&course, station));
+    let parts = (part(TIMES.0), part(TIMES.1));
+    let (place, aim) = chase.behind(&car, (nose, going), rises, parts);
     if chase.from_the_seat {
-        *camera = Camera::perspective(SEAT.1, 0.05, 4000.0);
-        transform.position = car.position + car.rotation * SEAT.0;
+        *camera = Camera::perspective(SEAT.1, 0.1, 4000.0);
+        transform.position = chase.seat(&car, part(SEAT.2));
         transform.rotation = car.rotation;
-        chase.place = car.position - chase.heading * PLACE.0 + Vec3::Y * PLACE.1;
         return;
     }
+    chase.height = None;
     let view = VIEW.0 + (VIEW.1 - VIEW.0) * (fast / VIEW.2).clamp(0.0, 1.0);
     *camera = Camera::perspective(view, 0.1, 4000.0);
-    let (place, looked_at) = if chase.from_the_side {
-        let beside = chase.heading.cross(Vec3::Y) * 6.5;
-        (
-            car.position + beside + Vec3::Y * 1.2,
-            car.position + Vec3::Y * 0.6,
-        )
-    } else {
-        let place = car.position - chase.heading * PLACE.0 + Vec3::Y * PLACE.1;
-        (
-            place,
-            car.position + chase.heading * AIM.0 + Vec3::Y * AIM.1,
-        )
-    };
-    chase.place = chase.place + (place - chase.place) * part(TIMES.0);
-    let forward = (looked_at - chase.place).normalize_or(chase.heading);
-    let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
-    let axes = Mat3::from_cols(right, right.cross(forward), -forward);
     let lean = (car.rotation * Vec3::X).y.clamp(-1.0, 1.0).asin() * LEAN;
-    transform.position = chase.place;
-    transform.rotation = Quat::from_mat3(&axes) * Quat::from_rotation_z(lean);
+    transform.position = place;
+    transform.rotation = looking(place, aim, -lean);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::road;
+
+    #[test]
+    fn the_eye_of_check_b_is_over_the_right_lane_at_304_m_with_level_axes() {
+        // The sheet of the driver gives the eye at 304 m in the survey. It is the seat
+        // over the place where a car is put, taken with level axes: 0.36 m to the left,
+        // 1.02 m up and 0.18 m back. A car that stands on that hill leans with it, and
+        // its seat is 15 cm from there.
+        let car = road::recovery(304.0);
+        let on_road = car.position - car.up() * 0.08;
+        let level = |vector: Vec3| Vec3::new(vector.x, 0.0, vector.z).normalize();
+        let (right, forward) = (level(car.right()), level(car.forward()));
+        let eye = on_road + right * SEAT.0.x + Vec3::Y * SEAT.0.y - forward * SEAT.0.z;
+        let check = CHECKS[2].eye();
+        assert!(
+            eye.distance(check.place) < 0.012,
+            "{eye} against {}",
+            check.place
+        );
+        let seat = car.position + car.rotation * SEAT.0;
+        assert!((seat.distance(check.place) - 0.18).abs() < 0.03);
+        // For the picture the car is moved until its seat is under the eye.
+        let moved = stands(&CHECKS[2]);
+        let seat = moved.position + moved.rotation * SEAT.0;
+        let off = seat - check.place;
+        assert!(off.x.abs() < 1.0e-4 && off.z.abs() < 1.0e-4 && off.y.abs() < 0.08);
+        // It looks along the road, to the right of the nose and down: the valley.
+        let looks = looking(check.place, check.aim, 0.0) * Vec3::NEG_Z;
+        assert!(looks.dot(car.forward()) > 0.9 && looks.dot(car.right()) > 0.0);
+        assert!(looks.y < 0.0);
+    }
+
+    #[test]
+    fn check_a_is_where_the_camera_behind_the_car_is_at_40_m() {
+        let course = Course::first_drive();
+        let car = road::recovery(40.0);
+        let on_road = car.position - car.up() * 0.08;
+        let eye = CHECKS[0].eye();
+        let from_car = eye.place - on_road;
+        let level = Vec3::new(from_car.x, 0.0, from_car.z).length();
+        // The sheet has it 9 cm further than the 5.7 m: its car stands a little otherwise.
+        assert!((level - PLACE.0).abs() < 0.12, "{level} m behind");
+        // 1.72 m over the road under the camera, which is lower than under the car.
+        let (behind, ahead) = rises(&course, course.at(40.0));
+        let over = from_car.y - behind;
+        assert!((over - PLACE.1).abs() < 0.05, "{over} m over the road");
+        // It looks 18 m ahead of the car, 0.55 m over the road there.
+        let aim = eye.aim - on_road;
+        let over = aim.y - ahead;
+        assert!((over - AIM.1).abs() < 0.08, "{over} m over the road ahead");
+    }
+
+    #[test]
+    fn a_picture_turned_with_the_clock_has_its_camera_turned_against_it() {
+        let turned = looking(Vec3::ZERO, Vec3::NEG_Z, 7.0_f32.to_radians());
+        // The top of the camera leans to its left, so what stands upright leans right.
+        assert!((turned * Vec3::Y).x < -0.1);
+    }
 }

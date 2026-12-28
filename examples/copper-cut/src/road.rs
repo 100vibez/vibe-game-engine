@@ -16,9 +16,13 @@ pub const STATIONS: &str = include_str!("../assets/copper-data-1/stations.csv");
 pub const RUNOFF: &str = include_str!("../assets/copper-data-1/proof-runoff.csv");
 /// Where a car is put back on the road: a row every 0.5 m, in the right lane.
 pub const RECOVERY: &str = include_str!("../assets/copper-data-1/recovery.csv");
+/// The inner faces of the walls beside the road: a row every 0.5 m.
+pub const WALLS: &str = include_str!("../assets/copper-data-1/walls.csv");
 
-/// The end of the first drive, in metres of the road. After it the straight begins.
+/// The end of the first drive, a station of the survey. After it the straight begins.
 pub const FIRST_DRIVE: f64 = 420.0;
+/// Where the car stands at the start, a station of the survey.
+pub const START: f64 = 2.5;
 /// How far apart the rows of the ground are, in metres: the spacing of the survey.
 pub const GROUND_ROWS: f64 = 0.5;
 /// How far the road falls from its middle to each edge, in metres: 2% of half a road of
@@ -81,28 +85,89 @@ fn rows(table: &str) -> Vec<Row> {
     lines.filter_map(row).collect()
 }
 
-/// The road of the first drive: the survey as far as 420 m, and then the straight.
-#[must_use]
-pub fn first_drive() -> Road {
-    let mut rows: Vec<Row> = rows(STATIONS);
-    rows.retain(|row| row.station <= FIRST_DRIVE);
-    rows.extend(self::rows(RUNOFF));
+/// A road of the engine through rows of the survey, and the station of the road at each.
+fn through(rows: &[Row]) -> (Road, Vec<f64>) {
     let points: Vec<DVec3> = rows.iter().map(|row| to_world(row.centre)).collect();
     let line = CentreLine::through(&points, false).expect("the survey is a line");
+    let stations: Vec<f64> = (0..rows.len())
+        .map(|row| line.station_of_point(row))
+        .collect();
     let key = |of: &dyn Fn(&Row) -> f64| {
-        let keys = rows.iter().enumerate();
-        let keys = keys.map(|(index, row)| (line.station_of_point(index), of(row)));
+        let keys = stations
+            .iter()
+            .zip(rows)
+            .map(|(station, row)| (*station, of(row)));
         Keys::new(keys.collect()).expect("the survey has numbers")
     };
     // The survey has the slope of the bank; a road of the engine has its angle, in degrees.
     let bank = key(&|row| row.bank.atan().to_degrees());
     let width = key(&|row| row.half * 2.0);
-    Road { line, bank, width }
+    (Road { line, bank, width }, stations)
+}
+
+/// The road of the first drive, with the stations of its survey.
+///
+/// A station of the survey is a length along the points of its table. The line of the
+/// engine through those points is a curve, and a little longer: 0.8 m on these 820 m. What
+/// a sheet of the design says of a station is found through [`Course::at`].
+pub struct Course {
+    /// The whole road: the survey as far as 420 m, and then the straight.
+    pub road: Road,
+    /// The stations of the road at the stations of the survey, and the other way.
+    to_road: Keys,
+    to_survey: Keys,
+}
+resource!(Course);
+
+impl Course {
+    /// The road of the first drive.
+    #[must_use]
+    pub fn first_drive() -> Self {
+        let mut rows: Vec<Row> = rows(STATIONS);
+        rows.retain(|row| row.station <= FIRST_DRIVE);
+        rows.extend(self::rows(RUNOFF));
+        let (road, stations) = through(&rows);
+        let pairs = || stations.iter().zip(&rows);
+        let to_road = pairs().map(|(station, row)| (row.station, *station));
+        let to_survey = pairs().map(|(station, row)| (*station, row.station));
+        Self {
+            road,
+            to_road: Keys::new(to_road.collect()).expect("the survey has rows"),
+            to_survey: Keys::new(to_survey.collect()).expect("the survey has rows"),
+        }
+    }
+
+    /// The station of the road at a station of the survey.
+    #[must_use]
+    pub fn at(&self, surveyed: f64) -> f64 {
+        self.to_road.at(surveyed)
+    }
+
+    /// The station of the survey at a station of the road.
+    #[must_use]
+    pub fn surveyed(&self, station: f64) -> f64 {
+        self.to_survey.at(station)
+    }
+}
+
+/// The two parts of the road, each a road of its own: the first drive as far as 420 m, and
+/// the straight after it. The ground beside the asphalt is swept from both. The asphalt of
+/// the first has its own triangles ([`crate::ground`]).
+#[must_use]
+pub fn parts() -> [Road; 2] {
+    let mut first: Vec<Row> = rows(STATIONS);
+    first.retain(|row| row.station <= FIRST_DRIVE);
+    let mut after = vec![first[first.len() - 1]];
+    after.extend(rows(RUNOFF));
+    [through(&first).0, through(&after).0]
 }
 
 /// A cut across the road, as the second sheet of the road has it. The asphalt falls 2% from
 /// its middle to each edge. To the left of it: gravel, a ditch, and the cut rock rising. To
 /// the right: a stone gutter, a shoulder, and the slope falling away.
+///
+/// What is beside the asphalt begins a hand under its edge, so that no wheel finds a gap
+/// where the asphalt has its own triangles ([`crate::ground`]).
 #[must_use]
 pub fn section() -> Section {
     let (left, right, centre) = (
@@ -111,8 +176,8 @@ pub fn section() -> Section {
         SectionPoint::centre,
     );
     let band = |points: Vec<SectionPoint>, kind: u8| Band::new(points).of(kind, kind);
-    let asphalt = vec![left(0.0, -CROWN), centre(0.0, 0.0), right(0.0, -CROWN)];
     let low = -CROWN;
+    let asphalt = vec![left(0.0, low), centre(0.0, 0.0), right(0.0, low)];
     Section::default()
         .with(band(asphalt, surface::ASPHALT))
         .with(band(
@@ -120,7 +185,8 @@ pub fn section() -> Section {
                 left(0.9, low),
                 left(0.625, low - 0.16),
                 left(0.35, low),
-                left(0.0, low),
+                left(0.0, low - 0.004),
+                left(-0.1, low - 0.04),
             ],
             surface::GRAVEL,
         ))
@@ -130,7 +196,8 @@ pub fn section() -> Section {
         ))
         .with(band(
             vec![
-                right(0.0, low),
+                right(-0.1, low - 0.04),
+                right(0.0, low - 0.004),
                 right(0.42, low - 0.04),
                 right(1.27, low - 0.04),
             ],
@@ -142,13 +209,63 @@ pub fn section() -> Section {
         ))
 }
 
+/// The walls beside the first drive, as boxes without ends to run into: for each stretch
+/// of wall the triangles of its inner face, its top and its back, 0.4 m behind.
+///
+/// The survey has the inner face: a row every 0.5 m with its seat and its top. `outward`
+/// says which way is away from the road at a point of the world, level.
+#[must_use]
+pub fn walls(outward: &dyn Fn(DVec3) -> DVec3) -> (Vec<[f32; 3]>, Vec<u32>) {
+    let (mut positions, mut indices) = (Vec::new(), Vec::new());
+    let mut before: Option<(String, f64)> = None;
+    for line in WALLS.lines().skip(1) {
+        let cells: Vec<&str> = line.split(',').collect();
+        let numbers: Vec<f64> = cells
+            .iter()
+            .skip(2)
+            .filter_map(|n| n.trim().parse().ok())
+            .collect();
+        let [station, x, seat, z, top] = numbers[..] else {
+            continue;
+        };
+        if station > FIRST_DRIVE {
+            continue;
+        }
+        let stretch = format!("{},{}", cells[0], cells[1]);
+        let foot = to_world(DVec3::new(x, seat, z));
+        let back = foot + outward(foot) * 0.4;
+        let rise = DVec3::Y * (top - seat);
+        // A row: the foot of the face, lowered into the ground, its top, and the same behind.
+        let row = [
+            foot - DVec3::Y * 0.5,
+            foot + rise,
+            back + rise,
+            back - DVec3::Y * 0.5,
+        ];
+        let first = u32::try_from(positions.len()).expect("a wall of fewer points");
+        positions.extend(row.map(|point| point.as_vec3().to_array()));
+        let follows = before
+            .as_ref()
+            .is_some_and(|(name, last)| *name == stretch && (station - last).abs() < 0.75);
+        if follows {
+            for side in 0..3 {
+                let (a, b) = (first - 4 + side, first + side);
+                indices.extend([a, b, a + 1, a + 1, b, b + 1]);
+            }
+        }
+        before = Some((stretch, station));
+    }
+    (positions, indices)
+}
+
 /// A place to put the car back on the road: where it stands and how it is turned.
 ///
 /// The rows of the survey are in the right lane, 8 cm over the road. The one that is taken
-/// is the one for a station, kept between 2.5 m and the end of the first drive.
+/// is the one for a station of the survey, kept between 2.5 m and the end of the first
+/// drive.
 #[must_use]
 pub fn recovery(station: f64) -> Transform {
-    let station = station.clamp(2.5, FIRST_DRIVE);
+    let station = station.clamp(START, FIRST_DRIVE);
     let mut lines = RECOVERY.lines().skip(1);
     let numbers = |line: &str| -> Option<Vec<f64>> {
         line.split(',').map(|n| n.trim().parse().ok()).collect()
