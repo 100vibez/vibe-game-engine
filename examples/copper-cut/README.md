@@ -2,19 +2,49 @@
 
 A copper two-seater on the first 420 m of a mountain road, to be driven.
 
-Run from the repository root with the [Quick Start prerequisites](../../docs/getting-started/quick-start.md#what-you-need).
+## Start it
+
+You need the [Quick Start prerequisites](../../docs/getting-started/quick-start.md#what-you-need)
+and Python 3. Every command runs from the root of the repository.
+
+**1. Unpack the models, once.** They are not in the repository. They come as a folder with
+three folders in it that belong together:
+
+```text
+models/
+  copper/                the archives, with copper-cut-420.json and scenery/
+  copper-shell-second/   the body of the car
+  cabin-4/               the cabin with the driver
+```
+
+```bash
+python3 examples/copper-cut/unpack-kits.py <folder>/models/copper
+```
+
+This checks the archives and puts everything into `examples/copper-cut/kits`, which git
+ignores. It ends with `the kits are in …`. Run it again when the models change. Without the
+models the game still runs, but the road is plain and the car is a box on four wheels.
+
+**2. Start the game.**
 
 ```bash
 cargo run --release -p copper-cut
 ```
 
+The first time, this builds the engine, which takes some minutes.
+
+**3. Press Enter** when the title is there and the road has appeared, then hold `W`. Brake
+with `S` when the road is straight after the bends: the drive ends at 420 m, and Enter
+drives it again in the other view. To only watch, press `P` after Enter.
+
 ## Driving
 
-The program starts in the driver's seat, with the car at rest in the right lane, 2.5 m along
+The drive starts in the driver's seat, with the car at rest in the right lane, 2.5 m along
 the road. It stands until the throttle is pressed.
 
 | Key | What it does |
 |---|---|
+| Enter | Starts the drive from the title, and drives again after the stop |
 | `W` or up | Throttle |
 | `S` or down | Brake. At a standstill it drives backwards |
 | `A` `D` or left, right | Steering |
@@ -68,10 +98,12 @@ pedal.
 The sound of the car is computed while it drives; there is no sound file. `sound.rs` tells it
 in each step what the car does, and `sound/` makes the samples: the pulses of the eight
 cylinders from the same turns as the dial, the iron grate under each axle at 118 m, the
-return of the engine from the slate at the left, and the tyres on the wet road.
+return of the engine from the slate at the left, the tyres on the wet road, the wind, and a
+slap of water when a wheel goes into one of the pools at the right edge, from 24 m to 55 m.
 
 `cargo run --release -p copper-cut --bin listen -- <file.wav>` writes the sound of the proof
-run to a file, heard from behind the car, or with `seat` after the file from the seat.
+run to a file, heard from behind the car. After the file, `seat` is from the driver's seat,
+and `gutter` takes the right wheels through the pools, which the proof run leaves out.
 
 ## Measured drives
 
@@ -80,25 +112,15 @@ run to a file, heard from behind the car, or with `seat` after the file from the
 | `cargo run --release -p copper-cut --bin stills -- drive` | Draws the first 420 m without a window, from the seat and from behind, at the medium and the high level, and says how long the frames took |
 | `COPPER_PROOF=<folder> cargo run --release -p copper-cut` | Drives them twice in the window without a sound, presses the keys for the view and the restart, writes the three fixed eyes, says how long the frames took, and ends within two minutes |
 
-`COPPER_LEVEL` chooses `low`, `medium` or `high`.
+## The look and the models
 
-## The models
-
-The models of the road and of the car are not in the repository. Without them the road is
-plain and the car is a box on four wheels. With the archives of the kits in a folder, this
-unpacks them once:
-
-```bash
-python3 examples/copper-cut/unpack-kits.py <folder of the archives>
-```
-
-They go to `examples/copper-cut/kits`, which git ignores. Two variables of the environment
-change what is used:
+Variables of the environment change what is drawn:
 
 | Variable | What it does |
 |---|---|
+| `COPPER_LEVEL` | The level of the look: `low`, `medium` (also without it) or `high` |
+| `COPPER_TIER` | The models: `mid` (also without it), or `low` for a slower computer |
 | `COPPER_KITS` | Another folder of unpacked kits |
-| `COPPER_TIER` | `mid`, or `low` for a slower computer |
 
 ## Pictures from the fixed eyes
 
