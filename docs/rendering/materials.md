@@ -229,12 +229,20 @@ Vibe reads `KHR_materials_emissive_strength` for [emissive materials](light-unit
 
 A leaf between the camera and the sun is bright: part of the light passes through it and leaves on the other side, in the colour of the leaf. A model file says so for a material with `KHR_materials_diffuse_transmission`: a factor for how much passes, a colour, and a picture for each ([REQ-RND-154](../requirements/rendering/REQ-RND-154.md), [ADR-0225](../decisions/ADR-0225-light-through-thin-surfaces-in-the-place-of-the-emission.md)). The side that faces away from a light then gets the share of the light that arrives on the other side, with the shadow of the sun or of the lamp. Give the material two sides, since a leaf is seen from both.
 
+![A plant in a pot against a low sun, twice: with dark leaves, and with leaves that the sun lights from behind](images/light-through-leaves.jpg)
+
+*The same plant against a low sun: without the light through its leaves, and with it.*
+
 - **One picture.** If the file has a picture for the colour and one for the factor, they must be one texture that lies on the mesh in one way. Otherwise the picture of the colour is used, and the log names the other.
 - **No glow and no glass.** A material with an emission, or one of clear glass, keeps that and passes no light to its far side. The log says so.
 - **The shadow stays dark.** A thin surface throws the same shadow as any other, and bounced light does not pass through it.
 - **How much is drawn** is a choice of the project, `light_through` in its [render choices](overview.md): `Off` draws a thin material like any other, `Low` passes the sun and the other directional lights, and every quality above also the lamps and the light of the sky. It is set in the file of the project; the settings table of the editor does not show it yet. In code it is `RenderConfig::light_through`.
 
 A material that cuts holes with a cutoff keeps its shape in the distance: the smaller sizes of its colour picture are made so that they cover what the full size covers, and the tips of leaves do not drop out far away. This is done for the materials of models when their pictures are prepared, and costs nothing in a frame.
+
+![Rows of plants seen from afar, twice: with thin fronds that fall apart into dots, and with fronds that keep their shape](images/cutouts-in-the-distance.jpg)
+
+*Rows of the plant from 15 m, enlarged twice, with the light through the leaves off: above, the fronds as plain smaller sizes draw them; below, with their coverage kept.*
 
 ## Looks: light in bands
 
