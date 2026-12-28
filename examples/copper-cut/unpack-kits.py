@@ -35,7 +35,7 @@ OVERLAYS = {
     "copper-materials-1.zip": "1345f85f19dd4a0aa11a93af5e0b7c8de3cd2975204030859c585da2919401be",
     # What was added to the scenery, with the longer list of its places.
     "scenery/copper-scenery.zip": (
-        "cc047b46acb987791c5d604159b0730933332606a9f308066df93117e69bbdfe"
+        "81dfb041de2ee5318561da8022abc59e8f948ab4514006a78009be82fd1fa398"
     ),
 }
 # The far hills come with a painted sphere of sky around them, which is not drawn: the sky is
