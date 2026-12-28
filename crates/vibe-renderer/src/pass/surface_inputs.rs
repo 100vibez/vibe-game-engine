@@ -11,6 +11,7 @@ use crate::gi::ProbeResources;
 use crate::pbr::{fog_bind_group, shadow_bind_group, FrameEffects, ShadowInputs, SurfaceShader};
 use crate::reflection_probes::Reflections;
 
+use super::frame_buffers::SceneBuffers;
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{NodeError, PassResources};
 
@@ -122,7 +123,7 @@ pub(crate) fn surface_groups(
             .map(|(maps, cascades)| (maps, samplers.shadow, cascades)),
     };
 
-    let effects = frame_effects(shader, &made, &scene.fog, samplers)?;
+    let effects = frame_effects(shader, &made, &scene, samplers)?;
     Ok([
         shadow_bind_group(groups, layouts.shadows, &shadows, "Surface Shadows"),
         fog_bind_group(groups, layouts.effects, &effects, "Surface Effects"),
@@ -132,7 +133,7 @@ pub(crate) fn surface_groups(
 fn frame_effects<'a>(
     shader: SurfaceShader,
     made: &'a Delivered,
-    fog: &'a Buffer,
+    scene: &'a SceneBuffers,
     samplers: &'a SurfaceSamplers<'a>,
 ) -> Result<FrameEffects<'a>, NodeError> {
     let lamp_maps = chosen(
@@ -146,7 +147,8 @@ fn frame_effects<'a>(
         "lamp shadow matrices",
     )?;
     Ok(FrameEffects {
-        fog,
+        fog: &scene.fog,
+        looks: chosen(shader.looks, scene.looks.as_deref(), "looks")?,
         occlusion: chosen(shader.occlusion, made.occlusion.as_deref(), "occlusion")?,
         lamp_shadows: lamp_maps
             .zip(matrices)

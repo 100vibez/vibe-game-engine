@@ -33,4 +33,7 @@ pub struct SceneBuffers {
     pub lamp_values: Arc<[crate::LampUniform]>,
     /// `ContactShadowUniform`.
     pub contact_shadow: Arc<Buffer>,
+    /// The table of the looks of surfaces, sixteen `LookUniform`, in a scene with looks
+    /// (ADR-0218).
+    pub looks: Option<Arc<Buffer>>,
 }

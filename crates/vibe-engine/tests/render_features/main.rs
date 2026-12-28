@@ -100,6 +100,7 @@ mod sky_table;
 mod small_lamps;
 mod sprites;
 mod sun_shadow_reach;
+mod surface_looks;
 mod temporal;
 mod text_in_world;
 mod text_on_screen;

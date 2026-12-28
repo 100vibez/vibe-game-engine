@@ -25,6 +25,7 @@ impl RenderState {
             body
         });
         let water_changed = self.features.set_water(data.water.is_some());
+        let looks_changed = self.features.set_looks(data.lights.looks.is_some());
         let focus = &mut self.over_time.focus;
         let lens = focus.follow(data.lens.as_ref(), passes.delta_time);
         passes.lens = lens.map(|lens| lens.blur(&data.camera.projection));
@@ -41,7 +42,7 @@ impl RenderState {
         });
         let first_probe =
             !data.reflection_probes.is_empty() && self.features.draw_reflection_probes();
-        if water_changed || look_changed || first_probe {
+        if water_changed || looks_changed || look_changed || first_probe {
             self.rebuild_pipeline();
         }
         passes.reflection_probes = ProbeScene {
