@@ -20,6 +20,8 @@ struct Params {
     // How much a still pixel holds of the things that the samples miss: 1, or less while that is
     // turned off, down to 0, where it remembers nothing.
     holds: f32,
+    // The factor from light to the picture: the exposure of the output. White is near 1 after it.
+    exposure: f32,
 }
 
 // Frames that a pixel remembers while nothing moves.
@@ -95,13 +97,17 @@ fn brightness(light: vec3<f32>) -> f32 {
 }
 
 /// Squeezes light into the range below 1, so that a few very bright samples do not outweigh
-/// all others.
+/// all others. The light is that of the picture, after the exposure. Without it, all light of a
+/// scene in real units is far above white and squeezed to nearly 1, and the mean of a bright and
+/// a dark sample is dark (#1655).
 fn squeeze(light: vec3<f32>) -> vec3<f32> {
-    return light / (1.0 + brightness(light));
+    let shown = light * params.exposure;
+    return shown / (1.0 + brightness(shown));
 }
 
 fn unsqueeze(color: vec3<f32>) -> vec3<f32> {
-    return color / max(1.0 - max(color.r, max(color.g, color.b)), 1e-4);
+    let shown = color / max(1.0 - max(color.r, max(color.g, color.b)), 1e-4);
+    return shown / params.exposure;
 }
 
 /// Splits a colour into brightness and two differences, which vary independently.
