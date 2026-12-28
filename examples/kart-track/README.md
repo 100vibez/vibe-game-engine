@@ -104,6 +104,7 @@ binding of the deck; the posts and ropes of the rail kit come next.
 `KART_KIT_TIER=low` is for a small machine: the pictures of 512 pixels, rows of the picture
 every 2 m and not every metre, and lanes of the picture of up to 4 m, where the ground
 keeps its lanes of a metre.
+
 ## The survey and the engine
 
 The tables of the track ([`main.csv`](assets/main.csv), and `cloth.csv` and `plank.csv` for
