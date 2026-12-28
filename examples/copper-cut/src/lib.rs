@@ -12,4 +12,5 @@ pub mod film;
 pub mod game;
 pub mod look;
 pub mod road;
+pub mod scenery;
 pub mod shown;

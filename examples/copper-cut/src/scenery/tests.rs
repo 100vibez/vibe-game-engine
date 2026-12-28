@@ -1,0 +1,114 @@
+use serde_json::json;
+
+use super::*;
+
+/// Kits that are not on a disk.
+fn no_kits() -> Kits {
+    Kits {
+        folder: PathBuf::from("nowhere"),
+        tier: "mid".to_owned(),
+    }
+}
+
+#[test]
+fn an_entry_of_the_manifest_gives_the_file_of_the_tier_at_its_place() {
+    let entry = json!({
+        "id": "house-house", "kit": "house", "archive": "house-2-shared.zip",
+        "files": {"low": "low/house.glb", "mid": "mid/house.glb"},
+        "translation": [1.0, 2.0, 3.0], "rotation": [0.0, 1.0, 0.0, 0.0], "scale": [1.0, 1.0, 2.0],
+    });
+    let piece = piece(&no_kits(), &entry).expect("the entry is whole");
+    assert_eq!(piece.file, "house-2/mid/house.glb");
+    assert_eq!(piece.kit, "house");
+    assert_eq!(piece.place.position, Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(piece.place.scale, Vec3::new(1.0, 1.0, 2.0));
+    assert!((piece.place.rotation * Vec3::Z).abs_diff_eq(Vec3::NEG_Z, 1.0e-6));
+}
+
+#[test]
+fn an_entry_without_a_file_for_the_tier_is_named() {
+    let entry = json!({"id": "wall-1", "archive": "wall.zip", "files": {"low": "low/wall.glb"}});
+    let error = piece(&no_kits(), &entry).expect_err("there is no file for the tier");
+    assert!(error.contains("wall-1") && error.contains("mid"), "{error}");
+}
+
+#[test]
+fn an_eye_looks_at_its_aim_and_the_nose_of_its_car_is_the_last_column() {
+    let value = json!({
+        "eye": [0.0, 1.0, 0.0], "aim": [5.0, 1.0, 0.0], "fov": 40.0, "root": [0.0, 0.0, 0.0],
+        "axes": [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]],
+    });
+    let eye = eye(&value).expect("the eye is whole");
+    assert!((eye.camera.rotation * Vec3::NEG_Z).abs_diff_eq(Vec3::X, 1.0e-6));
+    assert!((eye.car.rotation * Vec3::Z).abs_diff_eq(Vec3::X, 1.0e-6));
+}
+
+/// Where a point of a part goes when the car has a pose. The part rests at (0, 1, 0).
+fn moved(moves: Moves, axis: Vec3, pose: CarPose, point: Vec3) -> Vec3 {
+    let rest = Vec3::Y;
+    let place = posed(&CarPart { moves, rest, axis }, &pose);
+    place.position + place.rotation * point - Vec3::Y
+}
+
+#[test]
+fn a_carrier_goes_up_and_only_the_front_ones_steer_to_the_left() {
+    let pose = CarPose {
+        travel: [0.05; 4],
+        steer: 0.3,
+        ..CarPose::default()
+    };
+    // The nose is along +Z and the left of the car along +X.
+    let front = moved(Moves::Carrier(0), Vec3::Y, pose, Vec3::Z);
+    assert!(front.x > 0.2 && (front.y - 0.05).abs() < 1.0e-6, "{front}");
+    let rear = moved(Moves::Carrier(2), Vec3::Y, pose, Vec3::Z);
+    assert!(rear.x.abs() < 1.0e-6, "{rear}");
+}
+
+#[test]
+fn a_wheel_that_rolls_forward_takes_its_top_to_the_nose() {
+    let pose = CarPose {
+        rolled: [0.0, 0.2, 0.0, 0.0],
+        ..CarPose::default()
+    };
+    let top = moved(Moves::Wheel(1), Vec3::X, pose, Vec3::Y);
+    assert!(top.z > 0.1, "{top}");
+}
+
+#[test]
+fn the_needle_goes_clockwise_for_the_driver_from_idle_to_the_end_of_the_dial() {
+    let at = |rpm: f32| {
+        let pose = CarPose {
+            rpm,
+            ..CarPose::default()
+        };
+        moved(Moves::Needle, Vec3::NEG_Z, pose, Vec3::Y)
+    };
+    // The driver looks along +Z, so that the left of the dial is at +X.
+    assert!(at(0.0).x > 0.7 && at(DIAL_END).x < -0.7);
+    assert!(at(DIAL_END / 2.0).x.abs() < 1.0e-6);
+    assert_eq!(at(20_000.0), at(DIAL_END));
+}
+
+#[test]
+fn a_turn_of_the_steering_wheel_to_the_left_takes_its_top_to_the_left() {
+    let pose = CarPose {
+        steering_wheel: 0.4,
+        ..CarPose::default()
+    };
+    let top = moved(Moves::SteeringWheel, Vec3::NEG_Z, pose, Vec3::Y);
+    assert!(top.x > 0.3, "{top}");
+}
+
+#[test]
+fn only_the_parts_of_the_view_are_drawn() {
+    let mut world = World::new();
+    let body = world.spawn((CarView::Outside,));
+    let cabin = world.spawn((CarView::Seat,));
+    for (view, seen) in [(CarView::Seat, cabin), (CarView::Outside, body)] {
+        show_view(&mut world, view);
+        world.apply_activation();
+        for part in [body, cabin] {
+            assert_eq!(world.is_active(part), part == seen, "{view:?}");
+        }
+    }
+}
