@@ -3,7 +3,7 @@
 //! With `COPPER_PROOF=<folder>` the driver that follows the right lane drives the first
 //! 420 m twice at the speed of the clock: at the medium level of the look, and, after a
 //! restart, at the high one. Each drive begins in the seat and changes to the camera behind
-//! the car halfway. The keys that a person has for it are pressed: P, C and Backspace. Then
+//! the car halfway. The keys that a person has for it are pressed: Enter, P, C and Backspace. Then
 //! the three fixed eyes are drawn into the folder, and the program says how long the frames
 //! took and ends.
 
@@ -20,6 +20,7 @@ use vibe_engine::render::RenderCaptureRequest;
 use vibe_engine::renderer::QualityTier;
 
 use crate::chase::{Chase, CHECKS};
+use crate::flow::{Flow, Stage};
 use crate::game::{Car, Driven, Keys};
 use crate::look;
 
@@ -130,7 +131,7 @@ fn run(
     mut proof: ResMut<Proof>,
     mut keyboard: ResMut<Keyboard>,
     mut state: (ResMut<EndRequest>, ResMut<RenderConfigResource>),
-    (keys, chase, driven): (Res<Keys>, Res<Chase>, Res<Driven>),
+    (keys, chase, driven, flow): (Res<Keys>, Res<Chase>, Res<Driven>, Res<Flow>),
     queue: OptionalRes<AssetQueue>,
     cars: Query<&Car>,
     mut commands: Commands,
@@ -159,17 +160,16 @@ fn run(
         proof.held = Some(key);
     };
     if proof.turn == LEVELS.len() {
-        if let Some((key, picture)) = still(&mut proof) {
-            if let Some(key) = key {
-                press(&mut proof, key);
-            }
-            if let Some(picture) = picture {
-                commands.insert_resource(picture);
-            }
+        let (key, picture) = still(&mut proof, keys.autopilot);
+        if let Some(key) = key {
+            press(&mut proof, key);
+        }
+        if let Some(picture) = picture {
+            commands.insert_resource(picture);
         }
         return;
     }
-    if let Some(key) = wanted(&keys, &chase, driven.station) {
+    if let Some(key) = wanted(&flow, &keys, &chase, driven.station) {
         log::info!("{key:?} is pressed at station {:.0}", driven.station);
         press(&mut proof, key);
         return;
@@ -185,30 +185,39 @@ fn run(
     }
 }
 
-/// The key that the drive needs now: P until the driver drives, and C until the view is that
-/// of the station.
-fn wanted(keys: &Keys, chase: &Chase, station: f64) -> Option<KeyCode> {
+/// The key that the drive needs now: Enter until the title is gone, P until the driver
+/// drives, and C until the view is that of the station. The title lets nobody drive.
+fn wanted(flow: &Flow, keys: &Keys, chase: &Chase, station: f64) -> Option<KeyCode> {
+    if flow.stage != Stage::Driving {
+        return Some(KeyCode::Enter);
+    }
     if !keys.autopilot {
         return Some(KeyCode::P);
     }
     (chase.from_the_seat != (station < HALF)).then_some(KeyCode::C)
 }
 
-/// One frame of the fixed eyes: the key that goes to the next one, or its picture.
-fn still(proof: &mut Proof) -> Option<(Option<KeyCode>, Option<RenderCaptureRequest>)> {
+/// One frame of the fixed eyes: the key that goes to the next one, or its picture. The car
+/// stands there: a driver that still `drives` is sent away first.
+fn still(proof: &mut Proof, drives: bool) -> (Option<KeyCode>, Option<RenderCaptureRequest>) {
+    if drives {
+        return (Some(KeyCode::P), None);
+    }
     let (eye, frame) = (proof.after / SETTLED, proof.after % SETTLED);
     proof.after += 1;
-    let check = CHECKS.get(eye as usize)?;
+    let Some(check) = CHECKS.get(eye as usize) else {
+        return (None, None);
+    };
     let keys = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3];
     let picture = RenderCaptureRequest {
         path: proof.folder.join(format!("{}.png", check.name)),
         frame_index: 0,
         captured: false,
     };
-    Some((
+    (
         (frame == 0).then_some(keys[eye as usize]),
         (frame == SETTLED - 5).then_some(picture),
-    ))
+    )
 }
 
 /// Says how long the frames took and ends the program.
@@ -224,7 +233,7 @@ fn finish(proof: &Proof, end: &mut EndRequest) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{game, screen};
+    use crate::{flow, game, screen};
     use vibe_engine::core::CorePlugin;
     use vibe_engine::input::InputPlugin;
 
@@ -244,7 +253,12 @@ mod tests {
         app.add_plugin(InputPlugin);
         app.insert_resource(Keys::default());
         app.insert_resource(Chase::default());
-        app.insert_resource(Driven::default());
+        // A car that stands on its wheels: the title waits for that.
+        app.insert_resource(Driven {
+            loads: [3000.0; 4],
+            ..Default::default()
+        });
+        app.insert_resource(Flow::default());
         app.insert_resource(screen::Block {
             speed: true,
             numbers: false,
@@ -256,7 +270,8 @@ mod tests {
         app.world_mut().spawn((Car::default(),));
         app.add_system_in(Phase::Input, run.after(WindowInput));
         app.add_system(game::read_keys);
-        app.add_system(pretend.after(game::read_keys));
+        app.add_system(flow::run.after(game::read_keys));
+        app.add_system(pretend.after(flow::run));
         for _ in 0..1000 {
             app.update();
         }
@@ -268,6 +283,7 @@ mod tests {
         // The second drive began at the start again, and the eyes came after it.
         assert!(proof.drives[1][0].frames[0].1 < 20.0);
         assert!(proof.after > SETTLED * 3);
+        assert!(!app.world().resource::<Keys>().autopilot);
         assert!(app.world().resource::<EndRequest>().is_asked());
     }
 
