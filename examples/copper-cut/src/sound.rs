@@ -44,8 +44,15 @@ const SLATE: [(f64, f32); 8] = [
     (312.0, 0.0),
     (420.0, 0.0),
 ];
-/// The slate is this far from the edge of the road, in metres: the gravel and the ditch.
-const BESIDE: f64 = 0.9 + 0.28;
+/// The foot of the slate is this far from the edge of the road, in metres: the gravel and
+/// the ditch.
+const BESIDE: f64 = 0.9;
+/// One metre up, where the sound comes back from, the face leans back by this.
+const LEANS: f64 = 0.28;
+/// From here on the foot of the slate goes away from the road, to the yard of the house: the
+/// stations, and how far it is from the middle of the road.
+const GOES_BACK: f64 = 290.0;
+const FOOT: [(f64, f64); 3] = [(310.0, 6.6), (320.0, 9.5), (326.0, 12.0)];
 /// The speed of sound, in m/s.
 const SOUND: f64 = 343.0;
 
@@ -63,11 +70,27 @@ pub fn slate_at(station: f64) -> f32 {
     from.1 + (to.1 - from.1) * part
 }
 
-/// The seconds that the sound of the car needs to the slate and back. `half` is half the
-/// width of the road, `right` how far the car is to the right of its middle, in metres.
+/// How far the foot of the slate is from the middle of the road at a station, in metres.
+/// `half` is half the width of the road.
 #[must_use]
-pub fn slate_delay(half: f64, right: f64) -> f32 {
-    ((2.0 * (half + BESIDE + right) / SOUND) as f32).clamp(0.012, 0.085)
+pub fn slate_foot(station: f64, half: f64) -> f64 {
+    let mut from = (GOES_BACK, half + BESIDE);
+    for to in FOOT {
+        if station < to.0 {
+            let part = ((station - from.0) / (to.0 - from.0)).max(0.0);
+            return from.1 + (to.1 - from.1) * part;
+        }
+        from = to;
+    }
+    from.1
+}
+
+/// The seconds that the sound of the car needs to the slate and back, when its foot is
+/// `foot` metres to the left of the middle of the road and the car `right` metres to the
+/// right of it.
+#[must_use]
+pub fn slate_delay(foot: f64, right: f64) -> f32 {
+    ((2.0 * (foot + LEANS + right) / SOUND) as f32).clamp(0.012, 0.085)
 }
 
 /// When an axle went over the grate in a step, as a part of the step from 0 to 1. The step
@@ -175,7 +198,8 @@ impl Heard {
         now.speed.set(said.speed);
         now.wet_load.set(said.wet_load);
         now.rock.set(slate_at(said.station));
-        now.rock_delay.set(slate_delay(said.half, said.right));
+        let foot = slate_foot(said.station, said.half);
+        now.rock_delay.set(slate_delay(foot, said.right));
         let Some(last) = self.axles.replace(said.axles) else {
             return;
         };

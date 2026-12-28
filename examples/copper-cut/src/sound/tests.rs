@@ -172,7 +172,23 @@ fn the_slate_gives_the_engine_back_at_the_left_and_not_between_the_cuts() {
     }
     // At station 40 the road is 3.3 m wide on each side of its middle, and the car is 1.65 m
     // to the right: 6.13 m to the slate, 35.7 ms there and back.
-    assert!((slate_delay(3.3, 1.65) - 0.0357).abs() < 2.0e-4);
+    assert!((slate_delay(slate_foot(40.0, 3.3), 1.65) - 0.0357).abs() < 2.0e-4);
+}
+
+#[test]
+fn the_echo_follows_the_slate_that_goes_back_from_the_road_after_290_m() {
+    let delay = |station: f64| slate_delay(slate_foot(station, 3.33), 1.65);
+    // Along the cut nothing changes.
+    assert!((delay(200.0) - delay(290.0)).abs() < 1.0e-6);
+    // At 310 m the foot is 6.6 m from the middle of the road: 8.53 m, there and back.
+    assert!((delay(310.0) - 0.0497).abs() < 2.0e-4, "{}", delay(310.0));
+    // It goes back without a jump, so the echo has none.
+    let steps = (2900..3300).map(|tenth| f64::from(tenth) / 10.0);
+    for station in steps {
+        let more = delay(station + 0.1) - delay(station);
+        assert!((0.0..0.000_35).contains(&more), "{station}: {more}");
+    }
+    assert!((slate_foot(400.0, 3.3) - 12.0).abs() < 1.0e-9);
 }
 
 #[test]
