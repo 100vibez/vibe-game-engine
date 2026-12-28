@@ -23,11 +23,11 @@ use vibe_engine::renderer::{
 const SUN_HIGH: f32 = 16.0;
 const SUN_ASIDE: f32 = 28.0;
 /// The air at the height of the start of the road hides 1 − e^(−distance ÷ this many metres)
-/// of what is far away, and thins by half for every 6 m above it: mist that lies in the
+/// of what is far away, and thins by half for every 3.8 m above it: mist that lies in the
 /// valley and between the trunks of the grove, where the low sun draws shafts in it, and
 /// clear air on the terraces above. The designer's first number was a third at 800 m
-/// without mist; from the seat at 304 m, 21 m up, this is still thinner than that.
-const AIR_REACH: f32 = 100.0;
+/// without mist; from the seat at 304 m, 21 m up, this is thinner than that.
+const AIR_REACH: f32 = 82.0;
 
 /// The light of the sun on a surface that faces it, in lux: an hour after sunrise, through
 /// the thin veil that the shower left. The scene is in the units of real light, so that the lamps of the car, which
@@ -136,12 +136,17 @@ fn air() -> FogSettings {
     FogSettings {
         enabled: true,
         mode: FogMode::Exponential,
-        color: [0.86, 0.89, 0.96],
+        // Cool, so that toward the low sun the mist is pale cream and not a sheet of gold.
+        color: [
+            knob("AIR_RED", 0.78),
+            knob("AIR_GREEN", 0.87),
+            knob("AIR_BLUE", 1.0),
+        ],
         density: 1.0 / knob("AIR", AIR_REACH),
-        height_falloff: knob("AIR_FALL", 0.115),
+        height_falloff: knob("AIR_FALL", 0.182),
         base_height: 0.0,
         lit: true,
-        anisotropy: 0.7,
+        anisotropy: knob("AIR_FORWARD", 0.7),
         ..Default::default()
     }
 }
@@ -239,7 +244,7 @@ const GROVE: [f64; 5] = [8.0, 32.0, 56.0, 80.0, 104.0];
 /// and the gaps of sky between them, not the open sky: a box over each stretch of the grove
 /// sees what stands around it, and what is inside the box reflects that.
 fn mirror_the_grove(scene: &mut SceneDocument) {
-    // Not on the low level: while the car moves the boxes are drawn again, side by side.
+    // Not on the low level, which keeps to the reflection of the sky.
     if level() == QualityTier::Low || knob("BOXES", 1.0) <= 0.0 {
         return;
     }
@@ -327,10 +332,15 @@ pub fn copper_paint() -> Material {
 /// a hand behind the rear face, so that the light falls on the road and not into the body.
 const TAIL_LAMPS: [Vec3; 2] = [Vec3::new(-0.62, 0.56, -2.34), Vec3::new(0.62, 0.56, -2.34)];
 
-/// Hangs a red light at each tail lamp of the car `car`, the root that the scenery made.
-/// The lamps of the model glow by themselves; these lights give the wet road its red
-/// return, which stays with the lamps and the eye as a reflection does.
+/// Hangs a red light at each tail lamp of the car `car`, the root that the scenery made,
+/// when `COPPER_LOOK_TAIL_LIGHTS=1` asks for them. They are left out otherwise: a light that
+/// moves in every frame makes the engine draw the boxes of [`mirror_the_grove`] again for
+/// the whole drive, which cost 0.4 to 1 ms a frame. The red return on the wet film is the
+/// mirror image of the glowing lamps, and that stays.
 pub fn light_tail_lamps(world: &mut World, car: Entity) {
+    if knob("TAIL_LIGHTS", 0.0) <= 0.0 {
+        return;
+    }
     for place in TAIL_LAMPS {
         world.spawn((
             Name::new("Tail lamp light"),
