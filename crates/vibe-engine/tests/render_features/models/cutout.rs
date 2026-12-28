@@ -58,7 +58,7 @@ fn drawn_share(model: &str, texels: f32) -> Option<f32> {
     // The left square is two units wide and ends at the middle of the picture.
     let per_unit = HEIGHT as f32 / height;
     let (right, middle) = (WIDTH / 2, HEIGHT / 2);
-    let side = (2.0 * per_unit) as u32 - 2;
+    let side = ((2.0 * per_unit) as u32 - 2).min(HEIGHT - 2).min(right - 2);
     let (mut drawn, mut all) = (0, 0);
     for y in middle - side / 2..middle + side / 2 {
         for x in right - 1 - side..right - 1 {

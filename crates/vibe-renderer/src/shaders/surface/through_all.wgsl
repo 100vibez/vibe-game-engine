@@ -1,35 +1,20 @@
 // The slot `light_through`, version all: the lamps and the light of the surroundings pass
 // through a thin surface as the directional lights do. Joined with through_sun.wgsl.
 
-/// Light of the lamps behind the surface, each with its shadow.
-fn lamps_through(surface: Surface) -> vec3<f32> {
-    if all(light_passing <= vec3<f32>(0.0)) {
-        return vec3<f32>(0.0);
+/// The cosine at which a lamp lights the far side of the surface, or 0 for a lamp in front of
+/// it and for a surface that passes no light. `cosine` and `flat_cosine` are those of the
+/// lamp with the normal and with the flat normal: a normal map can turn a surface away from a
+/// lamp that is in front of it.
+fn lamp_passes(cosine: f32, flat_cosine: f32) -> f32 {
+    if flat_cosine >= 0.0 || all(light_passing <= vec3<f32>(0.0)) {
+        return 0.0;
     }
-    var arriving = vec3<f32>(0.0);
-    let list = lamps_near(surface.position);
-    for (var i = 0u; i < list.y; i = i + 1u) {
-        let lamp_index = lamp_lists[list.x + i];
-        let lamp = lamps[lamp_index];
-        let light_vec = lamp.position.xyz - surface.position;
-        let distance = length(light_vec);
-        if distance > lamp.position.w {
-            continue;
-        }
-        let L = light_vec / max(distance, 1e-5);
-        let cosine = -dot(surface.normal, L);
-        if cosine <= 0.0 || dot(surface.flat_normal, L) >= 0.0 {
-            continue;
-        }
-        let cone = spot_light_falloff(-L, lamp.direction.xyz, lamp.cone.x, lamp.cone.y);
-        if cone <= 0.0 {
-            continue;
-        }
-        let radiance = lamp.color.rgb * cone * point_light_attenuation(distance, lamp.position.w);
-        let far_side = -surface.flat_normal;
-        let reach = lamp_reaches(lamp, lamp_index, surface.pixel, surface.position, far_side, light_vec);
-        arriving += radiance * reach * cosine;
-    }
+    return max(-cosine, 0.0);
+}
+
+/// What the surface passes of the light of a lamp that arrives on its far side, with its
+/// shadow and its cosine.
+fn lamp_through(arriving: vec3<f32>) -> vec3<f32> {
     return light_passing * energy.entered * arriving / PI;
 }
 

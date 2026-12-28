@@ -2,8 +2,13 @@
 // pass through a thin surface, and nothing else does. Written with the GPU of a phone in
 // mind: it reads no texture. Joined with through_sun.wgsl.
 
-/// Light of the lamps behind the surface.
-fn lamps_through(surface: Surface) -> vec3<f32> {
+/// The cosine at which a lamp lights the far side of the surface: none does.
+fn lamp_passes(cosine: f32, flat_cosine: f32) -> f32 {
+    return 0.0;
+}
+
+/// What the surface passes of the light of a lamp that arrives on its far side.
+fn lamp_through(arriving: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(0.0);
 }
 

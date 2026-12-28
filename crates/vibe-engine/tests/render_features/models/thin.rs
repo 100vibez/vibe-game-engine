@@ -61,12 +61,18 @@ fn scene(model: &str) -> TestScene {
 }
 
 /// A sun whose light arrives at `cosine` to the squares: from in front, or from behind for a
-/// negative one. A surface that faces it gets an irradiance of pi.
+/// negative one. A surface that faces it gets an irradiance of pi. It casts shadows where the
+/// frame has them.
 fn sun(scene: &mut TestScene, cosine: f32) {
     let across = (1.0 - cosine * cosine).sqrt();
     let direction = Vec3::new(0.0, -across, -cosine);
     let light = DirectionalLight::new(direction, Vec3::ONE);
-    scene.sun(light.with_intensity(std::f32::consts::PI));
+    scene.sun(light.with_intensity(std::f32::consts::PI).with_shadows(true));
+}
+
+/// A scene without a sun gets one of the engine: this one gives no light.
+fn no_sun(scene: &mut TestScene) {
+    scene.sun(sun_light().with_intensity(0.));
 }
 
 /// A configuration without light from the sky.
@@ -80,15 +86,20 @@ fn dark(surface: Surface, through: LightThrough) -> RenderConfig {
     config
 }
 
-/// The light at the place (x, y) of the left and of the right square.
-fn light_at(scene: &TestScene, config: &RenderConfig, (x, y): (f32, f32)) -> Option<[Vec3; 2]> {
+/// The scene as it is lit, before the display curve.
+fn drawn(scene: &TestScene, config: &RenderConfig) -> Option<image::Rgba32FImage> {
     let mut renderer = scene.renderer_with(config, TextureCompression::Off)?;
     let none = AmbientLight {
         color: Vec3::ZERO,
         intensity: 0.,
     };
     renderer.world_mut().insert_resource(none);
-    let hdr = renderer.render_hdr(2).expect("HDR picture");
+    Some(renderer.render_hdr(2).expect("HDR picture"))
+}
+
+/// The light at the place (x, y) of the left and of the right square.
+fn light_at(scene: &TestScene, config: &RenderConfig, (x, y): (f32, f32)) -> Option<[Vec3; 2]> {
+    let hdr = drawn(scene, config)?;
     let per_unit = HEIGHT as f32 / 4.0;
     let row = (HEIGHT as f32 * 0.5 - y * per_unit) as u32;
     Some([-1., 1.].map(|side| {
@@ -141,33 +152,44 @@ fn req_rnd_154_a_sheet_passes_its_share_of_the_light_behind_it() {
 #[test]
 fn req_rnd_154_a_sheet_in_the_shadow_of_a_wall_passes_no_sunlight() {
     let model = write_gltf("thin_shadow", file(&leaf(), &leaf()));
+    // The camera of the other tests of shadows, which looks at the squares from in front.
+    let view = || {
+        let mut view = TestScene::new(Vec3::Z * 6.0, Vec3::ZERO);
+        view.exposed(-1.2_f32.log2());
+        sun(&mut view, -1.0);
+        view.doc.spawn("sheets").mesh_asset(model.as_str()).build();
+        view
+    };
+    let light = |view: &TestScene, config: &RenderConfig| {
+        let hdr = drawn(view, config)?;
+        Some([-1., 1.].map(|x| {
+            let (column, row) = view.pixel(Vec3::X * x, WIDTH, HEIGHT);
+            Vec3::from_slice(&hdr.get_pixel(column, row).0)
+        }))
+    };
     for surface in [Surface::Deferred, Surface::Forward] {
         let mut config = dark(surface, LightThrough::All);
         cast_shadows(&mut config);
         // The sheet is in its own shadow map, and is lit through all the same.
-        let mut open = scene(&model);
-        sun(&mut open, -1.0);
-        let [left, _] = require_gpu!(light(&open, &config));
+        let [left, _] = require_gpu!(light(&view(), &config));
         near(left, SHARE * ENTERED, &format!("{surface:?}, open"));
         // A wall behind the left square, between it and the sun.
-        let mut walled = scene(&model);
-        sun(&mut walled, -1.0);
+        let mut walled = view();
         let wall = Vec3::new(-1.0, 0.0, -2.0);
         walled.cube(wall, Vec3::new(1.9, 3.0, 0.2), matte(0.5, 0.5, 0.5));
         let [left, right] = require_gpu!(light(&walled, &config));
         near(left, Vec3::ZERO, &format!("{surface:?}, behind the wall"));
-        near(
-            right,
-            SHARE * ENTERED,
-            &format!("{surface:?}, beside the wall"),
-        );
+        let what = format!("{surface:?}, beside the wall");
+        near(right, SHARE * ENTERED, &what);
     }
 }
 
-/// A lamp on the axis of the left square, in front of it or behind it.
+/// A lamp on the axis of the left square, in front of it or behind it, which casts shadows
+/// where the frame has them.
 fn lamp(scene: &mut TestScene, z: f32) {
     let lamp = scene.doc.spawn("Lamp").position(-1.0, 0.0, z);
     let point = PointLight::new(Vec3::ONE, 20.0).with_intensity(40.0);
+    let point = point.with_shadows(true);
     lamp.component("PointLight", &point).build();
 }
 
@@ -185,11 +207,13 @@ fn req_rnd_154_a_lamp_behind_a_sheet_lights_it_at_every_level_but_the_lowest() {
             }
             let what = format!("{surface:?}, shadows {shadows}");
             let mut front = scene(&model);
+            no_sun(&mut front);
             lamp(&mut front, 3.0);
             let [reflected, _] = require_gpu!(light_at(&front, &config, place));
             assert!(reflected.x > 0.05, "{what}: the lamp lights the sheet");
             // The same lamp behind: the share in place of what the sheet reflects.
             let mut behind = scene(&model);
+            no_sun(&mut behind);
             lamp(&mut behind, -3.0);
             let [passed, _] = require_gpu!(light_at(&behind, &config, place));
             let kept = 0.5 * (1.0 - SHARE.max_element());
@@ -216,7 +240,8 @@ fn req_rnd_154_under_an_even_sky_a_white_sheet_is_as_bright_thin_as_not() {
     for surface in [Surface::Deferred, Surface::Forward] {
         let mut config = dark(surface, LightThrough::All);
         config.debug.uniform_sky = Some(1.0);
-        let view = scene(&model);
+        let mut view = scene(&model);
+        no_sun(&mut view);
         let [left, right] = require_gpu!(light(&view, &config));
         assert!(right.x > 0.5, "{surface:?}: the sky lights the sheet");
         near(left, right, &format!("{surface:?}, all light"));
