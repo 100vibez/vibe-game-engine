@@ -4,8 +4,9 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-use vibe_engine::ecs::{Commands, Query, Res};
+use vibe_engine::ecs::{Commands, OptionalRes, Query, Res};
 use vibe_engine::prelude::*;
+use vibe_engine::render::{DisplayScale, ScreenSize};
 
 use crate::chase::Chase;
 use crate::game::{Driven, Keys};
@@ -17,6 +18,18 @@ const COLOURS: (Vec4, Vec4) = (
 );
 /// The charcoal behind the letters.
 const CHARCOAL: Vec4 = Vec4::new(0.07, 0.07, 0.08, 0.84);
+/// The speed, its unit and the gear on the sheet of the drive screen, for a picture 1080
+/// high: the size of the type, how far from the right edge of the picture the digits end
+/// (the speed) or have their middle (the unit and the gear), and how far their baseline
+/// is over the bottom edge. The block of the sheet is 314 wide and 104 high and ends 56
+/// from the right and from the bottom.
+const SHEET: [(f32, f32, f32); 3] = [(75.0, 228.0, 82.0), (24.0, 183.0, 88.0), (56.0, 96.0, 87.0)];
+/// The font of the engine, in parts of the size of its type: how far the box of a text
+/// reaches under its baseline and to the right of its ink, and the half width of the
+/// unit and of one digit of the gear.
+const FONT: (f32, f32, [f32; 3]) = (0.30, 0.08, [0.0, 1.08, 0.215]);
+/// The width of the charcoal around the letters, on the sheet.
+const AROUND: f32 = 3.6;
 
 /// What is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,20 +68,23 @@ pub fn set_up(app: &mut App) {
     app.add_system(write);
 }
 
-/// Makes the texts. Their places are those of the sheet of the drive screen, for a
-/// picture 900 high: the block ends 47 from the right and from the bottom.
+/// The size of a text of the block and where the corner of its box is from the lower
+/// right corner of the picture, for one pixel of the sheet in the units of the window.
+fn placed(text: usize, unit: f32) -> (f32, [f32; 2]) {
+    let (size, from_right, baseline) = SHEET[text];
+    let ink_ends = from_right - FONT.2[text] * size;
+    let right = -(ink_ends - FONT.1 * size) * unit;
+    let down = -(baseline - FONT.0 * size) * unit;
+    (size * unit, [right, down])
+}
+
+/// Makes the texts. The block gets its sizes and places in every frame, by the height of
+/// the picture.
 fn make(mut commands: Commands) {
-    let text = |size: f32, colour: Vec4, right: f32, down: f32| {
-        let look = TextLook::new(size)
-            .with_color(colour)
-            .with_outline(3.0, CHARCOAL);
-        TextOnScreen::new("")
-            .with_look(look)
-            .at(ScreenPlace::BottomRight, [right, down])
-    };
-    commands.spawn((Written::Speed, text(62.0, COLOURS.0, -190.0, -58.0)));
-    commands.spawn((Written::Unit, text(20.0, COLOURS.0, -120.0, -66.0)));
-    commands.spawn((Written::Gear, text(47.0, COLOURS.1, -62.0, -62.0)));
+    let text = || TextOnScreen::new("").at(ScreenPlace::BottomRight, [0.0, 0.0]);
+    commands.spawn((Written::Speed, text()));
+    commands.spawn((Written::Unit, text()));
+    commands.spawn((Written::Gear, text()));
     let numbers = TextOnScreen::new("")
         .with_look(TextLook::new(22.0))
         .at(ScreenPlace::TopLeft, [16.0, 16.0]);
@@ -82,10 +98,30 @@ fn write(
     chase: Res<Chase>,
     keys: Res<Keys>,
     driven: Res<Driven>,
+    screen: (OptionalRes<ScreenSize>, OptionalRes<DisplayScale>),
     mut texts: Query<(&Written, &mut TextOnScreen)>,
 ) {
     let shows = block.speed && !block.parked && chase.fixed.is_none();
+    // One pixel of the sheet, in the units that a text is placed in.
+    let high = screen.0.get().map_or(900.0, |size| size.height as f32);
+    let unit = high / 1080.0 / screen.1.get().map_or(1.0, |scale| scale.0);
     for (written, mut shown) in &mut texts {
+        let of_block = match written {
+            Written::Speed => Some((0, COLOURS.0)),
+            Written::Unit => Some((1, COLOURS.0)),
+            Written::Gear => Some((2, COLOURS.1)),
+            Written::Numbers => None,
+        };
+        if let Some((text, colour)) = of_block {
+            let (size, offset) = placed(text, unit);
+            let look = TextLook::new(size)
+                .with_color(colour)
+                .with_outline(AROUND * unit, CHARCOAL);
+            if shown.look != look || shown.offset != offset {
+                shown.look = look;
+                shown.offset = offset;
+            }
+        }
         let text = match written {
             Written::Speed if shows => format!("{:.0}", (driven.speed.abs() * 3.6).round()),
             Written::Unit if shows => "km/h".to_owned(),
@@ -102,5 +138,29 @@ fn write(
         if shown.text != text {
             shown.text = text;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_block_is_at_the_place_of_the_sheet_at_every_height_of_the_picture() {
+        // At 1080 high: the speed is 75 high, its ink ends 228 from the right, and its
+        // baseline is 82 over the bottom, so its box ends 6 nearer to the right edge and
+        // 22.5 under the baseline.
+        let (size, [right, down]) = placed(0, 1.0);
+        assert_eq!(size, 75.0);
+        assert!((right + 222.0).abs() < 0.01 && (down + 59.5).abs() < 0.01);
+        // The gear has its middle 96 from the right: its ink ends 12 nearer.
+        let (size, [right, _]) = placed(2, 1.0);
+        assert_eq!(size, 56.0);
+        assert!((right + 79.48).abs() < 0.01, "{right}");
+        // At 680 high on a display that draws a text 1.25 times as large, all is smaller.
+        let unit = 680.0 / 1080.0 / 1.25;
+        let (size, [right, down]) = placed(0, unit);
+        assert!((size * 1.25 - 47.2).abs() < 0.1);
+        assert!((right * 1.25 + 139.8).abs() < 0.1 && (down * 1.25 + 37.5).abs() < 0.1);
     }
 }

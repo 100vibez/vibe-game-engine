@@ -186,14 +186,22 @@ struct Dip {
     travel: (f32, f32),
     height: (f32, f32),
     load: (f32, f32),
+    /// The nearest and the farthest that the middle of the car was to the right of the
+    /// middle of the road.
+    right: (f32, f32),
 }
 
 /// Drives from one station of the survey to another and reads the front right wheel.
-fn read_dip(sim: &mut Sim, to: f64) -> Dip {
+///
+/// The driver that follows the road cuts a bend by a hand or two. So the line that it is
+/// given is moved, a little in every step, until the middle of the car is `lane` metres
+/// right of the middle of the road.
+fn read_dip(sim: &mut Sim, to: f64, lane: f64) -> Dip {
     let mut dip = Dip {
         travel: (f32::MAX, f32::MIN),
         height: (f32::MAX, f32::MIN),
         load: (f32::MAX, f32::MIN),
+        right: (f32::MAX, f32::MIN),
     };
     let span =
         |range: &mut (f32, f32), value: f32| *range = (range.0.min(value), range.1.max(value));
@@ -208,8 +216,28 @@ fn read_dip(sim: &mut Sim, to: f64) -> Dip {
         span(&mut dip.travel, sim.travel()[1]);
         span(&mut dip.height, place.height as f32);
         span(&mut dip.load, sim.loads()[1]);
+        span(&mut dip.right, place.right as f32);
+        let off = lane - place.right;
+        if off.abs() < 0.3 {
+            sim.line.0 = (sim.line.0 + 0.01 * off).clamp(lane - 0.3, lane + 0.3);
+        }
     }
     dip
+}
+
+/// Drives over the bed of the gutter at 12 m/s with the middle of the car `lane` metres
+/// right of the middle of the road, and reads the front right wheel before the bed
+/// (20 m to 24 m), on it (to 55 m) and after it (to 70 m).
+fn pass_over_the_bed(lane: f64) -> (Sim, [Dip; 3]) {
+    let mut sim = Sim::on_road_at(4.0, lane);
+    sim.line = (lane, Some(12.0));
+    read_dip(&mut sim, 20.0, lane);
+    let dips = [24.0, 55.0, 70.0].map(|to| read_dip(&mut sim, to, lane));
+    println!(
+        "{lane} m right: before {:?}\non the bed {:?}\nafter {:?}",
+        dips[0], dips[1], dips[2]
+    );
+    (sim, dips)
 }
 
 #[test]
@@ -220,15 +248,7 @@ fn at_12_m_s_the_right_wheels_drum_over_the_bed_of_the_gutter_and_the_body_stays
     // lane at 42.55 m to 63 mm under it at 44.10 m. At 12 m/s the wheel cannot follow
     // that: it hangs at its full droop without load for a moment and lands. The body
     // does not follow the bed.
-    let mut sim = Sim::on_road(4.0);
-    sim.line = (2.01, Some(12.0));
-    while sim.surveyed() < 20.0 {
-        sim.step_with_autopilot();
-    }
-    let before = read_dip(&mut sim, 24.0);
-    let pools = read_dip(&mut sim, 55.0);
-    let after = read_dip(&mut sim, 70.0);
-    println!("before {before:?}\npools {pools:?}\nafter {after:?}");
+    let (sim, [_, pools, after]) = pass_over_the_bed(2.01);
     assert!((sim.speed() - 12.0).abs() < 0.6, "{}", sim.speed());
     // The wheel hangs at its droop of 48 mm and is pushed in less than its 62 mm.
     assert!(
@@ -241,4 +261,18 @@ fn at_12_m_s_the_right_wheels_drum_over_the_bed_of_the_gutter_and_the_body_stays
     assert!(after.load.0 > 1500.0 && after.load.1 < 4500.0, "{after:?}");
     let right = sim.place.expect("the car is on the road").1;
     assert!((right - 2.01).abs() < 0.25, "{right}");
+}
+
+#[test]
+fn at_12_m_s_with_the_right_wheels_in_the_basins_the_car_keeps_its_line() {
+    // The right wheels 0.15 m inside the right edge, through the basins themselves, and
+    // a hand to each side of that line.
+    for lane in [2.215, 2.265, 2.365, 2.415] {
+        pass_over_the_bed(lane);
+    }
+    let (sim, [_, _, after]) = pass_over_the_bed(2.315);
+    assert!((sim.speed() - 12.0).abs() < 0.6, "{}", sim.speed());
+    assert!(after.load.0 > 1500.0 && after.load.1 < 4500.0, "{after:?}");
+    let right = sim.place.expect("the car is on the road").1;
+    assert!((right - 2.315).abs() < 0.25, "{right}");
 }

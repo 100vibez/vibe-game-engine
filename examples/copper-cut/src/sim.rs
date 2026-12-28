@@ -53,6 +53,14 @@ impl Sim {
     /// put back on the road.
     #[must_use]
     pub fn on_road(surveyed: f64) -> Self {
+        Self::on_road_at(surveyed, crate::autopilot::LANE)
+    }
+
+    /// The car on the road of the first drive at a station of the survey, its middle
+    /// `right` metres to the right of the middle of the road, with a driver that follows
+    /// that line.
+    #[must_use]
+    pub fn on_road_at(surveyed: f64, right: f64) -> Self {
         let mut app = app();
         let course = Course::first_drive();
         for piece in world::made(&course).ground {
@@ -65,14 +73,17 @@ impl Sim {
                 SurfaceKind(piece.kind),
             ));
         }
-        let car = spawn_car(&mut app, road::recovery(surveyed));
+        let mut place = road::recovery(surveyed);
+        let aside = (right - crate::autopilot::LANE) as f32;
+        place.position += place.rotation * Vec3::X * aside;
+        let car = spawn_car(&mut app, place);
         Self {
             app,
             car,
             driver: Driver::default(),
             course: Some(course),
             place: None,
-            line: (crate::autopilot::LANE, None),
+            line: (right, None),
         }
     }
 

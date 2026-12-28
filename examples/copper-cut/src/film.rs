@@ -3,10 +3,10 @@
 //! With `COPPER_FILM=<folder>` the driver that follows the right lane drives the proof run
 //! of the design, every frame is a sixtieth of a second whatever the machine needs for it,
 //! and every second frame is written to the folder as a picture: 30 pictures for a second
-//! of driving. The program ends a second after the car has stopped on the straight, or
-//! after the station of the survey `COPPER_FILM_END`. The camera is behind the car; with
-//! `COPPER_FILM_SEAT=1` it is in the driver's seat, and with `COPPER_FILM_SIDE=1` at the
-//! right side of the car.
+//! of driving, and `places.csv` beside them has the station of each picture. The program
+//! ends a second after the car has stopped on the straight, or after the station of the
+//! survey `COPPER_FILM_END`. The camera is behind the car; with `COPPER_FILM_SEAT=1` it is
+//! in the driver's seat, and with `COPPER_FILM_SIDE=1` at the right side of the car.
 //!
 //! With `COPPER_CHECKS=<folder>` the program writes the three pictures of the fixed eyes
 //! of the design, `A.png`, `C.png` and `B.png`, with the car standing at each, and ends.
@@ -46,6 +46,8 @@ pub struct Film {
     after: Option<u32>,
     /// The frames in which everything was read.
     ready: u32,
+    /// For each picture its number, the station of the survey and the speed in km/h.
+    places: String,
 }
 resource!(Film);
 
@@ -104,6 +106,7 @@ pub fn set_up(app: &mut App) {
         frames: 0,
         after: None,
         ready: 0,
+        places: String::from("picture,station,km/h\n"),
     });
     let mut chase = app.world_mut().resource_mut::<Chase>();
     chase.from_the_side = std::env::var_os("COPPER_FILM_SIDE").is_some();
@@ -173,13 +176,19 @@ fn roll(
         *after += 1;
         if *after > AFTER {
             log::info!("the film has {} pictures", film.frames / EVERY);
+            if let Err(error) = std::fs::write(film.folder.join("places.csv"), &film.places) {
+                log::warn!("the places of the pictures are not written: {error}");
+            }
             end.ask();
             return;
         }
     }
     film.frames += 1;
     if film.frames.is_multiple_of(EVERY) {
-        let name = format!("{:05}.png", film.frames / EVERY);
+        let number = film.frames / EVERY;
+        let speed = velocity.linear.length() * 3.6;
+        film.places += &format!("{number},{station:.1},{speed:.0}\n");
+        let name = format!("{number:05}.png");
         commands.insert_resource(RenderCaptureRequest {
             path: film.folder.join(name),
             frame_index: 0,

@@ -7,6 +7,7 @@
 pub mod autopilot;
 pub mod car;
 pub mod chase;
+pub mod drawn;
 pub mod driving;
 pub mod film;
 pub mod flow;

@@ -29,6 +29,15 @@ const VIEW: (f32, f32, f32) = (43.0, 49.0, 35.0);
 /// behind the middle of the axles, in metres. Its angle of view, in degrees. And the
 /// seconds in which it follows a shock up or down.
 pub const SEAT: (Vec3, f32, f32) = (Vec3::new(-0.36, 1.02, 0.18), 58.0, 0.04);
+/// How far the eye of the driver looks down from the axis of the body, in degrees.
+///
+/// The eye is 1.02 m over the road and the top of the dash is 7 degrees under it, so on a
+/// level road the road is seen from 8.3 m ahead of the eye to the horizon: a band of 7
+/// degrees between the dash and the horizon, whatever the eye looks at. Looking along the
+/// axis puts that band at the middle of the picture with sky over it. Looking down 9
+/// degrees puts the horizon a third from the top and the top of the rim of the wheel at
+/// about 60% of the height, with the dial and the hands under it.
+pub const SEAT_DOWN: f32 = 9.0;
 
 /// An eye that stands still.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -271,7 +280,7 @@ pub fn follow(
     if chase.from_the_seat {
         *camera = Camera::perspective(SEAT.1, 0.1, 4000.0);
         transform.position = chase.seat(&car, part(SEAT.2));
-        transform.rotation = car.rotation;
+        transform.rotation = car.rotation * Quat::from_rotation_x(-SEAT_DOWN.to_radians());
         return;
     }
     chase.height = None;

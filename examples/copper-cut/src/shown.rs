@@ -112,6 +112,9 @@ pub fn dress(app: &mut App) -> Plain {
     if let Some(file) = pavement {
         app.insert_resource(crate::drawn::Pavement(file));
     }
+    if let Some(runoff) = pieces.as_deref().ok().and_then(crate::drawn::KitRunoff::of) {
+        app.insert_resource(runoff);
+    }
     let world = app.world_mut();
     let placed = pieces.and_then(|pieces| {
         scenery::place(world, pieces);

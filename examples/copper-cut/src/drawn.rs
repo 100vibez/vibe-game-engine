@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use vibe_engine::assets::road::DrawnMesh;
 use vibe_engine::assets::{
-    MeshInModel, MeshPart, Model, ModelMaterial, ModelNode, PictureSettings,
+    MeshInModel, MeshPart, Model, ModelMaterial, ModelNode, ModelTexture, PictureSettings,
 };
 use vibe_engine::ecs::{Commands, OptionalRes, Res, ResMut};
 use vibe_engine::physics::{ColliderShape, ModelShape, SurfaceKind};
@@ -46,6 +46,24 @@ const ALONG: (f32, f32) = (0.005, 0.0735);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pavement(pub String);
 resource!(Pavement);
+
+/// The kits draw the straight themselves from 420 m to this station of the survey: what is
+/// made here is drawn only after it. The wheels ride on what is made here all the way.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KitRunoff(pub f64);
+resource!(KitRunoff);
+
+impl KitRunoff {
+    /// Where the runoff of the kits ends, in metres of the survey.
+    pub const END: f64 = 520.0;
+
+    /// The runoff of the kits, if the pieces have one.
+    #[must_use]
+    pub fn of(pieces: &[Piece]) -> Option<Self> {
+        let has = pieces.iter().any(|piece| piece.kit == "runoff");
+        has.then_some(Self(Self::END))
+    }
+}
 
 /// The asphalt of the straight, until the pavement of the kits is read.
 #[derive(Debug, Clone, Default)]
@@ -102,14 +120,26 @@ fn plain(drawn: BTreeMap<u8, DrawnMesh>) -> Model {
 /// picture.
 fn make_road(
     course: Res<Course>,
-    kits: (Res<Plain>, OptionalRes<Pavement>, ResMut<Straight>),
+    kits: (
+        Res<Plain>,
+        OptionalRes<Pavement>,
+        OptionalRes<KitRunoff>,
+        ResMut<Straight>,
+    ),
     mut names: ResMut<AssetNames>,
     mut holds: ResMut<AssetHolds>,
     mut models: ResMut<Assets<Model>>,
     mut commands: Commands,
 ) {
-    let (is_plain, pavement, mut straight) = kits;
+    let (is_plain, pavement, runoff, mut straight) = kits;
     let mut made = world::made(&course);
+    // Where the kits draw the straight, what is made here is not drawn.
+    if let Some(runoff) = runoff.get() {
+        let from = course.at(runoff.0) - course.at(road::FIRST_DRIVE);
+        for mesh in made.after.values_mut() {
+            leave_out_before(mesh, from as f32);
+        }
+    }
     // With the pavement of the kits the asphalt of the straight waits for its pictures.
     if pavement.get().is_some() {
         straight.0 = made.after.remove(&road::surface::ASPHALT);
@@ -145,6 +175,22 @@ fn make_road(
             SurfaceKind(piece.kind),
         ));
     }
+}
+
+/// Takes the triangles out of a swept band that begin before a station of its road, in
+/// metres. The band was swept with its picture in metres along the road.
+pub fn leave_out_before(mesh: &mut DrawnMesh, station: f32) {
+    let is_after = |corners: &[u32; 3]| {
+        let along = corners.map(|corner| mesh.uvs[corner as usize][1]);
+        along.iter().all(|along| *along >= station - 0.01)
+    };
+    let kept = mesh
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|corners| is_after(corners));
+    mesh.indices = kept.flatten().copied().collect();
 }
 
 /// A band that was swept with its picture from 0 to 1 across and in metres along the
@@ -185,6 +231,31 @@ pub fn tiled(mesh: &DrawnMesh) -> MeshPart {
     part
 }
 
+/// A texture of a model of the kits for a model that is made here: with the picture
+/// itself and not the name of its file, since the engine reads the picture files only of
+/// the models that it reads.
+fn own_picture(texture: &ModelTexture) -> ModelTexture {
+    let Some(path) = &texture.path else {
+        return texture.clone();
+    };
+    let kind = match path.extension().and_then(|kind| kind.to_str()) {
+        Some("jpg" | "jpeg") => "image/jpeg",
+        _ => "image/png",
+    };
+    match std::fs::read(path) {
+        Ok(data) => ModelTexture {
+            data,
+            mime_type: Some(kind.to_owned()),
+            path: None,
+            ..texture.clone()
+        },
+        Err(error) => {
+            log::warn!("{}: {error}: the straight is without it", path.display());
+            texture.clone()
+        }
+    }
+}
+
 /// Draws the asphalt of the straight with the material and the pictures of the pavement
 /// of the kits, when the last piece of that pavement is read.
 fn lay_pavement(
@@ -208,7 +279,7 @@ fn lay_pavement(
         return;
     };
     let model = Model {
-        textures: kit.textures.clone(),
+        textures: kit.textures.iter().map(own_picture).collect(),
         picture_settings: kit.picture_settings.clone(),
         emissive_luminance: kit.emissive_luminance,
         ..model(vec![tiled(mesh)], vec![material])
@@ -252,6 +323,39 @@ mod tests {
             part.indices.map(|indices| indices.len()),
             Some(asphalt.indices.len())
         );
+    }
+
+    #[test]
+    fn where_the_kits_draw_the_straight_nothing_made_here_is_drawn() {
+        let course = Course::first_drive();
+        let mut made = world::made(&course);
+        let from = (course.at(KitRunoff::END) - course.at(road::FIRST_DRIVE)) as f32;
+        // 100 m of the survey on the slope of the straight are 100.21 m of road.
+        assert!((from - 100.21).abs() < 0.02, "{from}");
+        for mesh in made.after.values_mut() {
+            let before = mesh.indices.len();
+            leave_out_before(mesh, from);
+            // About a quarter of the 400.83 m is left out.
+            let part = mesh.indices.len() as f32 / before as f32;
+            assert!((part - 0.75).abs() < 0.01, "{part}");
+            let first = mesh
+                .indices
+                .iter()
+                .map(|corner| mesh.uvs[*corner as usize][1]);
+            assert!(first
+                .reduce(f32::min)
+                .is_some_and(|first| first >= from - 0.01));
+        }
+        let runoff = |kit: &str| Piece {
+            kit: kit.to_owned(),
+            file: String::new(),
+            place: Transform::default(),
+        };
+        assert_eq!(
+            KitRunoff::of(&[runoff("apron"), runoff("runoff")]),
+            Some(KitRunoff(520.0))
+        );
+        assert_eq!(KitRunoff::of(&[runoff("apron")]), None);
     }
 
     #[test]
