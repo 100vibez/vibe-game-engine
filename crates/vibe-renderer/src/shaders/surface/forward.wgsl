@@ -16,7 +16,7 @@ struct ModelUniform {
     texture_params: vec4<f32>,
     // Model matrix of the frame before.
     previous_model: mat4x4<f32>,
-    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z), full coverage on glass (w).
+    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z), full coverage on glass and the clear coat (w, `row_coat`).
     texture_mapping: vec4<f32>,
 }
 
@@ -234,17 +234,22 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
         }
     }
     surface.occlusion = 1.0;
-    if has_texture(flags, HAS_OCCLUSION_TEXTURE) {
-        let sampled = read_map(occlusion_texture, occlusion_sampler, in.uv).r;
-        surface.occlusion = mix(1.0, sampled, model.texture_params.y);
+    var coat = row_coat(model.texture_mapping.w);
+    if has_texture(flags, HAS_OCCLUSION_TEXTURE | HAS_CLEAR_COAT_TEXTURE) {
+        let sampled = read_map(occlusion_texture, occlusion_sampler, in.uv).rgb;
+        if has_texture(flags, HAS_OCCLUSION_TEXTURE) {
+            surface.occlusion = mix(1.0, sampled.r, model.texture_params.y);
+        }
+        coat = coat_with_picture(coat, sampled, flags);
     }
     surface.pixel = vec2<i32>(in.clip_position.xy);
+    surface.coat = widened_coat(coat, curvature);
     // The row of the look is in the flags above those of the textures (ADR-0218).
     surface.look = (flags >> 8u) & 15u;
     surface.turn_across = dpdx(surface.normal);
     surface.turn_down = dpdy(surface.normal);
     let light = light_of(surface);
-    return vec4<f32>(light, select(base_color.a, 1.0, model.texture_mapping.w > 0.0));
+    return vec4<f32>(light, select(base_color.a, 1.0, row_is_pane(model.texture_mapping.w)));
 }
 
 // ADR-0154. Each draw writes just one channel. Source alpha controls

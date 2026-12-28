@@ -3,7 +3,7 @@
 
 // Normals with and without the normal map, unfolded, in view space
 @group(2) @binding(2) var gbuffer_normals: texture_2d<f32>;
-// Roughness (x)
+// Roughness (x), and the clear coat (yz) in a frame that has one
 @group(2) @binding(3) var gbuffer_reflectance: texture_2d<f32>;
 // Base colour (rgb) and metallic (a)
 @group(2) @binding(4) var gbuffer_base_color: texture_2d<f32>;
@@ -46,7 +46,9 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
     surface.flat_normal = to_world(oct_decode(normals.zw));
     surface.albedo = base_color.rgb;
     surface.metallic = base_color.a;
-    surface.roughness = textureLoad(gbuffer_reflectance, pixel, 0).r;
+    let reflectance = textureLoad(gbuffer_reflectance, pixel, 0);
+    surface.roughness = reflectance.r;
+    surface.coat = coat_of(reflectance);
     surface.emissive = emissive.rgb;
     surface.occlusion = occlusion_of(emissive.a);
     surface.pixel = pixel;

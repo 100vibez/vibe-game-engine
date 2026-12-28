@@ -1,13 +1,14 @@
 //! What a glTF file has that a model does not carry (REQ-ASSET-018, criterion 8).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use gltf::animation::Property;
 use gltf::mesh::Mode;
 use gltf::Semantic;
 
 /// The extensions that the reader takes into a model.
-const READ: [&str; 2] = [
+const READ: [&str; 3] = [
+    super::clear_coat::NAME,
     "KHR_materials_emissive_strength",
     "KHR_materials_transmission",
 ];
@@ -51,6 +52,18 @@ pub(super) fn of(document: &gltf::Document) -> Vec<String> {
         let names: Vec<_> = attributes.into_iter().collect();
         found.push(format!("vertex attributes: {}", names.join(", ")));
     }
+    let mut of_coats = BTreeMap::new();
+    for what in document
+        .materials()
+        .flat_map(|m| super::clear_coat::of(&m).left_out)
+    {
+        *of_coats.entry(what).or_insert(0) += 1;
+    }
+    found.extend(
+        of_coats
+            .iter()
+            .map(|(what, count)| format!("{what}: {count}")),
+    );
     let extensions: Vec<_> = document
         .extensions_used()
         .filter(|name| !READ.contains(name))

@@ -44,6 +44,22 @@ pub(crate) fn material_reads(hides_repeats: bool) -> std::borrow::Cow<'static, s
     }
 }
 
+/// The shader of the G-buffer, whose second picture holds the clear coats of the frame or, in a
+/// frame without one, the light that surfaces reflect straight back (ADR-0223).
+pub(crate) fn gbuffer(coats: bool) -> String {
+    let reflectance = if coats {
+        shader_file!("gbuffer_coat.wgsl")
+    } else {
+        shader_file!("gbuffer_f0.wgsl")
+    };
+    [
+        shader_file!("gbuffer.wgsl"),
+        shader_file!("coat_row.wgsl"),
+        reflectance,
+    ]
+    .concat()
+}
+
 /// Creates a shader module that reads the textures of materials: `source` after
 /// [`TEXTURE_MAPPING`] and [`CURVATURE`].
 #[must_use]

@@ -108,6 +108,15 @@ pub struct ModelMaterial {
     /// Texture whose linear red channel multiplies the transmission factor.
     pub transmission_texture_index: Option<usize>,
 
+    /// How much of a clear layer lies over the surface, such as the paint of a car
+    /// (REQ-RND-152).
+    pub clearcoat: f32,
+    /// The roughness of the clear layer.
+    pub clearcoat_roughness: f32,
+    /// Texture whose linear red channel multiplies [`Self::clearcoat`], and whose green one
+    /// multiplies [`Self::clearcoat_roughness`].
+    pub clearcoat_texture_index: Option<usize>,
+
     /// Strength of the normal texture.
     pub normal_scale: f32,
 
@@ -146,6 +155,9 @@ impl Default for ModelMaterial {
             emissive_strength: 1.0,
             transmission: 0.0,
             transmission_texture_index: None,
+            clearcoat: 0.0,
+            clearcoat_roughness: 0.0,
+            clearcoat_texture_index: None,
             normal_scale: 1.0,
             occlusion_strength: 1.0,
             double_sided: false,

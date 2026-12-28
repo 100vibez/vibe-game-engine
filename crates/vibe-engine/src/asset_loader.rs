@@ -460,6 +460,7 @@ pub(crate) fn used_textures(scene: &Model) -> Vec<usize> {
             material.emissive_texture_index,
             material.occlusion_texture_index,
             material.transmission_texture_index,
+            material.clearcoat_texture_index,
         ]
     };
     let used = scene.materials.iter().flat_map(of_material);

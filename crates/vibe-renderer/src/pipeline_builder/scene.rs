@@ -12,7 +12,7 @@ use crate::pass::{
 };
 use crate::pbr::SurfaceShader;
 use crate::ssao::SsaoSettings;
-use crate::ssr::SsrSettings;
+use crate::ssr::{Mirror, SsrSettings};
 
 /// The shadows of the sun, in cascades.
 pub(super) struct Cascades {
@@ -108,12 +108,20 @@ impl RenderFeature for ReflectionProbes {
 /// when a later feature reads them, and with base colour and emission when the surfaces are
 /// lit afterwards.
 pub(super) struct SurfaceDepth {
-    /// The surfaces are lit afterwards.
-    settings: bool,
-    passes: (KeptPass<GBufferPass, bool>, KeptPass<DepthPrepass>),
+    settings: SurfaceParts,
+    passes: (KeptPass<GBufferPass, SurfaceParts>, KeptPass<DepthPrepass>),
 }
 
-version!(SurfaceDepth, bool);
+/// What the first half of the surface draws.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct SurfaceParts {
+    /// The surfaces are lit afterwards.
+    pub deferred: bool,
+    /// The G-buffer holds the clear coats of the surfaces.
+    pub coats: bool,
+}
+
+version!(SurfaceDepth, SurfaceParts);
 
 impl RenderFeature for SurfaceDepth {
     fn name(&self) -> &'static str {
@@ -125,7 +133,7 @@ impl RenderFeature for SurfaceDepth {
         let depth = targets.depth;
         let gbuffer = targets.normals.is_some();
         let name = if gbuffer { "gbuffer" } else { "depth_prepass" };
-        if self.settings {
+        if self.settings.deferred {
             targets.base_color = Some(frame.declare_texture("base_color"));
             targets.emissive = Some(frame.declare_texture("emissive"));
         }
@@ -138,10 +146,12 @@ impl RenderFeature for SurfaceDepth {
 
         let (width, height, format) = (plan.width, plan.height, plan.depth_format);
         if gbuffer {
-            let deferred = self.settings;
-            let node = self.passes.0.node(plan, &deferred);
+            let SurfaceParts { deferred, coats } = self.settings;
+            let node = self.passes.0.node(plan, &self.settings);
             frame.add_kept(pass, targets, node, move |gpu| {
-                GBufferPass::new(gpu.device, gpu.queue, width, height, format, deferred)
+                GBufferPass::new(
+                    gpu.device, gpu.queue, width, height, format, deferred, coats,
+                )
             });
         } else {
             let node = self.passes.1.node(plan, &());
@@ -355,11 +365,11 @@ pub(super) fn read_light_buffers(
 
 /// ScreenSpaceReflections from the picture itself. They only know the solid surfaces.
 pub(super) struct ScreenSpaceReflections {
-    settings: SsrSettings,
-    passes: KeptPass<SsrPass, SsrSettings>,
+    settings: (SsrSettings, Mirror),
+    passes: KeptPass<SsrPass, (SsrSettings, Mirror)>,
 }
 
-version!(ScreenSpaceReflections, SsrSettings);
+version!(ScreenSpaceReflections, (SsrSettings, Mirror));
 
 impl RenderFeature for ScreenSpaceReflections {
     fn name(&self) -> &'static str {
@@ -384,15 +394,16 @@ impl RenderFeature for ScreenSpaceReflections {
         let [Some(normals), Some(roughness), Some(hiz)] = inputs else {
             return;
         };
-        let settings = self.settings;
+        let (settings, mirror) = self.settings;
         let (width, height) = (frame.plan().width, frame.plan().height);
         let pass = RenderPassBuilder::new("ssr")
             .read_many([t.hdr, t.depth, normals, roughness, hiz])
             .read_many(t.reflection_probes)
+            .read_many(t.base_color.filter(|_| mirror.reads_coat()))
             .write(t.hdr);
-        let node = self.passes.node(frame.plan(), &settings);
+        let node = self.passes.node(frame.plan(), &self.settings);
         frame.add_kept(pass, targets, node, move |gpu| {
-            SsrPass::new(gpu.device, width, height, &settings)
+            SsrPass::new(gpu.device, width, height, &settings, mirror)
         });
     }
 }

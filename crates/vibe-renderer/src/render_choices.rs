@@ -10,8 +10,8 @@ use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
 use crate::rounding::Dithering;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
-    LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
+    LitAir, LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -106,6 +106,9 @@ pub struct RenderChoices {
     pub contact_shadows: bool,
     /// Reflections on the screen. Off leaves the reflections of the sky.
     pub reflections: Quality,
+    /// The clear layer over materials that have one, such as the paint of a car. `Low` has the
+    /// sun and the sky in it alone, and every quality above has all lights and reflections.
+    pub clear_coat: Quality,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
     /// The air between the camera and the surfaces, as a volume of its default size.
@@ -148,6 +151,7 @@ impl Default for RenderChoices {
             ambient_occlusion: Quality::Off,
             contact_shadows: false,
             reflections: Quality::Off,
+            clear_coat: Quality::High,
             transparent: Transparent::SortedBlended,
             aerial_perspective: true,
             lit_air: false,
@@ -224,6 +228,10 @@ impl RenderChoices {
             .map_or(Reflections::SkyOnly, |tier| {
                 Reflections::ScreenSpace(tier.ssr_settings())
             });
+        config.clear_coat = self
+            .clear_coat
+            .tier()
+            .map_or(ClearCoat::None, ClearCoat::of);
         config.transparent = self.transparent;
         config.aerial_perspective = if self.aerial_perspective {
             AerialPerspective::default()

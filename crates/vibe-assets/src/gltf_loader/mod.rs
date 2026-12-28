@@ -4,6 +4,7 @@
 //! file. It runs in the build step, in the editor and in a game without a pack.
 
 mod buffers;
+mod clear_coat;
 mod clips;
 mod inspection;
 pub use inspection::InspectedModel;

@@ -11,8 +11,17 @@ fn usable(
     texture: gltf::Texture,
     coordinates: u32,
 ) -> Option<usize> {
+    usable_index(material, slot, texture.index(), coordinates)
+}
+
+fn usable_index(
+    material: &gltf::Material,
+    slot: &str,
+    texture: usize,
+    coordinates: u32,
+) -> Option<usize> {
     if coordinates == 0 {
-        return Some(texture.index());
+        return Some(texture);
     }
     log::warn!(
         "The {slot} texture of material '{}' uses texture coordinates {coordinates}, \
@@ -29,7 +38,13 @@ pub(super) fn parse_material(material: &gltf::Material) -> ModelMaterial {
     let occlusion = material.occlusion_texture();
 
     let glass = material.transmission();
+    let coat = super::clear_coat::of(material);
     ModelMaterial {
+        clearcoat: coat.factor,
+        clearcoat_roughness: coat.roughness,
+        clearcoat_texture_index: coat.texture.and_then(|(texture, coordinates)| {
+            usable_index(material, "clear coat", texture, coordinates)
+        }),
         transmission: glass
             .as_ref()
             .map_or(0.0, gltf::material::Transmission::transmission_factor),

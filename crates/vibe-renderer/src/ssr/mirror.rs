@@ -1,0 +1,119 @@
+//! What a pixel mirrors for the reflections on the screen: its surface, or the clear coat over
+//! it (REQ-RND-152, ADR-0223).
+
+use std::borrow::Cow;
+
+use wgpu::{BindGroupLayout, Device, ShaderStages};
+
+/// Which layer of a surface the reflections on the screen serve, and where its reflectance is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Mirror {
+    /// The surface. The G-buffer holds its reflectance: a frame without a clear coat.
+    #[default]
+    Surface,
+    /// The surface, whose reflectance follows from its base colour and metallic. The G-buffer
+    /// holds the coat in its place.
+    UnderCoat,
+    /// The coat where a pixel has one, and the surface elsewhere. The G-buffer is the same.
+    Coat,
+}
+
+impl Mirror {
+    /// Whether the G-buffer holds the clear coat of each pixel.
+    #[must_use]
+    pub fn reads_coat(self) -> bool {
+        self != Self::Surface
+    }
+
+    fn on_screen(self) -> Cow<'static, str> {
+        match self {
+            Self::Surface => "".into(),
+            Self::UnderCoat => "const COAT_ON_SCREEN: bool = false;\n".into(),
+            Self::Coat => "const COAT_ON_SCREEN: bool = true;\n".into(),
+        }
+    }
+
+    fn normal_and_roughness(self) -> Cow<'static, str> {
+        if self.reads_coat() {
+            shader_file!("ssr_mirror_coat.wgsl")
+        } else {
+            shader_file!("ssr_mirror_f0.wgsl")
+        }
+    }
+
+    /// The shader that follows the rays.
+    pub(super) fn trace_source(self) -> String {
+        [
+            shader_file!("ssr_raymarch.wgsl"),
+            self.on_screen(),
+            self.normal_and_roughness(),
+        ]
+        .concat()
+    }
+
+    /// The shader that puts what the rays hit into the picture.
+    pub(super) fn resolve_source(self) -> String {
+        let reflectance = if self.reads_coat() {
+            shader_file!("ssr_resolve_coat.wgsl")
+        } else {
+            shader_file!("ssr_resolve_f0.wgsl")
+        };
+        [
+            shader_file!("ssr_resolve.wgsl"),
+            self.on_screen(),
+            self.normal_and_roughness(),
+            reflectance,
+            shader_file!("reflection_probes.wgsl"),
+        ]
+        .concat()
+    }
+
+    /// The pictures of the G-buffer that the resolve reads (group 3): roughness (0), normals
+    /// (1), their sampler (2), and the base colour (3) in a frame with a clear coat.
+    pub(super) fn resolve_layout(self, device: &Device) -> BindGroupLayout {
+        let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: ShaderStages::FRAGMENT,
+            ty,
+            count: None,
+        };
+        let picture = wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        };
+        let sampler = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
+        let mut entries = vec![entry(0, picture), entry(1, picture), entry(2, sampler)];
+        if self.reads_coat() {
+            entries.push(entry(3, picture));
+        }
+        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("SSR Resolve GBuffer Layout"),
+            entries: &entries,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wgpu::naga;
+
+    fn check(source: &str) {
+        let module = naga::front::wgsl::parse_str(source)
+            .unwrap_or_else(|error| panic!("{}", error.emit_to_string(source)));
+        let flags = naga::valid::ValidationFlags::all();
+        naga::valid::Validator::new(flags, naga::valid::Capabilities::all())
+            .validate(&module)
+            .unwrap_or_else(|error| panic!("{error:?}"));
+    }
+
+    // Without a GPU, as the pipelines put the shaders together.
+    #[test]
+    fn the_shaders_of_every_mirror_are_valid() {
+        for mirror in [Mirror::Surface, Mirror::UnderCoat, Mirror::Coat] {
+            check(&mirror.trace_source());
+            check(&mirror.resolve_source());
+        }
+    }
+}

@@ -35,7 +35,8 @@ use pipeline::GBufferPipeline;
 /// Normals texture format (view-space normals in Rgba16Float).
 pub const NORMALS_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// Reflectance texture format: roughness in red, and the colour reflected at
-/// normal incidence (F0) in green, blue and alpha.
+/// normal incidence (F0) in green, blue and alpha. In a frame with clear coats, how much of a
+/// coat there is in green, and its roughness in blue (ADR-0223).
 pub const ROUGHNESS_FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 
 /// Base colour and metallic. Dark colours need the sRGB curve.
@@ -67,6 +68,7 @@ pub struct GBufferPass {
     /// Base colour and emissive light, for deferred lighting.
     material_views: Option<[TextureView; 2]>,
     deferred: bool,
+    coats: bool,
     /// GBuffer render pipeline.
     gbuffer_pipeline: Option<GBufferPipeline>,
     /// Depth buffer format.
@@ -86,6 +88,7 @@ impl GBufferPass {
     /// * `width` - Render target width
     /// * `height` - Render target height
     /// * `deferred` - Whether to draw what deferred lighting needs
+    /// * `coats` - Whether the second picture holds clear coats, for deferred lighting only
     #[must_use]
     pub fn new(
         device: &Device,
@@ -94,6 +97,7 @@ impl GBufferPass {
         height: u32,
         depth_format: TextureFormat,
         deferred: bool,
+        coats: bool,
     ) -> Self {
         let mut pass = Self {
             depth_texture: None,
@@ -104,6 +108,7 @@ impl GBufferPass {
             roughness_view: None,
             material_views: None,
             deferred,
+            coats: deferred && coats,
             gbuffer_pipeline: None,
             width,
             height,
@@ -219,7 +224,7 @@ impl GBufferPass {
                 device,
                 queue,
                 self.depth_format,
-                self.deferred,
+                (self.deferred, self.coats),
             ));
         }
     }
