@@ -14,6 +14,8 @@ To find what was adopted, check the linked decision's state, the current
   and [remaining questions](../roadmap/rendering-backlog.md).
 - [Bounced light that changes](study-changing-bounced-light.md) continues it: what a change of
   the light costs, and levels for the hardware (issue #1580).
+- [Levels of hardware](study-levels-of-hardware.md): what each area of the engine has today, and a
+  proposal of three levels (issue #1585). It waits for the maintainer.
 - [Texture repeats](study-texture-repeats.md) and [decals](study-decals.md) →
   [review against the state of the art](review-texture-repeats-and-decals.md).
 - [Generated sound and music](review-generated-sound-and-music.md) → [computed sounds](../../docs/decisions/ADR-0118-sounds-computed-from-a-description.md)
