@@ -8,6 +8,8 @@
 
 mod sky;
 
+use vibe_engine::core::Parent;
+use vibe_engine::ecs::{Entity, World};
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
@@ -20,9 +22,12 @@ use vibe_engine::renderer::{
 /// leaves.
 const SUN_HIGH: f32 = 16.0;
 const SUN_ASIDE: f32 = 28.0;
-/// The air hides 1 − e^(−distance ÷ this many metres) of what is far away: about a third at
-/// 800 m, six tenths at 1,600 m and five sixths at 3,000 m.
-const AIR_REACH: f32 = 1650.0;
+/// The air at the height of the start of the road hides 1 − e^(−distance ÷ this many metres)
+/// of what is far away, and thins by half for every 15 m above it: mist in the valley and
+/// between the trunks, and from the seat above the valley about half of what is 800 m away.
+/// The designer's first number was a third at 800 m without mist; this is thicker low down
+/// for the mist of the paintings.
+const AIR_REACH: f32 = 520.0;
 
 /// The light of the sun on a surface that faces it, in lux: an hour after sunrise, through
 /// the thin veil that the shower left. The scene is in the units of real light, so that the lamps of the car, which
@@ -130,9 +135,9 @@ fn air() -> FogSettings {
     FogSettings {
         enabled: true,
         mode: FogMode::Exponential,
-        color: [0.78, 0.86, 1.0],
+        color: [0.86, 0.89, 0.96],
         density: 1.0 / knob("AIR", AIR_REACH),
-        height_falloff: knob("AIR_FALL", 0.02),
+        height_falloff: knob("AIR_FALL", 0.045),
         base_height: 0.0,
         lit: true,
         anisotropy: 0.7,
@@ -226,10 +231,12 @@ fn shadows(level: QualityTier) -> CsmConfig {
     }
 }
 
-/// Reflections on the screen that reach the damp lane: its roughness is 0.43 with 0.06 of
-/// variation, so the search goes on to 0.55. On the high level they stay at half the size
-/// of the picture, with more steps than on medium: at the full size they alone take more
-/// than a third of a frame, and the damp road shows them blurred in any case.
+/// Reflections on the screen for the water alone: the film (roughness about 0.22) and the
+/// pools. The search ends at a roughness of 0.30, under the paint of the car (0.33) and the
+/// damp lane (0.43): a hit is as sharp as in a mirror whatever the roughness, so on the
+/// paint the crowns showed as hard blotches and the door carried the outline of what it
+/// mirrored. On the high level they stay at half the size of the picture, with more steps
+/// than on medium: at the full size they alone take more than a third of a frame.
 fn wet_reflections(level: QualityTier) -> SsrSettings {
     let size = if level == QualityTier::High && knob("SSR_FULL", 0.0) <= 0.0 {
         SsrSettings {
@@ -241,7 +248,7 @@ fn wet_reflections(level: QualityTier) -> SsrSettings {
         level.ssr_settings()
     };
     SsrSettings {
-        roughness_threshold: knob("SSR_ROUGH", 0.55),
+        roughness_threshold: knob("SSR_ROUGH", 0.30),
         max_distance: knob("SSR_REACH", 60.0),
         ..size
     }
@@ -293,9 +300,27 @@ pub fn copper_paint() -> Material {
     }
 }
 
+/// Where the two tail lamps are, from the root of the drawn car, whose nose is along +Z:
+/// a hand behind the rear face, so that the light falls on the road and not into the body.
+const TAIL_LAMPS: [Vec3; 2] = [Vec3::new(-0.62, 0.56, -2.34), Vec3::new(0.62, 0.56, -2.34)];
+
+/// Hangs a red light at each tail lamp of the car `car`, the root that the scenery made.
+/// The lamps of the model glow by themselves; these lights give the wet road its red
+/// return, which stays with the lamps and the eye as a reflection does.
+pub fn light_tail_lamps(world: &mut World, car: Entity) {
+    for place in TAIL_LAMPS {
+        world.spawn((
+            Name::new("Tail lamp light"),
+            Parent(car),
+            Transform::from_position(place),
+            tail_light(knob("BRAKE", 0.0)),
+        ));
+    }
+}
+
 /// The light of a tail lamp on the road behind the car, in candela, for its red return on
 /// the wet surface. It sits at the lamp. `brake` from 0 (running) to 1.
 pub fn tail_light(brake: f32) -> PointLight {
-    PointLight::new(Vec3::new(1.0, 0.07, 0.03), 3.0)
-        .with_intensity(12.0 + 90.0 * brake.clamp(0.0, 1.0))
+    PointLight::new(Vec3::new(1.0, 0.07, 0.03), 5.0)
+        .with_intensity(knob("LAMP", 40.0) + 120.0 * brake.clamp(0.0, 1.0))
 }
