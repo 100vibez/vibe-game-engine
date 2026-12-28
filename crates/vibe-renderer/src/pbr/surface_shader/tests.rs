@@ -190,55 +190,39 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
         }
     }
 
-    #[test]
-    fn forward_plain() {
-        check(SurfaceEntry::Forward, false);
+    /// Makes a test of each share, and `SHARES` of the same list, so that the last test counts
+    /// what the others check.
+    macro_rules! shares {
+        ($($name:ident: $entry:ident, $special:literal;)*) => {
+            const SHARES: &[(SurfaceEntry, bool)] = &[$((SurfaceEntry::$entry, $special)),*];
+
+            $(
+                #[test]
+                fn $name() {
+                    check(SurfaceEntry::$entry, $special);
+                }
+            )*
+        };
     }
 
-    #[test]
-    fn forward_special() {
-        check(SurfaceEntry::Forward, true);
-    }
-
-    #[test]
-    fn forward_hiding_repeats_plain() {
-        check(SurfaceEntry::ForwardHidingRepeats, false);
-    }
-
-    #[test]
-    fn forward_hiding_repeats_special() {
-        check(SurfaceEntry::ForwardHidingRepeats, true);
-    }
-
-    #[test]
-    fn deferred_plain() {
-        check(SurfaceEntry::Deferred, false);
-    }
-
-    #[test]
-    fn deferred_special() {
-        check(SurfaceEntry::Deferred, true);
-    }
-
-    #[test]
-    fn text_plain() {
-        check(SurfaceEntry::Text, false);
-    }
-
-    #[test]
-    fn text_special() {
-        check(SurfaceEntry::Text, true);
+    shares! {
+        forward_plain: Forward, false;
+        forward_special: Forward, true;
+        forward_hiding_repeats_plain: ForwardHidingRepeats, false;
+        forward_hiding_repeats_special: ForwardHidingRepeats, true;
+        deferred_plain: Deferred, false;
+        deferred_special: Deferred, true;
+        text_plain: Text, false;
+        text_special: Text, true;
     }
 
     #[test]
     fn the_shares_have_every_shader_once() {
-        let shares = ENTRIES.map(|entry| {
-            let both = share(entry, false).chain(share(entry, true));
-            both.map(move |key| (key, entry))
-        });
         let mut seen = HashSet::new();
-        for case in shares.into_iter().flatten() {
-            assert!(seen.insert(case), "twice: {case:?}");
+        for &(entry, special) in SHARES {
+            for key in share(entry, special) {
+                assert!(seen.insert((key, entry)), "twice: {key:?} {entry:?}");
+            }
         }
         assert_eq!(seen, cases().collect());
         assert_eq!(seen.len(), 4864);
