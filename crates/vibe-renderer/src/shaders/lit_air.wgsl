@@ -89,9 +89,28 @@ fn way_between(height: f32, there: vec2<f32>, other_height: f32, other: vec2<f32
     return (other.y - there.y) / climb * length;
 }
 
+/// The way through the fog from the start of a column to a place `distance` metres along it, at
+/// `height` with the fog `there`, in metres as thick as the base. The clear distance of the fog
+/// holds none (REQ-RND-151).
+fn way_along(column: Column, height: f32, there: vec2<f32>, distance: f32) -> f32 {
+    let clear = fog_clear_distance();
+    if clear <= 0.0 {
+        return way_between(column.start.y, column.fog, height, there, distance);
+    }
+    if distance <= clear {
+        return 0.0;
+    }
+    let foggy_from = column.start.y + column.direction.y * clear;
+    return way_between(foggy_from, fog_at(foggy_from), height, there, distance - clear);
+}
+
 /// The light of a lamp that the fog sends to the eye from a place `distance` metres along a
 /// column, for each part of 1 / (distance to the lamp squared).
 fn scattered(lamp: Lamp, lamp_fog: vec2<f32>, column: Column, distance: f32) -> f32 {
+    // No fog is there to send it.
+    if distance < fog_clear_distance() {
+        return 0.0;
+    }
     let place = column.start + column.direction * distance;
     let way = place - lamp.position.xyz;
     let from_lamp = max(length(way), 1e-3);
@@ -105,7 +124,7 @@ fn scattered(lamp: Lamp, lamp_fog: vec2<f32>, column: Column, distance: f32) -> 
         return 0.0;
     }
     let here = fog_at(place.y);
-    let way_through = way_between(column.start.y, column.fog, place.y, here, distance)
+    let way_through = way_along(column, place.y, here, distance)
         + way_between(place.y, here, lamp.position.y, lamp_fog, from_lamp);
     let phase = fog_turned(-dot(column.direction, way) / from_lamp);
     return cone * left * left * lamp_reaches_air(lamp, place) * phase * here.x * exp(-fog.color_density.w * way_through);
@@ -215,8 +234,11 @@ fn lamps_in_cell(column: Column, begin: f32, end: f32) -> vec3<f32> {
 
 /// The part of its light that comes through the fog from a place `distance` metres along a column.
 fn seen_from(column: Column, distance: f32) -> f32 {
+    if distance < fog_clear_distance() {
+        return 1.0;
+    }
     let height = column.start.y + column.direction.y * distance;
-    let way = way_between(column.start.y, column.fog, height, fog_at(height), distance);
+    let way = way_along(column, height, fog_at(height), distance);
     return exp(-fog.color_density.w * way);
 }
 
@@ -251,7 +273,8 @@ fn fill_volume(@builtin(global_invocation_id) id: vec3<u32>) {
         if has_sun {
             // Metres as thick as the base, seen through the fog before them: exact for a cell that
             // is dark from end to end.
-            missing += sun_missing(column, begin, end, seen - seen_after) * (seen - seen_after) / max(fog.color_density.w, 1e-6);
+            let foggy_from = clamp(fog_clear_distance(), begin, end);
+            missing += sun_missing(column, foggy_from, end, seen - seen_after) * (seen - seen_after) / max(fog.color_density.w, 1e-6);
         }
         seen = seen_after;
         textureStore(lit_air_out, vec3<u32>(first + id.x, id.y, slice), vec4<f32>(light, missing));

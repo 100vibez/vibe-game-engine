@@ -13,7 +13,8 @@ struct FogParams {
     sun_direction: vec4<f32>,
     // The light of that sun after the exposure (xyz)
     sun_light: vec4<f32>,
-    // The ambient light of the scene after the exposure (xyz)
+    // The ambient light of the scene after the exposure (xyz), and the distance from the camera
+    // that the exponential modes leave clear (w)
     ambient: vec4<f32>,
 }
 
@@ -111,17 +112,42 @@ fn fog_light(direction: vec3<f32>) -> vec3<f32> {
     return albedo * (fog.sun_light.xyz * phase + around);
 }
 
-/// The fog between `eye`, where the ray of the camera starts, and a place.
-fn fog_between(position: vec3<f32>, eye: vec3<f32>) -> Fog {
+/// The distance from the camera that the exponential modes leave clear, 0 in linear fog
+/// (REQ-RND-151).
+fn fog_clear_distance() -> f32 {
+    return fog.ambient.w;
+}
+
+/// The fog on the way from `begin` to a place, on a ray of the camera that set out at `eye`. The
+/// clear distance counts from the eye, also where the way begins later, as behind the surface
+/// of level water.
+fn fog_on_the_way(position: vec3<f32>, begin: vec3<f32>, eye: vec3<f32>) -> Fog {
     if !is_fog_enabled() {
         return Fog(1.0, vec3<f32>(0.0));
     }
-    let way = position - eye;
+    let way = position - begin;
     let distance = length(way);
-    let s = distance * fog_mean_density(eye.y, position.y);
-    let amount = fog_amount(s);
     let direction = way / max(distance, 1e-6);
+    var s = 0.0;
+    let clear = fog_clear_distance();
+    if clear > 0.0 {
+        let skipped = clamp(clear - length(begin - eye), 0.0, distance);
+        if skipped >= distance {
+            // Nearer than the clear distance: the light of the place, exactly.
+            return Fog(1.0, vec3<f32>(0.0));
+        }
+        let foggy_from = begin.y + direction.y * skipped;
+        s = (distance - skipped) * fog_mean_density(foggy_from, position.y);
+    } else {
+        s = distance * fog_mean_density(begin.y, position.y);
+    }
+    let amount = fog_amount(s);
     return Fog(1.0 - amount, fog_light(direction) * amount);
+}
+
+/// The fog between `eye`, where the ray of the camera starts, and a place.
+fn fog_between(position: vec3<f32>, eye: vec3<f32>) -> Fog {
+    return fog_on_the_way(position, eye, eye);
 }
 
 /// Light seen through the fog.

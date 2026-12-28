@@ -57,6 +57,7 @@ fn test_fog_uniform_from_settings() {
         base_height: -2.0,
         lit: false,
         anisotropy: 0.5,
+        clear_distance: 0.0,
     };
 
     let uniform = FogUniform::from(&settings);
@@ -133,4 +134,21 @@ fn test_fog_uniform_size() {
 fn test_fog_uniform_alignment() {
     // Should be 4-byte aligned (f32 alignment)
     assert_eq!(std::mem::align_of::<FogUniform>(), 4);
+}
+
+#[test]
+fn the_clear_distance_reaches_the_shader_in_the_exponential_modes_only() {
+    let fog = |mode, clear_distance| FogSettings {
+        mode,
+        clear_distance,
+        ..FogSettings::default()
+    };
+    let sent = |mode, distance| FogUniform::from(&fog(mode, distance)).ambient[3];
+    assert_eq!(FogUniform::new().ambient[3], 0.0);
+    assert_eq!(sent(FogMode::Exponential, 80.0), 80.0);
+    assert_eq!(sent(FogMode::ExponentialSquared, 80.0), 80.0);
+    assert_eq!(sent(FogMode::Linear, 80.0), 0.0);
+    assert_eq!(sent(FogMode::Exponential, -5.0), 0.0);
+    let lit = FogUniform::from(&fog(FogMode::Exponential, 80.0)).lit_by(None, glam::Vec3::ONE);
+    assert_eq!(lit.ambient, [1.0, 1.0, 1.0, 80.0]);
 }

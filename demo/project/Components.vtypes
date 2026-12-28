@@ -244,6 +244,7 @@
       "default": {
         "anisotropy": 0.6000000238418579,
         "base_height": 0.0,
+        "clear_distance": 0.0,
         "color": [
           1.0,
           1.0,
@@ -272,6 +273,7 @@
       },
       "units": {
         "base_height": "m",
+        "clear_distance": "m",
         "density": "/m",
         "end": "m",
         "height_falloff": "/m",

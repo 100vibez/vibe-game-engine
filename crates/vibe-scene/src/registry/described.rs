@@ -192,6 +192,7 @@ fn fog() -> ComponentType {
         .unit("start", METRES)
         .unit("end", METRES)
         .unit("base_height", METRES)
+        .unit("clear_distance", METRES)
 }
 
 /// A point or a spot light: its luminous intensity and its reach.

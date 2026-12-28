@@ -22,6 +22,7 @@ mod camera_lens;
 mod camera_view;
 mod changed_light;
 mod changes;
+mod clear_air;
 mod common;
 mod daylight;
 mod daylight_picture;
