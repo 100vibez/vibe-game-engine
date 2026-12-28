@@ -198,6 +198,41 @@ When a material uses both emission and transmission pictures, prepare them at th
 
 Vibe reads `KHR_materials_emissive_strength` for [emissive materials](light-units.md). A second set of texture coordinates and texture transforms are unsupported. The samplers of the file (its filters, and whether a texture repeats) are not read either: the settings beside the model say it for all pictures inside it. In a running game, a model using its own materials appears once its meshes and textures are ready. Other objects continue to draw [while it loads](basics.md#whether-an-asset-is-loaded).
 
+## Looks: light in bands
+
+A cartoon game lights its things in a few flat values. The scene names its looks on one entity, and a material chooses one by name (REQ-RND-144, REQ-RND-147, [ADR-0218](../decisions/ADR-0218-looks-of-surfaces.md)).
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::{BandEdge, SurfaceLook, SurfaceLooks};
+
+let paint = SurfaceLook {
+    // Three bands: the borders lie where the surface turns away from the light, and half way.
+    edges: vec![BandEdge { at: 0.0, soft: 0.02 }, BandEdge { at: 0.5, soft: 0.02 }],
+    // A warm middle band, and blue shadows.
+    tints: vec![Vec3::ONE, Vec3::new(1.0, 0.9, 0.8), Vec3::ONE],
+    shade: Vec3::new(0.6, 0.7, 1.2),
+    cast: Vec3::new(0.6, 0.7, 1.2),
+    ..SurfaceLook::named("paint")
+};
+let looks = SurfaceLooks { looks: vec![paint], default_look: None };
+let body = Material { look: Some("paint".to_owned()), ..Material::from_rgb(0.8, 0.2, 0.1) };
+```
+
+| Setting | Range | Default | Meaning |
+|---|---|---|---|
+| `edges` | 1 or 2, each `at` −1 to 1 and `soft` 0 to 1 | one edge, `at` 0, `soft` 0.05 | Where a band ends, as the cosine of the angle to the light, and the width of the blend there |
+| `levels` | one for each band, 0 to 1 | 0 and 1; with two edges 0, 0.5, 1 | The share of the light's full strength in the band. Keep the lowest at 0 |
+| `tints` | one colour for each band | white | Multiplies the direct light of the band |
+| `cast_soft` | 0 to 1 | 0.25 | The width of the border of a cast shadow, as a share of its width without the look |
+| `shade` | colour | white | Multiplies bounced and ambient light on the side turned away from the sun |
+| `cast` | colour | white | The same in a cast shadow |
+
+- A scene holds at most 15 looks. `default_look` names the look of materials that name none.
+- The highlight of a surface, the fall of a lamp's light with distance, fog and the air are not changed. A metal keeps its highlight.
+- The colours of shadows multiply the light that is there. A scene without a sun has none, and a dark room stays dark.
+- A scene without looks is drawn exactly as before, and a surface without a look beside a banded one too.
+
 ## Transparency
 
 | Material | Result |

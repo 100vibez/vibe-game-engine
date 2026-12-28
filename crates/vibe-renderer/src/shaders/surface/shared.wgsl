@@ -318,18 +318,14 @@ fn calculate_directional_lights(
         let L = normalize(-light.direction.xyz);
         let radiance = light.color.xyz;
 
-        var contribution = calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
-
-        // Apply shadow only to the first directional light (primary sun/shadow caster)
+        // Only the first directional light casts shadows (the sun). The shadow map and the
+        // contact shadow are combined by taking the darker.
+        var reach = 1.0;
         if i == 0u {
-            // Combine shadow map factor with contact shadows
-            // Take the darker shadow (minimum value) for combined effect
-            let contact = contact_reaches(world_pos, N, L);
-            let combined_shadow = min(shadow_factor, contact);
-            contribution = contribution * combined_shadow;
+            reach = min(shadow_factor, contact_reaches(world_pos, N, L));
         }
-
-        result = result + contribution;
+        // The look of the surface decides what the light makes of it (ADR-0218).
+        result = result + sun_lit(N, V, L, radiance, albedo, metallic, roughness, F0, reach, i == 0u);
     }
 
     return result;
@@ -357,17 +353,16 @@ fn calculate_lamps(
             continue;
         }
         let L = light_vec / max(distance, 1e-5);
-        // A normal map can face the lamp even when the surface faces away.
-        if dot(N, L) <= 0.0 || dot(flat_normal, L) <= 0.0 {
+        if lamp_is_behind(dot(N, L), dot(flat_normal, L)) {
             continue;
         }
         let cone = spot_light_falloff(-L, lamp.direction.xyz, lamp.cone.x, lamp.cone.y);
         if cone <= 0.0 {
             continue;
         }
-        var radiance = lamp.color.rgb * cone * point_light_attenuation(distance, lamp.position.w);
-        radiance *= lamp_reaches(lamp, lamp_index, pixel, world_pos, flat_normal, light_vec);
-        result += calculate_brdf(N, V, L, radiance, albedo, metallic, roughness, F0);
+        let radiance = lamp.color.rgb * cone * point_light_attenuation(distance, lamp.position.w);
+        let reach = lamp_reaches(lamp, lamp_index, pixel, world_pos, flat_normal, light_vec);
+        result += lamp_lit(N, V, L, radiance, albedo, metallic, roughness, F0, reach);
     }
     return result;
 }
@@ -394,6 +389,11 @@ struct Surface {
     occlusion: f32,
     // Place in the picture
     pixel: vec2<i32>,
+    // Row of the look in the table of the scene, 0 for a material that names none (ADR-0218)
+    look: u32,
+    // How far the normal turns to the next pixel across and down
+    turn_across: vec3<f32>,
+    turn_down: vec3<f32>,
 }
 
 /// Light that a surface sends to the camera, before tone mapping.
@@ -416,6 +416,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let F0 = mix(vec3<f32>(DIELECTRIC_F0), surface.albedo, metallic);
     flat_normal = surface.flat_normal;
     energy = surface_energy(max(dot(N, V), 1e-4), roughness, F0);
+    look_begins(surface);
 
     // Light from the sun and from lamps
     let sun = sun_reaches(surface.position, flat_normal);
@@ -430,7 +431,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let reflected = compute_reflection_direction(V, N);
     let surroundings = light_around(surface.position, N, V, reflected, roughness);
     let matt = lighting.ambient_color.xyz + energy.entered * surroundings.matt;
-    light += albedo * (1.0 - metallic) * matt * occlusion;
+    light += shaded(albedo * (1.0 - metallic) * matt * occlusion);
     let mirrored = energy.reflected * surroundings.mirrored * occlusion;
     light += mirrored;
 

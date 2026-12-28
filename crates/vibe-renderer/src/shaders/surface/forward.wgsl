@@ -239,6 +239,10 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
         surface.occlusion = mix(1.0, sampled, model.texture_params.y);
     }
     surface.pixel = vec2<i32>(in.clip_position.xy);
+    // The row of the look is in the flags above those of the textures (ADR-0218).
+    surface.look = (flags >> 8u) & 15u;
+    surface.turn_across = dpdx(surface.normal);
+    surface.turn_down = dpdy(surface.normal);
     let light = light_of(surface);
     return vec4<f32>(light, select(base_color.a, 1.0, model.texture_mapping.w > 0.0));
 }

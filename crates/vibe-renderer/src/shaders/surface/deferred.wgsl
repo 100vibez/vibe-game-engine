@@ -7,7 +7,8 @@
 @group(2) @binding(3) var gbuffer_reflectance: texture_2d<f32>;
 // Base colour (rgb) and metallic (a)
 @group(2) @binding(4) var gbuffer_base_color: texture_2d<f32>;
-// Light that the surface sends out (rgb), and occlusion of the material (a)
+// Light that the surface sends out (rgb), and occlusion of the material with the row of its
+// look (a)
 @group(2) @binding(5) var gbuffer_emissive: texture_2d<f32>;
 @group(2) @binding(6) var gbuffer_depth: texture_depth_2d;
 
@@ -47,8 +48,11 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
     surface.metallic = base_color.a;
     surface.roughness = textureLoad(gbuffer_reflectance, pixel, 0).r;
     surface.emissive = emissive.rgb;
-    surface.occlusion = emissive.a;
+    surface.occlusion = occlusion_of(emissive.a);
     surface.pixel = pixel;
+    surface.look = look_of(emissive.a);
+    surface.turn_across = turn_across_of(surface.normal);
+    surface.turn_down = turn_down_of(surface.normal);
     let light = light_of(surface);
     return vec4<f32>(light, mirrored_light);
 }

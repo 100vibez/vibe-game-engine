@@ -335,6 +335,7 @@ impl RenderState {
         values.emissive_color[3] = piece.glass[0];
         values.texture_mapping[3] = piece.glass[1];
         values.move_to(transform);
+        values.set_look(self.looks.row_of(piece.material.look.as_deref()));
         if bound.as_ref().is_some_and(|bound| bound.normal_has_sign) {
             let flags = values.texture_params[0] as u32 | TextureFlags::NORMAL_HAS_SIGN;
             values.set_texture_flags(flags);

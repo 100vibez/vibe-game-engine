@@ -9,11 +9,14 @@ use vibe_renderer::pass::{SceneBuffers, ViewBuffers};
 use vibe_renderer::work::{CountedDevice, CountedQueue};
 use vibe_renderer::{
     CameraUniformPbr, ContactShadowUniform, ContactShadows, LampUniform, LightClusters, Lighting,
-    LightingUniform, RenderConfig, SkyboxUniform,
+    LightingUniform, LookRows, RenderConfig, SkyboxUniform,
 };
 use wgpu::{Buffer, BufferUsages, Device, Queue};
 
 use super::{CameraData, TEXTURE_LOD_BIAS};
+
+/// The label of the buffer of the looks of surfaces.
+const LOOKS: &str = "Surface Looks";
 
 /// What the buffers of the view and the scene are made from in a frame.
 pub(crate) struct FrameData<'a> {
@@ -34,6 +37,8 @@ pub(crate) struct FrameData<'a> {
     pub fog: &'a FogSettings,
     /// The configuration that the passes draw with.
     pub config: &'a RenderConfig,
+    /// The table of the looks of surfaces, in a scene with looks.
+    pub looks: Option<LookRows>,
 }
 
 /// The buffers of the view and the scene, kept from frame to frame.
@@ -51,6 +56,8 @@ pub(crate) struct FrameBuffers {
     lamps: KeptBuffer,
     fog: KeptBuffer,
     contact_shadow: KeptBuffer,
+    /// Made when a scene first has looks: a scene without them has no buffer for them.
+    looks: Option<KeptBuffer>,
     /// Whether the fog of the frame is on.
     fog_enabled: bool,
     /// Whether it scatters the light of lamps and of the sun.
@@ -65,7 +72,9 @@ impl FrameBuffers {
         let contents = Contents::new(data);
         let (uniform, storage) = (BufferUsages::UNIFORM, BufferUsages::STORAGE);
         let make = |label, usage, bytes| KeptBuffer::new(gpu, label, usage, bytes, 0);
+        let looks = data.looks.as_ref();
         Self {
+            looks: looks.map(|rows| make(LOOKS, uniform, bytemuck::bytes_of(rows))),
             camera: make("Camera Uniform Buffer", uniform, contents.camera()),
             sky: make("Skybox Uniform Buffer", uniform, contents.sky()),
             lighting: make("Lighting", uniform, contents.lighting()),
@@ -99,12 +108,29 @@ impl FrameBuffers {
         self.lamps.write(gpu, contents.lamps());
         self.fog.write(gpu, contents.fog());
         self.contact_shadow.write(gpu, contents.contact_shadow());
+        self.write_looks(gpu, data.looks.as_ref());
         self.fog_enabled = data.fog.enabled;
         self.fog_scatters = scatters(data.fog);
         let lamps = data.lighting.lamps.as_slice();
         if bytemuck::cast_slice::<_, u8>(&self.lamp_values) != bytemuck::cast_slice::<_, u8>(lamps)
         {
             self.lamp_values = lamps.into();
+        }
+    }
+
+    /// Writes the table of the looks, and makes its buffer for the first scene with looks.
+    fn write_looks(&mut self, gpu: (&Device, &Queue), rows: Option<&LookRows>) {
+        let Some(rows) = rows else {
+            self.looks = None;
+            return;
+        };
+        let bytes = bytemuck::bytes_of(rows);
+        match &mut self.looks {
+            Some(looks) => looks.write(gpu, bytes),
+            None => {
+                let usage = BufferUsages::UNIFORM;
+                self.looks = Some(KeptBuffer::new(gpu, LOOKS, usage, bytes, 0));
+            }
         }
     }
 
@@ -127,6 +153,7 @@ impl FrameBuffers {
             fog_scatters: self.fog_scatters,
             lamp_values: Arc::clone(&self.lamp_values),
             contact_shadow: Arc::clone(&self.contact_shadow.buffer),
+            looks: self.looks.as_ref().map(|looks| Arc::clone(&looks.buffer)),
         }
     }
 }

@@ -47,6 +47,8 @@ pub struct SurfaceShader {
     pub lit_air: bool,
     /// Reflection probes, which cover the mirrored sky inside their boxes (ADR-0095).
     pub reflection_probes: bool,
+    /// Looks of surfaces: light in bands and a colour for shadows (ADR-0218).
+    pub looks: bool,
 }
 
 /// The entry points that a shader of surfaces is made for.
@@ -107,6 +109,7 @@ impl SurfaceShader {
         ];
         parts.extend(self.map_parts());
         parts.extend(self.optional_parts());
+        parts.extend(self.look_parts(entry));
         let hides_repeats = entry == SurfaceEntry::ForwardHidingRepeats;
         if hides_repeats || entry == SurfaceEntry::Forward {
             parts.extend([
@@ -196,6 +199,19 @@ impl SurfaceShader {
         parts
     }
 
+    /// The files of the looks. The pass that lights all pixels at once reads the look of a
+    /// pixel from the G-buffer; the others have it from the material.
+    fn look_parts(self, entry: SurfaceEntry) -> Vec<Cow<'static, str>> {
+        if !self.looks {
+            return vec![shader_file!("surface/look_none.wgsl")];
+        }
+        let mut parts = vec![shader_file!("surface/look_bands.wgsl")];
+        if entry == SurfaceEntry::Deferred {
+            parts.push(shader_file!("surface/look_deferred.wgsl"));
+        }
+        parts
+    }
+
     /// The files of the air of the sky and of the light in the air.
     fn air_parts(self) -> Vec<Cow<'static, str>> {
         let mut parts = Vec::new();
@@ -241,7 +257,8 @@ impl SurfaceShader {
 
     /// The bindings of group 6: fog (0), ambient occlusion (1), the shadows of lamps (2, 3
     /// and 9), the probes (4 to 8) and their volumes (15) or the light of the pass
-    /// `volume_light` (16), the volume of the air (10, 11) and the reflection probes (12 to 14).
+    /// `volume_light` (16), the volume of the air (10, 11), the reflection probes (12 to 14)
+    /// and the table of the looks (19).
     #[must_use]
     pub fn effect_entries(self) -> Vec<BindGroupLayoutEntry> {
         let mut entries = vec![entry(0, UNIFORM)];
@@ -277,6 +294,9 @@ impl SurfaceShader {
             entries.push(entry(12, UNIFORM));
             entries.push(entry(13, texture(FILTERED, CUBE_ARRAY)));
             entries.push(entry(14, FILTERING));
+        }
+        if self.looks {
+            entries.push(entry(19, UNIFORM));
         }
         entries
     }
@@ -337,156 +357,4 @@ const fn entry(binding: u32, ty: BindingType) -> BindGroupLayoutEntry {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::BTreeSet;
-
-    use super::*;
-    use wgpu::naga;
-
-    const ENTRIES: [SurfaceEntry; 4] = [
-        SurfaceEntry::Forward,
-        SurfaceEntry::ForwardHidingRepeats,
-        SurfaceEntry::Deferred,
-        SurfaceEntry::Text,
-    ];
-
-    /// All 512 choices.
-    fn every_key() -> impl Iterator<Item = SurfaceShader> {
-        (0..512_u16).map(|bits| SurfaceShader {
-            sun_shadows: bits & 1 != 0,
-            lamp_shadows: bits & 2 != 0,
-            ray_shadows: false,
-            contact_shadows: bits & 4 != 0,
-            occlusion: bits & 8 != 0,
-            probes: bits & 16 != 0,
-            air: bits & 32 != 0,
-            reflection_probes: bits & 64 != 0,
-            probe_volumes: bits & 128 != 0,
-            volume_light: bits & 256 != 0,
-            lit_air: false,
-        })
-    }
-
-    /// Every choice with every entry.
-    fn cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
-        every_key()
-            .flat_map(|key| ENTRIES.map(|entry| (key, entry)))
-            .chain(every_key().filter(|key| key.lamp_shadows).map(|key| {
-                (
-                    SurfaceShader {
-                        ray_shadows: true,
-                        ..key
-                    },
-                    SurfaceEntry::Deferred,
-                )
-            }))
-            // With and without the air of the sky beside it, and all else that has textures.
-            .chain(
-                every_key()
-                    .filter(|key| !key.probe_volumes)
-                    .flat_map(|key| {
-                        let lit = SurfaceShader {
-                            lit_air: true,
-                            ..key
-                        };
-                        ENTRIES.map(|entry| (lit, entry))
-                    }),
-            )
-    }
-
-    /// A binding that only the file of one version declares, and whether it is chosen.
-    type Owner = (&'static str, fn(SurfaceShader) -> bool);
-    const OWNERS: [Owner; 9] = [
-        ("sun_shadow_maps", |key| key.sun_shadows),
-        ("local_shadow_maps", |key| key.lamp_shadows),
-        ("lamp_visibility", |key| key.ray_shadows && key.lamp_shadows),
-        ("contact_shadow", |key| key.contact_shadows),
-        ("screen_occlusion", |key| key.occlusion),
-        ("probe_grids", |key| key.probes && !key.volume_light),
-        ("air_volume", |key| key.air || key.lit_air),
-        ("lit_air", |key| key.lit_air),
-        ("reflection_maps", |key| key.reflection_probes),
-    ];
-
-    fn parse(key: SurfaceShader, entry: SurfaceEntry) -> (naga::Module, naga::valid::ModuleInfo) {
-        let source = key.source(entry);
-        let module = naga::front::wgsl::parse_str(&source)
-            .unwrap_or_else(|error| panic!("{key:?} {entry:?}: {}", error.emit_to_string(&source)));
-        let flags = naga::valid::ValidationFlags::all();
-        let info = naga::valid::Validator::new(flags, naga::valid::Capabilities::all())
-            .validate(&module)
-            .unwrap_or_else(|error| panic!("{key:?} {entry:?}: {error:?}"));
-        (module, info)
-    }
-
-    /// Bindings of groups 3 and 6 that the shader declares, and those its entry points use.
-    fn bindings(key: SurfaceShader, entry: SurfaceEntry) -> [BTreeSet<(u32, u32)>; 2] {
-        let (module, info) = parse(key, entry);
-        let used_by_any = |handle: naga::Handle<naga::GlobalVariable>| {
-            (0..module.entry_points.len()).any(|i| !info.get_entry_point(i)[handle].is_empty())
-        };
-        let mut declared = BTreeSet::new();
-        let mut used = BTreeSet::new();
-        for (handle, global) in module.global_variables.iter() {
-            let Some(binding) = global
-                .binding
-                .as_ref()
-                .filter(|b| [3, 6].contains(&b.group))
-            else {
-                continue;
-            };
-            declared.insert((binding.group, binding.binding));
-            if used_by_any(handle) {
-                used.insert((binding.group, binding.binding));
-            }
-        }
-        [declared, used]
-    }
-
-    fn layout(key: SurfaceShader) -> BTreeSet<(u32, u32)> {
-        let shadows = key.shadow_entries().into_iter().map(|e| (3, e.binding));
-        let effects = key.effect_entries().into_iter().map(|e| (6, e.binding));
-        shadows.chain(effects).collect()
-    }
-
-    #[test]
-    fn the_shader_of_a_surface_contains_the_chosen_versions_only() {
-        for (key, entry) in cases() {
-            let source = key.source(entry);
-            for (name, chosen) in OWNERS {
-                let declared = source.contains(&format!(" {name}:"));
-                assert_eq!(declared, chosen(key), "{name} in {key:?} {entry:?}");
-            }
-        }
-    }
-
-    // REQ-RND-024, criterion 3: solid and transparent objects are drawn with these shaders.
-    #[test]
-    fn req_rnd_024_every_shader_of_a_surface_reads_lamps_only_through_the_lists() {
-        for (key, entry) in cases() {
-            let source = key.source(entry);
-            let reads: Vec<&str> = source.split(" lamps[").skip(1).collect();
-            assert_eq!(reads.len(), 1, "{key:?} {entry:?}");
-            // The same immutable list entry is also the identity used to select the ray mask.
-            assert!(reads[0].starts_with("lamp_index]"), "{key:?} {entry:?}");
-            assert_eq!(
-                source.matches("let lamp_index =").count(),
-                1,
-                "{key:?} {entry:?}"
-            );
-            assert!(
-                source.contains("let lamp_index = lamp_lists[list.x + i];"),
-                "{key:?} {entry:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings() {
-        for (key, entry) in cases() {
-            let [declared, used] = bindings(key, entry);
-            assert_eq!(declared, used, "declared and not used: {key:?} {entry:?}");
-            assert_eq!(used, layout(key), "{key:?} {entry:?}");
-        }
-    }
-}
+mod tests;

@@ -157,6 +157,7 @@ fn assert_built_in_names() {
             "Skybox",
             "SpotLight",
             "Sprite",
+            "SurfaceLooks",
             "TextInWorld",
             "TextOnScreen"
         ]
