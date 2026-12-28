@@ -1,5 +1,5 @@
-//! Looks of surfaces beside the physically based one: light in bands and a colour for shadows
-//! (REQ-RND-144, REQ-RND-147, ADR-0218).
+//! Looks of surfaces beside the physically based one: light in bands, a colour for shadows
+//! (REQ-RND-144, REQ-RND-147) and a highlight with an edge (REQ-RND-148), ADR-0218.
 //!
 //! A scene holds a list of looks, each with a name. A material names one. The shader of
 //! surfaces reads the settings of a look from a table of sixteen rows: row 0 is the look of
@@ -33,10 +33,53 @@ impl Default for BandEdge {
     }
 }
 
+/// The highlight of a light on a surface, with an edge: inside the edge it has one brightness.
+///
+/// Its size follows the roughness of the material, as without a look.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LookHighlight {
+    /// Where the highlight ends, as a share of its brightness in the middle, above 0 and up
+    /// to 1: at 0.5 it ends where the highlight of the material has half its peak.
+    pub at: f32,
+    /// The width of the blend at the edge, in the same unit, from 0 to 1. The blend is never
+    /// thinner than one pixel.
+    pub soft: f32,
+    /// The brightness inside the edge, from 0 to 4, as a share of what the same light gives
+    /// a white matt surface that faces it.
+    pub level: f32,
+    /// Widens or narrows the highlight, from 0.25 to 4: at 2 it is twice as wide.
+    pub size: f32,
+    /// From -1 to 1. The width along the horizon of the picture is multiplied by
+    /// `1 + stretch` and the height by `1 - stretch`.
+    pub stretch: f32,
+    /// Multiplies the highlight. A metal also gives it its own colour.
+    pub tint: Vec3,
+}
+
+impl Default for LookHighlight {
+    fn default() -> Self {
+        Self {
+            at: 0.5,
+            soft: 0.05,
+            level: 1.0,
+            size: 1.0,
+            stretch: 0.0,
+            tint: Vec3::ONE,
+        }
+    }
+}
+
+/// The least `at` of a highlight: at 0 it would have no end.
+const LEAST_HIGHLIGHT: f32 = 0.01;
+/// The widest and the narrowest that `stretch` makes a highlight, as a share.
+const MOST_STRETCH: f32 = 0.9;
+
 /// How the surfaces that name this look are lit: in bands, with a colour for their shadows.
 ///
-/// The highlight of a surface, the fall of a lamp's light with distance, fog and the air are
-/// not changed. Bounced and ambient light stay smooth and take the colours `shade` and `cast`.
+/// The fall of a lamp's light with distance, fog and the air are not changed. Bounced and
+/// ambient light stay smooth and take the colours `shade` and `cast`. The highlight is that
+/// of the material unless `highlight` gives it an edge.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SurfaceLook {
@@ -58,6 +101,9 @@ pub struct SurfaceLook {
     pub shade: Vec3,
     /// Multiplies bounced and ambient light where only a cast shadow keeps the sun away.
     pub cast: Vec3,
+    /// The highlight with an edge. `None`: the highlight of the material, as without a look.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub highlight: Option<LookHighlight>,
 }
 
 impl Default for SurfaceLook {
@@ -70,6 +116,7 @@ impl Default for SurfaceLook {
             cast_soft: 0.25,
             shade: Vec3::ONE,
             cast: Vec3::ONE,
+            highlight: None,
         }
     }
 }
@@ -113,7 +160,10 @@ impl SurfaceLook {
             None => [2.0, 0.0],
         };
         let ([at0, soft0], [at1, soft1]) = (edge(0), edge(1));
+        let (highlight, highlight_tint) = self.highlight.map_or([[0.0; 4]; 2], highlight_rows);
         LookUniform {
+            highlight,
+            highlight_tint,
             edges: [at0, soft0, at1, soft1],
             low: band(0).extend(1.0).to_array(),
             middle: band(1).extend(self.cast_soft.clamp(0.0, 1.0)).to_array(),
@@ -122,6 +172,21 @@ impl SurfaceLook {
             cast: self.cast.max(Vec3::ZERO).extend(0.0).to_array(),
         }
     }
+}
+
+/// The two parts of a row for a highlight: at, soft, level, size; tint and stretch.
+fn highlight_rows(highlight: LookHighlight) -> [[f32; 4]; 2] {
+    let stretch = highlight.stretch.clamp(-MOST_STRETCH, MOST_STRETCH);
+    let tint = highlight.tint.max(Vec3::ZERO).extend(stretch);
+    [
+        [
+            highlight.at.clamp(LEAST_HIGHLIGHT, 1.0),
+            highlight.soft.clamp(0.0, 1.0),
+            highlight.level.clamp(0.0, 4.0),
+            highlight.size.clamp(0.25, 4.0),
+        ],
+        tint.to_array(),
+    ]
 }
 
 /// The looks of a scene. One entity of a scene carries it.
@@ -154,6 +219,11 @@ pub struct LookUniform {
     shade: [f32; 4],
     /// The colour of cast shadows (rgb).
     cast: [f32; 4],
+    /// The highlight with an edge: at, soft, level, size. `at` 0: the highlight of the
+    /// material.
+    highlight: [f32; 4],
+    /// The colour of that highlight (rgb) and its stretch (a).
+    highlight_tint: [f32; 4],
 }
 
 /// The rows of the table: the look of materials that name none, then the named looks.
@@ -238,6 +308,27 @@ mod tests {
         assert_eq!(one.low[0], 0.2);
         assert_eq!(one.middle[0], 0.9);
         assert_eq!(one.high[0], 0.9);
+    }
+
+    #[test]
+    fn req_rnd_148_a_row_holds_the_highlight_inside_its_ranges() {
+        // Without a highlight the row leaves it to the material.
+        assert_eq!(two_edges().row().highlight, [0.0; 4]);
+        let highlight = LookHighlight {
+            at: 0.0,
+            level: 9.0,
+            size: 0.1,
+            stretch: 2.0,
+            tint: Vec3::new(1.0, 0.5, -1.0),
+            ..LookHighlight::default()
+        };
+        let row = SurfaceLook {
+            highlight: Some(highlight),
+            ..two_edges()
+        }
+        .row();
+        assert_eq!(row.highlight, [0.01, 0.05, 4.0, 0.25]);
+        assert_eq!(row.highlight_tint, [1.0, 0.5, 0.0, 0.9]);
     }
 
     #[test]

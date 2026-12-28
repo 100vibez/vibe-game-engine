@@ -1,5 +1,6 @@
-// The slot `looks`, version bands: light in bands and a colour for shadows (REQ-RND-144,
-// REQ-RND-147, ADR-0218). A surface whose row of the table is empty is lit as without looks.
+// The slot `looks`, version bands: light in bands, a colour for shadows and a highlight with an
+// edge (REQ-RND-144, REQ-RND-147, REQ-RND-148, ADR-0218). A surface whose row of the table is
+// empty is lit as without looks.
 
 struct Look {
     // Where each band ends, as the cosine to the light, and the width of the blend there:
@@ -16,6 +17,11 @@ struct Look {
     shade: vec4<f32>,
     // The same where only a cast shadow keeps the sun away (rgb)
     cast_shadow: vec4<f32>,
+    // The highlight with an edge: where it ends as a share of its peak, the width of the blend
+    // there, its brightness and its size. All 0: the highlight of the material.
+    highlight: vec4<f32>,
+    // The colour of that highlight (rgb) and its stretch along the horizon of the picture (a)
+    highlight_tint: vec4<f32>,
 }
 
 struct Looks {
@@ -91,7 +97,46 @@ fn band_of(N: vec3<f32>, L: vec3<f32>, reach: f32) -> Band {
     return Band(mix(min(look.low.rgb, lit), lit, open), first, open);
 }
 
-/// Light of one light in bands. The highlight stays as the material gives it.
+// The half vector turns by about this much from one pixel to the next on a flat surface.
+const LEAST_CHANGE: f32 = 5e-4;
+
+/// The sine between the normal and the half vector at which the highlight of a material with
+/// the squared width `a2` has the share `share` of its peak.
+fn sine_at(share: f32, a2: f32) -> f32 {
+    return sqrt(a2 * (inverseSqrt(share) - 1.0) / (1.0 - a2));
+}
+
+/// How much of the highlight with an edge a light gives: 1 inside the edge, 0 outside. The
+/// edge lies where the highlight of the material, as wide as `size` makes it, has the share
+/// `at` of its peak.
+fn edged_highlight(N: vec3<f32>, H: vec3<f32>, roughness: f32) -> f32 {
+    let width = min(roughness * roughness * look.highlight.w, 0.99);
+    let a2 = width * width;
+    // How far the half vector is from the normal, in the surface.
+    let aside = H - N * dot(N, H);
+    var distance = dot(aside, aside);
+    let stretch = look.highlight_tint.a;
+    // The horizon of the picture, laid into the surface.
+    let right = (vec4<f32>(1.0, 0.0, 0.0, 0.0) * camera.view).xyz;
+    let across = right - N * dot(N, right);
+    let along = dot(across, across);
+    if stretch != 0.0 && along > 1e-4 {
+        let level_way = across * inverseSqrt(along);
+        let wide = dot(aside, level_way) / (1.0 + stretch);
+        let high = dot(aside, cross(N, level_way)) / (1.0 - stretch);
+        distance = wide * wide + high * high;
+    }
+    let at = look.highlight.x;
+    let inner = sine_at(min(at + 0.5 * look.highlight.y, 1.0), a2);
+    let outer = sine_at(max(at - 0.5 * look.highlight.y, 1e-3), a2);
+    let turn = min(length(turn_across) + length(turn_down), WIDEST_TURN);
+    let blend = 0.5 * max(outer - inner, max(turn, LEAST_CHANGE));
+    let edge = sine_at(at, a2);
+    return 1.0 - smoothstep(edge - blend, edge + blend, sqrt(distance));
+}
+
+/// Light of one light in bands. The highlight is that of the material, or the one with an
+/// edge where the look has it.
 fn banded(
     N: vec3<f32>,
     V: vec3<f32>,
@@ -110,6 +155,14 @@ fn banded(
         return diffuse * radiance;
     }
     let H = normalize(V + L);
+    if look.highlight.x > 0.0 {
+        // One brightness inside the edge: a share of what the light gives a white matt surface
+        // that faces it. A metal gives it its colour. It ends with the band of a cast shadow.
+        let colour = look.highlight_tint.rgb * mix(vec3<f32>(1.0), albedo, metallic);
+        let facing = clamp(NdotL * 20.0, 0.0, 1.0) * band.open;
+        let highlight = edged_highlight(N, H, roughness) * look.highlight.z / PI;
+        return (diffuse + colour * highlight * facing) * radiance;
+    }
     let D = distribution_ggx(N, H, roughness);
     let F = fresnel_schlick(max(dot(H, V), 0.0), F0);
     let visible = visibility_smith(max(dot(N, V), 1e-4), NdotL, roughness);
