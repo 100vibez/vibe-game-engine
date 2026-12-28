@@ -210,7 +210,7 @@ fn sum_of_cell(which: ProbeSet, cell: SurfaceCell, biased: vec3<f32>, asked: Ask
     var sum = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     let light_size = vec2<f32>(textureDimensions(probe_light));
     let depth_size = vec2<f32>(textureDimensions(probe_depth));
-    let layer = select(which.layer, LAST_LAYER, PROBE_RAYS);
+    let layer = select(which.layer, rays_read, PROBE_RAYS);
     var weights = 0.0;
     for (var i = 0u; i < 8u; i = i + 1u) {
         let near = probe_of_surface(which, cell, asked.position, biased, asked.normal, i, depth_size);

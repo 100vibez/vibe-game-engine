@@ -1,4 +1,5 @@
-// Adds what the rays found to the probes. `probe_common.wgsl` is added to the end.
+// Adds what the rays found to the probes. `probe_layer_memory.wgsl`, `probe_common.wgsl` and what
+// they need are added to the end.
 
 const FAR: f32 = 1e20;
 const LIGHT_PIXELS: u32 = 8u;
@@ -16,7 +17,8 @@ const MAX_OFFSET: f32 = 0.45;
 @group(0) @binding(5) var light_picture: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(6) var depth_picture: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(7) var<storage, read> probe_tables: ProbeTables;
-@group(0) @binding(8) var last_light: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(8) var last_light: texture_storage_2d_array<rgba16float, write>;
+@group(0) @binding(9) var<storage, read_write> layer_memory: array<LayerPixel>;
 
 // What a pixel of a probe keeps: the average of its light, and that of the measurements until what
 // they find had arrived, `packed`.
@@ -32,6 +34,8 @@ const MOST_RAYS: u32 = 96u;
 // probe read them.
 var<workgroup> directions: array<vec3<f32>, MOST_RAYS>;
 var<workgroup> found: array<vec4<f32>, MOST_RAYS>;
+// The light of the layers that they found, one layer after another.
+var<workgroup> changed: array<vec3<f32>, MOST_RAYS * LAYERS>;
 
 /// Part that the new measurement of the light has. Later ones count more than early ones, which
 /// did not yet know the light that bounces, or still knew that of a lamp that is off.
@@ -114,7 +118,45 @@ fn read_rays(slot: u32, local: u32, invocations: u32) {
     for (var ray = local; ray < count; ray = ray + invocations) {
         directions[ray] = ray_direction(ray, turn);
         found[ray] = rays[first + ray];
+        for (var layer = 0u; layer < LAYERS; layer = layer + 1u) {
+            if is_measured(layer) {
+                changed[layer * MOST_RAYS + ray] = rays[rays_of_layer(layer, slot) + ray].rgb;
+            }
+        }
     }
+}
+
+// Rounds of a layer of moving lights that its average keeps.
+const KEPT_OF_MOVING: f32 = 4.0;
+
+/// Part that a new measurement of a layer has. A layer has no light of before to forget, so its
+/// measurements soon count more evenly than those of `new_light_part`: a quarter less noise.
+fn new_layer_part(times: f32) -> f32 {
+    return select(min(4.0 / (times + 8.0), 2.0 / (times + 2.0)), 1.0, times < 1.0);
+}
+
+/// Adds what the rays of a frame found of a layer to one pixel, and returns the average.
+/// `is_new` is whether the probe has no light yet.
+fn update_layer(layer: u32, place: u32, to: vec2<u32>, direction: vec3<f32>, weights: f32, is_new: bool) -> vec3<f32> {
+    let at = in_layer(layer, place);
+    var known = layer_light(at);
+    if is_new {
+        known = LayerLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+    }
+    if is_measured(layer) {
+        var light = vec3<f32>(0.0);
+        for (var ray = 0u; ray < min(probe_grids.now.rays, MOST_RAYS); ray = ray + 1u) {
+            light += max(dot(direction, directions[ray]), 0.0) * changed[layer * MOST_RAYS + ray];
+        }
+        light /= max(weights, 1e-5);
+        let times = select(known.times, min(known.times, KEPT_OF_MOVING), layer >= MOVING_FROM);
+        known = LayerLight(mix(known.average, light, new_layer_part(times)), light, times + 1.0);
+        textureStore(last_light, to, 1u + layer, vec4<f32>(light, 1.0));
+    } else if !is_new {
+        return known.average;
+    }
+    keep_layer_light(at, known);
+    return known.average;
 }
 
 @compute @workgroup_size(8, 8)
@@ -145,15 +187,26 @@ fn update_light(
         let facing = max(dot(direction, rays[glows + 2u * i + 1u].xyz), 0.0);
         measured += facing / 3.14159265359 * rays[glows + 2u * i].rgb;
     }
-    let memory = averaged(light_memory[place], samples, measured);
-    light_memory[place] = memory;
+    let to = tile_origin(index, LIGHT_PIXELS) + pixel.xy;
     // Not more than the picture can store.
     let most = vec3<f32>(65504.0);
-    let to = tile_origin(index, LIGHT_PIXELS) + pixel.xy;
-    textureStore(light_picture, to, vec4<f32>(min(memory.light, most), 1.0));
+    var light = light_memory[place].light;
+    let rests = samples >= probe_grids.rounds;
+    if !rests {
+        let memory = averaged(light_memory[place], samples, measured);
+        light_memory[place] = memory;
+        light = memory.light;
+    }
+    for (var layer = 0u; layer < LAYERS; layer = layer + 1u) {
+        light += update_layer(layer, place, to, direction, weights, samples < 1.0);
+    }
+    textureStore(light_picture, to, vec4<f32>(clamp(light, vec3<f32>(0.0), most), 1.0));
+    if rests {
+        return;
+    }
     // The rays take what was measured last, and not the average. Probes read each other: with the
     // average, they would give each other the light of a lamp that is off for good (issue #1322).
-    textureStore(last_light, to, vec4<f32>(min(measured, most), 1.0));
+    textureStore(last_light, to, 0u, vec4<f32>(min(measured, most), 1.0));
 }
 
 @compute @workgroup_size(16, 16)
@@ -209,11 +262,14 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     let samples = valid_samples(state, index);
     var distances = min(valid_distances(state, index) + 1.0, 255.0);
     let turn = turn_of_probe(index);
+    let rests = samples >= probe_grids.rounds;
+    // A probe that measures its light at rest again is new in any case.
+    let renewal = select(0u, probe_states[turns_at(index)].flags & RENEWAL_DUE, rests);
     let times = measurement(index) + 1u;
     if begins_anew(state, index) {
         state = ProbeState(vec3<f32>(0.0), 0.0, place.name, 0u);
     }
-    state.samples = samples + 1.0;
+    state.samples = select(samples + 1.0, samples, rests);
     var moves = (state.flags >> 1u) & 7u;
 
     var backs = 0.0;
@@ -278,5 +334,26 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     let use_flag = select(1u, 0u, inside);
     state.flags = use_flag | (moves << 1u) | stamp_of_now() | (u32(distances) << 24u);
     probe_states[index] = state;
-    probe_states[turns_at(index)].flags = times;
+    let known = vec3<i32>(bitcast<i32>(probe_grids.change), 0, 0);
+    let part = changed_part(index, id.x);
+    probe_states[turns_at(index)] = ProbeState(vec3<f32>(0.0), part, known, times | renewal);
+}
+
+/// How much of the light around the probe in `slot` is light that changed.
+fn changed_part(index: u32, slot: u32) -> f32 {
+    var change = 0.0;
+    for (var layer = 0u; layer < LAYERS; layer = layer + 1u) {
+        for (var ray = 0u; is_measured(layer) && ray < probe_grids.now.rays; ray = ray + 1u) {
+            change += dot(abs(rays[rays_of_layer(layer, slot) + ray].rgb), vec3<f32>(1.0));
+        }
+    }
+    if change == 0.0 {
+        return 0.0;
+    }
+    change /= f32(probe_grids.now.rays);
+    var rest = 0.0;
+    for (var pixel = 0u; pixel < 64u; pixel = pixel + 1u) {
+        rest += dot(light_memory[index * 64u + pixel].light, vec3<f32>(1.0)) / 64.0;
+    }
+    return change / max(change + rest, 1e-9);
 }

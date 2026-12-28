@@ -83,7 +83,7 @@ fn without_older_probes_or_a_beginning_nothing_passes() {
 
 #[test]
 fn the_grids_have_the_layout_of_the_shader() {
-    assert_eq!(std::mem::size_of::<ProbeGrids>(), 192);
+    assert_eq!(std::mem::size_of::<ProbeGrids>(), 480);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old), 64);
     assert_eq!(std::mem::offset_of!(ProbeGrids, weight), 128);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old_states), 132);

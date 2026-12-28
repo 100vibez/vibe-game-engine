@@ -10,8 +10,9 @@ use glam::Vec3;
 
 use crate::csm::cascade_center;
 use crate::gi::{
-    Arrival, Arrivals, LightSources, LiveSurfaces, ProbeGrid, ProbeGridUniform, ProbeResources,
-    ProbeVolumeUniform, Probes, Schedule, Steps, Transition, ViewLine, VolumeLayout, MAX_VOLUMES,
+    Arrival, Arrivals, Folded, Layers, LightSources, LiveSurfaces, ProbeGrid, ProbeGridUniform,
+    ProbeResources, ProbeVolumeUniform, Probes, Schedule, Steps, Transition, ViewLine,
+    VolumeLayout, GRID_EVERY, MAX_VOLUMES, PROBES_PER_FRAME,
 };
 use crate::objects::ObjectTable;
 
@@ -34,8 +35,10 @@ struct State {
     /// The probes at the surfaces around the camera, in a scene whose grid follows the view.
     surfaces: Option<LiveSurfaces>,
     schedule: Schedule,
-    /// Lamps and sky of the last frame.
-    light: u64,
+    /// The lamps and suns, at rest and changed.
+    layers: Layers,
+    /// The sky of the last frame.
+    sky: u64,
     /// Whether the rays have a scene.
     built: bool,
     /// A newer scene that is being prepared.
@@ -99,7 +102,8 @@ impl IndirectLightPass {
                 volumes: VolumeLayout::default(),
                 surfaces: None,
                 schedule: Schedule::default(),
-                light: 0,
+                layers: Layers::default(),
+                sky: 0,
                 built: false,
                 coming: None,
                 skipped: Skipped::default(),
@@ -126,7 +130,7 @@ impl IndirectLightPass {
         let places = state.surfaces.as_ref().is_some_and(|all| !all.rests());
         rests(
             &state.schedule,
-            state.coming.is_some() || state.outdated || places,
+            state.coming.is_some() || state.outdated || places || state.layers.active(),
             state.transition.copy().is_some() || (state.grid.is_some() && !state.probes.settled()),
             &state.arrivals,
         )
@@ -224,6 +228,7 @@ impl State {
             return;
         }
         self.probes.forget(encoder);
+        self.layers.forget();
         self.schedule.stop();
         self.transition.stop();
         self.arrivals.forget();
@@ -235,8 +240,9 @@ impl State {
         self.fresh = Fresh::Measuring(0);
     }
 
-    /// Whether the lamps, the sky, or the objects that lamps shine through are others than in
-    /// the frame before.
+    /// Whether the sky, what glows, or the objects that lamps shine through are others than in the
+    /// frame before, or so many lamps that all light is measured anew. Other changes of lamps and
+    /// suns come into layers.
     fn follow_light(
         &mut self,
         (device, queue): (&Device, &wgpu::Queue),
@@ -246,8 +252,10 @@ impl State {
         let bodies = table.left_out_glow();
         let glow = (self.skipped).leave_out_glow(queue, &mut self.probes, bodies);
         let others = self.skipped.update(device, &mut self.probes, sets);
-        let before = std::mem::replace(&mut self.light, resources.light_version);
-        others || glow || before != self.light
+        let sky = std::mem::replace(&mut self.sky, resources.sky_version);
+        let enough = self.schedule.to_arrive();
+        let many = !self.layers.next_frame(&resources.lights, enough);
+        others || glow || many || sky != self.sky
     }
 
     /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
@@ -259,22 +267,48 @@ impl State {
         plan(planned, probes, transition, changes);
     }
 
+    /// Lets layers go into the light at rest: all at once when `everything` is measured anew, and
+    /// else the oldest once it has arrived. After the last one, the light at rest is measured once
+    /// more where it changed.
+    fn fold_layers(&mut self, grid: &ProbeGrid, everything: bool) {
+        if everything {
+            self.layers.give_up();
+            return;
+        }
+        let probes = self.all_probes(grid);
+        let rested = !self.schedule.arrives(probes);
+        let enough = self.schedule.to_arrive();
+        if let Folded::All { lost } = self.layers.fold(rested, enough) {
+            self.schedule.renew(probes, lost);
+        }
+    }
+
     /// Measures the next probes in turn. `moved` is whether the grid or the volumes are others.
     fn measure_turn(
         &mut self,
         ctx: &mut NodeContext<'_>,
         (grid, moved): (&ProbeGrid, bool),
         replaced: Option<&ProbeResources>,
-        (light, (sky, sky_sampler), resources): FrameLight<'_>,
+        ((light, (sky, sky_sampler), resources), first_turn): (FrameLight<'_>, bool),
     ) {
         let probes = self.all_probes(grid);
-        let arrives = self.schedule.arrives(probes);
+        let changes = self.layers.active();
+        let arrives = self.schedule.arrives(probes) || self.schedule.renews() || changes;
         let at_surfaces = self.at_surfaces();
-        let frame = (self.schedule).next_frame_with(grid, &self.volumes, at_surfaces);
+        let mut frame = (self.schedule).next_frame_with(grid, &self.volumes, at_surfaces);
+        if changes {
+            frame.update_count = PROBES_PER_FRAME.min(probes);
+            // Probes of the grid have fewer turns when others give the picture its light.
+            let every = if at_surfaces > 0 { GRID_EVERY } else { 1 };
+            let due = at_surfaces as f32 + (probes - at_surfaces) as f32 / every as f32;
+            (self.layers).measured(frame.update_count as f32 / due.max(1.0));
+        }
         if let Some(surfaces) = &mut self.surfaces {
             surfaces.measured(frame.update_count, probes);
         }
         self.fresh.next_frame(frame.update_count, probes, moved);
+        // The sources borrow them while the rest of the state changes.
+        let layers = std::mem::take(&mut self.layers);
         let sources = LightSources {
             light,
             sky,
@@ -292,8 +326,11 @@ impl State {
             rounds: self.schedule.before_rest(),
             arrives,
             probes,
+            layers: &layers,
+            first_turn,
         };
         self.measure(ctx, &frame, replaced, &sources);
+        self.layers = layers;
     }
 
     /// Measures the probes of a frame, and keeps what the picture passes from when they
@@ -463,19 +500,23 @@ impl Node for IndirectLightPass {
             let new = state.follow_surfaces(ctx, &grid, (eye, scene_changed));
             let changes = (scene_changed, volumes, light_changed, moved || new);
             state.plan(&grid, changes);
+            state.fold_layers(&grid, scene_changed || volumes || light_changed);
+            if let Some(lights) = state.layers.new_lights() {
+                state.probes.set_lights(ctx.device, ctx.queue, &lights);
+            }
             let state = &mut *state;
             let elsewhere = laid != state.grid || volumes_changed;
             let light: FrameLight<'_> = (&light, (&**sky, &**sky_sampler), resources);
-            state.measure_turn(ctx, (&grid, elsewhere), replaced.as_ref(), light);
+            state.measure_turn(ctx, (&grid, elsewhere), replaced.as_ref(), (light, true));
             // More turns need the token of the frame: the queue's answer for each part that
             // is handed over goes to it (REQ-RND-107).
-            let more = unseen && !state.schedule.rests();
+            let more = unseen && !(state.schedule.rests() && !state.layers.active());
             let token = resources.submission.as_deref().filter(|_| more);
             for token in (1..UNSEEN_TURNS).filter_map(|_| token) {
                 // Each turn writes the same uniforms, so the one before has to be on its way.
                 let label = "Indirect Light Of An Unseen Frame";
                 token.hand_over(ctx.device, ctx.queue, ctx.encoder, label);
-                state.measure_turn(ctx, (&grid, false), None, light);
+                state.measure_turn(ctx, (&grid, false), None, (light, false));
             }
         } else {
             state.measure_nothing(ctx.queue, scene_changed);

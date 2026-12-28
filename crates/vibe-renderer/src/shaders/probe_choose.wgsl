@@ -12,26 +12,51 @@
 // In place of the first slot of a block that this frame does not measure.
 const NOT_NOW: f32 = -1.0;
 
+// Less than this part of the light around a probe, and a change hardly reaches it.
+const HARDLY: f32 = 0.01;
+
 // Which probes of the block of a workgroup are due.
 var<workgroup> due: array<u32, BLOCK>;
 
-/// Whether a probe still has to be measured. One that rests knows its light well enough, and one
-/// that began anew, or whose light changed, does not.
-fn is_due(index: u32) -> bool {
-    return valid_samples(probe_states[index], index) < probe_grids.rounds;
+/// Whether a probe has to be measured when the choice comes around for the `round`th time. One that
+/// rests knows its light well enough, and one that began anew, or whose light changed, does not.
+///
+/// While light that changed is measured, a probe that has not seen the last change comes first.
+/// Then those that the picture reads least, and those that the change hardly reaches, wait longer.
+fn is_due(index: u32, round: u32) -> bool {
+    let samples = valid_samples(probe_states[index], index);
+    let rests = samples >= probe_grids.rounds;
+    if probe_grids.active_layers == 0u || samples < 1.0 {
+        return !rests;
+    }
+    let known = probe_states[turns_at(index)];
+    if bitcast<u32>(known.cell.x) != probe_grids.change {
+        return true;
+    }
+    let is_of_grid = index < VOLUME_PROBES_FROM && surface_probes() > 0u;
+    let every = select(1u, probe_grids.grid_every, is_of_grid);
+    let reached = select(1u, 4u, rests && known.samples < HARDLY);
+    return (index + round) % (every * reached) == 0u;
 }
 
-fn look(block: u32, local: u32) {
-    let order = block * BLOCK + local;
-    due[local] = 0u;
-    if order < measured_probes() {
-        due[local] = select(0u, 1u, is_due(probe_in_order(order)));
-    }
+/// How often the choice has come around when it is at a block. It begins at the block and in the
+/// round that the last state says.
+fn round_of(block: u32) -> u32 {
+    let next = probe_states[turns_at(probe_grids.old_states)];
+    return u32(next.cell.x) + select(0u, 1u, block < next.flags);
 }
+
 
 @compute @workgroup_size(64)
 fn count_due(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) local: u32) {
-    look(group.x, local);
+    let order = group.x * BLOCK + local;
+    due[local] = 0u;
+    if order < measured_probes() {
+        let index = probe_in_order(order);
+        due[local] = select(0u, 1u, is_due(index, round_of(group.x)));
+        // For `list_due`: until then, the choice has gone on to other blocks.
+        probe_states[turns_at(index)].offset.x = f32(due[local]);
+    }
     workgroupBarrier();
     if local == 0u {
         var sum = 0u;
@@ -68,11 +93,16 @@ fn choose() {
     }
     rays[0].x = f32(count);
     probe_states[next].flags = (first + taken) % max(blocks, 1u);
+    probe_states[next].cell.x += select(0, 1, first + taken >= blocks);
 }
 
 @compute @workgroup_size(64)
 fn list_due(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) local: u32) {
-    look(group.x, local);
+    let order = group.x * BLOCK + local;
+    due[local] = 0u;
+    if order < measured_probes() {
+        due[local] = u32(probe_states[turns_at(probe_in_order(order))].offset.x);
+    }
     workgroupBarrier();
     let first = rays[BLOCKS_AT + group.x].x;
     if local != 0u || first == NOT_NOW {

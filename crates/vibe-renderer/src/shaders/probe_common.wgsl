@@ -75,6 +75,17 @@ struct ProbeGrids {
     passage: f32,
     // How often a probe is measured before it rests.
     rounds: f32,
+    // A bit for each layer of changed light that is measured (`gi/layers.rs`).
+    active_layers: u32,
+    // Another number after each change that came into a layer.
+    change: u32,
+    // How seldom a probe of the grid has its turn while layers are measured.
+    grid_every: u32,
+    // Which lights of the list are at rest, and which each layer has: the first, how many, and how
+    // many suns, which come first.
+    lights_of: array<vec4<u32>, 6>,
+    // What is done with the layers before the frame measures (`merge`, `probe_layers.wgsl`).
+    steps: array<vec4<u32>, 12>,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).

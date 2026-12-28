@@ -123,6 +123,10 @@ pub struct PassResources {
     pub world_text: Option<WorldTextFrame>,
     /// What the camera sees of it.
     pub camera_lists: Arc<CameraLists>,
+    /// The suns and the lamps, which the probes follow one by one (ADR-0213).
+    pub lights: Arc<crate::light_uniform::Lighting>,
+    /// Another number whenever the sky changes.
+    pub sky_version: u64,
     /// Another number whenever a light or the sky changes. The shadow maps of lamps do not count.
     pub light_version: u64,
     /// Another number whenever other lamps have a shadow map than before.
@@ -217,6 +221,8 @@ impl Default for PassResources {
             sprites: None,
             world_text: None,
             camera_lists: Arc::default(),
+            lights: Arc::default(),
+            sky_version: 0,
             light_version: 0,
             lamp_maps_version: 0,
             reflection_probes: ProbeScene::default(),

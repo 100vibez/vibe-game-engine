@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use wgpu::{Buffer, CommandEncoder, Device, Queue, Texture, TextureView};
 
+use super::super::layers::LAYERS;
 use super::super::surfaces::TABLES_SIZE;
 use super::super::transition::ProbeGrids;
 use super::super::volumes::{ProbeVolumeUniform, MAX_VOLUMES};
@@ -16,6 +17,8 @@ pub(super) const LIGHT_PIXELS: u32 = 8;
 pub(super) const DEPTH_PIXELS: u32 = 16;
 /// Size of a `ProbeState` of the shader.
 const STATE_SIZE: u64 = 32;
+/// Size of a `LayerPixel` of the shader.
+const LAYER_PIXEL: u64 = 20;
 /// Sets of probes in the states, each a layer of the picture of the light: the probes being
 /// measured, the copy, and the two mixed (`mixed.rs`).
 const SETS: u32 = 3;
@@ -23,18 +26,19 @@ const SETS: u32 = 3;
 const MEASURED: u32 = 0;
 pub(super) const COPY: u32 = 1;
 pub(super) const SHOWN: u32 = 2;
-/// Layers of the picture of the light: after the sets, what was measured last.
-const LIGHT_SETS: u32 = SETS + 1;
+/// Layers of the picture of the light: after the sets, what was measured last, of the light at
+/// rest and of each layer of light that changed.
+const LIGHT_SETS: u32 = SETS + 1 + LAYERS as u32;
 /// Layers of the picture of the depths, which are not mixed.
 const DEPTH_SETS: u32 = 2;
 
 /// What surfaces read. It is the same from frame to frame, apart from `passing`.
 ///
 /// The states hold the probes being measured, followed by the copy; the volumes likewise.
-/// After the copy, the states hold the two mixed, then how often each probe was measured, and in
-/// the last one where the next choice of probes begins (`probe_turns.wgsl`). The pictures have layers: 0 for the
-/// probes being measured, 1 for the copy, and that of the light 2 for the two mixed and
-/// 3 for what was measured last, which only the rays of the probes read.
+/// After the copy, the states hold the two mixed, then what each probe knows about its
+/// measurements, and in the last one where the next choice of probes begins (`probe_turns.wgsl`).
+/// The pictures have layers: 0 for the probes being measured, 1 for the copy, and that of the light
+/// 2 for the two mixed and from 3 on what was measured last, which only the rays of the probes read.
 #[derive(Clone)]
 pub struct ProbeResources {
     pub grid: Arc<Buffer>,
@@ -58,6 +62,10 @@ pub struct ProbeResources {
     /// The light of the two sets that are mixed, and the layer of the mixed one.
     pub(super) both_light: TextureView,
     pub(super) mixed_light: TextureView,
+    /// The average of the light at rest, for each pixel (`LightMemory`, `probe_update.wgsl`).
+    pub(super) light_memory: Buffer,
+    /// The light of the layers, one layer after another (`probe_layer_memory.wgsl`).
+    pub(super) layer_memory: Buffer,
     /// The light of the mixed set once more, for the pass that goes on from it.
     pub(super) shown: Buffer,
 }
@@ -86,6 +94,8 @@ impl ProbeResources {
                 mapped_at_creation: false,
             })
         };
+        let storage =
+            |label, size| super::storage(device, label, probes * LIGHT_PIXELS.pow(2), size);
         let copies = wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST;
         Self {
             grid: Arc::new(grid),
@@ -105,7 +115,9 @@ impl ProbeResources {
             last_light: view(&light, SETS..LIGHT_SETS),
             both_light: view(&light, 0..2),
             mixed_light: view(&light, SHOWN..SETS),
-            shown: super::storage(device, "Shown Light", probes * LIGHT_PIXELS.pow(2), 12),
+            light_memory: storage("Probe Light Memory", 16),
+            layer_memory: storage("Probe Layer Memory", LAYER_PIXEL * LAYERS as u64),
+            shown: storage("Shown Light", 12),
             pictures: Arc::new([light, depth]),
         }
     }
