@@ -22,9 +22,13 @@ from pathlib import Path
 MANIFEST = "copper-cut-420.json"
 BESIDE = ["gear-2-shared.zip", "cabin-3-shared.zip", "copper-cut-420-contacts.zip"]
 BODY = "copper-shell-second"
-# What goes over the land once it is unpacked: the greens of its verges and slopes in its
-# pictures, since the engine does not read the colours of the corners of a model.
-OVERLAY = "terrain-2-overlay.zip"
+# What goes over the unpacked kits, with the digests: the greens of the land and of the leaves
+# in the pictures, since the engine does not read the colours of the corners of a model, and
+# the wet film and the level water of the road.
+OVERLAYS = {
+    "terrain-2-overlay.zip": "78007a27d87ba784e82026e20ea32bc0f682dd6e359788a0aeff5d8a3b0569be",
+    "copper-materials-1.zip": "1345f85f19dd4a0aa11a93af5e0b7c8de3cd2975204030859c585da2919401be",
+}
 # The far hills come with a painted sphere of sky around them, which is not drawn: the sky is
 # that of the engine. Everything of that file farther from the start than this is left out.
 FAR_HILLS = "valley-2/{tier}/backdrop.glb"
@@ -35,10 +39,9 @@ def unpack(archive: Path, digest: str | None, to: Path) -> None:
     """Unpacks one archive into its own folder, after a check of its digest."""
     found = hashlib.sha256(archive.read_bytes()).hexdigest()
     if digest is not None and found != digest:
-        sys.exit(f"{archive.name} is not the file that {MANIFEST} names")
-    # An overlay has the name of its kit inside, the other archives have not.
-    is_overlay = archive.name == OVERLAY
-    folder = to if is_overlay else to / archive.name.split(".zip")[0].split("-shared")[0]
+        sys.exit(f"{archive.name} is not the file that this example was made with")
+    # An overlay has the names of the kits inside, the other archives have not.
+    folder = to if archive.name in OVERLAYS else to / archive.name.split(".zip")[0].split("-shared")[0]
     with zipfile.ZipFile(archive) as files:
         for name in files.namelist():
             if not (folder / name).resolve().is_relative_to(folder.resolve()):
@@ -98,7 +101,8 @@ def main() -> None:
     digests = json.loads((source / MANIFEST).read_text(encoding="utf-8"))["sha256"]
     for name in [*digests, *BESIDE]:
         unpack(source / name, digests.get(name), to)
-    unpack(source / OVERLAY, (source / f"{OVERLAY}.sha256").read_text().split()[0], to)
+    for name, digest in OVERLAYS.items():
+        unpack(source / name, digest, to)
     for tier in ("mid", "low"):
         leave_out_the_sky(to / FAR_HILLS.format(tier=tier))
         file = f"{tier}/copper-shell-{tier}.glb"

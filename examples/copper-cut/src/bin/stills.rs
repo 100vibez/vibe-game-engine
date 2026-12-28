@@ -7,11 +7,11 @@
 use std::path::Path;
 use std::time::Instant;
 
+use copper_cut::look;
 use copper_cut::scenery::{self, CarView, Eye, Kits};
 use vibe_engine::ecs::Entity;
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{QualityTier, SunShadows};
 
 /// The size of a picture.
 const SIZE: (u32, u32) = (1920, 1080);
@@ -47,24 +47,8 @@ fn main() -> Result<(), String> {
 fn scene(kits: &Kits) -> Result<(HeadlessRenderer, Entity), String> {
     let mut scene = SceneDocument::new("Stills");
     scene.spawn_camera().build();
-    let (high, aside) = (16.0_f32.to_radians(), 28.0_f32.to_radians());
-    let to_the_sun = Vec3::new(
-        high.cos() * aside.sin(),
-        high.sin(),
-        high.cos() * aside.cos(),
-    );
-    let sun = DirectionalLight::new(-to_the_sun, Vec3::new(1.0, 0.95, 0.88))
-        .with_intensity(2.4)
-        .with_shadows(true);
-    scene
-        .spawn("Sun")
-        .component("DirectionalLight", &sun)
-        .build();
-    let config = RenderConfig {
-        sun_shadows: SunShadows::of(QualityTier::Medium),
-        ..Default::default()
-    };
-    let mut renderer = HeadlessRenderer::new(scene, config, SIZE.0, SIZE.1)?;
+    look::dress(&mut scene);
+    let mut renderer = HeadlessRenderer::new(scene, look::render_config(), SIZE.0, SIZE.1)?;
     let world = renderer.world_mut();
     world.insert_resource(kits.root());
     scenery::place(world, scenery::pieces(kits)?);
