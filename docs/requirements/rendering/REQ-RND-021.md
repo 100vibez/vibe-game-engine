@@ -32,6 +32,7 @@ The first version worked on the finished picture, where very bright samples have
 11. Light that blinks goes on blinking, also when its period fits to a round of the samples. When a wide area or a line one pixel wide is on for half of every 2, 4, 8, 16, 16.5, 17 or 32 frames, at most 8 % of its light is left in the dark frames, and a wide area shows at least 90 % in the others. When a wide area is on for only one frame of 8 or 16, or dark for only one of 16 or 17, those frames show at least 80 % of the change on average.
 12. A project can turn the memory of criterion 9 off, and so can a scene, whose word counts more than the project's. The memory is on by default. When it is turned off in a running picture, what is held fades over 32 frames, and after them a still pixel remembers nothing. A scene that says nothing leaves it to the project.
 13. Thin things do not change at once by themselves. What a still pixel holds of them grows in equal steps over at least 12 frames. A sample place that begins to miss a thing, as in a very slow drift, does not end the memory of the others.
+14. The picture does not depend on the unit of the light. With 4,096 times the light and an exposure of -12 stops, each pixel is within 1 % of the same picture with an exposure of 0.
 
 ## Verification
 
@@ -57,6 +58,7 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 11 | `req_rnd_021_light_that_blinks_goes_on_blinking` in `memory.rs` |
 | 12 | `req_rnd_021_thin_things_fade_when_they_are_let_go` in `held.rs`, beside `memory.rs`. `req_rnd_021_keeping_thin_things_needs_temporal_smoothing` in `crates/vibe-editor/tests/project_settings.rs`: the editor says where the choice does nothing. `req_rnd_021_without_the_memory_nothing_is_held` and `req_rnd_021_without_the_memory_no_flash_is_lost` in `memory.rs`, `req_rnd_021_an_edit_changes_and_removes_the_smoothing_of_a_running_game` in `crates/vibe-engine/src/scene_settings/tests.rs`, `req_rnd_021_a_scene_or_a_project_can_let_go_of_thin_things` in `thin_edges.rs`, `req_rnd_021_a_project_can_let_go_of_thin_things` in `crates/vibe-renderer/src/render_choices.rs`, `req_rnd_021_keeping_thin_things_is_a_setting_of_the_scene` in `crates/vibe-editor/tests/environment/bounced_light.rs`. The tests of [REQ-SCENE-025](../scene/REQ-SCENE-025.md) go through every setting of a scene, this one too |
 | 13 | `req_rnd_021_a_thin_thing_does_not_become_bright_at_once` and `req_rnd_021_one_place_that_changes_does_not_end_the_memory` in `held.rs` |
+| 14 | `req_rnd_021_the_picture_does_not_depend_on_the_unit_of_the_light` in `crates/vibe-renderer/src/pass/temporal_pass/tests/exposed.rs` |
 | 9 to 13, the rules of the memory | `req_rnd_021_the_first_frames_after_a_cut_prove_nothing` and `req_rnd_021_the_memory_does_not_change_the_light` in `held.rs`, `req_rnd_021_with_marks_at_more_than_14_places_nothing_is_held` in `memory.rs`, and without a GPU `req_rnd_021_the_passes_get_the_place_that_the_camera_samples` in `crates/vibe-engine/src/render/state/sample.rs` |
 
 ## Notes
@@ -72,6 +74,8 @@ Criteria 9 and 10 pull against each other, and the change is a trade. A thin edg
 Criterion 11 guards against the fault of the first forms of that change: they took a light that repeats with the sample places for a thing that the samples miss. The order of the places changes from round to round since then. What is left are flashes and dark frames of one single frame: the second of two can be lost if it meets the same place. The decision record says when.
 
 Transparent objects have no motion of their own. They are mixed with the motion of what is behind them.
+
+Criterion 14 was added with issue #1655. Before it, the samples were squeezed as if white were near 1. In a scene in real units, with a sun of 25,000 lux, all of them were squeezed to nearly 1, and a pixel between a dark and a bright thing became dark: black lines around everything. The factor of the automatic exposure is not counted, only the exposure of the output: a scene in real units that leaves everything to the automatic exposure still has too dark edges.
 
 Flicker of fine details in a moving picture is not part of it, because it cannot be measured yet (REQ-RND-019, criterion 9).
 

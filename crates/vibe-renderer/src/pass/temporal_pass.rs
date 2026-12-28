@@ -23,8 +23,8 @@ struct Params {
     place: u32,
     /// How much of the thin things is held, from 0 to 1.
     holds: f32,
-    /// The size of a uniform is a multiple of its widest field.
-    unused: u32,
+    /// The factor from light to the picture, without the automatic exposure.
+    exposure: f32,
 }
 
 /// For how many frames the thin things fade when the project or the scene lets go of them.
@@ -223,7 +223,14 @@ impl Node for TemporalPass {
             has_history: u32::from(is_mixed),
             place: resources.taa_frame_index,
             holds: f32::from(history.held_frames) / f32::from(FADE_FRAMES),
-            unused: 0,
+            // A factor of 0 would leave nothing to spread again.
+            exposure: resources
+                .settings
+                .config
+                .output
+                .exposure
+                .exp2()
+                .clamp(1e-9, 1e9),
         };
         params.write(ctx.queue, bytemuck::bytes_of(&values));
         // The groups of both turns, so that the second frame makes none.
