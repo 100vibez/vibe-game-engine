@@ -3,6 +3,10 @@
 //! The scenes are drawn offscreen with meshes that are made here. Without a GPU adapter the
 //! tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
+#[path = "mesh_levels/changing.rs"]
+mod changing;
+#[path = "mesh_levels/finest.rs"]
+mod finest;
 mod gpu_driver;
 
 use image::RgbaImage;

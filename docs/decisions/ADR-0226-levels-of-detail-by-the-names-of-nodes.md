@@ -39,7 +39,7 @@ Option 1 for the place, option 1 for what decides, and option 2 for the change, 
 - **Names.** A node whose name ends in `_LOD0`, `_LOD1` and so on belongs to that level with all that hangs on it, a node without such an end to every level. There are at most 16 levels, `_LOD0` to `_LOD15`. Several things in one file may have different numbers of levels: a thing without a node for a coarser level keeps the one before. An empty node draws nothing.
 - **Size** is the diameter of the ball around the finest level, as a part of the height of the picture. It is above 1 for a tree that one stands under. It is the size that the thing has in the middle of the picture, so turning the camera changes no level. `lod_sizes` in the import settings of the file says at which sizes the levels change; one number more says when nothing is drawn.
 - **Hysteresis.** The finer level comes back at 15 % more than the size at which it went.
-- **The change** takes 0.25 s, and only for a step of one level of a thing in view. The part of the pixels that the new level has is in seven free bits of the number that holds the clear coat, and the shaders of surfaces leave out the others. A solid part is among the surfaces with holes as long as it lasts, so the depth of all others is still written without a shader.
+- **The change** takes 0.25 s, and only for a step of one level of a thing in view. The part of the pixels that the new level has is in seven free bits of the number that holds the clear coat, and the shaders of surfaces leave out the others. The small picture of what glows beside the picture (ADR-0187) is cut the same way, so that glow fades with the level. A solid part is among the surfaces with holes as long as it lasts, so the depth of all others is still written without a shader.
 - **The table of objects has every level from the start**, and each list takes the level of its view. A change writes the rows of the things that change and makes no table and no buffer. The first change of all can make the pipeline for surfaces with holes, if nothing has used it yet. Equal levels have equal batches.
 - **A shadow map of the sun** takes the level of half of the size that the thing has on the map: its radius against the reach of the map. That follows from the map and the thing alone, so a map that is kept shows what a new one would. A thing smaller than a texel of the map is not drawn there.
 - **Lamps and reflection probes** choose from their place, without hysteresis. A probe and a mirrored view draw each thing whole, also while the camera sees it change.
@@ -54,7 +54,7 @@ Option 1 for the place, option 1 for what decides, and option 2 for the change, 
 | High, the default | The sizes of the model | 0.25 s |
 | Medium | 1.4 times | 0.25 s |
 | Low, written with the GPU of a phone in mind | 2 times, so at half of the distance | None: a surface with holes costs a tiled GPU its early depth test |
-| Off | Never: the finest is always drawn | |
+| Off | Never: the finest that has a mesh is always drawn | |
 
 ## Consequences
 
@@ -76,6 +76,6 @@ Option 1 for the place, option 1 for what decides, and option 2 for the change, 
 - **A file that has such names already** for another reason is now read as levels, and shows one of them at a time. Off shows the finest.
 - **Water with levels of its own**, and everything in the views of materials for debugging, changes at once.
 - **The editor picks a thing by its finest level**, also where a coarser one or nothing is drawn.
-- **Parts that are seen through** are sorted as one for each material and set of levels. Where parts of one file belong to different numbers of levels, they can be blended in another order after a change.
+- **Parts that are seen through** are sorted as one for each material and set of levels. Parts of one file that belong to different numbers of levels are sorted apart, with Off too, so they can be blended in another order than in a file without levels.
 - **The choice is made on the CPU** for every thing with levels in each frame.
 - **Not built:** making coarse levels from a fine one, pictures of a thing in place of it (#1621), and loading levels one by one.

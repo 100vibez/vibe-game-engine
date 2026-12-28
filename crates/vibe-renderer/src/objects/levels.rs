@@ -113,6 +113,17 @@ pub(super) struct Levels {
     settings: MeshLevels,
 }
 
+impl Levels {
+    /// Whether a part of a thing is drawn by a view that chose `level` for it. Without a choice
+    /// that is the finest level that has a mesh, which need not be the first.
+    fn has(&self, part: &InLevels, level: Option<usize>) -> bool {
+        match self.settings {
+            MeshLevels::Finest => part.is_finest,
+            MeshLevels::BySize(_) => part.levels.contains(&level.unwrap_or(0)),
+        }
+    }
+}
+
 /// The level of a thing of the size `size`.
 fn level_at(size: f32, sizes: &[f32], larger: f32) -> usize {
     sizes.iter().take_while(|at| size < **at * larger).count()
@@ -339,9 +350,20 @@ impl ObjectTable {
     pub fn is_shown(&self, object: &DrawObject) -> bool {
         object.in_levels.as_ref().is_none_or(|part| {
             let chosen = self.levels.chosen.get(part.thing as usize);
-            part.levels
-                .contains(&chosen.map_or(0, |chosen| chosen.level))
+            self.levels.has(part, chosen.map(|chosen| chosen.level))
         })
+    }
+
+    /// Whether the camera draws the object. While one level of detail gives way to another it
+    /// draws both, and the shader cuts them.
+    pub(crate) fn is_drawn(&self, object: &DrawObject) -> bool {
+        self.is_shown(object) || self.is_changing(object)
+    }
+
+    /// Whether objects of this mesh may be cut in this frame. All objects of a batch are in the
+    /// same levels, so one of them answers for all.
+    pub(crate) fn may_be_cut(&self, object: &DrawObject) -> bool {
+        object.in_levels.is_some() && self.changes_levels()
     }
 
     /// Whether a viewer that chose `levels` has the object.
@@ -350,16 +372,16 @@ impl ObjectTable {
             return true;
         };
         if matches!(viewer, Viewer::Camera) {
-            return self.is_shown(object) || self.is_changing(object);
+            return self.is_drawn(object);
         }
-        let level = levels.get(part.thing as usize);
-        part.levels.contains(&level.copied().unwrap_or(0))
+        self.levels
+            .has(part, levels.get(part.thing as usize).copied())
     }
 
-    /// The level of each thing for a viewer.
+    /// The level of each thing for a viewer. Empty when no level is chosen.
     pub(super) fn levels_for(&self, viewer: Viewer) -> Vec<usize> {
         let MeshLevels::BySize(by_size) = self.levels.settings else {
-            return vec![0; self.levels.things.len()];
+            return Vec::new();
         };
         let level_for = |(index, thing): (usize, &Leveled)| {
             let level = |size| level_at(size, &thing.sizes, by_size.nearer);
