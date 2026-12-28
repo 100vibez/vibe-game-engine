@@ -76,5 +76,6 @@ Option 1 for the place, option 1 for what decides, and option 2 for the change, 
 - **A file that has such names already** for another reason is now read as levels, and shows one of them at a time. Off shows the finest.
 - **Water with levels of its own**, and everything in the views of materials for debugging, changes at once.
 - **The editor picks a thing by its finest level**, also where a coarser one or nothing is drawn.
+- **Parts that are seen through** are sorted as one for each material and set of levels. Where parts of one file belong to different numbers of levels, they can be blended in another order after a change.
 - **The choice is made on the CPU** for every thing with levels in each frame.
 - **Not built:** making coarse levels from a fine one, pictures of a thing in place of it (#1621), and loading levels one by one.
