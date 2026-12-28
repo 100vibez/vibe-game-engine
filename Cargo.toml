@@ -41,6 +41,7 @@ members = [
     "examples/sprite-game",
     "examples/platformer",
     "examples/kart-track",
+    "examples/copper-cut",
     "tools/benchmark",
     "tools/reference",
 ]

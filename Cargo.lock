@@ -886,6 +886,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "copper-cut"
+version = "0.1.0"
+dependencies = [
+ "env_logger",
+ "glam 0.33.12",
+ "kart-track",
+ "log",
+ "serde_json",
+ "uuid",
+ "vibe-engine",
+]
+
+[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

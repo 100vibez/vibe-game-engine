@@ -1,0 +1,18 @@
+[package]
+name = "copper-cut"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The Copper Cut: a copper two-seater on the first 420 m of a mountain road, to be driven"
+
+[dependencies]
+vibe-engine = { path = "../../crates/vibe-engine" }
+kart-track = { path = "../kart-track" }
+env_logger = "0.11"
+log = "0.4"
+glam.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
