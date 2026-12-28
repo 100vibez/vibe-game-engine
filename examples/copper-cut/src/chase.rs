@@ -72,12 +72,17 @@ pub struct Check {
 
 /// The three fixed eyes of the first drive: A behind the car at 40 m, C beside the grate
 /// at 118.93 m, and B in the seat at 304 m.
+///
+/// A is the eye of the painting of the design, which rules for this picture: about 7 m
+/// from the car and half a metre to the right of its lane, so that the whole car is in
+/// the middle of the picture, over the lower edge. The camera that follows the car while
+/// it drives is nearer, at its own numbers.
 pub const CHECKS: [Check; 3] = [
     Check {
         name: "A",
         station: 40.0,
-        eye: [2.963, 3.855, 34.272],
-        aim: [-1.617, 4.269, 57.749],
+        eye: [3.500, 3.880, 33.850],
+        aim: [-1.000, 3.580, 57.750],
         view: (43.0, 0.0),
         from_the_seat: false,
     },
@@ -326,24 +331,38 @@ mod tests {
         assert!(looks.y < 0.0);
     }
 
+    /// Where a direction from the eye falls in its picture, as parts of its width from
+    /// the left and of its height from the top. The picture is 16 wide and 9 high.
+    fn in_picture(eye: &Eye, towards: Vec3) -> (f32, f32) {
+        let seen = looking(eye.place, eye.aim, 0.0).inverse() * towards;
+        let reach = (eye.view.to_radians() / 2.0).tan();
+        let (aside, up) = (seen.x / -seen.z / reach, seen.y / -seen.z / reach);
+        (0.5 + aside * 9.0 / 32.0, 0.5 - up / 2.0)
+    }
+
     #[test]
-    fn check_a_is_where_the_camera_behind_the_car_is_at_40_m() {
-        let course = Course::first_drive();
-        let car = road::recovery(40.0);
-        let on_road = car.position - car.up() * 0.08;
+    fn check_a_has_the_whole_car_in_the_middle_and_the_sun_at_the_upper_left() {
         let eye = CHECKS[0].eye();
-        let from_car = eye.place - on_road;
-        let level = Vec3::new(from_car.x, 0.0, from_car.z).length();
-        // The sheet has it 9 cm further than the 5.7 m: its car stands a little otherwise.
-        assert!((level - PLACE.0).abs() < 0.12, "{level} m behind");
-        // 1.72 m over the road under the camera, which is lower than under the car.
-        let (behind, ahead) = rises(&course, course.at(40.0));
-        let over = from_car.y - behind;
-        assert!((over - PLACE.1).abs() < 0.05, "{over} m over the road");
-        // It looks 18 m ahead of the car, 0.55 m over the road there.
-        let aim = eye.aim - on_road;
-        let over = aim.y - ahead;
-        assert!((over - AIM.1).abs() < 0.08, "{over} m over the road ahead");
+        // The sun of the look at 357.5 from the left and 69.1 from the top of 1256 x 680.
+        let (across, down) = in_picture(&eye, crate::look::towards_sun());
+        assert!((across * 1256.0 - 357.5).abs() < 1.0, "{}", across * 1256.0);
+        assert!((down * 680.0 - 69.1).abs() < 1.0, "{}", down * 680.0);
+        // The car stands where a car is put at 40 m. The middle of its body, 0.6 m over
+        // the road, is in the middle of the width and 70% down.
+        let car = stands(&CHECKS[0]);
+        let on_road = car.position - car.up() * 0.08;
+        let (across, down) = in_picture(&eye, on_road + car.up() * 0.6 - eye.place);
+        assert!((across - 0.5).abs() < 0.02, "{across} of the width");
+        assert!((down - 0.70).abs() < 0.04, "{down} of the height");
+        // The road under its tail, 2.2 m behind its middle, is over the lower edge still.
+        let tail = on_road - car.forward() * 2.2 - eye.place;
+        let (_, down) = in_picture(&eye, tail);
+        assert!(down < 1.0, "{down} of the height");
+        // Both sides of the body, 0.98 m from its middle, are well inside the picture.
+        for side in [-0.98, 0.98] {
+            let (across, _) = in_picture(&eye, tail + car.right() * side);
+            assert!((0.25..0.75).contains(&across), "{across} of the width");
+        }
     }
 
     #[test]
