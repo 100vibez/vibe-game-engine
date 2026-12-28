@@ -8,6 +8,7 @@ use crate::pass::{test_context, KeptBindGroups, TargetViews};
 use crate::taa::sample_place;
 use crate::work::CountedQueue;
 
+mod exposed;
 mod held;
 mod memory;
 
