@@ -4,8 +4,8 @@
 //! which of its seven ratios would be engaged at that speed and how fast the engine turns
 //! with it, and it takes the drive away for the 90 ms of a change. At full throttle it
 //! changes up at 8,000 turns, as the sheet has it. With less throttle it changes earlier,
-//! which the sheet does not say: a steady 70 km/h is driven in third at 3,650 turns and
-//! not in first at 7,000.
+//! which the sheet does not say: at 75 km/h with the throttle released the car is in
+//! third at 3,900 turns and not in first at 7,500.
 
 use crate::car::TYRES;
 
@@ -193,21 +193,24 @@ mod tests {
     fn with_little_throttle_it_changes_up_early_and_full_throttle_gives_the_lower_gear() {
         let mut gearbox = Gearbox::default();
         let step = 1.0 / 60.0;
+        let hold = |gearbox: &mut Gearbox, speed: f32, throttle: f32, steps: u32| {
+            for _ in 0..steps {
+                gearbox.step(speed, throttle, false, step);
+            }
+        };
         // 12 m/s steady is first gear: 4,314 turns, as the sheet of the dial has it.
-        for _ in 0..120 {
-            gearbox.step(12.0, 0.1, false, step);
-        }
+        hold(&mut gearbox, 12.0, 0.1, 120);
         assert_eq!(gearbox.gear, Gear::Forward(1));
-        // 19.4 m/s, 70 km/h, with a tenth of the throttle: third, at 3,650 turns.
-        for _ in 0..240 {
-            gearbox.step(19.4, 0.1, false, step);
-        }
+        // 21 m/s with the throttle released: second would turn 5,212, so it is third,
+        // at 3,945 turns.
+        hold(&mut gearbox, 21.0, 0.0, 240);
         assert_eq!(gearbox.gear, Gear::Forward(3));
-        assert!((gearbox.rpm - 3645.0).abs() < 30.0, "{}", gearbox.rpm);
-        // Full throttle there: second, at 4,810 turns.
-        for _ in 0..60 {
-            gearbox.step(19.4, 1.0, false, step);
-        }
+        assert!((gearbox.rpm - 3945.0).abs() < 30.0, "{}", gearbox.rpm);
+        // Slower, still released: second would turn 4,467, which is over 3,000: it stays.
+        hold(&mut gearbox, 18.0, 0.0, 120);
+        assert_eq!(gearbox.gear, Gear::Forward(3));
+        // Full throttle there gives second.
+        hold(&mut gearbox, 18.0, 1.0, 60);
         assert_eq!(gearbox.gear, Gear::Forward(2));
     }
 
