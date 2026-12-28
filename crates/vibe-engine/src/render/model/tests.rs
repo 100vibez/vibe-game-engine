@@ -78,3 +78,57 @@ fn each_image_is_loaded_once_for_each_use() {
     let uses = BTreeSet::from([TextureContent::Color, TextureContent::Normal]);
     assert_eq!(images[&3].contents, uses);
 }
+
+/// A material whose normal map repeats 30 times, with these other textures.
+fn with_repeated_normals(others: ModelMaterial) -> ModelMaterial {
+    let mut material = ModelMaterial {
+        normal_texture_index: Some(2),
+        ..others
+    };
+    material.placements[TextureSlot::Normal as usize].scale = [30.0, 30.0];
+    material
+}
+
+// REQ-ASSET-044, criterion 5
+#[test]
+fn req_asset_044_a_texture_that_lies_in_a_third_way_is_not_in_the_material() {
+    let mut source = with_repeated_normals(ModelMaterial {
+        base_color_texture_index: Some(0),
+        occlusion_texture_index: Some(1),
+        emissive_texture_index: Some(3),
+        ..Default::default()
+    });
+    source.placements[TextureSlot::Occlusion as usize].coordinates = 1;
+    let id = TextureId::File(AssetId::new(1));
+    let named = |index: usize, _, _| Some((format!("texture {index}"), id));
+    let (material, ids) = to_material(&source, 1.0, named);
+    assert_eq!(material.base_color_texture.as_deref(), Some("texture 0"));
+    assert_eq!(material.normal_texture.as_deref(), Some("texture 2"));
+    assert_eq!(material.emissive_texture.as_deref(), Some("texture 3"));
+    assert_eq!(material.ao_texture, None);
+    assert_eq!(ids.map(|id| id.is_some()), [true, false, true, true, false]);
+}
+
+// REQ-ASSET-044, criterion 7
+#[test]
+fn req_asset_044_the_roughness_takes_the_spread_of_a_normal_map_only_where_both_lie_alike() {
+    let alike = ModelMaterial {
+        metallic_roughness_texture_index: Some(1),
+        normal_texture_index: Some(2),
+        ..Default::default()
+    };
+    let apart = with_repeated_normals(alike.clone());
+    for (source, with_normals) in [(&alike, Some(2)), (&apart, None)] {
+        let asked = std::cell::Cell::new(None);
+        let texture = |index: usize, content, normals| {
+            if content == TextureContent::MetallicRoughness {
+                asked.set(Some((index, normals)));
+            }
+            None
+        };
+        to_material(source, 1.0, texture);
+        assert_eq!(asked.get(), Some((1, with_normals)));
+        let pairs = spread_pairs(&[source]);
+        assert_eq!(pairs.len(), usize::from(with_normals.is_some()));
+    }
+}
