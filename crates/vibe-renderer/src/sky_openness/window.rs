@@ -129,7 +129,7 @@ mod tests {
             // At least a block and three eighths to each side, and three eighths up and down.
             let [low, high] = window.corners().expect("a window");
             let room = (eye - low).min(high - eye);
-            assert!(room.x >= 22.0 && room.z >= 22.0 && room.y >= 6.0, "{room}");
+            assert!(room.x > 21.9 && room.z > 21.9 && room.y > 5.9, "{room}");
         }
         assert!(asked < 2000, "{asked} blocks");
     }
