@@ -14,8 +14,8 @@ use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
     AerialPerspective, AmbientLight, Bloom, CameraExposure, CsmConfig, LitAir, LocalExposure,
-    Occlusion, QualityTier, Reflections, SceneBloom, SceneGrade, Skybox, Smoothing, SsrSettings,
-    SunShadows, Tonemapping,
+    Occlusion, QualityTier, ReflectionProbe, Reflections, SceneBloom, SceneGrade, Skybox,
+    Smoothing, SsrSettings, SunShadows, Tonemapping,
 };
 
 /// The sun stands 16 degrees over the ground, 28 degrees to the left of where the road
@@ -23,11 +23,11 @@ use vibe_engine::renderer::{
 const SUN_HIGH: f32 = 16.0;
 const SUN_ASIDE: f32 = 28.0;
 /// The air at the height of the start of the road hides 1 − e^(−distance ÷ this many metres)
-/// of what is far away, and thins by half for every 15 m above it: mist in the valley and
-/// between the trunks, and from the seat above the valley about half of what is 800 m away.
-/// The designer's first number was a third at 800 m without mist; this is thicker low down
-/// for the mist of the paintings.
-const AIR_REACH: f32 = 520.0;
+/// of what is far away, and thins by half for every 6 m above it: mist that lies in the
+/// valley and between the trunks of the grove, where the low sun draws shafts in it, and
+/// clear air on the terraces above. The designer's first number was a third at 800 m
+/// without mist; from the seat at 304 m, 21 m up, this is still thinner than that.
+const AIR_REACH: f32 = 100.0;
 
 /// The light of the sun on a surface that faces it, in lux: an hour after sunrise, through
 /// the thin veil that the shower left. The scene is in the units of real light, so that the lamps of the car, which
@@ -79,6 +79,7 @@ pub fn sun() -> DirectionalLight {
 /// their exposure. Call it after the cameras are in the scene.
 pub fn dress(scene: &mut SceneDocument) {
     expose_cameras(scene);
+    mirror_the_grove(scene);
     scene
         .spawn("Sun")
         .position(0.0, 80.0, 0.0)
@@ -137,7 +138,7 @@ fn air() -> FogSettings {
         mode: FogMode::Exponential,
         color: [0.86, 0.89, 0.96],
         density: 1.0 / knob("AIR", AIR_REACH),
-        height_falloff: knob("AIR_FALL", 0.045),
+        height_falloff: knob("AIR_FALL", 0.115),
         base_height: 0.0,
         lit: true,
         anisotropy: 0.7,
@@ -231,6 +232,28 @@ fn shadows(level: QualityTier) -> CsmConfig {
     }
 }
 
+/// The middles of the boxes that mirror the grove, in metres along the road.
+const GROVE: [f64; 5] = [8.0, 32.0, 56.0, 80.0, 104.0];
+
+/// Under the chestnuts the wet lane and the paint of the car mirror the crowns, the trunks
+/// and the gaps of sky between them, not the open sky: a box over each stretch of the grove
+/// sees what stands around it, and what is inside the box reflects that.
+fn mirror_the_grove(scene: &mut SceneDocument) {
+    // Not on the low level: while the car moves the boxes are drawn again, side by side.
+    if level() == QualityTier::Low || knob("BOXES", 1.0) <= 0.0 {
+        return;
+    }
+    for (number, station) in GROVE.iter().enumerate() {
+        let road = crate::road::recovery(*station).position;
+        let size = ReflectionProbe::new(26.0, 14.0, 30.0).with_border(4.0);
+        scene
+            .spawn(format!("Mirror of the grove {number}"))
+            .position(road.x, road.y + knob("PROBE_UP", 3.0), road.z)
+            .component("ReflectionProbe", &size)
+            .build();
+    }
+}
+
 /// Reflections on the screen for the water alone: the film (roughness about 0.22) and the
 /// pools. The search ends at a roughness of 0.30, under the paint of the car (0.33) and the
 /// damp lane (0.43): a hit is as sharp as in a mirror whatever the roughness, so on the
@@ -314,6 +337,8 @@ pub fn light_tail_lamps(world: &mut World, car: Entity) {
             Parent(car),
             Transform::from_position(place),
             tail_light(knob("BRAKE", 0.0)),
+            // Not from the seat: there they would only glint in the inside mirror.
+            crate::scenery::CarView::Outside,
         ));
     }
 }
