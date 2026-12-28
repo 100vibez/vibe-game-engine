@@ -203,11 +203,40 @@ fn the_wet_road_is_silent_at_rest_and_without_load_and_under_the_engine_at_speed
         let apart: Vec<[f32; 2]> = apart.map(|(a, b)| [a[0] - b[0], a[1] - b[1]]).collect();
         level(&apart)
     };
-    assert!(wash(0.0, 1.0) < -90.0 && wash(16.0, 0.0) < -90.0);
+    assert!(wash(0.0, 1.0) < -90.0 && wash(7.0, 0.0) < -90.0);
     let pull = level(&settled(&at(5750.0, 1.0), 1.0));
     let under = pull - wash(16.0, 1.0);
     assert!((under - 18.0).abs() < 2.5, "{under}");
     assert!(wash(25.0, 1.0) > wash(8.0, 1.0));
+}
+
+#[test]
+fn the_wind_begins_at_8_metres_a_second_and_stays_under_the_tyres_and_the_engine() {
+    // The wheels carry nothing, so that the tyres are silent and only the wind is left.
+    let wind = |speed: f32, inside: bool| {
+        let calm = at(950.0, 0.0);
+        calm.inside.store(inside, Ordering::Relaxed);
+        let now = at(950.0, 0.0);
+        now.inside.store(inside, Ordering::Relaxed);
+        now.speed.set(speed);
+        let (with, without) = (settled(&now, 1.0), settled(&calm, 1.0));
+        let apart = with.iter().zip(&without);
+        let apart: Vec<[f32; 2]> = apart.map(|(a, b)| [a[0] - b[0], a[1] - b[1]]).collect();
+        level(&apart)
+    };
+    assert!(wind(8.0, false) < -90.0);
+    let (drive, fast) = (wind(19.0, false), wind(38.0, false));
+    println!("wind {drive} {fast} {}", wind(38.0, true));
+    // The tyres are about -30 dB at this speed.
+    assert!((-40.0..-31.0).contains(&drive), "{drive}");
+    assert!((fast - drive - 8.7).abs() < 1.5, "{fast}");
+    assert!(
+        fast < level(&settled(&at(5750.0, 1.0), 1.0)) - 8.0,
+        "{fast}"
+    );
+    // In the car it is lower, and still there.
+    let within = fast - wind(38.0, true);
+    assert!((3.0..9.5).contains(&within), "{within}");
 }
 
 #[test]

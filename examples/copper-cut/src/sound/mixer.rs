@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use super::iron::Hit;
 use super::motor::Cylinders;
-use super::parts::{decibels, Echo, Glide, Low, Noise};
+use super::parts::{decibels, Echo, Glide, Low, Noise, Ring};
 use super::splash::Splash;
 
 /// The turns of the engine in a minute when nothing is asked of it.
@@ -104,6 +104,9 @@ pub struct Mixer {
     wash: Glide,
     wash_tone: [Low; 2],
     wash_floor: Low,
+    wind: Glide,
+    wind_tone: [Low; 2],
+    whistle: Ring,
     ducked: Glide,
     inside: Glide,
     still: [Low; 2],
@@ -133,6 +136,9 @@ impl Mixer {
             wash: Glide::new(0.0, 0.04, rate),
             wash_tone: [Low::default(); 2],
             wash_floor: Low::default(),
+            wind: Glide::new(0.0, 0.1, rate),
+            wind_tone: [Low::default(); 2],
+            whistle: Ring::new(1450.0, 0.06, 0.006, rate),
             ducked: Glide::new(1.0, DUCKED.1 / 3.0, rate),
             // From one ear to the other in 80 ms.
             inside: Glide::new(0.0, 0.08 / 3.0, rate),
@@ -207,21 +213,18 @@ impl Mixer {
         let middle = motor.intake * intake;
         let iron = self.iron();
         let rock = self.rock(motor.outlets[0] + motor.outlets[1] + motor.intake, read);
-        let [near, far] = self.wash(read, inside);
+        let tyres = self.wash(read, inside);
+        let wind = self.wind(read.speed, inside);
         let beside = of(1.0, 0.355);
+        let [near, far] = [0, 1].map(|side| tyres[side] * beside + wind[side]);
         let water = self.water() * beside;
         let iron = iron * of(1.0, 0.8);
         // The two outlets are a little apart, and the rock is at the left.
-        let left = straight[0] + straight[1] * 0.75 + middle + iron + rock * beside + near * beside;
+        let left = straight[0] + straight[1] * 0.75 + middle + iron + rock * beside + near;
         // The pools are at the right.
         let left = left + water * 0.5;
-        let right = straight[1]
-            + straight[0] * 0.75
-            + middle
-            + iron
-            + rock * 0.35 * beside
-            + far * beside
-            + water;
+        let right =
+            straight[1] + straight[0] * 0.75 + middle + iron + rock * 0.35 * beside + far + water;
         let mut frame = [left, right];
         for (sample, still) in frame.iter_mut().zip(&mut self.still) {
             // The pulses push one way only. What does not move is not heard, and would take
@@ -293,10 +296,27 @@ impl Mixer {
     }
 }
 
+impl Mixer {
+    /// The wind, from 8 m/s on and in full at 38. In the car the broad part is 9 dB lower, and
+    /// the pillar beside the driver whistles a little.
+    fn wind(&mut self, speed: f32, inside: f32) -> [f32; 2] {
+        let level = self.wind.to(((speed - 8.0) / 30.0).clamp(0.0, 1.0)) * WIND;
+        let whistle = self.whistle.next(self.noise.next()) * inside;
+        let broad = 1.0 - 0.645 * inside;
+        let mut sides = [0.0; 2];
+        for (side, tone) in sides.iter_mut().zip(&mut self.wind_tone) {
+            *side = (tone.next(self.noise.next(), 650.0, self.rate) * broad + whistle) * level;
+        }
+        sides
+    }
+}
+
 /// The level of the whole.
 const LEVEL: f32 = 0.34;
 /// The level of the tyres.
 const WASH: f32 = 0.3;
+/// The level of the wind at its loudest.
+const WIND: f32 = 1.6;
 /// The highest sample: 3 dB below the top.
 const TOP: f32 = 0.707;
 
