@@ -396,7 +396,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // A colour that does not occur around the pixel comes from something that is gone. It
     // is brought back to the limits on a straight line.
     var old = to_ycocg(was.light.rgb);
-    let limit = spread * select(1.5, 1.0, moves) + 1e-4;
+    // Between equal pixels the spread is 0, and rounding must not count as a change. In the dark
+    // that margin is smaller, or what is left of a lamp that has gone would be seen in black.
+    let margin = clamp(mean.x * 1e-3, 1e-5, 1e-4);
+    let limit = spread * select(1.5, 1.0, moves) + margin;
     let distance = abs(old - mean) / limit;
     let farthest = max(distance.x, max(distance.y, distance.z));
     // A still pixel that a thin bright thing covers in part keeps its light in the frames whose
