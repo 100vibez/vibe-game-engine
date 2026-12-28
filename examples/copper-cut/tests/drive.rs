@@ -213,10 +213,13 @@ fn read_dip(sim: &mut Sim, to: f64) -> Dip {
 }
 
 #[test]
-fn at_12_m_s_the_right_wheels_dip_into_the_pools_of_the_gutter_and_come_out_without_a_blow() {
+fn at_12_m_s_the_right_wheels_drum_over_the_bed_of_the_gutter_and_the_body_stays_calm() {
     // The right wheels 0.45 m inside the right edge of the asphalt, where the bed of the
     // gutter has its pools from 24 m to 55 m: the middle of the car 2.01 m right of the
-    // middle of the road.
+    // middle of the road. Under that line the bed goes from 44 mm over the plane of the
+    // lane at 42.55 m to 63 mm under it at 44.10 m. At 12 m/s the wheel cannot follow
+    // that: it hangs at its full droop without load for a moment and lands. The body
+    // does not follow the bed.
     let mut sim = Sim::on_road(4.0);
     sim.line = (2.01, Some(12.0));
     while sim.surveyed() < 20.0 {
@@ -227,4 +230,15 @@ fn at_12_m_s_the_right_wheels_dip_into_the_pools_of_the_gutter_and_come_out_with
     let after = read_dip(&mut sim, 70.0);
     println!("before {before:?}\npools {pools:?}\nafter {after:?}");
     assert!((sim.speed() - 12.0).abs() < 0.6, "{}", sim.speed());
+    // The wheel hangs at its droop of 48 mm and is pushed in less than its 62 mm.
+    assert!(
+        pools.travel.0 >= -0.0481 && pools.travel.1 < 0.062,
+        "{pools:?}"
+    );
+    // The centre of the mass moves less than 25 mm over the whole bed.
+    assert!(pools.height.1 - pools.height.0 < 0.025, "{pools:?}");
+    // After the bed every wheel carries the car again, and the car is on its line.
+    assert!(after.load.0 > 1500.0 && after.load.1 < 4500.0, "{after:?}");
+    let right = sim.place.expect("the car is on the road").1;
+    assert!((right - 2.01).abs() < 0.25, "{right}");
 }
