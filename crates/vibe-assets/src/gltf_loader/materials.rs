@@ -36,14 +36,8 @@ pub(super) fn parse_material(material: &gltf::Material) -> ModelMaterial {
     let pbr = material.pbr_metallic_roughness();
     let normal = material.normal_texture();
     let occlusion = material.occlusion_texture();
-    let glass = material.transmission();
+
     ModelMaterial {
-        transmission: glass
-            .as_ref()
-            .map_or(0.0, gltf::material::Transmission::transmission_factor),
-        transmission_texture_index: glass
-            .and_then(|t| t.transmission_texture())
-            .and_then(|info| usable(material, "transmission", info.texture(), info.tex_coord())),
         name: material.name().map(String::from),
         base_color: pbr.base_color_factor(),
         metallic: pbr.metallic_factor(),
@@ -82,14 +76,21 @@ pub(super) fn parse_material(material: &gltf::Material) -> ModelMaterial {
         emissive_texture_index: material
             .emissive_texture()
             .and_then(|info| usable(material, "emissive", info.texture(), info.tex_coord())),
-        ..with_clear_coat(material)
+        ..of_extensions(material)
     }
 }
 
-/// The clear coat of a material of a file, over a material without anything else.
-fn with_clear_coat(material: &gltf::Material) -> ModelMaterial {
+/// What the extensions of glass and of clear coats say of a material, and nothing else.
+fn of_extensions(material: &gltf::Material) -> ModelMaterial {
+    let glass = material.transmission();
     let coat = super::clear_coat::of(material);
     ModelMaterial {
+        transmission: glass
+            .as_ref()
+            .map_or(0.0, gltf::material::Transmission::transmission_factor),
+        transmission_texture_index: glass
+            .and_then(|t| t.transmission_texture())
+            .and_then(|info| usable(material, "transmission", info.texture(), info.tex_coord())),
         clearcoat: coat.factor,
         clearcoat_roughness: coat.roughness,
         clearcoat_texture_index: coat.texture.and_then(|(texture, coordinates)| {
