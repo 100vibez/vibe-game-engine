@@ -197,9 +197,11 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
 
     use super::*;
 
-    /// Whether the shader has a part that few scenes choose: lit air, looks or a clear coat.
+    /// Whether the shader has a part that few scenes choose: lit air, looks, a clear coat or
+    /// light through thin surfaces.
     fn is_special(key: SurfaceShader) -> bool {
-        key.lit_air || key.looks || key.clear_coat != ClearCoat::None
+        let thin = key.light_through != LightThrough::None;
+        key.lit_air || key.looks || key.clear_coat != ClearCoat::None || thin
     }
 
     fn share(entry: SurfaceEntry, special: bool) -> impl Iterator<Item = SurfaceShader> {
@@ -250,6 +252,6 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
             }
         }
         assert_eq!(seen, cases().collect());
-        assert_eq!(seen.len(), 4864);
+        assert_eq!(seen.len(), 5632);
     }
 }
