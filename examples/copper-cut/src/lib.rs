@@ -4,6 +4,7 @@
 //! contacts of the engine, with the numbers of its build sheet. This first drive is the
 //! first 420 m of the road, with a straight after it to stop on.
 
+pub mod arches;
 pub mod autopilot;
 pub mod car;
 pub mod chase;

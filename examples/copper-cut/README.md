@@ -58,6 +58,7 @@ pedal.
 | `COPPER_FILM_SEAT=1` | The film is from the driver's seat, not from behind the car |
 | `COPPER_FILM_END=<station>` | The film ends at this station of the survey |
 | `COPPER_CHECKS=<folder>` | Writes `A.png`, `C.png` and `B.png` from the three fixed eyes |
+| `COPPER_ARCHES=<folder>` | Pictures of the wheels in their arches: at full lock, and dropped onto the springs |
 | `COPPER_NUMBERS=1` | The line of numbers is on from the start |
 | `COPPER_FILM_SMOOTHING=fast` or `none` | Another smoothing of edges than that of the look |
 | `COPPER_PACE=1` | The proof run with the clock of the machine: logs the times between frames |

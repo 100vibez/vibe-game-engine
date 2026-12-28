@@ -61,7 +61,7 @@ const READY: u32 = 30;
 
 /// Counts the frames in which every model and picture is in the scene, and says whether
 /// they are enough to begin.
-fn is_ready(ready: &mut u32, queue: &OptionalRes<AssetQueue>) -> bool {
+pub(crate) fn is_ready(ready: &mut u32, queue: &OptionalRes<AssetQueue>) -> bool {
     let idle = queue.get().is_none_or(AssetQueue::is_idle);
     *ready = if idle { (*ready + 1).min(READY) } else { 0 };
     *ready >= READY
@@ -82,11 +82,14 @@ resource!(Checks);
 /// Whether a film or the pictures of the fixed eyes are asked for.
 #[must_use]
 pub fn is_asked() -> bool {
-    std::env::var_os("COPPER_FILM").is_some() || std::env::var_os("COPPER_CHECKS").is_some()
+    std::env::var_os("COPPER_FILM").is_some()
+        || std::env::var_os("COPPER_CHECKS").is_some()
+        || crate::arches::is_asked()
 }
 
 /// Sets the film up, when one is asked for.
 pub fn set_up(app: &mut App) {
+    crate::arches::set_up(app);
     if let Some(folder) = std::env::var_os("COPPER_CHECKS") {
         app.insert_resource(Checks {
             folder: PathBuf::from(folder),
