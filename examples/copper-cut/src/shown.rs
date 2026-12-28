@@ -6,14 +6,16 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use vibe_engine::core::StepPoses;
-use vibe_engine::ecs::{Commands, Entity, Query, Res, With, Without};
+use vibe_engine::ecs::{
+    Commands, Entity, Inactive, OptionalRes, Query, Res, ResMut, With, Without, World,
+};
 use vibe_engine::physics::{VehicleDrive, VehicleState};
 use vibe_engine::prelude::*;
 
 use crate::car;
-use crate::chase::drawn;
+use crate::chase::{drawn, Chase};
 use crate::game::{Car, Driven, Plain};
-use crate::scenery::{self, CarPose, Kits};
+use crate::scenery::{self, CarPose, CarView, Kits};
 
 /// How wide a tyre is, in metres.
 const TYRE_WIDTH: f32 = 0.3;
@@ -128,7 +130,10 @@ pub fn dress(app: &mut App) -> Plain {
             app.insert_resource(Models(root));
             app.add_system(follow_with_models);
             app.add_system(scenery::pose_car);
-            app.add_system(scenery::choose_view);
+            shrink_the_outside(app.world_mut());
+            app.insert_resource(Reading::default());
+            app.insert_resource(InView::default());
+            app.add_system(choose_view.before(crate::chase::follow));
             Plain {
                 road: false,
                 car: false,
@@ -139,6 +144,127 @@ pub fn dress(app: &mut App) -> Plain {
             Plain::default()
         }
     }
+}
+
+/// The size of a part of the outside view while the models are read: too small to be seen
+/// from the seat, where the eye is inside the head and behind the glass of the body.
+const UNSEEN: f32 = 0.001;
+/// The frames after which nothing is waited for, if the engine never read anything.
+const PATIENCE: u32 = 30;
+/// The frames from the first choice of the view to the true size of the parts: the parts
+/// that are not of the view are off by then.
+const SWITCHED: u32 = 3;
+
+/// How far the reading of the models of the car is.
+///
+/// The body and the head are drawn only from outside, and the engine reads a model when a
+/// part with it is first on. The drive begins in the seat. So the parts of the outside view
+/// stay on until everything is read, too small to be seen: they are read before the drive,
+/// with all the rest, and not at the first change of view in the middle of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Reading {
+    /// The frames so far, and whether the engine was seen to read in one of them.
+    waited: u32,
+    was_busy: bool,
+    /// The frames since the view was first chosen.
+    chosen: Option<u32>,
+    /// The parts have their size.
+    is_done: bool,
+}
+resource!(Reading);
+
+/// The view that the parts of the car are in, in this frame.
+///
+/// The engine switches a part on or off between two frames, so the parts follow the choice
+/// of the camera a frame late, and the eye waits for them: no frame shows the car from
+/// behind without its body, or the body around the eye of the driver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct InView {
+    /// The parts that are on are those of the seat.
+    pub seat: bool,
+    /// What was asked of the engine in this frame: the parts of the next one.
+    asked: bool,
+}
+resource!(InView);
+
+/// What a frame does with the parts of the two views.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    /// Nothing: the models are still read.
+    Wait,
+    /// The parts of the view of the camera are on, the others off.
+    Choose,
+    /// The same, and before it the parts of the outside view get their size.
+    Grow,
+}
+
+impl Reading {
+    /// One frame, in which the engine reads or is `idle`.
+    fn step(&mut self, idle: bool) -> Step {
+        if self.is_done {
+            return Step::Choose;
+        }
+        if let Some(frames) = self.chosen.as_mut() {
+            *frames += 1;
+            self.is_done = *frames >= SWITCHED;
+            return if self.is_done {
+                Step::Grow
+            } else {
+                Step::Choose
+            };
+        }
+        self.waited += 1;
+        self.was_busy |= !idle;
+        if idle && (self.was_busy || self.waited > PATIENCE) {
+            self.chosen = Some(0);
+            return Step::Choose;
+        }
+        Step::Wait
+    }
+}
+
+/// Makes the parts of the outside view too small to be seen, for the time of the reading.
+fn shrink_the_outside(world: &mut World) {
+    let mut parts = world.query::<(&CarView, &mut Transform)>();
+    for (view, mut place) in parts.iter_mut(world) {
+        if *view == CarView::Outside {
+            place.scale = Vec3::splat(UNSEEN);
+        }
+    }
+}
+
+/// Follows the choice of the camera with the parts of the car, once its models are read,
+/// and says which view they are in now.
+fn choose_view(
+    queue: OptionalRes<AssetQueue>,
+    mut state: (ResMut<Reading>, ResMut<InView>),
+    chase: Res<Chase>,
+    mut sized: Query<(&CarView, &mut Transform, Option<&Inactive>)>,
+    parts: Query<(Entity, &CarView, Option<&Inactive>)>,
+    commands: Commands,
+) {
+    let step = state.0.step(queue.get().is_none_or(AssetQueue::is_idle));
+    // While the models are read the parts of both views are on.
+    let seat = if step == Step::Wait {
+        chase.from_the_seat
+    } else {
+        state.1.asked
+    };
+    *state.1 = InView {
+        seat,
+        asked: chase.from_the_seat,
+    };
+    if step == Step::Wait {
+        return;
+    }
+    if step == Step::Grow {
+        for (view, mut place, _) in &mut sized {
+            if *view == CarView::Outside {
+                place.scale = Vec3::ONE;
+            }
+        }
+    }
+    scenery::choose_view(chase, parts, commands);
 }
 
 /// Puts the models of the car where the car is in the picture, and says how its parts
@@ -166,4 +292,33 @@ pub fn follow_with_models(
         steering_wheel: driven.steer * STEERING_WHEEL,
         rpm: driven.rpm,
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_view_is_chosen_when_the_models_are_read() {
+        let mut reading = Reading::default();
+        // The first frame asks for the models, then the engine reads.
+        assert_eq!(reading.step(true), Step::Wait);
+        assert_eq!(reading.step(false), Step::Wait);
+        assert_eq!(reading.step(false), Step::Wait);
+        // Read: the view is chosen, and the parts grow when the others are off.
+        assert_eq!(reading.step(true), Step::Choose);
+        assert_eq!(reading.step(true), Step::Choose);
+        assert_eq!(reading.step(true), Step::Choose);
+        assert_eq!(reading.step(true), Step::Grow);
+        // A model that is read later, a picture of the film, does not undo it.
+        assert_eq!(reading.step(false), Step::Choose);
+    }
+
+    #[test]
+    fn a_car_that_reads_nothing_does_not_wait_for_ever() {
+        let mut reading = Reading::default();
+        let waits = (0..PATIENCE).all(|_| reading.step(true) == Step::Wait);
+        assert!(waits);
+        assert_eq!(reading.step(true), Step::Choose);
+    }
 }

@@ -255,10 +255,11 @@ pub(crate) fn read_keys(
     }
     if keyboard.just_pressed(KeyCode::C) {
         // From a fixed eye back to the view that was chosen; else to the other view.
-        if chase.fixed.take().is_none() {
+        if chase.fixed.take().is_some() {
+            chase.seed();
+        } else {
             chase.from_the_seat = !chase.from_the_seat;
         }
-        chase.seed();
     }
     if keyboard.just_pressed(KeyCode::H) {
         block.speed = !block.speed;

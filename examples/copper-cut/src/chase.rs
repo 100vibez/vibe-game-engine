@@ -5,12 +5,13 @@
 
 use glam::{DVec3, Mat3};
 use vibe_engine::core::{Pose, StepPoses};
-use vibe_engine::ecs::{Entity, Query, Res, ResMut, Without};
+use vibe_engine::ecs::{Entity, OptionalRes, Query, Res, ResMut, Without};
 use vibe_engine::physics::Velocity;
 use vibe_engine::prelude::*;
 
 use crate::game::Car;
 use crate::road::{to_world, Course};
+use crate::shown::InView;
 
 /// How far behind the middle of the car the camera is, and how far over the road, in
 /// metres.
@@ -129,6 +130,8 @@ pub struct Chase {
     height: Option<f32>,
     /// It looks from the driver's seat, not from behind the car.
     pub from_the_seat: bool,
+    /// Whether it was in the seat in the last frame.
+    was_in_the_seat: Option<bool>,
     /// It looks at the car from its right side.
     pub from_the_side: bool,
     /// It stands at a fixed eye.
@@ -144,6 +147,7 @@ impl Default for Chase {
             offset: Vec3::ZERO,
             height: None,
             from_the_seat: true,
+            was_in_the_seat: None,
             from_the_side: false,
             fixed: None,
         }
@@ -156,6 +160,17 @@ impl Chase {
     pub fn seed(&mut self) {
         self.heading = Vec3::ZERO;
         self.height = None;
+    }
+
+    /// Whether the eye is in the seat in this frame. Where the parts of the car follow the
+    /// choice a frame late, it goes with them: `parts` says whether they are those of the
+    /// seat. A change of the view forgets where the camera was.
+    fn in_the_seat(&mut self, parts: Option<bool>) -> bool {
+        let seat = parts.unwrap_or(self.from_the_seat);
+        if self.was_in_the_seat.replace(seat) != Some(seat) {
+            self.seed();
+        }
+        seat
     }
 
     /// One frame behind the car: where the camera is and what it looks at. `nose` and
@@ -255,6 +270,7 @@ pub fn follow(
     course: Res<Course>,
     cars: Query<(Entity, &Car, &Transform, &Velocity)>,
     mut cameras: Query<(&mut Transform, &mut Camera), Without<Car>>,
+    parts: OptionalRes<InView>,
 ) {
     let Some((mut transform, mut camera)) = cameras.iter_mut().next() else {
         return;
@@ -280,9 +296,10 @@ pub fn follow(
     let rises = seen
         .station
         .map_or((0.0, 0.0), |station| rises(&course, station));
+    let in_the_seat = chase.in_the_seat(parts.get().map(|view| view.seat));
     let parts = (part(TIMES.0), part(TIMES.1));
     let (place, aim) = chase.behind(&car, (nose, going), rises, parts);
-    if chase.from_the_seat {
+    if in_the_seat {
         *camera = Camera::perspective(SEAT.1, 0.1, 4000.0);
         transform.position = chase.seat(&car, part(SEAT.2));
         transform.rotation = car.rotation * Quat::from_rotation_x(-SEAT_DOWN.to_radians());
@@ -300,6 +317,24 @@ pub fn follow(
 mod tests {
     use super::*;
     use crate::road;
+
+    #[test]
+    fn the_eye_waits_for_the_parts_of_the_car() {
+        let mut chase = Chase {
+            from_the_seat: false,
+            ..Chase::default()
+        };
+        // A car without models has no parts to wait for.
+        assert!(!chase.in_the_seat(None));
+        // The parts of the seat are still on: the eye stays there for that frame.
+        chase.heading = Vec3::X;
+        assert!(chase.in_the_seat(Some(true)));
+        assert_eq!(chase.heading, Vec3::ZERO, "a change forgets where it was");
+        chase.heading = Vec3::X;
+        assert!(chase.in_the_seat(Some(true)));
+        assert_eq!(chase.heading, Vec3::X, "and no change keeps it");
+        assert!(!chase.in_the_seat(Some(false)));
+    }
 
     #[test]
     fn the_eye_of_check_b_is_over_the_right_lane_at_304_m_with_level_axes() {
