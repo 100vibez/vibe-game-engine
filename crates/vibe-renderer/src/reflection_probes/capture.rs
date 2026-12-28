@@ -15,7 +15,7 @@ use super::ProbePlace;
 use crate::culling::Frustum;
 use crate::objects::{
     create_objects_layout, DrawObject, Drawing, ObjectPipelines, ObjectShaders, ObjectTable,
-    SurfaceKind,
+    SurfaceKind, Viewer,
 };
 use crate::pass::{
     surface_groups, KeptBindGroups, LightBuffers, NodeError, PassResources, SurfaceLayouts,
@@ -170,7 +170,8 @@ impl Capture {
                 && object.kind != SurfaceKind::Transparent
                 && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
         };
-        let list = table.list(queue, Some(place.center), sees);
+        let viewer = Viewer::Probe { eye: place.center };
+        let list = table.list_for(queue, Some(place.center), viewer, sees);
         let mut pass = begin_capture(
             encoder,
             &maps.sides[side],

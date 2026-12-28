@@ -471,6 +471,7 @@ impl RenderState {
             let lists = fixed + usize::from(scene_data.water.is_some()) + GLOW_LISTS;
             pass_resources.ray_snapshot = self.rays.frame(&self.context, &table);
             table.begin_frame(&self.context.device, lists);
+            self.choose_levels(&mut table, scene_data, delta_time);
             pass_resources.camera_lists = Arc::new(table.camera_lists(
                 &self.context.queue,
                 (&camera_for_buffer.view, &camera_for_buffer.projection),

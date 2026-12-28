@@ -139,7 +139,8 @@ pub struct ModelUniformPbr {
     /// Model matrix of the frame before, for the motion on the screen.
     pub previous_model: [[f32; 4]; 4],
     /// How the textures are placed (REQ-RND-046): how many times they repeat across (x) and
-    /// down (y), z is Mesh (0), Box (1) or Ground (2), w is `set_pane` with `set_coat`.
+    /// down (y), z is Mesh (0), Box (1) or Ground (2), w is `set_pane` with `set_coat`
+    /// and `set_change`.
     pub texture_mapping: [f32; 4],
 }
 

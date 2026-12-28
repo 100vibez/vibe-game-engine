@@ -145,6 +145,44 @@ impl ClearCoat {
     }
 }
 
+/// Which level of detail of a model is drawn, for models that have more than one (REQ-RND-155).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum MeshLevels {
+    /// The finest, whatever its size.
+    #[default]
+    Finest,
+    /// The one that fits the size of the object on the screen.
+    BySize(MeshLevelSettings),
+}
+
+impl MeshLevels {
+    /// The version of a quality tier.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        let (nearer, change_seconds) = match tier {
+            QualityTier::Low => (2.0, 0.0),
+            QualityTier::Medium => (1.4, 0.25),
+            QualityTier::High => (1.0, 0.25),
+            QualityTier::Ultra => (0.7, 0.25),
+        };
+        Self::BySize(MeshLevelSettings {
+            nearer,
+            change_seconds,
+        })
+    }
+}
+
+/// How [`MeshLevels::BySize`] chooses.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MeshLevelSettings {
+    /// Multiplies the sizes at which the levels of a model change: 2 changes at half of the
+    /// distance.
+    pub nearer: f32,
+    /// How long one level gives way to the next where the camera sees it, in seconds. With 0 it
+    /// changes from one frame to the next.
+    pub change_seconds: f32,
+}
+
 /// Objects that show what is behind them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Transparent {

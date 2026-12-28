@@ -1,0 +1,286 @@
+//! Models with levels of detail, as a game draws them (REQ-RND-155).
+//!
+//! The scenes are drawn offscreen with meshes that are made here. Without a GPU adapter the
+//! tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
+
+mod gpu_driver;
+
+use image::RgbaImage;
+use vibe_engine::assets::{
+    AssetNames, Assets, MeshInModel, MeshPart, Model, ModelMaterial, ModelNode,
+};
+use vibe_engine::core::Transform;
+use vibe_engine::math::{Mat4, Quat, Vec3};
+use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::renderer::mesh::PrimitiveType;
+use vibe_engine::renderer::work::{FrameCounts, ViewCounts};
+use vibe_engine::renderer::{
+    DirectionalLight, Mesh, MeshData, MeshLevelSettings, MeshLevels, QualityTier, RenderConfig,
+    SunShadows, Surface,
+};
+use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
+
+const SIZE: u32 = 96;
+const MODEL: &str = "made/ball.gltf";
+/// The camera sees 60° from top to bottom, so a ball of 1 m has this size at 1 m.
+const FOCAL: f32 = 1.732_050_8;
+const RED: [f32; 3] = [1.0, 0.0, 0.0];
+const GREEN: [f32; 3] = [0.0, 1.0, 0.0];
+
+/// A ball of 1 m that sends out light of a colour.
+struct Level {
+    subdivisions: u32,
+    light: [f32; 3],
+}
+
+fn level(subdivisions: u32, light: [f32; 3]) -> Level {
+    Level {
+        subdivisions,
+        light,
+    }
+}
+
+fn ball(subdivisions: u32) -> MeshData {
+    MeshData::from_primitive(&PrimitiveType::Sphere { subdivisions })
+}
+
+fn triangles(subdivisions: u32) -> u64 {
+    ball(subdivisions).indices.len() as u64 / 3
+}
+
+/// A model with a node for each level.
+fn model(levels: &[Level], sizes: &[f32]) -> Model {
+    let mut model = Model {
+        level_sizes: sizes.to_vec(),
+        ..Model::default()
+    };
+    for (number, level) in levels.iter().enumerate() {
+        let data = ball(level.subdivisions);
+        let radius = Vec3::from(data.vertices[0].position).length();
+        let positions = data.vertices.iter();
+        let positions = positions.map(|v| (Vec3::from(v.position) / radius).to_array());
+        model.meshes.push(MeshInModel {
+            name: None,
+            parts: vec![MeshPart {
+                positions: positions.collect(),
+                normals: None,
+                uvs: None,
+                second_uvs: None,
+                indices: Some(data.indices.clone()),
+                material_index: Some(number),
+            }],
+        });
+        model.materials.push(ModelMaterial {
+            base_color: [0.0, 0.0, 0.0, 1.0],
+            emissive: level.light,
+            ..Default::default()
+        });
+        model.nodes.push(ModelNode {
+            name: Some(format!("ball_LOD{number}")),
+            ..ModelNode::of_mesh(number, Mat4::IDENTITY.to_cols_array_2d())
+        });
+    }
+    model
+}
+
+fn at_once(nearer: f32) -> MeshLevels {
+    MeshLevels::BySize(MeshLevelSettings {
+        nearer,
+        change_seconds: 0.0,
+    })
+}
+
+fn config(levels: MeshLevels) -> RenderConfig {
+    RenderConfig {
+        mesh_levels: levels,
+        ..RenderConfig::default()
+    }
+}
+
+/// A camera at the origin that looks along -Z at balls of the model at these places.
+fn scene(model: Model, places: &[Vec3], config: &RenderConfig) -> Option<HeadlessRenderer> {
+    let mut doc = SceneDocument::new("levels of detail");
+    doc.spawn("Camera").camera_perspective(60.0).build();
+    let down = Vec3::new(0.2, -1.0, 0.1).normalize();
+    let sun = DirectionalLight::new(down, Vec3::ONE).with_shadows(true);
+    doc.spawn("Sun").component("DirectionalLight", &sun).build();
+    let mut renderer = gpu_driver::open(|| HeadlessRenderer::new(doc, config.clone(), SIZE, SIZE))?;
+    let world = renderer.world_mut();
+    let mut names = AssetNames::default();
+    let id = names.handle::<Model>(MODEL).id();
+    let mut models = Assets::<Model>::default();
+    models.insert_with_id(id, model);
+    world.insert_resource(names);
+    world.insert_resource(models);
+    for place in places {
+        world.spawn((Transform::from_position(*place), Mesh::asset(MODEL)));
+    }
+    Some(renderer)
+}
+
+fn frame(renderer: &mut HeadlessRenderer) -> FrameCounts {
+    renderer.run(1).expect("a frame");
+    renderer.frame_counts()
+}
+
+fn picture(renderer: &mut HeadlessRenderer) -> RgbaImage {
+    renderer.render(1).expect("a picture")
+}
+
+/// Puts the camera so that a ball at the origin has a size on the picture.
+fn show_at(renderer: &mut HeadlessRenderer, size: f32) {
+    renderer.move_camera(Vec3::Z * (FOCAL / size), Quat::IDENTITY);
+}
+
+/// How many pixels are red, and how many green.
+fn colours(picture: &RgbaImage) -> [usize; 2] {
+    let count = |a: usize, b: usize| {
+        let pixels = picture.pixels();
+        pixels.filter(|p| p[a] > 100 && p[a] > 2 * p[b]).count()
+    };
+    [count(0, 1), count(1, 0)]
+}
+
+// REQ-RND-155, criteria 3, 4 and 7
+#[test]
+fn req_rnd_155_the_size_on_the_screen_chooses_the_level() {
+    let levels = [level(32, RED), level(16, RED), level(8, RED)];
+    let model = model(&levels, &[0.5, 0.25, 0.1]);
+    let Some(mut renderer) = scene(model, &[Vec3::ZERO], &config(at_once(1.0))) else {
+        return;
+    };
+    let mut drawn = |size: f32| {
+        show_at(&mut renderer, size);
+        frame(&mut renderer).camera
+    };
+    let expected = [32, 16, 8].map(|subdivisions| ViewCounts {
+        draw_calls: 1,
+        triangles: triangles(subdivisions),
+    });
+    assert_eq!(drawn(0.6), expected[0]);
+    assert_eq!(drawn(0.45), expected[1]);
+    // It comes back above 15 % more, and not before.
+    assert_eq!(drawn(0.55), expected[1]);
+    assert_eq!(drawn(0.6), expected[0]);
+    assert_eq!(drawn(0.2), expected[2]);
+    // Below the last size nothing is drawn.
+    assert_eq!(drawn(0.09), ViewCounts::default());
+    renderer.set_config(config(at_once(2.0)));
+    show_at(&mut renderer, 0.9);
+    assert_eq!(frame(&mut renderer).camera, expected[1]);
+}
+
+// REQ-RND-155, criterion 8
+#[test]
+fn req_rnd_155_things_in_the_same_level_are_drawn_together() {
+    let levels = [level(32, RED), level(16, RED)];
+    let row = |far: f32| [-1.0, 0.0, 1.0].map(|x| Vec3::new(x * far / 4.0, 0.0, -far));
+    let places = [row(2.5), row(12.0)].concat();
+    let config = config(at_once(1.0));
+    let Some(mut renderer) = scene(model(&levels, &[0.5]), &places, &config) else {
+        return;
+    };
+    let camera = frame(&mut renderer).camera;
+    assert_eq!(camera.draw_calls, 2);
+    assert_eq!(camera.triangles, 3 * (triangles(32) + triangles(16)));
+}
+
+// REQ-RND-155, criterion 7
+#[test]
+fn req_rnd_155_off_draws_the_finest_as_a_model_without_levels() {
+    let levels = [level(32, RED), level(8, GREEN)];
+    let mut plain = model(&levels[..1], &[]);
+    plain.nodes[0].name = None;
+    let place = [Vec3::NEG_Z * 20.0];
+    let mut pictures = Vec::new();
+    for (model, mesh_levels) in [
+        (model(&levels, &[0.5]), MeshLevels::Finest),
+        (plain.clone(), MeshLevels::Finest),
+        (plain, MeshLevels::of(QualityTier::High)),
+    ] {
+        let Some(mut renderer) = scene(model, &place, &config(mesh_levels)) else {
+            return;
+        };
+        assert_eq!(frame(&mut renderer).camera.triangles, triangles(32));
+        pictures.push(picture(&mut renderer));
+    }
+    assert!(colours(&pictures[0])[0] > 0);
+    assert!(pictures[0] == pictures[1] && pictures[1] == pictures[2]);
+}
+
+// REQ-RND-155, criterion 5
+#[test]
+fn req_rnd_155_one_level_gives_way_to_the_next_without_a_hole() {
+    let change = MeshLevels::BySize(MeshLevelSettings {
+        nearer: 1.0,
+        change_seconds: 0.5,
+    });
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let config = RenderConfig {
+            surface,
+            ..config(change)
+        };
+        // Two levels of the same shape: no pixel may show that one leaves.
+        let same = [level(16, RED), level(16, RED)];
+        let Some(mut renderer) = scene(model(&same, &[0.5]), &[Vec3::ZERO], &config) else {
+            return;
+        };
+        renderer.set_frame_seconds(0.1);
+        show_at(&mut renderer, 0.55);
+        frame(&mut renderer);
+        show_at(&mut renderer, 0.45);
+        frame(&mut renderer);
+        frame(&mut renderer);
+        let during = picture(&mut renderer);
+        assert_eq!(renderer.frame_counts().camera.draw_calls, 2);
+        renderer.run(6).expect("frames");
+        let after = picture(&mut renderer);
+        assert_eq!(renderer.frame_counts().camera.draw_calls, 1);
+        assert!(colours(&after)[0] > 500);
+        assert!(during == after, "{surface:?}: the change is seen");
+
+        // Two colours: the new one gets more pixels from frame to frame.
+        let two = [level(16, RED), level(16, GREEN)];
+        let mut renderer = scene(model(&two, &[0.5]), &[Vec3::ZERO], &config).expect("a GPU");
+        renderer.set_frame_seconds(0.1);
+        show_at(&mut renderer, 0.55);
+        frame(&mut renderer);
+        show_at(&mut renderer, 0.45);
+        let shares: Vec<f32> = (0..7)
+            .map(|_| {
+                let [red, green] = colours(&picture(&mut renderer));
+                green as f32 / (red + green) as f32
+            })
+            .collect();
+        for (share, expected) in shares.iter().zip([0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0]) {
+            assert!((share - expected).abs() < 0.05, "{surface:?}: {shares:?}");
+        }
+    }
+}
+
+// REQ-RND-155, criterion 6
+#[test]
+fn req_rnd_155_a_shadow_map_chooses_for_itself_and_is_kept() {
+    let levels = [level(32, RED), level(16, RED), level(8, RED)];
+    let config = RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        ..config(at_once(1.0))
+    };
+    let places = [Vec3::ZERO];
+    let Some(mut renderer) = scene(model(&levels, &[0.5, 0.05]), &places, &config) else {
+        return;
+    };
+    show_at(&mut renderer, 0.51);
+    let first = frame(&mut renderer);
+    assert_eq!(first.camera.triangles, triangles(32));
+    let maps = first.sun_maps.iter().map(|map| map.triangles);
+    let maps: Vec<u64> = maps.filter(|triangles| *triangles > 0).collect();
+    assert!(!maps.is_empty(), "{first:?}");
+    let coarser = [triangles(16), triangles(8)];
+    assert!(maps.iter().all(|map| coarser.contains(map)), "{maps:?}");
+    // The camera sees another level a small step away, and no map is drawn again.
+    show_at(&mut renderer, 0.49);
+    let second = frame(&mut renderer);
+    assert_eq!(second.camera.triangles, triangles(16));
+    assert!(second.sun_maps.iter().all(|map| map.draw_calls == 0));
+}

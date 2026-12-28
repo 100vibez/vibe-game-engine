@@ -57,6 +57,7 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
             if let Some(luminance) = emissive_luminance(&settings, file) {
                 scene.emissive_luminance = luminance;
             }
+            scene.level_sizes = level_sizes(settings, file);
             Ok(Content::Model(scene))
         }
         Named::Image(_) => {
@@ -112,6 +113,20 @@ fn import_settings(reader: &AssetReader, file: &str) -> ImportSettings {
         None
     });
     settings.unwrap_or_default()
+}
+
+/// The sizes at which the levels of detail of a model change, from its import settings. Sizes
+/// that cannot be used are reported and left out (REQ-RND-155, criterion 2).
+fn level_sizes(settings: ImportSettings, file: &str) -> Vec<f32> {
+    let sizes = settings.lod_sizes.unwrap_or_default();
+    if vibe_assets::are_level_sizes(&sizes) {
+        return sizes;
+    }
+    log::warn!(
+        "The import settings of '{file}' ask for the level sizes {sizes:?}. They must be above 0 \
+         and get smaller, so the sizes of the engine are used."
+    );
+    Vec::new()
 }
 
 /// The luminance of an emissive value of 1 in a model, if its settings give one that can be
@@ -484,5 +499,20 @@ mod tests {
         assert_eq!(taken(Some(-1.0)), None);
         assert_eq!(taken(Some(f32::NAN)), None);
         assert_eq!(taken(Some(f32::INFINITY)), None);
+    }
+
+    // REQ-RND-155, criterion 2
+    #[test]
+    fn req_rnd_155_only_sizes_that_get_smaller_are_taken_from_the_settings() {
+        let taken = |sizes: Option<Vec<f32>>| {
+            let settings = ImportSettings {
+                lod_sizes: sizes,
+                ..Default::default()
+            };
+            level_sizes(settings, "tree.glb")
+        };
+        assert_eq!(taken(Some(vec![0.4, 0.1])), [0.4, 0.1]);
+        assert!(taken(None).is_empty());
+        assert!(taken(Some(vec![0.1, 0.4])).is_empty());
     }
 }

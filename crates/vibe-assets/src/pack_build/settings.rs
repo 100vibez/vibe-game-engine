@@ -45,7 +45,9 @@ pub(super) fn metadata_of(
             continue;
         };
         found.identities.add(metadata.guid, name.as_str());
-        if is_packed && metadata.import.picture() != PictureSettings::default() {
+        let changes = metadata.import.picture() != PictureSettings::default()
+            || metadata.import.lod_sizes.is_some();
+        if is_packed && changes {
             found.settings.push(settings_name);
         }
     }

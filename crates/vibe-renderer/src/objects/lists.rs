@@ -1,0 +1,197 @@
+//! What a view sees, as lists of draw calls.
+
+use std::ops::Range;
+
+use glam::{Mat4, Vec3};
+use wgpu::Queue;
+
+use super::{BlendOrder, DrawObject, ObjectTable, SurfaceKind, Viewer};
+use crate::culling::Frustum;
+use crate::work::{CountedQueue, ViewCounts};
+
+/// Instances that are drawn with one call.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Batch {
+    /// An object of the batch. All have the same mesh and material.
+    pub object: u32,
+    /// Places in the buffer of visible rows.
+    pub instances: Range<u32>,
+}
+
+/// What one view sees of one kind of surface.
+#[derive(Debug, Default)]
+pub struct DrawList {
+    pub(super) batches: Vec<Batch>,
+}
+
+impl DrawList {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.batches.is_empty()
+    }
+
+    /// Number of draw calls.
+    #[must_use]
+    pub fn draw_calls(&self) -> usize {
+        self.batches.len()
+    }
+
+    /// Number of drawn objects.
+    #[must_use]
+    pub fn instances(&self) -> u32 {
+        self.batches.iter().map(|b| b.instances.len() as u32).sum()
+    }
+}
+
+/// What the camera sees, by the kind of surface.
+#[derive(Debug, Default)]
+pub struct CameraLists {
+    pub opaque: DrawList,
+    pub masked: DrawList,
+    /// From far to near.
+    pub transparent: DrawList,
+}
+
+impl ObjectTable {
+    /// Lists what a view sees.
+    ///
+    /// With `eye`, batches that are close to it come first, so that they hide what is
+    /// behind them. Of a thing with levels of detail it has the one that the camera sees, and
+    /// both while one gives way to another.
+    pub fn list(
+        &self,
+        queue: &Queue,
+        eye: Option<Vec3>,
+        sees: impl Fn(&DrawObject) -> bool,
+    ) -> DrawList {
+        self.list_for(queue, eye, Viewer::Camera, sees)
+    }
+
+    /// The same with the levels of detail that `viewer` chooses.
+    pub fn list_for(
+        &self,
+        queue: &Queue,
+        eye: Option<Vec3>,
+        viewer: Viewer,
+        sees: impl Fn(&DrawObject) -> bool,
+    ) -> DrawList {
+        let levels = self.levels_for(viewer);
+        self.list_all(queue, eye, |object| {
+            self.is_listed(object, viewer, &levels) && sees(object)
+        })
+    }
+
+    /// The same with every level of detail that `sees` lets through.
+    fn list_all(
+        &self,
+        queue: &Queue,
+        eye: Option<Vec3>,
+        sees: impl Fn(&DrawObject) -> bool,
+    ) -> DrawList {
+        let mut counts = vec![0_u32; self.batch_objects.len()];
+        let mut near = vec![f32::MAX; if eye.is_some() { counts.len() } else { 0 }];
+        let mut seen = Vec::new();
+        for (index, object) in self.objects.iter().enumerate() {
+            if !sees(object) {
+                continue;
+            }
+            let batch = self.batches[index] as usize;
+            counts[batch] += 1;
+            seen.push(index as u32);
+            if let Some(eye) = eye {
+                let distance = object.bounds.center.distance(eye) - object.bounds.radius;
+                near[batch] = near[batch].min(distance);
+            }
+        }
+        let mut order: Vec<usize> = (0..counts.len()).filter(|b| counts[*b] > 0).collect();
+        if eye.is_some() {
+            order.sort_unstable_by(|a, b| near[*a].total_cmp(&near[*b]));
+        }
+
+        let mut starts = vec![0_u32; counts.len()];
+        let mut total = 0;
+        for &batch in &order {
+            starts[batch] = total;
+            total += counts[batch];
+        }
+        let mut rows = vec![0_u32; total as usize];
+        let mut next = starts.clone();
+        for index in seen {
+            let batch = self.batches[index as usize] as usize;
+            rows[next[batch] as usize] = self.objects[index as usize].row;
+            next[batch] += 1;
+        }
+        let first = self.write_visible(queue, &rows);
+        let batches = order.into_iter().map(|batch| {
+            let start = first + starts[batch];
+            Batch {
+                object: self.batch_objects[batch],
+                instances: start..start + counts[batch],
+            }
+        });
+        DrawList {
+            batches: batches.collect(),
+        }
+    }
+
+    /// Lists everything that the camera sees. While one level of detail gives way to another,
+    /// both are there.
+    #[must_use]
+    pub fn camera_lists(
+        &self,
+        queue: &Queue,
+        (view, projection): (&Mat4, &Mat4),
+        eye: Vec3,
+    ) -> CameraLists {
+        let frustum = Frustum::from_view_proj(&(*projection * *view));
+        let order = BlendOrder::of(view);
+        let sees = |kind| {
+            move |object: &DrawObject| {
+                self.is_listed(object, Viewer::Camera, &[])
+                    && self.kind_now(object) == kind
+                    && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
+            }
+        };
+        let lists = CameraLists {
+            opaque: self.list_all(queue, Some(eye), sees(SurfaceKind::Opaque)),
+            masked: self.list_all(queue, Some(eye), sees(SurfaceKind::Masked)),
+            transparent: self.list_back_to_front(queue, order, sees(SurfaceKind::Transparent)),
+        };
+        for list in [&lists.opaque, &lists.masked, &lists.transparent] {
+            crate::work::count_camera(self.counts_of(list));
+        }
+        lists
+    }
+
+    /// Writes row numbers for the GPU, and returns the place of the first.
+    pub(super) fn write_visible(&self, queue: &Queue, rows: &[u32]) -> u32 {
+        if rows.is_empty() {
+            return 0;
+        }
+        let mut visible = self.visible.lock().expect("a list was not finished");
+        let first = visible.used;
+        assert!(
+            first + rows.len() as u32 <= visible.capacity,
+            "a frame has more lists than begin_frame was told"
+        );
+        visible.used += rows.len() as u32;
+        queue.upload_buffer(
+            &visible.buffer,
+            u64::from(first) * 4,
+            bytemuck::cast_slice(rows),
+        );
+        first
+    }
+
+    /// The draw calls of a list and their triangles.
+    pub(crate) fn counts_of(&self, list: &DrawList) -> ViewCounts {
+        let triangles = |batch: &Batch| {
+            let indices = self.objects[batch.object as usize].indices.len() as u64;
+            indices / 3 * batch.instances.len() as u64
+        };
+        ViewCounts {
+            draw_calls: list.batches.len() as u64,
+            triangles: list.batches.iter().map(triangles).sum(),
+        }
+    }
+}

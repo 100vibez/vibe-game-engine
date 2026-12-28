@@ -61,17 +61,14 @@ impl Model {
     }
 
     /// The meshes that the nodes show, each with its place at rest, in the order of the nodes.
+    /// Of a model with levels of detail they are those of the finest
+    /// ([`Self::meshes_in_levels`] has all).
     #[must_use]
     pub fn placed_meshes(&self) -> Vec<PlacedMesh> {
-        let places = self.places_at_rest();
-        let shown = self.nodes.iter().zip(places);
-        shown
-            .filter_map(|(node, place)| {
-                node.mesh.map(|mesh_index| PlacedMesh {
-                    mesh_index,
-                    transform: place.to_cols_array_2d(),
-                })
-            })
+        let meshes = self.meshes_in_levels().into_iter();
+        meshes
+            .filter(|(_, levels)| levels.contains(&0))
+            .map(|(mesh, _)| mesh)
             .collect()
     }
 

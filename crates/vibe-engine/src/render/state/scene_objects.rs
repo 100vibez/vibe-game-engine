@@ -21,7 +21,9 @@ use crate::render::extraction::RenderableEntity;
 use crate::render::lamp_body::LampBodies;
 use crate::render::mesh_parts::Edges;
 use crate::render::model::{self, Model, ModelPart};
-use crate::render::textures::{of_files, with_contents, MaterialTextures, TextureId};
+use crate::render::textures::{of_files, with_contents, TextureId};
+
+use new_table::{in_levels, surface_kind, NewTable, Piece};
 
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
@@ -72,64 +74,11 @@ impl KnownEntity {
     }
 }
 
-/// How a surface is drawn that has a material of the scene.
-fn surface_kind(material: &Material) -> SurfaceKind {
-    if material.alpha_cutoff.is_some() {
-        SurfaceKind::Masked
-    } else if material.base_color.w < 1.0 {
-        SurfaceKind::Transparent
-    } else {
-        SurfaceKind::Opaque
-    }
-}
-
 /// How an entity was in the last frame.
 #[derive(Clone, Copy)]
 struct Former {
     transform: Mat4,
     moving: bool,
-}
-
-/// A mesh with one material, as part of an entity.
-struct Piece<'a> {
-    entity: Entity,
-    piece: u32,
-    mesh: GpuMesh,
-    material: &'a Material,
-    /// The textures that the material shows.
-    textures: MaterialTextures,
-    kind: SurfaceKind,
-    glass: [f32; 2],
-    double_sided: bool,
-}
-
-/// The contents of a new table.
-#[derive(Default)]
-struct NewTable {
-    rows: Vec<ModelUniformPbr>,
-    objects: Vec<DrawObject>,
-    traced: Vec<TraceObject>,
-    rays: Vec<RasterPiece>,
-}
-
-impl NewTable {
-    /// The numbers of rows, objects and traced objects.
-    fn size(&self) -> [usize; 4] {
-        [
-            self.rows.len(),
-            self.objects.len(),
-            self.traced.len(),
-            self.rays.len(),
-        ]
-    }
-
-    /// Takes away what was added since the table had this size.
-    fn shrink_to(&mut self, [rows, objects, traced, rays]: [usize; 4]) {
-        self.rows.truncate(rows);
-        self.objects.truncate(objects);
-        self.traced.truncate(traced);
-        self.rays.truncate(rays);
-    }
 }
 
 impl RenderState {
@@ -180,6 +129,7 @@ impl RenderState {
                 moving: false,
             });
             let size = new.size();
+            let leveled = new.leveled.len();
             let mut rows = self.add_entity(&mut new, (before, entity.transform), entity, stores);
             let divided = match entity.mesh.as_ref() {
                 MeshSource::Primitive(shape) => self.mesh_cache.parts(shape, entity.transform),
@@ -187,6 +137,7 @@ impl RenderState {
             };
             if new.rows.len() > room {
                 new.shrink_to(size);
+                new.leveled.truncate(leveled);
                 rows.clear();
                 left_out.push(entity.entity);
             } else if rows.is_empty() && self.has_broken_model(entity) {
@@ -211,6 +162,7 @@ impl RenderState {
             .replace(&self.context, &self.settings.config, new.rays, &new.rows);
         let mut table = self.objects.write().expect("object table lock poisoned");
         table.replace(&self.context.device, new.rows, new.objects, new.traced);
+        table.set_leveled(new.leveled);
     }
 
     /// Adds the rows and objects of an entity, and returns where they are.
@@ -225,10 +177,14 @@ impl RenderState {
         stores: Stores<'_>,
     ) -> Vec<(u32, Range<usize>)> {
         let mut rows = Vec::new();
+        let new_thing = new.leveled.len() as u32;
+        let levels;
         match (&entity.material, entity.mesh.as_ref(), entity.model) {
             (Some(material), source, model) => {
                 let textures = of_files(entity.textures);
                 let meshes = self.meshes_of(source, model, places.1, stores);
+                levels = self.levels_of(model);
+                let in_levels = |mesh| in_levels(&levels, new_thing, mesh);
                 for (part_index, mesh) in meshes.iter().enumerate() {
                     let piece = Piece {
                         entity: entity.entity,
@@ -239,12 +195,16 @@ impl RenderState {
                         kind: surface_kind(material),
                         glass: [0.0; 2],
                         double_sided: false,
+                        levels: in_levels(part_index),
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
             }
             (None, MeshSource::Asset(file), Some(model)) => {
-                for (part_index, part) in self.model_parts(model, file, stores).iter().enumerate() {
+                let parts = self.model_parts(model, file, stores);
+                levels = self.levels_of(Some(model));
+                let in_levels = |mesh| in_levels(&levels, new_thing, mesh);
+                for (part_index, part) in parts.iter().enumerate() {
                     let piece = Piece {
                         entity: entity.entity,
                         piece: part_index as u32,
@@ -254,11 +214,18 @@ impl RenderState {
                         kind: part.kind,
                         glass: part.glass,
                         double_sided: part.double_sided,
+                        levels: in_levels(part_index),
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
             }
-            (None, _, _) => {}
+            (None, _, _) => return rows,
+        }
+        if let (Some(levels), Some((first, _)), Some((last, _))) =
+            (levels, rows.first(), rows.last())
+        {
+            new.leveled
+                .push(levels.thing(entity.entity, *first..last + 1));
         }
         rows
     }
@@ -295,7 +262,7 @@ impl RenderState {
         let moving = before.moving || before.transform != transform;
         let hides_repeats = self.hides_repeats(&piece);
         let first = new.objects.len();
-        if piece.kind != SurfaceKind::Transparent {
+        if piece.kind != SurfaceKind::Transparent && piece.is_finest() {
             new.traced.push(TraceObject {
                 mesh: Arc::clone(&piece.mesh.proxy),
                 row,
@@ -322,6 +289,7 @@ impl RenderState {
             local: chunk.bounds,
             bounds: chunk.bounds.transformed(&transform),
             moving,
+            in_levels: piece.levels.clone(),
         }));
         (row, first..new.objects.len())
     }
@@ -360,6 +328,7 @@ impl RenderState {
     /// Adds what rays hit of a piece, if there are rays.
     fn add_ray_piece(&self, new: &mut NewTable, piece: &Piece<'_>, row: u32) {
         if piece.kind == SurfaceKind::Transparent
+            || !piece.is_finest()
             || !RasterRays::wants(&self.context, &self.settings.config)
         {
             return;
@@ -469,7 +438,10 @@ mod freeing;
 mod glow_bodies;
 mod left_out;
 #[cfg(test)]
+mod level_tests;
+#[cfg(test)]
 mod memory_tests;
+mod new_table;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod ray_tests;
 #[cfg(test)]

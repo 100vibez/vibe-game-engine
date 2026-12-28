@@ -1,12 +1,12 @@
 // The clear coat in the row of an object (REQ-RND-152). It shares one number with the mark of
 // a pane, since the row has no room left: 1 for a pane, and above it the coat and its roughness
 // in 255 steps each (`ModelUniformPbr::set_coat`). The number stays below 2^17, which a float
-// holds exactly.
+// holds exactly. `level_change.wgsl` reads what is above it.
 
 /// How much of a clear coat a material has (x), and the roughness of the coat (y).
 fn row_coat(packed: f32) -> vec2<f32> {
     let steps = u32(packed) >> 1u;
-    return vec2<f32>(f32(steps & 255u), f32(steps >> 8u)) / 255.0;
+    return vec2<f32>(f32(steps & 255u), f32((steps >> 8u) & 255u)) / 255.0;
 }
 
 /// The bit of `TextureFlags::HAS_CLEAR_COAT`.

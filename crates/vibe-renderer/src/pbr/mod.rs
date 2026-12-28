@@ -37,6 +37,7 @@
 mod bindings;
 mod coat;
 mod forward;
+mod level_change;
 mod surface_shader;
 mod uniforms;
 

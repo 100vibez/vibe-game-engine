@@ -19,7 +19,7 @@ use wgpu::{
 };
 
 use crate::csm::{cascade_center, reach_scale, Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
-use crate::objects::{Bounds, DrawObject, ObjectTable, SurfaceKind};
+use crate::objects::{Bounds, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
@@ -131,20 +131,31 @@ impl ShadowPass {
             return cascade;
         }
         let sees = |object: &DrawObject| cascade.sees(object.bounds.center, object.bounds.radius);
+        let place = (layer, cascade.viewer());
 
         let light = state.lights[layer].write(ctx.queue, &cascade.view_proj);
         if redraw {
             let target = layer_view(&state.maps.still, layer);
-            self.draw(ctx, table, &target, light, LoadOp::Clear(1.0), |object| {
-                !object.moving && sees(object)
-            });
+            self.draw(
+                ctx,
+                table,
+                (&target, place),
+                light,
+                LoadOp::Clear(1.0),
+                |object| !object.moving && sees(object),
+            );
         }
         copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
         if table.objects().iter().any(|o| o.moving && sees(o)) {
             let target = layer_view(&state.maps.shown, layer);
-            self.draw(ctx, table, &target, light, LoadOp::Load, |object| {
-                object.moving && sees(object)
-            });
+            self.draw(
+                ctx,
+                table,
+                (&target, place),
+                light,
+                LoadOp::Load,
+                |object| object.moving && sees(object),
+            );
         }
         cascade
     }
@@ -153,14 +164,15 @@ impl ShadowPass {
         &self,
         ctx: &mut NodeContext<'_>,
         table: &ObjectTable,
-        target: &TextureView,
+        (target, (layer, viewer)): (&TextureView, (usize, Viewer)),
         light: &BindGroup,
         load: LoadOp<f32>,
         sees: impl Fn(&DrawObject) -> bool,
     ) {
-        let list = table.list(ctx.queue, None, |object| {
+        let list = table.list_for(ctx.queue, None, viewer, |object| {
             object.kind != SurfaceKind::Transparent && sees(object)
         });
+        crate::work::count_sun_map(layer, table.counts_of(&list));
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Sun Shadow Map"),
             color_attachments: &[],

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use vibe_core::ecs::Entity;
 use wgpu::{BindGroup, Buffer};
 
-use super::{Bounds, SurfaceKind};
+use super::{Bounds, InLevels, SurfaceKind};
 
 /// A part of a mesh that is drawn with one material.
 #[derive(Clone)]
@@ -34,6 +34,8 @@ pub struct DrawObject {
     /// Whether it moved in the last frames. Kept by the table, and carried over by whoever
     /// replaces its contents.
     pub moving: bool,
+    /// The levels of detail that it is a part of, if the thing has any (REQ-RND-155).
+    pub in_levels: Option<InLevels>,
 }
 
 /// What has to be equal for objects to be drawn together.

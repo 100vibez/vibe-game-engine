@@ -5,6 +5,7 @@
 
 mod clips;
 mod form;
+mod levels;
 mod material;
 mod nodes;
 mod placement;
@@ -18,6 +19,7 @@ use crate::{AssetReader, GltfLoader, PictureSettings};
 pub use clips::{ClipTrack, ModelClip, POSES_PER_SECOND};
 pub use form::MODEL_FORM_VERSION;
 pub(crate) use form::{decode, encode};
+pub use levels::are_level_sizes;
 pub use material::{AlphaMode, ModelMaterial, ModelTexture};
 pub use nodes::{ModelNode, PlacedMesh};
 pub use placement::{CoordinateStreams, TexturePlacement, TextureSlot};
@@ -125,6 +127,27 @@ pub struct Model {
     /// ([`emissive_luminance`](crate::gltf_loader::emissive_luminance)). The engine
     /// sets what the import settings of the file say (REQ-RND-059).
     pub emissive_luminance: f32,
+
+    /// The size on the screen at which each level of detail gives way to the next, as a part of
+    /// the height of the picture: see [`Model::changes_of_level`]. A reader gives none. The
+    /// engine sets what the import settings of the file say (REQ-RND-155).
+    pub level_sizes: Vec<f32>,
+}
+
+impl Default for Model {
+    /// A model without anything in it, whose materials would send out the light that they say.
+    fn default() -> Self {
+        Self {
+            nodes: Vec::new(),
+            clips: Vec::new(),
+            meshes: Vec::new(),
+            materials: Vec::new(),
+            textures: Vec::new(),
+            picture_settings: PictureSettings::default(),
+            emissive_luminance: 1.0,
+            level_sizes: Vec::new(),
+        }
+    }
 }
 
 /// Reads the model of the file `file` through `reader`.
