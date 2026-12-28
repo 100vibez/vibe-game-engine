@@ -5,9 +5,9 @@ Usage: python3 examples/copper-cut/unpack-kits.py <folder of the archives> [<fol
 
 The folder has `copper-cut-420.json` and the archives that it names, with those of the car and
 of the wheel contacts. The folders `copper-shell-second` (the body) and `cabin-4` (the cabin
-with the driver) are beside it, or the second argument names the body and the cabin is beside
-that. They go to `examples/copper-cut/kits`, or to the folder that
-`COPPER_KITS` names, each in a folder of its own.
+with the driver) are beside it. The second argument names another folder for the body. All of
+them go to `examples/copper-cut/kits`, or to the folder that `COPPER_KITS` names, each in a
+folder of its own.
 """
 
 from __future__ import annotations
@@ -123,6 +123,10 @@ def main() -> None:
         sys.exit(__doc__)
     source = Path(sys.argv[1]).expanduser()
     body = Path(sys.argv[2]).expanduser() if len(sys.argv) == 3 else source.parent / BODY
+    # The cabin is beside the archives, or beside the body that was named.
+    cabin = next((at / CABIN for at in (source.parent, body.parent) if (at / CABIN).is_dir()), None)
+    if cabin is None:
+        sys.exit(f"no folder {CABIN} beside {source} or {body}")
     to = Path(os.environ.get("COPPER_KITS", Path(__file__).resolve().parent / "kits"))
     to.mkdir(parents=True, exist_ok=True)
     digests = json.loads((source / MANIFEST).read_text(encoding="utf-8"))["sha256"]
@@ -136,8 +140,10 @@ def main() -> None:
         file = f"{tier}/copper-shell-{tier}.glb"
         (to / BODY / tier).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(body / file, to / BODY / file)
+        digest = hashlib.sha256((body / file).read_bytes()).hexdigest()
+        print(f"{file}: {digest[:8]} from {body}")
         leave_out_the_stand_ins(to / BODY / file)
-        shutil.copytree(body.parent / CABIN / tier, to / CABIN / tier, dirs_exist_ok=True)
+        shutil.copytree(cabin / tier, to / CABIN / tier, dirs_exist_ok=True)
     print(f"the kits are in {to}")
 
 
