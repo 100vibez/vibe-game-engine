@@ -94,6 +94,7 @@ fn model(parts: Vec<MeshPart>, materials: Vec<ModelMaterial>) -> Model {
         textures: Vec::new(),
         picture_settings: PictureSettings::default(),
         emissive_luminance: 1.0,
+        level_sizes: Vec::new(),
     }
 }
 
