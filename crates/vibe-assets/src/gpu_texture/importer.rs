@@ -14,7 +14,7 @@ use crate::{NormalBits, NormalGreen, PictureCompression, PictureSettings};
 
 /// Changes when the same image and encoder give another result than before, for
 /// example because mipmaps are made in another way. Older files are then not used.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// A normal map whose compressed directions are further away than this on average, in
 /// degrees, stays uncompressed. A few very noisy ones are, and with them compressed the
@@ -135,6 +135,7 @@ impl TextureImporter {
             width,
             height,
             average_color: [1.0; 3],
+            average_alpha: 1.0,
             levels: fine_normals::levels((width, height), wide, is_turned, settings.generate_mips),
         };
         // With 8 bits it is compressed where an encoder is set and its sides are whole blocks.
@@ -239,6 +240,7 @@ impl TextureImporter {
     ) -> (GpuTexture, bool) {
         // The smallest version has the average, so it is read before the versions are dropped.
         let average_color = chain.average_color();
+        let average_alpha = chain.average_alpha();
         if !settings.generate_mips {
             chain.levels.truncate(1);
         }
@@ -265,6 +267,7 @@ impl TextureImporter {
             width,
             height,
             average_color,
+            average_alpha,
             levels: blocks
                 .unwrap_or_else(|| chain.levels.into_iter().map(|level| level.pixels).collect()),
         };

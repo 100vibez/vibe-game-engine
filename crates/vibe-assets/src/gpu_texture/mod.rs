@@ -107,6 +107,8 @@ pub struct GpuTexture {
     pub levels: Vec<Vec<u8>>,
     /// The average of a colour texture, in linear light.
     pub average_color: [f32; 3],
+    /// The average of its alpha: how much of a card of leaves is leaf (REQ-RND-156).
+    pub average_alpha: f32,
 }
 
 impl GpuTexture {

@@ -48,6 +48,38 @@ impl Occluders {
         Self { tree, covers }
     }
 
+    /// Whether a triangle is in a box, or so close that its plane goes through it.
+    pub(super) fn is_near(&self, from: Vec3, to: Vec3) -> bool {
+        let is_apart = |min: Vec3, max: Vec3| min.cmpgt(to).any() || max.cmplt(from).any();
+        let mut waiting = vec![0_u32];
+        while let Some(index) = waiting.pop() {
+            let Some(node) = self.tree.nodes.get(index as usize) else {
+                return false;
+            };
+            if is_apart(node.min.into(), node.max.into()) {
+                continue;
+            }
+            if node.count == 0 {
+                waiting.extend([node.first, node.first + 1]);
+                continue;
+            }
+            let triangles = node.first as usize..(node.first + node.count) as usize;
+            let is_in = |triangle: &TraceTriangle| {
+                let a = Vec3::from(triangle.corner);
+                let (e1, e2) = (Vec3::from(triangle.edge1), Vec3::from(triangle.edge2));
+                let (b, c) = (a + e1, a + e2);
+                let normal = e1.cross(e2);
+                let far = normal.dot((from + to) / 2.0 - a).abs();
+                let is_cut = far <= normal.abs().dot((to - from) / 2.0);
+                is_cut && !is_apart(a.min(b).min(c), a.max(b).max(c))
+            };
+            if self.tree.triangles[triangles].iter().any(is_in) {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Follows a ray as far as `reach`.
     pub(super) fn follow(&self, origin: Vec3, direction: Vec3, reach: f32) -> Way {
         let mut way = Way {

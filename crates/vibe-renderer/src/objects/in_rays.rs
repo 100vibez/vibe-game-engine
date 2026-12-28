@@ -56,8 +56,8 @@ pub(super) fn row_states(
     states
 }
 
-/// Mesh, place and light of an object in the scene of the rays, compared by their bits.
-type Look = (*const ProxyMesh, [u32; 16], [u32; 6]);
+/// Mesh, place, light and cover of an object in the scene of the rays, compared by their bits.
+type Look = (*const ProxyMesh, [u32; 16], [u32; 7]);
 
 impl ObjectTable {
     /// Simplified copies of the objects that the rays of the probes meet, and their places
@@ -237,7 +237,7 @@ impl InRays {
         let [x, y, z] = self.object.emissive.to_array().map(f32::to_bits);
         let place = self.place?.to_cols_array().map(f32::to_bits);
         let mesh = Arc::as_ptr(&self.object.mesh);
-        Some((mesh, place, [r, g, b, x, y, z]))
+        Some((mesh, place, [r, g, b, x, y, z, self.object.cover.to_bits()]))
     }
 
     /// Whether no corner of the box around the mesh is farther than [`NEAR`] from where it is

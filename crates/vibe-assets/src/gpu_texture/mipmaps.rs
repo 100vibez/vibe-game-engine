@@ -60,6 +60,15 @@ impl MipChain {
             _ => [1.0; 3],
         }
     }
+
+    /// The average alpha. 1 if the image holds none.
+    #[must_use]
+    pub fn average_alpha(&self) -> f32 {
+        match self.levels.last().map(|level| level.pixels.as_slice()) {
+            Some(&[_, _, _, alpha]) => f32::from(alpha) / 255.0,
+            _ => 1.0,
+        }
+    }
 }
 
 /// The full size of an image, with the channels that the GPU needs.

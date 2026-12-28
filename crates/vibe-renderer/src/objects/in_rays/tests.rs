@@ -28,6 +28,7 @@ fn traced(mesh: &Arc<ProxyMesh>) -> TraceObject {
         size: 1.5,
         albedo: Vec3::ONE,
         emissive: Vec3::ZERO,
+        cover: 1.0,
     }
 }
 

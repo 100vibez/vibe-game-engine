@@ -54,12 +54,6 @@ impl BlockPlace {
         let corner = self.number.as_vec3() * self.size();
         corner + (cell.as_vec3() + 0.5) * self.cell_size()
     }
-
-    /// The cells in the order in which they are stored: along x, then y, then z.
-    fn all(&self) -> impl Iterator<Item = UVec3> {
-        let n = BLOCK_CELLS;
-        (0..n).flat_map(move |z| (0..n).flat_map(move |y| (0..n).map(move |x| UVec3::new(x, y, z))))
-    }
 }
 
 /// The cells of a block.
@@ -79,18 +73,16 @@ impl OpenBlock {
     #[must_use]
     pub fn new(place: BlockPlace, occluders: &Occluders) -> Self {
         let rays = directions();
-        let open = |cell| {
-            stored(open_at(
-                place.middle(cell),
-                place.cell_size(),
-                occluders,
-                &rays,
-            ))
-        };
-        Self {
-            place,
-            cells: place.all().map(open).collect(),
+        let mut cells = vec![Open::default(); (BLOCK_CELLS as usize).pow(3)];
+        for number in cells_below(BLOCK_CELLS / GROUP) {
+            let first = number * GROUP;
+            let group = group(place, first, occluders, &rays);
+            for (cell, open) in cells_below(GROUP).zip(group) {
+                cells[index(first + cell, BLOCK_CELLS)] = open;
+            }
         }
+        let cells = cells.into_iter().map(stored).collect();
+        Self { place, cells }
     }
 }
 
@@ -101,6 +93,48 @@ struct Open {
     part: f32,
     /// The sum of the open directions, by the number of all.
     towards: Vec3,
+}
+
+/// Cells along each side of a group.
+const GROUP: u32 = 4;
+
+/// All cells of a cube, along x, then y, then z, which is the order in which they are stored.
+fn cells_below(side: u32) -> impl Iterator<Item = UVec3> {
+    let along = move |z| (0..side).flat_map(move |y| (0..side).map(move |x| UVec3::new(x, y, z)));
+    (0..side).flat_map(along)
+}
+
+/// The place of a cell in that order.
+fn index(cell: UVec3, side: u32) -> usize {
+    (cell.x + side * (cell.y + side * cell.z)) as usize
+}
+
+/// The cells of a group. Where nothing is near, the sky changes slowly, and the cells between the
+/// eight corners follow from them.
+fn group(place: BlockPlace, first: UVec3, occluders: &Occluders, rays: &[Vec3; RAYS]) -> Vec<Open> {
+    let size = place.cell_size();
+    let from = place.middle(first) - size;
+    let to = place.middle(first + (GROUP - 1)) + size;
+    if occluders.is_near(from, to) {
+        let open = |cell| open_at(place.middle(first + cell), size, occluders, rays);
+        return cells_below(GROUP).map(open).collect();
+    }
+    let corner = |corner: UVec3| {
+        let middle = place.middle(first + corner * (GROUP - 1));
+        seen_from(middle, occluders, rays).unwrap_or_default()
+    };
+    let corners: Vec<Open> = cells_below(2).map(corner).collect();
+    let between = |cell: UVec3| {
+        let part = cell.as_vec3() / (GROUP - 1) as f32;
+        let mut open = Open::default();
+        for (corner, seen) in cells_below(2).zip(&corners) {
+            let sides = Vec3::select(corner.cmpeq(UVec3::ONE), part, 1.0 - part);
+            open.part += seen.part * sides.element_product();
+            open.towards += seen.towards * sides.element_product();
+        }
+        open
+    };
+    cells_below(GROUP).map(between).collect()
 }
 
 /// Directions that are spread evenly.
@@ -145,11 +179,14 @@ fn seen_from(place: Vec3, occluders: &Occluders, rays: &[Vec3; RAYS]) -> Option<
     for ray in rays {
         let way = occluders.follow(place, *ray, REACH);
         from_inside += usize::from(way.from_inside);
+        if from_inside as f32 > MOST_FROM_INSIDE * RAYS as f32 {
+            return None;
+        }
         open.part += way.open;
         open.towards += *ray * way.open;
     }
     let all = RAYS as f32;
-    (from_inside as f32 <= MOST_FROM_INSIDE * all).then_some(Open {
+    Some(Open {
         part: open.part / all,
         towards: open.towards / all,
     })

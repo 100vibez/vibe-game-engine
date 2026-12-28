@@ -167,6 +167,8 @@ pub struct TraceObject {
     pub albedo: Vec3,
     /// Light that the surface sends out.
     pub emissive: Vec3,
+    /// The part of the light that it holds back: less than 1 with a mask.
+    pub cover: f32,
 }
 
 impl TraceObject {
@@ -259,6 +261,7 @@ mod tests {
             size: 1.0,
             albedo: Vec3::ONE,
             emissive: Vec3::ZERO,
+            cover: 1.0,
         };
         let one = scene_triangles([(&object, Mat4::IDENTITY)].into_iter()).len();
         assert_eq!(one, object.mesh.triangles().len());

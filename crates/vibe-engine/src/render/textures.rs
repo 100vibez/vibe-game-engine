@@ -69,8 +69,8 @@ pub(super) struct Textures {
     /// Textures whose newest data, made or in the making, is not what their pictures hold
     /// now. See [`Self::renew`].
     stale: HashSet<Key>,
-    /// Average colour of each colour texture.
-    average_colors: HashMap<TextureId, Vec3>,
+    /// Average colour and alpha of each colour texture.
+    averages: HashMap<TextureId, (Vec3, f32)>,
     /// How the textures of each picture are read (REQ-RND-041).
     samplings: HashMap<TextureId, Sampling>,
     /// The samplers in use, one for each kind.
@@ -100,7 +100,7 @@ impl Textures {
             failed: HashSet::new(),
             making: HashSet::new(),
             stale: HashSet::new(),
-            average_colors: HashMap::new(),
+            averages: HashMap::new(),
             samplings: HashMap::new(),
             samplers: HashMap::new(),
             bytes: 0,
@@ -162,7 +162,12 @@ impl Textures {
 
     /// The average of a colour texture, in linear light.
     pub fn average_color(&self, id: TextureId) -> Option<Vec3> {
-        self.average_colors.get(&id).copied()
+        self.averages.get(&id).map(|average| average.0)
+    }
+
+    /// The average alpha of a colour texture.
+    pub fn average_alpha(&self, id: TextureId) -> Option<f32> {
+        self.averages.get(&id).map(|average| average.1)
     }
 
     /// Memory of the GPU that all textures need, in bytes.
@@ -278,7 +283,7 @@ impl Textures {
         };
         if texture.content == TextureContent::Color {
             let average = Vec3::from(texture.average_color);
-            self.average_colors.insert(id, average);
+            self.averages.insert(id, (average, texture.average_alpha));
         }
         let bytes = texture.bytes();
         self.bytes += bytes;
@@ -324,7 +329,7 @@ impl Textures {
         self.bytes -= freed;
         self.failed.retain(|(id, _)| is_kept(*id));
         self.stale.retain(|(id, _)| is_kept(*id));
-        self.average_colors.retain(|id, _| is_kept(*id));
+        self.averages.retain(|id, _| is_kept(*id));
         self.samplings.retain(|id, _| is_kept(*id));
     }
 
@@ -441,6 +446,7 @@ mod tests {
             height: 500,
             levels: vec![vec![0; 2_000_000]],
             average_color: [1.0; 3],
+            average_alpha: 1.0,
         };
         let error = wgpu::Error::OutOfMemory {
             source: "full".into(),
@@ -471,6 +477,7 @@ mod tests {
             height: 1,
             levels: vec![vec![255; 4]],
             average_color: [1.0; 3],
+            average_alpha: 1.0,
         };
         textures.making.insert(key);
 

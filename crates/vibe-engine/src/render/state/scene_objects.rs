@@ -302,6 +302,7 @@ impl RenderState {
                 size: piece.mesh.radius(),
                 albedo: self.average_albedo(piece.material, piece.textures[0]),
                 emissive: self.average_emission(piece.material, piece.textures[3]),
+                cover: self.cover(&piece),
             });
         }
         self.add_ray_piece(new, &piece, row);
@@ -393,6 +394,16 @@ impl RenderState {
     fn average_albedo(&self, material: &Material, texture: Option<TextureId>) -> Vec3 {
         let average = texture.and_then(|texture| self.textures.average_color(texture));
         material.base_color.truncate() * average.unwrap_or(Vec3::ONE)
+    }
+
+    /// The part of the light that a surface holds back: with a mask, the part of its texture
+    /// that is there (REQ-RND-156).
+    fn cover(&self, piece: &Piece<'_>) -> f32 {
+        if piece.kind != SurfaceKind::Masked {
+            return 1.0;
+        }
+        let average = piece.textures[0].and_then(|texture| self.textures.average_alpha(texture));
+        average.unwrap_or(1.0)
     }
 
     /// The light that a material gives off, on average over its emissive texture, for the
