@@ -287,7 +287,9 @@ impl Layers {
             self.settle(layer);
         }
         if still {
-            mine.iter_mut().for_each(|(known, _)| known.base = None);
+            for (known, _) in &mut mine {
+                known.base = None;
+            }
             return;
         }
         let mut lights = Vec::new();
@@ -295,7 +297,9 @@ impl Layers {
             if turned {
                 known.base = Some(known.light);
             }
-            known.base.iter().for_each(|b| add(&mut lights, minus(b)));
+            if let Some(base) = &known.base {
+                add(&mut lights, minus(base));
+            }
             add(&mut lights, *now);
         }
         let moving = &mut self.layers[layer];

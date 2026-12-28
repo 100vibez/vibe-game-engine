@@ -253,9 +253,11 @@ impl State {
         let bodies = table.left_out_glow();
         let glow = (self.skipped).leave_out_glow(queue, &mut self.probes, bodies);
         let others = self.skipped.update(device, &mut self.probes, sets);
-        let sky = std::mem::replace(&mut self.sky, resources.sky_version);
+        let sky = std::mem::replace(&mut self.sky, resources.scene_light.sky);
         let enough = self.schedule.to_arrive();
-        let many = !self.layers.next_frame(&resources.lights, enough);
+        let many = !self
+            .layers
+            .next_frame(&resources.scene_light.lights, enough);
         others || glow || many || sky != self.sky
     }
 
@@ -281,6 +283,31 @@ impl State {
         let enough = self.schedule.to_arrive();
         if let Folded::All { lost } = self.layers.fold(rested, enough) {
             self.schedule.renew(probes, lost);
+        }
+    }
+
+    /// Gives the rays the lights of all layers, when they are others than before.
+    fn hand_over_lights(&mut self, ctx: &NodeContext<'_>) {
+        if let Some(lights) = self.layers.new_lights() {
+            self.probes.set_lights(ctx.device, ctx.queue, &lights);
+        }
+    }
+
+    /// Measures more probes in a frame that nobody sees, until all rest. It needs the token of the
+    /// frame: the queue's answer for each part that is handed over goes to it (REQ-RND-107).
+    fn measure_unseen(
+        &mut self,
+        ctx: &mut NodeContext<'_>,
+        grid: &ProbeGrid,
+        light: FrameLight<'_>,
+    ) {
+        let rests = self.schedule.rests() && !self.layers.active();
+        let token = light.2.submission.as_deref().filter(|_| !rests);
+        for token in (1..UNSEEN_TURNS).filter_map(|_| token) {
+            // Each turn writes the same uniforms, so the one before has to be on its way.
+            let label = "Indirect Light Of An Unseen Frame";
+            token.hand_over(ctx.device, ctx.queue, ctx.encoder, label);
+            self.measure_turn(ctx, (grid, false), None, (light, false));
         }
     }
 
@@ -427,22 +454,12 @@ impl Node for IndirectLightPass {
             let changes = (scene_changed, volumes, light_changed, moved || new);
             state.plan(&grid, changes);
             state.fold_layers(&grid, scene_changed || volumes || light_changed);
-            if let Some(lights) = state.layers.new_lights() {
-                state.probes.set_lights(ctx.device, ctx.queue, &lights);
-            }
-            let state = &mut *state;
+            state.hand_over_lights(ctx);
             let elsewhere = laid != state.grid || volumes_changed;
             let light: FrameLight<'_> = (&light, (&**sky, &**sky_sampler), resources);
             state.measure_turn(ctx, (&grid, elsewhere), replaced.as_ref(), (light, true));
-            // More turns need the token of the frame: the queue's answer for each part that
-            // is handed over goes to it (REQ-RND-107).
-            let more = unseen && !(state.schedule.rests() && !state.layers.active());
-            let token = resources.submission.as_deref().filter(|_| more);
-            for token in (1..UNSEEN_TURNS).filter_map(|_| token) {
-                // Each turn writes the same uniforms, so the one before has to be on its way.
-                let label = "Indirect Light Of An Unseen Frame";
-                token.hand_over(ctx.device, ctx.queue, ctx.encoder, label);
-                state.measure_turn(ctx, (&grid, false), None, (light, false));
+            if unseen {
+                state.measure_unseen(ctx, &grid, light);
             }
         } else {
             state.measure_nothing(ctx.queue, scene_changed);
