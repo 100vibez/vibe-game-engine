@@ -146,6 +146,8 @@ A thing with a body is **placed**: a post, a pile, a gantry is a model that stan
 
 `road.along_edge(&point, spacing, from)` gives points along the line that a point of the section draws along the road, `spacing` metres apart **along that line**, the first one at the station `from`. The posts of a rail are 2 m apart along the rail: on the outside of a bend that is less than 2 m of the road, and on the inside more. Around a ring of 100 m a rail at 107 m has 336 posts and one at 93 m has 292.
 
+`road.along_edge_between(&point, spacing, from, to)` gives the points of a stretch: one at `from`, one at `to`, and the others between them the same way apart, as near to `spacing` as a whole number of bays allows. On a closed road the stretch can go through the start: from 1.2 m to -1.2 m is the whole lap but for 2.4 m, which leaves a bay of its own over a start line, with no post on it.
+
 ```rust,no_run
 use glam::{DQuat, DVec3};
 use vibe_engine::assets::road::{Road, SectionPoint};

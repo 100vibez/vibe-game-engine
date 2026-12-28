@@ -131,6 +131,47 @@ fn req_asset_041_a_frame_can_stand_upright_and_gives_its_turn() {
     assert!((turn * DVec3::NEG_Z).distance(frame.forward) < 1.0e-12);
 }
 
+// REQ-ASSET-041, criterion 12
+#[test]
+fn req_asset_041_points_between_two_stations_stand_at_both_and_are_the_same_way_apart() {
+    let beside = SectionPoint::right(0.85, 0.0);
+    // An open road: from 10 m to 30 m and 2 m apart are ten bays, with a post at each end.
+    let posts = straight().along_edge_between(&beside, 2.0, 10.0, 30.0);
+    assert_eq!(posts.frames.len(), 11);
+    assert!((posts.spacing - 2.0).abs() < 1.0e-9);
+    assert!(
+        (posts.stations[0] - 10.0).abs() < 1.0e-9 && (posts.stations[10] - 30.0).abs() < 1.0e-9
+    );
+    // 21 m are not a whole number of bays of 2 m: ten of 2.1 m.
+    let posts = straight().along_edge_between(&beside, 2.0, 10.0, 31.0);
+    assert_eq!(posts.frames.len(), 11);
+    assert!((posts.spacing - 2.1).abs() < 1.0e-9 && (posts.stations[10] - 31.0).abs() < 1.0e-9);
+
+    // A closed road, from 1.2 m after its start around to 1.2 m before it: no post on the
+    // start, and a bay of its own is left over it.
+    let road = ring();
+    let length = road.line.length();
+    let posts = road.along_edge_between(&beside, 2.0, 1.2, -1.2);
+    let (first, last) = (posts.stations[0], posts.stations[posts.stations.len() - 1]);
+    assert!((first - 1.2).abs() < 1.0e-9 && (last - (length - 1.2)).abs() < 1.0e-9);
+    assert!((posts.spacing - 2.0).abs() < 0.01);
+    for pair in posts.frames.windows(2) {
+        let apart = pair[0].centre.distance(pair[1].centre);
+        // A chord of the ring is shorter than its arc by less than a hundredth of a mm.
+        assert!((apart - posts.spacing).abs() < 5.0e-4, "{apart}");
+    }
+    // The bay over the start is the other stretch, asked for the other way round.
+    let over = road.along_edge_between(&beside, 5.0, -1.2, 1.2);
+    assert_eq!(over.frames.len(), 2);
+    assert!(
+        over.frames[0]
+            .centre
+            .distance(posts.frames[posts.frames.len() - 1].centre)
+            < 1.0e-9
+    );
+    assert!(over.frames[1].centre.distance(posts.frames[0].centre) < 1.0e-9);
+}
+
 #[test]
 fn nothing_is_asked_for_without_a_spacing() {
     let posts = straight().along_edge(&SectionPoint::right(0.0, 0.0), 0.0, 0.0);
