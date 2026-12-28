@@ -41,4 +41,4 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 
 The 14 % are measured and come from the form in which a cell is stored: four numbers, the part of the directions that is open and their mean. The worst cases are 12 % in the cut and at the wall and 13 % under the span. Without this requirement the shade of such places is two to five times too bright. A form with nine numbers would come nearer and cost more memory and more reads at each pixel. It is left for a higher level later.
 
-Not covered: light that bounces, which the light probes measure ([REQ-RND-020](REQ-RND-020.md)) and which is estimated here, and storing the volume in a pack.
+Not covered: light that bounces, which the light probes measure ([REQ-RND-020](REQ-RND-020.md)) and which is estimated here, and storing the volume in a pack (#1676).

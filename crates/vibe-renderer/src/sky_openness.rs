@@ -4,6 +4,8 @@
 //! it alone, so it can be made when a pack is built, or on a worker thread while a game runs.
 
 mod block;
+mod keeper;
+mod makers;
 mod occluders;
 mod window;
 
