@@ -54,6 +54,7 @@ impl BesidePipelines {
             shader_file!("fog.wgsl"),
             shader_file!("glow_beside_seen.wgsl"),
             shader_file!("glow_beside_wide.wgsl"),
+            shader_file!("level_change.wgsl"),
             shader_file!("glow_beside.wgsl"),
         ]
         .join("\n");
@@ -90,9 +91,10 @@ impl BesidePipelines {
         &sides[usize::from(object.double_sided)]
     }
 
-    /// The pipeline for a body that only hides others.
-    pub fn hide(&self, object: &DrawObject) -> &RenderPipeline {
-        let sides = if object.kind == SurfaceKind::Masked {
+    /// The pipeline for a body that only hides others. `is_cut` is whether it may be a level of
+    /// detail that comes or goes, which has holes.
+    pub fn hide(&self, object: &DrawObject, is_cut: bool) -> &RenderPipeline {
+        let sides = if is_cut || object.kind == SurfaceKind::Masked {
             &self.hide_masked
         } else {
             &self.hide

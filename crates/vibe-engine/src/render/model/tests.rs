@@ -63,6 +63,7 @@ fn each_image_is_loaded_once_for_each_use() {
         // Two textures show the same image, and one is not used.
         textures: vec![texture(3), texture(3), texture(5)],
         picture_settings: Default::default(),
+        level_sizes: Vec::new(),
         emissive_luminance: 1.0,
     };
     let material = ModelMaterial {

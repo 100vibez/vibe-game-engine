@@ -35,7 +35,7 @@ pub(super) struct Glowing {
 impl Glowing {
     pub fn of(table: &ObjectTable, band: &Band) -> Self {
         let mut all = Self::default();
-        for object in table.objects() {
+        for object in table.objects().iter().filter(|o| table.is_drawn(o)) {
             let is_solid = object.kind != SurfaceKind::Transparent;
             if table.glows(object) {
                 all.add(object, table.half_sides(object), band);

@@ -151,7 +151,7 @@ fn cache_dir(content: &Path) -> PathBuf {
 
 /// The folder in the cache folder that keeps the pictures of models.
 fn model_pictures(content: &Path) -> PathBuf {
-    cache_dir(content).join("models-3")
+    cache_dir(content).join("models-4")
 }
 
 /// How many red pixels each row of the cached picture of `model` has, from the top. The

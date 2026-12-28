@@ -90,6 +90,7 @@ The table below records the proposed slots, including later additions. The rende
 | 7 | Surface, second half | (the same) | | Everything above | The lit picture of solid objects, with the sky |
 | 8 | Reflections | `reflections` | `ScreenSpace(SsrSettings)`, `SkyOnly` | Lit picture, depth, normals, roughness, depth pyramid | Writes into the lit picture |
 | 8a | Clear coats ([ADR-0223](../decisions/ADR-0223-a-clear-coat-over-a-material.md)) | `clear_coat` | `Layer`, `SunAndSky`, `None` | The lights, the sky, `reflection_probes` | Nothing: the surface's shader lights the coat, and the reflections serve it. In the frame from the first material with a coat on |
+| 8b | Levels of detail ([ADR-0226](../decisions/ADR-0226-levels-of-detail-by-the-names-of-nodes.md)) | `mesh_levels` | `BySize(MeshLevelSettings)`, `Finest` | The scene, the view | Nothing: the lists of what each view draws follow it |
 | 9 | Transparent objects | `transparent` | `SortedBlended`, `None` | Lit picture, depth, the lights | Writes into the lit picture |
 | 10 | Smoothing | `smoothing` | `Temporal`, `Fast(FxaaSettings)`, `None` | Lit picture, depth, motion | The picture at full size |
 | 11 | Exposure | `exposure` | `Adapting(AutoExposure)`, `Fixed` | Picture at full size | `exposure` |

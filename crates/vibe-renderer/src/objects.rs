@@ -14,6 +14,8 @@ mod changes;
 mod corners;
 mod draw;
 mod in_rays;
+mod levels;
+mod lists;
 mod object;
 mod pipelines;
 mod settling;
@@ -23,11 +25,10 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use vibe_core::ecs::Entity;
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Queue};
 
-use crate::culling::Frustum;
 use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
 use crate::work::{CountedDevice, CountedQueue};
@@ -36,6 +37,9 @@ use in_rays::{row_states, RayObjects};
 
 pub use blended::BlendOrder;
 pub use bounds::Bounds;
+pub use levels::{InLevels, Leveled, Viewer};
+use lists::Batch;
+pub use lists::{CameraLists, DrawList};
 use object::BatchKey;
 pub use object::DrawObject;
 pub use pipelines::Drawing;
@@ -52,49 +56,6 @@ pub enum SurfaceKind {
     Masked,
     /// Blended with what is behind it.
     Transparent,
-}
-
-/// Instances that are drawn with one call.
-#[derive(Debug, Clone, PartialEq)]
-struct Batch {
-    /// An object of the batch. All have the same mesh and material.
-    object: u32,
-    /// Places in the buffer of visible rows.
-    instances: Range<u32>,
-}
-
-/// What one view sees of one kind of surface.
-#[derive(Debug, Default)]
-pub struct DrawList {
-    batches: Vec<Batch>,
-}
-
-impl DrawList {
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.batches.is_empty()
-    }
-
-    /// Number of draw calls.
-    #[must_use]
-    pub fn draw_calls(&self) -> usize {
-        self.batches.len()
-    }
-
-    /// Number of drawn objects.
-    #[must_use]
-    pub fn instances(&self) -> u32 {
-        self.batches.iter().map(|b| b.instances.len() as u32).sum()
-    }
-}
-
-/// What the camera sees, by the kind of surface.
-#[derive(Debug, Default)]
-pub struct CameraLists {
-    pub opaque: DrawList,
-    pub masked: DrawList,
-    /// From far to near.
-    pub transparent: DrawList,
 }
 
 /// The buffer of visible rows, as far as it is used in this frame.
@@ -132,6 +93,8 @@ pub struct ObjectTable {
     moved: Vec<u32>,
     /// Objects that moved lately, and the frame in which they did so last.
     moving: HashMap<usize, u32>,
+    /// The things that have levels of detail.
+    levels: levels::Levels,
     frame: u32,
 }
 
@@ -160,6 +123,7 @@ impl ObjectTable {
             surfaces_changed: false,
             moved: Vec::new(),
             moving: HashMap::new(),
+            levels: Default::default(),
             frame: 0,
         }
     }
@@ -276,105 +240,6 @@ impl ObjectTable {
             self.bind_group =
                 create_bind_group(device, &self.layout, &self.rows_buffer, &visible.buffer);
         }
-    }
-
-    /// Lists what a view sees.
-    ///
-    /// With `eye`, batches that are close to it come first, so that they hide what is
-    /// behind them.
-    pub fn list(
-        &self,
-        queue: &Queue,
-        eye: Option<Vec3>,
-        sees: impl Fn(&DrawObject) -> bool,
-    ) -> DrawList {
-        let mut counts = vec![0_u32; self.batch_objects.len()];
-        let mut near = vec![f32::MAX; if eye.is_some() { counts.len() } else { 0 }];
-        let mut seen = Vec::new();
-        for (index, object) in self.objects.iter().enumerate() {
-            if !sees(object) {
-                continue;
-            }
-            let batch = self.batches[index] as usize;
-            counts[batch] += 1;
-            seen.push(index as u32);
-            if let Some(eye) = eye {
-                let distance = object.bounds.center.distance(eye) - object.bounds.radius;
-                near[batch] = near[batch].min(distance);
-            }
-        }
-        let mut order: Vec<usize> = (0..counts.len()).filter(|b| counts[*b] > 0).collect();
-        if eye.is_some() {
-            order.sort_unstable_by(|a, b| near[*a].total_cmp(&near[*b]));
-        }
-
-        let mut starts = vec![0_u32; counts.len()];
-        let mut total = 0;
-        for &batch in &order {
-            starts[batch] = total;
-            total += counts[batch];
-        }
-        let mut rows = vec![0_u32; total as usize];
-        let mut next = starts.clone();
-        for index in seen {
-            let batch = self.batches[index as usize] as usize;
-            rows[next[batch] as usize] = self.objects[index as usize].row;
-            next[batch] += 1;
-        }
-        let first = self.write_visible(queue, &rows);
-        let batches = order.into_iter().map(|batch| {
-            let start = first + starts[batch];
-            Batch {
-                object: self.batch_objects[batch],
-                instances: start..start + counts[batch],
-            }
-        });
-        DrawList {
-            batches: batches.collect(),
-        }
-    }
-
-    /// Lists everything that the camera sees.
-    #[must_use]
-    pub fn camera_lists(
-        &self,
-        queue: &Queue,
-        (view, projection): (&Mat4, &Mat4),
-        eye: Vec3,
-    ) -> CameraLists {
-        let frustum = Frustum::from_view_proj(&(*projection * *view));
-        let order = BlendOrder::of(view);
-        let sees = |kind| {
-            move |object: &DrawObject| {
-                object.kind == kind
-                    && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
-            }
-        };
-        CameraLists {
-            opaque: self.list(queue, Some(eye), sees(SurfaceKind::Opaque)),
-            masked: self.list(queue, Some(eye), sees(SurfaceKind::Masked)),
-            transparent: self.list_back_to_front(queue, order, sees(SurfaceKind::Transparent)),
-        }
-    }
-
-    /// Writes row numbers for the GPU, and returns the place of the first.
-    fn write_visible(&self, queue: &Queue, rows: &[u32]) -> u32 {
-        if rows.is_empty() {
-            return 0;
-        }
-        let mut visible = self.visible.lock().expect("a list was not finished");
-        let first = visible.used;
-        assert!(
-            first + rows.len() as u32 <= visible.capacity,
-            "a frame has more lists than begin_frame was told"
-        );
-        visible.used += rows.len() as u32;
-        queue.upload_buffer(
-            &visible.buffer,
-            u64::from(first) * 4,
-            bytemuck::cast_slice(rows),
-        );
-        first
     }
 
     /// All objects.

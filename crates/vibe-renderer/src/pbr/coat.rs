@@ -1,5 +1,6 @@
 //! The clear coat in the row of an object (REQ-RND-152). `coat_row.wgsl` reads it.
 
+use super::level_change::ABOVE_COAT;
 use super::ModelUniformPbr;
 
 /// The steps of a coat and of its roughness, as the G-buffer keeps them.
@@ -9,11 +10,13 @@ impl ModelUniformPbr {
     /// Sets how much of a clear coat lies over the material, and the roughness of the coat, each
     /// from 0 to 1. They share the last number of `texture_mapping` with the mark of a pane: 1
     /// for a pane, 2 for each step of the coat and 512 for each step of its roughness. The sum
-    /// stays below 2^17, which a float holds exactly.
+    /// stays below 2^17. Above it is how far a level of detail has changed, which stays as it is
+    /// (`level_change.rs`).
     pub fn set_coat(&mut self, coat: f32, roughness: f32) {
         let steps = |value: f32| (value.clamp(0.0, 1.0) * STEPS).round();
         let pane = f32::from(self.is_pane());
-        self.texture_mapping[3] = pane + 2.0 * steps(coat) + 512.0 * steps(roughness);
+        let change = self.texture_mapping[3] - self.texture_mapping[3] % ABOVE_COAT;
+        self.texture_mapping[3] = change + pane + 2.0 * steps(coat) + 512.0 * steps(roughness);
     }
 
     /// Sets whether the object is a pane with full coverage after the cutoff (ADR-0154).

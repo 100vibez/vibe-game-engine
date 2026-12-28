@@ -19,7 +19,7 @@ use wgpu::{
 };
 
 use crate::csm::{cascade_center, reach_scale, Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
-use crate::objects::{Bounds, DrawObject, ObjectTable, SurfaceKind};
+use crate::objects::{Bounds, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
@@ -131,41 +131,48 @@ impl ShadowPass {
             return cascade;
         }
         let sees = |object: &DrawObject| cascade.sees(object.bounds.center, object.bounds.radius);
-
+        let map = (layer, &cascade);
         let light = state.lights[layer].write(ctx.queue, &cascade.view_proj);
         if redraw {
-            let target = layer_view(&state.maps.still, layer);
-            self.draw(ctx, table, &target, light, LoadOp::Clear(1.0), |object| {
-                !object.moving && sees(object)
-            });
+            let still = (&state.maps.still, map);
+            self.draw(ctx, table, still, light, LoadOp::Clear(1.0), false);
         }
         copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
         if table.objects().iter().any(|o| o.moving && sees(o)) {
-            let target = layer_view(&state.maps.shown, layer);
-            self.draw(ctx, table, &target, light, LoadOp::Load, |object| {
-                object.moving && sees(object)
-            });
+            self.draw(
+                ctx,
+                table,
+                (&state.maps.shown, map),
+                light,
+                LoadOp::Load,
+                true,
+            );
         }
         cascade
     }
 
+    /// Draws the objects that move, or those that do not, into the layer of a map.
     fn draw(
         &self,
         ctx: &mut NodeContext<'_>,
         table: &ObjectTable,
-        target: &TextureView,
+        (maps, (layer, cascade)): (&Texture, (usize, &Cascade)),
         light: &BindGroup,
         load: LoadOp<f32>,
-        sees: impl Fn(&DrawObject) -> bool,
+        moving: bool,
     ) {
-        let list = table.list(ctx.queue, None, |object| {
-            object.kind != SurfaceKind::Transparent && sees(object)
+        let target = layer_view(maps, layer);
+        let list = table.list_for(ctx.queue, None, Viewer::of_sun_map(cascade), |object| {
+            object.kind != SurfaceKind::Transparent
+                && object.moving == moving
+                && cascade.sees(object.bounds.center, object.bounds.radius)
         });
+        crate::work::count_sun_map(layer, table.counts_of(&list));
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Sun Shadow Map"),
             color_attachments: &[],
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                view: target,
+                view: &target,
                 depth_ops: Some(Operations {
                     load,
                     store: StoreOp::Store,
@@ -292,16 +299,14 @@ impl Node for ShadowPass {
 /// they reach (REQ-RND-006, criterion 5; REQ-RND-072).
 fn placement(resources: &PassResources, table: &ObjectTable, config: &CsmConfig) -> (Vec3, f32) {
     let projection = &resources.camera_projection_unjittered;
+    let finest = || table.objects().iter().filter(|o| o.is_finest());
     let center = cascade_center(
         resources.camera_position,
         (&resources.camera_view, projection),
         (resources.camera_near, resources.camera_far),
-        table
-            .objects()
-            .iter()
-            .map(|o| (o.bounds.center, o.bounds.radius)),
+        finest().map(|o| (o.bounds.center, o.bounds.radius)),
     );
-    let objects = table.objects().iter().map(|o| o.bounds);
+    let objects = finest().map(|o| o.bounds);
     let scale = reach_scale(config, (center, projection), resources.camera_far, objects);
     (center, scale)
 }

@@ -243,7 +243,7 @@ impl Beside {
             let Some((table, list)) = list else { continue };
             pass.set_bind_group(0, &groups.hide, &[]);
             table.draw(&mut pass, list, 1, self.material(), |o| {
-                self.pipelines.hide(o)
+                self.pipelines.hide(o, table.may_be_cut(o))
             });
         }
     }
