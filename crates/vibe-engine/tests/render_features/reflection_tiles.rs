@@ -1,7 +1,8 @@
 //! REQ-RND-153: what the picture of the rays may not do (#1318). A pixel of one of its
 //! smaller sizes is the mean of the rays that it covers, whatever they left from. A panel in
 //! front of a floor does not take the reflection of the floor behind it, and one small
-//! mirror alone in a large picture keeps the image that its own rays found.
+//! mirror alone in a large picture keeps the image that its own rays found. Two faces of a
+//! box that meet at an edge do share light near it, within bounds.
 
 use image::Rgba32FImage;
 use vibe_engine::math::Vec3;
@@ -57,10 +58,9 @@ const PANEL: (f32, f32) = (0.6, 1.4);
 /// A place on the floor between the panels that mirrors the wall.
 const FLOOR: Vec3 = Vec3::new(0.3, 0.0, 1.0);
 
-/// A rough metal floor that ends two metres before the camera, behind it a wall that glows
-/// with `glow`, and in front of the floor's end two rough metal panels that face the camera.
-/// The mirror rays of a panel go down towards the camera, where nothing is.
-fn panels(glow: f32) -> TestScene {
+/// A rough metal floor that ends two metres before the camera, and behind it a wall that
+/// glows with `glow`.
+fn floor_and_wall(glow: f32) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0.0, 1.0, 4.0), Vec3::new(0.0, 0.2, 0.0));
     scene.cube(
         Vec3::new(0.0, -0.5, -4.0),
@@ -72,6 +72,13 @@ fn panels(glow: f32) -> TestScene {
         Vec3::new(20.0, 4.0, 0.1),
         glowing(Vec3::ONE, glow),
     );
+    scene
+}
+
+/// The floor and the wall, and in front of the floor's end two rough metal panels that face
+/// the camera. The mirror rays of a panel go down towards the camera, where nothing is.
+fn panels(glow: f32) -> TestScene {
+    let mut scene = floor_and_wall(glow);
     for panel in PANELS {
         let plate = scene.doc.spawn("Panel").position_vec(panel);
         let plate = plate
@@ -82,18 +89,21 @@ fn panels(glow: f32) -> TestScene {
     scene
 }
 
-/// The pixels of the face of a panel that are three pixels or more inside its outline.
-fn face(scene: &TestScene, panel: Vec3) -> Vec<(u32, u32)> {
+/// The pixels of an upright face that are `inside` pixels or more inside its outline. The
+/// face has its middle at `middle` and is `size` wide and high. Where the picture cuts the face, its pixels go up to the picture's edge.
+fn face(scene: &TestScene, middle: Vec3, size: (f32, f32), inside: i64) -> Vec<(u32, u32)> {
     let corner = |right: f32, up: f32| {
-        let place = panel + Vec3::new(right * PANEL.0 / 2.0, up * PANEL.1 / 2.0, 0.0);
-        let (x, y) = scene.pixel(place, ODD.0, ODD.1);
-        (x.min(ODD.0), y.min(ODD.1))
+        let place = middle + Vec3::new(right * size.0 / 2.0, up * size.1 / 2.0, 0.0);
+        let (x, y) = scene.on_screen(place, ODD.0, ODD.1);
+        (x.floor() as i64, y.floor() as i64)
     };
     let (top_left, top_right) = (corner(-1.0, 1.0), corner(1.0, 1.0));
     let (low_left, low_right) = (corner(-1.0, -1.0), corner(1.0, -1.0));
-    let columns = top_left.0.max(low_left.0) + 3..top_right.0.min(low_right.0).saturating_sub(3);
-    let rows = top_left.1.max(top_right.1) + 3..low_left.1.min(low_right.1).saturating_sub(3);
-    rows.flat_map(|y| columns.clone().map(move |x| (x, y)))
+    let columns = (top_left.0.max(low_left.0) + inside).max(0)
+        ..(top_right.0.min(low_right.0) - inside).min(i64::from(ODD.0));
+    let rows = (top_left.1.max(top_right.1) + inside).max(0)
+        ..(low_left.1.min(low_right.1) - inside).min(i64::from(ODD.1));
+    rows.flat_map(|y| columns.clone().map(move |x| (x as u32, y as u32)))
         .collect()
 }
 
@@ -117,7 +127,7 @@ fn req_rnd_153_a_panel_does_not_take_the_reflection_of_the_floor_behind_it() {
         .into_iter()
         .zip(["in the picture", "at its right edge"])
     {
-        let face = face(&lit_scene, panel);
+        let face = face(&lit_scene, panel, PANEL, 3);
         assert!(face.len() > 4000, "{name}: {} pixels", face.len());
         let taken = |(x, y): &(u32, u32)| (at(&lit, *x, *y) - at(&dark, *x, *y)).abs();
         let worst = face.iter().map(taken).fold(0.0, f32::max);
@@ -127,9 +137,74 @@ fn req_rnd_153_a_panel_does_not_take_the_reflection_of_the_floor_behind_it() {
             face.len(),
             worst / mirrored
         );
+        // The panel at the edge is measured up to the last column of the picture.
+        let cut = name == "at its right edge";
+        assert!(
+            !cut || last == Some(ODD.0 - 1),
+            "{name}: to column {last:?}"
+        );
         assert!(face.iter().all(|pixel| taken(pixel).is_finite()));
         assert!(worst < 0.02 * mirrored, "{name}: {worst} of {mirrored}");
     }
+}
+
+/// Where the box stands and how wide, high and thick it is, in metres. It is lower than the
+/// camera, which sees its top.
+const BOX: (Vec3, Vec3) = (Vec3::new(-0.5, 0.4, 2.5), Vec3::new(0.6, 0.8, 0.04));
+
+/// The floor and the wall, and in front of the floor's end a rough metal box. Its top
+/// mirrors the wall, and its front, as a panel's, mirrors nothing.
+fn a_box(glow: f32) -> TestScene {
+    let mut scene = floor_and_wall(glow);
+    scene.cube(BOX.0, BOX.1, metal(0.4));
+    scene
+}
+
+/// The most that the front of the box changes with the wall, among its pixels `inside`
+/// pixels or more inside its outline, as a part of `mirrored`.
+fn shared(lit: &Rgba32FImage, dark: &Rgba32FImage, inside: i64, mirrored: f32) -> f32 {
+    let front = BOX.0 + Vec3::Z * BOX.1.z / 2.0;
+    let face = face(&a_box(0.0), front, (BOX.1.x, BOX.1.y), inside);
+    assert!(face.len() > 1000, "{} pixels", face.len());
+    let taken = |(x, y): &(u32, u32)| (at(lit, *x, *y) - at(dark, *x, *y)).abs();
+    assert!(face.iter().all(|pixel| taken(pixel).is_finite()));
+    face.iter().map(taken).fold(0.0, f32::max) / mirrored
+}
+
+/// Criterion 11, the bounds of what is not kept apart: the top of a box and its front meet
+/// at an edge, where both are at the same distance from the camera, and a pixel of a
+/// smaller size across the edge holds the rays of both. The front takes some of what the
+/// top mirrors, near the edge and no farther in. Without the picture of the rays it takes
+/// nothing.
+#[test]
+fn req_rnd_153_faces_that_meet_share_light_only_near_their_edge() {
+    let medium = QualityTier::Medium.ssr_settings();
+    let sharp = SsrSettings {
+        cone_borders: false,
+        ..medium
+    };
+    let lit = require_gpu!(light(&a_box(4.0), Some(medium), ODD));
+    let dark = require_gpu!(light(&a_box(0.0), Some(medium), ODD));
+    let (x, y) = a_box(0.0).pixel(FLOOR, ODD.0, ODD.1);
+    let mirrored = at(&lit, x, y) - at(&dark, x, y);
+    assert!(
+        mirrored.is_finite() && mirrored > 0.5,
+        "the floor mirrors the wall with {mirrored}"
+    );
+    let (near, deep) = (
+        shared(&lit, &dark, 3, mirrored),
+        shared(&lit, &dark, 24, mirrored),
+    );
+    let lit = require_gpu!(light(&a_box(4.0), Some(sharp), ODD));
+    let dark = require_gpu!(light(&a_box(0.0), Some(sharp), ODD));
+    let without = shared(&lit, &dark, 3, mirrored);
+    println!(
+        "the front of the box takes {near:.4} of what the floor mirrors 3 pixels inside its \
+         outline, {deep:.4} from 24 pixels inside, {without:.4} without the picture"
+    );
+    assert!(near < 0.25, "{near} near the edge");
+    assert!(deep < 0.02, "{deep} deep inside");
+    assert!(without < 0.02, "{without} without the picture");
 }
 
 /// The size of the pictures of the small mirror.
