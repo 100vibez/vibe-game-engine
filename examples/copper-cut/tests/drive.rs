@@ -240,39 +240,45 @@ fn pass_over_the_bed(lane: f64) -> (Sim, [Dip; 3]) {
     (sim, dips)
 }
 
+/// The load of a front wheel of the standing car, in N: 43% of 1,425 kg on two wheels.
+const FRONT_AT_REST: f32 = 3006.0;
+
 #[test]
-fn at_12_m_s_the_right_wheels_drum_over_the_bed_of_the_gutter_and_the_body_stays_calm() {
-    // The right wheels 0.45 m inside the right edge of the asphalt, where the bed of the
-    // gutter has its pools from 24 m to 55 m: the middle of the car 2.01 m right of the
-    // middle of the road. Under that line the bed goes from 44 mm over the plane of the
-    // lane at 42.55 m to 63 mm under it at 44.10 m. At 12 m/s the wheel cannot follow
-    // that: it hangs at its full droop without load for a moment and lands. The body
-    // does not follow the bed.
+fn at_12_m_s_the_right_wheels_beside_the_pools_ride_level() {
+    // The right wheels 0.45 m inside the right edge of the asphalt: the middle of the car
+    // 2.01 m right of the middle of the road. The pools of the gutter, from 24 m to 55 m,
+    // are further out, and the bed keeps to the grade on this line.
     let (sim, [_, pools, after]) = pass_over_the_bed(2.01);
     assert!((sim.speed() - 12.0).abs() < 0.6, "{}", sim.speed());
-    // The wheel hangs at its droop of 48 mm and is pushed in less than its 62 mm.
+    assert!((pools.right.0 - 2.01).abs() < 0.15 && (pools.right.1 - 2.01).abs() < 0.15);
+    // The wheel stays within 5 mm of its rest and keeps its load.
     assert!(
-        pools.travel.0 >= -0.0481 && pools.travel.1 < 0.062,
+        pools.travel.0 > -0.005 && pools.travel.1 < 0.005,
         "{pools:?}"
     );
-    // The centre of the mass moves less than 25 mm over the whole bed.
-    assert!(pools.height.1 - pools.height.0 < 0.025, "{pools:?}");
-    // After the bed every wheel carries the car again, and the car is on its line.
-    assert!(after.load.0 > 1500.0 && after.load.1 < 4500.0, "{after:?}");
-    let right = sim.place.expect("the car is on the road").1;
-    assert!((right - 2.01).abs() < 0.25, "{right}");
+    assert!(pools.load.0 > 0.9 * FRONT_AT_REST, "{pools:?}");
+    assert!(pools.load.1 < 1.1 * FRONT_AT_REST, "{pools:?}");
+    assert!(pools.height.1 - pools.height.0 < 0.005, "{pools:?}");
+    assert!(after.load.0 > 0.9 * FRONT_AT_REST, "{after:?}");
 }
 
 #[test]
-fn at_12_m_s_with_the_right_wheels_in_the_basins_the_car_keeps_its_line() {
-    // The right wheels 0.15 m inside the right edge, through the basins themselves, and
-    // a hand to each side of that line.
-    for lane in [2.215, 2.265, 2.365, 2.415] {
-        pass_over_the_bed(lane);
+fn at_12_m_s_the_right_wheels_through_the_pools_drop_under_30_mm_without_a_blow() {
+    // The right wheels through the pools themselves, which lie from 0.05 m to 0.25 m
+    // inside the right edge and are 27 mm deep at most: five lines, a hand apart. What
+    // the sheet of the road allows there at 12 m/s: the wheel drops 30 mm, the centre of
+    // the mass 20 mm, the wheel is without load for a moment, and it lands without a
+    // blow, which is taken here as less than twice the load of the standing car.
+    for lane in [2.215, 2.265, 2.315, 2.365, 2.415] {
+        let (sim, [_, pools, after]) = pass_over_the_bed(lane);
+        assert!((sim.speed() - 12.0).abs() < 0.6, "{}", sim.speed());
+        assert!((pools.right.0 - lane as f32).abs() < 0.15, "{pools:?}");
+        assert!((pools.right.1 - lane as f32).abs() < 0.15, "{pools:?}");
+        assert!(pools.travel.0 > -0.030, "{lane}: {pools:?}");
+        assert!(pools.height.1 - pools.height.0 < 0.020, "{lane}: {pools:?}");
+        assert!(pools.load.1 < 2.0 * FRONT_AT_REST, "{lane}: {pools:?}");
+        // After the pools every wheel carries the car again.
+        assert!(after.load.0 > 0.9 * FRONT_AT_REST, "{lane}: {after:?}");
+        assert!(after.load.1 < 1.2 * FRONT_AT_REST, "{lane}: {after:?}");
     }
-    let (sim, [_, _, after]) = pass_over_the_bed(2.315);
-    assert!((sim.speed() - 12.0).abs() < 0.6, "{}", sim.speed());
-    assert!(after.load.0 > 1500.0 && after.load.1 < 4500.0, "{after:?}");
-    let right = sim.place.expect("the car is on the road").1;
-    assert!((right - 2.315).abs() < 0.25, "{right}");
 }

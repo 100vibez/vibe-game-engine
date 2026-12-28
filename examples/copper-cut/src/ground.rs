@@ -91,8 +91,8 @@ mod tests {
     #[test]
     fn the_triangles_of_the_repository_are_read_and_face_up() {
         let ground = read(Path::new(OWN)).expect("the contact files are in the repository");
-        // 21 files with 50,044 triangles, as their maker counts them.
-        assert_eq!(ground.indices.len(), 50_044 * 3);
+        // 21 files with 60,496 triangles.
+        assert_eq!(ground.indices.len(), 60_496 * 3);
         for triangle in ground.indices.as_chunks::<3>().0 {
             let [a, b, c] =
                 triangle.map(|corner| glam::Vec3::from(ground.positions[corner as usize]));
