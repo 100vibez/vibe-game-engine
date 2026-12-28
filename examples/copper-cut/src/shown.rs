@@ -123,6 +123,8 @@ pub fn dress(app: &mut App) -> Plain {
     });
     match placed {
         Ok(root) => {
+            // The red of the tail lamps on the wet road behind the car.
+            crate::look::light_tail_lamps(app.world_mut(), root);
             app.insert_resource(Models(root));
             app.add_system(follow_with_models);
             app.add_system(scenery::pose_car);
