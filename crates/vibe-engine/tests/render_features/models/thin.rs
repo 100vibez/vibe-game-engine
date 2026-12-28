@@ -67,7 +67,11 @@ fn sun(scene: &mut TestScene, cosine: f32) {
     let across = (1.0 - cosine * cosine).sqrt();
     let direction = Vec3::new(0.0, -across, -cosine);
     let light = DirectionalLight::new(direction, Vec3::ONE);
-    scene.sun(light.with_intensity(std::f32::consts::PI).with_shadows(true));
+    scene.sun(
+        light
+            .with_intensity(std::f32::consts::PI)
+            .with_shadows(true),
+    );
 }
 
 /// A scene without a sun gets one of the engine: this one gives no light.
@@ -195,7 +199,7 @@ fn lamp(scene: &mut TestScene, z: f32) {
 
 // REQ-RND-154, criteria 6 and 7
 #[test]
-fn req_rnd_154_a_lamp_behind_a_sheet_lights_it_at_every_level_but_the_lowest() {
+fn req_rnd_154_a_lamp_behind_a_sheet_lights_it_where_all_light_passes() {
     let model = write_gltf("thin_lamp", file(&leaf(), &leaf()));
     // Beside the middle, where the smooth sheet does not mirror the lamp.
     let place = (-0.5, 0.5);
@@ -218,6 +222,17 @@ fn req_rnd_154_a_lamp_behind_a_sheet_lights_it_at_every_level_but_the_lowest() {
             let [passed, _] = require_gpu!(light_at(&behind, &config, place));
             let kept = 0.5 * (1.0 - SHARE.max_element());
             near(passed, SHARE * (reflected.x / kept), &what);
+
+            if shadows {
+                // A wall between the lamp and the sheet takes the light away.
+                let mut walled = scene(&model);
+                no_sun(&mut walled);
+                lamp(&mut walled, -3.0);
+                let wall = Vec3::new(-1.0, 0.0, -1.5);
+                walled.cube(wall, Vec3::new(1.9, 1.9, 0.2), matte(0.5, 0.5, 0.5));
+                let [passed, _] = require_gpu!(light_at(&walled, &config, place));
+                near(passed, Vec3::ZERO, &format!("{what}, behind a wall"));
+            }
 
             config.light_through = LightThrough::Directional;
             let [passed, _] = require_gpu!(light_at(&behind, &config, place));
@@ -268,6 +283,24 @@ fn req_rnd_154_without_the_level_a_thin_sheet_is_drawn_like_any_other() {
             sun(&mut view, cosine);
             let [left, right] = require_gpu!(light(&view, &config));
             assert_eq!(left, right, "{surface:?}, sun at {cosine}");
+        }
+    }
+    // A sheet that is not thin is the same beside a thin one, whatever the level.
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let plain = |through: LightThrough, cosine: f32| {
+            let mut config = dark(surface, through);
+            config.debug.uniform_sky = Some(0.5);
+            let mut view = scene(&model);
+            sun(&mut view, cosine);
+            lamp(&mut view, 3.0 * cosine.signum());
+            Some(light(&view, &config)?[1])
+        };
+        for cosine in [0.5, -0.5] {
+            let none = require_gpu!(plain(LightThrough::None, cosine));
+            for through in [LightThrough::Directional, LightThrough::All] {
+                let beside = require_gpu!(plain(through, cosine));
+                assert_eq!(beside, none, "{surface:?}, {through:?}, sun at {cosine}");
+            }
         }
     }
     // The default of a frame is all light.

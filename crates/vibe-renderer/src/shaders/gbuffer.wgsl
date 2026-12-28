@@ -200,7 +200,8 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
         colour += colour * vec3<f32>(stagger, 0.0, -stagger);
     }
     out.base_color = vec4<f32>(colour, metallic);
-    let packed = with_look(occlusion, (flags >> 8u) & 15u);
+    // A minus sign marks a thin surface, so no other has one, whatever its occlusion.
+    let packed = max(with_look(occlusion, (flags >> 8u) & 15u), 0.0);
     out.emissive = vec4<f32>(emissive, packed);
     if (flags & IS_THIN) != 0u {
         // Never zero, so that the sign is kept.

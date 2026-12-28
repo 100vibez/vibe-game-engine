@@ -118,6 +118,40 @@ fn req_rnd_154_a_material_that_glows_or_is_glass_passes_no_light_to_its_far_side
     assert_eq!(glass.diffuse_transmission, 0.0);
 }
 
+// REQ-RND-154, criteria 1 and 2
+#[test]
+fn req_rnd_154_a_thin_material_shows_its_picture_and_none_in_its_place() {
+    // A texture that the file does not have is not read.
+    let missing = r#"{"diffuseTransmissionFactor":0.4,
+        "diffuseTransmissionColorTexture":{"index":7},"diffuseTransmissionTexture":{"index":7}}"#;
+    let read = &materials(missing, "")[0];
+    assert_eq!(read.diffuse_transmission, 0.4);
+    assert_eq!(read.diffuse_transmission_texture_index, None);
+    assert_eq!(read.texture_index(TextureSlot::DiffuseTransmission), None);
+
+    // A transmission texture without a factor is in the place of the picture in a
+    // renderer: it is not shown, and takes no coordinate of the mesh.
+    let file = format!(
+        r#""extensionsUsed":["{EXTENSION}","KHR_materials_transmission"],
+        "materials":[{{"extensions":{{
+            "{EXTENSION}":{{"diffuseTransmissionFactor":0.5,
+                "diffuseTransmissionColorTexture":{{"index":1}}}},
+            "KHR_materials_transmission":{{"transmissionFactor":0,
+                "transmissionTexture":{{"index":0,"texCoord":1}}}}}}}}],
+        "textures":[{{"source":0}},{{"source":0}}],"images":[{{"uri":"my%20image.png"}}]"#
+    );
+    let read = &load(&file).materials[0];
+    assert!(read.passes_light());
+    assert_eq!(read.texture_index(TextureSlot::Transmission), None);
+    assert_eq!(
+        read.texture_index(TextureSlot::DiffuseTransmission),
+        Some(1)
+    );
+    let streams = read.coordinate_streams();
+    assert_eq!(streams.second, None);
+    assert!(streams.left_out.is_empty());
+}
+
 // REQ-RND-154, criterion 1
 #[test]
 fn req_rnd_154_the_extension_is_not_among_what_a_file_leaves_out() {

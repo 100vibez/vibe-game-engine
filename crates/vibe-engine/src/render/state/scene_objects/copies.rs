@@ -8,7 +8,7 @@ use crate::asset_loading::{Named, Stores};
 use crate::render::copies::{Made, TakeCopies};
 use crate::render::extraction::{ExtractedSceneData, RenderableEntity};
 use crate::render::model::Model;
-use crate::render::textures::{of_files, MaterialTextures, TextureId};
+use crate::render::textures::{of_files, MaterialTextures, Picture, TextureId};
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent};
 use vibe_assets::{AssetId, AssetNames, PictureSettings};
 use vibe_core::ecs::World;
@@ -114,7 +114,10 @@ impl RenderState {
             return;
         };
         match id {
-            TextureId::File(asset) => self.copies.undecoded.push((asset, name, reason)),
+            // The colour of a material that cuts holes is made from the file alone.
+            TextureId::File(asset) | TextureId::Cutout(Picture::File(asset), _) => {
+                self.copies.undecoded.push((asset, name, reason));
+            }
             TextureId::InModel(..)
             | TextureId::Spread(..)
             | TextureId::Glass(..)

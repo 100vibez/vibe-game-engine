@@ -132,6 +132,26 @@ pub(super) fn is_carried(material: &gltf::Material, slot: TextureSlot, coordinat
     coordinates <= 1
 }
 
+/// The textures of a material that a mesh carries, by slot, and where each lies. The picture
+/// of the light through a thin material has the last place, which its own reader fills.
+fn carried(
+    material: &gltf::Material,
+    file: &gltf::json::Material,
+    coat: Option<InFile>,
+) -> ([Option<usize>; 7], [TexturePlacement; 8]) {
+    let mut indices = [None; 7];
+    let mut placements = [TexturePlacement::default(); 8];
+    let found = in_file(material, file, coat);
+    for (slot, found) in TextureSlot::ALL.into_iter().zip(found) {
+        let found = found.filter(|(_, at)| is_carried(material, slot, at.coordinates));
+        if let Some((index, placement)) = found {
+            indices[slot as usize] = Some(index);
+            placements[slot as usize] = placement;
+        }
+    }
+    (indices, placements)
+}
+
 /// Parses a GLTF material into our material structure. `file` is the same material as the
 /// glTF library read it from the file.
 pub(super) fn parse_material(
@@ -144,18 +164,7 @@ pub(super) fn parse_material(
     let glass = material.transmission();
 
     let coat = super::clear_coat::of(material);
-    let mut indices = [None; 7];
-    let mut placements = [TexturePlacement::default(); 8];
-    for (slot, found) in TextureSlot::ALL
-        .into_iter()
-        .zip(in_file(material, file, coat.texture))
-    {
-        let found = found.filter(|(_, at)| is_carried(material, slot, at.coordinates));
-        if let Some((index, placement)) = found {
-            indices[slot as usize] = Some(index);
-            placements[slot as usize] = placement;
-        }
-    }
+    let (indices, placements) = carried(material, file, coat.texture);
     let [base, metal, normal_index, occlusion_index, emissive_index, glass_index, coat_index] =
         indices;
 

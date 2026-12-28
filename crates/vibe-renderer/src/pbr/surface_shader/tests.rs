@@ -76,28 +76,30 @@ fn cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
                     ENTRIES.map(|entry| (coated, entry))
                 }),
         )
-        // With light through thin surfaces, beside every shadow and every light of the
-        // surroundings, and under a clear coat.
-        .chain(
-            every_key()
-                .filter(|key| !key.probe_volumes && !key.contact_shadows && !key.volume_light)
-                .flat_map(|key| {
-                    let thin = |light_through| SurfaceShader {
-                        light_through,
-                        ..key
-                    };
-                    let coated = SurfaceShader {
-                        clear_coat: ClearCoat::Layer,
-                        ..thin(LightThrough::All)
-                    };
-                    [
-                        thin(LightThrough::All),
-                        thin(LightThrough::Directional),
-                        coated,
-                    ]
-                })
-                .flat_map(|key| ENTRIES.map(|entry| (key, entry))),
-        )
+        .chain(thin_cases())
+}
+
+/// With light through thin surfaces, beside every shadow and every light of the surroundings,
+/// and under a clear coat.
+fn thin_cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
+    every_key()
+        .filter(|key| !key.probe_volumes && !key.contact_shadows && !key.volume_light)
+        .flat_map(|key| {
+            let thin = |light_through| SurfaceShader {
+                light_through,
+                ..key
+            };
+            let coated = SurfaceShader {
+                clear_coat: ClearCoat::Layer,
+                ..thin(LightThrough::All)
+            };
+            [
+                thin(LightThrough::All),
+                thin(LightThrough::Directional),
+                coated,
+            ]
+        })
+        .flat_map(|key| ENTRIES.map(|entry| (key, entry)))
 }
 
 /// A binding that only the file of one version declares, and whether it is chosen.

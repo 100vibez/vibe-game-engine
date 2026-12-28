@@ -12,12 +12,9 @@ pub(in crate::render) struct Thin {
     pub picture: u32,
 }
 
-/// Whether the material passes light to its far side. One with an emission or of clear glass
-/// does not: the share is kept where those are kept (ADR-0225). The reader of model files
-/// gives a material only one of them; a model made in code can name more.
+/// Whether the material passes light to its far side.
 pub(super) fn is_thin(material: &ModelMaterial) -> bool {
-    let glows = material.emissive_strength > 0.0 && material.emissive.iter().any(|v| *v > 0.0);
-    material.diffuse_transmission > 0.0 && material.transmission == 0.0 && !glows
+    material.passes_light()
 }
 
 /// What the material passes. `has_picture` says whether its picture could be made.

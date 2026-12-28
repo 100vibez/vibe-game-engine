@@ -30,20 +30,53 @@ pub(super) fn read(
     if factor <= 0.0 {
         return read;
     }
-    let glows = read.emissive_strength > 0.0 && read.emissive.iter().any(|part| *part > 0.0);
-    let is_glass = read.transmission > 0.0;
-    if glows || is_glass {
-        let kept = if is_glass {
-            "clear glass"
-        } else {
-            "an emission"
-        };
+    if let Some(kept) = kept_instead(&read) {
         log::warn!(
             "Material '{name}' passes light to its far side and is {kept} as well. A \
              material has one of the two: the light through it is left out"
         );
         return read;
     }
+    let slot = TextureSlot::DiffuseTransmission;
+    let (colour, share) = textures(extension, material);
+    read.diffuse_transmission = factor.min(1.0);
+    read.diffuse_transmission_color = colour_factor(extension);
+    read.diffuse_transmission_color_texture_index = colour.map(|(index, _)| index);
+    read.diffuse_transmission_texture_index = share.map(|(index, _)| index);
+    if let Some((_, placement)) = colour.or(share) {
+        read.placements[slot as usize] = placement;
+    }
+    // Without an emission the texture of one is not read, and its slot is the one above.
+    read.emissive_texture_index = None;
+    read
+}
+
+/// Takes away the textures of the extension that the file does not have. The library checks
+/// the references that it knows, and not these.
+pub(super) fn keep_known_textures(material: &mut ModelMaterial, known: impl Fn(&usize) -> bool) {
+    let colour = &mut material.diffuse_transmission_color_texture_index;
+    *colour = colour.filter(&known);
+    let share = &mut material.diffuse_transmission_texture_index;
+    *share = share.filter(&known);
+}
+
+/// What a material is that cannot pass light to its far side as well, since the renderer
+/// keeps both in one place.
+fn kept_instead(read: &ModelMaterial) -> Option<&'static str> {
+    let glows = read.emissive_strength > 0.0 && read.emissive.iter().any(|part| *part > 0.0);
+    if read.transmission > 0.0 {
+        Some("clear glass")
+    } else if glows {
+        Some("an emission")
+    } else {
+        None
+    }
+}
+
+/// The texture of the colour and that of the factor, each if a mesh carries it. A material
+/// has one picture for both: a texture of the factor that is another one, or lies otherwise,
+/// is left out.
+fn textures(extension: &Value, material: &gltf::Material) -> (Option<InFile>, Option<InFile>) {
     let slot = TextureSlot::DiffuseTransmission;
     let texture = |key: &str| -> Option<InFile> {
         let info = extension.get(key)?;
@@ -55,25 +88,17 @@ pub(super) fn read(
         is_carried(material, slot, at.coordinates).then_some((index, at))
     };
     let colour = texture("diffuseTransmissionColorTexture");
-    let mut share = texture("diffuseTransmissionTexture");
+    let share = texture("diffuseTransmissionTexture");
     if colour.is_some() && share.is_some() && colour != share {
         log::warn!(
-            "The texture of the diffuse transmission of material '{name}' is not the one \
-             of its colour, lying as that one does. The two are read as one picture: the \
-             texture of the factor is left out"
+            "The texture of the diffuse transmission of material '{}' is not the one of its \
+             colour, lying as that one does. The two are read as one picture: the texture \
+             of the factor is left out",
+            material.name().unwrap_or("unnamed")
         );
-        share = None;
+        return (colour, None);
     }
-    read.diffuse_transmission = factor.min(1.0);
-    read.diffuse_transmission_color = colour_factor(extension);
-    read.diffuse_transmission_color_texture_index = colour.map(|(index, _)| index);
-    read.diffuse_transmission_texture_index = share.map(|(index, _)| index);
-    if let Some((_, placement)) = colour.or(share) {
-        read.placements[slot as usize] = placement;
-    }
-    // Without an emission the texture of one is not read, and its slot is the one above.
-    read.emissive_texture_index = None;
-    read
+    (colour, share)
 }
 
 fn number(extension: &Value, key: &str) -> Option<f32> {

@@ -33,8 +33,8 @@ How a cutout keeps its coverage: scaled alpha in the smaller sizes at import; al
 - **The share takes the place of the emission** (option 1), in the row, the texture slot and the deferred data. Flag bit 7 of a row marks a thin surface, and bits 16 and 17 say whether the picture gives a colour, a factor in its alpha, or both.
 - **The light is spread evenly**, with the cosine on the far side. The near side reflects less by the largest channel of the share.
 - **The shadow of the sun is looked up once**, for the surface, and serves both sides. The contact shadows of the screen are not asked for the light that passes.
-- **Three levels**, in `RenderConfig::light_through`: all light; the directional lights alone, which reads no texture and is written with the GPU of a phone in mind; none. With none, the shader of a surface has no code for it. The code is in the shader from the first thin material on, as that of the clear coat is (ADR-0223): a scene without one pays nothing.
-- **Cutouts keep their coverage at import.** The alpha of each smaller size is scaled so that the share of its texels at or above the cutoff of the material is that of the full size. The texture belongs to the picture and the cutoff: a picture that a blended material shows as well is made twice.
+- **Three levels**, in `RenderConfig::light_through`: all light; the directional lights alone, which reads no texture and is written with the GPU of a phone in mind; none. With none, the lighting of a surface has no code for it; reading the row and its picture stays. The code is in the shader from the first thin material on, as that of the clear coat is (ADR-0223): a scene without one pays nothing.
+- **Cutouts keep their coverage at import.** The alpha of each smaller size is scaled so that the share of its texels at or above the cutoff of the material is that of the full size, and what is drawn is lifted clear of the cutoff: with the drawn texels just at the cutoff, a thin shape is lost where the filter of the texture mixes two sizes (measured: of a quarter covered by blades one texel wide, 13 to 17 of a hundred were left between two sizes, and 25 to 30 with the lift). The texture belongs to the picture and the cutoff: a picture that a blended material shows as well is made twice.
 
 ## Consequences
 
@@ -42,7 +42,7 @@ How a cutout keeps its coverage: scaled alpha in the smaller sizes at import; al
 - A clear coat can lie over a thin material: the light that passes is under the coat, as the colour of the material is.
 - The frame is put together again when the first thin material is drawn, which takes the time of compiling the shader of surfaces once.
 - For a share that is not white the near side keeps a little more light than the extension gives it: the largest channel is less than the factor.
-- A pass that reads the glow of the deferred data must know the sign. Today the deferred lighting is the only one.
+- A pass that reads the glow of the deferred data must know the sign. Today the deferred lighting is the only one. The marked number is never zero: an occlusion of a thin surface below 1/128 is read as 1/128 by the deferred lighting.
 - The far side of a thin surface gets the light of the sky of its side, or what the probes give the near side where they know the place. A leaf in a room with probes is right; a leaf under a crown that is lit by probes is too dark from below.
 - The form of a model has version 5: a pack that was built before has to be built again.
 - A picture that is cut by one material and blended by another takes its memory twice.

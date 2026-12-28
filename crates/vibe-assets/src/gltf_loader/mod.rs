@@ -173,9 +173,9 @@ impl GltfLoader {
         for (material, file) in document.materials().zip(&document.as_json().materials) {
             let mut material = materials::parse_material(&material, file);
             // The library checks the references that it knows, and not this one.
-            material.clearcoat_texture_index = material
-                .clearcoat_texture_index
-                .filter(|texture| *texture < document.textures().len());
+            let known = |texture: &usize| *texture < document.textures().len();
+            material.clearcoat_texture_index = material.clearcoat_texture_index.filter(known);
+            light_through::keep_known_textures(&mut material, known);
             materials.push(material);
         }
 

@@ -375,7 +375,10 @@ fn calculate_lamps(
         let reach = lamp_reaches(lamp, lamp_index, pixel, world_pos, lit_side, light_vec);
         if passes > 0.0 {
             result += under_coat(lamp_through(radiance * reach * passes));
-            continue;
+            // A look can light the near side from a lamp behind it, too (ADR-0218).
+            if dark {
+                continue;
+            }
         }
         let lit = lamp_lit(N, V, L, radiance, albedo, metallic, roughness, F0, reach);
         result += lamp_on_coat(lit, V, L, radiance * reach);

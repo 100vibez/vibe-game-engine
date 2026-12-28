@@ -21,8 +21,8 @@ mod mipmaps;
 mod quality;
 mod spread;
 
+pub use coverage::cutoff_byte;
 #[cfg(feature = "encoder-block-compression")]
-pub use coverage::{covered_share, cutoff_byte};
 pub use encoders::block_compression_encoder::{
     self, blocks_of_level, is_close_enough, variant, BlockCompressionEncoder,
 };
