@@ -440,11 +440,17 @@ mod tests {
     #[test]
     fn the_two_blurs_together_are_as_wide_as_the_cone() {
         let cone = include_str!("../shaders/ssr_cone.wgsl");
-        let line = cone.lines().find(|line| line.contains("HALF_OF_THE_CONE"));
-        let value = line.and_then(|line| line.split('=').nth(1));
-        let value: f32 = value
-            .and_then(|value| value.trim().trim_end_matches(';').parse().ok())
-            .expect("the shader has the constant");
-        assert!((2.0 * value * value - 1.0).abs() < 1e-6);
+        let part = |name: &str| -> f32 {
+            let line = cone
+                .lines()
+                .find(|line| line.starts_with(&format!("const {name}")));
+            let value = line.and_then(|line| line.split('=').nth(1));
+            value
+                .and_then(|value| value.trim().trim_end_matches(';').parse().ok())
+                .expect("the shader has the constant")
+        };
+        let (scene, rays) = (part("IN_THE_SCENE"), part("IN_THE_RAYS"));
+        assert!((scene * scene + rays * rays - 1.0).abs() < 1e-6);
+        assert!(rays > scene);
     }
 }

@@ -222,3 +222,71 @@ fn req_rnd_153_the_lowest_level_draws_no_picture_of_the_reflection() {
     println!("draws of a frame: {without} at the lowest level, {with} with the picture");
     assert!(with >= without + 2, "{with} against {without}");
 }
+
+/// Two metal balls on a rough metal floor, between two lamps that glow.
+fn balls(settings: SsrSettings, name: &str) -> Option<Shot> {
+    let mut scene = TestScene::new(Vec3::new(0.0, 1.4, 4.5), Vec3::new(0.0, 0.7, 0.0));
+    scene.exposed(EXPOSURE);
+    let metal = |roughness: f32| Material {
+        base_color: Vec3::splat(0.9).extend(1.0),
+        metallic: 1.0,
+        roughness,
+        ..Default::default()
+    };
+    scene
+        .doc
+        .spawn_plane()
+        .scale(20.0, 1.0, 20.0)
+        .material(metal(0.35))
+        .build();
+    scene.sphere(BALL.0, 2.0 * BALL.1, metal(0.3));
+    scene.sphere(Vec3::new(1.3, 0.5, 0.8), 1.0, metal(0.2));
+    let orange = glowing(Vec3::new(1.0, 0.6, 0.3), GLOW);
+    scene.cube(
+        Vec3::new(0.2, 0.9, -0.6),
+        Vec3::new(0.25, 1.8, 0.25),
+        orange,
+    );
+    let blue = glowing(Vec3::new(0.3, 0.6, 1.0), GLOW);
+    scene.cube(Vec3::new(2.4, 0.3, -0.5), Vec3::new(0.6, 0.6, 0.6), blue);
+    scene.shoot(
+        &format!("reflection_borders_{name}"),
+        &with_reflections(settings),
+        8,
+    )
+}
+
+/// The larger ball of [`balls`]: its middle and its radius.
+const BALL: (Vec3, f32) = (Vec3::new(-1.2, 0.8, 0.0), 0.8);
+
+/// The largest step of light between two neighbours in a row, on the part of the larger
+/// ball that faces the orange lamp, inside its outline and beside the glint of the sun.
+fn largest_step_on_the_ball(shot: &Shot) -> f32 {
+    let (cx, cy) = shot.pixel(BALL.0);
+    let (rim, _) = shot.pixel(BALL.0 + Vec3::X * BALL.1);
+    let radius = (rim - cx) as i32 - 3;
+    let mut largest: f32 = 0.0;
+    for dy in -radius..radius {
+        let reach = f64::from(radius * radius - dy * dy).sqrt() as i32;
+        let y = (cy as i32 + dy) as u32;
+        for x in cx + reach as u32 * 3 / 5..cx + reach as u32 {
+            largest = largest.max((light(shot, x + 1, y) - light(shot, x, y)).abs());
+        }
+    }
+    largest
+}
+
+/// Criterion 7: on a curved surface the rays of neighbours go apart, some hit a lamp and
+/// some miss. The image of the lamp is a soft patch and not torn pieces.
+#[test]
+fn req_rnd_153_a_ball_shows_a_lamp_without_torn_edges() {
+    let medium = QualityTier::Medium.ssr_settings();
+    let sharp = SsrSettings {
+        cone_borders: false,
+        ..medium
+    };
+    let torn = largest_step_on_the_ball(&require_gpu!(balls(sharp, "balls_sharp")));
+    let soft = largest_step_on_the_ball(&require_gpu!(balls(medium, "balls")));
+    println!("the largest step on the ball: {soft:.4} with the picture, {torn:.4} without");
+    assert!(soft < 0.25 * torn, "{soft} against {torn}");
+}

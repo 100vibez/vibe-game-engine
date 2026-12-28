@@ -10,11 +10,19 @@ fn cone_spread(roughness: f32) -> f32 {
     return 2.0 * tan(2.0 * atan(alpha));
 }
 
-/// The part of the cone's width that each of two blurs takes, where a reflection is read
-/// through both: the copy of the scene spreads the light at the hit, and the picture of the
-/// reflection spreads what the rays around a pixel brought back. Two blurs of this width
-/// after each other are as wide as the cone (the squares of the widths add up).
-const HALF_OF_THE_CONE: f32 = 0.70710678;
+/// The parts of the cone's width that two blurs take, where a reflection is read through
+/// both: the copy of the scene spreads the light at the hit, and the picture of the
+/// reflection spreads what the rays around a pixel brought back. One after the other they
+/// are as wide as the cone: the squares of the two parts add up to one.
+///
+/// The rays take nearly all of it. A thing with nothing behind it on the screen, such as a
+/// lamp before the sky, is hit by the part of the rays that it fills of the cone, which is
+/// the light that the lobe takes from it; whatever the copy of the scene spreads first is
+/// spread into rays that hit nothing and is lost. The copy keeps a quarter, so that a
+/// light narrower than the distance between two rays is not found by one and missed by the
+/// next.
+const IN_THE_SCENE: f32 = 0.25;
+const IN_THE_RAYS: f32 = 0.96824584;
 
 /// The size of a picture whose pixels are `width` pixels of its first size wide, between
 /// two sizes. Below zero where the width is under a pixel.

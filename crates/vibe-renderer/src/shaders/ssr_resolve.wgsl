@@ -337,8 +337,9 @@ const NO_RAYS: f32 = -1e6;
 const ENOUGH_RAYS: f32 = 0.02;
 
 /// The size of the gathered picture whose pixels are as wide as the border of a reflection
-/// on a surface of `roughness`: half of the cone's width, since the light at the hit was
-/// spread by the other half. Below zero where the border is narrower than a ray's pixel.
+/// on a surface of `roughness`: the rays' part of the cone's width, since the light at the
+/// hit was spread by the other part. Below zero where the border is narrower than a ray's
+/// pixel.
 ///
 /// The width follows from the mean length of the rays around the pixel: of the whole
 /// picture, then 32 rays wide, then at the size that this gives. A pixel that no ray near
@@ -346,7 +347,7 @@ const ENOUGH_RAYS: f32 = 0.02;
 fn cone_size(pixel: vec2<f32>, roughness: f32) -> f32 {
     let block = f32(textureDimensions(gbuffer_normal).x / textureDimensions(ssr_mask).x);
     let place = pixel / block;
-    let spread = cone_spread(roughness) * HALF_OF_THE_CONE / block;
+    let spread = cone_spread(roughness) * IN_THE_RAYS / block;
     let last = f32(textureNumLevels(gathered_light) - 1u);
     let all = rays_around(place, last);
     if all.y <= 1e-6 {
@@ -366,14 +367,11 @@ fn cone_size(pixel: vec2<f32>, roughness: f32) -> f32 {
     return min(size_as_wide_as(spread * near), last);
 }
 
-/// The reflection from the screen for a layer of `roughness` on the surface of a pixel.
-///
-/// This is the place where a second layer asks: a clear coat calls it again with its own
-/// roughness and adds what it gets by its own share of the light. A layer whose cone is
-/// narrower than a ray's pixel takes the rays nearest to the pixel, as sharp as the search
-/// found them; a rougher one reads the gathered picture as wide as its cone, and takes the
-/// nearest rays for the part that the gathered picture leaves open.
-fn reflection_of(
+/// What the rays found for a surface of `roughness`, before the fade towards the limit of
+/// roughness. A cone that is narrower than a ray's pixel takes the rays nearest to the
+/// pixel, as sharp as the search found them; a wider one reads the gathered picture as wide
+/// as it is, and takes the nearest rays for the part that the gathered picture leaves open.
+fn found_by_the_rays(
     rays: Rays,
     pixel: vec2<i32>,
     surface: Surface,
@@ -401,6 +399,28 @@ fn reflection_of(
     // search are no part of the surface's reflection.
     let scale = 1.0 / max(read.sent, 1e-4);
     return Reflection(read.light.rgb * scale, saturate(read.light.a * scale));
+}
+
+/// The reflection from the screen for a layer of `roughness` on the surface of a pixel. It
+/// fades out towards the limit of roughness of the search instead of stopping there.
+///
+/// This is the place where a second layer asks: a clear coat calls it again with its own
+/// roughness and adds what it gets by its own share of the light. The rays are those of the
+/// surface's one normal, whichever layer asks.
+fn reflection_of(
+    rays: Rays,
+    pixel: vec2<i32>,
+    surface: Surface,
+    normal: vec3<f32>,
+    roughness: f32,
+) -> Reflection {
+    let limit = params.roughness_limit;
+    let fade = 1.0 - smoothstep(limit * 0.7, limit, roughness);
+    if fade <= 0.0 {
+        return Reflection(vec3<f32>(0.0), 0.0);
+    }
+    let found = found_by_the_rays(rays, pixel, surface, normal, roughness);
+    return Reflection(found.light * fade, found.confidence * fade);
 }
 
 @fragment
@@ -437,7 +457,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let reflectance = textureLoad(gbuffer_roughness, pixel, 0);
     let roughness = reflectance.r;
-    // The sky and what is rougher than the search's limit sent no ray and take none.
+    // The sky and what is rougher than the search's limit sent no ray and take none. With
+    // a second layer this is the lowest roughness of the layers, as in the search.
     if is_wide && (depth >= 1.0 || roughness > params.roughness_limit) {
         return vec4<f32>(scene.rgb, 1.0);
     }

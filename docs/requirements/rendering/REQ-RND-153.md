@@ -25,6 +25,7 @@ The search for a reflection on the screen follows one ray for each traced pixel,
 4. The criteria of REQ-RND-079 keep passing: a small bright light is spread by a rough floor, and a mirror stays sharp.
 5. At the lowest level the reflections have no picture of their own and draw nothing for it, and the search sends rays from surfaces up to roughness 0.15, where the cone is under a tenth of the length of the ray.
 6. Settings that were written before the choice existed read with it on.
+7. A metal ball of roughness 0.3 beside a lamp that glows, at the medium level: on the part of the ball that faces the lamp, the largest step of light between two neighbouring pixels is under a quarter of what it is without the picture of the reflection. (Measured: a fourteenth.)
 
 ## Verification
 
@@ -36,6 +37,7 @@ The search for a reflection on the screen follows one ray for each traced pixel,
 | 4 | `reflection_cones::req_rnd_079_*` |
 | 5 | `the_lowest_level_does_without_the_picture_and_takes_near_mirrors_only` in `crates/vibe-renderer/src/ssr/settings.rs`; `req_rnd_153_the_lowest_level_draws_no_picture_of_the_reflection` in `reflection_borders.rs` |
 | 6 | `settings_from_before_the_borders_read_with_them` in `crates/vibe-renderer/src/ssr/settings.rs` |
+| 7 | `req_rnd_153_a_ball_shows_a_lamp_without_torn_edges` in `reflection_borders.rs` |
 
 ## Notes
 

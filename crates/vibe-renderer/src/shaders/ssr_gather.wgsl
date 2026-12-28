@@ -61,9 +61,9 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> Gathered {
     let roughness = textureLoad(gbuffer_roughness, place, 0).r;
     let hit_uv = textureLoad(ssr_hit_uv, ray, 0).xy;
     let travelled = distance(hit_uv * params.screen_size, vec2<f32>(place) + 0.5);
-    // The light at the hit, half of the cone wide: the smaller sizes of this picture give
-    // the other half.
-    let width = travelled * cone_spread(roughness) * HALF_OF_THE_CONE;
+    // The light at the hit, a part of the cone wide: the smaller sizes of this picture
+    // give the rest.
+    let width = travelled * cone_spread(roughness) * IN_THE_SCENE;
     let last = f32(textureNumLevels(scene_color) - 1u);
     let level = clamp(size_as_wide_as(width), 0.0, last);
     let light = textureSampleLevel(scene_color, scene_sampler, hit_uv, level).rgb;

@@ -35,14 +35,16 @@ Screen-space reflections show other objects in smooth surfaces. Where a reflecte
 
 At half resolution there is one ray for four pixels. Each pixel takes the rays around it that left from a surface like its own. With `Smoothing::Temporal`, the four pixels have their turn one after the other, so the edges of reflections become smooth over a few frames. Without it, they have steps of two pixels.
 
-| Tier | Steps | Resolution | Highest roughness |
-|---|---|---|---|
-| `Low` | 32 | Half | 0.3 |
-| `Medium` | 64 | Half | 0.5 |
-| `High` | 96 | Full | 0.6 |
-| `Ultra` | 128 | Full | 0.7 |
+A rough surface shows a blurred image, and the image ends as softly as it is blurred: where the reflection of an object gives way to that of the sky, the border is as wide as the blur there ([ADR-0224](../decisions/ADR-0224-what-the-rays-brought-back-is-read-as-wide-as-the-cone.md)). This takes a picture of the reflection with smaller sizes, which `SsrSettings::cone_borders` turns on. The `Low` tier does without it, for small graphics chips: its borders are one or two pixels wide at every roughness, so it reflects only in surfaces that are close to a mirror, and a rougher surface keeps the reflection of its probe or of the sky.
 
-Only solid objects on screen can be reflected, and only the side that faces the camera. Reflections fade out near the edges of the screen. Their outlines can look slightly jagged.
+| Tier | Steps | Resolution | Highest roughness | Soft borders |
+|---|---|---|---|---|
+| `Low` | 32 | Half | 0.15 | No |
+| `Medium` | 64 | Half | 0.5 | Yes |
+| `High` | 96 | Full | 0.6 | Yes |
+| `Ultra` | 128 | Full | 0.7 | Yes |
+
+Only solid objects on screen can be reflected, and only the side that faces the camera. Reflections fade out near the edges of the screen. On a mirror their outlines can look slightly jagged. Beside the foot of an object that stands on a rough floor, its blurred image can reach a little wider than it should.
 
 ## Bloom
 
