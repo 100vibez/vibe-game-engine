@@ -12,6 +12,8 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
+mod arms;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -23,6 +25,7 @@ use vibe_engine::ecs::{Commands, Entity, Inactive, Query, Res, World};
 use vibe_engine::prelude::*;
 
 use crate::chase::Chase;
+use arms::Arm;
 
 /// The variable of the environment that names the folder of the unpacked kits.
 pub const FOLDER: &str = "COPPER_KITS";
@@ -94,7 +97,9 @@ impl Kits {
     fn parts(&self, name: &str) -> Result<BTreeMap<String, Part>, String> {
         let folder = format!("{}/{}", self.newest(name)?, self.tier);
         let list = self.json(&format!("{folder}/parts.json"))?;
-        let list = list.as_object().ok_or("a list of parts is not a list")?;
+        // A newer list has the parts under a key of their own.
+        let list = list.get("parts").unwrap_or(&list).as_object();
+        let list = list.ok_or("a list of parts is not a list")?;
         let read = |(part, value): (&String, &Value)| {
             let missing = |field| format!("the part {part} of {name} has no {field}");
             let read = Part {
@@ -105,6 +110,7 @@ impl Kits {
                 parent: value["parent"].as_str().unwrap_or("root").to_owned(),
                 pivot: vector(&value["pivot"]).ok_or(missing("pivot"))?,
                 axis: vector(&value["axis"]).ok_or(missing("axis"))?,
+                wrist: vector(&value["wrist"]),
             };
             Ok((part.clone(), read))
         };
@@ -121,6 +127,8 @@ struct Part {
     pivot: Vec3,
     /// The axis that it turns about.
     axis: Vec3,
+    /// Where the hand begins, for a forearm.
+    wrist: Option<Vec3>,
 }
 
 /// Three numbers of a list.
@@ -308,6 +316,8 @@ enum Moves {
     Wheel(usize),
     SteeringWheel,
     Needle,
+    UpperArm(Arm),
+    ForeArm(Arm),
 }
 
 /// A part of the car that moves, with its place at rest.
@@ -319,13 +329,13 @@ pub struct CarPart {
 }
 component!(CarPart);
 
-/// The view that a part of the car is drawn in. The body has its own plain seats, and the
-/// cabin of the driver does not fit inside it: the two are never drawn together.
+/// The view that a part of the car is drawn in. A part without one is drawn in both, like
+/// the cabin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CarView {
-    /// From outside: the body.
+    /// From outside: the body and the head of the driver.
     Outside,
-    /// From the driver's seat: the cabin.
+    /// From the driver's seat. The body would hide the road, and the head is around the eye.
     Seat,
 }
 component!(CarView);
@@ -353,6 +363,22 @@ fn moves(part: &str) -> Option<Moves> {
     }
 }
 
+/// The arm that a part belongs to, and what it does as a part of it.
+fn arm(name: &str, parts: &BTreeMap<String, Part>) -> Option<Moves> {
+    let (moves, side): (fn(Arm) -> Moves, _) = match name.strip_prefix("upperArm") {
+        Some(side) => (Moves::UpperArm, side),
+        None => (Moves::ForeArm, name.strip_prefix("foreArm")?),
+    };
+    let (wheel, fore) = (parts.get("wheel")?, parts.get(&format!("foreArm{side}"))?);
+    Some(moves(Arm {
+        shoulder: parts.get(&format!("upperArm{side}"))?.pivot,
+        elbow: fore.pivot,
+        wrist: fore.wrist?,
+        hub: wheel.pivot,
+        axis: wheel.axis,
+    }))
+}
+
 /// Puts the car into the world, with its parts under one entity, and gives that entity.
 ///
 /// # Errors
@@ -360,7 +386,7 @@ fn moves(part: &str) -> Option<Moves> {
 /// When a kit of the car is missing or its list cannot be read.
 pub fn place_car(world: &mut World, kits: &Kits) -> Result<Entity, String> {
     let gear = kits.parts("gear")?;
-    let mut cabin = kits.parts("cabin")?;
+    let cabin = kits.parts("cabin")?;
     let root = world.spawn((Name::new("Car"), Transform::default(), CarPose::default()));
     let tier = &kits.tier;
     let shell = format!("copper-shell-second/{tier}/copper-shell-{tier}.glb");
@@ -372,21 +398,13 @@ pub fn place_car(world: &mut World, kits: &Kits) -> Result<Entity, String> {
         FromKit("shell".to_owned()),
         CarView::Outside,
     ));
-    // The head of the driver would be around the eye in the seat.
-    cabin.remove("head");
-    place_parts(world, root, "gear", &gear, None);
-    place_parts(world, root, "cabin", &cabin, Some(CarView::Seat));
+    place_parts(world, root, "gear", &gear);
+    place_parts(world, root, "cabin", &cabin);
     Ok(root)
 }
 
 /// Puts the parts of a kit under the entity `root`, each under its parent.
-fn place_parts(
-    world: &mut World,
-    root: Entity,
-    kit: &str,
-    parts: &BTreeMap<String, Part>,
-    view: Option<CarView>,
-) {
+fn place_parts(world: &mut World, root: Entity, kit: &str, parts: &BTreeMap<String, Part>) {
     let mut entities: BTreeMap<&str, Entity> = BTreeMap::new();
     // Parents come first. No list here is deeper than two.
     let (first, second): (Vec<_>, Vec<_>) = parts
@@ -403,12 +421,12 @@ fn place_parts(
             Mesh::asset(part.file.clone()),
             FromKit(kit.to_owned()),
         ));
-        if let Some(moves) = moves(name) {
+        if let Some(moves) = moves(name).or_else(|| arm(name, parts)) {
             let axis = part.axis;
             world.insert(entity, CarPart { moves, rest, axis });
         }
-        if let Some(view) = view {
-            world.insert(entity, view);
+        if name == "head" {
+            world.insert(entity, CarView::Outside);
         }
         entities.insert(name, entity);
     }
@@ -441,6 +459,8 @@ fn posed(part: &CarPart, car: &CarPose) -> Transform {
             let turn = NEEDLE_REST * (1.0 - 2.0 * share);
             rest.with_rotation(Quat::from_axis_angle(axis, turn.to_radians()))
         }
+        Moves::UpperArm(arm) => arm.turned(car.steering_wheel)[0],
+        Moves::ForeArm(arm) => arm.turned(car.steering_wheel)[1],
     }
 }
 
@@ -458,7 +478,7 @@ pub fn show_view(world: &mut World, view: CarView) {
     }
 }
 
-/// Follows the choice of the camera: the cabin from the driver's seat, the body from outside.
+/// Follows the choice of the camera: the body and the head are only drawn from outside.
 pub fn choose_view(
     chase: Res<Chase>,
     parts: Query<(Entity, &CarView, Option<&Inactive>)>,

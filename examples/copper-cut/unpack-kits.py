@@ -4,7 +4,9 @@
 Usage: python3 examples/copper-cut/unpack-kits.py <folder of the archives> [<folder of the car body>]
 
 The folder has `copper-cut-420.json` and the archives that it names, with those of the car and
-of the wheel contacts. They go to `examples/copper-cut/kits`, or to the folder that
+of the wheel contacts. The folders `copper-shell-second` (the body) and `cabin-4` (the cabin
+with the driver) are beside it, or the second argument names the body and the cabin is beside
+that. They go to `examples/copper-cut/kits`, or to the folder that
 `COPPER_KITS` names, each in a folder of its own.
 """
 
@@ -20,8 +22,11 @@ import zipfile
 from pathlib import Path
 
 MANIFEST = "copper-cut-420.json"
-BESIDE = ["gear-2-shared.zip", "cabin-3-shared.zip", "copper-cut-420-contacts.zip"]
+BESIDE = ["gear-2-shared.zip", "copper-cut-420-contacts.zip"]
 BODY = "copper-shell-second"
+CABIN = "cabin-4"
+# The body has plain seats of its own, where the cabin is now.
+STAND_INS = ("cabin", "cabin_piping")
 # What goes over the unpacked kits, with the digests: the greens of the land and of the leaves
 # in the pictures, since the engine does not read the colours of the corners of a model, and
 # the wet film and the level water of the road.
@@ -30,7 +35,7 @@ OVERLAYS = {
     "copper-materials-1.zip": "1345f85f19dd4a0aa11a93af5e0b7c8de3cd2975204030859c585da2919401be",
     # What was added to the scenery, with the longer list of its places.
     "scenery/copper-scenery.zip": (
-        "5154a6535533921379e904bba5cdff65e576d0eb6c142da13d5156bf972f7fc6"
+        "cc047b46acb987791c5d604159b0730933332606a9f308066df93117e69bbdfe"
     ),
 }
 # The far hills come with a painted sphere of sky around them, which is not drawn: the sky is
@@ -63,12 +68,34 @@ def numbers(model: dict, binary: bytes, index: int) -> tuple[int, str, int]:
     return start, letter, view.get("byteStride", size)
 
 
-def leave_out_the_sky(file: Path) -> None:
-    """Keeps the triangles of a model that are nearer than the end of the hills."""
+def read_model(file: Path) -> tuple[dict, bytearray]:
+    """The description and the numbers of a model file."""
     data = file.read_bytes()
     length = struct.unpack_from("<I", data, 12)[0]
-    model = json.loads(data[20 : 20 + length])
-    binary = bytearray(data[28 + length :])
+    return json.loads(data[20 : 20 + length]), bytearray(data[28 + length :])
+
+
+def write_model(file: Path, model: dict, binary: bytearray) -> None:
+    """Writes a model file."""
+    text = json.dumps(model, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    whole = struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(binary))
+    whole += struct.pack("<I4s", len(text), b"JSON") + text
+    file.write_bytes(whole + struct.pack("<I4s", len(binary), b"BIN\0") + bytes(binary))
+
+
+def leave_out_the_stand_ins(file: Path) -> None:
+    """Draws nothing for the plain seats of the body. A body without them stays as it is."""
+    model, binary = read_model(file)
+    for node in model["nodes"]:
+        if node.get("name") in STAND_INS:
+            node.pop("mesh", None)
+    write_model(file, model, binary)
+
+
+def leave_out_the_sky(file: Path) -> None:
+    """Keeps the triangles of a model that are nearer than the end of the hills."""
+    model, binary = read_model(file)
     for mesh in model["meshes"]:
         for part in mesh["primitives"]:
             start, _, step = numbers(model, binary, part["attributes"]["POSITION"])
@@ -87,15 +114,11 @@ def leave_out_the_sky(file: Path) -> None:
             accessor["count"] = len(kept)
             accessor.pop("min", None)
             accessor.pop("max", None)
-    text = json.dumps(model, separators=(",", ":")).encode()
-    text += b" " * (-len(text) % 4)
-    whole = struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(binary))
-    whole += struct.pack("<I4s", len(text), b"JSON") + text
-    file.write_bytes(whole + struct.pack("<I4s", len(binary), b"BIN\0") + bytes(binary))
+    write_model(file, model, binary)
 
 
 def main() -> None:
-    """Unpacks every archive and copies the body of the car."""
+    """Unpacks every archive and copies the body and the cabin of the car."""
     if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
     source = Path(sys.argv[1]).expanduser()
@@ -113,6 +136,8 @@ def main() -> None:
         file = f"{tier}/copper-shell-{tier}.glb"
         (to / BODY / tier).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(body / file, to / BODY / file)
+        leave_out_the_stand_ins(to / BODY / file)
+        shutil.copytree(body.parent / CABIN / tier, to / CABIN / tier, dirs_exist_ok=True)
     print(f"the kits are in {to}")
 
 

@@ -115,6 +115,36 @@ fn a_turn_of_the_steering_wheel_to_the_left_takes_its_top_to_the_left() {
 }
 
 #[test]
+fn the_hands_stay_on_the_wheel_and_the_elbows_are_those_of_the_maker_of_the_cabin() {
+    // The numbers of the fourth cabin, and the elbows that its own script finds.
+    let hub = Vec3::new(0.36, 0.725, 0.42);
+    let left = Arm {
+        shoulder: Vec3::new(0.55, 0.845, -0.12),
+        elbow: Vec3::new(0.46825, 0.63179, 0.09699),
+        wrist: Vec3::new(0.50885, 0.6854, 0.3641),
+        hub,
+        axis: Vec3::NEG_Z,
+    };
+    for (degrees, elbow, wrist) in [
+        // To the right, straight on, and to the left for the driver.
+        (-44.0_f32, [0.45012, 0.67255, 0.12395], [0.49458, 0.79991]),
+        (0.0, [0.46825, 0.63179, 0.09699], [0.50885, 0.6854]),
+        (44.0, [0.45374, 0.63271, 0.09188], [0.43957, 0.59311]),
+    ] {
+        let [upper, fore] = left.turned(degrees.to_radians());
+        let end = upper.position + upper.rotation * (left.elbow - left.shoulder);
+        assert!(
+            (end - Vec3::from(elbow)).length() < 1.0e-4,
+            "{degrees}: {end}"
+        );
+        assert!((fore.position - end).length() < 1.0e-5);
+        let hand = fore.position + fore.rotation * (left.wrist - left.elbow);
+        let wanted = Vec3::new(wrist[0], wrist[1], 0.3641);
+        assert!((hand - wanted).length() < 1.0e-4, "{degrees}: {hand}");
+    }
+}
+
+#[test]
 fn only_the_parts_of_the_view_are_drawn() {
     let mut world = World::new();
     let body = world.spawn((CarView::Outside,));
