@@ -8,7 +8,7 @@ use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{
     CameraLists, DrawObject, InLevels, Leveled, ObjectTable, SurfaceKind,
 };
-use vibe_renderer::{GpuMesh, Material, ModelUniformPbr, Surface, Transparent};
+use vibe_renderer::{DebugVisualization, GpuMesh, Material, ModelUniformPbr, Surface, Transparent};
 
 use super::super::{ray_snapshot::RasterPiece, RenderState};
 use crate::render::extraction::CameraData;
@@ -55,9 +55,15 @@ pub(super) struct NewTable {
 impl NewTable {
     /// The levels of detail that a mesh of the entity is a part of.
     pub fn in_levels(&self, piece: &Piece<'_>) -> Option<InLevels> {
-        let levels = self.levels.as_ref()?.of_mesh(piece.piece as usize);
+        let all = self.levels.as_ref()?;
+        let levels = all.of_mesh(piece.piece as usize);
         let thing = self.leveled.len() as u32;
-        Some(InLevels { thing, levels })
+        let is_finest = levels.contains(&all.finest);
+        Some(InLevels {
+            thing,
+            levels,
+            is_finest,
+        })
     }
 
     /// Ends an entity, whose rows are there.
@@ -96,21 +102,29 @@ impl RenderState {
     }
 
     /// What the camera sees in a frame, `seconds` after the one before, with the levels of
-    /// detail that it chooses.
+    /// detail that it chooses. The surface of `water` changes at once, since its pass draws over
+    /// what the camera sees of it.
     pub(in crate::render::state) fn camera_lists(
         &self,
         table: &mut ObjectTable,
-        camera: &CameraData,
+        (camera, water): (&CameraData, Option<Entity>),
         seconds: f32,
     ) -> CameraLists {
         let config = &self.settings.config;
+        // The views of materials have shaders of their own, which know nothing of a change-over.
+        let shows_materials = config.debug.mode.is_some_and(DebugVisualization::material);
+        let levels = if shows_materials {
+            config.mesh_levels.at_once()
+        } else {
+            config.mesh_levels
+        };
         let queue = &self.context.queue;
         // The projection may have the small shift of temporal smoothing, which moves no size.
         let (view, eye) = (&camera.view, camera.position);
         table.choose_levels(
             queue,
             (view, &camera.projection, eye),
-            config.mesh_levels,
+            (levels, water),
             seconds,
         );
         let lists = table.camera_lists(queue, (view, &camera.projection), eye);

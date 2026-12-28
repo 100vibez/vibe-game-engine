@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::{add, count};
 
-/// What one view of the scene draws, each object once, however many passes draw it.
+/// What one view of the scene draws, each object once, however many passes draw it. Glass that
+/// is drawn once for each colour counts once too.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ViewCounts {
     /// Draw calls.

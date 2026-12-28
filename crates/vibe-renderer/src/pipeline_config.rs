@@ -67,7 +67,9 @@ pub enum DebugVisualization {
 }
 
 impl DebugVisualization {
-    pub(crate) fn material(self) -> bool {
+    /// Whether it draws the materials of surfaces with shaders of its own.
+    #[must_use]
+    pub fn material(self) -> bool {
         matches!(self, Self::Unlit | Self::Wireframe)
     }
 }

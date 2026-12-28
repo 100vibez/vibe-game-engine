@@ -170,6 +170,18 @@ impl MeshLevels {
             change_seconds,
         })
     }
+
+    /// The same without a change-over.
+    #[must_use]
+    pub fn at_once(self) -> Self {
+        match self {
+            Self::Finest => self,
+            Self::BySize(settings) => Self::BySize(MeshLevelSettings {
+                change_seconds: 0.0,
+                ..settings
+            }),
+        }
+    }
 }
 
 /// How [`MeshLevels::BySize`] chooses.

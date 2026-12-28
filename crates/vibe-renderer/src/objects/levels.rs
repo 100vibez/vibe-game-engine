@@ -31,6 +31,8 @@ pub struct InLevels {
     /// The place of the thing in the list that [`ObjectTable::set_leveled`] got.
     pub thing: u32,
     pub levels: Range<usize>,
+    /// Whether that is the finest level of its model that has a mesh.
+    pub is_finest: bool,
 }
 
 /// A thing that has levels of detail.
@@ -165,11 +167,15 @@ impl Chosen {
         let leaving = self.leaving.filter(|_| level.abs_diff(self.level) <= 1);
         if let Some((before, gone)) = leaving {
             let gone = gone + step;
-            return Self {
-                leaving: (gone < 1.0).then_some((before, gone)),
-                ..self
-            };
+            if gone < 1.0 {
+                return Self {
+                    leaving: Some((before, gone)),
+                    ..self
+                };
+            }
         }
+        // A change that ends makes room for the next in the same frame, so a frame in which
+        // nothing changes shows the right level.
         // Over more than one level the eye jumped, and not the thing.
         let is_next = level.abs_diff(self.level) == 1;
         Self {
@@ -181,20 +187,17 @@ impl Chosen {
 
 impl ObjectTable {
     /// Says which things of a table that [`Self::replace`] has made have levels of detail. What
-    /// the camera saw of an entity before goes on.
+    /// the camera saw of an entity before goes on, unless it has another model now.
     pub fn set_leveled(&mut self, things: Vec<Leveled>) {
         let old = std::mem::take(&mut self.levels);
         let entities = old.things.iter().map(|thing| thing.entity);
-        let before: HashMap<Entity, Chosen> = entities.zip(old.chosen).collect();
+        let seen = old.things.iter().map(|thing| &thing.sizes).zip(old.chosen);
+        let before: HashMap<Entity, _> = entities.zip(seen).collect();
         let chosen = |thing: &Leveled| {
-            let chosen = before.get(&thing.entity).copied().unwrap_or_default();
-            let is_there = |level: usize| level <= thing.sizes.len();
-            let leaving = chosen.leaving.filter(|(level, _)| is_there(*level));
-            if is_there(chosen.level) {
-                Chosen { leaving, ..chosen }
-            } else {
-                Chosen::default()
-            }
+            let before = before.get(&thing.entity);
+            // Each load of a model has sizes of its own.
+            let same = before.filter(|(sizes, _)| Arc::ptr_eq(sizes, &thing.sizes));
+            same.map(|(_, chosen)| *chosen).unwrap_or_default()
         };
         self.levels = Levels {
             chosen: things.iter().map(chosen).collect(),
@@ -204,12 +207,13 @@ impl ObjectTable {
     }
 
     /// Chooses the level of each thing for the camera of a frame, which `seconds` have passed
-    /// before. Other views follow from it or choose for themselves ([`Viewer`]).
+    /// before. Other views follow from it or choose for themselves ([`Viewer`]). `at_once` is an
+    /// entity whose levels have no change-over.
     pub fn choose_levels(
         &mut self,
         queue: &Queue,
         (view, projection, eye): (&Mat4, &Mat4, Vec3),
-        settings: MeshLevels,
+        (settings, at_once): (MeshLevels, Option<Entity>),
         seconds: f32,
     ) {
         if settings != std::mem::replace(&mut self.levels.settings, settings) {
@@ -231,7 +235,8 @@ impl ObjectTable {
             } else {
                 size_from(eye, focal, &ball)
             };
-            let sizes = &self.levels.things[index].sizes;
+            let Leveled { entity, sizes, .. } = &self.levels.things[index];
+            let step = step.filter(|_| at_once != Some(*entity));
             let level = level_at(size, sizes, by_size.nearer);
             let back = level_at(size, sizes, by_size.nearer * WAY_BACK);
             let is_seen = frustum.intersects_sphere(ball.center, ball.radius);

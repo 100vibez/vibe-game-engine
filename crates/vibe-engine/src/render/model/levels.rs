@@ -15,7 +15,9 @@ use crate::render::mesh_cache::MergedMesh;
 pub(in crate::render) struct ModelLevels {
     /// Of each mesh of the model.
     meshes: Arc<[Range<usize>]>,
-    /// The ball around the finest level.
+    /// The finest level that has a mesh.
+    pub finest: usize,
+    /// The ball around it.
     ball: Bounds,
     sizes: Arc<[f32]>,
     count: usize,
@@ -33,13 +35,11 @@ impl ModelLevels {
             return None;
         }
         let merged: Vec<_> = merged.collect();
-        // The finest level may be empty, and then all of the model says how large it is.
-        let has_finest = merged.iter().any(|(levels, _)| levels.contains(&0));
-        let finest = merged
-            .iter()
-            .filter(|(levels, _)| levels.contains(&0) || !has_finest);
-        let points = finest.flat_map(|(_, mesh)| &mesh.data.vertices);
+        let finest = merged.iter().map(|(levels, _)| levels.start).min()?;
+        let meshes = merged.iter().filter(|(levels, _)| levels.contains(&finest));
+        let points = meshes.flat_map(|(_, mesh)| &mesh.data.vertices);
         Some(Self {
+            finest,
             ball: Bounds::around(points.map(|vertex| Vec3::from(vertex.position))),
             meshes: merged.into_iter().map(|(levels, _)| levels).collect(),
             sizes: sizes.into(),

@@ -68,9 +68,9 @@ fn req_rnd_155_only_a_step_in_view_has_a_change_over() {
             (1, None)
         ]
     );
-    // The way back waits until the change is over.
-    let back = leaving(&[0.6, 0.4, 0.9, 0.9, 0.9, 0.9], step);
-    assert_eq!(back[4..], [(1, None), (0, Some((1, 0.0)))]);
+    // The way back waits until the change is over, and no frame between the two has settled.
+    let back = leaving(&[0.6, 0.4, 0.9, 0.9, 0.9], step);
+    assert_eq!(back[3..], [(1, Some((0, 0.8))), (0, Some((1, 0.0)))]);
     // A jump ends a change that goes on.
     let jump = leaving(&[0.6, 0.4, 0.05], step);
     assert_eq!(jump[1..], [(1, Some((0, 0.0))), (3, None)]);

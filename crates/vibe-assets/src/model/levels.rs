@@ -40,9 +40,23 @@ impl Model {
     /// How many levels of detail the model has: 1 for a model whose nodes name none.
     #[must_use]
     pub fn level_count(&self) -> usize {
-        let names = self.nodes.iter().filter_map(|node| node.name.as_deref());
-        let levels = names.filter_map(level_in).map(|(_, level)| level + 1);
-        levels.max().unwrap_or(1)
+        let levels = self.own_levels().into_iter().flatten();
+        levels.map(|(_, level)| level + 1).max().unwrap_or(1)
+    }
+
+    /// Of each node, the thing and the level that its name says. What hangs on a node of a level
+    /// is a part of that level, whatever its own name, and has `None`.
+    fn own_levels(&self) -> Vec<Option<(String, usize)>> {
+        let mut hangs: Vec<bool> = Vec::with_capacity(self.nodes.len());
+        let mut own: Vec<Option<(String, usize)>> = Vec::with_capacity(self.nodes.len());
+        for node in &self.nodes {
+            let parent = node.parent.filter(|parent| *parent < own.len());
+            let is_part = parent.is_some_and(|parent| own[parent].is_some() || hangs[parent]);
+            let name = node.name.as_deref().filter(|_| !is_part);
+            own.push(name.and_then(level_in));
+            hangs.push(is_part);
+        }
+        own
     }
 
     /// The meshes that the nodes show, each with its place at rest and the levels of detail that
@@ -53,24 +67,11 @@ impl Model {
     /// without such a name belongs to every level.
     #[must_use]
     pub fn meshes_in_levels(&self) -> Vec<(PlacedMesh, Range<usize>)> {
-        let count = self.level_count();
-        let named: Vec<Option<(String, usize)>> = self
-            .nodes
-            .iter()
-            .map(|node| node.name.as_deref().and_then(level_in))
-            .collect();
-        // What hangs on a node of a level is a part of that level, whatever its own name.
-        let mut hangs: Vec<bool> = Vec::with_capacity(self.nodes.len());
-        for node in &self.nodes {
-            let is_in = |parent: usize| named[parent].is_some() || hangs[parent];
-            hangs.push(
-                node.parent
-                    .is_some_and(|parent| parent < hangs.len() && is_in(parent)),
-            );
-        }
+        let own = self.own_levels();
+        let named = || own.iter().flatten();
+        let count = named().map(|(_, level)| level + 1).max().unwrap_or(1);
         let mut things: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-        let own = named.iter().zip(&hangs).filter(|(_, hangs)| !**hangs);
-        for (thing, level) in own.filter_map(|(named, _)| named.as_ref()) {
+        for (thing, level) in named() {
             things.entry(thing).or_default().push(*level);
         }
         let shown_in = |(thing, level): &(String, usize)| {
@@ -85,7 +86,7 @@ impl Model {
             first..next.copied().unwrap_or(count)
         };
         let mut levels: Vec<Option<Range<usize>>> = Vec::with_capacity(self.nodes.len());
-        for (node, named) in self.nodes.iter().zip(&named) {
+        for (node, named) in self.nodes.iter().zip(&own) {
             let parent = node.parent.and_then(|parent| levels.get(parent)?.clone());
             levels.push(parent.or_else(|| named.as_ref().map(shown_in)));
         }
@@ -215,11 +216,12 @@ mod tests {
         // The stone that hangs on the finest tree says nothing about the stone beside it.
         let nodes = [
             ("tree_LOD0", None, true),
-            ("stone_LOD1", Some(0), true),
+            ("stone_LOD15", Some(0), true),
             ("tree_LOD1", None, true),
             ("stone_LOD0", None, true),
         ];
         assert_eq!(levels(&nodes), [(0, 0..1), (1, 0..1), (2, 1..2), (3, 0..2)]);
+        assert_eq!(model(&nodes).level_count(), 2);
         // With an empty finest level the model shows the first that has a mesh.
         let nodes = [
             ("fern_LOD0", None, false),

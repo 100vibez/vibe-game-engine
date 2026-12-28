@@ -11,8 +11,9 @@ use crate::model_loader::ModelLoader;
 /// The folder, inside the cache folder, of the pictures of models. Its name changes when the
 /// pictures are drawn otherwise, so that pictures drawn the old way are not shown: version 2
 /// draws every part of a model where the file places it, at 256 pixels; version 3 lights it
-/// with a studio light on a mid-grey background (REQ-EDITOR-222).
-const MODEL_PICTURES_DIR: &str = "models-3";
+/// with a studio light on a mid-grey background (REQ-EDITOR-222); version 4 has the finest level
+/// of detail alone (REQ-RND-155).
+const MODEL_PICTURES_DIR: &str = "models-4";
 
 impl ThumbnailCache {
     /// Sets the mesh thumbnail renderer.

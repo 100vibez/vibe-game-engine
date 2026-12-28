@@ -4,7 +4,7 @@
 use super::ModelUniformPbr;
 
 /// The first number that the clear coat and the mark of a pane do not use.
-const ABOVE_COAT: f32 = 131_072.0;
+pub(super) const ABOVE_COAT: f32 = 131_072.0;
 
 impl ModelUniformPbr {
     /// Sets that the object comes or goes as a level of detail: the part of the pixels that the
@@ -43,5 +43,11 @@ mod tests {
             assert!(row.has_coat());
         }
         assert_eq!(row.texture_mapping[3], coat);
+        // A new coat leaves the change alone.
+        row.set_change(Some((0.5, true)));
+        let changing = row.texture_mapping[3];
+        row.set_coat(0.0, 0.5);
+        row.set_coat(1.0, 1.0);
+        assert_eq!(row.texture_mapping[3], changing);
     }
 }

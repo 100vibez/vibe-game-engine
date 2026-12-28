@@ -74,7 +74,7 @@ Option 1 for the place, option 1 for what decides, and option 2 for the change, 
 - **All levels are in the memory of the GPU** as long as the model is.
 - **Bounced light of a ray that starts on a coarse level** meets the finest one.
 - **A file that has such names already** for another reason is now read as levels, and shows one of them at a time. Off shows the finest.
-- **Water with levels of its own** changes at once.
+- **Water with levels of its own**, and everything in the views of materials for debugging, changes at once.
 - **The editor picks a thing by its finest level**, also where a coarser one or nothing is drawn.
 - **The choice is made on the CPU** for every thing with levels in each frame.
 - **Not built:** making coarse levels from a fine one, pictures of a thing in place of it (#1621), and loading levels one by one.

@@ -471,7 +471,8 @@ impl RenderState {
             let lists = fixed + usize::from(scene_data.water.is_some()) + GLOW_LISTS;
             pass_resources.ray_snapshot = self.rays.frame(&self.context, &table);
             table.begin_frame(&self.context.device, lists);
-            let lists = self.camera_lists(&mut table, &camera_for_buffer, delta_time);
+            let water = scene_data.water.as_ref().map(|water| water.entity);
+            let lists = self.camera_lists(&mut table, (&camera_for_buffer, water), delta_time);
             pass_resources.camera_lists = Arc::new(lists);
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));

@@ -54,7 +54,7 @@ impl DrawObject {
     #[must_use]
     pub fn is_finest(&self) -> bool {
         let part = self.in_levels.as_ref();
-        part.is_none_or(|part| part.levels.contains(&0))
+        part.is_none_or(|part| part.is_finest)
     }
 
     pub(super) fn batch_key(&self) -> BatchKey {

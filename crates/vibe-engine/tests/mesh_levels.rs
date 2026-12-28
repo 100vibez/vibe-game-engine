@@ -16,7 +16,7 @@ use vibe_engine::renderer::mesh::PrimitiveType;
 use vibe_engine::renderer::work::{FrameCounts, ViewCounts};
 use vibe_engine::renderer::{
     DirectionalLight, Material, Mesh, MeshData, MeshLevelSettings, MeshLevels, QualityTier,
-    ReflectionProbe, RenderConfig, SunShadows, Surface, Transparent,
+    ReflectionProbe, RenderConfig, Smoothing, SunShadows, Surface, Transparent,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -384,4 +384,54 @@ fn req_rnd_155_the_counts_have_what_the_frame_draws() {
         };
         assert_eq!(frame(&mut renderer).camera.draw_calls, expected);
     }
+}
+
+// REQ-RND-155, criterion 5
+#[test]
+fn req_rnd_155_what_moves_while_it_changes_has_its_own_motion() {
+    let config = RenderConfig {
+        smoothing: Smoothing::Temporal,
+        ..config(MeshLevels::BySize(MeshLevelSettings {
+            nearer: 1.0,
+            change_seconds: 0.4,
+        }))
+    };
+    // A ball that rests in the finest level, and one that goes away and changes. They are drawn
+    // together, and which of them is the first must not matter.
+    let (rests, goes) = (Vec3::new(-1.6, 0.0, -3.0), Vec3::new(1.0, 0.0, -3.9));
+    let mut pictures = Vec::new();
+    for places in [[rests, goes], [goes, rests]] {
+        let mut small = model(&[level(16, RED), level(16, RED)], &[0.42]);
+        small.nodes[1].transform = Mat4::from_scale(Vec3::splat(0.5)).to_cols_array_2d();
+        let Some(mut renderer) = scene(small, &[], &config) else {
+            return;
+        };
+        let balls = places.map(|place| {
+            let ball = (Transform::from_position(place), Mesh::asset(MODEL));
+            (place, renderer.world_mut().spawn(ball))
+        });
+        let (_, moved) = balls
+            .into_iter()
+            .find(|(place, _)| *place == goes)
+            .expect("a ball");
+        for x in -4..=4 {
+            let middle = Vec3::new(x as f32, 0.0, -7.0);
+            add_box(
+                &mut renderer,
+                middle,
+                Vec3::new(0.3, 9.0, 0.1),
+                Material::default(),
+            );
+        }
+        renderer.set_frame_seconds(0.05);
+        frame(&mut renderer);
+        for step in 1..=6 {
+            let world = renderer.world_mut();
+            let place = world.get_mut::<Transform>(moved);
+            place.expect("a place").position = goes + Vec3::new(0.15, 0.0, -0.1) * step as f32;
+            frame(&mut renderer);
+        }
+        pictures.push(picture(&mut renderer));
+    }
+    assert!(pictures[0] == pictures[1]);
 }

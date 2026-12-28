@@ -252,9 +252,7 @@ impl RenderState {
         let hides_repeats = self.hides_repeats(&piece);
         let first = new.objects.len();
         let in_levels = new.in_levels(&piece);
-        let is_finest = in_levels
-            .as_ref()
-            .is_none_or(|part| part.levels.contains(&0));
+        let is_finest = in_levels.as_ref().is_none_or(|part| part.is_finest);
         if piece.kind != SurfaceKind::Transparent && is_finest {
             new.traced.push(TraceObject {
                 mesh: Arc::clone(&piece.mesh.proxy),
