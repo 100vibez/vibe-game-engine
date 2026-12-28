@@ -266,10 +266,8 @@ impl Arrival {
 fn model(index: usize) -> Model {
     let shift = index as f32 * 0.0001;
     Model {
-        nodes: vec![ModelNode {
-            mesh_index: 0,
-            transform: Mat4::IDENTITY.to_cols_array_2d(),
-        }],
+        nodes: vec![ModelNode::of_mesh(0, Mat4::IDENTITY.to_cols_array_2d())],
+        clips: Vec::new(),
         meshes: vec![MeshInModel {
             name: None,
             parts: vec![MeshPart {

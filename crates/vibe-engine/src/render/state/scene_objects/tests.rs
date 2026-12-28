@@ -30,12 +30,10 @@ fn triangle() -> Model {
         name: None,
         parts: vec![primitive],
     };
-    let node = ModelNode {
-        mesh_index: 0,
-        transform: Mat4::IDENTITY.to_cols_array_2d(),
-    };
+    let node = ModelNode::of_mesh(0, Mat4::IDENTITY.to_cols_array_2d());
     Model {
         nodes: vec![node],
+        clips: Vec::new(),
         meshes: vec![mesh],
         materials: Vec::new(),
         textures: Vec::new(),

@@ -31,8 +31,8 @@ pub(crate) fn placed(
     mesh: Option<&MeshOfModel>,
 ) -> Result<Vec<(usize, Mat4)>, String> {
     let placed = model
-        .nodes
-        .iter()
+        .placed_meshes()
+        .into_iter()
         .map(|node| (node.mesh_index, Mat4::from_cols_array_2d(&node.transform)));
     let Some(mesh) = mesh else {
         let placed: Vec<_> = placed.collect();

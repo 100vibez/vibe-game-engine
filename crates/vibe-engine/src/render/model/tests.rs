@@ -57,6 +57,7 @@ fn each_image_is_loaded_once_for_each_use() {
     };
     let scene = ModelData {
         nodes: vec![],
+        clips: Vec::new(),
         meshes: vec![],
         materials: vec![],
         // Two textures show the same image, and one is not used.

@@ -53,7 +53,7 @@ impl Shape {
     }
 
     fn of_model(model: &Model) -> Option<Self> {
-        let parts = model.nodes.iter().flat_map(|node| {
+        let parts = model.placed_meshes().into_iter().flat_map(|node| {
             let place = Mat4::from_cols_array_2d(&node.transform);
             let mesh = model.meshes.get(node.mesh_index);
             let primitives = mesh.map_or(&[][..], |mesh| &mesh.parts[..]);
