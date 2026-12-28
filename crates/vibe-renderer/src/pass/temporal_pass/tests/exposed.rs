@@ -10,7 +10,13 @@ const STOPS: f32 = 12.0;
 
 /// A picture of dark and bright bars of three pixels: a trunk before the morning sky.
 fn bars(times: f32) -> Vec<[u16; 4]> {
-    let light = |at: u32| if (at % WIDTH / 3).is_multiple_of(2) { 0.02 } else { 1.5 };
+    let light = |at: u32| {
+        if (at % WIDTH / 3).is_multiple_of(2) {
+            0.02
+        } else {
+            1.5
+        }
+    };
     let pixel = |at| [0.8, 1.0, 0.6].map(|part: f32| f32_to_f16(part * light(at) * times));
     let pixels = (0..WIDTH * WIDTH).map(pixel);
     pixels.map(|[r, g, b]| [r, g, b, f32_to_f16(1.0)]).collect()
