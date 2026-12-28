@@ -1,0 +1,127 @@
+//! The sound of the proof run, without a sound device: to listen to it from a file, and to
+//! test what is heard on the road itself.
+
+use vibe_engine::physics::VehicleState;
+
+use super::{car_wet_load, Heard, Mixer, Said};
+use crate::car::WHEELBASE;
+use crate::game::{engine_now, Car};
+use crate::road;
+use crate::sim::Sim;
+
+/// The samples in a second.
+pub const RATE: u32 = 48_000;
+/// The steps of the drive in a second, and the most of them: a minute and a half.
+const STEPS: u32 = 60;
+const MOST: u32 = 90 * STEPS;
+/// The seconds in which the car stands before the drive and after it.
+const STANDS: u32 = 2;
+
+/// What is heard on the proof run, and where the car was.
+#[derive(Debug, Clone, Default)]
+pub struct Run {
+    /// The frames, left and right.
+    pub frames: Vec<[f32; 2]>,
+    /// The station of the survey after each step.
+    pub stations: Vec<f64>,
+}
+
+impl Run {
+    /// The frames of one step.
+    #[must_use]
+    pub fn of_step(&self, step: usize) -> &[[f32; 2]] {
+        let long = (RATE / STEPS) as usize;
+        self.frames
+            .get(step * long..(step + 1) * long)
+            .unwrap_or(&[])
+    }
+}
+
+/// Drives the proof run and makes its sound, from the seat or from behind the car.
+///
+/// # Panics
+///
+/// When the road of the first drive cannot be read.
+#[must_use]
+pub fn proof_run(inside: bool) -> Run {
+    let mut sim = Sim::on_road(road::START);
+    let mut heard = Heard::default();
+    let mut mixer = Mixer::new(&heard.now, RATE);
+    let mut run = Run::default();
+    let mut stood = 0;
+    for step in 0..MOST {
+        let controls = if step < STANDS * STEPS {
+            sim.step(crate::driving::Controls::default());
+            crate::driving::Controls::default()
+        } else {
+            sim.step_with_autopilot()
+        };
+        heard.tell(&said(&sim, controls, inside));
+        run.frames
+            .extend((0..RATE / STEPS).map(|_| mixer.frame(&heard.now)));
+        run.stations.push(sim.surveyed());
+        let is_over = sim.surveyed() > road::FIRST_DRIVE && sim.speed().abs() < 0.05;
+        stood = if is_over { stood + 1 } else { 0 };
+        if stood > STANDS * STEPS {
+            break;
+        }
+    }
+    run
+}
+
+/// What the game would tell the sound of this step.
+fn said(sim: &Sim, controls: crate::driving::Controls, inside: bool) -> Said {
+    let course = sim.course.as_ref().expect("the car is on the road");
+    let (place, right) = sim.place.unwrap_or_default();
+    let half = f64::from(WHEELBASE) / 2.0;
+    let car = Car {
+        controls,
+        driver: sim.driver.clone(),
+        ..Default::default()
+    };
+    let state = sim.app.world().get::<VehicleState>(sim.car);
+    Said {
+        step: 1.0 / f64::from(STEPS),
+        engine: engine_now(&car),
+        speed: sim.speed(),
+        station: course.surveyed(place),
+        axles: [place + half, place - half].map(|axle| course.surveyed(axle)),
+        right,
+        half: course.road.width_at(place) / 2.0,
+        wet_load: state.map_or(0.0, car_wet_load),
+        inside,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The loudness of some frames, in decibels under the most that there is.
+    fn level(frames: &[[f32; 2]]) -> f32 {
+        let sum: f32 = frames.iter().flatten().map(|side| side * side).sum();
+        10.0 * (sum / (2 * frames.len()).max(1) as f32).max(1e-12).log10()
+    }
+
+    #[test]
+    fn the_proof_run_begins_and_ends_with_the_idle_and_stays_under_the_limit() {
+        for inside in [false, true] {
+            let run = proof_run(inside);
+            let steps = run.stations.len();
+            assert!(run.stations[steps - 1] > road::FIRST_DRIVE);
+            let most = run.frames.iter().flatten();
+            let most = most.fold(0.0_f32, |most, side| most.max(side.abs()));
+            // The sheet leaves 3 dB.
+            assert!((0.2..0.71).contains(&most), "{most}");
+            let seconds = |from: usize, to: usize| {
+                &run.frames[from * RATE as usize..to * RATE as usize]
+            };
+            let idle = level(seconds(1, 2));
+            let pull = level(seconds(3, 5));
+            let whole = run.frames.len() / RATE as usize;
+            let end = level(seconds(whole - 1, whole));
+            assert!(pull > idle + 6.0, "idle {idle}, pull {pull}");
+            assert!((end - idle).abs() < 2.0, "idle {idle}, end {end}");
+        }
+    }
+}

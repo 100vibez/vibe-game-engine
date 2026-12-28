@@ -66,6 +66,9 @@ in each step what the car does, and `sound/` makes the samples: the pulses of th
 cylinders from the same turns as the dial, the iron grate under each axle at 118 m, the
 return of the engine from the slate at the left, and the tyres on the wet road.
 
+`cargo run --release -p copper-cut --bin listen -- <file.wav>` writes the sound of the proof
+run to a file, heard from behind the car, or with `seat` after the file from the seat.
+
 ## Measured drives
 
 | Command | What it does |

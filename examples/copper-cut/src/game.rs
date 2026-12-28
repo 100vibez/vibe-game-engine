@@ -396,7 +396,7 @@ fn drive(
 }
 
 /// What the engine does, for the sound.
-fn engine_now(car: &Car) -> EngineNow {
+pub(crate) fn engine_now(car: &Car) -> EngineNow {
     let gearbox = car.driver.gearbox;
     let steered = car.driver.steer;
     let pedal = match gearbox.gear {

@@ -11,6 +11,7 @@ mod iron;
 mod mixer;
 mod motor;
 mod parts;
+pub mod run;
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -128,30 +129,65 @@ fn follow(
     cars: Query<&VehicleState, With<Car>>,
     mut heard: ResMut<Heard>,
 ) {
-    let step = time.step().as_secs_f64();
-    let began = heard.seconds;
-    heard.seconds += step;
-    let now = heard.now.clone();
-    now.rpm.set(engine.rpm);
-    now.torque.set(engine.torque);
-    now.cut.store(engine.is_shifting, Ordering::Relaxed);
-    now.inside.store(chase.from_the_seat, Ordering::Relaxed);
-    now.speed.set(driven.speed);
-    now.wet_load.set(cars.iter().next().map_or(0.0, wet_load));
-    let half = course.road.width_at(course.at(driven.station)) / 2.0;
-    now.rock.set(slate_at(driven.station));
-    now.rock_delay.set(slate_delay(half, driven.right));
-    let Some(last) = heard.axles.replace(driven.axles) else {
-        return;
-    };
-    // A car that is put back does not drive over what is between.
-    if (driven.axles[0] - last[0]).abs() > MOST_IN_A_STEP {
-        now.resets.fetch_add(1, Ordering::Relaxed);
-        return;
-    }
-    for axle in 0..2 {
-        if let Some(part) = crossing(last[axle], driven.axles[axle]) {
-            strike(&now, axle, began + part * step);
+    heard.tell(&Said {
+        step: time.step().as_secs_f64(),
+        engine: *engine,
+        speed: driven.speed,
+        station: driven.station,
+        axles: driven.axles,
+        right: driven.right,
+        half: course.road.width_at(course.at(driven.station)) / 2.0,
+        wet_load: cars.iter().next().map_or(0.0, car_wet_load),
+        inside: chase.from_the_seat,
+    });
+}
+
+/// What the sound is told of one step.
+#[derive(Debug, Clone, Copy)]
+struct Said {
+    /// The seconds of the step.
+    step: f64,
+    engine: EngineNow,
+    /// The speed along the nose, in m/s.
+    speed: f32,
+    /// The stations of the car, and of its front and its rear axle.
+    station: f64,
+    axles: [f64; 2],
+    /// How far the car is to the right of the middle of the road, and half its width.
+    right: f64,
+    half: f64,
+    /// How much of its weight the car puts on the wet road.
+    wet_load: f32,
+    /// The ear is in the car.
+    inside: bool,
+}
+
+impl Heard {
+    /// Writes what the car did in a step for the thread of the sound.
+    fn tell(&mut self, said: &Said) {
+        let began = self.seconds;
+        self.seconds += said.step;
+        let now = &self.now;
+        now.rpm.set(said.engine.rpm);
+        now.torque.set(said.engine.torque);
+        now.cut.store(said.engine.is_shifting, Ordering::Relaxed);
+        now.inside.store(said.inside, Ordering::Relaxed);
+        now.speed.set(said.speed);
+        now.wet_load.set(said.wet_load);
+        now.rock.set(slate_at(said.station));
+        now.rock_delay.set(slate_delay(said.half, said.right));
+        let Some(last) = self.axles.replace(said.axles) else {
+            return;
+        };
+        // A car that is put back does not drive over what is between.
+        if (said.axles[0] - last[0]).abs() > MOST_IN_A_STEP {
+            now.resets.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+        for axle in 0..2 {
+            if let Some(part) = crossing(last[axle], said.axles[axle]) {
+                strike(now, axle, began + part * said.step);
+            }
         }
     }
 }
@@ -162,7 +198,7 @@ const MOST_IN_A_STEP: f64 = 3.0;
 const EARTH: f32 = 9.81;
 
 /// How much of its weight the car puts on the wet pavement: 1 when it stands there.
-fn wet_load(state: &VehicleState) -> f32 {
+fn car_wet_load(state: &VehicleState) -> f32 {
     let on_the_road = (state.wheels.iter())
         .filter(|wheel| wheel.ground.is_some() && wheel.surface.0 == surface::ASPHALT);
     on_the_road.map(|wheel| wheel.load).sum::<f32>() / (MASS * EARTH)
