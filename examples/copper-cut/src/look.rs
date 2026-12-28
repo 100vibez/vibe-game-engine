@@ -9,8 +9,8 @@
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
-    AerialPerspective, Bloom, LitAir, Occlusion, QualityTier, Reflections, SceneBloom, SceneGrade,
-    Skybox, Smoothing, SsrSettings, SunShadows, Tonemapping,
+    AerialPerspective, AmbientLight, Bloom, LitAir, Occlusion, QualityTier, Reflections,
+    SceneBloom, SceneGrade, Skybox, Smoothing, SsrSettings, SunShadows, Tonemapping,
 };
 
 /// The sun stands 16 degrees over the ground, 28 degrees to the left of where the road
@@ -20,6 +20,18 @@ const SUN_ASIDE: f32 = 28.0;
 /// The air hides 1 − e^(−distance ÷ this many metres) of what is far away: about a third at
 /// 800 m, six tenths at 1,600 m and five sixths at 3,000 m.
 const AIR_REACH: f32 = 1650.0;
+
+/// The light of the sun on a surface that faces it, in lux: a clear morning, an hour after
+/// sunrise. The scene is in the units of real light, so that the lamps of the car, which
+/// their file gives in candela a square metre, have the brightness beside the sun that real
+/// lamps have.
+const SUN_LUX: f32 = 25_000.0;
+/// The exposure, in stops, fixed for the whole road: a sunlit white wall is a little under
+/// white in the picture.
+const EXPOSURE: f32 = -12.44;
+/// The light of the shade from everywhere, in candela a square metre: cool, and enough to
+/// read the rock and the tread of the tyres.
+const SHADE: f32 = 1400.0;
 
 /// The direction towards the sun. The road leaves along +Z and its left is +X.
 pub fn towards_sun() -> Vec3 {
@@ -34,8 +46,8 @@ pub fn towards_sun() -> Vec3 {
 /// The sun of the morning: one warm key that throws shadows. The shade gets its cool
 /// colour from the sky.
 pub fn sun() -> DirectionalLight {
-    DirectionalLight::new(-towards_sun(), Vec3::new(1.0, 0.80, 0.58))
-        .with_intensity(3.5)
+    DirectionalLight::new(-towards_sun(), Vec3::new(1.0, 0.74, 0.48))
+        .with_intensity(SUN_LUX)
         .with_shadows(true)
 }
 
@@ -60,16 +72,22 @@ pub fn dress(scene: &mut SceneDocument) {
     };
     // Warm where the sun is, cool in the shade, and not grey.
     let grade = SceneGrade {
-        contrast: 1.12,
-        saturation: 1.10,
+        contrast: 1.10,
+        saturation: 1.25,
         shadows: [0.95, 0.99, 1.07],
         highlights: [1.05, 1.0, 0.93],
         ..Default::default()
     };
     // The glow of the lamps stays close to them, so that their shape is kept.
     let glow = SceneBloom {
-        strength: 8.0,
+        strength: 2.0,
+        width: 2.5,
         ..Default::default()
+    };
+    // The shade is cool and stays readable: the rock and the tread of the tyres.
+    let shade = AmbientLight {
+        color: Vec3::new(0.70, 0.82, 1.0),
+        intensity: SHADE,
     };
     scene
         .spawn("Look")
@@ -77,6 +95,7 @@ pub fn dress(scene: &mut SceneDocument) {
         .component("FogSettings", &air)
         .component("SceneGrade", &grade)
         .component("SceneBloom", &glow)
+        .component("AmbientLight", &shade)
         .build();
 }
 
@@ -94,7 +113,7 @@ pub fn level() -> QualityTier {
 pub fn render_config() -> RenderConfig {
     let level = level();
     let low = level == QualityTier::Low;
-    RenderConfig {
+    let mut config = RenderConfig {
         sun_shadows: SunShadows::of(level),
         reflections: Reflections::ScreenSpace(wet_reflections(level)),
         occlusion: Occlusion::ScreenSpace(level.ssao_settings()),
@@ -103,9 +122,12 @@ pub fn render_config() -> RenderConfig {
         lit_air: if low { LitAir::None } else { LitAir::Volume },
         smoothing: Smoothing::Temporal,
         bloom: Bloom::Glow(Default::default()),
-        tonemapping: Tonemapping::AgX,
+        // This curve keeps the copper and the red of the lamps in the bright parts.
+        tonemapping: Tonemapping::ACES,
         ..Default::default()
-    }
+    };
+    config.output.exposure = EXPOSURE;
+    config
 }
 
 /// Reflections on the screen that reach the damp lane: its roughness is 0.43 with 0.06 of
@@ -164,9 +186,9 @@ pub fn copper_paint() -> Material {
     }
 }
 
-/// The light of a tail lamp on the road behind the car, for its red return on the wet
-/// surface. It sits at the lamp. `brake` from 0 (running) to 1.
+/// The light of a tail lamp on the road behind the car, in candela, for its red return on
+/// the wet surface. It sits at the lamp. `brake` from 0 (running) to 1.
 pub fn tail_light(brake: f32) -> PointLight {
-    PointLight::new(Vec3::new(1.0, 0.07, 0.03), 4.0)
-        .with_intensity(0.25 + 0.75 * brake.clamp(0.0, 1.0))
+    PointLight::new(Vec3::new(1.0, 0.07, 0.03), 3.0)
+        .with_intensity(12.0 + 90.0 * brake.clamp(0.0, 1.0))
 }
