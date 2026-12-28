@@ -52,8 +52,17 @@ pub(crate) fn gbuffer(deferred: bool, coats: bool) -> String {
         (true, true) => shader_file!("gbuffer_coat.wgsl"),
         (false, true) => shader_file!("gbuffer_f0_under_coat.wgsl"),
     };
+    let mut surface = shader_file!("gbuffer.wgsl").into_owned();
+    if coats && !deferred {
+        // The other frames keep the vertices as they are, to the last bit of their places.
+        let (field, value) = ("row: u32,\n}", "    out.row = row;\n");
+        let place = "row: u32,\n    @location(6) world_position: vec3<f32>,\n}";
+        surface = surface.replace(field, place);
+        let given = format!("{value}    out.world_position = world_position.xyz;\n");
+        surface = surface.replace(value, &given);
+    }
     [
-        shader_file!("gbuffer.wgsl"),
+        surface.into(),
         shader_file!("environment_brdf.wgsl"),
         shader_file!("coat_row.wgsl"),
         reflectance,

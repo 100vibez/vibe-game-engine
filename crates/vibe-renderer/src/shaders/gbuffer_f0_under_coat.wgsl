@@ -21,3 +21,8 @@ fn reflectance_of(
     let left = ((f0 * own.x + own.y) * (1.0 - taken) - own.y) / max(own.x, 1e-3);
     return vec4<f32>(roughness, saturate(left));
 }
+
+/// The direction to the camera. `shader::gbuffer` adds the place to what the vertices give.
+fn viewer_of(in: VertexOutput) -> vec3<f32> {
+    return normalize(camera.camera_position.xyz - in.world_position);
+}
