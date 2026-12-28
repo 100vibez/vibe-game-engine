@@ -165,11 +165,66 @@ fn req_rnd_024_every_shader_of_a_surface_reads_lamps_only_through_the_lists() {
     }
 }
 
-#[test]
-fn every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings() {
-    for (key, entry) in cases() {
-        let [declared, used] = bindings(key, entry);
-        assert_eq!(declared, used, "declared and not used: {key:?} {entry:?}");
-        assert_eq!(used, layout(key), "{key:?} {entry:?}");
+/// Thousands of shaders take one test up to half a minute without optimisation, so they are
+/// shared out: a test for each entry, and one more for what is special in it.
+mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    /// Whether the shader has a part that few scenes choose: lit air, looks or a clear coat.
+    fn is_special(key: SurfaceShader) -> bool {
+        key.lit_air || key.looks || key.clear_coat != ClearCoat::None
+    }
+
+    fn share(entry: SurfaceEntry, special: bool) -> impl Iterator<Item = SurfaceShader> {
+        let own = cases().filter(move |(key, e)| *e == entry && is_special(*key) == special);
+        own.map(|(key, _)| key)
+    }
+
+    fn check(entry: SurfaceEntry, special: bool) {
+        for key in share(entry, special) {
+            let [declared, used] = bindings(key, entry);
+            assert_eq!(declared, used, "declared and not used: {key:?} {entry:?}");
+            assert_eq!(used, layout(key), "{key:?} {entry:?}");
+        }
+    }
+
+    /// Makes a test of each share, and `SHARES` of the same list, so that the last test counts
+    /// what the others check.
+    macro_rules! shares {
+        ($($name:ident: $entry:ident, $special:literal;)*) => {
+            const SHARES: &[(SurfaceEntry, bool)] = &[$((SurfaceEntry::$entry, $special)),*];
+
+            $(
+                #[test]
+                fn $name() {
+                    check(SurfaceEntry::$entry, $special);
+                }
+            )*
+        };
+    }
+
+    shares! {
+        forward_plain: Forward, false;
+        forward_special: Forward, true;
+        forward_hiding_repeats_plain: ForwardHidingRepeats, false;
+        forward_hiding_repeats_special: ForwardHidingRepeats, true;
+        deferred_plain: Deferred, false;
+        deferred_special: Deferred, true;
+        text_plain: Text, false;
+        text_special: Text, true;
+    }
+
+    #[test]
+    fn the_shares_have_every_shader_once() {
+        let mut seen = HashSet::new();
+        for &(entry, special) in SHARES {
+            for key in share(entry, special) {
+                assert!(seen.insert((key, entry)), "twice: {key:?} {entry:?}");
+            }
+        }
+        assert_eq!(seen, cases().collect());
+        assert_eq!(seen.len(), 4864);
     }
 }
