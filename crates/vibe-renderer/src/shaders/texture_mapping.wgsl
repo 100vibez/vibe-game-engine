@@ -25,6 +25,27 @@ fn map_vertex(
     return MappedVertex(uv * mapping.xy, tangent);
 }
 
+// The maps of a material that are read at the second texture coordinate of a vertex, in the
+// flags of the object above its look (REQ-ASSET-044). A map without its bit is read at the first.
+const SECOND_METALLIC_ROUGHNESS: u32 = 4096u;
+const SECOND_NORMAL: u32 = 8192u;
+const SECOND_EMISSIVE: u32 = 16384u;
+const SECOND_OCCLUSION: u32 = 32768u;
+
+// The second texture coordinate of a vertex as the material places it: repeated as the first
+// one, and the first one itself where the box gives the coordinates.
+fn map_second(mapped: MappedVertex, second: vec2<f32>, mapping: vec4<f32>) -> vec2<f32> {
+    if mapping.z > 0.5 {
+        return mapped.uv;
+    }
+    return second * mapping.xy;
+}
+
+// The coordinate at which a map is read: the second one if `flags` have the bit `map`.
+fn coordinate_of(first: vec2<f32>, second: vec2<f32>, flags: u32, map: u32) -> vec2<f32> {
+    return select(first, second, (flags & map) != 0u);
+}
+
 // Box mapping: the position in metres along the two axes of the object that lie nearest to
 // the face, which the normal of the vertex gives. Across and up are those of the faces of the
 // cube of `MeshData::cube`: on the sides, up is the Y axis of the object.

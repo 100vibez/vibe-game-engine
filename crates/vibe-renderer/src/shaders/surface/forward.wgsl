@@ -58,6 +58,8 @@ struct VertexInput {
     @location(2) uv: vec2<f32>,
     // Tangent for normal mapping: xyz = tangent direction, w = handedness (+1 or -1)
     @location(3) tangent: vec4<f32>,
+    // In a buffer of its own, see `Vertex::with_second_coordinates`.
+    @location(4) uv1: vec2<f32>,
 }
 
 struct VertexOutput {
@@ -71,6 +73,8 @@ struct VertexOutput {
     // Bitangent sign (handedness) for TBN matrix
     @location(5) bitangent_sign: f32,
     @location(6) @interpolate(flat) row: u32,
+    // The coordinate of the maps that do not lie as the base colour does (REQ-ASSET-044).
+    @location(7) uv1: vec2<f32>,
 }
 
 @vertex
@@ -100,6 +104,7 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     out.bitangent_sign = mapped.tangent.w;
 
     out.uv = mapped.uv;
+    out.uv1 = map_second(mapped, in.uv1, objects[row].texture_mapping);
 
     // Calculate view direction (from surface to camera)
     out.view_direction = toward_viewer(out.world_position);
@@ -210,7 +215,7 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
             in.world_tangent,
             in.world_normal,
             in.bitangent_sign,
-            in.uv,
+            coordinate_of(in.uv, in.uv1, flags, SECOND_NORMAL),
             model.metallic_roughness.w
         );
     }
@@ -219,7 +224,8 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     surface.roughness = model.metallic_roughness.y;
     if has_texture(flags, HAS_METALLIC_ROUGHNESS_TEXTURE) {
         // Red is roughness and green is metalness.
-        let sampled = read_map(metallic_roughness_texture, metallic_roughness_sampler, in.uv);
+        let at = coordinate_of(in.uv, in.uv1, flags, SECOND_METALLIC_ROUGHNESS);
+        let sampled = read_map(metallic_roughness_texture, metallic_roughness_sampler, at);
         surface.roughness *= sampled.r;
         surface.metallic *= sampled.g;
     }
@@ -227,7 +233,8 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     transmission = abs(model.emissive_color.w);
     surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z * camera.exposure.x;
     if has_texture(flags, HAS_EMISSIVE_TEXTURE) {
-        let glow = read_map(emissive_texture, emissive_sampler, in.uv);
+        let at = coordinate_of(in.uv, in.uv1, flags, SECOND_EMISSIVE);
+        let glow = read_map(emissive_texture, emissive_sampler, at);
         surface.emissive *= glow.rgb;
         if model.emissive_color.w < 0.0 {
             transmission *= glow.a;
@@ -236,7 +243,8 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     surface.occlusion = 1.0;
     var coat = row_coat(model.texture_mapping.w);
     if has_texture(flags, HAS_OCCLUSION_TEXTURE | HAS_CLEAR_COAT_TEXTURE) {
-        let sampled = read_map(occlusion_texture, occlusion_sampler, in.uv).rgb;
+        let at = coordinate_of(in.uv, in.uv1, flags, SECOND_OCCLUSION);
+        let sampled = read_map(occlusion_texture, occlusion_sampler, at).rgb;
         if has_texture(flags, HAS_OCCLUSION_TEXTURE) {
             surface.occlusion = mix(1.0, sampled.r, model.texture_params.y);
         }

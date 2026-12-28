@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use vibe_assets::gpu_texture::TextureContent;
-use vibe_assets::{Model as ModelData, ModelMaterial};
+use vibe_assets::{Model as ModelData, ModelMaterial, TextureSlot};
 
 use super::material_textures;
 
@@ -11,11 +11,20 @@ use super::material_textures;
 pub(super) fn spread_pairs(materials: &[&ModelMaterial]) -> BTreeSet<(usize, usize)> {
     let pair = |material: &&ModelMaterial| {
         Some((
-            material.metallic_roughness_texture_index?,
-            material.normal_texture_index?,
+            material.applied_texture(TextureSlot::MetallicRoughness)?,
+            spread_normals(material)?,
         ))
     };
     materials.iter().filter_map(pair).collect()
+}
+
+/// The normal map of a material whose spread goes into its roughness (ADR-0098). The two
+/// maps lie on the mesh in the same way, or the spread of one place would roughen another
+/// (REQ-ASSET-044).
+pub(super) fn spread_normals(material: &ModelMaterial) -> Option<usize> {
+    let [roughness, normals] = [TextureSlot::MetallicRoughness, TextureSlot::Normal];
+    let together = material.placement(roughness) == material.placement(normals);
+    material.applied_texture(normals).filter(|_| together)
 }
 
 /// An image that has to be loaded.
@@ -34,7 +43,7 @@ pub(super) fn used_images(
     let mut images = BTreeMap::new();
     // The roughness of a material with a normal map is made with it, see `spread_pairs`.
     let plain = |material: &&&ModelMaterial| {
-        let has_normals = material.normal_texture_index.is_some();
+        let has_normals = spread_normals(material).is_some();
         material_textures(material)
             .into_iter()
             .filter(move |(_, content)| {

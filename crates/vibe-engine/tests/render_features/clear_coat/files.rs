@@ -16,7 +16,7 @@ fn black(name: &str, change: impl Fn(&mut Value)) -> String {
         }}
     });
     change(&mut material);
-    let extensions = json!(["KHR_materials_clearcoat"]);
+    let extensions = json!(["KHR_materials_clearcoat", "KHR_texture_transform"]);
     write_gltf(
         name,
         json!({
@@ -87,4 +87,46 @@ fn req_rnd_152_a_coat_does_not_wait_for_a_lost_occlusion() {
     let lost = parts(&lost).expect("there is a GPU");
     assert!(kept[0] > 0.015, "{kept:?}");
     assert!((lost[0] - kept[0]).abs() < 1e-4, "{lost:?} for {kept:?}");
+}
+
+/// Criterion 2: the picture of a coat is read where its file puts it, by the shader of solid
+/// surfaces and by that of blended ones, and it is left out where the occlusion lies otherwise.
+#[test]
+fn req_rnd_152_the_picture_of_a_coat_is_read_where_the_file_puts_it() {
+    // A full rough coat in the left half of the picture, and none in the right half.
+    let [full, none] = [[255, 255, 0, 255], [0, 255, 0, 255]];
+    // A small piece of one half, over the whole of a square.
+    let piece = |texture: u32, left: f32| {
+        json!({"index": texture, "extensions": {"KHR_texture_transform":
+            {"offset": [left, 0.4], "scale": [0.2, 0.2]}}})
+    };
+    let drawn = |name: &str, left: f32, occlusion: Option<Value>, alpha_mode: &str| {
+        write_image(&format!("{name}_coat"), full, none);
+        write_image(&format!("{name}_occlusion"), [255; 4], [255; 4]);
+        let path = black(name, |material| {
+            let coat = &mut material["extensions"]["KHR_materials_clearcoat"];
+            coat["clearcoatTexture"] = piece(0, left);
+            coat["clearcoatRoughnessTexture"] = piece(0, left);
+            // The base colour has the first coordinate of the mesh, and the coat the second.
+            material["pbrMetallicRoughness"]["baseColorTexture"] = json!({"index": 1});
+            material["alphaMode"] = json!(alpha_mode);
+            if let Some(occlusion) = &occlusion {
+                material["occlusionTexture"] = occlusion.clone();
+            }
+        });
+        parts(&path)
+    };
+    for mode in ["OPAQUE", "BLEND"] {
+        let name = |what: &str| format!("coat_{what}_{mode}");
+        let covered = require_gpu!(drawn(&name("left"), 0.15, None, mode));
+        let bare = drawn(&name("right"), 0.65, None, mode).expect("a GPU");
+        let beside = drawn(&name("beside"), 0.65, Some(piece(1, 0.65)), mode).expect("a GPU");
+        let apart = drawn(&name("apart"), 0.65, Some(json!({"index": 1})), mode).expect("a GPU");
+        assert!(covered[0] > 0.01, "{mode}: {covered:?}");
+        assert!(bare[0] < 0.05 * covered[0], "{mode}: {bare:?}");
+        assert!(beside[0] < 0.05 * covered[0], "{mode}: {beside:?}");
+        // Without its picture the coat is all there.
+        let same = (apart[0] / covered[0] - 1.0).abs() < 0.02;
+        assert!(same, "{mode}: {apart:?} for {covered:?}");
+    }
 }

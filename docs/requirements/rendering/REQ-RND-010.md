@@ -24,7 +24,7 @@ Most models get their look from textures. Before this was implemented, the loade
 3. Colour textures are decoded as sRGB and the others as linear data, also when one image is used for both.
 4. The normal scale and the occlusion strength of the file are used.
 5. An image that cannot be loaded is reported once in the log. The model is still drawn, as if that texture were not there, and the other textures stay in their places.
-6. A texture that uses a second set of texture coordinates is not applied, and is reported once in the log.
+6. A texture that uses a set of texture coordinates after the second is not applied, and is reported once in the log. The first two sets are read (REQ-ASSET-044).
 
 ## Verification
 
@@ -37,7 +37,7 @@ Tests in `models.rs` are in `crates/vibe-engine/tests/render_features/`, tests o
 | 3 | `one_image_can_hold_colours_and_data` in `models.rs` |
 | 4 | `all_textures_and_strengths_of_a_material_are_read` in the loader, and the test of criterion 1 |
 | 5 | `a_missing_image_does_not_affect_the_others` in `models.rs`, and `an_unreadable_image_keeps_the_places_of_the_others` in the loader |
-| 6 | `a_second_set_of_texture_coordinates_is_left_out` in the loader |
+| 6 | `req_asset_044_a_texture_on_a_third_set_of_coordinates_is_left_out` in `crates/vibe-assets/src/gltf_loader/tests/placement.rs` |
 
 That criteria 5 and 6 report a problem once was checked by inspection: a model and its images are loaded once and then kept, also when loading fails.
 
@@ -45,4 +45,4 @@ That criteria 5 and 6 report a problem once was checked by inspection: a model a
 
 Depends on REQ-RND-009. REQ-RND-004 (normal maps) and REQ-RND-005 (mipmaps) apply to these textures too.
 
-Not covered: a second set of texture coordinates, texture transforms (`KHR_texture_transform`), compressed textures (KTX2) and the sampler settings of the file. Textures repeat, as they do for a `Material`, unless the settings beside the picture or the model say otherwise (REQ-RND-041).
+Not covered: compressed textures (KTX2) and the sampler settings of the file. Where a texture lies on the mesh, by its set of texture coordinates and its transform (`KHR_texture_transform`), is REQ-ASSET-044. Textures repeat, as they do for a `Material`, unless the settings beside the picture or the model say otherwise (REQ-RND-041).

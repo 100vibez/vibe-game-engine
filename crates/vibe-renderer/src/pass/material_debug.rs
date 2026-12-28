@@ -58,7 +58,7 @@ impl Setup<'_> {
 
     fn make(&self, layer: Layer, cull_mode: Option<wgpu::Face>) -> RenderPipeline {
         let edges = layer == Layer::Edges;
-        let buffers = [Some(Vertex::desc())];
+        let buffers = Vertex::with_second_coordinates();
         let blend = (layer == Layer::Blended).then_some(wgpu::BlendState::ALPHA_BLENDING);
         let color = wgpu::ColorTargetState {
             format: HDR_FORMAT,

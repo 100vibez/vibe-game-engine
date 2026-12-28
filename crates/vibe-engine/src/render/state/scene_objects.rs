@@ -305,10 +305,13 @@ impl RenderState {
             });
         }
         self.add_ray_piece(new, &piece, row);
+        let second = piece.mesh.second_coordinates.as_ref();
+        let second = second.map(|second| Arc::clone(&second.buffer));
         let chunks = piece.mesh.chunks.iter();
         new.objects.extend(chunks.map(|chunk| DrawObject {
             entity: piece.entity,
             vertex_buffer: Arc::clone(&piece.mesh.vertex_buffer),
+            second_coordinates: second.clone(),
             index_buffer: Arc::clone(&piece.mesh.index_buffer),
             indices: chunk.indices.clone(),
             material: material.clone(),
@@ -345,6 +348,10 @@ impl RenderState {
         }
         if matches!(piece.textures[4], Some(TextureId::Coat(..))) {
             flags |= TextureFlags::HAS_CLEAR_COAT;
+        }
+        // A surface that hides the repeats of its maps reads them all at the first coordinate.
+        if !self.hides_repeats(piece) {
+            flags |= piece.mesh.second_maps();
         }
         values.set_texture_flags(flags);
         (values, bound.map(|bound| bound.group))
@@ -467,5 +474,7 @@ mod memory_tests;
 mod ray_tests;
 #[cfg(test)]
 mod reload_tests;
+#[cfg(test)]
+mod second_coordinates_tests;
 #[cfg(test)]
 mod tests;

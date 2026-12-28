@@ -56,6 +56,8 @@ struct VertexInput {
     @location(1) normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
     @location(3) tangent: vec4<f32>,
+    // In a buffer of its own, see `Vertex::with_second_coordinates`.
+    @location(4) uv1: vec2<f32>,
 }
 
 struct VertexOutput {
@@ -65,6 +67,7 @@ struct VertexOutput {
     @location(2) bitangent_sign: f32,
     @location(3) uv: vec2<f32>,
     @location(4) @interpolate(flat) row: u32,
+    @location(5) uv1: vec2<f32>,
 }
 
 struct GBufferOutput {
@@ -114,6 +117,7 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     out.world_tangent = normalize((model * vec4<f32>(mapped.tangent.xyz, 0.0)).xyz);
     out.bitangent_sign = mapped.tangent.w;
     out.uv = mapped.uv;
+    out.uv1 = map_second(mapped, in.uv1, objects[row].texture_mapping);
     out.row = row;
     return out;
 }
@@ -127,10 +131,14 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     // Unset textures are 1x1 fallbacks.
     place_reads(in.uv);
     let color_sample = read_map(base_color_texture, base_color_sampler, in.uv);
-    let surface_sample = read_map(metallic_roughness_texture, metallic_roughness_sampler, in.uv);
-    let mapped = read_normal(normal_texture, normal_sampler, in.uv, flags);
-    let emissive_sample = read_map(emissive_texture, emissive_sampler, in.uv).rgb;
-    let occlusion_sample = read_map(occlusion_texture, occlusion_sampler, in.uv).rgb;
+    let surface_uv = coordinate_of(in.uv, in.uv1, flags, SECOND_METALLIC_ROUGHNESS);
+    let normal_uv = coordinate_of(in.uv, in.uv1, flags, SECOND_NORMAL);
+    let emissive_uv = coordinate_of(in.uv, in.uv1, flags, SECOND_EMISSIVE);
+    let occlusion_uv = coordinate_of(in.uv, in.uv1, flags, SECOND_OCCLUSION);
+    let surface_sample = read_map(metallic_roughness_texture, metallic_roughness_sampler, surface_uv);
+    let mapped = read_normal(normal_texture, normal_sampler, normal_uv, flags);
+    let emissive_sample = read_map(emissive_texture, emissive_sampler, emissive_uv).rgb;
+    let occlusion_sample = read_map(occlusion_texture, occlusion_sampler, occlusion_uv).rgb;
     let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);
 
     let weight = ground_weight(in.uv);

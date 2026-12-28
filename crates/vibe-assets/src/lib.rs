@@ -131,8 +131,9 @@ pub use identities::{AssetIdentities, IdentityError, IdentityName};
 pub use index::{IndexEntry, IndexHeader, IndexReader, IndexWriter, INDEX_MAGIC, INDEX_VERSION};
 pub use load_state::LoadState;
 pub use model::{
-    read_model, AlphaMode, ClipTrack, MeshInModel, MeshPart, Model, ModelClip, ModelError,
-    ModelMaterial, ModelNode, ModelTexture, PlacedMesh, MODEL_FORM_VERSION, POSES_PER_SECOND,
+    read_model, AlphaMode, ClipTrack, CoordinateStreams, MeshInModel, MeshPart, Model, ModelClip,
+    ModelError, ModelMaterial, ModelNode, ModelTexture, PlacedMesh, TexturePlacement, TextureSlot,
+    MODEL_FORM_VERSION, POSES_PER_SECOND,
 };
 pub use names::{AssetNames, NoFile};
 pub use pack::{

@@ -26,6 +26,7 @@ fn triangle() -> Model {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         normals: None,
         uvs: None,
+        second_uvs: None,
         indices: Some(vec![0, 1, 2]),
         material_index: None,
     };

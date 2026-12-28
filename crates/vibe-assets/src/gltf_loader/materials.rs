@@ -2,42 +2,173 @@
 
 use std::path::Path;
 
-use crate::model::{AlphaMode, ModelError, ModelMaterial, ModelTexture};
+use crate::model::{
+    AlphaMode, ModelError, ModelMaterial, ModelTexture, TexturePlacement, TextureSlot,
+};
 
-// Meshes have one set of texture coordinates.
-fn usable(
-    material: &gltf::Material,
-    slot: &str,
-    texture: gltf::Texture,
-    coordinates: u32,
-) -> Option<usize> {
-    usable_index(material, slot, texture.index(), coordinates)
+/// The name of the extension of glTF that places a texture.
+const TRANSFORM: &str = "KHR_texture_transform";
+
+/// The transform of a texture in a file (`KHR_texture_transform`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Transform {
+    offset: [f32; 2],
+    rotation: f32,
+    scale: [f32; 2],
+    /// The set of coordinates, when the transform names one in place of that of the texture.
+    coordinates: Option<u32>,
 }
 
-fn usable_index(
-    material: &gltf::Material,
-    slot: &str,
-    texture: usize,
-    coordinates: u32,
-) -> Option<usize> {
-    if coordinates == 0 {
-        return Some(texture);
+impl Transform {
+    /// The transform of a base colour, metallic-roughness, emissive or transmission texture.
+    fn of(info: &gltf::texture::Info) -> Option<Self> {
+        info.texture_transform().map(|transform| Self {
+            offset: transform.offset(),
+            rotation: transform.rotation(),
+            scale: transform.scale(),
+            coordinates: transform.tex_coord(),
+        })
     }
-    log::warn!(
-        "The {slot} texture of material '{}' uses texture coordinates {coordinates}, \
-             which are not supported, and is left out",
-        material.name().unwrap_or("unnamed")
-    );
-    None
+
+    /// The transform among the extensions of a normal, an occlusion or a clear coat texture,
+    /// which the glTF library keeps as it read them.
+    pub(super) fn among(transform: Option<&gltf::json::Value>) -> Option<Self> {
+        let transform = transform?;
+        let pair = |name: &str, or: f32| {
+            let values = transform.get(name).and_then(gltf::json::Value::as_array);
+            let at = |i: usize| values.and_then(|v| v.get(i)?.as_f64()).map(|v| v as f32);
+            [at(0).unwrap_or(or), at(1).unwrap_or(or)]
+        };
+        let number = |name: &str| transform.get(name).and_then(gltf::json::Value::as_f64);
+        Some(Self {
+            offset: pair("offset", 0.0),
+            rotation: number("rotation").unwrap_or(0.0) as f32,
+            scale: pair("scale", 1.0),
+            coordinates: transform
+                .get("texCoord")
+                .and_then(gltf::json::Value::as_u64)
+                .map(|set| set as u32),
+        })
+    }
 }
 
-/// Parses a GLTF material into our material structure.
-pub(super) fn parse_material(material: &gltf::Material) -> ModelMaterial {
+/// A texture as a file has it for a slot: its index, the set of coordinates and the transform.
+pub(super) type InFile = (usize, u32, Option<Transform>);
+
+/// The textures of a material as the file has them, for each slot.
+fn in_file(
+    material: &gltf::Material,
+    file: &gltf::json::Material,
+    coat: Option<InFile>,
+) -> [Option<InFile>; 7] {
+    let info = |info: gltf::texture::Info| {
+        let transform = Transform::of(&info);
+        (info.texture().index(), info.tex_coord(), transform)
+    };
+    let pbr = material.pbr_metallic_roughness();
+    let extensions_of_normal = file
+        .normal_texture
+        .as_ref()
+        .and_then(|t| t.extensions.as_ref());
+    let extensions_of_occlusion = file
+        .occlusion_texture
+        .as_ref()
+        .and_then(|t| t.extensions.as_ref());
+    // In the order of `TextureSlot::ALL`.
+    [
+        pbr.base_color_texture().map(info),
+        pbr.metallic_roughness_texture().map(info),
+        material.normal_texture().map(|normal| {
+            let transform =
+                extensions_of_normal.and_then(|e| Transform::among(e.others.get(TRANSFORM)));
+            (normal.texture().index(), normal.tex_coord(), transform)
+        }),
+        material.occlusion_texture().map(|occlusion| {
+            let transform =
+                extensions_of_occlusion.and_then(|e| Transform::among(e.others.get(TRANSFORM)));
+            (
+                occlusion.texture().index(),
+                occlusion.tex_coord(),
+                transform,
+            )
+        }),
+        material.emissive_texture().map(info),
+        material
+            .transmission()
+            .and_then(|glass| glass.transmission_texture())
+            .map(info),
+        coat,
+    ]
+}
+
+/// The index of a texture and where it lies on the mesh. A mesh carries the first two sets
+/// of texture coordinates of a file (REQ-ASSET-044): a texture on a later set is left out.
+fn placed(
+    material: &gltf::Material,
+    slot: TextureSlot,
+    (texture, coordinates, transform): InFile,
+) -> Option<(usize, TexturePlacement)> {
+    let coordinates = transform
+        .and_then(|transform| transform.coordinates)
+        .unwrap_or(coordinates);
+    if coordinates > 1 {
+        log::warn!(
+            "The {} texture of material '{}' uses texture coordinates {coordinates}, \
+             which are not supported, and is left out",
+            slot.name(),
+            material.name().unwrap_or("unnamed")
+        );
+        return None;
+    }
+    let placement = transform.map_or(
+        TexturePlacement {
+            coordinates,
+            ..Default::default()
+        },
+        |transform| TexturePlacement {
+            coordinates,
+            offset: transform.offset,
+            rotation: transform.rotation,
+            scale: transform.scale,
+        },
+    );
+    Some((texture, placement))
+}
+
+/// Parses a GLTF material into our material structure. `file` is the same material as the
+/// glTF library read it from the file.
+pub(super) fn parse_material(
+    material: &gltf::Material,
+    file: &gltf::json::Material,
+) -> ModelMaterial {
     let pbr = material.pbr_metallic_roughness();
     let normal = material.normal_texture();
     let occlusion = material.occlusion_texture();
+    let glass = material.transmission();
 
-    ModelMaterial {
+    let coat = super::clear_coat::of(material);
+    let mut indices = [None; 7];
+    let mut placements = [TexturePlacement::default(); 7];
+    for (slot, found) in TextureSlot::ALL
+        .into_iter()
+        .zip(in_file(material, file, coat.texture))
+    {
+        if let Some((index, placement)) = found.and_then(|found| placed(material, slot, found)) {
+            indices[slot as usize] = Some(index);
+            placements[slot as usize] = placement;
+        }
+    }
+    let [base, metal, normal_index, occlusion_index, emissive_index, glass_index, coat_index] =
+        indices;
+
+    let read = ModelMaterial {
+        transmission: glass
+            .as_ref()
+            .map_or(0.0, gltf::material::Transmission::transmission_factor),
+        transmission_texture_index: glass_index,
+        clearcoat: coat.factor,
+        clearcoat_roughness: coat.roughness,
+        clearcoat_texture_index: coat_index,
         name: material.name().map(String::from),
         base_color: pbr.base_color_factor(),
         metallic: pbr.metallic_factor(),
@@ -58,45 +189,35 @@ pub(super) fn parse_material(material: &gltf::Material) -> ModelMaterial {
             },
             gltf::material::AlphaMode::Blend => AlphaMode::Blend,
         },
-        base_color_texture_index: pbr
-            .base_color_texture()
-            .and_then(|info| usable(material, "base colour", info.texture(), info.tex_coord())),
-        metallic_roughness_texture_index: pbr.metallic_roughness_texture().and_then(|info| {
-            usable(
-                material,
-                "metallic-roughness",
-                info.texture(),
-                info.tex_coord(),
-            )
-        }),
-        normal_texture_index: normal
-            .and_then(|info| usable(material, "normal", info.texture(), info.tex_coord())),
-        occlusion_texture_index: occlusion
-            .and_then(|info| usable(material, "occlusion", info.texture(), info.tex_coord())),
-        emissive_texture_index: material
-            .emissive_texture()
-            .and_then(|info| usable(material, "emissive", info.texture(), info.tex_coord())),
-        ..of_extensions(material)
-    }
+        base_color_texture_index: base,
+        metallic_roughness_texture_index: metal,
+        normal_texture_index: normal_index,
+        occlusion_texture_index: occlusion_index,
+        emissive_texture_index: emissive_index,
+        placements,
+    };
+    warn_about_left_out(&read);
+    read
 }
 
-/// What the extensions of glass and of clear coats say of a material, and nothing else.
-fn of_extensions(material: &gltf::Material) -> ModelMaterial {
-    let glass = material.transmission();
-    let coat = super::clear_coat::of(material);
-    ModelMaterial {
-        transmission: glass
-            .as_ref()
-            .map_or(0.0, gltf::material::Transmission::transmission_factor),
-        transmission_texture_index: glass
-            .and_then(|t| t.transmission_texture())
-            .and_then(|info| usable(material, "transmission", info.texture(), info.tex_coord())),
-        clearcoat: coat.factor,
-        clearcoat_roughness: coat.roughness,
-        clearcoat_texture_index: coat.texture.and_then(|(texture, coordinates)| {
-            usable_index(material, "clear coat", texture, coordinates)
-        }),
-        ..Default::default()
+/// Names in the log the textures of a material that are not applied (REQ-ASSET-044).
+fn warn_about_left_out(material: &ModelMaterial) {
+    let name = material.name.as_deref().unwrap_or("unnamed");
+    for slot in material.coordinate_streams().left_out {
+        if let Some(other) = slot.shares().filter(|_| material.lies_apart(slot)) {
+            log::warn!(
+                "The {} texture of material '{name}' does not lie on the mesh as its {} \
+                 texture does, with which it is one picture: it is left out",
+                slot.name(),
+                other.name()
+            );
+            continue;
+        }
+        log::warn!(
+            "The {} texture of material '{name}' lies on the mesh in a third way, and a mesh \
+             carries two texture coordinates: it is left out",
+            slot.name()
+        );
     }
 }
 

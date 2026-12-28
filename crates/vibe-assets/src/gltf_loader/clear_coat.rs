@@ -3,6 +3,8 @@
 
 use serde_json::Value;
 
+use super::materials::{InFile, Transform};
+
 /// The name of the extension.
 pub(super) const NAME: &str = "KHR_materials_clearcoat";
 
@@ -12,9 +14,8 @@ pub(super) struct ClearCoat {
     /// How much of the surface it covers.
     pub factor: f32,
     pub roughness: f32,
-    /// The texture whose red is a factor of the coat and whose green is one of its roughness,
-    /// and the set of texture coordinates that it is read with.
-    pub texture: Option<(usize, u32)>,
+    /// The texture whose red is a factor of the coat and whose green is one of its roughness.
+    pub texture: Option<InFile>,
     /// What the block has that a model does not carry.
     pub left_out: Vec<&'static str>,
 }
@@ -49,14 +50,20 @@ pub(super) fn of(material: &gltf::Material) -> ClearCoat {
     }
 }
 
-/// The texture of the slot `name`, and its set of coordinates.
-fn texture(block: &Value, name: &str) -> Option<(usize, u32)> {
+/// The texture of the slot `name`, with its place on the mesh.
+fn texture(block: &Value, name: &str) -> Option<InFile> {
     let info = block.get(name)?;
     // No number of glTF is larger than 32 bits, and a pack keeps no larger one.
     let number = |value: &Value| u32::try_from(value.as_u64()?).ok();
     let index = number(info.get("index")?)?;
     let coordinates = info.get("texCoord").map_or(Some(0), number)?;
-    Some((usize::try_from(index).ok()?, coordinates))
+    let extensions = info.get("extensions");
+    let transform = extensions.and_then(|all| all.get("KHR_texture_transform"));
+    Some((
+        usize::try_from(index).ok()?,
+        coordinates,
+        Transform::among(transform),
+    ))
 }
 
 #[cfg(test)]
@@ -64,7 +71,7 @@ mod tests {
     use std::path::Path;
 
     use super::super::GltfLoader;
-    use crate::{AssetReader, ModelMaterial};
+    use crate::{AssetReader, ModelMaterial, TexturePlacement, TextureSlot};
 
     /// Reads a file with one material, whose clear coat is `block`, and names what is left out.
     fn read(block: &str) -> (ModelMaterial, Vec<String>) {
@@ -112,6 +119,38 @@ mod tests {
             assert_eq!(left_out, nothing, "{block}");
         }
         assert_eq!(values(&ModelMaterial::default()), (0.0, 0.0, None));
+    }
+
+    // REQ-RND-152, criterion 2
+    #[test]
+    fn req_rnd_152_the_picture_of_a_coat_has_its_place_on_the_mesh() {
+        let coat = |cover: &str, rough: &str| {
+            read(&format!(
+                r#"{{"clearcoatFactor":1,"clearcoatTexture":{{"index":1{cover}}},
+                "clearcoatRoughnessTexture":{{"index":1{rough}}}}}"#
+            ))
+        };
+        let placed = r#","extensions":{"KHR_texture_transform":
+            {"offset":[0.5,0.25],"rotation":1.5,"scale":[2,4],"texCoord":1}}"#;
+        let (material, left_out) = coat(placed, placed);
+        assert_eq!(material.clearcoat_texture_index, Some(1));
+        let expected = TexturePlacement {
+            coordinates: 1,
+            offset: [0.5, 0.25],
+            rotation: 1.5,
+            scale: [2.0, 4.0],
+        };
+        assert_eq!(material.placement(TextureSlot::ClearCoat), expected);
+        assert!(left_out.is_empty(), "{left_out:?}");
+
+        // One picture that lies in two ways is not one for the coat and its roughness.
+        let (material, left_out) = coat(placed, "");
+        assert_eq!(material.clearcoat_texture_index, None);
+        assert_eq!(left_out.len(), 1, "{left_out:?}");
+
+        // A mesh carries the first two sets of coordinates.
+        let third = r#","texCoord":2"#;
+        assert_eq!(coat(third, third).0.clearcoat_texture_index, None);
     }
 
     // REQ-RND-152, criterion 1: a number that is too large for a pack would name another

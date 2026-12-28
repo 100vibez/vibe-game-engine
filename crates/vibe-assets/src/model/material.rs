@@ -142,6 +142,11 @@ pub struct ModelMaterial {
 
     /// Index of the emissive texture, if any.
     pub emissive_texture_index: Option<usize>,
+
+    /// Where each texture lies on the mesh, by its [`TextureSlot`](super::TextureSlot): the
+    /// set of texture coordinates and the transform of `KHR_texture_transform`
+    /// (REQ-ASSET-044). Read it with [`Self::placement`].
+    pub placements: [super::TexturePlacement; 7],
 }
 
 impl Default for ModelMaterial {
@@ -167,6 +172,7 @@ impl Default for ModelMaterial {
             normal_texture_index: None,
             occlusion_texture_index: None,
             emissive_texture_index: None,
+            placements: [super::TexturePlacement::default(); 7],
         }
     }
 }

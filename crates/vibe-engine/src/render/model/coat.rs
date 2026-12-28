@@ -1,6 +1,8 @@
 //! The picture of a clear coat, which shares the slot of the occlusion (ADR-0223).
 use std::sync::Arc;
 
+use vibe_assets::TextureSlot;
+
 use super::{
     texture_name, waits_for, Copies, Found, Model, ModelData, ModelMaterial, Stores,
     TextureContent, TextureId, Textures,
@@ -23,14 +25,16 @@ impl Model {
             let id = self.texture_id(stores, scene, texture, image);
             Some((image, id.picture()?))
         };
-        let (image, coat) = picture(material.clearcoat_texture_index?)?;
+        let (image, coat) = picture(material.applied_texture(TextureSlot::ClearCoat)?)?;
         // A texture is kept while each of its pictures has data. One whose file cannot be read
         // must not be among them, or the model would wait for ever.
         let can_be_read = |texture: &usize| {
             let file = stores.image_of(self.id, scene, *texture);
             !file.is_some_and(|file| matches!(stores.image(file), Found::Failed))
         };
-        let occlusion = material.occlusion_texture_index.filter(can_be_read);
+        let occlusion = material
+            .applied_texture(TextureSlot::Occlusion)
+            .filter(can_be_read);
         let occlusion = occlusion.and_then(picture).map(|(_, picture)| picture);
         Some((image, TextureId::Coat(coat, occlusion)))
     }
@@ -49,8 +53,12 @@ impl Model {
         };
         let mut waits = false;
         let mut picture = |i| self.source(stores, scene, i, copies, &mut waits);
-        let coat = material.clearcoat_texture_index.and_then(&mut picture);
-        let occlusion = material.occlusion_texture_index.and_then(picture);
+        let coat = material
+            .applied_texture(TextureSlot::ClearCoat)
+            .and_then(&mut picture);
+        let occlusion = material
+            .applied_texture(TextureSlot::Occlusion)
+            .and_then(picture);
         let Some(coat) = coat.filter(|_| !waits) else {
             return waits;
         };

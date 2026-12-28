@@ -1,9 +1,12 @@
 use crate::gi::ProxyMesh;
 use crate::objects::Bounds;
 use crate::vertex::Vertex;
-use crate::work::CountedDevice;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
+
+mod gpu;
+
+pub use gpu::SecondCoordinates;
 
 /// Mesh data containing vertices and indices
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -361,6 +364,8 @@ pub struct GpuMesh {
     pub proxy: std::sync::Arc<ProxyMesh>,
     /// The mesh in pieces that can be left out when they are not visible.
     pub chunks: std::sync::Arc<[MeshChunk]>,
+    /// The second texture coordinate of each vertex, if maps of the material read one.
+    pub second_coordinates: Option<SecondCoordinates>,
 }
 
 /// Triangles of a mesh that are close to each other.
@@ -410,42 +415,6 @@ fn split_into_chunks(vertices: &[Vertex], indices: &mut [u32]) -> Vec<MeshChunk>
         open.push(range.start..range.start + half);
     }
     chunks
-}
-
-impl GpuMesh {
-    /// Distance from the origin of the mesh to its farthest part.
-    #[must_use]
-    pub fn radius(&self) -> f32 {
-        let reach = |chunk: &MeshChunk| chunk.bounds.center.length() + chunk.bounds.radius;
-        self.chunks.iter().map(reach).fold(0.0, f32::max)
-    }
-
-    #[must_use]
-    pub fn from_mesh_data(device: &wgpu::Device, data: &MeshData) -> Self {
-        use std::sync::Arc;
-        let ray_usage = crate::rays::raster_mesh_usage(device);
-        let vertex_buffer = Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Vertex Buffer"),
-            contents: bytemuck::cast_slice(&data.vertices),
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE | ray_usage,
-        }));
-
-        let mut indices = data.indices.clone();
-        let chunks = split_into_chunks(&data.vertices, &mut indices);
-        let index_buffer = Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Index Buffer"),
-            contents: bytemuck::cast_slice(&indices),
-            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE | ray_usage,
-        }));
-
-        Self {
-            vertex_buffer,
-            index_buffer,
-            num_indices: data.indices.len() as u32,
-            proxy: Arc::new(ProxyMesh::new(&data.vertices, &data.indices)),
-            chunks: chunks.into(),
-        }
-    }
 }
 
 /// Primitive mesh types that can be generated procedurally

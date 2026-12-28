@@ -20,7 +20,7 @@ The paint of a car is a rough metallic colour under a smooth clear layer. The en
 ## Acceptance criteria
 
 1. A material and a model file name the amount of the coat and its roughness, each from 0 to 1. A value outside is held at the end of the range. A file without the extension, or that names no amount, has no coat. A file may require the extension. A broken reference to a picture names none. The build of a pack names what it leaves out of a coat: a normal map of the coat, and pictures that are not one for the amount and the roughness.
-2. The picture of a coat in a file multiplies the amount (red) and the roughness (green), both linear, and leaves the occlusion of the material as it is. A model whose occlusion picture cannot be read is drawn with the picture of its coat.
+2. The picture of a coat in a file multiplies the amount (red) and the roughness (green), both linear, and leaves the occlusion of the material as it is. It lies on the mesh where the file puts it (REQ-ASSET-044), in the same way as the occlusion map if there is one. If it lies otherwise it is not applied, and the reader says so in the log. A model whose occlusion picture cannot be read is drawn with the picture of its coat.
 3. A plate of a coloured metal of roughness 0.5 with a full coat of roughness 0.05, under the sun or a lamp, shows two highlights. The light that the coat adds has the same red, green and blue, and added up over the highlight it is within 3 % of the formulas of ADR-0223. 30 cm beside its middle, seen from 3 m, it is below 1 % of its peak, where the highlight of the metal is still above half of its own. This holds in deferred and in forward lighting.
 4. A strong normal map on the plate changes the light of the metal by more than 20 % on average, and the added-up highlight of the coat by less than 2 %.
 5. Under an even sky of 1, no pixel of a white coated ball, of metal or not, is brighter than 1.01, and its middle is above 0.95. A black surface under a full smooth coat, seen from the front, shows 4 % of the sky.
@@ -35,7 +35,7 @@ The paint of a car is a rough metallic colour under a smooth clear layer. The en
 | Criterion | How |
 |---|---|
 | 1 | `req_rnd_152_*` in `crates/vibe-assets/src/gltf_loader/clear_coat.rs` and `crates/vibe-renderer/src/pbr/coat.rs` |
-| 2 | `req_rnd_152_the_coat_of_a_file_is_drawn_with_its_picture` and `req_rnd_152_a_coat_does_not_wait_for_a_lost_occlusion` in `crates/vibe-engine/tests/render_features/clear_coat/files.rs`; `req_rnd_152_*` in `crates/vibe-engine/src/render/textures/coat.rs` |
+| 2 | `req_rnd_152_the_coat_of_a_file_is_drawn_with_its_picture`, `req_rnd_152_the_picture_of_a_coat_is_read_where_the_file_puts_it` and `req_rnd_152_a_coat_does_not_wait_for_a_lost_occlusion` in `crates/vibe-engine/tests/render_features/clear_coat/files.rs`; `req_rnd_152_*` in `crates/vibe-engine/src/render/textures/coat.rs`; `req_rnd_152_the_picture_of_a_coat_has_its_place_on_the_mesh` in `clear_coat.rs` and `req_rnd_152_the_picture_of_a_coat_lies_as_the_occlusion_does` in `tests/placement.rs`, both of the glTF reader. The line in the log was checked by inspection |
 | 3 | `req_rnd_152_a_coat_adds_a_narrow_highlight_without_a_colour` in `clear_coat/highlight.rs` |
 | 4 | `req_rnd_152_a_normal_map_does_not_reach_the_coat` in the same file |
 | 5 | `req_rnd_152_a_coat_takes_from_the_surface_what_it_reflects` and `req_rnd_152_the_coat_mirrors_the_sky` in `clear_coat/surroundings.rs` |

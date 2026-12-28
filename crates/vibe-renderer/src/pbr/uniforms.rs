@@ -304,7 +304,7 @@ impl ModelUniformPbr {
 
     /// Sets the row of the look of the material, 0 to 15, above the flags (ADR-0218).
     pub fn set_look(&mut self, row: u32) {
-        let flags = self.texture_params[0] as u32 & 0xff;
+        let flags = self.texture_params[0] as u32 & !(15 << 8);
         self.texture_params[0] = (flags | (row.min(15) << 8)) as f32;
     }
 
