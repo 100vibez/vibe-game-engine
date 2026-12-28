@@ -17,14 +17,16 @@ const HEIGHT: usize = 1024;
 /// The sky overhead and near the horizon away from the sun, with 1 for the brightness of
 /// the first: the horizon of a damp morning is pale and brighter.
 const OVERHEAD: Vec3 = Vec3::new(0.20, 0.33, 0.60);
-const HORIZON: Vec3 = Vec3::new(1.05, 1.12, 1.22);
+const HORIZON: Vec3 = Vec3::new(0.95, 1.02, 1.12);
 /// The glow around the sun, which falls off with the angle, and the land below the horizon
 /// as the fill sees it.
 const GLOW: Vec3 = Vec3::new(4.2, 2.5, 1.15);
+/// The band of peach and pale gold that lies low over the horizon on the side of the sun.
+const BAND: Vec3 = Vec3::new(2.9, 1.85, 1.0);
 const LAND: Vec3 = Vec3::new(0.10, 0.11, 0.09);
 /// A cloud in its own shade, and where the sun reaches it.
-const CLOUD_SHADE: Vec3 = Vec3::new(0.50, 0.52, 0.62);
-const CLOUD_LIT: Vec3 = Vec3::new(2.3, 1.75, 1.25);
+const CLOUD_SHADE: Vec3 = Vec3::new(0.46, 0.47, 0.56);
+const CLOUD_LIT: Vec3 = Vec3::new(2.6, 1.7, 0.95);
 
 /// Writes the picture of the sky for a sun in the direction `towards_sun` and gives its
 /// path, or nothing where the folder for temporary files cannot be written.
@@ -71,7 +73,8 @@ fn light_from(direction: Vec3, sun: Vec3) -> Vec3 {
     let low = (1.0 - high.max(0.0)).powi(4);
     let glow = (-from_sun / 0.32).exp() * (1.0 - high.max(0.0)).powi(2);
     let core = (-(from_sun / 0.05).powi(2)).exp();
-    let clear = OVERHEAD.lerp(HORIZON, low) + GLOW * glow + GLOW * 5.0 * core;
+    let band = (-from_sun / 0.85).exp() * (1.0 - high.max(0.0)).powi(7);
+    let clear = OVERHEAD.lerp(HORIZON, low) + BAND * band + GLOW * glow + GLOW * 5.0 * core;
     if high < 0.0 {
         let under = smooth(0.0, -0.12, high);
         return clear.lerp(LAND, under);

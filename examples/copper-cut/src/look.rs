@@ -24,11 +24,11 @@ const SUN_ASIDE: f32 = 28.0;
 /// 800 m, six tenths at 1,600 m and five sixths at 3,000 m.
 const AIR_REACH: f32 = 1650.0;
 
-/// The light of the sun on a surface that faces it, in lux: a clear morning, an hour after
-/// sunrise. The scene is in the units of real light, so that the lamps of the car, which
+/// The light of the sun on a surface that faces it, in lux: an hour after sunrise, through
+/// the thin veil that the shower left. The scene is in the units of real light, so that the lamps of the car, which
 /// their file gives in candela a square metre, have the brightness beside the sun that real
 /// lamps have.
-const SUN_LUX: f32 = 25_000.0;
+const SUN_LUX: f32 = 14_000.0;
 /// The light of the sky on level ground, without the sun, in lux: a sky with lit clouds
 /// gives more than a clear one.
 const SKY_LUX: f32 = 2600.0;
@@ -63,7 +63,7 @@ pub fn towards_sun() -> Vec3 {
 /// The sun of the morning: one warm key that throws shadows. The shade gets its cool
 /// colour from the sky.
 pub fn sun() -> DirectionalLight {
-    let warm = knob("WARM", 0.74);
+    let warm = knob("WARM", 0.64);
     DirectionalLight::new(-towards_sun(), Vec3::new(1.0, warm, warm * warm * 0.88))
         .with_intensity(knob("SUN", SUN_LUX))
         .with_shadows(true)
@@ -81,10 +81,10 @@ pub fn dress(scene: &mut SceneDocument) {
         .build();
     // Warm where the sun is, cool in the shade, and not grey.
     let grade = SceneGrade {
-        temperature: knob("KELVIN", 7400.0),
+        temperature: knob("KELVIN", 8400.0),
         contrast: knob("CONTRAST", 1.10),
-        saturation: knob("SATURATION", 1.0),
-        shadows: [0.95, 0.99, 1.07],
+        saturation: knob("SATURATION", 1.12),
+        shadows: [0.97, 1.0, 1.05],
         highlights: [1.05, 1.0, 0.93],
         ..Default::default()
     };
@@ -96,7 +96,7 @@ pub fn dress(scene: &mut SceneDocument) {
     };
     // The shade is cool and stays readable: the rock and the tread of the tyres.
     let shade = AmbientLight {
-        color: Vec3::new(0.70, 0.82, 1.0),
+        color: Vec3::new(0.85, 0.90, 1.0),
         intensity: knob("SHADE", SHADE),
     };
     scene
