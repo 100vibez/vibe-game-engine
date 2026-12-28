@@ -69,7 +69,7 @@ impl MeshCache {
 /// in the file.
 pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<Option<usize>, MeshData> {
     let mut merged = BTreeMap::new();
-    for node in &scene.nodes {
+    for node in scene.placed_meshes() {
         let transform = Mat4::from_cols_array_2d(&node.transform);
         for primitive in &scene.meshes[node.mesh_index].parts {
             let mesh = merged

@@ -39,10 +39,11 @@ impl GltfLoader {
             // separately so repair invalidates the untextured picture.
             texture.encoded().ok().hash(&mut revision);
         }
-        let triangles = if scene.nodes.is_empty() {
+        let placed = scene.placed_meshes();
+        let triangles = if placed.is_empty() {
             counts.into_iter().sum()
         } else {
-            scene.nodes.iter().map(|n| counts[n.mesh_index]).sum()
+            placed.iter().map(|n| counts[n.mesh_index]).sum()
         };
         Ok(InspectedModel {
             scene,

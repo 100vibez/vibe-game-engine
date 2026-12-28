@@ -4,14 +4,16 @@
 //! file. It runs in the build step, in the editor and in a game without a pack.
 
 mod buffers;
+mod clips;
 mod inspection;
 pub use inspection::InspectedModel;
 mod left_out;
 mod materials;
+mod nodes;
 
 use std::path::Path;
 
-use crate::model::{MeshInModel, MeshPart, Model, ModelError, ModelNode};
+use crate::model::{MeshInModel, MeshPart, Model, ModelError};
 use crate::{AssetReader, PictureSettings};
 
 pub use materials::{emissive_luminance, BLENDER_EMISSIVE_LUMINANCE, GLTF_EMISSIVE_LUMINANCE};
@@ -205,36 +207,18 @@ impl GltfLoader {
             });
         }
 
-        let mut nodes = Vec::new();
-        let scene = document
-            .default_scene()
-            .or_else(|| document.scenes().next());
-        for node in scene.iter().flat_map(gltf::Scene::nodes) {
-            Self::collect_nodes(&node, glam::Mat4::IDENTITY, &mut nodes);
-        }
+        let nodes = nodes::of(&document);
+        let clips = clips::of(&document, &buffer_data, &nodes)?;
 
         Ok(Model {
-            nodes,
+            nodes: nodes.list,
+            clips,
             meshes,
             materials,
             textures,
             picture_settings: PictureSettings::default(),
             emissive_luminance: emissive_luminance(document.as_json().asset.generator.as_deref()),
         })
-    }
-
-    /// Collects a node and its children, with transforms relative to the file.
-    fn collect_nodes(node: &gltf::Node, parent: glam::Mat4, nodes: &mut Vec<ModelNode>) {
-        let transform = parent * glam::Mat4::from_cols_array_2d(&node.transform().matrix());
-        if let Some(mesh) = node.mesh() {
-            nodes.push(ModelNode {
-                mesh_index: mesh.index(),
-                transform: transform.to_cols_array_2d(),
-            });
-        }
-        for child in node.children() {
-            Self::collect_nodes(&child, transform, nodes);
-        }
     }
 
     /// Parse a GLTF structure with buffer data into a `Model`.

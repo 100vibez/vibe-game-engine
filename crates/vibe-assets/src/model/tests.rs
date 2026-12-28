@@ -25,21 +25,8 @@ fn model(folder: &Path) -> Model {
     };
     let (blended, glass) = materials();
     Model {
-        nodes: vec![
-            ModelNode {
-                mesh_index: 0,
-                transform: [
-                    [1.0, 0.0, 0.0, 0.0],
-                    [0.0, 1.0, 0.0, 0.0],
-                    [0.0; 4],
-                    [3.0; 4],
-                ],
-            },
-            ModelNode {
-                mesh_index: 1,
-                transform: [[2.0; 4]; 4],
-            },
-        ],
+        nodes: nodes(),
+        clips: vec![clip()],
         meshes: vec![
             MeshInModel {
                 name: Some("table".into()),
@@ -54,6 +41,50 @@ fn model(folder: &Path) -> Model {
         textures: textures(folder),
         picture_settings: PictureSettings::default(),
         emissive_luminance: 683.0,
+    }
+}
+
+/// A node with a mesh, a node without one that hangs on it, and one more with a mesh.
+fn nodes() -> Vec<ModelNode> {
+    let shifted = [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0; 4],
+        [3.0; 4],
+    ];
+    vec![
+        ModelNode {
+            name: Some("lid".into()),
+            ..ModelNode::of_mesh(0, shifted)
+        },
+        ModelNode {
+            name: Some("light".into()),
+            parent: Some(0),
+            mesh: None,
+            transform: [[0.5; 4]; 4],
+        },
+        ModelNode::of_mesh(1, [[2.0; 4]; 4]),
+    ]
+}
+
+/// A clip that turns the lid and moves the light.
+fn clip() -> ModelClip {
+    let lid = ClipTrack {
+        node: 0,
+        rotations: vec![[0.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 0.0]],
+        ..ClipTrack::default()
+    };
+    let light = ClipTrack {
+        node: 1,
+        positions: vec![[0.0; 3], [1.0, 2.0, 3.0]],
+        scales: vec![[1.0; 3], [2.0; 3]],
+        ..ClipTrack::default()
+    };
+    ModelClip {
+        name: Some("open".into()),
+        seconds: 0.04,
+        poses: 2,
+        tracks: vec![lid, light],
     }
 }
 
@@ -174,6 +205,7 @@ impl Model {
     fn empty() -> Self {
         Self {
             nodes: Vec::new(),
+            clips: Vec::new(),
             meshes: Vec::new(),
             materials: Vec::new(),
             textures: Vec::new(),
@@ -209,4 +241,19 @@ fn req_asset_018_a_game_with_a_pack_does_not_call_the_gltf_reader() {
     assert_eq!(calls(), 2, "the game without a pack calls the reader");
 
     assert_eq!(from_pack, from_file);
+}
+
+#[test]
+fn req_asset_043_a_clip_or_a_node_that_does_not_fit_the_model_is_refused() {
+    let spoiled: [fn(&mut Model); 3] = [
+        |model| model.clips[0].tracks[0].node = 3,
+        |model| model.clips[0].poses = 3,
+        |model| model.nodes[1].parent = Some(1),
+    ];
+    for spoil in spoiled {
+        let mut model = model(&folder());
+        spoil(&mut model);
+        let error = decode(&encode(&model, None), None).expect_err("refused");
+        assert!(matches!(error, ModelError::NotTheForm(_)), "{error}");
+    }
 }

@@ -53,13 +53,13 @@ impl MeshThumbnailRenderer {
         scene: &Model,
         textures: &'a HashMap<usize, wgpu::BindGroup>,
     ) -> Vec<Part<'a>> {
-        let placements: Vec<(usize, Mat4)> = if scene.nodes.is_empty() {
+        let placed = scene.placed_meshes();
+        let placements: Vec<(usize, Mat4)> = if placed.is_empty() {
             (0..scene.meshes.len())
                 .map(|index| (index, Mat4::IDENTITY))
                 .collect()
         } else {
-            scene
-                .nodes
+            placed
                 .iter()
                 .map(|node| (node.mesh_index, Mat4::from_cols_array_2d(&node.transform)))
                 .collect()

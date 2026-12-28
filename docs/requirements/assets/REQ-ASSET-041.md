@@ -11,7 +11,7 @@
 
 ## Requirement
 
-`Road::along_edge` SHALL give points along the line that a point of a section draws along a road, the same way apart along that line, with the road at each point: forward along the line. On a closed road the spacing SHALL be fitted so that the points go once around and the last one is as far from the first as every point is from the next. `RoadFrame::upright` SHALL give a frame at the same place with the up of the world, and `RoadFrame::turn` the turn that brings the axes of the engine onto a frame.
+`Road::along_edge` SHALL give points along the line that a point of a section draws along a road, the same way apart along that line, with the road at each point: forward along the line. On a closed road the spacing SHALL be fitted so that the points go once around and the last one is as far from the first as every point is from the next. `RoadFrame::upright` SHALL give a frame at the same place with the up of the world, and `RoadFrame::turn` the turn that brings the axes of the engine onto a frame. `Road::along_edge_between` SHALL give such points between two stations, with a point at each of them and the spacing fitted to the stretch; on a closed road the stretch MAY go through the start.
 
 `Road::lay` SHALL lay a mesh on a band of a road: every corner of the mesh goes to its own place along and across the road, and the triangles of the mesh SHALL be cut where the band has its rows, its lanes and the line across each of its quads, so that every piece lies on one facet of what is drawn. `Road::lay_on_ground` SHALL do the same on the rows of the ground, and `Road::lay_at` SHALL lay a mesh whose origin is a point of the section and not the centre line.
 
@@ -36,10 +36,11 @@ A thing with a body is placed and not laid: laid, a box of 2 m on a bend of 15 m
 9. A plate from half a metre before the start line of a closed road to half a metre after it is one mesh around the start point, and is the same mesh when it is asked for by a station one lap further on.
 10. What reaches beyond the band, to the side or past the end of an open road, is laid on the last facets carried on, with its area kept. A band with fewer than two points gives an empty mesh.
 11. On a road that gets wider from 8 m to 12 m in 100 m, a strip of 2 m that is laid from the point 0.85 m outside the right edge and 0.5 m up has every corner 0.85 m outside the edge at the corner's own station, and 0.5 m over the road.
+12. Between two stations, `along_edge_between` gives a point at each of them and fits the spacing: beside a straight road from 10 m to 30 m and 2 m apart, 11 points; to 31 m, 11 points 2.1 m apart. Around a ring from 1.2 m after its start to 1.2 m before it, the points are the same way apart to 0.5 mm, within a centimetre of what was asked, and none is on the start; the stretch over the start, asked for from the one to the other, has those two points as its ends.
 
 ## Verification
 
-- Criteria 1 to 5: the tests `req_asset_041_*` in `crates/vibe-assets/src/road/edge/tests.rs`.
+- Criteria 1 to 5 and 12: the tests `req_asset_041_*` in `crates/vibe-assets/src/road/edge/tests.rs`.
 - Criteria 6 to 11: the tests `req_asset_041_*` in `crates/vibe-assets/src/road/sweep/tests/lay.rs`.
 
 ## Notes
