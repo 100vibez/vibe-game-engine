@@ -1,6 +1,8 @@
 //! The sound of the proof run, without a sound device: to listen to it from a file, and to
 //! test what is heard on the road itself.
 
+use std::sync::atomic::Ordering;
+
 use vibe_engine::physics::VehicleState;
 
 use super::{car_wet_load, Heard, Mixer, Said};
@@ -25,6 +27,9 @@ pub struct Run {
     pub frames: Vec<[f32; 2]>,
     /// The station of the survey after each step.
     pub stations: Vec<f64>,
+    /// The seconds at which the front and the rear axle went over the iron. Their hits come
+    /// [`HIT_DELAY`](super::HIT_DELAY) later.
+    pub iron: [f64; 2],
 }
 
 impl Run {
@@ -68,6 +73,8 @@ pub fn proof_run(inside: bool) -> Run {
             break;
         }
     }
+    let iron = heard.now.hits.each_ref();
+    run.iron = iron.map(|hit| hit.load(Ordering::Relaxed) as f64 / 1.0e6);
     run
 }
 
@@ -123,6 +130,24 @@ mod tests {
             let end = level(seconds(whole - 1, whole));
             assert!(pull > idle + 6.0, "idle {idle}, pull {pull}");
             assert!((end - idle).abs() < 2.0, "idle {idle}, end {end}");
+        }
+    }
+    #[test]
+    fn both_hits_of_the_iron_stand_out_of_the_engine() {
+        for inside in [false, true] {
+            let run = proof_run(inside);
+            // The car goes at about 12 m/s there, and its axles are 2.7 m apart.
+            let apart = run.iron[1] - run.iron[0];
+            assert!((0.2..0.25).contains(&apart), "{apart} s");
+            for axle in run.iron {
+                let from = |seconds: f64| ((axle + seconds) * f64::from(RATE)) as usize;
+                let before = level(&run.frames[from(-0.04)..from(0.02)]);
+                // The loudest 20 ms around the moment of the hit.
+                let hit = (0..8).map(|part| from(0.02 + f64::from(part) * 0.01));
+                let hit = hit.map(|start| level(&run.frames[start..start + 960]));
+                let hit = hit.fold(f32::MIN, f32::max);
+                assert!(hit > before + 5.0, "before {before}, hit {hit}, {inside}");
+            }
         }
     }
 }

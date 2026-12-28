@@ -7,12 +7,12 @@ const LENGTH: f32 = 0.18;
 /// The tones of a hit: the pitch in Hz, the seconds in which it dies, and its level. First
 /// the hollow under the grate, then the thin edge of the iron.
 const TONES: [(f32, f32, f32); 6] = [
-    (118.0, 0.075, 0.62),
-    (236.0, 0.06, 0.4),
-    (395.0, 0.05, 0.24),
-    (1870.0, 0.16, 0.05),
-    (2940.0, 0.13, 0.035),
-    (4310.0, 0.1, 0.02),
+    (118.0, 0.075, 1.8),
+    (236.0, 0.06, 1.8),
+    (395.0, 0.05, 1.25),
+    (1870.0, 0.16, 0.2),
+    (2940.0, 0.13, 0.14),
+    (4310.0, 0.1, 0.07),
 ];
 /// The tones from here on are the edge of the iron, which the rear axle has less of.
 const EDGE: usize = 3;
