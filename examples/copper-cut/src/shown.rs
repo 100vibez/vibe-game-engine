@@ -107,8 +107,13 @@ pub fn dress(app: &mut App) -> Plain {
         return Plain::default();
     };
     app.insert_resource(kits.root());
+    let pieces = scenery::pieces(&kits);
+    let pavement = pieces.as_deref().ok().and_then(crate::drawn::last_pavement);
+    if let Some(file) = pavement {
+        app.insert_resource(crate::drawn::Pavement(file));
+    }
     let world = app.world_mut();
-    let placed = scenery::pieces(&kits).and_then(|pieces| {
+    let placed = pieces.and_then(|pieces| {
         scenery::place(world, pieces);
         scenery::place_lamp(world, &kits)?;
         scenery::place_car(world, &kits)

@@ -253,7 +253,11 @@ pub fn runoff_section() -> Section {
         Band { points, ..band }
     };
     Section::default()
-        .with(Band::new(asphalt).of(surface::ASPHALT, surface::ASPHALT))
+        .with(
+            Band::new(asphalt)
+                .of(surface::ASPHALT, surface::ASPHALT)
+                .textured(0.0, 1.0),
+        )
         .with(mirrored(line(left)))
         .with(line(right))
         .with(mirrored(verge(left)))

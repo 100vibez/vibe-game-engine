@@ -4,18 +4,11 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-use std::collections::BTreeMap;
 use std::f32::consts::TAU;
 
-use vibe_engine::assets::road::DrawnMesh;
-use vibe_engine::assets::{
-    MeshInModel, MeshPart, Model, ModelMaterial, ModelNode, PictureSettings,
-};
 use vibe_engine::core::{FixedTime, PhysicsSystems};
 use vibe_engine::ecs::{Commands, Query, Res, ResMut, SystemOrder};
-use vibe_engine::physics::{
-    ColliderShape, ModelShape, SurfaceKind, VehicleDrive, VehicleState, Velocity,
-};
+use vibe_engine::physics::{VehicleDrive, VehicleState, Velocity};
 use vibe_engine::prelude::*;
 
 use crate::autopilot::Autopilot;
@@ -23,23 +16,12 @@ use crate::chase::{Chase, CHECKS};
 use crate::driving::{Controls, Driver};
 use crate::gearbox::Gear;
 use crate::road::Course;
-use crate::{car, chase, film, flow, pace, road, screen, shown, world};
+use crate::{car, chase, drawn, film, flow, pace, road, screen, shown};
 
 /// How far before where it is the car is put back on the road, in metres.
 const BACK: f64 = 8.0;
 /// How far under the road the car is when it is put back by itself, in metres.
 const FALLEN: f64 = 7.0;
-/// The colours of the plain road: asphalt, gravel, stone, what rises and falls beside it,
-/// the paint of an edge line and the grass of a verge.
-const PLAIN: [[f32; 3]; 6] = [
-    [0.05, 0.05, 0.055],
-    [0.42, 0.38, 0.33],
-    [0.5, 0.49, 0.46],
-    [0.3, 0.33, 0.27],
-    [0.8, 0.8, 0.78],
-    [0.1, 0.17, 0.05],
-];
-
 /// Adds the road, the car and their systems to a game.
 pub struct CopperCutPlugin;
 
@@ -53,7 +35,7 @@ impl Plugin for CopperCutPlugin {
         app.insert_resource(EngineNow::default());
         let plain = shown::dress(app);
         app.insert_resource(plain);
-        app.add_startup_system(make_road);
+        drawn::set_up(app);
         app.add_system(place_car);
         app.add_system(read_keys);
         if !film::is_asked() && !pace::is_asked() {
@@ -187,82 +169,6 @@ impl Default for EngineNow {
             torque: 0.0,
             is_shifting: false,
         }
-    }
-}
-
-/// A model of one mesh.
-fn model(parts: Vec<MeshPart>, materials: Vec<ModelMaterial>) -> Model {
-    Model {
-        nodes: vec![ModelNode::of_mesh(0, Mat4::IDENTITY.to_cols_array_2d())],
-        clips: Vec::new(),
-        meshes: vec![MeshInModel { name: None, parts }],
-        materials,
-        textures: Vec::new(),
-        picture_settings: PictureSettings::default(),
-        emissive_luminance: 1.0,
-    }
-}
-
-/// The model of a plain stretch of road.
-fn plain(drawn: BTreeMap<u8, DrawnMesh>) -> Model {
-    let colour = |colour: &[f32; 3]| ModelMaterial {
-        base_color: [colour[0], colour[1], colour[2], 1.0],
-        metallic: 0.0,
-        roughness: 0.9,
-        ..ModelMaterial::default()
-    };
-    let part = |(material, mesh): (u8, DrawnMesh)| MeshPart {
-        positions: mesh.positions,
-        normals: Some(mesh.normals),
-        uvs: Some(mesh.uvs),
-        indices: Some(mesh.indices),
-        material_index: Some(usize::from(material)),
-    };
-    let parts = drawn.into_iter().map(part).collect();
-    model(parts, PLAIN.iter().map(colour).collect())
-}
-
-/// Makes the road: what the car stands on, as models that are made here, and its plain
-/// picture.
-fn make_road(
-    course: Res<Course>,
-    is_plain: Res<Plain>,
-    mut names: ResMut<AssetNames>,
-    mut holds: ResMut<AssetHolds>,
-    mut models: ResMut<Assets<Model>>,
-    mut commands: Commands,
-) {
-    let made = world::made(&course);
-    let mut draw = |name: &str, drawn: BTreeMap<u8, DrawnMesh>| {
-        let handle = holds.hold::<Model>(&mut names, name);
-        models.insert_with_id(handle.id(), plain(drawn));
-        commands.spawn((
-            Name::new("Plain road"),
-            Transform::default(),
-            Mesh::asset(name),
-        ));
-    };
-    draw("made/road-after", made.after);
-    if is_plain.road {
-        draw("made/road-first", made.first);
-    }
-    for (number, piece) in made.ground.into_iter().enumerate() {
-        let part = MeshPart {
-            positions: piece.positions,
-            normals: None,
-            uvs: None,
-            indices: Some(piece.indices),
-            material_index: None,
-        };
-        let name = format!("made/ground-{number}");
-        let handle = holds.hold::<Model>(&mut names, &name);
-        models.insert_with_id(handle.id(), model(vec![part], Vec::new()));
-        let shape = ColliderShape::ModelTriMesh(ModelShape::file(name));
-        commands.spawn((
-            Transform::default(),
-            Collider::new(shape),
-            SurfaceKind(piece.kind),
-        ));
     }
 }
 
