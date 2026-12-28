@@ -39,7 +39,25 @@ Each criterion gets a test in `crates/vibe-engine/tests/render_features/` with t
 | 4 | After 61 times: 1.5 % in the room, 0.5 % in the hall, 0.2 % in the street |
 | 5 | 1.4 to 1.7 ms in the passes of the GPU, with the shadow of the torch. In the trial, by the clock, 2.2 to 3.0 ms |
 
-**Built so far:** step 1 of ADR-0213. A probe that comes into the grid with the camera no longer waits for those that know their light: `req_rnd_143_probes_that_know_their_light_do_not_take_the_turn_of_new_ones` in `crates/vibe-renderer/src/gi/probes/choose/tests.rs`, on the GPU. It brings the camera in the street to 31 and 59 frames. No criterion is met by this step alone.
+**Built so far:** step 1 of ADR-0213. A probe that comes into the grid with the camera no longer waits for those that know their light: `req_rnd_143_probes_that_know_their_light_do_not_take_the_turn_of_new_ones` in `crates/vibe-renderer/src/gi/probes/choose/tests.rs`, on the GPU. It brings the camera in the street to 31 and 59 frames.
+
+Step 2 measures lamps and suns that changed in layers of their own. Measured with this code on an Apple M5:
+
+| Criterion | State with steps 1 and 2 |
+|---|---|
+| 1 | Met by lamps in all three scenes: at most 9 and 12 frames. The sun meets it in the room and the street and **misses 10 % in the hall: 35 frames**; step 4 is for that. Doors come with step 3. The camera in the street needs 29 to 31 and 59 |
+| 2 | Met: at most 3.0 % in the room, 2.0 % in the hall, 2.1 % in the street |
+| 3 | Met by what goes into the light at rest: the sum stays as it was, bit for bit in the test. The largest steps of the curves are those of REQ-RND-105 and of the light that falls straight |
+| 4 | A lamp that was dimmed to half and back 60 times leaves the light of a small room within 0.1 %. Not measured again in the three scenes |
+| 5 | Met: 1.7 ms in the hall and 1.4 ms in the street for all passes of the GPU |
+
+| Test | What it shows |
+|---|---|
+| `req_rnd_143_a_small_change_of_a_lamp_does_not_disturb_the_light` | A lamp dimmed by 2 % moves no more than 2 % of the light on the way. Before: 5 % |
+| `req_rnd_143_a_lamp_that_is_switched_often_comes_back_to_its_light` | After ten switches the light is back within 2 %. Before: 2.4 % |
+| `req_rnd_143_layers_that_are_added_to_others_leave_the_sum_as_it_was` | Criterion 3, on the GPU |
+
+The limits in frames are measured by the measuring tool in its three large scenes and have no test of their own yet: they come with the last step.
 
 ## Notes
 

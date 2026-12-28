@@ -316,7 +316,8 @@ fn req_rnd_027_sized_lamp_off_by_default_changes_no_picture() {
         .frame_resources
         .lock()
         .expect("graph frame")
-        .light_version;
+        .scene_light
+        .version;
     let before = h.hdr();
     h.world
         .get_mut::<PointLight>(lamp)
@@ -332,7 +333,7 @@ fn req_rnd_027_sized_lamp_off_by_default_changes_no_picture() {
         .frame_resources
         .lock()
         .expect("graph frame");
-    assert_eq!(frame.light_version, version);
+    assert_eq!(frame.scene_light.version, version);
     assert!(frame.ray_snapshot.is_none());
     assert!(frame.outputs.borrow().ray_shadows.is_none());
 }

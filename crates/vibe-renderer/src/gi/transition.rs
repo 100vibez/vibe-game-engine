@@ -10,6 +10,7 @@
 use bytemuck::{Pod, Zeroable};
 
 use super::grid::ProbeGridUniform;
+use super::layers::{LAYERS, MOST_STEPS};
 use super::volumes::{ProbeVolumeUniform, MAX_VOLUMES};
 
 /// The frame, counted from the start of a transition, from which the probes being measured
@@ -68,7 +69,17 @@ pub(crate) struct ProbeGrids {
     pub passage: f32,
     /// How often a probe is measured before it rests.
     pub rounds: f32,
-    pub _unused: [u32; 3],
+    /// A bit for each layer that is measured (`gi/layers.rs`).
+    pub active_layers: u32,
+    /// Another number after each change that came into a layer.
+    pub change: u32,
+    /// How seldom a probe of the grid has its turn while layers are measured.
+    pub grid_every: u32,
+    /// The lights at rest and of each layer in the list of all: the first, how many, and how many
+    /// suns, which come first.
+    pub lights_of: [[u32; 4]; LAYERS + 1],
+    /// What is done with the layers before the frame measures.
+    pub steps: [[u32; 4]; MOST_STEPS],
 }
 
 impl ProbeGrids {

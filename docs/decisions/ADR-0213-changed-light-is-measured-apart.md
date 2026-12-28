@@ -94,7 +94,7 @@ In four steps, each a pull request that keeps the engine whole:
 | Step | What | State |
 |---|---|---|
 | 1 | **Rays by need**: the GPU lists the probes that still have to be measured, and each probe counts its own measurements | Built |
-| 2 | Layers for lamps and suns, with the folding and the renewal | – |
+| 2 | Layers for lamps and suns, with the folding and the renewal | Built |
 | 3 | A layer for doors and other objects, with the older scene of the rays | – |
 | 4 | A second turn for a change that is new | – |
 
@@ -106,12 +106,28 @@ In four steps, each a pull request that keeps the engine whole:
 
 While the camera walks through the street at 2560 × 1440, the pass of the bounced light takes 0.67 to 0.69 ms of the GPU, before 0.73 to 0.81 (median, two runs each). The time of the whole frame does not differ by more than its spread.
 
-A lamp, the sun or a door still makes all probes due, so there it changes nothing yet: in the hall a lamp takes 695 to 899 frames to 10 %, before 849 and 851.
+With step 1 alone a lamp, the sun or a door still made all probes due: in the hall a lamp took 695 to 899 frames to 10 %, before 849 and 851.
+
+**Step 2.** The program keeps the list of lights that the light at rest was measured with, and one for each of five layers (`gi/layers.rs`): one that is on its way into the light at rest, two for changes that stay, one for lamps that move and one for suns that move. A frame hands the GPU the steps to take, and a pass of its own adds one layer to another (`shaders/probe_layers.wgsl`). Measured on an Apple M5 at 640 × 360, in frames until 19 of 20 parts are within 10 / 5 % of the light at rest:
+
+| Change | Room | Hall | Street | Limit |
+|---|---|---|---|---|
+| Lamp off | 9 / 12 | 3 / 11 | 0 / 2 | 30 / 120 |
+| Lamp on | 9 / 12 | 1 / 11 | 0 / 1 | 30 / 120 |
+| Sun, by 10° | 0 / 16 | **35** / 66 | 0 / 2 | 30 / 120 |
+| Door | 0 / **187** | **609** / **837** | – | 30 / 120, step 3 |
+
+- **The sun in the hall misses the first limit by 5 frames.** Step 4 is for that: with it the trial needed 15 frames.
+- **A torch that is carried** is at most 3.0 % from its light at rest in the room, 2.0 % in the hall and 2.1 % in the street, at each of the eight places. The 6.4 % that the trial had at one place in the hall are gone.
+- **All passes of the GPU** take 1.7 ms more than at rest in the hall and 1.4 ms in the street, at 2560 × 1440, with the shadow of the torch.
+- **A lamp that only changes its strength is one lamp with the difference.** The trials put it into a layer twice, once with less than no light. A ray looks at one of the two by chance and brings the whole light of either: a lamp that was dimmed by 2 % put a part of a small room 23 % off. Now it is 1.7 %. A lamp that flickers is measured in the same way until it is carried away.
+- **Memory: 8,960 bytes more for each probe**, 106 MB with the 11,840 probes that a large scene has at most, and 8 MB for the rays. The trial took 12,800 bytes. It is used in every scene with probes, also when no light changes.
+- **More than 64 lights that change at the same time** measure all light anew, as before this decision. So do a change of the sky and of what glows.
 
 ## Consequences
 
-- **Memory.** The trial needs 12,800 bytes more for each probe, beside 6,752 before: 149 MB for the hall. It has to get smaller for level (a).
-- **Bindings.** The trial uses more than 8 storage buffers in a compute stage, the limit that WebGPU promises. They have to be joined before the web and level (a) can use it.
+- **Memory.** 8,960 bytes more for each probe, beside 6,752 before; the trial needed 12,800. It has to get smaller for level (a).
+- **Bindings.** No stage uses more than the 8 storage buffers that WebGPU promises. The trial did.
 - **Time.** 0.6 to 1.2 ms a frame more than before while a torch is carried.
 - **Noise added up** with each folding in the trial: after 61 switches the light was within 1.5 % of where it began. The renewal is there to end this where a change is noticeable; it is not measured yet.
 - **The light at rest is no truer than before.** In the hall 19 of 20 parts are within 32 % of the path-traced light, as before.

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use glam::Vec3;
 use vibe_assets::AssetId;
-use vibe_renderer::pass::PassResources;
+use vibe_renderer::pass::{PassResources, SceneLight};
 use vibe_renderer::{Lighting, SkyMaps, SkyPicture, SkySource, SkySun, Skybox};
 use wgpu::{Device, Queue};
 
@@ -245,9 +245,13 @@ fn picture_source<'a>(picture: &'a SkyPicture, sky: &Skybox, intensity: f32) -> 
     }
 }
 
-/// Tells the passes whether the light is another one than in the frame before.
+/// Tells the passes the lights, and whether the light is another one than in the frame before.
 pub(super) fn tell_light_versions(lighting: &Lighting, sky: u64, passes: &mut PassResources) {
-    passes.light_version = light_version(lighting, sky);
+    passes.scene_light = SceneLight {
+        lights: Arc::new(lighting.clone()),
+        sky,
+        version: light_version(lighting, sky),
+    };
     passes.lamp_maps_version = lamp_maps_version(lighting);
 }
 

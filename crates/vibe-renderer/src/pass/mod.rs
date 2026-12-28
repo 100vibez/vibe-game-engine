@@ -99,7 +99,7 @@ pub(crate) use kept_uniform::KeptUniform;
 pub use even_light::EvenLight;
 pub use frame_buffers::{SceneBuffers, ViewBuffers};
 pub use frame_settings::FrameSettings;
-pub use node::{LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources};
+pub use node::{LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources, SceneLight};
 pub use outputs::PassOutputs;
 pub(crate) use surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
 pub use targets::TargetViews;

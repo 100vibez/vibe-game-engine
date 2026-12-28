@@ -34,8 +34,32 @@ fn glows_of_slot(slot: u32) -> u32 {
     return RAYS_AT + probe_grids.now.update_count * probe_grids.now.rays + slot * 2u * GLOW_RAYS;
 }
 
-/// Where a probe keeps how often it was measured: in the flags of a state after those of the three
-/// sets. The state after the last one holds the block that the next choice begins with.
+/// The first ray of the probe in `slot` for a layer: what the rays brought of the light of the
+/// layer. They come after the rays towards glowing bodies.
+fn rays_of_layer(layer: u32, slot: u32) -> u32 {
+    let rays_of_frame = probe_grids.now.update_count * probe_grids.now.rays;
+    return glows_of_slot(probe_grids.now.update_count) + layer * rays_of_frame + slot * probe_grids.now.rays;
+}
+
+// The layers of light that changed (`LAYERS`, `gi/layers.rs`). From `MOVING_FROM` on they are of
+// lights that move.
+const LAYERS: u32 = 5u;
+const MOVING_FROM: u32 = 3u;
+
+fn is_measured(layer: u32) -> bool {
+    return ((probe_grids.active_layers >> layer) & 1u) != 0u;
+}
+
+// The bit beside the number of measurements that says that the light at rest is to be measured once
+// more when nothing changes any longer.
+const RENEWAL_DUE: u32 = 0x80000000u;
+
+/// Where a probe keeps what it knows about its measurements: in a state after those of the three
+/// sets. Its flags are how often it was measured, with `RENEWAL_DUE`; its samples are how much of
+/// the light around it is light that changed; its cell has the last change that it saw, and its offset
+/// whether it is due (`probe_choose.wgsl`). The state
+/// after the last one holds the block that the next choice begins with, and in its cell how often
+/// the choice came around.
 fn turns_at(index: u32) -> u32 {
     return 3u * probe_grids.old_states + index;
 }
@@ -43,7 +67,11 @@ fn turns_at(index: u32) -> u32 {
 /// How often a probe was measured since it began anew, before this frame. A change of the light
 /// does not begin it again, so its rays do not take the same directions once more.
 fn measurement(index: u32) -> u32 {
-    return select(probe_states[turns_at(index)].flags, 0u, begins_anew(probe_states[index], index));
+    return select(
+        probe_states[turns_at(index)].flags & ~RENEWAL_DUE,
+        0u,
+        begins_anew(probe_states[index], index),
+    );
 }
 
 /// The turn of the rays of a probe in this measurement. Each probe has turns of its own. With the
