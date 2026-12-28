@@ -185,6 +185,7 @@ fn make_track(
         positions: mesh.positions,
         normals: Some(mesh.normals),
         uvs: Some(mesh.uvs),
+        second_uvs: None,
         indices: Some(mesh.indices),
         material_index: Some(usize::from(material)),
     };
@@ -205,10 +206,8 @@ fn make_track(
     for (kind, mesh) in swept.ground {
         let part = MeshPart {
             positions: mesh.positions,
-            normals: None,
-            uvs: None,
             indices: Some(mesh.indices.into_iter().flatten().collect()),
-            material_index: None,
+            ..Default::default()
         };
         let name = ground_name(kind);
         let handle = holds.hold::<Model>(&mut names, &name);

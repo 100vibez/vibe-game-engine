@@ -254,7 +254,7 @@ pub(super) fn create_sides(
             vertex: wgpu::VertexState {
                 module,
                 entry_point: Some(vertex),
-                buffers: &[Some(Vertex::desc())],
+                buffers: &Vertex::with_second_coordinates(),
                 compilation_options: Default::default(),
             },
             fragment: fragment.map(|entry_point| wgpu::FragmentState {

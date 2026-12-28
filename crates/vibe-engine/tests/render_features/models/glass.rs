@@ -281,7 +281,8 @@ fn req_rnd_081_zero_factor_and_unavailable_map() {
     let image = write_image("zero_glass", [255; 4], [255; 4]);
     for (n, (uri, uv, factor, expected)) in [
         (image.as_str(), 0, 0., 0.),
-        (image.as_str(), 1, 0.5, 0.48),
+        // A set of texture coordinates that a mesh does not carry (REQ-ASSET-044).
+        (image.as_str(), 2, 0.5, 0.48),
         ("missing_glass.png", 0, 0.5, 0.48),
     ]
     .into_iter()

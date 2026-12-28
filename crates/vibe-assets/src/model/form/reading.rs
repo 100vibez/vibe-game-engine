@@ -5,7 +5,7 @@ use std::path::Path;
 use super::{MAGIC, MODEL_FORM_VERSION};
 use crate::model::{
     AlphaMode, ClipTrack, MeshInModel, MeshPart, Model, ModelClip, ModelError, ModelMaterial,
-    ModelNode, ModelTexture,
+    ModelNode, ModelTexture, TexturePlacement,
 };
 use crate::PictureSettings;
 
@@ -112,12 +112,14 @@ fn part(input: &mut Reader) -> Result<MeshPart, ModelError> {
     let positions = input.vectors::<3>()?;
     let normals = input.maybe(Reader::vectors::<3>)?;
     let uvs = input.maybe(Reader::vectors::<2>)?;
+    let second_uvs = input.maybe(Reader::vectors::<2>)?;
     let indices = input.maybe(Reader::words)?;
     let material_index = input.maybe(Reader::len)?;
     Ok(MeshPart {
         positions,
         normals,
         uvs,
+        second_uvs,
         indices,
         material_index,
     })
@@ -145,6 +147,15 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         *index = input.maybe(Reader::len)?;
     }
     let [base, metal, normal, occlusion, emissive_texture, glass] = indices;
+    let mut placements = [TexturePlacement::default(); 6];
+    for placement in &mut placements {
+        *placement = TexturePlacement {
+            coordinates: input.u32()?,
+            offset: input.floats::<2>()?,
+            rotation: input.f32()?,
+            scale: input.floats::<2>()?,
+        };
+    }
     Ok(ModelMaterial {
         name,
         base_color,
@@ -163,6 +174,7 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         normal_texture_index: normal,
         occlusion_texture_index: occlusion,
         emissive_texture_index: emissive_texture,
+        placements,
     })
 }
 

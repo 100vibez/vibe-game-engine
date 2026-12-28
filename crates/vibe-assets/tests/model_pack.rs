@@ -238,14 +238,15 @@ fn req_asset_018_a_game_without_a_pack_reads_the_source_file() {
 fn req_asset_018_what_the_form_does_not_carry_is_returned_by_the_build() {
     let root = root();
     let more = r#","cameras":[{"type":"perspective","perspective":{"yfov":1,"znear":0.1}}],
-        "extensionsUsed":["KHR_texture_transform"]"#;
+        "extensionsUsed":["KHR_lights_punctual","KHR_texture_transform"]"#;
     fs::write(root.path().join(GUARD), model(more)).expect("the file is written");
 
     let (_, _, report) = build(root.path(), &AssetReader::default(), &[HERO, GUARD, SKIN]);
 
     let what = vec![
         "cameras: 1".to_owned(),
-        "extensions: KHR_texture_transform".to_owned(),
+        // The transforms of textures are in the form (REQ-ASSET-044).
+        "extensions: KHR_lights_punctual".to_owned(),
     ];
     let guard = LeftOut {
         model: GUARD.to_owned(),

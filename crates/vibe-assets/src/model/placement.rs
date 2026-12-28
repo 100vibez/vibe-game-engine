@@ -1,0 +1,210 @@
+//! Where the textures of a material lie on its mesh (REQ-ASSET-044).
+
+use super::ModelMaterial;
+
+/// The textures that a material of a model can have.
+///
+/// The order is that in which they are given coordinates: see
+/// [`ModelMaterial::coordinate_streams`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TextureSlot {
+    /// The base colour, with the opacity.
+    BaseColor,
+    /// Metalness and roughness.
+    MetallicRoughness,
+    /// The normal map.
+    Normal,
+    /// The occlusion map.
+    Occlusion,
+    /// What the surface gives off.
+    Emissive,
+    /// How much light passes through.
+    Transmission,
+}
+
+impl TextureSlot {
+    /// Every slot, in its order.
+    pub const ALL: [Self; 6] = [
+        Self::BaseColor,
+        Self::MetallicRoughness,
+        Self::Normal,
+        Self::Occlusion,
+        Self::Emissive,
+        Self::Transmission,
+    ];
+
+    /// The slot as a message names it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::BaseColor => "base colour",
+            Self::MetallicRoughness => "metallic-roughness",
+            Self::Normal => "normal",
+            Self::Occlusion => "occlusion",
+            Self::Emissive => "emissive",
+            Self::Transmission => "transmission",
+        }
+    }
+}
+
+/// Where a texture lies on a mesh: the set of texture coordinates that it reads, and how
+/// they are scaled, turned and moved first, as `KHR_texture_transform` of glTF has it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TexturePlacement {
+    /// The set of texture coordinates of the mesh: 0 or 1.
+    pub coordinates: u32,
+    /// Added to the coordinate, after the scale and the turn.
+    pub offset: [f32; 2],
+    /// The turn of the coordinate around its origin, in radians: counter-clockwise in a
+    /// picture of the coordinates with `v` downwards, as glTF has them.
+    pub rotation: f32,
+    /// Multiplies the coordinate: 30 repeats the texture 30 times.
+    pub scale: [f32; 2],
+}
+
+impl Default for TexturePlacement {
+    /// The first set of coordinates, as the mesh has them.
+    fn default() -> Self {
+        Self {
+            coordinates: 0,
+            offset: [0.0, 0.0],
+            rotation: 0.0,
+            scale: [1.0, 1.0],
+        }
+    }
+}
+
+impl TexturePlacement {
+    /// The coordinate at which the texture is read for a coordinate of the mesh: scaled,
+    /// then turned, then moved.
+    #[must_use]
+    pub fn applied(&self, coordinate: [f32; 2]) -> [f32; 2] {
+        let [u, v] = [coordinate[0] * self.scale[0], coordinate[1] * self.scale[1]];
+        if self.rotation == 0.0 {
+            return [u + self.offset[0], v + self.offset[1]];
+        }
+        let (sin, cos) = self.rotation.sin_cos();
+        [
+            cos * u + sin * v + self.offset[0],
+            cos * v - sin * u + self.offset[1],
+        ]
+    }
+}
+
+/// The coordinates that the mesh of a material carries for its textures.
+///
+/// A mesh has two: the first for the base colour, and a second for the textures that lie
+/// otherwise, such as an occlusion map on the second set of the file, or a normal map that
+/// repeats while the colour does not.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CoordinateStreams {
+    /// How the first coordinate of a vertex comes from the file.
+    pub first: TexturePlacement,
+    /// How the second coordinate comes from the file, when a texture needs one.
+    pub second: Option<TexturePlacement>,
+    /// The slots that read the second coordinate.
+    pub on_second: Vec<TextureSlot>,
+    /// The slots whose placement neither coordinate has: a third one. Their textures are
+    /// not applied.
+    pub left_out: Vec<TextureSlot>,
+}
+
+impl CoordinateStreams {
+    /// Whether the texture of `slot` reads the second coordinate.
+    #[must_use]
+    pub fn reads_second(&self, slot: TextureSlot) -> bool {
+        self.on_second.contains(&slot)
+    }
+
+    /// Whether the texture of `slot` is not applied.
+    #[must_use]
+    pub fn leaves_out(&self, slot: TextureSlot) -> bool {
+        self.left_out.contains(&slot)
+    }
+}
+
+impl ModelMaterial {
+    /// The index of the texture of a slot, if it has one.
+    #[must_use]
+    pub fn texture_index(&self, slot: TextureSlot) -> Option<usize> {
+        match slot {
+            TextureSlot::BaseColor => self.base_color_texture_index,
+            TextureSlot::MetallicRoughness => self.metallic_roughness_texture_index,
+            TextureSlot::Normal => self.normal_texture_index,
+            TextureSlot::Occlusion => self.occlusion_texture_index,
+            TextureSlot::Emissive => self.emissive_texture_index,
+            TextureSlot::Transmission => self.transmission_texture_index,
+        }
+    }
+
+    /// Where the texture of a slot lies on the mesh.
+    #[must_use]
+    pub fn placement(&self, slot: TextureSlot) -> TexturePlacement {
+        self.placements[slot as usize]
+    }
+
+    /// The two coordinates that the mesh of this material carries, and which texture reads
+    /// which (REQ-ASSET-044).
+    ///
+    /// Only slots with a texture count. The first coordinate is that of the base colour, or
+    /// of the first slot with a texture when the base colour has none. The second is the
+    /// first placement after it that differs. A slot that needs a third is left out. The
+    /// emissive and the transmission texture are read as one picture: a transmission texture
+    /// that lies otherwise than the emissive one is left out.
+    #[must_use]
+    pub fn coordinate_streams(&self) -> CoordinateStreams {
+        let mut streams = CoordinateStreams::default();
+        let mut textured = TextureSlot::ALL
+            .into_iter()
+            .filter(|slot| self.texture_index(*slot).is_some());
+        let Some(first) = textured.next() else {
+            return streams;
+        };
+        streams.first = self.placement(first);
+        for slot in textured {
+            let placement = self.placement(slot);
+            if placement == streams.first {
+                continue;
+            }
+            match streams.second {
+                None => {
+                    streams.second = Some(placement);
+                    streams.on_second.push(slot);
+                }
+                Some(second) if second == placement => streams.on_second.push(slot),
+                Some(_) => streams.left_out.push(slot),
+            }
+        }
+        let apart = self.emissive_texture_index.is_some()
+            && self.transmission_texture_index.is_some()
+            && self.placement(TextureSlot::Emissive) != self.placement(TextureSlot::Transmission);
+        if apart && !streams.leaves_out(TextureSlot::Transmission) {
+            streams
+                .on_second
+                .retain(|slot| *slot != TextureSlot::Transmission);
+            streams.left_out.push(TextureSlot::Transmission);
+        }
+        if streams.on_second.is_empty() {
+            streams.second = None;
+        }
+        streams
+    }
+
+    /// Whether a texture of the material lies on the second set of texture coordinates.
+    #[must_use]
+    pub fn reads_second_set(&self) -> bool {
+        let on_second = |slot: &TextureSlot| self.placement(*slot).coordinates == 1;
+        let textured = |slot: &TextureSlot| self.texture_index(*slot).is_some();
+        TextureSlot::ALL
+            .iter()
+            .any(|slot| textured(slot) && on_second(slot))
+    }
+
+    /// The index of the texture of a slot that is applied: none for a slot without a texture,
+    /// and none for one that [`Self::coordinate_streams`] leaves out.
+    #[must_use]
+    pub fn applied_texture(&self, slot: TextureSlot) -> Option<usize> {
+        let index = self.texture_index(slot)?;
+        (!self.coordinate_streams().leaves_out(slot)).then_some(index)
+    }
+}

@@ -21,7 +21,7 @@ const MAGIC: [u8; 4] = *b"VMDL";
 
 /// The version of the form of a model in a pack. It is raised when the form changes; a game
 /// refuses a model of another version and says to build the pack again.
-pub const MODEL_FORM_VERSION: u32 = 2;
+pub const MODEL_FORM_VERSION: u32 = 3;
 
 /// The model in the form of the engine. `folder` is the folder of the model file: the names of
 /// picture files are kept relative to it.
@@ -83,6 +83,10 @@ fn part_into(out: &mut Writer, part: &MeshPart) {
     if let Some(uvs) = &part.uvs {
         out.floats(uvs.as_flattened());
     }
+    out.flag(part.second_uvs.is_some());
+    if let Some(uvs) = &part.second_uvs {
+        out.floats(uvs.as_flattened());
+    }
     out.flag(part.indices.is_some());
     if let Some(indices) = &part.indices {
         out.len(indices.len());
@@ -121,6 +125,14 @@ fn material_into(out: &mut Writer, material: &ModelMaterial) {
         material.transmission_texture_index,
     ] {
         out.index(index);
+    }
+    for placement in &material.placements {
+        out.u32(placement.coordinates);
+        out.f32(placement.offset[0]);
+        out.f32(placement.offset[1]);
+        out.f32(placement.rotation);
+        out.f32(placement.scale[0]);
+        out.f32(placement.scale[1]);
     }
 }
 

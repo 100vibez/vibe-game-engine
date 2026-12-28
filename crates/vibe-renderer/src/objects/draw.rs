@@ -76,6 +76,9 @@ impl ObjectTable {
             });
             if !same_mesh {
                 pass.set_vertex_buffer(0, object.vertex_buffer.slice(..));
+                // Where no map reads the second coordinates, any buffer of the size does.
+                let second = object.second_coordinates.as_ref();
+                pass.set_vertex_buffer(1, second.unwrap_or(&object.vertex_buffer).slice(..));
                 pass.set_index_buffer(object.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             }
             let channels = glass

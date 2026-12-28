@@ -34,4 +34,14 @@ impl TextureFlags {
     /// and not from 0 to 1 (bit 5). It is a property of the texture, not of the material: who
     /// binds the texture sets it (REQ-ASSET-031, criterion 8).
     pub const NORMAL_HAS_SIGN: u32 = 1 << 5;
+    /// The metallic-roughness map is read at the second texture coordinate of the vertex
+    /// (bit 12, REQ-ASSET-044). Bits 8 to 11 hold the look of the material. The mesh decides
+    /// it and not the material: see [`SecondCoordinates`](crate::SecondCoordinates).
+    pub const SECOND_METALLIC_ROUGHNESS: u32 = 1 << 12;
+    /// The normal map is read at the second texture coordinate (bit 13).
+    pub const SECOND_NORMAL: u32 = 1 << 13;
+    /// The emissive map is read at the second texture coordinate (bit 14).
+    pub const SECOND_EMISSIVE: u32 = 1 << 14;
+    /// The occlusion map is read at the second texture coordinate (bit 15).
+    pub const SECOND_OCCLUSION: u32 = 1 << 15;
 }
