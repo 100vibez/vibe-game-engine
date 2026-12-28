@@ -47,7 +47,7 @@ pub fn model_boxes(root: &AssetRoot, reader: &AssetReader) -> ModelBoxes {
 /// The box around the meshes of a model, each where its node places it. A model without a
 /// mesh has a box with no size.
 fn box_of_model(model: &Model) -> AxisBox {
-    let points = model.nodes.iter().flat_map(|node| {
+    let points = model.placed_meshes().into_iter().flat_map(|node| {
         let place = Mat4::from_cols_array_2d(&node.transform);
         let mesh = model.meshes.get(node.mesh_index);
         let primitives = mesh.into_iter().flat_map(|mesh| &mesh.parts);

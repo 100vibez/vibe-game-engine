@@ -1,8 +1,8 @@
 //! The form of the engine in which a pack holds a model (REQ-ASSET-018).
 //!
 //! The form is little-endian. It starts with the four bytes `VMDL` and the version, then the
-//! luminance of an emissive value of 1, the nodes, the meshes, the materials and the textures, in
-//! the order of the model. Vertex data is written as it is in memory, so reading it is a copy.
+//! luminance of an emissive value of 1, the nodes, the clips, the meshes, the materials and the
+//! textures, in the order of the model. Vertex data is written as it is in memory, so reading it is a copy.
 //! The same model gives the same bytes.
 //!
 //! A texture that names a picture file keeps the name, relative to the folder of the model, and
@@ -12,7 +12,7 @@ mod reading;
 
 use std::path::Path;
 
-use super::{AlphaMode, MeshPart, Model, ModelMaterial, ModelTexture};
+use super::{AlphaMode, MeshPart, Model, ModelClip, ModelMaterial, ModelTexture};
 
 pub(crate) use reading::decode;
 
@@ -21,7 +21,7 @@ const MAGIC: [u8; 4] = *b"VMDL";
 
 /// The version of the form of a model in a pack. It is raised when the form changes; a game
 /// refuses a model of another version and says to build the pack again.
-pub const MODEL_FORM_VERSION: u32 = 1;
+pub const MODEL_FORM_VERSION: u32 = 2;
 
 /// The model in the form of the engine. `folder` is the folder of the model file: the names of
 /// picture files are kept relative to it.
@@ -32,9 +32,16 @@ pub(crate) fn encode(model: &Model, folder: Option<&Path>) -> Vec<u8> {
     out.f32(model.emissive_luminance);
     out.len(model.nodes.len());
     for node in &model.nodes {
-        out.len(node.mesh_index);
+        out.text(node.name.as_deref());
+        out.index(node.parent);
+        out.index(node.mesh);
         node.transform.iter().flatten().for_each(|&v| out.f32(v));
     }
+    out.len(model.clips.len());
+    model
+        .clips
+        .iter()
+        .for_each(|clip| clip_into(&mut out, clip));
     out.len(model.meshes.len());
     for mesh in &model.meshes {
         out.text(mesh.name.as_deref());
@@ -51,6 +58,19 @@ pub(crate) fn encode(model: &Model, folder: Option<&Path>) -> Vec<u8> {
         texture_into(&mut out, texture, folder);
     }
     out.0
+}
+
+fn clip_into(out: &mut Writer, clip: &ModelClip) {
+    out.text(clip.name.as_deref());
+    out.f32(clip.seconds);
+    out.len(clip.poses);
+    out.len(clip.tracks.len());
+    for track in &clip.tracks {
+        out.len(track.node);
+        out.floats(track.positions.as_flattened());
+        out.floats(track.rotations.as_flattened());
+        out.floats(track.scales.as_flattened());
+    }
 }
 
 fn part_into(out: &mut Writer, part: &MeshPart) {

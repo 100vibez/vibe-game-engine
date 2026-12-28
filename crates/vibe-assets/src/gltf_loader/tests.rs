@@ -84,6 +84,7 @@ fn test_gltf_mesh_creation() {
 fn test_gltf_scene_creation() {
     let scene = Model {
         nodes: vec![],
+        clips: vec![],
         meshes: vec![],
         materials: vec![],
         textures: vec![],

@@ -1,0 +1,85 @@
+//! The nodes of a model: what they are called, what they hang on and where they are at rest
+//! (REQ-ASSET-043).
+
+use glam::Mat4;
+
+use super::Model;
+
+/// A node of a model: a place with a name, which may show a mesh.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelNode {
+    /// The name in the source file, if it has one. Two nodes may have the same.
+    pub name: Option<String>,
+
+    /// The node that this one hangs on, as an index into [`Model::nodes`]. It stands earlier in
+    /// that list. `None` hangs on the model itself.
+    pub parent: Option<usize>,
+
+    /// The mesh that is shown here, as an index into [`Model::meshes`].
+    pub mesh: Option<usize>,
+
+    /// The place at rest relative to the parent, as a column-major matrix.
+    pub transform: [[f32; 4]; 4],
+}
+
+impl ModelNode {
+    /// A node without a name that hangs on the model itself and shows the mesh with the index
+    /// `mesh`.
+    #[must_use]
+    pub fn of_mesh(mesh: usize, transform: [[f32; 4]; 4]) -> Self {
+        Self {
+            name: None,
+            parent: None,
+            mesh: Some(mesh),
+            transform,
+        }
+    }
+}
+
+/// A mesh with its place in the model at rest.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlacedMesh {
+    /// Index into [`Model::meshes`].
+    pub mesh_index: usize,
+
+    /// Column-major transform relative to the origin of the model.
+    pub transform: [[f32; 4]; 4],
+}
+
+impl Model {
+    /// The place of each node at rest, relative to the origin of the model, in the order of
+    /// [`Model::nodes`].
+    #[must_use]
+    pub fn places_at_rest(&self) -> Vec<Mat4> {
+        let mut places: Vec<Mat4> = Vec::with_capacity(self.nodes.len());
+        for node in &self.nodes {
+            let parent = node.parent.and_then(|parent| places.get(parent));
+            let parent = parent.copied().unwrap_or(Mat4::IDENTITY);
+            places.push(parent * Mat4::from_cols_array_2d(&node.transform));
+        }
+        places
+    }
+
+    /// The meshes that the nodes show, each with its place at rest, in the order of the nodes.
+    #[must_use]
+    pub fn placed_meshes(&self) -> Vec<PlacedMesh> {
+        let places = self.places_at_rest();
+        let shown = self.nodes.iter().zip(places);
+        shown
+            .filter_map(|(node, place)| {
+                node.mesh.map(|mesh_index| PlacedMesh {
+                    mesh_index,
+                    transform: place.to_cols_array_2d(),
+                })
+            })
+            .collect()
+    }
+
+    /// The first node with the name `name`, as an index into [`Model::nodes`].
+    #[must_use]
+    pub fn node(&self, name: &str) -> Option<usize> {
+        self.nodes
+            .iter()
+            .position(|node| node.name.as_deref() == Some(name))
+    }
+}

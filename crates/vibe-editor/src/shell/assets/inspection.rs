@@ -246,10 +246,11 @@ fn model(path: &Path) -> Result<Detail, String> {
     let mut slots = BTreeSet::new();
     let mut collect =
         |i: usize| slots.extend(scene.meshes[i].parts.iter().map(|p| p.material_index));
-    if scene.nodes.is_empty() {
+    let placed = scene.placed_meshes();
+    if placed.is_empty() {
         (0..scene.meshes.len()).for_each(collect);
     } else {
-        for node in &scene.nodes {
+        for node in placed {
             collect(node.mesh_index);
         }
     }

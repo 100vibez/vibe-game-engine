@@ -3,8 +3,10 @@
 //! The reader of a source format gives a [`Model`]. The build step writes it into a pack in the
 //! form of the engine, and a game that is given a pack reads that form (REQ-ASSET-018).
 
+mod clips;
 mod form;
 mod material;
+mod nodes;
 
 use std::path::Path;
 
@@ -12,9 +14,11 @@ use thiserror::Error;
 
 use crate::{AssetReader, GltfLoader, PictureSettings};
 
+pub use clips::{ClipTrack, ModelClip, POSES_PER_SECOND};
 pub use form::MODEL_FORM_VERSION;
 pub(crate) use form::{decode, encode};
 pub use material::{AlphaMode, ModelMaterial, ModelTexture};
+pub use nodes::{ModelNode, PlacedMesh};
 
 /// Why a model was not read.
 #[derive(Debug, Error)]
@@ -81,24 +85,18 @@ pub struct MeshInModel {
     pub parts: Vec<MeshPart>,
 }
 
-/// A mesh placed in a model.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ModelNode {
-    /// Index into [`Model::meshes`].
-    pub mesh_index: usize,
-
-    /// Column-major transform relative to the origin of the model.
-    pub transform: [[f32; 4]; 4],
-}
-
 /// A model in memory: what the engine uses of a model file (REQ-ASSET-017).
 ///
 /// The reader of a source format gives it, and so does the form of the engine in a pack
 /// (REQ-ASSET-018).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Model {
-    /// Placed meshes, with the transforms of their parents applied.
+    /// The nodes of the model, each after the one that it hangs on. A node without a mesh is
+    /// among them. [`Model::placed_meshes`] gives the meshes with their places in the model.
     pub nodes: Vec<ModelNode>,
+
+    /// The movements of the nodes.
+    pub clips: Vec<ModelClip>,
 
     /// All meshes of the model.
     pub meshes: Vec<MeshInModel>,

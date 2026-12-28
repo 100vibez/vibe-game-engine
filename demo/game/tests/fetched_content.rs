@@ -89,7 +89,7 @@ fn each_model_is_read_with_its_meshes_materials_and_pictures() {
         let model = GltfLoader::load_from_file(&path)
             .unwrap_or_else(|err| panic!("{} is not read: {err}", path.display()));
         let name = path.display();
-        assert!(!model.nodes.is_empty(), "{name} places no mesh");
+        assert!(!model.placed_meshes().is_empty(), "{name} places no mesh");
         assert!(!model.materials.is_empty(), "{name} has no material");
         assert!(!model.textures.is_empty(), "{name} has no picture");
         for mesh in &model.meshes {

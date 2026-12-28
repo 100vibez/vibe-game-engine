@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use gltf::animation::Property;
 use gltf::mesh::Mode;
 use gltf::Semantic;
 
@@ -20,7 +21,9 @@ pub(super) fn of(document: &gltf::Document) -> Vec<String> {
             found.push(format!("{what}: {count}"));
         }
     };
-    count(document.animations().count(), "animations");
+    let channels = || document.animations().flat_map(|clip| clip.channels());
+    let shapes = channels().filter(|c| c.target().property() == Property::MorphTargetWeights);
+    count(shapes.count(), "animation channels of morph targets");
     count(document.skins().count(), "skins");
     count(document.cameras().count(), "cameras");
     count(

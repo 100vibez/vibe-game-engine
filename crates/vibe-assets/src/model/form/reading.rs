@@ -4,7 +4,8 @@ use std::path::Path;
 
 use super::{MAGIC, MODEL_FORM_VERSION};
 use crate::model::{
-    AlphaMode, MeshInModel, MeshPart, Model, ModelError, ModelMaterial, ModelNode, ModelTexture,
+    AlphaMode, ClipTrack, MeshInModel, MeshPart, Model, ModelClip, ModelError, ModelMaterial,
+    ModelNode, ModelTexture,
 };
 use crate::PictureSettings;
 
@@ -28,17 +29,13 @@ pub(crate) fn decode(bytes: &[u8], folder: Option<&Path>) -> Result<Model, Model
         return Err(ModelError::OtherForm { found, expected });
     }
     let emissive_luminance = input.f32()?;
-    let nodes = input.list(|input| {
-        let mesh_index = input.len()?;
-        let mut transform = [[0.0; 4]; 4];
-        for value in transform.iter_mut().flatten() {
-            *value = input.f32()?;
-        }
-        Ok(ModelNode {
-            mesh_index,
-            transform,
-        })
-    })?;
+    let nodes = input.list(node)?;
+    if (nodes.iter().enumerate()).any(|(at, node)| node.parent.is_some_and(|p| p >= at)) {
+        return Err(ModelError::NotTheForm(
+            "a node stands before the one that it hangs on".into(),
+        ));
+    }
+    let clips = input.list(|input| clip(input, nodes.len()))?;
     let meshes = input.list(|input| {
         let name = input.text()?;
         let primitives = input.list(part)?;
@@ -56,11 +53,58 @@ pub(crate) fn decode(bytes: &[u8], folder: Option<&Path>) -> Result<Model, Model
     }
     Ok(Model {
         nodes,
+        clips,
         meshes,
         materials,
         textures,
         picture_settings: PictureSettings::default(),
         emissive_luminance,
+    })
+}
+
+fn node(input: &mut Reader) -> Result<ModelNode, ModelError> {
+    let name = input.text()?;
+    let parent = input.maybe(Reader::len)?;
+    let mesh = input.maybe(Reader::len)?;
+    let mut transform = [[0.0; 4]; 4];
+    for value in transform.iter_mut().flatten() {
+        *value = input.f32()?;
+    }
+    Ok(ModelNode {
+        name,
+        parent,
+        mesh,
+        transform,
+    })
+}
+
+/// A clip for a model with so many `nodes`.
+fn clip(input: &mut Reader, nodes: usize) -> Result<ModelClip, ModelError> {
+    let name = input.text()?;
+    let seconds = input.f32()?;
+    let poses = input.len()?;
+    let tracks = input.list(|input| {
+        let track = ClipTrack {
+            node: input.len()?,
+            positions: input.vectors()?,
+            rotations: input.vectors()?,
+            scales: input.vectors()?,
+        };
+        let counts = [
+            track.positions.len(),
+            track.rotations.len(),
+            track.scales.len(),
+        ];
+        if track.node >= nodes || counts.iter().any(|count| ![0, poses].contains(count)) {
+            return Err(ModelError::NotTheForm("a clip does not fit it".into()));
+        }
+        Ok(track)
+    })?;
+    Ok(ModelClip {
+        name,
+        seconds,
+        poses,
+        tracks,
     })
 }
 
