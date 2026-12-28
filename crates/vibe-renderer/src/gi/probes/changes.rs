@@ -76,3 +76,6 @@ fn list(device: &Device, lights: usize) -> Buffer {
     let size = size_of::<LampUniform>() as u64;
     storage(device, "Probe Lights", lights as u32, size)
 }
+
+#[cfg(test)]
+mod tests;

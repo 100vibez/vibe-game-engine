@@ -27,10 +27,10 @@ fn check(layers: &Layers, light: &Lighting) {
     for light in layers.lists().flatten() {
         add(&mut all, *light);
     }
-    let now: Vec<_> = of_frame(light)
-        .into_iter()
-        .filter(|l| !is_dark(l))
-        .collect();
+    let mut now = Vec::new();
+    for light in of_frame(light) {
+        add(&mut now, light);
+    }
     assert_eq!(all.len(), now.len(), "frame {}", layers.frame);
     let is_there = |light: &LampUniform| all.iter().any(|other| alike(other, light));
     assert!(now.iter().all(is_there), "frame {}", layers.frame);
@@ -90,6 +90,25 @@ fn a_lamp_that_goes_off_is_a_change_that_takes_light_away() {
     let last = folded.filter(|folded| *folded != Folded::No).last();
     assert_eq!(last, Some(Folded::All { lost: true }));
     assert_eq!(layers.rest.len(), 1);
+}
+
+// Two lamps at one place, of which one takes the light of the other away, would be noise.
+#[test]
+fn a_lamp_that_changes_its_strength_is_one_lamp_with_the_difference() {
+    let mut layers = Layers::default();
+    go_on(&mut layers, &lit(&[[1.0, 5.0]], 0.0));
+    for (frame, strength) in [4.0, 4.5, 3.0, 5.5, 2.0].into_iter().enumerate() {
+        go_on(&mut layers, &lit(&[[1.0, strength]], 0.0));
+        let changed: Vec<_> = layers.layers.iter().flat_map(|l| &l.lights).collect();
+        assert!(changed.len() <= 2, "frame {frame}: {}", changed.len());
+        let sum: f32 = changed.iter().map(|light| light.color[0]).sum();
+        assert_eq!(sum, strength - 5.0, "frame {frame}");
+        assert!(changed.iter().all(|light| light.color[0].abs() <= 3.0));
+    }
+    // Then it is carried away.
+    for place in 2..20_u8 {
+        go_on(&mut layers, &lit(&[[f32::from(place), 2.0]], 0.0));
+    }
 }
 
 #[test]

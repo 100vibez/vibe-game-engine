@@ -15,7 +15,7 @@ mod entries;
 #[cfg(test)]
 mod tests;
 
-use entries::{add, alike, angle, is_dark, is_sun, minus, of_frame};
+use entries::{add, alike, angle, is_dark, is_sun, minus, of_frame, same_place};
 
 /// The layers (`LAYERS`, `probe_turns.wgsl`).
 pub(crate) const LAYERS: usize = 5;
@@ -189,12 +189,20 @@ impl Layers {
         }
         let moves = known.since <= MOVES;
         known.since = 0;
-        if known.base.is_some() {
+        if let Some(base) = known.base {
+            if !is_dark(&base) && !is_sun(&base) && !same_place(&base, now) {
+                // A lamp that only flickered until now is carried away.
+                (self.change, self.listed) = (self.change + 1, false);
+                let steady = self.steady();
+                add(&mut self.layers[steady].lights, minus(&base));
+                known.base = Some(bytemuck::Zeroable::zeroed());
+            }
             return;
         }
         (self.change, self.listed) = (self.change + 1, false);
-        if moves && is_sun(now) {
-            // Its own layer has the difference: where it was and where it is lie close together.
+        if moves && (is_sun(now) || same_place(&known.light, now)) {
+            // Its own layer has the difference: of a lamp that flickers that of the strength, and
+            // of a sun that of two places that lie close together.
             known.base = Some(known.light);
             return;
         }

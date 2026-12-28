@@ -29,9 +29,7 @@ fn same(a: &LampUniform, b: &LampUniform) -> bool {
 /// Whether two lights differ by no more than what the exposure rounds.
 pub(super) fn alike(a: &LampUniform, b: &LampUniform) -> bool {
     let near = |(a, b): (&f32, &f32)| (a - b).abs() <= ROUNDED * b.abs();
-    let mut other = *a;
-    other.color = b.color;
-    a.color.iter().zip(&b.color).all(near) && same(&other, b)
+    a.color.iter().zip(&b.color).all(near) && same_place(a, b)
 }
 
 /// The angle between the directions of two suns, in degrees.
@@ -40,16 +38,32 @@ pub(super) fn angle(a: &LampUniform, b: &LampUniform) -> f32 {
     direction(a).angle_between(direction(b)).to_degrees()
 }
 
-/// Adds a light to a list, where it and its opposite take each other away.
+/// Whether two lights differ in nothing but their colour and strength.
+pub(super) fn same_place(a: &LampUniform, b: &LampUniform) -> bool {
+    let mut other = *a;
+    other.color = b.color;
+    same(&other, b)
+}
+
+/// Adds a light to a list. With one at the same place it becomes one light, or none when they take
+/// each other away: a ray looks at one lamp by chance, and of two that nearly cancel each other it
+/// would bring the whole light of either.
 pub(super) fn add(lights: &mut Vec<LampUniform>, light: LampUniform) {
     if is_dark(&light) {
         return;
     }
-    let opposite = minus(&light);
-    if let Some(at) = lights.iter().position(|other| same(other, &opposite)) {
-        lights.remove(at);
-    } else {
+    let Some(at) = lights.iter().position(|other| same_place(other, &light)) else {
         lights.push(light);
+        return;
+    };
+    for (sum, part) in lights[at].color[..3].iter_mut().zip(light.color) {
+        let both = *sum + part;
+        // What is left of a light that was taken away is only what was rounded.
+        let nothing = both.abs() <= ROUNDED * sum.abs().max(part.abs());
+        *sum = if nothing { 0.0 } else { both };
+    }
+    if is_dark(&lights[at]) {
+        lights.remove(at);
     }
 }
 

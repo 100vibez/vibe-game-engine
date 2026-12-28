@@ -20,6 +20,7 @@ mod bloom;
 mod camera_and_meshes;
 mod camera_lens;
 mod camera_view;
+mod changed_light;
 mod changes;
 mod common;
 mod daylight;
