@@ -24,8 +24,7 @@ impl GltfLoader {
     pub fn inspect_file(path: &Path) -> Result<InspectedModel, ModelError> {
         let reader = AssetReader::default();
         let bytes = reader.read(path)?;
-        let gltf =
-            gltf::Gltf::from_slice(&bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
+        let gltf = super::open(&bytes)?;
         let data = buffers::read(&gltf.document, gltf.blob, path.parent(), &reader)?;
         let mut revision = DefaultHasher::new();
         bytes.hash(&mut revision);

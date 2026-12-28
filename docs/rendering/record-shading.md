@@ -55,9 +55,9 @@ No setting and no tiers. `MIN_ROUGHNESS = 0.04` and `DIELECTRIC_F0 = 0.04` hold 
 ### Inputs, outputs and limits
 
 The inputs of one pixel come from the [G-buffer](record-surfaces.md#g-buffer) or the forward draw.
-The table is group 5, bindings 0 and 1 (`pbr/bindings.rs:111-119`). One GGX lobe: no anisotropy,
-clear coat, sheen, specular colour or index of refraction is found in `shaders/surface/` or in
-`Material` (`material.rs:39-118`).
+The table is group 5, bindings 0 and 1 (`pbr/bindings.rs:111-119`). One GGX lobe, and a second one
+for a clear coat (`shaders/surface/coat_layer.wgsl`, ADR-0223): no anisotropy, sheen, specular
+colour or index of refraction is found in `shaders/surface/` or in `Material` (`material.rs`).
 
 ### Requirements and decisions
 
@@ -340,12 +340,12 @@ texture, normal scale, emission, cutoff, transparency, `normal_maps_follow_the_g
     formats it brings no speed; on a texture set decoded in the shader it cut a 4K frame from 1.66 to
     0.57 ms on an RTX 4090. Its noise needs a temporal resolve or more samples, and it can change the
     look of existing assets [Fajardo 2023](record-sources-e-l.md#fajardo2023).
-- **Gap to 2027–2030.** The engine imports two extensions beyond the core, emissive strength and
-  transmission (`crates/vibe-assets/Cargo.toml:12`). Specular, IOR, clear coat, sheen, anisotropy,
+- **Gap to 2027–2030.** The engine imports three extensions beyond the core, emissive strength,
+  transmission (`crates/vibe-assets/Cargo.toml`) and clear coat (ADR-0223). Specular, IOR, sheen, anisotropy,
   volume and iridescence are likely expected, and a layered model with feature bits per material so
   that simple materials stay cheap (inference, from the ratified list and OpenPBR).
 - **Directions.**
-  1. *glTF parity on the current path*: specular and IOR, clear coat, sheen, anisotropy. Needs more
+  1. *glTF parity on the current path*: specular and IOR, sheen, anisotropy. Needs more
      of the object row and G-buffer, and a table channel for sheen. Risk: the 16-texture limit and
      the size of the G-buffer (inference).
   2. *A slab model shaped like OpenPBR*: base, coat, fuzz, thin film, EON, F82-tint. Needs several

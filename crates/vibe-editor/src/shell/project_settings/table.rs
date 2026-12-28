@@ -109,6 +109,7 @@ pub(super) fn categories() -> Vec<Category> {
                 indirect_light(),
                 ambient_occlusion(),
                 reflections(),
+                clear_coat(),
                 aerial_perspective(),
                 lit_air(),
             ],
@@ -247,6 +248,16 @@ fn reflections() -> Setting {
         hint: "Reflections traced on the screen. Off leaves the reflections of the sky.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.reflections, &QUALITIES),
         copy: |from, to| to.reflections = from.reflections,
+        shown: always,
+    }
+}
+
+fn clear_coat() -> Setting {
+    Setting {
+        name: "Clear coat",
+        hint: "The clear layer of materials such as the paint of a car. Low has the sun and the sky in it alone.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.clear_coat, &QUALITIES),
+        copy: |from, to| to.clear_coat = from.clear_coat,
         shown: always,
     }
 }

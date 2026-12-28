@@ -12,7 +12,7 @@ use super::RenderState;
 impl RenderState {
     /// The probes of this frame. With the first one, the frame is put together again with the
     /// pass that draws them and the surface shader that reads them, as it is when the scene
-    /// gets or loses its water or asks for another look.
+    /// gets or loses its water, asks for another look or shows its first clear coat.
     pub(super) fn prepare_reflections(
         &mut self,
         data: &ExtractedSceneData,
@@ -42,7 +42,8 @@ impl RenderState {
         });
         let first_probe =
             !data.reflection_probes.is_empty() && self.features.draw_reflection_probes();
-        if water_changed || looks_changed || look_changed || first_probe {
+        let first_coat = self.known.coated && self.features.draw_coats();
+        if water_changed || looks_changed || look_changed || first_probe || first_coat {
             self.rebuild_pipeline();
         }
         passes.reflection_probes = ProbeScene {

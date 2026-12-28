@@ -15,6 +15,7 @@ use super::mesh_cache::{merge_by_material, MergedMesh};
 use super::textures::{MaterialTextures, PictureSource, TextureId, Textures};
 use crate::asset_loading::{Found, Named, Stores};
 
+mod coat;
 mod glass;
 mod images;
 
@@ -239,6 +240,7 @@ impl Model {
         }
         for material in &materials {
             waits |= self.ask_for_glass(stores, scene, material, textures, copies);
+            waits |= self.ask_for_coat(stores, scene, material, textures, copies);
         }
         for pair in spread_pairs(&materials) {
             waits |= self.ask_for_spread(stores, scene, pair, textures, copies);
@@ -323,6 +325,9 @@ impl Model {
                 material.emissive_texture = Some(texture_name(&self.file, image));
                 factor = -factor;
             }
+            let coat = self.coat_id(stores, scene, source).map(|(_, id)| id);
+            let is_there = |id: &TextureId| textures.view(*id, TextureContent::Color).is_some();
+            ids[4] = coat.filter(is_there).or(ids[4]);
             let blend = source.alpha_mode == AlphaMode::Blend;
             ModelPart {
                 mesh: mesh.clone(),
@@ -443,6 +448,8 @@ fn to_material(
         base_color: Vec4::from(source.base_color),
         metallic: source.metallic,
         roughness: source.roughness,
+        clearcoat: source.clearcoat,
+        clearcoat_roughness: source.clearcoat_roughness,
         emissive: Vec3::from(source.emissive),
         emissive_intensity: source.emissive_strength * luminance,
         normal_scale: source.normal_scale,

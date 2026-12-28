@@ -21,7 +21,7 @@ use crate::render::extraction::RenderableEntity;
 use crate::render::lamp_body::LampBodies;
 use crate::render::mesh_parts::Edges;
 use crate::render::model::{self, Model, ModelPart};
-use crate::render::textures::{of_files, MaterialTextures, TextureId, MATERIAL_CONTENTS};
+use crate::render::textures::{of_files, with_contents, MaterialTextures, TextureId};
 
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
@@ -48,6 +48,8 @@ pub(super) struct KnownEntities {
     left_out: Vec<Entity>,
     /// The lamps whose bulb or glass is among the entities.
     lamp_bodies: LampBodies,
+    /// Whether a material with a clear coat has been in the table.
+    pub(super) coated: bool,
     /// The most rows that the table may have, if it is fewer than the GPU allows.
     room: Option<usize>,
 }
@@ -288,6 +290,7 @@ impl RenderState {
     ) -> (u32, Range<usize>) {
         let row = new.rows.len() as u32;
         let (values, material) = self.row_and_textures((before, transform), &piece, stores);
+        self.known.coated |= values.has_coat();
         new.rows.push(values);
         let moving = before.moving || before.transform != transform;
         let hides_repeats = self.hides_repeats(&piece);
@@ -336,12 +339,15 @@ impl RenderState {
         let bound = self.get_or_create_material_bind_group(piece.material, &piece.textures, stores);
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
         values.emissive_color[3] = piece.glass[0];
-        values.texture_mapping[3] = piece.glass[1];
+        values.set_pane(piece.glass[1] > 0.0);
         values.move_to(transform);
         values.set_look(self.looks.row_of(piece.material.look.as_deref()));
         let mut flags = values.texture_params[0] as u32;
         if bound.as_ref().is_some_and(|bound| bound.normal_has_sign) {
             flags |= TextureFlags::NORMAL_HAS_SIGN;
+        }
+        if matches!(piece.textures[4], Some(TextureId::Coat(..))) {
+            flags |= TextureFlags::HAS_CLEAR_COAT;
         }
         // A surface that hides the repeats of its maps reads them all at the first coordinate.
         if !self.hides_repeats(piece) {
@@ -374,7 +380,7 @@ impl RenderState {
     /// Whether a surface is drawn with its repeats hidden (REQ-RND-085). While one of its
     /// textures is on its way it is not; the table is made again when that one is there.
     fn hides_repeats(&self, piece: &Piece<'_>) -> bool {
-        let mut textures = piece.textures.iter().zip(MATERIAL_CONTENTS);
+        let mut textures = with_contents(&piece.textures);
         piece.material.hide_repeats
             && piece.kind == SurfaceKind::Opaque
             && piece.textures.iter().any(Option::is_some)

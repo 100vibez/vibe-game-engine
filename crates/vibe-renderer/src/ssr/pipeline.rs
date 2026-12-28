@@ -12,7 +12,8 @@ use crate::timing::TimedEncoder;
 use crate::work::prelude::*;
 
 use super::uniforms::{SsrCameraParams, SsrParams};
-use super::{SsrSettings, SSR_WORKGROUP_SIZE};
+use super::{Mirror, SsrSettings, SSR_WORKGROUP_SIZE};
+use crate::shader::create_shader_module;
 
 /// SSR output textures for hit positions and confidence mask.
 pub struct SsrOutputTextures {
@@ -124,7 +125,13 @@ pub struct SsrPipeline {
 
 impl SsrPipeline {
     /// Creates a new SSR ray marching pipeline.
-    pub fn new(device: &Device, width: u32, height: u32, settings: &SsrSettings) -> Self {
+    pub fn new(
+        device: &Device,
+        width: u32,
+        height: u32,
+        settings: &SsrSettings,
+        mirror: Mirror,
+    ) -> Self {
         // Create bind group layouts
         let params_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("SSR Params Layout"),
@@ -265,7 +272,7 @@ impl SsrPipeline {
         });
 
         // Create shader module
-        let shader = shader_module!(device, "ssr_raymarch.wgsl", "SSR Raymarch Shader");
+        let shader = create_shader_module(device, &mirror.trace_source(), "SSR Raymarch Shader");
 
         // Create compute pipeline
         let pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {

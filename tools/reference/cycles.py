@@ -117,7 +117,7 @@ def add_point(position, intensity):
     add("Point", point).location = position
 
 
-def metallic_roughness(base_color, metallic, roughness):
+def metallic_roughness(base_color, metallic, roughness, coat=None):
     material = bpy.data.materials.new("Surface")
     material.use_nodes = True
     surface = material.node_tree.nodes["Principled BSDF"]
@@ -127,6 +127,10 @@ def metallic_roughness(base_color, metallic, roughness):
     surface.inputs["Metallic"].default_value = metallic
     surface.inputs["Roughness"].default_value = roughness
     surface.inputs["IOR"].default_value = 1.5
+    if coat:
+        surface.inputs["Coat Weight"].default_value = coat["amount"]
+        surface.inputs["Coat Roughness"].default_value = coat["roughness"]
+        surface.inputs["Coat IOR"].default_value = 1.5
     return material
 
 
@@ -171,7 +175,10 @@ def add_object(description):
     surface = description["material"]
     mesh.materials.append(
         metallic_roughness(
-            surface["base_color"], surface["metallic"], surface["roughness"]
+            surface["base_color"],
+            surface["metallic"],
+            surface["roughness"],
+            surface.get("coat"),
         )
     )
     add("Object", mesh)

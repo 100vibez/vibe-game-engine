@@ -10,8 +10,8 @@ use crate::csm::CsmConfig;
 use crate::game_feature::Added;
 use crate::rounding::Dithering;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LitAir,
-    LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
+    LitAir, LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -222,6 +222,8 @@ pub struct RenderConfig {
     pub contact_shadows: ContactShadows,
     /// Reflections in smooth surfaces.
     pub reflections: Reflections,
+    /// The clear layer over materials that have one.
+    pub clear_coat: ClearCoat,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
     /// The air between the camera and the surfaces.
@@ -251,7 +253,7 @@ pub struct RenderConfig {
 
 impl Default for RenderConfig {
     /// The default frame: solid objects lit afterwards, transparent objects, the air in front
-    /// of them, and ACES. Every other slot is "none", "sky only" or "fixed".
+    /// of them, the clear coats of materials, and ACES. Every other slot is "none", "sky only" or "fixed".
     fn default() -> Self {
         Self {
             sun_shadows: SunShadows::None,
@@ -264,6 +266,7 @@ impl Default for RenderConfig {
             occlusion: Occlusion::None,
             contact_shadows: ContactShadows::None,
             reflections: Reflections::SkyOnly,
+            clear_coat: ClearCoat::Layer,
             transparent: Transparent::SortedBlended,
             aerial_perspective: AerialPerspective::default(),
             lit_air: LitAir::None,

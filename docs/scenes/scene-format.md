@@ -312,6 +312,7 @@ A primitive is only drawn when the entity also has a `Material`. A model file wi
 | `base_color` | `[r, g, b, a]` | `[1, 1, 1, 1]` |
 | `metallic` | Number | `0.0` |
 | `roughness` | Number | `0.5` |
+| `clearcoat`, `clearcoat_roughness` | Number from 0 to 1 | `0.0` |
 | `emissive` | `[r, g, b]` | `[0, 0, 0]` |
 | `emissive_intensity` | Number, cd/m² for a white `emissive` | `1.0` |
 | `normal_scale` | Number | `1.0` |
