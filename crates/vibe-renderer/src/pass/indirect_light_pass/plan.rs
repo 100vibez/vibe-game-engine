@@ -68,6 +68,7 @@ pub(super) fn view_line(resources: &PassResources, table: &ObjectTable) -> ViewL
     let shown = table
         .objects()
         .iter()
+        .filter(|object| object.is_finest())
         .map(|object| (object.bounds.center, object.bounds.radius));
     let from = cascade_center(
         resources.camera_position,

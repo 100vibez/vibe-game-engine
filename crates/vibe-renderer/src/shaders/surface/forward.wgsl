@@ -204,6 +204,9 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     if cutoff > 0.0 && base_color.a < cutoff {
         discard;
     }
+    if is_left_to_other_level(model.texture_mapping.w, in.clip_position.xy) {
+        discard;
+    }
 
     var surface: Surface;
     surface.position = in.world_position;

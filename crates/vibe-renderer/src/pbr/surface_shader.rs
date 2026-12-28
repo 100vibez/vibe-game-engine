@@ -122,6 +122,7 @@ impl SurfaceShader {
                 shader_file!("texture_mapping.wgsl"),
                 shader_file!("curvature.wgsl"),
                 shader_file!("coat_row.wgsl"),
+                shader_file!("level_change.wgsl"),
             ]);
         }
         parts.push(match entry {

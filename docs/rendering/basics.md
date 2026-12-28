@@ -65,6 +65,40 @@ scene
 
 A model file is loaded with the transforms of its nodes applied. Without a `Material`, each part is drawn with its own material from the file. With a `Material`, the whole model is drawn with that one. [Materials](materials.md#materials-of-models) says what is read from the file. Every other mesh needs a `Material` to be drawn. A file that cannot be loaded is reported once in the log, and the entity is not drawn.
 
+### Levels of detail
+
+A thing far away does not need all of its triangles. A model file can carry the same thing several times, from fine to coarse, and each instance is drawn in the level that fits its size on the screen ([REQ-RND-155](../requirements/rendering/REQ-RND-155.md)).
+
+Name the objects in the modelling program, and export all of them into one file, each at the same place:
+
+| Name of the node | Drawn |
+|---|---|
+| `tree_LOD0` | Close by, with all that hangs on it |
+| `tree_LOD1` | Farther away |
+| `tree_LOD2` | Farthest. It can be a few crossed cards, or an empty node, which draws nothing |
+| `stump` | In every level |
+
+The levels change at a size on the screen: the diameter of the ball around the model, as a part of the height of the picture. Without a word about it, `tree_LOD1` takes over when the ball covers half of the height, and each further level at half of the size before. Other sizes go into `import` of the `.vmeta` file beside the model:
+
+```json
+{
+  "schema_version": 1,
+  "guid": "5a0f1c1e-6d0e-4c1b-9c6d-2f6f0c9f7a11",
+  "type": "mesh",
+  "import": {
+    "lod_sizes": [0.4, 0.15, 0.02]
+  }
+}
+```
+
+With three levels there are two changes. The third number is the size below which the tree is not drawn at all. A tree under which one stands is larger than the picture, so numbers above 1 are useful. The size is that in the middle of the picture, so turning the camera changes nothing. There can be 16 levels, `_LOD0` to `_LOD15`.
+
+- A level gives way to the next within a quarter of a second, in a fine pattern of pixels. Coarse levels that have the outline and the colour of the finer one are not noticed.
+- Shadows are drawn from coarser levels than the picture. Keep a coarse level within the finer one, or it can put a shadow on it.
+- Colliders, bounced light and rays use the finest level.
+- **Levels of detail** in the [project settings](../editor/projects-and-scenes.md#project-settings), `mesh_levels` in code, says how soon levels change: `Low` at half of the distance of `High` and at once, `Off` never.
+- `FrameCounts::camera` and `FrameCounts::sun_maps` have the triangles and draw calls of the picture and of each shadow map of the sun.
+
 ### Where files are read from
 
 The path of a model, of a texture of a `Material`, of the picture of a `Sprite` or a `Skybox`, of the sheet of a `SpriteAnimation` and of the font of a `TextOnScreen` or a `TextInWorld` is read against the **asset root**. A game names the root before it runs:

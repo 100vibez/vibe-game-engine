@@ -229,6 +229,9 @@ impl SceneRenderer {
         let (width, height) = self.state.dimensions();
         ScreenSize { width, height }.put_into(&mut self.world);
         self.state.next_frame();
+        if self.state.changes_levels() {
+            self.still.reset();
+        }
         self.still.add(seconds);
         Ok(times)
     }

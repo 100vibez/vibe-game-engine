@@ -64,8 +64,8 @@ impl SceneRenderer {
     /// Whether the last picture is the one that the renderer goes on drawing while nothing
     /// changes: the effects that go on over several pictures are done. They are temporal
     /// smoothing, which mixes 32 pictures, the probes of light that bounces, which measure
-    /// until they rest, adapting exposure, which follows the brightness over seconds, and the
-    /// film grain for another height, which takes four pictures. The pattern of the grain goes
+    /// until they rest, adapting exposure, which follows the brightness over seconds, a level of detail that
+    /// gives way to another, after which the others start again, and the film grain for another height, which takes four pictures. The pattern of the grain goes
     /// on changing with time while pictures are drawn, and does not count.
     ///
     /// A change of the camera ([`SceneRenderer::look_from`]), of the scene
@@ -92,5 +92,6 @@ impl SceneRenderer {
             && self.still.seconds >= seconds
             && !self.state.features.measures_light()
             && !self.state.features.makes_grain()
+            && !self.state.changes_levels()
     }
 }

@@ -146,6 +146,23 @@ fn req_rnd_038_a_pack_has_the_settings_that_the_engine_reads() {
     assert_eq!(again, [WALL, WALL_SETTINGS]);
 }
 
+/// REQ-RND-155, criterion 2: a pack has the sizes at which the levels of a model change.
+#[test]
+fn req_rnd_155_a_pack_has_the_sizes_of_the_levels_of_a_model() {
+    let sizes = settings(r#"{"lod_sizes": [0.4, 0.1]}"#);
+    let read: VMeta = serde_json::from_slice(&sizes).expect("the settings are valid");
+    assert_eq!(read.import.lod_sizes, Some(vec![0.4, 0.1]));
+    let files = [
+        ("tree.png", b"a picture".to_vec()),
+        ("tree.png.vmeta", sizes.clone()),
+    ];
+    let (names, (pack, index)) = build(&files, &["tree.png"]).expect("the pack is built");
+    assert_eq!(names, ["tree.png", "tree.png.vmeta"]);
+    let mut store = AssetStore::open(Cursor::new(pack), &index).expect("the pack opens");
+    let read = store.load_raw(&guid_of_name("tree.png.vmeta"));
+    assert_eq!(read.expect("the settings"), sizes);
+}
+
 /// Criterion 6: settings that are not valid stop the build, with their name.
 #[test]
 fn req_rnd_038_settings_that_are_not_valid_stop_the_build_of_a_pack() {

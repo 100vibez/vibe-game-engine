@@ -19,7 +19,7 @@ The render settings of a game were code only (`Game::render_pipeline_config`). T
 
 ## Acceptance criteria
 
-1. The file holds a choice for each slot of the frame, by name: the surface and the colour behind it, the shadows of the sun and of lamps, ambient occlusion, reflections and clear coats (`Off`, `Low`, `Medium`, `High`, `Ultra`), the indirect light (`SkyOnly`, `Probes`), contact shadows, transparent objects, smoothing (`Off`, `Fast`, `Temporal`), exposure (`Fixed`, `Adapting`), bloom and tone mapping. A field or a word that is not known is refused, with its name in the message.
+1. The file holds a choice for each slot of the frame, by name: the surface and the colour behind it, the shadows of the sun and of lamps, ambient occlusion, reflections, clear coats and levels of detail (`Off`, `Low`, `Medium`, `High`, `Ultra`), the indirect light (`SkyOnly`, `Probes`), contact shadows, transparent objects, smoothing (`Off`, `Fast`, `Temporal`), exposure (`Fixed`, `Adapting`), bloom and tone mapping. A field or a word that is not known is refused, with its name in the message.
 2. A field that the file leaves out has the value of the engine's default frame, so an empty file gives `RenderConfig::default()`. A tier gives the ready set of that tier (`QualityTier`).
 3. What the file does not describe stays as the code set it: the game's own features, the output and the debug settings.
 4. Each slot that the file describes replaces the one of `Game::render_pipeline_config`, whether that is called before or after `Game::project`.
