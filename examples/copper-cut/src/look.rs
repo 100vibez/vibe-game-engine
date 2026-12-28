@@ -11,9 +11,9 @@ mod sky;
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
-    AerialPerspective, AmbientLight, Bloom, CameraExposure, LitAir, LocalExposure, Occlusion,
-    QualityTier, Reflections, SceneBloom, SceneGrade, Skybox, Smoothing, SsrSettings, SunShadows,
-    Tonemapping,
+    AerialPerspective, AmbientLight, Bloom, CameraExposure, CsmConfig, LitAir, LocalExposure,
+    Occlusion, QualityTier, Reflections, SceneBloom, SceneGrade, Skybox, Smoothing, SsrSettings,
+    SunShadows, Tonemapping,
 };
 
 /// The sun stands 16 degrees over the ground, 28 degrees to the left of where the road
@@ -32,6 +32,8 @@ const SUN_LUX: f32 = 25_000.0;
 /// The light of the sky on level ground, without the sun, in lux: a sky with lit clouds
 /// gives more than a clear one.
 const SKY_LUX: f32 = 2600.0;
+/// The farthest that the shadows of the sun reach on any level, in metres.
+const SHADOWS_END: f32 = 300.0;
 /// The exposure of the cameras, as a photographer sets it (EV at ISO 100), fixed for the
 /// whole road. It is on the cameras and not a number of stops at the end of the frame: the
 /// passes between, the smoothing over time first of all, expect light that is exposed.
@@ -65,6 +67,7 @@ pub fn sun() -> DirectionalLight {
     DirectionalLight::new(-towards_sun(), Vec3::new(1.0, warm, warm * warm * 0.88))
         .with_intensity(knob("SUN", SUN_LUX))
         .with_shadows(true)
+        .with_shadow_distance(SHADOWS_END)
 }
 
 /// Gives the scene its sun, its sky, its air and its grade, and the cameras that it has
@@ -173,7 +176,7 @@ pub fn render_config() -> RenderConfig {
 pub fn render_config_at(level: QualityTier) -> RenderConfig {
     let low = level == QualityTier::Low;
     let mut config = RenderConfig {
-        sun_shadows: SunShadows::of(level),
+        sun_shadows: SunShadows::Cascades(shadows(level)),
         reflections: Reflections::ScreenSpace(wet_reflections(level)),
         occlusion: Occlusion::ScreenSpace(level.ssao_settings()),
         aerial_perspective: AerialPerspective::Volume(Default::default()),
@@ -200,6 +203,24 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
         config.lit_air = LitAir::None;
     }
     config
+}
+
+/// The shadows of the sun. The road is seen far ahead and the sun is low, so they reach
+/// farther than the levels of the engine have them: where they end, the lane under the
+/// trees would lie in full sun.
+fn shadows(level: QualityTier) -> CsmConfig {
+    let (cascades, reach) = match level {
+        QualityTier::Low => (2.0, 110.0),
+        QualityTier::Medium => (3.0, 180.0),
+        _ => (4.0, 260.0),
+    };
+    CsmConfig {
+        cascade_count: knob("CASCADES", cascades) as u32,
+        shadow_distance: knob("SHADOW_REACH", reach).min(SHADOWS_END),
+        cascade_resolution: knob("SHADOW_SIZE", 2048.0) as u32,
+        cascade_resolution: knob("SHADOW_SIZE", 2048.0) as u32,
+        ..level.csm_config()
+    }
 }
 
 /// Reflections on the screen that reach the damp lane: its roughness is 0.43 with 0.06 of
