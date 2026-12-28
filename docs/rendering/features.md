@@ -81,6 +81,7 @@ The table below records the proposed slots, including later additions. The rende
 | 1 | Shadows of the sun | `sun_shadows` | `Cascades(CsmConfig)`, `None` | The scene | `shadow_maps`, `cascades` |
 | 2 | Shadows of lamps | `lamp_shadows` | `SharedMaps { resolution }`, `None` | The scene | `lamp_shadow_maps`, `lamp_shadows` |
 | 3 | Indirect light | `indirect_light` | `Probes`, `SkyOnly` | The scene | `probes` |
+| 3d | Openness of the sky ([ADR-0227](../decisions/ADR-0227-openness-of-the-sky-in-blocks-around-the-camera.md)) | `sky_openness`, with `IndirectLight::SkyOnly` | `Cells(QualityTier)`, `None` | The scene | `open_sky`, which the shader of surfaces reads |
 | 3b | Reflection probes ([ADR-0095](../decisions/ADR-0095-reflection-probes.md)) | None: chosen from the first `ReflectionProbe` of a scene on | One version, `ReflectionProbes` | The scene, the maps of the shadows, the probes | `reflection_probes`, which every lit surface and the reflections read |
 | 3a | The air between the camera and the surfaces ([ADR-0072](../decisions/ADR-0072-aerial-perspective.md)) | `aerial_perspective` | `Volume(AirVolumeSettings)`, `None` | The view, the tables of the sky | `air`, which the shader of surfaces reads |
 | 3c | Light of lamps and shadows of the sun in the fog ([ADR-0174](../decisions/ADR-0174-light-of-lamps-in-the-air.md)) | `lit_air` | `Volume`, `None` | The view, the fog, the lights, the maps of the shadows, `air` | `lit_air`, with `air` in the same texture, which surfaces, sprites, the sky and level water read |
@@ -194,7 +195,7 @@ Each of the five slots has one function that the shared part calls, and one file
 | Lamp shadows | `fn lamp_reaches(lamp: Lamp, position: vec3<f32>, normal: vec3<f32>, to_lamp: vec3<f32>) -> f32` | `lamps_shared_maps.wgsl`, `lamps_none.wgsl` | group 6: 2 maps, 3 matrices, 9 a comparison sampler of its own |
 | Contact shadows | `fn contact_reaches(position: vec3<f32>, normal: vec3<f32>, to_light: vec3<f32>) -> f32` | `contact_screen_space.wgsl`, `contact_none.wgsl` | group 3: 3 settings, 4 depth pyramid |
 | Ambient occlusion | `fn screen_occlusion_at(pixel: vec2<i32>) -> f32` | `occlusion_screen_space.wgsl`, `occlusion_none.wgsl` | group 6: 1 |
-| Indirect light | `fn light_around(position, normal, viewer, reflected: vec3<f32>, roughness: f32) -> Surroundings` | `indirect_probes.wgsl` (with `probes.wgsl`), `indirect_sky_only.wgsl` | group 6: 4 to 8 |
+| Indirect light | `fn light_around(position, normal, viewer, reflected: vec3<f32>, roughness: f32) -> Surroundings` | `indirect_probes.wgsl` (with `probes.wgsl`), `indirect_sky_only.wgsl`, `indirect_sky_open.wgsl` | group 6: 4 to 8, and 20 to 22 for the openness of the sky |
 | Reflection probes | `fn light_from_reflection_probes(position, reflected: vec3<f32>, roughness: f32) -> vec4<f32>` | `reflections_probes.wgsl` (with `reflection_probes.wgsl`), `reflections_none.wgsl` | group 6: 12 boxes, 13 cubes, 14 sampler |
 
 - **"None" returns what the stand-ins give today:** `1.0` for the four that answer how much arrives, and the light of the sky alone for indirect light. The code of the other versions is moved, not changed, except for the checks that only the stand-ins needed (below).
