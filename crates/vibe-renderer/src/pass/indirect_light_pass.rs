@@ -289,6 +289,7 @@ impl State {
             steps: self.steps,
             arrived: self.schedule.arrived(),
             passage: self.schedule.passage(),
+            rounds: self.schedule.before_rest(),
             arrives,
             probes,
         };

@@ -147,6 +147,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `time_of_the_glow_of_what_is_seen_through_beside_the_picture` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_glow_of_what_is_seen_through -- --ignored --nocapture` | #1442 |
 | `time_of_the_frame_with_the_first_lamp` | `crates/vibe-engine/tests/render_features/glow_at_the_edge/kept.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_the_frame_with_the_first_lamp -- --ignored --nocapture` | #1459 |
 
+### `measure-surface-looks`: the time of a look on every pixel
+
+- **Why:** it measures what a look on every pixel costs the G-buffer and the light of the surfaces at 2560×1440, for criterion 9 of REQ-RND-144: without a look in the scene, with a look that the wall does not name, and with the look on the wall, under the sun alone and with eight lamps that each reach every pixel. The times depend on the GPU and its clocks.
+- **Needs:** a GPU with timestamps, all features, and a quiet machine. It measures the GPU alone, so a release build is not needed. Without a GPU the test passes and prints "skipped"; with `VIBE_REQUIRE_GPU=1` it panics.
+- **Asserts:** the limits of the criterion under the sun alone, which are those of an RTX 2080 SUPER. It fails when the GPU gives no times. On another GPU the test prints its times and may fail.
+- **Decision:** ADR-0218, REQ-RND-144.
+- **Revisit:** when the shader of surfaces or the looks change.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `time_of_a_look_on_every_pixel` | `crates/vibe-engine/tests/render_features/surface_looks/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_a_look_on_every_pixel -- --ignored --nocapture` | #1606 |
+
 ### `measure-rounding`: what the rounding to the display leaves with film grain
 
 - **Why:** it prints what is left of the rounding on a dark wall with film grain when the picture is rounded once after the grain, as the engine does, and for the two forms that round twice and were not taken. The numbers are those of the amendment of ADR-0188 of 2026-12-26. The forms that round twice read a picture of 8 bits through a filter, and what that leaves differs from driver to driver, so the numbers cannot be a limit.

@@ -19,7 +19,6 @@ fn volume_at(v: u32) -> ProbeVolume { return probe_volumes[v]; }
 fn surface_probes() -> u32 { return 0u; }
 fn surface_place(_slot: u32) -> ProbePlace { return ProbePlace(vec3<f32>(0.0), 1.0, vec3<i32>(0), vec3<i32>(0)); }
 fn surface_in_order(order: u32) -> u32 { return order; }
-fn order_of_surface(slot: u32) -> u32 { return slot; }
 ";
 
 mod arrivals;

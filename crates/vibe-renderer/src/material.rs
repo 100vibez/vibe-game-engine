@@ -5,9 +5,11 @@ use wgpu::TextureView;
 
 mod texture_flags;
 mod texture_mapping;
+mod unlit;
 
 pub use texture_flags::TextureFlags;
 pub use texture_mapping::TextureMapping;
+pub use unlit::UnlitModelUniform;
 
 /// How strongly the curvature widens the highlight when a material turns it on: sigma squared
 /// of Tokuyoshi and Kaplanyan (2019), with the value that large commercial renderers use
@@ -116,6 +118,14 @@ pub struct Material {
     /// so that small or far curved objects do not sparkle (ADR-0098). It makes smooth curved
     /// surfaces a little blurrier than they are. Default off.
     pub curvature_widens_highlights: bool,
+
+    /// The name of the look that the surface is lit with, from the looks of the scene
+    /// ([`SurfaceLooks`](crate::SurfaceLooks)): light in bands and a colour for shadows
+    /// (REQ-RND-144, REQ-RND-147). `None`: the look that the scene gives to materials that name
+    /// none, which is the physically based light unless the scene says otherwise. A name that
+    /// the scene does not hold is lit as without a look.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look: Option<String>,
 
     // Backward compatibility alias
     /// Alias for `base_color` to maintain backward compatibility.
@@ -339,6 +349,7 @@ impl Default for Material {
             uv_scale: Vec2::ONE,
             hide_repeats: false,
             curvature_widens_highlights: false,
+            look: None,
             color: base_color,
         }
     }
@@ -609,59 +620,6 @@ impl MaterialTextures {
     pub fn with_occlusion(mut self, view: Arc<TextureView>) -> Self {
         self.occlusion = Some(view);
         self
-    }
-}
-
-/// Simple model uniform for unlit rendering.
-///
-/// This struct is designed for the unlit shader which only needs:
-/// - Model transformation matrix
-/// - Base color
-///
-/// Layout matches unlit.wgsl `ModelUniform`:
-/// - model: mat4x4 (64 bytes)
-/// - color: vec4 (16 bytes)
-///
-/// Total: 80 bytes
-#[repr(C)]
-#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UnlitModelUniform {
-    /// Model transformation matrix (4x4).
-    pub model: [[f32; 4]; 4],
-    /// Base color (RGBA).
-    pub color: [f32; 4],
-}
-
-impl UnlitModelUniform {
-    /// Creates a new unlit model uniform with identity matrix and white color.
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            model: glam::Mat4::IDENTITY.to_cols_array_2d(),
-            color: [1.0, 1.0, 1.0, 1.0],
-        }
-    }
-
-    /// Creates an unlit model uniform with the given color.
-    #[must_use]
-    pub fn with_color(color: [f32; 4]) -> Self {
-        Self {
-            model: glam::Mat4::IDENTITY.to_cols_array_2d(),
-            color,
-        }
-    }
-
-    /// Sets the model matrix.
-    #[must_use]
-    pub fn with_model(mut self, model: glam::Mat4) -> Self {
-        self.model = model.to_cols_array_2d();
-        self
-    }
-}
-
-impl Default for UnlitModelUniform {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

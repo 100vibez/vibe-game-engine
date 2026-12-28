@@ -25,8 +25,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     if row < SURFACE_ROWS {
         slot = ((probe_tables.rows[row].probes[3] >> 16u) & ~HIDDEN) - VOLUME_PROBES_FROM;
     }
-    let order = order_of_surface(slot);
-    let named = all(surface_place(slot).cell == cell.xyz + 1) && surface_in_order(order) == slot;
+    var ordered = false;
+    for (var order = 0u; order < SURFACE_PROBES; order = order + 1u) {
+        ordered = ordered || surface_in_order(order) == slot;
+    }
+    let named = all(surface_place(slot).cell == cell.xyz + 1) && ordered;
     answers[id.x] = vec4<u32>(row, share, level.level, select(0u, 1u, named));
 }
 ";

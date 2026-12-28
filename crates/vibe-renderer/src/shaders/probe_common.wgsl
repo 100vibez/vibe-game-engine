@@ -1,10 +1,10 @@
 // What all shaders with probes have in common. They declare
 // `var<uniform> probe_grids: ProbeGrids`. The volumes, in the order in which they are read
 // (ADR-0119), and the probes at surfaces (ADR-0191) come from `volume_at`, `surface_probes`,
-// `surface_place`, `surface_in_order` and `order_of_surface`, of probe_tables.wgsl with
-// probe_volume_list.wgsl, or of probes_grid.wgsl for a shader that reads neither. The volumes
-// are not part of the uniform: read from a uniform with an index that changes, they cost a
-// surface far more than from a storage buffer.
+// `surface_place` and `surface_in_order`, of probe_tables.wgsl with probe_volume_list.wgsl, or of
+// probes_grid.wgsl for a shader that reads neither. The volumes are not part of the uniform: read
+// from a uniform with an index that changes, they cost a surface far more than from a storage
+// buffer.
 
 struct ProbeGrid {
     // Cell of the first probe, in units of the spacing.
@@ -15,14 +15,15 @@ struct ProbeGrid {
     // The number of the scene of the rays, never 0. A probe measured in another scene begins
     // anew.
     scene: u32,
-    // The probes that are measured in this frame.
+    // The first probe of the turn as the program counts it, and how many are measured in this
+    // frame at most. `probe_choose.wgsl` says which.
     first_probe: u32,
     update_count: u32,
     rays: u32,
     // Goes up when the light or the scene changes.
     light: u32,
-    // Probes measured since the scene of the rays changed, before this frame, and the first
-    // probe measured after the change. They count the measurements of each probe.
+    // 0 in the frame in which the scene of the rays changed, and the first probe measured after
+    // the change.
     measured: u32,
     scene_first: u32,
     // Probes of the volumes, which come before those of the grid in the order of measuring,
@@ -72,6 +73,8 @@ struct ProbeGrids {
     // to a new one.
     arrived: f32,
     passage: f32,
+    // How often a probe is measured before it rests.
+    rounds: f32,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).
@@ -196,19 +199,6 @@ fn probe_in_order(order: u32) -> u32 {
     return after - surface_probes();
 }
 
-/// The place of a probe in the order of measuring.
-fn order_of_probe(index: u32) -> u32 {
-    let volume_probes = probe_grids.now.volume_probes;
-    if index < VOLUME_PROBES_FROM {
-        return index + volume_probes + surface_probes();
-    }
-    let slot = index - VOLUME_PROBES_FROM;
-    if surface_probes() > 0u && slot >= volume_probes {
-        return volume_probes + order_of_surface(slot);
-    }
-    return slot;
-}
-
 /// How much a volume counts at a place: fully inside its box, and less over one of its cells
 /// outside, on each axis (Majercik et al. 2021, section 7.3).
 fn probe_volume_weight(volume: ProbeVolume, position: vec3<f32>) -> f32 {
@@ -251,18 +241,6 @@ fn valid_distances(state: ProbeState, index: u32) -> f32 {
     return select(f32(state.flags >> 24u), 0.0, begins_anew(state, index));
 }
 
-/// How often a probe was measured since the scene of the rays changed, before this frame. The
-/// probes are measured in turn from `scene_first` on, so this does not depend on the frame in
-/// which the scene changed, nor on changes of the light.
-fn measurement(index: u32) -> u32 {
-    let probes = measured_probes();
-    let order = (order_of_probe(index) + probes - probe_grids.now.scene_first % probes) % probes;
-    if probe_grids.now.measured <= order {
-        return 0u;
-    }
-    return (probe_grids.now.measured - order + probes - 1u) / probes;
-}
-
 /// A part of a whole turn, as an angle: the fraction of `step` 2^-32, in whole numbers, so
 /// that it stays exact however large `measurement` is.
 fn turn_angle(measurement: u32, step: u32) -> f32 {
@@ -281,13 +259,6 @@ fn ray_turn(measurement: u32) -> mat3x3<f32> {
     let y = mat3x3<f32>(cos(b), 0.0, -sin(b), 0.0, 1.0, 0.0, sin(b), 0.0, cos(b));
     let z = mat3x3<f32>(cos(c), sin(c), 0.0, -sin(c), cos(c), 0.0, 0.0, 0.0, 1.0);
     return x * y * z;
-}
-
-/// The turn of the rays of a probe in this measurement. Each probe has turns of its own. With the
-/// same one for all, they would be wrong in the same way at the same time, and would hand that
-/// on to each other instead of evening it out.
-fn turn_of_probe(index: u32) -> mat3x3<f32> {
-    return ray_turn(measurement(index) + index * 7919u);
 }
 
 /// Direction of a ray, turned by `turn`. All directions are equally dense (spherical

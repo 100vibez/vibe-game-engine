@@ -17,18 +17,21 @@ use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
 mod bindings;
+mod choose;
 mod look;
 mod mixed;
 mod picture;
 mod report;
 mod resources;
 mod scene;
+mod sources;
 mod surfaces;
 
 use bindings::{
     compute_with, compute_with_constants, create_read_group, create_update_group, entries,
     update_layout,
 };
+use choose::{Choose, RAYS_AT};
 use mixed::{MixedProbes, Shown};
 pub(crate) use picture::Picture;
 use report::Report;
@@ -36,6 +39,7 @@ pub use resources::ProbeResources;
 use resources::{COPY, SHOWN};
 pub(crate) use scene::skip_table;
 use scene::TracedScene;
+use sources::{trace_source, update_source};
 use surfaces::OnSurfaces;
 
 /// The buffers grow for the probes of volumes by this many probes at a time.
@@ -65,6 +69,8 @@ pub struct LightSources<'a> {
     pub(crate) arrived: f32,
     /// In how many measurements after that the average until then gives way to a new one.
     pub(crate) passage: f32,
+    /// How often a probe is measured before it rests.
+    pub(crate) rounds: f32,
     /// Whether what is measured can still be far from the light at rest.
     pub(crate) arrives: bool,
     /// All probes: those of the grid, of the volumes and at surfaces.
@@ -76,6 +82,7 @@ pub struct Probes {
     resources: ProbeResources,
     sampler: Sampler,
     rays: Buffer,
+    choose: Choose,
     trace: ComputePipeline,
     read_group: BindGroup,
     sources_layout: BindGroupLayout,
@@ -121,7 +128,7 @@ impl Probes {
         // It also carries the states when the probes are copied (ADR-0140).
         let rays = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Probe Rays"),
-            size: u64::from(PROBES_PER_FRAME * (RAYS_PER_PROBE + 2 * GLOW_RAYS)) * 16,
+            size: u64::from(RAYS_AT + PROBES_PER_FRAME * (RAYS_PER_PROBE + 2 * GLOW_RAYS)) * 16,
             usage: wgpu::BufferUsages::STORAGE
                 | wgpu::BufferUsages::COPY_SRC
                 | wgpu::BufferUsages::COPY_DST,
@@ -139,6 +146,7 @@ impl Probes {
             update("update_state"),
         );
         Self {
+            choose: Choose::new(device, &resources, &rays),
             read_group: create_read_group(device, &trace, &resources, &sampler),
             sources_layout: trace.get_bind_group_layout(1),
             update_group: create_update_group(device, &update_layout, &resources, &rays),
@@ -223,6 +231,8 @@ impl Probes {
         self.read_group = create_read_group(device, &self.trace, &self.resources, &self.sampler);
         self.update_group =
             create_update_group(device, &self.update_layout, &self.resources, &self.rays);
+        self.choose
+            .set_resources(device, &self.resources, &self.rays);
         Some(replaced)
     }
 
@@ -307,6 +317,7 @@ impl Probes {
         grids.picture = sources.picture.after.max(LEAST_EXPOSURE);
         grids.contrast = sources.picture.contrast;
         (grids.arrived, grids.passage) = (sources.arrived, sources.passage);
+        grids.rounds = sources.rounds;
         grids.dark = u32::from(sources.dark);
         grids.at_once = u32::from(sources.steps.is_none());
         if let Some(steps) = sources.steps {
@@ -324,9 +335,7 @@ impl Probes {
         let picture = (sources.steps, &sources.picture);
         let (goes_on, forgotten) = self.shown.next_frame(frame, changes, picture);
         if let Some(first) = forgotten {
-            let first = 2 * self.resources.capacity + first;
-            let from = u64::from(first) * resources::STATE_SIZE;
-            encoder.clear_buffer(&self.resources.states, from, None);
+            self.resources.forget_shown(encoder, first);
             self.report.forget();
         }
         if goes_on {
@@ -398,6 +407,7 @@ impl Probes {
             label: Some("Indirect Light"),
             timestamp_writes: None,
         });
+        self.choose.run(&mut pass, sources.probes);
         pass.set_pipeline(&self.trace);
         pass.set_bind_group(0, &self.read_group, &[]);
         pass.set_bind_group(1, &sources_group, &[]);
@@ -430,67 +440,9 @@ fn storage(device: &Device, label: &str, count: u32, size: u64) -> Buffer {
     })
 }
 
-/// The shader that adds what the rays found to the probes.
-fn update_source() -> String {
-    [
-        shader_file!("probe_update.wgsl"),
-        shader_file!("probe_common.wgsl"),
-        shader_file!("probe_volume_list.wgsl"),
-        shader_file!("probe_tables.wgsl"),
-        shader_file!("probe_cells.wgsl"),
-        shader_file!("octahedral.wgsl"),
-    ]
-    .concat()
-}
-
-/// The shader that measures the light at the probes.
-fn trace_source() -> String {
-    [
-        shader_file!("rays/bvh.wgsl"),
-        shader_file!("probe_trace.wgsl"),
-        shader_file!("probes_volumes.wgsl"),
-        shader_file!("probes_surfaces.wgsl"),
-        shader_file!("probe_volume_list.wgsl"),
-        shader_file!("probe_tables.wgsl"),
-        shader_file!("probe_cells.wgsl"),
-        shader_file!("probes.wgsl"),
-        shader_file!("probe_common.wgsl"),
-        shader_file!("octahedral.wgsl"),
-    ]
-    .concat()
-}
-
 #[cfg(test)]
 mod mix_tests;
 #[cfg(test)]
 pub(super) use mix_tests::read_back;
 #[cfg(test)]
 mod stamp_tests;
-#[cfg(test)]
-mod tests {
-    use wgpu::naga;
-
-    // ADR-0140: the rays of the probes are told apart from the surfaces by a constant that only
-    // their pipeline sets, so the shader has to declare it.
-    #[test]
-    fn the_shader_has_room_for_the_rays_of_a_probe() {
-        let shader = shader_file!("probe_update.wgsl");
-        let most = format!("const MOST_RAYS: u32 = {}u;", super::RAYS_PER_PROBE);
-        assert!(shader.contains(&most));
-    }
-
-    #[test]
-    fn the_shader_of_the_rays_is_valid_and_declares_its_constant() {
-        let module = naga::front::wgsl::parse_str(&super::trace_source()).expect("parses");
-        let flags = naga::valid::ValidationFlags::all();
-        naga::valid::Validator::new(flags, naga::valid::Capabilities::all())
-            .validate(&module)
-            .expect("valid");
-        let names: Vec<_> = module
-            .overrides
-            .iter()
-            .filter_map(|(_, o)| o.name.as_deref())
-            .collect();
-        assert_eq!(names, ["PROBE_RAYS"]);
-    }
-}

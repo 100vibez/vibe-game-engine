@@ -42,7 +42,7 @@ pub struct ProbeGridUniform {
     pub rays: u32,
     /// Another number whenever the light or the scene changes.
     pub light: u32,
-    /// Probes measured since the scene of the rays changed, before this frame.
+    /// Probes measured since the scene of the rays changed, before this frame, if all are due.
     pub measured: u32,
     /// The first probe measured after the scene of the rays changed.
     pub scene_first: u32,
@@ -247,6 +247,11 @@ impl Schedule {
     /// In how many measurements after that the average until then gives way to a new one.
     pub(crate) fn passage(&self) -> f32 {
         self.rounds.of_passage() as f32
+    }
+
+    /// How often a probe is measured before it rests.
+    pub(crate) fn before_rest(&self) -> f32 {
+        self.rounds.0 as f32
     }
 
     /// Whether the light of `probes` can still be far from that at rest.

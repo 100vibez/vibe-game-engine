@@ -73,8 +73,21 @@ struct GBufferOutput {
     @location(1) reflectance: vec4<f32>,
     // Base colour (rgb) and metallic (a). Only for deferred lighting, like the next one.
     @location(2) base_color: vec4<f32>,
-    // Light that the surface sends out (rgb), and occlusion of the material (a)
+    // Light that the surface sends out (rgb), and occlusion of the material with the row of
+    // its look (a)
     @location(3) emissive: vec4<f32>,
+}
+
+/// The occlusion of a material with the row of its look (ADR-0218): the whole part of the
+/// number is the row, the rest the occlusion. A material without a look keeps its occlusion as
+/// it is. The G-buffer has no room for a picture of the looks: its four pictures fill the 32
+/// bytes a pixel that every device gives.
+fn with_look(occlusion: f32, look: u32) -> f32 {
+    if look == 0u {
+        return occlusion;
+    }
+    // The smallest step of a half float below 16 is 1 / 128.
+    return f32(look) + clamp(occlusion, 1.0 / 128.0, 1.0);
 }
 
 /// Unfolds a sphere to a square from -1 to 1 (octahedral map, Cigolle et al. 2014).
@@ -173,6 +186,6 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
         colour += colour * vec3<f32>(stagger, 0.0, -stagger);
     }
     out.base_color = vec4<f32>(colour, metallic);
-    out.emissive = vec4<f32>(emissive, occlusion);
+    out.emissive = vec4<f32>(emissive, with_look(occlusion, (flags >> 8u) & 15u));
     return out;
 }

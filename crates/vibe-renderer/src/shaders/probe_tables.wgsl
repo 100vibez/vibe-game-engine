@@ -12,8 +12,6 @@ const NO_CELL: u32 = 0xffffffffu;
 const HIDDEN: u32 = 0x8000u;
 // The bits of a level, in a row and in the place of a probe.
 const LEVEL_BITS: u32 = 4u;
-// The bits of the place of a probe in the order of measuring.
-const ORDER_BITS: u32 = 13u;
 
 // A cell with probes at its eight corners.
 struct SurfaceRow {
@@ -36,8 +34,8 @@ struct ProbeTables {
     unused_1: u32,
     unused_2: u32,
     unused_3: u32,
-    // For each probe its corner, in widths of a cell of its level; and its level, its place in the
-    // order of measuring, and the probe beside it that it starts from.
+    // For each probe its corner, in widths of a cell of its level; and its level, and the probe
+    // beside it that it starts from.
     places: array<vec4<i32>, SURFACE_PROBES>,
     // The probes in the order of measuring.
     order: array<u32, SURFACE_PROBES>,
@@ -66,11 +64,7 @@ fn surface_in_order(order: u32) -> u32 {
     return probe_tables.order[order];
 }
 
-fn order_of_surface(slot: u32) -> u32 {
-    return (u32(probe_tables.places[slot].w) >> LEVEL_BITS) & ((1u << ORDER_BITS) - 1u);
-}
-
 /// The probe beside one, from whose light it starts, or a number that no probe has.
 fn surface_beside(slot: u32) -> u32 {
-    return u32(probe_tables.places[slot].w) >> (LEVEL_BITS + ORDER_BITS);
+    return u32(probe_tables.places[slot].w) >> LEVEL_BITS;
 }

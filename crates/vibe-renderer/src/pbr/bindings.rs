@@ -356,6 +356,8 @@ pub fn create_ibl_bind_group(
 /// give. A version that is not chosen gives nothing.
 pub(crate) struct FrameEffects<'a> {
     pub fog: &'a Buffer,
+    /// The table of the looks of surfaces (ADR-0218).
+    pub looks: Option<&'a Buffer>,
     /// Ambient occlusion measured on the picture.
     pub occlusion: Option<&'a TextureView>,
     /// The shadows of lamps: their maps, the matrices (`LocalShadowUniform`) and a
@@ -415,6 +417,9 @@ pub(crate) fn fog_bind_group(
         }
     }
     resources.extend(air_resources(effects));
+    if let Some(looks) = effects.looks {
+        resources.push((19, looks.as_entire_binding()));
+    }
     if let Some(reflections) = effects.reflections {
         resources.extend([
             (12, reflections.boxes.as_entire_binding()),

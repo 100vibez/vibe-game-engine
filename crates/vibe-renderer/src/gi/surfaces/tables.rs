@@ -18,9 +18,8 @@ pub const MOST_CELLS: usize = ROWS as usize / 2;
 const MOST_ROWS: usize = ROWS as usize / 4 * 3;
 /// The state of a row without a cell.
 const NO_CELL: u32 = u32::MAX;
-/// The bits of the level and of the order in the place of a probe.
+/// The bits of the level in the place of a probe.
 const LEVEL_BITS: u32 = 4;
-const ORDER_BITS: u32 = 13;
 
 /// A cell in the table.
 #[repr(C)]
@@ -63,15 +62,10 @@ impl SurfaceProbes {
         let mut places = vec![[0; 4]; SURFACE_PROBES as usize];
         let mut order: Vec<_> = self.probes.values().map(|probe| probe.slot).collect();
         order.sort_unstable();
-        let mut turns = vec![0; SURFACE_PROBES as usize];
-        for (turn, slot) in (0..).zip(&order) {
-            turns[*slot as usize] = turn;
-        }
         for (place, probe) in &self.probes {
             let [x, y, z] = place.at;
-            let turn = turns[probe.slot as usize] << LEVEL_BITS;
-            let beside = probe.beside << (LEVEL_BITS + ORDER_BITS);
-            places[probe.slot as usize] = [x, y, z, (place.level | turn | beside) as i32];
+            let beside = probe.beside << LEVEL_BITS;
+            places[probe.slot as usize] = [x, y, z, (place.level | beside) as i32];
         }
         order.resize(SURFACE_PROBES as usize, 0);
         let mut bytes = Vec::with_capacity((TABLES_SIZE - PLACES_AT) as usize);
@@ -110,8 +104,8 @@ impl SurfaceProbes {
     }
 }
 
-const _: () = assert!(NOTHING_BESIDE < 1 << (32 - LEVEL_BITS - ORDER_BITS));
-const _: () = assert!(SURFACE_PROBES <= 1 << ORDER_BITS && SURFACE_PROBES <= NOTHING_BESIDE);
+const _: () = assert!(NOTHING_BESIDE < 1 << (32 - LEVEL_BITS));
+const _: () = assert!(SURFACE_PROBES <= NOTHING_BESIDE);
 
 /// The probes of a cell as its row has them.
 fn numbers(placed: Placed) -> [u16; 8] {

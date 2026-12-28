@@ -7,6 +7,7 @@
 
 pub mod autopilot;
 pub mod chase;
+pub mod dress;
 pub mod driver;
 pub mod driving;
 pub mod exact;

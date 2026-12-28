@@ -5,9 +5,9 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use glam::{DVec3, Mat3};
-use vibe_engine::assets::road::{Gates, Passed, Progress, Road};
+use vibe_engine::assets::road::{Gates, Passed, Progress, Road, SweepOptions};
 use vibe_engine::assets::{
-    MeshInModel, MeshPart, Model, ModelMaterial, ModelNode, PictureSettings,
+    MeshInModel, MeshPart, Model, ModelMaterial, ModelNode, ModelTexture, PictureSettings,
 };
 use vibe_engine::core::{FixedTime, PhysicsSystems};
 use vibe_engine::ecs::{Commands, Entity, Query, Res, ResMut, SystemOrder};
@@ -20,7 +20,7 @@ use crate::autopilot::Autopilot;
 use crate::chase;
 use crate::driver::{Driver, Seen};
 use crate::driving::Controls;
-use crate::{film, kart, shown, track};
+use crate::{dress, film, kart, shown, track};
 
 /// How far apart the rows of the picture of the track are, in metres.
 const DRAWN_ROWS: f64 = 1.0;
@@ -44,6 +44,8 @@ impl Plugin for KartTrackPlugin {
         app.insert_resource(Keys::default());
         app.insert_resource(Grid::default());
         app.insert_resource(chase::Chase::default());
+        // The track in the colours of its kit where the kit is there, grey otherwise.
+        app.insert_resource(dress::asked());
         app.add_startup_system(make_track);
         app.add_system(place_kart);
         app.add_system(read_keys);
@@ -119,22 +121,37 @@ fn ground_name(kind: u8) -> String {
     format!("made/track-ground-{kind}")
 }
 
-/// A model of one mesh whose parts have a grey each.
-fn model(parts: Vec<MeshPart>) -> Model {
+/// The grey track: its cut, and a grey for each of its materials.
+fn grey() -> dress::Plan {
     let grey = |grey: &f32| ModelMaterial {
         base_color: [*grey, *grey, *grey, 1.0],
         metallic: 0.0,
         roughness: 0.9,
         ..ModelMaterial::default()
     };
+    dress::Plan {
+        section: track::section(),
+        options: SweepOptions::new(DRAWN_ROWS, track::GROUND_ROWS),
+        picture_lanes: None,
+        materials: GREYS.iter().map(grey).collect(),
+        textures: Vec::new(),
+    }
+}
+
+/// A model of one mesh whose parts have a material each.
+fn model(
+    parts: Vec<MeshPart>,
+    materials: Vec<ModelMaterial>,
+    textures: Vec<ModelTexture>,
+) -> Model {
     Model {
         nodes: vec![ModelNode {
             mesh_index: 0,
             transform: Mat4::IDENTITY.to_cols_array_2d(),
         }],
         meshes: vec![MeshInModel { name: None, parts }],
-        materials: GREYS.iter().map(grey).collect(),
-        textures: Vec::new(),
+        materials,
+        textures,
         picture_settings: PictureSettings::default(),
         emissive_luminance: 1.0,
     }
@@ -144,14 +161,25 @@ fn model(parts: Vec<MeshPart>) -> Model {
 /// kind of surface. The models are made here and not read from a file.
 fn make_track(
     course: Res<Course>,
+    dressed: Res<dress::Dressed>,
     mut names: ResMut<AssetNames>,
     mut holds: ResMut<AssetHolds>,
     mut models: ResMut<Assets<Model>>,
     mut commands: Commands,
 ) {
-    let swept = course
-        .road
-        .sweep(&track::section(), DRAWN_ROWS, track::GROUND_ROWS);
+    let road = &course.road;
+    let plan = match &dressed.0 {
+        Some(deck) => deck.plan(road),
+        None => grey(),
+    };
+    let mut swept = road.sweep_with(&plan.section, &plan.options);
+    if let Some(lanes) = plan.picture_lanes {
+        // A small machine draws wider lanes. The ground keeps its own: a lap is driven on
+        // the same triangles on every machine.
+        swept.drawn = road
+            .sweep_with(&plan.section, &plan.options.with_lanes(lanes))
+            .drawn;
+    }
     let drawn = |(material, mesh): (u8, vibe_engine::assets::road::DrawnMesh)| MeshPart {
         positions: mesh.positions,
         normals: Some(mesh.normals),
@@ -162,7 +190,11 @@ fn make_track(
     let handle = holds.hold::<Model>(&mut names, "made/track");
     models.insert_with_id(
         handle.id(),
-        model(swept.drawn.into_iter().map(drawn).collect()),
+        model(
+            swept.drawn.into_iter().map(drawn).collect(),
+            plan.materials,
+            plan.textures,
+        ),
     );
     commands.spawn((
         Name::new("Track"),
@@ -179,7 +211,7 @@ fn make_track(
         };
         let name = ground_name(kind);
         let handle = holds.hold::<Model>(&mut names, &name);
-        models.insert_with_id(handle.id(), model(vec![part]));
+        models.insert_with_id(handle.id(), model(vec![part], Vec::new(), Vec::new()));
         let shape = ColliderShape::ModelTriMesh(ModelShape::file(name));
         commands.spawn((
             Transform::default(),

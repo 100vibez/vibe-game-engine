@@ -83,7 +83,7 @@ fn without_older_probes_or_a_beginning_nothing_passes() {
 
 #[test]
 fn the_grids_have_the_layout_of_the_shader() {
-    assert_eq!(std::mem::size_of::<ProbeGrids>(), 176);
+    assert_eq!(std::mem::size_of::<ProbeGrids>(), 192);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old), 64);
     assert_eq!(std::mem::offset_of!(ProbeGrids, weight), 128);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old_states), 132);
@@ -96,6 +96,7 @@ fn the_grids_have_the_layout_of_the_shader() {
     assert_eq!(std::mem::offset_of!(ProbeGrids, picture), 160);
     assert_eq!(std::mem::offset_of!(ProbeGrids, contrast), 164);
     assert_eq!(std::mem::offset_of!(ProbeGrids, arrived), 168);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, rounds), 176);
 }
 
 // Issue #1324: probes that stand at the same places are read as one set; probes that do not

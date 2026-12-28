@@ -88,6 +88,22 @@ missing or wrong the program says why in the log and draws the grey box.
 
 The first start with a kit prepares its pictures and takes about ten seconds longer.
 
+## The track of a kit
+
+With the same folder of kits the track is drawn in the colours of its deck kit, the newest
+`deck-<number>`. The kit has one picture and a table, `section.json`, that says which part
+of the picture lies on which band across the track: the deck, a band of scallops inside
+each edge with their lobes towards the middle, a strip outside it, and the binding at the side. The program reads the table and
+gives each band of its cut that part of the picture, repeating every 10 m; 1,440 m is 144
+repeats, so the picture meets itself at the start line.
+
+The ground does not change: a lap is driven on the same triangles, dressed or grey, and the
+tests drive the same laps. The rail is still drawn as the wall that it is for a kart, in the
+binding of the deck; the posts and ropes of the rail kit come next.
+
+`KART_KIT_TIER=low` is for a small machine: the pictures of 512 pixels, rows of the picture
+every 2 m and not every metre, and lanes of the picture of up to 4 m, where the ground
+keeps its lanes of a metre.
 ## The survey and the engine
 
 The tables of the track ([`main.csv`](assets/main.csv), and `cloth.csv` and `plank.csv` for

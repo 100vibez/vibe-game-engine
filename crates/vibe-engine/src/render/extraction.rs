@@ -30,6 +30,7 @@ mod between_steps;
 mod buffers;
 mod lens;
 mod lights;
+mod looks;
 mod parallax;
 mod pixel_art;
 mod reflection_probes;
