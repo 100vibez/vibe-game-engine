@@ -31,7 +31,7 @@ const AIR_REACH: f32 = 1650.0;
 const SUN_LUX: f32 = 25_000.0;
 /// The light of the sky on level ground, without the sun, in lux: a sky with lit clouds
 /// gives more than a clear one.
-const SKY_LUX: f32 = 7000.0;
+const SKY_LUX: f32 = 2600.0;
 /// The exposure of the cameras, as a photographer sets it (EV at ISO 100), fixed for the
 /// whole road. It is on the cameras and not a number of stops at the end of the frame: the
 /// passes between, the smoothing over time first of all, expect light that is exposed.
@@ -154,12 +154,12 @@ fn the_sky() -> Skybox {
     }
 }
 
-/// The level of hardware that `COPPER_LEVEL` names (`low`, `medium`, `high`), or high.
+/// The level of hardware that `COPPER_LEVEL` names (`low`, `medium`, `high`), or medium.
 pub fn level() -> QualityTier {
     match std::env::var("COPPER_LEVEL").as_deref() {
         Ok("low") => QualityTier::Low,
-        Ok("medium") => QualityTier::Medium,
-        _ => QualityTier::High,
+        Ok("high") => QualityTier::High,
+        _ => QualityTier::Medium,
     }
 }
 
@@ -203,12 +203,23 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
 }
 
 /// Reflections on the screen that reach the damp lane: its roughness is 0.43 with 0.06 of
-/// variation, so the search goes on to 0.55.
+/// variation, so the search goes on to 0.55. On the high level they stay at half the size
+/// of the picture, with more steps than on medium: at the full size they alone take more
+/// than a third of a frame, and the damp road shows them blurred in any case.
 fn wet_reflections(level: QualityTier) -> SsrSettings {
+    let size = if level == QualityTier::High && knob("SSR_FULL", 0.0) <= 0.0 {
+        SsrSettings {
+            half_resolution: true,
+            max_steps: 80,
+            ..level.ssr_settings()
+        }
+    } else {
+        level.ssr_settings()
+    };
     SsrSettings {
         roughness_threshold: knob("SSR_ROUGH", 0.55),
         max_distance: knob("SSR_REACH", 60.0),
-        ..level.ssr_settings()
+        ..size
     }
 }
 

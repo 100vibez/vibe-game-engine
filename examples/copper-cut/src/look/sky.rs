@@ -87,12 +87,12 @@ fn light_from(direction: Vec3, sun: Vec3) -> Vec3 {
 /// How much of a direction a cloud covers, and how much of that cloud the sun lights. The
 /// clouds lie in one level layer, so that they draw together into bands towards the horizon.
 fn cloud(direction: Vec3, sun: Vec3) -> (f32, f32) {
-    let reach = 1.1 / (direction.y + 0.09);
+    let reach = 1.0 / (direction.y + 0.16);
     let place = Vec2::new(direction.x, direction.z) * reach;
     let across = Vec2::new(sun.x, sun.z).normalize_or_zero();
     let along = Vec2::new(-across.y, across.x);
     // Longer across the light than along it: bands, not heaps.
-    let stretched = Vec2::new(place.dot(along) * 0.45, place.dot(across) * 1.25);
+    let stretched = Vec2::new(place.dot(along) * 0.7, place.dot(across) * 1.15);
     let thick = layers(stretched + Vec2::new(11.3, 4.7));
     let nearer_sun = layers(stretched + Vec2::new(11.3, 4.7 + 0.22));
     let cover = smooth(0.43, 0.63, thick) * smooth(0.015, 0.10, direction.y) * 0.9;
