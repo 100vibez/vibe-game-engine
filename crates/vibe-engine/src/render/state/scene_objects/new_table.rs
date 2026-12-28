@@ -1,5 +1,7 @@
 //! What a new table of objects is made of.
 
+use std::ops::Range;
+
 use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
@@ -33,16 +35,6 @@ pub(super) struct Piece<'a> {
     pub kind: SurfaceKind,
     pub glass: [f32; 2],
     pub double_sided: bool,
-    /// The levels of detail that it is a part of, if the entity has any.
-    pub levels: Option<InLevels>,
-}
-
-impl Piece<'_> {
-    /// Whether it is a part of the finest level of detail, which the light around it sees.
-    pub fn is_finest(&self) -> bool {
-        let levels = self.levels.as_ref();
-        levels.is_none_or(|part| part.levels.contains(&0))
-    }
 }
 
 /// The contents of a new table.
@@ -54,9 +46,27 @@ pub(super) struct NewTable {
     pub rays: Vec<RasterPiece>,
     /// The entities with levels of detail.
     pub leveled: Vec<Leveled>,
+    /// The levels of detail of the entity that is being added.
+    pub levels: Option<ModelLevels>,
 }
 
 impl NewTable {
+    /// The levels of detail that a mesh of the entity is a part of.
+    pub fn in_levels(&self, piece: &Piece<'_>) -> Option<InLevels> {
+        let levels = self.levels.as_ref()?.of_mesh(piece.piece as usize);
+        let thing = self.leveled.len() as u32;
+        Some(InLevels { thing, levels })
+    }
+
+    /// Ends an entity, whose rows are there.
+    pub fn end_thing(&mut self, entity: Entity, rows: &[(u32, Range<usize>)]) {
+        let levels = self.levels.take();
+        if let (Some(levels), Some(first), Some(last)) = (levels, rows.first(), rows.last()) {
+            let rows = first.0..last.0 + 1;
+            self.leveled.push(levels.thing(entity, rows));
+        }
+    }
+
     /// The numbers of rows, objects and traced objects.
     pub fn size(&self) -> [usize; 4] {
         [
@@ -74,12 +84,6 @@ impl NewTable {
         self.traced.truncate(traced);
         self.rays.truncate(rays);
     }
-}
-
-/// The levels of detail of a mesh of the thing with the number `thing`.
-pub(super) fn in_levels(levels: &Option<ModelLevels>, thing: u32, mesh: usize) -> Option<InLevels> {
-    let levels = levels.as_ref()?.of_mesh(mesh);
-    Some(InLevels { thing, levels })
 }
 
 impl RenderState {

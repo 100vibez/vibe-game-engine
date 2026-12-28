@@ -131,53 +131,48 @@ impl ShadowPass {
             return cascade;
         }
         let sees = |object: &DrawObject| cascade.sees(object.bounds.center, object.bounds.radius);
-        let place = (layer, cascade.viewer());
-
+        let map = (layer, &cascade);
         let light = state.lights[layer].write(ctx.queue, &cascade.view_proj);
         if redraw {
-            let target = layer_view(&state.maps.still, layer);
-            self.draw(
-                ctx,
-                table,
-                (&target, place),
-                light,
-                LoadOp::Clear(1.0),
-                |object| !object.moving && sees(object),
-            );
+            let still = (&state.maps.still, map);
+            self.draw(ctx, table, still, light, LoadOp::Clear(1.0), false);
         }
         copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
         if table.objects().iter().any(|o| o.moving && sees(o)) {
-            let target = layer_view(&state.maps.shown, layer);
             self.draw(
                 ctx,
                 table,
-                (&target, place),
+                (&state.maps.shown, map),
                 light,
                 LoadOp::Load,
-                |object| object.moving && sees(object),
+                true,
             );
         }
         cascade
     }
 
+    /// Draws the objects that move, or those that do not, into the layer of a map.
     fn draw(
         &self,
         ctx: &mut NodeContext<'_>,
         table: &ObjectTable,
-        (target, (layer, viewer)): (&TextureView, (usize, Viewer)),
+        (maps, (layer, cascade)): (&Texture, (usize, &Cascade)),
         light: &BindGroup,
         load: LoadOp<f32>,
-        sees: impl Fn(&DrawObject) -> bool,
+        moving: bool,
     ) {
-        let list = table.list_for(ctx.queue, None, viewer, |object| {
-            object.kind != SurfaceKind::Transparent && sees(object)
+        let target = layer_view(maps, layer);
+        let list = table.list_for(ctx.queue, None, Viewer::of_sun_map(cascade), |object| {
+            object.kind != SurfaceKind::Transparent
+                && object.moving == moving
+                && cascade.sees(object.bounds.center, object.bounds.radius)
         });
         crate::work::count_sun_map(layer, table.counts_of(&list));
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Sun Shadow Map"),
             color_attachments: &[],
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                view: target,
+                view: &target,
                 depth_ops: Some(Operations {
                     load,
                     store: StoreOp::Store,

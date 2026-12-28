@@ -13,6 +13,7 @@ use vibe_core::ecs::Entity;
 use wgpu::Queue;
 
 use super::{Bounds, DrawObject, ObjectTable, SurfaceKind};
+use crate::csm::Cascade;
 use crate::culling::Frustum;
 use crate::pbr::ModelUniformPbr;
 use crate::slots::MeshLevels;
@@ -66,6 +67,16 @@ pub enum Viewer {
 }
 
 impl Viewer {
+    /// A shadow map of the sun. It depends on the map alone, so a map that is kept shows the
+    /// levels that a new one would.
+    #[must_use]
+    pub fn of_sun_map(cascade: &Cascade) -> Self {
+        Self::SunMap {
+            reach: cascade.reach,
+            texel: cascade.texel,
+        }
+    }
+
     /// A lamp that draws its map with the matrix `view_proj`.
     #[must_use]
     pub fn of_lamp(view_proj: &Mat4) -> Self {
@@ -159,9 +170,11 @@ impl ObjectTable {
             let chosen = before.get(&thing.entity).copied().unwrap_or_default();
             let is_there = |level: usize| level <= thing.sizes.len();
             let leaving = chosen.leaving.filter(|(level, _)| is_there(*level));
-            is_there(chosen.level)
-                .then_some(Chosen { leaving, ..chosen })
-                .unwrap_or_default()
+            if is_there(chosen.level) {
+                Chosen { leaving, ..chosen }
+            } else {
+                Chosen::default()
+            }
         };
         self.levels = Levels {
             chosen: things.iter().map(chosen).collect(),
@@ -323,26 +336,17 @@ impl ObjectTable {
             return vec![0; self.levels.things.len()];
         };
         let level_for = |(index, thing): (usize, &Leveled)| {
-            let level = |size| level_at(size * IN_SHADOWS, &thing.sizes, by_size.nearer);
+            let level = |size| level_at(size, &thing.sizes, by_size.nearer);
             match viewer {
                 Viewer::Camera => self.levels.chosen[index].level,
-                Viewer::Probe { eye } => {
-                    let size = size_from(eye, 1.0, &self.ball_of(index));
-                    level_at(size, &thing.sizes, by_size.nearer)
-                }
-                Viewer::Place { eye, focal } => {
-                    let size = size_from(eye, focal, &self.ball_of(index));
-                    level_at(size, &thing.sizes, by_size.nearer)
-                }
-                Viewer::SunMap { reach, texel } => {
-                    let radius = self.ball_of(index).radius;
-                    // The map says nothing about how large the picture shows the thing, so what
-                    // may be in view keeps its shadow while the map can show one.
-                    if radius < texel {
-                        usize::MAX
-                    } else {
-                        level(radius / reach).min(thing.count - 1)
-                    }
+                Viewer::Probe { eye } => level(size_from(eye, 1.0, &self.ball_of(index))),
+                Viewer::Place { eye, focal } => level(size_from(eye, focal, &self.ball_of(index))),
+                // The map shows no such thing.
+                Viewer::SunMap { texel, .. } if self.ball_of(index).radius < texel => usize::MAX,
+                // The map does not know how large the picture shows the thing, so what the
+                // camera may see keeps its shadow.
+                Viewer::SunMap { reach, .. } => {
+                    level(self.ball_of(index).radius / reach * IN_SHADOWS).min(thing.count - 1)
                 }
             }
         };

@@ -6,7 +6,7 @@ use glam::{Mat4, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::culling::Frustum;
-use crate::objects::{Bounds, Viewer};
+use crate::objects::Bounds;
 
 /// Maximum number of shadow cascades supported.
 pub const MAX_CASCADES: usize = 4;
@@ -253,16 +253,6 @@ impl Cascade {
             center,
             reach,
             texel,
-        }
-    }
-
-    /// Who asks for the levels of detail in this map. It depends on the map alone, so a map that
-    /// is kept shows the levels that a new one would.
-    #[must_use]
-    pub fn viewer(&self) -> Viewer {
-        Viewer::SunMap {
-            reach: self.reach,
-            texel: self.texel,
         }
     }
 
