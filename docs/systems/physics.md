@@ -461,7 +461,7 @@ fn spawn_kart(mut commands: Commands) {
 | `wheels` | none | The wheels |
 | `grip` | `[1.0]` | The grip on each `SurfaceKind`, as a part of the load. A kind past the end has the grip of kind 0 ([REQ-PHYS-041](../requirements/physics/REQ-PHYS-041.md)) |
 | `sharing` | `InProportion` | What gives way when driving and turning together ask for more than the grip: both by the same part, or `SideFirst { margin }`: turning first, and the drive gets `margin` of what is left |
-| `steepest_ground` | `60` | Steeper ground, in degrees from the floor of the body, is a wall and not ground |
+| `steepest_ground` | `60` | Steeper ground, in degrees from the floor of the body, is a wall and not ground. A wall that a tyre reaches into is no ground either, whether it is one box or a mesh of triangles |
 | `most_load_for_grip` | `3` | The most load that counts for the grip, in rest loads |
 
 **What the game asks.** `VehicleDrive` has one `WheelDrive` for each wheel: `steer` in radians (positive turns the wheel to the left), `drive` in N (negative drives back), `brake` in N (it stops the wheel and holds it, and never turns it back) and `grip` (a scale, `1.0`). The steps read it until the game changes it. Which wheels drive, how the brake is split between the axles and how far the wheels steer at a speed are the game's rules: a system of the game writes `VehicleDrive` in `FixedStep`, before `PhysicsSystems::Dim3`.
