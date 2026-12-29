@@ -405,3 +405,53 @@ fn req_phys_042_the_load_of_a_wheel_fades_before_the_steepest_ground() {
         );
     }
 }
+
+#[test]
+fn req_phys_042_tyres_that_begin_in_level_triangles_stand_upright_on_them() {
+    // Level ground of triangles in cells of 1 m, and a kart that begins 80 mm in it: at the
+    // end of their bump the tyres are 15 mm in the ground already, each in several
+    // triangles at once. The triangle under the middle of a tyre is the one that it is
+    // deepest in, and that one is its ground, not the edge of a triangle beside it.
+    let mut vertices = Vec::new();
+    for row in 0..=40 {
+        for column in 0..=4 {
+            vertices.push(Vec3::new(column as f32 - 2.0, 0.0, 10.0 - row as f32));
+        }
+    }
+    let mut indices = Vec::new();
+    for row in 0..40_u32 {
+        for column in 0..4_u32 {
+            let near = row * 5 + column;
+            let far = near + 5;
+            indices.extend([[near, near + 1, far + 1], [near, far + 1, far]]);
+        }
+    }
+    // The kart begins at several places, so that its tyres lie over the lines of the cells
+    // in several ways.
+    for (x, z) in [
+        (0.0, 0.6),
+        (0.3, 0.6),
+        (0.37, 0.25),
+        (-0.45, 0.9),
+        (0.2, 0.05),
+    ] {
+        let mut app = app();
+        let ground = Collider::new(ColliderShape::TriMesh {
+            vertices: vertices.clone(),
+            indices: indices.clone(),
+        });
+        let ground = app.world_mut().spawn((Transform::IDENTITY, ground));
+        steps(&mut app, 1);
+        let entity = kart_at_speed(&mut app, Vec3::new(x, -0.08, z), 3.0);
+        for step in 0..60 {
+            steps(&mut app, 1);
+            for wheel in &state(&app, entity).wheels {
+                let told = format!("from ({x}, {z}), step {step}: {}", wheel.normal);
+                assert!(step > 0 || wheel.ground == Some(ground), "{told}");
+                assert!(wheel.ground.is_none() || wheel.normal.y > 0.9999, "{told}");
+            }
+        }
+        let at = body_position(&app, entity);
+        assert!((at.x - x).abs() < 1.0e-3, "the kart went to the side: {at}");
+    }
+}

@@ -66,6 +66,30 @@ pub(super) struct Carried {
     pub weight: f32,
 }
 
+/// A part that carries the ball, in the frame of its collider.
+#[derive(Clone, Copy)]
+struct Met {
+    /// How far down the ball went to it, in m.
+    distance: f32,
+    /// How far the touched point is from the middle of the ball: its radius, and less when
+    /// the ball began in the part.
+    gap: f32,
+    point: Vector,
+    normal: Vector,
+    weight: f32,
+}
+
+impl Met {
+    /// Whether this part is the ground and not `other`: the one that the ball meets first.
+    /// A ball that begins in several parts has met them all at once; then the one that it
+    /// is deepest in, which on level triangles is the one under its middle and not the edge
+    /// of one beside it. Of two that are the same in that, the one that carries more.
+    fn is_before(&self, other: &Met) -> bool {
+        let this = (self.distance, self.gap, -self.weight);
+        this < (other.distance, other.gap, -other.weight)
+    }
+}
+
 /// The cast of the ball of a wheel, in the frame of one collider.
 struct Down<'a> {
     ball: &'a Ball,
@@ -78,9 +102,8 @@ struct Down<'a> {
 }
 
 impl Down<'_> {
-    /// The touch of the ball with one part at `pose`, if the part can carry the wheel: how
-    /// far down, where and in which direction, in the frame of the collider, and the weight.
-    fn on(&self, part: &dyn Shape, pose: Option<&Pose>) -> Option<(f32, Vector, Vector, f32)> {
+    /// The touch of the ball with one part at `pose`, if the part can carry the wheel.
+    fn on(&self, part: &dyn Shape, pose: Option<&Pose>) -> Option<Met> {
         let start = pose.map_or(self.start, |pose| pose.inv_mul(&self.start));
         let turn = |way: Vector| pose.map_or(way, |pose| pose.rotation.inverse() * way);
         let options = ShapeCastOptions {
@@ -101,8 +124,18 @@ impl Down<'_> {
             return None;
         }
         let back = |way: Vector| pose.map_or(way, |pose| pose.rotation * way);
-        let point = pose.map_or(hit.witness1, |pose| pose * hit.witness1);
-        Some((hit.time_of_impact, point, back(hit.normal1), weight))
+        let began_in_it = hit.time_of_impact <= 0.0;
+        Some(Met {
+            distance: hit.time_of_impact,
+            gap: if began_in_it {
+                (start.translation - hit.witness1).length()
+            } else {
+                self.ball.radius
+            },
+            point: pose.map_or(hit.witness1, |pose| pose * hit.witness1),
+            normal: back(hit.normal1),
+            weight,
+        })
     }
 
     /// What part of its load a wheel has on `part` by the face that it touches, with `up`
@@ -136,7 +169,7 @@ pub(super) fn first_carrying(
     let around = Vec3::splat(radius * 1.01 + 0.001);
     let swept = Aabb::new(top.min(bottom) - around, top.max(bottom) + around);
     let pipeline = world.pipeline(filter);
-    let mut best: Option<Carried> = None;
+    let mut best: Option<(Met, Entity, Pose)> = None;
     for (handle, collider) in pipeline.intersect_aabb_conservative(swept) {
         let Some(entity) = world.collider_entity(handle) else {
             continue;
@@ -149,45 +182,37 @@ pub(super) fn first_carrying(
             reach,
             steepest,
         };
-        let Some((distance, point, normal, weight)) = first_of(collider, &down, &swept) else {
+        let Some(met) = first_of(collider, &down, &swept) else {
             continue;
         };
-        let better = best.as_ref().is_none_or(|best| {
-            distance < best.distance || (distance == best.distance && weight > best.weight)
-        });
-        if better {
-            best = Some(Carried {
-                entity,
-                distance,
-                point: place * point,
-                normal: place.rotation * normal,
-                weight,
-            });
+        if best.as_ref().is_none_or(|(best, ..)| met.is_before(best)) {
+            best = Some((met, entity, *place));
         }
     }
-    best
+    let (met, entity, place) = best?;
+    Some(Carried {
+        entity,
+        distance: met.distance,
+        point: place * met.point,
+        normal: place.rotation * met.normal,
+        weight: met.weight,
+    })
 }
 
 /// The first part of one collider that carries the ball, in the frame of the collider.
-fn first_of(
-    collider: &LibraryCollider,
-    down: &Down<'_>,
-    swept: &Aabb,
-) -> Option<(f32, Vector, Vector, f32)> {
+fn first_of(collider: &LibraryCollider, down: &Down<'_>, swept: &Aabb) -> Option<Met> {
     let shape = collider.shape();
     let Some(parts) = shape.as_composite_shape() else {
         return down.on(shape, None);
     };
     let near = swept.transform_by(&collider.position().inverse());
-    let mut best: Option<(f32, Vector, Vector, f32)> = None;
+    let mut best: Option<Met> = None;
     for part in parts.bvh().intersect_aabb(&near) {
         parts.map_part_at(part, &mut |pose, part, _| {
             let Some(found) = down.on(part, pose) else {
                 return;
             };
-            let better =
-                best.is_none_or(|best| found.0 < best.0 || (found.0 == best.0 && found.3 > best.3));
-            if better {
+            if best.as_ref().is_none_or(|best| found.is_before(best)) {
                 best = Some(found);
             }
         });
