@@ -11,8 +11,8 @@ use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemappin
 use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LitAir, LocalExposure, MeshLevels, Occlusion, PlacesDrawn, Reflections, Smoothing, SunShadows,
-    Surface, Transparent,
+    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, PlacesDrawn, Reflections,
+    Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -110,6 +110,10 @@ pub struct RenderChoices {
     /// The clear layer over materials that have one, such as the paint of a car. `Low` has the
     /// sun and the sky in it alone, and every quality above has all lights and reflections.
     pub clear_coat: Quality,
+    /// Light that passes through thin surfaces, such as leaves. `Low` has the sun and the
+    /// other directional lights, and every quality above also the lamps and the light of the
+    /// surroundings.
+    pub light_through: Quality,
     /// How soon models with levels of detail change to coarser ones: `Off` draws the finest
     /// always, `Low` changes at half of the distance of `High`, from one frame to the next.
     pub mesh_levels: Quality,
@@ -159,6 +163,7 @@ impl Default for RenderChoices {
             contact_shadows: false,
             reflections: Quality::Off,
             clear_coat: Quality::High,
+            light_through: Quality::High,
             mesh_levels: Quality::High,
             places: Quality::High,
             transparent: Transparent::SortedBlended,
@@ -232,6 +237,8 @@ impl RenderChoices {
             ContactShadows::None
         };
         self.apply_reflections(config);
+        let through = self.light_through.tier();
+        config.light_through = through.map_or(LightThrough::None, LightThrough::of);
         let mesh_levels = self.mesh_levels.tier();
         config.mesh_levels = mesh_levels.map_or(MeshLevels::Finest, MeshLevels::of);
         let places = self.places.tier();
@@ -316,6 +323,7 @@ mod tests {
             occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
             contact_shadows: ContactShadows::ScreenSpace(ContactShadowSettings::default()),
             reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
+            light_through: LightThrough::All,
             local_exposure: LocalExposure::BilateralGrid(LocalExposureSettings::default()),
             bloom: Bloom::Glow(BloomSettings::default()),
             smoothing: Smoothing::Temporal,
@@ -361,6 +369,24 @@ mod tests {
         assert_eq!(form(r#"{ "clear_coat": "Medium" }"#), ClearCoat::Layer);
         assert_eq!(form(r#"{ "clear_coat": "Low" }"#), ClearCoat::SunAndSky);
         assert_eq!(form(r#"{ "clear_coat": "Off" }"#), ClearCoat::None);
+    }
+
+    // REQ-RND-154, criterion 7
+    #[test]
+    fn req_rnd_154_light_through_thin_surfaces_is_a_choice_with_two_forms() {
+        let read = |text: &str| -> RenderChoices {
+            serde_json::from_str(text).expect("the choice is read")
+        };
+        let form = |text: &str| read(text).config().light_through;
+        // A file from before the choice was there.
+        assert_eq!(form("{}"), LightThrough::All);
+        assert_eq!(form(r#"{ "light_through": "Ultra" }"#), LightThrough::All);
+        assert_eq!(form(r#"{ "light_through": "Medium" }"#), LightThrough::All);
+        assert_eq!(
+            form(r#"{ "light_through": "Low" }"#),
+            LightThrough::Directional
+        );
+        assert_eq!(form(r#"{ "light_through": "Off" }"#), LightThrough::None);
     }
 
     // REQ-RND-055, criterion 4

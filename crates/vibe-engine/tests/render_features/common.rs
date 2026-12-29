@@ -140,16 +140,23 @@ impl TestScene {
         config
     }
 
-    /// Returns the pixel of a world position in a picture of any size.
-    pub fn pixel(&self, world: Vec3, width: u32, height: u32) -> (u32, u32) {
+    /// Where a world position lands in a picture of any size, in pixels from its top left
+    /// corner: also outside the picture.
+    pub fn on_screen(&self, world: Vec3, width: u32, height: u32) -> (f32, f32) {
         let view = look_at_mat4(self.eye, self.target, Vec3::Y);
         let aspect = width as f32 / height as f32;
         let projection = directx::perspective(FOV_DEGREES.to_radians(), aspect, 0.1, 1000.0);
         let ndc = (projection * view).project_point3(world);
         (
-            ((ndc.x * 0.5 + 0.5) * width as f32) as u32,
-            ((0.5 - ndc.y * 0.5) * height as f32) as u32,
+            (ndc.x * 0.5 + 0.5) * width as f32,
+            (0.5 - ndc.y * 0.5) * height as f32,
         )
+    }
+
+    /// Returns the pixel of a world position in a picture of any size.
+    pub fn pixel(&self, world: Vec3, width: u32, height: u32) -> (u32, u32) {
+        let (x, y) = self.on_screen(world, width, height);
+        (x as u32, y as u32)
     }
 
     /// Renders with an existing renderer and saves the image for review.

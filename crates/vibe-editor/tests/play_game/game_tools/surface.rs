@@ -59,7 +59,7 @@ fn robot(s: &EditorSession) -> Option<Vec3> {
 
 #[test]
 fn req_editor_279_only_last_drop_lands_on_the_game_surface_even_after_focus_changes() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = started(&dir);
     let root = root_of(&h.state().session);
     let empty = on_screen(h.state(), Vec3::ZERO);
@@ -88,7 +88,7 @@ fn req_editor_279_stop_switch_and_expiry_discard_pending_answers() {
         "scene restarted",
         "within 2 seconds",
     ] {
-        let dir = TempDir::new().expect("project");
+        let dir = project_folder();
         let mut h = started(&dir);
         let root = root_of(&h.state().session);
         let to = on_screen(h.state(), GAME_SHIFT);
@@ -123,7 +123,7 @@ fn req_editor_279_stop_switch_and_expiry_discard_pending_answers() {
 
 #[test]
 fn req_editor_279_game_input_and_absent_camera_refuse_before_a_request() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = started(&dir);
     let root = root_of(&h.state().session);
     let to = on_screen(h.state(), GAME_SHIFT);
@@ -160,7 +160,7 @@ fn req_editor_279_game_input_and_absent_camera_refuse_before_a_request() {
 
 #[test]
 fn req_editor_279_shift_during_play_keeps_axis_motion() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let (mut session, cube) = playing_with_cube(&dir, Vec3::ZERO);
     session.set_game_input(false);
     session.set_selection(vec![cube]);

@@ -11,8 +11,8 @@ use crate::game_feature::Added;
 use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LitAir, LocalExposure, MeshLevels, Occlusion, PlacesDrawn, Reflections, Smoothing, SunShadows,
-    Surface, Transparent,
+    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, PlacesDrawn, Reflections,
+    Smoothing, SunShadows, Surface, Transparent,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -227,6 +227,8 @@ pub struct RenderConfig {
     pub reflections: Reflections,
     /// The clear layer over materials that have one.
     pub clear_coat: ClearCoat,
+    /// Light that passes through thin surfaces to their far side.
+    pub light_through: LightThrough,
     /// Which level of detail is drawn of models that have more than one.
     pub mesh_levels: MeshLevels,
     /// How much is drawn of a mesh that stands at many places.
@@ -260,7 +262,8 @@ pub struct RenderConfig {
 
 impl Default for RenderConfig {
     /// The default frame: solid objects lit afterwards, transparent objects, the air in front
-    /// of them, the clear coats of materials, and ACES. Every other slot is "none", "sky only" or "fixed".
+    /// of them, the clear coats of materials, light through thin surfaces, and ACES. Every other
+    /// slot is "none", "sky only" or "fixed".
     fn default() -> Self {
         Self {
             sun_shadows: SunShadows::None,
@@ -274,6 +277,7 @@ impl Default for RenderConfig {
             contact_shadows: ContactShadows::None,
             reflections: Reflections::SkyOnly,
             clear_coat: ClearCoat::Layer,
+            light_through: LightThrough::All,
             mesh_levels: MeshLevels::of(QualityTier::High),
             places: PlacesDrawn::of(QualityTier::High),
             transparent: Transparent::SortedBlended,

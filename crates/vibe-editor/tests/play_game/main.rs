@@ -34,6 +34,7 @@ mod no_game;
 #[cfg(unix)]
 mod opening_build;
 mod progress;
+mod project_folder;
 mod restart;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod shared_frames;
@@ -150,11 +151,21 @@ fn play_if_asked() -> bool {
     true
 }
 
+pub(crate) use project_folder::{in_build_folder, project_folder};
+
 // The tests.
 
 /// A session with the project `Game` in `dir`, whose program is this test program run as
 /// the test `program`, and an unsaved scene with an entity.
 pub(crate) fn session_playing_with(dir: &TempDir, program: Option<&str>) -> EditorSession {
+    // The stand-in for a game in the Viewport writes the file of its frames into its project.
+    let draws = program.is_some_and(|program| program.starts_with("viewport::"));
+    let folder = dir.path();
+    assert!(
+        !draws || in_build_folder(folder),
+        "the project of a game that draws is not under the build folder: {}",
+        folder.display()
+    );
     let root = dir.path().join("Game");
     let mut project = ProjectState::create(&root, "Game").expect("a project");
     project.descriptor.game = program.map(game_of);

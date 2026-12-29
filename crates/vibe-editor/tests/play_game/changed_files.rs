@@ -7,12 +7,12 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
 
 use super::live_edits::session_with_lamp;
 use super::viewport::{play_in_viewport, CHANGED, IDENTITIES};
 use super::{root_of, PATIENCE};
+use crate::play_game::project_folder;
 
 /// The names that the game was told, in their order.
 fn told(session: &EditorSession) -> Vec<String> {
@@ -42,7 +42,7 @@ fn write(root: &Path, name: &str, text: &str) {
 
 #[test]
 fn req_editor_269_a_changed_file_of_the_content_is_told_to_the_game_once_it_settled() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, _) = session_with_lamp(&dir);
     let root = root_of(&session);
     write(&root, "Content/Textures/wall.png", "before");
