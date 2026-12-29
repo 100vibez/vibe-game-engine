@@ -32,7 +32,7 @@ impl Textures {
                 self.bytes -= before.bytes;
             }
             if *content == TextureContent::Color {
-                self.average_colors.remove(&id);
+                self.averages.remove(&id);
             }
         }
     }
@@ -73,6 +73,7 @@ mod tests {
             height: size,
             levels: vec![vec![255; (size * size * 4) as usize]],
             average_color: [1.0; 3],
+            mask_shares: None,
         }
     }
 

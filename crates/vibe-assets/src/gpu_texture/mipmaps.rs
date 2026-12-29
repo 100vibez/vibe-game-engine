@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-use super::TextureContent;
+use super::{MaskShares, TextureContent};
 
 /// One size of an image.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +59,14 @@ impl MipChain {
             Some(&[r, g, b, _]) => [r, g, b].map(|value| SrgbCurve::get().decode(value)),
             _ => [1.0; 3],
         }
+    }
+
+    /// How much of the image a mask keeps. `None` if it holds no colours or is solid.
+    #[must_use]
+    pub fn mask_shares(&self) -> Option<MaskShares> {
+        let is_masked = self.content == TextureContent::Color && self.has_alpha;
+        let largest = self.levels.first().filter(|_| is_masked)?;
+        Some(MaskShares::of(&largest.pixels))
     }
 }
 
