@@ -13,6 +13,8 @@ use vibe_engine::math::Vec3;
 use vibe_engine::renderer::fog::{FogAway, FogCurve, FogKnot, FogMode, FogSettings};
 use vibe_engine::renderer::{DirectionalLight, Mesh, PointLight, RenderConfig, Surface};
 
+mod sky;
+
 /// The light of the fog towards the sun, and in every direction where it has one colour.
 const TOWARDS: [f32; 3] = [0.9, 0.7, 0.5];
 /// The light of the fog away from the sun.
