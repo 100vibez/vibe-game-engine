@@ -158,6 +158,19 @@ fn req_rnd_154_the_colour_of_a_cutout_is_a_texture_of_its_own() {
         ..Default::default()
     };
     assert_eq!(cutout::cut_texture(&cut), Some((0, 0.5)));
+    // The shaders multiply the alpha of the texture by that of the colour factor, so the
+    // texture is made for the cutoff over the factor.
+    let fainter = |alpha| ModelMaterial {
+        base_color: [1.0, 1.0, 1.0, alpha],
+        ..cut.clone()
+    };
+    assert_eq!(cutout::cut_texture(&fainter(0.625)), Some((0, 0.8)));
+    assert_eq!(
+        cutout::cut_texture(&fainter(0.4)),
+        None,
+        "nothing reaches it"
+    );
+    assert_eq!(cutout::cut_texture(&fainter(0.0)), None);
     // The plain texture of its colour is not made: the material shows the one that is made
     // for its cutoff.
     let images = used_images(&scene, &[&cut]);

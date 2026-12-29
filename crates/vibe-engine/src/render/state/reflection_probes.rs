@@ -43,7 +43,7 @@ impl RenderState {
         let first_probe =
             !data.reflection_probes.is_empty() && self.features.draw_reflection_probes();
         let first_coat = self.known.coated && self.features.draw_coats();
-        let first_thin = self.known.thin && self.features.draw_thin();
+        let first_thin = self.known.thin && self.features.draw_thin(&passes.settings.config);
         let first = first_probe || first_coat || first_thin;
         if water_changed || looks_changed || look_changed || first {
             self.rebuild_pipeline();

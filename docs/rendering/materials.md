@@ -238,7 +238,7 @@ A leaf between the camera and the sun is bright: part of the light passes throug
 - **The shadow stays dark.** A thin surface throws the same shadow as any other, and bounced light does not pass through it.
 - **How much is drawn** is a choice of the project, `light_through` in its [render choices](overview.md): `Off` draws a thin material like any other, `Low` passes the sun and the other directional lights, and every quality above also the lamps and the light of the sky. It is set in the file of the project; the settings table of the editor does not show it yet. In code it is `RenderConfig::light_through`.
 
-A material that cuts holes with a cutoff keeps its shape in the distance: the smaller sizes of its colour picture are made so that they cover what the full size covers, and the tips of leaves do not drop out far away. This is done for the materials of models when their pictures are prepared, and costs nothing in a frame.
+A material that cuts holes with a cutoff keeps its shape in the distance: the smaller sizes of its colour picture are made so that they cover what the full size covers, and the tips of leaves do not drop out far away. A pattern that is finer than the texels of a smaller size, such as blades one texel wide at an even spacing, cannot be kept by that size: it is drawn whole there if it covers half or more, and not at all otherwise. This is done for the materials of models when their pictures are prepared, and costs nothing in a frame.
 
 ![Rows of plants seen from afar, twice: with thin fronds that fall apart into dots, and with fronds that keep their shape](images/cutouts-in-the-distance.jpg)
 

@@ -30,8 +30,9 @@ pub(super) fn covered_share(level: &Level, cutoff: u8) -> f32 {
 }
 
 /// Scales the alpha of every smaller size of a colour picture so that it covers what the
-/// full size covers at `cutoff`. Colours are not changed. A picture of another content, one
-/// that covers nothing and one that covers everything are left as they are.
+/// full size covers at `cutoff`, as nearly as its alphas allow. Colours are not changed. A
+/// picture of another content, one that covers nothing and one that covers everything are
+/// left as they are.
 pub(super) fn keep_coverage(chain: &mut MipChain, cutoff: u8) {
     if chain.content != TextureContent::Color {
         return;
@@ -44,7 +45,7 @@ pub(super) fn keep_coverage(chain: &mut MipChain, cutoff: u8) {
         return;
     }
     for level in smaller {
-        let Some(edge) = alpha_of_share(level, wanted) else {
+        let Some(edge) = edge_of_share(level, wanted, cutoff) else {
             continue;
         };
         for pixel in level.pixels.as_chunks_mut::<4>().0 {
@@ -53,53 +54,68 @@ pub(super) fn keep_coverage(chain: &mut MipChain, cutoff: u8) {
     }
 }
 
-/// The alpha from which the texels of a size are drawn, so that their share is nearest to
-/// `wanted`. Texels of one alpha are drawn or left out together, so the share is met as
-/// nearly as the alphas of the size allow. `None` for a size so small that the share is less
-/// than half a texel, which stays as it is, and never 0, since no scale draws a texel without
-/// alpha.
-fn alpha_of_share(level: &Level, wanted: f32) -> Option<u8> {
+/// The alpha from which the texels of a size are drawn, so that their share is the nearest
+/// to `wanted` that the size can have.
+///
+/// Texels of one alpha are drawn or left out together, so a size has as many shares to choose
+/// from as it has alphas, and one more: none drawn, which is an edge above its highest alpha
+/// (up to 256). Of two shares that are as near, the larger is taken. So a size of one alpha
+/// is drawn whole if the full size covers half or more, and not at all otherwise. A texel
+/// without alpha is never drawn. `None` for a size that needs no change: nothing of it has
+/// alpha, or nothing is to be drawn and nothing reaches the cutoff.
+fn edge_of_share(level: &Level, wanted: f32, cutoff: u8) -> Option<u16> {
     let mut counts = [0_usize; 256];
     for pixel in level.pixels.as_chunks::<4>().0 {
         counts[usize::from(pixel[3])] += 1;
     }
     let texels: usize = counts.iter().sum();
-    let wanted = (wanted * texels as f32).round() as usize;
-    if wanted == 0 {
-        return None;
-    }
-    // From the most opaque texels downwards.
-    let (mut reached, mut above) = (0, None);
-    for alpha in (1..=255_u8).rev() {
+    let wanted = wanted * texels as f32;
+    let highest = (1..=255_u8)
+        .rev()
+        .find(|alpha| counts[usize::from(*alpha)] > 0)?;
+    // From none drawn, then from the most opaque texels downwards.
+    let (mut edge, mut nearest, mut drawn) = (u16::from(highest) + 1, wanted, 0);
+    for alpha in (1..=highest).rev() {
         let count = counts[usize::from(alpha)];
         if count == 0 {
             continue;
         }
-        if reached + count >= wanted {
-            // With this alpha too many are drawn, without it too few: the nearer of the two.
-            let nearer_without = wanted - reached < reached + count - wanted;
-            return above.filter(|_| nearer_without).or(Some(alpha));
+        drawn += count;
+        let away = (drawn as f32 - wanted).abs();
+        if away > nearest {
+            break;
         }
-        reached += count;
-        above = Some(alpha);
+        (edge, nearest) = (u16::from(alpha), away);
     }
-    Some(1)
+    let unchanged = edge > u16::from(highest) && highest < cutoff;
+    (!unchanged).then_some(edge)
 }
 
 /// An alpha of a smaller size, scaled so that what was below `edge` is below `cutoff` and what
-/// was at or above it is above, whatever the rounding.
+/// was at or above it is above, whatever the rounding. An opaque texel that is drawn stays
+/// opaque.
 ///
-/// What is drawn is lifted clear of the cutoff, by half of the room on its narrower side.
-/// The filter of a texture mixes two sizes and the texels of one: with the drawn texels just
-/// at the cutoff, every mix with a texel that is not drawn would fall below it, and a thin
-/// shape would be lost between two sizes. Lifted, a place is drawn where one of the two
-/// draws it and the other comes near.
-fn scaled(alpha: u8, edge: u8, cutoff: u8) -> u8 {
+/// What is drawn is lifted clear of the cutoff, to one and a half times the cutoff or as far
+/// as an alpha goes. The filter of a texture mixes two sizes and the texels of one: with the
+/// drawn texels just at the cutoff, every mix with a texel that is not drawn would fall below
+/// it, and a thin shape would be lost between two sizes. Lifted, a place is drawn where one
+/// of the two draws it and the other comes half way to its edge: an alpha half way to the
+/// edge is put as far below the cutoff as what is drawn is above it. Up to a cutoff of two
+/// thirds that is half of the cutoff, and all below the edge is scaled alike; above it the
+/// lower half of the alphas takes more of the room.
+fn scaled(alpha: u8, edge: u16, cutoff: u8) -> u8 {
     let (value, edge, cutoff) = (f32::from(alpha), f32::from(edge), f32::from(cutoff));
-    if alpha < edge as u8 {
-        return (value * cutoff / edge).floor().min(cutoff - 1.0) as u8;
+    let lifted = (cutoff * 1.5).floor().min(255.0);
+    if value < edge {
+        // Half way to the edge is as far below the cutoff as what is drawn is above it.
+        let half = 2.0 * cutoff - lifted;
+        let part = 2.0 * value / edge;
+        let below = half * part.min(1.0) + (cutoff - half) * (part - 1.0).max(0.0);
+        return below.floor().min(cutoff - 1.0) as u8;
     }
-    let lifted = cutoff + (cutoff.min(255.0 - cutoff) / 2.0).floor();
+    if alpha == 255 {
+        return 255;
+    }
     let above = (value - edge) / (255.0 - edge).max(1.0);
     (lifted + above * (255.0 - lifted)).ceil().min(255.0) as u8
 }
@@ -114,38 +130,111 @@ mod tests {
         (0..size * size).flat_map(|i| texel(i % size)).collect()
     }
 
-    // REQ-RND-154, criterion 8
-    #[test]
-    fn req_rnd_154_smaller_sizes_of_a_cutout_cover_what_the_full_size_covers() {
-        let cutoff = cutoff_byte(0.5);
-        let plain = MipChain::new((64, 64), &blades(64), TextureContent::Color);
-        // Averaged, a blade has an alpha of a half and then of a quarter: it is gone.
-        assert_eq!(covered_share(&plain.levels[0], cutoff), 0.25);
-        assert_eq!(covered_share(&plain.levels[2], cutoff), 0.0);
+    /// The shares that the sizes of a chain cover, from the full size down to one texel.
+    fn shares(chain: &MipChain, cutoff: u8) -> Vec<f32> {
+        let levels = chain.levels.iter();
+        levels.map(|level| covered_share(level, cutoff)).collect()
+    }
 
+    /// A square picture of white texels with these alphas, and its chain with coverage kept.
+    fn chains(side: u32, alpha: impl Fn(u32, u32) -> u8, cutoff: u8) -> (MipChain, MipChain) {
+        let texel = |i: u32| [255, 255, 255, alpha(i % side, i / side)];
+        let rgba: Vec<u8> = (0..side * side).flat_map(texel).collect();
+        let plain = MipChain::new((side, side), &rgba, TextureContent::Color);
         let mut kept = plain.clone();
         keep_coverage(&mut kept, cutoff);
-        assert_eq!(
-            kept.levels[0], plain.levels[0],
-            "the full size is not changed"
-        );
-        for (level, before) in kept.levels.iter().zip(&plain.levels).skip(1) {
-            let colours = |level: &Level| -> Vec<[u8; 3]> {
-                let pixels = level.pixels.as_chunks::<4>().0.iter();
-                pixels.map(|p| [p[0], p[1], p[2]]).collect()
+        (plain, kept)
+    }
+
+    // REQ-RND-154, criterion 8
+    #[test]
+    fn req_rnd_154_the_full_size_and_the_colours_of_a_cutout_are_not_changed() {
+        let cutoff = cutoff_byte(0.5);
+        let plain = MipChain::new((64, 64), &blades(64), TextureContent::Color);
+        let mut kept = plain.clone();
+        keep_coverage(&mut kept, cutoff);
+        assert_eq!(kept.levels[0], plain.levels[0]);
+        assert_ne!(kept.levels[1], plain.levels[1], "the next size is changed");
+        let colours = |level: &Level| -> Vec<[u8; 3]> {
+            let pixels = level.pixels.as_chunks::<4>().0.iter();
+            pixels.map(|p| [p[0], p[1], p[2]]).collect()
+        };
+        for (level, before) in kept.levels.iter().zip(&plain.levels) {
+            assert_eq!(colours(level), colours(before));
+        }
+    }
+
+    // REQ-RND-154, criterion 8
+    #[test]
+    fn req_rnd_154_a_size_of_one_alpha_is_drawn_whole_or_not_at_all_down_to_one_texel() {
+        let cutoff = cutoff_byte(0.5);
+        // One column of four is opaque. Two columns average to a half or to nothing: a half
+        // of the next size is drawn, which is as near to a quarter as nothing, and the larger
+        // is taken. From four columns on every texel has an alpha of a quarter, and nothing is
+        // nearer to a quarter than everything: nothing is drawn, down to the one texel.
+        let (plain, kept) = chains(64, |x, _| if x.is_multiple_of(4) { 255 } else { 0 }, cutoff);
+        assert_eq!(shares(&plain, cutoff), [0.25, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(shares(&kept, cutoff), [0.25, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        // Three columns of four: averaged, everything is drawn from two columns on. The next
+        // size could draw a half, which is as near to three quarters as everything, and the
+        // larger is taken; below it everything is nearer to three quarters than nothing.
+        let (plain, kept) = chains(64, |x, _| if x.is_multiple_of(4) { 0 } else { 255 }, cutoff);
+        assert_eq!(shares(&plain, cutoff), [0.75, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(shares(&kept, cutoff), [0.75, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
+    }
+
+    // REQ-RND-154, criterion 8
+    #[test]
+    fn req_rnd_154_the_nearest_share_that_a_size_can_have_is_taken() {
+        let cutoff = cutoff_byte(0.5);
+        // Four squares with 4, 1, 1 and 0 opaque texels of 4: six of 16 are drawn. The next
+        // size has the alphas 255, 64, 64 and 0, so it can draw one of four or three of four,
+        // and one is nearer to a texel and a half. Larger texels make the same of the sizes
+        // below.
+        for scale in [1, 2, 4, 8] {
+            let opaque = move |x: u32, y: u32| {
+                let (x, y) = (x / scale, y / scale);
+                let within = (x % 2, y % 2) == (0, 0);
+                match (x / 2, y / 2) {
+                    (0, 0) => true,
+                    (1, 0) | (0, 1) => within,
+                    _ => false,
+                }
             };
-            assert_eq!(colours(level), colours(before), "colours are not changed");
-            if level.width < 4 {
-                continue;
-            }
-            let covered = covered_share(level, cutoff);
-            let step = 1.0 / (level.width * level.height) as f32;
-            // Texels of one alpha are drawn together: a size of one alpha is drawn whole.
-            assert!(
-                covered >= 0.25 - step,
-                "{} wide covers {covered}",
-                level.width
+            let alpha = move |x, y| if opaque(x, y) { 255 } else { 0 };
+            let (plain, kept) = chains(4 * scale, alpha, cutoff);
+            let size = scale.trailing_zeros() as usize + 1;
+            assert_eq!(covered_share(&plain.levels[0], cutoff), 0.375);
+            assert_eq!(covered_share(&plain.levels[size], cutoff), 0.25);
+            let alphas = |chain: &MipChain| -> Vec<u8> {
+                let pixels = chain.levels[size].pixels.as_chunks::<4>().0.iter();
+                pixels.map(|p| p[3]).collect()
+            };
+            assert_eq!(alphas(&plain), [255, 64, 64, 0], "{scale}");
+            assert_eq!(covered_share(&kept.levels[size], cutoff), 0.25, "{scale}");
+            assert_eq!(
+                alphas(&kept)[0],
+                255,
+                "{scale}: an opaque texel stays opaque"
             );
+            // The one texel of the last size is not drawn: nothing is nearer than all.
+            assert_eq!(shares(&kept, cutoff).last(), Some(&0.0));
+        }
+    }
+
+    // REQ-RND-154, criterion 8
+    #[test]
+    fn req_rnd_154_a_half_opaque_card_stays_half_and_opaque_at_a_high_cutoff() {
+        // The cutoff that a material with a colour factor of 0.6 in the alpha has for the
+        // picture: 0.5 / 0.6. The opaque half must stay above it in every size.
+        let cutoff = cutoff_byte(0.5 / 0.6);
+        assert_eq!(cutoff, 213);
+        let (_, kept) = chains(64, |x, _| if x < 32 { 255 } else { 0 }, cutoff);
+        let both_halves = &kept.levels[..6];
+        for level in both_halves {
+            assert_eq!(covered_share(level, cutoff), 0.5, "{} wide", level.width);
+            let pixels = level.pixels.as_chunks::<4>().0.iter();
+            assert!(pixels.clone().all(|p| p[3] == 255 || p[3] == 0));
         }
     }
 
@@ -213,11 +302,13 @@ mod tests {
     #[test]
     fn a_scaled_alpha_stays_on_its_side_of_the_cutoff() {
         let cutoffs = [1, 2, 64, 128, 200, 255_u8];
-        let pairs = (1..=255_u8).flat_map(|edge| cutoffs.map(|cutoff| (edge, cutoff)));
+        // An edge of 256 draws nothing.
+        let pairs = (1..=256_u16).flat_map(|edge| cutoffs.map(|cutoff| (edge, cutoff)));
         for (edge, cutoff) in pairs {
             for alpha in 0..=255_u8 {
                 let drawn = scaled(alpha, edge, cutoff) >= cutoff;
-                assert_eq!(drawn, alpha >= edge, "{alpha} at {edge} for {cutoff}");
+                let wanted = u16::from(alpha) >= edge;
+                assert_eq!(drawn, wanted, "{alpha} at {edge} for {cutoff}");
             }
         }
     }
@@ -225,11 +316,13 @@ mod tests {
     // REQ-RND-154, criterion 8
     #[test]
     fn req_rnd_154_what_is_drawn_is_lifted_clear_of_the_cutoff() {
-        // By half of the room on the narrower side of the cutoff, and in order.
-        assert_eq!(scaled(40, 40, 128), 191);
+        // To one and a half times the cutoff, or as far as an alpha goes, and in order.
+        assert_eq!(scaled(40, 40, 128), 192);
         assert_eq!(scaled(39, 40, 128), 124);
         assert_eq!(scaled(255, 40, 128), 255);
-        assert_eq!(scaled(200, 200, 230), 242);
+        assert_eq!(scaled(255, 255, 213), 255, "an opaque texel stays opaque");
+        assert_eq!(scaled(254, 255, 213), 212);
+        assert_eq!(scaled(200, 200, 230), 255);
         assert_eq!(scaled(9, 9, 20), 30);
         let lifted = (40..=255_u8).map(|alpha| scaled(alpha, 40, 128));
         assert!(lifted.is_sorted());

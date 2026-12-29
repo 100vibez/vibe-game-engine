@@ -183,6 +183,24 @@ fn req_asset_018_the_same_model_gives_the_same_bytes() {
     assert_eq!(one, two);
 }
 
+// REQ-RND-154, criterion 1
+#[test]
+fn req_rnd_154_a_pack_of_the_form_before_light_through_is_refused() {
+    // How a model of form 4 starts. Its materials end before the light through them, so
+    // read as the form of today they would be out of step: the pack is built again.
+    let mut form = b"VMDL".to_vec();
+    form.extend(4_u32.to_le_bytes());
+    form.extend(1.0_f32.to_le_bytes());
+    form.extend([0; 16]);
+    let error = decode(&form, None).expect_err("the form of before is refused");
+    assert!(matches!(
+        error,
+        ModelError::OtherForm { found: 4, expected } if expected == MODEL_FORM_VERSION
+    ));
+    const { assert!(MODEL_FORM_VERSION >= 5) };
+    assert!(error.to_string().contains("build the pack again"));
+}
+
 #[test]
 fn req_asset_018_a_form_of_another_version_is_refused() {
     let mut form = encode(&model(&folder()), Some(&folder()));

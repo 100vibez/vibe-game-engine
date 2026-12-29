@@ -11,12 +11,18 @@ use super::{
     TextureId, Textures,
 };
 
-/// The texture of the base colour of a material with a cutoff, and the cutoff.
+/// The texture of the base colour of a material with a cutoff, and the cutoff that the alpha
+/// of the texture has to reach: that of the material over the alpha of its colour factor,
+/// which the shaders multiply the texture by. None if the factor lets nothing reach it: then
+/// nothing of the material is drawn, whatever the texture.
 pub(super) fn cut_texture(material: &ModelMaterial) -> Option<(usize, f32)> {
     let AlphaMode::Mask { cutoff } = material.alpha_mode else {
         return None;
     };
-    Some((material.applied_texture(TextureSlot::BaseColor)?, cutoff))
+    let cutoff = cutoff / material.base_color[3];
+    let reached = cutoff.is_finite() && cutoff <= 1.0;
+    let texture = material.applied_texture(TextureSlot::BaseColor)?;
+    reached.then_some((texture, cutoff))
 }
 
 impl Model {
