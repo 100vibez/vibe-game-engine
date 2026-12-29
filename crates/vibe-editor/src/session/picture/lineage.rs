@@ -39,7 +39,7 @@ impl EditorSession {
             .collect();
         let draws = document.entities.iter().filter(|entity| {
             !matches!(
-                look_of(entity, self.asset_root(), &unreadable),
+                look_of(entity, self.asset_root(), &unreadable, true),
                 Look::Marker
             )
         });

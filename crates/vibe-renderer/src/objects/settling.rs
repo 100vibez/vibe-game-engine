@@ -14,6 +14,7 @@ impl ObjectTable {
             moving,
             objects,
             settled,
+            still_casters,
             traced,
             rows,
             frame,
@@ -25,6 +26,8 @@ impl ObjectTable {
                 let object = &mut objects[*index];
                 object.moving = false;
                 settled.push(object.bounds);
+                let caster = object.is_caster().then_some(object.bounds);
+                still_casters.settled.extend(caster);
                 let place = &rows[object.row as usize].model;
                 traced.settled(object.row, Mat4::from_cols_array_2d(place));
             }
