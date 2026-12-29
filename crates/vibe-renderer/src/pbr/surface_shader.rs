@@ -15,7 +15,7 @@ use std::borrow::Cow;
 use wgpu::{BindGroupLayoutEntry, BindingType, ShaderStages};
 
 use crate::sky_openness::Detail;
-use crate::slots::ClearCoat;
+use crate::slots::{ClearCoat, LightThrough};
 
 /// What reflection probes show, which the version with probes and the resolve pass of the
 /// reflections on the screen read.
@@ -57,6 +57,8 @@ pub struct SurfaceShader {
     pub looks: bool,
     /// The clear layer over materials (ADR-0223).
     pub clear_coat: ClearCoat,
+    /// Light that passes through thin surfaces to their far side (REQ-RND-154).
+    pub light_through: LightThrough,
 }
 
 /// The entry points that a shader of surfaces is made for.
@@ -119,6 +121,7 @@ impl SurfaceShader {
         parts.extend(self.optional_parts());
         parts.extend(self.look_parts(entry));
         parts.extend(self.coat_parts(entry));
+        parts.extend(self.through_parts());
         let hides_repeats = entry == SurfaceEntry::ForwardHidingRepeats;
         if hides_repeats || entry == SurfaceEntry::Forward {
             parts.extend([
@@ -249,6 +252,18 @@ impl SurfaceShader {
             "const COAT_BY_LAMPS: bool = {by_lamps};\nconst COAT_ON_SCREEN: bool = {on_screen};\n"
         );
         vec![says.into(), shader_file!("surface/coat_layer.wgsl")]
+    }
+
+    /// The files of the light that passes through thin surfaces.
+    fn through_parts(self) -> Vec<Cow<'static, str>> {
+        let sun = shader_file!("surface/through_sun.wgsl");
+        match self.light_through {
+            LightThrough::None => vec![shader_file!("surface/through_none.wgsl")],
+            LightThrough::Directional => {
+                vec![sun, shader_file!("surface/through_sun_only.wgsl")]
+            }
+            LightThrough::All => vec![sun, shader_file!("surface/through_all.wgsl")],
+        }
     }
 
     /// The files of the air of the sky and of the light in the air.

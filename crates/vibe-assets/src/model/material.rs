@@ -116,6 +116,17 @@ pub struct ModelMaterial {
     /// Texture whose linear red channel multiplies [`Self::clearcoat`], and whose green one
     /// multiplies [`Self::clearcoat_roughness`].
     pub clearcoat_texture_index: Option<usize>,
+    /// Share of the light entering a thin surface that leaves it on the far side, spread
+    /// evenly, as through a leaf or a sheet of paper: 0 for none, 1 for all of it
+    /// (`KHR_materials_diffuse_transmission` of glTF, REQ-RND-154).
+    pub diffuse_transmission: f32,
+    /// Colour of the light that passes (RGB), which multiplies [`Self::diffuse_transmission`].
+    pub diffuse_transmission_color: [f32; 3],
+    /// Texture whose alpha multiplies [`Self::diffuse_transmission`]. It is the texture of
+    /// [`Self::diffuse_transmission_color_texture_index`] when the material has both.
+    pub diffuse_transmission_texture_index: Option<usize>,
+    /// Texture whose colour multiplies [`Self::diffuse_transmission_color`].
+    pub diffuse_transmission_color_texture_index: Option<usize>,
 
     /// Strength of the normal texture.
     pub normal_scale: f32,
@@ -146,7 +157,7 @@ pub struct ModelMaterial {
     /// Where each texture lies on the mesh, by its [`TextureSlot`](super::TextureSlot): the
     /// set of texture coordinates and the transform of `KHR_texture_transform`
     /// (REQ-ASSET-044). Read it with [`Self::placement`].
-    pub placements: [super::TexturePlacement; 7],
+    pub placements: [super::TexturePlacement; 8],
 }
 
 impl Default for ModelMaterial {
@@ -163,6 +174,10 @@ impl Default for ModelMaterial {
             clearcoat: 0.0,
             clearcoat_roughness: 0.0,
             clearcoat_texture_index: None,
+            diffuse_transmission: 0.0,
+            diffuse_transmission_color: [1.0, 1.0, 1.0],
+            diffuse_transmission_texture_index: None,
+            diffuse_transmission_color_texture_index: None,
             normal_scale: 1.0,
             occlusion_strength: 1.0,
             double_sided: false,
@@ -172,7 +187,7 @@ impl Default for ModelMaterial {
             normal_texture_index: None,
             occlusion_texture_index: None,
             emissive_texture_index: None,
-            placements: [super::TexturePlacement::default(); 7],
+            placements: [super::TexturePlacement::default(); 8],
         }
     }
 }

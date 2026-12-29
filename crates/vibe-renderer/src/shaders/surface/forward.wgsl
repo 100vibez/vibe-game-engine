@@ -243,6 +243,12 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
             transmission *= glow.a;
         }
     }
+    if has_texture(flags, IS_THIN) {
+        // The share of the light that passes takes the place of the glow (REQ-RND-154).
+        let at = coordinate_of(in.uv, in.uv1, flags, SECOND_EMISSIVE);
+        let picture = read_map(emissive_texture, emissive_sampler, at);
+        surface.through = light_through(model.emissive_color.xyz, picture, flags);
+    }
     surface.occlusion = 1.0;
     var coat = row_coat(model.texture_mapping.w);
     if has_texture(flags, HAS_OCCLUSION_TEXTURE | HAS_CLEAR_COAT_TEXTURE) {

@@ -6,10 +6,13 @@
 
 #![cfg(not(miri))]
 
-use std::path::PathBuf;
+mod common;
+
 use std::sync::{Mutex, OnceLock};
 
 use vibe_input::{ActionBindings, BindingsError, InputActions, KeyCode, MouseButton};
+
+use common::TestFolder;
 
 /// Keeps every line of the log of this test program.
 struct Lines(Mutex<Vec<(log::Level, String)>>);
@@ -48,13 +51,11 @@ fn logged_about(path: &std::path::Path) -> Vec<(log::Level, String)> {
         .collect()
 }
 
-/// A folder of its own for each test, empty. The log is kept from here on.
-fn folder(test: &str) -> PathBuf {
+/// A folder of its own for each test, empty, which goes when the test ends. The log is kept
+/// from here on.
+fn folder(test: &str) -> TestFolder {
     log_lines();
-    let folder = std::env::temp_dir().join(format!("vibe-input-{}-{test}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a folder for the test");
-    folder
+    TestFolder::new(test)
 }
 
 /// The bindings that a first-person game sets in its code.
@@ -77,7 +78,8 @@ fn game_defaults() -> InputActions {
 
 #[test]
 fn req_input_012_a_missing_file_keeps_the_bindings_of_the_game_and_says_so() {
-    let path = folder("missing").join("controls.json");
+    let folder = folder("missing");
+    let path = folder.join("controls.json");
     let mut actions = game_defaults();
 
     let result = actions.apply_file(&path);
@@ -122,7 +124,8 @@ fn req_input_012_a_bad_file_keeps_the_bindings_of_the_game_and_warns_why() {
 
 #[test]
 fn req_input_012_a_file_replaces_the_actions_it_names_and_keeps_the_others() {
-    let path = folder("partial").join("controls.json");
+    let folder = folder("partial");
+    let path = folder.join("controls.json");
     let player = r#"{
   "actions": {
     "Move": [{ "vector": { "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight" } }],
@@ -156,7 +159,8 @@ fn req_input_012_a_file_replaces_the_actions_it_names_and_keeps_the_others() {
 
 #[test]
 fn req_input_012_a_written_file_is_read_back_as_the_same_actions() {
-    let path = folder("written").join("controls.json");
+    let folder = folder("written");
+    let path = folder.join("controls.json");
     game_defaults().write_file(&path).expect("written");
 
     let mut actions = InputActions::new();

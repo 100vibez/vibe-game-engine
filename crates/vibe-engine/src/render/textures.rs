@@ -17,6 +17,7 @@ use fine::Fine;
 
 mod coat;
 mod combined;
+mod cutout;
 mod fine;
 mod glass;
 mod pictures;

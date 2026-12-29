@@ -8,6 +8,7 @@ use wgpu::{
     TextureView,
 };
 
+use super::gathered::{self, Gathered};
 use super::mirror::Mirror;
 use super::surroundings::{self, NoProbes, Surroundings};
 use crate::pass::KeptBindGroups;
@@ -34,12 +35,15 @@ pub struct SsrResolveParams {
     pub ssr_enabled: u32,
     /// Debug mode (0 = off, 1 = mask, 2 = hit_uv, 3 = hit_depth).
     pub debug_mode: u32,
-    /// Padding for 16-byte alignment.
-    pub _padding: u32,
+    /// Not 0 where the reflections have their picture with smaller sizes
+    /// ([`super::SsrSettings::cone_borders`]).
+    pub cone_borders: u32,
     /// Which pixel of a block was traced. See [`super::SsrParams::traced_pixel`].
     pub traced_pixel: [u32; 2],
+    /// The roughness above which the search sends no ray.
+    pub roughness_limit: f32,
     /// Padding for 16-byte alignment.
-    pub _padding_2: [u32; 2],
+    pub _padding: u32,
 }
 
 impl SsrResolveParams {
@@ -59,9 +63,10 @@ impl SsrResolveParams {
             max_roughness_mip: (MIRRORED_LEVELS - 1) as f32,
             ssr_enabled: 1,
             debug_mode,
-            _padding: 0,
+            cone_borders: 0,
             traced_pixel: [0, 0],
-            _padding_2: [0, 0],
+            roughness_limit: 1.0,
+            _padding: 0,
         }
     }
 }
@@ -83,6 +88,8 @@ pub struct SsrResolvePipeline {
     pub gbuffer_layout: BindGroupLayout,
     /// Bind group layout for IBL, the reflection probes and the depth.
     pub ibl_layout: BindGroupLayout,
+    /// The layout of what the rays brought back, with the pyramid of depth.
+    gathered_layout: BindGroupLayout,
     /// Stands in for the reflection probes in a frame without them.
     no_probes: NoProbes,
 
@@ -169,6 +176,7 @@ impl SsrResolvePipeline {
 
         let gbuffer_layout = mirror.resolve_layout(device);
         let ibl_layout = surroundings::layout(device);
+        let gathered_layout = gathered::read_layout(device);
 
         // Create pipeline layout
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -179,6 +187,7 @@ impl SsrResolvePipeline {
                 Some(&scene_layout),
                 Some(&gbuffer_layout),
                 Some(&ibl_layout),
+                Some(&gathered_layout),
             ],
             immediate_size: 0,
         });
@@ -239,6 +248,7 @@ impl SsrResolvePipeline {
             scene_layout,
             gbuffer_layout,
             ibl_layout,
+            gathered_layout,
             no_probes: NoProbes::new(device),
             params_buffer,
         }
@@ -345,9 +355,24 @@ impl SsrResolvePipeline {
         surroundings::bind_group(groups, &self.ibl_layout, surroundings, &self.no_probes)
     }
 
+    /// The group of what the rays brought back (group 5).
+    pub(crate) fn gathered_bind_group(
+        &self,
+        groups: &mut KeptBindGroups,
+        gathered: &Gathered,
+    ) -> BindGroup {
+        gathered.read_group(groups, &self.gathered_layout)
+    }
+
     /// Renders the SSR resolve pass.
     ///
     /// Blends SSR results with IBL fallback and outputs to the target.
+    ///
+    /// The groups are those of this pipeline's own functions, in the order of their numbers.
+    /// The last pair is the surroundings (group 4) and what the rays brought back (group 5).
+    /// Those two are made inside this crate alone, by the pass of the reflections, which
+    /// owns the picture that the second reads: a caller outside the crate draws reflections
+    /// through that pass.
     #[allow(clippy::too_many_arguments)]
     pub fn resolve(
         &self,
@@ -359,7 +384,7 @@ impl SsrResolvePipeline {
         ssr_bind_group: &BindGroup,
         scene_bind_group: &BindGroup,
         gbuffer_bind_group: &BindGroup,
-        ibl_bind_group: &BindGroup,
+        (ibl_bind_group, gathered_bind_group): (&BindGroup, &BindGroup),
     ) {
         // Update params uniform
         queue.upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(params));
@@ -388,6 +413,7 @@ impl SsrResolvePipeline {
         pass.set_bind_group(2, scene_bind_group, &[]);
         pass.set_bind_group(3, gbuffer_bind_group, &[]);
         pass.set_bind_group(4, ibl_bind_group, &[]);
+        pass.set_bind_group(5, gathered_bind_group, &[]);
         pass.draw_counted(0..3, 0..1); // Full-screen triangle
     }
 }

@@ -89,6 +89,8 @@ pub struct FrameFeatures {
     has_looks: bool,
     /// Whether a material has a clear coat, from [`Self::draw_coats`] on.
     draws_coats: bool,
+    /// Whether a material is thin, from [`Self::draw_thin`] on.
+    draws_thin: bool,
     water: Option<super::water::WaterMirror>,
     transparent: Option<SortedBlended>,
     /// The sprites, from [`Self::draw_sprites`] on.
@@ -344,6 +346,7 @@ impl FrameFeatures {
         let shader = SurfaceShader {
             looks: self.has_looks,
             clear_coat: self.clear_coat(config),
+            light_through: self.light_through(config),
             reflection_probes: probes,
             probe_volumes: base.probes && self.reads_probe_volumes,
             ..base

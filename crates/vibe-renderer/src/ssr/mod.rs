@@ -24,6 +24,7 @@
 //! ssr.resolve(&mut encoder, &ibl_textures);
 //! ```
 
+mod gathered;
 mod mirror;
 mod pipeline;
 mod resolve;
@@ -32,6 +33,7 @@ mod settings;
 mod surroundings;
 mod uniforms;
 
+pub(crate) use gathered::{Brought, Gathered};
 pub use mirror::Mirror;
 pub use pipeline::SsrPipeline;
 pub use resolve::{SsrResolveParams, SsrResolvePipeline};

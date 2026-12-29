@@ -16,6 +16,7 @@ fn light_around(
 ) -> Surroundings {
     var result: Surroundings;
     result.matt = sample_irradiance(N);
+    result.behind = sky_behind(N);
     // Reflection probes cover the sky with what they saw (ADR-0095). Where they cover all of
     // it, the sky is not read.
     let local = light_from_reflection_probes(position, reflected, roughness);
@@ -27,6 +28,8 @@ fn light_around(
     let probes = light_from_probes(position, flat_normal, V, N, reflected);
     if probes.trust > 0.0 {
         result.matt = mix(result.matt, probes.first, probes.trust);
+        // Where probes know the light, the far side is taken to get what the near side gets.
+        result.behind = mix(result.behind, probes.first, probes.trust);
         if open_sky {
             let brightness = vec3<f32>(0.2126, 0.7152, 0.0722);
             let sky = dot(sample_irradiance_level(reflected), brightness);

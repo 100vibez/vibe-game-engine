@@ -22,6 +22,7 @@ use vibe_renderer::Ray;
 use super::live_edits::{edits, wait_for_edits, GAME};
 use super::viewport::{play_in_viewport, GAME_CAMERA, GAME_SHIFT};
 use super::{session_playing_with, PATIENCE};
+use crate::play_game::project_folder;
 use crate::support::{harness_of, Shell};
 
 /// A session that plays the game in the Viewport, with a cube at `at` in the scene; the id
@@ -58,7 +59,7 @@ fn game_position(session: &mut EditorSession, id: Uuid) -> Vec3 {
 
 #[test]
 fn req_editor_273_the_game_says_the_camera_and_where_it_draws_the_selection() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let at = Vec3::new(0.0, 1.0, 0.0);
     let (mut session, cube) = playing_with_cube(&dir, at);
     show_frames_until(&mut session, |s| s.game_camera().is_some());
@@ -76,7 +77,7 @@ fn req_editor_273_the_game_says_the_camera_and_where_it_draws_the_selection() {
 
 #[test]
 fn req_editor_273_a_drag_starts_where_the_game_draws_and_sends_edits() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, cube) = playing_with_cube(&dir, Vec3::ZERO);
     session.set_selection(vec![cube]);
     let drawn = game_position(&mut session, cube);
@@ -104,7 +105,7 @@ fn req_editor_273_a_drag_starts_where_the_game_draws_and_sends_edits() {
 
 #[test]
 fn req_editor_273_a_click_selects_what_the_game_draws_there() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, cube) = playing_with_cube(&dir, Vec3::ZERO);
     let towards = |point: Vec3| Ray::new(GAME_CAMERA, point - GAME_CAMERA);
 
@@ -203,7 +204,7 @@ fn moved_and_sent(session: &mut EditorSession, id: Uuid) -> Vec3 {
 
 #[test]
 fn req_editor_273_the_viewport_picks_and_drags_the_gizmo_over_the_game() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, cube) = playing_with_cube(&dir, Vec3::ZERO);
     let mut harness = harness_of(EditorShell::new(session));
     run_until(&mut harness, |shell| shell.session.game_camera().is_some());
@@ -252,7 +253,7 @@ fn req_editor_273_the_viewport_picks_and_drags_the_gizmo_over_the_game() {
 #[test]
 fn req_editor_278_tools_pick_and_drag_on_stretched_and_resized_frames() {
     for (width, shown) in [(960., false), (1380., false), (960., true), (1380., true)] {
-        let dir = TempDir::new().expect("project");
+        let dir = project_folder();
         let (mut session, cube) = playing_with_cube(&dir, Vec3::ZERO);
         session.set_selection(vec![cube]);
         session.set_game_input(false);

@@ -29,11 +29,12 @@ fn every_key() -> impl Iterator<Item = SurfaceShader> {
         open_sky: None,
         looks: false,
         clear_coat: ClearCoat::None,
+        light_through: LightThrough::None,
     })
 }
 
-/// With the part of the sky that is open, beside all else that has no probes, and once with fewer
-/// bits for each cell.
+/// With the part of the sky that is open, beside all else that has no probes, once with fewer
+/// bits for each cell, and with the light that passes through thin surfaces.
 fn open_sky_cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
     let open = |detail, key| SurfaceShader {
         open_sky: Some(detail),
@@ -43,6 +44,18 @@ fn open_sky_cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
         .filter(|key| !key.probes && !key.probe_volumes && !key.volume_light)
         .map(move |key| open(Detail::Fine, key))
         .chain([open(Detail::Coarse, SurfaceShader::default())])
+        .chain(
+            [LightThrough::All, LightThrough::Directional].map(|light_through| {
+                let key = SurfaceShader::default();
+                open(
+                    Detail::Fine,
+                    SurfaceShader {
+                        light_through,
+                        ..key
+                    },
+                )
+            }),
+        )
         .flat_map(|key| ENTRIES.map(|entry| (key, entry)))
 }
 
@@ -91,6 +104,30 @@ fn cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
                     ENTRIES.map(|entry| (coated, entry))
                 }),
         )
+        .chain(thin_cases())
+}
+
+/// With light through thin surfaces, beside every shadow and every light of the surroundings,
+/// and under a clear coat.
+fn thin_cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
+    every_key()
+        .filter(|key| !key.probe_volumes && !key.contact_shadows && !key.volume_light)
+        .flat_map(|key| {
+            let thin = |light_through| SurfaceShader {
+                light_through,
+                ..key
+            };
+            let coated = SurfaceShader {
+                clear_coat: ClearCoat::Layer,
+                ..thin(LightThrough::All)
+            };
+            [
+                thin(LightThrough::All),
+                thin(LightThrough::Directional),
+                coated,
+            ]
+        })
+        .flat_map(|key| ENTRIES.map(|entry| (key, entry)))
 }
 
 /// A binding that only the file of one version declares, and whether it is chosen.
@@ -191,9 +228,11 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
 
     use super::*;
 
-    /// Whether the shader has a part that few scenes choose: lit air, looks or a clear coat.
+    /// Whether the shader has a part that few scenes choose: lit air, looks, a clear coat or
+    /// light through thin surfaces.
     fn is_special(key: SurfaceShader) -> bool {
-        key.lit_air || key.looks || key.clear_coat != ClearCoat::None
+        let thin = key.light_through != LightThrough::None;
+        key.lit_air || key.looks || key.clear_coat != ClearCoat::None || thin
     }
 
     fn share(entry: SurfaceEntry, special: bool) -> impl Iterator<Item = SurfaceShader> {
@@ -244,6 +283,6 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
             }
         }
         assert_eq!(seen, cases().collect());
-        assert_eq!(seen.len(), 5124);
+        assert_eq!(seen.len(), 5900);
     }
 }

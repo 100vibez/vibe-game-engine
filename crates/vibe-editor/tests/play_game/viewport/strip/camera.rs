@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn req_editor_295_game_owns_the_shortcut_and_a_disabled_button_cannot_switch() {
-    let dir = TempDir::new().expect("dir");
+    let dir = project_folder();
     let mut h = harness(&dir, 1., 752.);
     h.set_size(vec2(1800., 950.));
     h.run();
@@ -28,7 +28,7 @@ fn req_editor_295_game_owns_the_shortcut_and_a_disabled_button_cannot_switch() {
 
 #[test]
 fn req_editor_295_narrow_strip_keeps_the_camera_name_and_shortcut_accessible() {
-    let dir = TempDir::new().expect("dir");
+    let dir = project_folder();
     let mut h = harness(&dir, 1., 752.);
     handoff(&mut h);
     for width in [364., 180., 60.] {
