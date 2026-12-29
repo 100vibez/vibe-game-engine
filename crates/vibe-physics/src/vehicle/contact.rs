@@ -1,11 +1,10 @@
 //! The ground under a wheel (REQ-PHYS-042).
 
-use crate::rapier::geometry::Ball;
-use crate::rapier::math::Pose;
 use crate::rapier::pipeline::QueryFilter as LibraryFilter;
 use glam::{Quat, Vec3};
 use vibe_core::ecs::Entity;
 
+use super::carry::{first_carrying, Steepest};
 use super::components::Wheel;
 use super::math::turned;
 use crate::world::PhysicsWorld;
@@ -30,61 +29,39 @@ pub(super) struct Touch {
     pub point: Vec3,
     /// The normal of the ground there, out of the ground.
     pub normal: Vec3,
+    /// What part of its load the wheel has there: one, and less on ground within
+    /// [`FADE`](super::carry::FADE) degrees of the steepest.
+    pub weight: f32,
 }
 
 /// The ground under a wheel, between the end of its bump and the end of its droop.
 ///
 /// A ball of the size of the tyre is cast down along the up axis of the body. A ball rolls
 /// over the edge between two faces of a road with a normal that turns from one to the
-/// other, where a ray would jump. Ground steeper than `least_cosine` allows is a wall
-/// beside the wheel: then a ray under the centre of the wheel looks for the ground, which
-/// the ball touched later than the wall.
+/// other, where a ray would jump.
 ///
-/// A ball that is in something before it moves has not come to it from above, and the cast
-/// has no side of it to tell: of a mesh it tells the nearest point of one triangle that the
-/// ball is in, whichever it looked at first, and beside a wall that can be an edge far under
-/// the wheel, with a normal that leans up like ground (issue #1712). What the wheel is in
-/// is then asked of its centre: the point of the world that is nearest to it is where the
-/// ball is deepest, and the direction from there to the centre is that of the face it is
-/// in, however the face is cut into triangles.
+/// Every part that the ball meets on its way answers for itself: each collider, and each
+/// triangle of a mesh. A part whose face is steeper than `steepest` allows is a wall beside
+/// the wheel: the ball passes it and goes on down, whether it is in the wall or only
+/// touches it, and the first part that can carry the wheel is its ground (issue #1712).
+/// The face decides, not the direction from the touched point to the ball: at the edge of
+/// a wall that direction can lean up like ground. A face seen from behind carries nothing.
 pub(super) fn ground_under(
     world: &PhysicsWorld,
     filter: LibraryFilter<'_>,
     frame: &Frame,
     wheel: &Wheel,
-    least_cosine: f32,
+    steepest: &Steepest,
 ) -> Option<Touch> {
     let top = frame.origin + turned(frame.rotation, wheel.centre) + frame.up * wheel.bump;
     let reach = wheel.bump + wheel.droop;
-    let ball = Ball::new(wheel.radius);
-    let start = Pose::from_parts(top, Quat::IDENTITY);
-    let hit = world.first_touched(&ball, &start, -frame.up, reach, filter)?;
-    let hit = if hit.distance > 0.0 {
-        hit
-    } else {
-        let deepest = world.nearest_to(top, wheel.radius, filter);
-        deepest.unwrap_or(hit)
-    };
-    if hit.normal.dot(frame.up) >= least_cosine {
-        return Some(Touch {
-            entity: hit.entity,
-            travel: wheel.bump - hit.distance,
-            point: hit.point,
-            normal: hit.normal,
-        });
-    }
-    let longest = reach + wheel.radius;
-    let hit = world.first_on_ray(top, -frame.up, longest, true, filter)?;
-    let cosine = hit.normal.dot(frame.up);
-    if cosine < least_cosine {
-        return None;
-    }
-    // How far the ball goes down until it touches the face that the ray met.
-    let down = (hit.distance - wheel.radius / cosine).max(0.0);
-    (down <= reach).then_some(Touch {
-        entity: hit.entity,
-        travel: wheel.bump - down,
-        point: hit.point,
-        normal: hit.normal,
+    let sizes = (wheel.radius, reach);
+    let carried = first_carrying(world, filter, (top, frame.up), sizes, steepest)?;
+    Some(Touch {
+        entity: carried.entity,
+        travel: wheel.bump - carried.distance,
+        point: carried.point,
+        normal: carried.normal,
+        weight: carried.weight,
     })
 }

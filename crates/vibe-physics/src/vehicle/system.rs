@@ -12,6 +12,7 @@ use glam::Vec3;
 use vibe_core::ecs::{Active, Commands, Entity, Mut, Query, RemovedComponents, Res, ResMut};
 use vibe_core::Time;
 
+use super::carry::Steepest;
 use super::components::{
     SurfaceKind, Vehicle, VehicleDrive, VehicleState, Wheel, WheelDrive, WheelState,
 };
@@ -242,11 +243,11 @@ impl Step<'_> {
             exclude_rigid_body: Some(handle),
             ..LibraryFilter::default()
         };
-        let (_, least_cosine) = sin_cos(self.vehicle.steepest_ground.to_radians());
+        let steepest = Steepest::new(self.vehicle.steepest_ground);
         let mut standing = Vec::with_capacity(self.vehicle.wheels.len());
         let mut patches = Vec::with_capacity(self.vehicle.wheels.len());
         for (index, wheel) in self.vehicle.wheels.iter().enumerate() {
-            let Some(touch) = ground_under(world, filter, &frame, wheel, least_cosine) else {
+            let Some(touch) = ground_under(world, filter, &frame, wheel, &steepest) else {
                 continue;
             };
             let ground = world.collider_handle(touch.entity);
@@ -397,5 +398,5 @@ fn load(wheel: &Wheel, touch: &Touch, patch: &Patch, moving: &Moving) -> f32 {
     let second = (touch.travel - wheel.second_from).max(0.0) * wheel.second_spring;
     let spring = wheel.rest_load + touch.travel * wheel.spring + second;
     let leaving = patch.slide(moving).dot(touch.normal);
-    (spring - leaving * wheel.damper).max(0.0)
+    (spring - leaving * wheel.damper).max(0.0) * touch.weight
 }

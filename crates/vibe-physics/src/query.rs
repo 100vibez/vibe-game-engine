@@ -274,28 +274,6 @@ impl PhysicsWorld {
         })
     }
 
-    /// The point of the colliders that `filter` admits which is nearest to `point`, no further
-    /// than `reach` from it, as a hit at distance zero: its normal goes from that point to
-    /// `point`. `None` when nothing is that near, and when `point` is in or on a collider:
-    /// then there is no such direction. The wheels of a vehicle ask it.
-    #[cfg(dim3)]
-    pub(crate) fn nearest_to(
-        &self,
-        point: Vector,
-        reach: f32,
-        filter: LibraryFilter<'_>,
-    ) -> Option<ShapeHit> {
-        let pipeline = self.pipeline(filter);
-        let (handle, nearest) = pipeline.project_point(point, reach, true)?;
-        let normal = (point - nearest.point).try_normalize()?;
-        (!nearest.is_inside).then_some(ShapeHit {
-            entity: self.collider_entity(handle)?,
-            distance: 0.0,
-            point: nearest.point,
-            normal,
-        })
-    }
-
     /// The queries of the library over the tree of the broad phase.
     pub(crate) fn pipeline<'a>(&'a self, filter: LibraryFilter<'a>) -> QueryPipeline<'a> {
         self.broad_phase.as_query_pipeline(
