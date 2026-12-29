@@ -31,6 +31,7 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 8. A block of the volume follows from the triangles around it and the direction of the sun alone. Made twice, it is equal in every byte. When anything that it depends on changes, it is made again.
 9. On an Apple M5 at 1920 × 1080 the frame takes at most 0.5 ms more at Medium and 1 ms more at High, with every block there. This is the median of at least five pairs of runs, with and without, in turns. The worst pair is shown beside it. In motion the picture keeps to the limits of [REQ-RND-110](REQ-RND-110.md).
 10. A place in the shade gets light back from a wall that the sun lights, within 0.05 of a count of 20,000 rays, as a part of the light of the sun. Without a sun it gets none.
+11. A thin surface passes the light of the part of the sky that its far side sees ([REQ-RND-154](REQ-RND-154.md)): with the sky open on both sides a white thin sheet is as bright as a white sheet that passes nothing, within 3 %, and a wall close behind it takes that light away.
 
 ## Verification
 
@@ -42,6 +43,7 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 | 5 | `req_rnd_156_a_drive_asks_once_for_each_block_and_none_loses_its_place` in `crates/vibe-renderer/src/sky_openness/window.rs`; `req_rnd_156_a_picture_waits_for_the_widest_cells_after_a_cut_and_not_on_a_drive`, `req_rnd_156_a_fast_drive_does_not_wait_and_no_place_is_without_cells` and `req_rnd_156_another_camera_of_the_same_car_and_a_long_frame_are_no_cuts` in `keeper/tests.rs` beside it; `req_rnd_156_a_place_without_a_block_gets_the_nearest_cells_of_one_that_is_there` in `stand_in.rs` beside it; `req_rnd_156_a_fast_drive_through_a_closed_tunnel_shows_no_sky` and `req_rnd_156_a_cut_to_another_closed_room_shows_no_sky` in `crates/vibe-engine/tests/render_features/open_sky_changes.rs` |
 | 7, 8 | `req_rnd_156_a_card_of_leaves_holds_back_its_cover` and `req_rnd_156_a_block_is_the_same_however_often_it_is_made` in `block/tests.rs`; `req_rnd_156_blocks_that_all_cores_make_at_once_are_the_same` in `crates/vibe-renderer/src/sky_openness/makers.rs`; `req_rnd_156_a_card_holds_back_what_its_mask_draws` in `crates/vibe-engine/tests/render_features/open_sky_surfaces.rs`; `req_rnd_156_what_shades_a_wall_that_a_block_sees_makes_the_block_again` in `crates/vibe-renderer/src/sky_openness/keeper/tests.rs`; `req_rnd_156_all_that_a_block_depends_on_is_a_change_of_the_scene` in `crates/vibe-renderer/src/pass/open_sky_pass/scene.rs` |
 | 10 | `req_rnd_156_a_place_in_the_shade_gets_the_sun_back_from_a_wall_that_it_lights` in `block/tests.rs`; `req_rnd_156_a_smooth_floor_mirrors_a_wall_that_the_sun_lights` in `crates/vibe-engine/tests/render_features/open_sky.rs`; `req_rnd_156_a_wall_that_is_painted_sends_back_its_new_colour` in `open_sky_changes.rs` beside it |
+| 11 | `req_rnd_156_a_thin_sheet_passes_the_light_of_the_sky_that_its_far_side_sees` in `crates/vibe-engine/tests/render_features/models/thin.rs` |
 
 ## Notes
 
@@ -57,18 +59,13 @@ Known limit: the first picture after a cut of the camera is a long frame, becaus
 
 A phone will need several times that; this was not measured. A cut is a camera that goes more than 16 m in one frame, or more than 64 m in the frame after a wait. Another camera of the same car is none. A game that knows of a cut can make it behind its own black or loading picture. The cure is blocks from a pack (#1676), and a call ahead of a cut is #1688.
 
-Known limit: a camera that is faster than the threads also has long frames, because the picture waits when the widest cells are missing within 32 m to the side or 16 m up or down. Measured on the same machine in the same scene, on a drive along 346 m with 420 frames at 60 a second for each speed, one run. The number of frames that waited:
+Known limit: a camera that is faster than the threads. `Low` and `Medium` do not wait on a drive: in place of a block of the widest cells that is not there yet, they show the nearest cells of one that is, up to 160 m/s without a frame over 15 ms. The light is then that of a neighbouring place until the block comes. `High` waits when the widest cells are missing within 32 m to the side or 16 m up or down, because its stand-ins left a bend of the road too bright. **`High` is not for driving above 30 m/s (108 km/h) until #1676.** The frames of `High` that waited, measured on the same machine in the same scene, on a drive along 346 m with 420 frames at 60 a second for each speed, one run:
 
-| Speed of the camera | `Low` | `Medium` | `High` |
-|---|---|---|---|
-| 30 m/s (108 km/h) and slower | 0 | 0 | 0 |
-| 40 m/s (144 km/h) | 0 | 0 | 1 |
-| 60 m/s (216 km/h) | 0 | 0 | 5 |
-| 80 m/s (288 km/h) | 1 | 2 | 7 |
-| 120 m/s (432 km/h) | 5 | 8 | 11 |
-| 160 m/s (576 km/h) | 13 | 13 | 16 |
+| 30 m/s and slower | 40 m/s | 60 m/s | 80 m/s | 120 m/s | 160 m/s |
+|---|---|---|---|---|---|
+| 0 | 1 | 5 | 7 | 11 | 16 |
 
-At 60 m/s the longest frame at High took 0.24 s. The cure is #1676 here too.
+At 60 m/s the longest of them took 0.24 s. At 30 m/s no flicker was seen in the frames that were looked at, but parts of a road in the shade were up to 48 of 255 darker than with every block there, until the narrower cells came. The cure of all this is #1676.
 
 Criterion 3 is not met: the volume of its own that the inside of a thing that moves needs is not built. The rays leave out what moves. A closed room was measured at Medium with 0.000 of the light of the sky at rest. 11 frames after it began to drive this became 1.000 within one frame, and 0.000 again about 38 frames after it stopped.
 

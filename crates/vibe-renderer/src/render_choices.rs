@@ -106,7 +106,8 @@ pub struct RenderChoices {
     /// indoors.
     ///
     /// Keep it off in a game with a cabin that is driven. The inside of a thing that moves is not
-    /// darkened yet, and its light jumps when the thing starts and stops.
+    /// darkened yet, and its light jumps when the thing starts and stops. From `High` on it is not
+    /// for driving above 30 m/s until #1676: the picture waits for the cells there.
     pub sky_openness: Quality,
     /// Ambient occlusion on the screen.
     pub ambient_occlusion: Quality,
