@@ -129,8 +129,14 @@ impl EditorSession {
     #[must_use]
     pub fn scene_picture_config(&self) -> RenderConfig {
         let mut config = self.view_mode.applied_to(self.viewport_render().0);
-        config.debug.shadow_only_shown = !self.play_state.is_play_mode();
+        config.debug.shadow_only_shown = self.shows_shadow_only();
         config
+    }
+
+    /// Whether the viewport shows what only casts a shadow, and a click meets it: while the
+    /// scene is edited, and not in play (REQ-RND-157).
+    pub(crate) fn shows_shadow_only(&self) -> bool {
+        !self.play_state.is_play_mode()
     }
 
     /// The configuration that the viewport draws with, and what the viewport says about it

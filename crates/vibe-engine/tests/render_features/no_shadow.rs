@@ -11,6 +11,8 @@ use vibe_engine::scene::SceneBuilderExt;
 use crate::common::*;
 use crate::models::write_gltf;
 
+mod maps;
+
 /// Where the cube of the tests is, and the point of the floor in the middle of its shadow.
 const CUBE: Vec3 = Vec3::new(1.0, 2.0, 0.0);
 

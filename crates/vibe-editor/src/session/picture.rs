@@ -144,8 +144,9 @@ impl EditorSession {
 
     /// The entities of the active scene that the viewport shows: those that a game draws, and
     /// those that get a marker because a game draws nothing for them. What is not enabled, or
-    /// under an entity that is not, what the user hid in the viewport (REQ-EDITOR-113) and
-    /// what the renderer left out is not in the list.
+    /// under an entity that is not, what the user hid in the viewport (REQ-EDITOR-113), what
+    /// the renderer left out and, in play, a mesh that only casts a shadow (REQ-RND-157) is
+    /// not in the list.
     ///
     /// The drawing of the markers takes its entities from here.
     pub(crate) fn visible_entities(&self) -> Vec<Visible> {
@@ -162,7 +163,10 @@ impl EditorSession {
             .map(|file| file.name.as_str())
             .collect();
         let places = places(document).by_id;
+        // In play nothing is drawn of a mesh that only casts a shadow (REQ-RND-157).
+        let unseen = !self.shows_shadow_only();
         let entities = document.entities.iter();
+        let entities = entities.filter(|entity| !(unseen && only_casts(entity)));
         let shown = entities.filter_map(|entity| {
             let place = places.get(&entity.id)?;
             (place.enabled && !left_out.contains(&entity.id)).then(|| Visible {
@@ -185,14 +189,15 @@ impl EditorSession {
         entities
     }
 
-    /// How far along `ray` it meets what the engine draws of an entity.
+    /// How far along `ray` it meets what the engine draws of an entity. A node of a model that
+    /// only casts a shadow is met where the viewport shows it (REQ-RND-157).
     pub(crate) fn hit_mesh(&mut self, ray: &Ray, entity: &Visible) -> Option<f32> {
         let Look::Mesh(source, both_sides) = &entity.look else {
             return None;
         };
         let folder = self.asset_root().clone();
         let shape = self.shapes.of(source, &folder)?;
-        shape.hit(ray, entity.place, *both_sides)
+        shape.hit(ray, entity.place, *both_sides, self.shows_shadow_only())
     }
 
     /// The rectangle in which the engine draws the sprite of an entity, if it draws one
@@ -305,4 +310,11 @@ fn mesh_of(entity: &EntityData) -> Option<MeshSource> {
     Mesh::deserialize(data.as_json())
         .ok()
         .map(|mesh| mesh.source)
+}
+
+/// Whether the mesh of an entity only casts a shadow, so that a game draws nothing of it.
+fn only_casts(entity: &EntityData) -> bool {
+    let mesh = entity.components.get("Mesh");
+    let mesh = mesh.and_then(|data| Mesh::deserialize(data.as_json()).ok());
+    mesh.is_some_and(|mesh| !mesh.shadow.is_seen())
 }

@@ -104,6 +104,8 @@ impl ObjectTable {
 
     /// Lets the views show what only casts a shadow, so that an author finds it in an editor.
     pub fn show_shadow_only(&mut self, shown: bool) {
+        // A picture that is kept has what the views showed when it was made.
+        self.surfaces_changed |= shown != self.shows_shadow_only;
         self.shows_shadow_only = shown;
     }
 

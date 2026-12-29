@@ -10,7 +10,9 @@ use crate::pbr::ModelUniformPbr;
 /// Objects, and the rows of the table that they use.
 type Contents<'a> = (&'a [DrawObject], &'a [ModelUniformPbr]);
 
-/// Everything about an object that its shadow depends on. Numbers are compared by their bits.
+/// Everything about an object that its shadow depends on, and whether a view shows it: a
+/// picture that is kept, as that of a reflection probe, is made again when that changes,
+/// and a shadow map is not ([`casting_on`], REQ-RND-157). Numbers are compared by their bits.
 #[derive(PartialEq, Eq)]
 struct Look {
     entity: vibe_core::ecs::Entity,
@@ -19,6 +21,7 @@ struct Look {
     transform: [u32; 16],
     moving: bool,
     is_caster: bool,
+    seen: bool,
     holes: Option<[u32; 8]>,
 }
 
@@ -50,6 +53,7 @@ fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
         transform: bytemuck::cast(row.model),
         moving: object.moving,
         is_caster: object.is_caster(),
+        seen: object.seen,
         holes,
     }
 }
@@ -98,17 +102,67 @@ pub(super) fn changed_places(
     let gone: Vec<_> = former()
         .filter(|object| !take(look(object, before.1)))
         .collect();
-    let come = new().filter(|object| take(look(object, after.1)));
-    let changed = gone.into_iter().chain(come);
+    let come: Vec<_> = new().filter(|object| take(look(object, after.1))).collect();
+    let casts_on = casting_on((&gone, before.1), (&come, after.1));
+    let changed = gone.into_iter().chain(come).zip(casts_on);
     changed
-        .map(|object| {
+        .map(|(object, casts_on)| {
+            let caster = object.is_caster() && !casts_on;
             (
                 object.bounds,
                 object.moving,
-                object.is_caster().then_some(object.entity),
+                caster.then_some(object.entity),
             )
         })
         .collect()
+}
+
+/// For each object that is `gone` and then for each that has `come`, whether it casts the
+/// shadow that it cast: an object that only stops or begins to be seen. No shadow map is
+/// drawn again for it (REQ-RND-157), while a picture that shows it is.
+fn casting_on(
+    gone: (&[&DrawObject], &[ModelUniformPbr]),
+    come: (&[&DrawObject], &[ModelUniformPbr]),
+) -> Vec<bool> {
+    // The look that a shadow map has of a caster, whether it is seen or not.
+    let shadow = |object: &DrawObject, rows| {
+        object.is_caster().then(|| Look {
+            seen: true,
+            ..look(object, rows)
+        })
+    };
+    let mut former: HashMap<Look, usize> = HashMap::new();
+    for look in gone.0.iter().filter_map(|object| shadow(object, gone.1)) {
+        *former.entry(look).or_default() += 1;
+    }
+    // Those of `former` that an object that has come casts on.
+    let mut stayed: HashMap<Look, usize> = HashMap::new();
+    let come: Vec<bool> = (come.0.iter())
+        .map(|object| {
+            let look = shadow(object, come.1).filter(|look| take_one(&mut former, look));
+            let stays = look.is_some();
+            if let Some(look) = look {
+                *stayed.entry(look).or_default() += 1;
+            }
+            stays
+        })
+        .collect();
+    let gone = gone.0.iter().map(|object| {
+        let look = shadow(object, gone.1);
+        look.is_some_and(|look| take_one(&mut stayed, &look))
+    });
+    gone.chain(come).collect()
+}
+
+/// Takes one of the `looks` that are counted away, if there is one.
+fn take_one(looks: &mut HashMap<Look, usize>, look: &Look) -> bool {
+    match looks.get_mut(look) {
+        Some(count) if *count > 0 => {
+            *count -= 1;
+            true
+        }
+        _ => false,
+    }
 }
 
 /// The changes of a frame among the still objects that cast a shadow. What casts none

@@ -8,6 +8,7 @@
 
 use std::ops::Range;
 
+use vibe_engine::core::ecs::Entity;
 use vibe_engine::core::Transform;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
@@ -18,6 +19,8 @@ use vibe_engine::renderer::{
 use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::*;
+
+mod other_views;
 
 /// From where the camera of most scenes looks at the middle of the floor.
 const EYE: Vec3 = Vec3::new(0.0, 6.0, 10.0);
@@ -258,12 +261,13 @@ fn req_rnd_157_what_only_casts_moves_nothing_in_the_picture() {
     view.check(differs_in(middle - 30..middle + 30), 50.0, Some(floor));
 }
 
-// REQ-RND-157, criterion 6
-#[test]
-fn req_rnd_157_what_only_casts_is_not_in_a_reflection_probe() {
-    let renderer = with_shadows(|_| {});
-    // The sun shines from behind the camera. The cube glows behind the camera too, where a
-    // ball of metal in the picture mirrors it, and its shadow falls before the camera.
+/// Where the cube of the tests of probes is: behind the camera, where a ball of metal in the
+/// picture mirrors it.
+const BEHIND_THE_CAMERA: Vec3 = Vec3::new(0.0, 5.0, 14.0);
+
+/// A ball of metal in a reflection probe, under a sun that shines from behind the camera, so
+/// that the shadow of a cube behind the camera falls before it. Gives the way of the sun.
+fn mirror_ball_in_a_probe() -> (TestScene, Vec3) {
     let towards = Vec3::new(0.0, -1.0, -1.6);
     let mut scene = floor_under_a_sun(EYE, towards, 2.0);
     scene.sphere(Vec3::new(0.0, 1.0, 0.0), 2.0, mirror(Vec3::ONE));
@@ -273,7 +277,15 @@ fn req_rnd_157_what_only_casts_is_not_in_a_reflection_probe() {
         .spawn("Probe")
         .position_vec(Vec3::new(0.0, 3.0, 0.0));
     entity.component("ReflectionProbe", &probe).build();
-    let place = Vec3::new(0.0, 5.0, 14.0);
+    (scene, towards)
+}
+
+// REQ-RND-157, criterion 6
+#[test]
+fn req_rnd_157_what_only_casts_is_not_in_a_reflection_probe() {
+    let renderer = with_shadows(|_| {});
+    let (scene, towards) = mirror_ball_in_a_probe();
+    let place = BEHIND_THE_CAMERA;
     let view = View {
         name: "probe",
         scene,

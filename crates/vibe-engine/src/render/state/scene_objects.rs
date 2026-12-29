@@ -28,6 +28,24 @@ use new_table::{surface_kind, NewTable, Piece};
 /// The colour in which an editor shows what only casts a shadow (REQ-RND-157).
 const SHADOW_ONLY_COLOR: [f32; 3] = [0.1, 0.45, 1.0];
 
+/// Makes the row of a piece that only casts a shadow the row of that one colour, which only
+/// an editor shows, and gives the flags of the maps that are still read. The piece sends
+/// out the colour and reflects none of its own: no map, no emission and no metal of its
+/// material changes it. The holes of the material stay, by its alpha and its base map.
+fn in_one_colour(values: &mut ModelUniformPbr, flags: u32) -> u32 {
+    values.base_color[..3].fill(0.0);
+    // No metal, rough, and the emission at its full strength.
+    values.metallic_roughness[..3].copy_from_slice(&[0.0, 1.0, 1.0]);
+    // Nothing shines through it.
+    let [red, green, blue] = SHADOW_ONLY_COLOR;
+    values.emissive_color = [red, green, blue, 0.0];
+    let others = TextureFlags::HAS_METALLIC_ROUGHNESS
+        | TextureFlags::HAS_EMISSIVE
+        | TextureFlags::HAS_OCCLUSION
+        | TextureFlags::HAS_CLEAR_COAT;
+    flags & !others
+}
+
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
     entity: Entity,
@@ -308,10 +326,6 @@ impl RenderState {
         let bound = self.get_or_create_material_bind_group(piece.material, &piece.textures, stores);
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
         values.emissive_color[3] = piece.glass[0];
-        if !piece.is_seen() {
-            // Only an editor shows it, in this colour.
-            values.base_color[..3].copy_from_slice(&SHADOW_ONLY_COLOR);
-        }
         values.set_pane(piece.glass[1] > 0.0);
         values.move_to(transform);
         values.set_look(self.looks.row_of(piece.material.look.as_deref()));
@@ -325,6 +339,9 @@ impl RenderState {
         // A surface that hides the repeats of its maps reads them all at the first coordinate.
         if !self.hides_repeats(piece) {
             flags |= piece.mesh.second_maps();
+        }
+        if !piece.is_seen() {
+            flags = in_one_colour(&mut values, flags);
         }
         values.set_texture_flags(flags);
         (values, bound.map(|bound| bound.group))

@@ -11,7 +11,7 @@
 
 ## Requirement
 
-A game made with `Game` that plays in the editor's Viewport SHALL send with each `ToEditor::Frame` the `CameraView` of the camera that drew the frame and the drawn world matrices, with those of their parents, of the entities that the last `ToGame::Watch` named; SHALL answer `ToGame::AskPlaces` with the drawn world matrix of every entity of its scenes that has a mesh or a sprite; and SHALL set to zero the velocity of a dynamic body whose position, rotation or scale an edit of the scene sets. The editor SHALL refuse a game of version 5 of the channel.
+A game made with `Game` that plays in the editor's Viewport SHALL send with each `ToEditor::Frame` the `CameraView` of the camera that drew the frame and the drawn world matrices, with those of their parents, of the entities that the last `ToGame::Watch` named; SHALL answer `ToGame::AskPlaces` with the drawn world matrix of every entity of its scenes that has a sprite, or a mesh that is seen (REQ-RND-157); and SHALL set to zero the velocity of a dynamic body whose position, rotation or scale an edit of the scene sets. The editor SHALL refuse a game of version 5 of the channel.
 
 ## Rationale
 

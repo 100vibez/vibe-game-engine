@@ -125,7 +125,9 @@ Something that casts no shadow costs the shadow maps nothing when it moves: the 
 
 ![A red cube with its shadow on the left; on the right the same cube only casts](images/object-that-only-casts-a-shadow.jpg)
 
-In the viewport of the editor, while a scene is edited, what only casts is drawn in one blue colour, so that it can be found and picked. In play, and in a game, it is never drawn.
+In the viewport of the editor, while a scene is edited, what only casts is drawn in one blue colour, whatever its material is, so that it can be found, and a click selects it. In play, and in a game, it is never drawn, and a click goes through it to what is behind it.
+
+An object that casts no shadow still takes the shadows of others, so the shadow maps of the sun are placed with it in mind as with every object. It has no map drawn again when it moves, comes or goes, unless it changes where the maps of the sun are placed: the first thing that comes near a camera that was far from everything does.
 
 A model can say the same for a part of itself, so that a kit carries it. A node with this property casts no shadow, with everything that hangs on it:
 
