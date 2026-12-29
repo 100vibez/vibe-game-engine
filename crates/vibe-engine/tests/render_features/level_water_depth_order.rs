@@ -5,8 +5,8 @@ use vibe_engine::ecs::World;
 use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
-    DirectionalLight, LevelWater, Material, Mesh, QualityTier, Reflections, RenderConfig, Sprite,
-    Surface, WaterDepth, WaterReflection,
+    DirectionalLight, LevelWater, Material, Mesh, QualityTier, ReflectionProbe, Reflections,
+    RenderConfig, Sprite, Surface, WaterDepth, WaterReflection,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -214,6 +214,41 @@ fn req_rnd_163_the_water_has_the_fog_of_its_own_distance() {
 }
 
 // A look under water is not part of the requirement. What is seen there has to be finite.
+/// What a mirror above the water shows of a glowing bed under it, by a reflection probe.
+fn bed_in_a_probe(depth: Option<WaterDepth>) -> Option<f32> {
+    let mut scene = TestScene::new(Vec3::new(0., 0.6, 4.), Vec3::new(0., 1.2, 0.));
+    scene.cube(Vec3::NEG_Y, Vec3::new(40., 0.2, 40.), glowing(Vec3::Y, 1.));
+    let sheet = scene.doc.spawn_plane().scale(40., 1., 40.);
+    let sheet = sheet.material(matte(0., 0., 0.));
+    let sheet = sheet.component("LevelWater", &LevelWater { ripples: 0. });
+    match &depth {
+        Some(depth) => sheet.component("WaterDepth", depth),
+        None => sheet,
+    }
+    .build();
+    scene.sphere(Vec3::new(0., 1.2, 0.), 1., mirror(Vec3::ONE));
+    scene.sun(sun_light().with_intensity(0.));
+    let probe = scene.doc.spawn("Probe").position(0., 1.2, 0.);
+    let around = ReflectionProbe::new(30., 6., 30.);
+    probe.component("ReflectionProbe", &around).build();
+    let mut config = config(Surface::Deferred);
+    config.reflections = Reflections::SkyOnly;
+    let picture = scene.renderer(&config)?.render_hdr(20).expect("a picture");
+    // The lower half of the ball, which mirrors what is below it.
+    let (x, y) = scene.pixel(Vec3::new(0., 0.95, 0.43), WIDTH, HEIGHT);
+    Some(picture.get_pixel(x, y).0[1])
+}
+
+// A probe has no water of its own: an opaque sheet in it would hide the bed.
+#[test]
+fn req_rnd_163_a_reflection_probe_sees_the_bed_and_no_sheet() {
+    let bed = require_gpu!(bed_in_a_probe(Some(clear(1.))));
+    let sheet = bed_in_a_probe(None).expect("same GPU");
+    println!("a probe has {bed} of the bed, and {sheet} through an opaque sheet");
+    assert!(bed > 0.5, "the sheet hides the bed");
+    assert!(sheet < 0.05 * bed, "the ball does not show the water");
+}
+
 #[test]
 fn req_rnd_163_a_camera_below_the_water_gets_a_picture() {
     for surface in [Surface::Deferred, Surface::Forward] {

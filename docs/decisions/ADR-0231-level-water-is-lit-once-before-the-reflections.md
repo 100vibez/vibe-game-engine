@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-29 |
-| Serves | [REQ-RND-093](../requirements/rendering/REQ-RND-093.md), issue #1711 |
+| Serves | [REQ-RND-093](../requirements/rendering/REQ-RND-093.md), [REQ-RND-163](../requirements/rendering/REQ-RND-163.md), issue #1711 |
 | Rests on | [ADR-0173](ADR-0173-level-water-mirror.md), [ADR-0223](ADR-0223-a-clear-coat-over-a-material.md) |
 
 ## Context
@@ -35,6 +35,22 @@ The pass of the water also came after the reflections on the screen. These take 
 | Sprites, and with them particles and smoke | After the water, in the same pass | The same |
 | Fog by distance | The water puts it on itself: from the mirrored thing to the water, and from the water to the eye | `req_rnd_093_reflected_object_receives_each_fog_segment_once`, `req_rnd_093_far_water_and_ground_meet_in_the_same_fog` |
 | The air and the light in it | The water reads it at its own distance, as a wall does | `req_rnd_094_level_water_has_the_air_of_a_floor` |
+
+The same holds for water with a bed, with the tests `req_rnd_163_glass_and_sprites_stand_before_the_water` and `req_rnd_163_the_water_has_the_fog_of_its_own_distance`.
+
+## Water with a bed
+
+`WaterDepth` lets the bed be seen through the water ([REQ-RND-163](../requirements/rendering/REQ-RND-163.md)). It is drawn **in the same place, before the reflections on the screen**.
+
+The plan of issue #1711 had put it after them, so that the reflections of the bed are finished when the water covers it. Other surfaces would then have mirrored the bare bed and no water, and the cure for that would have been a kept picture of the frame before, with a frame of delay. Before the reflections, others mirror the water with the bed in it, and nothing has to be kept. This has one price, and it is the right one: a shiny thing **under** the water must not search a reflection, because what it finds would be laid on top of the water. The pass of the water writes the roughness of a matt surface into the G-buffer for its pixels, in a frame that has these reflections.
+
+- **The sheet counts as a thing that is seen through.** So it is in no depth, no shadow map, no reflection probe and no ray, and the bed gets its light. A side wall of the same entity stays solid. This is decided where the table of objects is made, and nothing that draws had to learn a new kind.
+- **It is lit as glass is**: with the shadow maps, and without the occlusion that is measured on the picture. Rays and occlusion belong to the depth, and there that is the bed.
+- **It covers its bed by one number.** A blended pixel has one factor for what is behind it. Its own light comes in by colour.
+- **The fog is that of the water's distance**, on the share of the pixel that the water covers. The bed has its own in the picture already.
+- **The mirrored view is a choice** (`water_reflection`). The lowest level mirrors the sky and the reflection probes.
+
+The map is a picture with 8 bits a channel and no format of its own. It is a new kind of texture, `Numbers`, which no setting can compress in blocks. A height field of floats was the other way: four times the memory for steps that nobody sees in deep water.
 
 ## Consequences
 
