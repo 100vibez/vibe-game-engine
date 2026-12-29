@@ -86,7 +86,10 @@ pub(crate) fn extent_of_collider(collider: &Collider) -> Option<Extent> {
             radius,
         } => upright(*radius, *half_height),
         ColliderShape::ConvexHull { points } => AxisBox::around(points.iter().copied()),
-        ColliderShape::TriMesh { vertices, .. } => AxisBox::around(vertices.iter().copied()),
+        ColliderShape::TriMesh { vertices, .. }
+        | ColliderShape::TriMeshAsGiven { vertices, .. } => {
+            AxisBox::around(vertices.iter().copied())
+        }
         ColliderShape::ModelTriMesh(model) | ColliderShape::ModelConvexHull(model) => {
             let mesh = model.mesh.as_ref().map(|mesh| match mesh {
                 MeshOfModel::Index(index) => ModelMesh::Index(*index),

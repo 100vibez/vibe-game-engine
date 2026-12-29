@@ -98,3 +98,38 @@ fn req_phys_025_triangles_made_in_code_stop_a_body_from_either_side() {
         assert!(place.z * side > 0.24, "from side {side} it went to {place}");
     }
 }
+
+/// The triangles of [`triangles`], built as they are given.
+fn as_given(cells: u32, spacing: f32) -> Collider {
+    let ColliderShape::TriMesh { vertices, indices } = triangles(cells, spacing).shape else {
+        unreachable!("triangles makes triangles");
+    };
+    Collider::new(ColliderShape::TriMeshAsGiven { vertices, indices })
+}
+
+#[test]
+fn req_phys_025_triangles_as_given_hold_a_body_and_are_not_cooked() {
+    // A ball that falls on them comes to rest on them.
+    let mut app = app();
+    app.world_mut()
+        .spawn((Transform::default(), as_given(16, 1.0)));
+    steps(&mut app, 1);
+    let ball = (
+        Transform::from_xyz(0.3, 2.0, 0.4),
+        RigidBodyType::Dynamic,
+        Collider::sphere(0.25),
+    );
+    let ball = app.world_mut().spawn(ball);
+    steps(&mut app, 180);
+    let height = body_position(&app, ball).y;
+    assert!((height - 0.25).abs() < 0.01, "the ball lies at {height}");
+    // What the caller gives up: the box of the slide catches on their edges, as on every
+    // mesh of triangles before issue #1709. It is the difference between the two shapes; if
+    // the library ever slides over uncooked edges, this half of the test goes.
+    let (most, speed) = slide(as_given(256, 1.0), 0.0);
+    assert!(
+        most > 0.05 && speed < 5.0,
+        "{} mm, {speed} m/s",
+        most * 1000.0
+    );
+}

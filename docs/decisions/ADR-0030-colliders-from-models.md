@@ -67,3 +67,14 @@ Option 1 in each case.
 - **Options of cooking per collider.**
 - **Cooking before the game runs**, into the pack of assets.
 - **Meshes that are animated or skinned**, and the primitive meshes of the engine.
+
+## Amendment of 2026-12-29 (issue #1709): triangles made in code are cooked too, and the caller can decline
+
+Proposed with the pull request of issue #1709; it stands when the maintainer merges it.
+
+`ColliderShape::TriMesh`, the triangles that a game makes in code, was built as it was given, while the triangles of a model were cooked. A body that slid over such triangles caught on the edges between them: a box of 0.5 m at 10 m/s over a level grid of 1 m rose by 169 mm and stopped. Roads, grounds and walls that a game reads from its own data are such triangles.
+
+- **`TriMesh` is cooked with the options of a model's triangles.** It is the shape that existing games and scenes name, so they get the cure without a change.
+- **`ColliderShape::TriMeshAsGiven { vertices, indices }`** is the same triangles built as they are given. It is a variant and not a field of `TriMesh`, so that no game, test or scene that writes `TriMesh { vertices, indices }` has to change. Options that a caller sets one by one stay under "Not decided here": this is one choice, cooked or not.
+- **Why the caller has a choice.** The cooking runs on the thread of the frame, when the collider is made and when its `Collider` or scale changes, and it costs four to seven times the plain making (0.4 ms for 0.1 ms at 450 triangles, 31 ms for 7 ms at 20,000, 960 ms for 134 ms at 320,000; one core of an Intel i7-9700K, `cargo test` profile). A game that loads its ground once pays at loading. A game that makes ground anew in play would pay in play, and may not need the sliding.
+- **Not done:** cooking such triangles on a thread as those of a model are (REQ-PHYS-028). It would make the collider appear some frames late, which a game that names `TriMesh` today does not expect.

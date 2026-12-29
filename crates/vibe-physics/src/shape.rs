@@ -23,6 +23,7 @@ pub(crate) fn name(shape: &ColliderShape) -> &'static str {
         ColliderShape::Cone { .. } => "Cone",
         ColliderShape::ConvexHull { .. } => "ConvexHull",
         ColliderShape::TriMesh { .. } => "TriMesh",
+        ColliderShape::TriMeshAsGiven { .. } => "TriMeshAsGiven",
         ColliderShape::ModelTriMesh(_) => "ModelTriMesh",
         ColliderShape::ModelConvexHull(_) => "ModelConvexHull",
     }
@@ -76,17 +77,13 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
             radius,
         } => SharedShape::cone(*half_height, *radius),
         ColliderShape::ConvexHull { points } => SharedShape::convex_hull(points)?,
+        // Cooked as the triangles of a model are, so that a body slides over the edges
+        // between them (issue #1709).
         ColliderShape::TriMesh { vertices, indices } => {
-            // The library does not check that an index names a vertex.
-            let count = vertices.len();
-            let in_range = |index: &u32| usize::try_from(*index).is_ok_and(|i| i < count);
-            if !indices.iter().flatten().all(in_range) {
-                return None;
-            }
-            // Cooked as the triangles of a model are, so that a body slides over the edges
-            // between them (issue #1709).
-            let (vertices, indices) = (vertices.clone(), indices.clone());
-            SharedShape::trimesh_with_flags(vertices, indices, TRIANGLE_COOKING).ok()?
+            triangles(vertices, indices, TRIANGLE_COOKING)?
+        }
+        ColliderShape::TriMeshAsGiven { vertices, indices } => {
+            triangles(vertices, indices, TriMeshFlags::empty())?
         }
         // Cooked by the engine (REQ-PHYS-025). Scaling copies it, which is far quicker than
         // cooking.
@@ -98,6 +95,22 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
         }
     };
     Some(built)
+}
+
+/// Triangles as a shape of the library, with the options given. `None` when an index names
+/// no vertex, which the library does not check, and when the library refuses them.
+#[cfg(dim3)]
+fn triangles(
+    vertices: &[Vec3],
+    indices: &[[u32; 3]],
+    options: TriMeshFlags,
+) -> Option<SharedShape> {
+    let count = vertices.len();
+    let in_range = |index: &u32| usize::try_from(*index).is_ok_and(|i| i < count);
+    if !indices.iter().flatten().all(in_range) {
+        return None;
+    }
+    SharedShape::trimesh_with_flags(vertices.to_vec(), indices.to_vec(), options).ok()
 }
 
 #[cfg(dim2)]

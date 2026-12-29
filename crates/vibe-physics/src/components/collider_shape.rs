@@ -20,8 +20,26 @@ pub enum ColliderShape {
     Cone { half_height: f32, radius: f32 },
     /// Convex hull from points.
     ConvexHull { points: Vec<Vec3> },
-    /// Triangle mesh (for static geometry only).
+    /// Triangles that a game makes in code, for bodies that do not move. They are cooked as
+    /// those of a model are (REQ-PHYS-025): a body slides over the edges between them.
+    ///
+    /// The cooking is done in the frame in which the collider is made, and again whenever its
+    /// `Collider` or its scale changes; no other frame pays for it. On one core of a desktop
+    /// processor of 2018 it took 0.4 ms for 450 triangles, 31 ms for 20,000 and 960 ms for
+    /// 320,000. A game that makes such triangles again and again while it runs, and can do
+    /// without the sliding, takes [`ColliderShape::TriMeshAsGiven`].
     TriMesh {
+        vertices: Vec<Vec3>,
+        indices: Vec<[u32; 3]>,
+    },
+    /// Triangles that a game makes in code, built as they are given, without the cooking of
+    /// [`ColliderShape::TriMesh`]. Making them is about four to seven times quicker (0.1 ms
+    /// for 450 triangles, 7 ms for 20,000, 134 ms for 320,000, on the same processor), and
+    /// the price is in the play: a body that slides over them can catch on the edges between
+    /// two triangles, hop and lose its speed. For ground that is made anew while the game
+    /// runs and that bodies fall on or rest on, not for ground that something slides or
+    /// drives along.
+    TriMeshAsGiven {
         vertices: Vec<Vec3>,
         indices: Vec<[u32; 3]>,
     },

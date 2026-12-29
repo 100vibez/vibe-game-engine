@@ -40,7 +40,8 @@ fn valid(shape: &ColliderShape) -> bool {
             radius,
         } => positive(*half_height) && positive(*radius),
         ColliderShape::ConvexHull { points } => points.len() >= 4 && points_valid(points),
-        ColliderShape::TriMesh { vertices, indices } => {
+        ColliderShape::TriMesh { vertices, indices }
+        | ColliderShape::TriMeshAsGiven { vertices, indices } => {
             !indices.is_empty() && points_valid(vertices)
         }
         ColliderShape::ModelTriMesh(_) | ColliderShape::ModelConvexHull(_) => true,

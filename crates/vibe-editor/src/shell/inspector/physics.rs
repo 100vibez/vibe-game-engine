@@ -241,7 +241,13 @@ fn sizes_of(
         (Some(ColliderShape::ConvexHull { points }), _) => {
             summary(fields, ui, &format!("{} points", points.len()));
         }
-        (Some(ColliderShape::TriMesh { vertices, indices }), _) => {
+        (
+            Some(
+                ColliderShape::TriMesh { vertices, indices }
+                | ColliderShape::TriMeshAsGiven { vertices, indices },
+            ),
+            _,
+        ) => {
             let (vertices, triangles) = (vertices.len(), indices.len());
             summary(
                 fields,
