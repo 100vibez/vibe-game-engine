@@ -9,6 +9,7 @@ use super::indirect_light::Probes;
 use super::lens::Lens;
 use super::lit_air::LitAir;
 use super::local::LocalContrast;
+use super::open_sky::OpenSky;
 use super::post::{AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve};
 use super::ray_shadows::RayLampShadows;
 use super::scene::{
@@ -60,6 +61,8 @@ pub struct FrameFeatures {
     sun_shadows: Option<Cascades>,
     lamp_shadows: Option<SharedLampMaps>,
     indirect_light: Option<Probes>,
+    /// How much of the sky each surface sees, without probes.
+    open_sky: Option<OpenSky>,
     /// The reflection probes, from [`Self::draw_reflection_probes`] on.
     reflection_probes: Option<ReflectionProbes>,
     draws_reflection_probes: bool,
@@ -164,11 +167,12 @@ impl FrameFeatures {
         !std::mem::replace(&mut self.draws_world_text, true)
     }
 
-    /// Whether the light that bounces is still measured, so that a picture of a still scene
-    /// can still change (ADR-0045).
+    /// Whether the light that bounces is still measured, or the openness of the sky, so that a
+    /// picture of a still scene can still change (ADR-0045).
     #[must_use]
     pub fn measures_light(&self) -> bool {
-        self.indirect_light.as_ref().is_some_and(Probes::measure)
+        let made = self.open_sky.as_ref().and_then(OpenSky::rests);
+        made == Some(false) || self.indirect_light.as_ref().is_some_and(Probes::measure)
     }
 
     /// Whether the film grain for another height of the picture is still being made, so that a
@@ -257,6 +261,7 @@ impl FrameFeatures {
         self.update_lamp_shadows(config, deferred);
         let probes = config.indirect_light == IndirectLight::Probes;
         set(&mut self.indirect_light, probes.then_some(()));
+        set(&mut self.open_sky, surface::open_sky(config));
         let background = deferred.is_none().then_some(config.background);
         set(&mut self.background, background);
         let depth = self.surface_parts(config, deferred);
@@ -382,6 +387,7 @@ impl FrameFeatures {
             chosen(&mut self.sun_shadows),
             chosen(&mut self.lamp_shadows),
             chosen(&mut self.indirect_light),
+            chosen(&mut self.open_sky),
             chosen(&mut self.reflection_probes),
             chosen(&mut self.air),
             chosen(&mut self.background),

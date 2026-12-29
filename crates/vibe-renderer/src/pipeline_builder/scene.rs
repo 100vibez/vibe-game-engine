@@ -90,7 +90,7 @@ impl RenderFeature for ReflectionProbes {
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let probes = frame.declare_texture("reflection_probes");
         let t = &*targets;
-        let read = [t.shadow_maps, t.lamp_shadow_maps, t.probes];
+        let read = [t.shadow_maps, t.lamp_shadow_maps, t.probes, t.open_sky];
         let pass = RenderPassBuilder::new("reflection_probes")
             .read_many(read.into_iter().flatten())
             .write(probes);
@@ -340,12 +340,13 @@ fn gbuffer_made(frame: &mut FrameBuilder, t: &FrameTargets) -> bool {
         .all(|(input, made)| frame.need("opaque", input, made).is_some())
 }
 
-/// The textures of the sun, the lamps, the probes and the air, which surfaces read to be lit.
-pub(super) fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 6] {
+/// The textures of the sun, the lamps, the probes, the openness of the sky and the air, which surfaces read to be lit.
+pub(super) fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 7] {
     [
         t.shadow_maps,
         t.lamp_shadow_maps,
         t.probes,
+        t.open_sky,
         t.reflection_probes,
         t.air,
         t.lit_air,

@@ -35,6 +35,8 @@ pub struct PassOutputs {
     /// What the reflection probes show, once one can be read. Made by the pass of the
     /// reflection probes.
     pub reflections: Option<Reflections>,
+    /// The part of the sky that each place sees. Made by the pass of the openness of the sky.
+    pub open_sky: Option<super::OpenSkyOutput>,
     /// The volume of the air between the camera and the surfaces, and the sampler that reads
     /// it. Made by the pass of the air.
     pub air: Option<(Arc<TextureView>, Arc<Sampler>)>,

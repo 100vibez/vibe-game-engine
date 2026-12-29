@@ -11,8 +11,8 @@ use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemappin
 use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, Smoothing, SunShadows,
-    Surface, Transparent,
+    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, SkyOpenness,
+    Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -101,6 +101,14 @@ pub struct RenderChoices {
     pub ray_shadows: Option<crate::rays::RayPreference>,
     /// Light that arrives from around a place.
     pub indirect_light: IndirectLight,
+    /// How finely each surface knows the part of the sky that it sees. Only with
+    /// [`IndirectLight::SkyOnly`]. Off gives every surface the light of the whole sky, also
+    /// indoors.
+    ///
+    /// Keep it off in a game with a cabin that is driven. The inside of a thing that moves is not
+    /// darkened yet, and its light jumps when the thing starts and stops. From `High` on it is not
+    /// for driving above 30 m/s until #1676: the picture waits for the cells there.
+    pub sky_openness: Quality,
     /// Ambient occlusion on the screen.
     pub ambient_occlusion: Quality,
     /// Short shadows where objects touch.
@@ -156,6 +164,7 @@ impl Default for RenderChoices {
             lamp_shadows: Quality::Off,
             ray_shadows: None,
             indirect_light: IndirectLight::SkyOnly,
+            sky_openness: Quality::Off,
             ambient_occlusion: Quality::Off,
             contact_shadows: false,
             reflections: Quality::Off,
@@ -221,6 +230,8 @@ impl RenderChoices {
             .map_or(LampShadows::None, LampShadows::of);
         config.ray_shadows = self.ray_shadows;
         config.indirect_light = self.indirect_light;
+        config.sky_openness =
+            (self.sky_openness.tier()).map_or(SkyOpenness::None, SkyOpenness::Cells);
         config.occlusion = self
             .ambient_occlusion
             .tier()
