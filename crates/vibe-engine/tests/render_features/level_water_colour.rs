@@ -295,14 +295,14 @@ fn req_rnd_093_a_wide_lamp_has_the_same_soft_shadow_on_water_and_ground() {
     assert!(differs, "the water mirrors nothing");
 }
 
-/// A white board behind the ground, under a wide lamp, and a small dark board far to its left if
-/// it is `blocked`. That one stands neither between the lamp and the white board nor in the way
+/// A board of a colour behind the ground, under a wide lamp, and a small dark board far to its left if
+/// it is `blocked`. That one stands neither between the lamp and the first board nor in the way
 /// of the camera or its mirror picture.
-fn white_board(ground: Ground, color: Vec3, blocked: bool) -> TestScene {
+fn lit_board(ground: Ground, color: Vec3, board: Vec3, blocked: bool) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0., 5., 5.), Vec3::ZERO);
     cover(&mut scene, ground, color, None);
-    let white = matte(1., 1., 1.);
-    scene.cube(Vec3::new(1.4, 2., -2.05), Vec3::new(1.8, 1.8, 0.1), white);
+    let board = matte(board.x, board.y, board.z);
+    scene.cube(Vec3::new(1.4, 2., -2.05), Vec3::new(1.8, 1.8, 0.1), board);
     if blocked {
         let place = Vec3::new(-2.22, 1.5, -2.03);
         scene.cube(place, Vec3::new(1.2, 0.06, 1.2), matte(0., 0., 0.));
@@ -333,44 +333,59 @@ fn req_rnd_093_a_mirrored_board_has_no_shadow_from_the_pixels_of_the_camera() {
     // The mirror picture has half the size. The pixel of the camera that has the number of its
     // pixel of the board sees this place on the ground, which the small board shades.
     let same_number = Vec3::new(-4.44, 0., -4.06);
-    let see = |ground, color, blocked| {
+    let see = |ground, color, of_board, blocked| {
         let places = [board, on_water, same_number];
-        light(&white_board(ground, color, blocked), &config, 40, &places)
+        let scene = lit_board(ground, color, of_board, blocked);
+        light(&scene, &config, 40, &places)
     };
-    let clear = require_gpu!(see(Ground::Water, Vec3::ZERO, false));
-    let blocked = see(Ground::Water, Vec3::ZERO, true).expect("same GPU");
+    let on_black = |of_board, blocked| see(Ground::Water, Vec3::ZERO, of_board, blocked);
+    let clear = require_gpu!(on_black(Vec3::ONE, false));
+    let blocked = on_black(Vec3::ONE, true).expect("same GPU");
     let left = [0, 1].map(|i| blocked[i].x / clear[i].x);
     println!(
         "left of the light: board {:.4}, mirrored {:.4}",
         left[0], left[1]
     );
-    assert!(clear[1].x > 0.02, "the water does not show the board");
+    // Bare ground is as bright there, but it does not follow the colour of the board.
+    let no_red = on_black(Vec3::new(0., 1., 1.), false).expect("same GPU");
+    let red = clear[1].x - no_red[1].x;
+    println!("the red of the board adds {red:.4} to the water");
+    assert!(red > 0.02, "the water does not show the board");
     assert!((left[0] - 1.).abs() < 0.01, "the board itself is shaded");
     assert!((left[1] - 1.).abs() < 0.01, "the mirrored board is shaded");
     // Without this shadow the test would find nothing. The even light of the sky stays in it.
-    let grey = |blocked| see(Ground::Matt, Vec3::splat(0.5), blocked).expect("same GPU")[2].x;
+    let grey = |blocked| {
+        let seen = see(Ground::Matt, Vec3::splat(0.5), Vec3::ONE, blocked);
+        seen.expect("same GPU")[2].x
+    };
     assert!(grey(true) < 0.75 * grey(false), "no shadow at that pixel");
+}
+
+/// The light of the ground at the origin under a roof that glows red.
+fn under_a_roof(ground: Ground, color: Vec3, glow: f32, openness: SkyOpenness) -> Option<Vec3> {
+    let mut scene = TestScene::new(Vec3::new(0., 2.7, 1.5), Vec3::ZERO);
+    cover(&mut scene, ground, color, None);
+    let roof = Material {
+        emissive: Vec3::X,
+        emissive_intensity: glow,
+        ..matte(0.5, 0.5, 0.5)
+    };
+    scene.cube(Vec3::new(0., 3., -0.5), Vec3::new(8., 0.3, 5.), roof);
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
+    let mut config = RenderConfig {
+        sky_openness: openness,
+        ..Default::default()
+    };
+    config.debug.uniform_sky = Some(1.);
+    Some(light(&scene, &config, 4, &[Vec3::ZERO])?[0])
 }
 
 // The part of the sky that a surface sees (REQ-RND-156) is one of the lights of the water.
 #[test]
 fn req_rnd_093_water_under_a_roof_gets_the_light_of_the_sky_that_ground_gets_there() {
-    let under_a_roof = |ground, color, openness| {
-        let mut scene = TestScene::new(Vec3::new(0., 2.7, 1.5), Vec3::ZERO);
-        cover(&mut scene, ground, color, None);
-        let roof = Vec3::new(8., 0.3, 5.);
-        scene.cube(Vec3::new(0., 3., -0.5), roof, matte(0.5, 0.5, 0.5));
-        scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
-        let mut config = RenderConfig {
-            sky_openness: openness,
-            ..Default::default()
-        };
-        config.debug.uniform_sky = Some(1.);
-        light(&scene, &config, 4, &[Vec3::ZERO])
-    };
     let own = |ground, openness| {
-        let all = under_a_roof(ground, MUD, openness)?;
-        Some(less(all, under_a_roof(ground, Vec3::ZERO, openness)?)[0])
+        let all = under_a_roof(ground, MUD, 0., openness)?;
+        Some(all - under_a_roof(ground, Vec3::ZERO, 0., openness)?)
     };
     let cells = SkyOpenness::Cells(QualityTier::Medium);
     let water = require_gpu!(own(Ground::Water, cells));
@@ -379,6 +394,14 @@ fn req_rnd_093_water_under_a_roof_gets_the_light_of_the_sky_that_ground_gets_the
     println!("under a roof: water {water}, ground {ground}, without the cells {open}");
     assert!(ground.x < 0.7 * open.x, "the roof takes no light");
     assert!(near(water, ground, 0.1), "water {water}, ground {ground}");
+    // In this same scene the water mirrors the roof, and ground does not.
+    let mirrored = [Ground::Water, Ground::Matt].map(|ground| {
+        let seen = |glow| under_a_roof(ground, MUD, glow, cells).expect("same GPU").x;
+        seen(24.) - seen(0.)
+    });
+    println!("a glowing roof adds {mirrored:?} to water and ground");
+    assert!(mirrored[0] > 0.2, "the water does not mirror the roof");
+    assert!(mirrored[1].abs() < 0.01, "the ground mirrors the roof");
 }
 
 #[test]
