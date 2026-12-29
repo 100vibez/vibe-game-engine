@@ -11,18 +11,21 @@ use image::Rgba32FImage;
 use vibe_engine::core::Transform;
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::fog::{FogAway, FogCurve, FogKnot, FogMode, FogSettings};
-use vibe_engine::renderer::{DirectionalLight, Mesh, PointLight, RenderConfig, Surface};
+use vibe_engine::renderer::{
+    DirectionalLight, LookAir, Material, Mesh, PointLight, RenderConfig, Surface, SurfaceLook,
+    SurfaceLooks,
+};
 
 mod sky;
 
 /// The light of the fog towards the sun, and in every direction where it has one colour.
-const TOWARDS: [f32; 3] = [0.9, 0.7, 0.5];
+pub(crate) const TOWARDS: [f32; 3] = [0.9, 0.7, 0.5];
 /// The light of the fog away from the sun.
-const AWAY: [f32; 3] = [0.3, 0.5, 0.8];
+pub(crate) const AWAY: [f32; 3] = [0.3, 0.5, 0.8];
 
 /// Clear to 10 m, then a depth for each colour that rises to 30 m and less steeply to 70 m.
 /// Away from the sun the fog is thinner.
-fn knots() -> Vec<FogKnot> {
+pub(crate) fn knots() -> Vec<FogKnot> {
     vec![
         FogKnot::new(0.0, [0.0; 3]),
         FogKnot::new(10.0, [0.0; 3]),
@@ -31,7 +34,7 @@ fn knots() -> Vec<FogKnot> {
     ]
 }
 
-fn fog(knots: Vec<FogKnot>, away: Option<FogAway>) -> FogSettings {
+pub(crate) fn fog(knots: Vec<FogKnot>, away: Option<FogAway>) -> FogSettings {
     FogSettings {
         enabled: true,
         mode: FogMode::Curve,
@@ -42,7 +45,7 @@ fn fog(knots: Vec<FogKnot>, away: Option<FogAway>) -> FogSettings {
     }
 }
 
-fn two_colours() -> Option<FogAway> {
+pub(crate) fn two_colours() -> Option<FogAway> {
     Some(FogAway {
         color: AWAY,
         ..FogAway::default()
@@ -50,24 +53,27 @@ fn two_colours() -> Option<FogAway> {
 }
 
 /// What a picture is taken of: the wall at a distance, a sun at an angle from the ray of the
-/// middle of the picture, and the way surfaces are lit.
+/// middle of the picture, the way surfaces are lit, and the air that the wall stands for.
 #[derive(Clone, Copy)]
-struct View {
-    distance: f32,
-    sun: Option<f32>,
-    surface: Surface,
+pub(crate) struct View {
+    pub distance: f32,
+    pub sun: Option<f32>,
+    pub surface: Surface,
+    /// The wall names a look without bands that stands for this air (REQ-RND-160).
+    pub air: Option<LookAir>,
 }
 
 impl View {
-    fn at(distance: f32) -> Self {
+    pub fn at(distance: f32) -> Self {
         Self {
             distance,
             sun: None,
             surface: Surface::Deferred,
+            air: None,
         }
     }
 
-    fn with_sun(self, degrees: f32) -> Self {
+    pub fn with_sun(self, degrees: f32) -> Self {
         Self {
             sun: Some(degrees),
             ..self
@@ -75,7 +81,7 @@ impl View {
     }
 
     /// The picture, in `fog` if any.
-    fn picture(self, fog: Option<&FogSettings>) -> Option<Rgba32FImage> {
+    pub fn picture(self, fog: Option<&FogSettings>) -> Option<Rgba32FImage> {
         let scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
         let config = RenderConfig {
             surface: self.surface,
@@ -85,7 +91,23 @@ impl View {
         let world = renderer.world_mut();
         let place = Transform::from_position(Vec3::new(0.0, 0.0, -self.distance - 0.5));
         let size = Vec3::new(1200.0, 1200.0, 1.0);
-        world.spawn((place.with_scale(size), Mesh::cube(), matte(0.5, 0.5, 0.5)));
+        let mut grey = matte(0.5, 0.5, 0.5);
+        if let Some(air) = self.air {
+            grey = Material {
+                look: Some("deep".to_owned()),
+                ..grey
+            };
+            let look = SurfaceLook {
+                bands: false,
+                air: Some(air),
+                ..SurfaceLook::named("deep")
+            };
+            world.spawn((SurfaceLooks {
+                looks: vec![look],
+                default_look: None,
+            },));
+        }
+        world.spawn((place.with_scale(size), Mesh::cube(), grey));
         let lamp = PointLight::new(Vec3::ONE, 300.0)
             .with_intensity(20000.0)
             .with_shadows(false);
@@ -102,19 +124,19 @@ impl View {
     }
 
     /// The middle of the picture without fog and in `fog`.
-    fn pair(self, fog: &FogSettings) -> Option<(Vec3, Vec3)> {
+    pub fn pair(self, fog: &FogSettings) -> Option<(Vec3, Vec3)> {
         let plain = middle(&self.picture(None)?);
         Some((plain, middle(&self.picture(Some(fog))?)))
     }
 }
 
 /// The light of a place seen through fog of the optical `depth` and the light `colour`.
-fn through(place: Vec3, depth: [f32; 3], colour: [f32; 3]) -> Vec3 {
+pub(crate) fn through(place: Vec3, depth: [f32; 3], colour: [f32; 3]) -> Vec3 {
     let seen = Vec3::from(depth).map(|d| (-d).exp());
     place * seen + Vec3::from(colour) * (Vec3::ONE - seen)
 }
 
-fn assert_near(measured: Vec3, expected: Vec3, what: &str) {
+pub(crate) fn assert_near(measured: Vec3, expected: Vec3, what: &str) {
     println!("{what}: {measured}, expected {expected}");
     for c in 0..3 {
         let ratio = measured[c] / expected[c];

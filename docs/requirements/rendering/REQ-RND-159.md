@@ -7,7 +7,7 @@
 | Priority | High |
 | Status | Implemented |
 | Source | Issue #1681, the air of the second route of the drive (#1589), measured against the sheets of its design |
-| Crates | `vibe-renderer`, `vibe-engine`, `vibe-scene` |
+| Crates | `vibe-renderer`, `vibe-engine`, `vibe-scene`, `vibe-editor` |
 
 ## Requirement
 
@@ -33,6 +33,7 @@ The colours of the air on those sheets are those of the low sky in the two direc
 8. A scene file names the mode as `Curve`, the knots as `curve.knots` with `distance` in metres, `depth` and, where it differs, `away`; the second colour as `curve.away` with `color`, `towards_until` and `away_from` in degrees; and the setting for the sky as `over_sky`. A file without them reads as before. The shader reads the 24 nearest knots, the one at the camera among them; more are left out with a message in the log.
 9. A scene that has this fog under the built-in sky with the air of the sky model switched on gets one message in the log that says so: the two airs lie over each other, and the scene has to switch the air of the sky model off or fit its curve with it.
 10. With the fog as it was, every picture is the same as before.
+11. The editor offers the mode among the others. For it the inspector shows the rows that the mode reads (no density, no clear distance, no height), and in every mode a row for whether the sky is seen through the fog. It keeps the knots that a scene file has; it has no rows for them.
 
 ## Verification
 
@@ -44,14 +45,15 @@ The colours of the air on those sheets are those of the low sky in the two direc
 | 4 | `req_rnd_159_the_fog_away_from_the_sun_has_its_own_colour_and_depth`; `req_rnd_159_the_second_colour_and_its_angles_reach_the_shader`, `req_rnd_159_angles_that_are_the_wrong_way_round_keep_the_step_rising` |
 | 5 | `req_rnd_159_one_colour_or_no_sun_is_the_fog_towards_the_sun_everywhere` |
 | 6 | `req_rnd_159_lit_fog_of_a_curve_has_the_light_of_other_lit_fog` |
-| 7 | `req_rnd_159_the_sky_can_be_left_as_it_is` in `crates/vibe-engine/tests/render_features/fog_curve/sky.rs`; `req_rnd_159_whether_the_sky_is_seen_through_the_fog_reaches_the_shader` |
+| 7 | `req_rnd_159_the_sky_can_be_left_as_it_is` and `req_rnd_159_the_sky_in_still_water_is_left_as_it_is_too` in `crates/vibe-engine/tests/render_features/fog_curve/sky.rs`; `req_rnd_159_whether_the_sky_is_seen_through_the_fog_reaches_the_shader` |
 | 8 | `req_rnd_159_a_scene_file_names_the_curve_and_an_older_file_reads_as_before`, `req_rnd_159_the_knots_reach_the_shader_in_the_order_of_their_distances`, `req_rnd_159_of_more_knots_than_the_shader_reads_the_nearest_are_kept` |
-| 9 | `req_rnd_159_two_airs_over_each_other_are_said_once` in `crates/vibe-engine/src/render/state/two_airs.rs` |
+| 9 | `req_rnd_159_two_airs_over_each_other_are_said_once` and `req_rnd_159_other_fog_under_the_air_of_the_sky_is_not_two_airs` in `crates/vibe-engine/src/render/state/sky/two_airs.rs`; that the frame gives the message, by inspection of `SceneSky::give_to` |
 | 10 | `scripts/same_pictures.sh` against `develop`, reported in the pull request |
+| 11 | `req_rnd_159_the_fog_shows_the_rows_that_its_falloff_reads` in `crates/vibe-editor/src/shell/inspector/environment/parts.rs`; the mode among the choices, by inspection of the fog's entry in `crates/vibe-scene/src/registry/described.rs` |
 
 ## Notes
 
-**Levels of hardware (#1585).** The curve is the same at every level: it is arithmetic in the shaders that already apply the fog, reads no texture and adds no pass. For each pixel it is at most 23 comparisons, four reads of the fog's block and two exponentials of three numbers. Measured on an RTX 2080 SUPER with a trial of 17 knots and two colours, on the grey model of the route: no difference to a frame without fog at 1920 × 1080 in the lowest, the middle and the high settings, and about 0.06 ms at 2560 × 1440 in the lowest, near what the measurement can tell apart (issue #1681). **A phone was not measured.** The number of knots is data of the scene, so a level that needs fewer gets them from the scene without another shader. Computed on the sheets of the route: with 10 of its 17 knots the worst error at the knots is 0.008 in what comes through and 0.004 in what is added, inside the 0.02 and 0.005 that the design allows; with 8 it is 0.019 and 0.013.
+**Levels of hardware (#1585).** The curve is the same at every level: it is arithmetic in the shaders that already apply the fog, reads no texture and adds no pass. For each pixel it is at most 22 comparisons, four reads of the fog's block and two exponentials of three numbers. Measured on an RTX 2080 SUPER with a trial of 17 knots and two colours, on the grey model of the route: no difference to a frame without fog at 1920 × 1080 in the lowest, the middle and the high settings, and about 0.06 ms at 2560 × 1440 in the lowest, near what the measurement can tell apart (issue #1681). **A phone was not measured.** The number of knots is data of the scene, so a level that needs fewer gets them from the scene without another shader. Computed on the sheets of the route: with 10 of its 17 knots the worst error at the knots is 0.008 in what comes through and 0.004 in what is added, inside the 0.02 and 0.005 that the design allows; with 8 it is 0.019 and 0.013.
 
 **The air of the sky model.** Under the built-in sky that air takes 0.7 to 0.9 % at 100 m and 2.0 to 2.9 % at 312 m and adds 0.5 % and 1.7 to 1.9 % of the light of the low sky (measured, issue #1681). That is of the size of a whole curve for open air, hence criterion 9. Under a sky from a picture the air of the sky model lets everything through.
 
@@ -61,4 +63,4 @@ The colours of the air on those sheets are those of the low sky in the two direc
 
 **A way that begins later.** Behind the surface of level water the way through the fog begins at the water; the curve counts from the camera there too, as the clear distance does (REQ-RND-151).
 
-The curve of a scene can change while it runs: a game that blends two profiles along a route writes the blended knots into the settings of the fog. The editor shows the mode among the others and keeps the knots that a scene file has; rows for the knots are not part of this requirement.
+The curve of a scene can change while it runs: a game that blends two profiles along a route writes the blended knots into the settings of the fog. Rows for the knots in the editor are not part of this requirement.
