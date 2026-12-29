@@ -19,11 +19,9 @@ impl RenderState {
         passes: &mut PassResources,
     ) {
         self.over_time.elapsed_seconds += f64::from(passes.delta_time);
-        passes.water = data.water.map(|mut body| {
-            body.time
-                .get_or_insert(self.over_time.elapsed_seconds as f32);
-            body
-        });
+        // The water keeps the time that the world gave it, or none: the seconds that this
+        // renderer counts are not a time of the world.
+        passes.water = data.water;
         let water_changed = self.features.set_water(data.water.is_some());
         let looks_changed = self.features.set_looks(data.lights.looks.is_some());
         let focus = &mut self.over_time.focus;

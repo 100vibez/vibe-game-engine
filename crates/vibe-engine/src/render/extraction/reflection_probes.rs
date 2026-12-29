@@ -54,9 +54,10 @@ pub(super) fn water(world: &mut World) -> Option<vibe_renderer::WaterBody> {
     })
 }
 
-/// The time of the world in the picture of this frame, in seconds, if the world has a clock
-/// (REQ-CORE-035). It is not the time of the program: what follows it stands while a game
-/// has stopped its world, and is the same again when the world is set to the same time.
+/// The time of the world in the picture of this frame, in seconds (REQ-CORE-035, criterion
+/// 5), if the world has its clock and its fixed step. It is not the time of the program: it
+/// is the same again when the world is set to the same time, and when a game stops the
+/// clock it goes on to the time of that clock, within one step, and stands there.
 fn world_time(world: &World) -> Option<f32> {
     let clock = world.get_resource::<vibe_core::WorldClock>()?;
     let fixed = world.get_resource::<vibe_core::FixedTime>()?;
@@ -83,5 +84,37 @@ mod tests {
         world.despawn(a);
         assert_eq!(water(&mut world).expect("remaining level").entity, b);
         assert!(world.contains_resource::<WaterWarning>());
+    }
+
+    // REQ-RND-093, criterion 1, with REQ-CORE-035, criterion 5.
+    #[test]
+    fn req_rnd_093_the_time_of_water_is_that_of_the_picture_between_two_steps() {
+        use std::time::Duration;
+        use vibe_core::{App, Clock, FixedTime, WorldClock};
+        let mut app = App::new();
+        let step = Duration::from_millis(10);
+        app.world_mut().resource_mut::<FixedTime>().set_step(step);
+        let frame = |app: &mut App, millis: u64| {
+            let length = Duration::from_millis(millis);
+            app.world_mut().resource_mut::<Clock>().set_frame(length);
+            app.update();
+            world_time(app.world()).expect("a world with its clock")
+        };
+        let close = |time: f32, wanted: f32| (time - wanted).abs() < 1e-6;
+        // Two steps and half of a third: the clock is at 20 ms, the picture at 15 ms.
+        assert!(close(frame(&mut app, 25), 0.015));
+        // A clock that is stopped keeps its 20 ms. The picture goes on to that time, which
+        // it reaches with the next step, and stands there.
+        app.world_mut().resource_mut::<WorldClock>().pause();
+        assert!(close(frame(&mut app, 3), 0.018));
+        assert!(close(frame(&mut app, 3), 0.020));
+        assert!(close(frame(&mut app, 34), 0.020));
+        // Without the clock, or without the step, there is no time of the world.
+        let clock = app.world_mut().remove_resource::<WorldClock>();
+        assert_eq!(world_time(app.world()), None);
+        app.world_mut().insert_resource(clock.expect("the clock"));
+        app.world_mut().remove_resource::<FixedTime>();
+        assert_eq!(world_time(app.world()), None);
+        assert_eq!(world_time(&World::new()), None);
     }
 }
