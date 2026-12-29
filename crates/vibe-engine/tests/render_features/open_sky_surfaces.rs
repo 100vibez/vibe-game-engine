@@ -1,0 +1,151 @@
+//! REQ-RND-156: the openness of the sky for rough mirrors, for clear coats and under cards with a
+//! mask.
+
+use vibe_engine::math::Vec3;
+use vibe_engine::renderer::{Material, QualityTier, SkyOpenness};
+
+use crate::common::split_texture;
+use crate::open_sky::{light, matt, room, scene, v, Block};
+
+const TIERS: [QualityTier; 3] = [QualityTier::Low, QualityTier::Medium, QualityTier::High];
+
+/// A picture of one colour.
+fn plain(name: &str, colour: [u8; 4]) -> String {
+    split_texture(name, colour, colour)
+}
+
+// REQ-RND-156, criterion 2
+#[test]
+fn req_rnd_156_a_rough_floor_mirrors_no_sky_in_a_closed_room() {
+    let rough = Material {
+        roughness: 0.6,
+        metallic: 1.0,
+        ..Default::default()
+    };
+    let (eye, place) = (v(0.5, 2.0, 2.6), v(0.3, 0.0, 0.2));
+    let span = vec![[v(-40.0, 5.0, -4.0), v(40.0, 6.0, 4.0)]];
+    let sees = |boxes: &[Block], openness| {
+        let scene = scene(eye, place, boxes, &rough);
+        light(&scene, place, openness)
+    };
+    let Some(whole) = sees(&[], SkyOpenness::None) else {
+        return;
+    };
+    for tier in TIERS {
+        let sees = |boxes: &[Block]| sees(boxes, SkyOpenness::Cells(tier)).expect("a GPU") / whole;
+        let (open, under, closed) = (sees(&[]), sees(&span), sees(&room()));
+        println!("{tier:?}: open ground {open:.3}, under a span {under:.3}, a room {closed:.3}");
+        assert!(open > 0.7, "{tier:?}: {open} on open ground");
+        assert!(under < open - 0.2, "{tier:?}: {under} under a span");
+        assert!(closed < 0.05, "{tier:?}: {closed} in a closed room");
+    }
+}
+
+/// How open the sky is to the coat of a floor whose normal map leans the surface below it.
+///
+/// The light of the surface below is known from the same floor without a coat, and the part that
+/// the coat reflects from both floors under the whole sky.
+fn seen_by_coat(boxes: &[Block], normals: &str, tier: QualityTier) -> Option<f32> {
+    let (eye, place) = (v(0.0, 3.0, 3.0), Vec3::ZERO);
+    let floor = |coat: f32| Material {
+        base_color: v(0.0, 0.0, 0.0).extend(1.0),
+        roughness: 0.9,
+        clearcoat: coat,
+        clearcoat_roughness: 0.05,
+        ..Default::default()
+    };
+    let sees = |coat: f32, openness| {
+        let floor = floor(coat).with_normal_texture(normals.to_owned());
+        light(&scene(eye, place, boxes, &floor), place, openness)
+    };
+    let (bare, coated) = (sees(0.0, SkyOpenness::None)?, sees(1.0, SkyOpenness::None)?);
+    // The even sky has a brightness of 1.
+    let part = (coated - bare) / (1.0 - bare);
+    let openness = SkyOpenness::Cells(tier);
+    let (bare, coated) = (sees(0.0, openness)?, sees(1.0, openness)?);
+    Some((coated - (1.0 - part) * bare) / part)
+}
+
+// REQ-RND-156, criterion 2
+#[test]
+fn req_rnd_156_a_clear_coat_has_its_own_view_of_the_sky() {
+    // A slit of sky along x, into which the coat mirrors, and a roof with a slit behind it.
+    let slit = |low: f32, high: f32| {
+        [
+            [v(-60.0, 4.0, -40.0), v(60.0, 5.0, low)],
+            [v(-60.0, 4.0, high), v(60.0, 5.0, 40.0)],
+        ]
+    };
+    // The coat mirrors straight to z = -4 at that height.
+    let (open, closed) = (slit(-6.5, -2.0), slit(2.0, 6.5));
+    let flat = plain("coat_flat", [128, 128, 255, 255]);
+    let leaning = [
+        plain("coat_leans_x", [218, 128, 218, 255]),
+        plain("coat_leans_y", [128, 218, 218, 255]),
+        plain("coat_leans_back", [128, 38, 218, 255]),
+    ];
+    let mut wrong = Vec::new();
+    for tier in TIERS {
+        for (name, boxes, is_open) in [("open", &open, true), ("closed", &closed, false)] {
+            let Some(own) = seen_by_coat(boxes, &flat, tier) else {
+                return;
+            };
+            let others = leaning
+                .each_ref()
+                .map(|normals| seen_by_coat(boxes, normals, tier).expect("a GPU"));
+            println!("{tier:?}, {name}: {own:.3}, with a leaning surface below {others:.3?}");
+            let is_right = if is_open { own > 0.7 } else { own < 0.4 };
+            let keeps = others.iter().all(|other| (other - own).abs() < 0.05);
+            if !is_right || !keeps {
+                wrong.push(format!("{tier:?}, {name}: {own:.3}, {others:.3?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+// REQ-RND-156, criterion 7
+#[test]
+fn req_rnd_156_a_card_holds_back_what_its_mask_draws() {
+    // A card 1 m above the floor, seen from beside it.
+    let (eye, place) = (v(0.0, 0.5, 6.0), Vec3::ZERO);
+    let card = |alpha: u8, material_alpha: f32, cutoff: f32| {
+        let mut scene = scene(eye, place, &[], &matt());
+        let picture = plain(&format!("card_{alpha}"), [255, 255, 255, alpha]);
+        let mut card = matt()
+            .with_base_color_texture(picture)
+            .with_alpha_cutoff(cutoff);
+        card.base_color.w = material_alpha;
+        scene.cube(v(0.0, 1.0, 0.0), v(8.0, 0.02, 8.0), card);
+        light(&scene, place, SkyOpenness::Cells(QualityTier::Medium))
+    };
+    let Some(solid) = card(255, 1.0, 0.5) else {
+        return;
+    };
+    let none = scene(eye, place, &[], &matt());
+    let none = light(&none, place, SkyOpenness::Cells(QualityTier::Medium)).expect("a GPU");
+    assert!(
+        solid < 0.5 * none,
+        "a solid card gives no shade: {solid}, {none}"
+    );
+    // The mask draws what is at least at the cutoff.
+    let cases = [
+        ("102 of 255 at 0.5", (102, 1.0, 0.5), none),
+        ("153 of 255 at 0.5", (153, 1.0, 0.5), solid),
+        ("153 of 255 at 0.7", (153, 1.0, 0.7), none),
+        (
+            "153 of 255, half of it by the material",
+            (153, 0.5, 0.5),
+            none,
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (name, (alpha, material_alpha, cutoff), expected) in cases {
+        let light = card(alpha, material_alpha, cutoff).expect("a GPU");
+        println!("{name}: {light:.3}, expected {expected:.3}");
+        if (light - expected).abs() > 0.02 * none {
+            wrong.push(format!("{name}: {light:.3}, expected {expected:.3}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

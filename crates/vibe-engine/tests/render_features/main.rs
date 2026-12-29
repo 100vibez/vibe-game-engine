@@ -67,6 +67,8 @@ mod neighbour_lamp_cost;
 mod normal_bits;
 mod normal_green;
 mod open_sky;
+mod open_sky_changes;
+mod open_sky_surfaces;
 mod orthographic;
 mod orthographic_view;
 mod pass_times;

@@ -11,17 +11,17 @@ use crate::common::*;
 use crate::surface_looks::{renderer, SIZE};
 
 /// A box of the scene, by its corners.
-type Block = [Vec3; 2];
+pub(crate) type Block = [Vec3; 2];
 
 /// The part of the light that what hides the sky sends back at the most.
 const RETURNED: f32 = 0.18;
 
-fn v(x: f32, y: f32, z: f32) -> Vec3 {
+pub(crate) fn v(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
 }
 
 /// A rough white material, whose light is almost all matt.
-fn matt() -> Material {
+pub(crate) fn matt() -> Material {
     Material {
         roughness: 1.0,
         metallic: 0.0,
@@ -30,7 +30,7 @@ fn matt() -> Material {
 }
 
 /// A scene of boxes on a wide ground, seen by a camera that looks at a place.
-fn scene(eye: Vec3, place: Vec3, boxes: &[Block], material: &Material) -> TestScene {
+pub(crate) fn scene(eye: Vec3, place: Vec3, boxes: &[Block], material: &Material) -> TestScene {
     let mut scene = TestScene::new(eye, place);
     let ground = [v(-150.0, -2.0, -150.0), v(150.0, 0.0, 150.0)];
     for [low, high] in boxes.iter().chain([&ground]) {
@@ -42,7 +42,7 @@ fn scene(eye: Vec3, place: Vec3, boxes: &[Block], material: &Material) -> TestSc
 }
 
 /// The light of a place under an even sky, or `None` without a GPU.
-fn light(scene: &TestScene, place: Vec3, openness: SkyOpenness) -> Option<f32> {
+pub(crate) fn light(scene: &TestScene, place: Vec3, openness: SkyOpenness) -> Option<f32> {
     light_under(1.0, scene, place, openness)
 }
 
@@ -55,7 +55,11 @@ fn light_under(sky: f32, scene: &TestScene, place: Vec3, openness: SkyOpenness) 
 }
 
 /// A renderer whose cells are all there, or `None` without a GPU.
-fn at_rest(sky: f32, scene: &TestScene, openness: SkyOpenness) -> Option<HeadlessRenderer> {
+pub(crate) fn at_rest(
+    sky: f32,
+    scene: &TestScene,
+    openness: SkyOpenness,
+) -> Option<HeadlessRenderer> {
     let mut config = RenderConfig {
         sky_openness: openness,
         ..Default::default()
@@ -66,16 +70,32 @@ fn at_rest(sky: f32, scene: &TestScene, openness: SkyOpenness) -> Option<Headles
         color: Vec3::ZERO,
         intensity: 0.0,
     });
-    // Threads make the cells. The last ones fade in within half a second.
+    wait_for_cells(&mut renderer);
+    Some(renderer)
+}
+
+/// Threads make the cells. The last ones fade in within half a second.
+pub(crate) fn wait_for_cells(renderer: &mut HeadlessRenderer) {
     renderer.set_frame_seconds(0.1);
     for _ in 0..2000 {
         renderer.run(1).expect("a frame should render");
         if !renderer.measures_light() {
-            return Some(renderer);
+            return;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     panic!("the cells do not come to rest");
+}
+
+/// The walls and the roof of a closed room of 6 × 6 m, 4 m high, on the ground around the origin.
+pub(crate) fn room() -> [Block; 5] {
+    [
+        [v(-4.0, 0.0, -4.0), v(-3.0, 4.0, 4.0)],
+        [v(3.0, 0.0, -4.0), v(4.0, 4.0, 4.0)],
+        [v(-4.0, 0.0, -4.0), v(4.0, 4.0, -3.0)],
+        [v(-4.0, 0.0, 3.0), v(4.0, 4.0, 4.0)],
+        [v(-4.0, 4.0, -4.0), v(4.0, 5.0, 4.0)],
+    ]
 }
 
 /// Whether a ray meets a box.
@@ -105,18 +125,11 @@ fn counted(place: Vec3, boxes: &[Block]) -> f32 {
 #[test]
 fn req_rnd_156_a_floor_has_the_light_of_the_sky_that_it_sees() {
     let along = |x: f32, to: f32| [v(x, 0.0, -100.0), v(to, 8.0, 100.0)];
-    let room = [
-        [v(-4.0, 0.0, -4.0), v(-3.0, 4.0, 4.0)],
-        [v(3.0, 0.0, -4.0), v(4.0, 4.0, 4.0)],
-        [v(-4.0, 0.0, -4.0), v(4.0, 4.0, -3.0)],
-        [v(-4.0, 0.0, 3.0), v(4.0, 4.0, 4.0)],
-        [v(-4.0, 4.0, -4.0), v(4.0, 5.0, 4.0)],
-    ];
     let scenes: [(&str, Vec<Block>); 4] = [
         ("open ground", vec![]),
         ("a cut", vec![along(-9.0, -3.3), along(3.3, 9.0)]),
         ("a span", vec![[v(-40.0, 5.0, -3.0), v(40.0, 6.0, 3.0)]]),
-        ("a closed room", room.to_vec()),
+        ("a closed room", room().to_vec()),
     ];
     let place = v(0.3, 0.0, 0.2);
     for (name, boxes) in scenes {
@@ -140,7 +153,7 @@ fn req_rnd_156_a_floor_has_the_light_of_the_sky_that_it_sees() {
 /// ray is open.
 type MirrorCase = (&'static str, Vec<[Vec3; 2]>, Vec3, Vec3, bool);
 
-fn mirror_cases() -> [MirrorCase; 6] {
+fn mirror_cases() -> [MirrorCase; 7] {
     let span = vec![[v(-40.0, 5.0, -4.0), v(40.0, 6.0, 4.0)]];
     let cut = vec![
         [v(-9.0, 0.0, -100.0), v(-3.3, 8.0, 100.0)],
@@ -187,6 +200,13 @@ fn mirror_cases() -> [MirrorCase; 6] {
             cut,
             v(-2.5, 1.5, 0.0),
             v(1.0, 0.0, 0.0),
+            false,
+        ),
+        (
+            "a closed room",
+            room().to_vec(),
+            v(0.5, 2.0, 2.6),
+            v(0.3, 0.0, 0.2),
             false,
         ),
     ]

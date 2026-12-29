@@ -270,6 +270,59 @@ mod tests {
         assert_eq!(made(&mut keeper).len(), 64);
     }
 
+    /// The sides of boxes.
+    fn boxes(all: &[[Vec3; 2]]) -> Arc<Occluders> {
+        let sides = all.iter().flat_map(|[low, high]| {
+            let corner = move |bits: usize| {
+                let side = |axis: usize| [low[axis], high[axis]][bits >> axis & 1];
+                Vec3::new(side(0), side(1), side(2))
+            };
+            let sides = [
+                [0, 4, 6, 2],
+                [1, 3, 7, 5],
+                [0, 1, 5, 4],
+                [2, 6, 7, 3],
+                [0, 2, 3, 1],
+                [4, 5, 7, 6],
+            ];
+            let halves = sides
+                .into_iter()
+                .flat_map(|[a, b, c, d]| [[a, b, c], [a, c, d]]);
+            halves.map(move |corners| Occluder {
+                corners: corners.map(corner),
+                cover: 1.0,
+            })
+        });
+        Arc::new(Occluders::new(sides))
+    }
+
+    // REQ-RND-156, criterion 8
+    #[test]
+    fn req_rnd_156_what_shades_a_wall_that_a_block_sees_makes_the_block_again() {
+        let wall = [Vec3::new(13.0, 95.0, -4.0), Vec3::new(14.0, 105.0, 5.0)];
+        // 139 m above the block, on the way of the sun to the wall.
+        let shade = [Vec3::new(-48.0, 155.0, -6.0), Vec3::new(-36.0, 156.0, 6.0)];
+        let to_sun = Vec3::new(-1.0, 1.0, 0.0).normalize();
+        let mut keeper = Keeper::new(&[2], Detail::Coarse);
+        keeper.take_sun(Some(to_sun));
+        keeper.follow(Vec3::splat(8.0));
+        keeper.take_scene(boxes(&[wall]), &[]);
+        let place = BlockPlace {
+            number: glam::IVec3::ZERO,
+            doubled: 2,
+        };
+        let of_place = |all: Vec<OpenBlock>| all.into_iter().rfind(|block| block.place == place);
+        let before = of_place(made(&mut keeper)).expect("the block");
+
+        let both = boxes(&[wall, shade]);
+        let fresh = OpenBlock::new(place, &both, Some(to_sun), Detail::Coarse);
+        assert_ne!(before.lit, fresh.lit, "the shade changes nothing");
+        keeper.take_scene(both, &[shade]);
+        let after = of_place(made(&mut keeper)).unwrap_or(before);
+        let wrong = after.lit.iter().zip(&fresh.lit).filter(|(a, b)| a != b);
+        assert_eq!(wrong.count(), 0, "cells with the light of before");
+    }
+
     #[test]
     fn a_block_that_the_camera_has_left_is_not_taken() {
         let mut keeper = Keeper::new(&[2], Detail::Coarse);

@@ -1,0 +1,113 @@
+//! REQ-RND-156: the openness of the sky after a cut of the camera and after a change of the scene.
+
+use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
+use vibe_engine::math::{Quat, Vec3};
+use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::renderer::{DirectionalLight, Material, QualityTier, SkyOpenness};
+
+use crate::common::*;
+use crate::open_sky::{at_rest, light, matt, room, scene, v, wait_for_cells, Block};
+use crate::surface_looks::SIZE;
+
+const TIERS: [QualityTier; 3] = [QualityTier::Low, QualityTier::Medium, QualityTier::High];
+
+/// The light of the pixel in the middle of the picture, which shows what the camera looks at.
+fn middle(renderer: &mut HeadlessRenderer, frames: u32) -> Vec3 {
+    let picture = renderer.render_hdr(frames);
+    let picture = picture.expect("a frame should render");
+    Vec3::from_slice(&picture.get_pixel(SIZE.0 / 2, SIZE.1 / 2).0)
+}
+
+// REQ-RND-156, criterion 5
+#[test]
+fn req_rnd_156_a_cut_to_another_closed_room_shows_no_sky() {
+    let (eye, place) = (v(0.5, 2.0, 2.6), v(0.3, 0.0, 0.2));
+    let turn = Quat::from_mat4(&look_at_mat4(eye, place, Vec3::Y).inverse());
+    // Rooms that stand still, each on a floor of its own. The windows of cells reach 128 m.
+    let away = [1000.0, 70.0, 150.0, 200.0];
+    let moved = |by: f32| {
+        let floor = [v(-4.0, -1.0, -4.0), v(4.0, 0.0, 4.0)];
+        let blocks = room().into_iter().chain([floor]);
+        blocks.map(move |block| block.map(|corner| corner + Vec3::X * by))
+    };
+    let blocks: Vec<Block> = room()
+        .into_iter()
+        .chain(away.into_iter().flat_map(moved))
+        .collect();
+    let rooms = scene(eye, place, &blocks, &matt());
+    let open = scene(eye, place, &[], &matt());
+    let Some(whole) = light(&open, place, SkyOpenness::None) else {
+        return;
+    };
+    let mut wrong = Vec::new();
+    for tier in TIERS {
+        let mut renderer = at_rest(1.0, &rooms, SkyOpenness::Cells(tier)).expect("a GPU");
+        renderer.set_frame_seconds(1.0 / 60.0);
+        for by in away {
+            // From the first room each time.
+            renderer.move_camera(eye, turn);
+            wait_for_cells(&mut renderer);
+            renderer.set_frame_seconds(1.0 / 60.0);
+            renderer.move_camera(eye + Vec3::X * by, turn);
+            let start = std::time::Instant::now();
+            let light: Vec<f32> = (0..5).map(|_| middle(&mut renderer, 1).y / whole).collect();
+            let time = start.elapsed().as_secs_f32();
+            println!("{tier:?}, a cut of {by} m: {light:.3?} in {time:.2} s");
+            if light.iter().any(|light| *light > 0.02) {
+                wrong.push(format!("{tier:?}, {by} m: {light:.3?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A floor in the shade beside a wall in the sun, which has a colour.
+fn beside_a_wall(colour: Vec3) -> TestScene {
+    let mut scene = TestScene::new(v(0.3, 3.0, 3.0), Vec3::ZERO);
+    scene.cube(v(0.0, -1.0, 0.0), v(300.0, 2.0, 300.0), matt());
+    scene.cube(v(1.25, 1.0, 0.0), v(0.5, 2.0, 6.0), matt());
+    let wall = Material {
+        base_color: colour.extend(1.0),
+        ..matt()
+    };
+    scene.cube(v(-3.5, 4.0, 0.0), v(1.0, 8.0, 200.0), wall);
+    scene.sun(DirectionalLight::new(v(-0.9, -0.44, 0.0), Vec3::ONE).with_intensity(4.0));
+    scene
+}
+
+/// Paints the high wall.
+fn paint(renderer: &mut HeadlessRenderer, colour: Vec3) {
+    let world = renderer.world_mut();
+    let mut all = world.query::<(&vibe_engine::prelude::Transform, &mut Material)>();
+    for (place, mut material) in all.iter_mut(world) {
+        if place.scale.y > 7.0 {
+            material.base_color = colour.extend(1.0);
+        }
+    }
+}
+
+// REQ-RND-156, criterion 10
+#[test]
+fn req_rnd_156_a_wall_that_is_painted_sends_back_its_new_colour() {
+    let red = v(1.0, 0.0, 0.0);
+    let openness = SkyOpenness::Cells(QualityTier::Medium);
+    let Some(mut painted) = at_rest(0.0, &beside_a_wall(Vec3::ONE), openness) else {
+        return;
+    };
+    let white = middle(&mut painted, 20);
+    paint(&mut painted, red);
+    painted.run(5).expect("frames should render");
+    wait_for_cells(&mut painted);
+    let after = middle(&mut painted, 20);
+    let mut fresh = at_rest(0.0, &beside_a_wall(red), openness).expect("a GPU");
+    let fresh = middle(&mut fresh, 20);
+    println!(
+        "beside a white wall {white:.4}, painted red {after:.4}, red from the start {fresh:.4}"
+    );
+    assert!(fresh.y < 0.8 * white.y, "the wall gives too little light");
+    let off = (after - fresh).abs().max_element();
+    assert!(
+        off < 0.02 * white.y,
+        "painted {after}, from the start {fresh}"
+    );
+}
