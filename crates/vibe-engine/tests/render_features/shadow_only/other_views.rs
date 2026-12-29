@@ -333,6 +333,42 @@ fn req_rnd_157_an_editor_shows_no_coat_on_what_only_casts() {
 
 // REQ-RND-157, criterion 7
 #[test]
+fn req_rnd_157_an_editor_shows_one_colour_under_a_normal_map() {
+    // Half of the map leans the surface away from where it faces. Under a strong sun the
+    // highlight of a surface that is no metal would show the border of the halves.
+    let leaning = [36, 128, 190, 255];
+    let map = split_texture("shadow_only_normals", [128, 128, 255, 255], leaning);
+    let mapped = red_matte().with_normal_texture(map);
+    let renderer = with_shadows(|config| config.debug.shadow_only_shown = true);
+    // The strong sun is for what only casts. A cube that is seen would be all white under
+    // it, so that one has the sun of the other tests.
+    let cube = |name: &str, material: &Material, shadow: MeshShadow| {
+        let mut view = cube_in_the_picture(name, &renderer);
+        let sun = if shadow == MeshShadow::Only {
+            100.0
+        } else {
+            2.0
+        };
+        view.scene = floor_under_a_sun(EYE, sun_light().direction, sun);
+        view.thing = (Vec3::new(1.0, 2.0, 0.0), Vec3::splat(3.0), material.clone());
+        view.shoot(Some(shadow))
+    };
+    let plain = require_gpu!(cube("sun_plain", &red_matte(), MeshShadow::Only));
+    let only = cube("sun_mapped", &mapped, MeshShadow::Only).expect("a GPU");
+    let changed = only.changed_pixels(&plain);
+    assert_eq!(
+        changed, 0,
+        "pixels of the cube that only casts show its map"
+    );
+    // A cube that is seen does show it.
+    let seen = cube("sun_seen", &red_matte(), MeshShadow::Casts).expect("a GPU");
+    let shown = cube("sun_mapped_seen", &mapped, MeshShadow::Casts).expect("a GPU");
+    let changed = shown.changed_pixels(&seen);
+    assert!(changed > 500, "{changed} pixels of a cube that is seen");
+}
+
+// REQ-RND-157, criterion 7
+#[test]
 fn req_rnd_157_an_editor_shows_one_colour_whatever_the_material_is() {
     let renderer = with_shadows(|config| config.debug.shadow_only_shown = true);
     let shown = |name: &str, material: Material| {
