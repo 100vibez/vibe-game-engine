@@ -1,0 +1,60 @@
+# REQ-RND-161: Ground is drawn from a grid of heights
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-161 |
+| Area | Rendering |
+| Priority | High |
+| Status | Implemented |
+| Source | Issue #1620 |
+| Crates | `vibe-renderer`, `vibe-engine` |
+
+## Requirement
+
+An entity with the component `Terrain` names a folder in the form of [REQ-ASSET-045](../assets/REQ-ASSET-045.md). The ground of that folder SHALL be drawn from its heights: near the eye at the finest posts that the folder has there, further away at wider ones, without a gap and without a step where the spacing changes, where two tiles meet and where the posts of one level end inside a wider one. It SHALL be lit and shadowed as any surface of its colour, throw its shadow in the light of the sun, hide what is behind it, and leave out the paved part of a road that the folder marks.
+
+## Rationale
+
+The engine drew ground only as a model. A model of a valley is either too coarse near the road or too heavy far from it, it is one piece for the view and for the shadow maps, and it cannot be the far mountains and the verge of a road at once. A grid of heights is drawn at the spacing that the distance asks for, from the same numbers that the collider is made of ([REQ-PHYS-046](../physics/REQ-PHYS-046.md)). How it is drawn, and what else was weighed: [ADR-0230](../../decisions/ADR-0230-ground-from-a-grid-of-heights.md).
+
+## Acceptance criteria
+
+1. The ground is drawn as square pieces of one count of cells, in rings around the eye; the posts of a ring are twice as far apart as those of the ring inside it. Whatever the place of the eye, over the ground or beside it, every place on the plan that has heights is in exactly one piece, and no piece lies where there are none.
+2. Two pieces that meet have one border: the corners of both along it are at the same places and heights, whatever their spacings, and also where the finer piece reads the heights of a finer level than the other. That holds for heights that do not lie on a line between the posts of the wider level, so a folder need not keep such a rule at the end of a level.
+3. Near the eye the finest posts are drawn, and no corner of a piece moves by a step when the eye moves: towards the far side of its ring every second post slides onto the post before it, and has arrived before the next ring begins.
+4. In the picture there is no gap: from eyes over the finest posts, over the end of the finest level on each side seen from both sides, over a corner of four wide tiles, over wide posts only and from high up, no pixel shows what lies under the ground, with heights that have no order from post to post.
+5. The ground is drawn at the heights of its posts: a mark whose top is 40 mm over the ground at a fine post near the eye is seen and one that is 40 mm under it is not; at wider posts further away the same holds for 150 mm.
+6. Level ground of one colour gives the picture that a plane of that colour gives at its height, with a body on it, in light and in the shadow of the body: the two pictures differ by less than 0.004 of the range, and the shadow of the body is on the ground.
+7. The ground throws its shadow on itself in the light of the sun: behind a ridge, under a low sun, the ground has less than 0.8 of the light that it has in the open, and without shadows both places have the same light within a tenth.
+8. Far ground hides what is behind it: a mark behind a ridge is not seen from an eye that is low, and is seen from one that is high.
+9. Where the folder has a map of a road, no ground is drawn further than 100 mm inside the paved part, near the eye and from far, and ground is drawn up to its edge. The same holds for the depth that tools read ([REQ-RND-037](REQ-RND-037.md)).
+10. Every shader of the ground is valid WGSL in each form in which it is built.
+
+## Verification
+
+| Criterion | How |
+|---|---|
+| 1 | `req_rnd_161_the_pieces_cover_the_ground_once_whatever_the_eye` in `crates/vibe-renderer/src/terrain/tests.rs` |
+| 2 | `req_rnd_161_two_pieces_that_meet_have_one_border_whatever_their_spacings`, the same file |
+| 3 | `req_rnd_161_near_the_eye_the_finest_posts_are_drawn_and_far_from_it_wider_ones`, the same file |
+| 4 | `req_rnd_161_the_ground_has_no_gap_where_its_pieces_tiles_and_spacings_meet` in `crates/vibe-engine/tests/render_features/terrain.rs` |
+| 5 | `req_rnd_161_the_ground_is_drawn_at_the_heights_of_its_posts`, the same file |
+| 6 | `req_rnd_161_the_ground_is_lit_and_shadowed_as_a_surface_of_its_colour`, the same file |
+| 7 | `req_rnd_161_the_ground_throws_its_shadow_on_itself`, the same file |
+| 8 | `req_rnd_161_far_ground_hides_what_is_behind_it_from_a_low_eye_only`, the same file |
+| 9 | `req_rnd_161_no_ground_is_drawn_on_the_paved_part_of_a_road`, the same file; the depth that tools read is not tested |
+| 10 | `req_rnd_161_every_shader_of_the_ground_is_valid` in `crates/vibe-renderer/src/terrain/draw.rs` |
+
+## Notes
+
+The arithmetic of a corner is written twice, in `terrain::corner` and in the shader; criteria 1 to 3 test the first and criteria 4 and 5 the second.
+
+Not met, and stated:
+
+- One terrain is drawn in a scene: the first that is found.
+- The place, the turn and the scale of the entity are not read. The folder says where the ground lies.
+- The folder is read whole when the entity appears, in the frame in which it appears.
+- The ground is drawn where surfaces are lit after they are drawn, which is how every level of quality draws. With `Surface::Forward` it is not drawn.
+- The ground is not in the shadow maps of lamps, in what reflection probes capture, in the mirrored view of water and in what bounced light is traced against.
+- The road is not cut out of the shadow maps of the sun: the ground under a road shades what the road would shade.
+- The colour is the far colour of the folder alone. The materials of the ground near the eye are a later part of issue #1620.

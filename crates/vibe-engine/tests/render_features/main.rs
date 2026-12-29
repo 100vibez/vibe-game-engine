@@ -108,6 +108,7 @@ mod sprites;
 mod sun_shadow_reach;
 mod surface_looks;
 mod temporal;
+mod terrain;
 mod text_in_world;
 mod text_on_screen;
 mod texture_mapping;

@@ -26,9 +26,11 @@ impl RenderState {
         });
         let mut table = self.objects.write().expect("object table lock poisoned");
         let gpu = (&self.context.device, &self.context.queue);
+        // The ground hides what is behind it; it is not among chosen entities.
+        let ground = self.terrain.last().filter(|_| entities.is_none());
         depth.draw(
             gpu,
-            &mut table,
+            (&mut table, ground),
             &self.prev_view_proj,
             target,
             |object| match &rows {

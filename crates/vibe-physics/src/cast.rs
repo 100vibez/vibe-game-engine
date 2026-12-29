@@ -8,6 +8,7 @@
 //! character controller of the library too, and it is called for each collider and for each part
 //! of a mesh.
 
+mod heights;
 mod search;
 
 use crate::rapier::math::{Pose, Real, Vector};
@@ -95,6 +96,10 @@ impl QueryDispatcher for Dispatcher {
                 g2,
                 options,
             ));
+        }
+        // A grid of heights is searched triangle by triangle (REQ-PHYS-046).
+        if let Some(field) = g1.as_heightfield() {
+            return Ok(heights::cast(field, (g2, pos12), local_vel12, options));
         }
         cast(g1, (g2, pos12), local_vel12, options).or_else(|Unsupported| {
             DefaultQueryDispatcher.cast_shapes(pos12, local_vel12, g1, g2, options)

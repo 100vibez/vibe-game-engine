@@ -314,6 +314,8 @@ pub(crate) struct ExtractedSceneData {
     pub sky_picture: Option<AssetId>,
     /// The active body of level water, if any.
     pub water: Option<vibe_renderer::WaterBody>,
+    /// The ground from a grid of heights, if the scene has one that was read.
+    pub terrain: Option<std::sync::Arc<vibe_renderer::terrain::TerrainData>>,
     /// The reflection probes, in their places.
     pub reflection_probes: Vec<vibe_renderer::ProbePlace>,
     /// The volumes of light probes, in their places.
@@ -398,6 +400,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         skybox,
         sky_picture: sky_picture.flatten(),
         water: reflection_probes::water(world),
+        terrain: crate::terrain::Terrains::drawn(world),
         reflection_probes: reflection_probes::collect_reflection_probes(world),
         probe_volumes: reflection_probes::collect_probe_volumes(world),
         named,

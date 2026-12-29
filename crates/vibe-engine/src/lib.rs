@@ -106,6 +106,7 @@ mod scene_pack;
 mod scene_settings;
 mod scenes;
 mod sprite_animation;
+mod terrain;
 #[cfg(feature = "physics-2d")]
 mod tile_colliders;
 mod tile_layer;
@@ -125,6 +126,7 @@ pub use scene_pack::{
     ScenePackSettings, UnitEntity, UnitJoin, UnitPart, UnitRoot, SCENE_STAMP_NAME,
 };
 pub use sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
+pub use terrain::{Terrain, TerrainPlugin};
 #[cfg(feature = "physics-2d")]
 pub use tile_colliders::{TileColliders, TileCollidersPlugin};
 pub use tile_layer::TileLayer;

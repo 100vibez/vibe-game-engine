@@ -2,6 +2,8 @@
 //! (REQ-PHYS-018, criterion 7; REQ-PHYS-020, criterion 9; issue #1401).
 
 mod grazing;
+mod heights;
+mod heights_faces;
 mod random;
 mod seams;
 mod starts;

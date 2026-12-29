@@ -5,6 +5,7 @@
 mod counts;
 mod curve;
 mod game_2d;
+mod ground;
 mod materials;
 mod options;
 mod pictures;
@@ -48,6 +49,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
     }
     if arguments.first().is_some_and(|s| s == "lamp-budget") {
         return scenes::lamp_budget::run(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|s| s == "ground") {
+        return ground::run(&arguments[1..]);
     }
     if arguments.first().is_some_and(|s| s == "stability") {
         return stability::run(&arguments[1..]);

@@ -44,6 +44,11 @@ pub struct ShadowPipeline {
 }
 
 impl ShadowPipeline {
+    /// The layout of the group with the view and projection of the light.
+    pub(crate) fn light_layout(&self) -> &BindGroupLayout {
+        &self.light_layout
+    }
+
     /// Creates the pipelines.
     #[must_use]
     pub fn new(device: &Device) -> Self {

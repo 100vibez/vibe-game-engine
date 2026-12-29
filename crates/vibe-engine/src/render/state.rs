@@ -38,6 +38,7 @@ mod shader_making;
 mod sky;
 mod sprites;
 mod targets;
+mod terrain;
 mod world_text;
 
 pub(crate) use self::focus::ExtractedLens;
@@ -65,6 +66,7 @@ pub struct RenderState {
 
     /// The sky, and the light that comes from it.
     sky: SceneSky,
+    terrain: terrain::SceneTerrain,
 
     /// Main depth texture.
     pub depth_texture: wgpu::Texture,
@@ -203,6 +205,7 @@ impl RenderState {
         Ok(Self {
             context,
             sky,
+            terrain: terrain::SceneTerrain::default(),
             depth_texture: targets.depth_texture,
             depth_view: targets.depth_view,
             hdr_target: targets.hdr,
@@ -478,6 +481,7 @@ impl RenderState {
         pass_resources.objects = Some(Arc::clone(&self.objects));
         tell_light_versions(&lighting, self.sky.version, &mut pass_resources);
         self.prepare_reflections(scene_data, &mut pass_resources);
+        pass_resources.terrain = self.terrain_frame(scene_data);
         self.probe_volumes(scene_data, &mut pass_resources.probe_volumes);
         pass_resources.sprites = self.sprites(scene_data, stores);
 

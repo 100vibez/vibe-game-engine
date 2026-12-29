@@ -82,6 +82,7 @@ pub fn component_registry() -> ComponentRegistry {
         .field("sheet", FieldKind::asset(&["vsheet"]))
         .field("color", FieldKind::Colour);
     registry.describe(layer);
+    registry.register_with_defaults::<crate::Terrain>("Terrain");
     registry.register_with_defaults::<Parallax>("Parallax");
     registry.register_with_defaults::<CameraLens>("CameraLens");
     let lens = ComponentType::of::<CameraLens>("CameraLens")

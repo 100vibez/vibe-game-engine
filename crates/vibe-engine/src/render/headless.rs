@@ -91,6 +91,12 @@ impl HeadlessRenderer {
         self.frames.state.texture_memory()
     }
 
+    /// Returns how much memory of the GPU the maps of the terrain need that the last frame
+    /// drew, in bytes: 0 without one.
+    pub fn terrain_memory(&self) -> usize {
+        self.frames.state.terrain_memory()
+    }
+
     /// Returns how long preparing and uploading the textures of materials has taken so far.
     /// Reading their files is not in it.
     pub fn texture_time(&self) -> std::time::Duration {

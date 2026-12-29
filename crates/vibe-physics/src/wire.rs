@@ -43,6 +43,7 @@ fn valid(shape: &ColliderShape) -> bool {
         ColliderShape::TriMesh { vertices, indices } => {
             !indices.is_empty() && points_valid(vertices)
         }
+        ColliderShape::Heights(_) => true,
         ColliderShape::ModelTriMesh(_) | ColliderShape::ModelConvexHull(_) => true,
     }
 }

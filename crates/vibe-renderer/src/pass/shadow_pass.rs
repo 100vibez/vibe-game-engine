@@ -11,6 +11,8 @@
 
 use std::sync::{Arc, Mutex};
 
+mod ground;
+
 use glam::Vec3;
 use wgpu::{
     BindGroup, Buffer, CommandEncoder, Device, LoadOp, Operations,
@@ -21,6 +23,7 @@ use wgpu::{
 use crate::csm::{cascade_center, reach_scale, Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 use crate::objects::{Bounds, DrawObject, ObjectTable, Viewer};
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
+use crate::terrain::TerrainFrame;
 use crate::texture_utils::DefaultTextures;
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
@@ -58,6 +61,8 @@ struct State {
     kept: [Option<KeptCascade>; MAX_CASCADES],
     /// The frame of the object table that the maps are of.
     frame: u32,
+    /// The ground that the maps show: its address, or 0 for none.
+    ground: usize,
     /// The view and projection of each map, for drawing it.
     lights: [ShadowLight; MAX_CASCADES],
 }
@@ -68,6 +73,7 @@ pub struct ShadowPass {
     /// For materials without textures.
     untextured: BindGroup,
     uniform: Arc<Buffer>,
+    ground: ground::Ground,
     state: Mutex<State>,
 }
 
@@ -84,12 +90,14 @@ impl ShadowPass {
         Self {
             untextured: pipeline.create_untextured(device, &DefaultTextures::new(device, queue)),
             uniform: Arc::new(uniform),
+            ground: ground::Ground::default(),
             state: Mutex::new(State {
                 config: cascades,
                 to_light: Vec3::ZERO,
                 maps: Maps::new(device, cascades.cascade_resolution),
                 kept: Default::default(),
                 frame: 0,
+                ground: 0,
                 lights: std::array::from_fn(|_| pipeline.create_light(device, "Sun Shadow Light")),
             }),
             pipeline,
@@ -101,7 +109,7 @@ impl ShadowPass {
     fn update(
         &self,
         ctx: &mut NodeContext<'_>,
-        table: &ObjectTable,
+        (table, ground): (&ObjectTable, Option<&TerrainFrame>),
         state: &mut State,
         layer: usize,
         (eye, setting, scale): (Vec3, f32, f32),
@@ -137,7 +145,9 @@ impl ShadowPass {
         let light = state.lights[layer].write(ctx.queue, &cascade.view_proj);
         if redraw {
             let still = (&state.maps.still, map);
-            self.draw(ctx, table, still, light, LoadOp::Clear(1.0), false);
+            // The ground does not move: it is in the map of what is still.
+            let all = (table, ground);
+            self.draw(ctx, all, still, light, LoadOp::Clear(1.0), false);
         }
         copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
         if table
@@ -145,14 +155,8 @@ impl ShadowPass {
             .iter()
             .any(|o| o.moving && o.is_caster() && sees(o))
         {
-            self.draw(
-                ctx,
-                table,
-                (&state.maps.shown, map),
-                light,
-                LoadOp::Load,
-                true,
-            );
+            let shown = (&state.maps.shown, map);
+            self.draw(ctx, (table, None), shown, light, LoadOp::Load, true);
         }
         cascade
     }
@@ -161,7 +165,7 @@ impl ShadowPass {
     fn draw(
         &self,
         ctx: &mut NodeContext<'_>,
-        table: &ObjectTable,
+        (table, ground): (&ObjectTable, Option<&TerrainFrame>),
         (maps, (layer, cascade)): (&Texture, (usize, &Cascade)),
         light: &BindGroup,
         load: LoadOp<f32>,
@@ -172,6 +176,9 @@ impl ShadowPass {
             object.moving == moving && cascade.sees(object.bounds.center, object.bounds.radius)
         });
         crate::work::count_sun_map(layer, table.counts_of(&list));
+        if let Some(ground) = ground {
+            ground::Ground::choose((ctx.device, ctx.queue), ground, (layer, cascade));
+        }
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Sun Shadow Map"),
             color_attachments: &[],
@@ -189,6 +196,10 @@ impl ShadowPass {
         });
         self.pipeline
             .draw(&mut pass, table, &list, light, &self.untextured);
+        if let Some(ground) = ground {
+            let gpu = (ctx.device, &self.pipeline);
+            self.ground.draw(gpu, &mut pass, (ground, layer), light);
+        }
     }
 }
 
@@ -279,13 +290,19 @@ impl Node for ShadowPass {
                 state.kept = Default::default();
             }
             state.frame = table.frame();
+            let ground = resources.terrain.as_ref();
+            let address = ground.map_or(0, |ground| Arc::as_ptr(&ground.on_gpu) as usize);
+            if std::mem::replace(&mut state.ground, address) != address {
+                state.kept = Default::default();
+            }
             let (center, scale) = placement(resources, &table, &config);
             let cascades: Vec<_> = config
                 .reaches()
                 .into_iter()
                 .enumerate()
                 .map(|(layer, setting)| {
-                    self.update(ctx, &table, &mut state, layer, (center, setting, scale))
+                    let all = (&*table, ground);
+                    self.update(ctx, all, &mut state, layer, (center, setting, scale))
                 })
                 .collect();
             uniform = CsmUniform::new(&config, &cascades);
@@ -303,14 +320,16 @@ impl Node for ShadowPass {
 /// they reach (REQ-RND-006, criterion 5; REQ-RND-072).
 fn placement(resources: &PassResources, table: &ObjectTable, config: &CsmConfig) -> (Vec3, f32) {
     let projection = &resources.camera_projection_unjittered;
+    let ground = ground::boxes(resources.terrain.as_ref());
     let finest = || table.objects().iter().filter(|o| o.is_finest());
+    let bounds = || finest().map(|o| o.bounds).chain(ground.iter().copied());
     let center = cascade_center(
         resources.camera_position,
         (&resources.camera_view, projection),
         (resources.camera_near, resources.camera_far),
-        finest().map(|o| (o.bounds.center, o.bounds.radius)),
+        bounds().map(|bounds| (bounds.center, bounds.radius)),
     );
-    let objects = finest().map(|o| o.bounds);
+    let objects = bounds();
     let scale = reach_scale(config, (center, projection), resources.camera_far, objects);
     (center, scale)
 }

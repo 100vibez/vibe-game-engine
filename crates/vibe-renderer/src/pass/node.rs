@@ -115,6 +115,8 @@ pub struct PassResources {
     pub surface_format: TextureFormat,
     /// The horizontal mirror selected by the scene.
     pub water: Option<crate::WaterBody>,
+    /// The ground from a grid of heights, if the scene has one (REQ-RND-161).
+    pub terrain: Option<crate::terrain::TerrainFrame>,
     /// Everything that can be drawn.
     pub objects: Option<Arc<RwLock<ObjectTable>>>,
     /// Ray geometry captured from the same material rows and transforms, when enabled.
@@ -216,6 +218,7 @@ impl Default for PassResources {
             surface_format: TextureFormat::Bgra8UnormSrgb,
             objects: None,
             water: None,
+            terrain: None,
             ray_snapshot: None,
             ray_lamp: None,
             sprites: None,

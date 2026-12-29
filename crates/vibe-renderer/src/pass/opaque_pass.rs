@@ -248,7 +248,9 @@ impl Node for OpaquePass {
 
         // Skip if nothing is visible
         let lists = &resources.camera_lists;
-        if lists.opaque.is_empty() && lists.masked.is_empty() {
+        // The ground from a grid of heights is in the pictures that are lit afterwards.
+        let has_ground = deferred.is_some() && resources.terrain.is_some();
+        if lists.opaque.is_empty() && lists.masked.is_empty() && !has_ground {
             // Still need to clear the HDR target if configured
             if self.clear_color {
                 let _pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {

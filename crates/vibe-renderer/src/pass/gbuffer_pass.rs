@@ -24,6 +24,7 @@ use wgpu::{
     RenderPassDescriptor, StoreOp, Texture, TextureFormat, TextureView,
 };
 
+use crate::terrain::TerrainView;
 use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
@@ -338,6 +339,11 @@ impl GBufferPass {
             table.draw(&mut pass, list, 1, material, |object| {
                 pipeline.choose(ctx.device, object)
             });
+        }
+        if let Some(terrain) = &resources.terrain {
+            pass.set_pipeline(pipeline.terrain(ctx.device));
+            pass.set_bind_group(0, &camera_bind_group, &[]);
+            terrain.on_gpu.draw(&mut pass, 1, TerrainView::Camera);
         }
 
         Ok(())
