@@ -178,11 +178,13 @@ fn to_line(value: &impl serde::Serialize) -> String {
     serde_json::to_string(value).expect("written as JSON")
 }
 
-/// A file of two frames of [`COLOUR`] at the size, as `FrameStore::File` describes it.
+/// A file of two frames of [`COLOUR`] at the size, as `FrameStore::File` describes it. It is
+/// written beside the records of the game, in the folder of the test, and goes with that
+/// folder when the test ends, also when the game was stopped or broke.
 fn make_frames(set: u32, width: u32, height: u32) -> (FrameSet, PathBuf) {
     let row_bytes = (width * 4).next_multiple_of(256);
-    let name = format!("vibe-test-frames-{}-{set}.rgba", std::process::id());
-    let path = std::env::temp_dir().join(name);
+    let folder = std::env::current_dir().expect("the folder in which the game runs");
+    let path = folder.join(format!("vibe-test-frames-{set}.rgba"));
     let mut row = COLOUR.repeat(width as usize);
     row.resize(row_bytes as usize, 0);
     let bytes = row.repeat(height as usize * 2);
