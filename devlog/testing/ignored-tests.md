@@ -374,6 +374,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `req_editor_257_idle_window_with_a_watched_game_draws_no_frames` | `crates/vibe-editor/tests/window.rs` | `xvfb-run -a cargo test -p vibe-editor --test window req_editor_257_idle_window_with_a_watched_game_draws_no_frames` | #904 |
 | `req_editor_052_idle_window_autosaves` | `crates/vibe-editor/tests/window.rs` | `xvfb-run -a cargo test -p vibe-editor --test window req_editor_052_idle_window_autosaves` | #555 |
 | `req_editor_052_minimised_window_autosaves` | `crates/vibe-editor/tests/window.rs` | `xvfb-run -a cargo test -p vibe-editor --test window req_editor_052_minimised_window_autosaves` | #555 |
+| `req_editor_052_window_without_an_answer_to_a_redraw_autosaves` | `crates/vibe-editor/tests/window.rs` | `xvfb-run -a cargo test -p vibe-editor --test window req_editor_052_window_without_an_answer_to_a_redraw_autosaves` | #1701 |
 | `req_editor_048_the_window_shows_the_title_of_the_project_and_the_scene` | `crates/vibe-editor/tests/window.rs` | `xvfb-run -a cargo test -p vibe-editor --test window req_editor_048_the_window_shows_the_title_of_the_project_and_the_scene` | #552 |
 
 ## Skipped only under Miri
