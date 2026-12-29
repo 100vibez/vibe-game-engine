@@ -138,9 +138,12 @@ fn mirrored_view(p: vec3f, incident: vec3f, normal: vec3f, roughness: f32) -> ve
     return vec4f(light, 1.);
 }
 
+/// Part of the light that water mirrors when it is seen from straight above.
+const WATER_F0: f32 = 0.0204;
+
 /// How much of the light the surface mirrors. The rest goes through it.
 fn water_fresnel(incident: vec3f, normal: vec3f) -> f32 {
-    return 0.0204 + 0.9796 * pow(1. - saturate(dot(-incident, normal)), 5.);
+    return WATER_F0 + 0.9796 * pow(1. - saturate(dot(-incident, normal)), 5.);
 }
 
 /// Light that leaves the water at `p`, after its way to the eye.
@@ -165,23 +168,26 @@ fn from_water(light: vec3f, p: vec3f) -> vec3f {
     return vec4f(from_water(seen, p), 1.);
 }
 
-/// What an ordinary surface as smooth as the water mirrors: the sky and the probes, with the
-/// highlights of the sun and of lamps.
-fn glare_of(water: Surface) -> vec3f {
+/// The water where it has no mirrored picture: what leaves it of `colour`, and what an ordinary
+/// surface as smooth mirrors, the sky and the probes with the highlights of the sun and of
+/// lamps. Both in one, so that each shadow is looked up once.
+fn light_without_a_view(water: Surface, colour: vec3f) -> vec3f {
     let p = water.position;
+    let normal = water.normal;
+    let viewer = water.viewer;
     let roughness = clamp(water.roughness, MIN_ROUGHNESS, 1.);
-    let F0 = vec3f(0.0204);
-    let black = vec3f(0.);
+    let F0 = vec3f(WATER_F0);
     flat_normal = water.flat_normal;
-    energy = surface_energy(max(dot(water.normal, water.viewer), 1e-4), roughness, F0);
+    energy = surface_energy(max(dot(normal, viewer), 1e-4), roughness, F0);
     look_begins(water);
     coat_begins(water);
     let sun = sun_reaches(p, flat_normal);
-    var light = calculate_directional_lights(p, water.normal, water.viewer, black, 0., roughness, F0, sun);
-    light += calculate_lamps(p, water.normal, water.viewer, black, 0., roughness, F0, water.pixel);
-    let toward = compute_reflection_direction(water.viewer, water.normal);
-    let around = light_around(p, water.normal, water.viewer, toward, roughness);
-    return light + energy.reflected * around.mirrored;
+    var light = calculate_directional_lights(p, normal, viewer, colour, 0., roughness, F0, sun);
+    light += calculate_lamps(p, normal, viewer, colour, 0., roughness, F0, water.pixel);
+    let toward = compute_reflection_direction(viewer, normal);
+    let around = light_around(p, normal, viewer, toward, roughness);
+    let matt = lighting.ambient_color.xyz + energy.entered * around.matt;
+    return light + shaded(colour * matt) + energy.reflected * around.mirrored;
 }
 
 /// Over how many metres of depth the water begins at its shore.
@@ -200,17 +206,20 @@ fn over_the_bed(pixel: WaterPixel) -> vec4f {
     let normal = ripple_normal(p.xz);
     let surface = surface_of_water(pixel, normal, -incident);
     let fresnel = water_fresnel(incident, normal);
-    let mirrored = mirrored_view(p, incident, normal, surface.roughness);
-    var glare = mirrored.rgb * fresnel;
-    if mirrored.a == 0. {
-        glare = glare_of(surface);
-    }
     // The light comes straight down, and goes to the eye as the surface bends it.
     let cosine = saturate(dot(-incident, normal));
     let bent = sqrt(1. - (1. - cosine * cosine) / (1.333 * 1.333));
     let kept = exp(-water.loss.rgb * depth * (1. + 1. / bent));
     let begun = smoothstep(0., SHORE, depth);
-    let light = begun * (own_light(surface) * (1. - kept) * (1. - fresnel) + glare);
+    let mirrored = mirrored_view(p, incident, normal, surface.roughness);
+    var light: vec3f;
+    if mirrored.a == 0. {
+        let colour = surface.albedo * (1. - surface.metallic) * (1. - kept);
+        light = begun * light_without_a_view(surface, colour);
+    } else {
+        let own = own_light(surface) * (1. - kept) * (1. - fresnel);
+        light = begun * (own + mirrored.rgb * fresnel);
+    }
     let covered = max(begun * (1. - dot(kept, vec3f(1. / 3.)) * (1. - fresnel)), 1e-4);
     // The bed has the fog of its own way in its picture. The water has the fog of a surface, in
     // the share of the picture that it covers.
