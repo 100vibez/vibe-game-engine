@@ -127,10 +127,7 @@ impl Occluders {
         if self.tree.nodes.is_empty() {
             return way;
         }
-        let ray = Ray {
-            origin,
-            inverse: direction.recip(),
-        };
+        let ray = Ray::new(origin, direction);
         let mut nearest: Option<(Hit, &TraceTriangle)> = None;
         // Which cards are in front of the nearest wall is only known at the end.
         let mut cards: Vec<Card> = Vec::new();
@@ -213,6 +210,16 @@ struct Ray {
 }
 
 impl Ray {
+    /// A ray along an axis leans a little to the side of [`ASIDE`]. Else it would be neither inside
+    /// nor outside of a box whose border it runs along, and could miss two cards that meet there.
+    fn new(origin: Vec3, direction: Vec3) -> Self {
+        let leaning = Vec3::select(direction.cmpeq(Vec3::ZERO), Vec3::splat(1e-30), direction);
+        Self {
+            origin,
+            inverse: leaning.recip(),
+        }
+    }
+
     /// How far away the ray enters the box of a node, or `None` if it does not.
     fn entry(&self, node: &BvhNode) -> Option<f32> {
         let a = (Vec3::from(node.min) - self.origin) * self.inverse;
