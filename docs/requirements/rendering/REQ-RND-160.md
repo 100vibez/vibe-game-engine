@@ -32,7 +32,7 @@ No object can say a number to the pass that lights all pixels at once, because t
 
 | Criterion | How |
 |---|---|
-| 1 | `req_rnd_160_a_surface_stands_for_more_air_than_its_distance_says` in `crates/vibe-engine/tests/render_features/air_of_a_look.rs` |
+| 1 | `req_rnd_160_a_surface_stands_for_more_air_than_its_distance_says` in `crates/vibe-engine/tests/render_features/air_of_a_look.rs`; for the glow of a lamp beside the picture (REQ-RND-106), `req_rnd_160_the_air_of_a_look_hides_a_lamp_beside_the_picture_as_it_does_inside` in `crates/vibe-engine/tests/render_features/glow_at_the_edge/air.rs` |
 | 2 | `req_rnd_160_the_air_counts_where_the_fog_of_the_distance_is_none` |
 | 3 | `req_rnd_160_the_air_has_a_second_depth_away_from_the_sun` |
 | 4 | `req_rnd_160_the_air_is_added_in_every_mode_of_the_fog` |

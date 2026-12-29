@@ -46,6 +46,16 @@ struct Enlarged {
 @group(0) @binding(5) var hiding: texture_depth_multisampled_2d;
 // The nearest of those that are drawn wider, where they are and as wide as they are.
 @group(0) @binding(6) var small: texture_depth_multisampled_2d;
+// NOTE: This struct must match LookUniform in look.rs exactly! Only its air is read here.
+struct Look {
+    bands: array<vec4<f32>, 6>,
+    // The optical depth of the air that the surface stands for (rgb), REQ-RND-160
+    air: vec4<f32>,
+    // The same where it is seen away from the sun (rgb)
+    air_away: vec4<f32>,
+}
+// By the row of a look. All rows are empty in a scene without looks.
+@group(0) @binding(7) var<uniform> looks: array<Look, 16>;
 @group(1) @binding(0) var<storage, read> objects: array<ModelUniform>;
 @group(1) @binding(1) var<storage, read> visible_rows: array<u32>;
 @group(2) @binding(0) var base_color_texture: texture_2d<f32>;
@@ -130,7 +140,10 @@ fn glowing_vertex(in: VertexInput, instance: u32) -> VertexOutput {
     let wider_narrow = enlarged[row].wider_narrow;
     let world = in_the_world(in.position, row);
     let sent = objects[row].emissive_color.xyz * objects[row].metallic_roughness.z;
-    let seen = fog_between(middle, camera.camera_position.xyz).through;
+    // With the air that the look of the body stands for, as its surface has it in the picture.
+    let look = looks[(u32(objects[row].texture_params.x) >> 8u) & 15u];
+    let eye = camera.camera_position.xyz;
+    let seen = fog_with_more(middle, eye, eye, look.air.xyz, look.air_away.xyz).through;
 
     // Across the line of sight, so that it is a larger picture of the same view of the body.
     let ahead = line_of_sight(middle);

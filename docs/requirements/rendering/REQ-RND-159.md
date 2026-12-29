@@ -39,7 +39,7 @@ The colours of the air on those sheets are those of the low sky in the two direc
 
 | Criterion | How |
 |---|---|
-| 1 | `req_rnd_159_the_fog_of_a_distance_is_that_of_the_curve_for_each_colour` in `crates/vibe-engine/tests/render_features/fog_curve.rs` |
+| 1 | `req_rnd_159_the_fog_of_a_distance_is_that_of_the_curve_for_each_colour` in `crates/vibe-engine/tests/render_features/fog_curve.rs`; for the glow of the sun beside the picture (REQ-RND-111), `req_rnd_159_fog_that_takes_the_red_of_the_sun_leaves_its_glow_beside_the_picture` in `crates/vibe-engine/tests/render_features/glow_at_the_edge/air.rs` |
 | 2 | `req_rnd_159_where_the_curve_has_no_depth_the_light_is_as_without_fog` |
 | 3 | `req_rnd_159_the_curve_rises_from_the_camera_and_goes_on_beyond_its_last_knot`, `req_rnd_159_the_other_numbers_of_the_fog_play_no_part_in_a_curve`; `req_rnd_159_the_curve_begins_at_the_camera_without_depth` in `crates/vibe-renderer/src/fog/tests/curve.rs` |
 | 4 | `req_rnd_159_the_fog_away_from_the_sun_has_its_own_colour_and_depth`; `req_rnd_159_the_second_colour_and_its_angles_reach_the_shader`, `req_rnd_159_angles_that_are_the_wrong_way_round_keep_the_step_rising` |

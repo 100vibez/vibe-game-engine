@@ -49,7 +49,7 @@ Option 4 with c, and iv.
 
 **The sky.** A setting of the fog says whether the sky is seen through it. By default it is (REQ-RND-078). A route whose air has the colours of its low sky leaves the sky alone; so do the glow of the sun and the sky that level water mirrors.
 
-**More air for a surface.** A look gets the optical depth of the air that its surfaces stand for, towards the sun and away from it, and a switch that leaves its surfaces lit as without a look. The shader of surfaces adds that depth to the depth of the pixel's distance before the fog is applied: one fog, counted once, with the same light. In the older modes it multiplies what comes through. Without fog it does nothing.
+**More air for a surface.** A look gets the optical depth of the air that its surfaces stand for, towards the sun and away from it, and a switch that leaves its surfaces lit as without a look. The shader of surfaces adds that depth to the depth of the pixel's distance before the fog is applied: one fog, counted once, with the same light. In the older modes it multiplies what comes through. Without fog it does nothing. The small picture of what glows beside the picture (ADR-0187) reads the same table, so that a lamp whose look stands for air glows no more beside the picture than in it; in a scene without looks it reads a table of zeros of 2,048 bytes, made when the first body is drawn there.
 
 ## Levels
 
