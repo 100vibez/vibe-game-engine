@@ -72,7 +72,7 @@ impl Lookup {
         let [shadows, effects] =
             surface_groups(ctx.bind_groups, surfaces.shader(), &layouts, &samplers, r)?;
         // Nothing reads the last one without a map.
-        let map = r.water_map.as_ref().unwrap_or(&capture[0]);
+        let map = map_of(r).unwrap_or(&capture[0]);
         let water = ctx.bind_groups.get(&BindGroupDescriptor {
             label: Some("Level water surface"),
             layout: &self.layout,
@@ -139,6 +139,11 @@ impl Lookup {
     }
 }
 
+/// The picture with the depth of the water, once it is there.
+fn map_of(r: &PassResources) -> Option<&TextureView> {
+    r.water.as_ref()?.depth.as_ref()?.map.as_ref()
+}
+
 /// A picture that the water is drawn into.
 fn drawn_over(view: &TextureView) -> RenderPassColorAttachment<'_> {
     RenderPassColorAttachment {
@@ -199,6 +204,31 @@ fn water_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
+/// The water is drawn where nothing stands before it, also on its own depth.
+fn before_the_ground(format: TextureFormat) -> DepthStencilState {
+    DepthStencilState {
+        format,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(CompareFunction::LessEqual),
+        stencil: Default::default(),
+        bias: DepthBiasState {
+            constant: -2,
+            ..Default::default()
+        },
+    }
+}
+
+/// The lit picture, and the picture of the G-buffer that says what sends rays.
+fn drawn_into(parts: WaterParts) -> Vec<Option<ColorTargetState>> {
+    let lit = ColorTargetState {
+        format: HDR_FORMAT,
+        blend: (parts.has_depth).then_some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        write_mask: ColorWrites::ALL,
+    };
+    let marks = parts.hides_rays.then(|| ROUGHNESS_FORMAT.into());
+    std::iter::once(lit).chain(marks).map(Some).collect()
+}
+
 fn pipeline(
     device: &Device,
     depth: TextureFormat,
@@ -226,14 +256,7 @@ fn pipeline(
         (true, false) => "water_over_bed",
         (true, true) => "water_over_bed_marked",
     };
-    let targets = [
-        Some(ColorTargetState {
-            format: HDR_FORMAT,
-            blend: (parts.has_depth).then_some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-            write_mask: ColorWrites::ALL,
-        }),
-        Some(ROUGHNESS_FORMAT.into()),
-    ];
+    let targets = drawn_into(parts);
     device.make_render_pipeline(&RenderPipelineDescriptor {
         label: Some("Level water lookup"),
         layout: Some(&layout),
@@ -246,23 +269,14 @@ fn pipeline(
         fragment: Some(FragmentState {
             module: &module,
             entry_point: Some(entry_point),
-            targets: &targets[..1 + usize::from(parts.hides_rays)],
+            targets: &targets,
             compilation_options: PipelineCompilationOptions {
                 constants: &mirrors,
                 ..Default::default()
             },
         }),
         primitive: Default::default(),
-        depth_stencil: Some(DepthStencilState {
-            format: depth,
-            depth_write_enabled: Some(false),
-            depth_compare: Some(CompareFunction::LessEqual),
-            stencil: Default::default(),
-            bias: DepthBiasState {
-                constant: -2,
-                ..Default::default()
-            },
-        }),
+        depth_stencil: Some(before_the_ground(depth)),
         multisample: Default::default(),
         multiview_mask: None,
         cache: None,

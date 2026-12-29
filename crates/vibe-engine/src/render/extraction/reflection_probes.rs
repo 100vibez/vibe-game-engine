@@ -1,13 +1,13 @@
 //! The reflection probes (ADR-0095) and the volumes of light probes of the world.
 
-use vibe_assets::AssetRoot;
 use vibe_core::ecs::{Active, Entity, World};
 use vibe_renderer::{
-    DepthOfWater, ProbePlace, ProbeVolume, ReflectionProbe, VolumePlace, WaterDepth,
+    DepthOfWater, ProbePlace, ProbeVolume, ReflectionProbe, VolumePlace, WaterBody, WaterDepth,
 };
 
 use super::super::asset_paths;
-use super::{with_names, world_transform, PictureOfSprites};
+use super::{with_names, world_transform, PictureOfSprites, RenderableEntity};
+use crate::asset_loading::Named;
 
 /// Every reflection probe of the world, in its place.
 pub(super) fn collect_reflection_probes(world: &mut World) -> Vec<ProbePlace> {
@@ -36,7 +36,7 @@ pub(super) fn collect_probe_volumes(world: &mut World) -> Vec<VolumePlace> {
 }
 
 /// One water level per view. Entity order keeps the choice stable across ECS table moves.
-pub(super) fn water(world: &mut World) -> Option<vibe_renderer::WaterBody> {
+fn water(world: &mut World) -> Option<WaterBody> {
     let mut query = world.query_filtered::<(Entity, &vibe_renderer::LevelWater), Active>();
     let mut waters = query.iter(world);
     let (mut entity, mut settings) = waters.next().map(|(e, w)| (e, *w))?;
@@ -53,7 +53,7 @@ pub(super) fn water(world: &mut World) -> Option<vibe_renderer::WaterBody> {
     }
     let place = world_transform(world, entity);
     let depth = world.get::<WaterDepth>(entity);
-    Some(vibe_renderer::WaterBody {
+    Some(WaterBody {
         entity,
         water: settings,
         time: world_time(world),
@@ -61,16 +61,33 @@ pub(super) fn water(world: &mut World) -> Option<vibe_renderer::WaterBody> {
     })
 }
 
-/// The picture with the depth of `water`, if it names one (REQ-RND-163).
-pub(super) fn water_map(world: &mut World, water: Option<Entity>) -> Option<PictureOfSprites> {
-    let name = world.get::<WaterDepth>(water?)?.map.clone()?;
-    let root: AssetRoot = asset_paths::root_of(world);
-    with_names(world, |_, names| {
-        Some(PictureOfSprites {
+/// The level water of the world, with the picture of its depth if it names one. The entity of
+/// water whose bed is seen is marked among `entities`, and its picture added to `named`
+/// (REQ-RND-163).
+pub(super) fn water_over_bed(
+    world: &mut World,
+    entities: &mut [RenderableEntity],
+    named: &mut Vec<Named>,
+) -> (Option<WaterBody>, Option<PictureOfSprites>) {
+    let water = water(world);
+    let over_bed = water.as_ref().filter(|water| water.depth.is_some());
+    let Some(entity) = over_bed.map(|water| water.entity) else {
+        return (water, None);
+    };
+    for drawn in entities {
+        drawn.over_bed = drawn.entity == entity;
+    }
+    let map = world.get::<WaterDepth>(entity);
+    let map = map.and_then(|depth| depth.map.clone());
+    let root = asset_paths::root_of(world);
+    let map = map.map(|name| {
+        with_names(world, |_, names| PictureOfSprites {
             id: asset_paths::texture_id(names, &name),
             file: root.file_of(&name),
         })
-    })
+    });
+    named.extend(map.iter().map(|map| Named::Image(map.id)));
+    (water, map)
 }
 
 /// The time of the world in the picture of this frame, in seconds (REQ-CORE-035, criterion

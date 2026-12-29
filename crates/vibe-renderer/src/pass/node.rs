@@ -115,8 +115,6 @@ pub struct PassResources {
     pub surface_format: TextureFormat,
     /// The horizontal mirror selected by the scene.
     pub water: Option<crate::WaterBody>,
-    /// The picture with the depth of the water, once it is there (REQ-RND-163).
-    pub water_map: Option<TextureView>,
     /// Everything that can be drawn.
     pub objects: Option<Arc<RwLock<ObjectTable>>>,
     /// Ray geometry captured from the same material rows and transforms, when enabled.
@@ -218,7 +216,6 @@ impl Default for PassResources {
             surface_format: TextureFormat::Bgra8UnormSrgb,
             objects: None,
             water: None,
-            water_map: None,
             ray_snapshot: None,
             ray_lamp: None,
             sprites: None,

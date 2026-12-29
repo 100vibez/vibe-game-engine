@@ -3,6 +3,7 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
+use wgpu::TextureView;
 
 /// Shows the bed below [`LevelWater`](crate::LevelWater), the less of it the deeper the water is.
 /// The colour of deep water is that of its material, which the scene lights.
@@ -55,11 +56,13 @@ impl Default for WaterDepth {
 }
 
 /// The depth of a body of water in a frame.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct DepthOfWater {
     loss: Vec3,
     deepest: f32,
     to_map: [Vec4; 2],
+    /// The picture of [`WaterDepth::map`], once it is there.
+    pub map: Option<TextureView>,
 }
 
 impl DepthOfWater {
@@ -75,16 +78,17 @@ impl DepthOfWater {
             loss: Vec3::from(water.loss).max(Vec3::ZERO),
             deepest: water.deepest.max(1e-3),
             to_map: [across(0, 0), across(2, 1)],
+            map: None,
         }
     }
 
-    /// The numbers for the shader. `has_map` says whether the picture is there.
-    pub(super) fn uniform(self, has_map: bool) -> DepthUniform {
+    /// The numbers for the shader.
+    pub(super) fn uniform(&self) -> DepthUniform {
         DepthUniform {
             loss: self.loss.extend(self.deepest).to_array(),
             across: self.to_map[0].to_array(),
             down: self.to_map[1].to_array(),
-            has_map: [f32::from(has_map), 0.0, 0.0, 0.0],
+            has_map: [f32::from(self.map.is_some()), 0.0, 0.0, 0.0],
         }
     }
 }

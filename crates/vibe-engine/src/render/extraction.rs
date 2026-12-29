@@ -84,6 +84,16 @@ struct ExtractedEntity {
     frame: u64,
 }
 
+impl ExtractedEntity {
+    fn new(mesh: (Tick, Arc<MeshSource>, Option<AssetId>)) -> Self {
+        Self {
+            material: None,
+            mesh,
+            frame: 0,
+        }
+    }
+}
+
 /// What was read from the world in the frame before.
 #[derive(Default)]
 struct ExtractionCache {
@@ -215,11 +225,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                 let known = cache
                     .entities
                     .entry(entity)
-                    .or_insert_with(|| ExtractedEntity {
-                        material: None,
-                        mesh: copy_of_mesh(&mesh, &mut assets),
-                        frame: 0,
-                    });
+                    .or_insert_with(|| ExtractedEntity::new(copy_of_mesh(&mesh, &mut assets)));
                 known.frame = cache.frame;
                 if known.mesh.0 != mesh.last_changed() {
                     known.mesh = copy_of_mesh(&mesh, &mut assets);
@@ -363,22 +369,22 @@ pub(crate) fn extract_scene_data(world: &mut World, size: (u32, u32)) -> Extract
     scene
 }
 
+/// The assets that the copies name which were made in this frame.
+fn take_named(world: &mut World) -> Vec<Named> {
+    match world.get_resource_mut::<ExtractionCache>() {
+        Some(mut cache) => std::mem::take(&mut cache.named),
+        None => Vec::new(),
+    }
+}
+
 /// The same, seen from `camera`.
 pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSceneData {
     let start = std::time::Instant::now();
     let lights = collect_lights(world);
     let lighting = build_lighting(&lights);
     let mut entities = collect_renderable_entities(world);
-    let water = reflection_probes::water(world);
-    let over_bed = water.filter(|water| water.depth.is_some());
-    for entity in &mut entities {
-        entity.over_bed = over_bed.is_some_and(|water| water.entity == entity.entity);
-    }
     let (skybox, sky_picture) = sky::get_skybox(world).unzip();
-    let mut named = match world.get_resource_mut::<ExtractionCache>() {
-        Some(mut cache) => std::mem::take(&mut cache.named),
-        None => Vec::new(),
-    };
+    let mut named = take_named(world);
     named.extend(sky_picture.flatten().map(Named::Sky));
     let texts = collect_texts(world);
     let mut world_texts = collect_world_texts(world);
@@ -388,10 +394,8 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     parallax::find_layer_shifts(world, &camera);
     let mut sprites = collect_sprites(world);
     named.extend(tiles::collect_tile_layers(world, &mut sprites));
-    let pictures = sprites.pictures.iter();
-    named.extend(pictures.map(|picture| Named::Image(picture.id)));
-    let water_map = reflection_probes::water_map(world, over_bed.map(|water| water.entity));
-    named.extend(water_map.iter().map(|map| Named::Image(map.id)));
+    named.extend(sprites.pictures.iter().map(|shown| Named::Image(shown.id)));
+    let (water, water_map) = reflection_probes::water_over_bed(world, &mut entities, &mut named);
     let exposure = active_camera::exposure_of_active_camera(world);
     let lens = lens::collect_lens(world, &camera);
 

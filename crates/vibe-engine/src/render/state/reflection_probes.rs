@@ -23,10 +23,12 @@ impl RenderState {
         self.over_time.elapsed_seconds += f64::from(passes.delta_time);
         // The water keeps the time that the world gave it, or none: the seconds that this
         // renderer counts are not a time of the world.
-        passes.water = data.water;
-        let map = data.water_map.as_ref().map(|map| TextureId::File(map.id));
-        let map = map.and_then(|map| self.textures.view(map, TextureContent::Numbers));
-        passes.water_map = map.cloned();
+        passes.water.clone_from(&data.water);
+        if let Some(depth) = passes.water.as_mut().and_then(|water| water.depth.as_mut()) {
+            let map = data.water_map.as_ref().map(|map| TextureId::File(map.id));
+            let map = map.and_then(|map| self.textures.view(map, TextureContent::Numbers));
+            depth.map = map.cloned();
+        }
         let water_changed = self.features.set_water(data.water.as_ref());
         let looks_changed = self.features.set_looks(data.lights.looks.is_some());
         let focus = &mut self.over_time.focus;

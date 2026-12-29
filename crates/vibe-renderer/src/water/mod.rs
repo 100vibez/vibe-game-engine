@@ -32,7 +32,7 @@ impl Default for LevelWater {
 }
 
 /// The active body of water in this scene. The render table supplies its world-space plane.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct WaterBody {
     /// Entity carrying the mesh and the component.
     pub entity: Entity,

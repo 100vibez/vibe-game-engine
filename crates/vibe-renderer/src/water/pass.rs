@@ -1,5 +1,5 @@
 //! Draw the reflected sky and objects, then shade only the visible triangles of the water.
-use super::depth::DepthUniform;
+use super::depth::{DepthOfWater, DepthUniform};
 use super::lookup::Lookup;
 use super::pipeline::{target, Surface};
 use super::WaterParts;
@@ -13,6 +13,7 @@ use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use std::sync::{Mutex, OnceLock};
+use vibe_core::ecs::Entity;
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferDescriptor,
     BufferUsages, Color, Device, FilterMode, LoadOp, Queue, Sampler, SamplerDescriptor, StoreOp,
@@ -42,8 +43,7 @@ impl View {
     fn new(r: &PassResources, height: f32, body: &crate::WaterBody) -> Self {
         let ripple = body.water.ripples.clamp(0., 2.);
         let time = body.time.unwrap_or_default();
-        let has_map = r.water_map.is_some();
-        let depth = body.depth.map(|depth| depth.uniform(has_map));
+        let depth = body.depth.as_ref().map(DepthOfWater::uniform);
         let flip = Mat4::from_scale_rotation_translation(
             Vec3::new(1., -1., 1.),
             glam::Quat::IDENTITY,
@@ -153,7 +153,7 @@ impl WaterPass {
         r: &PassResources,
         table: &ObjectTable,
         view: &View,
-        body: crate::WaterBody,
+        water: Entity,
         targets: &[TextureView; 2],
     ) -> Result<(), NodeError> {
         let Some(capture) = &self.capture else {
@@ -161,7 +161,7 @@ impl WaterPass {
         };
         let list = table.list(ctx.queue, None, |o| {
             let b = o.bounds;
-            o.entity != body.entity
+            o.entity != water
                 && o.kind != SurfaceKind::Transparent
                 && b.center.y + b.half_size.y >= view.height
                 && view.frustum.intersects_sphere(b.center, b.radius)
@@ -196,7 +196,7 @@ impl Node for WaterPass {
         "level_water"
     }
     fn run(&self, ctx: &mut NodeContext<'_>, r: &PassResources) -> Result<(), NodeError> {
-        let Some(body) = r.water else {
+        let Some(body) = &r.water else {
             return Ok(());
         };
         let table = r.object_table()?;
@@ -205,7 +205,7 @@ impl Node for WaterPass {
         let Some(first) = pieces.first() else {
             return Ok(());
         };
-        let view = View::new(r, first.bounds.center.y, &body);
+        let view = View::new(r, first.bounds.center.y, body);
         ctx.queue
             .upload_buffer(&self.view, 0, bytemuck::bytes_of(&view.water));
         let targets = self.targets.get_or_init(|| {
@@ -214,7 +214,7 @@ impl Node for WaterPass {
                 target(ctx.device, self.size, TextureFormat::Depth32Float),
             ]
         });
-        self.geometry(ctx, r, &table, &view, body, targets)?;
+        self.geometry(ctx, r, &table, &view, body.entity, targets)?;
         let bound = (&self.view, &self.sampler);
         self.lookup.draw(ctx, r, (&table, &pieces), bound, targets)
     }
