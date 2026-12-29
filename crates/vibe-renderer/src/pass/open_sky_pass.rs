@@ -138,8 +138,10 @@ impl State {
             }
             None => {}
         }
-        let must_wait = self.is_outdated || self.coming.is_some();
-        if !self.has_scene || (must_wait && self.keeper.must_wait()) {
+        let is_late = self.is_outdated || self.coming.is_some();
+        // After a cut the blocks can be those of a scene that is no more, so they do not tell.
+        let must_wait = self.keeper.has_cut() || self.keeper.must_wait();
+        if !self.has_scene || (is_late && must_wait) {
             self.has_scene = true;
             self.is_outdated = false;
             self.coming = None;

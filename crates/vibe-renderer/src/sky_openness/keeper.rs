@@ -54,6 +54,8 @@ pub(crate) struct Keeper {
     to_sun: Option<Vec3>,
     /// Counts the states of the scene.
     scene: u64,
+    /// The state of the scene at the last cut of the camera.
+    scene_of_cut: u64,
     eye: Vec3,
     /// Whether the camera has cut to another place, or was nowhere before.
     has_cut: bool,
@@ -77,6 +79,7 @@ impl Keeper {
             occluders: None,
             to_sun: None,
             scene: 0,
+            scene_of_cut: 0,
             eye: Vec3::ZERO,
             has_cut: true,
             has_waited: false,
@@ -93,7 +96,8 @@ impl Keeper {
         self.windows.iter().rev()
     }
 
-    /// Whether a block is there, if only for an older state of the scene.
+    /// Whether a block is there, if only for an older state of the scene. After a cut of the camera
+    /// one for an older state is not kept.
     pub fn is_ready(&self, block: BlockPlace) -> bool {
         self.known
             .get(&block)
@@ -128,6 +132,7 @@ impl Keeper {
         let far = if self.has_waited { CUT_AFTER_WAIT } else { CUT };
         self.has_cut |= eye.distance(self.eye) > far;
         self.eye = eye;
+        self.forget_after_cut();
         for window in &mut self.windows {
             for block in window.follow(eye) {
                 let new = Known {
@@ -142,6 +147,25 @@ impl Keeper {
         let windows = &self.windows;
         let is_kept = |block: &BlockPlace| windows.iter().any(|window| window.has(*block));
         self.known.retain(|block, _| is_kept(block));
+    }
+
+    /// Whether the camera has cut to another place since the last picture.
+    pub fn has_cut(&self) -> bool {
+        self.has_cut
+    }
+
+    /// After a cut, forgets the blocks that were made for an older state of the scene, if something
+    /// in it has changed them. On a drive such a block is shown until the new one is there. After a
+    /// cut it can be that of a place where a room has come since, which would have the full sky.
+    fn forget_after_cut(&mut self) {
+        if !self.has_cut {
+            return;
+        }
+        self.scene_of_cut = self.scene;
+        let outdated = self.known.values_mut();
+        for known in outdated.filter(|known| known.asked_for.is_some()) {
+            known.made_for = None;
+        }
     }
 
     /// The blocks that have to be there before the next picture.
@@ -190,6 +214,7 @@ impl Keeper {
                 known.asked_for = Some(self.scene);
             }
         }
+        self.forget_after_cut();
         self.is_changed = true;
     }
 
@@ -208,6 +233,7 @@ impl Keeper {
         for known in self.known.values_mut() {
             known.asked_for = Some(self.scene);
         }
+        self.forget_after_cut();
         self.is_changed = true;
     }
 
@@ -273,10 +299,15 @@ impl Keeper {
         })
     }
 
-    /// A block that is still wanted and newer than the one there.
+    /// A block that is still wanted and newer than the one there. One that was begun before a cut of
+    /// the camera is not taken if the scene has changed it since.
     fn accept(&mut self, scene: u64, block: OpenBlock) -> Option<OpenBlock> {
         let known = self.known.get_mut(&block.place)?;
         if known.made_for.is_some_and(|made_for| made_for >= scene) {
+            return None;
+        }
+        let is_outdated = known.asked_for.is_some_and(|asked_for| asked_for > scene);
+        if is_outdated && scene < self.scene_of_cut {
             return None;
         }
         known.made_for = Some(scene);

@@ -36,8 +36,7 @@ pub(super) struct Way {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Wall {
     pub distance: f32,
-    /// The part of the light that comes through what is in front of the wall. What is behind it is
-    /// not told apart, so it can be too small.
+    /// The part of the light that comes through the cards in front of the wall.
     pub through: f32,
     /// Its normal, towards the side that the ray comes from.
     pub normal: Vec3,
@@ -57,15 +56,15 @@ impl Occluders {
                 ..TraceTriangle::new(occluder.corners, Vec3::ONE, Vec3::ZERO)
             }
         });
-        let tree = Bvh::new(triangles.collect());
-        let of_triangle = |triangle: &TraceTriangle| covers[triangle.instance as usize];
-        let covers = tree.triangles.iter().map(of_triangle).collect();
-        Self { tree, covers }
+        let triangles = triangles.collect();
+        Self::of_objects(triangles, &covers)
     }
 
     /// The tree of the objects of a scene, whose triangles have the number of their object. `covers`
-    /// is the part of the light that each object holds back.
-    pub(crate) fn of_objects(triangles: Vec<TraceTriangle>, covers: &[f32]) -> Self {
+    /// is the part of the light that each object holds back. One that holds nothing back is left
+    /// out, so that no cell is made in another way because of it.
+    pub(crate) fn of_objects(mut triangles: Vec<TraceTriangle>, covers: &[f32]) -> Self {
+        triangles.retain(|triangle| covers[triangle.instance as usize] > 0.0);
         let tree = Bvh::new(triangles);
         let cover = |triangle: &TraceTriangle| covers[triangle.instance as usize];
         let covers = tree.triangles.iter().map(cover).collect();
@@ -115,6 +114,10 @@ impl Occluders {
     }
 
     /// With `takes_any` it ends at any wall, else at the nearest.
+    ///
+    /// What it finds does not depend on the order of the triangles, which is another one when
+    /// something far away comes or goes: a block that is not made again then would else differ from
+    /// a fresh one.
     fn search(&self, origin: Vec3, direction: Vec3, reach: f32, takes_any: bool) -> Way {
         let mut way = Way {
             open: 1.0,
@@ -129,6 +132,8 @@ impl Occluders {
             inverse: direction.recip(),
         };
         let mut nearest: Option<(Hit, &TraceTriangle)> = None;
+        // Which cards are in front of the nearest wall is only known at the end.
+        let mut cards: Vec<Card> = Vec::new();
         let mut wall = reach;
         let mut waiting = Waiting::default();
         waiting.push(0, ray.entry(&self.tree.nodes[0]));
@@ -145,19 +150,24 @@ impl Occluders {
             let triangles = node.first as usize..(node.first + node.count) as usize;
             let covers = &self.covers[triangles.clone()];
             for (triangle, cover) in self.tree.triangles[triangles].iter().zip(covers) {
-                let hit = hit(triangle, origin, direction).filter(|hit| hit.distance < wall);
-                let (is_wall, is_hit) = (*cover >= 1.0, hit.is_some());
-                way.open *= 1.0 - cover * f32::from(is_hit && !is_wall);
-                nearest = hit
-                    .filter(|_| is_wall)
-                    .map(|hit| (hit, triangle))
-                    .or(nearest);
-                wall = nearest.as_ref().map_or(reach, |(hit, _)| hit.distance);
+                let hit = hit(triangle, origin, direction).filter(|hit| hit.distance <= wall);
+                let Some(hit) = hit else {
+                    continue;
+                };
+                if *cover < 1.0 {
+                    let distance = hit.distance;
+                    let card = hit.is_its_own.then_some((distance, *cover));
+                    cards.extend(card);
+                } else if is_before((&hit, triangle), nearest.as_ref()) {
+                    wall = hit.distance;
+                    nearest = Some((hit, triangle));
+                }
             }
             if takes_any && nearest.is_some() {
                 break;
             }
         }
+        way.open = through(&mut cards, nearest.as_ref().map_or(reach, |_| wall));
         if let Some((hit, triangle)) = nearest {
             way.from_inside = hit.is_back;
             let through = std::mem::replace(&mut way.open, 0.0);
@@ -165,6 +175,35 @@ impl Occluders {
         }
         way
     }
+}
+
+/// How far away a ray meets a card, and what the card holds back.
+type Card = (f32, f32);
+
+/// The part of the light that comes through the cards that are nearer than a wall. They are taken in
+/// the order of their distance, because a product of rounded numbers depends on the order.
+fn through(cards: &mut Vec<Card>, wall: f32) -> f32 {
+    cards.retain(|(distance, _)| *distance < wall);
+    cards.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    cards.iter().map(|(_, cover)| 1.0 - cover).product()
+}
+
+/// Whether a ray ends at this wall and not at the nearest one so far. Of two at the same distance it
+/// is always the same one.
+fn is_before(
+    (hit, triangle): (&Hit, &TraceTriangle),
+    nearest: Option<&(Hit, &TraceTriangle)>,
+) -> bool {
+    let Some((other, other_triangle)) = nearest else {
+        return true;
+    };
+    let look = |hit: &Hit, triangle: &TraceTriangle| {
+        let normal = Vec3::from(triangle.edge1).cross(triangle.edge2.into());
+        let normal = normal.normalize_or_zero().to_array().map(f32::to_bits);
+        (hit.is_back, triangle.albedo, normal)
+    };
+    let is_same = hit.distance == other.distance;
+    hit.distance < other.distance || is_same && look(hit, triangle) < look(other, other_triangle)
 }
 
 /// A ray, prepared for boxes.
@@ -244,7 +283,13 @@ impl Wall {
 struct Hit {
     distance: f32,
     is_back: bool,
+    /// Whether the triangle has the place that is met. On an edge that two triangles share, one of
+    /// them has it: the one into which a small step in the direction [`ASIDE`] leads.
+    is_its_own: bool,
 }
+
+/// A direction in which no edge of a model is likely to lie.
+const ASIDE: Vec3 = Vec3::new(0.537_7, 0.281_9, 0.794_6);
 
 /// Where a ray meets a triangle (Möller and Trumbore 1997).
 fn hit(triangle: &TraceTriangle, origin: Vec3, direction: Vec3) -> Option<Hit> {
@@ -259,8 +304,14 @@ fn hit(triangle: &TraceTriangle, origin: Vec3, direction: Vec3) -> Option<Hit> {
     let q = s.cross(e1);
     let (v, distance) = (direction.dot(q), e2.dot(q));
     let is_met = u >= 0.0 && v >= 0.0 && u + v <= 1.0 && distance > 0.0;
-    is_met.then_some(Hit {
-        distance,
-        is_back: det < 0.0,
+    is_met.then(|| {
+        let step = ASIDE / det;
+        let (du, dv) = (step.dot(p), step.dot(e1.cross(direction)));
+        let has = |part: f32, change: f32| part > 0.0 || change > 0.0;
+        Hit {
+            distance,
+            is_back: det < 0.0,
+            is_its_own: has(u, du) && has(v, dv) && has(1.0 - (u + v), -(du + dv)),
+        }
     })
 }

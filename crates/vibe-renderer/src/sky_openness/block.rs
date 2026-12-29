@@ -130,6 +130,8 @@ pub struct OpenBlock {
     pub cells: Vec<[i8; 4]>,
     pub lit: Vec<[i8; 4]>,
     /// A bit for each ray that goes up, the steepest first, which is set if it reaches the sky.
+    /// Behind a card of leaves it is set in as many of eight cells beside one another as the card
+    /// lets through ([`Shares::bits`]).
     /// The four numbers do not hold a narrow strip of sky, which a smooth surface mirrors.
     /// Each cell has [`Detail::words`] numbers.
     pub up: Vec<u32>,
@@ -230,6 +232,33 @@ struct Seen {
     up: u128,
 }
 
+/// The part of the light that comes along each ray that goes up.
+#[derive(Clone, Copy)]
+struct Shares([f32; 128]);
+
+impl Shares {
+    /// Whether each ray is open for a cell, which is counted from the origin of the world.
+    ///
+    /// A bit cannot hold a part. So each of the 2 x 2 x 2 cells beside one another asks for another
+    /// part, in even steps, and the mean of their bits is right. A mirror reads four or eight of
+    /// them at once. Each ray begins at another step.
+    fn bits(&self, cell: IVec3) -> u128 {
+        let [x, y, z] = cell.to_array().map(|along| (along & 1) as f32);
+        let of_cell = x / 2.0 + z / 4.0 + y / 8.0;
+        let is_open = |(number, part): (usize, &f32)| {
+            let of_ray = number as f32 * RAY_STEP;
+            *part > (of_cell + of_ray).fract()
+        };
+        let rays = self.0.iter().enumerate();
+        rays.fold(0, |all, ray| all | u128::from(is_open(ray)) << ray.0)
+    }
+}
+
+/// How far the first step of a ray is from that of the one before: the root of 2, less 1. Numbers of
+/// rays beside one another differ by 5, 8, 13 or 21, for which the golden number would give the same
+/// step again.
+const RAY_STEP: f32 = 0.414_213_56;
+
 impl Around {
     fn add(&mut self, other: Self, times: f32) {
         self.part += other.part * times;
@@ -253,6 +282,11 @@ const GROUP: u32 = 4;
 pub(super) fn cells_below(side: u32) -> impl Iterator<Item = UVec3> {
     let along = move |z| (0..side).flat_map(move |y| (0..side).map(move |x| UVec3::new(x, y, z)));
     (0..side).flat_map(along)
+}
+
+/// The number of a cell from the origin of the world, by its middle.
+fn number_of(middle: Vec3, size: f32) -> IVec3 {
+    (middle / size).floor().as_ivec3()
 }
 
 /// The place of a cell in that order.
@@ -309,16 +343,19 @@ impl<'a> Looks<'a> {
         }
         let corner = |corner: UVec3| {
             let middle = place.middle(first + corner * (GROUP - 1));
-            self.from(middle).unwrap_or_default()
+            let closed = (Seen::default(), Shares([0.0; 128]));
+            self.from(middle).unwrap_or(closed)
         };
-        let corners: Vec<Seen> = cells_below(2).map(corner).collect();
+        let corners: Vec<(Seen, Shares)> = cells_below(2).map(corner).collect();
         let between = |cell: UVec3| {
             let part = cell.as_vec3() / (GROUP - 1) as f32;
             let mut all = Seen::default();
-            for (corner, seen) in cells_below(2).zip(&corners) {
+            for (corner, (seen, shares)) in cells_below(2).zip(&corners) {
                 let sides = Vec3::select(corner.cmpeq(UVec3::ONE), part, 1.0 - part);
                 all.add(seen, sides.element_product());
-                all.up |= seen.up * u128::from(sides.min_element() > 0.5);
+                if sides.min_element() > 0.5 {
+                    all.up = shares.bits(number_of(place.middle(first + cell), size));
+                }
             }
             all
         };
@@ -341,12 +378,17 @@ impl<'a> Looks<'a> {
             .flat_map(|far| axes.map(|axis| axis * far * size));
         let places = std::iter::once(Vec3::ZERO).chain(beside);
         let mut seen = places.filter_map(|beside| self.from(middle + beside));
-        seen.next().unwrap_or_default()
+        let Some((mut seen, shares)) = seen.next() else {
+            return Seen::default();
+        };
+        seen.up = shares.bits(number_of(middle, size));
+        seen
     }
 
     /// What a place sees, or `None` inside of something.
-    fn from(&self, place: Vec3) -> Option<Seen> {
+    fn from(&self, place: Vec3) -> Option<(Seen, Shares)> {
         let mut seen = Seen::default();
+        let mut shares = Shares([0.0; 128]);
         let mut from_inside = 0;
         let count = self.rays.len();
         for (number, ray) in self.rays.iter().enumerate() {
@@ -370,11 +412,11 @@ impl<'a> Looks<'a> {
                 up: 0,
             };
             seen.add(&of_ray, 1.0 / count as f32);
-            if number < count / 2 && way.open >= 0.5 {
-                seen.up |= 1 << number;
+            if number < count / 2 {
+                shares.0[number] = way.open;
             }
         }
-        Some(seen)
+        Some((seen, shares))
     }
 
     /// The light of the sun that a wall sends back, as a part of the sun's.
