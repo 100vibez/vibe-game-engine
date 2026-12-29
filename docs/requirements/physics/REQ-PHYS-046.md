@@ -45,7 +45,7 @@ A large ground is a grid of heights ([REQ-RND-161](../rendering/REQ-RND-161.md))
 
 Each cell is two triangles with their common edge from the post at +z to the post at +x; what draws the ground uses the same edge.
 
-Not met, and stated: where two colliders of heights meet, a body with flat sides can hop when it crosses the border at an angle (27 of 64 runs at posts 1 m apart, up to 146 mm; a ball, a cast and a wheel are clean there). A ground with several spacings has such a border where a finer spacing ends against a coarser one.
+Not met, and stated: where two colliders of heights meet, a body with flat sides can hop when it crosses the border at an angle (27 of 64 runs at posts 1 m apart, up to 146 mm; a ball, a cast and a wheel are clean there). A ground with several spacings has such a border where a finer spacing ends against a coarser one (issue #1718).
 
 The load of a wheel changes near a seam of triangles whatever the collider is made of (issue #1710); criterion 4 does not test the load.
 
