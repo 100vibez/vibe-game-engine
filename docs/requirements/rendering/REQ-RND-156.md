@@ -31,6 +31,13 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 8. A block of the volume follows from the triangles around it alone. Made twice, it is equal in every byte.
 9. On an Apple M5 at 1920 × 1080 the frame takes at most 0.5 ms more at Medium and 1 ms more at High, with every block there. This is the median of at least five pairs of runs, with and without, in turns. The worst pair is shown beside it. In motion the picture keeps to the limits of [REQ-RND-110](REQ-RND-110.md).
 10. A place in the shade gets light back from a wall that the sun lights, within 0.05 of a count of 20,000 rays, as a part of the light of the sun. Without a sun it gets none.
+11. A thing can have a volume of its own, which rides along with it (criterion 3):
+    1. A closed room and a room with a window drive and turn on open ground under an even sky. In all places and headings the light inside differs by at most 0.02 of the full sky.
+    2. From rest to 6 m/s and back to rest, the light inside differs from one frame to the next by at most 0.015 of the full sky.
+    3. The light inside is within 0.14 of a count of 20,000 rays in the worst direction and within 0.045 on average, on open ground and with the thing under a span. A closed room gets at most 0.02.
+    4. The ground under a thing at rest and under the same thing as it drives is equally dark, within 0.02.
+    5. A picture without such a thing is the same as before, bit for bit.
+12. On an Apple M5 at 1920 × 1080, a volume of a thing that fills the picture takes at most 0.25 ms more at Low and at Medium. At High the volume of the world and that of the thing together stay within the 1 ms of criterion 9. The rule of the measure is that of criterion 9. A picture without such a thing keeps to criterion 9 unchanged.
 
 ## Verification
 
@@ -48,6 +55,8 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 The 14 % are measured and come from the form in which a cell is stored: four numbers, the part of the directions that is open and their mean. The worst cases are 12 % in the cut and at the wall and 13 % under the span. Without this requirement the shade of such places is two to five times too bright. For matt light a form with nine numbers could come nearer, at the cost of more memory and more reads at each pixel. It is left for a higher level later. For mirrored light neither form is enough: on the floor of a cut that leaves 10 % of all directions open, a mirrored ray whose surroundings are 98 % open was given 11 % from four numbers and 32 % from nine. So a cell also keeps a bit for each ray that goes up. One of 64 bits stands for about 10° around its ray. The test of criterion 2 fails at Low and Medium for that reason at present: a ray that passes about 5° beside the edge of a span mirrors 0.42 of the sky, where less than 0.40 is asked. At High, with 128 bits, it mirrors 0.17.
 
 Criterion 9 named no measure of the time at first. The median of five pairs was added after the first runs, one of which was over 0.5 ms at Medium; the limit is the same. In two places of a measured scene Medium takes 0.47 ms more (0.51 in the worst pair) and 0.38 ms (0.42).
+
+The 0.25 ms of criterion 12 were set from the budget of a frame before any measurement. The time that was expected then, 0.1 to 0.25 ms, was a guess. The limits of criterion 11 were written before its first run as well.
 
 Criterion 3 is not met: the volume of its own that the inside of a thing that moves needs is not built. The rays leave out what moves. A closed room was measured at Medium with 0.000 of the light of the sky at rest. 11 frames after it began to drive this became 1.000 within one frame, and 0.000 again about 38 frames after it stopped.
 
