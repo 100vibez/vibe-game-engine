@@ -41,7 +41,7 @@ No object can say a number to the pass that lights all pixels at once, because t
 
 ## Notes
 
-**Levels of hardware (#1585).** The same at every level: three numbers more in a row of the table of looks, and one addition in the fog of a pixel. No picture, no pass.
+**Levels of hardware (#1585).** The same at every level: two groups of four numbers more in a row of the table of looks, one for the air towards the sun and one for the air away from it (32 bytes of the 128 of a row, 512 of the 2,048 of the table), and one addition in the fog of a pixel, two where the fog has a second colour. No picture, no pass.
 
 **How many.** A scene holds 15 named looks, and a look with air is one of them (ADR-0229 says what that costs). Objects that stand for the same air share a look.
 
