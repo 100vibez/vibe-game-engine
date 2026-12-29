@@ -125,10 +125,11 @@ The mesh is drawn once at each place and not where the entity is. A place is a p
 
 - `thinned(near, far)`: up to `near` metres from the camera every place is drawn, from `far` on none, and between them fewer and fewer. The same ones stay when the camera moves, and the same ones are drawn in every run and on every machine.
 - The places are sorted into tiles, cubes of 16 m (`Places::in_tiles` takes another side). A frame decides for a tile, not for a place: all things of a tile have one level of detail, that of the nearest of them, and change it in the same frame.
-- All tiles of one mesh are one draw call for each of its materials.
-- Shadows of the sun follow the same thinning: a place that is drawn has its shadow, and one that is not has none.
+- All tiles of one mesh that are at the same level of detail are one draw call for each of its materials.
+- Shadows of the sun follow the same thinning, measured from where the shadow map was made. A map is kept while the camera stays within a tenth of what the map reaches, so out where the last things stand, one can be without its shadow for that stretch, or a shadow without its thing. A tile whose largest thing is smaller than a texel of a map is not on it.
+- The places of an entity that moves move as an entity does, also for what is smoothed over time. A camera without perspective draws every place: nothing is smaller far away on its picture.
 - A material that is blended with what is behind it is not drawn at places. Use one with holes (`alpha_cutoff`).
-- **Places** in the [project settings](../editor/projects-and-scenes.md#project-settings), `places` in code, has the levels of hardware: `Low` has a quarter of the places, to half of the distances, without shadows of the sun, `Medium` five eighths to three quarters of the distances, `Off` none.
+- **Places** in the [project settings](../editor/projects-and-scenes.md#project-settings), `places` in code, has the levels of hardware: `Low` has a quarter of the places of each tile (rounded up, so a thing alone in its tile stays), to half of the distances, without shadows of the sun, `Medium` five eighths to three quarters of the distances, `Off` none.
 - Each place takes 272 bytes on the GPU for each material of the mesh. A list is made in code for now; scene files and packs do not hold it yet.
 
 ### Where files are read from

@@ -33,7 +33,7 @@ Whatever carries thousands of plants has to keep what the renderer has: equal th
 **How the rows of the visible places reach the shader**
 
 1. **A part of the buffer of visible rows that stays**, one range for each tile. Nothing is uploaded in a frame, and each tile is a draw call of its own.
-2. **Written for each list**, four bytes for a place that is drawn. The tiles of a mesh are one draw call.
+2. **Written for each list**, four bytes for a place that is drawn. The tiles of a mesh that are at one level of detail are one draw call.
 
 ## Decision
 
@@ -63,9 +63,10 @@ The table has only the places that there are at its level, so the lowest level h
 ## Consequences
 
 - Memory: 272 bytes for a place and material on the GPU, and the same in memory for the copy that the table keeps. 25,600 places of one material are 7 MB each. If that is too much on a phone, the row can be split into what a place has and what a material has without a change of the component.
-- A frame uploads four bytes for each place that a list draws.
+- A frame uploads four bytes for each place that a list draws. One view may name at most the rows that the GPU binds in one buffer, divided by the lists of a frame: an entity whose places do not fit is left out whole and reported, as one for which the table has no room.
 - The table is made again when an entity comes or goes, and then the rows of all places are written again.
-- An entity with places that moves makes the table again. Places are meant for what stands still.
+- An entity with places that moves makes the table again in every frame in which it moves, and once more when it stops. Places are meant for what stands still. While it moves, its rows have where they stood in the frame before, so they have the motion of an entity on the screen, and its tiles count as moving things: they are not on the shadow maps and in the probes that are kept. Places that are another list, or another part of the same list, begin without motion.
+- A tile that stands where it stood, with the same sizes of its levels, keeps the level of detail that the camera drew of it when the table is made again.
 - The places of a tile all change their level of detail in the same frame.
 - The centre and the reach of the shadows of the sun are fitted to the single objects of the table, not to the tiles.
 - Not decided here: the last places of a tile shrinking before they go, wind, and the form of the list in a scene file and a pack. They are the next steps of issue #1622.

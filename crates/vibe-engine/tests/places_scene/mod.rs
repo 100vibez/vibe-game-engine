@@ -2,9 +2,10 @@
 //! scene with a camera and a sun with shadows, and the counts and pictures of a frame.
 #![allow(dead_code)]
 
-use image::RgbaImage;
+use image::{ImageFormat, Rgba, RgbaImage};
 use vibe_engine::assets::{
-    AssetNames, Assets, MeshInModel, MeshPart, Model, ModelMaterial, ModelNode,
+    AlphaMode, AssetNames, Assets, MeshInModel, MeshPart, Model, ModelMaterial, ModelNode,
+    ModelTexture,
 };
 use vibe_engine::core::Transform;
 use vibe_engine::ecs::Entity;
@@ -68,6 +69,50 @@ pub fn model(levels: &[u32], sizes: &[f32]) -> Model {
     }
     model.materials.push(ModelMaterial {
         base_color: [0.3, 0.6, 0.2, 1.0],
+        ..Default::default()
+    });
+    model
+}
+
+/// A sheet with four corners that is alike from no two sides, seen from both of them, with a
+/// picture of which three sevenths are clear. `alpha` says what the material does with that.
+pub fn sheet(alpha: AlphaMode) -> Model {
+    let mut picture = RgbaImage::new(8, 8);
+    for (x, y, pixel) in picture.enumerate_pixels_mut() {
+        let solid = (x * 3 + y * 5) % 7 < 4;
+        *pixel = Rgba([200, 230, 90, if solid { 255 } else { 0 }]);
+    }
+    let mut file = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut file, ImageFormat::Png)
+        .expect("a PNG");
+    let mut model = Model::default();
+    model.textures.push(ModelTexture {
+        data: file.into_inner(),
+        mime_type: Some("image/png".to_owned()),
+        ..ModelTexture::default()
+    });
+    model.meshes.push(MeshInModel {
+        name: None,
+        parts: vec![MeshPart {
+            positions: vec![
+                [-0.5, -0.4, 0.0],
+                [0.7, -0.4, 0.0],
+                [0.4, 0.9, 0.1],
+                [-0.3, 0.3, 0.0],
+            ],
+            uvs: Some(vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]),
+            indices: Some(vec![0, 1, 2, 0, 2, 3]),
+            material_index: Some(0),
+            ..MeshPart::default()
+        }],
+    });
+    let at = Mat4::IDENTITY.to_cols_array_2d();
+    model.nodes.push(ModelNode::of_mesh(0, at));
+    model.materials.push(ModelMaterial {
+        base_color_texture_index: Some(0),
+        double_sided: true,
+        alpha_mode: alpha,
         ..Default::default()
     });
     model
