@@ -2,6 +2,8 @@
 //! read from the world in the next ones (#382).
 
 use glam::Vec3;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use vibe_renderer::fog::{FogMode, FogSettings, FogUniform};
@@ -64,6 +66,8 @@ pub(crate) struct FrameBuffers {
     fog_scatters: bool,
     /// The contents of `lamps`, for the choice of the parts of the air close to lamps.
     lamp_values: Arc<[LampUniform]>,
+    /// See [`air_version`].
+    air_version: u64,
 }
 
 impl FrameBuffers {
@@ -95,6 +99,7 @@ impl FrameBuffers {
             fog_enabled: data.fog.enabled,
             fog_scatters: scatters(data.fog),
             lamp_values: data.lighting.lamps.as_slice().into(),
+            air_version: air_version(&contents.fog, looks),
         }
     }
 
@@ -111,6 +116,7 @@ impl FrameBuffers {
         self.write_looks(gpu, data.looks.as_ref());
         self.fog_enabled = data.fog.enabled;
         self.fog_scatters = scatters(data.fog);
+        self.air_version = air_version(&contents.fog, data.looks.as_ref());
         let lamps = data.lighting.lamps.as_slice();
         if bytemuck::cast_slice::<_, u8>(&self.lamp_values) != bytemuck::cast_slice::<_, u8>(lamps)
         {
@@ -154,8 +160,28 @@ impl FrameBuffers {
             lamp_values: Arc::clone(&self.lamp_values),
             contact_shadow: Arc::clone(&self.contact_shadow.buffer),
             looks: self.looks.as_ref().map(|looks| Arc::clone(&looks.buffer)),
+            air_version: self.air_version,
         }
     }
+}
+
+/// A number that is another one when the fog that is drawn or the table of the looks changes:
+/// a picture of the scene that is kept, as that of a reflection probe, was drawn with them.
+/// The light of the fog does not count, which follows the lights and the exposure, and fog
+/// that is not drawn is all the same.
+fn air_version(fog: &FogUniform, looks: Option<&LookRows>) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    if fog.mode_enabled[1] > 0.0 {
+        let unlit = FogUniform {
+            sun_direction: [0.0; 4],
+            sun_light: [0.0; 4],
+            ambient: [0.0, 0.0, 0.0, fog.ambient[3]],
+            ..*fog
+        };
+        bytemuck::bytes_of(&unlit).hash(&mut hasher);
+    }
+    looks.map(bytemuck::bytes_of).hash(&mut hasher);
+    hasher.finish()
 }
 
 /// Whether the fog scatters light on its way (ADR-0174): only light that falls off evenly with
@@ -348,5 +374,60 @@ fn contact_shadow(config: &RenderConfig) -> ContactShadowUniform {
     match config.contact_shadows {
         ContactShadows::ScreenSpace(settings) => ContactShadowUniform::from(&settings),
         ContactShadows::None => ContactShadowUniform::default(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use vibe_renderer::fog::{FogCurve, FogKnot};
+    use vibe_renderer::{LookAir, LookNames, SurfaceLook, SurfaceLooks};
+
+    use super::*;
+
+    fn curve(depth: f32) -> FogSettings {
+        let knots = vec![FogKnot::new(10.0, [depth; 3])];
+        FogSettings {
+            enabled: true,
+            mode: FogMode::Curve,
+            curve: FogCurve { knots, away: None },
+            ..FogSettings::default()
+        }
+    }
+
+    fn rows(depth: f32) -> LookRows {
+        let air = LookAir {
+            depth: [depth; 3],
+            away: None,
+        };
+        let look = SurfaceLook {
+            air: Some(air),
+            ..SurfaceLook::named("deep")
+        };
+        LookNames::default().rows(&SurfaceLooks {
+            looks: vec![look],
+            default_look: None,
+        })
+    }
+
+    // What a kept picture of the scene is drawn again for (REQ-RND-159, REQ-RND-160).
+    #[test]
+    fn req_rnd_159_the_version_of_the_air_follows_the_fog_and_the_looks_and_not_their_light() {
+        let version =
+            |fog: &FogSettings, looks: f32| air_version(&FogUniform::from(fog), Some(&rows(looks)));
+        let before = version(&curve(0.1), 0.2);
+        assert_eq!(before, version(&curve(0.1), 0.2), "the same air");
+        assert_ne!(before, version(&curve(0.2), 0.2), "a depth of the curve");
+        assert_ne!(before, version(&curve(0.1), 0.3), "the air of a look");
+        let fog = FogUniform::from(&curve(0.1));
+        assert_ne!(before, air_version(&fog, None), "no looks");
+        // The light of the fog follows the exposure, which can change in every frame.
+        let lit = fog.lit_by(Some((Vec3::X, Vec3::ONE)), Vec3::splat(0.5));
+        assert_eq!(before, air_version(&lit, Some(&rows(0.2))));
+        let off = |density| FogSettings {
+            enabled: false,
+            density,
+            ..curve(0.1)
+        };
+        assert_eq!(version(&off(0.1), 0.2), version(&off(0.9), 0.2), "no fog");
     }
 }

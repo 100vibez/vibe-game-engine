@@ -63,4 +63,4 @@ The colours of the air on those sheets are those of the low sky in the two direc
 
 **A way that begins later.** Behind the surface of level water the way through the fog begins at the water; the curve counts from the camera there too, as the clear distance does (REQ-RND-151).
 
-The curve of a scene can change while it runs: a game that blends two profiles along a route writes the blended knots into the settings of the fog. Rows for the knots in the editor are not part of this requirement.
+The curve of a scene can change while it runs: a game that blends two profiles along a route writes the blended knots into the settings of the fog. A reflection probe that is at rest is drawn again when the fog that is drawn changes, and rests after that (`req_rnd_159_a_probe_at_rest_is_drawn_again_when_the_curve_of_the_fog_changes` in `crates/vibe-engine/tests/render_features/reflection_probes/air.rs`; `req_rnd_159_the_version_of_the_air_follows_the_fog_and_the_looks_and_not_their_light` in `crates/vibe-engine/src/render/extraction/buffers.rs`). Rows for the knots in the editor are not part of this requirement.

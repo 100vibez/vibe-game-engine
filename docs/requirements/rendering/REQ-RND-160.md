@@ -51,4 +51,6 @@ No object can say a number to the pass that lights all pixels at once, because t
 
 **How to find the number.** For a backing with the light `B` where the air is clear, a target light `C` and the light of the air `F`, the part that has to be lost is `(C - B) / (F - B)` for each colour; the depth for the look is what that needs beyond the depth of the distance. The self-lit stand-in of a painted backing is taken off for this.
 
+The air of a look can change while a scene runs. A reflection probe that is at rest is drawn again when the table of the looks changes (`req_rnd_160_a_probe_at_rest_is_drawn_again_when_the_air_of_a_look_changes` in `crates/vibe-engine/tests/render_features/reflection_probes/air.rs`).
+
 The editor keeps the air that a scene file gives a look. It has no rows for looks.
