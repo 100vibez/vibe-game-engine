@@ -190,10 +190,10 @@ impl ObjectTable {
         };
         let water_objects = water.map_or_else(Vec::new, |entity| {
             let is_seen = sees(SurfaceKind::Opaque);
-            water_pieces(&self.objects, entity, eye.y, is_seen)
+            water_pieces(&self.objects, entity, (&frustum, eye.y), is_seen)
         });
         let is_water = |object: &DrawObject| {
-            let same = |index: &usize| std::ptr::eq(&self.objects[*index], object);
+            let same = |index: &usize| self.objects[*index].row == object.row;
             water_objects.iter().any(same)
         };
         let is_opaque = sees(SurfaceKind::Opaque);

@@ -220,3 +220,23 @@ fn req_rnd_093_no_pixel_of_the_water_is_left_without_light() {
         assert!(darkest.is_finite() && darkest > 0.05);
     }
 }
+
+// The ball around a wide lake reaches far over the camera, so only its box says that it is not
+// in the picture.
+#[test]
+fn req_rnd_093_a_wide_lake_behind_the_camera_draws_no_mirror() {
+    let scene = TestScene::with_floor(Vec3::new(0., 2., 6.), Vec3::ZERO);
+    let mut renderer = require_gpu!(scene.renderer(&RenderConfig::default()));
+    renderer.run(4).expect("frames");
+    let without = renderer.frame_counts().draw_calls;
+    let place = Transform::from_xyz(0., 0., 220.).with_scale(Vec3::new(400., 1., 400.));
+    let lake = (
+        place,
+        Mesh::plane(),
+        matte(0., 0., 0.),
+        LevelWater::default(),
+    );
+    renderer.world_mut().spawn(lake);
+    renderer.run(4).expect("frames");
+    assert!(renderer.frame_counts().draw_calls <= without + 1);
+}
