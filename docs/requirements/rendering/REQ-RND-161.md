@@ -36,7 +36,7 @@ The engine drew ground only as a model. A model of a valley is either too coarse
 |---|---|
 | 1 | `req_rnd_161_the_pieces_cover_the_ground_once_whatever_the_eye` in `crates/vibe-renderer/src/terrain/tests.rs` |
 | 2 | `req_rnd_161_two_pieces_that_meet_have_one_border_whatever_their_spacings`, the same file |
-| 3 | `req_rnd_161_near_the_eye_the_finest_posts_are_drawn_and_far_from_it_wider_ones`, the same file |
+| 3 | `req_rnd_161_near_the_eye_the_finest_posts_are_drawn_and_far_from_it_wider_ones` and `req_rnd_161_no_corner_moves_by_a_step_when_the_eye_moves`, the same file |
 | 4 | `req_rnd_161_the_ground_has_no_gap_where_its_pieces_tiles_and_spacings_meet` in `crates/vibe-engine/tests/render_features/terrain.rs` |
 | 5 | `req_rnd_161_the_ground_is_drawn_at_the_heights_of_its_posts`, the same file |
 | 6 | `req_rnd_161_the_ground_is_lit_and_shadowed_as_a_surface_of_its_colour`, the same file |

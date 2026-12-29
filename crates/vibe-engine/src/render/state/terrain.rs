@@ -73,10 +73,10 @@ impl super::RenderState {
         scene: &super::super::extraction::ExtractedSceneData,
     ) -> Option<TerrainFrame> {
         let gpu = (&self.context.device, &self.context.queue);
-        // The least reach that has no cracks; the settings of the project choose the grid.
-        let detail = Detail {
-            grid: 64,
-            reach: 0.0,
+        let Some(detail) = self.settings.config.terrain else {
+            // The settings draw no ground: its maps leave the GPU.
+            self.terrain = SceneTerrain::default();
+            return None;
         };
         self.terrain
             .frame(gpu, scene.terrain.as_ref(), &scene.camera, detail)

@@ -117,6 +117,10 @@ pub struct RenderChoices {
     /// How soon models with levels of detail change to coarser ones: `Off` draws the finest
     /// always, `Low` changes at half of the distance of `High`, from one frame to the next.
     pub mesh_levels: Quality,
+    /// How finely ground from a grid of heights is drawn: `Low` and `Medium` with posts four
+    /// times and twice as far apart as `High` at the same distance, `Ultra` with the finest
+    /// posts further out. `Off` draws no ground.
+    pub terrain: Quality,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
     /// The air between the camera and the surfaces, as a volume of its default size.
@@ -162,6 +166,7 @@ impl Default for RenderChoices {
             clear_coat: Quality::High,
             light_through: Quality::High,
             mesh_levels: Quality::High,
+            terrain: Quality::High,
             transparent: Transparent::SortedBlended,
             aerial_perspective: true,
             lit_air: false,
@@ -237,6 +242,7 @@ impl RenderChoices {
         config.light_through = through.map_or(LightThrough::None, LightThrough::of);
         let mesh_levels = self.mesh_levels.tier();
         config.mesh_levels = mesh_levels.map_or(MeshLevels::Finest, MeshLevels::of);
+        config.terrain = self.terrain.tier().map(crate::terrain::Detail::of);
         config.transparent = self.transparent;
         config.aerial_perspective = if self.aerial_perspective {
             AerialPerspective::default()
@@ -324,6 +330,27 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(config, expected);
+    }
+
+    // REQ-RND-162, criterion 1
+    #[test]
+    fn req_rnd_162_each_level_of_the_ground_has_its_cells_and_its_reach() {
+        let detail = |terrain: Quality| {
+            let choices = RenderChoices {
+                terrain,
+                ..Default::default()
+            };
+            let detail = choices.config().terrain;
+            detail.map(|detail| (detail.grid, detail.reach))
+        };
+        assert_eq!(detail(Quality::Off), None);
+        assert_eq!(detail(Quality::Low), Some((16, 0.0)));
+        assert_eq!(detail(Quality::Medium), Some((32, 0.0)));
+        assert_eq!(detail(Quality::High), Some((64, 0.0)));
+        assert_eq!(detail(Quality::Ultra), Some((64, 3.0)));
+        assert_eq!(RenderChoices::default().terrain, Quality::High);
+        let low: RenderChoices = serde_json::from_str(r#"{ "terrain": "Low" }"#).expect("read");
+        assert_eq!(low.terrain, Quality::Low);
     }
 
     // REQ-RND-052, criterion 1

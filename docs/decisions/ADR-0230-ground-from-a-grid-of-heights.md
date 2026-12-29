@@ -1,0 +1,92 @@
+# ADR-0230: Ground is a grid of heights in tiles, drawn in rings around the eye and stood on as one collider a level
+
+| Field | Value |
+|---|---|
+| Status | Proposed |
+| Date | 2026-12-29 |
+| Serves | [REQ-RND-161](../requirements/rendering/REQ-RND-161.md), [REQ-RND-162](../requirements/rendering/REQ-RND-162.md), [REQ-PHYS-046](../requirements/physics/REQ-PHYS-046.md), [REQ-ASSET-045](../requirements/assets/REQ-ASSET-045.md), the first part of issue #1620 |
+
+## Context
+
+The engine had no ground of its own. A route or a valley was a set of models: too coarse near the road or too heavy far from it, without far mountains, and with holes where no model stood. The four games that the engine is built for need ground from under the wheels to the horizon: a road through a valley of four kilometres, and an open world.
+
+What draws the ground has to leave the rest as it is: a frame in which nothing is made creates no GPU objects, shadow maps of still things are kept from frame to frame, and every level of hardware down to the GPU of a phone and the web has a form that it can draw.
+
+## Options considered
+
+**How the ground is given**
+
+1. **A grid of heights at several spacings, in tiles of plain numbers**, made by a tool outside the engine. Any tool can write it, it is read in parts, and its sums can be checked.
+2. **A model.** It is what the engine had.
+3. **A volume.** Overhangs and caves, at many times the memory and the work; a road in a valley needs neither.
+
+**How it is drawn**
+
+1. **Square pieces of one small grid of triangles, in rings around the eye**, each ring with posts twice as far apart; towards the far side of its ring every second post slides onto the post before it. One index buffer, no vertex buffer, nothing is stitched.
+2. **A fixed mesh for each tile and level, with skirts** that hang down and hide the cracks. Simple, but the levels jump, and skirts are seen from the side and in shadow maps.
+3. **Tessellation on the GPU.** Not in WebGPU.
+
+**How a body stands on it**
+
+1. **The physics library's shape for a grid of heights**, with the engine's own search for casts.
+2. **Triangles made in code.** A body hops at their edges (issue #1709).
+
+## Decision
+
+Option 1 in all three.
+
+- **The folder** is that of [REQ-ASSET-045](../requirements/assets/REQ-ASSET-045.md): one grid of posts in the space of the engine, levels four times apart with the finest first, tiles of one count of cells at every level, heights as codes of 16 bits between a lowest and a highest height, a far colour for each post, and for the finest level the distance to the edge of a road.
+- **Pieces and rings.** A piece has G by G cells. Ring k has posts 2^k times the finest spacing apart and reaches twice as far as ring k - 1; the finest ring reaches a little over two sides of a piece, which is the least at which a piece has the shape of the next ring wherever it meets one. A piece of ring k reads the tile level `min(k / 2, the widest)`. Where the ring inside begins, or has no heights, a piece is drawn as quarters. The distance is that on the plan, so a mountain does not change the rings.
+- **The slide** takes the last 15 % of the reach of a ring. At both ends a corner is at a post to the last bit.
+- **Where a level ends inside a wider one** the corners of a piece along that side lie on the posts of the wider level only. This is a property of the reader: heights in whole codes do not lie on the line between two wider posts to the last bit, so a file that keeps that rule as well as numbers can would still have left a gap of a pixel. A folder need not keep the rule at all.
+- **On the GPU** the heights are a texture of whole numbers of 16 bits with one layer a tile and four posts of its neighbours around each, read by the place of a texel in the vertex shader. Formats of 16 bits that a sampler can filter are not in the core of WebGPU; whole numbers are, also in the vertex shader of a phone. The far colour is a filtered texture with smaller sizes made on the CPU. The road is a texture of signed whole numbers, read and blended by hand in the pixel shader, which leaves out the ground further than 100 mm inside the paved part.
+- **The normal** is made at each corner from the heights around it at the spacing of its ring, and slides to that of the next ring with the corner.
+- **Both sides are drawn with the normal of the upper side.** A triangle that is almost gone at the far side of its ring can lie turned over on its neighbours, and with a normal of its own side it was a dark speck.
+- **The maps of the sun** have the ground as pieces of ONE ring for each map: the finest of which eight in a row cover the map. Nothing slides in them, and they do not depend on the eye, so a map that is kept shows what a new one would.
+- **The collider** is one grid of the physics library for each level, with the cells cut out where the level has no tile or a finer level has one. Casts use the engine's own search over the triangles ([REQ-PHYS-046](../requirements/physics/REQ-PHYS-046.md)); the cells have the diagonal that is drawn.
+- **A terrain is a component** that names the folder. The folder says where the ground lies.
+
+## Levels
+
+| Quality | Cells along a piece | The finest posts reach | A cell at the far side of its ring, at 1080 lines and 60 degrees, by arithmetic |
+|---|---|---|---|
+| Ultra | 64 | 3 sides of a piece | 5 pixels |
+| High, the default | 64 | 2.03 sides | 7 pixels |
+| Medium | 32 | 2.03 sides | 14 pixels |
+| Low, written with the GPU of a phone in mind | 16 | 2.03 sides | 29 pixels |
+
+Every level uses the same shader and the same files. A piece is never wider than half a tile.
+
+A fixed mesh for each tile with skirts, which the plan of this work named as the cheapest form, is not built. The pieces of Low need nothing that the core of WebGPU does not have, and at 16 cells their posts are four times as far apart as those of High at the same distance; whether a phone needs less than that is not known before one is measured, and none was.
+
+## Consequences
+
+- The ground of a valley of 4 km by 4 km, with posts 0.25 m apart for 832 m by 640 m along the road and 1, 4 and 16 m apart around it (165 tiles, 168 MB as files), is drawn with 219,000 to 326,000 triangles in three draw calls.
+- Shadow maps of the sun that are kept stay valid while the eye moves over the ground.
+- A terrain adds no GPU object in a frame after the one that reads it.
+- The colour near the eye is the far colour, one colour a post: materials near the eye are the next part of issue #1620.
+- A near-vertical face is a row of long triangles between two rows of posts. Rock faces and walls stay models that stand in front of it.
+
+## Measured
+
+Release build, 1920 by 1080, a desktop card of 2019 with 8 GB, the valley above, the settings of a new project at the level High, the ground alone under a sun of 13 degrees, four eyes (three seats on the road, one 300 m above it); the same frame without the ground beside it.
+
+| | With the ground | Without |
+|---|---|---|
+| A frame, median of 300 | 3.27, 3.79, 3.82 and 4.57 ms | 2.29, 2.30, 2.73 and 2.71 ms |
+| The pass of the surfaces | 0.32 to 0.44 ms | |
+| The maps of the sun | 0.09 to 0.17 ms | |
+| The maps of the ground on the GPU | 88.6 MB | 0 |
+| Memory of the process after the first frame | 477 MB | 328 MB |
+| Until the first frame | 2.4 s | 0.5 s |
+
+Not measured: Medium, Low and Ultra; a phone; the web; the collider as the physics builds it; and what reading whole numbers by the place of a texel costs against a filtered format of 16 bits where a desktop has one.
+
+## Limits that are stated and not hidden
+
+- The folder is read whole, in the frame in which the entity appears: 1.9 s for the valley. Reading tiles as the eye comes near is a later part.
+- The engine keeps the numbers of the folder in memory after it has sent them to the GPU.
+- One terrain is drawn in a scene. The place, the turn and the scale of its entity are not read.
+- The ground is drawn where surfaces are lit after they are drawn, which is how every level draws by default. It is not drawn with `Surface::Forward`, and it is not in the shadow maps of lamps, in what reflection probes capture, in the mirrored view of water or in what bounced light is traced against.
+- The maps of the sun reach as far as the shadows of the sun are set to reach. Beyond that the ground throws no shadow, which from high up under a low sun is most of the picture.
+- Where the colliders of two levels meet, a body with flat sides that crosses at an angle can hop (up to 146 mm in the trial); a ball, a cast and a wheel are clean there. It is in [REQ-PHYS-046](../requirements/physics/REQ-PHYS-046.md) and has an issue of its own.

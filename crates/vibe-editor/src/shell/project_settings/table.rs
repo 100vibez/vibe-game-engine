@@ -95,7 +95,13 @@ pub(super) fn categories() -> Vec<Category> {
         Category {
             name: "Pipeline",
             icon: icons::VIEWPORT,
-            settings: vec![surface(), background(), transparent(), mesh_levels()],
+            settings: vec![
+                surface(),
+                background(),
+                transparent(),
+                mesh_levels(),
+                terrain(),
+            ],
         },
         Category {
             name: "Shadows",
@@ -259,6 +265,16 @@ fn mesh_levels() -> Setting {
             "How soon models that have levels change to coarser ones. Off draws the finest always.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.mesh_levels, &QUALITIES),
         copy: |from, to| to.mesh_levels = from.mesh_levels,
+        shown: always,
+    }
+}
+
+fn terrain() -> Setting {
+    Setting {
+        name: "Terrain",
+        hint: "How finely ground from a grid of heights is drawn. Off draws none.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.terrain, &QUALITIES),
+        copy: |from, to| to.terrain = from.terrain,
         shown: always,
     }
 }

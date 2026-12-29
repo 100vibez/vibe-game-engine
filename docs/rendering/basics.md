@@ -300,6 +300,23 @@ fn wave_the_flag(mut models: ResMut<Assets<Model>>, flag: Res<Flag>) {
 - A sound that is playing goes on with the data that it started with. A sound that starts later plays what the store holds.
 - The colliders that the engine makes from a model or from a tile layer follow such a change too. A collider made from a model keeps its shape until the new one is cooked, which can take some frames (REQ-PHYS-027, REQ-PHYS-029).
 
+## Ground from a grid of heights
+
+Ground that reaches from under the wheels to the horizon is not a model. It is a folder of tiles: the height of the ground at each post of a grid, at several spacings, with a colour for each post ([REQ-ASSET-045](../requirements/assets/REQ-ASSET-045.md) has the form of the folder). A tool outside the engine writes it. An entity names the folder:
+
+```rust,ignore
+commands.spawn((Name::new("Ground"), Terrain::new("ground/valley")));
+```
+
+In a scene file the same is `"Terrain": { "folder": "ground/valley" }`. The header of the folder says where the ground lies in the world; the place of the entity is not read.
+
+- **Drawn** near the eye at the finest posts that the folder has there, and further away at wider ones, without a step where the spacing changes ([REQ-RND-161](../requirements/rendering/REQ-RND-161.md)). The ground is lit and shadowed as a surface of its colour and throws its shadow in the light of the sun.
+- **Stood on**: the engine makes one collider for each spacing, of the same triangles that are drawn ([REQ-PHYS-046](../requirements/physics/REQ-PHYS-046.md)).
+- **A road** that the folder marks is left out of the ground, so that the model of the road lies in the cut.
+- **Terrain** in the [project settings](../editor/projects-and-scenes.md#project-settings), `terrain` in code, says how finely it is drawn: `Low` and `Medium` with posts four times and twice as far apart as `High` at the same distance, `Ultra` with the finest posts further out, `Off` not at all ([REQ-RND-162](../requirements/rendering/REQ-RND-162.md)).
+
+What it does not do yet: the colour near the eye is the one colour of each post, without materials; the whole folder is read in the frame in which the entity appears; a scene draws one terrain; and the ground is not in the shadow maps of lamps, in reflection probes, in the mirror of water or in bounced light. It is drawn with `Surface::Deferred` only. The reasons and the measured cost: [ADR-0230](../decisions/ADR-0230-ground-from-a-grid-of-heights.md).
+
 ## Parents and children
 
 A child is placed relative to its parent. This applies to meshes, cameras and lights:

@@ -24,6 +24,20 @@ pub struct Detail {
 }
 
 impl Detail {
+    /// The detail of a quality tier (REQ-RND-162): 16, 32 and 64 cells along a piece with
+    /// the least reach, and at the highest tier 64 cells whose finest posts reach half as
+    /// far again.
+    #[must_use]
+    pub fn of(tier: crate::QualityTier) -> Self {
+        let (grid, reach) = match tier {
+            crate::QualityTier::Low => (16, 0.0),
+            crate::QualityTier::Medium => (32, 0.0),
+            crate::QualityTier::High => (64, 0.0),
+            crate::QualityTier::Ultra => (64, 3.0),
+        };
+        Self { grid, reach }
+    }
+
     /// The cells of a piece and the reach as they are used on a terrain: a piece is never
     /// wider than half a tile, so that it reads one tile.
     pub(super) fn used(self, tiles: &TerrainTiles) -> (i32, f32) {

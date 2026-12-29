@@ -3,6 +3,7 @@
 //! as a surface of its colour, and cut out under a road.
 
 mod folder;
+mod levels;
 
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{DirectionalLight, RenderConfig};

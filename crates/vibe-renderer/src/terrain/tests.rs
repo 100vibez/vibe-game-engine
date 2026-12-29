@@ -1,7 +1,7 @@
 //! Tests of the pieces of the ground (REQ-RND-161): they cover the ground once, and two
 //! pieces that meet have one border.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use glam::Vec3;
 
@@ -16,6 +16,11 @@ const DETAIL: Detail = Detail {
 /// Three by three coarse tiles of 4 m posts from the origin, and fine tiles of 1 m posts
 /// over a part of them that has an inner corner.
 fn tiles() -> TerrainTiles {
+    tiles_of(CELLS)
+}
+
+/// The same ground with another number of cells along a tile, and as wide.
+fn tiles_of(cells: i32) -> TerrainTiles {
     let tile = TileOnGpu {
         layer: 0,
         low: -8.0,
@@ -26,8 +31,8 @@ fn tiles() -> TerrainTiles {
     let fine = fine.filter(|at| at[0] < 3 && at[1] < 5 && !(at[0] < -1 && at[1] > 1));
     TerrainTiles {
         origin: [3.0, -7.0],
-        spacing: 1.0,
-        tile_cells: CELLS as u32,
+        spacing: CELLS as f32 / cells as f32,
+        tile_cells: cells as u32,
         levels: vec![fine.map(|at| (at, tile)).collect(), coarse.collect()],
     }
 }
@@ -42,6 +47,22 @@ fn height(_: &TerrainTiles, post: [i32; 2]) -> f32 {
 
 fn drawn(tiles: &TerrainTiles, eye: [f32; 2]) -> Vec<Piece> {
     pieces(tiles, DETAIL, eye, |_, _| true)
+}
+
+/// How often each square of `unit` posts of the three by three coarse tiles is drawn.
+fn cover(tiles: &TerrainTiles, grid: u32, drawn: &[Piece], unit: i32) -> Vec<u8> {
+    let tile = tiles.tile_cells as i32 * STEP;
+    let across = (3 * tile / unit) as usize;
+    let mut times = vec![0_u8; across * across];
+    for piece in drawn {
+        let side = ((piece.cells(grid) as i32) << piece.ring) / unit;
+        let first = [0, 1].map(|axis| (piece.post[axis] + tile) / unit);
+        for square in 0..side * side {
+            let at = [first[0] + square % side, first[1] + square / side];
+            times[at[1] as usize * across + at[0] as usize] += 1;
+        }
+    }
+    times
 }
 
 /// Eyes over and around the ground, the same in every run.
@@ -59,24 +80,13 @@ fn req_rnd_161_the_pieces_cover_the_ground_once_whatever_the_eye() {
     let tiles = tiles();
     for eye in eyes() {
         // Squares of two posts: no piece is smaller than four.
-        let mut covered: BTreeMap<[i32; 2], u32> = BTreeMap::new();
-        for piece in drawn(&tiles, eye) {
-            let side = (piece.cells(DETAIL.grid) as i32) << piece.ring;
-            for square in 0..(side / 2) * (side / 2) {
-                let at = [square % (side / 2), square / (side / 2)];
-                *covered
-                    .entry([piece.post[0] / 2 + at[0], piece.post[1] / 2 + at[1]])
-                    .or_default() += 1;
-            }
-        }
+        let times = cover(&tiles, DETAIL.grid, &drawn(&tiles, eye), 2);
         assert!(
-            covered.values().all(|times| *times == 1),
+            times.iter().all(|times| *times <= 1),
             "eye {eye:?}: a square is drawn twice"
         );
-        let whole = (3 * CELLS * STEP / 2) as usize;
-        assert_eq!(
-            covered.len(),
-            whole * whole,
+        assert!(
+            times.iter().all(|times| *times == 1),
             "eye {eye:?}: a part of the ground is not drawn"
         );
     }
@@ -173,8 +183,13 @@ fn req_rnd_161_no_corner_moves_by_a_step_when_the_eye_moves() {
 }
 
 /// The corners along one side of a piece as they are drawn, in the order of the side.
-fn side_of(tiles: &TerrainTiles, piece: &Piece, eye: [f32; 2], side: usize) -> Vec<[f32; 3]> {
-    let cells = piece.cells(DETAIL.grid);
+fn side_of(
+    (tiles, detail): (&TerrainTiles, Detail),
+    piece: &Piece,
+    eye: [f32; 2],
+    side: usize,
+) -> Vec<[f32; 3]> {
+    let cells = piece.cells(detail.used(tiles).0 as u32);
     let read = |level: u32, tile: [i32; 2], inside: [u32; 2]| {
         let size = tiles.tile_posts(level as usize);
         let stride = 1 << (2 * level);
@@ -188,7 +203,7 @@ fn side_of(tiles: &TerrainTiles, piece: &Piece, eye: [f32; 2], side: usize) -> V
         _ => [cells, along],
     };
     (0..=cells)
-        .map(|along| corner(tiles, DETAIL, piece, index(along), eye, read))
+        .map(|along| corner(tiles, detail, piece, index(along), eye, read))
         .collect()
 }
 
@@ -199,12 +214,14 @@ fn off_the_line(line: &[[f32; 3]], point: [f32; 3], axis: usize) -> Option<f32> 
     if (line[0][across] - point[across]).abs() > 1e-3 {
         return None;
     }
+    // Only a pair that holds the point: a side is not read beyond its end, where a corner of
+    // the next piece that has almost slid onto the common corner is another height.
     let pair = line.windows(2).find(|pair| {
         let (low, high) = (
             pair[0][axis].min(pair[1][axis]),
             pair[0][axis].max(pair[1][axis]),
         );
-        high > low && (low - 1e-4..=high + 1e-4).contains(&point[axis])
+        high > low && (low..=high).contains(&point[axis])
     })?;
     let part = (point[axis] - pair[0][axis]) / (pair[1][axis] - pair[0][axis]);
     let on_line = pair[0][1] + (pair[1][1] - pair[0][1]) * part;
@@ -236,24 +253,64 @@ fn on_the_border(eye: [f32; 2], side: &Side<'_>, beside: &Side<'_>, met: &mut [u
     }
 }
 
+/// Checks every side of every piece against every other side.
+fn borders(of: (&TerrainTiles, Detail), drawn: &[Piece], eye: [f32; 2], met: &mut [u32; 3]) {
+    let sides: Vec<Side<'_>> = drawn
+        .iter()
+        .flat_map(|piece| (0..4).map(move |side| (piece, side)))
+        .map(|(piece, side)| (piece, side / 2 * 2, side_of(of, piece, eye, side)))
+        .collect();
+    for side in &sides {
+        for other in &sides {
+            on_the_border(eye, side, other, met);
+        }
+    }
+}
+
 #[test]
 fn req_rnd_161_two_pieces_that_meet_have_one_border_whatever_their_spacings() {
     let tiles = tiles();
     let mut met = [0_u32; 3];
     for eye in eyes() {
-        let drawn = drawn(&tiles, eye);
-        let sides: Vec<Side<'_>> = drawn
-            .iter()
-            .flat_map(|piece| (0..4).map(move |side| (piece, side)))
-            .map(|(piece, side)| (piece, side / 2 * 2, side_of(&tiles, piece, eye, side)))
-            .collect();
-        for side in &sides {
-            for other in &sides {
-                on_the_border(eye, side, other, &mut met);
-            }
-        }
+        borders((&tiles, DETAIL), &drawn(&tiles, eye), eye, &mut met);
     }
     // Borders between equal spacings, between one ring and the next, and between spacings
     // two rings apart (only where the fine tiles end) were all met.
     assert!(met.iter().all(|times| *times > 1000), "{met:?}");
+}
+
+// REQ-RND-162, criterion 2
+#[test]
+fn req_rnd_162_every_level_covers_the_ground_once_and_its_pieces_have_one_border() {
+    use crate::QualityTier::{High, Low, Medium, Ultra};
+    // Tiles of 128 cells, so that a piece has the cells of its level.
+    let tiles = tiles_of(128);
+    let mut triangles = Vec::new();
+    for tier in [Low, Medium, High, Ultra] {
+        let detail = Detail::of(tier);
+        let grid = detail.used(&tiles).0 as u32;
+        assert_eq!(grid, detail.grid, "{tier:?}");
+        let mut met = [0_u32; 3];
+        let mut drawn_cells = 0;
+        for eye in eyes().take(24) {
+            let drawn = pieces(&tiles, detail, eye, |_, _| true);
+            let times = cover(&tiles, grid, &drawn, 8);
+            assert!(times.iter().all(|times| *times == 1), "{tier:?}, {eye:?}");
+            borders((&tiles, detail), &drawn, eye, &mut met);
+            drawn_cells += drawn
+                .iter()
+                .map(|piece| piece.cells(grid).pow(2))
+                .sum::<u32>();
+        }
+        assert!(met.iter().all(|times| *times > 0), "{tier:?}: {met:?}");
+        triangles.push(2 * drawn_cells);
+    }
+    // A level draws less than the one above it. Where the distance alone decides the
+    // spacing, the lowest has a sixteenth of the triangles of the default; this ground is
+    // small, so near its rim both draw the posts that it has, and it is an eighth or less.
+    assert!(
+        triangles.windows(2).all(|pair| pair[0] < pair[1]),
+        "{triangles:?}"
+    );
+    assert!(triangles[0] * 8 <= triangles[2], "{triangles:?}");
 }

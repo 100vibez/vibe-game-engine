@@ -30,11 +30,13 @@ A large ground is a grid of heights ([REQ-RND-161](../rendering/REQ-RND-161.md))
 5. A ball over a hole of four cells falls through it, a ball beside the hole rests on the ground, a ray through the hole finds nothing, and a ball cast down inside the hole next to its rim comes to rest on the edge of the cell beside it.
 6. A grid with fewer than two posts along a side, with a spacing that is not above zero, with a count of heights or of holes that is not that of its posts, or with a height that is not a number, makes no collider: `Collider::heights` gives `None`.
 7. A scene does not hold the heights. A `ColliderShape::Heights` that is read from a scene has none and makes no collider, as a shape of a model that is not cooked yet makes none; what made the collider makes it again.
+8. A ball of 0.3 m cast onto a grid with posts 0.25 m apart, onto a face of 85 degrees between two levels, and onto the rim of a cell without ground in level ground and in such a face, ends within 0.05 mm of where it touches, with the normal of what it touches within 0.0001 of its cosine; no normal rises over the true one by more than 0.01. The casts go straight down, lean into the face and away from it, and run along the face into it at a small angle, from inside a cell, from its diagonal and from its border. A wheel therefore does not take a wall for ground (issue #1709).
 
 ## Verification
 
 - Criteria 1, 3, 4, 6 and 7, and the bodies and the ray of criterion 5: the tests `req_phys_046_*` in `crates/vibe-physics/tests/heights.rs`.
 - Criterion 2 and the cast of criterion 5: the tests `req_phys_046_*` in `crates/vibe-physics/src/cast/tests/heights.rs`.
+- Criterion 8: the tests `req_phys_046_*` in `crates/vibe-physics/src/cast/tests/heights_faces.rs`, which compare every cast with the nearest point of all triangles of the grid, found in numbers of 64 bits.
 
 ## Notes
 

@@ -4,6 +4,7 @@
 //! `vibe-benchmark ground <folder of the terrain, or none> <folder for the pictures>
 //! [--size=1920x1080] [--fov=58] [--sun=<degrees aside>,<degrees high>]
 //! [--without=<shadows, contact, occlusion, probes, reflections, local, bloom, smoothing>]
+//! [--ground=<low, medium, high or ultra>]
 //! --eye=<name>,<x>,<y>,<z>,<look x>,<look y>,<look z> ...`
 //!
 //! The sun stands `high` degrees over the ground, and `aside` degrees from +z towards +x.
@@ -42,6 +43,8 @@ struct Asked {
     sun: (f32, f32),
     /// The choices of a new project that are switched off.
     without: Vec<String>,
+    /// How finely the ground is drawn (REQ-RND-162).
+    ground: Quality,
     eyes: Vec<Eye>,
 }
 
@@ -76,6 +79,7 @@ fn asked(arguments: &[String]) -> Result<Asked, String> {
         fov: 58.0,
         sun: (-99.0, 13.0),
         without: Vec::new(),
+        ground: Quality::High,
         eyes: Vec::new(),
     };
     for option in options {
@@ -98,11 +102,24 @@ fn asked(arguments: &[String]) -> Result<Asked, String> {
             asked.sun = (aside, high);
         } else if let Some(text) = option.strip_prefix("--without=") {
             asked.without.extend(text.split(',').map(str::to_string));
+        } else if let Some(text) = option.strip_prefix("--ground=") {
+            asked.ground = level(text)?;
         } else {
             return Err(format!("unknown option {option}"));
         }
     }
     Ok(asked)
+}
+
+/// The level of a name.
+fn level(name: &str) -> Result<Quality, String> {
+    match name {
+        "low" => Ok(Quality::Low),
+        "medium" => Ok(Quality::Medium),
+        "high" => Ok(Quality::High),
+        "ultra" => Ok(Quality::Ultra),
+        _ => Err(format!("--ground does not know '{name}'")),
+    }
 }
 
 /// The choices of a new project without those that were switched off.
@@ -219,18 +236,21 @@ pub fn run(arguments: &[String]) -> Result<(), String> {
     std::fs::create_dir_all(&asked.out).map_err(|err| format!("{}: {err}", asked.out))?;
     let before = memory();
     let start = Instant::now();
-    let config = choices(&asked.without)?.config();
+    let mut choices = choices(&asked.without)?;
+    choices.terrain = asked.ground;
+    let config = choices.config();
     let (width, height) = asked.size;
     let mut renderer = HeadlessRenderer::new(document(&asked), config, width, height)?;
     renderer.run(1)?;
     let after = memory();
     println!("gpu: {}", renderer.gpu());
     println!(
-        "terrain: {}; {width} by {height}, {} degrees high; sun towards {:?}; the choices of a new project without {:?}",
+        "terrain: {}; {width} by {height}, {} degrees high; sun towards {:?}; the choices of a new project without {:?}, the ground {:?}",
         asked.terrain.as_deref().unwrap_or("none"),
         asked.fov,
         towards_sun(asked.sun).to_array(),
         asked.without,
+        asked.ground,
     );
     println!(
         "to the first frame: {:.0} ms; memory of the process {:.1} MB before and {:.1} MB after, at most {:.1} MB; maps of the terrain on the GPU {:.1} MB",
