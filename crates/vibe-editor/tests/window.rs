@@ -189,9 +189,7 @@ fn idle_window_with_a_watched_game_draws_no_frames() -> Result<(), Failed> {
 
 /// Runs the editor with autosave on and no input, in a project that opens with the scene
 /// `Main` changed. Returns the report, the scene file and the folder that holds them.
-fn autosave_run(
-    minimise_after_frames: Option<u64>,
-) -> Result<(RunReport, PathBuf, tempfile::TempDir), Failed> {
+fn autosave_run(options: RunOptions) -> Result<(RunReport, PathBuf, tempfile::TempDir), Failed> {
     let dir = tempfile::TempDir::new()?;
     let preferences_path = dir.path().join("preferences.json");
     let mut session = EditorSession::with_preferences_path(preferences_path.clone());
@@ -211,8 +209,7 @@ fn autosave_run(
         prepare: Some(|session| {
             session.create_entity("Sphere");
         }),
-        minimise_after_frames,
-        ..RunOptions::default()
+        ..options
     })?;
     if !autosave_path(&scene).is_file() {
         return Err(format!(
@@ -226,7 +223,7 @@ fn autosave_run(
 }
 
 fn idle_window_autosaves() -> Result<(), Failed> {
-    let (report, _, _dir) = autosave_run(None)?;
+    let (report, _, _dir) = autosave_run(RunOptions::default())?;
     // Covered by other windows, the window draws no frame, as a minimised one does.
     if report.frames_skipped > 0 {
         return Ok(());
@@ -248,7 +245,10 @@ fn idle_window_autosaves() -> Result<(), Failed> {
 }
 
 fn minimised_window_autosaves() -> Result<(), Failed> {
-    let (report, scene, _dir) = autosave_run(Some(FRAMES))?;
+    let (report, scene, _dir) = autosave_run(RunOptions {
+        minimise_after_frames: Some(FRAMES),
+        ..RunOptions::default()
+    })?;
     let copy_age = std::fs::metadata(autosave_path(&scene))?
         .modified()?
         .elapsed()?;
@@ -288,6 +288,36 @@ fn minimised_window_autosaves() -> Result<(), Failed> {
     Ok(())
 }
 
+/// A window whose requests for a redraw are not answered after its first frames, as on
+/// Wayland while the system shows it no frame (#1693): it writes the copy all the same, and
+/// draws no frame to do so.
+fn window_without_an_answer_to_a_redraw_autosaves() -> Result<(), Failed> {
+    let (report, scene, _dir) = autosave_run(RunOptions {
+        unanswered_after_frames: Some(FRAMES),
+        ..RunOptions::default()
+    })?;
+    if report.frames_presented > FRAMES {
+        return Err(format!("{} frames were presented", report.frames_presented).into());
+    }
+    let copy_age = std::fs::metadata(autosave_path(&scene))?
+        .modified()?
+        .elapsed()?;
+    let Some(idle) = report.idle_at_end else {
+        return Err("presented no frame".into());
+    };
+    if copy_age >= idle || report.redraws_unanswered == 0 {
+        return Err(format!(
+            "the last frame was presented {} ms before the end and the copy was written {} ms \
+             before the end, not after that frame ({} rounds without a frame)",
+            idle.as_millis(),
+            copy_age.as_millis(),
+            report.redraws_unanswered
+        )
+        .into());
+    }
+    Ok(())
+}
+
 /// The title of the window after a run that opened the project `Game` with its start scene
 /// `Main`, which a new project has and opens (REQ-EDITOR-203).
 const PROJECT_TITLE: &str = "Vibe Editor - Game - Main";
@@ -320,7 +350,7 @@ fn window_shows_the_title_of_the_project_and_the_scene() -> Result<(), Failed> {
 
 /// The tests by name. Each opens a window, and a process can have only one event loop, so
 /// each runs in a process of its own: this binary started again with [`CHILD_VARIABLE`].
-const TESTS: [(&str, fn() -> Result<(), Failed>); 6] = [
+const TESTS: [(&str, fn() -> Result<(), Failed>); 7] = [
     (
         "req_editor_005_window_presents_frames",
         window_presents_frames,
@@ -340,6 +370,10 @@ const TESTS: [(&str, fn() -> Result<(), Failed>); 6] = [
     (
         "req_editor_052_minimised_window_autosaves",
         minimised_window_autosaves,
+    ),
+    (
+        "req_editor_052_window_without_an_answer_to_a_redraw_autosaves",
+        window_without_an_answer_to_a_redraw_autosaves,
     ),
     (
         "req_editor_048_the_window_shows_the_title_of_the_project_and_the_scene",
