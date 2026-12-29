@@ -131,7 +131,7 @@ pub struct OpenBlock {
     pub lit: Vec<[i8; 4]>,
     /// A bit for each ray that goes up, the steepest first, which is set if it reaches the sky.
     /// Behind a card of leaves it is set in as many of eight cells beside one another as the card
-    /// lets through ([`Shares::bits`]).
+    /// lets through (`Shares::bits`).
     /// The four numbers do not hold a narrow strip of sky, which a smooth surface mirrors.
     /// Each cell has [`Detail::words`] numbers.
     pub up: Vec<u32>,
