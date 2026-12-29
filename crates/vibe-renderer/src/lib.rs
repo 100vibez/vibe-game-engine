@@ -206,7 +206,8 @@ pub use contact_shadows::{ContactShadowSettings, ContactShadowUniform};
 
 // Fog exports
 pub use fog::{
-    create_fog_bind_group, create_fog_bind_group_layout, FogMode, FogSettings, FogUniform,
+    create_fog_bind_group, create_fog_bind_group_layout, FogAway, FogCurve, FogKnot, FogMode,
+    FogSettings, FogUniform, MAX_FOG_KNOTS,
 };
 
 // Culling exports

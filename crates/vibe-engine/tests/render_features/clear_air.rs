@@ -57,14 +57,14 @@ fn wall(distance: f32, height: f32, fog: Option<FogSettings>, air: LitAir) -> Op
 }
 
 /// The largest difference between two pictures, in any channel of any pixel.
-fn largest(a: &Rgba32FImage, b: &Rgba32FImage) -> f32 {
+pub(crate) fn largest(a: &Rgba32FImage, b: &Rgba32FImage) -> f32 {
     let pairs = a.pixels().zip(b.pixels());
     pairs.fold(0.0, |most, (a, b)| {
         (0..3).fold(most, |most, c| most.max((a.0[c] - b.0[c]).abs()))
     })
 }
 
-fn middle(light: &Rgba32FImage) -> Vec3 {
+pub(crate) fn middle(light: &Rgba32FImage) -> Vec3 {
     let p = light.get_pixel(WIDTH / 2, HEIGHT / 2).0;
     Vec3::new(p[0], p[1], p[2])
 }
@@ -104,7 +104,7 @@ fn req_rnd_151_what_is_nearer_than_the_clear_distance_keeps_its_light() {
         lit: true,
         ..fog(FogMode::Exponential, 0.0)
     };
-    let closed = require_gpu!(wall(NEAR, 0.0, Some(lit), LitAir::None));
+    let closed = require_gpu!(wall(NEAR, 0.0, Some(lit.clone()), LitAir::None));
     let in_air = require_gpu!(wall(NEAR, 0.0, Some(lit), LitAir::Volume));
     println!("the lamp in the air adds {}", largest(&closed, &in_air));
     assert!(largest(&closed, &in_air) > 0.01, "the lamp lights the fog");

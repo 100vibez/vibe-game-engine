@@ -1,0 +1,132 @@
+//! The fog by a curve of optical depth by distance, as the shader reads it (REQ-RND-159).
+use super::*;
+
+fn fog(knots: Vec<FogKnot>, away: Option<FogAway>) -> FogSettings {
+    FogSettings {
+        enabled: true,
+        mode: FogMode::Curve,
+        curve: FogCurve { knots, away },
+        ..FogSettings::default()
+    }
+}
+
+// Criterion 1
+#[test]
+fn req_rnd_159_the_knots_reach_the_shader_in_the_order_of_their_distances() {
+    let far = FogKnot::new(100.0, [0.3, 0.2, -0.1]).with_away([0.1, 0.1, 0.1]);
+    let near = FogKnot::new(8.0, [0.0, 0.0, 0.0]);
+    let sent = FogUniform::from(&fog(vec![far, near], None));
+    assert_eq!(sent.mode_enabled[0], 3.0);
+    assert_eq!(sent.mode_enabled[1], 1.0);
+    assert_eq!(sent.away[3], 2.0, "the number of knots");
+    assert_eq!(sent.knots[0], [0.0, 0.0, 0.0, 8.0]);
+    assert_eq!(sent.knots[1], [0.3, 0.2, 0.0, 100.0], "no depth below 0");
+    assert_eq!(
+        sent.knots_away[0],
+        [0.0, 0.0, 0.0, 0.0],
+        "as towards the sun"
+    );
+    assert_eq!(sent.knots_away[1], [0.1, 0.1, 0.1, 0.0]);
+    assert_eq!(sent.ambient[3], 0.0, "the clear distance plays no part");
+}
+
+// Criterion 3
+#[test]
+fn req_rnd_159_a_curve_of_one_knot_is_level_and_one_without_knots_is_no_fog() {
+    let one = FogUniform::from(&fog(vec![FogKnot::new(50.0, [0.5, 0.4, 0.3])], None));
+    assert_eq!(one.away[3], 2.0);
+    assert_eq!(one.knots[0], [0.5, 0.4, 0.3, 50.0]);
+    assert_eq!(one.knots[1], [0.5, 0.4, 0.3, 51.0]);
+    let none = FogUniform::from(&fog(Vec::new(), None));
+    assert_eq!(none.mode_enabled[1], 0.0, "a curve without knots is no fog");
+    let off = FogSettings {
+        enabled: false,
+        ..fog(vec![FogKnot::new(50.0, [0.5; 3])], None)
+    };
+    assert_eq!(FogUniform::from(&off).mode_enabled[1], 0.0);
+}
+
+// Criterion 3
+#[test]
+fn req_rnd_159_of_more_knots_than_the_shader_reads_the_nearest_are_kept() {
+    let knots = (0..MAX_FOG_KNOTS + 3).rev();
+    let knots = knots.map(|i| FogKnot::new(i as f32 * 10.0, [i as f32; 3]));
+    let sent = FogUniform::from(&fog(knots.collect(), None));
+    assert_eq!(sent.away[3], MAX_FOG_KNOTS as f32);
+    assert_eq!(sent.knots[0][3], 0.0);
+    let last = (MAX_FOG_KNOTS - 1) as f32;
+    assert_eq!(
+        sent.knots[MAX_FOG_KNOTS - 1],
+        [last, last, last, last * 10.0]
+    );
+}
+
+// Criterion 4
+#[test]
+fn req_rnd_159_the_second_colour_and_its_angles_reach_the_shader() {
+    let knots = vec![FogKnot::new(0.0, [0.0; 3]), FogKnot::new(100.0, [1.0; 3])];
+    let one = FogUniform::from(&fog(knots.clone(), None));
+    assert_eq!(one.turn[2], 0.0, "one colour in every direction");
+    let away = FogAway {
+        color: [0.6, 0.8, 1.0],
+        ..FogAway::default()
+    };
+    let two = FogUniform::from(&fog(knots, Some(away)));
+    assert_eq!(&two.away[..3], &[0.6, 0.8, 1.0]);
+    assert!((two.turn[0] - 30.0_f32.to_radians().cos()).abs() < 1e-6);
+    assert!((two.turn[1] - 130.0_f32.to_radians().cos()).abs() < 1e-6);
+    assert_eq!(two.turn[2], 1.0);
+    let sun = Some((Vec3::X, Vec3::ONE));
+    assert_eq!(two.lit_by(sun, Vec3::ZERO).turn[2], 1.0);
+    assert_eq!(
+        two.lit_by(None, Vec3::ZERO).turn[2],
+        0.0,
+        "no sun to turn from"
+    );
+}
+
+// Criterion 4: angles the wrong way round still give the shader a rising step.
+#[test]
+fn req_rnd_159_angles_that_are_the_wrong_way_round_keep_the_step_rising() {
+    let away = FogAway {
+        towards_until: 120.0,
+        away_from: 40.0,
+        ..FogAway::default()
+    };
+    let sent = FogUniform::from(&fog(vec![FogKnot::new(10.0, [1.0; 3])], Some(away)));
+    assert!(sent.turn[1] < sent.turn[0], "{:?}", sent.turn);
+}
+
+// Criterion 7
+#[test]
+fn req_rnd_159_whether_the_sky_is_seen_through_the_fog_reaches_the_shader() {
+    assert_eq!(FogUniform::new().turn[3], 1.0, "as before by default");
+    let alone = FogSettings {
+        over_sky: false,
+        ..FogSettings::default()
+    };
+    assert_eq!(FogUniform::from(&alone).turn[3], 0.0);
+}
+
+// Criterion 9
+#[test]
+fn req_rnd_159_a_scene_file_names_the_curve_and_an_older_file_reads_as_before() {
+    let text = r#"{"enabled":true,"mode":"Curve","color":[0.9,0.7,0.5],"lit":false,
+        "over_sky":false,"curve":{"knots":[{"distance":8,"depth":[0,0,0]},
+        {"distance":100,"depth":[0.07,0.1,0.11],"away":[0.06,0.06,0.05]}],
+        "away":{"color":[0.66,0.82,0.98]}}}"#;
+    let read: FogSettings = serde_json::from_str(text).expect("the fog is read");
+    assert_eq!(read.mode, FogMode::Curve);
+    assert!(!read.over_sky);
+    assert_eq!(read.curve.knots.len(), 2);
+    assert_eq!(read.curve.knots[1].away, Some([0.06, 0.06, 0.05]));
+    let away = read.curve.away.expect("the second colour is read");
+    assert_eq!((away.towards_until, away.away_from), (30.0, 130.0));
+    let again: FogSettings =
+        serde_json::from_str(&serde_json::to_string(&read).expect("written")).expect("read");
+    assert_eq!(again.curve, read.curve);
+    let older: FogSettings =
+        serde_json::from_str(r#"{"enabled":true,"mode":"Exponential"}"#).expect("read");
+    assert!(older.over_sky);
+    assert!(older.curve.knots.is_empty());
+}

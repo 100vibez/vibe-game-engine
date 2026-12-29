@@ -1,0 +1,268 @@
+//! The fog by a curve of optical depth by distance, for each colour, with a second colour for
+//! what is seen away from the sun (REQ-RND-159).
+//!
+//! A grey wall fills the view of a camera at the origin that looks along -Z, so the middle of
+//! the picture is as far as the wall. The fog is not lit unless a test says so: its colours
+//! are its light as the camera shows it.
+
+use crate::clear_air::{largest, middle};
+use crate::common::*;
+use image::Rgba32FImage;
+use vibe_engine::core::Transform;
+use vibe_engine::math::Vec3;
+use vibe_engine::renderer::fog::{FogAway, FogCurve, FogKnot, FogMode, FogSettings};
+use vibe_engine::renderer::{DirectionalLight, Mesh, PointLight, RenderConfig, Surface};
+
+/// The light of the fog towards the sun, and in every direction where it has one colour.
+const TOWARDS: [f32; 3] = [0.9, 0.7, 0.5];
+/// The light of the fog away from the sun.
+const AWAY: [f32; 3] = [0.3, 0.5, 0.8];
+
+/// Clear to 10 m, then a depth for each colour that rises to 30 m and less steeply to 70 m.
+/// Away from the sun the fog is thinner.
+fn knots() -> Vec<FogKnot> {
+    vec![
+        FogKnot::new(0.0, [0.0; 3]),
+        FogKnot::new(10.0, [0.0; 3]),
+        FogKnot::new(30.0, [0.2, 0.4, 0.8]).with_away([0.1, 0.2, 0.3]),
+        FogKnot::new(70.0, [0.6, 0.8, 1.0]).with_away([0.2, 0.3, 0.5]),
+    ]
+}
+
+fn fog(knots: Vec<FogKnot>, away: Option<FogAway>) -> FogSettings {
+    FogSettings {
+        enabled: true,
+        mode: FogMode::Curve,
+        color: TOWARDS,
+        lit: false,
+        curve: FogCurve { knots, away },
+        ..FogSettings::default()
+    }
+}
+
+fn two_colours() -> Option<FogAway> {
+    Some(FogAway {
+        color: AWAY,
+        ..FogAway::default()
+    })
+}
+
+/// What a picture is taken of: the wall at a distance, a sun at an angle from the ray of the
+/// middle of the picture, and the way surfaces are lit.
+#[derive(Clone, Copy)]
+struct View {
+    distance: f32,
+    sun: Option<f32>,
+    surface: Surface,
+}
+
+impl View {
+    fn at(distance: f32) -> Self {
+        Self {
+            distance,
+            sun: None,
+            surface: Surface::Deferred,
+        }
+    }
+
+    fn with_sun(self, degrees: f32) -> Self {
+        Self {
+            sun: Some(degrees),
+            ..self
+        }
+    }
+
+    /// The picture, in `fog` if any.
+    fn picture(self, fog: Option<&FogSettings>) -> Option<Rgba32FImage> {
+        let scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
+        let config = RenderConfig {
+            surface: self.surface,
+            ..RenderConfig::default()
+        };
+        let mut renderer = scene.renderer(&config)?;
+        let world = renderer.world_mut();
+        let place = Transform::from_position(Vec3::new(0.0, 0.0, -self.distance - 0.5));
+        let size = Vec3::new(1200.0, 1200.0, 1.0);
+        world.spawn((place.with_scale(size), Mesh::cube(), matte(0.5, 0.5, 0.5)));
+        let lamp = PointLight::new(Vec3::ONE, 300.0)
+            .with_intensity(20000.0)
+            .with_shadows(false);
+        world.spawn((Transform::from_position(Vec3::new(3.0, 2.0, -5.0)), lamp));
+        if let Some(degrees) = self.sun {
+            let angle = degrees.to_radians();
+            let towards = Vec3::new(angle.sin(), 0.0, -angle.cos());
+            world.spawn((DirectionalLight::new(-towards, Vec3::ONE).with_intensity(2.0),));
+        }
+        if let Some(fog) = fog {
+            world.spawn((fog.clone(),));
+        }
+        Some(renderer.render_hdr(1).expect("a frame should render"))
+    }
+
+    /// The middle of the picture without fog and in `fog`.
+    fn pair(self, fog: &FogSettings) -> Option<(Vec3, Vec3)> {
+        let plain = middle(&self.picture(None)?);
+        Some((plain, middle(&self.picture(Some(fog))?)))
+    }
+}
+
+/// The light of a place seen through fog of the optical `depth` and the light `colour`.
+fn through(place: Vec3, depth: [f32; 3], colour: [f32; 3]) -> Vec3 {
+    let seen = Vec3::from(depth).map(|d| (-d).exp());
+    place * seen + Vec3::from(colour) * (Vec3::ONE - seen)
+}
+
+fn assert_near(measured: Vec3, expected: Vec3, what: &str) {
+    println!("{what}: {measured}, expected {expected}");
+    for c in 0..3 {
+        let ratio = measured[c] / expected[c];
+        assert!(
+            (ratio - 1.0).abs() < 0.01,
+            "{what}: {measured}, expected {expected}"
+        );
+    }
+}
+
+/// Criterion 1: at a knot the fog has the depth of the knot for each colour, and between two
+/// knots the depth is straight between theirs. In both ways to light surfaces.
+#[test]
+fn req_rnd_159_the_fog_of_a_distance_is_that_of_the_curve_for_each_colour() {
+    let fog = fog(knots(), None);
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let view = |distance| View {
+            surface,
+            ..View::at(distance)
+        };
+        let (plain, fogged) = require_gpu!(view(30.0).pair(&fog));
+        assert!(luma(plain) > 0.05, "the wall is lit: {plain}");
+        assert_near(
+            fogged,
+            through(plain, [0.2, 0.4, 0.8], TOWARDS),
+            "at a knot",
+        );
+        let (plain, fogged) = require_gpu!(view(50.0).pair(&fog));
+        let between = through(plain, [0.4, 0.6, 0.9], TOWARDS);
+        assert_near(fogged, between, "between two knots");
+    }
+}
+
+/// Criterion 2: where the curve has no depth, every pixel keeps its light exactly.
+#[test]
+fn req_rnd_159_where_the_curve_has_no_depth_the_light_is_as_without_fog() {
+    let view = View::at(5.0);
+    let plain = require_gpu!(view.picture(None));
+    let fogged = require_gpu!(view.picture(Some(&fog(knots(), None))));
+    assert!(luma(middle(&plain)) > 0.05, "the wall is lit");
+    assert_eq!(largest(&plain, &fogged), 0.0);
+}
+
+/// Criterion 3: nearer than the first knot the depth is that of the first knot, and beyond the
+/// last the curve goes on with its last slope.
+#[test]
+fn req_rnd_159_the_curve_goes_on_before_its_first_knot_and_beyond_its_last() {
+    let (plain, fogged) = require_gpu!(View::at(110.0).pair(&fog(knots(), None)));
+    let beyond = through(plain, [1.0, 1.2, 1.2], TOWARDS);
+    assert_near(fogged, beyond, "40 m beyond the last knot");
+    let late = vec![
+        FogKnot::new(40.0, [0.3, 0.5, 0.7]),
+        FogKnot::new(80.0, [0.9, 0.9, 0.9]),
+    ];
+    let (plain, fogged) = require_gpu!(View::at(20.0).pair(&fog(late, None)));
+    let before = through(plain, [0.3, 0.5, 0.7], TOWARDS);
+    assert_near(fogged, before, "before the first knot");
+    let one = vec![FogKnot::new(40.0, [0.3, 0.5, 0.7])];
+    let (plain, fogged) = require_gpu!(View::at(90.0).pair(&fog(one, None)));
+    let level = through(plain, [0.3, 0.5, 0.7], TOWARDS);
+    assert_near(fogged, level, "a curve of one knot");
+}
+
+/// Criterion 4: towards the sun the fog has its first colour and depth, away from it the
+/// second, and between the two angles the two results blended by the smooth step of the
+/// cosine.
+#[test]
+fn req_rnd_159_the_fog_away_from_the_sun_has_its_own_colour_and_depth() {
+    let fog = fog(knots(), two_colours());
+    let towards = |plain| through(plain, [0.2, 0.4, 0.8], TOWARDS);
+    let away = |plain| through(plain, [0.1, 0.2, 0.3], AWAY);
+    for degrees in [0.0_f32, 30.0] {
+        let (plain, fogged) = require_gpu!(View::at(30.0).with_sun(degrees).pair(&fog));
+        assert_near(fogged, towards(plain), "towards the sun");
+    }
+    for degrees in [130.0_f32, 180.0] {
+        let (plain, fogged) = require_gpu!(View::at(30.0).with_sun(degrees).pair(&fog));
+        assert_near(fogged, away(plain), "away from the sun");
+    }
+    let (plain, fogged) = require_gpu!(View::at(30.0).with_sun(80.0).pair(&fog));
+    let (from, to) = (130.0_f32.to_radians().cos(), 30.0_f32.to_radians().cos());
+    let t = (80.0_f32.to_radians().cos() - from) / (to - from);
+    let weight = t * t * (3.0 - 2.0 * t);
+    let blended = away(plain).lerp(towards(plain), weight);
+    assert_near(fogged, blended, "at 80 degrees from the sun");
+    assert!((fogged - towards(plain)).abs().max_element() > 0.02);
+    assert!((fogged - away(plain)).abs().max_element() > 0.02);
+}
+
+/// Criterion 5: without a second colour, and without a sun, the fog is that towards the sun
+/// in every direction.
+#[test]
+fn req_rnd_159_one_colour_or_no_sun_is_the_fog_towards_the_sun_everywhere() {
+    let towards = |plain| through(plain, [0.2, 0.4, 0.8], TOWARDS);
+    let view = View::at(30.0).with_sun(180.0);
+    let (plain, fogged) = require_gpu!(view.pair(&fog(knots(), None)));
+    assert_near(fogged, towards(plain), "one colour, seen away from the sun");
+    let (plain, fogged) = require_gpu!(View::at(30.0).pair(&fog(knots(), two_colours())));
+    assert_near(fogged, towards(plain), "two colours without a sun");
+}
+
+/// Criterion 6: lit, the fog of the curve has the light of lit exponential fog of the same
+/// depth.
+#[test]
+fn req_rnd_159_lit_fog_of_a_curve_has_the_light_of_other_lit_fog() {
+    let density = 0.02;
+    let exponential = FogSettings {
+        enabled: true,
+        mode: FogMode::Exponential,
+        color: [0.9, 0.8, 0.6],
+        density,
+        height_falloff: 0.0,
+        lit: true,
+        ..FogSettings::default()
+    };
+    let depth = [density * 100.0; 3];
+    let curve = FogSettings {
+        lit: true,
+        color: exponential.color,
+        ..fog(
+            vec![FogKnot::new(0.0, [0.0; 3]), FogKnot::new(100.0, depth)],
+            None,
+        )
+    };
+    for degrees in [20.0_f32, 150.0] {
+        let view = View::at(60.0).with_sun(degrees);
+        let (plain, known) = require_gpu!(view.pair(&exponential));
+        let by_curve = middle(&require_gpu!(view.picture(Some(&curve))));
+        assert!(
+            (known - plain).abs().max_element() > 0.02,
+            "the fog is seen"
+        );
+        assert_near(by_curve, known, "lit by the sun and the surroundings");
+    }
+}
+
+/// Criterion 3: the height falloff, the density and the clear distance play no part.
+#[test]
+fn req_rnd_159_the_other_numbers_of_the_fog_play_no_part_in_a_curve() {
+    let view = View::at(50.0);
+    let as_it_is = require_gpu!(view.picture(Some(&fog(knots(), None))));
+    let changed = FogSettings {
+        density: 5.0,
+        height_falloff: 0.5,
+        base_height: -30.0,
+        clear_distance: 200.0,
+        start: 1.0,
+        end: 2.0,
+        ..fog(knots(), None)
+    };
+    let other = require_gpu!(view.picture(Some(&changed)));
+    assert_eq!(largest(&as_it_is, &other), 0.0);
+}
