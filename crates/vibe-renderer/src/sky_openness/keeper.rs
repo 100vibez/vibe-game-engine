@@ -15,6 +15,11 @@ const SAME_SUN: f32 = 0.999_848;
 /// How far the camera can go in a frame, in metres. Farther is a cut to another place.
 const CUT: f32 = 16.0;
 
+/// The same in the frame after a wait. That was a long frame, in which a fast car goes farther: the
+/// clock tells of 250 ms at the most, which are 64 m at 920 km/h. Else each wait would be the reason
+/// for the next one.
+const CUT_AFTER_WAIT: f32 = 64.0;
+
 /// How near to the camera the widest cells have to be known, in metres to the side and up or down.
 /// While the camera drives, blocks come in at more than 80 m to the side and 20 m up or down.
 const NEAR: Vec3 = Vec3::new(32.0, 16.0, 32.0);
@@ -49,6 +54,8 @@ pub(crate) struct Keeper {
     eye: Vec3,
     /// Whether the camera has cut to another place, or was nowhere before.
     has_cut: bool,
+    /// Whether the last picture waited for blocks.
+    has_waited: bool,
     /// Whether the jobs are other ones than the makers have.
     is_changed: bool,
 }
@@ -68,6 +75,7 @@ impl Keeper {
             scene: 0,
             eye: Vec3::ZERO,
             has_cut: true,
+            has_waited: false,
             is_changed: false,
         }
     }
@@ -102,7 +110,8 @@ impl Keeper {
 
     /// Moves the windows with the camera.
     pub fn follow(&mut self, eye: Vec3) {
-        self.has_cut |= eye.distance(self.eye) > CUT;
+        let far = if self.has_waited { CUT_AFTER_WAIT } else { CUT };
+        self.has_cut |= eye.distance(self.eye) > far;
         self.eye = eye;
         for window in &mut self.windows {
             for block in window.follow(eye) {
@@ -187,6 +196,7 @@ impl Keeper {
     /// Takes the blocks that were made, and gives the makers what is still missing.
     pub fn update(&mut self) -> Vec<OpenBlock> {
         self.has_cut = false;
+        self.has_waited = false;
         let done: Vec<_> = self.makers.take().collect();
         let mut new = Vec::new();
         for (scene, block) in done {
@@ -212,6 +222,7 @@ impl Keeper {
         }
         // The threads do not make them once more.
         self.ask();
+        self.has_waited = true;
         new
     }
 
@@ -352,6 +363,34 @@ mod tests {
                 }
             }
         }
+    }
+
+    // REQ-RND-156, criterion 5
+    #[test]
+    fn req_rnd_156_another_camera_of_the_same_car_and_a_long_frame_are_no_cuts() {
+        let mut keeper = Keeper::new(&[1, 2, 4], Detail::Coarse);
+        let chase = Vec3::new(3.0, 3.0, 8.0);
+        keeper.follow(chase);
+        keeper.take_scene(roof(0.0), &[]);
+        keeper.wait();
+        // Behind the car, on its bonnet and in its cabin, in turns.
+        for eye in [Vec3::Y, Vec3::new(3.0, 1.0, -2.0), chase, Vec3::Y, chase] {
+            keeper.follow(eye);
+            assert!(!keeper.must_wait(), "the camera at {eye}");
+            keeper.update();
+        }
+        // A cut to a car with 300 km/h, whose next frames are as long as the clock allows.
+        let mut eye = Vec3::X * 500.0;
+        keeper.follow(eye);
+        assert!(keeper.must_wait());
+        keeper.wait();
+        eye.x += 83.3 * 0.25;
+        keeper.follow(eye);
+        assert!(!keeper.must_wait(), "a long frame is taken for a cut");
+        // Another cut right after the first is one.
+        keeper.wait();
+        keeper.follow(eye + Vec3::X * 300.0);
+        assert!(keeper.must_wait());
     }
 
     /// The sides of boxes.
