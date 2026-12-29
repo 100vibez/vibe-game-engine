@@ -9,8 +9,10 @@
 
 use crate::car::TYRES;
 
-/// The seven ratios, and the ratio of the final drive.
-pub const RATIOS: ([f32; 7], f32) = ([3.10, 2.14, 1.62, 1.28, 1.05, 0.89, 0.78], 4.25);
+/// The seven ratios, and the ratio of the final drive. The final drive is that of the build
+/// sheet, 4.25 for a rear tyre of 0.35 m, made shorter for the tyre of 0.406 m that the body
+/// has: the engine turns as fast at every speed as the sheet has it.
+pub const RATIOS: ([f32; 7], f32) = ([3.10, 2.14, 1.62, 1.28, 1.05, 0.89, 0.78], 4.93);
 /// The speeds of the engine, in turns a minute: where it idles, where the gearbox changes
 /// up, and what it does not pass.
 pub const TURNS: (f32, f32, f32) = (950.0, 8000.0, 8400.0);

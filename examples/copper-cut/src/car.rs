@@ -15,14 +15,17 @@ pub const FRONT_SHARE: f32 = 0.43;
 /// From the front axle to the rear axle, in metres.
 pub const WHEELBASE: f32 = 2.70;
 /// Between the two front wheels and between the two rear ones, in metres.
-pub const TRACKS: (f32, f32) = (1.67, 1.65);
+pub const TRACKS: (f32, f32) = (1.642, 1.768);
 /// The radius of a front tyre and of a rear one, in metres.
-pub const TYRES: (f32, f32) = (0.335, 0.35);
+pub const TYRES: (f32, f32) = (0.390, 0.406);
 /// The centre of the mass: how far behind the middle of the axles, and how high over the
 /// road, in metres.
 pub const CENTRE: (f32, f32) = (0.189, 0.46);
-/// The body: how wide, how high and how long, and how far its floor is over the road.
-pub const BODY: (f32, f32, f32, f32) = (1.98, 1.17, 4.52, 0.12);
+/// The body: how wide, how high and how long, and how far its floor is over the road. It
+/// is as wide as its rear arches, which stand 0.2 m farther out than the front ones.
+pub const BODY: (f32, f32, f32, f32) = (2.208, 1.212, 4.361, 0.12);
+/// From the middle between the axles to the nose, in metres. The tail is nearer to it.
+pub const NOSE: f32 = 2.438;
 /// The grip of the tyres on dry asphalt, on a wet film, in standing water and on gravel.
 pub const GRIP: (f32, f32, f32, f32) = (1.16, 0.92, 0.68, 0.5);
 /// The pull of the earth, in m/s².
@@ -35,12 +38,14 @@ fn wheel(right: f32, is_front: bool) -> Wheel {
     } else {
         (TYRES.1, 1.0 - FRONT_SHARE, -WHEELBASE / 2.0)
     };
-    // Springs of 43 and 56 kN/m and dampers of 4.2 and 5.4 kN·s/m. Past 50 mm of bump a
-    // second spring of 120 and 150 kN/m comes in; at 62 mm the travel ends.
+    // Springs of 43 and 56 kN/m and dampers of 4.2 and 5.4 kN·s/m. The accepted body stands
+    // about 28 mm over its tyres, so the travel ends at 28 mm of bump, and a rubber takes up
+    // from 15 mm. The rubber is a model of ours and not a measured part: a second spring of
+    // three times the first, 129 and 168 kN/m.
     let (spring, damper, second) = if is_front {
-        (43_000.0, 4_200.0, 120_000.0)
+        (43_000.0, 4_200.0, 129_000.0)
     } else {
-        (56_000.0, 5_400.0, 150_000.0)
+        (56_000.0, 5_400.0, 168_000.0)
     };
     Wheel {
         centre: Vec3::new(right, radius, -forward),
@@ -49,9 +54,9 @@ fn wheel(right: f32, is_front: bool) -> Wheel {
         spring,
         damper,
         droop: 0.048,
-        bump: 0.062,
+        bump: 0.028,
         second_spring: second,
-        second_from: 0.05,
+        second_from: 0.015,
         peak_slip: 0.0,
     }
 }
@@ -87,14 +92,20 @@ pub fn mass() -> BodyMass {
         .with_centre(Vec3::new(0.0, CENTRE.1, CENTRE.0))
 }
 
+/// How far the middle of the body is before the middle between the axles, in metres.
+#[must_use]
+pub fn overhang() -> f32 {
+    NOSE - BODY.2 / 2.0
+}
+
 /// The shell that meets walls: a box of the size of the body, its floor 0.12 m over the
-/// road.
+/// road, from the nose to the tail.
 #[must_use]
 pub fn shell() -> Collider {
     let (wide, high, long, floor) = BODY;
     let tall = high - floor;
     Collider::cuboid(wide / 2.0, tall / 2.0, long / 2.0)
-        .with_local_pose(Vec3::new(0.0, floor + tall / 2.0, 0.0), Vec3::ZERO)
+        .with_local_pose(Vec3::new(0.0, floor + tall / 2.0, -overhang()), Vec3::ZERO)
 }
 
 #[cfg(test)]
@@ -118,8 +129,8 @@ mod tests {
     fn the_wheels_stand_on_the_road_at_the_tracks_and_the_wheelbase() {
         let wheels = tune().wheels;
         assert_eq!(wheels.len(), 4);
-        assert!((wheels[1].centre.x - wheels[0].centre.x - 1.67).abs() < 1.0e-6);
-        assert!((wheels[3].centre.x - wheels[2].centre.x - 1.65).abs() < 1.0e-6);
+        assert!((wheels[1].centre.x - wheels[0].centre.x - 1.642).abs() < 1.0e-6);
+        assert!((wheels[3].centre.x - wheels[2].centre.x - 1.768).abs() < 1.0e-6);
         assert!((wheels[2].centre.z - wheels[0].centre.z - 2.70).abs() < 1.0e-6);
         for wheel in &wheels {
             assert!((wheel.centre.y - wheel.radius).abs() < 1.0e-6);

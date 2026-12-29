@@ -454,11 +454,11 @@ mod tests {
         assert!((across * 1256.0 - 357.5).abs() < 1.0, "{}", across * 1256.0);
         assert!((down * 680.0 - 69.1).abs() < 1.0, "{}", down * 680.0);
         // The car stands where a car is put at 40 m. The box around its body is whole in
-        // the picture: in the middle of the width, a third of it wide, with its roof at
-        // the middle of the height and the road under its tail over the lower edge.
+        // the picture: in the middle of the width, nearly two fifths of it wide, with its
+        // roof at the middle of the height and the road under its tail over the lower edge.
         let car = stands(&CHECKS[0]);
-        let on_road = car.position - car.up() * 0.08;
         let (wide, high, long, _) = crate::car::BODY;
+        let on_road = car.position - car.up() * 0.08 + car.forward() * crate::car::overhang();
         let (mut across, mut down) = ((1.0_f32, 0.0_f32), (1.0_f32, 0.0_f32));
         for corner in 0..8 {
             let side = |bit: i32| if corner >> bit & 1 == 0 { -0.5 } else { 0.5 };
@@ -472,7 +472,7 @@ mod tests {
         }
         let middle = f32::midpoint(across.0, across.1);
         assert!((middle - 0.5).abs() < 0.02, "{middle} of the width");
-        assert!((0.30..0.36).contains(&(across.1 - across.0)), "{across:?}");
+        assert!((0.34..0.40).contains(&(across.1 - across.0)), "{across:?}");
         assert!((0.47..0.55).contains(&down.0) && down.1 < 1.0, "{down:?}");
     }
 
