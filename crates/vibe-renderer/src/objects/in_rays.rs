@@ -92,8 +92,8 @@ impl ObjectTable {
     }
 
     /// Whether an object of [`ObjectTable::trace_objects`] holds back another part of the light
-    /// than in the frame before. The rays of the probes meet all of an object, so this is no change
-    /// for them.
+    /// than in the frame before, or sends back another colour. The rays of the probes meet all of
+    /// an object, so a change of this alone is none for them.
     #[must_use]
     pub(crate) fn covers_changed(&self) -> bool {
         self.traced.covers_changed()
@@ -265,9 +265,11 @@ impl InRays {
         Some((self.shape()?, [r, g, b, x, y, z]))
     }
 
-    /// Its shape and the part of the light that it holds back.
-    fn held_back(&self) -> Option<(Shape, u32)> {
-        Some((self.shape()?, self.object.cover.to_bits()))
+    /// Its shape, the part of the light that it holds back, and the colour of what it sends back.
+    /// They are looked at together: of two cards at one place the colour of the drawn one counts.
+    fn held_back(&self) -> Option<(Shape, u32, u32)> {
+        let object = &self.object;
+        Some((self.shape()?, object.cover.to_bits(), object.colour()))
     }
 
     /// Whether no corner of the box around the mesh is farther than [`NEAR`] from where it is

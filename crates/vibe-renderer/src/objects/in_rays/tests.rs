@@ -190,3 +190,40 @@ fn another_mask_is_a_change_of_the_cover_and_not_of_the_rays() {
     rays.begin_frame();
     assert!(!rays.changed() && !rays.covers_changed());
 }
+
+/// Two cards at the same place, of which one is drawn. The colour that the sun sends back is that of
+/// the drawn one, so the colour and the cover of a card are looked at together
+/// (REQ-RND-156, criterion 8).
+#[test]
+fn two_cards_that_swap_their_masks_are_a_change_of_the_cover() {
+    let (mut rays, mesh, owner) = one();
+    let other = {
+        let mut world = World::new();
+        world.spawn(());
+        world.spawn(())
+    };
+    let card = |row: u32, albedo: Vec3, cover: f32| TraceObject {
+        row,
+        albedo,
+        cover,
+        ..traced(&mesh)
+    };
+    let mut put = |cards: [TraceObject; 2]| {
+        rays.begin_frame();
+        rays.replace(cards.into(), |row| {
+            Some(RowState {
+                owner: if row == 0 { owner } else { other },
+                transform: at(0.0),
+                moving: false,
+            })
+        });
+        (rays.changed(), rays.covers_changed())
+    };
+    let (white, red) = (Vec3::ONE, Vec3::X);
+    put([card(0, white, 1.0), card(1, red, 0.0)]);
+    let swapped = || [card(0, white, 0.0), card(1, red, 1.0)];
+    assert_eq!(put(swapped()), (false, true), "the red one is drawn now");
+    assert_eq!(put(swapped()), (false, false), "nothing new");
+    let turned = [card(0, red, 1.0), card(1, white, 0.0)];
+    assert_eq!(put(turned), (false, false), "the same in another order");
+}

@@ -258,3 +258,58 @@ fn req_rnd_156_a_card_that_is_drawn_no_more_gives_the_sky_back() {
     assert!(shaded < 0.5 * open, "the card gives no shade");
     assert!((after - open).abs() < 0.02 * open, "{after}, {open}");
 }
+
+/// A floor beside two cards at the same place, one white and one red, in the sun. Only one of them
+/// is drawn.
+fn beside_two_cards(is_red: bool) -> TestScene {
+    let mut scene = TestScene::new(v(0.3, 3.0, 3.0), Vec3::ZERO);
+    scene.cube(v(0.0, -1.0, 0.0), v(300.0, 2.0, 300.0), matt());
+    scene.cube(v(1.25, 1.0, 0.0), v(0.5, 2.0, 6.0), matt());
+    for (colour, is_drawn) in [(Vec3::ONE, !is_red), (Vec3::X, is_red)] {
+        let mut card = card();
+        card.base_color = colour.extend(0.6);
+        card.alpha_cutoff = Some(cutoff(is_drawn));
+        scene.cube(v(-3.5, 4.0, 0.0), v(1.0, 8.0, 200.0), card);
+    }
+    scene.sun(DirectionalLight::new(v(-0.9, -0.44, 0.0), Vec3::ONE).with_intensity(4.0));
+    scene
+}
+
+/// The cutoff at which a [`card`] is drawn, or is not.
+fn cutoff(is_drawn: bool) -> f32 {
+    if is_drawn {
+        0.5
+    } else {
+        0.7
+    }
+}
+
+// REQ-RND-156, criterion 8
+#[test]
+fn req_rnd_156_two_cards_that_swap_their_masks_send_back_the_other_colour() {
+    let openness = SkyOpenness::Cells(QualityTier::Medium);
+    let Some(mut swapped) = at_rest(0.0, &beside_two_cards(false), openness) else {
+        return;
+    };
+    let white = middle(&mut swapped, 20);
+    let world = swapped.world_mut();
+    for mut card in world.query::<&mut Material>().iter_mut(world) {
+        if card.alpha_cutoff.is_some() {
+            card.alpha_cutoff = Some(cutoff(card.base_color.y == 0.0));
+        }
+    }
+    swapped.run(1).expect("a frame should render");
+    let is_seen = swapped.measures_light();
+    wait_for_cells(&mut swapped);
+    let after = middle(&mut swapped, 20);
+    let mut fresh = at_rest(0.0, &beside_two_cards(true), openness).expect("a GPU");
+    let fresh = middle(&mut fresh, 20);
+    println!("white {white:.4}, swapped {after:.4}, red from the start {fresh:.4}, {is_seen}");
+    let whole = reference(white.y);
+    assert!(fresh.y < 0.8 * whole, "the cards give too little light");
+    let off = (after - fresh).abs().max_element();
+    assert!(
+        is_seen && off < 0.02 * whole,
+        "swapped {after}, from the start {fresh}"
+    );
+}
