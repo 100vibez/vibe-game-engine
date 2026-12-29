@@ -21,10 +21,47 @@ pub struct ModelNode {
     /// The place at rest relative to the parent, as a column-major matrix.
     pub transform: [[f32; 4]; 4],
 
-    /// Whether the mesh of this node and of all that hangs on it casts a shadow
-    /// (REQ-RND-157). A glTF file says no with `"extras": {"cast_shadows": false}` at the
-    /// node.
-    pub cast_shadows: bool,
+    /// Whether the mesh of this node and of all that hangs on it is seen and casts a shadow
+    /// (REQ-RND-157). A glTF file says it with `"extras": {"shadow": "none"}` at the node.
+    pub shadow: NodeShadow,
+}
+
+/// What a node of a model says about shadows, for itself and for all that hangs on it
+/// (REQ-RND-157).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum NodeShadow {
+    /// It is seen and casts a shadow.
+    #[default]
+    Casts,
+    /// It is seen and casts no shadow.
+    None,
+    /// It casts a shadow and is not seen.
+    Only,
+}
+
+impl NodeShadow {
+    /// The value that a file writes as `name`: `casts`, `none` or `only`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "casts" => Some(Self::Casts),
+            "none" => Some(Self::None),
+            "only" => Some(Self::Only),
+            _ => None,
+        }
+    }
+
+    /// Whether the node lets its meshes be seen.
+    #[must_use]
+    pub fn is_seen(self) -> bool {
+        self != Self::Only
+    }
+
+    /// Whether the node lets its meshes cast a shadow.
+    #[must_use]
+    pub fn casts(self) -> bool {
+        self != Self::None
+    }
 }
 
 impl ModelNode {
@@ -37,7 +74,7 @@ impl ModelNode {
             parent: None,
             mesh: Some(mesh),
             transform,
-            cast_shadows: true,
+            shadow: NodeShadow::Casts,
         }
     }
 }
@@ -51,7 +88,10 @@ pub struct PlacedMesh {
     /// Column-major transform relative to the origin of the model.
     pub transform: [[f32; 4]; 4],
 
-    /// Whether it casts a shadow: its node and every node that this one hangs on say so.
+    /// Whether it is seen: its node and every node that this one hangs on let it.
+    pub seen: bool,
+
+    /// Whether it casts a shadow: its node and every node that this one hangs on let it.
     pub cast_shadows: bool,
 }
 
@@ -69,16 +109,18 @@ impl Model {
         places
     }
 
-    /// Whether each node casts a shadow, in the order of [`Model::nodes`]: it and every node
-    /// that it hangs on say so.
+    /// Whether each node is seen and whether it casts a shadow, in the order of
+    /// [`Model::nodes`]. It is seen if it and every node that it hangs on let it be seen, and
+    /// it casts if all of them let it cast: `none` below `only` is neither.
     #[must_use]
-    pub fn casters(&self) -> Vec<bool> {
-        let mut casters: Vec<bool> = Vec::with_capacity(self.nodes.len());
+    pub fn seen_and_casting(&self) -> Vec<(bool, bool)> {
+        let mut all: Vec<(bool, bool)> = Vec::with_capacity(self.nodes.len());
         for node in &self.nodes {
-            let parent = node.parent.and_then(|parent| casters.get(parent));
-            casters.push(node.cast_shadows && parent.copied().unwrap_or(true));
+            let parent = node.parent.and_then(|parent| all.get(parent));
+            let (seen, casts) = parent.copied().unwrap_or((true, true));
+            all.push((seen && node.shadow.is_seen(), casts && node.shadow.casts()));
         }
-        casters
+        all
     }
 
     /// The meshes that the nodes show, each with its place at rest, in the order of the nodes.

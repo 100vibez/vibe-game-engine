@@ -89,6 +89,8 @@ pub struct ObjectTable {
     settled: Vec<Bounds>,
     /// The same two, of the objects that cast a shadow.
     still_casters: changes::StillCasters,
+    /// Whether the views show what only casts a shadow, for an editor (REQ-RND-157).
+    shows_shadow_only: bool,
     /// Whether a still object has another colour or glow in this frame.
     surfaces_changed: bool,
     /// Rows that moved in the last frame, whose former transform is not up to date.
@@ -123,6 +125,7 @@ impl ObjectTable {
             still_changes: Vec::new(),
             settled: Vec::new(),
             still_casters: Default::default(),
+            shows_shadow_only: false,
             surfaces_changed: false,
             moved: Vec::new(),
             moving: HashMap::new(),
@@ -215,9 +218,9 @@ impl ObjectTable {
                 if !object.moving {
                     self.still_changes.push(object.bounds);
                 }
-                if !object.moving && object.is_caster() {
-                    self.still_casters.changes.push(object.bounds);
-                }
+                let still_caster = !object.moving && object.is_caster();
+                let changed = still_caster.then_some(object.bounds);
+                self.still_casters.changes.extend(changed);
                 let caster = object.is_caster().then_some(object.entity);
                 self.changed_entities.extend([caster; 2]);
                 self.changes.push(object.bounds);

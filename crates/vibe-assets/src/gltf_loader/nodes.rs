@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::model::ModelNode;
+use crate::model::{ModelNode, NodeShadow};
 
 /// The nodes of the scene that is read.
 #[derive(Default)]
@@ -35,7 +35,7 @@ impl Nodes {
             parent,
             mesh: node.mesh().map(|mesh| mesh.index()),
             transform: node.transform().matrix(),
-            cast_shadows: casts_shadows(node),
+            shadow: shadow_of(node),
         });
         for child in node.children() {
             self.add(&child, Some(place));
@@ -43,16 +43,21 @@ impl Nodes {
     }
 }
 
-/// Whether a node casts a shadow (REQ-RND-157). It does unless its `extras` say
-/// `"cast_shadows": false`; modelling programs write the properties that an author gives an
-/// object there. Anything else than `false` is read as yes.
-fn casts_shadows(node: &gltf::Node) -> bool {
-    let Some(extras) = node.extras() else {
-        return true;
+/// What a node says about shadows (REQ-RND-157): `"shadow"` in its `extras` with `casts`,
+/// `none` or `only`. Modelling programs write the properties that an author gives an object
+/// there. A node that says nothing casts, and so does one with another value, which is
+/// reported.
+fn shadow_of(node: &gltf::Node) -> NodeShadow {
+    let extras = node.extras().as_ref();
+    let extras: Option<serde_json::Value> =
+        extras.and_then(|extras| serde_json::from_str(extras.get()).ok());
+    let Some(says) = extras.as_ref().and_then(|extras| extras.get("shadow")) else {
+        return NodeShadow::Casts;
     };
-    let extras: Option<serde_json::Value> = serde_json::from_str(extras.get()).ok();
-    let says = extras
-        .as_ref()
-        .and_then(|extras| extras.get("cast_shadows"));
-    says.and_then(serde_json::Value::as_bool) != Some(false)
+    let read = says.as_str().and_then(NodeShadow::named);
+    if read.is_none() {
+        let name = node.name().unwrap_or("without a name");
+        log::warn!("The node {name} has the shadow {says}, which is not casts, none or only");
+    }
+    read.unwrap_or_default()
 }

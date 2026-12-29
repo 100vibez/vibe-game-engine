@@ -25,6 +25,9 @@ use crate::render::textures::{of_files, with_contents, TextureId};
 
 use new_table::{surface_kind, NewTable, Piece};
 
+/// The colour in which an editor shows what only casts a shadow (REQ-RND-157).
+const SHADOW_ONLY_COLOR: [f32; 3] = [0.1, 0.45, 1.0];
+
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
     entity: Entity,
@@ -192,7 +195,7 @@ impl RenderState {
                         kind: surface_kind(material),
                         glass: [0.0; 2],
                         double_sided: false,
-                        cast_shadows: entity.cast_shadows,
+                        shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -210,7 +213,7 @@ impl RenderState {
                         kind: part.kind,
                         glass: part.glass,
                         double_sided: part.double_sided,
-                        cast_shadows: entity.cast_shadows,
+                        shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -255,7 +258,8 @@ impl RenderState {
         let first = new.objects.len();
         let in_levels = new.in_levels(&piece);
         let is_finest = in_levels.as_ref().is_none_or(|part| part.is_finest);
-        if piece.kind != SurfaceKind::Transparent && is_finest {
+        // Bounced light does not meet what is not seen (REQ-RND-157).
+        if piece.kind != SurfaceKind::Transparent && is_finest && piece.is_seen() {
             new.traced.push(TraceObject {
                 mesh: Arc::clone(&piece.mesh.proxy),
                 row,
@@ -279,6 +283,7 @@ impl RenderState {
             material: material.clone(),
             kind: piece.kind,
             double_sided: piece.double_sided,
+            seen: piece.is_seen(),
             cast_shadows: piece.casts_shadows(),
             hides_repeats,
             row,
@@ -303,6 +308,10 @@ impl RenderState {
         let bound = self.get_or_create_material_bind_group(piece.material, &piece.textures, stores);
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
         values.emissive_color[3] = piece.glass[0];
+        if !piece.is_seen() {
+            // Only an editor shows it, in this colour.
+            values.base_color[..3].copy_from_slice(&SHADOW_ONLY_COLOR);
+        }
         values.set_pane(piece.glass[1] > 0.0);
         values.move_to(transform);
         values.set_look(self.looks.row_of(piece.material.look.as_deref()));

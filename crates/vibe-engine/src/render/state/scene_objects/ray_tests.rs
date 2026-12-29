@@ -395,10 +395,15 @@ fn req_rnd_157_what_casts_no_shadow_is_not_among_the_rays_of_a_lamp() {
     let cube = |x: f32, mesh: Mesh| (Transform::from_xyz(x, 0., 2.), mesh, Material::default());
     world.spawn(cube(0., Mesh::cube()));
     let free = world.spawn(cube(4., Mesh::cube().without_shadow()));
-    let rays = [0.12, 4.12].map(|x| Ray::new(Vec3::new(x, 0.13, 0.), Vec3::Z, 0., 5.));
+    // What only casts a shadow is among them, as what is seen and casts.
+    world.spawn(cube(8., Mesh::cube().shadow_only()));
+    let rays = [0.12, 4.12, 8.12].map(|x| Ray::new(Vec3::new(x, 0.13, 0.), Vec3::Z, 0., 5.));
     let found = |hits: Vec<Hit>| hits.into_iter().map(|hit| hit.found()).collect::<Vec<_>>();
-    assert_eq!(found(frame(&mut state, &mut world, &rays)), [true, false]);
+    assert_eq!(
+        found(frame(&mut state, &mut world, &rays)),
+        [true, false, true]
+    );
     // Told to cast again, it is found.
     world.insert(free, Mesh::cube());
-    assert_eq!(found(frame(&mut state, &mut world, &rays)), [true, true]);
+    assert_eq!(found(frame(&mut state, &mut world, &rays)), [true; 3]);
 }

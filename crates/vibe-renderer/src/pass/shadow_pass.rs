@@ -168,10 +168,8 @@ impl ShadowPass {
         moving: bool,
     ) {
         let target = layer_view(maps, layer);
-        let list = table.list_for(ctx.queue, None, Viewer::of_sun_map(cascade), |object| {
-            object.is_caster()
-                && object.moving == moving
-                && cascade.sees(object.bounds.center, object.bounds.radius)
+        let list = table.list_casters(ctx.queue, Viewer::of_sun_map(cascade), |object| {
+            object.moving == moving && cascade.sees(object.bounds.center, object.bounds.radius)
         });
         crate::work::count_sun_map(layer, table.counts_of(&list));
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {

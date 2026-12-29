@@ -12,7 +12,7 @@ mod reading;
 
 use std::path::Path;
 
-use super::{AlphaMode, MeshPart, Model, ModelClip, ModelMaterial, ModelTexture};
+use super::{AlphaMode, MeshPart, Model, ModelClip, ModelMaterial, ModelTexture, NodeShadow};
 
 pub(crate) use reading::decode;
 
@@ -36,7 +36,11 @@ pub(crate) fn encode(model: &Model, folder: Option<&Path>) -> Vec<u8> {
         out.index(node.parent);
         out.index(node.mesh);
         node.transform.iter().flatten().for_each(|&v| out.f32(v));
-        out.flag(node.cast_shadows);
+        out.u8(match node.shadow {
+            NodeShadow::Casts => 0,
+            NodeShadow::None => 1,
+            NodeShadow::Only => 2,
+        });
     }
     out.len(model.clips.len());
     model

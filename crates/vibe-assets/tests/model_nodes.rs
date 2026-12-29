@@ -8,7 +8,7 @@ use glam::{Quat, Vec3};
 use serde_json::{json, Value};
 use vibe_assets::{
     build_asset_pack, read_model, AssetReader, AssetRoot, GltfLoader, Model, ModelClip, ModelError,
-    PlacedMesh,
+    NodeShadow, PlacedMesh,
 };
 
 /// A file whose animations read their numbers from one buffer.
@@ -141,6 +141,7 @@ fn req_asset_043_the_meshes_stand_where_their_nodes_are() {
     let expected = [0, 1].map(|index| PlacedMesh {
         mesh_index: index,
         transform: places[index].to_cols_array_2d(),
+        seen: true,
         cast_shadows: true,
     });
     assert_eq!(model.placed_meshes(), expected);
@@ -287,36 +288,49 @@ fn through_a_pack(folder: &Path) -> (Model, Vec<String>) {
 
 // REQ-RND-157, criterion 2
 #[test]
-fn req_rnd_157_a_node_says_that_it_casts_no_shadow() {
-    let read = |extras: Value| {
+fn req_rnd_157_a_node_says_what_it_does_about_shadows() {
+    let read = |arm: Value, hand: Value| {
         let folder = tempfile::tempdir().expect("a folder");
         File::default().write(folder.path(), &[]);
         let path = folder.path().join("figure.gltf");
         let text = std::fs::read_to_string(&path).expect("the file");
         let mut file: Value = serde_json::from_str(&text).expect("the file is JSON");
-        file["nodes"][ARM]["extras"] = extras;
+        file["nodes"][ARM]["extras"] = arm;
+        file["nodes"][HAND]["extras"] = hand;
         std::fs::write(&path, file.to_string()).expect("written");
         GltfLoader::load_from_file(&path).expect("the file is read")
     };
-    // The body carries the arm, and the arm the hand.
-    let model = read(json!({ "cast_shadows": false, "weight": 2 }));
-    let own: Vec<_> = model.nodes.iter().map(|node| node.cast_shadows).collect();
-    assert_eq!(own, [true, false, true]);
-    assert_eq!(model.casters(), [true, false, false]);
-    let meshes: Vec<_> = model
-        .placed_meshes()
-        .iter()
-        .map(|m| m.cast_shadows)
-        .collect();
-    assert_eq!(meshes, [true, false]);
-    // Anything else is a yes.
+    let says = |model: &Model| -> Vec<_> { model.nodes.iter().map(|node| node.shadow).collect() };
+    let meshes = |model: &Model| -> Vec<_> {
+        let placed = model.placed_meshes();
+        placed.iter().map(|m| (m.seen, m.cast_shadows)).collect()
+    };
+    let (casts, none, only) = (NodeShadow::Casts, NodeShadow::None, NodeShadow::Only);
+    // The body carries the arm, and the arm the hand. The body and the hand have a mesh.
+    let model = read(json!({ "shadow": "none", "weight": 2 }), Value::Null);
+    assert_eq!(says(&model), [casts, none, casts]);
+    assert_eq!(
+        model.seen_and_casting(),
+        [(true, true), (true, false), (true, false)]
+    );
+    assert_eq!(meshes(&model), [(true, true), (true, false)]);
+    let model = read(json!({ "shadow": "only" }), Value::Null);
+    assert_eq!(says(&model), [casts, only, casts]);
+    assert_eq!(meshes(&model), [(true, true), (false, true)]);
+    // What is not to be seen and, below it, not to cast is neither.
+    let model = read(json!({ "shadow": "only" }), json!({ "shadow": "none" }));
+    assert_eq!(says(&model), [casts, only, none]);
+    assert_eq!(meshes(&model), [(true, true), (false, false)]);
+    // Anything else casts and is seen.
     let others = [
-        json!({ "cast_shadows": true }),
-        json!({ "cast_shadows": 0 }),
+        json!({ "shadow": "casts" }),
+        json!({ "shadow": "sun" }),
+        json!({ "shadow": false }),
         json!({ "weight": 2 }),
         json!("a text"),
     ];
     for other in others {
-        assert_eq!(read(other.clone()).casters(), [true; 3], "{other}");
+        let model = read(other.clone(), Value::Null);
+        assert_eq!(says(&model), [casts; 3], "{other}");
     }
 }

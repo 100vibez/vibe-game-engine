@@ -122,6 +122,17 @@ impl EditorSession {
         };
     }
 
+    /// The configuration of the picture of the scene in the viewport: that of
+    /// [`Self::viewport_render`] in the view mode of the viewport. While the scene is edited
+    /// it also shows what only casts a shadow, so that an author finds it and picks it
+    /// (REQ-RND-157). In play the picture is as a game draws it.
+    #[must_use]
+    pub fn scene_picture_config(&self) -> RenderConfig {
+        let mut config = self.view_mode.applied_to(self.viewport_render().0);
+        config.debug.shadow_only_shown = !self.play_state.is_play_mode();
+        config
+    }
+
     /// The configuration that the viewport draws with, and what the viewport says about it
     /// when it is not the one of the project's file.
     #[must_use]
@@ -167,6 +178,7 @@ mod tests {
 
     use super::*;
     use crate::project::ProjectState;
+    use crate::session::PlayState;
 
     fn session_with_project(dir: &TempDir) -> EditorSession {
         let root = dir.path().join("Game");
@@ -174,6 +186,27 @@ mod tests {
         let mut session = EditorSession::with_preferences_path(dir.path().join("prefs.json"));
         session.open_project(&root).expect("the project opens");
         session
+    }
+
+    // REQ-RND-157, criterion 7
+    #[test]
+    fn req_rnd_157_what_only_casts_is_shown_while_a_scene_is_edited_and_not_in_play() {
+        let dir = TempDir::new().expect("a folder");
+        let mut session = EditorSession::with_preferences_path(dir.path().join("prefs.json"));
+        let edited = session.scene_picture_config();
+        assert!(edited.debug.shadow_only_shown);
+        for play in [PlayState::Playing, PlayState::Paused] {
+            session.play_state = play;
+            let played = session.scene_picture_config();
+            assert!(!played.debug.shadow_only_shown, "{play:?}");
+            // Nothing else differs.
+            let mut shown = played;
+            shown.debug.shadow_only_shown = true;
+            assert_eq!(shown, edited);
+        }
+        // Nothing that is not the viewport of an editor has it.
+        assert!(!session.viewport_render().0.debug.shadow_only_shown);
+        assert!(!RenderConfig::default().debug.shadow_only_shown);
     }
 
     #[test]

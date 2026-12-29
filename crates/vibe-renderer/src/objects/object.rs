@@ -23,6 +23,9 @@ pub struct DrawObject {
     pub kind: SurfaceKind,
     /// Whether the back of the triangles is visible.
     pub double_sided: bool,
+    /// Whether the scene and the model let a view show it (REQ-RND-157). Whether one does is
+    /// [`super::ObjectTable::is_seen`].
+    pub seen: bool,
     /// Whether the scene and the model let it cast a shadow (REQ-RND-157). Whether it does
     /// is [`Self::is_caster`].
     pub cast_shadows: bool,

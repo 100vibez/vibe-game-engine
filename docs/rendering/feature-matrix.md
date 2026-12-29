@@ -49,7 +49,7 @@ tracks planned work.
 |---|---|---|
 | [Cast sun shadows](shadows.md#directional-lights) | Cascades and optional [contact shadows](shadows.md#contact-shadows) | One directional light. Contact shadows only see what is on screen |
 | [Cast lamp shadows](shadows.md#point-and-spot-lights) | Shared maps for nearby lights | A point light takes six of the 24 maps, a spot light takes one |
-| [Tell an object to cast no shadow](shadows.md#an-object-that-casts-no-shadow) | `cast_shadows` of the `Mesh`, or of a node of a model | Contact shadows, ambient occlusion and bounced light still see it |
+| [Tell an object to cast no shadow, or only to cast one](shadows.md#what-casts-a-shadow-and-what-is-seen) | `shadow` of the `Mesh`, or of a node of a model: `casts`, `none` or `only` | What casts none is still seen by contact shadows, ambient occlusion and bounced light. What only casts has no contact shadow |
 
 ## Ambient and indirect light
 

@@ -14,8 +14,8 @@ use vibe_core::ecs::Tick;
 use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
-    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, SceneBouncedLight,
-    SceneFilm, SceneGrade, SceneSmoothing, Skybox,
+    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshShadow, MeshSource, SceneBloom,
+    SceneBouncedLight, SceneFilm, SceneGrade, SceneSmoothing, Skybox,
 };
 
 use super::asset_paths::{self, TextureIds};
@@ -72,8 +72,8 @@ pub(crate) struct RenderableEntity {
     pub mesh: Arc<MeshSource>,
     /// The handle of the model, if the mesh is one.
     pub model: Option<AssetId>,
-    /// Whether the scene lets it cast a shadow (REQ-RND-157).
-    pub cast_shadows: bool,
+    /// Whether the scene lets it be seen and cast a shadow (REQ-RND-157).
+    pub shadow: MeshShadow,
 }
 
 /// Copies of the components of an entity, and when they were changed last.
@@ -235,7 +235,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                     textures: material.map_or([None; 5], |(_, _, textures)| *textures),
                     mesh: Arc::clone(&known.mesh.1),
                     model: known.mesh.2,
-                    cast_shadows: mesh.cast_shadows,
+                    shadow: mesh.shadow,
                 }
             })
             .collect()

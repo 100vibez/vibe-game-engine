@@ -66,7 +66,8 @@ impl ObjectTable {
         self.list_for(queue, eye, Viewer::Shown, sees)
     }
 
-    /// The same with the levels of detail that `viewer` chooses.
+    /// The same with the levels of detail that `viewer` chooses. What only casts a shadow is
+    /// not in it (REQ-RND-157).
     pub fn list_for(
         &self,
         queue: &Queue,
@@ -76,8 +77,34 @@ impl ObjectTable {
     ) -> DrawList {
         let levels = self.levels_for(viewer);
         self.list_all(queue, eye, |object| {
-            self.is_listed(object, viewer, &levels) && sees(object)
+            self.is_seen(object) && self.is_listed(object, viewer, &levels) && sees(object)
         })
+    }
+
+    /// Lists what casts a shadow into the map of `viewer`, seen or not (REQ-RND-157).
+    pub fn list_casters(
+        &self,
+        queue: &Queue,
+        viewer: Viewer,
+        sees: impl Fn(&DrawObject) -> bool,
+    ) -> DrawList {
+        let levels = self.levels_for(viewer);
+        self.list_all(queue, None, |object| {
+            object.is_caster() && self.is_listed(object, viewer, &levels) && sees(object)
+        })
+    }
+
+    /// Whether the views that show the scene have the object: the camera, a reflection, the
+    /// mirror of water. They do not have what only casts a shadow, unless an editor asks for
+    /// it (REQ-RND-157). A map of shadows asks [`DrawObject::is_caster`].
+    #[must_use]
+    pub fn is_seen(&self, object: &DrawObject) -> bool {
+        object.seen || self.shows_shadow_only
+    }
+
+    /// Lets the views show what only casts a shadow, so that an author finds it in an editor.
+    pub fn show_shadow_only(&mut self, shown: bool) {
+        self.shows_shadow_only = shown;
     }
 
     /// The same with every level of detail that `sees` lets through.
@@ -146,7 +173,8 @@ impl ObjectTable {
         let order = BlendOrder::of(view);
         let sees = |kind| {
             move |object: &DrawObject| {
-                self.is_listed(object, Viewer::Camera, &[])
+                self.is_seen(object)
+                    && self.is_listed(object, Viewer::Camera, &[])
                     && self.kind_now(object) == kind
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             }

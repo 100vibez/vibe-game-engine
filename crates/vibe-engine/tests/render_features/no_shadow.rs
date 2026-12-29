@@ -64,8 +64,7 @@ fn lit_floor(light: Light) -> TestScene {
 fn floor_under_a_cube(light: Light, mesh: Option<Mesh>) -> Option<f32> {
     let mut scene = lit_floor(light);
     let name = match &mesh {
-        Some(mesh) if mesh.cast_shadows => "casting",
-        Some(_) => "free",
+        Some(mesh) => &format!("{:?}", mesh.shadow),
         None => "empty",
     };
     if let Some(mesh) = mesh {
@@ -85,10 +84,16 @@ fn req_rnd_157_what_casts_no_shadow_darkens_nothing_under_the_sun_or_a_lamp() {
         let shaded = require_gpu!(floor_under_a_cube(light, Some(Mesh::cube())));
         let free = Mesh::cube().without_shadow();
         let free = require_gpu!(floor_under_a_cube(light, Some(free)));
-        let what =
-            format!("{light:?}: lit {lit}, in a shadow {shaded}, under what casts none {free}");
+        let only = Mesh::cube().shadow_only();
+        let only = require_gpu!(floor_under_a_cube(light, Some(only)));
+        let what = format!(
+            "{light:?}: lit {lit}, in a shadow {shaded}, under what casts none {free}, \
+             under what only casts {only}"
+        );
         assert!(shaded < 0.8 * lit, "{what}");
         assert!((free - lit).abs() < 0.02 * lit, "{what}");
+        // The shadow of what is not seen is that of what is seen.
+        assert!((only - shaded).abs() < 0.02 * lit, "{what}");
     }
 }
 
@@ -109,36 +114,52 @@ fn two_lying_squares(name: &str, extras: serde_json::Value) -> String {
     write_gltf(name, content)
 }
 
-/// How bright the floor is under the left and under the right square of a model, as parts of
-/// the light beside them.
-fn floor_under_two_squares(name: &str, extras: serde_json::Value) -> Option<[f32; 2]> {
+/// How bright the floor is under the left and under the right square of a model, and then
+/// how bright the picture is where the left and where the right square is, all as parts of
+/// the light of the floor beside them.
+fn floor_under_two_squares(name: &str, extras: serde_json::Value) -> Option<[f32; 4]> {
     let mut scene = lit_floor(Light::Sun);
     let model = scene.doc.spawn("Model").position(0.0, 2.0, 0.0);
     let model = model.rotation_degrees(-90.0, 0.0, 0.0);
     model.mesh_asset(two_lying_squares(name, extras)).build();
     let shot = scene.shoot(name, &config(), 2)?;
     let under = |x: f32| shot.luma(Light::Sun.shadow_of(Vec3::new(x, 2.0, 0.0)));
+    let at = |x: f32| shot.luma(Vec3::new(x, 2.0, 0.0));
     let beside = under(4.0);
-    Some([under(-1.0) / beside, under(1.0) / beside])
+    Some([under(-1.0), under(1.0), at(-1.0), at(1.0)].map(|light| light / beside))
 }
 
 // REQ-RND-157, criterion 2
 #[test]
-fn req_rnd_157_a_node_of_a_model_says_that_it_casts_no_shadow() {
-    let said = json!({"cast_shadows": false});
-    let [left, right] = require_gpu!(floor_under_two_squares("no_shadow_node", said));
+fn req_rnd_157_a_node_of_a_model_says_what_it_does_about_shadows() {
+    let said = json!({"shadow": "none"});
+    let [left, right, ..] = require_gpu!(floor_under_two_squares("no_shadow_node", said));
     assert!(left < 0.8, "the left square casts: {left}");
     assert!(
         (right - 1.0).abs() < 0.02,
         "the right one does not: {right}"
     );
+    // A node that only casts has its shadow, and the camera does not see it: where the square
+    // is in the picture, the floor is as beside it.
+    let said = json!({"shadow": "only"});
+    let name = "no_shadow_node_only";
+    let [left, right, seen, unseen] = require_gpu!(floor_under_two_squares(name, said));
+    assert!(left < 0.8 && right < 0.8, "both cast: {left} {right}");
+    assert!(
+        (seen - 1.0).abs() > 0.1,
+        "the left square is in the picture: {seen}"
+    );
+    assert!(
+        (unseen - 1.0).abs() < 0.02,
+        "the right one is not: {unseen}"
+    );
     // Anything else is a yes.
     for (name, extras) in [
-        ("yes", json!({"cast_shadows": true})),
+        ("yes", json!({"shadow": "casts"})),
         ("other", json!({"a": 1})),
     ] {
         let name = format!("no_shadow_{name}");
-        let [left, right] = require_gpu!(floor_under_two_squares(&name, extras));
+        let [left, right, ..] = require_gpu!(floor_under_two_squares(&name, extras));
         assert!(left < 0.8 && right < 0.8, "{name}: {left} {right}");
     }
 }

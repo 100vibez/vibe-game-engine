@@ -1,4 +1,4 @@
-# REQ-RND-157: An object can be told to cast no shadow
+# REQ-RND-157: An object can be told to cast no shadow, or only to cast one
 
 | Field | Value |
 |---|---|
@@ -6,35 +6,41 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #1313, from water that drifts among lamps and from the far backing of a wood under a low sun |
-| Crates | `vibe-renderer`, `vibe-engine`, `vibe-assets`, `vibe-scene` |
+| Source | Issue #1313, from water that drifts among lamps, from the far backing of a wood under a low sun, and from far trees whose drawn shape cannot cast the outline of their crowns |
+| Crates | `vibe-renderer`, `vibe-engine`, `vibe-assets`, `vibe-scene`, `vibe-editor` |
 
 ## Requirement
 
-An object SHALL be able to say that it casts no shadow. The sun and every lamp SHALL honour it. A scene file SHALL be able to say it for an entity and a model file for a node. An object that says nothing SHALL cast its shadow as before.
+An object SHALL be able to say that it casts no shadow, and that it only casts a shadow and is not seen. The sun and every lamp SHALL honour both. A scene file SHALL be able to say it for an entity and a model file for a node. An object that says nothing SHALL be seen and cast its shadow as before.
 
 ## Rationale
 
 Some things are seen and must not shade. The far backing of a wood closes the view, and under a low sun its shadow would lie across the whole road. A sheet of water throws a shadow that nobody sees, and when it drifts, every lamp around it draws its shadow maps again in each frame. Until now only a lamp could leave out entities, each lamp by a list of its own, and the sun could not.
 
+Other things shade and must not be seen. A tree far away is drawn as two crossed planes, which cannot cast the outline of its crown, while its shadow still falls on a road that is near. One square that faces the sun casts that outline, if it is in no picture.
+
 ## Acceptance criteria
 
-1. `Mesh::cast_shadows` of an entity says whether it casts a shadow. It is `true` when a scene file does not have it, and it is not written when it is `true`. With `false` nothing of the entity is drawn into a shadow map of the sun or of a lamp, and the traced shadow of a lamp does not find it. The entity is drawn and lit as before, and shadows of other things fall on it.
-2. A node of a model file with `"extras": {"cast_shadows": false}` casts no shadow, with everything that hangs on it. Any other value, and no value, casts. A pack has it. A part of a model casts if its node and the entity that shows the model both say so; what casts and what does not is drawn apart, also where it shares a material.
-3. A scene and a model without the switch give the pictures that they gave before.
+1. `Mesh::shadow` of an entity is `casts`, `none` or `only`. It is `casts` when a scene file does not have it, and it is not written when it is `casts`; a scene with another value is not read. With `none` nothing of the entity is drawn into a shadow map of the sun or of a lamp, and the traced shadow of a lamp does not find it; the entity is drawn and lit as before, and shadows of other things fall on it. With `only` the entity casts in all of these as with `casts`.
+2. A node of a model file with `"extras": {"shadow": "none"}` or `"only"` says the same for itself and everything that hangs on it. No value casts and is seen, and so does any other value, which is reported when the model is read. A pack has it, and refuses a value that is none of the three. A part of a model is seen if its node, every node above it and the entity that shows the model let it be seen, and casts if all of them let it cast; parts that differ in this are drawn apart, also where they share a material.
+3. A scene and a model without the field give the pictures that they gave before.
 4. An object that casts no shadow has no shadow map drawn again when it moves, appears or goes: not a kept map of a lamp, and not a map of the sun. An object that stops or begins to cast has the maps that see it drawn again once.
-5. The switch is honoured by the sun alone and by a lamp alone. It is asked where the objects of a shadow map are chosen, so it costs the same on every level of hardware and has no level of its own.
+5. The field is honoured by the sun alone and by a lamp alone. It is asked where the objects of a shadow map and of a view are chosen, so it costs the same on every level of hardware and has no level of its own.
+6. What only casts is in no view that shows the scene: not in the picture of the camera in either way to light a surface, not in the depth of the camera, not in the glow that a body beside the picture sends into it, not in the motion of objects, not in a reflection probe, not in the mirror of level water, and bounced light does not meet it. A list of objects for a view leaves it out unless the list is asked for what casts.
+7. The viewport of the editor shows what only casts in one colour while a scene is edited, so that an author finds it, and it is picked as every other mesh. In play, and in a game, it is never drawn. The switch for it, `RenderConfig::debug.shadow_only_shown`, is off unless the viewport of an editor sets it.
 
 ## Verification
 
 | Criterion | How |
 |---|---|
-| 1 | `req_rnd_157_a_mesh_casts_a_shadow_unless_the_scene_says_no` in `crates/vibe-renderer/src/mesh/component.rs`, `req_rnd_157_what_casts_no_shadow_darkens_nothing_under_the_sun_or_a_lamp` in `crates/vibe-engine/tests/render_features/no_shadow.rs`, `req_rnd_157_what_casts_no_shadow_is_not_among_the_rays_of_a_lamp` in `crates/vibe-engine/src/render/state/scene_objects/ray_tests.rs` |
-| 2 | `req_rnd_157_a_node_says_that_it_casts_no_shadow` in `crates/vibe-assets/tests/model_nodes.rs`, `req_rnd_157_a_pack_keeps_what_casts_no_shadow` in `crates/vibe-assets/src/model/tests.rs`, `req_rnd_157_what_casts_and_what_does_not_are_meshes_apart` in `crates/vibe-engine/src/render/mesh_cache.rs`, `req_rnd_157_a_node_of_a_model_says_that_it_casts_no_shadow` in `no_shadow.rs` |
+| 1 | `req_rnd_157_a_scene_says_what_a_mesh_does_about_shadows` in `crates/vibe-renderer/src/mesh/component.rs`, `req_rnd_157_what_casts_no_shadow_darkens_nothing_under_the_sun_or_a_lamp` in `crates/vibe-engine/tests/render_features/no_shadow.rs` (also `only`, whose shadow is that of `casts`), `req_rnd_157_what_casts_no_shadow_is_not_among_the_rays_of_a_lamp` in `crates/vibe-engine/src/render/state/scene_objects/ray_tests.rs` |
+| 2 | `req_rnd_157_a_node_says_what_it_does_about_shadows` in `crates/vibe-assets/tests/model_nodes.rs`, `req_rnd_157_a_pack_keeps_what_a_node_says_about_shadows` and `req_rnd_157_a_pack_with_another_value_for_a_shadow_is_refused` in `crates/vibe-assets/src/model/tests.rs`, `req_rnd_157_what_differs_in_being_seen_or_casting_is_meshes_apart` in `crates/vibe-engine/src/render/mesh_cache.rs`, `req_rnd_157_a_node_of_a_model_says_what_it_does_about_shadows` in `no_shadow.rs` |
 | 3 | `scripts/same_pictures.sh` against `develop`, reported in the pull request |
 | 4 | `req_rnd_157_what_casts_no_shadow_and_moves_has_no_shadow_map_drawn_again` in `no_shadow.rs` |
-| 5 | The first test of criterion 1, which has the sun alone and a lamp alone |
+| 5 | The GPU test of criterion 1, which has the sun alone and a lamp alone |
+| 6 | One test for each kind of view in `crates/vibe-engine/tests/render_features/shadow_only.rs`: `req_rnd_157_what_only_casts_is_not_in_the_picture_of_the_camera`, `..._is_not_in_the_depth_of_the_camera`, `..._does_not_glow_into_the_picture`, `..._moves_nothing_in_the_picture`, `..._is_not_in_a_reflection_probe`, `..._is_not_mirrored_in_water`, `..._bounces_no_light`. Each takes the picture without the thing, with it as it only casts and with it as it is seen: the third has a trace of the thing in that view, the second has none of it, and the shadow lies on the floor. The picture of the camera is tested in both ways to light a surface |
+| 7 | `req_rnd_157_an_editor_shows_what_only_casts_in_one_colour` in `shadow_only.rs`, `req_rnd_157_what_only_casts_is_shown_while_a_scene_is_edited_and_not_in_play` in `crates/vibe-editor/src/session/rendering.rs` |
 
 ## Notes
 
-Not covered: shadows at a contact that are found in the picture, ambient occlusion, bounced light and reflections still see the object, because it is there. The reach of the shadow maps of the sun counts every object as before. The list of entities that one lamp leaves out (REQ-RND-092) stays as it is. The editor has no row for the switch yet; it keeps a value that a scene file has.
+Not covered for `none`: shadows at a contact that are found in the picture, ambient occlusion, bounced light and reflections still see the object, because it is there. Not covered for `only`: effects that work on the picture cannot see it, so it has no contact shadow and no ambient occlusion of its own; a reflection probe is still drawn again when it moves. There is no value for the sun alone. The reach of the shadow maps of the sun, the boxes of models and colliders count every object as before. The list of entities that one lamp leaves out (REQ-RND-092) stays as it is. The inspector of the editor has no row for the field yet; the editor keeps a value that a scene file has.

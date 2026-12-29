@@ -145,9 +145,8 @@ impl Node for LocalShadowPass {
                 .get(layer)
                 .and_then(Option::as_ref);
             let viewer = Viewer::of_lamp(matrix);
-            let list = table.list_for(ctx.queue, None, viewer, |object| {
-                object.is_caster()
-                    && !excluded.is_some_and(|set| set.contains(&object.entity))
+            let list = table.list_casters(ctx.queue, viewer, |object| {
+                !excluded.is_some_and(|set| set.contains(&object.entity))
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             });
 

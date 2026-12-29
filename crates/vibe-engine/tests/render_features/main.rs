@@ -96,6 +96,7 @@ mod scene_tone_curve;
 mod settings;
 mod settling;
 mod shadow_maps;
+mod shadow_only;
 mod shadows;
 mod sharpness;
 mod sized_lamp_maps;

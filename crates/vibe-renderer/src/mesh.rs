@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 mod component;
 mod gpu;
 
-pub use component::Mesh;
+pub use component::{Mesh, MeshShadow};
 pub use gpu::SecondCoordinates;
 
 /// Mesh data containing vertices and indices
@@ -368,7 +368,8 @@ pub struct GpuMesh {
     pub chunks: std::sync::Arc<[MeshChunk]>,
     /// The second texture coordinate of each vertex, if maps of the material read one.
     pub second_coordinates: Option<SecondCoordinates>,
-    /// Whether the model that it is a part of lets it cast a shadow (REQ-RND-157).
+    /// Whether the model that it is a part of lets it be seen, and cast a shadow (REQ-RND-157).
+    pub seen: bool,
     pub cast_shadows: bool,
 }
 

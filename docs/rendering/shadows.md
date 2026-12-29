@@ -99,26 +99,40 @@ Each mark names one lamp and covers all model pieces of the entity and its curre
 
 In game code, insert `ExcludeFromLampShadow { lamp: Some(reference) }` on the root, using an `EntityRef` for the lamp. Remove the component to restore casting on the next frame, for example when the lid closes. The sized-lamp ray shadow honours the same exclusions, including changes while the game runs. So does the [light that bounces](ibl.md) from what the lamp lights; it still meets the bowl itself.
 
-## An object that casts no shadow
+## What casts a shadow and what is seen
 
-Some things are seen and must not shade: the far backing of a wood under a low sun, or a sheet of water. Set `cast_shadows` of the `Mesh` to `false`, and nothing of the entity is drawn into a shadow map of the sun or of a lamp, and the ray shadow of a sized lamp does not find it. It is drawn and lit as before, and the shadows of other things fall on it.
+Every mesh is seen and casts a shadow. `shadow` of the `Mesh` changes one of the two:
+
+| `shadow` | Seen | Casts a shadow |
+|---|---|---|
+| `casts`, or nothing | yes | yes |
+| `none` | yes | no |
+| `only` | no | yes |
 
 ```json
-"Mesh": { "source": { "Asset": "kits/wood_backing.glb" }, "cast_shadows": false }
+"Mesh": { "source": { "Asset": "kits/wood_backing.glb" }, "shadow": "none" }
 ```
+
+In game code they are `Mesh::asset("kits/wood_backing.glb").without_shadow()` and `.shadow_only()`. A scene file that does not have the field casts and is seen, and the field is not written when it is `casts`. A scene with another value is not read.
+
+**`none`** is for things that are seen and must not shade: the far backing of a wood under a low sun, or a sheet of water. Nothing of the entity is drawn into a shadow map of the sun or of a lamp, and the ray shadow of a sized lamp does not find it. It is drawn and lit as before, and the shadows of other things fall on it.
 
 ![A cube under a lamp, casting its shadow on the left and told to cast none on the right](images/object-that-casts-no-shadow.jpg)
 
-In game code it is `Mesh::asset("kits/wood_backing.glb").without_shadow()`. A scene file that does not have the field casts, and the field is not written when it is `true`.
+Something that casts no shadow costs the shadow maps nothing when it moves: the kept maps of lamps and of the sun are not drawn again for it. [Contact shadows](#contact-shadows), ambient occlusion, bounced light and reflections still see it, because it is there. To keep something out of the map of one lamp alone, use the mark above.
+
+**`only`** is for a simple shape that stands in the light for something else: a far tree that is drawn as two crossed planes cannot cast the outline of its crown, and one square that faces the sun can. It casts wherever it would cast, in the maps of the sun and of every lamp and in the ray shadow of a lamp. No view shows it: not the camera or its depth, not the glow of a body beside the picture, not a reflection probe or the mirror of water, and bounced light does not meet it. Effects that work on the picture cannot see what is not in it, so it has no contact shadow and no ambient occlusion of its own.
+
+![A red cube with its shadow on the left; on the right the same cube only casts](images/object-that-only-casts-a-shadow.jpg)
+
+In the viewport of the editor, while a scene is edited, what only casts is drawn in one blue colour, so that it can be found and picked. In play, and in a game, it is never drawn.
 
 A model can say the same for a part of itself, so that a kit carries it. A node with this property casts no shadow, with everything that hangs on it:
 
 ```json
-{ "name": "backing", "mesh": 3, "extras": { "cast_shadows": false } }
+{ "name": "backing", "mesh": 3, "extras": { "shadow": "none" } }
 ```
 
-Modelling programs write the properties that an author gives an object into `extras`. A part casts if its node and the entity both say so. Such a part is drawn with a call of its own, also where it shares a material with parts that cast.
+Modelling programs write the properties that an author gives an object into `extras`. A value that is not one of the three is reported when the model is read, and the node casts and is seen. Where the entity, a node and the nodes above it say different things, a part is seen if all of them let it be seen, and casts if all of them let it cast: `none` below `only` is neither. Parts that differ in this are drawn with calls of their own, also where they share a material.
 
-Something that casts no shadow costs the shadow maps nothing when it moves: the kept maps of lamps and of the sun are not drawn again for it (REQ-RND-157). The switch is not one of the render choices, and it is the same on every level of hardware.
-
-It is a switch for the shadow maps and the ray shadow of a lamp. [Contact shadows](#contact-shadows), ambient occlusion, bounced light and reflections still see the object. To keep something out of the map of one lamp alone, use the mark above.
+The field is not one of the render choices, and it is the same on every level of hardware (REQ-RND-157).
