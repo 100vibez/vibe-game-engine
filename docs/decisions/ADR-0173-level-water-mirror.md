@@ -72,6 +72,10 @@ On head `919b5cbf` at 2560 × 1440, each block measured 120 unpaced frames throu
 
 Separate paced Metal timestamps yielded 960 valid samples over eight blocks. Capture and lookup intervals overlap on this GPU. Adding their durations would count shared time twice. The paired whole-frame measurements above give the incremental cost to the player. All ten water cases passed both plain and with Metal API and shader validation. In the daylight fog picture, the water, quay and their reflections meet in the haze at the horizon.
 
+### The cost of the lit base colour (issue #1374)
+
+Measured on 29 December 2026 on an Apple M5 at 2560 × 1440, release build, the harbour of `measure_req_rnd_093_harbour` with 320 stones and the shadows of the sun at `High`. Six rounds in turns, 400 frames each without pauses, whole frames through the completion of the GPU, medians: 2.01 ms with ordinary matt ground in place of the water, 2.42 ms with the mirror and the base colour added as light, 2.88 ms with the base colour lit. The lit colour costs 0.46 ms there (0.42 to 0.48 in the six rounds). The water is lit twice: in the pass of solid surfaces, and again under the mirrored picture. Leaving it out of the first would save about as much. It has not been built.
+
 ## Limits
 
 Reflected objects receive scene fog on both legs. Aerial perspective covers the viewing leg from the eye to the water. One level and one capture per view. The water is opaque with a constant material base colour, which the scene lights, and scalar roughness. It does not show the bottom through the surface. Steep waves, intersecting mirrors and underwater views need other rendering techniques.
