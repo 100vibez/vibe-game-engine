@@ -193,7 +193,9 @@ fn req_rnd_093_a_camera_below_the_water_sees_the_scene_without_the_mark() {
         let marked = require_gpu!(seen(surface, true));
         assert!(marked.iter().all(|value| value.is_finite()));
         assert!(marked.iter().any(|value| *value > 0.01), "a black picture");
-        assert!(marked == seen(surface, false).expect("same GPU"));
+        // Not `assert_eq!`, which would print every value.
+        let is_same = marked == seen(surface, false).expect("same GPU");
+        assert!(is_same, "{surface:?}: the mark changes the picture");
     }
 }
 
