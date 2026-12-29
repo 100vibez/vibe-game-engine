@@ -282,8 +282,8 @@ impl FrameFeatures {
         let shader = self.update_surface_light(config, deferred);
         let reflections = self.screen_reflections(config, deferred);
         set(&mut self.reflections, reflections);
-        let water = self.has_water && deferred.is_some() && config.debug.mode.is_none();
-        set(&mut self.water, water.then_some(shader));
+        let water = self.water_shader(config, deferred, shader);
+        set(&mut self.water, water);
         let transparent = config.transparent == Transparent::SortedBlended;
         // The occlusion belongs to the surfaces behind transparent objects.
         let blended = SurfaceShader {

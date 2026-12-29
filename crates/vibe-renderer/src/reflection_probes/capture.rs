@@ -104,7 +104,9 @@ impl Capture {
         frame: SurfaceShader,
         entry: &'static str,
     ) -> Self {
+        // What the frame found for the pixels of its camera does not fit those of this one.
         let shader = SurfaceShader {
+            ray_shadows: false,
             contact_shadows: false,
             occlusion: false,
             air: false,

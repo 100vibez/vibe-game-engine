@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #1323 |
+| Source | Issues #1323 and #1374 |
 | Crates | `vibe-renderer`, `vibe-engine`, `vibe-scene` |
 
 ## Requirement
@@ -23,6 +23,7 @@ A screen search loses the image of the shore when a player looks down. One view 
 2. Reflections follow camera and object motion and the water height. A submerged object does not hide a source above water in its reflected image. A solid surface in front of the water retains its ordinary picture.
 3. The reflection shows a bright source and distant architecture under a night sky, and white walls with the shadows of the sun under a daylight sky. A source may be outside the direct view. The mirror works with screen-space reflections disabled.
 4. A scene without marked water, or with the water wholly outside the viewing frustum, records no reflected draws. The main view retains ownership of its temporal history and shadow maps.
+5. The water's own colour, the base colour of its material, is lit by the light that reaches the water: the sun and lamps with their shadows, the sky and the light that bounces, with the look that the material names (REQ-RND-144). The shadow of a wide lamp is as soft on the water as on the ground beside it, also where rays find it. It passes through the exposure as every other surface does. Seen from above, it is within a tenth of what the same material adds to matt ground. Without light it adds nothing.
 
 ## Verification
 
