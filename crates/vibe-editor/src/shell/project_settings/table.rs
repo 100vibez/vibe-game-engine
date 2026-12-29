@@ -237,7 +237,8 @@ fn sky_openness() -> Setting {
     Setting {
         name: "Openness of the sky",
         hint: "Lets the sky light each surface only as far as it sees it: less under a bridge, in \
-               a wood or indoors. The probes know this themselves.",
+               a wood or indoors. The probes know this themselves. Keep it off in a game with a \
+               cabin that is driven: the inside of a thing that moves is not darkened yet.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.sky_openness, &QUALITIES),
         copy: |from, to| to.sky_openness = from.sky_openness,
         shown: |choices| {
