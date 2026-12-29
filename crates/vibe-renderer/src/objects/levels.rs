@@ -297,6 +297,7 @@ impl ObjectTable {
             self.changes.push(object.bounds);
             self.changed_entities.push(Some(object.entity));
         }
+        self.note_all_tiles();
     }
 
     /// Ends the change-overs, and shows the finest level of everything.

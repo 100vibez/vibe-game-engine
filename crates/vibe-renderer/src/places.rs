@@ -64,6 +64,9 @@ pub struct Tile {
     pub corners: [Vec3; 2],
     /// The largest scale.
     pub scale: f32,
+    /// A number of all its places in their order. A tile with another place has another
+    /// number, as surely as two numbers of 64 bits differ.
+    pub content: u64,
 }
 
 /// The places in the order in which they are drawn.
@@ -120,10 +123,12 @@ impl Places {
                 let least = positions().reduce(Vec3::min).unwrap_or_default();
                 let most = positions().reduce(Vec3::max).unwrap_or_default();
                 let scales = tile.iter().map(|(_, _, place)| place.scale.abs());
+                let ranks = tile.iter().map(|(_, rank, _)| *rank);
                 Some(Tile {
                     places,
                     corners: [least, most],
                     scale: scales.fold(0.0, f32::max),
+                    content: ranks.fold(tile.len() as u64, mixed),
                 })
             })
             .collect();
@@ -176,6 +181,13 @@ impl Places {
     pub fn is_same_list(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.sorted, &other.sorted)
     }
+}
+
+/// Mixes a number into another, so that the order of several counts.
+#[must_use]
+pub fn mixed(into: u64, number: u64) -> u64 {
+    let mixed = (into.rotate_left(23) ^ number).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    mixed ^ (mixed >> 29)
 }
 
 /// How many of the `places` of a tile are drawn when a `part` of them is.

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use glam::{Mat4, Vec3};
 use vibe_core::ecs::Entity;
 use vibe_renderer::objects::{Bounds, DrawObject, PlacedObject, PlacedTile, SurfaceKind};
-use vibe_renderer::places::{kept, Tile};
+use vibe_renderer::places::{kept, mixed, Tile};
 use vibe_renderer::{ModelUniformPbr, Places};
 
 use super::new_table::{NewTable, Piece};
@@ -116,6 +116,11 @@ impl Placing {
         ];
         let scale = axes.map(|axis| axis.truncate().length());
         let scale = scale.into_iter().fold(0.0, f32::max);
+        // Where the entity is, as one number: with it the places are elsewhere in the world.
+        let at = self.transform.to_cols_array().map(f32::to_bits);
+        let at = at
+            .into_iter()
+            .fold(0, |at, bits| mixed(at, u64::from(bits)));
         let mut objects = self.objects;
         objects.sort_by_key(|(tile, _)| *tile);
         for of_tile in objects.chunk_by(|a, b| a.0 == b.0) {
@@ -126,6 +131,7 @@ impl Placing {
                 entity,
                 bounds: bounds_of(tile, self.radius, &self.transform),
                 places: kept_of(tile, self.kept) as u32,
+                content: mixed(at, tile.content),
                 objects: first..placed.len(),
                 radius: self.radius * tile.scale * scale,
                 thinned: [self.places.near, self.places.far],

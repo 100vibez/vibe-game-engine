@@ -8,6 +8,7 @@ fn tile(places: u32, thinned: [f32; 2]) -> PlacedTile {
         entity: vibe_core::ecs::World::new().spawn(()),
         bounds: Bounds::default(),
         places,
+        content: 0,
         objects: 0..1,
         radius: 0.5,
         thinned,

@@ -13,6 +13,7 @@ use std::sync::Arc;
 use glam::{Mat4, Vec3};
 use vibe_core::ecs::Entity;
 
+use super::changes::holes_of;
 use super::levels::{level_at, level_on_sun_map, WAY_BACK};
 use super::object::BatchKey;
 use super::{Bounds, DrawObject, InLevels, ObjectTable, SurfaceKind, Viewer};
@@ -38,6 +39,10 @@ pub struct PlacedTile {
     pub bounds: Bounds,
     /// How many places it has. Each of its objects has as many rows.
     pub places: u32,
+    /// A number of where each of them is in the world: of the places and of the entity that
+    /// has them. Another place gives another number, as surely as two numbers of 64 bits
+    /// differ.
+    pub content: u64,
     /// Its objects in the list that [`ObjectTable::set_placed`] got.
     pub objects: Range<usize>,
     /// The radius of the ball around the largest of them, in the world.
@@ -61,9 +66,20 @@ pub(super) struct Drawn {
     pub places: u32,
 }
 
-/// What tells a tile from another one, for the maps that are kept: who has it, where it is,
-/// how many stand there and what is drawn of them.
-type Look = (Entity, [u32; 4], u32, Vec<Drawing>);
+/// What tells a tile from another one, for the maps that are kept: everything that its shadow
+/// and its picture in a probe depend on. Numbers are compared by their bits.
+#[derive(PartialEq, Eq, Hash)]
+struct Look {
+    entity: Entity,
+    /// The middle and the radius of its bounds.
+    place: [u32; 4],
+    /// How many stand there, and the number of where they stand.
+    places: (u32, u64),
+    /// The distances between which fewer and fewer are drawn.
+    thinned: [u32; 2],
+    /// What is drawn of each, and where it has holes if it is masked.
+    drawn: Vec<(Drawing, Option<[u32; 8]>)>,
+}
 
 /// A [`BatchKey`] as numbers: which buffers and which material, by where they are in memory.
 type Drawing = ([usize; 3], Range<u32>, SurfaceKind, [bool; 2]);
@@ -221,14 +237,18 @@ impl ObjectTable {
         let look = |tile: &PlacedTile| {
             let Bounds { center, radius, .. } = tile.bounds;
             let objects = &self.placed.objects[tile.objects.clone()];
-            let drawn = objects
-                .iter()
-                .map(|placed| drawing(placed.object.batch_key()));
-            let place = center.extend(radius).to_array().map(f32::to_bits);
-            (
-                (tile.entity, place, tile.places, drawn.collect()),
-                tile.bounds,
-            )
+            let drawn = objects.iter().map(|placed| {
+                let holes = holes_of(&placed.object, &self.rows);
+                (drawing(placed.object.batch_key()), holes)
+            });
+            let look = Look {
+                entity: tile.entity,
+                place: center.extend(radius).to_array().map(f32::to_bits),
+                places: (tile.places, tile.content),
+                thinned: tile.thinned.map(f32::to_bits),
+                drawn: drawn.collect(),
+            };
+            (look, tile.bounds)
         };
         self.placed.tiles.iter().map(look).collect()
     }
@@ -242,7 +262,7 @@ impl ObjectTable {
         let come = now.iter().filter(|(look, _)| !old.contains(look));
         for (look, bounds) in gone.chain(come) {
             self.changes.push(*bounds);
-            self.changed_entities.push(Some(look.0));
+            self.changed_entities.push(Some(look.entity));
             self.still_changes.push(*bounds);
         }
     }
@@ -284,8 +304,9 @@ impl ObjectTable {
         }
     }
 
-    /// With other settings every map that is kept shows other places.
-    fn note_all_tiles(&mut self) {
+    /// With other settings every map that is kept shows other places, or other levels of
+    /// detail of them.
+    pub(super) fn note_all_tiles(&mut self) {
         for tile in &self.placed.tiles {
             self.changes.push(tile.bounds);
             self.changed_entities.push(Some(tile.entity));
