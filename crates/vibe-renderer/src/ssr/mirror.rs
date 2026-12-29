@@ -53,6 +53,18 @@ impl Mirror {
         .concat()
     }
 
+    /// The shader that draws what each ray brought back (REQ-RND-153): the light at its hit
+    /// is read as wide as the cone of what mirrors at the pixel that sent it.
+    pub(super) fn gather_source(self) -> String {
+        [
+            shader_file!("ssr_cone.wgsl"),
+            shader_file!("ssr_gather.wgsl"),
+            self.on_screen(),
+            self.normal_and_roughness(),
+        ]
+        .concat()
+    }
+
     /// The shader that puts what the rays hit into the picture.
     pub(super) fn resolve_source(self) -> String {
         let share = match self {
@@ -61,6 +73,7 @@ impl Mirror {
             Self::UnderCoat | Self::Coat => shader_file!("ssr_resolve_coat.wgsl"),
         };
         [
+            shader_file!("ssr_cone.wgsl"),
             shader_file!("ssr_resolve.wgsl"),
             shader_file!("environment_brdf.wgsl"),
             self.on_screen(),
@@ -121,6 +134,7 @@ mod tests {
             Mirror::Coat,
         ] {
             check(&mirror.trace_source());
+            check(&mirror.gather_source());
             check(&mirror.resolve_source());
         }
     }

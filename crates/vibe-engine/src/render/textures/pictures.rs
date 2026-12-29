@@ -58,6 +58,9 @@ pub(in crate::render) enum TextureId {
     /// The clear coat of the first picture in green and blue, with the optional occlusion in
     /// red (ADR-0223).
     Coat(Picture, Option<Picture>),
+    /// The colour of a picture for a material that cuts holes at this alpha, a byte: its
+    /// smaller sizes cover what the full size covers (REQ-RND-154).
+    Cutout(Picture, u8),
 }
 
 impl TextureId {
@@ -71,7 +74,7 @@ impl TextureId {
         match self {
             Self::File(asset) => Some(Picture::File(asset)),
             Self::InModel(model, copy, image) => Some(Picture::InModel(model, copy, image)),
-            Self::Spread(..) | Self::Glass(..) | Self::Coat(..) => None,
+            Self::Spread(..) | Self::Glass(..) | Self::Coat(..) | Self::Cutout(..) => None,
         }
     }
 
@@ -80,6 +83,7 @@ impl TextureId {
         match self {
             Self::Spread(roughness, normals) => [Some(roughness), Some(normals)],
             Self::Glass(map, other) | Self::Coat(map, other) => [Some(map), other],
+            Self::Cutout(picture, _) => [Some(picture), None],
             _ => [self.picture(), None],
         }
     }

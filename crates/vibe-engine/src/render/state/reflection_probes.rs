@@ -19,11 +19,9 @@ impl RenderState {
         passes: &mut PassResources,
     ) {
         self.over_time.elapsed_seconds += f64::from(passes.delta_time);
-        passes.water = data.water.map(|mut body| {
-            body.time
-                .get_or_insert(self.over_time.elapsed_seconds as f32);
-            body
-        });
+        // The water keeps the time that the world gave it, or none: the seconds that this
+        // renderer counts are not a time of the world.
+        passes.water = data.water;
         let water_changed = self.features.set_water(data.water.is_some());
         let looks_changed = self.features.set_looks(data.lights.looks.is_some());
         let focus = &mut self.over_time.focus;
@@ -43,7 +41,9 @@ impl RenderState {
         let first_probe =
             !data.reflection_probes.is_empty() && self.features.draw_reflection_probes();
         let first_coat = self.known.coated && self.features.draw_coats();
-        if water_changed || looks_changed || look_changed || first_probe || first_coat {
+        let first_thin = self.known.thin && self.features.draw_thin(&passes.settings.config);
+        let first = first_probe || first_coat || first_thin;
+        if water_changed || looks_changed || look_changed || first {
             self.rebuild_pipeline();
         }
         passes.reflection_probes = ProbeScene {

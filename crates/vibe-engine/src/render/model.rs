@@ -5,7 +5,7 @@ use std::sync::Arc;
 use glam::{Vec3, Vec4};
 use vibe_assets::gpu_texture::TextureContent;
 use vibe_assets::AssetId;
-use vibe_assets::{AlphaMode, Model as ModelData, ModelMaterial, TextureSlot};
+use vibe_assets::{AlphaMode, Model as ModelData, ModelMaterial};
 use vibe_renderer::objects::SurfaceKind;
 use vibe_renderer::work::WorkCounter;
 use vibe_renderer::{GpuMesh, Material};
@@ -16,12 +16,15 @@ use super::textures::{MaterialTextures, PictureSource, TextureId, Textures};
 use crate::asset_loading::{Found, Named, Stores};
 
 mod coat;
+mod cutout;
 mod glass;
 mod images;
 mod levels;
+mod through;
 
-use images::{spread_normals, spread_pairs, used_images};
+use images::{material_textures, spread_normals, spread_pairs, used_images};
 pub(super) use levels::ModelLevels;
+pub(super) use through::Thin;
 
 /// Everything in a model that uses the same material.
 pub(super) struct ModelPart {
@@ -33,6 +36,8 @@ pub(super) struct ModelPart {
     pub kind: SurfaceKind,
     /// Transmission (negative with a map) and full coverage after the cutoff (ADR-0154).
     pub glass: [f32; 2],
+    /// The light that the part passes to its far side, if it is thin (REQ-RND-154).
+    pub thin: through::Thin,
     /// Whether the file says that both sides are visible.
     pub double_sided: bool,
 }
@@ -265,6 +270,9 @@ impl Model {
         for pair in spread_pairs(&materials) {
             waits |= self.ask_for_spread(stores, scene, pair, textures, copies);
         }
+        for material in &materials {
+            waits |= self.ask_for_cutout(stores, scene, material, textures, copies);
+        }
         waits
     }
 
@@ -348,6 +356,10 @@ impl Model {
             let coat = self.coat_id(stores, scene, source).map(|(_, id)| id);
             let is_there = |id: &TextureId| textures.view(*id, TextureContent::Color).is_some();
             ids[4] = coat.filter(is_there).or(ids[4]);
+            if let Some((name, id)) = self.cutout(stores, scene, source, textures) {
+                ids[0] = Some(id);
+                material.base_color_texture = Some(name);
+            }
             let blend = source.alpha_mode == AlphaMode::Blend;
             ModelPart {
                 mesh: mesh.clone(),
@@ -357,6 +369,7 @@ impl Model {
                     SurfaceKind::Transparent
                 },
                 glass: [factor, f32::from(!blend && factor != 0.0)],
+                thin: through::of(source, ids[3].is_some()),
                 double_sided: source.double_sided,
                 material,
                 textures: ids,
@@ -429,21 +442,6 @@ fn surface_kind(mode: AlphaMode) -> SurfaceKind {
 /// The name of a model's image among the textures.
 fn texture_name(path: &str, image: usize) -> String {
     format!("{path}#image{image}")
-}
-
-/// The textures of a material that are applied, and what they hold.
-fn material_textures(material: &ModelMaterial) -> [(Option<usize>, TextureContent); 5] {
-    let of = |slot| material.applied_texture(slot);
-    [
-        (of(TextureSlot::BaseColor), TextureContent::Color),
-        (
-            of(TextureSlot::MetallicRoughness),
-            TextureContent::MetallicRoughness,
-        ),
-        (of(TextureSlot::Normal), TextureContent::Normal),
-        (of(TextureSlot::Emissive), TextureContent::Color),
-        (of(TextureSlot::Occlusion), TextureContent::Occlusion),
-    ]
 }
 
 /// Converts a material of a file. `luminance` is the luminance in cd/m² of an emissive value

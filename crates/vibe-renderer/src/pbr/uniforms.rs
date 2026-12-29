@@ -129,7 +129,7 @@ pub struct ModelUniformPbr {
     pub base_color: [f32; 4],
     /// Metallic factor (x), roughness factor (y), emissive strength (z), `normal_scale` (w).
     pub metallic_roughness: [f32; 4],
-    /// Emission (xyz) and transmission (w), negative with a transmission map (ADR-0154).
+    /// Emission (xyz, or `set_light_through`), transmission (w), negative with a map (ADR-0154).
     pub emissive_color: [f32; 4],
     /// Texture flags (x), `ao_strength` (y), alpha cutoff or 0 (z), curvature (w).
     /// Flags are stored as a number, since GPUs may flush small bit patterns to zero.

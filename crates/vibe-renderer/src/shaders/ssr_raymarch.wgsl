@@ -283,7 +283,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         return;
     }
 
-    // Early out for rough surfaces
+    // Early out for rough surfaces. The roughness is that of what mirrors (`mirror_of`):
+    // the surface, or its clear coat.
     if roughness > params.roughness_threshold {
         textureStore(output_hit_uv, pixel, vec4<f32>(0.0));
         textureStore(output_mask, pixel, vec4<f32>(0.0));
@@ -334,9 +335,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Trace ray
     var result = trace_ray(ray_start_ndc, ray_end_ndc, reflect_dir, tex_size);
 
-    // Fade out towards the roughness limit instead of stopping abruptly
-    let limit = params.roughness_threshold;
-    result.confidence *= 1.0 - smoothstep(limit * 0.7, limit, roughness);
+    // The fade towards the limit of roughness is the resolve's (`reflection_of`), with
+    // the roughness that it resolves for.
 
     // Store results
     textureStore(output_hit_uv, pixel, vec4<f32>(result.uv, result.depth, 0.0));

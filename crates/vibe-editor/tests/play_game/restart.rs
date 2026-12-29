@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::Queryable;
 use serde_json::json;
-use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, PlayState};
 use vibe_editor::shell::EditorShell;
 use vibe_scene::{ComponentData, SceneDocument};
@@ -16,6 +15,7 @@ use vibe_scene::{ComponentData, SceneDocument};
 use super::live_edits::{session_with_lamp, wait_for_edits};
 use super::viewport::{play_in_viewport, RESTARTS};
 use super::{root_of, PATIENCE};
+use crate::play_game::project_folder;
 use crate::support::{harness_of, is_disabled};
 
 /// The accessible name of the button of Restart Scene in the top bar.
@@ -42,7 +42,7 @@ fn wait_for_restarts(session: &mut EditorSession, count: usize) -> Vec<SceneDocu
 
 #[test]
 fn req_editor_268_restart_scene_sends_the_scene_with_the_changes_made_during_play() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, lamp) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
     assert!(session.can_restart_scene());
@@ -65,7 +65,7 @@ fn req_editor_268_restart_scene_sends_the_scene_with_the_changes_made_during_pla
 
 #[test]
 fn req_editor_268_restart_scene_acts_only_while_the_game_plays_in_the_viewport() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, _) = session_with_lamp(&dir);
     assert!(!session.can_restart_scene(), "while editing");
     assert!(!session.restart_scene());
@@ -79,7 +79,7 @@ fn req_editor_268_restart_scene_acts_only_while_the_game_plays_in_the_viewport()
 
 #[test]
 fn req_editor_268_the_button_of_the_play_group_and_its_key_restart_the_scene() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, _) = session_with_lamp(&dir);
     let session = play_in_viewport(session);
     let mut harness = harness_of(EditorShell::new(session));

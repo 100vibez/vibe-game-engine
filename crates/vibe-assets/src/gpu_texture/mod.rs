@@ -12,6 +12,7 @@
 //! The encoder can be chosen. The engine brings two, and a game can have its own.
 //! See ADR-0008 for the formats and their comparison.
 
+mod coverage;
 mod encoders;
 mod fine_normals;
 mod importer;
@@ -20,6 +21,7 @@ mod mipmaps;
 mod quality;
 mod spread;
 
+pub use coverage::cutoff_byte;
 #[cfg(feature = "encoder-block-compression")]
 pub use encoders::block_compression_encoder::{
     self, blocks_of_level, is_close_enough, variant, BlockCompressionEncoder,

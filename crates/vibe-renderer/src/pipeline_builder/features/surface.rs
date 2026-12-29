@@ -6,7 +6,7 @@ use super::FrameFeatures;
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{
-    AerialPerspective, ClearCoat, ContactShadows, IndirectLight, LampShadows,
+    AerialPerspective, ClearCoat, ContactShadows, IndirectLight, LampShadows, LightThrough,
     LitAir as LitAirChoice, Occlusion, SunShadows,
 };
 use crate::ssr::{Mirror, SsrSettings};
@@ -24,6 +24,24 @@ impl FrameFeatures {
             config.clear_coat
         } else {
             ClearCoat::None
+        }
+    }
+
+    /// Puts the light through thin surfaces into the shader of surfaces from now on, and
+    /// returns whether that changes the shader. A scene without a thin material does not pay
+    /// for it, and a frame that passes no light has nothing to change: there the first thin
+    /// material is only noted, for the day the choice changes (REQ-RND-154).
+    pub fn draw_thin(&mut self, config: &RenderConfig) -> bool {
+        let first = !std::mem::replace(&mut self.draws_thin, true);
+        first && config.light_through != LightThrough::None
+    }
+
+    /// The version of the light through thin surfaces, or none while no material is thin.
+    pub(super) fn light_through(&self, config: &RenderConfig) -> LightThrough {
+        if self.draws_thin {
+            config.light_through
+        } else {
+            LightThrough::None
         }
     }
 
@@ -76,5 +94,6 @@ pub(super) fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         reflection_probes: false,
         looks: false,
         clear_coat: ClearCoat::None,
+        light_through: LightThrough::None,
     }
 }

@@ -9,6 +9,7 @@ mod clips;
 mod inspection;
 pub use inspection::InspectedModel;
 mod left_out;
+mod light_through;
 mod materials;
 mod nodes;
 
@@ -29,12 +30,13 @@ thread_local! {
 /// Takes the bytes of a file apart and checks them.
 ///
 /// The library refuses a file that requires an extension that it does not know. The clear coat
-/// is one of these, and this reader reads it itself (REQ-RND-152).
+/// and the light through thin surfaces are of these, and this reader reads them itself
+/// (REQ-RND-152, REQ-RND-154).
 fn open(bytes: &[u8]) -> Result<gltf::Gltf, ModelError> {
     let read = gltf::Gltf::from_slice_without_validation(bytes).map_err(parse_error)?;
     let mut json = read.document.into_json();
     json.extensions_required
-        .retain(|name| name != clear_coat::NAME);
+        .retain(|name| name != clear_coat::NAME && name != light_through::EXTENSION);
     Ok(gltf::Gltf {
         document: gltf::Document::from_json(json).map_err(parse_error)?,
         blob: read.blob,
@@ -171,9 +173,9 @@ impl GltfLoader {
         for (material, file) in document.materials().zip(&document.as_json().materials) {
             let mut material = materials::parse_material(&material, file);
             // The library checks the references that it knows, and not this one.
-            material.clearcoat_texture_index = material
-                .clearcoat_texture_index
-                .filter(|texture| *texture < document.textures().len());
+            let known = |texture: &usize| *texture < document.textures().len();
+            material.clearcoat_texture_index = material.clearcoat_texture_index.filter(known);
+            light_through::keep_known_textures(&mut material, known);
             materials.push(material);
         }
 
