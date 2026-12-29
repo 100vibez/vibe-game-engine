@@ -179,6 +179,7 @@ mod tests {
             width: 1,
             height: 1,
             average_color: [1.0; 3],
+            mask_shares: None,
             levels: vec![vec![0, 0, 255, 255]],
         };
         assert_eq!(Fine::Numbers.in_form(texture(2)), texture(2));

@@ -65,7 +65,7 @@ The window opens in the middle of the editor and does not block it: a change sho
 | Shadows | Sun shadows, Lamp shadows | Off, Low, Medium, High, Ultra |
 | Shadows | Contact shadows | On or off |
 | Lighting | Indirect light | Sky only, Probes (light that bounces) |
-| Lighting | Ambient occlusion, Reflections | Off, Low, Medium, High, Ultra |
+| Lighting | Openness of the sky (with Sky only), Ambient occlusion, Reflections | Off, Low, Medium, High, Ultra |
 | Lighting | Clear coat | Off, Low (the sun and the sky alone), Medium and above (all lights and reflections) |
 | Lighting | Aerial perspective | On or off |
 | Lighting | Light in the air | On or off |

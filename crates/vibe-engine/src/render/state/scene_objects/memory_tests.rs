@@ -69,6 +69,7 @@ fn texture(content: TextureContent, side: u32) -> GpuTexture {
         height: side,
         levels: Vec::new(),
         average_color: [1.0; 3],
+        mask_shares: None,
     };
     // Memory that is zero is not taken from the computer before it is written.
     texture.levels.push(vec![0; texture.level_bytes(0)]);
