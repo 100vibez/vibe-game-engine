@@ -77,7 +77,8 @@ pub(crate) fn at_rest(
 /// Threads make the cells. The last ones fade in within half a second.
 pub(crate) fn wait_for_cells(renderer: &mut HeadlessRenderer) {
     renderer.set_frame_seconds(0.1);
-    for _ in 0..2000 {
+    // On a busy computer this can take more than 20 s. The end is only there so that no test hangs.
+    for _ in 0..12_000 {
         renderer.run(1).expect("a frame should render");
         if !renderer.measures_light() {
             return;

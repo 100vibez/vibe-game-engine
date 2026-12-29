@@ -95,6 +95,24 @@ fn req_rnd_156_a_cut_to_a_room_that_comes_with_it_shows_no_sky() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+/// Work of a fixed amount. Returns something, so that it is not left out.
+fn work(rounds: u32) -> u32 {
+    (0..rounds).fold(1, |state: u32, round| {
+        std::hint::black_box(state.wrapping_mul(1_664_525).wrapping_add(round))
+    })
+}
+
+/// How many rounds of [`work`] take a millisecond on a core that does nothing else. The fastest of
+/// many short tries is the one that nothing disturbed.
+fn rounds_in_a_millisecond() -> f32 {
+    let tries = (0..200).map(|_| {
+        let start = std::time::Instant::now();
+        std::hint::black_box(work(20_000));
+        start.elapsed().as_secs_f32()
+    });
+    20.0 / tries.fold(f32::INFINITY, f32::min)
+}
+
 // REQ-RND-156, criterion 5
 #[test]
 fn req_rnd_156_a_fast_drive_through_a_closed_tunnel_shows_no_sky() {
@@ -119,12 +137,15 @@ fn req_rnd_156_a_fast_drive_through_a_closed_tunnel_shows_no_sky() {
     for tier in TIERS {
         let mut renderer = at_rest(1.0, &tunnel, SkyOpenness::Cells(tier)).expect("a GPU");
         renderer.set_frame_seconds(1.0 / 60.0);
-        // 500 m at 80 m/s, with no pause between the frames, so the threads have less time than
-        // in a game.
+        // 500 m at 80 m/s. In each frame this thread works for 10 ms of the time of a core, so the
+        // threads beside it get about as much, however busy the computer is. In a game they have
+        // 16.7 ms.
+        let rounds = (rounds_in_a_millisecond() * 10.0) as u32;
         let mut brightest = (0.0_f32, 0);
         for frame in 0..375 {
             renderer.move_camera(eye + Vec3::X * (frame as f32 * 80.0 / 60.0), turn);
             let light = middle(&mut renderer, 1).y / whole;
+            std::hint::black_box(work(rounds));
             brightest = if light > brightest.0 {
                 (light, frame)
             } else {
