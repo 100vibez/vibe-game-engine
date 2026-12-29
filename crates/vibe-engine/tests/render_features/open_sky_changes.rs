@@ -7,7 +7,7 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{DirectionalLight, Material, Mesh, QualityTier, SkyOpenness};
 
 use crate::common::*;
-use crate::open_sky::{at_rest, light, matt, room, scene, v, wait_for_cells, Block};
+use crate::open_sky::{at_rest, light, matt, reference, room, scene, v, wait_for_cells, Block};
 use crate::surface_looks::SIZE;
 
 const TIERS: [QualityTier; 3] = [QualityTier::Low, QualityTier::Medium, QualityTier::High];
@@ -16,7 +16,9 @@ const TIERS: [QualityTier; 3] = [QualityTier::Low, QualityTier::Medium, QualityT
 fn middle(renderer: &mut HeadlessRenderer, frames: u32) -> Vec3 {
     let picture = renderer.render_hdr(frames);
     let picture = picture.expect("a frame should render");
-    Vec3::from_slice(&picture.get_pixel(SIZE.0 / 2, SIZE.1 / 2).0)
+    let light = Vec3::from_slice(&picture.get_pixel(SIZE.0 / 2, SIZE.1 / 2).0);
+    assert!(light.is_finite(), "a light of {light}");
+    light
 }
 
 // REQ-RND-156, criterion 5
@@ -37,7 +39,7 @@ fn req_rnd_156_a_cut_to_another_closed_room_shows_no_sky() {
         .collect();
     let rooms = scene(eye, place, &blocks, &matt());
     let open = scene(eye, place, &[], &matt());
-    let Some(whole) = light(&open, place, SkyOpenness::None) else {
+    let Some(whole) = light(&open, place, SkyOpenness::None).map(reference) else {
         return;
     };
     let mut wrong = Vec::new();
@@ -68,7 +70,7 @@ fn req_rnd_156_a_cut_to_a_room_that_comes_with_it_shows_no_sky() {
     let (eye, place) = (v(0.5, 2.0, 2.6), v(0.3, 0.0, 0.2));
     let turn = Quat::from_mat4(&look_at_mat4(eye, place, Vec3::Y).inverse());
     let open = scene(eye, place, &[], &matt());
-    let Some(whole) = light(&open, place, SkyOpenness::None) else {
+    let Some(whole) = light(&open, place, SkyOpenness::None).map(reference) else {
         return;
     };
     let away = Vec3::X * 20.0;
@@ -129,7 +131,7 @@ fn req_rnd_156_a_fast_drive_through_a_closed_tunnel_shows_no_sky() {
         [v(600.0, 0.0, -5.0), v(601.0, 5.0, 5.0)],
     ];
     let open = scene(eye, place, &[], &matt());
-    let Some(whole) = light(&open, place, SkyOpenness::None) else {
+    let Some(whole) = light(&open, place, SkyOpenness::None).map(reference) else {
         return;
     };
     let tunnel = scene(eye, place, &blocks, &matt());
@@ -137,9 +139,9 @@ fn req_rnd_156_a_fast_drive_through_a_closed_tunnel_shows_no_sky() {
     for tier in TIERS {
         let mut renderer = at_rest(1.0, &tunnel, SkyOpenness::Cells(tier)).expect("a GPU");
         renderer.set_frame_seconds(1.0 / 60.0);
-        // 500 m at 80 m/s. In each frame this thread works for 10 ms of the time of a core, so the
-        // threads beside it get about as much, however busy the computer is. In a game they have
-        // 16.7 ms.
+        // 500 m at 80 m/s. In each frame this thread works for 10 ms of the time of a core. That
+        // paces this thread alone: on a busy computer the threads beside it get more time than
+        // without it, but how much is not certain. In a game they have 16.7 ms.
         let rounds = (rounds_in_a_millisecond() * 10.0) as u32;
         let mut brightest = (0.0_f32, 0);
         for frame in 0..375 {
@@ -210,4 +212,49 @@ fn req_rnd_156_a_wall_that_is_painted_sends_back_its_new_colour() {
         off < 0.02 * white.y,
         "painted {after}, from the start {fresh}"
     );
+}
+
+/// A card without a picture. Its cutoff alone says whether it is drawn: all of it up to .6, and
+/// nothing above.
+pub(crate) fn card() -> Material {
+    let mut card = matt().with_alpha_cutoff(0.5);
+    card.base_color.w = 0.6;
+    card
+}
+
+/// Changes the cutoff of the card, so that it is drawn no more.
+pub(crate) fn take_away_the_card(renderer: &mut HeadlessRenderer) {
+    let world = renderer.world_mut();
+    let mut all = world.query::<&mut Material>();
+    let mut cards = 0;
+    for mut material in all.iter_mut(world) {
+        if material.alpha_cutoff.is_some() {
+            material.alpha_cutoff = Some(0.7);
+            cards += 1;
+        }
+    }
+    assert_eq!(cards, 1);
+}
+
+// REQ-RND-156, criterion 8
+#[test]
+fn req_rnd_156_a_card_that_is_drawn_no_more_gives_the_sky_back() {
+    let (eye, place) = (v(0.0, 0.5, 6.0), Vec3::ZERO);
+    let mut under = scene(eye, place, &[], &matt());
+    under.cube(v(0.0, 1.0, 0.0), v(8.0, 0.02, 8.0), card());
+    let openness = SkyOpenness::Cells(QualityTier::Medium);
+    let Some(mut renderer) = at_rest(1.0, &under, openness) else {
+        return;
+    };
+    let shaded = middle(&mut renderer, 20).y;
+    take_away_the_card(&mut renderer);
+    renderer.run(1).expect("a frame should render");
+    assert!(renderer.measures_light(), "the cells know nothing of it");
+    wait_for_cells(&mut renderer);
+    let after = middle(&mut renderer, 20).y;
+    let open = scene(eye, place, &[], &matt());
+    let open = reference(light(&open, place, openness).expect("a GPU"));
+    println!("under the card {shaded:.3}, without it {after:.3}, on open ground {open:.3}");
+    assert!(shaded < 0.5 * open, "the card gives no shade");
+    assert!((after - open).abs() < 0.02 * open, "{after}, {open}");
 }

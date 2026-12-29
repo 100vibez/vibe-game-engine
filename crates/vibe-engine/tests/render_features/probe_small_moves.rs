@@ -8,6 +8,8 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{IndirectLight, Mesh, RenderConfig};
 
 use crate::common::*;
+use crate::open_sky::reference;
+use crate::open_sky_changes::{card, take_away_the_card};
 
 /// More frames than the probes of this scene need to rest.
 const AT_MOST: u32 = 1200;
@@ -19,7 +21,11 @@ const PLACE: Vec3 = Vec3::new(0.0, 0.5, 0.0);
 /// A crate on a floor in the sun, drawn until the probes rest, and the crate.
 /// `None` without a GPU.
 fn rested_crate() -> Option<(HeadlessRenderer, Entity)> {
-    let mut scene = TestScene::with_floor(Vec3::new(0.0, 3.0, 6.0), Vec3::ZERO);
+    rested_crate_in(TestScene::with_floor(Vec3::new(0.0, 3.0, 6.0), Vec3::ZERO))
+}
+
+/// The same in a scene with more things.
+fn rested_crate_in(mut scene: TestScene) -> Option<(HeadlessRenderer, Entity)> {
     scene.sun(sun_light());
     let config = RenderConfig {
         indirect_light: IndirectLight::Probes,
@@ -74,4 +80,49 @@ fn a_crate_that_creeps_away_is_measured_anew() {
         assert!(rests_after_a_move(&mut renderer, body, place));
     }
     assert!(!rests_after_a_move(&mut renderer, body, step(5.1)));
+}
+
+/// The light of all pixels.
+fn picture(renderer: &mut HeadlessRenderer) -> Vec<f32> {
+    let picture = renderer.render_hdr(1).expect("a frame should render");
+    picture.into_raw()
+}
+
+/// The largest difference of two pictures, as a part of the brightest light in them.
+fn difference(one: &[f32], other: &[f32]) -> f32 {
+    let pairs = || one.iter().zip(other);
+    assert!(pairs().all(|(a, b)| a.is_finite() && b.is_finite()));
+    let most = pairs().map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    most / reference(pairs().map(|(a, b)| a.max(*b)).fold(0.0, f32::max))
+}
+
+/// The largest difference from the picture `before` in the next frames, and in how many of them the
+/// probes did not rest.
+fn watch(renderer: &mut HeadlessRenderer, before: &[f32]) -> (f32, u32) {
+    let frames = (0..AFTER).map(|_| {
+        let change = difference(before, &picture(renderer));
+        (change, u32::from(!rests(renderer)))
+    });
+    frames.fold((0.0, 0), |all, one| (all.0.max(one.0), all.1 + one.1))
+}
+
+/// The rays of the probes meet all of a card, whatever its mask draws. So a change of the mask
+/// alone is none for them (REQ-RND-156, criterion 6).
+#[test]
+fn a_card_that_is_drawn_no_more_leaves_the_probes_at_rest() {
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 3.0, 6.0), Vec3::ZERO);
+    // Behind the camera, and its shadow falls beside what the camera sees.
+    scene.cube(Vec3::new(0.0, 1.0, 9.0), Vec3::new(2.0, 2.0, 0.02), card());
+    let (mut renderer, _) = require_gpu!(rested_crate_in(scene));
+    renderer.run(AFTER).expect("frames should render");
+    let before = picture(&mut renderer);
+    let still = watch(&mut renderer, &before);
+    take_away_the_card(&mut renderer);
+    let after = watch(&mut renderer, &before);
+    println!("largest change and frames without rest: {still:?} before, {after:?} after");
+    assert_eq!((still.1, after.1), (0, 0), "the probes measure anew");
+    assert!(
+        after.0 <= still.0,
+        "the picture changes: {after:?}, {still:?}"
+    );
 }

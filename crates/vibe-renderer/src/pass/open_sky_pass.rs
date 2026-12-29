@@ -128,7 +128,7 @@ impl State {
     /// frame waits for them, and else they are prepared beside it.
     fn follow_scene(&mut self, table: &ObjectTable) {
         let missed = table.missed_since(&mut self.read);
-        self.is_outdated |= missed || table.trace_changed();
+        self.is_outdated |= missed || table.trace_changed() || table.covers_changed();
         let done = self.coming.take_if(|coming| coming.is_finished());
         match done.map(JoinHandle::join) {
             Some(Ok(prepared)) => self.take(prepared),

@@ -41,6 +41,13 @@ pub(crate) fn scene(eye: Vec3, place: Vec3, boxes: &[Block], material: &Material
     scene
 }
 
+/// A light that others are compared with. Without light, or with one that is no number, every
+/// comparison with it would hold.
+pub(crate) fn reference(light: f32) -> f32 {
+    assert!(light.is_finite() && light > 0.0, "a reference of {light}");
+    light
+}
+
 /// The light of a place under an even sky, or `None` without a GPU.
 pub(crate) fn light(scene: &TestScene, place: Vec3, openness: SkyOpenness) -> Option<f32> {
     light_under(1.0, scene, place, openness)
@@ -51,7 +58,9 @@ fn light_under(sky: f32, scene: &TestScene, place: Vec3, openness: SkyOpenness) 
     let mut renderer = at_rest(sky, scene, openness)?;
     let picture = renderer.render_hdr(20).expect("a frame should render");
     let (x, y) = scene.pixel(place, SIZE.0, SIZE.1);
-    Some(picture.get_pixel(x, y).0[1])
+    let light = picture.get_pixel(x, y).0[1];
+    assert!(light.is_finite(), "a light of {light}");
+    Some(light)
 }
 
 /// A renderer whose cells are all there, or `None` without a GPU.
@@ -135,7 +144,7 @@ fn req_rnd_156_a_floor_has_the_light_of_the_sky_that_it_sees() {
     let place = v(0.3, 0.0, 0.2);
     for (name, boxes) in scenes {
         let scene = scene(v(0.5, 2.0, 2.6), place, &boxes, &matt());
-        let Some(whole) = light(&scene, place, SkyOpenness::None) else {
+        let Some(whole) = light(&scene, place, SkyOpenness::None).map(reference) else {
             return;
         };
         let open = counted(place, &boxes);
@@ -229,7 +238,7 @@ fn req_rnd_156_a_smooth_floor_mirrors_the_sky_only_where_it_is_open() {
         let hidden = |block| is_hidden(place + ray * 0.01, ray + Vec3::splat(1e-6), block);
         assert_eq!(!boxes.iter().any(hidden), is_open, "{name}");
         let scene = scene(eye, place, &boxes, &smooth);
-        let Some(whole) = light(&scene, place, SkyOpenness::None) else {
+        let Some(whole) = light(&scene, place, SkyOpenness::None).map(reference) else {
             return;
         };
         for tier in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
@@ -272,7 +281,7 @@ fn req_rnd_156_a_smooth_floor_mirrors_a_wall_that_the_sun_lights() {
     let (eye, foot) = (v(3.0, 1.5, 0.0), Vec3::ZERO);
     let mirrored = v(-3.0, 1.5, 0.0);
     let direct = sees(eye, mirrored);
-    let Some(whole) = light_under(0.0, &direct, mirrored, SkyOpenness::None) else {
+    let Some(whole) = light_under(0.0, &direct, mirrored, SkyOpenness::None).map(reference) else {
         return;
     };
     let scene = sees(eye, foot);
@@ -306,7 +315,7 @@ fn req_rnd_156_a_thing_that_drives_under_a_span_darkens_without_a_step() {
     let thing = [v(-1.0, 0.0, -1.0), v(1.0, 1.0, 1.0)];
     let place = v(0.3, 1.0, 0.2);
     let scene = scene(v(0.5, 2.6, 2.6), place, &[span, thing], &matt());
-    let Some(whole) = light(&scene, place, SkyOpenness::None) else {
+    let Some(whole) = light(&scene, place, SkyOpenness::None).map(reference) else {
         return;
     };
     for tier in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
@@ -322,6 +331,7 @@ fn req_rnd_156_a_thing_that_drives_under_a_span_darkens_without_a_step() {
             picture.get_pixel(x, y).0[1] / whole
         };
         let lights: Vec<f32> = (0..150).map(|_| next()).collect();
+        assert!(lights.iter().all(|light| light.is_finite()), "{lights:?}");
         let steps = lights.windows(2).map(|pair| (pair[1] - pair[0]).abs());
         let step = steps.fold(0.0, f32::max);
         let (first, last) = (lights[0], lights[149]);

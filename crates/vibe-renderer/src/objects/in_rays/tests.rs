@@ -163,3 +163,30 @@ fn an_object_that_moves_stays_out_when_it_gets_another_mesh() {
     rays.settled(0, at(1.1));
     assert_eq!(places(&rays), [at(1.1)]);
 }
+
+/// Only the openness of the sky knows how much of a card its mask draws. The probes would measure
+/// all their light anew for nothing.
+#[test]
+fn another_mask_is_a_change_of_the_cover_and_not_of_the_rays() {
+    let (mut rays, mesh, owner) = one();
+    let mut put = |cover: f32, x: f32| {
+        let object = TraceObject {
+            cover,
+            ..traced(&mesh)
+        };
+        let state = RowState {
+            owner,
+            transform: at(x),
+            moving: false,
+        };
+        rays.begin_frame();
+        rays.replace(vec![object], |_| Some(state));
+        (rays.changed(), rays.covers_changed())
+    };
+    assert_eq!(put(1.0, 0.0), (false, false), "the same");
+    assert_eq!(put(0.0, 0.0), (false, true), "another mask");
+    assert_eq!(put(0.0, 0.0), (false, false), "the same mask again");
+    assert!(put(0.0, 3.0).0, "another place");
+    rays.begin_frame();
+    assert!(!rays.changed() && !rays.covers_changed());
+}
