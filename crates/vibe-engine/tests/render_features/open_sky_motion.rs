@@ -85,7 +85,14 @@ fn has_no_step<V: Iterator<Item = (Vec3, Quat)>>(
 ) {
     let filmed = |openness| {
         let mut renderer = at_rest(scene(), openness)?;
-        Some(changes(&film(&mut renderer, views())))
+        let film = film(&mut renderer, views());
+        // Black pictures have no step either.
+        let brightest = film.iter().map(|picture| picture.iter().copied().max());
+        assert!(
+            brightest.min().flatten() > Some(50),
+            "{name}: a dark picture"
+        );
+        Some(changes(&film))
     };
     let Some(off) = filmed(SkyOpenness::None) else {
         return;

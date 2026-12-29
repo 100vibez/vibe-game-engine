@@ -7,7 +7,7 @@ use vibe_engine::renderer::{Material, Mesh, QualityTier, SkyOpenness};
 use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::split_texture;
-use crate::open_sky::{at_rest, light, matt, room, scene, v, Block};
+use crate::open_sky::{at_rest, light, matt, reference, room, scene, v, Block};
 use crate::surface_looks::SIZE;
 
 const TIERS: [QualityTier; 3] = [QualityTier::Low, QualityTier::Medium, QualityTier::High];
@@ -36,7 +36,7 @@ fn req_rnd_156_a_rough_floor_mirrors_no_sky_in_a_closed_room() {
         let scene = scene(eye, place, boxes, &rough);
         light(&scene, place, openness)
     };
-    let Some(whole) = sees(&[], SkyOpenness::None) else {
+    let Some(whole) = sees(&[], SkyOpenness::None).map(reference) else {
         return;
     };
     for tier in TIERS {
@@ -228,8 +228,15 @@ fn check_the_share_in_a_mirror(tier: QualityTier) {
         let under = mirrored(Some(&card), false, tier).expect("a GPU");
         let closed = mirrored(Some(&card), true, tier).expect("a GPU");
         let all = under.iter().zip(&closed).zip(&open);
-        let shares = all.map(|((under, closed), open)| (under - closed) / (open - closed));
+        let shares = all.map(|((under, closed), open)| {
+            // A place that the roof takes no light from tells nothing of the card.
+            let gap = reference(open - closed);
+            assert!(gap > 0.5 * open, "{tier:?}, {through}: {closed} of {open}");
+            (under - closed) / gap
+        });
         let shares: Vec<f32> = shares.collect();
+        assert_eq!(shares.len(), 16);
+        assert!(shares.iter().all(|share| share.is_finite()), "{shares:?}");
         let mean = shares.iter().sum::<f32>() / shares.len() as f32;
         let line = format!("{tier:?}, {through}: {mean:.3} on average, {shares:.2?}");
         println!("{line}");
