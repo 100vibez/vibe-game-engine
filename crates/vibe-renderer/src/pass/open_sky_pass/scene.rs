@@ -46,8 +46,20 @@ pub(super) struct Prepared {
 
 /// What is needed to prepare the scene of a table on a thread.
 pub(super) fn to_prepare(table: &ObjectTable) -> impl FnOnce() -> Prepared + Send + 'static {
-    let (triangles, counts) = detailed_triangles(table.trace_objects());
-    let objects = || table.trace_objects().zip(&counts);
+    let all: Vec<_> = table.trace_objects().collect();
+    of_objects(&all)
+}
+
+/// The same for objects and their places.
+fn of_objects(all: &[(&TraceObject, Mat4)]) -> impl FnOnce() -> Prepared + Send + 'static {
+    // The rays have room for so many triangles. What holds nothing back must not take it from a
+    // wall. The light probes meet all of an object, so their list keeps it.
+    let all: Vec<_> = all
+        .iter()
+        .filter(|(object, _)| object.cover > 0.0)
+        .collect();
+    let (triangles, counts) = detailed_triangles(all.iter().map(|object| **object));
+    let objects = || all.iter().map(|object| **object).zip(&counts);
     let covers: Vec<f32> = objects().map(|((object, _), _)| object.cover).collect();
     let known = Known::new(objects().map(|((object, place), count)| (object, place, *count)));
     move || Prepared {
@@ -97,7 +109,10 @@ impl Known {
 
 #[cfg(test)]
 mod tests {
+    use glam::{IVec3, Quat};
+
     use super::*;
+    use crate::sky_openness::{BlockPlace, Detail, OpenBlock};
     use crate::vertex::Vertex;
 
     /// A card of 2 m.
@@ -125,6 +140,69 @@ mod tests {
             .iter()
             .map(|(object, count)| (*object, Mat4::IDENTITY, *count));
         Known::new(all)
+    }
+
+    /// An upright square of 2 m across the x axis, of 6 by 4 squares, whose front looks along -x.
+    fn panel() -> TraceObject {
+        let corner = |number: u32| Vertex {
+            position: [
+                0.0,
+                (number / 5) as f32 / 3.0 - 1.0,
+                (number % 5) as f32 / 2.0 - 1.0,
+            ],
+            normal: [-1.0, 0.0, 0.0],
+            uv: [0.0; 2],
+            tangent: [0.0, 0.0, 1.0, 1.0],
+        };
+        let vertices: Vec<_> = (0..35).map(corner).collect();
+        let first = (0..30).filter(|number| number % 5 < 4);
+        let indices = first.flat_map(|a| [a, a + 1, a + 6, a, a + 6, a + 5]);
+        let indices: Vec<u32> = indices.collect();
+        TraceObject {
+            mesh: Arc::new(ProxyMesh::new(&vertices, &indices)),
+            cover: 1.0,
+            ..card()
+        }
+    }
+
+    // REQ-RND-156, criterion 7. The rays have room for 400,000 triangles, and large objects get
+    // theirs first.
+    #[test]
+    fn req_rnd_156_a_card_that_holds_nothing_back_takes_no_room_from_a_wall() {
+        let wall = panel();
+        let unseen = TraceObject {
+            cover: 0.0,
+            ..wall.clone()
+        };
+        let place = |scale: f32, at: Vec3| {
+            Mat4::from_scale_rotation_translation(Vec3::splat(scale), Quat::IDENTITY, at)
+        };
+        let far = |number: u16| {
+            let (row, column) = (f32::from(number / 100), f32::from(number % 100));
+            let scale = 1.25 + 0.00001 * f32::from(number);
+            place(scale, Vec3::new(700.0, 4.0 * row, 4.0 * column))
+        };
+        let near = place(1.0, Vec3::new(6.0, 2.0, 2.0));
+        let mut objects = vec![(&wall, near)];
+        objects.extend((0..8332).map(|number| (&wall, far(number))));
+        let without = of_objects(&objects)();
+        objects.push((&unseen, place(2.0, Vec3::new(800.0, 2.0, 2.0))));
+        let with = of_objects(&objects)();
+
+        let block = |prepared: &Prepared| {
+            let place = BlockPlace {
+                number: IVec3::ZERO,
+                doubled: 2,
+            };
+            let sun = Some(Vec3::NEG_X);
+            OpenBlock::new(place, &prepared.occluders, sun, Detail::Coarse)
+        };
+        let (with_it, without_it) = (block(&with), block(&without));
+        assert!(without_it.lit.iter().any(|lit| lit[3] > 0), "no wall there");
+        let pairs = with_it.cells.iter().zip(&without_it.cells);
+        let others = pairs.filter(|(a, b)| a != b).count();
+        assert!(with_it == without_it, "{others} cells with another sky");
+        assert_eq!(with.known.changes_since(&without.known).len(), 0);
     }
 
     // REQ-RND-156, criterion 8
