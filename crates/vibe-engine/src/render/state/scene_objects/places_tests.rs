@@ -5,7 +5,7 @@ use vibe_assets::{AssetNames, Assets, MeshInModel, MeshPart, Model, ModelNode};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
-use vibe_renderer::{Mesh, Place, Places, PlacesDrawn, QualityTier, RenderConfig};
+use vibe_renderer::{Material, Mesh, Place, Places, PlacesDrawn, QualityTier, RenderConfig};
 
 use super::RenderState;
 use crate::asset_loading::Stores;
@@ -40,6 +40,12 @@ fn model(nodes: &[&str]) -> Model {
 /// What the table has of an entity with the model at 40 places in two tiles: its objects, the
 /// things that rays meet, its tiles and their places, and its rows.
 fn in_table(model: Model, places: PlacesDrawn) -> Option<[usize; 5]> {
+    Some(table_of(model, places, None)?.0)
+}
+
+/// The same, and how many entities are left out. With `listed`, one view may name at most so
+/// many rows, and a box comes after the entity with the places.
+fn table_of(model: Model, places: PlacesDrawn, listed: Option<u64>) -> Option<([usize; 5], usize)> {
     let context = headless(64, 64)?;
     let config = RenderConfig {
         places,
@@ -48,6 +54,7 @@ fn in_table(model: Model, places: PlacesDrawn) -> Option<[usize; 5]> {
     let settings = TextureSettings::default();
     let mut state = RenderState::from_context(context, config, &settings).expect("state");
     state.wait_for_copies();
+    state.set_listed_room(listed);
     let mut world = World::new();
     let mut names = AssetNames::default();
     let id = names.handle::<Model>("tuft.gltf").id();
@@ -58,19 +65,23 @@ fn in_table(model: Model, places: PlacesDrawn) -> Option<[usize; 5]> {
     let spots = (0..40).map(|i| Place::at(Vec3::new(i as f32, 0.0, 0.0)));
     let places = Places::in_tiles(spots, 20.0);
     world.spawn((Transform::default(), Mesh::asset("tuft.gltf"), places));
+    if listed.is_some() {
+        world.spawn((Transform::default(), Mesh::cube(), Material::default()));
+    }
     compute_global_transforms(&mut world);
     let scene = extract_scene_data(&mut world, (1, 1));
     state.bring_objects_up_to_date(&scene, Stores::of(&world));
 
     let table = state.objects.read().expect("the table of objects");
     let (tiles, in_tiles) = table.placed();
-    Some([
+    let found = [
         table.objects().len(),
         table.trace_objects().count(),
         tiles,
         in_tiles as usize,
         table.rows(),
-    ])
+    ];
+    Some((found, state.left_out().len()))
 }
 
 // REQ-RND-158, criteria 2 and 8
@@ -104,4 +115,27 @@ fn req_rnd_158_levels_with_one_material_share_their_rows() {
         return;
     };
     assert_eq!(found, [0, 0, 2, 40, 40]);
+}
+
+// REQ-RND-158: every list of a frame names the places that its view draws, and the numbers of
+// all lists are bound as one buffer, which the GPU limits.
+#[test]
+fn req_rnd_158_places_that_the_lists_have_no_room_for_are_left_out() {
+    let all = PlacesDrawn::default();
+    // 40 places and the box after them are 41 rows for a view.
+    let Some(fits) = table_of(model(&["tuft"]), all, Some(41)) else {
+        return;
+    };
+    assert_eq!(fits, ([1, 1, 2, 40, 41], 0));
+    // Without room for all places their entity is left out whole, and the box after it is
+    // drawn.
+    let tight = table_of(model(&["tuft"]), all, Some(39));
+    assert_eq!(tight, Some(([1, 1, 0, 0, 1], 1)));
+    // Three levels of detail share their rows, and a view draws one of them: a place counts
+    // once.
+    let levels = model(&["tuft_LOD0", "tuft_LOD1", "tuft_LOD2"]);
+    assert_eq!(
+        table_of(levels, all, Some(41)),
+        Some(([1, 1, 2, 40, 41], 0))
+    );
 }

@@ -238,9 +238,13 @@ impl ObjectTable {
     }
 
     /// Prepares for the lists of a new frame. `lists` is how many it may need.
+    ///
+    /// Every list may name all rows that a view can, so a table has at most
+    /// [`listed_room`] of them for each list. The engine leaves out what goes beyond that.
     pub fn begin_frame(&mut self, device: &Device, lists: usize) {
-        let needed = (self.objects.len() + self.placed.rows as usize) * lists;
-        let needed = needed as u32;
+        let listed = self.objects.len() as u64 + self.placed.rows;
+        let needed = listed.saturating_mul(lists as u64);
+        let needed = u32::try_from(needed.min(listed_room(device))).unwrap_or(u32::MAX);
         let visible = self.visible.get_mut().expect("no list is being made");
         visible.used = 0;
         if needed > visible.capacity {
@@ -295,6 +299,14 @@ impl ObjectTable {
     pub fn changes(&self) -> &[Bounds] {
         &self.changes
     }
+}
+
+/// How many rows all lists of a frame can name together. Their numbers are in one buffer
+/// that is bound whole, 4 bytes each.
+#[must_use]
+pub fn listed_room(device: &Device) -> u64 {
+    let limits = device.limits();
+    u64::from(limits.max_storage_buffer_binding_size).min(limits.max_buffer_size) / 4
 }
 
 /// Creates the layout of the table for pipelines. The shader needs

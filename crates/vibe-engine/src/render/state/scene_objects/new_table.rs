@@ -56,6 +56,8 @@ pub(super) struct NewTable {
     pub placed: Vec<PlacedObject>,
     /// The places of the entity that is being added, if its mesh stands at many.
     pub placing: Option<Placing>,
+    /// The most rows that one view names of the tiles.
+    in_tiles: u64,
 }
 
 impl NewTable {
@@ -76,8 +78,11 @@ impl NewTable {
     pub fn end_thing(&mut self, entity: Entity, rows: &[(u32, Range<usize>)]) {
         let levels = self.levels.take();
         if let Some(placing) = self.placing.take() {
+            let first = self.tiles.len();
             let lists = (&mut self.tiles, &mut self.placed);
             placing.finish(entity, levels.as_ref(), lists);
+            let new = self.tiles[first..].iter();
+            self.in_tiles += new.map(|tile| tile.listed(&self.placed)).sum::<u64>();
             return;
         }
         if let (Some(levels), Some(first), Some(last)) = (levels, rows.first(), rows.last()) {
@@ -99,10 +104,18 @@ impl NewTable {
         ]
     }
 
+    /// The most rows that one view names of the table: every object, and the places of the
+    /// tiles as [`PlacedTile::listed`] counts them.
+    pub fn listed(&self) -> u64 {
+        self.objects.len() as u64 + self.in_tiles
+    }
+
     /// Takes away what was added since the table had this size.
     pub fn shrink_to(&mut self, [rows, objects, traced, rays, tiles, placed]: [usize; 6]) {
         self.tiles.truncate(tiles);
         self.placed.truncate(placed);
+        let left = self.tiles.iter();
+        self.in_tiles = left.map(|tile| tile.listed(&self.placed)).sum();
         self.rows.truncate(rows);
         self.objects.truncate(objects);
         self.traced.truncate(traced);

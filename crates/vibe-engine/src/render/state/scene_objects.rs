@@ -56,6 +56,8 @@ pub(super) struct KnownEntities {
     pub(super) coated: bool,
     /// The most rows that the table may have, if it is fewer than the GPU allows.
     room: Option<usize>,
+    /// The most rows that one view may name, if it is fewer than the GPU allows.
+    listed_room: Option<u64>,
     /// The part of the places that the table has of meshes that stand at many, if one does.
     kept_places: Option<f32>,
 }
@@ -144,7 +146,7 @@ impl RenderState {
                 MeshSource::Primitive(shape) => self.mesh_cache.parts(shape, entity.transform),
                 MeshSource::Asset(_) => None,
             };
-            if new.rows.len() > room {
+            if !room.holds(&new) {
                 new.shrink_to(size);
                 new.leveled.truncate(leveled);
                 rows.clear();
@@ -446,6 +448,7 @@ mod depth;
 mod freeing;
 mod glow_bodies;
 mod left_out;
+pub(super) use left_out::MOST_LISTS;
 #[cfg(test)]
 mod level_tests;
 #[cfg(test)]

@@ -98,8 +98,8 @@ pub(super) struct Placed {
     pub batches: Vec<u32>,
     /// What the camera draws of each tile. Parallel to `tiles`.
     camera: Vec<Drawn>,
-    /// The rows of all tiles together.
-    pub rows: u32,
+    /// The most rows that one view names of all tiles together.
+    pub rows: u64,
     settings: PlacesDrawn,
     /// The tiles of the table before, and where they were.
     before: Vec<(Look, Bounds)>,
@@ -109,6 +109,24 @@ pub(super) struct Placed {
 }
 
 impl PlacedTile {
+    /// The most rows that one view names of the tile: one for each of its places and each of
+    /// its objects that are drawn together. A view draws one level of detail of a tile, so of
+    /// the objects of several levels only those of the largest level count. `objects` is the
+    /// list that [`Self::objects`] is a part of.
+    #[must_use]
+    pub fn listed(&self, objects: &[PlacedObject]) -> u64 {
+        let objects = &objects[self.objects.clone()];
+        let at = |level: usize| {
+            let is_drawn = |placed: &&PlacedObject| {
+                let part = placed.levels.as_ref();
+                part.is_none_or(|part| part.levels.contains(&level))
+            };
+            objects.iter().filter(is_drawn).count()
+        };
+        let most = (0..=self.sizes.len()).map(at).max().unwrap_or(0);
+        u64::from(self.places) * most as u64
+    }
+
     /// How many of the places a view draws that is `distance` metres away.
     fn places_at(&self, distance: f32, settings: PlacesDrawn) -> u32 {
         if settings.reach <= 0.0 {
@@ -204,10 +222,7 @@ impl ObjectTable {
         let held = std::mem::take(&mut self.placed.held);
         self.placed = Placed {
             camera: tiles.iter().map(all).collect(),
-            rows: tiles
-                .iter()
-                .map(|t| t.places * t.objects.len() as u32)
-                .sum(),
+            rows: tiles.iter().map(|tile| tile.listed(&objects)).sum(),
             settings: self.placed.settings,
             batches,
             tiles,

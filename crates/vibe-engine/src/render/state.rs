@@ -16,13 +16,12 @@ use vibe_assets::AssetId;
 use vibe_renderer::{
     create_material_texture_bind_group_layout,
     graph::{GraphExecuteError, GraphExecutor, GraphImports, PassTime},
-    local_shadows::MAX_LOCAL_SHADOW_LAYERS,
     objects::ObjectTable,
     pass::{FrameSettings, PassResources},
     texture_utils::DefaultTextures,
     DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets, HdrRenderTarget,
     LampShadows, LitAir, PassMakers, PipelineBuilder, RenderConfig, RenderContext, RenderWorldData,
-    Smoothing, SunShadows, GLOW_LISTS, MAX_CASCADES,
+    Smoothing, SunShadows,
 };
 
 pub(super) mod counts;
@@ -34,6 +33,7 @@ mod ray_snapshot;
 mod reflection_probes;
 mod sample;
 mod scene_objects;
+use scene_objects::MOST_LISTS;
 mod shader_making;
 mod sky;
 mod sprites;
@@ -465,10 +465,8 @@ impl RenderState {
         self.bring_objects_up_to_date(scene_data, stores);
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
-            // Camera and mover lists, both sun lists per cascade, all local maps, one probe side.
-            let fixed = 3 + 2 * MAX_CASCADES + MAX_LOCAL_SHADOW_LAYERS;
-            // Each active water plane also draws its own visible list, and bloom draws its own.
-            let lists = fixed + usize::from(scene_data.water.is_some()) + GLOW_LISTS;
+            // A frame without water makes one list fewer.
+            let lists = MOST_LISTS - usize::from(scene_data.water.is_none());
             pass_resources.ray_snapshot = self.rays.frame(&self.context, &table);
             table.begin_frame(&self.context.device, lists);
             let water = scene_data.water.as_ref().map(|water| water.entity);
