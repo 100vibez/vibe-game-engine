@@ -125,15 +125,15 @@ the volume from the camera (`ADR-0072:90`).
 
 1. **Amount**, on an equivalent distance `s` in metres: linear `1 − clamp((end − s)/(end − start))`,
    exponential `1 − e^(−density·s)`, exponential squared `1 − e^(−(density·s)²)`
-   (`shaders/fog.wgsl:40-61`).
+   (`shaders/fog.wgsl:54-74`).
 2. **Height.** Above `base_height` the density falls by `e^(−falloff (y − base))`, below it is
    constant; `s` is the distance times the mean density along the ray, in closed form, with a branch
-   for nearly level rays (`shaders/fog.wgsl:63-92`, `:110-121`).
+   for nearly level rays (`shaders/fog.wgsl:75-104`, `:178-227`).
 3. **Light.** Lit fog (default): `albedo × (sun × HG(g, cos θ) + sky + ambient)`, `sky` the mean of
-   the matt cube up and down; unlit fog: `color` (`shaders/fog.wgsl:94-108`,
+   the matt cube up and down; unlit fog: `color` (`shaders/fog.wgsl:106-123`,
    `shaders/skybox.wgsl:94-100`). The sun is the first directional light
    (`crates/vibe-engine/src/render/extraction/buffers.rs:149-160`).
-4. **Result.** `light × through + fog_light × amount` (`shaders/fog.wgsl:123-135`), after the air
+4. **Result.** `light × through + fog_light × amount` (`shaders/fog.wgsl:234-245`), after the air
    (`shaders/surface/shared.wgsl:568-588`). No pass: `opaque`, `transparent`, world text, the
    background (`fs_fogged`) and sprites apply it.
 
@@ -154,10 +154,10 @@ the volume from the camera (`ADR-0072:90`).
 ### Defaults and settings
 
 `FogSettings` is a resource read from a scene entity, not part of `RenderConfig`
-(`docs/rendering/post-processing.md:136`). Defaults (`fog.rs:148-160`): `enabled` false, `mode`
-`ExponentialSquared`, `color` (1, 1, 1) (albedo when lit, light when not; `fog.rs:111-116`),
+(`docs/rendering/post-processing.md:136`). Defaults (`fog.rs:164-182`): `enabled` false, `mode`
+`ExponentialSquared`, `color` (1, 1, 1) (albedo when lit, light when not; `fog.rs:123-126`),
 `density` 0.01, `start` 10, `end` 100, `height_falloff` 0.1, `base_height` 0, `lit` true,
-`anisotropy` 0.6, clamped to ±0.9 (`fog.rs:139-143`, `:316`), `clear_distance` 0 (REQ-RND-151), `over_sky` true, `curve` without knots (REQ-RND-159). A new project has no fog.
+`anisotropy` 0.6, clamped to ±0.9 (`fog.rs:158-162`, `fog/uniform.rs:98`), `clear_distance` 0 (REQ-RND-151), `over_sky` true, `curve` without knots (REQ-RND-159). A new project has no fog.
 
 ### Inputs, outputs and limits
 
@@ -180,9 +180,9 @@ a surface stands for; ADR-0229, both as numbers of the fog and of a look (Implem
 Unit, `fog/tests.rs`: `test_fog_settings_default`, `test_fog_settings_linear`,
 `test_fog_settings_exponential`, `test_fog_settings_exponential_squared`,
 `test_fog_settings_with_height_fog`, `test_fog_uniform_from_settings`,
-`req_rnd_077_the_uniform_carries_the_sun_and_the_ambient_light` (`:84`),
-`req_rnd_077_a_scene_from_before_gets_lit_fog` (`:98`), `test_fog_uniform_mode_values`,
-`test_fog_uniform_size` (`:127`), `test_fog_uniform_alignment`. GPU, in
+`req_rnd_077_the_uniform_carries_the_sun_and_the_ambient_light` (`:89`),
+`req_rnd_077_a_scene_from_before_gets_lit_fog` (`:103`), `test_fog_uniform_mode_values`,
+`test_fog_uniform_size` (`:132`), `test_fog_uniform_alignment`. GPU, in
 `crates/vibe-engine/tests/render_features/`:
 `req_rnd_077_the_fog_towards_the_sun_is_brighter_and_has_its_colour` (`lit_fog.rs:84`),
 `req_rnd_077_unlit_fog_keeps_its_colour` (`:113`),
@@ -198,7 +198,7 @@ was not measured.
 ### Known limits
 
 Not shadowed and without the light of lamps, unless [light in the air](#light-in-the-air) is on. No local
-volumes, no variation other than with height (inference from `shaders/fog.wgsl:40-92`). The sky is
+volumes, no variation other than with height (inference from `shaders/fog.wgsl:54-104`). The sky is
 fogged over the distance to the far plane (`REQ-RND-078:35`). Light in the air does not read the
 curve. The fog of a curve and the air of the sky model lie over each other if a scene has both;
 the engine says so in the log (`render/state/sky/two_airs.rs`).
@@ -206,10 +206,10 @@ the engine says so in the log (`render/state/sky/two_airs.rs`).
 ### Research
 
 - **Technique and its age.** Height fog in closed form; the repo cites Wenzel 2006 and Quílez
-  (`shaders/fog.wgsl:73`, `ADR-0129:20-21`); Wenzel 2006 was not read for this record. Quílez's form
+  (`shaders/fog.wgsl:85`, `ADR-0129:20-21`); Wenzel 2006 was not read for this record. Quílez's form
   divides by `rd.y` and is singular for level rays ([Quílez 2010](record-sources-m-z.md#quilez)); the
-  engine's has a branch for them (`shaders/fog.wgsl:63-69`). Henyey and Greenstein 1941, the phase
-  function, is cited by the repo (`:95-96`) and was not read.
+  engine's has a branch for them (`shaders/fog.wgsl:75-81`). Henyey and Greenstein 1941, the phase
+  function, is cited by the repo (`:106-107`) and was not read.
 - **State of the art.** Froxel fog, shadowed by the sun's cascades, lit by local lights, integrated
   front to back and read with one 3D lookup by opaque and transparent surfaces, about 1.1 ms in all
   ([Wronski 2014](record-sources-m-z.md#wronski2014), PDF p. 47; the platform of that figure is not
