@@ -153,7 +153,7 @@ fn req_rnd_156_a_floor_has_the_light_of_the_sky_that_it_sees() {
 /// ray is open.
 type MirrorCase = (&'static str, Vec<[Vec3; 2]>, Vec3, Vec3, bool);
 
-fn mirror_cases() -> [MirrorCase; 7] {
+fn mirror_cases() -> [MirrorCase; 6] {
     let span = vec![[v(-40.0, 5.0, -4.0), v(40.0, 6.0, 4.0)]];
     let cut = vec![
         [v(-9.0, 0.0, -100.0), v(-3.3, 8.0, 100.0)],
@@ -202,14 +202,13 @@ fn mirror_cases() -> [MirrorCase; 7] {
             v(1.0, 0.0, 0.0),
             false,
         ),
-        (
-            "a closed room",
-            room().to_vec(),
-            v(0.5, 2.0, 2.6),
-            v(0.3, 0.0, 0.2),
-            false,
-        ),
     ]
+}
+
+/// Every ray of a closed room is closed.
+fn mirror_in_a_room() -> MirrorCase {
+    let (eye, place) = (v(0.5, 2.0, 2.6), v(0.3, 0.0, 0.2));
+    ("a closed room", room().to_vec(), eye, place, false)
 }
 
 // REQ-RND-156, criterion 2
@@ -221,7 +220,8 @@ fn req_rnd_156_a_smooth_floor_mirrors_the_sky_only_where_it_is_open() {
         ..Default::default()
     };
     let mut wrong = Vec::new();
-    for (name, boxes, eye, place, is_open) in mirror_cases() {
+    for (name, boxes, eye, place, is_open) in mirror_cases().into_iter().chain([mirror_in_a_room()])
+    {
         let away = (place - eye).normalize();
         let ray = v(away.x, -away.y, away.z);
         // What the case says is what a ray finds.

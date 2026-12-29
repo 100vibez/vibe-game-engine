@@ -363,11 +363,12 @@ mod tests {
             if late.len() < 120 {
                 continue;
             }
-            for block in late.pop_front().into_iter().flatten() {
-                if let Some(known) = keeper.known.get_mut(&block) {
-                    known.made_for = Some(1);
-                }
-            }
+            let done = late.pop_front().unwrap_or_default();
+            keeper
+                .known
+                .iter_mut()
+                .filter(|(block, _)| done.contains(block))
+                .for_each(|(_, known)| known.made_for = Some(1));
         }
     }
 
@@ -399,13 +400,15 @@ mod tests {
         assert!(keeper.must_wait());
     }
 
+    /// One of the eight corners of a box.
+    fn corner([low, high]: [Vec3; 2], bits: usize) -> Vec3 {
+        let side = |axis: usize| [low[axis], high[axis]][bits >> axis & 1];
+        Vec3::new(side(0), side(1), side(2))
+    }
+
     /// The sides of boxes.
     fn boxes(all: &[[Vec3; 2]]) -> Arc<Occluders> {
-        let sides = all.iter().flat_map(|[low, high]| {
-            let corner = move |bits: usize| {
-                let side = |axis: usize| [low[axis], high[axis]][bits >> axis & 1];
-                Vec3::new(side(0), side(1), side(2))
-            };
+        let sides = all.iter().flat_map(|one| {
             let sides = [
                 [0, 4, 6, 2],
                 [1, 3, 7, 5],
@@ -418,7 +421,7 @@ mod tests {
                 .into_iter()
                 .flat_map(|[a, b, c, d]| [[a, b, c], [a, c, d]]);
             halves.map(move |corners| Occluder {
-                corners: corners.map(corner),
+                corners: corners.map(|bits| corner(*one, bits)),
                 cover: 1.0,
             })
         });
