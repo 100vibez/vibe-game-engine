@@ -14,9 +14,8 @@ use vibe_engine::core::Transform;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    BandEdge, Bloom, BloomSettings, ClearCoat, DebugVisualization, DirectionalLight, LevelWater,
-    Material, Mesh, MeshShadow, MeshSource, PrimitiveType, ReflectionProbe, RenderConfig,
-    Smoothing, Surface, SurfaceLook, SurfaceLooks,
+    Bloom, BloomSettings, ClearCoat, DebugVisualization, DirectionalLight, LevelWater, Material,
+    Mesh, MeshShadow, MeshSource, PrimitiveType, ReflectionProbe, RenderConfig, Smoothing, Surface,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
