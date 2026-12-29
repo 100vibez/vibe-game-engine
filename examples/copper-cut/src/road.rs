@@ -105,11 +105,25 @@ fn through(rows: &[Row]) -> (Road, Vec<f64>) {
     (Road { line, bank, width }, stations)
 }
 
+/// A point of the middle of a road that is in the world of the engine already.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Point {
+    /// Its station, as its route counts it.
+    pub station: f64,
+    /// Where it is.
+    pub centre: DVec3,
+    /// The width of the asphalt there, in metres.
+    pub width: f64,
+    /// How much the road rises to the right there, in metres for each metre.
+    pub rise: f64,
+}
+
 /// The road of the first drive, with the stations of its survey.
 ///
 /// A station of the survey is a length along the points of its table. The line of the
 /// engine through those points is a curve, and a little longer: 0.8 m on these 820 m. What
 /// a sheet of the design says of a station is found through [`Course::at`].
+#[derive(Debug, Clone)]
 pub struct Course {
     /// The whole road: the survey as far as 420 m, and then the straight.
     pub road: Road,
@@ -135,6 +149,33 @@ impl Course {
             to_road: Keys::new(to_road.collect()).expect("the survey has rows"),
             to_survey: Keys::new(to_survey.collect()).expect("the survey has rows"),
         }
+    }
+
+    /// The road through points that are in the world of the engine already, as the route
+    /// of a pack gives them: nothing of them goes through [`to_world`]. Their stations are
+    /// those of [`Self::at`] and [`Self::surveyed`]. `None` when the points are not a line.
+    #[must_use]
+    pub fn through_points(points: &[Point]) -> Option<Self> {
+        let centres: Vec<DVec3> = points.iter().map(|point| point.centre).collect();
+        let line = CentreLine::through(&centres, false).ok()?;
+        let stations: Vec<f64> = (0..points.len())
+            .map(|point| line.station_of_point(point))
+            .collect();
+        let pairs = || stations.iter().zip(points);
+        let key = |of: &dyn Fn(&Point) -> f64| {
+            Keys::new(pairs().map(|(at, point)| (*at, of(point))).collect())
+        };
+        // A road of the engine has the angle of its bank, in degrees: positive lifts the
+        // right edge, as a rise to the right does.
+        let bank = key(&|point| point.rise.atan().to_degrees())?;
+        let width = key(&|point| point.width)?;
+        let to_road = pairs().map(|(at, point)| (point.station, *at));
+        let to_survey = pairs().map(|(at, point)| (*at, point.station));
+        Some(Self {
+            road: Road { line, bank, width },
+            to_road: Keys::new(to_road.collect())?,
+            to_survey: Keys::new(to_survey.collect())?,
+        })
     }
 
     /// The station of the road at a station of the survey.
