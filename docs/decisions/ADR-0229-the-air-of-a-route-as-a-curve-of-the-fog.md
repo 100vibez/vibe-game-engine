@@ -61,7 +61,7 @@ Option 4 with c, and iv.
 
 Nothing is left out at a lower level, because nothing costs a picture or a pass: the curve is at most 22 comparisons, four reads of the block and two exponentials for a pixel. Measured on an RTX 2080 SUPER with a trial of 17 knots and two colours on the grey model of the route (issue #1681): no difference to a frame without fog at 1920 × 1080 at three settings, about 0.06 ms at 2560 × 1440 in the lowest. **A phone was not measured.** If a device shows a cost, the level is fewer knots, which is data of the scene: with 10 of the 17 knots of the route the error stays inside what its design allows (REQ-RND-159, notes).
 
-The block of the fog grows from 96 to 896 bytes, written once a frame. The table of looks grows from 1,536 to 2,048 bytes.
+The block of the fog grows from 96 to 896 bytes. It is written when its contents change: the counts of the benchmark show 800 bytes more in the first frame of a scene and no more in the frames after it. The table of looks grows from 1,536 to 2,048 bytes.
 
 ## Consequences
 
