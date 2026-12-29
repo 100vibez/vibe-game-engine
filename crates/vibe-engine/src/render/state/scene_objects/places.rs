@@ -22,6 +22,9 @@ pub(super) struct Placing {
     kept: f32,
     /// From the entity to the world.
     transform: Mat4,
+    /// From the entity to the world in the frame before, if the entity has moved since and
+    /// its places are the same: they have moved with it.
+    before: Option<Mat4>,
     /// The objects so far, each with the number of its tile.
     objects: Vec<(usize, PlacedObject)>,
     /// The rows so far: what all rows of a block have in common, and the first row that each
@@ -61,11 +64,12 @@ fn bounds_of(tile: &Tile, reach: f32, transform: &Mat4) -> Bounds {
 }
 
 impl Placing {
-    fn new(places: &Places, kept: f32, transform: Mat4) -> Self {
+    fn new(places: &Places, kept: f32, (before, transform): (Former, Mat4)) -> Self {
         Self {
             places: places.clone(),
             kept,
             transform,
+            before: before.moving.then_some(before.transform),
             objects: Vec::new(),
             blocks: Vec::new(),
             radius: 0.0,
@@ -92,7 +96,8 @@ impl Placing {
             rows.extend(of_tile[..kept_of(tile, self.kept)].iter().map(|place| {
                 let mut row = *template;
                 row.set_transform(self.transform * place.transform());
-                row.previous_model = row.model;
+                let before = self.before.map(|before| before * place.transform());
+                row.previous_model = before.map_or(row.model, |before| before.to_cols_array_2d());
                 row
             }));
         }
@@ -143,6 +148,22 @@ impl Placing {
 }
 
 impl RenderState {
+    /// Whether the places of an entity have moved with it since the table before: it has
+    /// them as the table knows them, the same part of them is kept, and it is elsewhere.
+    /// Places that are others, or the places of an entity that is new, begin without motion.
+    pub(super) fn has_carried(&self, entity: &RenderableEntity, before: &Former) -> bool {
+        let mut known = self.known.entities.iter();
+        let known = known.find(|known| known.entity == entity.entity);
+        let same = known
+            .zip(entity.places.as_ref())
+            .is_some_and(|(known, now)| {
+                let before = known.places.as_ref();
+                before.is_some_and(|before| before.is_same_list(now))
+            });
+        let kept = self.settings.config.places.kept;
+        same && self.known.kept_places == Some(kept) && before.transform != entity.transform
+    }
+
     /// Adds what is drawn of an entity: its mesh where the entity is, or at each of its
     /// places. Returns the rows that move with the entity.
     pub(super) fn add_drawn(
@@ -155,7 +176,7 @@ impl RenderState {
         // With no part kept the entity has no rows and no tiles, and is no single object.
         let kept = self.settings.config.places.kept;
         let many = entity.places.as_ref();
-        new.placing = many.map(|many| Placing::new(many, kept, places.1));
+        new.placing = many.map(|many| Placing::new(many, kept, places));
         let rows = self.add_entity(new, places, entity, stores);
         match entity.places {
             Some(_) => Vec::new(),
@@ -209,7 +230,7 @@ impl RenderState {
                     row: firsts[number],
                     local: chunk.bounds,
                     bounds: bounds_of(tile, reach, &placing.transform),
-                    moving: false,
+                    moving: placing.before.is_some(),
                     in_levels: None,
                 };
                 let levels = levels.clone();

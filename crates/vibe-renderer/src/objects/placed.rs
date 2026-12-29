@@ -79,6 +79,8 @@ struct Look {
     thinned: [u32; 2],
     /// What is drawn of each, and where it has holes if it is masked.
     drawn: Vec<(Drawing, Option<[u32; 8]>)>,
+    /// Whether it moves with its entity: the maps that are kept do not have it then.
+    moving: bool,
 }
 
 /// A [`BatchKey`] as numbers: which buffers and which material, by where they are in memory.
@@ -262,6 +264,7 @@ impl ObjectTable {
                 places: (tile.places, tile.content),
                 thinned: tile.thinned.map(f32::to_bits),
                 drawn: drawn.collect(),
+                moving: objects.iter().any(|placed| placed.object.moving),
             };
             (look, tile.bounds)
         };
@@ -278,8 +281,18 @@ impl ObjectTable {
         for (look, bounds) in gone.chain(come) {
             self.changes.push(*bounds);
             self.changed_entities.push(Some(look.entity));
-            self.still_changes.push(*bounds);
+            if !look.moving {
+                self.still_changes.push(*bounds);
+            }
         }
+    }
+
+    /// Whether something moves where `sees` looks: an object, or the places of an entity
+    /// that moves.
+    pub fn any_moves(&self, sees: impl Fn(&DrawObject) -> bool) -> bool {
+        let moves = |object: &DrawObject| object.moving && sees(object);
+        let placed = self.placed.objects.iter().map(|placed| &placed.object);
+        self.objects.iter().chain(placed).any(moves)
     }
 
     /// Chooses what the camera of a frame draws of each tile: how many of its places, by the

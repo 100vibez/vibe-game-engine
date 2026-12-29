@@ -42,6 +42,9 @@ pub(super) struct KnownEntity {
     rows: Vec<(u32, Range<usize>)>,
     /// The places at which its mesh is drawn, if not where the entity is.
     places: Option<vibe_renderer::Places>,
+    /// Whether the table has its places as moving. The table is then made again in the
+    /// frame after, in which they stand still or have moved on.
+    carried: bool,
 }
 
 /// What the table was made from.
@@ -79,7 +82,7 @@ impl KnownEntity {
         let known = (self.places.as_ref(), self.transform);
         let same_places = places::are_same(known, (other.places.as_ref(), other.transform));
         let same_drawn = same_material && same_mesh && same_assets && same_parts;
-        self.entity == other.entity && same_drawn && same_places
+        self.entity == other.entity && same_drawn && same_places && !self.carried
     }
 }
 
@@ -135,10 +138,12 @@ impl RenderState {
         let mut known = Vec::with_capacity(entities.len());
         let (room, mut left_out) = (self.room(), Vec::new());
         for entity in entities {
-            let before = former.get(&entity.entity).copied().unwrap_or(Former {
+            let mut before = former.get(&entity.entity).copied().unwrap_or(Former {
                 transform: entity.transform,
                 moving: false,
             });
+            let carried = entity.places.is_some() && self.has_carried(entity, &before);
+            before.moving |= carried;
             let size = new.size();
             let leveled = new.leveled.len();
             let mut rows = self.add_drawn(&mut new, (before, entity.transform), entity, stores);
@@ -166,6 +171,7 @@ impl RenderState {
                 divided,
                 rows,
                 places: entity.places.clone(),
+                carried,
             });
         }
         let has_places = known.iter().any(|known| known.places.is_some());
