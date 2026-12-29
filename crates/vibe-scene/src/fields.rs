@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn req_scene_014_the_fields_of_a_struct_are_known() {
         let names = field_names::<Mesh>().expect("Mesh is a struct");
-        assert_eq!(names, ["source"]);
+        assert_eq!(names, ["source", "shadow"]);
         assert!(field_names::<Material>()
             .expect("Material is a struct")
             .contains(&"base_color"));

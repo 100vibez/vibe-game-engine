@@ -289,14 +289,15 @@ fn through_a_pack(folder: &Path) -> (Model, Vec<String>) {
 // REQ-RND-157, criterion 2
 #[test]
 fn req_rnd_157_a_node_says_what_it_does_about_shadows() {
-    let read = |arm: Value, hand: Value| {
+    let read = |extras: &[(usize, Value)]| {
         let folder = tempfile::tempdir().expect("a folder");
         File::default().write(folder.path(), &[]);
         let path = folder.path().join("figure.gltf");
         let text = std::fs::read_to_string(&path).expect("the file");
         let mut file: Value = serde_json::from_str(&text).expect("the file is JSON");
-        file["nodes"][ARM]["extras"] = arm;
-        file["nodes"][HAND]["extras"] = hand;
+        for (node, extras) in extras {
+            file["nodes"][*node]["extras"] = extras.clone();
+        }
         std::fs::write(&path, file.to_string()).expect("written");
         GltfLoader::load_from_file(&path).expect("the file is read")
     };
@@ -306,21 +307,25 @@ fn req_rnd_157_a_node_says_what_it_does_about_shadows() {
         placed.iter().map(|m| (m.seen, m.cast_shadows)).collect()
     };
     let (casts, none, only) = (NodeShadow::Casts, NodeShadow::None, NodeShadow::Only);
-    // The body carries the arm, and the arm the hand. The body and the hand have a mesh.
-    let model = read(json!({ "shadow": "none", "weight": 2 }), Value::Null);
+    let (both, unseen, free, neither) =
+        ((true, true), (false, true), (true, false), (false, false));
+    // The body carries the arm, and the arm the hand. The body and the arm have a mesh.
+    let model = read(&[(ARM, json!({ "shadow": "none", "weight": 2 }))]);
     assert_eq!(says(&model), [casts, none, casts]);
-    assert_eq!(
-        model.seen_and_casting(),
-        [(true, true), (true, false), (true, false)]
-    );
-    assert_eq!(meshes(&model), [(true, true), (true, false)]);
-    let model = read(json!({ "shadow": "only" }), Value::Null);
+    assert_eq!(model.seen_and_casting(), [both, free, free]);
+    assert_eq!(meshes(&model), [both, free]);
+    let model = read(&[(ARM, json!({ "shadow": "only" }))]);
     assert_eq!(says(&model), [casts, only, casts]);
-    assert_eq!(meshes(&model), [(true, true), (false, true)]);
+    assert_eq!(model.seen_and_casting(), [both, unseen, unseen]);
+    assert_eq!(meshes(&model), [both, unseen]);
     // What is not to be seen and, below it, not to cast is neither.
-    let model = read(json!({ "shadow": "only" }), json!({ "shadow": "none" }));
-    assert_eq!(says(&model), [casts, only, none]);
-    assert_eq!(meshes(&model), [(true, true), (false, false)]);
+    let model = read(&[
+        (BODY, json!({ "shadow": "only" })),
+        (ARM, json!({ "shadow": "none" })),
+    ]);
+    assert_eq!(says(&model), [only, none, casts]);
+    assert_eq!(model.seen_and_casting(), [unseen, neither, neither]);
+    assert_eq!(meshes(&model), [unseen, neither]);
     // Anything else casts and is seen.
     let others = [
         json!({ "shadow": "casts" }),
@@ -330,7 +335,7 @@ fn req_rnd_157_a_node_says_what_it_does_about_shadows() {
         json!("a text"),
     ];
     for other in others {
-        let model = read(other.clone(), Value::Null);
+        let model = read(&[(ARM, other.clone())]);
         assert_eq!(says(&model), [casts; 3], "{other}");
     }
 }

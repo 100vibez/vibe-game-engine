@@ -229,6 +229,25 @@ fn req_rnd_085_the_choice_to_hide_repeats_is_kept_in_text_and_in_bytes() {
     }
 }
 
+/// REQ-RND-157, criterion 1: what a mesh does about shadows comes back from the text and from
+/// the bytes of a pack, and a mesh that says nothing has nothing about it in the text.
+#[test]
+fn req_rnd_157_the_shadow_of_a_mesh_is_kept_in_text_and_in_bytes() {
+    let registry = ComponentRegistry::with_builtins();
+    let meshes = [
+        (Mesh::cube(), None),
+        (Mesh::cube().without_shadow(), Some("none")),
+        (Mesh::asset("kits/tree.glb").shadow_only(), Some("only")),
+    ];
+    for (mesh, shadow) in meshes {
+        let text = written(&mesh);
+        assert_eq!(text.get("shadow"), shadow.map(Value::from).as_ref());
+        let encoded = through::<Mesh>(&registry, "Mesh", &text);
+        assert!(is_binary(&encoded), "{text}");
+        assert_eq!(from_encoded::<Mesh>(&registry, "Mesh", &encoded.data), text);
+    }
+}
+
 /// Criterion 3: a type that takes missing fields from its default is encoded with those
 /// fields filled in.
 #[test]

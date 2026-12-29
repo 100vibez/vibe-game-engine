@@ -1,11 +1,12 @@
 //! The component that says which mesh an entity shows.
 
-use serde::{Deserialize, Serialize};
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Serialize, Serializer};
 
 use super::{MeshSource, PrimitiveType};
 
 /// Mesh component that references mesh data
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
 pub struct Mesh {
     /// Source of the mesh data
@@ -13,10 +14,25 @@ pub struct Mesh {
     /// Whether it is seen and whether it casts a shadow (REQ-RND-157). It does both unless a
     /// scene says otherwise. Of a model it holds for every part; a node of the model can say
     /// it for itself.
-    #[serde(skip_serializing_if = "MeshShadow::is_the_usual")]
     pub shadow: MeshShadow,
 }
 vibe_core::component!(Mesh);
+
+impl Serialize for Mesh {
+    /// A text leaves out a shadow that is the usual one, so that a scene file that is saved
+    /// again stays as it was. Bytes have every field, because they are read by their place.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let has_shadow = !serializer.is_human_readable() || self.shadow != MeshShadow::Casts;
+        let mut fields = serializer.serialize_struct("Mesh", 1 + usize::from(has_shadow))?;
+        fields.serialize_field("source", &self.source)?;
+        if has_shadow {
+            fields.serialize_field("shadow", &self.shadow)?;
+        } else {
+            fields.skip_field("shadow")?;
+        }
+        fields.end()
+    }
+}
 
 /// Whether a mesh is seen and whether it casts a shadow, in the maps of the sun and of every
 /// lamp and in the traced shadow of a lamp (REQ-RND-157).
@@ -45,12 +61,6 @@ impl MeshShadow {
     #[must_use]
     pub fn casts(self) -> bool {
         self != Self::None
-    }
-
-    // The signature is that of `skip_serializing_if`.
-    #[allow(clippy::trivially_copy_pass_by_ref)]
-    fn is_the_usual(&self) -> bool {
-        *self == Self::Casts
     }
 }
 
