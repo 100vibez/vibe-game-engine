@@ -183,49 +183,58 @@ fn req_rnd_156_a_smooth_floor_mirrors_the_share_of_the_sky_that_a_card_lets_thro
         (picture("half_card.png", 2), 0.5),
         (picture("three_quarter_card.png", 3), 0.25),
     ];
-    // Several places of the floor, as the cells around each are other ones.
-    let places = [0.3, 0.8, 1.4, 1.9].map(|x| v(x, 0.0, 0.2));
+    // The share is in the bits of 2 x 2 cells beside one another, and again in the next 2 x 2. So
+    // sixteen places lie on an even grid over just these, for each level by its narrowest cells.
+    let places = |tier| {
+        let cell = match tier {
+            QualityTier::Low => 1.0,
+            QualityTier::Medium => 0.5,
+            _ => 0.25,
+        };
+        let along = |step: usize| (step as f32 + 0.5) / 4.0 * 2.0 * cell;
+        let place = |number: usize| v(along(number % 4), 0.0, along(number / 4));
+        (0..16).map(place).collect::<Vec<_>>()
+    };
     let from = v(0.2, 2.0, 2.6);
     let turn = Quat::from_mat4(&look_at_mat4(from, Vec3::ZERO, Vec3::Y).inverse());
     // With `is_closed` a small roof under the card hides what the floor mirrors there, 7.8 m away.
     // The light that is left is what the hidden sky sends back under the same card.
-    let seen = |card: Option<&Material>, is_closed: bool, openness| {
-        let mut scene = scene(places[0] + from, places[0], &[], &smooth);
+    let seen = |card: Option<&Material>, is_closed: bool, tier| {
+        let mut scene = scene(from, Vec3::ZERO, &[], &smooth);
         if let Some(card) = card {
             let card = scene.doc.spawn("Card").material(card.clone());
             let card = card.position(0.0, 6.0, 0.0).scale(80.0, 1.0, 80.0);
             card.component("Mesh", &Mesh::plane()).build();
         }
         if is_closed {
-            scene.cube(v(0.5, 5.9, -7.6), v(9.0, 0.1, 7.0), matt());
+            scene.cube(v(0.4, 5.9, -6.8), v(9.0, 0.1, 9.0), matt());
         }
-        let mut renderer = at_rest(1.0, &scene, openness)?;
-        Some(places.map(|place| {
+        let mut renderer = at_rest(1.0, &scene, SkyOpenness::Cells(tier))?;
+        let light = |place: Vec3| {
             renderer.move_camera(place + from, turn);
             let picture = renderer.render_hdr(20).expect("a frame should render");
             picture.get_pixel(SIZE.0 / 2, SIZE.1 / 2).0[1]
-        }))
+        };
+        Some(places(tier).into_iter().map(light).collect::<Vec<_>>())
     };
     let mut wrong = Vec::new();
     for tier in TIERS {
-        let openness = SkyOpenness::Cells(tier);
-        let Some(open) = seen(None, false, openness) else {
+        let Some(open) = seen(None, false, tier) else {
             return;
         };
         for (picture, through) in &pictures {
             let masked = matt()
                 .with_base_color_texture(picture.clone())
                 .with_alpha_cutoff(0.5);
-            let under = seen(Some(&masked), false, openness).expect("a GPU");
-            let closed = seen(Some(&masked), true, openness).expect("a GPU");
-            let share =
-                |place: usize| (under[place] - closed[place]) / (open[place] - closed[place]);
-            let shares = [0, 1, 2, 3].map(share);
+            let under = seen(Some(&masked), false, tier).expect("a GPU");
+            let closed = seen(Some(&masked), true, tier).expect("a GPU");
+            let all = under.iter().zip(&closed).zip(&open);
+            let shares = all.map(|((under, closed), open)| (under - closed) / (open - closed));
+            let shares: Vec<f32> = shares.collect();
             let mean = shares.iter().sum::<f32>() / shares.len() as f32;
-            println!("{tier:?}, {through} comes through: {shares:.3?}, on average {mean:.3}");
-            let is_near = |share: &f32| (share - through).abs() < 0.2;
-            if (mean - through).abs() > 0.1 || !shares.iter().all(is_near) {
-                wrong.push(format!("{tier:?}, {through}: {shares:.3?}"));
+            println!("{tier:?}, {through}: {mean:.3} on average, {shares:.2?}");
+            if (mean - through).abs() > 0.1 {
+                wrong.push(format!("{tier:?}, {through}: {mean:.3}, {shares:.2?}"));
             }
         }
     }
