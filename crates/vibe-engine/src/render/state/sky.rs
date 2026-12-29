@@ -251,8 +251,8 @@ pub(super) fn tell_light_versions(lighting: &Lighting, sky: u64, passes: &mut Pa
         lights: Arc::new(lighting.clone()),
         sky,
         version: light_version(lighting, sky),
+        lamp_maps: lamp_maps_version(lighting),
     };
-    passes.lamp_maps_version = lamp_maps_version(lighting);
 }
 
 /// A number that is another one when a light or the sky changes. The shadow maps of the lamps

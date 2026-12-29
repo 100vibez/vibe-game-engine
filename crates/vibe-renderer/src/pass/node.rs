@@ -131,8 +131,6 @@ pub struct PassResources {
     pub camera_lists: Arc<CameraLists>,
     /// What lights the scene, for the probes.
     pub scene_light: SceneLight,
-    /// Another number whenever other lamps have a shadow map than before.
-    pub lamp_maps_version: u64,
     /// The reflection probes of the scene (ADR-0095).
     pub reflection_probes: ProbeScene,
     /// The volumes of light probes of the scene (ADR-0119).
@@ -225,7 +223,6 @@ impl Default for PassResources {
             world_text: None,
             camera_lists: Arc::default(),
             scene_light: SceneLight::default(),
-            lamp_maps_version: 0,
             reflection_probes: ProbeScene::default(),
             probe_volumes: Arc::new([]),
             camera_view: glam::Mat4::IDENTITY,

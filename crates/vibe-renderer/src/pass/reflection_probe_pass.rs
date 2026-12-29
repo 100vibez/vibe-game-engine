@@ -92,7 +92,10 @@ impl State {
             self.schedule.forget();
         }
 
-        let light = Some((resources.scene_light.version, resources.lamp_maps_version));
+        let light = Some((
+            resources.scene_light.version,
+            resources.scene_light.lamp_maps,
+        ));
         let changed = table.missed_since(&mut self.read)
             || !table.still_changes().is_empty()
             || !table.settled().is_empty()
