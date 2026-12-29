@@ -183,41 +183,50 @@ fn req_rnd_156_a_card_that_holds_nothing_back_is_as_no_card() {
     assert!(both == alone, "up to {most} of 32 bits differ");
 }
 
+/// How far the bits of 2 x 2 x 2 cells beside one another are from what a card lets through, at the
+/// most and on average, over the steepest rays.
+fn off_the_share(block: &OpenBlock, detail: Detail, through: f32, steep: usize) -> (f32, f32) {
+    let words = detail.words();
+    let is_open = |cell: UVec3, ray: usize| {
+        let word = index(cell, BLOCK_CELLS) * words + ray / 32;
+        f32::from((block.up[word] >> (ray % 32) & 1) as u8)
+    };
+    let of_cells = |first: UVec3, ray: usize| {
+        let open = cells_below(2).map(|cell| is_open(first * 2 + cell, ray));
+        open.sum::<f32>() / 8.0 - through
+    };
+    let firsts = cells_below(BLOCK_CELLS / 2);
+    let off = firsts.flat_map(|first| (0..steep).map(move |ray| of_cells(first, ray)));
+    let off: Vec<f32> = off.collect();
+    let most = off.iter().fold(0.0, |most: f32, off| most.max(off.abs()));
+    (most, off.iter().sum::<f32>() / off.len() as f32)
+}
+
 // REQ-RND-156, criterion 7
 #[test]
 fn req_rnd_156_the_bits_of_neighbouring_cells_have_the_share_of_a_card() {
     let wide = [-90.0, 90.0];
+    let covers = [0.25, 0.4, 0.6, 0.9];
+    // Near the card every cell is made for itself, and elsewhere only the corners are.
+    let cases = covers
+        .iter()
+        .flat_map(|cover| [2, 0].map(|doubled| (*cover, doubled)));
+    let cases: Vec<(f32, u32)> = cases.collect();
     for detail in [Detail::Coarse, Detail::Fine] {
         // Those that meet the card within reach.
         let steep = directions(detail).iter().filter(|ray| ray.y > 0.3).count();
-        for cover in [0.25, 0.4, 0.6, 0.9] {
-            let things = Occluders::new(card(16.5, wide, wide, cover));
-            // Near the card every cell is made for itself, and elsewhere only the corners are.
-            for doubled in [2, 0] {
-                let place = BlockPlace { doubled, ..PLACE };
-                let block = OpenBlock::new(place, &things, None, detail);
-                let words = detail.words();
-                let is_open = |cell: UVec3, ray: usize| {
-                    let word = index(cell, BLOCK_CELLS) * words + ray / 32;
-                    f32::from((block.up[word] >> (ray % 32) & 1) as u8)
-                };
-                let (mut most, mut sum) = (0.0_f32, 0.0);
-                for first in cells_below(BLOCK_CELLS / 2) {
-                    for ray in 0..steep {
-                        let open = cells_below(2).map(|cell| is_open(first * 2 + cell, ray));
-                        let off = open.sum::<f32>() / 8.0 - (1.0 - cover);
-                        most = most.max(off.abs());
-                        sum += off;
-                    }
-                }
-                let mean = sum / (512 * steep) as f32;
-                println!("{detail:?}, cover {cover}: {most:.3} off at the most, {mean:.3} mean");
-                assert!(most <= 0.125 + 1e-4, "{detail:?}, {cover}: {most} off");
-                assert!(
-                    mean.abs() < 0.02,
-                    "{detail:?}, {cover}: {mean} off on average"
-                );
-            }
+        for (cover, doubled) in &cases {
+            let things = Occluders::new(card(16.5, wide, wide, *cover));
+            let doubled = *doubled;
+            let place = BlockPlace { doubled, ..PLACE };
+            let block = OpenBlock::new(place, &things, None, detail);
+            let (most, mean) = off_the_share(&block, detail, 1.0 - cover, steep);
+            println!("{detail:?}, cover {cover}: {most:.3} off at the most, {mean:.3} mean");
+            assert!(most <= 0.125 + 1e-4, "{detail:?}, {cover}: {most} off");
+            assert!(
+                mean.abs() < 0.02,
+                "{detail:?}, {cover}: {mean} off on average"
+            );
         }
     }
 }

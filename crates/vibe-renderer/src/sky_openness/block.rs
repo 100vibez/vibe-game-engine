@@ -350,13 +350,14 @@ impl<'a> Looks<'a> {
         let between = |cell: UVec3| {
             let part = cell.as_vec3() / (GROUP - 1) as f32;
             let mut all = Seen::default();
-            for (corner, (seen, shares)) in cells_below(2).zip(&corners) {
+            for (corner, (seen, _)) in cells_below(2).zip(&corners) {
                 let sides = Vec3::select(corner.cmpeq(UVec3::ONE), part, 1.0 - part);
                 all.add(seen, sides.element_product());
-                if sides.min_element() > 0.5 {
-                    all.up = shares.bits(number_of(place.middle(first + cell), size));
-                }
             }
+            // A bit has no mean, so the bits are those of the nearest corner.
+            let nearest = Vec3::select(part.cmpgt(Vec3::splat(0.5)), Vec3::ONE, Vec3::ZERO);
+            let (_, shares) = &corners[index(nearest.as_uvec3(), 2)];
+            all.up = shares.bits(number_of(place.middle(first + cell), size));
             all
         };
         cells_below(GROUP).map(between).collect()

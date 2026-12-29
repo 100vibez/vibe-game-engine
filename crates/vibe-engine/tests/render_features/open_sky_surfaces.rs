@@ -161,84 +161,101 @@ fn req_rnd_156_a_card_holds_back_what_its_mask_draws() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-// REQ-RND-156, criterion 7
-#[test]
-fn req_rnd_156_a_smooth_floor_mirrors_the_share_of_the_sky_that_a_card_lets_through() {
+/// Sixteen places of a floor. The share of a card is in the bits of 2 x 2 cells beside one another,
+/// and again in the next 2 x 2, so they lie on an even grid over just these, for each level by its
+/// narrowest cells.
+fn over_the_pattern(tier: QualityTier) -> impl Iterator<Item = Vec3> {
+    let cell = match tier {
+        QualityTier::Low => 1.0,
+        QualityTier::Medium => 0.5,
+        _ => 0.25,
+    };
+    let along = move |step: usize| (step as f32 + 0.5) / 4.0 * 2.0 * cell;
+    (0..16).map(move |number| v(along(number % 4), 0.0, along(number / 4)))
+}
+
+/// What a smooth floor mirrors at these places under a wide card. With `is_closed` a small roof
+/// under the card hides what the floor mirrors there, 7.8 m away: the light that is left is what the
+/// hidden sky sends back under the same card.
+fn mirrored(card: Option<&Material>, is_closed: bool, tier: QualityTier) -> Option<Vec<f32>> {
     let smooth = Material {
         roughness: 0.1,
         metallic: 1.0,
         ..Default::default()
     };
-    // A quarter and a half of the picture of the card are drawn.
-    let picture = |name: &str, parts: u32| {
-        let image = image::RgbaImage::from_fn(64, 64, |x, _| {
-            image::Rgba([255, 255, 255, if x < 16 * parts { 255 } else { 0 }])
-        });
-        let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-        image.save(&path).expect("save texture");
-        path.to_string_lossy().into_owned()
-    };
-    let pictures = [
-        (picture("quarter_card.png", 1), 0.75),
-        (picture("half_card.png", 2), 0.5),
-        (picture("three_quarter_card.png", 3), 0.25),
-    ];
-    // The share is in the bits of 2 x 2 cells beside one another, and again in the next 2 x 2. So
-    // sixteen places lie on an even grid over just these, for each level by its narrowest cells.
-    let places = |tier| {
-        let cell = match tier {
-            QualityTier::Low => 1.0,
-            QualityTier::Medium => 0.5,
-            _ => 0.25,
-        };
-        let along = |step: usize| (step as f32 + 0.5) / 4.0 * 2.0 * cell;
-        let place = |number: usize| v(along(number % 4), 0.0, along(number / 4));
-        (0..16).map(place).collect::<Vec<_>>()
-    };
     let from = v(0.2, 2.0, 2.6);
     let turn = Quat::from_mat4(&look_at_mat4(from, Vec3::ZERO, Vec3::Y).inverse());
-    // With `is_closed` a small roof under the card hides what the floor mirrors there, 7.8 m away.
-    // The light that is left is what the hidden sky sends back under the same card.
-    let seen = |card: Option<&Material>, is_closed: bool, tier| {
-        let mut scene = scene(from, Vec3::ZERO, &[], &smooth);
-        if let Some(card) = card {
-            let card = scene.doc.spawn("Card").material(card.clone());
-            let card = card.position(0.0, 6.0, 0.0).scale(80.0, 1.0, 80.0);
-            card.component("Mesh", &Mesh::plane()).build();
-        }
-        if is_closed {
-            scene.cube(v(0.4, 5.9, -6.8), v(9.0, 0.1, 9.0), matt());
-        }
-        let mut renderer = at_rest(1.0, &scene, SkyOpenness::Cells(tier))?;
-        let light = |place: Vec3| {
-            renderer.move_camera(place + from, turn);
-            let picture = renderer.render_hdr(20).expect("a frame should render");
-            picture.get_pixel(SIZE.0 / 2, SIZE.1 / 2).0[1]
-        };
-        Some(places(tier).into_iter().map(light).collect::<Vec<_>>())
+    let mut scene = scene(from, Vec3::ZERO, &[], &smooth);
+    if let Some(card) = card {
+        let card = scene.doc.spawn("Card").material(card.clone());
+        let card = card.position(0.0, 6.0, 0.0).scale(80.0, 1.0, 80.0);
+        card.component("Mesh", &Mesh::plane()).build();
+    }
+    if is_closed {
+        scene.cube(v(0.4, 5.9, -6.8), v(9.0, 0.1, 9.0), matt());
+    }
+    let mut renderer = at_rest(1.0, &scene, SkyOpenness::Cells(tier))?;
+    let light = |place: Vec3| {
+        renderer.move_camera(place + from, turn);
+        let picture = renderer.render_hdr(20).expect("a frame should render");
+        picture.get_pixel(SIZE.0 / 2, SIZE.1 / 2).0[1]
+    };
+    Some(over_the_pattern(tier).map(light).collect())
+}
+
+/// A card of whose picture so many quarters are drawn.
+fn partly_drawn(tier: QualityTier, quarters: u32) -> Material {
+    let image = image::RgbaImage::from_fn(64, 64, |x, _| {
+        let alpha = if x < 16 * quarters { 255 } else { 0 };
+        image::Rgba([255, 255, 255, alpha])
+    });
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let path = folder.join(format!("card_of_{quarters}_quarters_{tier:?}.png"));
+    image.save(&path).expect("save texture");
+    matt()
+        .with_base_color_texture(path.to_string_lossy().into_owned())
+        .with_alpha_cutoff(0.5)
+}
+
+/// The mean of these places is what the card lets through. One place alone can be farther off.
+fn check_the_share_in_a_mirror(tier: QualityTier) {
+    let Some(open) = mirrored(None, false, tier) else {
+        return;
     };
     let mut wrong = Vec::new();
-    for tier in TIERS {
-        let Some(open) = seen(None, false, tier) else {
-            return;
-        };
-        for (picture, through) in &pictures {
-            let masked = matt()
-                .with_base_color_texture(picture.clone())
-                .with_alpha_cutoff(0.5);
-            let under = seen(Some(&masked), false, tier).expect("a GPU");
-            let closed = seen(Some(&masked), true, tier).expect("a GPU");
-            let all = under.iter().zip(&closed).zip(&open);
-            let shares = all.map(|((under, closed), open)| (under - closed) / (open - closed));
-            let shares: Vec<f32> = shares.collect();
-            let mean = shares.iter().sum::<f32>() / shares.len() as f32;
-            println!("{tier:?}, {through}: {mean:.3} on average, {shares:.2?}");
-            if (mean - through).abs() > 0.1 {
-                wrong.push(format!("{tier:?}, {through}: {mean:.3}, {shares:.2?}"));
-            }
+    for quarters in [1, 2, 3] {
+        let (card, through) = (partly_drawn(tier, quarters), 1.0 - quarters as f32 / 4.0);
+        let under = mirrored(Some(&card), false, tier).expect("a GPU");
+        let closed = mirrored(Some(&card), true, tier).expect("a GPU");
+        let all = under.iter().zip(&closed).zip(&open);
+        let shares = all.map(|((under, closed), open)| (under - closed) / (open - closed));
+        let shares: Vec<f32> = shares.collect();
+        let mean = shares.iter().sum::<f32>() / shares.len() as f32;
+        let line = format!("{tier:?}, {through}: {mean:.3} on average, {shares:.2?}");
+        println!("{line}");
+        if (mean - through).abs() > 0.1 {
+            wrong.push(line);
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+// REQ-RND-156, criterion 7
+#[test]
+fn req_rnd_156_a_smooth_floor_mirrors_the_share_of_a_card_at_low() {
+    check_the_share_in_a_mirror(QualityTier::Low);
+}
+
+// REQ-RND-156, criterion 7
+#[test]
+fn req_rnd_156_a_smooth_floor_mirrors_the_share_of_a_card_at_medium() {
+    check_the_share_in_a_mirror(QualityTier::Medium);
+}
+
+// REQ-RND-156, criterion 7
+#[test]
+fn req_rnd_156_a_smooth_floor_mirrors_the_share_of_a_card_at_high() {
+    check_the_share_in_a_mirror(QualityTier::High);
 }
 
 // REQ-RND-156, criterion 12

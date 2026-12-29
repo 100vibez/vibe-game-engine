@@ -128,14 +128,11 @@ impl Occluders {
             return way;
         }
         let ray = Ray::new(origin, direction);
-        let mut nearest: Option<(Hit, &TraceTriangle)> = None;
-        // Which cards are in front of the nearest wall is only known at the end.
-        let mut cards: Vec<Card> = Vec::new();
-        let mut wall = reach;
+        let mut met = Met::new(origin, direction, reach);
         let mut waiting = Waiting::default();
         waiting.push(0, ray.entry(&self.tree.nodes[0]));
         while let Some((index, near)) = waiting.pop() {
-            if near > wall {
+            if near > met.wall {
                 continue;
             }
             let node = &self.tree.nodes[index as usize];
@@ -147,25 +144,14 @@ impl Occluders {
             let triangles = node.first as usize..(node.first + node.count) as usize;
             let covers = &self.covers[triangles.clone()];
             for (triangle, cover) in self.tree.triangles[triangles].iter().zip(covers) {
-                let hit = hit(triangle, origin, direction).filter(|hit| hit.distance <= wall);
-                let Some(hit) = hit else {
-                    continue;
-                };
-                if *cover < 1.0 {
-                    let distance = hit.distance;
-                    let card = hit.is_its_own.then_some((distance, *cover));
-                    cards.extend(card);
-                } else if is_before((&hit, triangle), nearest.as_ref()) {
-                    wall = hit.distance;
-                    nearest = Some((hit, triangle));
-                }
+                met.take(triangle, *cover);
             }
-            if takes_any && nearest.is_some() {
+            if takes_any && met.nearest.is_some() {
                 break;
             }
         }
-        way.open = through(&mut cards, nearest.as_ref().map_or(reach, |_| wall));
-        if let Some((hit, triangle)) = nearest {
+        way.open = through(&mut met.cards, met.wall);
+        if let Some((hit, triangle)) = met.nearest {
             way.from_inside = hit.is_back;
             let through = std::mem::replace(&mut way.open, 0.0);
             way.wall = Some(Wall::of(triangle, direction, (hit.distance, through)));
@@ -176,6 +162,44 @@ impl Occluders {
 
 /// How far away a ray meets a card, and what the card holds back.
 type Card = (f32, f32);
+
+/// What a ray has met so far.
+struct Met<'a> {
+    origin: Vec3,
+    direction: Vec3,
+    /// How far away the nearest wall is, or the end of the reach.
+    wall: f32,
+    nearest: Option<(Hit, &'a TraceTriangle)>,
+    /// Which cards are in front of the nearest wall is only known at the end.
+    cards: Vec<Card>,
+}
+
+impl<'a> Met<'a> {
+    fn new(origin: Vec3, direction: Vec3, reach: f32) -> Self {
+        Self {
+            origin,
+            direction,
+            wall: reach,
+            nearest: None,
+            cards: Vec::new(),
+        }
+    }
+
+    /// Looks at a triangle, which holds back `cover` of the light.
+    fn take(&mut self, triangle: &'a TraceTriangle, cover: f32) {
+        let hit = hit(triangle, self.origin, self.direction);
+        let Some(hit) = hit.filter(|hit| hit.distance <= self.wall) else {
+            return;
+        };
+        if cover < 1.0 {
+            let card = (hit.distance, cover);
+            self.cards.extend(hit.is_its_own.then_some(card));
+        } else if is_before((&hit, triangle), self.nearest.as_ref()) {
+            self.wall = hit.distance;
+            self.nearest = Some((hit, triangle));
+        }
+    }
+}
 
 /// The part of the light that comes through the cards that are nearer than a wall. They are taken in
 /// the order of their distance, because a product of rounded numbers depends on the order.
