@@ -90,13 +90,14 @@ impl Model {
             let parent = node.parent.and_then(|parent| levels.get(parent)?.clone());
             levels.push(parent.or_else(|| named.as_ref().map(shown_in)));
         }
-        let places = self.places_at_rest();
+        let places = self.places_at_rest().into_iter().zip(self.casters());
         let nodes = self.nodes.iter().zip(places).zip(levels);
         nodes
-            .filter_map(|((node, place), levels)| {
+            .filter_map(|((node, (place, cast_shadows)), levels)| {
                 let mesh = PlacedMesh {
                     mesh_index: node.mesh?,
                     transform: place.to_cols_array_2d(),
+                    cast_shadows,
                 };
                 Some((mesh, levels.unwrap_or(0..count)))
             })
@@ -142,6 +143,7 @@ mod tests {
                 parent: *parent,
                 mesh: has_mesh.then_some(index),
                 transform: Mat4::IDENTITY.to_cols_array_2d(),
+                cast_shadows: true,
             });
         }
         model

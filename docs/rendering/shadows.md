@@ -98,3 +98,27 @@ Each mark names one lamp and covers all model pieces of the entity and its curre
 ```
 
 In game code, insert `ExcludeFromLampShadow { lamp: Some(reference) }` on the root, using an `EntityRef` for the lamp. Remove the component to restore casting on the next frame, for example when the lid closes. The sized-lamp ray shadow honours the same exclusions, including changes while the game runs. So does the [light that bounces](ibl.md) from what the lamp lights; it still meets the bowl itself.
+
+## An object that casts no shadow
+
+Some things are seen and must not shade: the far backing of a wood under a low sun, or a sheet of water. Set `cast_shadows` of the `Mesh` to `false`, and nothing of the entity is drawn into a shadow map of the sun or of a lamp, and the ray shadow of a sized lamp does not find it. It is drawn and lit as before, and the shadows of other things fall on it.
+
+```json
+"Mesh": { "source": { "Asset": "kits/wood_backing.glb" }, "cast_shadows": false }
+```
+
+![A cube under a lamp, casting its shadow on the left and told to cast none on the right](images/object-that-casts-no-shadow.jpg)
+
+In game code it is `Mesh::asset("kits/wood_backing.glb").without_shadow()`. A scene file that does not have the field casts, and the field is not written when it is `true`.
+
+A model can say the same for a part of itself, so that a kit carries it. A node with this property casts no shadow, with everything that hangs on it:
+
+```json
+{ "name": "backing", "mesh": 3, "extras": { "cast_shadows": false } }
+```
+
+Modelling programs write the properties that an author gives an object into `extras`. A part casts if its node and the entity both say so. Such a part is drawn with a call of its own, also where it shares a material with parts that cast.
+
+Something that casts no shadow costs the shadow maps nothing when it moves: the kept maps of lamps and of the sun are not drawn again for it (REQ-RND-157). The switch is not one of the render choices, and it is the same on every level of hardware.
+
+It is a switch for the shadow maps and the ray shadow of a lamp. [Contact shadows](#contact-shadows), ambient occlusion, bounced light and reflections still see the object. To keep something out of the map of one lamp alone, use the mark above.

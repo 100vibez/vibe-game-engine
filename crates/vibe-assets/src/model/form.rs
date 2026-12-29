@@ -21,7 +21,7 @@ const MAGIC: [u8; 4] = *b"VMDL";
 
 /// The version of the form of a model in a pack. It is raised when the form changes; a game
 /// refuses a model of another version and says to build the pack again.
-pub const MODEL_FORM_VERSION: u32 = 4;
+pub const MODEL_FORM_VERSION: u32 = 5;
 
 /// The model in the form of the engine. `folder` is the folder of the model file: the names of
 /// picture files are kept relative to it.
@@ -36,6 +36,7 @@ pub(crate) fn encode(model: &Model, folder: Option<&Path>) -> Vec<u8> {
         out.index(node.parent);
         out.index(node.mesh);
         node.transform.iter().flatten().for_each(|&v| out.f32(v));
+        out.flag(node.cast_shadows);
     }
     out.len(model.clips.len());
     model

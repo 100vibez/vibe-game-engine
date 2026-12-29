@@ -4,8 +4,10 @@ use crate::vertex::Vertex;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+mod component;
 mod gpu;
 
+pub use component::Mesh;
 pub use gpu::SecondCoordinates;
 
 /// Mesh data containing vertices and indices
@@ -366,6 +368,8 @@ pub struct GpuMesh {
     pub chunks: std::sync::Arc<[MeshChunk]>,
     /// The second texture coordinate of each vertex, if maps of the material read one.
     pub second_coordinates: Option<SecondCoordinates>,
+    /// Whether the model that it is a part of lets it cast a shadow (REQ-RND-157).
+    pub cast_shadows: bool,
 }
 
 /// Triangles of a mesh that are close to each other.
@@ -449,45 +453,6 @@ pub enum MeshSource {
 impl Default for MeshSource {
     fn default() -> Self {
         Self::Primitive(PrimitiveType::Cube)
-    }
-}
-
-/// Mesh component that references mesh data
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-#[derive(Default)]
-pub struct Mesh {
-    /// Source of the mesh data
-    pub source: MeshSource,
-}
-vibe_core::component!(Mesh);
-
-impl Mesh {
-    /// Create a mesh from a primitive type
-    #[must_use]
-    pub fn primitive(primitive: PrimitiveType) -> Self {
-        Self {
-            source: MeshSource::Primitive(primitive),
-        }
-    }
-
-    /// Create a mesh from an asset path
-    pub fn asset(path: impl Into<String>) -> Self {
-        Self {
-            source: MeshSource::Asset(path.into()),
-        }
-    }
-
-    /// Create a cube mesh
-    #[must_use]
-    pub fn cube() -> Self {
-        Self::primitive(PrimitiveType::Cube)
-    }
-
-    /// Create a plane mesh
-    #[must_use]
-    pub fn plane() -> Self {
-        Self::primitive(PrimitiveType::Plane)
     }
 }
 

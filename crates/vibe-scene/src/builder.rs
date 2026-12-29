@@ -174,7 +174,7 @@ impl<'a> EntityBuilder<'a> {
     }
 
     fn with_mesh(mut self, source: MeshSource) -> Self {
-        let mesh = Mesh { source };
+        let mesh = Mesh::from(source);
         if let Ok(data) = ComponentData::from_value(&mesh) {
             self.entity.components.insert("Mesh".to_string(), data);
         }

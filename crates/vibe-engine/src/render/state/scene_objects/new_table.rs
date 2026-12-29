@@ -37,6 +37,16 @@ pub(super) struct Piece<'a> {
     pub kind: SurfaceKind,
     pub glass: [f32; 2],
     pub double_sided: bool,
+    /// Whether the scene lets the entity cast a shadow. The mesh says the same for its part
+    /// of a model (REQ-RND-157).
+    pub cast_shadows: bool,
+}
+
+impl Piece<'_> {
+    /// Whether the scene and the model let it cast a shadow.
+    pub fn casts_shadows(&self) -> bool {
+        self.cast_shadows && self.mesh.cast_shadows
+    }
 }
 
 /// The contents of a new table.

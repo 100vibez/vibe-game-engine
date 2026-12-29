@@ -76,6 +76,7 @@ fn node(input: &mut Reader) -> Result<ModelNode, ModelError> {
         parent,
         mesh,
         transform,
+        cast_shadows: input.flag()?,
     })
 }
 

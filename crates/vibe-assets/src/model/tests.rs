@@ -65,6 +65,7 @@ fn nodes() -> Vec<ModelNode> {
             parent: Some(0),
             mesh: None,
             transform: [[0.5; 4]; 4],
+            cast_shadows: false,
         },
         ModelNode::of_mesh(1, [[2.0; 4]; 4]),
     ]
@@ -154,6 +155,17 @@ fn req_asset_018_a_model_goes_through_the_form_unchanged() {
     let form = encode(&model, Some(&folder()));
     let read = decode(&form, Some(&folder())).expect("the form is read");
     assert_eq!(read, model);
+}
+
+// REQ-RND-157, criterion 2
+#[test]
+fn req_rnd_157_a_pack_keeps_what_casts_no_shadow() {
+    let form = encode(&model(&folder()), Some(&folder()));
+    let read = decode(&form, Some(&folder())).expect("the form is read");
+    let own: Vec<_> = read.nodes.iter().map(|node| node.cast_shadows).collect();
+    assert_eq!(own, [true, false, true]);
+    assert_eq!(read.casters(), own);
+    const { assert!(MODEL_FORM_VERSION >= 5) };
 }
 
 #[test]

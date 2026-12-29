@@ -35,9 +35,24 @@ impl Nodes {
             parent,
             mesh: node.mesh().map(|mesh| mesh.index()),
             transform: node.transform().matrix(),
+            cast_shadows: casts_shadows(node),
         });
         for child in node.children() {
             self.add(&child, Some(place));
         }
     }
+}
+
+/// Whether a node casts a shadow (REQ-RND-157). It does unless its `extras` say
+/// `"cast_shadows": false`; modelling programs write the properties that an author gives an
+/// object there. Anything else than `false` is read as yes.
+fn casts_shadows(node: &gltf::Node) -> bool {
+    let Some(extras) = node.extras() else {
+        return true;
+    };
+    let extras: Option<serde_json::Value> = serde_json::from_str(extras.get()).ok();
+    let says = extras
+        .as_ref()
+        .and_then(|extras| extras.get("cast_shadows"));
+    says.and_then(serde_json::Value::as_bool) != Some(false)
 }

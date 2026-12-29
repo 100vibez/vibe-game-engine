@@ -20,6 +20,11 @@ pub struct ModelNode {
 
     /// The place at rest relative to the parent, as a column-major matrix.
     pub transform: [[f32; 4]; 4],
+
+    /// Whether the mesh of this node and of all that hangs on it casts a shadow
+    /// (REQ-RND-157). A glTF file says no with `"extras": {"cast_shadows": false}` at the
+    /// node.
+    pub cast_shadows: bool,
 }
 
 impl ModelNode {
@@ -32,6 +37,7 @@ impl ModelNode {
             parent: None,
             mesh: Some(mesh),
             transform,
+            cast_shadows: true,
         }
     }
 }
@@ -44,6 +50,9 @@ pub struct PlacedMesh {
 
     /// Column-major transform relative to the origin of the model.
     pub transform: [[f32; 4]; 4],
+
+    /// Whether it casts a shadow: its node and every node that this one hangs on say so.
+    pub cast_shadows: bool,
 }
 
 impl Model {
@@ -58,6 +67,18 @@ impl Model {
             places.push(parent * Mat4::from_cols_array_2d(&node.transform));
         }
         places
+    }
+
+    /// Whether each node casts a shadow, in the order of [`Model::nodes`]: it and every node
+    /// that it hangs on say so.
+    #[must_use]
+    pub fn casters(&self) -> Vec<bool> {
+        let mut casters: Vec<bool> = Vec::with_capacity(self.nodes.len());
+        for node in &self.nodes {
+            let parent = node.parent.and_then(|parent| casters.get(parent));
+            casters.push(node.cast_shadows && parent.copied().unwrap_or(true));
+        }
+        casters
     }
 
     /// The meshes that the nodes show, each with its place at rest, in the order of the nodes.

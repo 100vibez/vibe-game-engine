@@ -72,6 +72,8 @@ pub(crate) struct RenderableEntity {
     pub mesh: Arc<MeshSource>,
     /// The handle of the model, if the mesh is one.
     pub model: Option<AssetId>,
+    /// Whether the scene lets it cast a shadow (REQ-RND-157).
+    pub cast_shadows: bool,
 }
 
 /// Copies of the components of an entity, and when they were changed last.
@@ -233,6 +235,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                     textures: material.map_or([None; 5], |(_, _, textures)| *textures),
                     mesh: Arc::clone(&known.mesh.1),
                     model: known.mesh.2,
+                    cast_shadows: mesh.cast_shadows,
                 }
             })
             .collect()

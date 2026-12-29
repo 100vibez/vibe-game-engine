@@ -49,6 +49,7 @@ impl GpuMesh {
             proxy: Arc::new(ProxyMesh::new(&data.vertices, &data.indices)),
             chunks: chunks.into(),
             second_coordinates: None,
+            cast_shadows: true,
         }
     }
 }

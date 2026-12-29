@@ -192,6 +192,7 @@ impl RenderState {
                         kind: surface_kind(material),
                         glass: [0.0; 2],
                         double_sided: false,
+                        cast_shadows: entity.cast_shadows,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -209,6 +210,7 @@ impl RenderState {
                         kind: part.kind,
                         glass: part.glass,
                         double_sided: part.double_sided,
+                        cast_shadows: entity.cast_shadows,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -277,6 +279,7 @@ impl RenderState {
             material: material.clone(),
             kind: piece.kind,
             double_sided: piece.double_sided,
+            cast_shadows: piece.casts_shadows(),
             hides_repeats,
             row,
             local: chunk.bounds,
@@ -318,9 +321,11 @@ impl RenderState {
         (values, bound.map(|bound| bound.group))
     }
 
-    /// Adds what rays hit of a piece, if there are rays.
+    /// Adds what rays hit of a piece, if there are rays. They are those of the shadow of a
+    /// lamp, so what casts no shadow is not among them (REQ-RND-157).
     fn add_ray_piece(&self, new: &mut NewTable, piece: &Piece<'_>, row: u32) {
         if piece.kind == SurfaceKind::Transparent
+            || !piece.casts_shadows()
             || !RasterRays::wants(&self.context, &self.settings.config)
         {
             return;

@@ -18,6 +18,7 @@ struct Look {
     place: [u32; 4],
     transform: [u32; 16],
     moving: bool,
+    is_caster: bool,
     holes: Option<[u32; 8]>,
 }
 
@@ -48,6 +49,7 @@ fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
         place: center.extend(radius).to_array().map(f32::to_bits),
         transform: bytemuck::cast(row.model),
         moving: object.moving,
+        is_caster: object.is_caster(),
         holes,
     }
 }
@@ -103,13 +105,35 @@ pub(super) fn changed_places(
             (
                 object.bounds,
                 object.moving,
-                (object.kind != SurfaceKind::Transparent).then_some(object.entity),
+                object.is_caster().then_some(object.entity),
             )
         })
         .collect()
 }
 
+/// The changes of a frame among the still objects that cast a shadow. What casts none
+/// changes no shadow map (REQ-RND-157).
+#[derive(Default)]
+pub(super) struct StillCasters {
+    /// Places where a still caster appeared or disappeared in this frame.
+    pub changes: Vec<Bounds>,
+    /// Places of the casters that count as still from this frame on.
+    pub settled: Vec<Bounds>,
+}
+
+impl StillCasters {
+    pub(super) fn clear(&mut self) {
+        self.changes.clear();
+        self.settled.clear();
+    }
+}
+
 impl super::ObjectTable {
+    /// As [`Self::still_changes`] and [`Self::settled`], of the objects that cast a shadow.
+    pub(crate) fn still_casters(&self) -> (&[Bounds], &[Bounds]) {
+        (&self.still_casters.changes, &self.still_casters.settled)
+    }
+
     pub(crate) fn caster_changes(&self) -> impl Iterator<Item = (vibe_core::ecs::Entity, &Bounds)> {
         self.changed_entities
             .iter()
