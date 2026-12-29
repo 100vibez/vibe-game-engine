@@ -156,10 +156,10 @@ fn req_rnd_159_where_the_curve_has_no_depth_the_light_is_as_without_fog() {
     assert_eq!(largest(&plain, &fogged), 0.0);
 }
 
-/// Criterion 3: nearer than the first knot the depth is that of the first knot, and beyond the
-/// last the curve goes on with its last slope.
+/// Criterion 3: the depth rises straight from none at the camera to the first knot, and beyond
+/// the last the curve goes on with its last slope.
 #[test]
-fn req_rnd_159_the_curve_goes_on_before_its_first_knot_and_beyond_its_last() {
+fn req_rnd_159_the_curve_rises_from_the_camera_and_goes_on_beyond_its_last_knot() {
     let (plain, fogged) = require_gpu!(View::at(110.0).pair(&fog(knots(), None)));
     let beyond = through(plain, [1.0, 1.2, 1.2], TOWARDS);
     assert_near(fogged, beyond, "40 m beyond the last knot");
@@ -168,12 +168,16 @@ fn req_rnd_159_the_curve_goes_on_before_its_first_knot_and_beyond_its_last() {
         FogKnot::new(80.0, [0.9, 0.9, 0.9]),
     ];
     let (plain, fogged) = require_gpu!(View::at(20.0).pair(&fog(late, None)));
-    let before = through(plain, [0.3, 0.5, 0.7], TOWARDS);
-    assert_near(fogged, before, "before the first knot");
+    let before = through(plain, [0.15, 0.25, 0.35], TOWARDS);
+    assert_near(fogged, before, "half the way to the first knot");
     let one = vec![FogKnot::new(40.0, [0.3, 0.5, 0.7])];
     let (plain, fogged) = require_gpu!(View::at(90.0).pair(&fog(one, None)));
-    let level = through(plain, [0.3, 0.5, 0.7], TOWARDS);
-    assert_near(fogged, level, "a curve of one knot");
+    let straight = through(plain, [0.675, 1.125, 1.575], TOWARDS);
+    assert_near(
+        fogged,
+        straight,
+        "a curve of one knot is fog of one density",
+    );
 }
 
 /// Criterion 4: towards the sun the fog has its first colour and depth, away from it the

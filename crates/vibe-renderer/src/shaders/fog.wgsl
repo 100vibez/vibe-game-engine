@@ -16,19 +16,30 @@ struct FogParams {
     // The ambient light of the scene after the exposure (xyz), and the distance from the camera
     // that the exponential modes leave clear (w)
     ambient: vec4<f32>,
+    // The knots of the curve by distance (REQ-RND-159): the optical depth towards the sun for
+    // red, green and blue (xyz), and the distance (w)
+    knots: array<vec4<f32>, 24>,
+    // The optical depth of each knot away from the sun (xyz)
+    knots_away: array<vec4<f32>, 24>,
+    // The colour of the fog away from the sun (xyz), and the number of knots (w)
+    away: vec4<f32>,
+    // The cosine of the angle to the sun up to which the fog is that towards it (x) and from
+    // which it is that away from it (y); 1 where the two differ and a sun lights the scene
+    // (z); 1 where the sky is seen through the fog (w)
+    turn: vec4<f32>,
 }
 
 /// The fog between the camera and a place: the part of the light of the place that comes
 /// through it, and the light that the fog itself sends towards the camera.
 struct Fog {
-    through: f32,
+    through: vec3<f32>,
     light: vec3<f32>,
 }
 
 const FOG_PI: f32 = 3.14159265;
 
 /// Extracts fog mode from the uniform (stored as f32 bit pattern).
-/// Returns: 0 = linear, 1 = exponential, 2 = exponential squared
+/// Returns: 0 = linear, 1 = exponential, 2 = exponential squared, 3 = a curve by distance
 fn get_fog_mode() -> u32 {
     return u32(fog.mode_enabled.x);
 }
@@ -107,9 +118,51 @@ fn fog_light(direction: vec3<f32>) -> vec3<f32> {
     if fog.mode_enabled.z == 0.0 {
         return albedo;
     }
+    return albedo * fog_lit_by(direction);
+}
+
+/// The light that reaches lit fog and that it sends along `direction`, for an albedo of 1.
+fn fog_lit_by(direction: vec3<f32>) -> vec3<f32> {
     let phase = fog_turned(dot(direction, fog.sun_direction.xyz));
     let around = fog_sky_light() + fog.ambient.xyz;
-    return albedo * (fog.sun_light.xyz * phase + around);
+    return fog.sun_light.xyz * phase + around;
+}
+
+/// Whether the sky is seen through the fog, too. Without, the fog lies on objects only.
+fn fog_over_sky() -> bool {
+    return fog.turn.w > 0.0;
+}
+
+/// The fog of the curve by distance (REQ-RND-159) on a way of `distance` metres along
+/// `direction`: its optical depth for each colour is straight between the knots, that of the
+/// first knot before it, and goes on with the last slope beyond the last. Where the fog has a
+/// second colour, the results towards the sun and away from it are blended by the angle of the
+/// way to the sun.
+fn fog_by_curve(distance: f32, direction: vec3<f32>) -> Fog {
+    let count = u32(fog.away.w);
+    var i = 1u;
+    for (; i + 1u < count; i++) {
+        if distance < fog.knots[i].w {
+            break;
+        }
+    }
+    let near = fog.knots[i - 1u];
+    let far = fog.knots[i];
+    // Above 1 beyond the last knot: the last slope goes on.
+    let part = max((distance - near.w) / max(far.w - near.w, 1e-6), 0.0);
+    var through = exp(-max(mix(near.xyz, far.xyz, part), vec3<f32>(0.0)));
+    var light = fog.color_density.xyz * (1.0 - through);
+    if fog.turn.z > 0.0 {
+        let depth_away = mix(fog.knots_away[i - 1u].xyz, fog.knots_away[i].xyz, part);
+        let through_away = exp(-max(depth_away, vec3<f32>(0.0)));
+        let towards = smoothstep(fog.turn.y, fog.turn.x, dot(direction, fog.sun_direction.xyz));
+        light = mix(fog.away.xyz * (1.0 - through_away), light, towards);
+        through = mix(through_away, through, towards);
+    }
+    if fog.mode_enabled.z != 0.0 {
+        light *= fog_lit_by(direction);
+    }
+    return Fog(through, light);
 }
 
 /// The distance from the camera that the exponential modes leave clear, 0 in linear fog
@@ -123,18 +176,25 @@ fn fog_clear_distance() -> f32 {
 /// of level water.
 fn fog_on_the_way(position: vec3<f32>, begin: vec3<f32>, eye: vec3<f32>) -> Fog {
     if !is_fog_enabled() {
-        return Fog(1.0, vec3<f32>(0.0));
+        return Fog(vec3<f32>(1.0), vec3<f32>(0.0));
     }
     let way = position - begin;
     let distance = length(way);
     let direction = way / max(distance, 1e-6);
+    if get_fog_mode() == 3u {
+        // The curve counts from the eye, also where the way begins later.
+        let before = fog_by_curve(length(begin - eye), direction);
+        let whole = fog_by_curve(length(position - eye), direction);
+        let through = whole.through / max(before.through, vec3<f32>(1e-6));
+        return Fog(through, (whole.light - before.light) / max(before.through, vec3<f32>(1e-6)));
+    }
     var s = 0.0;
     let clear = fog_clear_distance();
     if clear > 0.0 {
         let skipped = clamp(clear - length(begin - eye), 0.0, distance);
         if skipped >= distance {
             // Nearer than the clear distance: the light of the place, exactly.
-            return Fog(1.0, vec3<f32>(0.0));
+            return Fog(vec3<f32>(1.0), vec3<f32>(0.0));
         }
         let foggy_from = begin.y + direction.y * skipped;
         s = (distance - skipped) * fog_mean_density(foggy_from, position.y);
@@ -142,7 +202,7 @@ fn fog_on_the_way(position: vec3<f32>, begin: vec3<f32>, eye: vec3<f32>) -> Fog 
         s = distance * fog_mean_density(begin.y, position.y);
     }
     let amount = fog_amount(s);
-    return Fog(1.0 - amount, fog_light(direction) * amount);
+    return Fog(vec3<f32>(1.0 - amount), fog_light(direction) * amount);
 }
 
 /// The fog between `eye`, where the ray of the camera starts, and a place.

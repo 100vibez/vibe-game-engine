@@ -10,35 +10,44 @@ fn fog(knots: Vec<FogKnot>, away: Option<FogAway>) -> FogSettings {
     }
 }
 
-// Criterion 1
+// Criterion 8
 #[test]
 fn req_rnd_159_the_knots_reach_the_shader_in_the_order_of_their_distances() {
     let far = FogKnot::new(100.0, [0.3, 0.2, -0.1]).with_away([0.1, 0.1, 0.1]);
-    let near = FogKnot::new(8.0, [0.0, 0.0, 0.0]);
+    let near = FogKnot::new(8.0, [0.01, 0.02, 0.03]);
     let sent = FogUniform::from(&fog(vec![far, near], None));
     assert_eq!(sent.mode_enabled[0], 3.0);
     assert_eq!(sent.mode_enabled[1], 1.0);
-    assert_eq!(sent.away[3], 2.0, "the number of knots");
-    assert_eq!(sent.knots[0], [0.0, 0.0, 0.0, 8.0]);
-    assert_eq!(sent.knots[1], [0.3, 0.2, 0.0, 100.0], "no depth below 0");
-    assert_eq!(
-        sent.knots_away[0],
-        [0.0, 0.0, 0.0, 0.0],
-        "as towards the sun"
-    );
-    assert_eq!(sent.knots_away[1], [0.1, 0.1, 0.1, 0.0]);
+    assert_eq!(sent.away[3], 3.0, "the knots, with the one at the camera");
+    assert_eq!(sent.knots[0], [0.0; 4]);
+    assert_eq!(sent.knots[1], [0.01, 0.02, 0.03, 8.0]);
+    assert_eq!(sent.knots[2], [0.3, 0.2, 0.0, 100.0], "no depth below 0");
+    let as_towards = [0.01, 0.02, 0.03, 0.0];
+    assert_eq!(sent.knots_away[1], as_towards, "as towards the sun");
+    assert_eq!(sent.knots_away[2], [0.1, 0.1, 0.1, 0.0]);
     assert_eq!(sent.ambient[3], 0.0, "the clear distance plays no part");
 }
 
 // Criterion 3
 #[test]
-fn req_rnd_159_a_curve_of_one_knot_is_level_and_one_without_knots_is_no_fog() {
+fn req_rnd_159_the_curve_begins_at_the_camera_without_depth() {
     let one = FogUniform::from(&fog(vec![FogKnot::new(50.0, [0.5, 0.4, 0.3])], None));
     assert_eq!(one.away[3], 2.0);
-    assert_eq!(one.knots[0], [0.5, 0.4, 0.3, 50.0]);
-    assert_eq!(one.knots[1], [0.5, 0.4, 0.3, 51.0]);
-    let none = FogUniform::from(&fog(Vec::new(), None));
-    assert_eq!(none.mode_enabled[1], 0.0, "a curve without knots is no fog");
+    assert_eq!(one.knots[0], [0.0; 4]);
+    assert_eq!(one.knots[1], [0.5, 0.4, 0.3, 50.0]);
+    // A knot at the camera, or behind it, says nothing: the depth there is 0.
+    let at_camera = vec![
+        FogKnot::new(0.0, [0.9; 3]),
+        FogKnot::new(-4.0, [0.9; 3]),
+        FogKnot::new(50.0, [0.5, 0.4, 0.3]),
+    ];
+    let sent = FogUniform::from(&fog(at_camera, None));
+    assert_eq!(sent.away[3], 2.0);
+    assert_eq!(sent.knots[0], [0.0; 4]);
+    for knots in [Vec::new(), vec![FogKnot::new(0.0, [0.9; 3])]] {
+        let none = FogUniform::from(&fog(knots, None));
+        assert_eq!(none.mode_enabled[1], 0.0, "no knot away from the camera");
+    }
     let off = FogSettings {
         enabled: false,
         ..fog(vec![FogKnot::new(50.0, [0.5; 3])], None)
@@ -46,7 +55,7 @@ fn req_rnd_159_a_curve_of_one_knot_is_level_and_one_without_knots_is_no_fog() {
     assert_eq!(FogUniform::from(&off).mode_enabled[1], 0.0);
 }
 
-// Criterion 3
+// Criterion 8: the knot at the camera is one of those that the shader reads.
 #[test]
 fn req_rnd_159_of_more_knots_than_the_shader_reads_the_nearest_are_kept() {
     let knots = (0..MAX_FOG_KNOTS + 3).rev();
@@ -108,7 +117,7 @@ fn req_rnd_159_whether_the_sky_is_seen_through_the_fog_reaches_the_shader() {
     assert_eq!(FogUniform::from(&alone).turn[3], 0.0);
 }
 
-// Criterion 9
+// Criterion 8
 #[test]
 fn req_rnd_159_a_scene_file_names_the_curve_and_an_older_file_reads_as_before() {
     let text = r#"{"enabled":true,"mode":"Curve","color":[0.9,0.7,0.5],"lit":false,

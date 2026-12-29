@@ -68,9 +68,10 @@ impl Default for FogAway {
 /// The fog by distance, for [`FogMode::Curve`](super::FogMode::Curve): the optical depth for
 /// each colour at knots, straight between them.
 ///
-/// Nearer than the first knot the depth is that of the first knot. Beyond the last it goes on
-/// with the slope of the last two. A curve of one knot has its depth everywhere, and a curve
-/// without knots is no fog. The shader reads the [`MAX_FOG_KNOTS`] nearest knots.
+/// The depth is 0 at the camera and rises straight to the first knot. Beyond the last knot it
+/// goes on with the last slope, so a curve of one knot is fog of one density for each colour.
+/// A curve without a knot away from the camera is no fog. The shader reads the
+/// [`MAX_FOG_KNOTS`] nearest knots, the one at the camera among them.
 ///
 /// The height falloff, the density and the clear distance of the fog play no part in this
 /// mode: the curve says all of it.
@@ -87,15 +88,21 @@ pub struct FogCurve {
 }
 
 impl FogCurve {
-    /// The knots as the shader reads them: by distance, at most [`MAX_FOG_KNOTS`], and at
-    /// least two where there is one, so that the last slope is level.
+    /// The knots as the shader reads them: the one at the camera, without depth, then those
+    /// away from it by distance, at most [`MAX_FOG_KNOTS`] in all. None where no knot is away
+    /// from the camera.
     pub(super) fn read(&self) -> Vec<FogKnot> {
+        let away_from_camera = |knot: &&FogKnot| knot.distance.is_finite() && knot.distance > 0.0;
         let mut knots: Vec<FogKnot> = self
             .knots
             .iter()
-            .filter(|knot| knot.distance.is_finite())
+            .filter(away_from_camera)
             .copied()
             .collect();
+        if knots.is_empty() {
+            return knots;
+        }
+        knots.push(FogKnot::new(0.0, [0.0; 3]));
         knots.sort_by(|a, b| a.distance.total_cmp(&b.distance));
         if knots.len() > MAX_FOG_KNOTS {
             log::warn!(
@@ -103,12 +110,6 @@ impl FogCurve {
                 knots.len() - MAX_FOG_KNOTS
             );
             knots.truncate(MAX_FOG_KNOTS);
-        }
-        if let [only] = knots[..] {
-            knots.push(FogKnot {
-                distance: only.distance + 1.0,
-                ..only
-            });
         }
         knots
     }
