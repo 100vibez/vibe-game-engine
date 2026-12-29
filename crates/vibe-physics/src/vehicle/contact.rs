@@ -39,6 +39,14 @@ pub(super) struct Touch {
 /// other, where a ray would jump. Ground steeper than `least_cosine` allows is a wall
 /// beside the wheel: then a ray under the centre of the wheel looks for the ground, which
 /// the ball touched later than the wall.
+///
+/// A ball that is in something before it moves has not come to it from above, and the cast
+/// has no side of it to tell: of a mesh it tells the nearest point of one triangle that the
+/// ball is in, whichever it looked at first, and beside a wall that can be an edge far under
+/// the wheel, with a normal that leans up like ground (issue #1712). What the wheel is in
+/// is then asked of its centre: the point of the world that is nearest to it is where the
+/// ball is deepest, and the direction from there to the centre is that of the face it is
+/// in, however the face is cut into triangles.
 pub(super) fn ground_under(
     world: &PhysicsWorld,
     filter: LibraryFilter<'_>,
@@ -51,6 +59,12 @@ pub(super) fn ground_under(
     let ball = Ball::new(wheel.radius);
     let start = Pose::from_parts(top, Quat::IDENTITY);
     let hit = world.first_touched(&ball, &start, -frame.up, reach, filter)?;
+    let hit = if hit.distance > 0.0 {
+        hit
+    } else {
+        let deepest = world.nearest_to(top, wheel.radius, filter);
+        deepest.unwrap_or(hit)
+    };
     if hit.normal.dot(frame.up) >= least_cosine {
         return Some(Touch {
             entity: hit.entity,
