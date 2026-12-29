@@ -186,13 +186,14 @@ impl ObjectTable {
             if drawn.places == 0 {
                 continue;
             }
-            for index in of.objects.clone() {
-                let placed = &self.placed.objects[index];
-                if !self.is_at_level(placed, drawn.level) || !sees(&placed.object) {
-                    continue;
-                }
+            let shown = |index: &usize| {
+                let placed = &self.placed.objects[*index];
+                self.is_at_level(placed, drawn.level) && sees(&placed.object)
+            };
+            for index in of.objects.clone().filter(shown) {
                 let batch = self.placed.batches[index] as usize;
-                seen.add(batch, drawn.places, &placed.object.bounds);
+                let bounds = &self.placed.objects[index].object.bounds;
+                seen.add(batch, drawn.places, bounds);
                 tiles.push((index, drawn.places));
             }
         }
