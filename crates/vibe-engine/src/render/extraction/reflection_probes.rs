@@ -50,10 +50,17 @@ pub(super) fn water(world: &mut World) -> Option<vibe_renderer::WaterBody> {
     Some(vibe_renderer::WaterBody {
         entity,
         water: settings,
-        time: world
-            .get_resource::<vibe_core::Time>()
-            .map(vibe_core::Time::elapsed_secs),
+        time: world_time(world),
     })
+}
+
+/// The time of the world in the picture of this frame, in seconds, if the world has a clock
+/// (REQ-CORE-035). It is not the time of the program: what follows it stands while a game
+/// has stopped its world, and is the same again when the world is set to the same time.
+fn world_time(world: &World) -> Option<f32> {
+    let clock = world.get_resource::<vibe_core::WorldClock>()?;
+    let fixed = world.get_resource::<vibe_core::FixedTime>()?;
+    Some(clock.drawn(fixed).as_secs_f32())
 }
 
 struct WaterWarning;

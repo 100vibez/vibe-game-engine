@@ -287,7 +287,8 @@ fn req_rnd_093_far_water_and_ground_meet_in_the_same_fog() {
 
 #[test]
 fn req_rnd_093_recorded_ripple_time_survives_resize() {
-    use vibe_engine::core::Time;
+    use std::time::Duration;
+    use vibe_engine::core::{FixedTime, WorldClock};
     let mut scene = basin(Vec3::new(0., 1.6, 6.), Vec3::new(0., 0.6, -6.));
     scene.cube(
         Vec3::new(0., 2., -12.),
@@ -299,9 +300,10 @@ fn req_rnd_093_recorded_ripple_time_survives_resize() {
     for mut body in world.query::<&mut LevelWater>().iter_mut(world) {
         body.ripples = 1.;
     }
-    let mut time = Time::new();
-    time.update(std::time::Duration::from_secs(8));
-    world.insert_resource(time);
+    let mut clock = WorldClock::default();
+    clock.set(Duration::from_secs(8));
+    world.insert_resource(clock);
+    world.insert_resource(FixedTime::default());
     let first = r.render(3).expect("water before resize");
     r.resize(WIDTH / 2, HEIGHT / 2);
     r.run(2).expect("smaller view");
@@ -311,11 +313,61 @@ fn req_rnd_093_recorded_ripple_time_survives_resize() {
         "resize changed the recorded ripple phase"
     );
     r.world_mut()
-        .resource_mut::<Time>()
-        .update(std::time::Duration::from_millis(450));
+        .resource_mut::<WorldClock>()
+        .set(Duration::from_millis(8450));
     assert!(
         first != r.render(1).expect("later phase"),
-        "advancing game time kept the ripples still"
+        "a later time of the world kept the ripples still"
+    );
+}
+
+// REQ-RND-093, criterion 1: the ripples are at the time of the world (REQ-CORE-035), which
+// a game stops and sets.
+#[test]
+fn req_rnd_093_ripples_are_at_the_time_of_the_world() {
+    use std::time::Duration;
+    use vibe_engine::core::{FixedTime, Time, WorldClock};
+    use vibe_engine::render::HeadlessRenderer;
+    let mut scene = basin(Vec3::new(0., 1.6, 6.), Vec3::new(0., 0.6, -6.));
+    scene.cube(
+        Vec3::new(0., 2., -12.),
+        Vec3::new(0.7, 4., 1.),
+        glow(Vec3::ONE),
+    );
+    let mut r = require_gpu!(scene.renderer(&RenderConfig::default()));
+    let world = r.world_mut();
+    for mut body in world.query::<&mut LevelWater>().iter_mut(world) {
+        body.ripples = 1.;
+    }
+    let mut clock = WorldClock::default();
+    clock.set(Duration::from_secs(8));
+    clock.pause();
+    world.insert_resource(clock);
+    world.insert_resource(FixedTime::default());
+    let mut time = Time::new();
+    time.update(Duration::from_secs(8));
+    world.insert_resource(time);
+    let stopped = r.render(3).expect("water at eight seconds");
+    // The program goes on, and the world does not.
+    let later = Duration::from_millis(450);
+    r.world_mut().resource_mut::<Time>().update(later);
+    assert!(
+        stopped == r.render(1).expect("the program is later"),
+        "the ripples moved while the clock of the world was stopped"
+    );
+    // A world that is set to another time has other water, and set back the same again, as
+    // a replay needs it.
+    let set = |r: &mut HeadlessRenderer, now: Duration| {
+        r.world_mut().resource_mut::<WorldClock>().set(now);
+        r.render(1).expect("the world at another time")
+    };
+    assert!(
+        stopped != set(&mut r, Duration::from_secs(8) + later),
+        "the ripples stood still when the world was set to a later time"
+    );
+    assert!(
+        stopped == set(&mut r, Duration::from_secs(8)),
+        "the same time of the world gave other water"
     );
 }
 
