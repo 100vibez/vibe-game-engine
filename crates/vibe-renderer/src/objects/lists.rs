@@ -3,10 +3,12 @@
 use std::ops::Range;
 
 use glam::{Mat4, Vec3};
+use vibe_core::ecs::Entity;
 use wgpu::Queue;
 
 use super::{BlendOrder, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::culling::Frustum;
+use crate::water::water_pieces;
 use crate::work::{count_camera, CountedQueue, ViewCounts};
 
 /// Instances that are drawn with one call.
@@ -48,6 +50,10 @@ impl DrawList {
 pub struct CameraLists {
     pub opaque: DrawList,
     pub masked: DrawList,
+    /// What the pass of level water draws and lights. It is solid and in no other list.
+    pub water: DrawList,
+    /// The numbers of the objects of [`Self::water`].
+    pub(crate) water_objects: Vec<usize>,
     /// From far to near.
     pub transparent: DrawList,
 }
@@ -163,13 +169,14 @@ impl ObjectTable {
     }
 
     /// Lists everything that the camera sees. While one level of detail gives way to another,
-    /// both are there.
+    /// both are there. `water` is the entity of the level water that has a pass of its own.
     #[must_use]
     pub fn camera_lists(
         &self,
         queue: &Queue,
         (view, projection): (&Mat4, &Mat4),
         eye: Vec3,
+        water: Option<Entity>,
     ) -> CameraLists {
         let frustum = Frustum::from_view_proj(&(*projection * *view));
         let order = BlendOrder::of(view);
@@ -181,10 +188,23 @@ impl ObjectTable {
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             }
         };
+        let water_objects = water.map_or_else(Vec::new, |entity| {
+            let is_seen = sees(SurfaceKind::Opaque);
+            water_pieces(&self.objects, entity, eye.y, is_seen)
+        });
+        let is_water = |object: &DrawObject| {
+            let same = |index: &usize| std::ptr::eq(&self.objects[*index], object);
+            water_objects.iter().any(same)
+        };
+        let is_opaque = sees(SurfaceKind::Opaque);
         CameraLists {
-            opaque: self.list_all(queue, Some(eye), sees(SurfaceKind::Opaque)),
+            opaque: self.list_all(queue, Some(eye), |object| {
+                is_opaque(object) && !is_water(object)
+            }),
+            water: self.list_all(queue, None, is_water),
             masked: self.list_all(queue, Some(eye), sees(SurfaceKind::Masked)),
             transparent: self.list_back_to_front(queue, order, sees(SurfaceKind::Transparent)),
+            water_objects,
         }
     }
 
@@ -211,7 +231,7 @@ impl ObjectTable {
     /// Counts what the camera sees of its lists: the solid things and those that are seen
     /// through, as far as the frame draws them.
     pub fn count_camera(&self, lists: &CameraLists, solid: bool, transparent: bool) {
-        let solid = [&lists.opaque, &lists.masked].map(|list| (list, solid));
+        let solid = [&lists.opaque, &lists.masked, &lists.water].map(|list| (list, solid));
         for (list, _) in solid
             .into_iter()
             .chain([(&lists.transparent, transparent)])

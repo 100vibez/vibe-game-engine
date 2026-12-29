@@ -125,6 +125,22 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
 
 @fragment
 fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOutput {
+    return surface_of(in, is_front);
+}
+
+/// Level water, which its own pass lights and gives its mirrored picture. Its depth and its normal
+/// are those of a solid surface.
+@fragment
+fn fs_water(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOutput {
+    var out = surface_of(in, is_front);
+    // No reflection is searched on the screen for the roughest surface.
+    out.reflectance = vec4<f32>(1.0, 0.0, 0.0, 0.0);
+    // No other surface sends out less than no light.
+    out.emissive = vec4<f32>(-1.0, 0.0, 0.0, 1.0);
+    return out;
+}
+
+fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
     let model = objects[in.row];
     let flags = u32(model.texture_params.x);
 

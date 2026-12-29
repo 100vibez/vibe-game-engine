@@ -24,18 +24,20 @@ struct Model {
 
 struct WaterPixel {
     @builtin(position) clip: vec4f, @location(0) position: vec3f,
-    // The colour of the material, without what a metal swallows
-    @location(1) base: vec3f, @location(2) roughness: f32,
+    // The colour of the material
+    @location(1) base: vec3f,
+    // Its metallic (x) and its roughness (y)
+    @location(2) material: vec2f,
     // Row of the look in the table of the scene
     @location(3) @interpolate(flat) look: u32,
 }
 @vertex fn water_vertex(@location(0) p: vec3f, @builtin(instance_index) row: u32) -> WaterPixel {
     let model = models[row];
     let position = model.model * vec4f(p, 1.);
-    let base = model.base.rgb * (1. - model.material.x);
     // The row of the look is in the flags above those of the textures (ADR-0218).
     let look = (u32(model.textures.x) >> 8u) & 15u;
-    return WaterPixel(camera.view_proj * position, position.xyz, base, model.material.y, look);
+    let clip = camera.view_proj * position;
+    return WaterPixel(clip, position.xyz, model.base.rgb, model.material.xy, look);
 }
 
 fn picture_position(p: vec3f) -> vec2f {
@@ -55,21 +57,15 @@ fn ripple_normal(p: vec2f) -> vec3f {
 /// What the water itself sends back of the light that enters it: that of the sun and of lamps
 /// with their shadows, of the sky and what bounces. The mirrored picture has the glare, so
 /// there is none here, and the caller takes off what is reflected.
-fn own_light(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> vec3f {
-    let p = pixel.position;
-    let at = vec2i(pixel.clip.xy);
-    var surface: Surface;
-    surface.position = p;
-    surface.viewer = viewer;
-    surface.normal = normal;
-    surface.flat_normal = vec3f(0., 1., 0.);
-    surface.albedo = pixel.base;
+fn own_light(water: Surface) -> vec3f {
+    var surface = water;
+    let p = surface.position;
+    let at = surface.pixel;
+    let normal = surface.normal;
+    let viewer = surface.viewer;
+    // What a metal swallows is no colour.
+    let base = surface.albedo * (1. - surface.metallic);
     surface.roughness = 1.;
-    surface.occlusion = 1.;
-    surface.pixel = at;
-    surface.look = pixel.look;
-    surface.turn_across = dpdx(normal);
-    surface.turn_down = dpdy(normal);
     flat_normal = surface.flat_normal;
     energy = SurfaceEnergy(vec3f(0.), vec3f(0.), 1.);
     look_begins(surface);
@@ -77,18 +73,36 @@ fn own_light(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> vec3f {
 
     let none = vec3f(0.);
     let sun = sun_reaches(p, flat_normal);
-    var light = calculate_directional_lights(p, normal, viewer, pixel.base, 0., 1., none, sun);
-    light += calculate_lamps(p, normal, viewer, pixel.base, 0., 1., none, at);
+    var light = calculate_directional_lights(p, normal, viewer, base, 0., 1., none, sun);
+    light += calculate_lamps(p, normal, viewer, base, 0., 1., none, at);
     let around = light_around(p, normal, viewer, reflect(-viewer, normal), 1.);
     let matt = lighting.ambient_color.xyz + around.matt;
-    return light + shaded(pixel.base * matt * screen_occlusion_at(at));
+    return light + shaded(base * matt * screen_occlusion_at(at));
+}
+
+/// The water as a surface that the scene lights.
+fn surface_of_water(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> Surface {
+    var surface: Surface;
+    surface.position = pixel.position;
+    surface.viewer = viewer;
+    surface.normal = normal;
+    surface.flat_normal = vec3f(0., 1., 0.);
+    surface.albedo = pixel.base;
+    surface.metallic = pixel.material.x;
+    surface.roughness = pixel.material.y;
+    surface.occlusion = 1.;
+    surface.pixel = vec2i(pixel.clip.xy);
+    surface.look = pixel.look;
+    surface.turn_across = dpdx(normal);
+    surface.turn_down = dpdy(normal);
+    return surface;
 }
 
 @fragment fn water_pixel(pixel: WaterPixel) -> @location(0) vec4f {
     let p = pixel.position;
     let incident = -toward_viewer(p);
     let normal = ripple_normal(p.xz);
-    let own = own_light(pixel, normal, -incident);
+    let surface = surface_of_water(pixel, normal, -incident);
     let base = picture_position(p);
     let dims = vec2i(textureDimensions(capture));
     let ij = clamp(vec2i(base * vec2f(dims)), vec2i(0), dims - 1);
@@ -96,8 +110,13 @@ fn own_light(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> vec3f {
     let hit = water.inverse_reflected * vec4f(base * vec2f(2,-2) + vec2f(-1,1), depth, 1);
     let reach = select(clamp(distance(p, hit.xyz / hit.w), 0.01, 1500.), 1500., depth >= 0.99999);
     let uv = picture_position(p + reflect(incident, normal) * reach);
-    if any(uv < vec2f(0.)) || any(uv > vec2f(1.)) { discard; }
-    let spread = pixel.roughness * pixel.roughness * 0.008 * min(reach, 14.);
+    if any(uv < vec2f(0.)) || any(uv > vec2f(1.)) {
+        // The mirrored picture ends here. No other pass lights the water, so it is an ordinary
+        // surface, which mirrors the sky and the probes.
+        return vec4f(light_of(surface), 1.);
+    }
+    let own = own_light(surface);
+    let spread = surface.roughness * surface.roughness * 0.008 * min(reach, 14.);
     let dx = vec2f(spread * f32(dims.y)/f32(dims.x), 0.);
     let dy = vec2f(0., spread);
     let light = 0.5 * textureSampleLevel(capture, linear_sampler, uv, 0).rgb

@@ -1,7 +1,6 @@
 //! Draw the reflected sky and objects, then shade only the visible triangles of the water.
 use super::lookup::Lookup;
 use super::pipeline::{target, Surface};
-use super::visible::WaterPieces;
 use crate::culling::Frustum;
 use crate::objects::{ObjectTable, SurfaceKind};
 use crate::pass::{Node, NodeContext, NodeError, PassResources};
@@ -68,7 +67,6 @@ pub(crate) struct WaterPass {
     capture: Mutex<Capture>,
     size: [u32; 2],
     targets: OnceLock<[TextureView; 2]>,
-    pieces: Mutex<WaterPieces>,
     sky: Surface,
     lookup: Lookup,
     view: Buffer,
@@ -96,7 +94,6 @@ impl WaterPass {
             capture: Mutex::new(Capture::for_water(d, q, shader)),
             size: [w, h],
             targets: OnceLock::new(),
-            pieces: Mutex::default(),
             sky: Surface::sky(d),
             lookup: Lookup::new(d, depth, shader),
             view: d.make_buffer(&BufferDescriptor {
@@ -188,14 +185,9 @@ impl Node for WaterPass {
         let Some(body) = r.water else {
             return Ok(());
         };
-        let main = Frustum::from_view_proj(&(r.camera_projection * r.camera_view));
         let table = r.object_table()?;
-        let pieces = self.pieces.lock().expect("water pieces").visible(
-            &table,
-            body.entity,
-            &main,
-            r.camera_position.y,
-        );
+        let numbers = &r.camera_lists.water_objects;
+        let pieces: Vec<_> = numbers.iter().map(|i| &table.objects()[*i]).collect();
         let Some(first) = pieces.first() else {
             return Ok(());
         };
