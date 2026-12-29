@@ -1,8 +1,7 @@
 // Draw the reflected sky with the main radiance model, including its sun disc.
 override guard_band: f32 = 1.;
 struct ReflectedSkyCamera {
-    main: mat4x4f, reflected: mat4x4f, inverse_reflected: mat4x4f,
-    eye: vec4f, incident: vec4f, wave: vec4f,
+    reflected: mat4x4f, inverse_reflected: mat4x4f, wave: vec4f,
 }
 @group(0) @binding(6) var<uniform> mirror: ReflectedSkyCamera;
 

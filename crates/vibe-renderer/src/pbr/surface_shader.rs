@@ -68,6 +68,9 @@ pub enum SurfaceEntry {
     Deferred,
     /// `vs_text` with `fs_lit` and `fs_shining`: texts in the world.
     Text,
+    /// `water_vertex` and `water_pixel`: level water, which mirrors a picture of its own
+    /// (ADR-0173).
+    LevelWater,
 }
 
 impl SurfaceEntry {
@@ -134,6 +137,7 @@ impl SurfaceShader {
             }
             SurfaceEntry::Deferred => shader_file!("surface/deferred.wgsl"),
             SurfaceEntry::Text => shader_file!("surface/text.wgsl"),
+            SurfaceEntry::LevelWater => shader_file!("surface/level_water.wgsl"),
         });
         parts.concat()
     }

@@ -5,11 +5,12 @@ use std::collections::BTreeSet;
 use super::*;
 use wgpu::naga;
 
-const ENTRIES: [SurfaceEntry; 4] = [
+const ENTRIES: [SurfaceEntry; 5] = [
     SurfaceEntry::Forward,
     SurfaceEntry::ForwardHidingRepeats,
     SurfaceEntry::Deferred,
     SurfaceEntry::Text,
+    SurfaceEntry::LevelWater,
 ];
 
 /// All 512 choices.
@@ -241,6 +242,8 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
         deferred_special: Deferred, true;
         text_plain: Text, false;
         text_special: Text, true;
+        level_water_plain: LevelWater, false;
+        level_water_special: LevelWater, true;
     }
 
     #[test]
@@ -252,6 +255,6 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
             }
         }
         assert_eq!(seen, cases().collect());
-        assert_eq!(seen.len(), 5632);
+        assert_eq!(seen.len(), 6976);
     }
 }
