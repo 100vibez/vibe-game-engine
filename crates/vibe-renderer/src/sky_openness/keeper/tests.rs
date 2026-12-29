@@ -196,6 +196,56 @@ fn req_rnd_156_another_camera_of_the_same_car_and_a_long_frame_are_no_cuts() {
     assert!(keeper.must_wait());
 }
 
+// REQ-RND-156, criterion 5
+#[test]
+fn req_rnd_156_a_cut_shows_no_block_of_the_scene_before() {
+    for (doubled, detail) in [
+        (&[2, 4][..], Detail::Coarse),
+        (&[0, 1, 2, 4][..], Detail::Coarse),
+    ] {
+        let mut keeper = Keeper::new(doubled, detail);
+        keeper.follow(Vec3::Y);
+        keeper.take_scene(Arc::new(Occluders::default()), &[]);
+        let open = made(&mut keeper);
+        // The threads are late from now on.
+        keeper.makers = Makers::with_threads(0);
+
+        // 20 m to the side, and a roof comes there in the same frame.
+        let eye = Vec3::new(20.0, 1.0, 0.0);
+        let changed = [Vec3::new(11.0, 6.0, -9.0), Vec3::new(29.0, 6.0, 9.0)];
+        keeper.follow(eye);
+        keeper.take_scene(roof(20.0), &[changed]);
+        assert!(keeper.must_wait(), "the scene is another one");
+        let new = keeper.wait();
+        let place = BlockPlace {
+            number: glam::IVec3::X,
+            doubled: 2,
+        };
+        let fresh = OpenBlock::new(place, &roof(20.0), None, detail);
+        let shown = new.iter().find(|block| block.place == place);
+        assert_eq!(shown.map(|block| &block.cells), Some(&fresh.cells));
+        // What was not made for this scene is not shown, also where its cells are narrower.
+        let is_old = |block: &BlockPlace| {
+            let [from, to] = block.depends_on(None);
+            let is_near = changed[0].cmple(to).all() && changed[1].cmpge(from).all();
+            is_near && keeper.is_ready(*block) && new.iter().all(|new| new.place != *block)
+        };
+        let old = keeper.known.keys().filter(|block| is_old(block)).count();
+        assert_eq!(old, 0, "blocks of the scene before are shown");
+        // A thread that ends late with the scene before does not bring one back.
+        let late = open
+            .into_iter()
+            .filter(|block| keeper.known.contains_key(&block.place));
+        let late: Vec<_> = late.collect();
+        let taken = late.into_iter().filter_map(|block| keeper.accept(1, block));
+        assert_eq!(
+            taken.count(),
+            0,
+            "late blocks of the scene before are taken"
+        );
+    }
+}
+
 /// One of the eight corners of a box.
 fn corner([low, high]: [Vec3; 2], bits: usize) -> Vec3 {
     let side = |axis: usize| [low[axis], high[axis]][bits >> axis & 1];

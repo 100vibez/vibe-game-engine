@@ -25,6 +25,11 @@ fn req_rnd_156_a_rough_floor_mirrors_no_sky_in_a_closed_room() {
     };
     let (eye, place) = (v(0.5, 2.0, 2.6), v(0.3, 0.0, 0.2));
     let span = vec![[v(-40.0, 5.0, -4.0), v(40.0, 6.0, 4.0)]];
+    // Its walls hide what the camera mirrors, which is 40 degrees above the ground.
+    let cut = vec![
+        [v(-60.0, 0.0, -9.0), v(60.0, 14.0, -3.3)],
+        [v(-60.0, 0.0, 3.3), v(60.0, 14.0, 9.0)],
+    ];
     let sees = |boxes: &[Block], openness| {
         let scene = scene(eye, place, boxes, &rough);
         light(&scene, place, openness)
@@ -35,7 +40,10 @@ fn req_rnd_156_a_rough_floor_mirrors_no_sky_in_a_closed_room() {
     for tier in TIERS {
         let sees = |boxes: &[Block]| sees(boxes, SkyOpenness::Cells(tier)).expect("a GPU") / whole;
         let (open, under, closed) = (sees(&[]), sees(&span), sees(&room()));
+        let cut = sees(&cut);
         println!("{tier:?}: open ground {open:.3}, under a span {under:.3}, a room {closed:.3}");
+        println!("{tier:?}: in a cut {cut:.3}");
+        assert!(cut < open - 0.2, "{tier:?}: {cut} in a cut");
         assert!(open > 0.7, "{tier:?}: {open} on open ground");
         assert!(under < open - 0.2, "{tier:?}: {under} under a span");
         assert!(closed < 0.05, "{tier:?}: {closed} in a closed room");
@@ -146,6 +154,65 @@ fn req_rnd_156_a_card_holds_back_what_its_mask_draws() {
         println!("{name}: {light:.3}, expected {expected:.3}");
         if (light - expected).abs() > 0.02 * none {
             wrong.push(format!("{name}: {light:.3}, expected {expected:.3}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+// REQ-RND-156, criterion 7
+#[test]
+fn req_rnd_156_a_smooth_floor_mirrors_the_share_of_the_sky_that_a_card_lets_through() {
+    let smooth = Material {
+        roughness: 0.1,
+        metallic: 1.0,
+        ..Default::default()
+    };
+    // A quarter and a half of the picture of the card are drawn.
+    let picture = |name: &str, parts: u32| {
+        let image = image::RgbaImage::from_fn(64, 64, |x, _| {
+            image::Rgba([255, 255, 255, if x < 16 * parts { 255 } else { 0 }])
+        });
+        let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        image.save(&path).expect("save texture");
+        path.to_string_lossy().into_owned()
+    };
+    let pictures = [
+        (picture("quarter_card.png", 1), 0.75),
+        (picture("half_card.png", 2), 0.5),
+        (picture("three_quarter_card.png", 3), 0.25),
+    ];
+    // Several places of the floor, as the cells around each are other ones.
+    let places = [0.3, 0.8, 1.4, 1.9].map(|x| v(x, 0.0, 0.2));
+    let seen = |card: Option<&Material>, place: Vec3, openness| {
+        let mut scene = scene(place + v(0.2, 2.0, 2.6), place, &[], &smooth);
+        if let Some(card) = card {
+            let card = scene.doc.spawn("Card").material(card.clone());
+            let card = card.position(0.0, 6.0, 0.0).scale(80.0, 1.0, 80.0);
+            card.component("Mesh", &Mesh::plane()).build();
+        }
+        light(&scene, place, openness)
+    };
+    if seen(None, places[0], SkyOpenness::None).is_none() {
+        return;
+    }
+    let mut wrong = Vec::new();
+    for tier in TIERS {
+        let seen = |card, place| seen(card, place, SkyOpenness::Cells(tier)).expect("a GPU");
+        for (picture, through) in &pictures {
+            let masked = matt()
+                .with_base_color_texture(picture.clone())
+                .with_alpha_cutoff(0.5);
+            let share = |place: Vec3| {
+                let (open, solid) = (seen(None, place), seen(Some(&matt()), place));
+                (seen(Some(&masked), place) - solid) / (open - solid)
+            };
+            let shares = places.map(share);
+            let mean = shares.iter().sum::<f32>() / shares.len() as f32;
+            println!("{tier:?}, {through} comes through: {shares:.3?}, on average {mean:.3}");
+            let is_near = |share: &f32| (share - through).abs() < 0.2;
+            if (mean - through).abs() > 0.1 || !shares.iter().all(is_near) {
+                wrong.push(format!("{tier:?}, {through}: {shares:.3?}"));
+            }
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");

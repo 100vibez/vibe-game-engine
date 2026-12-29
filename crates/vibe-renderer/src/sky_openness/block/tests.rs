@@ -1,6 +1,8 @@
 use super::*;
 use crate::sky_openness::Occluder;
 
+mod masks;
+
 /// A box, seen from outside.
 fn a_box(from: Vec3, to: Vec3, cover: f32) -> Vec<Occluder> {
     let corner = |bits: u32| {

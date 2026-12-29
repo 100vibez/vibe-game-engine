@@ -2,8 +2,9 @@
 
 use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Quat, Vec3};
+use vibe_engine::prelude::Transform;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{DirectionalLight, Material, QualityTier, SkyOpenness};
+use vibe_engine::renderer::{DirectionalLight, Material, Mesh, QualityTier, SkyOpenness};
 
 use crate::common::*;
 use crate::open_sky::{at_rest, light, matt, room, scene, v, wait_for_cells, Block};
@@ -56,6 +57,39 @@ fn req_rnd_156_a_cut_to_another_closed_room_shows_no_sky() {
             if light.iter().any(|light| *light > 0.02) {
                 wrong.push(format!("{tier:?}, {by} m: {light:.3?}"));
             }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+// REQ-RND-156, criterion 5
+#[test]
+fn req_rnd_156_a_cut_to_a_room_that_comes_with_it_shows_no_sky() {
+    let (eye, place) = (v(0.5, 2.0, 2.6), v(0.3, 0.0, 0.2));
+    let turn = Quat::from_mat4(&look_at_mat4(eye, place, Vec3::Y).inverse());
+    let open = scene(eye, place, &[], &matt());
+    let Some(whole) = light(&open, place, SkyOpenness::None) else {
+        return;
+    };
+    let away = Vec3::X * 20.0;
+    let mut wrong = Vec::new();
+    for tier in TIERS {
+        let mut renderer = at_rest(1.0, &open, SkyOpenness::Cells(tier)).expect("a GPU");
+        renderer.set_frame_seconds(1.0 / 60.0);
+        // The room stands there from the frame of the cut on, and not before.
+        for [low, high] in room() {
+            let mut wall = Transform::from_position((low + high) / 2.0 + away);
+            wall.scale = high - low;
+            renderer.world_mut().spawn((wall, Mesh::cube(), matt()));
+        }
+        renderer.move_camera(eye + away, turn);
+        let light: Vec<f32> = (0..30)
+            .map(|_| middle(&mut renderer, 1).y / whole)
+            .collect();
+        let most = light.iter().copied().fold(0.0, f32::max);
+        println!("{tier:?}: {most:.3} at the most, first {:.3?}", &light[..5]);
+        if most > 0.02 {
+            wrong.push(format!("{tier:?}: {light:.3?}"));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
