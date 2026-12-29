@@ -3,6 +3,7 @@
 //!
 //! `vibe-benchmark ground <folder of the terrain, or none> <folder for the pictures>
 //! [--size=1920x1080] [--fov=58] [--sun=<degrees aside>,<degrees high>]
+//! [--without=<shadows, contact, occlusion, probes, reflections, local, bloom, smoothing>]
 //! --eye=<name>,<x>,<y>,<z>,<look x>,<look y>,<look z> ...`
 //!
 //! The sun stands `high` degrees over the ground, and `aside` degrees from +z towards +x.
@@ -13,7 +14,9 @@ use std::time::{Duration, Instant};
 use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{DirectionalLight, RenderChoices};
+use vibe_engine::renderer::{
+    DirectionalLight, IndirectLight, Quality, RenderChoices, SmoothingChoice,
+};
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 use vibe_engine::Terrain;
 
@@ -37,6 +40,8 @@ struct Asked {
     fov: f32,
     /// Degrees aside and high.
     sun: (f32, f32),
+    /// The choices of a new project that are switched off.
+    without: Vec<String>,
     eyes: Vec<Eye>,
 }
 
@@ -70,6 +75,7 @@ fn asked(arguments: &[String]) -> Result<Asked, String> {
         size: (1920, 1080),
         fov: 58.0,
         sun: (-99.0, 13.0),
+        without: Vec::new(),
         eyes: Vec::new(),
     };
     for option in options {
@@ -90,11 +96,32 @@ fn asked(arguments: &[String]) -> Result<Asked, String> {
                 return Err("--sun needs the degrees aside and high".into());
             };
             asked.sun = (aside, high);
+        } else if let Some(text) = option.strip_prefix("--without=") {
+            asked.without.extend(text.split(',').map(str::to_string));
         } else {
             return Err(format!("unknown option {option}"));
         }
     }
     Ok(asked)
+}
+
+/// The choices of a new project without those that were switched off.
+fn choices(without: &[String]) -> Result<RenderChoices, String> {
+    let mut choices = RenderChoices::for_new_project();
+    for name in without {
+        match name.as_str() {
+            "shadows" => choices.sun_shadows = Quality::Off,
+            "contact" => choices.contact_shadows = false,
+            "occlusion" => choices.ambient_occlusion = Quality::Off,
+            "probes" => choices.indirect_light = IndirectLight::SkyOnly,
+            "reflections" => choices.reflections = Quality::Off,
+            "local" => choices.local_exposure = false,
+            "bloom" => choices.bloom = false,
+            "smoothing" => choices.smoothing = SmoothingChoice::Off,
+            _ => return Err(format!("--without does not know '{name}'")),
+        }
+    }
+    Ok(choices)
 }
 
 /// The direction towards the sun.
@@ -192,17 +219,18 @@ pub fn run(arguments: &[String]) -> Result<(), String> {
     std::fs::create_dir_all(&asked.out).map_err(|err| format!("{}: {err}", asked.out))?;
     let before = memory();
     let start = Instant::now();
-    let config = RenderChoices::for_new_project().config();
+    let config = choices(&asked.without)?.config();
     let (width, height) = asked.size;
     let mut renderer = HeadlessRenderer::new(document(&asked), config, width, height)?;
     renderer.run(1)?;
     let after = memory();
     println!("gpu: {}", renderer.gpu());
     println!(
-        "terrain: {}; {width} by {height}, {} degrees high; sun towards {:?}; the choices of a new project",
+        "terrain: {}; {width} by {height}, {} degrees high; sun towards {:?}; the choices of a new project without {:?}",
         asked.terrain.as_deref().unwrap_or("none"),
         asked.fov,
         towards_sun(asked.sun).to_array(),
+        asked.without,
     );
     println!(
         "to the first frame: {:.0} ms; memory of the process {:.1} MB before and {:.1} MB after, at most {:.1} MB; maps of the terrain on the GPU {:.1} MB",
