@@ -104,6 +104,9 @@ pub struct RenderChoices {
     /// How finely each surface knows the part of the sky that it sees. Only with
     /// [`IndirectLight::SkyOnly`]. Off gives every surface the light of the whole sky, also
     /// indoors.
+    ///
+    /// Keep it off in a game with a cabin that is driven. The inside of a thing that moves is not
+    /// darkened yet, and its light jumps when the thing starts and stops.
     pub sky_openness: Quality,
     /// Ambient occlusion on the screen.
     pub ambient_occlusion: Quality,

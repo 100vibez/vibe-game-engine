@@ -13,6 +13,8 @@
 
 The renderer SHALL be able to give each surface the matt and the mirrored light of that part of the sky that is not hidden by things around it, outdoors and indoors, for things that rest and for things that move. How finely it does so SHALL be a choice of the frame. One value of it SHALL be cheap enough for a phone, and one SHALL leave the picture as it is without this.
 
+**For game authors: keep `sky_openness` at `Off` in every game with a cabin that is driven.** The inside of a thing that moves has no volume of its own yet (criterion 3, #1660).
+
 ## Rationale
 
 Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a wood sees a small part of it, and the inside of a car a few windows of it. Lit by the whole sky, all of them look as if nothing stood over them, and no exposure repairs that. The light probes know this, but they cost almost as much as the rest of the frame while the camera drives and know nothing of the inside of a thing that moves.
@@ -47,6 +49,6 @@ The 14 % are measured and come from the form in which a cell is stored: four num
 
 Criterion 9 named no measure of the time at first. The median of five pairs was added after the first runs, one of which was over 0.5 ms at Medium; the limit is the same. In two places of a measured scene Medium takes 0.47 ms more (0.51 in the worst pair) and 0.38 ms (0.42).
 
-Criterion 3 is not met. The inside of a thing that moves has the light of the full sky, because the rays leave out what moves. It needs a volume of its own, which is not built.
+Criterion 3 is not met: the volume of its own that the inside of a thing that moves needs is not built. The rays leave out what moves. A closed room was measured at Medium with 0.000 of the light of the sky at rest. 11 frames after it began to drive this became 1.000 within one frame, and 0.000 again about 38 frames after it stopped.
 
 Not covered: the glare of the sun on a smooth or wet wall, which is missing where the wall is mirrored (#1683); light that bounces more than once, which the light probes measure ([REQ-RND-020](REQ-RND-020.md)), and storing the volume in a pack (#1676).
