@@ -1,5 +1,6 @@
 //! REQ-RND-093, criterion 5: the water's own colour is lit by the scene (issue #1374).
 use crate::common::*;
+use crate::open_sky::wait_for_cells;
 use crate::ray_hardware;
 use crate::surface_looks::add_looks;
 use vibe_engine::math::Vec3;
@@ -7,7 +8,7 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::rays::RayPreference;
 use vibe_engine::renderer::{
     AmbientLight, BandEdge, DirectionalLight, LampShadows, LevelWater, Material, PointLight,
-    QualityTier, RenderConfig, SunShadows, Surface, SurfaceLook,
+    QualityTier, RenderConfig, SkyOpenness, SunShadows, Surface, SurfaceLook,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -113,6 +114,10 @@ fn light(
     places: &[Vec3],
 ) -> Option<Vec<Vec3>> {
     let mut renderer: HeadlessRenderer = scene.renderer(config)?;
+    if let SkyOpenness::Cells(_) = config.sky_openness {
+        renderer.render_hdr(1).expect("a picture");
+        wait_for_cells(&mut renderer);
+    }
     let picture = renderer.render_hdr(frames).expect("a picture");
     let at = |place: &Vec3| {
         let (x, y) = scene.pixel(*place, WIDTH, HEIGHT);
@@ -345,6 +350,35 @@ fn req_rnd_093_a_mirrored_board_has_no_shadow_from_the_pixels_of_the_camera() {
     // Without this shadow the test would find nothing. The even light of the sky stays in it.
     let grey = |blocked| see(Ground::Matt, Vec3::splat(0.5), blocked).expect("same GPU")[2].x;
     assert!(grey(true) < 0.75 * grey(false), "no shadow at that pixel");
+}
+
+// The part of the sky that a surface sees (REQ-RND-156) is one of the lights of the water.
+#[test]
+fn req_rnd_093_water_under_a_roof_gets_the_light_of_the_sky_that_ground_gets_there() {
+    let under_a_roof = |ground, color, openness| {
+        let mut scene = TestScene::new(Vec3::new(0., 2.7, 1.5), Vec3::ZERO);
+        cover(&mut scene, ground, color, None);
+        let roof = Vec3::new(8., 0.3, 5.);
+        scene.cube(Vec3::new(0., 3., -0.5), roof, matte(0.5, 0.5, 0.5));
+        scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
+        let mut config = RenderConfig {
+            sky_openness: openness,
+            ..Default::default()
+        };
+        config.debug.uniform_sky = Some(1.);
+        light(&scene, &config, 4, &[Vec3::ZERO])
+    };
+    let own = |ground, openness| {
+        let all = under_a_roof(ground, MUD, openness)?;
+        Some(less(all, under_a_roof(ground, Vec3::ZERO, openness)?)[0])
+    };
+    let cells = SkyOpenness::Cells(QualityTier::Medium);
+    let water = require_gpu!(own(Ground::Water, cells));
+    let ground = own(Ground::Matt, cells).expect("same GPU");
+    let open = own(Ground::Matt, SkyOpenness::None).expect("same GPU");
+    println!("under a roof: water {water}, ground {ground}, without the cells {open}");
+    assert!(ground.x < 0.7 * open.x, "the roof takes no light");
+    assert!(near(water, ground, 0.1), "water {water}, ground {ground}");
 }
 
 #[test]
