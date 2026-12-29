@@ -161,7 +161,8 @@ pub mod prelude {
     // ===== RENDERER (High-level) =====
     pub use crate::camera_lens::CameraLens;
     pub use crate::renderer::{
-        Camera, CameraView, Material, Mesh, MeshSource, PrimitiveType, Projection, Ray,
+        Camera, CameraView, Material, Mesh, MeshSource, Place, Places, PrimitiveType, Projection,
+        Ray,
     };
 
     // ===== TEXT =====

@@ -3,7 +3,8 @@
 //! The data of every object is in one GPU buffer, the table. It stays there from frame
 //! to frame, and only rows that changed are written again. A pass asks for the list of
 //! what one view sees: the camera, or a light for its shadow map. Objects with the same
-//! mesh and material are drawn together, as instances.
+//! mesh and material are drawn together, as instances. A mesh that stands at many places has
+//! a row for each place and an object for each tile of them (`placed`).
 //!
 //! A shader finds the row of an instance through a second buffer with the numbers of
 //! the visible rows: `objects[visible_rows[instance_index]]`.
@@ -18,6 +19,7 @@ mod levels;
 mod lists;
 mod object;
 mod pipelines;
+mod placed;
 mod settling;
 mod trace;
 
@@ -44,6 +46,7 @@ use object::BatchKey;
 pub use object::DrawObject;
 pub use pipelines::Drawing;
 pub(crate) use pipelines::{ObjectPipelines, ObjectShaders};
+pub use placed::{PlacedObject, PlacedTile};
 
 /// Lists that fit into the buffer at first. It grows when a frame needs more.
 const FIRST_LISTS: usize = 8;
@@ -95,6 +98,8 @@ pub struct ObjectTable {
     moving: HashMap<usize, u32>,
     /// The things that have levels of detail.
     levels: levels::Levels,
+    /// The meshes that stand at many places.
+    placed: placed::Placed,
     frame: u32,
 }
 
@@ -124,6 +129,7 @@ impl ObjectTable {
             moved: Vec::new(),
             moving: HashMap::new(),
             levels: Default::default(),
+            placed: Default::default(),
             frame: 0,
         }
     }
@@ -141,6 +147,7 @@ impl ObjectTable {
         objects: Vec<DrawObject>,
         traced: Vec<TraceObject>,
     ) {
+        self.end_placed();
         self.surfaces_changed = surfaces_differ(self.traced.all(), traced.iter());
         let states = row_states(&objects, &rows);
         self.traced.replace(traced, |row| states[row as usize]);
@@ -231,8 +238,13 @@ impl ObjectTable {
     }
 
     /// Prepares for the lists of a new frame. `lists` is how many it may need.
+    ///
+    /// Every list may name all rows that a view can, so a table has at most
+    /// [`listed_room`] of them for each list. The engine leaves out what goes beyond that.
     pub fn begin_frame(&mut self, device: &Device, lists: usize) {
-        let needed = (self.objects.len() * lists) as u32;
+        let listed = self.objects.len() as u64 + self.placed.rows;
+        let needed = listed.saturating_mul(lists as u64);
+        let needed = u32::try_from(needed.min(listed_room(device))).unwrap_or(u32::MAX);
         let visible = self.visible.get_mut().expect("no list is being made");
         visible.used = 0;
         if needed > visible.capacity {
@@ -287,6 +299,14 @@ impl ObjectTable {
     pub fn changes(&self) -> &[Bounds] {
         &self.changes
     }
+}
+
+/// How many rows all lists of a frame can name together. Their numbers are in one buffer
+/// that is bound whole, 4 bytes each.
+#[must_use]
+pub fn listed_room(device: &Device) -> u64 {
+    let limits = device.limits();
+    u64::from(limits.max_storage_buffer_binding_size).min(limits.max_buffer_size) / 4
 }
 
 /// Creates the layout of the table for pipelines. The shader needs

@@ -95,7 +95,13 @@ pub(super) fn categories() -> Vec<Category> {
         Category {
             name: "Pipeline",
             icon: icons::VIEWPORT,
-            settings: vec![surface(), background(), transparent(), mesh_levels()],
+            settings: vec![
+                surface(),
+                background(),
+                transparent(),
+                mesh_levels(),
+                places(),
+            ],
         },
         Category {
             name: "Shadows",
@@ -259,6 +265,17 @@ fn mesh_levels() -> Setting {
             "How soon models that have levels change to coarser ones. Off draws the finest always.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.mesh_levels, &QUALITIES),
         copy: |from, to| to.mesh_levels = from.mesh_levels,
+        shown: always,
+    }
+}
+
+fn places() -> Setting {
+    Setting {
+        name: "Places",
+        hint:
+            "How much is drawn of a mesh that stands at many places, such as grass. Off draws none.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.places, &QUALITIES),
+        copy: |from, to| to.places = from.places,
         shown: always,
     }
 }

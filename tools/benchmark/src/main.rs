@@ -8,6 +8,7 @@ mod game_2d;
 mod materials;
 mod options;
 mod pictures;
+mod places;
 mod report;
 mod same;
 mod scenes;
@@ -54,6 +55,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
     }
     if arguments.first().is_some_and(|s| s == "light-curve") {
         return curve::run(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|s| s == "places") {
+        return places::run(&arguments[1..]);
     }
     match arguments {
         [command] if command == "counts" => return counts::check(None),

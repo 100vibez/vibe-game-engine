@@ -20,7 +20,7 @@ use crate::slots::MeshLevels;
 use crate::work::CountedQueue;
 
 /// How much larger than the size of a change a thing has to be for the finer level to come back.
-const WAY_BACK: f32 = 1.15;
+pub(super) const WAY_BACK: f32 = 1.15;
 
 /// A shadow map takes the level that a picture would show at this part of the size.
 const IN_SHADOWS: f32 = 0.5;
@@ -65,9 +65,13 @@ pub enum Viewer {
     /// A lamp or a reflection probe at a place. The angle that it sees makes things larger by `focal`: 1
     /// for a side of a cube.
     Place { eye: Vec3, focal: f32 },
-    /// A shadow map of the sun: the distance from its middle to its edge, and the size of one
-    /// of its texels.
-    SunMap { reach: f32, texel: f32 },
+    /// A shadow map of the sun: its middle, the distance from there to its edge, and the size
+    /// of one of its texels.
+    SunMap {
+        middle: Vec3,
+        reach: f32,
+        texel: f32,
+    },
 }
 
 impl Viewer {
@@ -76,6 +80,7 @@ impl Viewer {
     #[must_use]
     pub fn of_sun_map(cascade: &Cascade) -> Self {
         Self::SunMap {
+            middle: cascade.center,
             reach: cascade.reach,
             texel: cascade.texel,
         }
@@ -116,16 +121,21 @@ pub(super) struct Levels {
 impl Levels {
     /// Whether a part of a thing is drawn by a view that chose `level` for it. Without a choice
     /// that is the finest level that has a mesh, which need not be the first.
-    fn has(&self, part: &InLevels, level: Option<usize>) -> bool {
+    pub(super) fn has(&self, part: &InLevels, level: Option<usize>) -> bool {
         match self.settings {
             MeshLevels::Finest => part.is_finest,
             MeshLevels::BySize(_) => part.levels.contains(&level.unwrap_or(0)),
         }
     }
+
+    /// How the levels are chosen in this frame.
+    pub(super) fn settings(&self) -> MeshLevels {
+        self.settings
+    }
 }
 
 /// The level of a thing of the size `size`.
-fn level_at(size: f32, sizes: &[f32], larger: f32) -> usize {
+pub(super) fn level_at(size: f32, sizes: &[f32], larger: f32) -> usize {
     sizes.iter().take_while(|at| size < **at * larger).count()
 }
 
@@ -139,10 +149,11 @@ fn size_from(eye: Vec3, focal: f32, ball: &Bounds) -> f32 {
 }
 
 /// The level of a thing on a shadow map of the sun that reaches as far, with texels of a size.
-fn level_on_sun_map(
+/// The thing changes its level at `sizes`, and `count` of its levels have a mesh.
+pub(super) fn level_on_sun_map(
     radius: f32,
     (reach, texel): (f32, f32),
-    thing: &Leveled,
+    (sizes, count): (&[f32], usize),
     larger: f32,
 ) -> usize {
     // The map shows no such thing.
@@ -151,7 +162,7 @@ fn level_on_sun_map(
     }
     // The map does not know how large the picture shows the thing, so what the camera may see
     // keeps its shadow.
-    level_at(radius / reach * IN_SHADOWS, &thing.sizes, larger).min(thing.count - 1)
+    level_at(radius / reach * IN_SHADOWS, sizes, larger).min(count.saturating_sub(1))
 }
 
 impl Chosen {
@@ -286,6 +297,7 @@ impl ObjectTable {
             self.changes.push(object.bounds);
             self.changed_entities.push(Some(object.entity));
         }
+        self.note_all_tiles();
     }
 
     /// Ends the change-overs, and shows the finest level of everything.
@@ -388,9 +400,10 @@ impl ObjectTable {
             match viewer {
                 Viewer::Camera | Viewer::Shown => self.levels.chosen[index].level,
                 Viewer::Place { eye, focal } => level(size_from(eye, focal, &self.ball_of(index))),
-                Viewer::SunMap { reach, texel } => {
+                Viewer::SunMap { reach, texel, .. } => {
                     let radius = self.ball_of(index).radius;
-                    level_on_sun_map(radius, (reach, texel), thing, by_size.nearer)
+                    let levels = (&*thing.sizes, thing.count);
+                    level_on_sun_map(radius, (reach, texel), levels, by_size.nearer)
                 }
             }
         };

@@ -33,14 +33,20 @@ impl Hash for Look {
     }
 }
 
-fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
+/// The values of the material of a masked object that say where it has holes, by their bits.
+pub(super) fn holes_of(object: &DrawObject, rows: &[ModelUniformPbr]) -> Option<[u32; 8]> {
     let row = &rows[object.row as usize];
-    // Where a masked object has holes depends on the values of its material.
-    let holes = (object.kind == SurfaceKind::Masked).then(|| {
+    (object.kind == SurfaceKind::Masked).then(|| {
         let [a, b, c, d] = row.texture_params;
         let [across, down, mode, _] = row.texture_mapping;
         [row.base_color[3], a, b, c, d, across, down, mode].map(f32::to_bits)
-    });
+    })
+}
+
+fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
+    let row = &rows[object.row as usize];
+    // Where a masked object has holes depends on the values of its material.
+    let holes = holes_of(object, rows);
     let Bounds { center, radius, .. } = object.bounds;
     Look {
         entity: object.entity,

@@ -14,7 +14,7 @@ impl ObjectTable {
     ) {
         pass.set_bind_group(1, self.bind_group.as_ref(), &[]);
         for batch in &list.batches {
-            let object = &self.objects[batch.object as usize];
+            let object = self.drawn(batch.object);
             let Some(group) = geometry(object) else {
                 continue;
             };

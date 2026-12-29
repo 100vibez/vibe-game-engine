@@ -6,11 +6,12 @@ use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{
-    CameraLists, DrawObject, InLevels, Leveled, ObjectTable, SurfaceKind,
+    CameraLists, DrawObject, InLevels, Leveled, ObjectTable, PlacedObject, PlacedTile, SurfaceKind,
 };
 use vibe_renderer::{DebugVisualization, GpuMesh, Material, ModelUniformPbr, Surface, Transparent};
 
 use super::super::{ray_snapshot::RasterPiece, RenderState};
+use super::places::Placing;
 use crate::render::extraction::CameraData;
 use crate::render::model::{ModelLevels, Thin};
 use crate::render::textures::MaterialTextures;
@@ -51,6 +52,13 @@ pub(super) struct NewTable {
     pub leveled: Vec<Leveled>,
     /// The levels of detail of the entity that is being added.
     pub levels: Option<ModelLevels>,
+    /// The tiles of the meshes that stand at many places, and their objects.
+    pub tiles: Vec<PlacedTile>,
+    pub placed: Vec<PlacedObject>,
+    /// The places of the entity that is being added, if its mesh stands at many.
+    pub placing: Option<Placing>,
+    /// The most rows that one view names of the tiles.
+    in_tiles: u64,
 }
 
 impl NewTable {
@@ -70,6 +78,14 @@ impl NewTable {
     /// Ends an entity, whose rows are there.
     pub fn end_thing(&mut self, entity: Entity, rows: &[(u32, Range<usize>)]) {
         let levels = self.levels.take();
+        if let Some(placing) = self.placing.take() {
+            let first = self.tiles.len();
+            let lists = (&mut self.tiles, &mut self.placed);
+            placing.finish(entity, levels.as_ref(), lists);
+            let new = self.tiles[first..].iter();
+            self.in_tiles += new.map(|tile| tile.listed(&self.placed)).sum::<u64>();
+            return;
+        }
         if let (Some(levels), Some(first), Some(last)) = (levels, rows.first(), rows.last()) {
             let objects = first.1.start..last.1.end;
             let rows = first.0..last.0 + 1;
@@ -77,18 +93,30 @@ impl NewTable {
         }
     }
 
-    /// The numbers of rows, objects and traced objects.
-    pub fn size(&self) -> [usize; 4] {
+    /// The numbers of rows, objects, traced objects, pieces for rays, tiles and their objects.
+    pub fn size(&self) -> [usize; 6] {
         [
             self.rows.len(),
             self.objects.len(),
             self.traced.len(),
             self.rays.len(),
+            self.tiles.len(),
+            self.placed.len(),
         ]
     }
 
+    /// The most rows that one view names of the table: every object, and the places of the
+    /// tiles as [`PlacedTile::listed`] counts them.
+    pub fn listed(&self) -> u64 {
+        self.objects.len() as u64 + self.in_tiles
+    }
+
     /// Takes away what was added since the table had this size.
-    pub fn shrink_to(&mut self, [rows, objects, traced, rays]: [usize; 4]) {
+    pub fn shrink_to(&mut self, [rows, objects, traced, rays, tiles, placed]: [usize; 6]) {
+        self.tiles.truncate(tiles);
+        self.placed.truncate(placed);
+        let left = self.tiles.iter();
+        self.in_tiles = left.map(|tile| tile.listed(&self.placed)).sum();
         self.rows.truncate(rows);
         self.objects.truncate(objects);
         self.traced.truncate(traced);
@@ -128,6 +156,7 @@ impl RenderState {
             (levels, water),
             seconds,
         );
+        table.choose_places((&camera.projection, eye), config.places);
         let lists = table.camera_lists(queue, (view, &camera.projection), eye);
         let transparent = config.transparent != Transparent::None;
         table.count_camera(&lists, config.surface != Surface::None, transparent);

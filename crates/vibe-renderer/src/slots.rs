@@ -223,6 +223,50 @@ pub struct MeshLevelSettings {
     pub change_seconds: f32,
 }
 
+/// How much is drawn of a mesh that stands at many places ([`Places`](crate::Places),
+/// REQ-RND-158).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlacesDrawn {
+    /// The part of the places of each tile that there is. The others are not read into memory.
+    pub kept: f32,
+    /// Multiplies the distances between which a component draws fewer and fewer of its places.
+    pub reach: f32,
+    /// Whether the places are in the shadow maps of the sun.
+    pub sun_shadows: bool,
+}
+
+impl PlacesDrawn {
+    /// Nothing of them.
+    pub const NONE: Self = Self {
+        kept: 0.0,
+        reach: 0.0,
+        sun_shadows: false,
+    };
+
+    /// The version of a quality tier. The lowest is written with the GPU of a phone in mind: a
+    /// quarter of the places, to half of the distance, without shadows.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        let (kept, reach, sun_shadows) = match tier {
+            QualityTier::Low => (0.25, 0.5, false),
+            QualityTier::Medium => (0.625, 0.75, true),
+            QualityTier::High => (1.0, 1.0, true),
+            QualityTier::Ultra => (1.0, 1.5, true),
+        };
+        Self {
+            kept,
+            reach,
+            sun_shadows,
+        }
+    }
+}
+
+impl Default for PlacesDrawn {
+    fn default() -> Self {
+        Self::of(QualityTier::High)
+    }
+}
+
 /// Objects that show what is behind them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Transparent {

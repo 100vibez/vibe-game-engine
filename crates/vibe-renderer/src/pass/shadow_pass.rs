@@ -138,7 +138,7 @@ impl ShadowPass {
             self.draw(ctx, table, still, light, LoadOp::Clear(1.0), false);
         }
         copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
-        if table.objects().iter().any(|o| o.moving && sees(o)) {
+        if table.any_moves(sees) {
             self.draw(
                 ctx,
                 table,

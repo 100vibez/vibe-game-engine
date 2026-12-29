@@ -65,7 +65,7 @@ impl ObjectTable {
         pass.set_bind_group(table, self.bind_group.as_ref(), &[]);
         let mut last: Option<&DrawObject> = None;
         for batch in &list.batches {
-            let object = &self.objects[batch.object as usize];
+            let object = self.drawn(batch.object);
             let chosen = pipeline(object);
             if last.is_none_or(|last| !std::ptr::eq(pipeline(last), chosen)) {
                 pass.set_pipeline(chosen);

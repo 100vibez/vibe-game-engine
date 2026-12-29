@@ -47,6 +47,11 @@ impl ModelLevels {
         })
     }
 
+    /// The sizes at which the levels change, and how many levels have a mesh.
+    pub fn changes(&self) -> (Arc<[f32]>, usize) {
+        (Arc::clone(&self.sizes), self.count)
+    }
+
     /// The levels that a mesh of the model belongs to.
     pub fn of_mesh(&self, mesh: usize) -> Range<usize> {
         self.meshes[mesh].clone()

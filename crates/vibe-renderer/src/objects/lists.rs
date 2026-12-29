@@ -5,7 +5,7 @@ use std::ops::Range;
 use glam::{Mat4, Vec3};
 use wgpu::Queue;
 
-use super::{BlendOrder, DrawObject, ObjectTable, SurfaceKind, Viewer};
+use super::{BlendOrder, Bounds, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::culling::Frustum;
 use crate::work::{count_camera, CountedQueue, ViewCounts};
 
@@ -16,6 +16,50 @@ pub(super) struct Batch {
     pub object: u32,
     /// Places in the buffer of visible rows.
     pub instances: Range<u32>,
+}
+
+/// What a view has seen while its list is made.
+struct Seen {
+    /// How many rows each batch draws.
+    rows: Vec<u32>,
+    /// How near each batch comes to the eye, if the list is ordered by that.
+    near: Vec<f32>,
+    eye: Option<Vec3>,
+}
+
+impl Seen {
+    fn new(batches: usize, eye: Option<Vec3>) -> Self {
+        Self {
+            rows: vec![0; batches],
+            near: vec![f32::MAX; if eye.is_some() { batches } else { 0 }],
+            eye,
+        }
+    }
+
+    /// Adds `rows` of a batch that are somewhere in `bounds`.
+    fn add(&mut self, batch: usize, rows: u32, bounds: &Bounds) {
+        self.rows[batch] += rows;
+        if let Some(eye) = self.eye {
+            let distance = bounds.center.distance(eye) - bounds.radius;
+            self.near[batch] = self.near[batch].min(distance);
+        }
+    }
+
+    /// The batches that draw something, the nearest first if there is an eye, and where the
+    /// rows of each batch start.
+    fn order(&self) -> (Vec<usize>, Vec<u32>) {
+        let mut order: Vec<usize> = (0..self.rows.len()).filter(|b| self.rows[*b] > 0).collect();
+        if self.eye.is_some() {
+            order.sort_unstable_by(|a, b| self.near[*a].total_cmp(&self.near[*b]));
+        }
+        let mut starts = vec![0_u32; self.rows.len()];
+        let mut total = 0;
+        for &batch in &order {
+            starts[batch] = total;
+            total += self.rows[batch];
+        }
+        (order, starts)
+    }
 }
 
 /// What one view sees of one kind of surface.
@@ -75,62 +119,85 @@ impl ObjectTable {
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
         let levels = self.levels_for(viewer);
-        self.list_all(queue, eye, |object| {
+        self.list_all(queue, eye, viewer, |object| {
             self.is_listed(object, viewer, &levels) && sees(object)
         })
     }
 
-    /// The same with every level of detail that `sees` lets through.
+    /// The same with every level of detail that `sees` lets through. Of a mesh that stands at
+    /// many places it has what `viewer` draws of each tile.
     fn list_all(
         &self,
         queue: &Queue,
         eye: Option<Vec3>,
+        viewer: Viewer,
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
-        let mut counts = vec![0_u32; self.batch_objects.len()];
-        let mut near = vec![f32::MAX; if eye.is_some() { counts.len() } else { 0 }];
-        let mut seen = Vec::new();
+        let mut seen = Seen::new(self.batch_objects.len(), eye);
+        let mut single = Vec::new();
         for (index, object) in self.objects.iter().enumerate() {
             if !sees(object) {
                 continue;
             }
-            let batch = self.batches[index] as usize;
-            counts[batch] += 1;
-            seen.push(index as u32);
-            if let Some(eye) = eye {
-                let distance = object.bounds.center.distance(eye) - object.bounds.radius;
-                near[batch] = near[batch].min(distance);
-            }
+            seen.add(self.batches[index] as usize, 1, &object.bounds);
+            single.push(index as u32);
         }
-        let mut order: Vec<usize> = (0..counts.len()).filter(|b| counts[*b] > 0).collect();
-        if eye.is_some() {
-            order.sort_unstable_by(|a, b| near[*a].total_cmp(&near[*b]));
-        }
-
-        let mut starts = vec![0_u32; counts.len()];
-        let mut total = 0;
-        for &batch in &order {
-            starts[batch] = total;
-            total += counts[batch];
-        }
-        let mut rows = vec![0_u32; total as usize];
+        let tiles = self.seen_tiles(viewer, &sees, &mut seen);
+        let (order, starts) = seen.order();
+        let mut rows = vec![0_u32; seen.rows.iter().sum::<u32>() as usize];
         let mut next = starts.clone();
-        for index in seen {
+        for index in single {
             let batch = self.batches[index as usize] as usize;
             rows[next[batch] as usize] = self.objects[index as usize].row;
             next[batch] += 1;
+        }
+        for (index, places) in tiles {
+            let batch = self.placed.batches[index] as usize;
+            let first = self.placed.objects[index].object.row;
+            let at = next[batch] as usize;
+            let of_tile = &mut rows[at..at + places as usize];
+            (first..).zip(of_tile).for_each(|(row, place)| *place = row);
+            next[batch] += places;
         }
         let first = self.write_visible(queue, &rows);
         let batches = order.into_iter().map(|batch| {
             let start = first + starts[batch];
             Batch {
                 object: self.batch_objects[batch],
-                instances: start..start + counts[batch],
+                instances: start..start + seen.rows[batch],
             }
         });
         DrawList {
             batches: batches.collect(),
         }
+    }
+
+    /// The objects of the tiles that a view draws, and how many places of each. Counts them
+    /// among what the view has seen.
+    fn seen_tiles(
+        &self,
+        viewer: Viewer,
+        sees: &impl Fn(&DrawObject) -> bool,
+        seen: &mut Seen,
+    ) -> Vec<(usize, u32)> {
+        let mut tiles = Vec::new();
+        for (tile, of) in self.placed.tiles.iter().enumerate() {
+            let drawn = self.drawn_of(tile, viewer);
+            if drawn.places == 0 {
+                continue;
+            }
+            let shown = |index: &usize| {
+                let placed = &self.placed.objects[*index];
+                self.is_at_level(placed, drawn.level) && sees(&placed.object)
+            };
+            for index in of.objects.clone().filter(shown) {
+                let batch = self.placed.batches[index] as usize;
+                let bounds = &self.placed.objects[index].object.bounds;
+                seen.add(batch, drawn.places, bounds);
+                tiles.push((index, drawn.places));
+            }
+        }
+        tiles
     }
 
     /// Lists everything that the camera sees. While one level of detail gives way to another,
@@ -152,8 +219,8 @@ impl ObjectTable {
             }
         };
         CameraLists {
-            opaque: self.list_all(queue, Some(eye), sees(SurfaceKind::Opaque)),
-            masked: self.list_all(queue, Some(eye), sees(SurfaceKind::Masked)),
+            opaque: self.list_all(queue, Some(eye), Viewer::Camera, sees(SurfaceKind::Opaque)),
+            masked: self.list_all(queue, Some(eye), Viewer::Camera, sees(SurfaceKind::Masked)),
             transparent: self.list_back_to_front(queue, order, sees(SurfaceKind::Transparent)),
         }
     }
@@ -194,7 +261,7 @@ impl ObjectTable {
     /// The draw calls of a list and their triangles.
     pub(crate) fn counts_of(&self, list: &DrawList) -> ViewCounts {
         let triangles = |batch: &Batch| {
-            let indices = self.objects[batch.object as usize].indices.len() as u64;
+            let indices = self.drawn(batch.object).indices.len() as u64;
             indices / 3 * batch.instances.len() as u64
         };
         ViewCounts {

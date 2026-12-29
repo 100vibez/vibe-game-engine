@@ -40,6 +40,11 @@ pub(super) struct KnownEntity {
     glow: Option<(Vec3, Vec3)>,
     /// One row for each material, and the objects that use it.
     rows: Vec<(u32, Range<usize>)>,
+    /// The places at which its mesh is drawn, if not where the entity is.
+    places: Option<vibe_renderer::Places>,
+    /// Whether the table has its places as moving. The table is then made again in the
+    /// frame after, in which they stand still or have moved on.
+    carried: bool,
 }
 
 /// What the table was made from.
@@ -56,6 +61,10 @@ pub(super) struct KnownEntities {
     pub(super) thin: bool,
     /// The most rows that the table may have, if it is fewer than the GPU allows.
     room: Option<usize>,
+    /// The most rows that one view may name, if it is fewer than the GPU allows.
+    listed_room: Option<u64>,
+    /// The part of the places that the table has of meshes that stand at many, if one does.
+    kept_places: Option<f32>,
 }
 
 impl KnownEntity {
@@ -72,7 +81,10 @@ impl KnownEntity {
         let same_parts = self
             .divided
             .is_none_or(|(edges, parts)| edges.parts(other.transform) == parts);
-        self.entity == other.entity && same_material && same_mesh && same_assets && same_parts
+        let known = (self.places.as_ref(), self.transform);
+        let same_places = places::are_same(known, (other.places.as_ref(), other.transform));
+        let same_drawn = same_material && same_mesh && same_assets && same_parts;
+        self.entity == other.entity && same_drawn && same_places && !self.carried
     }
 }
 
@@ -115,7 +127,9 @@ impl RenderState {
                 .iter()
                 .zip(entities)
                 .all(|(known, entity)| known.is_same(entity));
+        let kept = self.settings.config.places.kept;
         !same
+            || self.known.kept_places.is_some_and(|known| known != kept)
             || self.copies.waits.is_over(stores)
             || self.rays.attempted != RasterRays::wants(&self.context, &self.settings.config)
     }
@@ -126,18 +140,15 @@ impl RenderState {
         let mut known = Vec::with_capacity(entities.len());
         let (room, mut left_out) = (self.room(), Vec::new());
         for entity in entities {
-            let before = former.get(&entity.entity).copied().unwrap_or(Former {
-                transform: entity.transform,
-                moving: false,
-            });
+            let (before, carried) = self.before_of(entity, former.get(&entity.entity));
             let size = new.size();
             let leveled = new.leveled.len();
-            let mut rows = self.add_entity(&mut new, (before, entity.transform), entity, stores);
+            let mut rows = self.add_drawn(&mut new, (before, entity.transform), entity, stores);
             let divided = match entity.mesh.as_ref() {
                 MeshSource::Primitive(shape) => self.mesh_cache.parts(shape, entity.transform),
                 MeshSource::Asset(_) => None,
             };
-            if new.rows.len() > room {
+            if !room.holds(&new) {
                 new.shrink_to(size);
                 new.leveled.truncate(leveled);
                 rows.clear();
@@ -156,8 +167,12 @@ impl RenderState {
                 transform: entity.transform,
                 divided,
                 rows,
+                places: entity.places.clone(),
+                carried,
             });
         }
+        let has_places = known.iter().any(|known| known.places.is_some());
+        self.known.kept_places = has_places.then_some(self.settings.config.places.kept);
         self.known.entities = known;
         self.note_left_out(left_out);
         self.rays
@@ -165,6 +180,7 @@ impl RenderState {
         let mut table = self.objects.write().expect("object table lock poisoned");
         table.replace(&self.context.device, new.rows, new.objects, new.traced);
         table.set_leveled(new.leveled);
+        table.set_placed(new.tiles, new.placed);
     }
 
     /// Adds the rows and objects of an entity, and returns where they are.
@@ -248,6 +264,10 @@ impl RenderState {
         piece: Piece<'_>,
         stores: Stores<'_>,
     ) -> (u32, Range<usize>) {
+        if new.placing.is_some() {
+            self.add_placed_piece(new, transform, &piece, stores);
+            return (0, 0..0);
+        }
         let row = new.rows.len() as u32;
         let (values, material) = self.row_and_textures((before, transform), &piece, stores);
         self.known.coated |= values.has_coat();
@@ -435,11 +455,15 @@ mod depth;
 mod freeing;
 mod glow_bodies;
 mod left_out;
+pub(super) use left_out::MOST_LISTS;
 #[cfg(test)]
 mod level_tests;
 #[cfg(test)]
 mod memory_tests;
 mod new_table;
+mod places;
+#[cfg(test)]
+mod places_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod ray_tests;
 #[cfg(test)]
