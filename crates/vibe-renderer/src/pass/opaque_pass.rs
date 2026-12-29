@@ -248,8 +248,7 @@ impl Node for OpaquePass {
 
         // Skip if nothing is visible
         let lists = &resources.camera_lists;
-        let is_lit_here = [&lists.opaque, &lists.masked];
-        if is_lit_here.iter().all(|list| list.is_empty()) && lists.water.is_empty() {
+        if lists.opaque.is_empty() && lists.masked.is_empty() {
             // Still need to clear the HDR target if configured
             if self.clear_color {
                 let _pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {

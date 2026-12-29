@@ -1,6 +1,7 @@
 //! REQ-RND-093, criterion 6: where level water stands in the frame (ADR-0231, issue #1711).
 use crate::common::*;
 use vibe_engine::core::Transform;
+use vibe_engine::ecs::World;
 use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::renderer::{
     DirectionalLight, LevelWater, Material, Mesh, QualityTier, Reflections, RenderConfig, Sprite,
@@ -84,36 +85,28 @@ enum Before {
     Sprite,
 }
 
-/// The light of water that mirrors a bright cube, or of a bright wall at the same place, with
-/// something before it. Everything before it is black, so that it only takes light away.
-fn seen_through(before: Before, is_water: bool) -> Option<f32> {
-    let (eye, place) = (Vec3::new(0., 2., 4.), Vec3::ZERO);
-    let mut scene = TestScene::new(eye, place);
-    let black = Material {
-        roughness: 1.,
-        ..matte(0., 0., 0.)
-    };
+/// Water that mirrors a bright cube at the middle of the picture, or a bright wall there.
+fn bright_place(is_water: bool) -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(0., 2., 4.), Vec3::ZERO);
+    let plane = scene.doc.spawn_plane().scale(40., 1., 40.);
     if is_water {
-        let plane = scene.doc.spawn_plane().scale(40., 1., 40.).material(black);
         let still = LevelWater { ripples: 0. };
+        let plane = plane.material(matte(0., 0., 0.));
         plane.component("LevelWater", &still).build();
-        scene.cube(
-            Vec3::new(0., 3., -6.5),
-            Vec3::new(4., 3., 1.),
-            glowing(Vec3::ONE, 24.),
-        );
+        let lamp = glowing(Vec3::ONE, 24.);
+        scene.cube(Vec3::new(0., 3., -6.5), Vec3::new(4., 3., 1.), lamp);
     } else {
-        let plane = scene.doc.spawn_plane().scale(40., 1., 40.);
         plane.material(glowing(Vec3::ONE, 0.6)).build();
     }
     scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
-    let mut config = RenderConfig::default();
-    config.debug.uniform_sky = Some(0.);
-    let mut renderer = scene.renderer(&config)?;
-    let world = renderer.world_mut();
+    scene
+}
+
+/// Puts a thing halfway between the camera and the middle of [`bright_place`]. It is black, so
+/// that it only takes light away.
+fn put(before: Before, world: &mut World) {
     let half = Vec4::new(0., 0., 0., 0.5);
-    // Halfway to the place, and turned to the camera.
-    let mut there = Transform::from_position((eye + place) / 2.);
+    let mut there = Transform::from_position(Vec3::new(0., 1., 2.));
     match before {
         Before::Nothing => {}
         Before::Glass => {
@@ -134,8 +127,17 @@ fn seen_through(before: Before, is_water: bool) -> Option<f32> {
             world.spawn((there, sprite));
         }
     }
+}
+
+/// The light at the middle of the picture with something before it.
+fn seen_through(before: Before, is_water: bool) -> Option<f32> {
+    let scene = bright_place(is_water);
+    let mut config = RenderConfig::default();
+    config.debug.uniform_sky = Some(0.);
+    let mut renderer = scene.renderer(&config)?;
+    put(before, renderer.world_mut());
     let picture = renderer.render_hdr(4).expect("a picture");
-    let (x, y) = scene.pixel(place, WIDTH, HEIGHT);
+    let (x, y) = scene.pixel(Vec3::ZERO, WIDTH, HEIGHT);
     let light = picture.get_pixel(x, y).0[1];
     assert!(light.is_finite() && light > 0.01, "a light of {light}");
     Some(light)
