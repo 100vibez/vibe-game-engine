@@ -384,12 +384,11 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     named.extend(tiles::collect_tile_layers(world, &mut sprites));
     let pictures = sprites.pictures.iter();
     named.extend(pictures.map(|picture| Named::Image(picture.id)));
-    let exposure = active_camera::exposure_of_active_camera(world);
     let lens = lens::collect_lens(world, &camera);
 
     ExtractedSceneData {
         hold_exposure: false,
-        exposure,
+        exposure: active_camera::exposure_of_active_camera(world),
         handovers: SceneHandovers::of(world),
         camera,
         lighting,

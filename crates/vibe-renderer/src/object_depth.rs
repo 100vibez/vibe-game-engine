@@ -143,16 +143,21 @@ impl ObjectDepth {
             let textures = Some((2, &self.untextured));
             table.draw(&mut pass, &list, 1, textures, |object| self.choose(object));
             if let Some(ground) = ground {
-                let pipeline = self.ground.get_or_init(|| {
-                    let depth = (false, true);
-                    shadow_pipeline(device, &self.camera_layout, OBJECT_DEPTH_FORMAT, depth)
-                });
-                pass.set_pipeline(pipeline);
-                pass.set_bind_group(0, &self.camera_group, &[]);
-                ground.on_gpu.draw(&mut pass, 1, TerrainView::Camera);
+                self.draw_ground(device, &mut pass, ground);
             }
         }
         queue.submit([encoder.finish()]);
+    }
+
+    /// Draws the ground from a grid of heights into `pass`, with the camera of the pass.
+    fn draw_ground(&self, device: &Device, pass: &mut wgpu::RenderPass<'_>, ground: &TerrainFrame) {
+        let pipeline = self.ground.get_or_init(|| {
+            let depth = (false, true);
+            shadow_pipeline(device, &self.camera_layout, OBJECT_DEPTH_FORMAT, depth)
+        });
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &self.camera_group, &[]);
+        ground.on_gpu.draw(pass, 1, TerrainView::Camera);
     }
 
     /// The pipeline for an object. The picture shows both sides of transparent surfaces.

@@ -74,13 +74,11 @@ fn reds(shot: &Shot) -> usize {
     shot.image.pixels().filter(|pixel| red(pixel)).count()
 }
 
-#[test]
-fn req_rnd_161_the_ground_has_no_gap_where_its_pieces_tiles_and_spacings_meet() {
-    let folder = ground(rough).write("rough");
-    // Eyes over the fine posts, over their end on each side from both sides, over a corner
-    // of four wide tiles, over wide posts only, and high up: each looks down so steeply
-    // that the picture ends inside the ground.
-    let views = [
+/// The name, the eye and the target of views onto the ground: eyes over the fine posts, over
+/// their end on each side from both sides, over a corner of four wide tiles, over wide posts
+/// only, and high up. Each looks down so steeply that the picture ends inside the ground.
+fn views_down() -> [(&'static str, Vec3, Vec3); 9] {
+    [
         (
             "fine",
             Vec3::new(20.0, 11.0, 60.0),
@@ -126,8 +124,13 @@ fn req_rnd_161_the_ground_has_no_gap_where_its_pieces_tiles_and_spacings_meet() 
             Vec3::new(88.0, 30.0, 70.0),
             Vec3::new(86.0, 4.5, 67.0),
         ),
-    ];
-    for (name, eye, target) in views {
+    ]
+}
+
+#[test]
+fn req_rnd_161_the_ground_has_no_gap_where_its_pieces_tiles_and_spacings_meet() {
+    let folder = ground(rough).write("rough");
+    for (name, eye, target) in views_down() {
         let scene = scene(eye, target, &folder);
         let name = format!("terrain_gaps_{name}");
         let shot = require_gpu!(scene.shoot(&name, &RenderConfig::default(), 2));

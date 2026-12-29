@@ -122,39 +122,45 @@ fn req_phys_046_a_box_slides_over_the_borders_of_the_cells_without_a_hop() {
     }
 }
 
+/// A vehicle drives at 20 m/s over level ground, turned by `degrees` from the rows: its
+/// wheels touch where the ground is, and its body does not rise or fall.
+fn drive_over_level_ground(cells: u32, spacing: f32, degrees: f32) {
+    let speed = 20.0_f32;
+    let mut app = app();
+    lay(&mut app, level(cells, spacing));
+    let turn = Quat::from_rotation_y(degrees.to_radians());
+    let start = turn * Vec3::Z * (4.0 + speed * 0.5) + Vec3::X * 0.137;
+    let at = Transform::from_position(start).with_rotation(turn);
+    let entity = kart_with(&mut app, at, tune());
+    app.world_mut()
+        .insert(entity, Velocity::linear(turn * Vec3::NEG_Z * speed));
+    steps(&mut app, 30);
+    let height = body_position(&app, entity).y;
+    for _ in 0..36 {
+        steps(&mut app, 1);
+        let what = format!("posts {spacing} m apart, {degrees} degrees");
+        for wheel in &state(&app, entity).wheels {
+            assert!(wheel.ground.is_some(), "{what}: a wheel lost the ground");
+            assert!(
+                wheel.point.y.abs() < 1e-5,
+                "{what}: a wheel touches at {}",
+                wheel.point.y
+            );
+        }
+        let moved = (body_position(&app, entity).y - height).abs();
+        assert!(
+            moved < 0.001,
+            "{what}: the body rose or fell {} mm",
+            moved * 1000.0
+        );
+    }
+}
+
 #[test]
 fn req_phys_046_the_wheels_of_a_vehicle_meet_the_ground_where_its_heights_are() {
-    let speed = 20.0_f32;
     for (cells, spacing) in [(128, 1.0_f32), (256, 0.25)] {
         for degrees in [0.0_f32, 17.0, 45.0] {
-            let mut app = app();
-            lay(&mut app, level(cells, spacing));
-            let turn = Quat::from_rotation_y(degrees.to_radians());
-            let start = turn * Vec3::Z * (4.0 + speed * 0.5) + Vec3::X * 0.137;
-            let at = Transform::from_position(start).with_rotation(turn);
-            let entity = kart_with(&mut app, at, tune());
-            app.world_mut()
-                .insert(entity, Velocity::linear(turn * Vec3::NEG_Z * speed));
-            steps(&mut app, 30);
-            let height = body_position(&app, entity).y;
-            for _ in 0..36 {
-                steps(&mut app, 1);
-                let what = format!("posts {spacing} m apart, {degrees} degrees");
-                for wheel in &state(&app, entity).wheels {
-                    assert!(wheel.ground.is_some(), "{what}: a wheel lost the ground");
-                    assert!(
-                        wheel.point.y.abs() < 1e-5,
-                        "{what}: a wheel touches at {}",
-                        wheel.point.y
-                    );
-                }
-                let moved = (body_position(&app, entity).y - height).abs();
-                assert!(
-                    moved < 0.001,
-                    "{what}: the body rose or fell {} mm",
-                    moved * 1000.0
-                );
-            }
+            drive_over_level_ground(cells, spacing, degrees);
         }
     }
 }
@@ -237,7 +243,11 @@ fn req_phys_046_a_grid_that_cannot_be_a_collider_is_refused() {
         }),
         "a height that is no number"
     );
-    // A scene does not hold the heights: what is read from one makes no collider.
+    what_a_scene_holds_makes_no_collider();
+}
+
+/// A scene does not hold the heights: what is read from one makes no collider.
+fn what_a_scene_holds_makes_no_collider() {
     let read = ColliderShape::Heights(vibe_physics::HeightsShape::default());
     let mut app = app();
     let entity = app

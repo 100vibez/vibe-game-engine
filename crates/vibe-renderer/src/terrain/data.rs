@@ -150,21 +150,20 @@ impl TerrainData {
             let [x, z] = inside.map(|at| at.clamp(0, cells));
             maps.heights[(z * (cells + 1) + x) as usize]
         };
+        // The code of one post, counted from the first post of the tile.
+        let code = |[x, z]: [i32; 2]| {
+            if (0..=cells).contains(&x) && (0..=cells).contains(&z) {
+                return own([x, z]);
+            }
+            let post = [tile[0] * cells + x, tile[1] * cells + z];
+            let near = self.code_near(level, post);
+            near.map_or(own([x, z]), |code| code.round() as u16)
+        };
         let side = cells + 1 + 2 * APRON;
         let mut padded = Vec::with_capacity((side * side) as usize);
-        for z in -APRON..=cells + APRON {
-            for x in -APRON..=cells + APRON {
-                let is_own = (0..=cells).contains(&x) && (0..=cells).contains(&z);
-                let code = if is_own {
-                    own([x, z])
-                } else {
-                    let post = [tile[0] * cells + x, tile[1] * cells + z];
-                    let near = self.code_near(level, post);
-                    near.map_or(own([x, z]), |code| code.round() as u16)
-                };
-                padded.push(code);
-            }
-        }
+        let line = -APRON..=cells + APRON;
+        let posts = line.clone().flat_map(|z| line.clone().map(move |x| [x, z]));
+        padded.extend(posts.map(code));
         padded
     }
 }

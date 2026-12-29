@@ -59,6 +59,42 @@ struct Shown {
     none: u32,
 }
 
+impl Shown {
+    /// Takes in where a cast ended that had `length` m to go to the plane with the normal
+    /// `normal`, or that it found nothing.
+    fn add(&mut self, first: Option<ShapeCastHit>, length: f32, normal: Vec3) {
+        let Some(first) = first else {
+            self.none += 1;
+            return;
+        };
+        self.most = self
+            .most
+            .max((f64::from(first.time_of_impact) - f64::from(length)).abs());
+        let cosine = first.normal1.dot(normal);
+        if cosine < 0.9999 {
+            self.off += 1;
+            self.angle = self.angle.max(cosine.clamp(-1.0, 1.0).acos().to_degrees());
+        }
+    }
+}
+
+/// The x and z of a place of the kind `place`, at most `reach` m from the middle, on a grid
+/// whose posts are `spacing` m apart.
+fn spot(place: Place, numbers: &mut Numbers, reach: f32, spacing: f32) -> (f32, f32) {
+    let cell = |numbers: &mut Numbers| (numbers.next(-reach, reach) / spacing).round() * spacing;
+    let (x, z) = (numbers.next(-reach, reach), numbers.next(-reach, reach));
+    let near = numbers.next(-0.02, 0.02);
+    let part = numbers.next(0.0, spacing);
+    match place {
+        Place::Border => (cell(numbers) + near, z),
+        Place::Diagonal => (cell(numbers) + part + near, cell(numbers) + part),
+        Place::OtherDiagonal => (cell(numbers) + part + near, cell(numbers) + spacing - part),
+        Place::Post => (cell(numbers) + near, cell(numbers) + near),
+        Place::Anywhere => (x, z),
+        Place::BetweenGrids => (near, z),
+    }
+}
+
 fn casts(
     (cells, spacing): (usize, f32),
     slope: (f32, f32),
@@ -81,23 +117,7 @@ fn casts(
     let mut numbers = Numbers(29);
     let mut shown = Shown::default();
     for index in 0..CASTS {
-        let reach = size / 2.0 - 2.0;
-        let cell =
-            |numbers: &mut Numbers| (numbers.next(-reach, reach) / spacing).round() * spacing;
-        let (x, z) = (numbers.next(-reach, reach), numbers.next(-reach, reach));
-        let near = numbers.next(-0.02, 0.02);
-        let part = numbers.next(0.0, spacing);
-        let (x, z) = match place {
-            Place::Border => (cell(&mut numbers) + near, z),
-            Place::Diagonal => (cell(&mut numbers) + part + near, cell(&mut numbers) + part),
-            Place::OtherDiagonal => (
-                cell(&mut numbers) + part + near,
-                cell(&mut numbers) + spacing - part,
-            ),
-            Place::Post => (cell(&mut numbers) + near, cell(&mut numbers) + near),
-            Place::Anywhere => (x, z),
-            Place::BetweenGrids => (near, z),
-        };
+        let (x, z) = spot(place, &mut numbers, size / 2.0 - 2.0, spacing);
         let on_plane = Vec3::new(x, slope.0 * x + slope.1 * z, z);
         let turn = if index % 2 == 0 {
             Quat::IDENTITY
@@ -119,25 +139,14 @@ fn casts(
             hit((&pose, to), grid, shape, options)
         });
         let first = hits.min_by(|a, b| a.time_of_impact.total_cmp(&b.time_of_impact));
-        let Some(first) = first else {
-            shown.none += 1;
-            continue;
-        };
-        shown.most = shown
-            .most
-            .max((f64::from(first.time_of_impact) - f64::from(length)).abs());
-        let cosine = first.normal1.dot(normal);
-        if cosine < 0.9999 {
-            shown.off += 1;
-            shown.angle = shown.angle.max(cosine.clamp(-1.0, 1.0).acos().to_degrees());
-        }
+        shown.add(first, length, normal);
     }
     shown
 }
 
-/// Casts of one shape onto every kind of place, at every lean, on fine and wide cells,
-/// level and sloped.
-fn all_end_on_the_plane(shape: usize) {
+/// Casts of the shape `name` onto every kind of place, at every lean, on one grid: each
+/// ends on its plane with the normal of the plane.
+fn end_on_one_plane(name: &str, size: (usize, f32), slope: (f32, f32), shape: (&dyn Shape, Depth)) {
     let places = [
         Place::Border,
         Place::Diagonal,
@@ -146,29 +155,35 @@ fn all_end_on_the_plane(shape: usize) {
         Place::Anywhere,
         Place::BetweenGrids,
     ];
+    for place in places {
+        for degrees in [0.0_f32, 30.0, 60.0, 75.0] {
+            let shown = casts(size, slope, place, shape, degrees);
+            let what = format!(
+                "{name}, posts {} m apart, slope {slope:?}, {place:?}, {degrees} degrees",
+                size.1
+            );
+            assert_eq!(shown.none, 0, "{what}: casts that found no ground");
+            assert_eq!(
+                shown.off, 0,
+                "{what}: normals off by up to {} degrees",
+                shown.angle
+            );
+            assert!(
+                shown.most < 5e-5,
+                "{what}: a cast ended {} mm from the plane",
+                shown.most * 1000.0
+            );
+        }
+    }
+}
+
+/// Casts of one shape onto every kind of place, at every lean, on fine and wide cells,
+/// level and sloped.
+fn all_end_on_the_plane(shape: usize) {
     let (name, shape, depth) = &shapes()[shape];
     for size in [(256, 0.25_f32), (256, 1.0)] {
         for slope in [(0.0_f32, 0.0_f32), (0.2, -0.1)] {
-            for place in places {
-                for degrees in [0.0_f32, 30.0, 60.0, 75.0] {
-                    let shown = casts(size, slope, place, (&**shape, *depth), degrees);
-                    let what = format!(
-                        "{name}, posts {} m apart, slope {slope:?}, {place:?}, {degrees} degrees",
-                        size.1
-                    );
-                    assert_eq!(shown.none, 0, "{what}: casts that found no ground");
-                    assert_eq!(
-                        shown.off, 0,
-                        "{what}: normals off by up to {} degrees",
-                        shown.angle
-                    );
-                    assert!(
-                        shown.most < 5e-5,
-                        "{what}: a cast ended {} mm from the plane",
-                        shown.most * 1000.0
-                    );
-                }
-            }
+            end_on_one_plane(name, size, slope, (&**shape, *depth));
         }
     }
 }

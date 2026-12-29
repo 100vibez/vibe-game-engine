@@ -1,6 +1,6 @@
 //! Writes the folder of a small terrain (REQ-ASSET-045) for a test.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Cells along a side of a tile.
 pub const CELLS: i32 = 16;
@@ -64,36 +64,47 @@ impl Ground {
     pub fn write(&self, name: &str) -> String {
         let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("terrain-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
-        let posts = CELLS + 1;
         let levels = [&self.fine, &self.wide];
         for (level, tiles) in levels.iter().enumerate() {
             for map in ["height", "colour", "road"] {
                 let made = std::fs::create_dir_all(folder.join(format!("{map}/L{level}")));
                 made.expect("a folder for the maps");
             }
-            for [i, j] in tiles.iter().copied() {
-                let inside =
-                    (0..posts * posts).map(|n| [i * CELLS + n % posts, j * CELLS + n / posts]);
-                let codes = inside
-                    .clone()
-                    .flat_map(|post| self.code(level, post).to_le_bytes());
-                let file = folder.join(format!("height/L{level}/x{i}_z{j}.r16"));
-                std::fs::write(file, codes.collect::<Vec<u8>>()).expect("the heights");
-                let [r, g, b] = self.colour;
-                let picture =
-                    image::RgbImage::from_pixel(posts as u32, posts as u32, image::Rgb([r, g, b]));
-                let file = folder.join(format!("colour/L{level}/x{i}_z{j}.png"));
-                picture.save(file).expect("the colour");
-                if let (0, Some((middle, half))) = (level, self.road) {
-                    let apart = inside.flat_map(|[x, _]| {
-                        let metres = (x as f32 * SPACING - middle).abs() - half;
-                        ((metres * 1000.0).round() as i16).to_le_bytes()
-                    });
-                    let file = folder.join(format!("road/L0/x{i}_z{j}.r16"));
-                    std::fs::write(file, apart.collect::<Vec<u8>>()).expect("the road");
-                }
+            for tile in tiles.iter().copied() {
+                self.write_tile(&folder, level, tile);
             }
         }
+        std::fs::write(folder.join("terrain.json"), self.header()).expect("the header");
+        folder.to_string_lossy().into_owned()
+    }
+
+    /// Writes the maps of one tile of a level: its heights, its colour and, for a fine tile
+    /// of a ground with a road, how far its posts are from the road.
+    fn write_tile(&self, folder: &Path, level: usize, [i, j]: [i32; 2]) {
+        let posts = CELLS + 1;
+        let inside = (0..posts * posts).map(|n| [i * CELLS + n % posts, j * CELLS + n / posts]);
+        let codes = inside
+            .clone()
+            .flat_map(|post| self.code(level, post).to_le_bytes());
+        let file = folder.join(format!("height/L{level}/x{i}_z{j}.r16"));
+        std::fs::write(file, codes.collect::<Vec<u8>>()).expect("the heights");
+        let [r, g, b] = self.colour;
+        let picture =
+            image::RgbImage::from_pixel(posts as u32, posts as u32, image::Rgb([r, g, b]));
+        let file = folder.join(format!("colour/L{level}/x{i}_z{j}.png"));
+        picture.save(file).expect("the colour");
+        if let (0, Some((middle, half))) = (level, self.road) {
+            let apart = inside.flat_map(|[x, _]| {
+                let metres = (x as f32 * SPACING - middle).abs() - half;
+                ((metres * 1000.0).round() as i16).to_le_bytes()
+            });
+            let file = folder.join(format!("road/L0/x{i}_z{j}.r16"));
+            std::fs::write(file, apart.collect::<Vec<u8>>()).expect("the road");
+        }
+    }
+
+    /// The header of the terrain, the text of `terrain.json`.
+    fn header(&self) -> String {
         let list = |tiles: &[[i32; 2]]| {
             let each: Vec<String> = tiles.iter().map(|[i, j]| format!("[{i}, {j}]")).collect();
             each.join(", ")
@@ -104,15 +115,13 @@ impl Ground {
                 list(&self.fine)
             )
         });
-        let header = format!(
+        format!(
             r#"{{ "version": 1, "origin": [0, 0], "height_min": 0.0, "height_max": 65.535,
   "tile_cells": {CELLS},
   "levels": [ {{ "spacing": {SPACING}, "tiles": [{}] }}, {{ "spacing": {}, "tiles": [{}] }} ]{road} }}"#,
             list(&self.fine),
             SPACING * 4.0,
             list(&self.wide),
-        );
-        std::fs::write(folder.join("terrain.json"), header).expect("the header");
-        folder.to_string_lossy().into_owned()
+        )
     }
 }

@@ -211,33 +211,45 @@ fn off_the_line(line: &[[f32; 3]], point: [f32; 3], axis: usize) -> Option<f32> 
     Some((on_line - point[1]).abs())
 }
 
+/// A side of a piece as it is drawn: the piece, the axis the side runs along (0 = x, 2 = z)
+/// and its corners.
+type Side<'a> = (&'a Piece, usize, Vec<[f32; 3]>);
+
+/// Checks that the corners of a side lie on a side of another piece along the same axis,
+/// where that side reaches them. `met` counts such corners by the rings between the pieces.
+fn on_the_border(eye: [f32; 2], side: &Side<'_>, beside: &Side<'_>, met: &mut [u32; 3]) {
+    let (piece, axis, line) = side;
+    let (other, other_axis, other_line) = beside;
+    if std::ptr::eq(*piece, *other) || axis != other_axis {
+        return;
+    }
+    for point in line {
+        let Some(off) = off_the_line(other_line, *point, *axis) else {
+            continue;
+        };
+        let kind = piece.ring.abs_diff(other.ring).min(2) as usize;
+        met[kind] += 1;
+        assert!(
+            off < 2e-4,
+            "eye {eye:?}: a corner of {piece:?} is {off} m off the border of {other:?}"
+        );
+    }
+}
+
 #[test]
 fn req_rnd_161_two_pieces_that_meet_have_one_border_whatever_their_spacings() {
     let tiles = tiles();
     let mut met = [0_u32; 3];
     for eye in eyes() {
         let drawn = drawn(&tiles, eye);
-        let sides: Vec<_> = drawn
+        let sides: Vec<Side<'_>> = drawn
             .iter()
             .flat_map(|piece| (0..4).map(move |side| (piece, side)))
             .map(|(piece, side)| (piece, side / 2 * 2, side_of(&tiles, piece, eye, side)))
             .collect();
-        for (piece, axis, line) in &sides {
-            for (other, other_axis, other_line) in &sides {
-                if std::ptr::eq(*piece, *other) || axis != other_axis {
-                    continue;
-                }
-                for point in line {
-                    let Some(off) = off_the_line(other_line, *point, *axis) else {
-                        continue;
-                    };
-                    let kind = piece.ring.abs_diff(other.ring).min(2) as usize;
-                    met[kind] += 1;
-                    assert!(
-                        off < 2e-4,
-                        "eye {eye:?}: a corner of {piece:?} is {off} m off the border of {other:?}"
-                    );
-                }
+        for side in &sides {
+            for other in &sides {
+                on_the_border(eye, side, other, &mut met);
             }
         }
     }

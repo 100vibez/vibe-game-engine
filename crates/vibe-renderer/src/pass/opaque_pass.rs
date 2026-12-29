@@ -246,9 +246,8 @@ impl Node for OpaquePass {
             Lighting::Forward { .. } => None,
         };
 
-        // Skip if nothing is visible
+        // Skip if nothing is visible; the ground is in the pictures that are lit afterwards.
         let lists = &resources.camera_lists;
-        // The ground from a grid of heights is in the pictures that are lit afterwards.
         let has_ground = deferred.is_some() && resources.terrain.is_some();
         if lists.opaque.is_empty() && lists.masked.is_empty() && !has_ground {
             // Still need to clear the HDR target if configured
@@ -335,7 +334,6 @@ impl Node for OpaquePass {
         pass.set_bind_group(1, &lighting_bind_group, &[]);
         pass.set_bind_group(5, ibl, &[]);
         pass.set_bind_group(6, &fog_bind_group, &[]);
-
         pass.set_bind_group(3, &shadow_bind_group, &[]);
 
         let table = resources.object_table()?;
