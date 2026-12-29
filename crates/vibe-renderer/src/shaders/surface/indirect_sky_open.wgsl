@@ -223,14 +223,20 @@ struct OpenAround {
 ///
 /// One size of cells is enough for most places. Where it ends or still fades in, the next wider one
 /// takes the rest, so that neither is seen to begin. A smooth surface also looks at single rays,
-/// because four numbers do not hold a narrow strip of sky.
-fn open_around(position: vec3<f32>, reflected: vec3<f32>, roughness: f32) -> OpenAround {
+/// because four numbers do not hold a narrow strip of sky. `away` is the side of the surface that
+/// is asked for.
+fn open_around(
+    position: vec3<f32>,
+    away: vec3<f32>,
+    reflected: vec3<f32>,
+    roughness: f32,
+) -> OpenAround {
     let sharp = smoothstep(0.5, 0.35, roughness) * smoothstep(-0.1, 0.0, reflected.y);
     var found = OpenCells(vec4<f32>(0.0), vec4<f32>(0.0));
     var rays = 0.0;
     var rest = 1.0;
     for (var level = 0u; level < open_sky.counts.x && rest > 0.004; level++) {
-        let place = open_place(level, position, flat_normal);
+        let place = open_place(level, position, away);
         let weight = rest * open_weight_at(level, place);
         if weight <= 0.0 {
             continue;
@@ -248,8 +254,37 @@ fn open_around(position: vec3<f32>, reflected: vec3<f32>, roughness: f32) -> Ope
     return OpenAround(found, mix(blurred, rays + rest, sharp));
 }
 
+/// What hides the sky sends back a little of its light, as grey things under it would.
+fn open_returned(open: vec4<f32>) -> vec3<f32> {
+    let above = sample_irradiance_level(vec3<f32>(0.0, 1.0, 0.0));
+    return OPEN_GREY * above * min(2.0 * open.w, 1.0);
+}
+
+/// The light that comes back from what the sun lights, at a brightness of 1.
+fn open_sunlit() -> vec3<f32> {
+    return open_sky.sunlit.rgb * lighting.directional_lights[0].color.rgb / PI;
+}
+
+/// The matt light of a side with the normal `N`, to which the whole sky would send `sky`.
+fn open_matt(around: OpenCells, N: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {
+    let seen = clamp(around.open.w + 0.5 * dot(around.open.xyz, N), 0.0, 1.0);
+    return mix(open_returned(around.open), sky, seen)
+        + open_sunlit() * max(around.lit.w + 2.0 * dot(around.lit.xyz, N), 0.0);
+}
+
+/// The light on the far side of a thin surface (REQ-RND-154), which has cells of its own: the
+/// surface itself hides the sky behind it from those in front.
+fn open_behind(position: vec3<f32>, N: vec3<f32>) -> vec3<f32> {
+    if all(light_passing <= vec3<f32>(0.0)) {
+        return vec3<f32>(0.0);
+    }
+    // A rough surface reads no single rays.
+    let around = open_around(position, -flat_normal, -N, 1.0).cells;
+    return open_matt(around, -N, sky_behind(N));
+}
+
 /// Light from the part of the sky that a place sees. What hides the rest sends back the light of
-/// the sun that falls on it, and a little of the light of the sky, as grey things under it would.
+/// the sun that falls on it, and a little of the light of the sky.
 fn light_around(
     position: vec3<f32>,
     N: vec3<f32>,
@@ -258,15 +293,10 @@ fn light_around(
     roughness: f32,
 ) -> Surroundings {
     var result: Surroundings;
-    let seen = open_around(position, reflected, roughness);
+    let seen = open_around(position, flat_normal, reflected, roughness);
     let around = seen.cells;
-    let open = around.open;
-    let sunlit = open_sky.sunlit.rgb * lighting.directional_lights[0].color.rgb / PI;
-    let matt = clamp(open.w + 0.5 * dot(open.xyz, N), 0.0, 1.0);
-    let above = sample_irradiance_level(vec3<f32>(0.0, 1.0, 0.0));
-    let returned = OPEN_GREY * above * min(2.0 * open.w, 1.0);
-    result.matt = mix(returned, sample_irradiance(N), matt)
-        + sunlit * max(around.lit.w + 2.0 * dot(around.lit.xyz, N), 0.0);
+    result.matt = open_matt(around, N, sample_irradiance(N));
+    result.behind = open_behind(position, N);
     // Reflection probes cover the sky with what they saw (ADR-0095). Where they cover all of
     // it, the sky is not read.
     let local = light_from_reflection_probes(position, reflected, roughness);
@@ -274,7 +304,8 @@ fn light_around(
     if local.a < 1.0 {
         // The light is a mean of all directions, and only the hidden ones send it.
         let bright = max(around.lit.w + 3.0 * dot(around.lit.xyz, reflected), 0.0);
-        let hidden = returned + sunlit * bright / max(1.0 - open.w, 0.1);
+        let sunlit = open_sunlit() * bright / max(1.0 - around.open.w, 0.1);
+        let hidden = open_returned(around.open) + sunlit;
         sky = mix(hidden, sample_prefiltered(reflected, roughness), seen.mirrored);
     }
     result.mirrored = local.rgb + sky * (1.0 - local.a);
@@ -284,5 +315,5 @@ fn light_around(
 /// How open the sky is to a clear coat, which mirrors another direction than the surface below it,
 /// and more sharply.
 fn sky_seen_by_coat(position: vec3<f32>, reflected: vec3<f32>, roughness: f32) -> f32 {
-    return open_around(position, reflected, roughness).mirrored;
+    return open_around(position, flat_normal, reflected, roughness).mirrored;
 }

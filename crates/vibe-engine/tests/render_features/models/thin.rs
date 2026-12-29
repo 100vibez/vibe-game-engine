@@ -6,7 +6,8 @@ use serde_json::{json, Value};
 use vibe_engine::math::Vec3;
 use vibe_engine::render::TextureCompression;
 use vibe_engine::renderer::{
-    AmbientLight, DirectionalLight, LightThrough, PointLight, RenderConfig, Surface,
+    AmbientLight, DirectionalLight, LightThrough, PointLight, QualityTier, RenderConfig,
+    SkyOpenness, Surface,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -268,6 +269,51 @@ fn req_rnd_154_under_an_even_sky_a_white_sheet_is_as_bright_thin_as_not() {
             left.x < 0.75 * right.x,
             "{surface:?}: {left} beside {right}"
         );
+    }
+}
+
+// REQ-RND-154, criterion 6, with the cells of REQ-RND-156
+#[test]
+fn req_rnd_156_a_thin_sheet_passes_the_light_of_the_sky_that_its_far_side_sees() {
+    let white = thin(1.0, 0.4, [1.0; 3]);
+    let model = write_gltf("thin_open_sky", file(&white, &sheet(1.0)));
+    let lit = |view: &TestScene, config: &RenderConfig| {
+        let mut renderer = view.renderer_with(config, TextureCompression::Off)?;
+        let none = AmbientLight {
+            color: Vec3::ZERO,
+            intensity: 0.,
+        };
+        renderer.world_mut().insert_resource(none);
+        crate::open_sky::wait_for_cells(&mut renderer);
+        let hdr = renderer.render_hdr(2).expect("HDR picture");
+        let column = |side: f32| (WIDTH as f32 * 0.5 + side * HEIGHT as f32 / 4.0) as u32;
+        Some([-1., 1.].map(|side| hdr.get_pixel(column(side), HEIGHT / 2).0[1]))
+    };
+    for surface in [Surface::Deferred, Surface::Forward] {
+        for tier in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
+            let what = format!("{surface:?}, {tier:?}");
+            let mut config = dark(surface, LightThrough::All);
+            config.debug.uniform_sky = Some(1.0);
+            config.sky_openness = SkyOpenness::Cells(tier);
+            // Both sides see the sky: no light is won or lost, as without the cells.
+            let mut free = scene(&model);
+            no_sun(&mut free);
+            let [left, right] = require_gpu!(lit(&free, &config));
+            println!("{what}: free {left:.3} beside {right:.3}");
+            assert!(right > 0.5, "{what}: the sky lights the sheet");
+            assert!(
+                (left - right).abs() < 0.03 * right,
+                "{what}: {left}, {right}"
+            );
+            // A wall close behind takes the sky from the far side alone.
+            let mut walled = scene(&model);
+            no_sun(&mut walled);
+            let (wall, size) = (Vec3::NEG_Z * 2.4, Vec3::new(16.0, 16.0, 4.0));
+            walled.cube(wall, size, matte(0.5, 0.5, 0.5));
+            let [left, right] = require_gpu!(lit(&walled, &config));
+            println!("{what}: before a wall {left:.3} beside {right:.3}");
+            assert!(left < 0.75 * right, "{what}: {left}, {right}");
+        }
     }
 }
 
