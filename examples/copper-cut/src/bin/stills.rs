@@ -15,6 +15,9 @@
 //! `... --bin stills -- <folder> pad-front pad-left pad-rear pad-seat` writes the car alone on
 //! a level pad instead, for the look sheet of the car: see `pad.rs`.
 //!
+//! With `COPPER_ROUTE`, `... --bin stills -- <folder> route` or `size` draws the car on that
+//! route: see `route.rs`.
+//!
 //! `COPPER_SIZE=1256x680` gives the pictures another size.
 //!
 //! `COPPER_LOCK=24` turns the front wheels so many degrees to the left, and the steering wheel
@@ -43,6 +46,8 @@ use vibe_engine::renderer::QualityTier;
 // Beside this file a module would be taken for a program of its own.
 #[path = "stills/pad.rs"]
 mod pad;
+#[path = "stills/route.rs"]
+mod route;
 
 /// The size of a picture, when `COPPER_SIZE` does not give another.
 const SIZE: (u32, u32) = (1920, 1080);
@@ -76,6 +81,9 @@ fn main() -> Result<(), String> {
     let size = size();
     if asked.iter().any(|name| pad::is_asked(name)) {
         return pad::draw(&kits, size, &folder, &asked);
+    }
+    if asked.iter().any(|name| route::is_asked(name)) {
+        return route::draw(&kits, size, &folder, &asked);
     }
     let (mut renderer, car) = scene(&kits, size)?;
     println!("{}, {} x {}", renderer.gpu(), size.0, size.1);

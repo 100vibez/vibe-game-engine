@@ -6,6 +6,7 @@
 //! air are the designer's ("Light" of the first drive); those of the wet road are of the
 //! wet-road board and of the pavement kit.
 
+mod route;
 mod sky;
 
 use crate::chase::Chase;
@@ -56,16 +57,21 @@ const SEAT_EASE: f32 = 0.5;
 /// read the rock and the tread of the tyres.
 const SHADE: f32 = 400.0;
 
-/// A number of the look, which `COPPER_LOOK_<NAME>` replaces while the look is tuned.
+/// A number of the look, which `COPPER_LOOK_<NAME>` replaces while the look is tuned. A route
+/// has some numbers of its own.
 fn knob(name: &str, value: f32) -> f32 {
     std::env::var(format!("COPPER_LOOK_{name}"))
         .ok()
         .and_then(|text| text.parse().ok())
+        .or_else(|| route::number(name))
         .unwrap_or(value)
 }
 
 /// The direction towards the sun. The road leaves along +Z and its left is +X.
 pub fn towards_sun() -> Vec3 {
+    if let Some(route) = route::chosen() {
+        return route.towards_sun;
+    }
     let high = knob("SUN_HIGH", SUN_HIGH).to_radians();
     let aside = knob("SUN_ASIDE", SUN_ASIDE).to_radians();
     Vec3::new(
@@ -79,8 +85,10 @@ pub fn towards_sun() -> Vec3 {
 /// colour from the sky.
 pub fn sun() -> DirectionalLight {
     let warm = knob("WARM", 0.64);
-    DirectionalLight::new(-towards_sun(), Vec3::new(1.0, warm, warm * warm * 0.88))
-        .with_intensity(knob("SUN", SUN_LUX))
+    let own = (Vec3::new(1.0, warm, warm * warm * 0.88), SUN_LUX);
+    let (colour, lux) = route::chosen().map_or(own, |route| (route.colour, route.lux));
+    DirectionalLight::new(-towards_sun(), colour)
+        .with_intensity(knob("SUN", lux))
         .with_shadows(true)
         .with_shadow_distance(SHADOWS_END)
 }
@@ -228,7 +236,8 @@ fn air() -> FogSettings {
         ],
         density: 1.0 / knob("AIR", AIR_REACH),
         height_falloff: knob("AIR_FALL", 0.182),
-        base_height: 0.0,
+        base_height: knob("FOG_BASE", 0.0),
+        clear_distance: knob("CLEAR", 0.0),
         lit: true,
         anisotropy: knob("AIR_FORWARD", 0.7),
         ..Default::default()
@@ -238,6 +247,9 @@ fn air() -> FogSettings {
 /// The sky: the picture of [`sky`], with the light that the sky of such a morning gives
 /// the ground, or the clear sky of the engine where the picture cannot be written.
 fn the_sky() -> Skybox {
+    if let Some(route) = route::chosen() {
+        return route.sky.clone();
+    }
     let picture = if knob("SKY_PICTURE", 1.0) > 0.0 {
         sky::picture(towards_sun())
     } else {
@@ -300,6 +312,9 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
     if knob("SHAFTS", 1.0) <= 0.0 {
         config.lit_air = LitAir::None;
     }
+    if route::chosen().is_some() {
+        config.mesh_levels = route::mesh_levels(level);
+    }
     config
 }
 
@@ -316,6 +331,7 @@ fn shadows(level: QualityTier) -> CsmConfig {
         QualityTier::Medium => (2.0, 120.0, 1024.0),
         _ => (4.0, 260.0, 1536.0),
     };
+    let reach = route::chosen().map_or(reach, |_| route::shadow_reach(level));
     CsmConfig {
         cascade_count: knob("CASCADES", cascades) as u32,
         shadow_distance: knob("SHADOW_REACH", reach).min(SHADOWS_END),
@@ -331,8 +347,9 @@ const GROVE: [f64; 5] = [8.0, 32.0, 56.0, 80.0, 104.0];
 /// and the gaps of sky between them, not the open sky: a box over each stretch of the grove
 /// sees what stands around it, and what is inside the box reflects that.
 fn mirror_the_grove(scene: &mut SceneDocument) {
-    // Not on the low level, which keeps to the reflection of the sky.
-    if level() == QualityTier::Low || knob("BOXES", 1.0) <= 0.0 {
+    // Not on the low level, which keeps to the reflection of the sky, and not on a route,
+    // which has no such grove.
+    if route::chosen().is_some() || level() == QualityTier::Low || knob("BOXES", 1.0) <= 0.0 {
         return;
     }
     for (number, station) in GROVE.iter().enumerate() {
@@ -362,8 +379,10 @@ fn wet_reflections(level: QualityTier) -> SsrSettings {
     } else {
         level.ssr_settings()
     };
+    // The pavement of a route is rougher than that film, so there the level says where to end.
+    let rough = route::chosen().map_or(0.30, |_| size.roughness_threshold);
     SsrSettings {
-        roughness_threshold: knob("SSR_ROUGH", 0.30),
+        roughness_threshold: knob("SSR_ROUGH", rough),
         max_distance: knob("SSR_REACH", 60.0),
         ..size
     }

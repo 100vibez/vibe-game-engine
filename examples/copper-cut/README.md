@@ -38,6 +38,24 @@ The first time, this builds the engine, which takes some minutes.
 with `S` when the road is straight after the bends: the drive ends at 420 m, and Enter
 drives it again in the other view. To only watch, press `P` after Enter.
 
+## Another route
+
+A route is a folder of its own, a pack, with its models, its ground and its light. It is not in
+the repository. `COPPER_ROUTE` names it, and the car still comes from the unpacked kits:
+
+```bash
+COPPER_ROUTE=<folder of the pack> cargo run --release -p copper-cut
+```
+
+| In the pack | What it is |
+|---|---|
+| `copper-cut-420.json` | The list of its models with their places, in the form of the first road |
+| `collision/route.json` | The middle of the road, the start, the ends, the sun and the sky |
+| `collision/collision.json`, `collision.bin` | What the wheels stand on and what the car runs into |
+
+The places are in the world of the engine, so no axis is turned. Exposure, air and grade of a
+route are set in `look/route.rs`. Without `COPPER_ROUTE` the first 420 m are driven as before.
+
 ## Driving
 
 The drive starts in the driver's seat, with the car at rest in the right lane, 2.5 m along
@@ -112,6 +130,7 @@ and `gutter` takes the right wheels through the pools, which the proof run leave
 |---|---|
 | `cargo run --release -p copper-cut --bin stills -- drive` | Draws the first 420 m without a window, from the seat and from behind, at the medium and the high level, and says how long the frames took |
 | `cargo run --release -p copper-cut --bin stills -- <folder> pad-front pad-left pad-rear` | Draws the car alone on a level pad under the light of the road, from the three eyes of its accepted paintings, each with the sun on the side that it sees. `COPPER_SIZE=5000x2770` (the side: `5000x1600`) is the size of the paintings, `COPPER_PAD_FLAG=1` puts a flag in the beam of the sun, `COPPER_PAD_BOX=0` leaves out the box that the car mirrors. The air of the road veils the car from these eyes: `COPPER_LOOK_HAZE=0 COPPER_LOOK_SHAFTS=0 COPPER_LOOK_AIR=100000000` takes it away |
+| `COPPER_ROUTE=<pack> cargo run --release -p copper-cut --bin stills -- <folder> route 0 120` | Draws the car at these stations of the route, from the seat and from outside. Without stations it draws every 120 m. `size 1250` draws it there from behind, from the side and from straight above, to compare it with the road |
 | `COPPER_PROOF=<folder> cargo run --release -p copper-cut` | Drives them twice in the window without a sound, presses the keys for the view and the restart, writes the three fixed eyes, says how long the frames took, and ends within two minutes |
 
 ## The look and the models

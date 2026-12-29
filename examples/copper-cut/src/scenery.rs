@@ -7,7 +7,9 @@
 //! +X at the right, so its X changes sign once, and nothing is mirrored.
 //!
 //! The models are not in the repository. `unpack-kits.py` makes the folder of the unpacked
-//! kits, which is `kits` beside this program, or the one that `COPPER_KITS` names.
+//! kits, which is `kits` beside this program, or the one that `COPPER_KITS` names. The car is
+//! always from there. The scenery of another route is from the folder that `COPPER_ROUTE`
+//! names, which has a list of the same form.
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
@@ -58,7 +60,7 @@ const FIRST_LINE: f64 = 9.0;
 ///
 /// When the manifest is missing or an entry of it cannot be read. The message says which.
 pub fn pieces(kits: &Kits) -> Result<Vec<Piece>, String> {
-    let manifest = kits.json(MANIFEST)?;
+    let manifest = kits.json(&kits.of_the_scenery(MANIFEST))?;
     let parts = manifest["parts"].as_array();
     let parts = parts.ok_or_else(|| format!("{MANIFEST} has no parts"))?;
     parts.iter().map(|part| piece(kits, part)).collect()
@@ -94,7 +96,7 @@ fn piece(kits: &Kits, part: &Value) -> Result<Piece, String> {
             .as_str()
             .ok_or_else(|| missing("kit"))?
             .to_owned(),
-        file: format!("{folder}/{file}"),
+        file: kits.of_the_scenery(&format!("{folder}/{file}")),
         place: Transform {
             position: vector(&part["translation"]).ok_or_else(|| missing("translation"))?,
             rotation: turn.ok_or_else(|| missing("rotation"))?.normalize(),
@@ -155,12 +157,16 @@ fn eye(value: &Value) -> Option<Eye> {
 /// in metres. The kit gives the power of a lamp in another renderer, so these are set by eye.
 const LAMP: (f32, f32) = (12.0, 9.0);
 
-/// Puts the lamp of the house into the world, from the manifest.
+/// Puts the lamp of the house into the world, from the manifest. Another route has no such
+/// house, and gets no lamp.
 ///
 /// # Errors
 ///
 /// When the manifest has no lamp or not the house that it belongs to.
 pub fn place_lamp(world: &mut World, kits: &Kits) -> Result<(), String> {
+    if kits.route.is_some() {
+        return Ok(());
+    }
     let manifest = kits.json(MANIFEST)?;
     let lamp = &manifest["windowLamp"];
     let parts = manifest["parts"].as_array();

@@ -20,6 +20,8 @@ const FINEST: (&str, &str) = ("high", "mid");
 pub struct Kits {
     pub(super) folder: PathBuf,
     pub(super) tier: String,
+    /// The folder of the scenery, when it is that of another route.
+    pub(super) route: Option<PathBuf>,
 }
 
 impl Kits {
@@ -31,7 +33,12 @@ impl Kits {
         let named = std::env::var_os(FOLDER).map(PathBuf::from);
         let folder = named.unwrap_or_else(|| PathBuf::from(OWN));
         let tier = std::env::var("COPPER_TIER").unwrap_or_else(|_| "mid".to_owned());
-        folder.is_dir().then_some(Self { folder, tier })
+        let route = crate::route::folder();
+        folder.is_dir().then_some(Self {
+            folder,
+            tier,
+            route,
+        })
     }
 
     /// The folder of the unpacked kits.
@@ -84,6 +91,16 @@ impl Kits {
         self.tiers().find_map(|tier| files[tier].as_str())
     }
 
+    /// The name of a file of the scenery, from the folder of the kits. That of another route is
+    /// a whole path, which the engine reads as it is.
+    pub(super) fn of_the_scenery(&self, file: &str) -> String {
+        match &self.route {
+            Some(route) => route.join(file).to_string_lossy().into_owned(),
+            None => file.to_owned(),
+        }
+    }
+
+    /// Reads a file with a name from the folder of the kits, or with a whole path.
     pub(super) fn json(&self, file: &str) -> Result<Value, String> {
         let file = self.folder.join(file);
         let text = std::fs::read_to_string(&file)

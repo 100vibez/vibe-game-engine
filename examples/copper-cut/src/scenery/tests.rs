@@ -9,7 +9,34 @@ fn no_kits() -> Kits {
     Kits {
         folder: PathBuf::from("nowhere"),
         tier: "mid".to_owned(),
+        route: None,
     }
+}
+
+#[test]
+fn the_scenery_of_a_route_is_from_its_folder_and_the_car_from_the_kits() {
+    let folder = std::env::temp_dir().join(format!("copper-route-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let manifest = json!({"parts": [{
+        "id": "fern-1", "kit": "plants", "archive": "weir.zip",
+        "files": {"low": "fern-low.glb", "mid": "fern.glb"},
+        "translation": [1, 2, 3], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1],
+    }]});
+    std::fs::write(folder.join(MANIFEST), manifest.to_string()).expect("a manifest");
+    let kits = Kits {
+        route: Some(folder.clone()),
+        ..no_kits()
+    };
+    let pieces = pieces(&kits);
+    let lamp = place_lamp(&mut World::new(), &kits);
+    std::fs::remove_dir_all(&folder).expect("the folder goes");
+    let file = folder.join("weir/fern.glb");
+    assert_eq!(
+        pieces.expect("the list is whole")[0].file,
+        file.to_string_lossy()
+    );
+    assert_eq!(lamp, Ok(()), "a route has no house with a lamp");
+    assert_eq!(kits.folder(), no_kits().folder());
 }
 
 #[test]
@@ -53,7 +80,11 @@ fn the_tier_high_draws_the_scenery_in_mid_and_the_car_in_high() {
         std::fs::create_dir_all(folder.join(kit)).expect("a folder");
     }
     let tier = "high".to_owned();
-    let kits = Kits { folder, tier };
+    let kits = Kits {
+        folder,
+        tier,
+        route: None,
+    };
     assert_eq!(kits.tier_of("copper-shell-second"), "high");
     assert_eq!(kits.tier_of("cabin-4"), "mid");
     let files = json!({"low": "low/house.glb", "mid": "mid/house.glb"});
