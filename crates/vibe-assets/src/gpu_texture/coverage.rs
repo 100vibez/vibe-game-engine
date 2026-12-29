@@ -17,16 +17,15 @@ pub fn cutoff_byte(cutoff: f32) -> u8 {
     (cutoff * 255.0).ceil().clamp(1.0, 255.0) as u8
 }
 
-/// The share of the texels of a size whose alpha is at or above `cutoff`.
-#[must_use]
-pub(super) fn covered_share(level: &Level, cutoff: u8) -> f32 {
+/// How many texels of a size have an alpha at or above `cutoff`, and how many it has.
+fn covered(level: &Level, cutoff: u8) -> (usize, usize) {
     let alphas = level.pixels.as_chunks::<4>().0.iter().map(|pixel| pixel[3]);
-    let (mut covered, mut all) = (0_usize, 0_usize);
+    let (mut covered, mut all) = (0, 0);
     for alpha in alphas {
         covered += usize::from(alpha >= cutoff);
         all += 1;
     }
-    covered as f32 / all.max(1) as f32
+    (covered, all)
 }
 
 /// Scales the alpha of every smaller size of a colour picture so that it covers what the
@@ -40,8 +39,8 @@ pub(super) fn keep_coverage(chain: &mut MipChain, cutoff: u8) {
     let Some((full, smaller)) = chain.levels.split_first_mut() else {
         return;
     };
-    let wanted = covered_share(full, cutoff);
-    if wanted <= 0.0 || wanted >= 1.0 {
+    let wanted = covered(full, cutoff);
+    if wanted.0 == 0 || wanted.0 == wanted.1 {
         return;
     }
     for level in smaller {
@@ -55,7 +54,9 @@ pub(super) fn keep_coverage(chain: &mut MipChain, cutoff: u8) {
 }
 
 /// The alpha from which the texels of a size are drawn, so that their share is the nearest
-/// to `wanted` that the size can have.
+/// that the size can have to that of the full size, of whose texels `wanted.0` of `wanted.1`
+/// are drawn. The shares are compared as whole numbers, so two that are as near are found
+/// to be as near.
 ///
 /// Texels of one alpha are drawn or left out together, so a size has as many shares to choose
 /// from as it has alphas, and one more: none drawn, which is an edge above its highest alpha
@@ -63,29 +64,32 @@ pub(super) fn keep_coverage(chain: &mut MipChain, cutoff: u8) {
 /// is drawn whole if the full size covers half or more, and not at all otherwise. A texel
 /// without alpha is never drawn. `None` for a size that needs no change: nothing of it has
 /// alpha, or nothing is to be drawn and nothing reaches the cutoff.
-fn edge_of_share(level: &Level, wanted: f32, cutoff: u8) -> Option<u16> {
+fn edge_of_share(level: &Level, wanted: (usize, usize), cutoff: u8) -> Option<u16> {
     let mut counts = [0_usize; 256];
     for pixel in level.pixels.as_chunks::<4>().0 {
         counts[usize::from(pixel[3])] += 1;
     }
     let texels: usize = counts.iter().sum();
-    let wanted = wanted * texels as f32;
+    // How far a count of this size is from the share of the full size, times both sizes.
+    let away = |drawn: usize| {
+        let (here, full) = (drawn as u128 * wanted.1 as u128, wanted.0 as u128);
+        here.abs_diff(full * texels as u128)
+    };
     let highest = (1..=255_u8)
         .rev()
         .find(|alpha| counts[usize::from(*alpha)] > 0)?;
     // From none drawn, then from the most opaque texels downwards.
-    let (mut edge, mut nearest, mut drawn) = (u16::from(highest) + 1, wanted, 0);
+    let (mut edge, mut nearest, mut drawn) = (u16::from(highest) + 1, away(0), 0);
     for alpha in (1..=highest).rev() {
         let count = counts[usize::from(alpha)];
         if count == 0 {
             continue;
         }
         drawn += count;
-        let away = (drawn as f32 - wanted).abs();
-        if away > nearest {
+        if away(drawn) > nearest {
             break;
         }
-        (edge, nearest) = (u16::from(alpha), away);
+        (edge, nearest) = (u16::from(alpha), away(drawn));
     }
     let unchanged = edge > u16::from(highest) && highest < cutoff;
     (!unchanged).then_some(edge)
@@ -128,6 +132,12 @@ mod tests {
     fn blades(size: u32) -> Vec<u8> {
         let texel = |x: u32| [40, 160, 60, if x.is_multiple_of(4) { 255 } else { 0 }];
         (0..size * size).flat_map(|i| texel(i % size)).collect()
+    }
+
+    /// The share of the texels of a size whose alpha is at or above `cutoff`.
+    fn covered_share(level: &Level, cutoff: u8) -> f32 {
+        let (covered, all) = covered(level, cutoff);
+        covered as f32 / all.max(1) as f32
     }
 
     /// The shares that the sizes of a chain cover, from the full size down to one texel.
@@ -220,6 +230,34 @@ mod tests {
             // The one texel of the last size is not drawn: nothing is nearer than all.
             assert_eq!(shares(&kept, cutoff).last(), Some(&0.0));
         }
+    }
+
+    // REQ-RND-154, criterion 8
+    #[test]
+    fn req_rnd_154_of_two_shares_that_are_as_near_the_larger_is_drawn() {
+        // 49 blocks of two by two texels; the upper two of the first 27 are opaque. The next
+        // size has 27 texels of half an alpha, so it can draw 27 of 49 or none, and 54 of 196
+        // is exactly between the two. As floating point numbers it is not.
+        let alpha = |x: u32, y: u32| {
+            let block = y / 2 * 7 + x / 2;
+            if block < 27 && y.is_multiple_of(2) {
+                255
+            } else {
+                0
+            }
+        };
+        let (plain, kept) = chains(14, alpha, cutoff_byte(0.5));
+        assert_eq!(shares(&plain, 128)[..2], [54.0 / 196.0, 27.0 / 49.0]);
+        assert_eq!(shares(&kept, 128)[..2], [54.0 / 196.0, 27.0 / 49.0]);
+        // The same with every texel four times as large, where the tie is two sizes down.
+        let (_, kept) = chains(56, |x, y| alpha(x / 4, y / 4), cutoff_byte(0.5));
+        assert_eq!(
+            shares(&kept, 128)[..4],
+            [54.0 / 196.0; 3]
+                .into_iter()
+                .chain([27.0 / 49.0])
+                .collect::<Vec<_>>()[..]
+        );
     }
 
     // REQ-RND-154, criterion 8
