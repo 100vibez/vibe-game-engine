@@ -188,7 +188,8 @@ impl State {
     fn write_uniform(&mut self, queue: &wgpu::Queue) {
         let shown = |block| self.shown.get(&block).copied().unwrap_or_default();
         let (sunlit, detail) = (self.keeper.sunlit(), self.keeper.detail());
-        let uniform = OpenSkyUniform::new(self.keeper.windows(), shown, sunlit, detail);
+        let eye = self.eye.unwrap_or_default();
+        let uniform = OpenSkyUniform::new(eye, self.keeper.windows(), shown, sunlit, detail);
         if self.written != Some(uniform) {
             queue.upload_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
             self.written = Some(uniform);

@@ -18,7 +18,7 @@ pub(crate) const SIZE: (u32, u32) = (1280, 720);
 pub(crate) const SKY: f32 = 5000.0;
 /// The exposure of the pictures.
 const EV100: f32 = 9.0;
-pub(crate) const EYE: Vec3 = Vec3::new(0.0, 2.0, 12.0);
+const EYE: Vec3 = Vec3::new(0.0, 2.0, 12.0);
 /// The ends of the hall inside.
 const NEAR_END: f32 = 14.0;
 const FAR_END: f32 = -94.0;
@@ -50,7 +50,7 @@ fn block(scene: &mut TestScene, low: [f32; 3], high: [f32; 3]) {
     scene.cube((low + high) / 2.0, high - low, grey);
 }
 
-pub(crate) fn hall(windows: bool) -> TestScene {
+fn hall(windows: bool) -> TestScene {
     let mut scene = TestScene::new(EYE, EYE - Vec3::Z);
     scene.exposed(EV100);
     let scene_of = &mut scene;

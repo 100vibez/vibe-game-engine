@@ -147,6 +147,7 @@ mod tests {
             let places: HashSet<UVec3> = held.iter().map(|b| Window::cell_of(*b)).collect();
             assert_eq!(places.len(), 32, "two blocks at one place of the texture");
             // At least a block and three eighths to each side, and three eighths up and down.
+            // NOTE: `OPEN_REACH` in `surface/indirect_sky_open.wgsl` counts on it.
             let [low, high] = window.corners().expect("a window");
             let room = (eye - low).min(high - eye);
             assert!(room.x > 21.9 && room.z > 21.9 && room.y > 5.9, "{room}");

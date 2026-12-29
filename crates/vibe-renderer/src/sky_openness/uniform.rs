@@ -32,7 +32,8 @@ pub(crate) struct OpenSkyUniform {
     count: u32,
     /// A bit for each level of which every block is shown.
     whole: u32,
-    padding: [u32; 2],
+    /// Where the camera is along x and z.
+    eye: [f32; 2],
     /// What the light of the sun becomes when it comes back, at a brightness of 1.
     sunlit: [f32; 3],
     /// How far the bit of a ray counts around it, as 1 minus a cosine.
@@ -49,14 +50,17 @@ fn ray_width(detail: Detail) -> f32 {
 
 impl OpenSkyUniform {
     /// The windows, the narrowest first, and how far each block is `shown`. `sunlit` is the colour
-    /// of the light of the sun that comes back, with a brightness of 1.
+    /// of the light of the sun that comes back, with a brightness of 1. `eye` is the place that
+    /// the windows follow.
     pub fn new<'a>(
+        eye: Vec3,
         windows: impl Iterator<Item = &'a Window>,
         shown: impl Fn(BlockPlace) -> f32,
         sunlit: Vec3,
         detail: Detail,
     ) -> Self {
         let mut uniform = Self::zeroed();
+        uniform.eye = [eye.x, eye.z];
         for (level, window) in uniform.levels.iter_mut().zip(windows) {
             let Some([corner, _]) = window.corners() else {
                 break;
@@ -100,9 +104,21 @@ mod tests {
         }
         let one = first + IVec3::new(2, 1, 3);
         let shown = |block: BlockPlace| f32::from(block.number == one);
-        let uniform = OpenSkyUniform::new([&window].into_iter(), shown, Vec3::ONE, Detail::Coarse);
+        let uniform = OpenSkyUniform::new(
+            Vec3::ZERO,
+            [&window].into_iter(),
+            shown,
+            Vec3::ONE,
+            Detail::Coarse,
+        );
         assert_eq!((uniform.count, uniform.whole), (1, 0));
-        let all = OpenSkyUniform::new([&window].into_iter(), |_| 1.0, Vec3::ONE, Detail::Fine);
+        let all = OpenSkyUniform::new(
+            Vec3::ZERO,
+            [&window].into_iter(),
+            |_| 1.0,
+            Vec3::ONE,
+            Detail::Fine,
+        );
         assert_eq!(all.whole, 1);
         assert_eq!(uniform.rays[64..], [[0.0; 4]; 64]);
         assert_eq!(uniform.levels[0].shown[index(one - first)], 1.0);

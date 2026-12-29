@@ -13,8 +13,12 @@ struct OpenLevel {
 struct OpenSky {
     /// The narrowest cells first.
     levels: array<OpenLevel, 4>,
-    /// How many levels there are, and a bit for each of which every block is shown.
-    counts: vec4<u32>,
+    /// How many levels there are.
+    count: u32,
+    /// A bit for each level of which every block is shown.
+    whole: u32,
+    /// Where the camera is along x and z.
+    eye: vec2<f32>,
     /// What the light of the sun becomes when it comes back, at a brightness of 1, and how far the
     /// bit of a ray counts around it.
     sunlit: vec4<f32>,
@@ -32,6 +36,9 @@ struct OpenSky {
 // Cells of a window, and of a block.
 const OPEN_WINDOW: vec3<f32> = vec3<f32>(64.0, 32.0, 64.0);
 const OPEN_BLOCK: f32 = 16.0;
+// Cells around the camera, along x and z, in which a level counts. A window always has as many
+// (tested in `sky_openness/window.rs`).
+const OPEN_REACH: f32 = 22.0;
 // Rows of a window in the texture: one more at each end, for the filter.
 const OPEN_ROWS: f32 = 34.0;
 // How far from the surface the cells are read, in cells. Nearer, half of them are behind it.
@@ -54,11 +61,16 @@ fn open_block(level: u32, block: vec3<f32>) -> f32 {
 /// How much the cells of a level count at a place, which is in cells from the window's corner.
 fn open_weight(level: u32, place: vec3<f32>) -> f32 {
     let from_edge = min(place, OPEN_WINDOW - place);
-    let inside = clamp((min(from_edge.x, min(from_edge.y, from_edge.z)) - 0.5) / 2.0, 0.0, 1.0);
+    // Along x and z the level ends at a distance from the camera and not at the edge of the window,
+    // which jumps by a block when the window moves on.
+    let corner = open_sky.levels[level].corner;
+    let from_eye = abs(place.xz - (open_sky.eye - corner.xz) / corner.w);
+    let reach = min(OPEN_REACH - max(from_eye.x, from_eye.y), min(from_edge.x, from_edge.z));
+    let inside = clamp((min(from_edge.y, reach) - 0.5) / 2.0, 0.0, 1.0);
     if inside <= 0.0 {
         return 0.0;
     }
-    if ((open_sky.counts.y >> level) & 1u) != 0u {
+    if ((open_sky.whole >> level) & 1u) != 0u {
         return inside;
     }
     // The filter reads up to eight cells, which can be in several blocks.
@@ -96,7 +108,7 @@ fn open_cells(level: u32, place: vec3<f32>, weight: f32) -> OpenCells {
     let row = place.y - floor(place.y / OPEN_WINDOW.y) * OPEN_WINDOW.y;
     let at = vec3<f32>(
         place.x / OPEN_WINDOW.x,
-        (f32(level) * OPEN_ROWS + 1.0 + row) / (2.0 * OPEN_ROWS * f32(open_sky.counts.x)),
+        (f32(level) * OPEN_ROWS + 1.0 + row) / (2.0 * OPEN_ROWS * f32(open_sky.count)),
         place.z / OPEN_WINDOW.z,
     );
     let above = at + vec3<f32>(0.0, 0.5, 0.0);
@@ -235,7 +247,7 @@ fn open_around(
     var found = OpenCells(vec4<f32>(0.0), vec4<f32>(0.0));
     var rays = 0.0;
     var rest = 1.0;
-    for (var level = 0u; level < open_sky.counts.x && rest > 0.004; level++) {
+    for (var level = 0u; level < open_sky.count && rest > 0.004; level++) {
         let place = open_place(level, position, away);
         let weight = rest * open_weight_at(level, place);
         if weight <= 0.0 {
