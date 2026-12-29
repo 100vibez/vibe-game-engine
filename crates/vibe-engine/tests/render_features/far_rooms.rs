@@ -13,12 +13,12 @@ use crate::common::*;
 use crate::rest::settle;
 
 /// Pixels of the picture: a board 84 m away is 6 of them wide.
-const SIZE: (u32, u32) = (1280, 720);
+pub(crate) const SIZE: (u32, u32) = (1280, 720);
 /// The brightness of the sky, in cd/m².
-const SKY: f32 = 5000.0;
+pub(crate) const SKY: f32 = 5000.0;
 /// The exposure of the pictures.
 const EV100: f32 = 9.0;
-const EYE: Vec3 = Vec3::new(0.0, 2.0, 12.0);
+pub(crate) const EYE: Vec3 = Vec3::new(0.0, 2.0, 12.0);
 /// The ends of the hall inside.
 const NEAR_END: f32 = 14.0;
 const FAR_END: f32 = -94.0;
@@ -50,7 +50,7 @@ fn block(scene: &mut TestScene, low: [f32; 3], high: [f32; 3]) {
     scene.cube((low + high) / 2.0, high - low, grey);
 }
 
-fn hall(windows: bool) -> TestScene {
+pub(crate) fn hall(windows: bool) -> TestScene {
     let mut scene = TestScene::new(EYE, EYE - Vec3::Z);
     scene.exposed(EV100);
     let scene_of = &mut scene;
@@ -178,7 +178,7 @@ fn spread((low, high): (&[f32], &[f32]), step: usize, line: usize, reach: usize)
 
 /// The largest change of a part of the picture (16 × 9 parts) that a shift by up to 12 pixels does
 /// not explain.
-fn change_beyond_a_step(before: &[f32], now: &[f32]) -> f32 {
+pub(crate) fn change_beyond_a_step(before: &[f32], now: &[f32]) -> f32 {
     let (wide, high) = (SIZE.0 as usize, SIZE.1 as usize);
     let rows = spread((before, before), 1, wide, 12);
     let [low, most] = spread((&rows[0], &rows[1]), wide, high, 12);
@@ -224,7 +224,15 @@ fn req_rnd_110_a_walk_through_a_hall_has_no_step() {
 /// is read in other cells from higher up.
 #[test]
 fn req_rnd_110_a_jump_in_a_high_hall_has_no_step() {
-    let eye = Vec3::Y * 1.7;
+    let mut renderer = require_gpu!(at_rest(high_hall()));
+    assert!(largest_change(&mut renderer, jump()) < 0.5);
+}
+
+/// The eye in the high hall before the jump.
+const STANDING: Vec3 = Vec3::new(0.0, 1.7, 0.0);
+
+pub(crate) fn high_hall() -> TestScene {
+    let eye = STANDING;
     let mut scene = TestScene::new(eye, eye - Vec3::Z);
     scene.exposed(EV100);
     block(&mut scene, [-31.0, -1.0, -121.0], [31.0, 0.0, 121.0]);
@@ -235,18 +243,32 @@ fn req_rnd_110_a_jump_in_a_high_hall_has_no_step() {
     for end in [-121.0, 120.0] {
         block(&mut scene, [-30.0, 0.0, end], [30.0, 30.0, end + 1.0]);
     }
-    let mut renderer = require_gpu!(at_rest(scene));
-    let jump = (0..=60).map(|frame| {
+    scene
+}
+
+/// A jump of 1.2 m.
+pub(crate) fn jump() -> impl Iterator<Item = (Vec3, Quat)> {
+    (0..=60).map(|frame| {
         let part = frame as f32 / 60.0;
-        (eye + Vec3::Y * 4.8 * part * (1.0 - part), Quat::IDENTITY)
-    });
-    assert!(largest_change(&mut renderer, jump) < 0.5);
+        (
+            STANDING + Vec3::Y * 4.8 * part * (1.0 - part),
+            Quat::IDENTITY,
+        )
+    })
 }
 
 /// Criterion 3: nor when a camera 20 m above a land of 2,000 m with houses turns or tilts.
 #[test]
 fn req_rnd_110_a_turn_above_a_land_has_no_step() {
-    let eye = Vec3::Y * 20.0;
+    let mut renderer = require_gpu!(at_rest(land()));
+    assert!(largest_change(&mut renderer, turn_and_tilt()) < 0.5);
+}
+
+/// The eye above the land.
+const ABOVE: Vec3 = Vec3::new(0.0, 20.0, 0.0);
+
+pub(crate) fn land() -> TestScene {
+    let eye = ABOVE;
     let mut scene = TestScene::new(eye, eye - Vec3::new(0.0, 3.0, 10.0));
     scene.exposed(12.0);
     block(&mut scene, [-1000.0, -1.0, -1000.0], [1000.0, 0.0, 1000.0]);
@@ -256,10 +278,14 @@ fn req_rnd_110_a_turn_above_a_land_has_no_step() {
         let height = 4.0 + (house * 7 % 5) as f32 * 2.0;
         block(&mut scene, [x, 0.0, z], [x + 10.0, height, z + 8.0]);
     }
-    let mut renderer = require_gpu!(at_rest(scene));
+    scene
+}
+
+/// A turn by 20 degrees, and then a tilt by as much.
+pub(crate) fn turn_and_tilt() -> impl Iterator<Item = (Vec3, Quat)> {
     let turned = |yaw: f32, pitch: f32| Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch);
     let angle = |frame: i32| (frame as f32 * 0.25).to_radians();
-    let turn = (0..80).map(|frame| (eye, turned(angle(frame), -0.29)));
-    let tilt = (0..80).map(|frame| (eye, turned(angle(79), -0.29 + angle(frame))));
-    assert!(largest_change(&mut renderer, turn.chain(tilt)) < 0.5);
+    let turn = (0..80).map(move |frame| (ABOVE, turned(angle(frame), -0.29)));
+    let tilt = (0..80).map(move |frame| (ABOVE, turned(angle(79), -0.29 + angle(frame))));
+    turn.chain(tilt)
 }
