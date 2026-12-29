@@ -37,6 +37,7 @@ impl WaterPieces {
             .indices
             .iter()
             .filter_map(|&i| table.objects().get(i))
+            .filter(|o| table.is_shown(o))
             .filter(|o| {
                 let b = o.bounds;
                 o.kind == SurfaceKind::Opaque

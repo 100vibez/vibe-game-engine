@@ -42,6 +42,7 @@ fn triangle() -> Model {
         materials: Vec::new(),
         textures: Vec::new(),
         picture_settings: Default::default(),
+        level_sizes: Vec::new(),
         emissive_luminance: 1.0,
     }
 }

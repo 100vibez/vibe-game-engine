@@ -251,6 +251,7 @@ impl GltfLoader {
             materials,
             textures,
             picture_settings: PictureSettings::default(),
+            level_sizes: Vec::new(),
             emissive_luminance: emissive_luminance(document.as_json().asset.generator.as_deref()),
         })
     }

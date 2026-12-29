@@ -42,6 +42,7 @@ fn model(folder: &Path) -> Model {
         materials: vec![blended, glass],
         textures: textures(folder),
         picture_settings: PictureSettings::default(),
+        level_sizes: Vec::new(),
         emissive_luminance: 683.0,
     }
 }
@@ -232,6 +233,7 @@ impl Model {
             materials: Vec::new(),
             textures: Vec::new(),
             picture_settings: PictureSettings::default(),
+            level_sizes: Vec::new(),
             emissive_luminance: 1.0,
         }
     }

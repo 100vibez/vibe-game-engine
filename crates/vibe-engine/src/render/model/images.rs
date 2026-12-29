@@ -6,7 +6,28 @@ use vibe_assets::gpu_texture::TextureContent;
 use vibe_assets::{Model as ModelData, ModelMaterial, TextureSlot};
 
 use super::cutout::cut_texture;
-use super::material_textures;
+use super::through;
+
+/// The textures of a material that are applied, and what they hold.
+pub(super) fn material_textures(material: &ModelMaterial) -> [(Option<usize>, TextureContent); 5] {
+    let of = |slot| material.applied_texture(slot);
+    let glow = if through::is_thin(material) {
+        TextureSlot::DiffuseTransmission
+    } else {
+        TextureSlot::Emissive
+    };
+    [
+        (of(TextureSlot::BaseColor), TextureContent::Color),
+        (
+            of(TextureSlot::MetallicRoughness),
+            TextureContent::MetallicRoughness,
+        ),
+        (of(TextureSlot::Normal), TextureContent::Normal),
+        // The picture of the light that a thin material passes is in the slot of the emission.
+        (of(glow), TextureContent::Color),
+        (of(TextureSlot::Occlusion), TextureContent::Occlusion),
+    ]
+}
 
 /// The roughness texture and the normal map of each material that has both, once each.
 pub(super) fn spread_pairs(materials: &[&ModelMaterial]) -> BTreeSet<(usize, usize)> {

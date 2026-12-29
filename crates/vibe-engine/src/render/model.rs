@@ -5,7 +5,7 @@ use std::sync::Arc;
 use glam::{Vec3, Vec4};
 use vibe_assets::gpu_texture::TextureContent;
 use vibe_assets::AssetId;
-use vibe_assets::{AlphaMode, Model as ModelData, ModelMaterial, TextureSlot};
+use vibe_assets::{AlphaMode, Model as ModelData, ModelMaterial};
 use vibe_renderer::objects::SurfaceKind;
 use vibe_renderer::work::WorkCounter;
 use vibe_renderer::{GpuMesh, Material};
@@ -19,9 +19,11 @@ mod coat;
 mod cutout;
 mod glass;
 mod images;
+mod levels;
 mod through;
 
-use images::{spread_normals, spread_pairs, used_images};
+use images::{material_textures, spread_normals, spread_pairs, used_images};
+pub(super) use levels::ModelLevels;
 pub(super) use through::Thin;
 
 /// Everything in a model that uses the same material.
@@ -45,6 +47,7 @@ pub(super) struct ModelPart {
 pub(super) struct ModelCopies {
     meshes: Vec<GpuMesh>,
     sources: Vec<ModelMaterial>,
+    levels: Option<ModelLevels>,
     /// The data that they are made from.
     scene: Arc<ModelData>,
 }
@@ -74,7 +77,8 @@ pub(super) fn request(
     copies.makers.make(work, lost);
 }
 
-/// Makes the meshes of a model, one for each material that the file uses.
+/// Makes the meshes of a model, one for each material that the file uses, in each level of
+/// detail.
 fn make_copies(
     device: &wgpu::Device,
     scene: Arc<ModelData>,
@@ -89,8 +93,12 @@ fn make_copies(
     let source = |index: &Option<usize>| index.and_then(|index| scene.materials.get(index));
     let sources: Vec<ModelMaterial> = meshes
         .keys()
-        .map(|index| source(index).unwrap_or(&file_default).clone())
+        .map(|(index, ..)| source(index).unwrap_or(&file_default).clone())
         .collect();
+
+    let merged = meshes.iter();
+    let merged = merged.map(|((_, first, end), mesh)| (*first..*end, mesh));
+    let levels = ModelLevels::of(&scene, merged);
 
     // Preparing a mesh takes long, so each has a thread.
     let prepare_mesh = |mesh: &MergedMesh| {
@@ -109,6 +117,7 @@ fn make_copies(
     Ok(ModelCopies {
         meshes,
         sources,
+        levels,
         scene,
     })
 }
@@ -131,6 +140,7 @@ pub(super) struct Model {
     meshes: Arc<[GpuMesh]>,
     /// What the file says about the material of each mesh.
     sources: Vec<ModelMaterial>,
+    levels: Option<ModelLevels>,
     /// The data that the meshes are made from, until the parts are made from it too.
     scene: Option<Arc<ModelData>>,
     parts: Option<Arc<[ModelPart]>>,
@@ -144,8 +154,12 @@ impl Model {
         file: String,
         copies: Result<ModelCopies, String>,
     ) -> Self {
+        let mut levels = None;
         let (meshes, sources, scene, parts) = match copies {
-            Ok(made) => (made.meshes.into(), made.sources, Some(made.scene), None),
+            Ok(made) => {
+                levels = made.levels;
+                (made.meshes.into(), made.sources, Some(made.scene), None)
+            }
             Err(err) => {
                 log::error!("Cannot draw the model '{file}': {err}");
                 (Arc::from([]), Vec::new(), None, Some(Arc::from([])))
@@ -157,6 +171,7 @@ impl Model {
             file,
             meshes,
             sources,
+            levels,
             scene,
             parts,
         }
@@ -190,7 +205,12 @@ impl Model {
         parts.flat_map(|part| part.textures.into_iter().flatten())
     }
 
-    /// The meshes of the model, one for each material of the file.
+    /// The levels of detail of the model, if it has any.
+    pub fn levels(&self) -> Option<&ModelLevels> {
+        self.levels.as_ref()
+    }
+
+    /// The meshes of the model, one for each material of the file in each level of detail.
     pub fn meshes(&self) -> Arc<[GpuMesh]> {
         Arc::clone(&self.meshes)
     }
@@ -422,27 +442,6 @@ fn surface_kind(mode: AlphaMode) -> SurfaceKind {
 /// The name of a model's image among the textures.
 fn texture_name(path: &str, image: usize) -> String {
     format!("{path}#image{image}")
-}
-
-/// The textures of a material that are applied, and what they hold.
-fn material_textures(material: &ModelMaterial) -> [(Option<usize>, TextureContent); 5] {
-    let of = |slot| material.applied_texture(slot);
-    let glow = if through::is_thin(material) {
-        TextureSlot::DiffuseTransmission
-    } else {
-        TextureSlot::Emissive
-    };
-    [
-        (of(TextureSlot::BaseColor), TextureContent::Color),
-        (
-            of(TextureSlot::MetallicRoughness),
-            TextureContent::MetallicRoughness,
-        ),
-        (of(TextureSlot::Normal), TextureContent::Normal),
-        // The picture of the light that a thin material passes is in the slot of the emission.
-        (of(glow), TextureContent::Color),
-        (of(TextureSlot::Occlusion), TextureContent::Occlusion),
-    ]
 }
 
 /// Converts a material of a file. `luminance` is the luminance in cd/m² of an emissive value

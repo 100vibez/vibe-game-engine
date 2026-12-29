@@ -1,6 +1,7 @@
 //! Tests of the parts that need no GPU.
 
 use super::*;
+use glam::Vec3;
 
 #[test]
 fn bounds_contain_their_points() {

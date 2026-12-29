@@ -74,7 +74,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec2<f32> {
     return motion_of(in);
 }
 
-/// For materials with holes. What is seen through them does not move with the object.
+/// For materials with holes, and for what comes or goes as a level of detail. What is seen
+/// through them does not move with the object.
 @fragment
 fn fs_masked(in: VertexOutput) -> @location(0) vec2<f32> {
     let params = objects[in.row].texture_params;
@@ -85,6 +86,9 @@ fn fs_masked(in: VertexOutput) -> @location(0) vec2<f32> {
         alpha *= sampled;
     }
     if alpha < params.z {
+        discard;
+    }
+    if is_left_to_other_level(objects[in.row].texture_mapping.w, in.position.xy) {
         discard;
     }
     return motion_of(in);

@@ -94,6 +94,7 @@ fn test_gltf_scene_creation() {
         materials: vec![],
         textures: vec![],
         picture_settings: Default::default(),
+        level_sizes: Vec::new(),
         emissive_luminance: 1.0,
     };
 

@@ -17,6 +17,7 @@ tracks planned work.
 |---|---|---|
 | [Draw a model](basics.md#meshes) | Built-in meshes or glTF models | No skinning or morph targets |
 | [Draw repeated objects](basics.md#meshes) | Instances with the same mesh and material | The CPU checks the camera frustum. Objects hidden behind other objects can still cost time to draw |
+| [Draw far things with fewer triangles](basics.md#levels-of-detail) | Nodes `_LOD0`, `_LOD1` … in one glTF file | You make the coarser levels. All of them are in the memory of the GPU |
 
 ## Frame and shading architecture
 

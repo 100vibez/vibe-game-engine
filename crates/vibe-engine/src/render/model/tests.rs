@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use vibe_assets::ModelTexture;
+use vibe_assets::{ModelTexture, TextureSlot};
 
 // REQ-RND-009, criterion 2
 #[test]
@@ -63,6 +63,7 @@ fn each_image_is_loaded_once_for_each_use() {
         // Two textures show the same image, and one is not used.
         textures: vec![texture(3), texture(3), texture(5)],
         picture_settings: Default::default(),
+        level_sizes: Vec::new(),
         emissive_luminance: 1.0,
     };
     let material = ModelMaterial {
@@ -148,6 +149,7 @@ fn req_rnd_154_the_colour_of_a_cutout_is_a_texture_of_its_own() {
         textures: vec![texture(3), texture(4)],
         picture_settings: Default::default(),
         emissive_luminance: 1.0,
+        level_sizes: Vec::new(),
     };
     let cut = ModelMaterial {
         base_color_texture_index: Some(0),

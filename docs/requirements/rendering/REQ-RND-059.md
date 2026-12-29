@@ -35,7 +35,7 @@ What a value of 1 means depends on the program that wrote the file. The specific
 |---|---|
 | 1 | `the_emissive_strength_of_a_material_is_read` in `crates/vibe-assets/src/gltf_loader/tests.rs`; `req_rnd_059_the_strength_multiplies_the_emissive_colour` in `crates/vibe-engine/tests/render_features/models/glow.rs` |
 | 2, 3 | `the_luminance_of_an_emissive_value_depends_on_the_program_that_wrote_the_file` in `crates/vibe-assets/src/gltf_loader/tests.rs`; `req_rnd_059_a_file_of_blender_glows_683_times_brighter` in `render_features/models/glow.rs` |
-| 4 | `req_rnd_059_the_import_settings_give_the_luminance` in `render_features/models/glow.rs`; `only_a_luminance_is_taken_from_the_settings` in `crates/vibe-engine/src/asset_loader.rs` |
+| 4 | `req_rnd_059_the_import_settings_give_the_luminance` in `render_features/models/glow.rs`; `only_a_luminance_is_taken_from_the_settings` in `crates/vibe-engine/src/asset_loader/settings.rs` |
 | 5 | `the_glow_is_the_colour_times_the_strength_times_the_luminance_of_the_file` in `crates/vibe-engine/src/render/model/tests.rs`, and every test of `render_features/models/glow.rs` |
 | 6 | The pictures before and after in the pull request of #819 |
 | 7 | `req_rnd_059_only_the_glowing_texels_give_indirect_light` in `render_features/models/glow.rs` |

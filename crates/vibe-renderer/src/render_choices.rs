@@ -11,8 +11,8 @@ use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemappin
 use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LightThrough, LitAir, LocalExposure, Occlusion, Reflections, Smoothing, SunShadows, Surface,
-    Transparent,
+    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, Smoothing, SunShadows,
+    Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -114,6 +114,9 @@ pub struct RenderChoices {
     /// other directional lights, and every quality above also the lamps and the light of the
     /// surroundings.
     pub light_through: Quality,
+    /// How soon models with levels of detail change to coarser ones: `Off` draws the finest
+    /// always, `Low` changes at half of the distance of `High`, from one frame to the next.
+    pub mesh_levels: Quality,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
     /// The air between the camera and the surfaces, as a volume of its default size.
@@ -158,6 +161,7 @@ impl Default for RenderChoices {
             reflections: Quality::Off,
             clear_coat: Quality::High,
             light_through: Quality::High,
+            mesh_levels: Quality::High,
             transparent: Transparent::SortedBlended,
             aerial_perspective: true,
             lit_air: false,
@@ -231,6 +235,8 @@ impl RenderChoices {
         self.apply_reflections(config);
         let through = self.light_through.tier();
         config.light_through = through.map_or(LightThrough::None, LightThrough::of);
+        let mesh_levels = self.mesh_levels.tier();
+        config.mesh_levels = mesh_levels.map_or(MeshLevels::Finest, MeshLevels::of);
         config.transparent = self.transparent;
         config.aerial_perspective = if self.aerial_perspective {
             AerialPerspective::default()

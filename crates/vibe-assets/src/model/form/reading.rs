@@ -58,6 +58,7 @@ pub(crate) fn decode(bytes: &[u8], folder: Option<&Path>) -> Result<Model, Model
         materials,
         textures,
         picture_settings: PictureSettings::default(),
+        level_sizes: Vec::new(),
         emissive_luminance,
     })
 }

@@ -42,7 +42,11 @@ pub(crate) fn placed(
         return Ok(placed);
     };
     let index = index_of(model, mesh).ok_or(format!("the model has no {mesh}"))?;
-    let placed: Vec<_> = placed.filter(|(placed, _)| *placed == index).collect();
+    // The game may name a mesh of a coarser level.
+    let named = model.meshes_in_levels().into_iter().map(|(node, _)| node);
+    let placed = named.filter(|node| node.mesh_index == index);
+    let placed = placed.map(|node| (index, Mat4::from_cols_array_2d(&node.transform)));
+    let placed: Vec<_> = placed.collect();
     if placed.is_empty() {
         return Ok(vec![(index, Mat4::IDENTITY)]);
     }
@@ -106,5 +110,33 @@ fn index_of(model: &Model, mesh: &MeshOfModel) -> Option<usize> {
             .meshes
             .iter()
             .position(|mesh| mesh.name.as_deref() == Some(name.as_str())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vibe_assets::{MeshInModel, ModelNode};
+
+    // REQ-RND-155, criterion 9
+    #[test]
+    fn req_rnd_155_a_collider_has_the_finest_level_or_the_mesh_that_is_named() {
+        let mut model = Model::default();
+        for (index, name) in ["rock_LOD0", "rock_LOD1"].into_iter().enumerate() {
+            model.meshes.push(MeshInModel {
+                name: Some(format!("mesh {index}")),
+                parts: Vec::new(),
+            });
+            let place = Mat4::from_translation(Vec3::X * index as f32);
+            model.nodes.push(ModelNode {
+                name: Some(name.to_owned()),
+                ..ModelNode::of_mesh(index, place.to_cols_array_2d())
+            });
+        }
+        let whole = placed(&model, None).expect("a mesh");
+        assert_eq!(whole, [(0, Mat4::IDENTITY)]);
+        let coarse = MeshOfModel::Name("mesh 1".to_owned());
+        let named = placed(&model, Some(&coarse)).expect("a mesh");
+        assert_eq!(named, [(1, Mat4::from_translation(Vec3::X))]);
     }
 }

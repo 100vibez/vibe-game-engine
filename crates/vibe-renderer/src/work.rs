@@ -20,6 +20,14 @@ use std::sync::{Arc, Mutex};
 
 use wgpu::util::{BufferInitDescriptor, DeviceExt, TextureDataOrder};
 
+use crate::csm::MAX_CASCADES;
+
+mod views;
+
+pub use views::ViewCounts;
+use views::ViewTotals;
+pub(crate) use views::{count_camera, count_sun_map};
+
 /// Why a physical point or spot shadow map layer was cleared and drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LampMapRedraw {
@@ -57,6 +65,10 @@ pub struct FrameCounts {
     pub draw_calls: u64,
     /// Triangles that the draw calls draw, all instances together.
     pub triangles: u64,
+    /// The objects that the camera sees.
+    pub camera: ViewCounts,
+    /// The objects in each shadow map of the sun, as far as it was drawn in this frame.
+    pub sun_maps: [ViewCounts; MAX_CASCADES],
     /// Buffers that were created.
     pub buffers: u64,
     /// Textures that were created.
@@ -75,6 +87,8 @@ struct Totals {
     lamp_maps: [AtomicU64; 8],
     draw_calls: AtomicU64,
     triangles: AtomicU64,
+    camera: ViewTotals,
+    sun_maps: [ViewTotals; MAX_CASCADES],
     buffers: AtomicU64,
     textures: AtomicU64,
     bind_groups: AtomicU64,
@@ -90,6 +104,8 @@ impl Totals {
             lamp_maps: std::array::from_fn(|i| take(&self.lamp_maps[i])),
             draw_calls: take(&self.draw_calls),
             triangles: take(&self.triangles),
+            camera: self.camera.take(),
+            sun_maps: std::array::from_fn(|i| self.sun_maps[i].take()),
             buffers: take(&self.buffers),
             textures: take(&self.textures),
             bind_groups: take(&self.bind_groups),
