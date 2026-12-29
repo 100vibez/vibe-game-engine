@@ -77,6 +77,7 @@ pub mod pixel_layer;
 pub mod shader;
 pub mod shadow;
 pub mod sky;
+pub mod sky_openness;
 pub mod sprite;
 pub mod terrain;
 pub mod text;
@@ -149,7 +150,7 @@ pub use rounding::{Dithering, SceneDithering};
 pub use slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
     LightThrough, LitAir, LocalExposure, MeshLevelSettings, MeshLevels, Occlusion, Reflections,
-    Smoothing, SunShadows, Surface, Transparent,
+    SkyOpenness, Smoothing, SunShadows, Surface, Transparent,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

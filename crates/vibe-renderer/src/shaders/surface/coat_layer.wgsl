@@ -70,7 +70,7 @@ fn coat_is_dark(flat_cosine: f32) -> bool {
 }
 
 /// What the coat mirrors of the surroundings: the reflection probes, and the sky where they
-/// leave it open, as far as the light probes find it open.
+/// leave it open, as far as the coat sees it.
 fn coat_mirrors(position: vec3<f32>, V: vec3<f32>, occlusion: f32) -> vec3<f32> {
     if coat.x <= 0.0 {
         return vec3<f32>(0.0);
@@ -79,7 +79,8 @@ fn coat_mirrors(position: vec3<f32>, V: vec3<f32>, occlusion: f32) -> vec3<f32> 
     let local = light_from_reflection_probes(position, reflected, coat.y);
     var sky = vec3<f32>(0.0);
     if local.a < 1.0 {
-        sky = sample_prefiltered(reflected, coat.y) * sky_open;
+        let seen = sky_seen_by_coat(position, reflected, coat.y);
+        sky = sample_prefiltered(reflected, coat.y) * seen;
     }
     return (local.rgb + sky * (1.0 - local.a)) * (coat_reflected * occlusion);
 }

@@ -24,36 +24,7 @@ use crate::render::model::{self, Model, ModelPart};
 use crate::render::textures::{of_files, with_contents, TextureId};
 
 use new_table::{surface_kind, NewTable, Piece};
-
-/// The colour in which an editor shows what only casts a shadow (REQ-RND-157).
-const SHADOW_ONLY_COLOR: [f32; 3] = [0.1, 0.45, 1.0];
-
-/// Makes the row of a piece that only casts a shadow the row of that one colour, which only
-/// an editor shows, and gives the flags of the maps that are still read. The piece sends
-/// out the colour and reflects none of its own: no map, also none of its normals, no
-/// emission, no metal, no coat and no light through its material changes it. The holes of
-/// the material stay, by its alpha and its base map.
-fn in_one_colour(values: &mut ModelUniformPbr, flags: u32) -> u32 {
-    values.base_color[..3].fill(0.0);
-    // No metal, rough, and the emission at its full strength.
-    values.metallic_roughness[..3].copy_from_slice(&[0.0, 1.0, 1.0]);
-    values.set_coat(0.0, 0.0);
-    // Nothing shines through it.
-    let [red, green, blue] = SHADOW_ONLY_COLOR;
-    values.emissive_color = [red, green, blue, 0.0];
-    // A thin sheet keeps the light that it passes where the colour now is (REQ-RND-154): it
-    // is not a thin one while it is shown so.
-    let others = TextureFlags::HAS_METALLIC_ROUGHNESS
-        | TextureFlags::HAS_NORMAL
-        | TextureFlags::NORMAL_HAS_SIGN
-        | TextureFlags::HAS_EMISSIVE
-        | TextureFlags::HAS_OCCLUSION
-        | TextureFlags::HAS_CLEAR_COAT
-        | TextureFlags::IS_THIN
-        | TextureFlags::THROUGH_HAS_COLOUR
-        | TextureFlags::THROUGH_HAS_SHARE;
-    flags & !others
-}
+use one_colour::in_one_colour;
 
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
@@ -298,6 +269,7 @@ impl RenderState {
                 size: piece.mesh.radius(),
                 albedo: self.average_albedo(piece.material, piece.textures[0]),
                 emissive: self.average_emission(piece.material, piece.textures[3]),
+                cover: self.cover(&piece),
             });
         }
         if is_finest {
@@ -402,6 +374,21 @@ impl RenderState {
         material.base_color.truncate() * average.unwrap_or(Vec3::ONE)
     }
 
+    /// The part of the light that a surface holds back: with a mask, the part of its texture
+    /// that is drawn (REQ-RND-156). It is that of the whole picture, also where a mesh shows only a
+    /// piece of it.
+    fn cover(&self, piece: &Piece<'_>) -> f32 {
+        let cutoff = piece.material.alpha_cutoff.unwrap_or_default();
+        if piece.kind != SurfaceKind::Masked || cutoff <= 0.0 {
+            return 1.0;
+        }
+        let alpha = piece.material.base_color.w;
+        match piece.textures[0].and_then(|texture| self.textures.mask_shares(texture)) {
+            Some(shares) => shares.drawn(alpha, cutoff),
+            None => f32::from(alpha >= cutoff),
+        }
+    }
+
     /// The light that a material gives off, on average over its emissive texture, for the
     /// rays of indirect light (REQ-RND-059). Only the glowing texels of a lamp give light,
     /// not the whole of its material.
@@ -480,6 +467,7 @@ mod level_tests;
 #[cfg(test)]
 mod memory_tests;
 mod new_table;
+mod one_colour;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod ray_tests;
 #[cfg(test)]

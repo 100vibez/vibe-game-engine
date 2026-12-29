@@ -113,6 +113,7 @@ pub(super) fn categories() -> Vec<Category> {
             icon: icons::SKY,
             settings: vec![
                 indirect_light(),
+                sky_openness(),
                 ambient_occlusion(),
                 reflections(),
                 clear_coat(),
@@ -235,6 +236,21 @@ fn indirect_light() -> Setting {
         draw: |ui, name, choices| pick(ui, name, &mut choices.indirect_light, &INDIRECT),
         copy: |from, to| to.indirect_light = from.indirect_light,
         shown: always,
+    }
+}
+
+fn sky_openness() -> Setting {
+    Setting {
+        name: "Openness of the sky",
+        hint: "Lets the sky light each surface only as far as it sees it: less under a bridge, in \
+               a wood or indoors. The probes know this themselves. Keep it off in a game with a \
+               cabin that is driven: the inside of a thing that moves is not darkened yet. \
+               From High on it is not for driving faster than 108 km/h.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.sky_openness, &QUALITIES),
+        copy: |from, to| to.sky_openness = from.sky_openness,
+        shown: |choices| {
+            choices.indirect_light == IndirectLight::SkyOnly && choices.surface != Surface::None
+        },
     }
 }
 
