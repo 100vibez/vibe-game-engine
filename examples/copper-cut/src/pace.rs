@@ -22,6 +22,7 @@ use vibe_engine::renderer::timing::FrameTimes;
 use crate::chase::Chase;
 use crate::game::{Driven, Keys};
 use crate::road;
+use crate::route::Route;
 
 /// A frame of a 60 Hz display and a tenth more, in milliseconds.
 const LATE: f32 = 1000.0 / 60.0 * 1.1;
@@ -169,7 +170,7 @@ fn time(
     mut pace: ResMut<Pace>,
     mut keys: ResMut<Keys>,
     mut end: ResMut<EndRequest>,
-    driven: Res<Driven>,
+    (driven, route): (Res<Driven>, OptionalRes<Route>),
     seen: (OptionalRes<AssetQueue>, OptionalResMut<RenderState>),
 ) {
     let mut seen = seen;
@@ -190,7 +191,9 @@ fn time(
     if let Some(state) = seen.1.get_mut() {
         pace.keep_the_measure(state);
     }
-    let has_stopped = driven.station > road::FIRST_DRIVE && driven.speed.abs() < 0.05;
+    // After the first drive, or near the end of a route.
+    let last = route.get().map_or(road::FIRST_DRIVE, |on| on.end - 30.0);
+    let has_stopped = driven.station > last && driven.speed.abs() < 0.05;
     if !has_stopped || pace.frames.is_empty() {
         return;
     }
