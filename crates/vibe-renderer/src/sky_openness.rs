@@ -11,7 +11,7 @@ mod uniform;
 mod up_table;
 mod window;
 
-pub use block::{BlockPlace, OpenBlock, BLOCK_CELLS, REACH};
+pub use block::{BlockPlace, Detail, OpenBlock, BLOCK_CELLS, REACH};
 pub(crate) use keeper::Keeper;
 pub use occluders::{Occluder, Occluders};
 pub(crate) use uniform::OpenSkyUniform;

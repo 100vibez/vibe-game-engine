@@ -14,6 +14,7 @@ use std::borrow::Cow;
 
 use wgpu::{BindGroupLayoutEntry, BindingType, ShaderStages};
 
+use crate::sky_openness::Detail;
 use crate::slots::ClearCoat;
 
 /// What reflection probes show, which the version with probes and the resolve pass of the
@@ -43,8 +44,9 @@ pub struct SurfaceShader {
     /// it for each pixel of the G-buffer (ADR-0119). For deferred lighting only, and only with
     /// `probes`; it replaces the reading of probes.
     pub volume_light: bool,
-    /// The part of the sky that each place sees, from a volume (ADR-0227). Without `probes`.
-    pub open_sky: bool,
+    /// The part of the sky that each place sees, from a volume whose cells have this detail
+    /// (ADR-0227). Without `probes`.
+    pub open_sky: Option<Detail>,
     /// The volume of the air between the camera and the surfaces.
     pub air: bool,
     /// The light in the air, in one texture with that volume (ADR-0174).
@@ -158,8 +160,13 @@ impl SurfaceShader {
     /// the volumes and the grid, from the grid alone, the part of the sky that is open, or
     /// the sky alone.
     fn probe_parts(self) -> Vec<Cow<'static, str>> {
-        if self.reads_open_sky() {
-            return vec![shader_file!("surface/indirect_sky_open.wgsl")];
+        if let Some(detail) = self.open_sky.filter(|_| !self.probes) {
+            // A constant, so that cells with few bits do not pay for the others at each pixel.
+            let pairs = format!("const OPEN_PAIRS: u32 = {}u;\n", detail.words() / 2);
+            return vec![
+                Cow::Owned(pairs),
+                shader_file!("surface/indirect_sky_open.wgsl"),
+            ];
         }
         if !self.probes {
             return vec![shader_file!("surface/indirect_sky_only.wgsl")];
@@ -198,7 +205,7 @@ impl SurfaceShader {
 
     /// Whether the volume of the openness of the sky is read. The probes know it themselves.
     pub(crate) fn reads_open_sky(self) -> bool {
-        self.open_sky && !self.probes
+        self.open_sky.is_some() && !self.probes
     }
 
     /// The files of the probes, the reflection probes and the air, or of their versions

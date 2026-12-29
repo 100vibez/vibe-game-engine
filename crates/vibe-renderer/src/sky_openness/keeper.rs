@@ -7,7 +7,7 @@ use glam::Vec3;
 
 use super::block::BRIGHTNESS;
 use super::makers::{Job, Makers};
-use super::{BlockPlace, Occluders, OpenBlock, Window, REACH};
+use super::{BlockPlace, Detail, Occluders, OpenBlock, Window, REACH};
 
 /// The cosine of the angle, a degree, by which the sun turns before the blocks are made again.
 const SAME_SUN: f32 = 0.999_848;
@@ -27,6 +27,7 @@ struct Known {
 pub(crate) struct Keeper {
     /// The widest first, because it stands in for the others while they are made.
     windows: Vec<Window>,
+    detail: Detail,
     known: HashMap<BlockPlace, Known>,
     makers: Makers,
     /// The things of the scene, once it has any.
@@ -42,11 +43,12 @@ pub(crate) struct Keeper {
 
 impl Keeper {
     /// Windows with cells of a quarter of a metre that is `doubled` so often.
-    pub fn new(doubled: &[u32]) -> Self {
+    pub fn new(doubled: &[u32], detail: Detail) -> Self {
         let mut doubled = doubled.to_vec();
         doubled.sort_unstable_by(|a, b| b.cmp(a));
         Self {
             windows: doubled.into_iter().map(Window::new).collect(),
+            detail,
             known: HashMap::new(),
             makers: Makers::new(),
             occluders: None,
@@ -55,6 +57,10 @@ impl Keeper {
             eye: Vec3::ZERO,
             is_changed: false,
         }
+    }
+
+    pub fn detail(&self) -> Detail {
+        self.detail
     }
 
     /// The windows, the narrowest first.
@@ -202,6 +208,7 @@ impl Keeper {
             scene: self.scene,
             occluders: Arc::clone(occluders),
             to_sun: self.to_sun,
+            detail: self.detail,
         };
         self.makers.ask(missing.into_iter().map(job).collect());
     }
@@ -238,7 +245,7 @@ mod tests {
     // REQ-RND-156, criterion 5
     #[test]
     fn req_rnd_156_wide_blocks_come_first_and_a_change_makes_only_what_it_can_shade() {
-        let mut keeper = Keeper::new(&[2, 4]);
+        let mut keeper = Keeper::new(&[2, 4], Detail::Coarse);
         keeper.follow(Vec3::Y);
         // Without a scene nothing is known, and nothing is made.
         assert!(keeper.update().is_empty() && !keeper.rests());
@@ -265,7 +272,7 @@ mod tests {
 
     #[test]
     fn a_block_that_the_camera_has_left_is_not_taken() {
-        let mut keeper = Keeper::new(&[2]);
+        let mut keeper = Keeper::new(&[2], Detail::Coarse);
         keeper.follow(Vec3::ZERO);
         keeper.take_scene(roof(0.0), &[]);
         let first = made(&mut keeper).remove(0);

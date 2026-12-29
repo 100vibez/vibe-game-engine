@@ -3,11 +3,14 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-use super::up_table::{up_rays, UP};
-use super::{BlockPlace, Window, WINDOW_BLOCKS};
+use super::up_table::up_rays;
+use super::{BlockPlace, Detail, Window, WINDOW_BLOCKS};
 
 /// Sizes of cells that a frame has at the most.
 const MAX_LEVELS: usize = 4;
+
+/// Rays that go up, at the most.
+const MAX_UP: usize = Detail::Fine.up();
 
 /// Blocks of a window.
 const BLOCKS: usize = (WINDOW_BLOCKS.x * WINDOW_BLOCKS.y * WINDOW_BLOCKS.z) as usize;
@@ -31,9 +34,17 @@ pub(crate) struct OpenSkyUniform {
     whole: u32,
     padding: [u32; 2],
     /// What the light of the sun becomes when it comes back, at a brightness of 1.
-    sunlit: [f32; 4],
+    sunlit: [f32; 3],
+    /// How far the bit of a ray counts around it, as 1 minus a cosine.
+    ray_width: f32,
     /// The directions of the rays that go up.
-    rays: [[f32; 4]; UP],
+    rays: [[f32; 4]; MAX_UP],
+}
+
+/// How far the bit of a ray counts around it, as 1 minus a cosine: about the half of the way to
+/// the next ray.
+fn ray_width(detail: Detail) -> f32 {
+    0.736 / detail.up() as f32
 }
 
 impl OpenSkyUniform {
@@ -43,6 +54,7 @@ impl OpenSkyUniform {
         windows: impl Iterator<Item = &'a Window>,
         shown: impl Fn(BlockPlace) -> f32,
         sunlit: Vec3,
+        detail: Detail,
     ) -> Self {
         let mut uniform = Self::zeroed();
         for (level, window) in uniform.levels.iter_mut().zip(windows) {
@@ -58,8 +70,11 @@ impl OpenSkyUniform {
             uniform.whole |= u32::from(is_whole) << uniform.count;
             uniform.count += 1;
         }
-        uniform.sunlit = sunlit.extend(0.0).to_array();
-        uniform.rays = up_rays().map(|ray| ray.extend(0.0).to_array());
+        uniform.sunlit = sunlit.to_array();
+        uniform.ray_width = ray_width(detail);
+        for (to, ray) in uniform.rays.iter_mut().zip(up_rays(detail)) {
+            *to = ray.extend(0.0).to_array();
+        }
         uniform
     }
 }
@@ -85,12 +100,13 @@ mod tests {
         }
         let one = first + IVec3::new(2, 1, 3);
         let shown = |block: BlockPlace| f32::from(block.number == one);
-        let uniform = OpenSkyUniform::new([&window].into_iter(), shown, Vec3::ONE);
+        let uniform = OpenSkyUniform::new([&window].into_iter(), shown, Vec3::ONE, Detail::Coarse);
         assert_eq!((uniform.count, uniform.whole), (1, 0));
-        let all = OpenSkyUniform::new([&window].into_iter(), |_| 1.0, Vec3::ONE);
+        let all = OpenSkyUniform::new([&window].into_iter(), |_| 1.0, Vec3::ONE, Detail::Fine);
         assert_eq!(all.whole, 1);
+        assert_eq!(uniform.rays[64..], [[0.0; 4]; 64]);
         assert_eq!(uniform.levels[0].shown[index(one - first)], 1.0);
         assert_eq!(uniform.levels[0].shown.iter().sum::<f32>(), 1.0);
-        assert_eq!(size_of::<OpenSkyUniform>(), 1632);
+        assert_eq!(size_of::<OpenSkyUniform>(), 2656);
     }
 }

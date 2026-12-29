@@ -1,5 +1,6 @@
 // Indirect light: the part of the sky that each place sees (ADR-0227). One version of the slot
-// `indirect_light`. Defines `light_around`, which the shared part calls.
+// `indirect_light`. Defines `light_around`, which the shared part calls. `OPEN_PAIRS`, the pairs of
+// numbers that hold the bits of a cell, comes before it (`Detail::words`).
 
 /// Cells of one size. NOTE: must match `LevelUniform` in `sky_openness/uniform.rs`.
 struct OpenLevel {
@@ -14,10 +15,11 @@ struct OpenSky {
     levels: array<OpenLevel, 4>,
     /// How many levels there are, and a bit for each of which every block is shown.
     counts: vec4<u32>,
-    /// What the light of the sun becomes when it comes back, at a brightness of 1.
+    /// What the light of the sun becomes when it comes back, at a brightness of 1, and how far the
+    /// bit of a ray counts around it.
     sunlit: vec4<f32>,
     /// The directions of the rays that go up, the steepest first.
-    rays: array<vec4<f32>, 64>,
+    rays: array<vec4<f32>, 128>,
 }
 
 @group(6) @binding(20) var open_sky_cells: texture_3d<f32>;
@@ -38,8 +40,8 @@ const OPEN_AWAY: f32 = 0.75;
 const OPEN_GREY: f32 = 0.18;
 
 // Directions along each side of the table, and numbers before the cells.
-const UP_TABLE: f32 = 32.0;
-const UP_HEAD: u32 = 1024u;
+const UP_TABLE: f32 = 64.0;
+const UP_HEAD: u32 = 4096u;
 
 // The part of a cell in which a smooth surface blends two layers of cells.
 const OPEN_BAND: f32 = 0.3;
@@ -129,26 +131,34 @@ fn open_towards(open: vec4<f32>, direction: vec3<f32>, roughness: f32) -> f32 {
 }
 
 /// The bits of a cell, which is counted from the origin of the world.
-fn up_bits(level: u32, cell: vec3<i32>) -> vec2<u32> {
+fn up_bits(level: u32, cell: vec3<i32>) -> vec4<u32> {
     let block = vec3<u32>((cell >> vec3<u32>(4u)) & vec3<i32>(3, 1, 3));
     let within = vec3<u32>(cell & vec3<i32>(15));
     let slot = level * 32u + block.x + 4u * (block.y + 2u * block.z);
-    return open_up[UP_HEAD + slot * 4096u + within.x + 16u * (within.y + 16u * within.z)];
+    let number = slot * 4096u + within.x + 16u * (within.y + 16u * within.z);
+    let at = UP_HEAD + OPEN_PAIRS * number;
+    var bits = vec4<u32>(open_up[at], 0u, 0u);
+    if OPEN_PAIRS > 1u {
+        bits = vec4<u32>(bits.xy, open_up[at + 1u]);
+    }
+    return bits;
 }
 
-/// The five rays that go up nearest to a direction, with six bits each, the nearest first.
-fn up_near(direction: vec3<f32>) -> u32 {
+/// The five rays that go up nearest to a direction, the nearest first: four with seven bits each, and the last in the second number.
+fn up_near(direction: vec3<f32>) -> vec2<u32> {
     let up = vec3<f32>(direction.x, max(direction.y, 0.0), direction.z);
     let flat = up.xz / (abs(up.x) + up.y + abs(up.z));
     let square = vec2<f32>(flat.x + flat.y, flat.x - flat.y) * 0.5 + 0.5;
     let at = min(vec2<u32>(square * UP_TABLE), vec2<u32>(u32(UP_TABLE) - 1u));
-    return open_up[at.x + u32(UP_TABLE) * at.y].x;
+    return open_up[at.x + u32(UP_TABLE) * at.y];
 }
 
 /// The bits of four cells beside one another, along x and z.
 struct OpenLayer {
-    low: vec4<u32>,
-    high: vec4<u32>,
+    a: vec4<u32>,
+    b: vec4<u32>,
+    c: vec4<u32>,
+    d: vec4<u32>,
 }
 
 fn open_layer(level: u32, cell: vec3<i32>) -> OpenLayer {
@@ -156,13 +166,21 @@ fn open_layer(level: u32, cell: vec3<i32>) -> OpenLayer {
     let b = up_bits(level, cell + vec3<i32>(1, 0, 0));
     let c = up_bits(level, cell + vec3<i32>(0, 0, 1));
     let d = up_bits(level, cell + vec3<i32>(1, 0, 1));
-    return OpenLayer(vec4<u32>(a.x, b.x, c.x, d.x), vec4<u32>(a.y, b.y, c.y, d.y));
+    return OpenLayer(
+        vec4<u32>(a.x, b.x, c.x, d.x),
+        vec4<u32>(a.y, b.y, c.y, d.y),
+        vec4<u32>(a.z, b.z, c.z, d.z),
+        vec4<u32>(a.w, b.w, c.w, d.w),
+    );
 }
 
 /// Which of the four cells a ray reaches the sky from.
 fn open_ray(layer: OpenLayer, ray: u32) -> vec4<f32> {
-    let bits = select(layer.high, layer.low, ray < 32u) >> vec4<u32>(ray & 31u);
-    return vec4<f32>(bits & vec4<u32>(1u));
+    var bits = select(layer.b, layer.a, ray < 32u);
+    if OPEN_PAIRS > 1u {
+        bits = select(select(layer.d, layer.c, ray < 96u), bits, ray < 64u);
+    }
+    return vec4<f32>((bits >> vec4<u32>(ray & 31u)) & vec4<u32>(1u));
 }
 
 /// The open part of the rays around a direction, from the cells around a place.
@@ -182,11 +200,11 @@ fn open_rays(level: u32, place: vec3<f32>, direction: vec3<f32>, roughness: f32)
     let numbers = up_near(direction);
     // A bit stands for some 5 degrees around its ray, and the surface blurs by its roughness.
     let blur = 2.0 * roughness * roughness;
-    let sharp = 1.0 / (0.0115 + blur * blur);
+    let sharp = 1.0 / (open_sky.sunlit.w + blur * blur);
     var open = 0.0;
     var all = 0.0;
     for (var i = 0u; i < 5u; i++) {
-        let ray = (numbers >> (i * 6u)) & 63u;
+        let ray = select(numbers.y, (numbers.x >> (i * 7u)) & 127u, i < 4u);
         let weight = exp(sharp * (dot(open_sky.rays[ray].xyz, direction) - 1.0));
         let seen = mix(open_ray(one, ray), open_ray(other, ray), above);
         open += weight * dot(sides, seen);

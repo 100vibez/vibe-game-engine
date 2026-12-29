@@ -4,6 +4,7 @@ use glam::{IVec3, UVec3, Vec3};
 
 use super::occluders::Wall;
 use super::Occluders;
+use crate::QualityTier;
 
 /// Cells along each side of a block. Blocks lie on a lattice that is the same in every scene.
 pub const BLOCK_CELLS: u32 = 16;
@@ -12,8 +13,40 @@ pub const BLOCK_CELLS: u32 = 16;
 /// depends on nothing farther away.
 pub const REACH: f32 = 128.0;
 
-/// Rays of a cell.
-pub(super) const RAYS: usize = 128;
+/// How finely a cell knows the sky, for what a smooth surface mirrors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Detail {
+    /// 64 rays go up. Each stands for about 10 degrees.
+    Coarse,
+    /// 128 rays go up. A block takes twice as long, and a cell 24 bytes instead of 16.
+    Fine,
+}
+
+impl Detail {
+    /// How finely the cells of a level know the sky.
+    #[must_use]
+    pub const fn of(tier: QualityTier) -> Self {
+        match tier {
+            QualityTier::Low | QualityTier::Medium => Self::Coarse,
+            QualityTier::High | QualityTier::Ultra => Self::Fine,
+        }
+    }
+
+    /// Rays of a cell that go up, and as many bits. As many go down.
+    #[must_use]
+    pub const fn up(self) -> usize {
+        match self {
+            Self::Coarse => 64,
+            Self::Fine => 128,
+        }
+    }
+
+    /// Numbers of 32 bits that hold the bits of a cell.
+    #[must_use]
+    pub const fn words(self) -> usize {
+        self.up() / 32
+    }
+}
 
 /// How far from a wall the way to the sun begins, in metres.
 const OFF_THE_WALL: f32 = 0.02;
@@ -76,7 +109,8 @@ pub struct OpenBlock {
     pub lit: Vec<[i8; 4]>,
     /// A bit for each ray that goes up, the steepest first, which is set if it reaches the sky.
     /// The four numbers do not hold a narrow strip of sky, which a smooth surface mirrors.
-    pub up: Vec<[u32; 2]>,
+    /// Each cell has [`Detail::words`] numbers.
+    pub up: Vec<u32>,
     /// The light of [`Self::lit`] in red, green and blue, of all cells together.
     pub colour: Vec3,
 }
@@ -85,8 +119,13 @@ impl OpenBlock {
     /// What the cells of a block see past the `occluders`, which are at least all within
     /// [`REACH`] of it. `to_sun` is the direction to the sun, if there is one.
     #[must_use]
-    pub fn new(place: BlockPlace, occluders: &Occluders, to_sun: Option<Vec3>) -> Self {
-        let looks = Looks::new(occluders, to_sun);
+    pub fn new(
+        place: BlockPlace,
+        occluders: &Occluders,
+        to_sun: Option<Vec3>,
+        detail: Detail,
+    ) -> Self {
+        let looks = Looks::new(occluders, to_sun, detail);
         let mut cells = vec![Seen::default(); (BLOCK_CELLS as usize).pow(3)];
         for number in cells_below(BLOCK_CELLS / GROUP) {
             let first = number * GROUP;
@@ -99,7 +138,10 @@ impl OpenBlock {
             colour: cells.iter().map(|seen| seen.colour).sum(),
             lit: cells.iter().map(|seen| stored_lit(seen.lit)).collect(),
             cells: cells.iter().map(|seen| stored(seen.open)).collect(),
-            up: cells.iter().map(|seen| halves(seen.up)).collect(),
+            up: cells
+                .iter()
+                .flat_map(|seen| words(seen.up, detail))
+                .collect(),
         }
     }
 }
@@ -123,7 +165,7 @@ struct Seen {
     /// The mean of the same in red, green and blue.
     colour: Vec3,
     /// The bits of the rays that go up and reach the sky.
-    up: u64,
+    up: u128,
 }
 
 impl Around {
@@ -156,11 +198,12 @@ fn index(cell: UVec3, side: u32) -> usize {
     (cell.x + side * (cell.y + side * cell.z)) as usize
 }
 
-/// Directions that are spread evenly.
-pub(super) fn directions() -> [Vec3; RAYS] {
+/// Directions that are spread evenly, the steepest first. The first half goes up.
+pub(super) fn directions(detail: Detail) -> Vec<Vec3> {
+    let count = 2 * detail.up();
     let mut around = (1.0_f32, 0.0_f32);
-    std::array::from_fn(|index| {
-        let up = 1.0 - (2 * index + 1) as f32 / RAYS as f32;
+    let next = move |index: usize| {
+        let up = 1.0 - (2 * index + 1) as f32 / count as f32;
         let flat = (1.0 - up * up).sqrt();
         let direction = Vec3::new(around.0 * flat, up, around.1 * flat);
         let (sine, cosine) = TURN;
@@ -169,7 +212,8 @@ pub(super) fn directions() -> [Vec3; RAYS] {
             around.0 * sine + around.1 * cosine,
         );
         direction
-    })
+    };
+    (0..count).map(next).collect()
 }
 
 /// How bright a colour is to the eye.
@@ -179,15 +223,15 @@ pub(super) const BRIGHTNESS: Vec3 = Vec3::new(0.2126, 0.7152, 0.0722);
 struct Looks<'a> {
     occluders: &'a Occluders,
     to_sun: Option<Vec3>,
-    rays: [Vec3; RAYS],
+    rays: Vec<Vec3>,
 }
 
 impl<'a> Looks<'a> {
-    fn new(occluders: &'a Occluders, to_sun: Option<Vec3>) -> Self {
+    fn new(occluders: &'a Occluders, to_sun: Option<Vec3>, detail: Detail) -> Self {
         Self {
             occluders,
             to_sun,
-            rays: directions(),
+            rays: directions(detail),
         }
     }
 
@@ -212,7 +256,7 @@ impl<'a> Looks<'a> {
             for (corner, seen) in cells_below(2).zip(&corners) {
                 let sides = Vec3::select(corner.cmpeq(UVec3::ONE), part, 1.0 - part);
                 all.add(seen, sides.element_product());
-                all.up |= seen.up * u64::from(sides.min_element() > 0.5);
+                all.up |= seen.up * u128::from(sides.min_element() > 0.5);
             }
             all
         };
@@ -242,10 +286,11 @@ impl<'a> Looks<'a> {
     fn from(&self, place: Vec3) -> Option<Seen> {
         let mut seen = Seen::default();
         let mut from_inside = 0;
+        let count = self.rays.len();
         for (number, ray) in self.rays.iter().enumerate() {
             let way = self.occluders.follow(place, *ray, REACH);
             from_inside += usize::from(way.from_inside);
-            if from_inside as f32 > MOST_FROM_INSIDE * RAYS as f32 {
+            if from_inside as f32 > MOST_FROM_INSIDE * count as f32 {
                 return None;
             }
             let one = |part: f32| Around {
@@ -262,8 +307,8 @@ impl<'a> Looks<'a> {
                 colour,
                 up: 0,
             };
-            seen.add(&of_ray, 1.0 / RAYS as f32);
-            if number < RAYS / 2 && way.open >= 0.5 {
+            seen.add(&of_ray, 1.0 / count as f32);
+            if number < count / 2 && way.open >= 0.5 {
                 seen.up |= 1 << number;
             }
         }
@@ -292,9 +337,9 @@ fn stored(open: Around) -> [i8; 4] {
     numbers.map(|number| (number.clamp(-1.0, 1.0) * 127.0).round() as i8)
 }
 
-/// The low half of the bits and the high one.
-fn halves(bits: u64) -> [u32; 2] {
-    [bits as u32, (bits >> 32) as u32]
+/// The bits in numbers of 32, the lowest first.
+fn words(bits: u128, detail: Detail) -> impl Iterator<Item = u32> {
+    (0..detail.words()).map(move |word| (bits >> (32 * word)) as u32)
 }
 
 fn stored_lit(lit: Around) -> [i8; 4] {

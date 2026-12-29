@@ -13,7 +13,7 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::gi::{scene_triangles, TraceObject};
 use crate::light_uniform::LightingUniform;
 use crate::objects::ObjectTable;
-use crate::sky_openness::{BlockPlace, Keeper, Occluders, OpenBlock, OpenSkyUniform};
+use crate::sky_openness::{BlockPlace, Detail, Keeper, Occluders, OpenBlock, OpenSkyUniform};
 use crate::work::{CountedDevice, CountedQueue};
 use crate::QualityTier;
 
@@ -78,7 +78,7 @@ impl OpenSkyPass {
     /// Creates the pass and its texture.
     #[must_use]
     pub fn new(device: &Device, tier: QualityTier) -> Self {
-        let doubled = levels(tier);
+        let (doubled, detail) = (levels(tier), Detail::of(tier));
         let uniform = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Open Sky"),
             size: size_of::<OpenSkyUniform>() as u64,
@@ -87,8 +87,8 @@ impl OpenSkyPass {
         });
         Self {
             state: Mutex::new(State {
-                keeper: Keeper::new(doubled),
-                cells: Cells::new(device, doubled),
+                keeper: Keeper::new(doubled, detail),
+                cells: Cells::new(device, doubled, detail),
                 uniform: Arc::new(uniform),
                 written: None,
                 shown: HashMap::new(),
@@ -211,7 +211,8 @@ impl State {
 
     fn write_uniform(&mut self, queue: &wgpu::Queue) {
         let shown = |block| self.shown.get(&block).copied().unwrap_or_default();
-        let uniform = OpenSkyUniform::new(self.keeper.windows(), shown, self.keeper.sunlit());
+        let (sunlit, detail) = (self.keeper.sunlit(), self.keeper.detail());
+        let uniform = OpenSkyUniform::new(self.keeper.windows(), shown, sunlit, detail);
         if self.written != Some(uniform) {
             queue.upload_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
             self.written = Some(uniform);

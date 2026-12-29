@@ -6,7 +6,7 @@ use glam::UVec3;
 use wgpu::{Buffer, Device, Sampler, Texture, TextureView};
 
 use super::OpenBlock;
-use crate::sky_openness::{up_table, Window, BLOCK_CELLS, UP_HEAD, WINDOW_BLOCKS};
+use crate::sky_openness::{up_table, Detail, Window, BLOCK_CELLS, UP_HEAD, WINDOW_BLOCKS};
 use crate::work::{CountedDevice, CountedQueue};
 
 /// Rows of a window. NOTE: must match `OPEN_ROWS` in `surface/indirect_sky_open.wgsl`.
@@ -25,11 +25,12 @@ pub(super) struct Cells {
     pub up: Arc<Buffer>,
     /// How often the smallest cell is doubled for each window.
     doubled: Vec<u32>,
+    detail: Detail,
 }
 
 impl Cells {
     /// The texture for cells that are `doubled` so often, the narrowest first.
-    pub fn new(device: &Device, doubled: &[u32]) -> Self {
+    pub fn new(device: &Device, doubled: &[u32], detail: Detail) -> Self {
         let width = |blocks: i32| blocks as u32 * BLOCK_CELLS;
         let texture = device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Open Sky Cells"),
@@ -58,7 +59,8 @@ impl Cells {
         let cells = blocks * BLOCK_CELLS.pow(3) as usize;
         let up = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Open Sky Bits"),
-            size: ((UP_HEAD + cells) * size_of::<[u32; 2]>()) as u64,
+            size: (UP_HEAD * size_of::<[u32; 2]>() + cells * detail.words() * size_of::<u32>())
+                as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -68,12 +70,13 @@ impl Cells {
             texture,
             sampler: Arc::new(sampler),
             doubled: doubled.to_vec(),
+            detail,
         }
     }
 
     /// Writes what stays the same, before the first block.
     pub fn begin(&self, queue: &wgpu::Queue) {
-        queue.upload_buffer(&self.up, 0, bytemuck::cast_slice(&up_table()));
+        queue.upload_buffer(&self.up, 0, bytemuck::cast_slice(&up_table(self.detail)));
     }
 
     /// Puts a block at its place in the window of its cells.
@@ -97,7 +100,8 @@ impl Cells {
         }
         let blocks = WINDOW_BLOCKS.element_product() as usize;
         let before = level * blocks + Window::slot_of(block.place) as usize;
-        let offset = (UP_HEAD + before * block.up.len()) * size_of::<[u32; 2]>();
+        let head = UP_HEAD * size_of::<[u32; 2]>();
+        let offset = head + before * size_of_val(block.up.as_slice());
         queue.upload_buffer(&self.up, offset as u64, bytemuck::cast_slice(&block.up));
     }
 
