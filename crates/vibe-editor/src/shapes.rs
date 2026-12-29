@@ -24,6 +24,8 @@ struct Part {
     corners: Vec<[Vec3; 3]>,
     /// Whether the material of the file shows the back of the triangles too.
     both_sides: bool,
+    /// Whether a game draws them: not those of a node that only casts a shadow (REQ-RND-157).
+    seen: bool,
 }
 
 /// The triangles of a mesh, as it is before the transform of its entity.
@@ -49,6 +51,7 @@ impl Shape {
         Self::new(vec![Part {
             corners,
             both_sides: false,
+            seen: true,
         }])
     }
 
@@ -59,7 +62,7 @@ impl Shape {
             let primitives = mesh.map_or(&[][..], |mesh| &mesh.parts[..]);
             primitives
                 .iter()
-                .map(move |primitive| part_of(model, primitive, place))
+                .map(move |primitive| part_of(model, primitive, place, node.seen))
         });
         Self::new(parts.collect())
     }
@@ -79,8 +82,16 @@ impl Shape {
     ///
     /// The back of a triangle is met only where it is drawn: `both_sides` says whether the
     /// material of the entity shows it, and without one the materials of the file do.
-    pub(crate) fn hit(&self, ray: &Ray, place: Mat4, both_sides: Option<bool>) -> Option<f32> {
-        self.contact(ray, place, both_sides)
+    ///
+    /// What only casts a shadow (REQ-RND-157) is met if `shadow_only` says that it is shown.
+    pub(crate) fn hit(
+        &self,
+        ray: &Ray,
+        place: Mat4,
+        both_sides: Option<bool>,
+        shadow_only: bool,
+    ) -> Option<f32> {
+        self.contact(ray, place, both_sides, shadow_only)
             .map(|(distance, _)| distance)
     }
 
@@ -90,8 +101,9 @@ impl Shape {
         ray: &Ray,
         place: Mat4,
         both_sides: Option<bool>,
+        shadow_only: bool,
     ) -> Option<(f32, Vec3)> {
-        let (distance, [a, b, c]) = self.contact(ray, place, both_sides)?;
+        let (distance, [a, b, c]) = self.contact(ray, place, both_sides, shadow_only)?;
         let local = (*b - *a).cross(*c - *a);
         let normal =
             (glam::Mat3::from_mat4(place.inverse()).transpose() * local).try_normalize()?;
@@ -110,6 +122,7 @@ impl Shape {
         ray: &Ray,
         place: Mat4,
         both_sides: Option<bool>,
+        shadow_only: bool,
     ) -> Option<(f32, &[Vec3; 3])> {
         let turns = place.determinant();
         if turns.abs() <= f32::MIN_POSITIVE || !turns.is_finite() {
@@ -122,7 +135,8 @@ impl Shape {
             direction: to_local.transform_vector3(ray.direction),
         };
         ray_aabb_intersection(&local, &self.bounds)?;
-        let hits = self.parts.iter().flat_map(|part| {
+        let met = self.parts.iter().filter(|part| part.seen || shadow_only);
+        let hits = met.flat_map(|part| {
             // A mirrored entity shows the other side of its triangles.
             let front_only = !both_sides.unwrap_or(part.both_sides);
             let side = front_only.then_some(turns.signum());
@@ -143,8 +157,8 @@ fn triangles(indices: &[u32], point: impl Fn(&u32) -> Option<Vec3>) -> Vec<[Vec3
     triangles.iter().filter_map(corners).collect()
 }
 
-/// The triangles of a primitive of a model, at the place of its node.
-fn part_of(model: &Model, primitive: &MeshPart, place: Mat4) -> Part {
+/// The triangles of a primitive of a model, at the place of its node, which is `seen` or not.
+fn part_of(model: &Model, primitive: &MeshPart, place: Mat4, seen: bool) -> Part {
     let positions = &primitive.positions;
     let point = |index: &u32| {
         let position = positions.get(*index as usize)?;
@@ -168,6 +182,7 @@ fn part_of(model: &Model, primitive: &MeshPart, place: Mat4) -> Part {
     Part {
         corners,
         both_sides,
+        seen,
     }
 }
 
@@ -251,29 +266,29 @@ mod tests {
     fn req_editor_071_a_shape_is_met_where_its_triangles_are() {
         let cube = shape(PrimitiveType::Cube);
         assert_at(
-            cube.hit(&down_z(0.4, 0.4), Mat4::IDENTITY, Some(false)),
+            cube.hit(&down_z(0.4, 0.4), Mat4::IDENTITY, Some(false), true),
             9.5,
         );
         assert_eq!(
-            cube.hit(&down_z(0.6, 0.0), Mat4::IDENTITY, Some(false)),
+            cube.hit(&down_z(0.6, 0.0), Mat4::IDENTITY, Some(false), true),
             None
         );
 
         // The corner of the box around a ball is empty.
         let ball = shape(PrimitiveType::Sphere { subdivisions: 32 });
         assert!(ball
-            .hit(&down_z(0.1, 0.1), Mat4::IDENTITY, Some(false))
+            .hit(&down_z(0.1, 0.1), Mat4::IDENTITY, Some(false), true)
             .is_some());
         assert_eq!(
-            ball.hit(&down_z(0.45, 0.45), Mat4::IDENTITY, Some(false)),
+            ball.hit(&down_z(0.45, 0.45), Mat4::IDENTITY, Some(false), true),
             None
         );
 
         // The distance is that in the world, whatever the scale.
         let place = Mat4::from_scale(Vec3::new(4.0, 1.0, 6.0));
-        assert_at(cube.hit(&down_z(1.9, 0.0), place, Some(false)), 7.0);
+        assert_at(cube.hit(&down_z(1.9, 0.0), place, Some(false), true), 7.0);
         let flat = Mat4::from_scale(Vec3::new(1.0, 0.0, 1.0));
-        assert_eq!(cube.hit(&down_z(0.0, 0.0), flat, Some(false)), None);
+        assert_eq!(cube.hit(&down_z(0.0, 0.0), flat, Some(false), true), None);
     }
 
     #[test]
@@ -281,24 +296,70 @@ mod tests {
         let plane = shape(PrimitiveType::Plane);
         let above = Ray::new(Vec3::new(0.1, 5.0, 0.1), Vec3::NEG_Y);
         let below = Ray::new(Vec3::new(0.1, -5.0, 0.1), Vec3::Y);
-        assert_at(plane.hit(&above, Mat4::IDENTITY, Some(false)), 5.0);
-        assert_eq!(plane.hit(&below, Mat4::IDENTITY, Some(false)), None);
-        assert_at(plane.hit(&below, Mat4::IDENTITY, Some(true)), 5.0);
+        assert_at(plane.hit(&above, Mat4::IDENTITY, Some(false), true), 5.0);
+        assert_eq!(plane.hit(&below, Mat4::IDENTITY, Some(false), true), None);
+        assert_at(plane.hit(&below, Mat4::IDENTITY, Some(true), true), 5.0);
 
         // A mirror turns the triangles to the other side.
         let mirrored = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
-        assert_eq!(plane.hit(&above, mirrored, Some(false)), None);
-        assert_at(plane.hit(&below, mirrored, Some(false)), 5.0);
+        assert_eq!(plane.hit(&above, mirrored, Some(false), true), None);
+        assert_at(plane.hit(&below, mirrored, Some(false), true), 5.0);
     }
 
     #[test]
     fn req_editor_279_a_drawn_back_faces_the_eye() {
         let plane = shape(PrimitiveType::Plane);
         let ray = Ray::new(Vec3::new(0.1, -5., 0.1), Vec3::Y);
-        assert!(plane.surface(&ray, Mat4::IDENTITY, Some(false)).is_none());
+        assert!(plane
+            .surface(&ray, Mat4::IDENTITY, Some(false), true)
+            .is_none());
         assert_eq!(
-            plane.surface(&ray, Mat4::IDENTITY, Some(true)),
+            plane.surface(&ray, Mat4::IDENTITY, Some(true), true),
             Some((5., Vec3::NEG_Y))
         );
+    }
+
+    /// A model of two nodes with the same triangle, at z = 1 and at z = 0; the node in front
+    /// only casts a shadow.
+    fn two_triangles(folder: &std::path::Path) -> Shape {
+        let corners = [0_f32, 0., 0., 1., 0., 0., 0., 1., 0.];
+        let bytes: Vec<u8> = corners.into_iter().flat_map(f32::to_le_bytes).collect();
+        std::fs::write(folder.join("pair.bin"), bytes).expect("a buffer");
+        let file = serde_json::json!({
+            "asset": {"version": "2.0"},
+            "buffers": [{"uri": "pair.bin", "byteLength": 36}],
+            "bufferViews": [{"buffer": 0, "byteLength": 36}],
+            "accessors": [{
+                "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+                "min": [0, 0, 0], "max": [1, 1, 0]
+            }],
+            "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+            "nodes": [
+                {"mesh": 0, "translation": [0., 0., 1.], "extras": {"shadow": "only"}},
+                {"mesh": 0}
+            ],
+            "scenes": [{"nodes": [0, 1]}],
+            "scene": 0
+        });
+        let path = folder.join("pair.gltf");
+        std::fs::write(&path, file.to_string()).expect("a model");
+        let model = GltfLoader::load_from_file(&path).expect("read");
+        Shape::of_model(&model).expect("triangles")
+    }
+
+    // REQ-RND-157, criterion 7
+    #[test]
+    fn req_rnd_157_a_node_that_only_casts_is_met_only_where_it_is_shown() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let pair = two_triangles(folder.path());
+        let ray = down_z(0.2, 0.2);
+        // While a scene is edited the node in front is shown, and is met.
+        assert_at(pair.hit(&ray, Mat4::IDENTITY, None, true), 9.0);
+        // In play the ray goes through it to the node that is drawn.
+        assert_at(pair.hit(&ray, Mat4::IDENTITY, None, false), 10.0);
+        let met = pair.surface(&ray, Mat4::IDENTITY, None, false);
+        assert_at(met.map(|(distance, _)| distance), 10.0);
+        // Its box and its points are those of the whole model in both.
+        assert_eq!(pair.bounds().max.z, 1.0);
     }
 }

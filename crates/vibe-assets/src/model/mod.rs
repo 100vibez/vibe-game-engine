@@ -21,7 +21,7 @@ pub use form::MODEL_FORM_VERSION;
 pub(crate) use form::{decode, encode};
 pub use levels::are_level_sizes;
 pub use material::{AlphaMode, ModelMaterial, ModelTexture};
-pub use nodes::{ModelNode, PlacedMesh};
+pub use nodes::{ModelNode, NodeShadow, PlacedMesh};
 pub use placement::{CoordinateStreams, TexturePlacement, TextureSlot};
 
 /// Why a model was not read.

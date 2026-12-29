@@ -76,10 +76,12 @@ pub(super) struct MergedMesh {
     pub second: Option<Vec<[f32; 2]>>,
     /// How the two coordinates come from the file, and which map reads which.
     streams: CoordinateStreams,
+    /// Whether the nodes that show it let it be seen, and cast a shadow (REQ-RND-157).
+    shown: (bool, bool),
 }
 
 impl MergedMesh {
-    fn new(streams: CoordinateStreams) -> Self {
+    fn new(streams: CoordinateStreams, shown: (bool, bool)) -> Self {
         Self {
             data: MeshData {
                 vertices: Vec::new(),
@@ -87,12 +89,14 @@ impl MergedMesh {
             },
             second: streams.second.map(|_| Vec::new()),
             streams,
+            shown,
         }
     }
 
     /// The mesh on the GPU, with its second coordinates and the maps that read them.
     pub fn on_gpu(&self, device: &wgpu::Device) -> GpuMesh {
-        let mesh = GpuMesh::from_mesh_data(device, &self.data);
+        let mut mesh = GpuMesh::from_mesh_data(device, &self.data);
+        (mesh.seen, mesh.cast_shadows) = self.shown;
         match &self.second {
             Some(second) => mesh.with_second_coordinates(device, second, self.second_maps()),
             None => mesh,
@@ -127,10 +131,11 @@ impl MergedMesh {
 }
 
 /// What a merged mesh is made of: a material, by its index in the file, in the levels of detail
-/// from the first number to before the second.
-pub(super) type MergedOf = (Option<usize>, usize, usize);
+/// from the first number to before the second, and whether it casts a shadow.
+pub(super) type MergedOf = (Option<usize>, usize, usize, (bool, bool));
 
-/// Merges everything that uses the same material in the same levels of detail.
+/// Merges everything that uses the same material in the same levels of detail, apart for what
+/// casts a shadow and what does not.
 pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<MergedOf, MergedMesh> {
     let streams = |material: Option<usize>| {
         let material = material.and_then(|index| scene.materials.get(index));
@@ -140,9 +145,11 @@ pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<MergedOf, MergedMesh>
     for (node, levels) in scene.meshes_in_levels() {
         let transform = Mat4::from_cols_array_2d(&node.transform);
         for primitive in &scene.meshes[node.mesh_index].parts {
+            let of = (primitive.material_index, levels.start, levels.end);
+            let shown = (node.seen, node.cast_shadows);
             let mesh = merged
-                .entry((primitive.material_index, levels.start, levels.end))
-                .or_insert_with(|| MergedMesh::new(streams(primitive.material_index)));
+                .entry((of.0, of.1, of.2, shown))
+                .or_insert_with(|| MergedMesh::new(streams(of.0), shown));
             append_primitive(mesh, primitive, transform);
         }
     }
@@ -279,6 +286,8 @@ fn tangents(positions: &[Vec3], normals: &[Vec3], uvs: &[Vec2], indices: &[u32])
 
 #[cfg(test)]
 mod tests {
+    use vibe_assets::{ModelNode, NodeShadow};
+
     use super::*;
 
     // REQ-RND-004
@@ -355,7 +364,7 @@ mod tests {
         };
         material.placements[TextureSlot::Occlusion as usize].coordinates = 1;
         let merged = merge_by_material(&square(material));
-        let mesh = &merged[&(Some(0), 0, 1)];
+        let mesh = &merged[&(Some(0), 0, 1, (true, true))];
         let transformed = [[0.5, 4.0], [2.5, 4.0], [2.5, 0.0], [0.5, 0.0]];
         assert_eq!(first_coordinates(mesh), transformed);
         assert_eq!(mesh.second.as_deref(), Some(&SECOND[..]));
@@ -372,7 +381,7 @@ mod tests {
             material.placements[slot as usize].coordinates = 1;
         }
         let merged = merge_by_material(&square(material));
-        let mesh = &merged[&(Some(0), 0, 1)];
+        let mesh = &merged[&(Some(0), 0, 1, (true, true))];
         assert_eq!(first_coordinates(mesh), SECOND);
         assert!(mesh.second.is_none());
         assert_eq!(mesh.second_maps(), 0);
@@ -388,7 +397,7 @@ mod tests {
         };
         let direction = |material: &ModelMaterial| {
             let merged = merge_by_material(&square(material.clone()));
-            let mesh = &merged[&(Some(0), 0, 1)];
+            let mesh = &merged[&(Some(0), 0, 1, (true, true))];
             let [x, y, z, _] = mesh.data.vertices[0].tangent;
             (Vec3::new(x, y, z), mesh.second_maps())
         };
@@ -419,10 +428,36 @@ mod tests {
         let other = part.clone();
         model.meshes[0].parts.push(other);
         let merged = merge_by_material(&model);
-        let mesh = &merged[&(Some(0), 0, 1)];
+        let mesh = &merged[&(Some(0), 0, 1, (true, true))];
         assert_eq!(mesh.data.vertices.len(), 8);
         let short = [[0.5, 0.5], [0.5, 0.5], [0.0, 0.0], [0.0, 0.0]];
         assert_eq!(first_coordinates(mesh), [short, short].concat());
         assert_eq!(mesh.second.as_deref(), Some(&[[0.25, 0.75]; 8][..]));
+    }
+
+    // REQ-RND-157, criterion 2
+    #[test]
+    fn req_rnd_157_what_differs_in_being_seen_or_casting_is_meshes_apart() {
+        let mut model = square(ModelMaterial::default());
+        // A second node shows the same mesh and casts no shadow, as does what hangs on it.
+        // A fourth only casts.
+        let node = |shadow, parent| ModelNode {
+            shadow,
+            parent,
+            ..model.nodes[0].clone()
+        };
+        let more = [
+            node(NodeShadow::None, None),
+            node(NodeShadow::Casts, Some(1)),
+            node(NodeShadow::Only, None),
+        ];
+        model.nodes.extend(more);
+        let merged = merge_by_material(&model);
+        let sizes = |shown| merged[&(Some(0), 0, 1, shown)].data.vertices.len();
+        let all = [(true, true), (true, false), (false, true)];
+        assert_eq!((merged.len(), all.map(sizes)), (3, [4, 8, 4]));
+        for shown in all {
+            assert_eq!(merged[&(Some(0), 0, 1, shown)].shown, shown);
+        }
     }
 }

@@ -8,7 +8,9 @@ use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{
     CameraLists, DrawObject, InLevels, Leveled, ObjectTable, SurfaceKind,
 };
-use vibe_renderer::{DebugVisualization, GpuMesh, Material, ModelUniformPbr, Surface, Transparent};
+use vibe_renderer::{
+    DebugVisualization, GpuMesh, Material, MeshShadow, ModelUniformPbr, Surface, Transparent,
+};
 
 use super::super::{ray_snapshot::RasterPiece, RenderState};
 use crate::render::extraction::CameraData;
@@ -38,6 +40,21 @@ pub(super) struct Piece<'a> {
     pub glass: [f32; 2],
     pub thin: Thin,
     pub double_sided: bool,
+    /// Whether the scene lets the entity be seen and cast a shadow. The mesh says the same
+    /// for its part of a model (REQ-RND-157).
+    pub shadow: MeshShadow,
+}
+
+impl Piece<'_> {
+    /// Whether the scene and the model let it cast a shadow.
+    pub fn casts_shadows(&self) -> bool {
+        self.shadow.casts() && self.mesh.cast_shadows
+    }
+
+    /// Whether the scene and the model let the views show it.
+    pub fn is_seen(&self) -> bool {
+        self.shadow.is_seen() && self.mesh.seen
+    }
 }
 
 /// The contents of a new table.
@@ -120,6 +137,7 @@ impl RenderState {
             config.mesh_levels
         };
         let queue = &self.context.queue;
+        table.show_shadow_only(config.debug.shadow_only_shown);
         // The projection may have the small shift of temporal smoothing, which moves no size.
         let (view, eye) = (&camera.view, camera.position);
         table.choose_levels(

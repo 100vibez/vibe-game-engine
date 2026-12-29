@@ -194,7 +194,7 @@ fn req_scene_029_a_pack_carries_the_stamp_of_what_it_was_built_with() {
         // A setting of the scene, and a type that is not a struct with named fields.
         ("AmbientLight", None),
         ("Health", Some(vec!["current", "max"])),
-        ("Mesh", Some(vec!["source"])),
+        ("Mesh", Some(vec!["source", "shadow"])),
         ("RigidBody", None),
     ];
     assert_eq!(types, expected);

@@ -65,6 +65,7 @@ fn nodes() -> Vec<ModelNode> {
             parent: Some(0),
             mesh: None,
             transform: [[0.5; 4]; 4],
+            shadow: NodeShadow::Only,
         },
         ModelNode::of_mesh(1, [[2.0; 4]; 4]),
     ]
@@ -162,6 +163,70 @@ fn req_asset_018_a_model_goes_through_the_form_unchanged() {
     let form = encode(&model, Some(&folder()));
     let read = decode(&form, Some(&folder())).expect("the form is read");
     assert_eq!(read, model);
+}
+
+// REQ-RND-157, criterion 2
+#[test]
+fn req_rnd_157_a_pack_keeps_what_a_node_says_about_shadows() {
+    for said in [NodeShadow::Casts, NodeShadow::None, NodeShadow::Only] {
+        let mut model = model(&folder());
+        model.nodes[0].shadow = said;
+        let form = encode(&model, Some(&folder()));
+        let read = decode(&form, Some(&folder())).expect("the form is read");
+        let own: Vec<_> = read.nodes.iter().map(|node| node.shadow).collect();
+        assert_eq!(own, [said, NodeShadow::Only, NodeShadow::Casts]);
+        // The second node hangs on the first.
+        let below = (false, said.casts());
+        let all = [(said.is_seen(), said.casts()), below, (true, true)];
+        assert_eq!(read.seen_and_casting(), all);
+    }
+    const { assert!(MODEL_FORM_VERSION >= 6) };
+}
+
+// REQ-RND-157, criterion 2
+#[test]
+fn req_rnd_157_a_pack_of_the_form_before_the_shadow_of_a_node_is_refused() {
+    // How a model of form 5 starts. Its nodes have no byte for what they do about shadows,
+    // so read as the form of today they would be out of step: the pack is built again.
+    let mut form = b"VMDL".to_vec();
+    form.extend(5_u32.to_le_bytes());
+    form.extend(1.0_f32.to_le_bytes());
+    form.extend([0; 16]);
+    let error = decode(&form, None).expect_err("the form of before is refused");
+    assert!(matches!(
+        error,
+        ModelError::OtherForm { found: 5, expected } if expected == MODEL_FORM_VERSION
+    ));
+    assert!(error.to_string().contains("build the pack again"));
+}
+
+// REQ-RND-157, criterion 2
+#[test]
+fn req_rnd_157_a_pack_with_another_value_for_a_shadow_is_refused() {
+    let mut model = model(&folder());
+    model.nodes.truncate(1);
+    model.nodes[0].shadow = NodeShadow::Only;
+    let form = encode(&model, Some(&folder()));
+    let with_none = {
+        let mut other = model.clone();
+        other.nodes[0].shadow = NodeShadow::None;
+        encode(&other, Some(&folder()))
+    };
+    // The two forms differ in the one byte of the value.
+    let places: Vec<usize> = (0..form.len())
+        .filter(|i| form[*i] != with_none[*i])
+        .collect();
+    let [place] = places[..] else {
+        panic!("one byte: {places:?}");
+    };
+    assert_eq!((form[place], with_none[place]), (2, 1));
+    let mut other = form.clone();
+    other[place] = 3;
+    let refused = decode(&other, Some(&folder()));
+    assert!(
+        matches!(refused, Err(ModelError::NotTheForm(_))),
+        "{refused:?}"
+    );
 }
 
 #[test]
