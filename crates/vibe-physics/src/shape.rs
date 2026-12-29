@@ -6,7 +6,7 @@ use crate::rapier::prelude::*;
 
 use crate::components::ColliderShape;
 #[cfg(dim3)]
-use crate::components::ModelShapeState;
+use crate::components::{ModelShapeState, TRIANGLE_COOKING};
 
 /// In how many parts a round shape is cut when a scale that is not the same on every axis
 /// turns it into a shape with flat faces.
@@ -83,7 +83,10 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
             if !indices.iter().flatten().all(in_range) {
                 return None;
             }
-            SharedShape::trimesh(vertices.clone(), indices.clone()).ok()?
+            // Cooked as the triangles of a model are, so that a body slides over the edges
+            // between them (issue #1709).
+            let (vertices, indices) = (vertices.clone(), indices.clone());
+            SharedShape::trimesh_with_flags(vertices, indices, TRIANGLE_COOKING).ok()?
         }
         // Cooked by the engine (REQ-PHYS-025). Scaling copies it, which is far quicker than
         // cooking.

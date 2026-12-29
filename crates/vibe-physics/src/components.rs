@@ -468,6 +468,8 @@ pub use dim2::*;
 #[cfg(dim3)]
 pub use dim3::*;
 #[cfg(dim3)]
+pub(crate) use model_shape::TRIANGLE_COOKING;
+#[cfg(dim3)]
 pub use model_shape::{CookError, CookedShape, MeshOfModel, ModelShape, ModelShapeState};
 
 #[cfg(dim3)]
