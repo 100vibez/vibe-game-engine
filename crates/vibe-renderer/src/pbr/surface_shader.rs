@@ -82,6 +82,16 @@ impl SurfaceEntry {
             Self::Forward
         }
     }
+
+    /// The file with the entry points.
+    fn file(self) -> Cow<'static, str> {
+        match self {
+            Self::Forward | Self::ForwardHidingRepeats => shader_file!("surface/forward.wgsl"),
+            Self::Deferred => shader_file!("surface/deferred.wgsl"),
+            Self::Text => shader_file!("surface/text.wgsl"),
+            Self::LevelWater => shader_file!("surface/level_water.wgsl"),
+        }
+    }
 }
 
 impl SurfaceShader {
@@ -131,14 +141,7 @@ impl SurfaceShader {
                 shader_file!("level_change.wgsl"),
             ]);
         }
-        parts.push(match entry {
-            SurfaceEntry::Forward | SurfaceEntry::ForwardHidingRepeats => {
-                shader_file!("surface/forward.wgsl")
-            }
-            SurfaceEntry::Deferred => shader_file!("surface/deferred.wgsl"),
-            SurfaceEntry::Text => shader_file!("surface/text.wgsl"),
-            SurfaceEntry::LevelWater => shader_file!("surface/level_water.wgsl"),
-        });
+        parts.push(entry.file());
         parts.concat()
     }
 
