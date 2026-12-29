@@ -195,14 +195,14 @@ fn req_rnd_093_a_camera_below_the_water_sees_the_scene_without_the_mark() {
     }
 }
 
-// Waves this strong look past the edge of the mirrored picture. No other pass lights the water,
-// so a pixel that was left out would stay black.
+// From this high, some of the strongest waves at the sides of the picture look past the edge of
+// the mirrored one. No other pass lights the water, so a pixel that was left out would be black.
 #[test]
 fn req_rnd_093_no_pixel_of_the_water_is_left_without_light() {
     for surface in [Surface::Deferred, Surface::Forward] {
-        let mut scene = TestScene::new(Vec3::new(0., 2., 0.), Vec3::new(0., 0., -1.));
-        let plane = scene.doc.spawn_plane().scale(200., 1., 200.);
-        let waves = LevelWater { ripples: 30. };
+        let mut scene = TestScene::new(Vec3::new(0., 60., 0.), Vec3::new(0., 0., -1.));
+        let plane = scene.doc.spawn_plane().scale(400., 1., 400.);
+        let waves = LevelWater { ripples: 2. };
         let plane = plane.material(matte(0.2, 0.2, 0.2));
         plane.component("LevelWater", &waves).build();
         scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE));
