@@ -82,10 +82,11 @@ fn a_crate_that_creeps_away_is_measured_anew() {
     assert!(!rests_after_a_move(&mut renderer, body, step(5.1)));
 }
 
-/// The light of all pixels.
+/// The red, green and blue light of all pixels. The alpha of a pixel is no light.
 fn picture(renderer: &mut HeadlessRenderer) -> Vec<f32> {
     let picture = renderer.render_hdr(1).expect("a frame should render");
-    picture.into_raw()
+    let light = picture.pixels().flat_map(|pixel| pixel.0[..3].to_vec());
+    light.collect()
 }
 
 /// The largest difference of two pictures, as a part of the brightest light in them.

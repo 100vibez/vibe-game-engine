@@ -70,8 +70,14 @@ fn seen_by_coat(boxes: &[Block], normals: &str, tier: QualityTier) -> Option<f32
         light(&scene(eye, place, boxes, &floor), place, openness)
     };
     let (bare, coated) = (sees(0.0, SkyOpenness::None)?, sees(1.0, SkyOpenness::None)?);
-    // The even sky has a brightness of 1.
-    let part = (coated - bare) / (1.0 - bare);
+    // The even sky has a brightness of 1. Without room above the bare floor, or with a coat that
+    // adds nothing, the share would be of anything.
+    let part = reference(coated - bare) / reference(1.0 - bare);
+    println!(
+        "the coat adds {:.4} to {bare:.4}, a share of {part:.4}",
+        coated - bare
+    );
+    assert!((0.02..1.0).contains(&part), "the coat reflects {part}");
     let openness = SkyOpenness::Cells(tier);
     let (bare, coated) = (sees(0.0, openness)?, sees(1.0, openness)?);
     Some((coated - (1.0 - part) * bare) / part)
