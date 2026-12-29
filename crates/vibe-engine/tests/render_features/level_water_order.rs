@@ -1,8 +1,10 @@
 //! REQ-RND-093, criterion 6: where level water stands in the frame (ADR-0231, issue #1711).
 use crate::common::*;
-use vibe_engine::math::Vec3;
+use vibe_engine::core::Transform;
+use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::renderer::{
-    DirectionalLight, LevelWater, Material, QualityTier, Reflections, RenderConfig, Surface,
+    AlphaMode, DirectionalLight, LevelWater, Material, Mesh, QualityTier, Reflections,
+    RenderConfig, Sprite, Surface,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -69,5 +71,150 @@ fn req_rnd_093_a_mirror_beside_the_water_shows_the_finished_water() {
             (mirrored / water - 1.).abs() < 0.25,
             "the mirror shows {mirrored} of the water's {water}"
         );
+    }
+}
+
+/// What stands between the camera and the place that [`seen_through`] looks at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Before {
+    Nothing,
+    /// A blended pane that lets half of the light through.
+    Glass,
+    /// A sprite that lets half of the light through, as smoke and particles have.
+    Sprite,
+}
+
+/// The light of water that mirrors a bright cube, or of a bright wall at the same place, with
+/// something before it. Everything before it is black, so that it only takes light away.
+fn seen_through(before: Before, is_water: bool) -> Option<f32> {
+    let (eye, place) = (Vec3::new(0., 2., 4.), Vec3::ZERO);
+    let mut scene = TestScene::new(eye, place);
+    let black = Material {
+        roughness: 1.,
+        ..matte(0., 0., 0.)
+    };
+    if is_water {
+        let plane = scene.doc.spawn_plane().scale(40., 1., 40.).material(black);
+        let still = LevelWater { ripples: 0. };
+        plane.component("LevelWater", &still).build();
+        scene.cube(
+            Vec3::new(0., 3., -6.5),
+            Vec3::new(4., 3., 1.),
+            glowing(Vec3::ONE, 24.),
+        );
+    } else {
+        let plane = scene.doc.spawn_plane().scale(40., 1., 40.);
+        plane.material(glowing(Vec3::ONE, 0.6)).build();
+    }
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
+    let mut config = RenderConfig::default();
+    config.debug.uniform_sky = Some(0.);
+    let mut renderer = scene.renderer(&config)?;
+    let world = renderer.world_mut();
+    let half = Vec4::new(0., 0., 0., 0.5);
+    // Halfway to the place, and turned to the camera.
+    let mut there = Transform::from_position((eye + place) / 2.);
+    match before {
+        Before::Nothing => {}
+        Before::Glass => {
+            there.scale = Vec3::new(1.5, 1.5, 0.01);
+            let pane = Material {
+                base_color: half,
+                roughness: 1.,
+                alpha_mode: AlphaMode::Blend,
+                ..Default::default()
+            };
+            world.spawn((there, Mesh::cube(), pane));
+        }
+        Before::Sprite => {
+            there.scale = Vec3::splat(400.);
+            let sprite = Sprite {
+                color: half.to_array(),
+                ..Default::default()
+            };
+            world.spawn((there, sprite));
+        }
+    }
+    let picture = renderer.render_hdr(4).expect("a picture");
+    let (x, y) = scene.pixel(place, WIDTH, HEIGHT);
+    let light = picture.get_pixel(x, y).0[1];
+    assert!(light.is_finite() && light > 0.01, "a light of {light}");
+    Some(light)
+}
+
+// ADR-0231: the water is there before all that is blended over it.
+#[test]
+fn req_rnd_093_what_stands_before_the_water_takes_as_much_light_as_before_a_wall() {
+    let water = require_gpu!(seen_through(Before::Nothing, true));
+    let wall = seen_through(Before::Nothing, false).expect("same GPU");
+    for before in [Before::Glass, Before::Sprite] {
+        let left = |is_water, all| seen_through(before, is_water).expect("same GPU") / all;
+        let (on_water, on_wall) = (left(true, water), left(false, wall));
+        println!("{before:?}: {on_water:.3} of the light is left before water, {on_wall:.3} before a wall");
+        assert!((0.2..0.8).contains(&on_wall), "{before:?} is not there");
+        assert!((on_water - on_wall).abs() < 0.03, "{before:?} differs");
+    }
+}
+
+/// All values of a picture.
+fn values(scene: &TestScene, config: &RenderConfig) -> Option<Vec<f32>> {
+    let picture = scene.renderer(config)?.render_hdr(3).expect("a picture");
+    Some(picture.into_raw())
+}
+
+#[test]
+fn req_rnd_093_a_camera_below_the_water_sees_the_scene_without_the_mark() {
+    let seen = |surface, marked| {
+        let mut scene = TestScene::new(Vec3::new(0., -1., 4.), Vec3::new(0., 0.4, 0.));
+        let two_sided = Material {
+            double_sided: true,
+            roughness: 0.1,
+            ..matte(0.2, 0.3, 0.4)
+        };
+        let plane = scene.doc.spawn_plane().scale(20., 1., 20.);
+        let plane = plane.material(two_sided);
+        if marked {
+            plane.component("LevelWater", &LevelWater { ripples: 1. })
+        } else {
+            plane
+        }
+        .build();
+        scene.cube(Vec3::ZERO, Vec3::ONE, mirror(Vec3::ONE));
+        scene.sun(DirectionalLight::new(Vec3::new(-0.3, -1., -0.4), Vec3::ONE));
+        let config = RenderConfig {
+            surface,
+            ..Default::default()
+        };
+        values(&scene, &config)
+    };
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let marked = require_gpu!(seen(surface, true));
+        assert!(marked.iter().all(|value| value.is_finite()));
+        assert!(marked.iter().any(|value| *value > 0.01), "a black picture");
+        assert!(marked == seen(surface, false).expect("same GPU"));
+    }
+}
+
+// Waves this strong look past the edge of the mirrored picture. No other pass lights the water,
+// so a pixel that was left out would stay black.
+#[test]
+fn req_rnd_093_no_pixel_of_the_water_is_left_without_light() {
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let mut scene = TestScene::new(Vec3::new(0., 2., 0.), Vec3::new(0., 0., -1.));
+        let plane = scene.doc.spawn_plane().scale(200., 1., 200.);
+        let waves = LevelWater { ripples: 30. };
+        let plane = plane.material(matte(0.2, 0.2, 0.2));
+        plane.component("LevelWater", &waves).build();
+        scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE));
+        let mut config = RenderConfig {
+            surface,
+            ..Default::default()
+        };
+        config.debug.uniform_sky = Some(1.);
+        let values = require_gpu!(values(&scene, &config));
+        let darkest = values.chunks(4).map(|p| p[0].min(p[1]).min(p[2]));
+        let darkest = darkest.fold(f32::MAX, f32::min);
+        println!("{surface:?}: the darkest pixel of the water has {darkest}");
+        assert!(darkest.is_finite() && darkest > 0.05);
     }
 }

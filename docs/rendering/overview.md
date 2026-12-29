@@ -172,7 +172,7 @@ The renderer runs only the work the frame needs. A game can add its own
 4. Compute motion and the depth pyramid when requested.
 5. Apply built-in or custom ambient occlusion and prepare contact shadows if sun shadows are enabled.
 6. For deferred shading with probe volumes, sample the volume light. Draw the sky and light solid surfaces.
-7. Run game features at `AfterSolid`, then screen-space reflections.
+7. Draw and light [level water](record-reflections.md#level-water). Run game features at `AfterSolid`, then screen-space reflections.
 8. Draw transparent objects from back to front, then [sprites](sprites.md) and world text.
 9. Blur what is [out of focus](post-processing.md#depth-of-field) if the camera has a lens. Run game features at `BeforeToneMapping`, apply temporal smoothing and scale to the display size.
 10. Measure automatic exposure, then local exposure. Apply bloom and draw debug views.
