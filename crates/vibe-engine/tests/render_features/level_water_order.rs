@@ -199,27 +199,41 @@ fn req_rnd_093_a_camera_below_the_water_sees_the_scene_without_the_mark() {
     }
 }
 
-// From this high, some of the strongest waves at the sides of the picture look past the edge of
-// the mirrored one. No other pass lights the water, so a pixel that was left out would be black.
+/// The strongest waves from high above, or the same ground without water.
+fn waves_from_above(surface: Surface, is_water: bool) -> Option<Vec<f32>> {
+    let mut scene = TestScene::new(Vec3::new(0., 60., 0.), Vec3::new(0., 0., -1.));
+    let plane = scene.doc.spawn_plane().scale(400., 1., 400.);
+    let plane = plane.material(matte(0.2, 0.2, 0.2));
+    if is_water {
+        plane.component("LevelWater", &LevelWater { ripples: 2. })
+    } else {
+        plane
+    }
+    .build();
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE));
+    let mut config = RenderConfig {
+        surface,
+        ..Default::default()
+    };
+    config.debug.uniform_sky = Some(1.);
+    values(&scene, &config)
+}
+
+// At the sides of the picture some waves look past the edge of the mirrored one. No other pass
+// lights the water, so a pixel that was left out would be black.
 #[test]
 fn req_rnd_093_no_pixel_of_the_water_is_left_without_light() {
     for surface in [Surface::Deferred, Surface::Forward] {
-        let mut scene = TestScene::new(Vec3::new(0., 60., 0.), Vec3::new(0., 0., -1.));
-        let plane = scene.doc.spawn_plane().scale(400., 1., 400.);
-        let waves = LevelWater { ripples: 2. };
-        let plane = plane.material(matte(0.2, 0.2, 0.2));
-        plane.component("LevelWater", &waves).build();
-        scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE));
-        let mut config = RenderConfig {
-            surface,
-            ..Default::default()
-        };
-        config.debug.uniform_sky = Some(1.);
-        let values = require_gpu!(values(&scene, &config));
-        let darkest = values.chunks(4).map(|p| p[0].min(p[1]).min(p[2]));
+        let water = require_gpu!(waves_from_above(surface, true));
+        let darkest = water.chunks(4).map(|p| p[0].min(p[1]).min(p[2]));
         let darkest = darkest.fold(f32::MAX, f32::min);
-        println!("{surface:?}: the darkest pixel of the water has {darkest}");
+        let ground = waves_from_above(surface, false).expect("same GPU");
+        let pairs = water.chunks(4).zip(ground.chunks(4));
+        let other = pairs.filter(|(a, b)| (a[0] - b[0]).abs() > 1e-3).count();
+        let part = other as f32 / (WIDTH * HEIGHT) as f32;
+        println!("{surface:?}: the darkest pixel has {darkest}, {part:.3} are not as on ground");
         assert!(darkest.is_finite() && darkest > 0.05);
+        assert!(part > 0.9, "this is no water");
     }
 }
 
@@ -228,17 +242,28 @@ fn req_rnd_093_no_pixel_of_the_water_is_left_without_light() {
 #[test]
 fn req_rnd_093_a_wide_lake_behind_the_camera_draws_no_mirror() {
     let scene = TestScene::with_floor(Vec3::new(0., 2., 6.), Vec3::ZERO);
-    let mut renderer = require_gpu!(scene.renderer(&RenderConfig::default()));
-    renderer.run(4).expect("frames");
-    let without = renderer.frame_counts().draw_calls;
-    let place = Transform::from_xyz(0., 0., 220.).with_scale(Vec3::new(400., 1., 400.));
-    let lake = (
-        place,
-        Mesh::plane(),
-        matte(0., 0., 0.),
-        LevelWater::default(),
+    let draws = |lake_at: Option<f32>| {
+        let mut renderer = scene.renderer(&RenderConfig::default())?;
+        if let Some(z) = lake_at {
+            let size = Vec3::new(400., 1., 400.);
+            let place = Transform::from_xyz(0., 0.01, z).with_scale(size);
+            let lake = (
+                place,
+                Mesh::plane(),
+                matte(0., 0., 0.),
+                LevelWater::default(),
+            );
+            renderer.world_mut().spawn(lake);
+        }
+        renderer.run(4).expect("frames");
+        Some(renderer.frame_counts().draw_calls)
+    };
+    let without = require_gpu!(draws(None));
+    let [behind, before] = [220., -180.].map(|z| draws(Some(z)).expect("same GPU"));
+    println!("{without} draws, {behind} with a lake behind, {before} with one before the camera");
+    assert!(behind <= without + 1);
+    assert!(
+        before > without + 1,
+        "a lake in the picture draws no mirror"
     );
-    renderer.world_mut().spawn(lake);
-    renderer.run(4).expect("frames");
-    assert!(renderer.frame_counts().draw_calls <= without + 1);
 }
