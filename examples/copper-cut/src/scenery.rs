@@ -13,24 +13,20 @@
 #![allow(clippy::needless_pass_by_value)]
 
 mod arms;
+mod kits;
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
 use glam::Mat3;
 use serde_json::Value;
-use vibe_engine::assets::AssetRoot;
 use vibe_engine::core::Parent;
 use vibe_engine::ecs::{Commands, Entity, Inactive, Query, Res, World};
 use vibe_engine::prelude::*;
 
 use crate::chase::Chase;
 use arms::Arm;
-
-/// The variable of the environment that names the folder of the unpacked kits.
-pub const FOLDER: &str = "COPPER_KITS";
-/// The folder of the kits when the environment names none.
-const OWN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/kits");
+use kits::{vector, Part};
+pub use kits::{Kits, FOLDER};
 
 /// The kit that a thing of the scenery is from, such as `terrain` or `chestnut`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,95 +42,6 @@ pub struct Piece {
     pub file: String,
     /// Where it stands.
     pub place: Transform,
-}
-
-/// The folder of the unpacked kits and the tier that is drawn.
-#[derive(Debug, Clone)]
-pub struct Kits {
-    folder: PathBuf,
-    tier: String,
-}
-
-impl Kits {
-    /// The folder that the environment names or the one beside the program, with the tier
-    /// that `COPPER_TIER` names or `mid`. `None` when there is no such folder.
-    #[must_use]
-    pub fn find() -> Option<Self> {
-        let named = std::env::var_os(FOLDER).map(PathBuf::from);
-        let folder = named.unwrap_or_else(|| PathBuf::from(OWN));
-        let tier = std::env::var("COPPER_TIER").unwrap_or_else(|_| "mid".to_owned());
-        folder.is_dir().then_some(Self { folder, tier })
-    }
-
-    /// The root that the names of the model files start from.
-    #[must_use]
-    pub fn root(&self) -> AssetRoot {
-        AssetRoot::new(&self.folder)
-    }
-
-    /// The newest version of a kit: of the folders `<name>-<number>`, the highest number.
-    fn newest(&self, name: &str) -> Result<String, String> {
-        let version = |entry: std::fs::DirEntry| {
-            let file = entry.file_name().into_string().ok()?;
-            let number = file.strip_prefix(name)?.strip_prefix('-')?;
-            Some((number.parse::<u32>().ok()?, file))
-        };
-        let entries = std::fs::read_dir(&self.folder).map_err(|error| error.to_string())?;
-        let newest = entries.flatten().filter_map(version).max();
-        newest
-            .map(|(_, file)| file)
-            .ok_or_else(|| format!("no kit {name}-<number> in {}", self.folder.display()))
-    }
-
-    fn json(&self, file: &str) -> Result<Value, String> {
-        let file = self.folder.join(file);
-        let text = std::fs::read_to_string(&file)
-            .map_err(|error| format!("{}: {error}", file.display()))?;
-        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", file.display()))
-    }
-
-    /// The parts of a kit in the tier that is drawn.
-    fn parts(&self, name: &str) -> Result<BTreeMap<String, Part>, String> {
-        let folder = format!("{}/{}", self.newest(name)?, self.tier);
-        let list = self.json(&format!("{folder}/parts.json"))?;
-        // A newer list has the parts under a key of their own.
-        let list = list.get("parts").unwrap_or(&list).as_object();
-        let list = list.ok_or("a list of parts is not a list")?;
-        let read = |(part, value): (&String, &Value)| {
-            let missing = |field| format!("the part {part} of {name} has no {field}");
-            let read = Part {
-                file: format!(
-                    "{folder}/{}",
-                    value["file"].as_str().ok_or(missing("file"))?
-                ),
-                parent: value["parent"].as_str().unwrap_or("root").to_owned(),
-                pivot: vector(&value["pivot"]).ok_or(missing("pivot"))?,
-                axis: vector(&value["axis"]).ok_or(missing("axis"))?,
-                wrist: vector(&value["wrist"]),
-            };
-            Ok((part.clone(), read))
-        };
-        list.iter().map(read).collect()
-    }
-}
-
-/// A part of a kit.
-#[derive(Debug, Clone)]
-struct Part {
-    file: String,
-    parent: String,
-    /// Where its origin is at rest, from the origin of the kit.
-    pivot: Vec3,
-    /// The axis that it turns about.
-    axis: Vec3,
-    /// Where the hand begins, for a forearm.
-    wrist: Option<Vec3>,
-}
-
-/// Three numbers of a list.
-fn vector(value: &Value) -> Option<Vec3> {
-    let number = |index: usize| Some(value.get(index)?.as_f64()? as f32);
-    Some(Vec3::new(number(0)?, number(1)?, number(2)?))
 }
 
 /// The list of everything that stands along the road, with its places.
@@ -165,12 +72,12 @@ fn piece(kits: &Kits, part: &Value) -> Result<Piece, String> {
     let folder = archive.trim_end_matches(".zip").trim_end_matches("-shared");
     // What stands behind the first line is drawn with its light model.
     let aside = part["surveyRight"].as_f64().unwrap_or(0.0).abs();
+    let file = kits.file_of(&part["files"], aside > FIRST_LINE);
     let tier = if aside > FIRST_LINE {
         "low"
     } else {
         &kits.tier
     };
-    let file = part["files"][tier].as_str();
     let file = file.ok_or_else(|| missing(tier))?;
     let turn = &part["rotation"];
     let number = |index: usize| turn.get(index).and_then(Value::as_f64).map(|n| n as f32);
@@ -335,11 +242,16 @@ component!(CarPart);
 pub enum CarView {
     /// From outside: the body and the head of the driver.
     Outside,
-    /// From the driver's seat. The body would hide the road, and the head is around the eye.
+    /// From the driver's seat: the body without its panes, which would hide the road. The
+    /// head is around the eye.
     Seat,
 }
 component!(CarView);
 
+/// The folder of the body of the car.
+const BODY: &str = "copper-shell-second";
+/// The tier of the body that is drawn from the seat, where bonnet, wings and mirrors show.
+const FROM_THE_SEAT: &str = "mid";
 /// The wheels as the files name them.
 const WHEELS: [&str; 4] = ["FL", "FR", "RL", "RR"];
 /// The turns of the engine at the end of the dial.
@@ -388,8 +300,8 @@ pub fn place_car(world: &mut World, kits: &Kits) -> Result<Entity, String> {
     let gear = kits.parts("gear")?;
     let cabin = kits.parts("cabin")?;
     let root = world.spawn((Name::new("Car"), Transform::default(), CarPose::default()));
-    let tier = &kits.tier;
-    let shell = format!("copper-shell-second/{tier}/copper-shell-{tier}.glb");
+    let tier = kits.tier_of(BODY);
+    let shell = format!("{BODY}/{tier}/copper-shell-{tier}.glb");
     world.spawn((
         Name::new("Car body"),
         Parent(root),
@@ -398,6 +310,19 @@ pub fn place_car(world: &mut World, kits: &Kits) -> Result<Entity, String> {
         FromKit("shell".to_owned()),
         CarView::Outside,
     ));
+    // The engine draws a model file whole, so the seat has a file of its own without the
+    // panes. A folder of kits that was unpacked before there was one draws no body there.
+    let seat = format!("{BODY}/{FROM_THE_SEAT}/copper-shell-{FROM_THE_SEAT}-seat.glb");
+    if kits.folder().join(&seat).is_file() {
+        world.spawn((
+            Name::new("Car body from the seat"),
+            Parent(root),
+            Transform::default(),
+            Mesh::asset(seat),
+            FromKit("shell".to_owned()),
+            CarView::Seat,
+        ));
+    }
     place_parts(world, root, "gear", &gear);
     place_parts(world, root, "cabin", &cabin);
     Ok(root)
@@ -438,6 +363,16 @@ pub fn pose_car(cars: Query<&CarPose>, mut parts: Query<(&CarPart, &mut Transfor
         for (part, mut place) in &mut parts {
             *place = posed(part, car);
         }
+    }
+}
+
+/// Puts the parts of the car as a pose has them, at once: for a picture that is drawn without
+/// the systems of the game.
+pub fn pose_at_once(world: &mut World, car: Entity, pose: CarPose) {
+    world.insert(car, pose);
+    let mut parts = world.query::<(&CarPart, &mut Transform)>();
+    for (part, mut place) in parts.iter_mut(world) {
+        *place = posed(part, &pose);
     }
 }
 

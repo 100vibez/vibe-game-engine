@@ -8,12 +8,13 @@ You need the [Quick Start prerequisites](../../docs/getting-started/quick-start.
 and Python 3. Every command runs from the root of the repository.
 
 **1. Unpack the models, once.** They are not in the repository. They come as a folder with
-three folders in it that belong together:
+four folders in it that belong together:
 
 ```text
 models/
   copper/                the archives, with copper-cut-420.json and scenery/
   copper-shell-second/   the body of the car
+  gear-3/                its wheels
   cabin-4/               the cabin with the driver
 ```
 
@@ -110,6 +111,7 @@ and `gutter` takes the right wheels through the pools, which the proof run leave
 | Command | What it does |
 |---|---|
 | `cargo run --release -p copper-cut --bin stills -- drive` | Draws the first 420 m without a window, from the seat and from behind, at the medium and the high level, and says how long the frames took |
+| `cargo run --release -p copper-cut --bin stills -- <folder> pad-front pad-left pad-rear` | Draws the car alone on a level pad under the light of the road, from the three eyes of its accepted paintings, each with the sun on the side that it sees. `COPPER_SIZE=5000x2770` (the side: `5000x1600`) is the size of the paintings, `COPPER_PAD_FLAG=1` puts a flag in the beam of the sun, `COPPER_PAD_BOX=0` leaves out the box that the car mirrors. The air of the road veils the car from these eyes: `COPPER_LOOK_HAZE=0 COPPER_LOOK_SHAFTS=0 COPPER_LOOK_AIR=100000000` takes it away |
 | `COPPER_PROOF=<folder> cargo run --release -p copper-cut` | Drives them twice in the window without a sound, presses the keys for the view and the restart, writes the three fixed eyes, says how long the frames took, and ends within two minutes |
 
 ## The look and the models
@@ -119,7 +121,7 @@ Variables of the environment change what is drawn:
 | Variable | What it does |
 |---|---|
 | `COPPER_LEVEL` | The level of the look: `low`, `medium` (also without it) or `high` |
-| `COPPER_TIER` | The models: `mid` (also without it), or `low` for a slower computer |
+| `COPPER_TIER` | The models: `mid` (also without it), `low` for a slower computer, or `high` for the finest body and wheels of the car, with the rest in `mid` |
 | `COPPER_KITS` | Another folder of unpacked kits |
 | `COPPER_LOOK_SEAT_STOPS` | How many stops brighter the picture from the driver's seat is exposed than the one from behind the car: 0.9 without it, `0` turns it off. A change of view takes half a second |
 

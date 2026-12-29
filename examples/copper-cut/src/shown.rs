@@ -74,7 +74,8 @@ pub fn follow(
     for (part, mut shown) in &mut parts {
         match *part {
             Shown::Body => {
-                shown.position = body.position + body.rotation * (Vec3::Y * (floor + tall / 2.0));
+                let middle = Vec3::new(0.0, floor + tall / 2.0, -car::overhang());
+                shown.position = body.position + body.rotation * middle;
                 shown.rotation = body.rotation;
                 shown.scale = Vec3::new(wide - 0.2, tall, long);
             }
@@ -99,7 +100,7 @@ resource!(Models);
 
 /// How far the steering wheel turns for a turn of the inner front wheel: 44 degrees at the
 /// full lock of 32, so that both hands stay on it.
-const STEERING_WHEEL: f32 = 44.0 / 32.0;
+pub const STEERING_WHEEL: f32 = 44.0 / 32.0;
 
 /// Places the models of the road and of the car, when their kits are found, and adds the
 /// systems that move the car's. Says which plain parts are still drawn.

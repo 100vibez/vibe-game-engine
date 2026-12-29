@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use serde_json::json;
 
 use super::*;
@@ -38,6 +40,31 @@ fn a_tree_behind_the_first_line_is_drawn_with_its_light_model() {
     assert_eq!(file(-7.5), "chestnut-3/mid/tree.glb");
     assert_eq!(file(10.4), "chestnut-3/low/tree.glb");
     assert_eq!(file(-15.0), "chestnut-3/low/tree.glb");
+}
+
+#[test]
+fn the_tier_high_draws_the_scenery_in_mid_and_the_car_in_high() {
+    let folder = std::env::temp_dir().join(format!("copper-kits-{}", std::process::id()));
+    for kit in [
+        "copper-shell-second/high",
+        "copper-shell-second/mid",
+        "cabin-4/mid",
+    ] {
+        std::fs::create_dir_all(folder.join(kit)).expect("a folder");
+    }
+    let tier = "high".to_owned();
+    let kits = Kits { folder, tier };
+    assert_eq!(kits.tier_of("copper-shell-second"), "high");
+    assert_eq!(kits.tier_of("cabin-4"), "mid");
+    let files = json!({"low": "low/house.glb", "mid": "mid/house.glb"});
+    assert_eq!(kits.file_of(&files, false), Some("mid/house.glb"));
+    assert_eq!(kits.file_of(&files, true), Some("low/house.glb"));
+    std::fs::remove_dir_all(&kits.folder).expect("the folder goes");
+    // A tier that is asked for by name has no stand-in.
+    assert_eq!(
+        no_kits().file_of(&json!({"low": "low/wall.glb"}), false),
+        None
+    );
 }
 
 #[test]
