@@ -226,18 +226,22 @@ impl Node for OpenSkyPass {
 mod tests {
     use super::*;
 
+    /// How far a camera goes, and how long it takes, until a block has faded in.
+    fn until_shown(cell: f32, speed: f32) -> [f32; 2] {
+        let (mut shown, mut frames) = (0.0, 0.0);
+        while shown < 1.0 {
+            shown = faded(shown, 1.0 / 60.0, speed / 60.0, cell);
+            frames += 1.0;
+        }
+        [frames * speed / 60.0, frames / 60.0]
+    }
+
     // REQ-RND-156, criterion 5
     #[test]
     fn req_rnd_156_a_block_has_faded_in_before_a_fast_camera_reaches_it() {
         for cell in [0.25, 0.5, 1.0] {
             for speed in [0.0, 5.0, 30.0, 80.0, 160.0] {
-                let (mut shown, mut gone, mut seconds) = (0.0, 0.0, 0.0);
-                while shown < 1.0 {
-                    let way = speed / 60.0;
-                    shown = faded(shown, 1.0 / 60.0, way, cell);
-                    gone += way;
-                    seconds += 1.0 / 60.0;
-                }
+                let [gone, seconds] = until_shown(cell, speed);
                 assert!(
                     gone < 11.0 * cell,
                     "{gone} m at {speed} m/s, cells of {cell} m"
