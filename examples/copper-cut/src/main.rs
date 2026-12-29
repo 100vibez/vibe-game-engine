@@ -32,7 +32,7 @@ fn main() {
         _ => {}
     }
     Game::new()
-        .title("The Copper Cut: the first 420 m")
+        .title("The Copper Cut")
         .window_size(width, height)
         .scene_document(scene)
         .render_pipeline_config(config)
