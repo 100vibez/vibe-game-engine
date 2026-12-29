@@ -6,11 +6,14 @@ use std::hash::{Hash, Hasher};
 use super::{BatchKey, Bounds, DrawObject, SurfaceKind};
 use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
+use crate::TextureFlags;
 
 /// Objects, and the rows of the table that they use.
 type Contents<'a> = (&'a [DrawObject], &'a [ModelUniformPbr]);
 
-/// Everything about an object that its shadow depends on. Numbers are compared by their bits.
+/// Everything about an object that its shadow depends on, and whether a view shows it: a
+/// picture that is kept, as that of a reflection probe, is made again when that changes,
+/// and a shadow map is not ([`casting_on`], REQ-RND-157). Numbers are compared by their bits.
 #[derive(PartialEq, Eq)]
 struct Look {
     entity: vibe_core::ecs::Entity,
@@ -18,7 +21,9 @@ struct Look {
     place: [u32; 4],
     transform: [u32; 16],
     moving: bool,
-    holes: Option<[u32; 8]>,
+    is_caster: bool,
+    seen: bool,
+    holes: Option<[u32; 6]>,
 }
 
 /// Only the place and the transform, mixed into one number. They tell nearly all objects
@@ -35,11 +40,14 @@ impl Hash for Look {
 
 fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
     let row = &rows[object.row as usize];
-    // Where a masked object has holes depends on the values of its material.
+    // Where a masked object has holes depends on the values of its material that the shadow
+    // pass reads: its alpha, whether its base map is read, its cutoff and where its maps lie.
+    // What only colours it, as the map of the light that it sends out, makes no hole.
     let holes = (object.kind == SurfaceKind::Masked).then(|| {
-        let [a, b, c, d] = row.texture_params;
+        let [flags, _, cutoff, _] = row.texture_params;
+        let base_map = (flags as u32 & TextureFlags::HAS_BASE_COLOR) as f32;
         let [across, down, mode, _] = row.texture_mapping;
-        [row.base_color[3], a, b, c, d, across, down, mode].map(f32::to_bits)
+        [row.base_color[3], base_map, cutoff, across, down, mode].map(f32::to_bits)
     });
     let Bounds { center, radius, .. } = object.bounds;
     Look {
@@ -48,6 +56,8 @@ fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
         place: center.extend(radius).to_array().map(f32::to_bits),
         transform: bytemuck::cast(row.model),
         moving: object.moving,
+        is_caster: object.is_caster(),
+        seen: object.seen,
         holes,
     }
 }
@@ -96,20 +106,92 @@ pub(super) fn changed_places(
     let gone: Vec<_> = former()
         .filter(|object| !take(look(object, before.1)))
         .collect();
-    let come = new().filter(|object| take(look(object, after.1)));
-    let changed = gone.into_iter().chain(come);
+    let come: Vec<_> = new().filter(|object| take(look(object, after.1))).collect();
+    let casts_on = casting_on((&gone, before.1), (&come, after.1));
+    let changed = gone.into_iter().chain(come).zip(casts_on);
     changed
-        .map(|object| {
+        .map(|(object, casts_on)| {
+            let caster = object.is_caster() && !casts_on;
             (
                 object.bounds,
                 object.moving,
-                (object.kind != SurfaceKind::Transparent).then_some(object.entity),
+                caster.then_some(object.entity),
             )
         })
         .collect()
 }
 
+/// For each object that is `gone` and then for each that has `come`, whether it casts the
+/// shadow that it cast: an object that only stops or begins to be seen. No shadow map is
+/// drawn again for it (REQ-RND-157), while a picture that shows it is.
+fn casting_on(
+    gone: (&[&DrawObject], &[ModelUniformPbr]),
+    come: (&[&DrawObject], &[ModelUniformPbr]),
+) -> Vec<bool> {
+    // The look that a shadow map has of a caster, whether it is seen or not.
+    let shadow = |object: &DrawObject, rows| {
+        object.is_caster().then(|| Look {
+            seen: true,
+            ..look(object, rows)
+        })
+    };
+    let mut former: HashMap<Look, usize> = HashMap::new();
+    for look in gone.0.iter().filter_map(|object| shadow(object, gone.1)) {
+        *former.entry(look).or_default() += 1;
+    }
+    // Those of `former` that an object that has come casts on.
+    let mut stayed: HashMap<Look, usize> = HashMap::new();
+    let come: Vec<bool> = (come.0.iter())
+        .map(|object| {
+            let look = shadow(object, come.1).filter(|look| take_one(&mut former, look));
+            let stays = look.is_some();
+            if let Some(look) = look {
+                *stayed.entry(look).or_default() += 1;
+            }
+            stays
+        })
+        .collect();
+    let gone = gone.0.iter().map(|object| {
+        let look = shadow(object, gone.1);
+        look.is_some_and(|look| take_one(&mut stayed, &look))
+    });
+    gone.chain(come).collect()
+}
+
+/// Takes one of the `looks` that are counted away, if there is one.
+fn take_one(looks: &mut HashMap<Look, usize>, look: &Look) -> bool {
+    match looks.get_mut(look) {
+        Some(count) if *count > 0 => {
+            *count -= 1;
+            true
+        }
+        _ => false,
+    }
+}
+
+/// The changes of a frame among the still objects that cast a shadow. What casts none
+/// changes no shadow map (REQ-RND-157).
+#[derive(Default)]
+pub(super) struct StillCasters {
+    /// Places where a still caster appeared or disappeared in this frame.
+    pub changes: Vec<Bounds>,
+    /// Places of the casters that count as still from this frame on.
+    pub settled: Vec<Bounds>,
+}
+
+impl StillCasters {
+    pub(super) fn clear(&mut self) {
+        self.changes.clear();
+        self.settled.clear();
+    }
+}
+
 impl super::ObjectTable {
+    /// As [`Self::still_changes`] and [`Self::settled`], of the objects that cast a shadow.
+    pub(crate) fn still_casters(&self) -> (&[Bounds], &[Bounds]) {
+        (&self.still_casters.changes, &self.still_casters.settled)
+    }
+
     pub(crate) fn caster_changes(&self) -> impl Iterator<Item = (vibe_core::ecs::Entity, &Bounds)> {
         self.changed_entities
             .iter()

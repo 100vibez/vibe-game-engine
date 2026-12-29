@@ -6,6 +6,7 @@
 use glam::{Mat4, Vec3};
 use uuid::Uuid;
 use vibe_core::App;
+use vibe_renderer::{Mesh, MeshShadow};
 use vibe_scene::{EntityIdMap, SceneBuilderExt, SceneDocument};
 
 use super::edit_tests::{playing, step, yard};
@@ -122,6 +123,31 @@ fn req_core_027_the_editor_chooses_what_is_watched_and_asks_for_every_place() {
     };
     // Only the crate has a mesh: not the lamp, the camera or the handle.
     assert_eq!(places, &[(crate_id, global(&app, crate_id))]);
+}
+
+// REQ-RND-157, criterion 7
+#[test]
+fn req_rnd_157_a_game_says_no_place_for_a_mesh_that_only_casts() {
+    let (scene, _) = yard_with_camera();
+    let crate_id = scene.entities[1].id;
+    let (mut app, mut player) = in_viewport(&scene);
+    let entity = app.world().resource::<EntityIdMap>().get_entity(crate_id);
+    let entity = entity.expect("spawned");
+    for (shadow, drawn) in [
+        (MeshShadow::None, true),
+        (MeshShadow::Only, false),
+        (MeshShadow::Casts, true),
+    ] {
+        let world = app.world_mut();
+        world.get_mut::<Mesh>(entity).expect("a mesh").shadow = shadow;
+        player.apply(world, ToGame::AskPlaces);
+        let outbox = std::mem::take(&mut world.resource_mut::<PlayInEditor>().outbox);
+        let [ToEditor::Places(places)] = outbox.as_slice() else {
+            panic!("the places, at once: {outbox:?}");
+        };
+        let said = places.iter().any(|(id, _)| *id == crate_id);
+        assert_eq!(said, drawn, "{shadow:?}");
+    }
 }
 
 #[test]

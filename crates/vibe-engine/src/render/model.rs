@@ -97,7 +97,7 @@ fn make_copies(
         .collect();
 
     let merged = meshes.iter();
-    let merged = merged.map(|((_, first, end), mesh)| (*first..*end, mesh));
+    let merged = merged.map(|((_, first, end, _), mesh)| (*first..*end, mesh));
     let levels = ModelLevels::of(&scene, merged);
 
     // Preparing a mesh takes long, so each has a thread.

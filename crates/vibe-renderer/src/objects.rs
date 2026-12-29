@@ -81,12 +81,16 @@ pub struct ObjectTable {
     bind_group: Arc<BindGroup>,
     /// Places where something appeared, moved or disappeared in this frame.
     changes: Vec<Bounds>,
-    /// Parallel to `changes`; a blended surface has no lamp-map caster.
+    /// Parallel to `changes`; what casts no shadow has no entry (REQ-RND-157).
     changed_entities: Vec<Option<Entity>>,
     /// Places where the still objects changed in this frame.
     still_changes: Vec<Bounds>,
     /// Places of the objects that count as still from this frame on.
     settled: Vec<Bounds>,
+    /// The same two, of the objects that cast a shadow.
+    still_casters: changes::StillCasters,
+    /// Whether the views show what only casts a shadow, for an editor (REQ-RND-157).
+    shows_shadow_only: bool,
     /// Whether a still object has another colour or glow in this frame.
     surfaces_changed: bool,
     /// Rows that moved in the last frame, whose former transform is not up to date.
@@ -120,6 +124,8 @@ impl ObjectTable {
             changed_entities: Vec::new(),
             still_changes: Vec::new(),
             settled: Vec::new(),
+            still_casters: Default::default(),
+            shows_shadow_only: false,
             surfaces_changed: false,
             moved: Vec::new(),
             moving: HashMap::new(),
@@ -148,9 +154,12 @@ impl ObjectTable {
         let places = changed_places((&self.objects, &self.rows), (&objects, &rows));
         self.changes = places.iter().map(|p| p.0).collect();
         self.changed_entities = places.iter().map(|p| p.2).collect();
-        let still = places.iter().filter(|p| !p.1);
-        self.still_changes = still.map(|p| p.0).collect();
+        let still = || places.iter().filter(|p| !p.1);
+        self.still_changes = still().map(|p| p.0).collect();
         self.settled.clear();
+        self.still_casters.clear();
+        let casters = still().filter(|p| p.2.is_some());
+        self.still_casters.changes.extend(casters.map(|p| p.0));
         self.moved = (0..)
             .zip(&rows)
             .filter(|(_, row)| row.previous_model != row.model)
@@ -193,6 +202,7 @@ impl ObjectTable {
         self.changed_entities.clear();
         self.still_changes.clear();
         self.settled.clear();
+        self.still_casters.clear();
         self.traced.begin_frame();
         self.surfaces_changed = false;
         let mut written: Vec<u32> = std::mem::take(&mut self.moved);
@@ -208,7 +218,10 @@ impl ObjectTable {
                 if !object.moving {
                     self.still_changes.push(object.bounds);
                 }
-                let caster = (object.kind != SurfaceKind::Transparent).then_some(object.entity);
+                let still_caster = !object.moving && object.is_caster();
+                let changed = still_caster.then_some(object.bounds);
+                self.still_casters.changes.extend(changed);
+                let caster = object.is_caster().then_some(object.entity);
                 self.changed_entities.extend([caster; 2]);
                 self.changes.push(object.bounds);
                 object.bounds = object.local.transformed(&transform);

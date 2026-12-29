@@ -90,13 +90,18 @@ impl Model {
             let parent = node.parent.and_then(|parent| levels.get(parent)?.clone());
             levels.push(parent.or_else(|| named.as_ref().map(shown_in)));
         }
-        let places = self.places_at_rest();
+        let places = self
+            .places_at_rest()
+            .into_iter()
+            .zip(self.seen_and_casting());
         let nodes = self.nodes.iter().zip(places).zip(levels);
         nodes
-            .filter_map(|((node, place), levels)| {
+            .filter_map(|((node, (place, (seen, cast_shadows))), levels)| {
                 let mesh = PlacedMesh {
                     mesh_index: node.mesh?,
                     transform: place.to_cols_array_2d(),
+                    seen,
+                    cast_shadows,
                 };
                 Some((mesh, levels.unwrap_or(0..count)))
             })
@@ -129,7 +134,7 @@ pub fn are_level_sizes(sizes: &[f32]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ModelNode;
+    use crate::{ModelNode, NodeShadow};
     use glam::Mat4;
 
     /// A model with these nodes: their names, what each hangs on, and whether it has a mesh.
@@ -142,6 +147,7 @@ mod tests {
                 parent: *parent,
                 mesh: has_mesh.then_some(index),
                 transform: Mat4::IDENTITY.to_cols_array_2d(),
+                shadow: NodeShadow::Casts,
             });
         }
         model
