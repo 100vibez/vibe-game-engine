@@ -78,7 +78,8 @@ impl Default for FogAway {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FogCurve {
-    /// The knots. They are read in the order of their distances.
+    /// The knots. They are read in the order of their distances. Of knots at the same
+    /// distance the later one counts.
     pub knots: Vec<FogKnot>,
     /// A second colour, and the second depths of the knots, for what is seen away from the
     /// sun. `None`: one colour and one depth in every direction. Without a sun in the scene
@@ -89,8 +90,8 @@ pub struct FogCurve {
 
 impl FogCurve {
     /// The knots as the shader reads them: the one at the camera, without depth, then those
-    /// away from it by distance, at most [`MAX_FOG_KNOTS`] in all. None where no knot is away
-    /// from the camera.
+    /// away from it by distance, at most [`MAX_FOG_KNOTS`] in all. Of knots at one distance
+    /// the later one of the list is read. None where no knot is away from the camera.
     pub(super) fn read(&self) -> Vec<FogKnot> {
         let away_from_camera = |knot: &&FogKnot| knot.distance.is_finite() && knot.distance > 0.0;
         let mut knots: Vec<FogKnot> = self
@@ -104,6 +105,15 @@ impl FogCurve {
         }
         knots.push(FogKnot::new(0.0, [0.0; 3]));
         knots.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+        // Two depths at one distance have no slope between them. The sort keeps the order of
+        // the list, and the later knot takes the place of the one before it.
+        knots.dedup_by(|later, kept| {
+            let same = later.distance == kept.distance;
+            if same {
+                *kept = *later;
+            }
+            same
+        });
         if knots.len() > MAX_FOG_KNOTS {
             log::warn!(
                 "A fog curve holds at most {MAX_FOG_KNOTS} knots; {} are left out",

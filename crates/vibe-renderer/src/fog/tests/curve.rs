@@ -70,6 +70,41 @@ fn req_rnd_159_of_more_knots_than_the_shader_reads_the_nearest_are_kept() {
     );
 }
 
+// Criterion 8: two knots at one distance leave the curve without a slope between them, so
+// the later one of the list is read alone, with both of its depths.
+#[test]
+fn req_rnd_159_of_knots_at_one_distance_the_later_one_is_read() {
+    let knots = vec![
+        FogKnot::new(20.0, [0.4; 3]),
+        FogKnot::new(10.0, [0.1; 3]).with_away([0.3; 3]),
+        FogKnot::new(10.0, [0.2; 3]),
+    ];
+    let sent = FogUniform::from(&fog(knots, None));
+    assert_eq!(sent.away[3], 3.0, "the camera and two distances");
+    assert_eq!(sent.knots[1], [0.2, 0.2, 0.2, 10.0]);
+    assert_eq!(sent.knots_away[1], [0.2, 0.2, 0.2, 0.0], "as its own depth");
+    assert_eq!(sent.knots[2], [0.4, 0.4, 0.4, 20.0]);
+    // Also where they are the last: no slope goes on from two depths at one distance.
+    let last = vec![FogKnot::new(10.0, [0.1; 3]), FogKnot::new(10.0, [0.2; 3])];
+    let sent = FogUniform::from(&fog(last, None));
+    assert_eq!(sent.away[3], 2.0);
+    assert_eq!(sent.knots[1], [0.2, 0.2, 0.2, 10.0]);
+}
+
+// Criterion 8: knots at one distance count as one before the farthest are left out.
+#[test]
+fn req_rnd_159_knots_at_one_distance_take_one_place_of_those_that_the_shader_reads() {
+    let twice = (1..MAX_FOG_KNOTS).flat_map(|i| [i, i]);
+    let knots = twice.map(|i| FogKnot::new(i as f32 * 10.0, [i as f32; 3]));
+    let sent = FogUniform::from(&fog(knots.collect(), None));
+    assert_eq!(sent.away[3], MAX_FOG_KNOTS as f32);
+    let last = (MAX_FOG_KNOTS - 1) as f32;
+    assert_eq!(
+        sent.knots[MAX_FOG_KNOTS - 1],
+        [last, last, last, last * 10.0]
+    );
+}
+
 // Criterion 4
 #[test]
 fn req_rnd_159_the_second_colour_and_its_angles_reach_the_shader() {

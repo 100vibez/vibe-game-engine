@@ -201,6 +201,19 @@ fn req_rnd_159_the_curve_rises_from_the_camera_and_goes_on_beyond_its_last_knot(
     );
 }
 
+/// Criterion 8: of two knots at one distance the later one is read, so the curve has one depth
+/// there and a slope that goes on: a wall a metre behind them is in the fog of 11 m.
+#[test]
+fn req_rnd_159_two_knots_at_one_distance_are_the_later_one() {
+    let twice = vec![
+        FogKnot::new(10.0, [0.1; 3]),
+        FogKnot::new(10.0, [0.2, 0.4, 0.6]),
+    ];
+    let (plain, fogged) = require_gpu!(View::at(11.0).pair(&fog(twice, None)));
+    let later = through(plain, [0.22, 0.44, 0.66], TOWARDS);
+    assert_near(fogged, later, "a metre behind two knots at 10 m");
+}
+
 /// Criterion 4: towards the sun the fog has its first colour and depth, away from it the
 /// second, and between the two angles the two results blended by the smooth step of the
 /// cosine.
