@@ -146,7 +146,8 @@ impl State {
         }
     }
 
-    /// Takes the blocks that are done. Those of the first picture of a place are shown at once.
+    /// Takes the blocks that are done. Those of the first picture of a place are shown at once, and
+    /// so are the widest: they would fade in from the full sky.
     fn follow_blocks(&mut self, queue: &wgpu::Queue, delta_time: f32) {
         if self.shown.is_empty() {
             self.cells.begin(queue);
@@ -160,13 +161,14 @@ impl State {
         for shown in self.shown.values_mut() {
             *shown = (*shown + delta_time / FADE).min(1.0);
         }
-        let first = if is_first { 1.0 } else { 0.0 };
         for block in &new {
+            let at_once = is_first || self.keeper.is_widest(block.place);
+            let first = if at_once { 1.0 } else { 0.0 };
             self.cells.write(queue, block);
             self.shown.entry(block.place).or_insert(first);
         }
         let keeper = &self.keeper;
-        self.shown.retain(|block, _| keeper.is_ready(*block));
+        self.shown.retain(|block, _| keeper.is_shown(*block));
     }
 
     fn write_uniform(&mut self, queue: &wgpu::Queue) {

@@ -242,13 +242,13 @@ impl Seen {
 const GROUP: u32 = 4;
 
 /// All cells of a cube, along x, then y, then z, which is the order in which they are stored.
-fn cells_below(side: u32) -> impl Iterator<Item = UVec3> {
+pub(super) fn cells_below(side: u32) -> impl Iterator<Item = UVec3> {
     let along = move |z| (0..side).flat_map(move |y| (0..side).map(move |x| UVec3::new(x, y, z)));
     (0..side).flat_map(along)
 }
 
 /// The place of a cell in that order.
-fn index(cell: UVec3, side: u32) -> usize {
+pub(super) fn index(cell: UVec3, side: u32) -> usize {
     (cell.x + side * (cell.y + side * cell.z)) as usize
 }
 

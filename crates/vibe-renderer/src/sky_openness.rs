@@ -7,6 +7,7 @@ mod block;
 mod keeper;
 mod makers;
 mod occluders;
+mod stand_in;
 mod uniform;
 mod up_table;
 mod window;

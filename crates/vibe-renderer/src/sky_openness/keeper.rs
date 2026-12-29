@@ -7,6 +7,7 @@ use glam::Vec3;
 
 use super::block::BRIGHTNESS;
 use super::makers::{make_at_once, Job, Makers};
+use super::stand_in::Widest;
 use super::{BlockPlace, Detail, Occluders, OpenBlock, Window};
 
 /// The cosine of the angle, a degree, by which the sun turns before the blocks are made again.
@@ -20,11 +21,7 @@ const CUT: f32 = 16.0;
 /// for the next one.
 const CUT_AFTER_WAIT: f32 = 64.0;
 
-/// How near to the camera the widest cells have to be known, in metres to the side and up or down.
-/// While the camera drives, blocks come in at more than 80 m to the side and 20 m up or down.
-const NEAR: Vec3 = Vec3::new(32.0, 16.0, 32.0);
-
-/// The same for the next narrower cells after a cut.
+/// How near to the camera the next narrower cells have to be known after a cut, in metres.
 const ROOM: Vec3 = Vec3::splat(8.0);
 
 /// What is known of a block in a window.
@@ -44,6 +41,8 @@ pub(crate) struct Keeper {
     windows: Vec<Window>,
     detail: Detail,
     known: HashMap<BlockPlace, Known>,
+    /// The widest blocks, and what stands in for them.
+    widest: Widest,
     makers: Makers,
     /// The things of the scene, once it has any.
     occluders: Option<Arc<Occluders>>,
@@ -69,6 +68,7 @@ impl Keeper {
             windows: doubled.into_iter().map(Window::new).collect(),
             detail,
             known: HashMap::new(),
+            widest: Widest::default(),
             makers: Makers::new(),
             occluders: None,
             to_sun: None,
@@ -96,9 +96,15 @@ impl Keeper {
             .is_some_and(|known| known.made_for.is_some())
     }
 
-    /// Whether there are cells to show for a block.
+    /// Whether there are cells to show for a block: its own, or for one of the widest those of
+    /// another.
     pub fn is_shown(&self, block: BlockPlace) -> bool {
-        self.is_ready(block)
+        self.is_ready(block) || self.widest.has(block)
+    }
+
+    /// Whether a block has the widest cells. Behind them is only the full sky.
+    pub fn is_widest(&self, block: BlockPlace) -> bool {
+        self.windows.first().is_some_and(|window| window.has(block))
     }
 
     /// The colour of the light of the sun that comes back around the camera, with a brightness of
@@ -134,17 +140,16 @@ impl Keeper {
         self.known.retain(|block, _| is_kept(block));
     }
 
-    /// The blocks that have to be there before the next picture. Where the widest cells are missing,
-    /// a place has the light of the full sky.
+    /// The blocks that have to be there before the next picture.
     ///
     /// At the start and after a cut of the camera these are all of the widest, and around the camera
-    /// the next narrower ones too, because a cell of 4 m is too wide for a room. Else they are the
-    /// widest near the camera, which are only missing if it is faster than the threads.
+    /// the next narrower ones too, because a cell of 4 m is too wide for a room. On a drive there are
+    /// none: other cells stand in for the widest that are missing ([`Widest`]).
     fn needed(&self) -> HashSet<BlockPlace> {
-        let is_near = |block: &BlockPlace, reach: Vec3| {
+        let is_near = |block: &BlockPlace| {
             let low = block.number.as_vec3() * block.size();
             let nearest = self.eye.clamp(low, low + block.size());
-            (nearest - self.eye).abs().cmple(reach).all()
+            (nearest - self.eye).abs().cmple(ROOM).all()
         };
         let blocks = |window: usize| {
             self.windows
@@ -153,9 +158,9 @@ impl Keeper {
                 .flat_map(Window::blocks)
         };
         if !self.has_cut {
-            return blocks(0).filter(|block| is_near(block, NEAR)).collect();
+            return HashSet::new();
         }
-        let narrower = blocks(1).filter(|block| is_near(block, ROOM));
+        let narrower = blocks(1).filter(is_near);
         blocks(0).chain(narrower).collect()
     }
 
@@ -198,8 +203,17 @@ impl Keeper {
         self.is_changed = true;
     }
 
-    /// Takes the blocks that were made, and gives the makers what is still missing.
+    /// Takes the blocks that were made, and gives the makers what is still missing. Returns what is
+    /// new to show.
     pub fn update(&mut self) -> Vec<OpenBlock> {
+        let mut new = self.receive();
+        if let Some(window) = self.windows.first() {
+            new.extend(self.widest.follow(window));
+        }
+        new
+    }
+
+    fn receive(&mut self) -> Vec<OpenBlock> {
         self.has_cut = false;
         self.has_waited = false;
         let done: Vec<_> = self.makers.take().collect();
@@ -217,19 +231,17 @@ impl Keeper {
     /// cores make them, because the frame has nothing else to do.
     pub fn wait(&mut self) -> Vec<OpenBlock> {
         let needed = self.needed();
-        let reason = if self.has_cut {
-            "after a cut of the camera"
-        } else {
-            "because the camera is faster than the threads"
-        };
         // Nothing is asked for before these are made, so that no thread makes one of them alone.
         self.is_changed = false;
-        let mut new = self.update();
+        let mut new = self.receive();
         let missing = needed.into_iter().filter(|block| !self.is_ready(*block));
         let missing: Vec<_> = missing.filter_map(|block| self.job(block)).collect();
-        log::debug!("The picture waits for {} blocks, {reason}", missing.len());
+        log::debug!("The picture waits for {} blocks after a cut", missing.len());
         for (scene, block) in make_at_once(&missing) {
             new.extend(self.accept(scene, block));
+        }
+        if let Some(window) = self.windows.first() {
+            new.extend(self.widest.follow(window));
         }
         // The threads do not make them once more.
         self.ask();
@@ -258,6 +270,9 @@ impl Keeper {
         known.colour = block.colour;
         if known.asked_for.is_some_and(|asked_for| asked_for <= scene) {
             known.asked_for = None;
+        }
+        if self.is_widest(block.place) {
+            self.widest.take(block.clone());
         }
         Some(block)
     }
