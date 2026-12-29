@@ -32,6 +32,7 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 9. On an Apple M5 at 1920 × 1080 the frame takes at most 0.5 ms more at Medium and 1 ms more at High, with every block there. This is the median of at least five pairs of runs, with and without, in turns. The worst pair is shown beside it. In motion the picture keeps to the limit of [REQ-RND-110](REQ-RND-110.md), 0.5 of 255 from one frame to the next: as it stands in the jump and in the turn of that requirement, and in a walk of 16 m through its hall as at most 0.5 above the change without this in the same frame.
 10. A place in the shade gets light back from a wall that the sun lights, within 0.05 of a count of 20,000 rays, as a part of the light of the sun. Without a sun it gets none.
 11. A thin surface passes the light of the part of the sky that its far side sees ([REQ-RND-154](REQ-RND-154.md)): with the sky open on both sides a white thin sheet is as bright as a white sheet that passes nothing, within 3 %, and a wall close behind it takes that light away.
+12. What is seen hides the sky, also if it casts no shadow, and what only casts a shadow does not ([REQ-RND-157](REQ-RND-157.md)).
 
 ## Verification
 
@@ -45,6 +46,7 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 | 9 | `req_rnd_156_a_jump_in_a_high_hall_has_no_step` and `req_rnd_156_a_turn_above_a_land_has_no_step` in `crates/vibe-engine/tests/render_features/open_sky_motion.rs`. The time is measured by hand. The walk is **not met**, and its test comes with #1698 |
 | 10 | `req_rnd_156_a_place_in_the_shade_gets_the_sun_back_from_a_wall_that_it_lights` in `block/tests.rs`; `req_rnd_156_a_smooth_floor_mirrors_a_wall_that_the_sun_lights` in `crates/vibe-engine/tests/render_features/open_sky.rs`; `req_rnd_156_a_wall_that_is_painted_sends_back_its_new_colour` in `open_sky_changes.rs` beside it |
 | 11 | `req_rnd_156_a_thin_sheet_passes_the_light_of_the_sky_that_its_far_side_sees` in `crates/vibe-engine/tests/render_features/models/thin.rs` |
+| 12 | `req_rnd_156_what_is_seen_hides_the_sky_and_what_only_casts_a_shadow_does_not` in `crates/vibe-engine/tests/render_features/open_sky_surfaces.rs` |
 
 ## Notes
 
@@ -72,4 +74,4 @@ At 60 m/s the longest of them took 0.23 s. At 30 m/s no flicker was seen in the 
 
 Criterion 3 is not met: the volume of its own that the inside of a thing that moves needs is not built. The rays leave out what moves. A closed room was measured at Medium with 0.000 of the light of the sky at rest. 11 frames after it began to drive this became 1.000 within one frame, and 0.000 again about 38 frames after it stopped.
 
-Not covered: the glare of the sun on a smooth or wet wall, which is missing where the wall is mirrored (#1683); light that bounces more than once, which the light probes measure ([REQ-RND-020](REQ-RND-020.md)), and storing the volume in a pack (#1676).
+Not covered: a thing that casts no shadow still takes the sun from a wall behind it in the light that this wall sends back, and one that only casts a shadow does not take it; the glare of the sun on a smooth or wet wall, which is missing where the wall is mirrored (#1683); light that bounces more than once, which the light probes measure ([REQ-RND-020](REQ-RND-020.md)), and storing the volume in a pack (#1676).

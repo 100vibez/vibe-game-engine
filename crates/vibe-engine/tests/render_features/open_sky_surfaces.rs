@@ -2,7 +2,8 @@
 //! mask.
 
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::{Material, QualityTier, SkyOpenness};
+use vibe_engine::renderer::{Material, Mesh, QualityTier, SkyOpenness};
+use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::split_texture;
 use crate::open_sky::{light, matt, room, scene, v, Block};
@@ -148,4 +149,38 @@ fn req_rnd_156_a_card_holds_back_what_its_mask_draws() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+// REQ-RND-156, criterion 12
+#[test]
+fn req_rnd_156_what_is_seen_hides_the_sky_and_what_only_casts_a_shadow_does_not() {
+    let (eye, place) = (v(0.5, 2.0, 2.6), v(0.3, 0.0, 0.2));
+    let under = |mesh: Option<Mesh>, openness| {
+        let mut scene = scene(eye, place, &[], &matt());
+        if let Some(mesh) = mesh {
+            let roof = scene.doc.spawn("Roof").position(0.0, 5.5, 0.0);
+            let roof = roof.scale(80.0, 1.0, 8.0).material(matt());
+            roof.component("Mesh", &mesh).build();
+        }
+        light(&scene, place, openness)
+    };
+    if under(None, SkyOpenness::None).is_none() {
+        return;
+    }
+    for tier in TIERS {
+        let under = |mesh| under(mesh, SkyOpenness::Cells(tier)).expect("a GPU");
+        let (open, roof) = (under(None), under(Some(Mesh::cube())));
+        let none = under(Some(Mesh::cube().without_shadow()));
+        let only = under(Some(Mesh::cube().shadow_only()));
+        println!("{tier:?}: open {open:.3}, roof {roof:.3}, no shadow {none:.3}, only {only:.3}");
+        assert!(roof < 0.8 * open, "{tier:?}: {roof} of {open}");
+        assert!(
+            (none - roof).abs() < 0.01 * open,
+            "{tier:?}: {none}, {roof}"
+        );
+        assert!(
+            (only - open).abs() < 0.01 * open,
+            "{tier:?}: {only}, {open}"
+        );
+    }
 }
