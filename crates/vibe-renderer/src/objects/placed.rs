@@ -108,6 +108,20 @@ pub(super) struct Placed {
     /// The objects of the table before. While they are here, nothing new is in memory where
     /// their buffers are, so a look that is equal is the same mesh.
     held: Vec<PlacedObject>,
+    /// The level of detail that the camera drew of each tile of the table before.
+    chosen: HashMap<(Entity, [u32; 4]), Chosen>,
+}
+
+/// The level that the camera drew of a tile, and the sizes at which its levels change.
+type Chosen = (Arc<[f32]>, Option<usize>);
+
+/// The middle and the radius of the bounds of a tile, as bits.
+fn place_of(bounds: &Bounds) -> [u32; 4] {
+    bounds
+        .center
+        .extend(bounds.radius)
+        .to_array()
+        .map(f32::to_bits)
 }
 
 impl PlacedTile {
@@ -216,9 +230,16 @@ impl ObjectTable {
         });
         let batches: Vec<u32> = batches.collect();
         self.batch_objects.extend(firsts);
-        let all = |tile: &PlacedTile| Drawn {
-            level: None,
-            places: tile.places,
+        // A tile that stands where it stood goes on with the level that the camera drew of
+        // it, unless it has another model now: the finer level comes back as late as before.
+        let chosen = std::mem::take(&mut self.placed.chosen);
+        let all = |tile: &PlacedTile| {
+            let before = chosen.get(&(tile.entity, place_of(&tile.bounds)));
+            let same = before.filter(|(sizes, _)| **sizes == *tile.sizes);
+            Drawn {
+                level: same.and_then(|(_, level)| *level),
+                places: tile.places,
+            }
         };
         let before = std::mem::take(&mut self.placed.before);
         let held = std::mem::take(&mut self.placed.held);
@@ -231,6 +252,7 @@ impl ObjectTable {
             objects,
             before: Vec::new(),
             held: Vec::new(),
+            chosen: HashMap::new(),
         };
         self.note_other_tiles(&before);
         drop(held);
@@ -239,8 +261,14 @@ impl ObjectTable {
     /// Forgets the tiles, and keeps what the maps that are kept have of them.
     pub(super) fn end_placed(&mut self) {
         let before = self.placed_looks();
+        let tiles = self.placed.tiles.iter().zip(&self.placed.camera);
+        let chosen = tiles.map(|(tile, drawn)| {
+            let at = (tile.entity, place_of(&tile.bounds));
+            (at, (tile.sizes.clone(), drawn.level))
+        });
         self.placed = Placed {
             settings: self.placed.settings,
+            chosen: chosen.collect(),
             before,
             held: std::mem::take(&mut self.placed.objects),
             ..Default::default()
@@ -252,7 +280,6 @@ impl ObjectTable {
 
     fn placed_looks(&self) -> Vec<(Look, Bounds)> {
         let look = |tile: &PlacedTile| {
-            let Bounds { center, radius, .. } = tile.bounds;
             let objects = &self.placed.objects[tile.objects.clone()];
             let drawn = objects.iter().map(|placed| {
                 let holes = holes_of(&placed.object, &self.rows);
@@ -260,7 +287,7 @@ impl ObjectTable {
             });
             let look = Look {
                 entity: tile.entity,
-                place: center.extend(radius).to_array().map(f32::to_bits),
+                place: place_of(&tile.bounds),
                 places: (tile.places, tile.content),
                 thinned: tile.thinned.map(f32::to_bits),
                 drawn: drawn.collect(),

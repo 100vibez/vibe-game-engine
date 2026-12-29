@@ -13,8 +13,9 @@ use places_scene::{
 };
 use vibe_engine::core::Transform;
 use vibe_engine::math::Vec3;
+use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    Mesh, MeshLevelSettings, MeshLevels, Places, PlacesDrawn, QualityTier,
+    Camera, Material, Mesh, MeshLevelSettings, MeshLevels, Places, PlacesDrawn, QualityTier,
 };
 
 // REQ-RND-158, criterion 1
@@ -154,6 +155,50 @@ fn req_rnd_158_a_tile_has_the_level_of_detail_of_its_nearest_place() {
     // The finer level comes back above 15 % more, and not before.
     assert_eq!(drawn(0.55), (1, triangles(COARSE)));
     assert_eq!(drawn(0.6), (1, triangles(FINE)));
+}
+
+// REQ-RND-158, criterion 4
+#[test]
+fn req_rnd_158_a_tile_keeps_its_level_when_the_table_is_made_again() {
+    let levels = MeshLevels::BySize(MeshLevelSettings {
+        nearer: 1.0,
+        change_seconds: 0.0,
+    });
+    let config = config(PlacesDrawn::default(), levels);
+    let Some(mut renderer) = scene(model(&[FINE, COARSE], &[0.5]), &config) else {
+        return;
+    };
+    place(&mut renderer, in_one_tile(square(16)));
+    let drawn = |renderer: &mut HeadlessRenderer, size: f32| {
+        look_from(renderer, RADIUS * FOCAL / size);
+        frame(renderer).camera.triangles / 16
+    };
+    assert_eq!(drawn(&mut renderer, 0.45), triangles(COARSE));
+    // Something else comes, behind the camera: the table of objects is made again.
+    let behind = Transform::from_position(Vec3::Z * 500.0);
+    let world = renderer.world_mut();
+    world.spawn((behind, Mesh::cube(), Material::default()));
+    // The finer level still comes back above 15 % more, and not before.
+    assert_eq!(drawn(&mut renderer, 0.55), triangles(COARSE));
+    assert_eq!(drawn(&mut renderer, 0.6), triangles(FINE));
+}
+
+// REQ-RND-158, criterion 3
+#[test]
+fn req_rnd_158_a_view_without_perspective_draws_every_place_that_there_is() {
+    let Some(mut renderer) = scene(model(&[FINE], &[]), &all()) else {
+        return;
+    };
+    place(&mut renderer, in_one_tile(square(64)).thinned(10.0, 30.0));
+    let world = renderer.world_mut();
+    let mut cameras = world.query::<&mut Camera>();
+    for mut camera in cameras.iter_mut(world) {
+        *camera = Camera::orthographic(8.0, 0.1, 500.0);
+    }
+    // Far beyond where a view with perspective draws the last of them: nothing is smaller
+    // there on a picture without perspective.
+    look_from(&mut renderer, 100.0);
+    assert_eq!(frame(&mut renderer).camera.triangles, 64 * triangles(FINE));
 }
 
 // REQ-RND-158, criterion 5
