@@ -212,11 +212,17 @@ impl Keeper {
     /// cores make them, because the frame has nothing else to do.
     pub fn wait(&mut self) -> Vec<OpenBlock> {
         let needed = self.needed();
+        let reason = if self.has_cut {
+            "after a cut of the camera"
+        } else {
+            "because the camera is faster than the threads"
+        };
         // Nothing is asked for before these are made, so that no thread makes one of them alone.
         self.is_changed = false;
         let mut new = self.update();
         let missing = needed.into_iter().filter(|block| !self.is_ready(*block));
         let missing: Vec<_> = missing.filter_map(|block| self.job(block)).collect();
+        log::debug!("The picture waits for {} blocks, {reason}", missing.len());
         for (scene, block) in make_at_once(&missing) {
             new.extend(self.accept(scene, block));
         }
