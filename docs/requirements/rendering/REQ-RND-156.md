@@ -47,7 +47,7 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 
 The 14 % are measured and come from the form in which a cell is stored: four numbers, the part of the directions that is open and their mean. The worst cases are 12 % in the cut and at the wall and 13 % under the span. Without this requirement the shade of such places is two to five times too bright. For matt light a form with nine numbers could come nearer, at the cost of more memory and more reads at each pixel. It is left for a higher level later. For mirrored light neither form is enough: on the floor of a cut that leaves 10 % of all directions open, a mirrored ray whose surroundings are 98 % open was given 11 % from four numbers and 32 % from nine. So a cell also keeps a bit for each ray that goes up. One of 64 bits stands for about 10° around its ray. The test of criterion 2 fails at Low and Medium for that reason at present: a ray that passes about 5° beside the edge of a span mirrors 0.42 of the sky, where less than 0.40 is asked. At High, with 128 bits, it mirrors 0.17.
 
-Criterion 9 named no measure of the time at first. That every block is there, and the median of five pairs, were added after the first runs, one of which was over 0.5 ms at Medium; the limits are the same. In two places of a measured scene Medium takes 0.47 ms more (0.51 in the worst pair) and 0.38 ms (0.42).
+Criterion 9 named no measure of the time at first. That every block is there, and the median of five pairs, were added after the first runs, one of which was over 0.5 ms at Medium; the limits are the same. In two places of a measured scene Medium takes 0.43 ms more (0.54 in the worst pair) and 0.35 ms (0.48), High 0.52 ms (0.70) and 0.45 ms (0.54).
 
 Known limit: the first picture after a cut of the camera is a long frame, because it waits for the blocks without which a room would have the light of the full sky. Measured on an Apple M5 in a scene with 400,000 triangles, eight cuts at each level:
 
@@ -56,6 +56,19 @@ Known limit: the first picture after a cut of the camera is a long frame, becaus
 | 0.25 to 0.56 s | 0.28 to 0.65 s | 0.58 to 1.36 s | 0.01 to 0.03 s |
 
 A phone will need several times that; this was not measured. A cut is a camera that goes more than 16 m in one frame, or more than 64 m in the frame after a wait. Another camera of the same car is none. A game that knows of a cut can make it behind its own black or loading picture. The cure is blocks from a pack (#1676), and a call ahead of a cut is #1688.
+
+Known limit: a camera that is faster than the threads also has long frames, because the picture waits when the widest cells are missing within 32 m to the side or 16 m up or down. Measured on the same machine in the same scene, on a drive along 346 m with 420 frames at 60 a second for each speed, one run. The number of frames that waited:
+
+| Speed of the camera | `Low` | `Medium` | `High` |
+|---|---|---|---|
+| 30 m/s (108 km/h) and slower | 0 | 0 | 0 |
+| 40 m/s (144 km/h) | 0 | 0 | 1 |
+| 60 m/s (216 km/h) | 0 | 0 | 5 |
+| 80 m/s (288 km/h) | 1 | 2 | 7 |
+| 120 m/s (432 km/h) | 5 | 8 | 11 |
+| 160 m/s (576 km/h) | 13 | 13 | 16 |
+
+At 60 m/s the longest frame at High took 0.24 s. The cure is #1676 here too.
 
 Criterion 3 is not met: the volume of its own that the inside of a thing that moves needs is not built. The rays leave out what moves. A closed room was measured at Medium with 0.000 of the light of the sky at rest. 11 frames after it began to drive this became 1.000 within one frame, and 0.000 again about 38 frames after it stopped.
 
