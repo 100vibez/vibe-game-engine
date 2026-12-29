@@ -103,20 +103,22 @@ With three levels there are two changes. The third number is the size below whic
 
 Grass, scrub and stones are thousands of equal things. An entity for each of them costs time in every frame, also when it is not drawn. Give one entity the list of their places instead ([REQ-RND-158](../requirements/rendering/REQ-RND-158.md)):
 
-```rust
+```rust,no_run
 use vibe_engine::prelude::*;
 
-let tufts = [Vec3::new(2.0, 0.0, -3.0), Vec3::new(2.4, 0.0, -3.1)];
-let places = tufts.map(|position| Place {
-    rotation: Quat::from_rotation_y(position.x),
-    scale: 0.8,
-    ..Place::at(position)
-});
-world.spawn((
-    Transform::default(),
-    Mesh::asset("assets/models/tuft.glb"),
-    Places::new(places).thinned(30.0, 90.0),
-));
+fn spawn_tufts(world: &mut World) {
+    let tufts = [Vec3::new(2.0, 0.0, -3.0), Vec3::new(2.4, 0.0, -3.1)];
+    let places = tufts.map(|position| Place {
+        rotation: Quat::from_rotation_y(position.x),
+        scale: 0.8,
+        ..Place::at(position)
+    });
+    world.spawn((
+        Transform::default(),
+        Mesh::asset("assets/models/tuft.glb"),
+        Places::new(places).thinned(30.0, 90.0),
+    ));
+}
 ```
 
 The mesh is drawn once at each place and not where the entity is. A place is a position, a turn and one scale, seen from the entity, and the places move with it. They are not entities: nothing can be asked of one of them, no ray of the bounced light meets them, and no collider stands there. A stone that a car can hit stays an entity.

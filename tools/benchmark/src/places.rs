@@ -1,6 +1,8 @@
 //! What many small things cost, as entities and as the places of one entity (REQ-RND-158).
 //!
-//!   vibe-benchmark places [--seen] [<count>...]
+//! ```text
+//! vibe-benchmark places [--seen] [<count>...]
+//! ```
 //!
 //! Without `--seen` the things stand far behind the camera, beyond the shadows of the sun, so
 //! no pass draws a triangle of them and the picture is the same for every count. What a frame

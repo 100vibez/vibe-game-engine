@@ -4,7 +4,7 @@
 //! to frame, and only rows that changed are written again. A pass asks for the list of
 //! what one view sees: the camera, or a light for its shadow map. Objects with the same
 //! mesh and material are drawn together, as instances. A mesh that stands at many places has
-//! a row for each place and an object for each tile of them ([`placed`]).
+//! a row for each place and an object for each tile of them (`placed`).
 //!
 //! A shader finds the row of an instance through a second buffer with the numbers of
 //! the visible rows: `objects[visible_rows[instance_index]]`.
