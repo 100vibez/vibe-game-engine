@@ -13,6 +13,9 @@ pub const LANE: f64 = 1.65;
 const STOPS: f64 = 0.5;
 /// The speed that it does not pass, in m/s: 100 km/h.
 pub const CRUISE: f64 = 27.8;
+/// How far before the end of a route it stops the car, in metres: the nose stands well before a
+/// barrier there.
+const BEFORE_END: f64 = 12.0;
 /// The part of the grip of the tyres that it plans its bends with.
 const CARE: f64 = 0.7;
 /// The braking that it plans with on level road, in m/s².
@@ -61,6 +64,14 @@ pub fn proof_speed(surveyed: f64) -> f64 {
     from.1 + (to.1 - from.1) * ((at - from.0) / (to.0 - from.0))
 }
 
+/// The speed at a station of the survey from which the car comes to rest before the end of a
+/// route, in m/s: at most [`CRUISE`].
+#[must_use]
+pub fn pace_to(end: f64, surveyed: f64) -> f64 {
+    let way = (end - BEFORE_END - surveyed).max(0.0);
+    CRUISE.min((2.0 * BRAKING * way).sqrt())
+}
+
 /// A driver for a road.
 #[derive(Clone, Copy)]
 pub struct Autopilot<'a> {
@@ -80,6 +91,17 @@ impl<'a> Autopilot<'a> {
             course,
             lane: LANE,
             pace: None,
+        }
+    }
+
+    /// The driver of a route: as fast as its bends allow in the lane `lane`, and at rest a
+    /// little before `end`, a station of the survey. The car is at `station` of the road.
+    #[must_use]
+    pub fn to_the_end(course: &'a Course, lane: f64, end: f64, station: f64) -> Self {
+        Self {
+            course,
+            lane,
+            pace: Some(pace_to(end, course.surveyed(station))),
         }
     }
 }

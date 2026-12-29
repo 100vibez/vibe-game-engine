@@ -26,6 +26,7 @@ use vibe_engine::render::RenderCaptureRequest;
 use crate::chase::{Chase, CHECKS};
 use crate::game::{Car, Driven, Keys};
 use crate::road;
+use crate::route::Route;
 
 /// The frames of driving between two pictures.
 const EVERY: u32 = 2;
@@ -156,7 +157,7 @@ fn roll(
     mut clock: ResMut<Clock>,
     mut keys: ResMut<Keys>,
     mut end: ResMut<EndRequest>,
-    driven: Res<Driven>,
+    (driven, route): (Res<Driven>, OptionalRes<Route>),
     queue: OptionalRes<AssetQueue>,
     cars: Query<(&Car, &Velocity)>,
     mut commands: Commands,
@@ -170,8 +171,10 @@ fn roll(
         return;
     };
     let station = driven.station;
-    // Without an end: when the car has stopped after the first drive.
-    let has_stopped = station > road::FIRST_DRIVE && velocity.linear.length() < 0.05;
+    // Without an end: when the car has stopped after the first drive, or near the end of a
+    // route.
+    let last = route.get().map_or(road::FIRST_DRIVE, |on| on.end - 30.0);
+    let has_stopped = station > last && velocity.linear.length() < 0.05;
     if film.after.is_none() && film.end.map_or(has_stopped, |end| station >= end) {
         film.after = Some(0);
     }

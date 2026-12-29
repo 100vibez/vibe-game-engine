@@ -22,6 +22,10 @@ const STOPPED: (f32, f32) = (0.3, 0.8);
 /// How far after the end of the drive a driver who does not stop is taken off the road, in
 /// metres.
 const TOO_FAR: f64 = 65.0;
+/// How far before the barrier at the end of a route the driver is told to brake, in metres. Who
+/// stops from there on has arrived: at the barrier itself the middle of the car is still some
+/// metres before the end.
+const ARRIVES: f64 = 90.0;
 /// The keys of the title, and under them those that a driver finds no other way.
 const KEYS: (&str, &str) = (
     "W  throttle      S  brake      A D  steering      C  view      Enter  start",
@@ -65,11 +69,13 @@ pub struct Flow {
 resource!(Flow);
 
 impl Flow {
-    /// The station at which the drive ends, and the one from which a driver who does not
-    /// stop is taken off the road.
+    /// The station from which a car that stops has arrived, and the one from which a driver
+    /// who does not stop is taken off the road.
     fn ends(&self) -> (f64, f64) {
-        let end = self.end.unwrap_or(FIRST_DRIVE);
-        (end, end + TOO_FAR)
+        match self.end {
+            Some(end) => (end - ARRIVES, end + TOO_FAR),
+            None => (FIRST_DRIVE, FIRST_DRIVE + TOO_FAR),
+        }
     }
 }
 
@@ -227,5 +233,36 @@ pub fn run(
         if text.text != wanted {
             wanted.clone_into(&mut text.text);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The stage after a second at rest at a station.
+    fn after_a_rest(end: Option<f64>, station: f64) -> Stage {
+        let mut flow = Flow {
+            stage: Stage::Driving,
+            end,
+            ..Flow::default()
+        };
+        let (mut keys, mut chase) = (Keys::default(), Chase::default());
+        for _ in 0..60 {
+            let after = station >= flow.ends().0;
+            let seen = (station, 0.0, 1.0 / 60.0);
+            advance(&mut flow, &mut keys, &mut chase, (false, after), seen);
+        }
+        flow.stage
+    }
+
+    #[test]
+    fn a_car_that_the_barrier_of_a_route_stops_has_arrived() {
+        // The middle of the car is 2.7 m before the barrier then.
+        assert_eq!(after_a_rest(Some(1288.0), 1285.3), Stage::Parked);
+        assert_eq!(after_a_rest(Some(1288.0), 600.0), Stage::Driving);
+        // On the first road only who has passed its end.
+        assert_eq!(after_a_rest(None, 419.0), Stage::Driving);
+        assert_eq!(after_a_rest(None, 421.0), Stage::Parked);
     }
 }

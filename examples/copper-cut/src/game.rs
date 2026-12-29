@@ -333,7 +333,7 @@ pub(crate) fn read_keys(
 
 /// Asks the wheels of the car for what its driver wants, before each step.
 fn drive(
-    course: Res<Course>,
+    (course, route): (Res<Course>, OptionalRes<Route>),
     keys: Res<Keys>,
     time: Res<FixedTime>,
     mut cars: Query<(
@@ -348,9 +348,14 @@ fn drive(
         let forward = transform.forward();
         let speed = velocity.linear.dot(forward);
         let nose = (transform.position.as_dvec3(), forward.as_dvec3());
-        let driver = Autopilot::proof_run(&course);
         let controls = match car.station {
-            Some(station) if keys.autopilot => driver.controls(station, nose, speed),
+            Some(station) if keys.autopilot => {
+                let driver = match route.get() {
+                    Some(on) => Autopilot::to_the_end(&course, on.lane, on.end, station),
+                    None => Autopilot::proof_run(&course),
+                };
+                driver.controls(station, nose, speed)
+            }
             _ => keys.controls,
         };
         car.controls = controls;

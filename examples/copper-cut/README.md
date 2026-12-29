@@ -56,6 +56,12 @@ COPPER_ROUTE=<folder of the pack> cargo run --release -p copper-cut
 The places are in the world of the engine, so no axis is turned. Exposure, air and grade of a
 route are set in `look/route.rs`. Without `COPPER_ROUTE` the first 420 m are driven as before.
 
+A route of 1.3 km with 25,805 models is read in 15 to 20 s on an Apple M5 and takes 4.3 GB of
+memory. At 1920 x 1080 and at up to 100 km/h a frame takes there, from the seat and from outside:
+11.8 and 12.0 ms at the low level, 12.6 and 13.6 ms at medium, 15.6 and 16.7 ms at high, where a
+quarter to a third of the frames take longer than 17.5 ms. This was measured without a window, in
+a release build, with two frames in flight as in a game.
+
 ## Driving
 
 The drive starts in the driver's seat, with the car at rest in the right lane, 2.5 m along
@@ -70,7 +76,7 @@ the road. It stands until the throttle is pressed.
 | `C` | Changes between the driver's seat and the camera behind the car |
 | `R` | Puts the car back on the road, 8 m before where it is |
 | Backspace | Takes the car back to the start |
-| `P` | Lets a driver that follows the right lane drive the proof run of the design |
+| `P` | Lets a driver that follows the right lane drive the proof run of the design, or a route to its end |
 | `H` | Takes the speed and the gear off the screen, and puts them back |
 | `N` | A line of numbers: station, place across the road, turns of the engine |
 | `1` `2` `3` | The fixed eyes A, C and B of the design, with the car standing at each |
@@ -131,6 +137,7 @@ and `gutter` takes the right wheels through the pools, which the proof run leave
 | `cargo run --release -p copper-cut --bin stills -- drive` | Draws the first 420 m without a window, from the seat and from behind, at the medium and the high level, and says how long the frames took |
 | `cargo run --release -p copper-cut --bin stills -- <folder> pad-front pad-left pad-rear` | Draws the car alone on a level pad under the light of the road, from the three eyes of its accepted paintings, each with the sun on the side that it sees. `COPPER_SIZE=5000x2770` (the side: `5000x1600`) is the size of the paintings, `COPPER_PAD_FLAG=1` puts a flag in the beam of the sun, `COPPER_PAD_BOX=0` leaves out the box that the car mirrors. The air of the road veils the car from these eyes: `COPPER_LOOK_HAZE=0 COPPER_LOOK_SHAFTS=0 COPPER_LOOK_AIR=100000000` takes it away |
 | `COPPER_ROUTE=<pack> cargo run --release -p copper-cut --bin stills -- <folder> route 0 120` | Draws the car at these stations of the route, from the seat and from outside. Without stations it draws every 120 m. `size 1250` draws it there from behind, from the side and from straight above, to compare it with the road |
+| `COPPER_ROUTE=<pack> cargo run --release -p copper-cut --bin stills -- <folder> route-drive` | Drives the route by itself to its end, says how far the car was from its lane and whether a wheel lost the ground, and draws the drive from both views at `COPPER_LEVEL`. Its times are of frames that are each waited for, which is longer than in a game |
 | `COPPER_PROOF=<folder> cargo run --release -p copper-cut` | Drives them twice in the window without a sound, presses the keys for the view and the restart, writes the three fixed eyes, says how long the frames took, and ends within two minutes |
 
 ## The look and the models
