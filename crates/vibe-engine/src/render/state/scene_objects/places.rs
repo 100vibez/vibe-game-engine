@@ -77,10 +77,10 @@ impl Placing {
     fn rows_of(
         &mut self,
         rows: &mut Vec<ModelUniformPbr>,
-        template: ModelUniformPbr,
+        template: &ModelUniformPbr,
     ) -> Arc<[u32]> {
         let same = |block: &&(ModelUniformPbr, Arc<[u32]>)| {
-            bytemuck::bytes_of(&block.0) == bytemuck::bytes_of(&template)
+            bytemuck::bytes_of(&block.0) == bytemuck::bytes_of(template)
         };
         if let Some((_, firsts)) = self.blocks.iter().find(same) {
             return Arc::clone(firsts);
@@ -90,14 +90,14 @@ impl Placing {
             firsts.push(rows.len() as u32);
             let of_tile = &self.places.sorted()[tile.places.clone()];
             rows.extend(of_tile[..kept_of(tile, self.kept)].iter().map(|place| {
-                let mut row = template;
+                let mut row = *template;
                 row.set_transform(self.transform * place.transform());
                 row.previous_model = row.model;
                 row
             }));
         }
         let firsts: Arc<[u32]> = firsts.into();
-        self.blocks.push((template, Arc::clone(&firsts)));
+        self.blocks.push((*template, Arc::clone(&firsts)));
         firsts
     }
 
@@ -181,7 +181,7 @@ impl RenderState {
         let Some(placing) = new.placing.as_mut() else {
             return;
         };
-        let firsts = placing.rows_of(&mut new.rows, template);
+        let firsts = placing.rows_of(&mut new.rows, &template);
         placing.radius = placing.radius.max(piece.mesh.radius());
         let second = piece.mesh.second_coordinates.as_ref();
         let second = second.map(|second| Arc::clone(&second.buffer));
