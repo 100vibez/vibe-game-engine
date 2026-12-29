@@ -1,13 +1,14 @@
 //! REQ-RND-093, criterion 5: the water's own colour is lit by the scene (issue #1374).
 use crate::common::*;
-use crate::gpu_driver;
+use crate::open_sky::wait_for_cells;
+use crate::ray_hardware;
 use crate::surface_looks::add_looks;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::rays::RayPreference;
 use vibe_engine::renderer::{
     AmbientLight, BandEdge, DirectionalLight, LampShadows, LevelWater, Material, PointLight,
-    QualityTier, RenderConfig, SunShadows, Surface, SurfaceLook,
+    QualityTier, RenderConfig, SkyOpenness, SunShadows, Surface, SurfaceLook,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -113,6 +114,10 @@ fn light(
     places: &[Vec3],
 ) -> Option<Vec<Vec3>> {
     let mut renderer: HeadlessRenderer = scene.renderer(config)?;
+    if let SkyOpenness::Cells(_) = config.sky_openness {
+        renderer.render_hdr(1).expect("a picture");
+        wait_for_cells(&mut renderer);
+    }
     let picture = renderer.render_hdr(frames).expect("a picture");
     let at = |place: &Vec3| {
         let (x, y) = scene.pixel(*place, WIDTH, HEIGHT);
@@ -215,19 +220,12 @@ fn req_rnd_093_the_colour_of_water_has_the_look_of_its_material() {
     }
 }
 
-/// Whether the shadows of lamps can come from rays here. Says so if not, and panics then if
-/// `VIBE_REQUIRE_RAY_HARDWARE` is set.
-fn has_ray_hardware(config: &RenderConfig) -> bool {
-    gpu_driver::keep_driver_loaded();
-    let empty = TestScene::new(Vec3::ONE, Vec3::ZERO).doc;
-    match HeadlessRenderer::new(empty, config.clone(), 8, 8) {
-        Ok(_) => true,
-        Err(error) => {
-            let is_needed = std::env::var_os("VIBE_REQUIRE_RAY_HARDWARE").is_some();
-            assert!(!is_needed, "no rays: {error}");
-            eprintln!("REQ-RND-093 soft lamp shadows on water not run: {error}");
-            false
-        }
+fn with_ray_shadows() -> RenderConfig {
+    RenderConfig {
+        surface: Surface::Deferred,
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        ray_shadows: Some(RayPreference::Hardware),
+        ..Default::default()
     }
 }
 
@@ -258,13 +256,8 @@ fn half_shaded(ground: Ground, color: Vec3) -> TestScene {
 
 #[test]
 fn req_rnd_093_a_wide_lamp_has_the_same_soft_shadow_on_water_and_ground() {
-    let rays = RenderConfig {
-        surface: Surface::Deferred,
-        lamp_shadows: LampShadows::of(QualityTier::High),
-        ray_shadows: Some(RayPreference::Hardware),
-        ..Default::default()
-    };
-    if !has_ray_hardware(&rays) {
+    let rays = with_ray_shadows();
+    if !ray_hardware::is_there("REQ-RND-093, soft lamp shadows on water,") {
         return;
     }
     let maps = RenderConfig {
@@ -300,6 +293,92 @@ fn req_rnd_093_a_wide_lamp_has_the_same_soft_shadow_on_water_and_ground() {
         pairs.any(|(a, b)| (*a - *b).abs().max_element() > 1e-3)
     });
     assert!(differs, "the water mirrors nothing");
+}
+
+/// A white board behind the ground, under a wide lamp, and a small dark board far to its left if
+/// it is `blocked`. That one stands neither between the lamp and the white board nor in the way
+/// of the camera or its mirror picture.
+fn white_board(ground: Ground, color: Vec3, blocked: bool) -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(0., 5., 5.), Vec3::ZERO);
+    cover(&mut scene, ground, color, None);
+    let white = matte(1., 1., 1.);
+    scene.cube(Vec3::new(1.4, 2., -2.05), Vec3::new(1.8, 1.8, 0.1), white);
+    if blocked {
+        let place = Vec3::new(-2.22, 1.5, -2.03);
+        scene.cube(place, Vec3::new(1.2, 0.06, 1.2), matte(0., 0., 0.));
+    }
+    let lamp = PointLight {
+        radius: 0.4,
+        cast_shadows: true,
+        ..PointLight::new(Vec3::ONE, 14.).with_intensity(60.)
+    };
+    let entity = scene.doc.spawn("Lamp").position(0., 3., 0.);
+    entity.component("PointLight", &lamp).build();
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
+    no_light_from_all_sides(&mut scene);
+    scene
+}
+
+// The mirrored camera sees other places at its pixels than the camera does, so what the rays
+// found for the pixels of the camera is no shadow there.
+#[test]
+fn req_rnd_093_a_mirrored_board_has_no_shadow_from_the_pixels_of_the_camera() {
+    if !ray_hardware::is_there("REQ-RND-093, a mirrored board and rays,") {
+        return;
+    }
+    let config = with_ray_shadows();
+    // The middle of the front of the board, and where the water shows it.
+    let board = Vec3::new(1.4, 2., -2.);
+    let on_water = Vec3::new(1.0, 0., 0.);
+    // The mirror picture has half the size. The pixel of the camera that has the number of its
+    // pixel of the board sees this place on the ground, which the small board shades.
+    let same_number = Vec3::new(-4.44, 0., -4.06);
+    let see = |ground, color, blocked| {
+        let places = [board, on_water, same_number];
+        light(&white_board(ground, color, blocked), &config, 40, &places)
+    };
+    let clear = require_gpu!(see(Ground::Water, Vec3::ZERO, false));
+    let blocked = see(Ground::Water, Vec3::ZERO, true).expect("same GPU");
+    let left = [0, 1].map(|i| blocked[i].x / clear[i].x);
+    println!(
+        "left of the light: board {:.4}, mirrored {:.4}",
+        left[0], left[1]
+    );
+    assert!(clear[1].x > 0.02, "the water does not show the board");
+    assert!((left[0] - 1.).abs() < 0.01, "the board itself is shaded");
+    assert!((left[1] - 1.).abs() < 0.01, "the mirrored board is shaded");
+    // Without this shadow the test would find nothing. The even light of the sky stays in it.
+    let grey = |blocked| see(Ground::Matt, Vec3::splat(0.5), blocked).expect("same GPU")[2].x;
+    assert!(grey(true) < 0.75 * grey(false), "no shadow at that pixel");
+}
+
+// The part of the sky that a surface sees (REQ-RND-156) is one of the lights of the water.
+#[test]
+fn req_rnd_093_water_under_a_roof_gets_the_light_of_the_sky_that_ground_gets_there() {
+    let under_a_roof = |ground, color, openness| {
+        let mut scene = TestScene::new(Vec3::new(0., 2.7, 1.5), Vec3::ZERO);
+        cover(&mut scene, ground, color, None);
+        let roof = Vec3::new(8., 0.3, 5.);
+        scene.cube(Vec3::new(0., 3., -0.5), roof, matte(0.5, 0.5, 0.5));
+        scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
+        let mut config = RenderConfig {
+            sky_openness: openness,
+            ..Default::default()
+        };
+        config.debug.uniform_sky = Some(1.);
+        light(&scene, &config, 4, &[Vec3::ZERO])
+    };
+    let own = |ground, openness| {
+        let all = under_a_roof(ground, MUD, openness)?;
+        Some(less(all, under_a_roof(ground, Vec3::ZERO, openness)?)[0])
+    };
+    let cells = SkyOpenness::Cells(QualityTier::Medium);
+    let water = require_gpu!(own(Ground::Water, cells));
+    let ground = own(Ground::Matt, cells).expect("same GPU");
+    let open = own(Ground::Matt, SkyOpenness::None).expect("same GPU");
+    println!("under a roof: water {water}, ground {ground}, without the cells {open}");
+    assert!(ground.x < 0.7 * open.x, "the roof takes no light");
+    assert!(near(water, ground, 0.1), "water {water}, ground {ground}");
 }
 
 #[test]

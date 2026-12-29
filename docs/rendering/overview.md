@@ -70,6 +70,7 @@ The last column shows what those choices produce.
 | `contact_shadows` — `ScreenSpace(ContactShadowSettings)` or `None` | `None` | `ScreenSpace` |
 | `occlusion` — `ScreenSpace(SsaoSettings)`, `Custom(GameFeature)` or `None` | `None` | Medium SSAO |
 | `indirect_light` — `Probes` or `SkyOnly` | `SkyOnly` | `Probes` |
+| `sky_openness` — `Cells(QualityTier)` or `None`, with `SkyOnly`: how much of the sky each surface sees | `None` | `None` |
 | `reflections` — `ScreenSpace(SsrSettings)` or `SkyOnly` | `SkyOnly` | Medium SSR |
 | `smoothing` — `Temporal`, `Fast(FxaaSettings)`, `FixedView(FixedView)` or `None` | `None` | `Temporal` |
 | `keep_thin_things` — [things thinner than a pixel](post-processing.md#anti-aliasing) stay calm under `Temporal` | On | On |

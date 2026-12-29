@@ -17,6 +17,7 @@ mod encoders;
 mod fine_normals;
 mod importer;
 mod ktx2_file;
+mod mask_shares;
 mod mipmaps;
 mod quality;
 mod spread;
@@ -30,6 +31,7 @@ pub use encoders::block_compression_encoder::{
 pub use encoders::texture_compressor_encoder::TextureCompressorEncoder;
 pub use encoders::{EncodeError, TextureEncoder};
 pub use importer::TextureImporter;
+pub use mask_shares::MaskShares;
 pub use mipmaps::{Level, MipChain};
 pub use quality::normal_angle;
 pub use spread::{widen, Mismatch};
@@ -109,6 +111,9 @@ pub struct GpuTexture {
     pub levels: Vec<Vec<u8>>,
     /// The average of a colour texture, in linear light.
     pub average_color: [f32; 3],
+    /// How much of a colour texture a mask keeps: how much of a card of leaves is leaf
+    /// (REQ-RND-156). `None` if all of it is solid.
+    pub mask_shares: Option<MaskShares>,
 }
 
 impl GpuTexture {
