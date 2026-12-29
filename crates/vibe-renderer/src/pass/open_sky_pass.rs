@@ -22,8 +22,17 @@ mod scene;
 use cells::Cells;
 use scene::{to_prepare, Known, Prepared};
 
-/// Seconds in which a block that has come fades in.
+/// Seconds in which a block that has come fades in, if the camera stands or drives slowly.
 const FADE: f32 = 0.4;
+
+/// The way of the camera, in cells of the block, in which it has faded in at the latest. Blocks
+/// come at 22 cells or more from the camera, so they are there before it is.
+const FADE_CELLS: f32 = 8.0;
+
+/// How far a block has faded in after another frame, in which the camera went `gone` metres.
+fn faded(shown: f32, seconds: f32, gone: f32, cell: f32) -> f32 {
+    (shown + (seconds / FADE).max(gone / (FADE_CELLS * cell))).min(1.0)
+}
 
 /// What a surface reads: the cells, their sampler and where they are.
 #[derive(Clone)]
@@ -50,6 +59,8 @@ struct State {
     has_scene: bool,
     /// The frame of the table of objects that was read last.
     read: u32,
+    /// Where the camera was in the last frame.
+    eye: Option<Vec3>,
 }
 
 /// The pass that keeps the volume.
@@ -89,6 +100,7 @@ impl OpenSkyPass {
                 is_outdated: false,
                 has_scene: false,
                 read: 0,
+                eye: None,
             }),
         }
     }
@@ -148,7 +160,9 @@ impl State {
 
     /// Takes the blocks that are done. Those of the first picture of a place are shown at once, and
     /// so are the widest: they would fade in from the full sky.
-    fn follow_blocks(&mut self, queue: &wgpu::Queue, delta_time: f32) {
+    fn follow_blocks(&mut self, queue: &wgpu::Queue, delta_time: f32, eye: Vec3) {
+        let before = self.eye.replace(eye).unwrap_or(eye);
+        let gone = eye.distance(before);
         if self.shown.is_empty() {
             self.cells.begin(queue);
         }
@@ -158,8 +172,8 @@ impl State {
         } else {
             self.keeper.update()
         };
-        for shown in self.shown.values_mut() {
-            *shown = (*shown + delta_time / FADE).min(1.0);
+        for (block, shown) in &mut self.shown {
+            *shown = faded(*shown, delta_time, gone, block.cell_size());
         }
         for block in &new {
             let at_once = is_first || self.keeper.is_widest(block.place);
@@ -195,7 +209,7 @@ impl Node for OpenSkyPass {
             .keeper
             .take_sun(to_sun(&resources.scene_light.lights.uniform));
         state.follow_scene(&table);
-        state.follow_blocks(ctx.queue, ctx.delta_time);
+        state.follow_blocks(ctx.queue, ctx.delta_time, resources.camera_position);
         state.write_uniform(ctx.queue);
         resources.outputs.borrow_mut().open_sky = Some(OpenSkyOutput {
             cells: Arc::clone(&state.cells.view),
@@ -204,5 +218,35 @@ impl Node for OpenSkyPass {
             up: Arc::clone(&state.cells.up),
         });
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REQ-RND-156, criterion 5
+    #[test]
+    fn req_rnd_156_a_block_has_faded_in_before_a_fast_camera_reaches_it() {
+        for cell in [0.25, 0.5, 1.0] {
+            for speed in [0.0, 5.0, 30.0, 80.0, 160.0] {
+                let (mut shown, mut gone, mut seconds) = (0.0, 0.0, 0.0);
+                while shown < 1.0 {
+                    let way = speed / 60.0;
+                    shown = faded(shown, 1.0 / 60.0, way, cell);
+                    gone += way;
+                    seconds += 1.0 / 60.0;
+                }
+                assert!(
+                    gone < 11.0 * cell,
+                    "{gone} m at {speed} m/s, cells of {cell} m"
+                );
+                let is_slow = speed * FADE < FADE_CELLS * cell;
+                assert!(
+                    !is_slow || seconds > 0.9 * FADE,
+                    "{seconds} s at {speed} m/s"
+                );
+            }
+        }
     }
 }

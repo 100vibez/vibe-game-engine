@@ -143,6 +143,33 @@ fn req_rnd_156_a_fast_drive_does_not_wait_and_no_place_is_without_cells() {
 
 // REQ-RND-156, criterion 5
 #[test]
+fn req_rnd_156_the_finest_detail_waits_on_a_fast_drive_and_only_near_the_camera() {
+    let mut keeper = Keeper::new(&[2, 4], Detail::Fine);
+    keeper.makers = Makers::with_threads(0);
+    let mut eye = Vec3::new(0.0, 1.0, 1.0);
+    keeper.follow(eye);
+    keeper.take_scene(roof(0.0), &[]);
+    keeper.wait();
+    let mut waits = 0;
+    for frame in 0..200 {
+        eye.x += 80.0 / 60.0;
+        keeper.follow(eye);
+        let new = if keeper.must_wait() {
+            waits += 1;
+            keeper.wait()
+        } else {
+            keeper.update()
+        };
+        assert!(!keeper.must_wait(), "in frame {frame}");
+        assert!(keeper.windows[0].blocks().all(|b| keeper.is_shown(b)));
+        assert!(new.iter().all(|block| block.place.doubled == 4));
+    }
+    // 267 m, over four borders of blocks of 64 m.
+    assert!((3..=5).contains(&waits), "{waits} waits");
+}
+
+// REQ-RND-156, criterion 5
+#[test]
 fn req_rnd_156_another_camera_of_the_same_car_and_a_long_frame_are_no_cuts() {
     let mut keeper = Keeper::new(&[1, 2, 4], Detail::Coarse);
     let chase = Vec3::new(3.0, 3.0, 8.0);

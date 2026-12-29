@@ -21,6 +21,10 @@ const CUT: f32 = 16.0;
 /// for the next one.
 const CUT_AFTER_WAIT: f32 = 64.0;
 
+/// How near to the camera the widest cells have to be known at the levels that wait on a drive, in
+/// metres to the side and up or down.
+const NEAR: Vec3 = Vec3::new(32.0, 16.0, 32.0);
+
 /// How near to the camera the next narrower cells have to be known after a cut, in metres.
 const ROOM: Vec3 = Vec3::splat(8.0);
 
@@ -143,13 +147,14 @@ impl Keeper {
     /// The blocks that have to be there before the next picture.
     ///
     /// At the start and after a cut of the camera these are all of the widest, and around the camera
-    /// the next narrower ones too, because a cell of 4 m is too wide for a room. On a drive there are
-    /// none: other cells stand in for the widest that are missing ([`Widest`]).
+    /// the next narrower ones too, because a cell of 4 m is too wide for a room. On a drive
+    /// other cells stand in for the widest that are missing ([`Widest`]), and only the finest detail
+    /// waits for those near the camera ([`Detail::waits_on_a_drive`]).
     fn needed(&self) -> HashSet<BlockPlace> {
-        let is_near = |block: &BlockPlace| {
+        let is_near = |block: &BlockPlace, reach: Vec3| {
             let low = block.number.as_vec3() * block.size();
             let nearest = self.eye.clamp(low, low + block.size());
-            (nearest - self.eye).abs().cmple(ROOM).all()
+            (nearest - self.eye).abs().cmple(reach).all()
         };
         let blocks = |window: usize| {
             self.windows
@@ -157,10 +162,13 @@ impl Keeper {
                 .into_iter()
                 .flat_map(Window::blocks)
         };
-        if !self.has_cut {
+        if !self.has_cut && !self.detail.waits_on_a_drive() {
             return HashSet::new();
         }
-        let narrower = blocks(1).filter(is_near);
+        if !self.has_cut {
+            return blocks(0).filter(|block| is_near(block, NEAR)).collect();
+        }
+        let narrower = blocks(1).filter(|block| is_near(block, ROOM));
         blocks(0).chain(narrower).collect()
     }
 
@@ -231,12 +239,17 @@ impl Keeper {
     /// cores make them, because the frame has nothing else to do.
     pub fn wait(&mut self) -> Vec<OpenBlock> {
         let needed = self.needed();
+        let reason = if self.has_cut {
+            "after a cut of the camera"
+        } else {
+            "because the camera is faster than the threads"
+        };
         // Nothing is asked for before these are made, so that no thread makes one of them alone.
         self.is_changed = false;
         let mut new = self.receive();
         let missing = needed.into_iter().filter(|block| !self.is_ready(*block));
         let missing: Vec<_> = missing.filter_map(|block| self.job(block)).collect();
-        log::debug!("The picture waits for {} blocks after a cut", missing.len());
+        log::debug!("The picture waits for {} blocks, {reason}", missing.len());
         for (scene, block) in make_at_once(&missing) {
             new.extend(self.accept(scene, block));
         }

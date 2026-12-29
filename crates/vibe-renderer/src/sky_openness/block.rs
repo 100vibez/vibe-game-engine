@@ -41,6 +41,14 @@ impl Detail {
         }
     }
 
+    /// Whether a drive waits for the widest blocks near the camera, and does not only show what
+    /// stands in for them. A fine block takes twice as long to make, and there are more of them. So
+    /// other cells stood in for over 50 m of a drive at 60 m/s, and the road was too bright.
+    #[must_use]
+    pub(crate) const fn waits_on_a_drive(self) -> bool {
+        matches!(self, Self::Fine)
+    }
+
     /// Numbers of 32 bits that hold the bits of a cell.
     #[must_use]
     pub const fn words(self) -> usize {
