@@ -7,6 +7,7 @@
 //! must not use this list.
 
 use std::collections::{HashMap, HashSet};
+use std::hash::Hash;
 use std::sync::Arc;
 
 use glam::Mat4;
@@ -56,8 +57,8 @@ pub(super) fn row_states(
     states
 }
 
-/// Mesh, place and light of an object in the scene of the rays, compared by their bits.
-type Look = (*const ProxyMesh, [u32; 16], [u32; 6]);
+/// Mesh and place of an object in the scene of the rays, compared by their bits.
+type Shape = (*const ProxyMesh, [u32; 16]);
 
 impl ObjectTable {
     /// Simplified copies of the objects that the rays of the probes meet, and their places
@@ -89,6 +90,14 @@ impl ObjectTable {
     pub(crate) fn trace_changed(&self) -> bool {
         self.traced.changed()
     }
+
+    /// Whether an object of [`ObjectTable::trace_objects`] holds back another part of the light
+    /// than in the frame before, or sends back another colour. The rays of the probes meet all of
+    /// an object, so a change of this alone is none for them.
+    #[must_use]
+    pub(crate) fn covers_changed(&self) -> bool {
+        self.traced.covers_changed()
+    }
 }
 
 /// The simplified copies of all objects.
@@ -98,6 +107,7 @@ pub(super) struct RayObjects {
     /// The number of the object of each row.
     by_row: Vec<Option<usize>>,
     changed: bool,
+    covers_changed: bool,
     /// The entities whose glow is left out.
     dark: HashSet<Entity>,
 }
@@ -108,8 +118,14 @@ impl RayObjects {
         self.changed
     }
 
+    /// Whether what they hold back of the light is another part since this frame.
+    pub fn covers_changed(&self) -> bool {
+        self.covers_changed
+    }
+
     pub fn begin_frame(&mut self) {
         self.changed = false;
+        self.covers_changed = false;
     }
 
     /// All copies, also of objects that move.
@@ -150,7 +166,8 @@ impl RayObjects {
             self.by_row.resize(self.by_row.len().max(row + 1), None);
             self.by_row[row] = Some(index);
         }
-        self.changed = differ(&before, &self.all);
+        self.changed = differ(&before, &self.all, InRays::look);
+        self.covers_changed = differ(&before, &self.all, InRays::held_back);
     }
 
     /// The object of a row, if the rays can meet it.
@@ -185,16 +202,20 @@ impl RayObjects {
     }
 }
 
-/// Whether the scene of the rays differs. An object that only has another number, or that was
-/// replaced by an equal one, is not a difference.
-fn differ(before: &[InRays], after: &[InRays]) -> bool {
+/// Whether the scene of the rays differs in what `look` says of an object. An object that only has
+/// another number, or that was replaced by an equal one, is not a difference.
+fn differ<L: Eq + Hash>(
+    before: &[InRays],
+    after: &[InRays],
+    look: impl Fn(&InRays) -> Option<L>,
+) -> bool {
     let placed = |all: &[InRays]| all.iter().filter(|known| known.place.is_some()).count();
     if placed(before) != placed(after) {
         return true;
     }
     // Most objects keep their number, and are not looked for.
-    let looks = |all| <[InRays]>::iter(all).filter_map(InRays::look);
-    let mut counts: HashMap<Look, i32> = HashMap::new();
+    let looks = |all| <[InRays]>::iter(all).filter_map(&look);
+    let mut counts: HashMap<L, i32> = HashMap::new();
     for (before, after) in looks(before).zip(looks(after)) {
         if before != after {
             *counts.entry(before).or_default() += 1;
@@ -231,13 +252,24 @@ impl InRays {
         new
     }
 
-    /// How the rays meet it, if they do.
-    fn look(&self) -> Option<Look> {
+    /// The mesh that the rays meet and where, if they do.
+    fn shape(&self) -> Option<Shape> {
+        let place = self.place?.to_cols_array().map(f32::to_bits);
+        Some((Arc::as_ptr(&self.object.mesh), place))
+    }
+
+    /// How the rays of the probes meet it: its shape and its light.
+    fn look(&self) -> Option<(Shape, [u32; 6])> {
         let [r, g, b] = self.object.albedo.to_array().map(f32::to_bits);
         let [x, y, z] = self.object.emissive.to_array().map(f32::to_bits);
-        let place = self.place?.to_cols_array().map(f32::to_bits);
-        let mesh = Arc::as_ptr(&self.object.mesh);
-        Some((mesh, place, [r, g, b, x, y, z]))
+        Some((self.shape()?, [r, g, b, x, y, z]))
+    }
+
+    /// Its shape, the part of the light that it holds back, and the colour of what it sends back.
+    /// They are looked at together: of two cards at one place the colour of the drawn one counts.
+    fn held_back(&self) -> Option<(Shape, u32, u32)> {
+        let object = &self.object;
+        Some((self.shape()?, object.cover.to_bits(), object.colour()))
     }
 
     /// Whether no corner of the box around the mesh is farther than [`NEAR`] from where it is

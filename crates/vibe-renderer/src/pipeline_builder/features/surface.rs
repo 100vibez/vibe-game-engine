@@ -5,11 +5,13 @@ use super::super::scene::SurfaceParts;
 use super::FrameFeatures;
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
+use crate::sky_openness::Detail;
 use crate::slots::{
     AerialPerspective, ClearCoat, ContactShadows, IndirectLight, LampShadows, LightThrough,
-    LitAir as LitAirChoice, Occlusion, SunShadows,
+    LitAir as LitAirChoice, Occlusion, SkyOpenness, SunShadows, Surface,
 };
 use crate::ssr::{Mirror, SsrSettings};
+use crate::QualityTier;
 
 impl FrameFeatures {
     /// Puts clear coats into the shader of surfaces from now on, and returns whether they were
@@ -74,6 +76,17 @@ impl FrameFeatures {
     }
 }
 
+/// The cells of the openness of the sky, when lit surfaces read them. The probes know themselves
+/// what the sky reaches.
+pub(super) fn open_sky(config: &RenderConfig) -> Option<QualityTier> {
+    match config.sky_openness {
+        SkyOpenness::Cells(tier) if config.indirect_light == IndirectLight::SkyOnly => {
+            (config.surface != Surface::None).then_some(tier)
+        }
+        _ => None,
+    }
+}
+
 /// The versions of the slots that the shader of surfaces contains.
 pub(super) fn surface_shader(config: &RenderConfig) -> SurfaceShader {
     let sun_shadows = matches!(config.sun_shadows, SunShadows::Cascades(_));
@@ -87,6 +100,7 @@ pub(super) fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         // A version of the game delivers the same texture as the engine's.
         occlusion: config.occlusion != Occlusion::None,
         probes: config.indirect_light == IndirectLight::Probes,
+        open_sky: open_sky(config).map(Detail::of),
         probe_volumes: false,
         volume_light: false,
         air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),

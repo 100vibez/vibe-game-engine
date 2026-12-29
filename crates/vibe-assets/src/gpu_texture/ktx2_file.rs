@@ -6,13 +6,16 @@
 use ktx2::dfd::{Basic, Block};
 use ktx2::{Format, Header, Index, LevelIndex, Reader, SupercompressionScheme};
 
-use super::{GpuTexture, TextureContent};
+use super::{GpuTexture, MaskShares, TextureContent};
 
 /// Effort of `zstd`. Higher ones take longer than compressing the texture itself.
 const EFFORT: i32 = 3;
 
 /// Our entry in the file for the average colour: three numbers with 32 bits.
 const AVERAGE: &str = "vibe.averageColor";
+
+/// Our entry for how much of the texture a mask keeps. A solid texture has none.
+const SHARES: &str = "vibe.alphaShares";
 
 /// The format of a texture in a file. `None` for one that the engine does not make: only a
 /// normal map has two bytes for a channel, and only without compression.
@@ -37,7 +40,7 @@ pub fn write(texture: &GpuTexture) -> Result<Vec<u8>, String> {
     let format = format(content, texture.is_compressed, bytes).ok_or(unknown)?;
     let (description, type_size) = Basic::from_format(format).map_err(|err| err.to_string())?;
     let description = Block::Basic(description).to_vec();
-    let entries = entries(texture.average_color);
+    let entries = entries(texture);
     let levels = texture
         .levels
         .iter()
@@ -87,11 +90,20 @@ pub fn write(texture: &GpuTexture) -> Result<Vec<u8>, String> {
 }
 
 /// Text and numbers that belong to the file, in the order of their names.
-fn entries(average_color: [f32; 3]) -> Vec<u8> {
-    let average = average_color.map(f32::to_le_bytes).concat();
+fn entries(texture: &GpuTexture) -> Vec<u8> {
+    let average = texture.average_color.map(f32::to_le_bytes).concat();
+    let shares = texture.mask_shares.as_ref().map(MaskShares::to_bytes);
     let writer = concat!("vibe-assets ", env!("CARGO_PKG_VERSION"), "\0").as_bytes();
     let mut bytes = Vec::new();
-    for (name, value) in [("KTXwriter", writer), (AVERAGE, average.as_slice())] {
+    let all = [
+        ("KTXwriter", Some(writer)),
+        (SHARES, shares.as_deref()),
+        (AVERAGE, Some(average.as_slice())),
+    ];
+    for (name, value) in all {
+        let Some(value) = value else {
+            continue;
+        };
         bytes.extend((name.len() as u32 + 1 + value.len() as u32).to_le_bytes());
         bytes.extend(name.as_bytes());
         bytes.push(0);
@@ -121,6 +133,7 @@ pub fn read(file: &[u8], content: TextureContent, has_smaller: bool) -> Result<G
         height: header.pixel_height,
         levels: Vec::new(),
         average_color: read_average(&reader).ok_or("the average colour is missing")?,
+        mask_shares: read_shares(&reader)?,
     };
     let smaller = texture.width.max(texture.height).max(1).ilog2() as usize;
     if reader.levels().len() != 1 + if has_smaller { smaller } else { 0 } {
@@ -143,6 +156,18 @@ fn read_average(reader: &Reader<&[u8]>) -> Option<[f32; 3]> {
     Some(numbers.map(f32::from_le_bytes))
 }
 
+/// The shares of a mask, if the file has any.
+fn read_shares(reader: &Reader<&[u8]>) -> Result<Option<MaskShares>, String> {
+    let mut entries = reader.key_value_data();
+    let Some((_, value)) = entries.find(|(key, _)| *key == SHARES) else {
+        return Ok(None);
+    };
+    let shares = MaskShares::from_bytes(value);
+    shares
+        .map(Some)
+        .ok_or("the shares of the mask are damaged".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,6 +185,8 @@ mod tests {
             height: 8,
             levels: Vec::new(),
             average_color: [0.25, 0.5, 1.0],
+            mask_shares: (content == TextureContent::Color)
+                .then(|| MaskShares::of(&[0, 0, 0, 40, 0, 0, 0, 200])),
         };
         for level in 0..5 {
             let bytes = vec![level as u8 + 1; texture.level_bytes(level)];
