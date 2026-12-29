@@ -247,17 +247,32 @@ not measured; bent normals and specular occlusion are not done
 
 ### How it works
 
-- **Trace.** One mirror-direction ray per traced pixel (`shaders/ssr_raymarch.wgsl:290-296`). A
+- **Trace.** One mirror-direction ray per traced pixel (`shaders/ssr_raymarch.wgsl:294-300`). A
   linear march in NDC of at most `max_steps` reads level 0 of the depth pyramid, then binary search
   and a thickness test (`shaders/ssr_raymarch.wgsl:114-119`, `:186-232`). Confidence fades at screen
-  edges, with travel and near the roughness limit (`shaders/ssr_raymarch.wgsl:239-248`, `:334-336`).
+  edges and with travel (`shaders/ssr_raymarch.wgsl:239-248`); the fade near the roughness limit is
+  the resolve's (`shaders/ssr_resolve.wgsl:449-463`), with the roughness of what mirrors at the
+  pixel: the surface, or its clear coat (ADR-0223, ADR-0224).
 - **Half resolution.** One ray per 2×2 block; with TAA the traced pixel rotates over 4 frames
   (`ssr/uniforms.rs:76-92`). No SSR history (inference from its absence in `ssr/`).
 - **Resolve.** `hdr` is copied and halved level by level with a 13-sample filter
   (`ssr/scene_mips.rs:1-21`, `shaders/ssr_scene_mips.wgsl:1-5`; ADR-0133). Each pixel mixes the 4
   nearest hits by closeness, normal and roughness, reading the level whose texel matches the GGX cone
-  (`shaders/ssr_resolve.wgsl:84-97`, `:152-206`). It takes away as much sky and probe reflection as
-  the opaque pass added, in proportion to confidence (`shaders/ssr_resolve.wgsl:240-257`).
+  (`shaders/ssr_resolve.wgsl:102-113`, `:188-222`). It takes away as much sky and probe reflection as
+  the opaque pass added, in proportion to confidence (`shaders/ssr_resolve.wgsl:517-526`).
+- **Soft borders** (`cone_borders`, REQ-RND-153, ADR-0224; off at Low). A pass at the size of the
+  search writes what each ray brought back: light times confidence, confidence, the length of
+  the ray on the screen, how far from the camera the ray left and how far the nearest of what its
+  pixel covers is (`ssr/gathered.rs`, `shaders/ssr_gather.wgsl`). Its first size is padded so
+  that every smaller size is exactly half of the one before, and each smaller size has the mean of
+  the four pixels it covers, the farthest of their rays and the nearest of what they cover
+  (`shaders/ssr_gathered_mips.wgsl`). The resolve takes the mean length of the rays around a pixel,
+  reads the picture at the size as wide as the cone is after that length, and leaves out pixels
+  whose rays left from behind the plane of the surface or that cover something in front of it
+  (`shaders/ssr_resolve.wgsl:263-294`, `:308-357`, `:387-441`). Where no ray is found around a
+  pixel it keeps its four nearest rays. Two faces that meet at an edge are not told apart there
+  (ADR-0224, consequences). The copy of the scene spreads a
+  quarter of the cone's width at the hit and the picture the rest (`shaders/ssr_cone.wgsl`).
 
 ### Defaults and settings
 
@@ -265,29 +280,34 @@ not measured; bent normals and specular occlusion are not done
 |---|---|---|---|---|
 | `max_steps` / `refinement_steps` | 64 / 8 | 32 / 4 | 96 / 12 | 128 / 16 |
 | `half_resolution` | true | true | false | false |
-| `roughness_threshold` | 0.5 | 0.3 | 0.6 | 0.7 |
+| `roughness_threshold` | 0.5 | 0.15 | 0.6 | 0.7 |
+| `cone_borders` | true | false | true | true |
 
 All: `max_distance` 100, `thickness` 0.1, `edge_fade_distance` 0.1, `intensity` 1.0
-(`ssr/settings.rs:53-107`); `jitter_enabled` follows `Smoothing::Temporal`
-(`pipeline_config.rs:332-338`). Slot default `SkyOnly` (`pipeline_config.rs:242`); new project
+(`ssr/settings.rs:61-127`); `jitter_enabled` follows `Smoothing::Temporal`
+(`pipeline_config.rs:367-374`). Slot default `SkyOnly` (`pipeline_config.rs:242`); new project
 Medium (`render_choices.rs:157`).
 
 ### Inputs, outputs and limits
 
 In: `hdr`, depth, normals, roughness, depth pyramid, reflection probes if present
 (`pipeline_builder/scene.rs:432-452`). Trace out: hit UV `Rgba16Float`, confidence `Rgba8Unorm`
-(`ssr/pipeline.rs:34-82`). The resolve blends into `hdr` (`ssr/resolve.rs:241-247`).
+(`ssr/pipeline.rs:34-82`). With `cone_borders`, the picture of the reflection: light
+`Rgba16Float`, and ray length with two distances `Rgba16Float`, both with smaller sizes
+(`ssr/gathered.rs`). The resolve
+blends into `hdr` (`ssr/resolve.rs:214-222`).
 
 ### Requirements and decisions
 
-REQ-RND-079 (the light of the lobe's cone): Implemented. REQ-RND-008, REQ-RND-058: Verified.
-ADR-0133, ADR-0135: Accepted.
+REQ-RND-079 (the light of the lobe's cone), REQ-RND-153 (a border as wide as the cone):
+Implemented. REQ-RND-008, REQ-RND-058: Verified. ADR-0133, ADR-0135: Accepted. ADR-0224: Proposed.
 
 ### Tests and measured costs
 
-Unit tests in `ssr/settings.rs`, `ssr/uniforms.rs`, `ssr/resolve.rs`; GPU tests
+Unit tests in `ssr/settings.rs`, `ssr/uniforms.rs`, `ssr/resolve.rs`, `ssr/gathered.rs`; GPU tests
 `ssr_reflects_objects_at_every_quality`
-(`crates/vibe-engine/tests/render_features/post_processing.rs:75`) and `reflection_cones.rs`.
+(`crates/vibe-engine/tests/render_features/post_processing.rs:75`), `reflection_cones.rs` and
+`reflection_borders.rs`.
 
 | What | Machine | Number | Source |
 |---|---|---|---|
@@ -300,8 +320,11 @@ the pull request" has no number here (`docs/decisions/ADR-0133-reflections-read-
 ### Known limits
 
 - Only solid objects on screen, camera-facing side; fades at screen edges
-  (`docs/rendering/post-processing.md:45`). Rougher than the threshold: none
-  (`shaders/ssr_raymarch.wgsl:276-288`).
+  (`docs/rendering/post-processing.md:47`). Rougher than the threshold: none
+  (`shaders/ssr_raymarch.wgsl:286-291`).
+- **Soft borders.** The image of a standing body is spread wider than the lobe near where the body
+  touches the surface, since one width is taken for all the rays around a pixel; the light at a hit
+  is still spread across depths by the copy of the scene (ADR-0133, ADR-0224).
 - **Code and docs.** `ssr/mod.rs:3-8` describes "HiZ ray marching"; the shader marches level 0
   linearly. `ssr/pipeline.rs:22` says the mask is `R8Unorm`; the code makes `Rgba8Unorm` (`:66`).
 
@@ -310,7 +333,7 @@ the pull request" has no number here (`docs/decisions/ADR-0133-reflections-read-
 - **Technique and its age.** Screen-space local reflections, [Sousa 2011](record-sources-m-z.md#sousa2011).
   Linear marching with binary refinement is the method [McGuire 2014](record-sources-m-z.md#mcguire2014)
   describes and replaces with a DDA. The code cites Uludag 2014 for the cone
-  (`shaders/ssr_resolve.wgsl:89`) and the 13-sample filter of
+  (`shaders/ssr_resolve.wgsl:107`) and the 13-sample filter of
   [Jimenez 2014](record-sources-e-l.md#jimenez2014) (`shaders/ssr_scene_mips.wgsl:3-5`). Uludag 2014 was
   not read; of the Jimenez talk only the author's post was read, not the slides.
 - **State of the art.** Hierarchical min-Z tracing, and stochastic GGX rays with neighbour reuse and
