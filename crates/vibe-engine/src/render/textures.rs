@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use glam::Vec3;
-use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
+use vibe_assets::gpu_texture::{GpuTexture, MaskShares, TextureContent, TextureImporter};
 use vibe_assets::{PictureSettings, TextureEdges, TextureFilter};
 use vibe_renderer::work::{CountedDevice, WorkCounter};
 use vibe_renderer::{create_material_sampler, SampledView};
@@ -69,8 +69,8 @@ pub(super) struct Textures {
     /// Textures whose newest data, made or in the making, is not what their pictures hold
     /// now. See [`Self::renew`].
     stale: HashSet<Key>,
-    /// Average colour and alpha of each colour texture.
-    averages: HashMap<TextureId, (Vec3, f32)>,
+    /// Average colour of each colour texture, and how much of it a mask keeps.
+    averages: HashMap<TextureId, (Vec3, Option<MaskShares>)>,
     /// How the textures of each picture are read (REQ-RND-041).
     samplings: HashMap<TextureId, Sampling>,
     /// The samplers in use, one for each kind.
@@ -165,9 +165,9 @@ impl Textures {
         self.averages.get(&id).map(|average| average.0)
     }
 
-    /// The average alpha of a colour texture.
-    pub fn average_alpha(&self, id: TextureId) -> Option<f32> {
-        self.averages.get(&id).map(|average| average.1)
+    /// How much of a colour texture a mask keeps. `None` if all of it is solid.
+    pub fn mask_shares(&self, id: TextureId) -> Option<&MaskShares> {
+        self.averages.get(&id)?.1.as_ref()
     }
 
     /// Memory of the GPU that all textures need, in bytes.
@@ -283,7 +283,8 @@ impl Textures {
         };
         if texture.content == TextureContent::Color {
             let average = Vec3::from(texture.average_color);
-            self.averages.insert(id, (average, texture.average_alpha));
+            let shares = texture.mask_shares.clone();
+            self.averages.insert(id, (average, shares));
         }
         let bytes = texture.bytes();
         self.bytes += bytes;
@@ -446,7 +447,7 @@ mod tests {
             height: 500,
             levels: vec![vec![0; 2_000_000]],
             average_color: [1.0; 3],
-            average_alpha: 1.0,
+            mask_shares: None,
         };
         let error = wgpu::Error::OutOfMemory {
             source: "full".into(),
@@ -477,7 +478,7 @@ mod tests {
             height: 1,
             levels: vec![vec![255; 4]],
             average_color: [1.0; 3],
-            average_alpha: 1.0,
+            mask_shares: None,
         };
         textures.making.insert(key);
 

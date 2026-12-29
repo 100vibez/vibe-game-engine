@@ -73,7 +73,7 @@ mod tests {
             height: size,
             levels: vec![vec![255; (size * size * 4) as usize]],
             average_color: [1.0; 3],
-            average_alpha: 1.0,
+            mask_shares: None,
         }
     }
 

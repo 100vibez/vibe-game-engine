@@ -358,13 +358,18 @@ impl RenderState {
     }
 
     /// The part of the light that a surface holds back: with a mask, the part of its texture
-    /// that is there (REQ-RND-156).
+    /// that is drawn (REQ-RND-156). It is that of the whole picture, also where a mesh shows only a
+    /// piece of it.
     fn cover(&self, piece: &Piece<'_>) -> f32 {
-        if piece.kind != SurfaceKind::Masked {
+        let cutoff = piece.material.alpha_cutoff.unwrap_or_default();
+        if piece.kind != SurfaceKind::Masked || cutoff <= 0.0 {
             return 1.0;
         }
-        let average = piece.textures[0].and_then(|texture| self.textures.average_alpha(texture));
-        average.unwrap_or(1.0)
+        let alpha = piece.material.base_color.w;
+        match piece.textures[0].and_then(|texture| self.textures.mask_shares(texture)) {
+            Some(shares) => shares.drawn(alpha, cutoff),
+            None => f32::from(alpha >= cutoff),
+        }
     }
 
     /// The light that a material gives off, on average over its emissive texture, for the
