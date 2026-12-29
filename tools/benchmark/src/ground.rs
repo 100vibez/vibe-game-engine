@@ -192,14 +192,14 @@ pub fn run(arguments: &[String]) -> Result<(), String> {
     std::fs::create_dir_all(&asked.out).map_err(|err| format!("{}: {err}", asked.out))?;
     let before = memory();
     let start = Instant::now();
-    let config = RenderChoices::default().config();
+    let config = RenderChoices::for_new_project().config();
     let (width, height) = asked.size;
     let mut renderer = HeadlessRenderer::new(document(&asked), config, width, height)?;
     renderer.run(1)?;
     let after = memory();
     println!("gpu: {}", renderer.gpu());
     println!(
-        "terrain: {}; {width} by {height}, {} degrees high; sun towards {:?}; the choices of a new game",
+        "terrain: {}; {width} by {height}, {} degrees high; sun towards {:?}; the choices of a new project",
         asked.terrain.as_deref().unwrap_or("none"),
         asked.fov,
         towards_sun(asked.sun).to_array(),
