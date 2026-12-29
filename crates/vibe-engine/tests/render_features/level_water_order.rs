@@ -3,8 +3,8 @@ use crate::common::*;
 use vibe_engine::core::Transform;
 use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::renderer::{
-    AlphaMode, DirectionalLight, LevelWater, Material, Mesh, QualityTier, Reflections,
-    RenderConfig, Sprite, Surface,
+    DirectionalLight, LevelWater, Material, Mesh, QualityTier, Reflections, RenderConfig, Sprite,
+    Surface,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -121,7 +121,6 @@ fn seen_through(before: Before, is_water: bool) -> Option<f32> {
             let pane = Material {
                 base_color: half,
                 roughness: 1.,
-                alpha_mode: AlphaMode::Blend,
                 ..Default::default()
             };
             world.spawn((there, Mesh::cube(), pane));
@@ -166,13 +165,14 @@ fn values(scene: &TestScene, config: &RenderConfig) -> Option<Vec<f32>> {
 fn req_rnd_093_a_camera_below_the_water_sees_the_scene_without_the_mark() {
     let seen = |surface, marked| {
         let mut scene = TestScene::new(Vec3::new(0., -1., 4.), Vec3::new(0., 0.4, 0.));
-        let two_sided = Material {
-            double_sided: true,
+        let dark = Material {
             roughness: 0.1,
             ..matte(0.2, 0.3, 0.4)
         };
+        // Turned over, so that the camera sees its front.
         let plane = scene.doc.spawn_plane().scale(20., 1., 20.);
-        let plane = plane.material(two_sided);
+        let plane = plane.rotation_euler(std::f32::consts::PI, 0., 0.);
+        let plane = plane.material(dark);
         if marked {
             plane.component("LevelWater", &LevelWater { ripples: 1. })
         } else {
