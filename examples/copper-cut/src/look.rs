@@ -66,7 +66,8 @@ fn knob(name: &str, value: f32) -> f32 {
 
 /// The direction towards the sun. The road leaves along +Z and its left is +X.
 pub fn towards_sun() -> Vec3 {
-    let (high, aside) = (SUN_HIGH.to_radians(), SUN_ASIDE.to_radians());
+    let high = knob("SUN_HIGH", SUN_HIGH).to_radians();
+    let aside = knob("SUN_ASIDE", SUN_ASIDE).to_radians();
     Vec3::new(
         high.cos() * aside.sin(),
         high.sin(),
@@ -98,10 +99,16 @@ pub fn dress(scene: &mut SceneDocument) {
     let grade = SceneGrade {
         temperature: knob("KELVIN", 8400.0),
         contrast: knob("CONTRAST", 1.10),
-        saturation: knob("SATURATION", 1.12),
+        saturation: knob("SATURATION", 1.0),
         shadows: [0.97, 1.0, 1.05],
         highlights: [1.05, 1.0, 0.93],
         ..Default::default()
+    };
+    // `COPPER_LOOK_GRADE=0` shows the picture without the grade, to see what it does.
+    let grade = if knob("GRADE", 1.0) > 0.0 {
+        grade
+    } else {
+        SceneGrade::default()
     };
     // The glow of the lamps stays close to them, so that their shape is kept.
     let glow = SceneBloom {
@@ -410,7 +417,7 @@ pub fn copper_paint() -> Material {
 
 /// Where the two tail lamps are, from the root of the drawn car, whose nose is along +Z:
 /// a hand behind the rear face, so that the light falls on the road and not into the body.
-const TAIL_LAMPS: [Vec3; 2] = [Vec3::new(-0.62, 0.56, -2.34), Vec3::new(0.62, 0.56, -2.34)];
+const TAIL_LAMPS: [Vec3; 2] = [Vec3::new(-0.74, 0.65, -2.02), Vec3::new(0.74, 0.65, -2.02)];
 
 /// Hangs a red light at each tail lamp of the car `car`, the root that the scenery made,
 /// when `COPPER_LOOK_TAIL_LIGHTS=1` asks for them. They are left out otherwise: a light that
