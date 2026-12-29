@@ -183,28 +183,36 @@ fn req_rnd_156_a_smooth_floor_mirrors_the_share_of_the_sky_that_a_card_lets_thro
     ];
     // Several places of the floor, as the cells around each are other ones.
     let places = [0.3, 0.8, 1.4, 1.9].map(|x| v(x, 0.0, 0.2));
-    let seen = |card: Option<&Material>, place: Vec3, openness| {
+    // With `is_closed` a small roof under the card hides what the floor mirrors there, 7.8 m away.
+    // The light that is left is what the hidden sky sends back under the same card.
+    let seen = |card: Option<&Material>, is_closed: bool, place: Vec3, openness| {
         let mut scene = scene(place + v(0.2, 2.0, 2.6), place, &[], &smooth);
         if let Some(card) = card {
             let card = scene.doc.spawn("Card").material(card.clone());
             let card = card.position(0.0, 6.0, 0.0).scale(80.0, 1.0, 80.0);
             card.component("Mesh", &Mesh::plane()).build();
         }
+        if is_closed {
+            let roof = place + v(-0.6, 5.9, -7.8);
+            scene.cube(roof, v(7.0, 0.1, 7.0), matt());
+        }
         light(&scene, place, openness)
     };
-    if seen(None, places[0], SkyOpenness::None).is_none() {
+    if seen(None, false, places[0], SkyOpenness::None).is_none() {
         return;
     }
     let mut wrong = Vec::new();
     for tier in TIERS {
-        let seen = |card, place| seen(card, place, SkyOpenness::Cells(tier)).expect("a GPU");
+        let openness = SkyOpenness::Cells(tier);
+        let seen = |card, is_closed, place| seen(card, is_closed, place, openness).expect("a GPU");
         for (picture, through) in &pictures {
             let masked = matt()
                 .with_base_color_texture(picture.clone())
                 .with_alpha_cutoff(0.5);
             let share = |place: Vec3| {
-                let (open, solid) = (seen(None, place), seen(Some(&matt()), place));
-                (seen(Some(&masked), place) - solid) / (open - solid)
+                let card = Some(&masked);
+                let (open, closed) = (seen(None, false, place), seen(card, true, place));
+                (seen(card, false, place) - closed) / (open - closed)
             };
             let shares = places.map(share);
             let mean = shares.iter().sum::<f32>() / shares.len() as f32;
