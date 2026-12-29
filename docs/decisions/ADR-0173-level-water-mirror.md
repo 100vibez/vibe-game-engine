@@ -76,7 +76,7 @@ Separate paced Metal timestamps yielded 960 valid samples over eight blocks. Cap
 
 ### The cost of the lit base colour (issue #1374)
 
-Measured on 29 December 2026 on an Apple M5 at 2560 × 1440, release build, the harbour of `measure_req_rnd_093_harbour` with 320 stones and the shadows of the sun at `High`. Six rounds in turns, 400 frames each without pauses, whole frames through the completion of the GPU, medians: 2.01 ms with the same surface as ordinary ground without a mirror, 2.42 ms with the mirror and the base colour added as light, 2.88 ms with the base colour lit. The lit colour costs 0.46 ms there (0.42 to 0.48 in the six rounds). The water is lit twice: in the pass of solid surfaces, and again under the mirrored picture. Leaving it out of the first would save about as much. It has not been built.
+Measured on 29 December 2026 on an Apple M5 at 2560 × 1440, release build, the harbour of `measure_req_rnd_093_harbour` with 320 stones and the shadows of the sun at `High`. Six rounds in turns, 400 frames each without pauses, whole frames through the completion of the GPU, medians: 2.03 ms with the same surface as ordinary ground without a mirror, 2.44 ms with the mirror and the base colour added as light, 2.90 ms with the base colour lit. The lit colour costs 0.47 ms there (0.46 to 0.47 in four of the six rounds; 0.14 and 0.62 in the two that something disturbed). The water is lit twice: in the pass of solid surfaces, and again under the mirrored picture. Leaving it out of the first would save about as much. It has not been built.
 
 ## Limits
 
