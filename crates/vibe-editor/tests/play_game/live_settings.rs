@@ -22,6 +22,7 @@ use vibe_scene::{ComponentData, EntityData};
 use super::live_edits::{session_with_lamp, wait_for_edits};
 use super::viewport::{play_in_viewport, RENDER_CHOICES};
 use super::{root_of, PATIENCE};
+use crate::play_game::project_folder;
 
 /// The playing session, whose scene has an "Environment" with a thin fog and a dim ambient
 /// light; the id of the environment.
@@ -65,7 +66,7 @@ fn wait_for_choices(session: &mut EditorSession, count: usize) -> Vec<RenderChoi
 
 #[test]
 fn req_editor_267_a_change_of_the_fog_and_the_ambient_light_reaches_the_game_as_settings() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, environment) = playing_with_environment(&dir);
 
     assert!(session.set_component(environment, "FogSettings", fog(0.08), None));
@@ -90,7 +91,7 @@ fn req_editor_267_a_change_of_the_fog_and_the_ambient_light_reaches_the_game_as_
 
 #[test]
 fn req_editor_267_deleting_the_entity_of_the_settings_takes_them_from_the_game() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, environment) = playing_with_environment(&dir);
 
     session.set_selection(vec![environment]);
@@ -105,7 +106,7 @@ fn req_editor_267_deleting_the_entity_of_the_settings_takes_them_from_the_game()
 
 #[test]
 fn req_editor_267_a_render_choice_reaches_the_game_at_once() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, _) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
     let off = RenderChoices {
@@ -125,7 +126,7 @@ fn req_editor_267_a_render_choice_reaches_the_game_at_once() {
 
 #[test]
 fn req_editor_267_with_the_game_in_its_own_window_a_notice_says_the_next_play() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, _) = session_with_lamp(&dir);
     session.preferences.play.in_window = true;
     assert!(session.play());
@@ -157,7 +158,7 @@ fn click(harness: &mut Harness<'static, EditorShell>, label: &str) {
 // REQ-EDITOR-270, criterion 3
 #[test]
 fn req_editor_270_fog_added_and_changed_in_the_environment_pane_reaches_the_game() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, _) = session_with_lamp(&dir);
     let session = play_in_viewport(session);
     let mut harness = Harness::builder()
@@ -187,7 +188,7 @@ fn req_editor_270_fog_added_and_changed_in_the_environment_pane_reaches_the_game
 
 #[test]
 fn req_editor_283_fog_hex_edit_reaches_play() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, _) = session_with_lamp(&dir);
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280., 720.))

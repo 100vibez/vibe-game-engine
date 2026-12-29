@@ -4,6 +4,7 @@ use super::materials::base64_decode;
 use super::*;
 use crate::model::{AlphaMode, ModelMaterial, ModelTexture};
 
+mod light_through;
 mod placement;
 
 #[test]

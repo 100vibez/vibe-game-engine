@@ -74,6 +74,8 @@ pub(super) struct KnownEntities {
     lamp_bodies: LampBodies,
     /// Whether a material with a clear coat has been in the table.
     pub(super) coated: bool,
+    /// Whether a thin material, which passes light, has been in the table.
+    pub(super) thin: bool,
     /// The most rows that the table may have, if it is fewer than the GPU allows.
     room: Option<usize>,
 }
@@ -213,6 +215,7 @@ impl RenderState {
                         textures,
                         kind: surface_kind(material),
                         glass: [0.0; 2],
+                        thin: model::Thin::default(),
                         double_sided: false,
                         shadow: entity.shadow,
                     };
@@ -231,6 +234,7 @@ impl RenderState {
                         textures: part.textures,
                         kind: part.kind,
                         glass: part.glass,
+                        thin: part.thin,
                         double_sided: part.double_sided,
                         shadow: entity.shadow,
                     };
@@ -271,6 +275,7 @@ impl RenderState {
         let row = new.rows.len() as u32;
         let (values, material) = self.row_and_textures((before, transform), &piece, stores);
         self.known.coated |= values.has_coat();
+        self.known.thin |= values.is_thin();
         new.rows.push(values);
         let moving = before.moving || before.transform != transform;
         let hides_repeats = self.hides_repeats(&piece);
@@ -328,6 +333,7 @@ impl RenderState {
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
         values.emissive_color[3] = piece.glass[0];
         values.set_pane(piece.glass[1] > 0.0);
+        values.set_light_through(piece.thin.share, piece.thin.picture);
         values.move_to(transform);
         values.set_look(self.looks.row_of(piece.material.look.as_deref()));
         let mut flags = values.texture_params[0] as u32;

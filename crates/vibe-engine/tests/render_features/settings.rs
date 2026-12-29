@@ -217,6 +217,7 @@ fn every_setting_of_reflections_changes_the_picture() {
         ("roughness_threshold", |c| ssr(c).roughness_threshold = 0.05),
         ("edge_fade_distance", |c| ssr(c).edge_fade_distance = 0.45),
         ("intensity", |c| ssr(c).intensity = 0.2),
+        ("cone_borders", |c| ssr(c).cone_borders = false),
     ];
     let same = require_gpu!(without_effect("ssr", base, changes));
     assert!(same.is_empty(), "without effect: {same:?}");

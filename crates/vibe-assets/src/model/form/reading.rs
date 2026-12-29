@@ -177,12 +177,16 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         occlusion_texture_index: occlusion,
         emissive_texture_index: emissive_texture,
         placements: placements(input)?,
+        diffuse_transmission: input.f32()?,
+        diffuse_transmission_color: input.floats::<3>()?,
+        diffuse_transmission_texture_index: input.maybe(Reader::len)?,
+        diffuse_transmission_color_texture_index: input.maybe(Reader::len)?,
     })
 }
 
 /// Where the textures of a material lie, in the order of its slots.
-fn placements(input: &mut Reader) -> Result<[TexturePlacement; 7], ModelError> {
-    let mut placements = [TexturePlacement::default(); 7];
+fn placements(input: &mut Reader) -> Result<[TexturePlacement; 8], ModelError> {
+    let mut placements = [TexturePlacement::default(); 8];
     for placement in &mut placements {
         *placement = TexturePlacement {
             coordinates: input.u32()?,

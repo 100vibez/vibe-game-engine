@@ -19,7 +19,7 @@ A screen search loses the image of the shore when a player looks down. One view 
 
 ## Acceptance criteria
 
-1. A game or scene can mark one opaque horizontal water mesh and set the strength of gentle ripples. Zero strength gives a flat mirror.
+1. A game or scene can mark one opaque horizontal water mesh and set the strength of gentle ripples. Zero strength gives a flat mirror. The ripples are at the time of the world in the picture (REQ-CORE-035, criterion 5), not at the time of the program. With unchanged settings, the same time gives the same phase of the ripples. When the clock of the world is stopped, the picture goes on to the time of that clock, which it reaches within one fixed step, and the ripples stand from then on. In a world without that clock, or without the fixed step, the ripples stand.
 2. Reflections follow camera and object motion and the water height. A submerged object does not hide a source above water in its reflected image. A solid surface in front of the water retains its ordinary picture.
 3. The reflection shows a bright source and distant architecture under a night sky, and white walls with the shadows of the sun under a daylight sky. A source may be outside the direct view. The mirror works with screen-space reflections disabled.
 4. A scene without marked water, or with the water wholly outside the viewing frustum, records no reflected draws. The main view retains ownership of its temporal history and shadow maps.

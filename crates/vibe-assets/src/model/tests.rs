@@ -114,7 +114,7 @@ fn textures(folder: &Path) -> Vec<ModelTexture> {
 
 /// A material with every kind of value, and one that is blended.
 fn materials() -> (ModelMaterial, ModelMaterial) {
-    let mut placements = [TexturePlacement::default(); 7];
+    let mut placements = [TexturePlacement::default(); 8];
     placements[TextureSlot::Transmission as usize] = TexturePlacement {
         coordinates: 1,
         offset: [0.25, -0.5],
@@ -138,8 +138,16 @@ fn materials() -> (ModelMaterial, ModelMaterial) {
         emissive_strength: 4.0,
         ..ModelMaterial::default()
     };
+    // A thin one, too (REQ-RND-154).
+    let mut placements = [TexturePlacement::default(); 8];
+    placements[TextureSlot::DiffuseTransmission as usize].scale = [4.0, 0.5];
     let blended = ModelMaterial {
         alpha_mode: AlphaMode::Blend,
+        diffuse_transmission: 0.4,
+        diffuse_transmission_color: [0.25, 0.75, 0.125],
+        diffuse_transmission_texture_index: Some(1),
+        diffuse_transmission_color_texture_index: Some(0),
+        placements,
         ..ModelMaterial::default()
     };
     (blended, glass)
@@ -221,6 +229,24 @@ fn req_asset_018_the_same_model_gives_the_same_bytes() {
     let one = encode(&model(&folder()), Some(&folder()));
     let two = encode(&model(&folder()), Some(&folder()));
     assert_eq!(one, two);
+}
+
+// REQ-RND-154, criterion 1
+#[test]
+fn req_rnd_154_a_pack_of_the_form_before_light_through_is_refused() {
+    // How a model of form 4 starts. Its materials end before the light through them, so
+    // read as the form of today they would be out of step: the pack is built again.
+    let mut form = b"VMDL".to_vec();
+    form.extend(4_u32.to_le_bytes());
+    form.extend(1.0_f32.to_le_bytes());
+    form.extend([0; 16]);
+    let error = decode(&form, None).expect_err("the form of before is refused");
+    assert!(matches!(
+        error,
+        ModelError::OtherForm { found: 4, expected } if expected == MODEL_FORM_VERSION
+    ));
+    const { assert!(MODEL_FORM_VERSION >= 5) };
+    assert!(error.to_string().contains("build the pack again"));
 }
 
 #[test]

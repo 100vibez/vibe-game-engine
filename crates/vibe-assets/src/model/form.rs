@@ -142,6 +142,10 @@ fn material_into(out: &mut Writer, material: &ModelMaterial) {
         out.f32(placement.scale[0]);
         out.f32(placement.scale[1]);
     }
+    out.f32(material.diffuse_transmission);
+    (material.diffuse_transmission_color.iter()).for_each(|&v| out.f32(v));
+    out.index(material.diffuse_transmission_texture_index);
+    out.index(material.diffuse_transmission_color_texture_index);
 }
 
 fn texture_into(out: &mut Writer, texture: &ModelTexture, folder: Option<&Path>) {

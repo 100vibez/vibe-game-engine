@@ -7,9 +7,11 @@ use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::*;
 
+mod cutout;
 mod files;
 mod glass;
 mod glow;
+mod thin;
 
 use files::folder;
 pub(crate) use files::{two_squares, write_file, write_glb, write_gltf, write_image};

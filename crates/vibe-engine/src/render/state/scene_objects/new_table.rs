@@ -14,7 +14,7 @@ use vibe_renderer::{
 
 use super::super::{ray_snapshot::RasterPiece, RenderState};
 use crate::render::extraction::CameraData;
-use crate::render::model::ModelLevels;
+use crate::render::model::{ModelLevels, Thin};
 use crate::render::textures::MaterialTextures;
 
 /// How a surface is drawn that has a material of the scene.
@@ -38,6 +38,7 @@ pub(super) struct Piece<'a> {
     pub textures: MaterialTextures,
     pub kind: SurfaceKind,
     pub glass: [f32; 2],
+    pub thin: Thin,
     pub double_sided: bool,
     /// Whether the scene lets the entity be seen and cast a shadow. The mesh says the same
     /// for its part of a model (REQ-RND-157).

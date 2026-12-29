@@ -12,6 +12,7 @@ use vibe_scene::{derived_id, EntityData, SceneDocument, SceneEdit};
 use super::live_edits::{session_with_lamp, wait_for_edits};
 use super::root_of;
 use super::viewport::play_in_viewport;
+use crate::play_game::project_folder;
 
 /// The ids of the entities that `edit` adds.
 fn added(edit: &SceneEdit) -> Vec<Uuid> {
@@ -38,7 +39,7 @@ fn says_next_play(session: &mut EditorSession) -> bool {
 
 #[test]
 fn req_editor_264_an_added_entity_reaches_the_game_with_its_data() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, _) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
 
@@ -55,7 +56,7 @@ fn req_editor_264_an_added_entity_reaches_the_game_with_its_data() {
 
 #[test]
 fn req_editor_264_a_deleted_entity_is_removed_with_its_children() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, lamp, shade) = playing_with_shade(&dir);
 
     session.set_selection(vec![lamp]);
@@ -69,7 +70,7 @@ fn req_editor_264_a_deleted_entity_is_removed_with_its_children() {
 
 #[test]
 fn req_editor_264_disabling_removes_and_enabling_adds_with_the_children() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, lamp, shade) = playing_with_shade(&dir);
 
     assert!(session.set_entity_enabled(lamp, false));
@@ -86,7 +87,7 @@ fn req_editor_264_disabling_removes_and_enabling_adds_with_the_children() {
 
 #[test]
 fn req_editor_264_undo_of_an_add_removes_it_and_redo_adds_it() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, _) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
     assert!(session.create_entity("New"));
@@ -124,7 +125,7 @@ fn write_tree(session: &EditorSession) -> (Uuid, Uuid) {
 
 #[test]
 fn req_editor_264_a_duplicated_instance_brings_its_parts_with_derived_ids() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, _) = session_with_lamp(&dir);
     let (trunk, crown) = write_tree(&session);
     let oak = EntityData::new("Oak").with_instance("Tree.vscene");

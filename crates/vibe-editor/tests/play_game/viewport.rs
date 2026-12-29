@@ -7,6 +7,7 @@
 //! and write each report of input that they get into `inputs.txt` in the project, and each
 //! edit of the scene into `edits.txt` (`live_edits.rs`).
 
+mod frame_files;
 mod strip;
 
 use std::io::Write;
@@ -23,8 +24,8 @@ use vibe_engine::editor_channel::{
 use vibe_engine::{EDITOR_CHANNEL, START_SCENE};
 
 use super::{
-    editing, has, root_of, session_playing_with, step_until, wait_until, write_types_if_asked,
-    PATIENCE,
+    editing, has, in_build_folder, project_folder, root_of, session_playing_with, step_until,
+    wait_until, write_types_if_asked, PATIENCE,
 };
 use crate::support::harness_of;
 
@@ -178,11 +179,18 @@ fn to_line(value: &impl serde::Serialize) -> String {
     serde_json::to_string(value).expect("written as JSON")
 }
 
-/// A file of two frames of [`COLOUR`] at the size, as `FrameStore::File` describes it.
+/// A file of two frames of [`COLOUR`] at the size, as `FrameStore::File` describes it. It is
+/// written beside the records of the game, in the folder of the test, and goes with that
+/// folder when the test ends, also when the game was stopped or broke.
 fn make_frames(set: u32, width: u32, height: u32) -> (FrameSet, PathBuf) {
     let row_bytes = (width * 4).next_multiple_of(256);
-    let name = format!("vibe-test-frames-{}-{set}.rgba", std::process::id());
-    let path = std::env::temp_dir().join(name);
+    let folder = std::env::current_dir().expect("the folder in which the game runs");
+    assert!(
+        in_build_folder(&folder),
+        "{} is elsewhere",
+        folder.display()
+    );
+    let path = folder.join(format!("vibe-test-frames-{set}.rgba"));
     let mut row = COLOUR.repeat(width as usize);
     row.resize(row_bytes as usize, 0);
     let bytes = row.repeat(height as usize * 2);
@@ -257,7 +265,7 @@ pub(super) fn play_in_viewport(mut session: EditorSession) -> EditorSession {
 
 #[test]
 fn req_editor_250_play_starts_the_game_for_the_viewport_with_the_channel() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let mut session = playing(&dir, "viewport::program_for_the_viewport");
     assert_eq!(session.play_state(), PlayState::Playing);
     assert!(session.game_in_viewport());
@@ -272,7 +280,7 @@ fn req_editor_250_play_starts_the_game_for_the_viewport_with_the_channel() {
 
 #[test]
 fn req_editor_250_play_in_a_window_starts_the_game_without_the_channel() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let mut session = session_playing_with(&dir, Some("viewport::program_for_the_viewport"));
     session.preferences.play.in_window = true;
     assert!(session.play());
@@ -286,7 +294,7 @@ fn req_editor_250_play_in_a_window_starts_the_game_without_the_channel() {
 
 #[test]
 fn req_editor_250_a_game_that_crashes_in_the_viewport_ends_play_with_a_message() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let mut session =
         session_playing_with(&dir, Some("viewport::program_that_crashes_in_the_viewport"));
     assert!(session.play());
@@ -308,7 +316,7 @@ fn req_editor_250_a_game_that_crashes_in_the_viewport_ends_play_with_a_message()
 
 #[test]
 fn req_editor_250_the_viewport_shows_the_frames_of_the_game() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let mut session = playing(&dir, "viewport::program_for_the_viewport");
     let (_, _, device, queue) = crate::support::viewport::gpu();
     let mut shown = 0;
@@ -387,7 +395,7 @@ fn press_at(harness: &mut crate::support::Shell, pos: egui::Pos2, pressed: bool)
 
 #[test]
 fn req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let session = playing(&dir, "viewport::program_for_the_viewport");
     let mut harness = harness_of(EditorShell::new(session));
     harness.run();

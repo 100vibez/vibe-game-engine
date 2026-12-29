@@ -18,6 +18,7 @@ use vibe_scene::{ComponentData, EntityEdit, SceneDocument, SceneEdit};
 
 use super::viewport::{play_in_viewport, EDITS};
 use super::{has, root_of, session_playing_with, wait_until, PATIENCE};
+use crate::play_game::project_folder;
 use crate::support::{click_menu, harness_of, is_disabled};
 
 /// The game that writes the edits.
@@ -84,7 +85,7 @@ fn patch<'a>(edit: &'a SceneEdit, name: &str) -> &'a Value {
 
 #[test]
 fn req_editor_261_a_change_of_a_value_undo_and_redo_reach_the_game() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, lamp) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
     assert!(session.scene_editable() && session.edits_reach_game());
@@ -105,7 +106,7 @@ fn req_editor_261_a_change_of_a_value_undo_and_redo_reach_the_game() {
 
 #[test]
 fn req_editor_261_a_drag_reaches_the_game_at_each_frame() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, lamp) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
 
@@ -130,7 +131,7 @@ fn req_editor_261_a_drag_reaches_the_game_at_each_frame() {
 
 #[test]
 fn req_editor_261_a_change_before_the_game_starts_is_in_the_scene_it_starts_with() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, lamp) = session_with_lamp(&dir);
     assert!(session.play());
     assert!(!session.game_in_viewport(), "the types are written first");
@@ -147,7 +148,7 @@ fn req_editor_261_a_change_before_the_game_starts_is_in_the_scene_it_starts_with
 
 #[test]
 fn req_editor_261_with_the_game_in_its_own_window_the_scene_is_locked() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, lamp) = session_with_lamp(&dir);
     session.preferences.play.in_window = true;
     assert!(session.play());
@@ -170,7 +171,7 @@ fn req_editor_261_with_the_game_in_its_own_window_the_scene_is_locked() {
 
 #[test]
 fn req_editor_262_stop_keeps_the_edits_and_one_step_takes_them_back() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, lamp) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
     assert!(set_intensity(&mut session, lamp, 4.0));
@@ -199,7 +200,7 @@ fn req_editor_262_stop_keeps_the_edits_and_one_step_takes_them_back() {
 
 #[test]
 fn req_editor_262_a_later_change_ends_the_step_that_takes_the_edits_back() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, lamp) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
     assert!(set_intensity(&mut session, lamp, 4.0));
@@ -212,7 +213,7 @@ fn req_editor_262_a_later_change_ends_the_step_that_takes_the_edits_back() {
 
 #[test]
 fn req_editor_262_without_keep_edits_stop_puts_the_scene_back() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (mut session, lamp) = session_with_lamp(&dir);
     session.set_keep_play_edits(false);
     let dirty = session.is_active_scene_dirty();
@@ -231,7 +232,7 @@ fn req_editor_262_without_keep_edits_stop_puts_the_scene_back() {
 
 #[test]
 fn req_editor_262_the_edit_menu_takes_back_the_changes_of_the_play() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, lamp) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
     assert!(set_intensity(&mut session, lamp, 4.0));
@@ -299,7 +300,7 @@ fn assert_steps_reach_the_game(got: &[SceneEdit], new: Uuid, created: Vec3, move
 
 #[test]
 fn req_editor_266_redo_after_a_creation_reaches_the_game_for_the_same_id() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let (session, _) = session_with_lamp(&dir);
     let mut session = play_in_viewport(session);
     assert!(session.create_entity("New"));
@@ -357,7 +358,7 @@ fn req_editor_287_the_actions_reach_a_game_in_the_viewport() {
         (SET, "DirectionalLight", "direction"),
         (TURN, "Skybox", "rotation"),
     ] {
-        let dir = TempDir::new().expect("folder");
+        let dir = project_folder();
         let mut s = session_playing_with(&dir, Some(GAME));
         let path = std::path::Path::new("Content/sun.hdr");
         picture(&root_of(&s).join(path), &[(36., 24.)]);
@@ -382,7 +383,7 @@ fn req_editor_287_the_actions_reach_a_game_in_the_viewport() {
 
 #[test]
 fn req_editor_287_locked_scene_takes_priority() {
-    let dir = TempDir::new().expect("folder");
+    let dir = project_folder();
     let mut s = session_playing_with(&dir, Some("program_that_plays"));
     s.add_sun();
     s.preferences.play.in_window = true;
@@ -398,7 +399,7 @@ fn req_editor_287_locked_scene_takes_priority() {
 
 #[test]
 fn req_editor_280_pose_edits_and_undo_reach_the_running_game() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let (mut session, id) = session_with_lamp(&dir);
     let shape = |x| {
         ComponentData(json!({

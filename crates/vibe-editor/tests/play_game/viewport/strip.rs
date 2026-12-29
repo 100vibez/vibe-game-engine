@@ -9,6 +9,7 @@ use tempfile::TempDir;
 use vibe_editor::shell::{install_theme, EditorShell};
 
 use super::{inputs, playing, press_at, root_of, wait_for_input};
+use crate::play_game::project_folder;
 use crate::support::Shell;
 
 pub(super) const BUTTON: &str = "The editor has the input Shift+F1 or a click here gives it to the game. Give the input to the game. Game camera Shift+F2";
@@ -82,7 +83,7 @@ fn check_layout(h: &mut Shell, scale: f32) {
 fn req_editor_278_layout_stable_size_messages_and_statistics() {
     for scale in [1.0, 1.5, 2.0] {
         for height in [720.0, 752.0] {
-            let dir = TempDir::new().expect("project");
+            let dir = project_folder();
             let mut h = harness(&dir, scale, height);
             check_layout(&mut h, scale);
             h.state_mut().session.stop();
@@ -98,7 +99,7 @@ fn focused(h: &Shell) -> bool {
 
 #[test]
 fn req_editor_278_handoff_requires_a_fresh_key_and_shows_focus() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = harness(&dir, 1.0, 720.0);
     for key in [Key::Space, Key::Enter] {
         h.key_down(key);
@@ -134,7 +135,7 @@ fn req_editor_278_handoff_requires_a_fresh_key_and_shows_focus() {
 
 #[test]
 fn req_editor_278_handoff_custom_shortcut_and_window_focus() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = harness(&dir, 1.5, 752.0);
     h.state_mut().session.preferences.play.release_keys = "Ctrl+Alt+G".into();
     h.event(Event::WindowFocused(false));
@@ -181,7 +182,7 @@ fn clicks(h: &mut Shell, at: egui::Pos2) {
 
 #[test]
 fn req_editor_278_handoff_strip_presses_and_releases_stay_out_of_the_game() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = harness(&dir, 1.0, 720.0);
     let at = h.get_by_label(STATUS).rect().center();
     let picture = h.state().viewport.rect.center();
@@ -220,7 +221,7 @@ fn req_editor_278_handoff_strip_presses_and_releases_stay_out_of_the_game() {
 
 #[test]
 fn req_editor_278_handoff_game_mouse_uses_the_displayed_frame_until_shown() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = harness(&dir, 1.5, 752.0);
     for extent in [vec2(1280., 752.), vec2(940., 568.), vec2(1350., 790.)] {
         h.set_size(extent);
@@ -283,7 +284,7 @@ fn point(h: &mut Shell, [width, height]: [u32; 2]) {
 
 #[test]
 fn req_editor_278_handoff_shift_released_once_and_no_repeat_toggle() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = harness(&dir, 1.0, 720.);
     h.event(Event::ModifiersChanged(Modifiers::SHIFT));
     h.step();
@@ -305,7 +306,7 @@ fn req_editor_278_handoff_shift_released_once_and_no_repeat_toggle() {
 
 #[test]
 fn req_editor_278_layout_hidden_strip_releases_and_restores_focus_and_size() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = harness(&dir, 1.0, 720.);
     let first = h.state().viewport.rect;
     handoff(&mut h);
@@ -346,7 +347,7 @@ fn req_editor_278_layout_hidden_strip_releases_and_restores_focus_and_size() {
 
 #[test]
 fn req_editor_278_handoff_primary_click_needs_both_ends_inside() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = harness(&dir, 1., 720.);
     let target = h.get_by_label(STATUS).rect();
     let inside = target.left_center() + vec2(1., 0.);
@@ -382,7 +383,7 @@ fn pane_width(h: &mut Shell, width: f32) {
 #[test]
 fn req_editor_278_layout_wrapped_accesskit_order_and_secondary_clicks() {
     for scale in [1., 1.5, 2.] {
-        let dir = TempDir::new().expect("project");
+        let dir = project_folder();
         let mut h = harness(&dir, scale, 752.);
         pane_width(&mut h, 364.);
         let keys = "Ctrl+Alt+G";
@@ -430,7 +431,7 @@ fn reports_until(h: &mut Shell, key: Key) -> Vec<String> {
 
 #[test]
 fn req_editor_278_handoff_stationary_pointer_follows_resize_and_frame_swap_once() {
-    let dir = TempDir::new().expect("project");
+    let dir = project_folder();
     let mut h = harness(&dir, 1.5, 752.);
     let first = h.state().viewport.size_px;
     show_size(&mut h, first);
@@ -467,7 +468,7 @@ fn show_size(h: &mut Shell, wanted: [u32; 2]) {
 
 #[test]
 fn req_editor_286_f8_never_opens_markers_with_either_play_owner() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let mut h = harness(&dir, 1.0, 752.0);
     for game in [true, false] {
         if h.state().session.game_has_input() != game {
