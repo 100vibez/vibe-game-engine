@@ -45,6 +45,7 @@ mod lit_air;
 mod local;
 mod making;
 mod node;
+mod open_sky;
 mod post;
 mod ray_shadows;
 mod scene;
@@ -123,6 +124,8 @@ pub struct FrameTargets {
     pub ray_shadows: Option<TextureHandle>,
     /// The probes with the indirect light: their textures and their buffers.
     pub probes: Option<TextureHandle>,
+    /// The volume of how open the sky is.
+    pub open_sky: Option<TextureHandle>,
     /// The cubes of the reflection probes, with their boxes.
     pub reflection_probes: Option<TextureHandle>,
     /// The volume of the air between the camera and the surfaces.
