@@ -8,6 +8,10 @@
 //! `... --bin stills -- <folder> front-quarter rear-quarter` writes the car from near by, from
 //! a front and a rear corner on its side in the sun, where it stands beside the grate.
 //!
+//! `... --bin stills -- <folder> behind-rest behind-30 behind-bend far-rest far-30 far-bend`
+//! writes what the camera behind the car shows: the rig of the drive at rest, at 30 m/s and
+//! in a bend, and the far rig at the same three.
+//!
 //! `... --bin stills -- <folder> pad-front pad-left pad-rear pad-seat` writes the car alone on
 //! a level pad instead, for the look sheet of the car: see `pad.rs`.
 //!
@@ -24,6 +28,7 @@ use std::f32::consts::PI;
 use std::path::Path;
 use std::time::Instant;
 
+use copper_cut::boom::{Look, DRIVE, FAR};
 use copper_cut::chase::{self, Eye, CHECKS};
 use copper_cut::proof::Drive;
 use copper_cut::scenery::{self, CarPose, CarView, Kits};
@@ -50,6 +55,17 @@ const TIMED: u32 = 120;
 /// The pictures of the car from near by: the name, and how far before the middle of the car
 /// the eye is, in metres. It is 3.4 m beside the car and 1.25 m over the road.
 const QUARTERS: [(&str, f32); 2] = [("front-quarter", 4.2), ("rear-quarter", -4.4)];
+/// The pictures from the camera behind the car: the name, the station of the survey at
+/// which the car stands, the speed that the rig is drawn for in m/s, and whether it is the
+/// far rig. At 40 m and 70 m the road is straight, at 118 m it bends.
+const BEHIND: [(&str, f64, f32, bool); 6] = [
+    ("behind-rest", 40.0, 0.0, false),
+    ("behind-30", 70.0, 30.0, false),
+    ("behind-bend", 118.0, 14.0, false),
+    ("far-rest", 40.0, 0.0, true),
+    ("far-30", 70.0, 30.0, true),
+    ("far-bend", 118.0, 14.0, true),
+];
 
 fn main() -> Result<(), String> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
@@ -88,17 +104,58 @@ fn main() -> Result<(), String> {
             draw(&mut renderer, car, chase::stands(check), &eye, lens, &to)?;
         }
     }
-    for (name, ahead) in QUARTERS {
+    from_outside(&mut renderer, car, &folder, &asked)
+}
+
+/// The pictures of the car from near by and from the camera behind it that are asked for.
+fn from_outside(
+    renderer: &mut HeadlessRenderer,
+    car: Entity,
+    folder: &str,
+    asked: &[String],
+) -> Result<(), String> {
+    let quarters = QUARTERS.map(|(name, ahead)| {
+        let stands = chase::stands(&CHECKS[1]);
+        (name, stands, quarter(&stands, ahead))
+    });
+    let behind = BEHIND.map(|(name, station, speed, far)| {
+        let stands = road::recovery(station);
+        (name, stands, self::behind(&stands, station, speed, far))
+    });
+    for (name, stands, eye) in quarters.into_iter().chain(behind) {
         if asked.iter().any(|asked| asked == name) {
             scenery::show_view(renderer.world_mut(), CarView::Outside);
             look::expose(renderer.world_mut(), false);
-            let stands = chase::stands(&CHECKS[1]);
-            let (to, eye) = (Path::new(&folder).join(name), quarter(&stands, ahead));
             let lens = Camera::perspective(eye.view, 0.1, 4000.0);
-            draw(&mut renderer, car, stands, &eye, lens, &to)?;
+            draw(
+                renderer,
+                car,
+                stands,
+                &eye,
+                lens,
+                &Path::new(folder).join(name),
+            )?;
         }
     }
     Ok(())
+}
+
+/// The eye of the camera behind a car that goes steadily along its nose at a speed, at a
+/// station of the survey: the rig of the drive, or the far one.
+fn behind(car: &Transform, station: f64, speed: f32, far: bool) -> Eye {
+    let course = road::Course::first_drive();
+    let reach = if far { FAR } else { DRIVE }.at(speed);
+    let rises = chase::rises(&course, course.at(station), &reach);
+    let nose = car.forward();
+    let level = Vec3::new(nose.x, 0.0, nose.z).normalize();
+    let (place, aim) = reach.boom(level, rises, &Look::default());
+    let datum = car.position - Vec3::Y * PUT_AT;
+    Eye {
+        place: datum + place,
+        aim: datum + aim,
+        view: reach.view,
+        roll: 0.0,
+    }
 }
 
 /// An eye at a corner of the car, on its side in the sun, that looks at the whole car.
@@ -177,10 +234,10 @@ fn camera(car: &Transform, view: CarView) -> (Vec3, Quat) {
         let seat = seated.rotation.inverse() * (check.eye().place - seated.position);
         return (car.position + car.rotation * seat, car.rotation);
     }
-    let nose = car.forward();
-    let place = car.position - nose * 5.7 + Vec3::Y * 1.72;
-    let turned = chase::looking(place, car.position + nose * 18.0 + Vec3::Y, 0.0);
-    (place, turned)
+    let (nose, reach) = (car.forward(), DRIVE.at(0.0));
+    let place = car.position - nose * reach.back + Vec3::Y * reach.up;
+    let aim = car.position + nose * reach.ahead + Vec3::Y * reach.aim;
+    (place, chase::looking(place, aim, 0.0))
 }
 
 /// Draws the whole drive in both views at both levels, and says what its frames cost.

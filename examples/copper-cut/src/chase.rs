@@ -6,26 +6,18 @@
 use glam::{DVec3, Mat3};
 use vibe_engine::core::{Pose, StepPoses};
 use vibe_engine::ecs::{Entity, OptionalRes, Query, Res, ResMut, Without};
-use vibe_engine::physics::Velocity;
+use vibe_engine::physics::{PhysicsWorld, Velocity};
 use vibe_engine::prelude::*;
 
+use crate::boom::{Boom, Look, Reach, DRIVE, FAR, TIMES};
 use crate::game::Car;
 use crate::road::{to_world, Course};
 use crate::shown::InView;
 
-/// How far behind the middle of the car the camera is, and how far over the road, in
-/// metres.
-const PLACE: (f32, f32) = (5.7, 1.72);
-/// Where the camera looks: how far ahead of the car, and how far over the road, in metres.
-const AIM: (f32, f32) = (18.0, 0.55);
 /// How much of the way from where the car goes to where its nose points the camera looks.
 const TO_NOSE: f32 = 0.45;
 /// How much of the lean of the car the camera takes.
 const LEAN: f32 = 0.25;
-/// The seconds in which the place and the heading of the camera follow.
-const TIMES: (f32, f32) = (0.08, 0.15);
-/// The angle of view from top to bottom, in degrees: at rest, and from 35 m/s on.
-const VIEW: (f32, f32, f32) = (43.0, 49.0, 35.0);
 /// The eye of the driver in the car: to the right of its middle, over the road, and
 /// behind the middle of the axles, in metres. Its angle of view, in degrees. And the
 /// seconds in which its height over the road follows a shock up or down.
@@ -136,6 +128,12 @@ pub struct Chase {
     pub from_the_side: bool,
     /// It stands at a fixed eye.
     pub fixed: Option<Eye>,
+    /// Behind the car it is at the far rig, not at that of the drive.
+    pub far: bool,
+    /// The look around the car.
+    pub look: Look,
+    /// Its boom behind the car.
+    pub boom: Boom,
 }
 resource!(Chase);
 
@@ -150,6 +148,9 @@ impl Default for Chase {
             was_in_the_seat: None,
             from_the_side: false,
             fixed: None,
+            far: false,
+            look: Look::default(),
+            boom: Boom::default(),
         }
     }
 }
@@ -160,6 +161,7 @@ impl Chase {
     pub fn seed(&mut self) {
         self.heading = Vec3::ZERO;
         self.height = None;
+        self.boom.forget();
     }
 
     /// Whether the eye is in the seat in this frame. Where the parts of the car follow the
@@ -173,22 +175,21 @@ impl Chase {
         seat
     }
 
-    /// One frame behind the car: where the camera is and what it looks at. `nose` and
-    /// `going` are level. `rises` says how much higher the road is where the camera is
-    /// and where it looks than under the car: the camera is 1.72 m over the road under
-    /// it, on a hill too.
+    /// One frame behind the car: where the camera is and what it looks at, on a free
+    /// way. `nose` and `going` are level. `rises` says how much higher the road is where
+    /// the camera is and where it looks than under the car: the camera keeps its height
+    /// over the road under it, on a hill too.
     fn behind(
         &mut self,
         car: &Pose,
         (nose, going): (Vec3, Vec3),
-        rises: (f32, f32),
+        (reach, rises): (&Reach, (f32, f32)),
         parts: (f32, f32),
     ) -> (Vec3, Vec3) {
         let wanted = (going * (1.0 - TO_NOSE) + nose * TO_NOSE).normalize_or(nose);
-        let boom = |heading: Vec3| Vec3::Y * (PLACE.1 + rises.0) - heading * PLACE.0;
         if self.heading == Vec3::ZERO {
             self.heading = wanted;
-            self.offset = boom(wanted);
+            self.offset = reach.boom(wanted, rises, &self.look).0;
         }
         self.heading = (self.heading + (wanted - self.heading) * parts.1).normalize_or(wanted);
         if self.from_the_side {
@@ -197,10 +198,15 @@ impl Chase {
         }
         // The place follows from the car, so that a steady speed does not lengthen the
         // way to it.
-        let wanted = boom(self.heading);
+        let (wanted, aim) = reach.boom(self.heading, rises, &self.look);
         self.offset += (wanted - self.offset) * parts.0;
-        let aim = car.position + self.heading * AIM.0 + Vec3::Y * (rises.1 + AIM.1);
-        (car.position + self.offset, aim)
+        (car.position + self.offset, car.position + aim)
+    }
+
+    /// The rig behind the car at a speed in m/s.
+    #[must_use]
+    pub fn reach(&self, speed: f32) -> Reach {
+        if self.far { FAR } else { DRIVE }.at(speed)
     }
 
     /// One frame in the seat: where the eye is. It turns and leans with the body, and
@@ -226,12 +232,12 @@ impl Chase {
 /// How much higher the road is than at a station, in metres: where the camera behind the
 /// car is, and where it looks.
 #[must_use]
-pub fn rises(course: &Course, station: f64) -> (f32, f32) {
+pub fn rises(course: &Course, station: f64, reach: &Reach) -> (f32, f32) {
     let height = |along: f32| course.road.frame(station + f64::from(along)).centre.y;
     let here = height(0.0);
     (
-        (height(-PLACE.0) - here) as f32,
-        (height(AIM.0) - here) as f32,
+        (height(-reach.back) - here) as f32,
+        (height(reach.ahead) - here) as f32,
     )
 }
 
@@ -268,14 +274,14 @@ pub fn looking(place: Vec3, aim: Vec3, roll: f32) -> Quat {
     Quat::from_mat3(&axes) * Quat::from_rotation_z(roll)
 }
 
-/// Puts the camera where the driver sits, or behind the car: 5.7 m back and 1.72 m up,
-/// looking 18 m ahead along where the car goes, nearly half towards where its nose points.
-/// Or at a fixed eye.
+/// Puts the camera where the driver sits, or behind the car at its rig ([`DRIVE`]), looking
+/// along where the car goes, nearly half towards where its nose points, and never nearer
+/// to something solid than its boom allows. Or at a fixed eye.
 pub fn follow(
     time: Res<Time>,
     mut chase: ResMut<Chase>,
     step: (Res<StepPoses>, Res<FixedTime>),
-    course: Res<Course>,
+    (course, solid): (Res<Course>, Res<PhysicsWorld>),
     cars: Query<(Entity, &Car, &Transform, &Velocity)>,
     mut cameras: Query<(&mut Transform, &mut Camera), Without<Car>>,
     parts: OptionalRes<InView>,
@@ -301,24 +307,28 @@ pub fn follow(
     let is_going = fast > 1.0 && going.dot(nose) > 0.0;
     let going = if is_going { going / fast } else { nose };
     let part = |seconds: f32| 1.0 - (-time.delta_secs() / seconds).exp();
+    let reach = chase.reach(fast);
     let rises = seen
         .station
-        .map_or((0.0, 0.0), |station| rises(&course, station));
+        .map_or((0.0, 0.0), |station| rises(&course, station, &reach));
     let in_the_seat = chase.in_the_seat(parts.get().map(|view| view.seat));
     let parts = (part(TIMES.0), part(TIMES.1));
-    let (place, aim) = chase.behind(&car, (nose, going), rises, parts);
+    let (place, aim) = chase.behind(&car, (nose, going), (&reach, rises), parts);
     if in_the_seat {
+        chase.boom.forget();
         *camera = Camera::perspective(SEAT.1, 0.1, 4000.0);
         transform.position = chase.seat(&car, &course, seen.station, part(SEAT.2));
         transform.rotation = car.rotation * Quat::from_rotation_x(-SEAT_DOWN.to_radians());
         return;
     }
     chase.height = None;
-    let view = VIEW.0 + (VIEW.1 - VIEW.0) * (fast / VIEW.2).clamp(0.0, 1.0);
-    *camera = Camera::perspective(view, 0.1, 4000.0);
+    *camera = Camera::perspective(reach.view, 0.1, 4000.0);
     let lean = (car.rotation * Vec3::X).y.clamp(-1.0, 1.0).asin() * LEAN;
-    transform.position = place;
-    transform.rotation = looking(place, aim, -lean);
+    // The boom shortens before a wall, and the camera looks where it looked.
+    let free = (car.position, place);
+    let eye = chase.boom.eye(&solid, entity, free, time.delta_secs());
+    transform.position = eye;
+    transform.rotation = looking(eye, aim + (eye - place), -lean);
 }
 
 #[cfg(test)]

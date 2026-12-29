@@ -19,8 +19,15 @@ use crate::screen::Block;
 
 /// Under this speed the car has stopped, in m/s, when it is under it for this many seconds.
 const STOPPED: (f32, f32) = (0.3, 0.8);
-/// The stations of the survey from which a driver who does not stop is taken off the road.
-const TOO_FAR: f64 = 485.0;
+/// How far after the end of the drive a driver who does not stop is taken off the road, in
+/// metres.
+const TOO_FAR: f64 = 65.0;
+/// The keys of the title, and under them those that a driver finds no other way.
+const KEYS: (&str, &str) = (
+    "W  throttle      S  brake      A D  steering      C  view      Enter  start",
+    "R  back on the road      Backspace  to the start      V  camera nearer, farther      \
+     Q E or mouse held  look around",
+);
 /// The ivory and the copper of the letters, and the charcoal around them.
 const COLOURS: (Vec4, Vec4, Vec4) = (
     Vec4::new(0.95, 0.92, 0.84, 1.0),
@@ -51,8 +58,20 @@ pub struct Flow {
     pub waits_for_neutral: bool,
     /// The seconds that the car has been slow after 420 m.
     slow: f32,
+    /// The station at which the drive ends, where it is not the 420 m of the first drive:
+    /// the end of the route of a pack.
+    pub end: Option<f64>,
 }
 resource!(Flow);
+
+impl Flow {
+    /// The station at which the drive ends, and the one from which a driver who does not
+    /// stop is taken off the road.
+    fn ends(&self) -> (f64, f64) {
+        let end = self.end.unwrap_or(FIRST_DRIVE);
+        (end, end + TOO_FAR)
+    }
+}
 
 /// One of the texts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +80,8 @@ pub enum Line {
     Name,
     /// The keys, under it.
     Keys,
+    /// The other keys, under them.
+    More,
     /// What to do now, at the lower left.
     Strip,
 }
@@ -83,6 +104,7 @@ fn make(mut commands: Commands) {
     let middle = ScreenPlace::Center;
     commands.spawn((Line::Name, text(84.0, COLOURS.1, middle, [0.0, -70.0])));
     commands.spawn((Line::Keys, text(26.0, COLOURS.0, middle, [0.0, 40.0])));
+    commands.spawn((Line::More, text(22.0, COLOURS.0, middle, [0.0, 84.0])));
     let corner = ScreenPlace::BottomLeft;
     commands.spawn((Line::Strip, text(34.0, COLOURS.0, corner, [47.0, -62.0])));
 }
@@ -94,7 +116,7 @@ fn words(flow: &Flow, chase: &Chase, driven: &Driven) -> (&'static str, &'static
     } else {
         "from the driver's seat"
     };
-    let keys = "W  throttle      S  brake      A D  steering      C  view      Enter  start";
+    let keys = KEYS.0;
     match flow.stage {
         Stage::Title => ("The Copper Cut", keys, String::new()),
         Stage::TooFar => (
@@ -102,7 +124,7 @@ fn words(flow: &Flow, chase: &Chase, driven: &Driven) -> (&'static str, &'static
             "The road ends here.      Enter  drive again",
             String::new(),
         ),
-        Stage::Driving if driven.station >= FIRST_DRIVE && driven.speed > STOPPED.0 => {
+        Stage::Driving if driven.station >= flow.ends().0 && driven.speed > STOPPED.0 => {
             ("", "", "Brake".to_owned())
         }
         Stage::Driving => ("", "", String::new()),
@@ -126,7 +148,7 @@ fn advance(
 ) {
     match flow.stage {
         Stage::Title if enter => flow.stage = Stage::Driving,
-        Stage::Driving if station >= TOO_FAR => flow.stage = Stage::TooFar,
+        Stage::Driving if station >= flow.ends().1 => flow.stage = Stage::TooFar,
         Stage::Driving if after && speed.abs() < STOPPED.0 => {
             flow.slow += seconds;
             if flow.slow >= STOPPED.1 {
@@ -145,6 +167,7 @@ fn advance(
                 stage: Stage::Driving,
                 waits_for_neutral: true,
                 slow: 0.0,
+                end: flow.end,
             };
         }
         Stage::Parked if !after => flow.stage = Stage::Driving,
@@ -168,7 +191,7 @@ pub fn run(
     // The drive starts when the road and the car are read and the car stands on it.
     let is_ready = seen.1.get().is_none_or(AssetQueue::is_idle) && driven.loads[0] > 0.0;
     let enter = keyboard.just_pressed(KeyCode::Enter) && is_ready;
-    let after = driven.station >= FIRST_DRIVE;
+    let after = driven.station >= flow.ends().0;
     advance(
         &mut flow,
         &mut keys,
@@ -197,6 +220,8 @@ pub fn run(
             _ if hidden => "",
             Line::Name => name,
             Line::Keys => line,
+            Line::More if line == KEYS.0 => KEYS.1,
+            Line::More => "",
             Line::Strip => &strip,
         };
         if text.text != wanted {

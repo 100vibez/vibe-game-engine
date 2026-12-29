@@ -6,6 +6,7 @@
 
 pub mod arches;
 pub mod autopilot;
+pub mod boom;
 pub mod car;
 pub mod chase;
 pub mod collision;

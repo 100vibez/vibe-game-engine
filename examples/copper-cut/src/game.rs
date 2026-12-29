@@ -7,8 +7,8 @@
 use std::f32::consts::TAU;
 
 use vibe_engine::core::{FixedTime, PhysicsSystems};
-use vibe_engine::ecs::{Commands, Query, Res, ResMut, SystemOrder};
-use vibe_engine::physics::{VehicleDrive, VehicleState, Velocity};
+use vibe_engine::ecs::{Commands, Entity, OptionalRes, Query, Res, ResMut, SystemOrder};
+use vibe_engine::physics::{PhysicsWorld, VehicleDrive, VehicleState, Velocity};
 use vibe_engine::prelude::*;
 
 use crate::autopilot::Autopilot;
@@ -16,18 +16,25 @@ use crate::chase::{Chase, CHECKS};
 use crate::driving::{Controls, Driver};
 use crate::gearbox::Gear;
 use crate::road::Course;
-use crate::{car, chase, drawn, film, flow, pace, road, screen, shown};
+use crate::route::{self, Route};
+use crate::{boom, car, chase, collision, drawn, film, flow, pace, road, screen, shown};
 
 /// How far before where it is the car is put back on the road, in metres.
 const BACK: f64 = 8.0;
 /// How far under the road the car is when it is put back by itself, in metres.
 const FALLEN: f64 = 7.0;
+/// The frames without anything solid under the car after which it is put back by itself:
+/// a twentieth of a second, in which it has not fallen a hand.
+const OFF_THE_GROUND: u8 = 3;
 /// Adds the road, the car and their systems to a game.
 pub struct CopperCutPlugin;
 
 impl Plugin for CopperCutPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Course::first_drive());
+        let route = on_a_route(app);
+        if route.is_none() {
+            app.insert_resource(Course::first_drive());
+        }
         app.insert_resource(Keys::default());
         app.insert_resource(Waited::default());
         app.insert_resource(Chase::default());
@@ -40,14 +47,47 @@ impl Plugin for CopperCutPlugin {
         app.add_system(read_keys);
         if !film::is_asked() && !pace::is_asked() {
             flow::set_up(app);
+            app.world_mut().resource_mut::<flow::Flow>().end = route;
         }
         app.add_system_in(Phase::FixedStep, drive.before(PhysicsSystems::Dim3));
         app.add_system_in(Phase::FixedStep, read_car.after(PhysicsSystems::Dim3));
         app.add_system(shown::follow);
+        app.add_system(boom::look_around.before(chase::follow));
         app.add_system(chase::follow);
         screen::set_up(app);
         film::set_up(app);
         pace::set_up(app);
+    }
+}
+
+/// Puts the route of the pack that `COPPER_ROUTE` names into a game, with its road and its
+/// solid things. Returns the station at which its drive ends. Without the variable, or
+/// with a pack that cannot be read, the game has neither, and the road is that of the
+/// first drive.
+fn on_a_route(app: &mut App) -> Option<f64> {
+    let folder = route::folder()?;
+    let solids = collision::read(&collision::folder_of(&folder));
+    let (route, solids) = match (route::read(&folder), solids) {
+        (Ok(route), Ok(solids)) => (route, solids),
+        (Err(error), _) | (_, Err(error)) => {
+            log::error!("the route is not read, the road is that of the first drive: {error}");
+            return None;
+        }
+    };
+    let end = route.end;
+    app.insert_resource(route.course.clone());
+    app.insert_resource(route);
+    app.insert_resource(solids);
+    Some(end)
+}
+
+/// Where a car is put: at the start, or back on the road at a station of the survey. On
+/// the route of a pack, or on the road of the first drive.
+fn put(route: Option<&Route>, surveyed: Option<f64>) -> Transform {
+    match (route, surveyed) {
+        (Some(route), Some(station)) => route.recovery(station),
+        (Some(route), None) => route.start,
+        (None, station) => road::recovery(station.unwrap_or(road::START)),
     }
 }
 
@@ -107,6 +147,8 @@ pub struct Car {
     pub right: f64,
     /// How far each wheel has rolled, in radians of one turn.
     pub rolled: [f32; 4],
+    /// The frames for which nothing solid has been under it.
+    pub off_the_ground: u8,
 }
 component!(Car);
 
@@ -173,35 +215,48 @@ impl Default for EngineNow {
 }
 
 /// Where the car is put in this frame, if it is put anywhere.
-fn put_back(keys: &Keys, course: &Course, car: &Car, place: Vec3) -> Option<Transform> {
+fn put_back(
+    keys: &Keys,
+    (course, route): (&Course, Option<&Route>),
+    car: &Car,
+    place: Vec3,
+) -> Option<Transform> {
     if let Some(check) = keys.check.and_then(|check| CHECKS.get(check)) {
         return Some(chase::stands(check));
     }
     if keys.back_to_start {
-        return Some(road::recovery(road::START));
+        return Some(put(route, None));
     }
     let station = car.station?;
     let fallen = course
         .road
         .place_of(place.as_dvec3(), Some((station, 20.0)));
     let before = course.surveyed(station) - BACK;
-    (keys.back_on_road || fallen.height < -FALLEN).then(|| road::recovery(before))
+    let has_left = car.off_the_ground >= OFF_THE_GROUND || fallen.height < -FALLEN;
+    (keys.back_on_road || has_left).then(|| put(route, Some(before)))
 }
 
 /// Puts the car on the road once the ground is there, and back on it when asked, or when
-/// it has fallen off the mountain.
+/// it has left the ground: at once, before it falls.
 fn place_car(
-    colliders: Res<ModelColliders>,
+    (colliders, solid): (Res<ModelColliders>, Res<PhysicsWorld>),
     keys: Res<Keys>,
-    course: Res<Course>,
+    (course, route): (Res<Course>, OptionalRes<Route>),
     is_plain: Res<Plain>,
-    mut cars: Query<(&mut Car, &mut Transform, &mut Velocity)>,
+    mut cars: Query<(Entity, &mut Car, &mut Transform, &mut Velocity)>,
     mut state: (ResMut<Waited>, ResMut<Chase>),
     mut commands: Commands,
 ) {
     let (waited, chase) = (&mut state.0, &mut state.1);
-    if let Some((mut car, mut transform, mut velocity)) = cars.iter_mut().next() {
-        if let Some(pose) = put_back(&keys, &course, &car, transform.position) {
+    if let Some((entity, mut car, mut transform, mut velocity)) = cars.iter_mut().next() {
+        let is_over = collision::is_over_ground(&solid, entity, transform.position);
+        car.off_the_ground = if is_over {
+            0
+        } else {
+            car.off_the_ground.saturating_add(1)
+        };
+        let on = (&*course, route.get());
+        if let Some(pose) = put_back(&keys, on, &car, transform.position) {
             *car = Car::default();
             *transform = pose;
             *velocity = Velocity::default();
@@ -220,7 +275,7 @@ fn place_car(
     }
     commands.spawn((
         Name::new("Car"),
-        road::recovery(road::START),
+        put(route.get(), None),
         RigidBodyType::Dynamic,
         car::shell(),
         car::mass(),
@@ -260,6 +315,9 @@ pub(crate) fn read_keys(
         } else {
             chase.from_the_seat = !chase.from_the_seat;
         }
+    }
+    if keyboard.just_pressed(KeyCode::V) {
+        chase.far = !chase.far;
     }
     if keyboard.just_pressed(KeyCode::H) {
         block.speed = !block.speed;

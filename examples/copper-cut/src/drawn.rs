@@ -80,6 +80,12 @@ pub fn last_pavement(pieces: &[Piece]) -> Option<String> {
 /// Adds the making of the road to a game.
 pub fn set_up(app: &mut App) {
     app.insert_resource(Straight::default());
+    // On the route of a pack the car stands on the solid things of the pack, and the road
+    // of the first drive is not made.
+    if app.world().contains_resource::<crate::collision::Solids>() {
+        app.add_startup_system(crate::collision::stand);
+        return;
+    }
     app.add_startup_system(make_road);
     app.add_system(lay_pavement);
 }

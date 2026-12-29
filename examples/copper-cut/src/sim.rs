@@ -3,7 +3,7 @@
 use vibe_engine::core::{Clock, CorePlugin, FixedTime};
 use vibe_engine::ecs::Entity;
 use vibe_engine::physics::{
-    ColliderShape, PhysicsPlugin, SurfaceKind, VehicleDrive, VehicleState, Velocity,
+    ColliderShape, PhysicsPlugin, PhysicsWorld, SurfaceKind, VehicleDrive, VehicleState, Velocity,
 };
 use vibe_engine::prelude::*;
 
@@ -85,6 +85,41 @@ impl Sim {
             place: None,
             line: (right, None),
         }
+    }
+
+    /// The car among the solid things of a pack, with its road contact at `at`.
+    #[must_use]
+    pub fn on_solids(solids: &crate::collision::Solids, at: Transform) -> Self {
+        let mut app = app();
+        for solid in solids.colliders() {
+            app.world_mut().spawn(solid);
+        }
+        let car = spawn_car(&mut app, at);
+        Self {
+            app,
+            car,
+            driver: Driver::default(),
+            course: None,
+            place: None,
+            line: (crate::autopilot::LANE, None),
+        }
+    }
+
+    /// Whether something solid is under the car ([`crate::collision::is_over_ground`]).
+    #[must_use]
+    pub fn is_over_ground(&self) -> bool {
+        let world = self.app.world().resource::<PhysicsWorld>();
+        crate::collision::is_over_ground(world, self.car, self.transform().position)
+    }
+
+    /// Gives the car a speed along its nose, in m/s.
+    pub fn launch(&mut self, speed: f32) {
+        let linear = self.transform().forward() * speed;
+        let velocity = Velocity {
+            linear,
+            ..Velocity::default()
+        };
+        self.app.world_mut().insert(self.car, velocity);
     }
 
     /// One step of 1/60 s with what a driver does.
