@@ -121,6 +121,19 @@ pub enum IndirectLight {
     SkyOnly,
 }
 
+/// How much of the sky each surface sees (REQ-RND-156). It is for [`IndirectLight::SkyOnly`]: the
+/// probes know it themselves, and with them this is not used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SkyOpenness {
+    /// From a volume around the camera, whose cells are the narrower the higher the tier: 1 m and
+    /// 4 m for `Low`, 0.5 m near the camera for `Medium`, and 0.25 m for `High` and `Ultra`.
+    /// Threads make it while the game runs, about 50 ms for 4,096 cells.
+    Cells(QualityTier),
+    /// Every surface has the light of the whole sky, also under a roof.
+    #[default]
+    None,
+}
+
 /// Ambient occlusion: how open each pixel is to the light around it.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum Occlusion {

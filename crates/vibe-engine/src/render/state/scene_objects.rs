@@ -24,6 +24,7 @@ use crate::render::model::{self, Model, ModelPart};
 use crate::render::textures::{of_files, with_contents, TextureId};
 
 use new_table::{surface_kind, NewTable, Piece};
+use one_colour::in_one_colour;
 
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
@@ -195,6 +196,7 @@ impl RenderState {
                         glass: [0.0; 2],
                         thin: model::Thin::default(),
                         double_sided: false,
+                        shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -213,6 +215,7 @@ impl RenderState {
                         glass: part.glass,
                         thin: part.thin,
                         double_sided: part.double_sided,
+                        shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -258,13 +261,15 @@ impl RenderState {
         let first = new.objects.len();
         let in_levels = new.in_levels(&piece);
         let is_finest = in_levels.as_ref().is_none_or(|part| part.is_finest);
-        if piece.kind != SurfaceKind::Transparent && is_finest {
+        // Bounced light does not meet what is not seen (REQ-RND-157).
+        if piece.kind != SurfaceKind::Transparent && is_finest && piece.is_seen() {
             new.traced.push(TraceObject {
                 mesh: Arc::clone(&piece.mesh.proxy),
                 row,
                 size: piece.mesh.radius(),
                 albedo: self.average_albedo(piece.material, piece.textures[0]),
                 emissive: self.average_emission(piece.material, piece.textures[3]),
+                cover: self.cover(&piece),
             });
         }
         if is_finest {
@@ -282,6 +287,8 @@ impl RenderState {
             material: material.clone(),
             kind: piece.kind,
             double_sided: piece.double_sided,
+            seen: piece.is_seen(),
+            cast_shadows: piece.casts_shadows(),
             hides_repeats,
             row,
             local: chunk.bounds,
@@ -320,13 +327,18 @@ impl RenderState {
         if !self.hides_repeats(piece) {
             flags |= piece.mesh.second_maps();
         }
+        if !piece.is_seen() {
+            flags = in_one_colour(&mut values, flags);
+        }
         values.set_texture_flags(flags);
         (values, bound.map(|bound| bound.group))
     }
 
-    /// Adds what rays hit of a piece, if there are rays.
+    /// Adds what rays hit of a piece, if there are rays. They are those of the shadow of a
+    /// lamp, so what casts no shadow is not among them (REQ-RND-157).
     fn add_ray_piece(&self, new: &mut NewTable, piece: &Piece<'_>, row: u32) {
         if piece.kind == SurfaceKind::Transparent
+            || !piece.casts_shadows()
             || !RasterRays::wants(&self.context, &self.settings.config)
         {
             return;
@@ -360,6 +372,21 @@ impl RenderState {
     fn average_albedo(&self, material: &Material, texture: Option<TextureId>) -> Vec3 {
         let average = texture.and_then(|texture| self.textures.average_color(texture));
         material.base_color.truncate() * average.unwrap_or(Vec3::ONE)
+    }
+
+    /// The part of the light that a surface holds back: with a mask, the part of its texture
+    /// that is drawn (REQ-RND-156). It is that of the whole picture, also where a mesh shows only a
+    /// piece of it.
+    fn cover(&self, piece: &Piece<'_>) -> f32 {
+        let cutoff = piece.material.alpha_cutoff.unwrap_or_default();
+        if piece.kind != SurfaceKind::Masked || cutoff <= 0.0 {
+            return 1.0;
+        }
+        let alpha = piece.material.base_color.w;
+        match piece.textures[0].and_then(|texture| self.textures.mask_shares(texture)) {
+            Some(shares) => shares.drawn(alpha, cutoff),
+            None => f32::from(alpha >= cutoff),
+        }
     }
 
     /// The light that a material gives off, on average over its emissive texture, for the
@@ -440,6 +467,7 @@ mod level_tests;
 #[cfg(test)]
 mod memory_tests;
 mod new_table;
+mod one_colour;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod ray_tests;
 #[cfg(test)]

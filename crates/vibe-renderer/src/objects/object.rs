@@ -23,6 +23,12 @@ pub struct DrawObject {
     pub kind: SurfaceKind,
     /// Whether the back of the triangles is visible.
     pub double_sided: bool,
+    /// Whether the scene and the model let a view show it (REQ-RND-157). Whether one does is
+    /// [`super::ObjectTable::is_seen`].
+    pub seen: bool,
+    /// Whether the scene and the model let it cast a shadow (REQ-RND-157). Whether it does
+    /// is [`Self::is_caster`].
+    pub cast_shadows: bool,
     /// Whether its material hides the repeats of its maps (REQ-RND-085). Only for solid objects.
     pub hides_repeats: bool,
     /// Row of the table with the transform and the values of the material.
@@ -55,6 +61,13 @@ impl DrawObject {
     pub fn is_finest(&self) -> bool {
         let part = self.in_levels.as_ref();
         part.is_none_or(|part| part.is_finest)
+    }
+
+    /// Whether it is drawn into the shadow maps of the sun and of the lamps: it is allowed to
+    /// cast a shadow (REQ-RND-157), and it is not a blended surface.
+    #[must_use]
+    pub fn is_caster(&self) -> bool {
+        self.cast_shadows && self.kind != SurfaceKind::Transparent
     }
 
     pub(super) fn batch_key(&self) -> BatchKey {

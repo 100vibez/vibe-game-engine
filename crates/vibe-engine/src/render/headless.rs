@@ -247,6 +247,14 @@ impl HeadlessRenderer {
         self.frames.state.features.probes_rest()
     }
 
+    /// Whether the light of the surroundings is still being found after the frames rendered so far:
+    /// by the probes of indirect light, or by the threads that look how open the sky is. A picture
+    /// of a still scene can still change until then.
+    #[must_use]
+    pub fn measures_light(&self) -> bool {
+        self.frames.state.features.measures_light()
+    }
+
     /// How often each probe measured the scene as the last frame had it: `u32::MAX` once they
     /// rest, 0 while a newer scene for their rays is being prepared. `None` when there are no
     /// probes, or before the first frame.

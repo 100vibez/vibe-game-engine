@@ -10,7 +10,7 @@ vibe-core = { path = "../vibe-core" }
 glam.workspace = true
 # The strength of the glow of a material (REQ-RND-059), and the extensions that this library
 # does not know as plain JSON, such as the clear coat (REQ-RND-152).
-gltf = { workspace = true, features = ["KHR_materials_emissive_strength", "KHR_materials_transmission", "KHR_texture_transform", "extensions"] }
+gltf = { workspace = true, features = ["KHR_materials_emissive_strength", "KHR_materials_transmission", "KHR_texture_transform", "extensions", "extras"] }
 image.workspace = true
 log.workspace = true
 thiserror.workspace = true

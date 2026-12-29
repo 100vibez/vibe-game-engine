@@ -283,6 +283,7 @@ impl ObjectTable {
     fn note_new_settings(&mut self) {
         for object in self.objects.iter().filter(|o| o.in_levels.is_some()) {
             self.still_changes.push(object.bounds);
+            self.still_casters.changes.push(object.bounds);
             self.changes.push(object.bounds);
             self.changed_entities.push(Some(object.entity));
         }

@@ -11,8 +11,8 @@ use crate::game_feature::Added;
 use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, Smoothing, SunShadows,
-    Surface, Transparent,
+    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, SkyOpenness,
+    Smoothing, SunShadows, Surface, Transparent,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -209,6 +209,8 @@ pub struct RenderConfig {
     pub ray_shadow_denoiser: crate::rays::RayShadowDenoiser,
     /// Light that arrives from around a place.
     pub indirect_light: IndirectLight,
+    /// How much of the sky each surface sees.
+    pub sky_openness: SkyOpenness,
     /// How solid objects are drawn and lit.
     pub surface: Surface,
     /// The colour behind everything in a frame without a surface ([`Surface::None`]). With the
@@ -269,6 +271,7 @@ impl Default for RenderConfig {
             ray_shadows: None,
             ray_shadow_denoiser: Default::default(),
             indirect_light: IndirectLight::SkyOnly,
+            sky_openness: SkyOpenness::None,
             surface: Surface::Deferred,
             background: [0; 3],
             occlusion: Occlusion::None,
@@ -303,6 +306,9 @@ pub struct DebugSettings {
     /// checking the light model. 0 gives no light from the sky. The background
     /// is black.
     pub uniform_sky: Option<f32>,
+    /// Shows what only casts a shadow (REQ-RND-157), in one colour, so that an author finds
+    /// it. The viewport of an editor sets it; a game never does.
+    pub shadow_only_shown: bool,
 }
 
 impl Default for DebugSettings {
@@ -312,6 +318,7 @@ impl Default for DebugSettings {
             hiz_mip: 0,
             ssr_debug_mode: 0,
             uniform_sky: None,
+            shadow_only_shown: false,
         }
     }
 }
