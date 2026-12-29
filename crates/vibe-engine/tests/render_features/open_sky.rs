@@ -1,6 +1,8 @@
 //! REQ-RND-156, ADR-0227: a surface gets the light of the part of the sky that it sees.
 
 use vibe_engine::math::Vec3;
+use vibe_engine::prelude::Transform;
+use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
     AmbientLight, DirectionalLight, Material, QualityTier, RenderConfig, SkyOpenness,
 };
@@ -46,6 +48,14 @@ fn light(scene: &TestScene, place: Vec3, openness: SkyOpenness) -> Option<f32> {
 
 /// The same under a sky of another brightness.
 fn light_under(sky: f32, scene: &TestScene, place: Vec3, openness: SkyOpenness) -> Option<f32> {
+    let mut renderer = at_rest(sky, scene, openness)?;
+    let picture = renderer.render_hdr(20).expect("a frame should render");
+    let (x, y) = scene.pixel(place, SIZE.0, SIZE.1);
+    Some(picture.get_pixel(x, y).0[1])
+}
+
+/// A renderer whose cells are all there, or `None` without a GPU.
+fn at_rest(sky: f32, scene: &TestScene, openness: SkyOpenness) -> Option<HeadlessRenderer> {
     let mut config = RenderConfig {
         sky_openness: openness,
         ..Default::default()
@@ -61,13 +71,11 @@ fn light_under(sky: f32, scene: &TestScene, place: Vec3, openness: SkyOpenness) 
     for _ in 0..2000 {
         renderer.run(1).expect("a frame should render");
         if !renderer.measures_light() {
-            let picture = renderer.render_hdr(20).expect("a frame should render");
-            let (x, y) = scene.pixel(place, SIZE.0, SIZE.1);
-            return Some(picture.get_pixel(x, y).0[1]);
+            return Some(renderer);
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    panic!("the light at {place} does not come to rest");
+    panic!("the cells do not come to rest");
 }
 
 /// Whether a ray meets a box.
@@ -251,5 +259,49 @@ fn req_rnd_156_a_smooth_floor_mirrors_a_wall_that_the_sun_lights() {
             (0.5..1.5).contains(&(light / whole)),
             "{tier:?}: {light}, the wall {whole}"
         );
+    }
+}
+
+/// Moves the camera and all things but those that are longer than 30 m.
+fn drive(renderer: &mut HeadlessRenderer, by: Vec3) {
+    let world = renderer.world_mut();
+    let mut all = world.query::<&mut Transform>();
+    for mut place in all.iter_mut(world) {
+        if place.scale.max_element() < 30.0 {
+            place.position += by;
+        }
+    }
+}
+
+// REQ-RND-156, criterion 4
+#[test]
+fn req_rnd_156_a_thing_that_drives_under_a_span_darkens_without_a_step() {
+    let span = [v(4.0, 5.0, -20.0), v(10.0, 6.0, 20.0)];
+    let thing = [v(-1.0, 0.0, -1.0), v(1.0, 1.0, 1.0)];
+    let place = v(0.3, 1.0, 0.2);
+    let scene = scene(v(0.5, 2.6, 2.6), place, &[span, thing], &matt());
+    let Some(whole) = light(&scene, place, SkyOpenness::None) else {
+        return;
+    };
+    for tier in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
+        let mut renderer = at_rest(1.0, &scene, SkyOpenness::Cells(tier)).expect("a GPU");
+        renderer.set_frame_seconds(1.0 / 60.0);
+        let (x, y) = scene.pixel(place, SIZE.0, SIZE.1);
+        // 6 m/s, from 4 m before the span to 4 m behind it.
+        let mut next = || {
+            drive(&mut renderer, v(0.1, 0.0, 0.0));
+            let picture = renderer.render_hdr(1).expect("a frame should render");
+            // As fast as a game, so that the threads have their time.
+            std::thread::sleep(std::time::Duration::from_millis(8));
+            picture.get_pixel(x, y).0[1] / whole
+        };
+        let lights: Vec<f32> = (0..150).map(|_| next()).collect();
+        let steps = lights.windows(2).map(|pair| (pair[1] - pair[0]).abs());
+        let step = steps.fold(0.0, f32::max);
+        let (first, last) = (lights[0], lights[149]);
+        let darkest = lights.iter().copied().fold(1.0, f32::min);
+        println!("{tier:?}: {first:.3}, {darkest:.3}, {last:.3}, largest step {step:.3}");
+        assert!(darkest < 0.7 * first.min(last), "{tier:?}: {darkest}");
+        assert!(step < 0.05, "{tier:?}: a step of {step}");
     }
 }

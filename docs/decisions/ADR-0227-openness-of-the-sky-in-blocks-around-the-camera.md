@@ -44,5 +44,6 @@ Option 3, made on the processor.
 - What is smaller than a cell is not seen. A parapet of 0.55 m needs `High`.
 - The triangles are those of the simplified meshes that the probes use.
 - A thing that moves takes the light of the place where it is, and does not darken the ground under it. This is left to ambient occlusion.
+- **A thing that moves does not darken its own inside.** The rays leave it out while it moves. A closed room was measured with 0.00 of the light of the sky at rest. Soon after it began to drive this became 1.00 within one frame, and 0.00 again about 0.6 s after it stopped. The answer is a small volume in the space of the thing, made once from its own mesh and multiplied with this one. It is not built.
 - Only matt light comes back. The glare of the sun on a wet or smooth wall is left out, and in place of the light of the sky on the wall there is a flat grey. So such a wall is too dark in a mirror: on one wet rock in a measured scene, glare was 52 % of the light towards the mirror and the light of the sky 24 %. The matt light of the sun, 20 %, was given as 0.053 where the picture had 0.047. Glare in a cell is #1683.
 - Light of the sun comes back once, from things within 128 m, and in one colour for all cells. Lamps send none back. A stored block holds the light that comes back for one sun, and all else for every sun.

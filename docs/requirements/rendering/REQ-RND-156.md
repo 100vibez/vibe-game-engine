@@ -36,6 +36,7 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 |---|---|
 | 1 | `req_rnd_156_a_place_sees_as_much_of_the_sky_as_many_rays_find` and `req_rnd_156_a_closed_room_sees_nothing_and_a_cell_in_a_wall_sees_the_free_side` in `crates/vibe-renderer/src/sky_openness/block/tests.rs` |
 | 2 | `req_rnd_156_a_smooth_floor_mirrors_the_sky_only_where_it_is_open` in `crates/vibe-engine/tests/render_features/open_sky.rs`; `req_rnd_156_the_bits_of_a_place_tell_a_narrow_strip_of_sky_from_the_walls_beside_it` in `block/tests.rs`; `req_rnd_156_every_direction_finds_the_rays_around_it` in `crates/vibe-renderer/src/sky_openness/up_table.rs` |
+| 4 | `req_rnd_156_a_thing_that_drives_under_a_span_darkens_without_a_step` in `crates/vibe-engine/tests/render_features/open_sky.rs` |
 | 5 | `req_rnd_156_a_drive_asks_once_for_each_block_and_none_loses_its_place` in `crates/vibe-renderer/src/sky_openness/window.rs` |
 | 7, 8 | `req_rnd_156_a_card_of_leaves_holds_back_its_cover` and `req_rnd_156_a_block_is_the_same_however_often_it_is_made` in `block/tests.rs` |
 | 10 | `req_rnd_156_a_place_in_the_shade_gets_the_sun_back_from_a_wall_that_it_lights` in `block/tests.rs`; `req_rnd_156_a_smooth_floor_mirrors_a_wall_that_the_sun_lights` in `crates/vibe-engine/tests/render_features/open_sky.rs` |
@@ -45,5 +46,7 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 The 14 % are measured and come from the form in which a cell is stored: four numbers, the part of the directions that is open and their mean. The worst cases are 12 % in the cut and at the wall and 13 % under the span. Without this requirement the shade of such places is two to five times too bright. For matt light a form with nine numbers could come nearer, at the cost of more memory and more reads at each pixel. It is left for a higher level later. For mirrored light neither form is enough: on the floor of a cut that leaves 10 % of all directions open, a mirrored ray whose surroundings are 98 % open was given 11 % from four numbers and 32 % from nine. So a cell also keeps a bit for each ray that goes up. One of 64 bits stands for about 10° around its ray. The test of criterion 2 fails at Low and Medium for that reason at present: a ray that passes about 5° beside the edge of a span mirrors 0.42 of the sky, where less than 0.40 is asked. At High, with 128 bits, it mirrors 0.17.
 
 Criterion 9 named no measure of the time at first. The median of five pairs was added after the first runs, one of which was over 0.5 ms at Medium; the limit is the same. In two places of a measured scene Medium takes 0.47 ms more (0.51 in the worst pair) and 0.38 ms (0.42).
+
+Criterion 3 is not met. The inside of a thing that moves has the light of the full sky, because the rays leave out what moves. It needs a volume of its own, which is not built.
 
 Not covered: the glare of the sun on a smooth or wet wall, which is missing where the wall is mirrored (#1683); light that bounces more than once, which the light probes measure ([REQ-RND-020](REQ-RND-020.md)), and storing the volume in a pack (#1676).
