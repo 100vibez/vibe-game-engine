@@ -56,11 +56,18 @@ fn wall(distance: f32, height: f32, fog: Option<FogSettings>, air: LitAir) -> Op
     Some(renderer.render_hdr(1).expect("a frame should render"))
 }
 
-/// The largest difference between two pictures, in any channel of any pixel.
+/// The largest difference between two pictures of one size, in red, green or blue of any
+/// pixel. Each of them is a number: a channel that is none would count as no difference.
 pub(crate) fn largest(a: &Rgba32FImage, b: &Rgba32FImage) -> f32 {
+    let (size, other) = (a.dimensions(), b.dimensions());
+    assert_eq!(size, other, "the pictures have one size");
     let pairs = a.pixels().zip(b.pixels());
     pairs.fold(0.0, |most, (a, b)| {
-        (0..3).fold(most, |most, c| most.max((a.0[c] - b.0[c]).abs()))
+        (0..3).fold(most, |most, c| {
+            let (a, b) = (a.0[c], b.0[c]);
+            assert!(a.is_finite() && b.is_finite(), "{a} or {b} is no number");
+            most.max((a - b).abs())
+        })
     })
 }
 
@@ -74,8 +81,15 @@ fn through(wall: Vec3, seen: f32) -> Vec3 {
     wall * seen + Vec3::from(FOG) * (1.0 - seen)
 }
 
-fn assert_near(measured: Vec3, expected: Vec3, what: &str) {
+/// A light is within 1 % of the expected one in each colour. The expected light is above
+/// nothing and both are numbers: two lights below nothing would be near each other, too.
+pub(crate) fn assert_near(measured: Vec3, expected: Vec3, what: &str) {
+    println!("{what}: {measured}, expected {expected}");
     for c in 0..3 {
+        assert!(
+            measured[c].is_finite() && expected[c].is_finite() && expected[c] > 0.0,
+            "{what}: {measured} and {expected} are no light to compare"
+        );
         let ratio = measured[c] / expected[c];
         assert!(
             (ratio - 1.0).abs() < 0.01,
@@ -235,4 +249,51 @@ fn req_rnd_151_a_mirror_image_in_level_water_counts_the_whole_way() {
         let ratio = fogged[c] / expected[c];
         assert!((ratio - 1.0).abs() < 0.03, "{fogged}, expected {expected}");
     }
+}
+
+/// A picture of one light.
+pub(crate) fn flat(size: (u32, u32), light: [f32; 4]) -> Rgba32FImage {
+    Rgba32FImage::from_pixel(size.0, size.1, image::Rgba(light))
+}
+
+// The comparisons of these tests, tested without a GPU: what is no picture of light is no
+// equal picture.
+#[test]
+fn the_largest_difference_is_that_of_red_green_or_blue() {
+    let grey = flat((2, 2), [0.5, 0.5, 0.5, 1.0]);
+    let mut other = flat((2, 2), [0.5, 0.5, 0.5, 0.0]);
+    assert_eq!(
+        largest(&grey, &other),
+        0.0,
+        "what covers a pixel is no light"
+    );
+    other.get_pixel_mut(1, 1).0[2] = 0.75;
+    assert_eq!(largest(&grey, &other), 0.25);
+}
+
+#[test]
+#[should_panic(expected = "no number")]
+fn the_largest_difference_refuses_a_channel_that_is_no_number() {
+    let grey = flat((2, 2), [0.5, 0.5, 0.5, 1.0]);
+    let none = flat((2, 2), [f32::NAN, f32::NAN, f32::NAN, 1.0]);
+    largest(&grey, &none);
+}
+
+#[test]
+#[should_panic(expected = "one size")]
+fn the_largest_difference_refuses_pictures_of_two_sizes() {
+    let grey = flat((2, 2), [0.5, 0.5, 0.5, 1.0]);
+    largest(&grey, &flat((2, 1), [0.5, 0.5, 0.5, 1.0]));
+}
+
+#[test]
+#[should_panic(expected = "no light to compare")]
+fn a_light_below_nothing_is_near_no_other() {
+    assert_near(Vec3::splat(-0.25), Vec3::splat(-0.25), "below nothing");
+}
+
+#[test]
+#[should_panic]
+fn a_light_that_is_no_number_is_near_no_other() {
+    assert_near(Vec3::splat(f32::NAN), Vec3::splat(0.5), "no number");
 }

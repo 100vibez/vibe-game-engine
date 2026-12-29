@@ -5,6 +5,7 @@
 //! the picture is as far as the wall. The fog is not lit unless a test says so: its colours
 //! are its light as the camera shows it.
 
+pub(crate) use crate::clear_air::assert_near;
 use crate::clear_air::{largest, middle};
 use crate::common::*;
 use image::Rgba32FImage;
@@ -143,17 +144,6 @@ pub(crate) fn through(place: Vec3, depth: [f32; 3], colour: [f32; 3]) -> Vec3 {
     place * seen + Vec3::from(colour) * (Vec3::ONE - seen)
 }
 
-pub(crate) fn assert_near(measured: Vec3, expected: Vec3, what: &str) {
-    println!("{what}: {measured}, expected {expected}");
-    for c in 0..3 {
-        let ratio = measured[c] / expected[c];
-        assert!(
-            (ratio - 1.0).abs() < 0.01,
-            "{what}: {measured}, expected {expected}"
-        );
-    }
-}
-
 /// Criterion 1: at a knot the fog has the depth of the knot for each colour, and between two
 /// knots the depth is straight between theirs. In both ways to light surfaces.
 #[test]
@@ -288,6 +278,7 @@ fn req_rnd_159_lit_fog_of_a_curve_has_the_light_of_other_lit_fog() {
 #[test]
 fn req_rnd_159_the_other_numbers_of_the_fog_play_no_part_in_a_curve() {
     let view = View::at(50.0);
+    let plain = require_gpu!(view.picture(None));
     let as_it_is = require_gpu!(view.picture(Some(&fog(knots(), None))));
     let changed = FogSettings {
         density: 5.0,
@@ -299,5 +290,20 @@ fn req_rnd_159_the_other_numbers_of_the_fog_play_no_part_in_a_curve() {
         ..fog(knots(), None)
     };
     let other = require_gpu!(view.picture(Some(&changed)));
-    assert_eq!(largest(&as_it_is, &other), 0.0);
+    assert_same_in_fog(&plain, [&as_it_is, &other]);
+}
+
+/// Two pictures in fog are the same, and the fog is seen in them: they differ from `plain`,
+/// the picture without fog. Two pictures of nothing would be the same, too.
+fn assert_same_in_fog(plain: &Rgba32FImage, [one, other]: [&Rgba32FImage; 2]) {
+    let change = largest(plain, one);
+    assert!(change > 0.02, "the fog is seen: it changes {change}");
+    assert_eq!(largest(one, other), 0.0);
+}
+
+#[test]
+#[should_panic(expected = "the fog is seen")]
+fn two_black_pictures_are_not_the_same_fog() {
+    let black = crate::clear_air::flat((2, 2), [0.0, 0.0, 0.0, 1.0]);
+    assert_same_in_fog(&black, [&black, &black]);
 }
