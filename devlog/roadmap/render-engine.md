@@ -117,6 +117,8 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [ ] Frustum test and draw commands on the GPU.
 - [ ] Skip objects that are hidden behind others.
 - [x] Levels of detail, made by hand and chosen on the CPU (REQ-RND-155, ADR-0226). Not on the GPU yet.
+- [x] A mesh at many places without an entity for each, from code (REQ-RND-158, ADR-0228, #1622).
+- [ ] Places in scene files and packs, wind, and the last places of a tile shrinking before they go (#1622).
 
 ## Step 10: Indirect light and air
 

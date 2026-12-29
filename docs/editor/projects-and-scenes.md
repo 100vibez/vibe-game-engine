@@ -62,6 +62,7 @@ The window opens in the middle of the editor and does not block it: a change sho
 | Pipeline | Surface | Deferred, Forward, None (2D, with a background colour) |
 | Pipeline | Transparent objects | On or off |
 | Pipeline | [Levels of detail](../rendering/basics.md#levels-of-detail) | Off (the finest always), Low (coarser at half of the distance, without a change-over), Medium, High, Ultra |
+| Pipeline | [Places](../rendering/basics.md#one-mesh-at-many-places) | Off (none), Low (a quarter of the places, to half of the distance, without shadows of the sun), Medium, High, Ultra |
 | Shadows | Sun shadows, Lamp shadows | Off, Low, Medium, High, Ultra |
 | Shadows | Contact shadows | On or off |
 | Lighting | Indirect light | Sky only, Probes (light that bounces) |

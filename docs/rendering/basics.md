@@ -99,6 +99,36 @@ With three levels there are two changes. The third number is the size below whic
 - **Levels of detail** in the [project settings](../editor/projects-and-scenes.md#project-settings), `mesh_levels` in code, says how soon levels change: `Low` at half of the distance of `High` and at once, `Off` never.
 - `FrameCounts::camera` and `FrameCounts::sun_maps` have the triangles and draw calls of the picture and of each shadow map of the sun.
 
+### One mesh at many places
+
+Grass, scrub and stones are thousands of equal things. An entity for each of them costs time in every frame, also when it is not drawn. Give one entity the list of their places instead ([REQ-RND-158](../requirements/rendering/REQ-RND-158.md)):
+
+```rust
+use vibe_engine::prelude::*;
+
+let tufts = [Vec3::new(2.0, 0.0, -3.0), Vec3::new(2.4, 0.0, -3.1)];
+let places = tufts.map(|position| Place {
+    rotation: Quat::from_rotation_y(position.x),
+    scale: 0.8,
+    ..Place::at(position)
+});
+world.spawn((
+    Transform::default(),
+    Mesh::asset("assets/models/tuft.glb"),
+    Places::new(places).thinned(30.0, 90.0),
+));
+```
+
+The mesh is drawn once at each place and not where the entity is. A place is a position, a turn and one scale, seen from the entity, and the places move with it. They are not entities: nothing can be asked of one of them, no ray of the bounced light meets them, and no collider stands there. A stone that a car can hit stays an entity.
+
+- `thinned(near, far)`: up to `near` metres from the camera every place is drawn, from `far` on none, and between them fewer and fewer. The same ones stay when the camera moves, and the same ones are drawn in every run and on every machine.
+- The places are sorted into tiles, cubes of 16 m (`Places::in_tiles` takes another side). A frame decides for a tile, not for a place: all things of a tile have one level of detail, that of the nearest of them, and change it in the same frame.
+- All tiles of one mesh are one draw call for each of its materials.
+- Shadows of the sun follow the same thinning: a place that is drawn has its shadow, and one that is not has none.
+- A material that is blended with what is behind it is not drawn at places. Use one with holes (`alpha_cutoff`).
+- **Places** in the [project settings](../editor/projects-and-scenes.md#project-settings), `places` in code, has the levels of hardware: `Low` has a quarter of the places, to half of the distances, without shadows of the sun, `Medium` five eighths to three quarters of the distances, `Off` none.
+- Each place takes 272 bytes on the GPU for each material of the mesh. A list is made in code for now; scene files and packs do not hold it yet.
+
 ### Where files are read from
 
 The path of a model, of a texture of a `Material`, of the picture of a `Sprite` or a `Skybox`, of the sheet of a `SpriteAnimation` and of the font of a `TextOnScreen` or a `TextInWorld` is read against the **asset root**. A game names the root before it runs:
