@@ -384,3 +384,25 @@ fn a_normal_map_of_another_size_leaves_the_roughness_as_it_is() {
     let plain = importer.import("test", &source, &[TextureContent::MetallicRoughness]);
     assert_eq!(widened.expect("a png"), plain.expect("a png")[0]);
 }
+
+// REQ-RND-163: blocks and the averages of smaller sizes would change numbers.
+#[test]
+fn numbers_are_kept_as_they_are_whatever_the_settings_say() {
+    let encoder = Arc::new(Counting::default());
+    let importer = TextureImporter::new(Some(encoder.clone()), None);
+    let settings = PictureSettings {
+        compression: PictureCompression::Blocks,
+        generate_mips: true,
+        ..Default::default()
+    };
+    let import = |content| {
+        let textures = importer.import_with("map", &png(8, 8, 200), &[content], settings);
+        textures.expect("a picture").remove(0)
+    };
+    assert!(import(TextureContent::Color).is_compressed);
+    let calls = encoder.calls.load(Ordering::Relaxed);
+    let map = import(TextureContent::Numbers);
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), calls);
+    assert!(!map.is_compressed);
+    assert_eq!(map.levels, [[200, 50, 100, 255].repeat(64)]);
+}

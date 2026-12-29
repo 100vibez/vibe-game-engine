@@ -186,6 +186,28 @@ impl ClearCoat {
     }
 }
 
+/// What [`LevelWater`](crate::LevelWater) mirrors (REQ-RND-163).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum WaterReflection {
+    /// A view of the scene of its own, from below the surface.
+    #[default]
+    MirroredView,
+    /// The sky and the reflection probes, as every other surface does, without drawing the scene
+    /// again.
+    SkyAndProbes,
+}
+
+impl WaterReflection {
+    /// The version of a quality tier: the lowest has no view of its own.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        match tier {
+            QualityTier::Low => Self::SkyAndProbes,
+            QualityTier::Medium | QualityTier::High | QualityTier::Ultra => Self::MirroredView,
+        }
+    }
+}
+
 /// Which level of detail of a model is drawn, for models that have more than one (REQ-RND-155).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum MeshLevels {

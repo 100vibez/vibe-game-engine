@@ -3,11 +3,13 @@
 
 use std::sync::Arc;
 
+use vibe_assets::gpu_texture::TextureContent;
 use vibe_renderer::pass::{EvenLight, PassResources};
 use vibe_renderer::{ProbeScene, SceneLook, VolumePlace};
 
 use super::super::extraction::ExtractedSceneData;
 use super::RenderState;
+use crate::render::textures::TextureId;
 
 impl RenderState {
     /// The probes of this frame. With the first one, the frame is put together again with the
@@ -22,7 +24,10 @@ impl RenderState {
         // The water keeps the time that the world gave it, or none: the seconds that this
         // renderer counts are not a time of the world.
         passes.water = data.water;
-        let water_changed = self.features.set_water(data.water.is_some());
+        let map = data.water_map.as_ref().map(|map| TextureId::File(map.id));
+        let map = map.and_then(|map| self.textures.view(map, TextureContent::Numbers));
+        passes.water_map = map.cloned();
+        let water_changed = self.features.set_water(data.water.as_ref());
         let looks_changed = self.features.set_looks(data.lights.looks.is_some());
         let focus = &mut self.over_time.focus;
         let lens = focus.follow(data.lens.as_ref(), passes.delta_time);

@@ -1,9 +1,13 @@
 //! The reflection probes (ADR-0095) and the volumes of light probes of the world.
 
+use vibe_assets::AssetRoot;
 use vibe_core::ecs::{Active, Entity, World};
-use vibe_renderer::{ProbePlace, ProbeVolume, ReflectionProbe, VolumePlace};
+use vibe_renderer::{
+    DepthOfWater, ProbePlace, ProbeVolume, ReflectionProbe, VolumePlace, WaterDepth,
+};
 
-use super::world_transform;
+use super::super::asset_paths;
+use super::{with_names, world_transform, PictureOfSprites};
 
 /// Every reflection probe of the world, in its place.
 pub(super) fn collect_reflection_probes(world: &mut World) -> Vec<ProbePlace> {
@@ -47,10 +51,25 @@ pub(super) fn water(world: &mut World) -> Option<vibe_renderer::WaterBody> {
         log::warn!("Multiple active LevelWater components; only the first entity ({entity:?}) is reflected.");
         world.insert_resource(WaterWarning);
     }
+    let place = world_transform(world, entity);
+    let depth = world.get::<WaterDepth>(entity);
     Some(vibe_renderer::WaterBody {
         entity,
         water: settings,
         time: world_time(world),
+        depth: depth.map(|depth| DepthOfWater::of(depth, &place)),
+    })
+}
+
+/// The picture with the depth of `water`, if it names one (REQ-RND-163).
+pub(super) fn water_map(world: &mut World, water: Option<Entity>) -> Option<PictureOfSprites> {
+    let name = world.get::<WaterDepth>(water?)?.map.clone()?;
+    let root: AssetRoot = asset_paths::root_of(world);
+    with_names(world, |_, names| {
+        Some(PictureOfSprites {
+            id: asset_paths::texture_id(names, &name),
+            file: root.file_of(&name),
+        })
     })
 }
 

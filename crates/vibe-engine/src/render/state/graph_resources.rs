@@ -58,6 +58,7 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
 
 fn sync_scene_inputs(target: &mut PassResources, source: &PassResources) {
     target.water = source.water;
+    target.water_map.clone_from(&source.water_map);
     target.objects.clone_from(&source.objects);
     target.ray_snapshot.clone_from(&source.ray_snapshot);
     target.ray_lamp = source.ray_lamp;

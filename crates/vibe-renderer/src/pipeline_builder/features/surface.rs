@@ -8,9 +8,10 @@ use crate::pipeline_config::RenderConfig;
 use crate::sky_openness::Detail;
 use crate::slots::{
     AerialPerspective, ClearCoat, ContactShadows, IndirectLight, LampShadows, LightThrough,
-    LitAir as LitAirChoice, Occlusion, SkyOpenness, SunShadows, Surface,
+    LitAir as LitAirChoice, Occlusion, SkyOpenness, SunShadows, Surface, WaterReflection,
 };
 use crate::ssr::{Mirror, SsrSettings};
+use crate::water::WaterParts;
 use crate::QualityTier;
 
 impl FrameFeatures {
@@ -60,19 +61,28 @@ impl FrameFeatures {
         })
     }
 
-    /// How level water is lit, if the scene has some and the frame draws surfaces.
-    pub(super) fn water_shader(
+    /// How level water is drawn, if the scene has some and the frame draws surfaces.
+    pub(super) fn water_parts(
         &self,
         config: &RenderConfig,
         deferred: Option<bool>,
         shader: SurfaceShader,
-    ) -> Option<SurfaceShader> {
-        let is_drawn = self.has_water && deferred.is_some() && config.debug.mode.is_none();
-        // The water is one of the solid surfaces in the depth that the rays of a lamp start from,
-        // so what they found holds for it, too.
-        is_drawn.then_some(SurfaceShader {
-            ray_shadows: self.ray_shadows.is_some(),
+    ) -> Option<WaterParts> {
+        let has_depth =
+            (self.water_with_bed).filter(|_| deferred.is_some() && config.debug.mode.is_none())?;
+        // Water without a bed is one of the solid surfaces in the depth that the rays of a lamp
+        // start from and that the occlusion is measured on, so what they found holds for it, too.
+        // Over a bed the depth is that of the bed: the water reads the maps, as glass does.
+        let shader = SurfaceShader {
+            ray_shadows: self.ray_shadows.is_some() && !has_depth,
+            occlusion: shader.occlusion && !has_depth,
             ..shader
+        };
+        Some(WaterParts {
+            shader,
+            mirrors_view: config.water_reflection == WaterReflection::MirroredView,
+            has_depth,
+            hides_rays: has_depth && config.ssr_settings().is_some(),
         })
     }
 

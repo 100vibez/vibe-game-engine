@@ -3,12 +3,11 @@
 use std::ops::Range;
 
 use glam::{Mat4, Vec3};
-use vibe_core::ecs::Entity;
 use wgpu::Queue;
 
 use super::{BlendOrder, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::culling::Frustum;
-use crate::water::water_pieces;
+use crate::water::{water_pieces, WaterBody};
 use crate::work::{count_camera, CountedQueue, ViewCounts};
 
 /// Instances that are drawn with one call.
@@ -50,9 +49,11 @@ impl DrawList {
 pub struct CameraLists {
     pub opaque: DrawList,
     pub masked: DrawList,
-    /// What the pass of level water draws and lights. It is solid and in no other list.
+    /// Level water that is one of the solid surfaces in the depth. Its own pass draws and lights
+    /// it. It is empty for water whose bed is seen (REQ-RND-163).
     pub water: DrawList,
-    /// The numbers of the objects of [`Self::water`].
+    /// The numbers of the objects that the pass of level water draws. They are in no list but
+    /// [`Self::water`].
     pub(crate) water_objects: Vec<usize>,
     /// From far to near.
     pub transparent: DrawList,
@@ -169,14 +170,14 @@ impl ObjectTable {
     }
 
     /// Lists everything that the camera sees. While one level of detail gives way to another,
-    /// both are there. `water` is the entity of the level water that has a pass of its own.
+    /// both are there. `water` is the level water that has a pass of its own.
     #[must_use]
     pub fn camera_lists(
         &self,
         queue: &Queue,
         (view, projection): (&Mat4, &Mat4),
         eye: Vec3,
-        water: Option<Entity>,
+        water: Option<&WaterBody>,
     ) -> CameraLists {
         let frustum = Frustum::from_view_proj(&(*projection * *view));
         let order = BlendOrder::of(view);
@@ -188,22 +189,31 @@ impl ObjectTable {
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             }
         };
-        let water_objects = water.map_or_else(Vec::new, |entity| {
-            let is_seen = sees(SurfaceKind::Opaque);
-            water_pieces(&self.objects, entity, (&frustum, eye.y), is_seen)
+        // Water over a bed is in no depth and in no shadow, like everything that is seen through.
+        let has_depth = water.is_some_and(|water| water.depth.is_some());
+        let water_objects = water.map_or_else(Vec::new, |water| {
+            let is_seen = sees(if has_depth {
+                SurfaceKind::Transparent
+            } else {
+                SurfaceKind::Opaque
+            });
+            water_pieces(&self.objects, water.entity, (&frustum, eye.y), is_seen)
         });
         let is_water = |object: &DrawObject| {
             let same = |index: &usize| self.objects[*index].row == object.row;
             water_objects.iter().any(same)
         };
         let is_opaque = sees(SurfaceKind::Opaque);
+        let is_transparent = sees(SurfaceKind::Transparent);
         CameraLists {
             opaque: self.list_all(queue, Some(eye), |object| {
                 is_opaque(object) && !is_water(object)
             }),
-            water: self.list_all(queue, None, is_water),
+            water: self.list_all(queue, None, |object| !has_depth && is_water(object)),
             masked: self.list_all(queue, Some(eye), sees(SurfaceKind::Masked)),
-            transparent: self.list_back_to_front(queue, order, sees(SurfaceKind::Transparent)),
+            transparent: self.list_back_to_front(queue, order, |object| {
+                is_transparent(object) && !is_water(object)
+            }),
             water_objects,
         }
     }

@@ -55,7 +55,9 @@ impl MipChain {
     /// The average colour, in linear light. White if the image holds no colours.
     #[must_use]
     pub fn average_color(&self) -> [f32; 3] {
-        match self.levels.last().map(|level| level.pixels.as_slice()) {
+        let has_colours = self.content != TextureContent::Numbers;
+        let smallest = self.levels.last().filter(|_| has_colours);
+        match smallest.map(|level| level.pixels.as_slice()) {
             Some(&[r, g, b, _]) => [r, g, b].map(|value| SrgbCurve::get().decode(value)),
             _ => [1.0; 3],
         }
@@ -88,7 +90,7 @@ pub(super) fn full_size(
 fn kept_channels(rgba: &[u8], content: TextureContent) -> Vec<u8> {
     let pixels = rgba.as_chunks::<4>().0.iter();
     match content {
-        TextureContent::Color => rgba.to_vec(),
+        TextureContent::Color | TextureContent::Numbers => rgba.to_vec(),
         TextureContent::PremultipliedColor => pixels.flat_map(premultiplied).collect(),
         TextureContent::Normal => pixels
             .flat_map(|p| stored_direction(p[0], p[1], p[2]))
@@ -190,6 +192,7 @@ fn average(four: [&[u8]; 4], content: TextureContent, pixels: &mut Vec<u8>) {
         }
         TextureContent::MetallicRoughness => pixels.extend([plain(0), plain(1)]),
         TextureContent::Occlusion => pixels.push(plain(0)),
+        TextureContent::Numbers => pixels.extend([0, 1, 2, 3].map(plain)),
     }
 }
 

@@ -23,7 +23,7 @@ use crate::render::mesh_parts::Edges;
 use crate::render::model::{self, Model, ModelPart};
 use crate::render::textures::{of_files, with_contents, TextureId};
 
-use new_table::{surface_kind, NewTable, Piece};
+use new_table::{kind_over_bed, surface_kind, NewTable, Piece};
 use one_colour::in_one_colour;
 
 /// An entity whose objects are in the table.
@@ -41,6 +41,8 @@ pub(super) struct KnownEntity {
     glow: Option<(Vec3, Vec3)>,
     /// One row for each material, and the objects that use it.
     rows: Vec<(u32, Range<usize>)>,
+    /// Whether it is level water whose bed is seen.
+    over_bed: bool,
 }
 
 /// What the table was made from.
@@ -73,7 +75,8 @@ impl KnownEntity {
         let same_parts = self
             .divided
             .is_none_or(|(edges, parts)| edges.parts(other.transform) == parts);
-        self.entity == other.entity && same_material && same_mesh && same_assets && same_parts
+        let same_kind = self.entity == other.entity && self.over_bed == other.over_bed;
+        same_kind && same_material && same_mesh && same_assets && same_parts
     }
 }
 
@@ -157,6 +160,7 @@ impl RenderState {
                 transform: entity.transform,
                 divided,
                 rows,
+                over_bed: entity.over_bed,
             });
         }
         self.known.entities = known;
@@ -192,7 +196,7 @@ impl RenderState {
                         mesh: mesh.clone(),
                         material,
                         textures,
-                        kind: surface_kind(material),
+                        kind: kind_over_bed(entity, mesh, surface_kind(material)),
                         glass: [0.0; 2],
                         thin: model::Thin::default(),
                         double_sided: false,
@@ -211,7 +215,7 @@ impl RenderState {
                         mesh: part.mesh.clone(),
                         material: &part.material,
                         textures: part.textures,
-                        kind: part.kind,
+                        kind: kind_over_bed(entity, &part.mesh, part.kind),
                         glass: part.glass,
                         thin: part.thin,
                         double_sided: part.double_sided,

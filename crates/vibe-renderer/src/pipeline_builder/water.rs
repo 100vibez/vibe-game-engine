@@ -5,14 +5,13 @@ use super::scene::{lights, read_light_buffers};
 use super::FrameTargets;
 use crate::feature::RenderFeature;
 use crate::graph::RenderPassBuilder;
-use crate::pbr::SurfaceShader;
-use crate::water::WaterPass;
+use crate::water::{WaterParts, WaterPass};
 
 pub(super) struct WaterMirror {
-    settings: SurfaceShader,
-    passes: KeptPass<WaterPass, SurfaceShader>,
+    settings: WaterParts,
+    passes: KeptPass<WaterPass, WaterParts>,
 }
-version!(WaterMirror, SurfaceShader);
+version!(WaterMirror, WaterParts);
 
 impl RenderFeature for WaterMirror {
     fn name(&self) -> &'static str {
@@ -30,10 +29,11 @@ impl RenderFeature for WaterMirror {
                     .flatten(),
             )
             .write(targets.hdr);
+        let pass = pass.write_many(targets.roughness.filter(|_| self.settings.hides_rays));
         let pass = read_light_buffers(pass, targets);
         let plan = frame.plan();
-        let shader = self.settings;
-        let node = self.passes.node(plan, &shader);
+        let parts = self.settings;
+        let node = self.passes.node(plan, &parts);
         frame.add_kept(pass, targets, node, move |gpu| {
             WaterPass::new(
                 gpu.device,
@@ -41,7 +41,7 @@ impl RenderFeature for WaterMirror {
                 plan.width,
                 plan.height,
                 plan.depth_format,
-                shader,
+                parts,
             )
         });
     }

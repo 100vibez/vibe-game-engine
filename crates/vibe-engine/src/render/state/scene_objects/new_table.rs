@@ -10,10 +10,11 @@ use vibe_renderer::objects::{
 };
 use vibe_renderer::{
     DebugVisualization, GpuMesh, Material, MeshShadow, ModelUniformPbr, Surface, Transparent,
+    WaterBody,
 };
 
 use super::super::{ray_snapshot::RasterPiece, RenderState};
-use crate::render::extraction::CameraData;
+use crate::render::extraction::{CameraData, RenderableEntity};
 use crate::render::model::{ModelLevels, Thin};
 use crate::render::textures::MaterialTextures;
 
@@ -25,6 +26,26 @@ pub(super) fn surface_kind(material: &Material) -> SurfaceKind {
         SurfaceKind::Transparent
     } else {
         SurfaceKind::Opaque
+    }
+}
+
+/// The kind of a mesh of `entity`, which is `kind` for its material. Through a flat sheet of
+/// water with a bed the bed is seen, so the sheet is in no depth, and the bed gets the light of
+/// the sun (REQ-RND-163). A side wall of the same entity stays solid.
+pub(super) fn kind_over_bed(
+    entity: &RenderableEntity,
+    mesh: &GpuMesh,
+    kind: SurfaceKind,
+) -> SurfaceKind {
+    let mut bounds = mesh
+        .chunks
+        .iter()
+        .map(|chunk| chunk.bounds.transformed(&entity.transform));
+    let is_flat = entity.over_bed && bounds.all(|bounds| bounds.half_size.y <= 0.0001);
+    if is_flat && kind == SurfaceKind::Opaque {
+        SurfaceKind::Transparent
+    } else {
+        kind
     }
 }
 
@@ -125,7 +146,7 @@ impl RenderState {
     pub(in crate::render::state) fn camera_lists(
         &self,
         table: &mut ObjectTable,
-        (camera, water): (&CameraData, Option<Entity>),
+        (camera, water): (&CameraData, Option<&WaterBody>),
         seconds: f32,
     ) -> CameraLists {
         let config = &self.settings.config;
@@ -143,7 +164,7 @@ impl RenderState {
         table.choose_levels(
             queue,
             (view, &camera.projection, eye),
-            (levels, water),
+            (levels, water.map(|water| water.entity)),
             seconds,
         );
         // The views of the frame show the water as an ordinary surface.

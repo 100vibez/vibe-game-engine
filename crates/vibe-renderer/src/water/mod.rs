@@ -1,5 +1,6 @@
 //! A second view of opaque geometry above a level water mesh (ADR-0173).
 
+mod depth;
 mod lookup;
 mod pass;
 mod pipeline;
@@ -8,6 +9,9 @@ mod visible;
 use serde::{Deserialize, Serialize};
 use vibe_core::ecs::Entity;
 
+use crate::pbr::SurfaceShader;
+
+pub use depth::{DepthOfWater, WaterDepth};
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
 
@@ -37,4 +41,19 @@ pub struct WaterBody {
     /// The time of the world in the picture, in seconds, if the world has a clock. The
     /// ripples are at this time, and without one they stand (REQ-RND-093, criterion 1).
     pub time: Option<f32>,
+    /// How deep it is, if the scene says so with [`WaterDepth`]. The bed is seen through it then.
+    pub depth: Option<DepthOfWater>,
+}
+
+/// What the pass of the water is made for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct WaterParts {
+    /// How its own colour is lit.
+    pub shader: SurfaceShader,
+    /// Whether it mirrors a view of the scene of its own, or the sky and the probes.
+    pub mirrors_view: bool,
+    /// Whether the bed is seen through it.
+    pub has_depth: bool,
+    /// Whether what lies under it is kept from sending rays for the reflections on the screen.
+    pub hides_rays: bool,
 }

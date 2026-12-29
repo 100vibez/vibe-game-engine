@@ -80,6 +80,7 @@ impl TextureImporter {
         contents: &[TextureContent],
         settings: PictureSettings,
     ) -> Result<Vec<GpuTexture>, TextureError> {
+        let settings = settings_for(contents, settings);
         let files = self.files(source, contents, settings);
         let read = |(file, content): (&Option<PathBuf>, &TextureContent)| {
             read_kept(file.as_ref()?, *content, settings)
@@ -328,6 +329,18 @@ impl TextureImporter {
                 );
             }
         }
+    }
+}
+
+/// The settings with which the contents are made. Numbers have one size and no blocks.
+fn settings_for(contents: &[TextureContent], settings: PictureSettings) -> PictureSettings {
+    if !contents.contains(&TextureContent::Numbers) {
+        return settings;
+    }
+    PictureSettings {
+        generate_mips: false,
+        compression: PictureCompression::None,
+        ..settings
     }
 }
 

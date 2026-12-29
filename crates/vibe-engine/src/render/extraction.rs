@@ -47,9 +47,7 @@ pub(crate) use lights::{
 };
 pub(crate) use parallax::Followed;
 pub(crate) use pixel_art::{drawn_view, ArtGrid};
-#[cfg(test)]
-pub(crate) use sprites::PictureOfSprites;
-pub(crate) use sprites::{collect_sprites, ExtractedSprites, SpriteToDraw};
+pub(crate) use sprites::{collect_sprites, ExtractedSprites, PictureOfSprites, SpriteToDraw};
 pub(crate) use texts::{
     collect_texts, collect_world_texts, ExtractedMenu, ExtractedText, ExtractedTexts,
     ExtractedWorldText, SceneText,
@@ -74,6 +72,8 @@ pub(crate) struct RenderableEntity {
     pub model: Option<AssetId>,
     /// Whether the scene lets it be seen and cast a shadow (REQ-RND-157).
     pub shadow: MeshShadow,
+    /// Whether it is level water whose bed is seen through it (REQ-RND-163).
+    pub over_bed: bool,
 }
 
 /// Copies of the components of an entity, and when they were changed last.
@@ -236,6 +236,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                     mesh: Arc::clone(&known.mesh.1),
                     model: known.mesh.2,
                     shadow: mesh.shadow,
+                    over_bed: false,
                 }
             })
             .collect()
@@ -314,6 +315,8 @@ pub(crate) struct ExtractedSceneData {
     pub sky_picture: Option<AssetId>,
     /// The active body of level water, if any.
     pub water: Option<vibe_renderer::WaterBody>,
+    /// The picture with its depth, if it has one.
+    pub water_map: Option<PictureOfSprites>,
     /// The reflection probes, in their places.
     pub reflection_probes: Vec<vibe_renderer::ProbePlace>,
     /// The volumes of light probes, in their places.
@@ -365,7 +368,12 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     let start = std::time::Instant::now();
     let lights = collect_lights(world);
     let lighting = build_lighting(&lights);
-    let entities = collect_renderable_entities(world);
+    let mut entities = collect_renderable_entities(world);
+    let water = reflection_probes::water(world);
+    let over_bed = water.filter(|water| water.depth.is_some());
+    for entity in &mut entities {
+        entity.over_bed = over_bed.is_some_and(|water| water.entity == entity.entity);
+    }
     let (skybox, sky_picture) = sky::get_skybox(world).unzip();
     let mut named = match world.get_resource_mut::<ExtractionCache>() {
         Some(mut cache) => std::mem::take(&mut cache.named),
@@ -382,6 +390,8 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     named.extend(tiles::collect_tile_layers(world, &mut sprites));
     let pictures = sprites.pictures.iter();
     named.extend(pictures.map(|picture| Named::Image(picture.id)));
+    let water_map = reflection_probes::water_map(world, over_bed.map(|water| water.entity));
+    named.extend(water_map.iter().map(|map| Named::Image(map.id)));
     let exposure = active_camera::exposure_of_active_camera(world);
     let lens = lens::collect_lens(world, &camera);
 
@@ -397,7 +407,8 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         entities,
         skybox,
         sky_picture: sky_picture.flatten(),
-        water: reflection_probes::water(world),
+        water,
+        water_map,
         reflection_probes: reflection_probes::collect_reflection_probes(world),
         probe_volumes: reflection_probes::collect_probe_volumes(world),
         named,
