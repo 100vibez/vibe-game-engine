@@ -126,6 +126,14 @@ impl ComponentRegistry {
                 .unit("rotation", DEGREES),
         );
         self.describe(sprite(ComponentType::of::<Sprite>("Sprite")));
+        let depth = ComponentType::of::<vibe_renderer::WaterDepth>("WaterDepth");
+        self.describe(
+            depth
+                .field("loss", FieldKind::Vector)
+                .unit("loss", PER_METRE)
+                .unit("deepest", METRES)
+                .field("map", FieldKind::asset(&PICTURES)),
+        );
         let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
         self.describe(
             on_screen
@@ -328,6 +336,9 @@ mod tests {
         assert_eq!(sprite.kind_of("color"), Some(&FieldKind::Colour));
         let picture = FieldKind::asset(&PICTURES);
         assert_eq!(sprite.kind_of("picture"), Some(&picture));
+        // So that the map of a pond gets into a pack and keeps its place when it is renamed.
+        let water = types.get("WaterDepth").expect("water");
+        assert_eq!(water.kind_of("map"), Some(&picture));
         let facings = [
             SpriteFacing::Entity,
             SpriteFacing::Camera,
