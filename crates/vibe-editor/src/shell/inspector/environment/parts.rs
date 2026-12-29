@@ -282,26 +282,42 @@ fn smoothing_note(ui: &mut egui::Ui, session: &EditorSession) {
     });
 }
 
-/// The rows of the fog, with the distances that its kind of falloff uses.
+/// The rows of the fog, with the numbers that its kind of falloff reads.
 fn fog(component: &Component<'_>, row: &mut impl FnMut(&str, &str)) {
-    let linear = component.data.get("mode") == Some(&json!("Linear"));
-    let distances: &[&str] = if linear {
-        &["start", "end"]
-    } else {
-        &["density"]
-    };
-    row("enabled", "Enabled");
-    row("mode", "Falloff");
-    for key in distances {
-        row(key, &words(key));
+    let mode = component.data.get("mode").and_then(|mode| mode.as_str());
+    for (key, label) in fog_rows(mode) {
+        row(key, &label);
     }
-    if !linear {
-        // The distance from the camera that these modes leave clear (REQ-RND-151).
-        row("clear_distance", "Clear Up To");
+}
+
+/// The fields of the fog that the inspector shows for a kind of falloff, with their labels.
+/// The knots of a curve by distance (REQ-RND-159) have no rows: a scene file gives them.
+fn fog_rows(mode: Option<&str>) -> Vec<(&'static str, String)> {
+    let mut rows = vec![
+        ("enabled", "Enabled".to_owned()),
+        ("mode", "Falloff".to_owned()),
+    ];
+    let mut add = |key: &'static str| rows.push((key, words(key)));
+    match mode {
+        Some("Linear") => {
+            add("start");
+            add("end");
+        }
+        Some("Curve") => {}
+        _ => {
+            add("density");
+            // The distance from the camera that these modes leave clear (REQ-RND-151).
+            rows.push(("clear_distance", "Clear Up To".to_owned()));
+        }
     }
-    row("color", "Color");
-    row("height_falloff", "Height Falloff");
-    row("base_height", "Base Height");
+    rows.push(("color", "Color".to_owned()));
+    if mode != Some("Curve") {
+        // A curve says all of the fog by distance; the height plays no part in it.
+        rows.push(("height_falloff", "Height Falloff".to_owned()));
+        rows.push(("base_height", "Base Height".to_owned()));
+    }
+    rows.push(("over_sky", "Over The Sky".to_owned()));
+    rows
 }
 
 /// The elevation and the azimuth of the sun, in degrees, in the world: from the direction of
@@ -391,5 +407,30 @@ fn physical_sky(ui: &mut egui::Ui, session: &EditorSession) {
         .and_then(|v| v.as_f64());
     if exposure == Some(15.) {
         label(ui, "At EV100 15 the sky can look nearly black.");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fog_rows;
+
+    fn keys(mode: &str) -> Vec<&'static str> {
+        let rows = fog_rows(Some(mode));
+        rows.into_iter().map(|(key, _)| key).collect()
+    }
+
+    // REQ-RND-159, criterion 11
+    #[test]
+    fn req_rnd_159_the_fog_shows_the_rows_that_its_falloff_reads() {
+        let heights = ["height_falloff", "base_height", "over_sky"];
+        let exponential = ["enabled", "mode", "density", "clear_distance", "color"];
+        assert_eq!(
+            keys("Exponential"),
+            [&exponential[..], &heights[..]].concat()
+        );
+        assert_eq!(keys("ExponentialSquared"), keys("Exponential"));
+        let linear = ["enabled", "mode", "start", "end", "color"];
+        assert_eq!(keys("Linear"), [&linear[..], &heights[..]].concat());
+        assert_eq!(keys("Curve"), ["enabled", "mode", "color", "over_sky"]);
     }
 }

@@ -183,6 +183,7 @@ fn fog() -> ComponentType {
         FogMode::Linear,
         FogMode::Exponential,
         FogMode::ExponentialSquared,
+        FogMode::Curve,
     ];
     ComponentType::of::<FogSettings>("FogSettings")
         .field("color", FieldKind::Colour)

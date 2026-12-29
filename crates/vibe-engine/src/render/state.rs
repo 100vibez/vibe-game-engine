@@ -458,7 +458,8 @@ impl RenderState {
         pass_resources.view = Some(buffers.view());
         pass_resources.scene = Some(buffers.scene());
 
-        self.sky.give_to(&mut pass_resources);
+        self.sky
+            .give_to(&mut pass_resources, &scene_data.fog, &self.settings.config);
 
         self.ask_for_sprite_pictures(&scene_data.sprites, stores);
         self.rays.note_request(&self.context, &self.settings.config);
