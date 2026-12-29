@@ -87,6 +87,7 @@ impl EditorSession {
     ) -> Surface {
         let folder = self.asset_root().clone();
         let entities = self.visible_entities();
+        let shadow_only = self.shows_shadow_only();
         let hits = entities.iter().rev().filter_map(|entity| {
             let Look::Mesh(source, both) = &entity.look else {
                 return None;
@@ -98,7 +99,8 @@ impl EditorSession {
                 Some(game) => *game.get(&entity.id)?,
                 None => entity.place,
             };
-            self.shapes.of(source, &folder)?.surface(ray, matrix, *both)
+            let shape = self.shapes.of(source, &folder)?;
+            shape.surface(ray, matrix, *both, shadow_only)
         });
         match hits.min_by(|a, b| a.0.total_cmp(&b.0)) {
             Some((distance, normal)) => Surface {

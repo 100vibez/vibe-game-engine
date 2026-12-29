@@ -25,6 +25,36 @@ use crate::render::textures::{of_files, with_contents, TextureId};
 
 use new_table::{surface_kind, NewTable, Piece};
 
+/// The colour in which an editor shows what only casts a shadow (REQ-RND-157).
+const SHADOW_ONLY_COLOR: [f32; 3] = [0.1, 0.45, 1.0];
+
+/// Makes the row of a piece that only casts a shadow the row of that one colour, which only
+/// an editor shows, and gives the flags of the maps that are still read. The piece sends
+/// out the colour and reflects none of its own: no map, also none of its normals, no
+/// emission, no metal, no coat and no light through its material changes it. The holes of
+/// the material stay, by its alpha and its base map.
+fn in_one_colour(values: &mut ModelUniformPbr, flags: u32) -> u32 {
+    values.base_color[..3].fill(0.0);
+    // No metal, rough, and the emission at its full strength.
+    values.metallic_roughness[..3].copy_from_slice(&[0.0, 1.0, 1.0]);
+    values.set_coat(0.0, 0.0);
+    // Nothing shines through it.
+    let [red, green, blue] = SHADOW_ONLY_COLOR;
+    values.emissive_color = [red, green, blue, 0.0];
+    // A thin sheet keeps the light that it passes where the colour now is (REQ-RND-154): it
+    // is not a thin one while it is shown so.
+    let others = TextureFlags::HAS_METALLIC_ROUGHNESS
+        | TextureFlags::HAS_NORMAL
+        | TextureFlags::NORMAL_HAS_SIGN
+        | TextureFlags::HAS_EMISSIVE
+        | TextureFlags::HAS_OCCLUSION
+        | TextureFlags::HAS_CLEAR_COAT
+        | TextureFlags::IS_THIN
+        | TextureFlags::THROUGH_HAS_COLOUR
+        | TextureFlags::THROUGH_HAS_SHARE;
+    flags & !others
+}
+
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
     entity: Entity,
@@ -195,6 +225,7 @@ impl RenderState {
                         glass: [0.0; 2],
                         thin: model::Thin::default(),
                         double_sided: false,
+                        shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -213,6 +244,7 @@ impl RenderState {
                         glass: part.glass,
                         thin: part.thin,
                         double_sided: part.double_sided,
+                        shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -258,7 +290,8 @@ impl RenderState {
         let first = new.objects.len();
         let in_levels = new.in_levels(&piece);
         let is_finest = in_levels.as_ref().is_none_or(|part| part.is_finest);
-        if piece.kind != SurfaceKind::Transparent && is_finest {
+        // Bounced light does not meet what is not seen (REQ-RND-157).
+        if piece.kind != SurfaceKind::Transparent && is_finest && piece.is_seen() {
             new.traced.push(TraceObject {
                 mesh: Arc::clone(&piece.mesh.proxy),
                 row,
@@ -283,6 +316,8 @@ impl RenderState {
             material: material.clone(),
             kind: piece.kind,
             double_sided: piece.double_sided,
+            seen: piece.is_seen(),
+            cast_shadows: piece.casts_shadows(),
             hides_repeats,
             row,
             local: chunk.bounds,
@@ -321,13 +356,18 @@ impl RenderState {
         if !self.hides_repeats(piece) {
             flags |= piece.mesh.second_maps();
         }
+        if !piece.is_seen() {
+            flags = in_one_colour(&mut values, flags);
+        }
         values.set_texture_flags(flags);
         (values, bound.map(|bound| bound.group))
     }
 
-    /// Adds what rays hit of a piece, if there are rays.
+    /// Adds what rays hit of a piece, if there are rays. They are those of the shadow of a
+    /// lamp, so what casts no shadow is not among them (REQ-RND-157).
     fn add_ray_piece(&self, new: &mut NewTable, piece: &Piece<'_>, row: u32) {
         if piece.kind == SurfaceKind::Transparent
+            || !piece.casts_shadows()
             || !RasterRays::wants(&self.context, &self.settings.config)
         {
             return;

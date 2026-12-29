@@ -306,6 +306,9 @@ pub struct DebugSettings {
     /// checking the light model. 0 gives no light from the sky. The background
     /// is black.
     pub uniform_sky: Option<f32>,
+    /// Shows what only casts a shadow (REQ-RND-157), in one colour, so that an author finds
+    /// it. The viewport of an editor sets it; a game never does.
+    pub shadow_only_shown: bool,
 }
 
 impl Default for DebugSettings {
@@ -315,6 +318,7 @@ impl Default for DebugSettings {
             hiz_mip: 0,
             ssr_debug_mode: 0,
             uniform_sky: None,
+            shadow_only_shown: false,
         }
     }
 }

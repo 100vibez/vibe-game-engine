@@ -132,7 +132,7 @@ pub use index::{IndexEntry, IndexHeader, IndexReader, IndexWriter, INDEX_MAGIC, 
 pub use load_state::LoadState;
 pub use model::{
     are_level_sizes, read_model, AlphaMode, ClipTrack, CoordinateStreams, MeshInModel, MeshPart,
-    Model, ModelClip, ModelError, ModelMaterial, ModelNode, ModelTexture, PlacedMesh,
+    Model, ModelClip, ModelError, ModelMaterial, ModelNode, ModelTexture, NodeShadow, PlacedMesh,
     TexturePlacement, TextureSlot, MODEL_FORM_VERSION, POSES_PER_SECOND,
 };
 pub use names::{AssetNames, NoFile};

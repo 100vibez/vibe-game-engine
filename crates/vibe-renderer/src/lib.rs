@@ -104,7 +104,7 @@ pub use local_exposure::LocalExposureSettings;
 pub use material::{
     Material, MaterialTextures, ModelUniform, TextureFlags, TextureMapping, UnlitModelUniform,
 };
-pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType, SecondCoordinates};
+pub use mesh::{GpuMesh, Mesh, MeshData, MeshShadow, MeshSource, PrimitiveType, SecondCoordinates};
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use pixel_art::PixelArtView;
 mod water;
