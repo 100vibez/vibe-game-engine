@@ -281,8 +281,8 @@ impl<'a> Looks<'a> {
         }
         let sun = self
             .occluders
-            .follow(place + wall.normal * OFF_THE_WALL, to_sun, REACH);
-        wall.albedo * (cosine * sun.open * wall.through)
+            .light_along(place + wall.normal * OFF_THE_WALL, to_sun, REACH);
+        wall.albedo * (cosine * sun * wall.through)
     }
 }
 

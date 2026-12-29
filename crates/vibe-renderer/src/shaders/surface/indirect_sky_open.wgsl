@@ -12,17 +12,19 @@ struct OpenLevel {
 struct OpenSky {
     /// The narrowest cells first.
     levels: array<OpenLevel, 4>,
-    /// How many levels there are.
+    /// How many levels there are, and a bit for each of which every block is shown.
     counts: vec4<u32>,
     /// What the light of the sun becomes when it comes back, at a brightness of 1.
     sunlit: vec4<f32>,
+    /// The directions of the rays that go up, the steepest first.
+    rays: array<vec4<f32>, 64>,
 }
 
 @group(6) @binding(20) var open_sky_cells: texture_3d<f32>;
 @group(6) @binding(21) var open_sky_sampler: sampler;
 @group(6) @binding(22) var<uniform> open_sky: OpenSky;
-/// The directions of the rays that go up, the rays that are nearest to each direction
-/// (`sky_openness/up_table.rs`), and a bit for each ray of each cell.
+/// The rays that go up nearest to each direction (`sky_openness/up_table.rs`), and a bit for each
+/// ray of each cell.
 @group(6) @binding(23) var<storage, read> open_up: array<vec2<u32>>;
 
 // Cells of a window, and of a block.
@@ -35,10 +37,12 @@ const OPEN_AWAY: f32 = 0.75;
 // The part of the light that surfaces around a place send back: middle grey.
 const OPEN_GREY: f32 = 0.18;
 
-// Rays that go up, directions along each side of the table, and numbers before the cells.
-const UP_RAYS: u32 = 64u;
-const UP_TABLE: f32 = 16.0;
-const UP_HEAD: u32 = 320u;
+// Directions along each side of the table, and numbers before the cells.
+const UP_TABLE: f32 = 32.0;
+const UP_HEAD: u32 = 1024u;
+
+// The part of a cell in which a smooth surface blends two layers of cells.
+const OPEN_BAND: f32 = 0.3;
 
 fn open_block(level: u32, block: vec3<f32>) -> f32 {
     let index = u32(block.x + 4.0 * (block.y + 2.0 * block.z));
@@ -51,6 +55,9 @@ fn open_weight(level: u32, place: vec3<f32>) -> f32 {
     let inside = clamp((min(from_edge.x, min(from_edge.y, from_edge.z)) - 0.5) / 2.0, 0.0, 1.0);
     if inside <= 0.0 {
         return 0.0;
+    }
+    if ((open_sky.counts.y >> level) & 1u) != 0u {
+        return inside;
     }
     // The filter reads up to eight cells, which can be in several blocks.
     let low = floor((place - 0.5) / OPEN_BLOCK);
@@ -100,24 +107,6 @@ fn open_cells(level: u32, place: vec3<f32>, weight: f32) -> OpenCells {
     );
 }
 
-/// What a surface that faces `away` has around it. A place that no cell knows sees the whole sky.
-fn open_around(position: vec3<f32>, away: vec3<f32>) -> OpenCells {
-    var found = OpenCells(vec4<f32>(0.0), vec4<f32>(0.0));
-    var rest = 1.0;
-    for (var level = 0u; level < open_sky.counts.x && rest > 0.004; level++) {
-        let place = open_place(level, position, away);
-        let weight = open_weight_at(level, place);
-        if weight > 0.0 {
-            let cells = open_cells(level, place, rest * weight);
-            found.open += cells.open;
-            found.lit += cells.lit;
-            rest *= 1.0 - weight;
-        }
-    }
-    found.open.w += rest;
-    return found;
-}
-
 /// The part of the light from a direction, blurred by the roughness, that is not hidden.
 ///
 /// Two readings of the four numbers. As a cap of the sky with a sharp edge they are right on open
@@ -139,36 +128,6 @@ fn open_towards(open: vec4<f32>, direction: vec3<f32>, roughness: f32) -> f32 {
     return mix(mean, cap, agrees * agrees);
 }
 
-/// The rays that are nearest to a direction, and how much each counts.
-struct UpRays {
-    rays: array<u32, 10>,
-    weights: array<f32, 10>,
-}
-
-fn up_rays(direction: vec3<f32>, roughness: f32) -> UpRays {
-    let up = vec3<f32>(direction.x, max(direction.y, 0.0), direction.z);
-    let flat = up.xz / (abs(up.x) + up.y + abs(up.z));
-    let square = vec2<f32>(flat.x + flat.y, flat.x - flat.y) * 0.5 + 0.5;
-    let at = min(vec2<u32>(square * UP_TABLE), vec2<u32>(u32(UP_TABLE) - 1u));
-    let near = open_up[UP_RAYS + at.x + u32(UP_TABLE) * at.y];
-    let sharp = mix(40.0, 20.0, clamp(roughness * 4.0 - 1.0, 0.0, 1.0));
-    var result: UpRays;
-    var sum = 0.0;
-    for (var i = 0u; i < 10u; i++) {
-        let ray = (near[i / 5u] >> (i % 5u * 6u)) & 63u;
-        let stored = open_up[ray];
-        let to = vec3<f32>(unpack2x16snorm(stored.x), bitcast<f32>(stored.y)).xzy;
-        let weight = exp(sharp * (dot(to, direction) - 1.0));
-        result.rays[i] = ray;
-        result.weights[i] = weight;
-        sum += weight;
-    }
-    for (var i = 0u; i < 10u; i++) {
-        result.weights[i] /= sum;
-    }
-    return result;
-}
-
 /// The bits of a cell, which is counted from the origin of the world.
 fn up_bits(level: u32, cell: vec3<i32>) -> vec2<u32> {
     let block = vec3<u32>((cell >> vec3<u32>(4u)) & vec3<i32>(3, 1, 3));
@@ -177,56 +136,98 @@ fn up_bits(level: u32, cell: vec3<i32>) -> vec2<u32> {
     return open_up[UP_HEAD + slot * 4096u + within.x + 16u * (within.y + 16u * within.z)];
 }
 
-/// The open part of the rays in the eight cells around a place.
-fn open_rays(level: u32, place: vec3<f32>, up: ptr<function, UpRays>) -> f32 {
+/// The five rays that go up nearest to a direction, with six bits each, the nearest first.
+fn up_near(direction: vec3<f32>) -> u32 {
+    let up = vec3<f32>(direction.x, max(direction.y, 0.0), direction.z);
+    let flat = up.xz / (abs(up.x) + up.y + abs(up.z));
+    let square = vec2<f32>(flat.x + flat.y, flat.x - flat.y) * 0.5 + 0.5;
+    let at = min(vec2<u32>(square * UP_TABLE), vec2<u32>(u32(UP_TABLE) - 1u));
+    return open_up[at.x + u32(UP_TABLE) * at.y].x;
+}
+
+/// The bits of four cells beside one another, along x and z.
+struct OpenLayer {
+    low: vec4<u32>,
+    high: vec4<u32>,
+}
+
+fn open_layer(level: u32, cell: vec3<i32>) -> OpenLayer {
+    let a = up_bits(level, cell);
+    let b = up_bits(level, cell + vec3<i32>(1, 0, 0));
+    let c = up_bits(level, cell + vec3<i32>(0, 0, 1));
+    let d = up_bits(level, cell + vec3<i32>(1, 0, 1));
+    return OpenLayer(vec4<u32>(a.x, b.x, c.x, d.x), vec4<u32>(a.y, b.y, c.y, d.y));
+}
+
+/// Which of the four cells a ray reaches the sky from.
+fn open_ray(layer: OpenLayer, ray: u32) -> vec4<f32> {
+    let bits = select(layer.high, layer.low, ray < 32u) >> vec4<u32>(ray & 31u);
+    return vec4<f32>(bits & vec4<u32>(1u));
+}
+
+/// The open part of the rays around a direction, from the cells around a place.
+fn open_rays(level: u32, place: vec3<f32>, direction: vec3<f32>, roughness: f32) -> f32 {
     let low = floor(place - 0.5);
     let part = place - 0.5 - low;
+    let rest = 1.0 - part;
+    let sides = vec4<f32>(rest.x * rest.z, part.x * rest.z, rest.x * part.z, part.x * part.z);
+    // One layer of cells passes into the next in a narrow band, and elsewhere one is enough.
+    let above = clamp((part.y - 0.5) / OPEN_BAND + 0.5, 0.0, 1.0);
+    let cell = vec3<i32>(low);
+    let one = open_layer(level, cell + vec3<i32>(0, select(0, 1, above >= 1.0), 0));
+    var other = one;
+    if above > 0.0 && above < 1.0 {
+        other = open_layer(level, cell + vec3<i32>(0, 1, 0));
+    }
+    let numbers = up_near(direction);
+    // A bit stands for some 5 degrees around its ray, and the surface blurs by its roughness.
+    let blur = 2.0 * roughness * roughness;
+    let sharp = 1.0 / (0.0115 + blur * blur);
     var open = 0.0;
     var all = 0.0;
-    for (var i = 0u; i < 8u; i++) {
-        let side = vec3<u32>(i & 1u, (i >> 1u) & 1u, i >> 2u);
-        let sides = select(1.0 - part, part, side == vec3<u32>(1u));
-        let weight = sides.x * sides.y * sides.z;
-        // A cell that hardly counts is not read.
-        if weight < 0.02 {
-            continue;
-        }
-        let bits = up_bits(level, vec3<i32>(low) + vec3<i32>(side));
-        for (var j = 0u; j < 10u; j++) {
-            let ray = (*up).rays[j];
-            let is_open = (bits[ray >> 5u] >> (ray & 31u)) & 1u;
-            open += weight * (*up).weights[j] * f32(is_open);
-        }
+    for (var i = 0u; i < 5u; i++) {
+        let ray = (numbers >> (i * 6u)) & 63u;
+        let weight = exp(sharp * (dot(open_sky.rays[ray].xyz, direction) - 1.0));
+        let seen = mix(open_ray(one, ray), open_ray(other, ray), above);
+        open += weight * dot(sides, seen);
         all += weight;
     }
     return open / all;
 }
 
-/// The part of the sky in the mirrored direction that is open. A smooth surface looks at single
-/// rays, because four numbers do not hold a narrow strip of sky.
-fn open_in_mirror(
-    position: vec3<f32>,
-    open: vec4<f32>,
-    reflected: vec3<f32>,
-    roughness: f32,
-) -> f32 {
-    let blurred = open_towards(open, reflected, roughness);
-    let sharp = smoothstep(0.7, 0.5, roughness) * smoothstep(-0.1, 0.0, reflected.y);
-    if sharp <= 0.0 {
-        return blurred;
-    }
-    var up = up_rays(reflected, roughness);
-    var found = 0.0;
+/// What a surface has around it, and the open part of the sky in its mirrored direction.
+struct OpenAround {
+    cells: OpenCells,
+    mirrored: f32,
+}
+
+/// Reads the cells in front of a surface. A place that no cell knows sees the whole sky.
+///
+/// One size of cells is enough for most places. Where it ends or still fades in, the next wider one
+/// takes the rest, so that neither is seen to begin. A smooth surface also looks at single rays,
+/// because four numbers do not hold a narrow strip of sky.
+fn open_around(position: vec3<f32>, reflected: vec3<f32>, roughness: f32) -> OpenAround {
+    let sharp = smoothstep(0.5, 0.35, roughness) * smoothstep(-0.1, 0.0, reflected.y);
+    var found = OpenCells(vec4<f32>(0.0), vec4<f32>(0.0));
+    var rays = 0.0;
     var rest = 1.0;
-    for (var level = 0u; level < open_sky.counts.x && rest > 0.05; level++) {
+    for (var level = 0u; level < open_sky.counts.x && rest > 0.004; level++) {
         let place = open_place(level, position, flat_normal);
-        let weight = open_weight_at(level, place);
-        if weight > 0.0 {
-            found += rest * weight * open_rays(level, place, &up);
-            rest *= 1.0 - weight;
+        let weight = rest * open_weight_at(level, place);
+        if weight <= 0.0 {
+            continue;
         }
+        let cells = open_cells(level, place, weight);
+        found.open += cells.open;
+        found.lit += cells.lit;
+        if sharp > 0.0 {
+            rays += weight * open_rays(level, place, reflected, roughness);
+        }
+        rest -= weight;
     }
-    return mix(blurred, found + rest, sharp);
+    found.open.w += rest;
+    let blurred = open_towards(found.open, reflected, roughness);
+    return OpenAround(found, mix(blurred, rays + rest, sharp));
 }
 
 /// Light from the part of the sky that a place sees. What hides the rest sends back the light of
@@ -239,7 +240,8 @@ fn light_around(
     roughness: f32,
 ) -> Surroundings {
     var result: Surroundings;
-    let around = open_around(position, flat_normal);
+    let seen = open_around(position, reflected, roughness);
+    let around = seen.cells;
     let open = around.open;
     let sunlit = open_sky.sunlit.rgb * lighting.directional_lights[0].color.rgb / PI;
     let matt = clamp(open.w + 0.5 * dot(open.xyz, N), 0.0, 1.0);
@@ -252,7 +254,7 @@ fn light_around(
     let local = light_from_reflection_probes(position, reflected, roughness);
     var sky = vec3<f32>(0.0);
     if local.a < 1.0 {
-        sky_open = open_in_mirror(position, open, reflected, roughness);
+        sky_open = seen.mirrored;
         // The light is a mean of all directions, and only the hidden ones send it.
         let bright = max(around.lit.w + 3.0 * dot(around.lit.xyz, reflected), 0.0);
         let hidden = returned + sunlit * bright / max(1.0 - open.w, 0.1);

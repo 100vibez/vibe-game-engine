@@ -41,27 +41,31 @@ fn scene(eye: Vec3, place: Vec3, boxes: &[Block], material: &Material) -> TestSc
 
 /// The light of a place under an even sky, or `None` without a GPU.
 fn light(scene: &TestScene, place: Vec3, openness: SkyOpenness) -> Option<f32> {
+    light_under(1.0, scene, place, openness)
+}
+
+/// The same under a sky of another brightness.
+fn light_under(sky: f32, scene: &TestScene, place: Vec3, openness: SkyOpenness) -> Option<f32> {
     let mut config = RenderConfig {
         sky_openness: openness,
         ..Default::default()
     };
-    config.debug.uniform_sky = Some(1.0);
+    config.debug.uniform_sky = Some(sky);
     let mut renderer = renderer(scene, &config)?;
     renderer.world_mut().insert_resource(AmbientLight {
         color: Vec3::ZERO,
         intensity: 0.0,
     });
-    // Threads make the narrow cells. In the end no picture differs from the one before.
-    let mut before = None;
-    for _ in 0..200 {
-        let picture = renderer.render_hdr(20).expect("a frame should render");
-        let (x, y) = scene.pixel(place, SIZE.0, SIZE.1);
-        let now = picture.get_pixel(x, y).0[1];
-        if before == Some(now) {
-            return Some(now);
+    // Threads make the cells. The last ones fade in within half a second.
+    renderer.set_frame_seconds(0.1);
+    for _ in 0..2000 {
+        renderer.run(1).expect("a frame should render");
+        if !renderer.measures_light() {
+            let picture = renderer.render_hdr(20).expect("a frame should render");
+            let (x, y) = scene.pixel(place, SIZE.0, SIZE.1);
+            return Some(picture.get_pixel(x, y).0[1]);
         }
-        before = Some(now);
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::thread::sleep(std::time::Duration::from_millis(10));
     }
     panic!("the light at {place} does not come to rest");
 }
@@ -209,4 +213,43 @@ fn req_rnd_156_a_smooth_floor_mirrors_the_sky_only_where_it_is_open() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+// REQ-RND-156, criterion 10
+#[test]
+fn req_rnd_156_a_smooth_floor_mirrors_a_wall_that_the_sun_lights() {
+    let wall = Material {
+        base_color: [0.5, 0.5, 0.5, 1.0].into(),
+        ..matt()
+    };
+    let floor = Material {
+        roughness: 0.1,
+        metallic: 1.0,
+        ..Default::default()
+    };
+    // The sun stands behind the eye, and nothing else gives light.
+    let sees = |eye: Vec3, place: Vec3| {
+        let mut scene = TestScene::new(eye, place);
+        scene.cube(v(0.0, -1.0, 0.0), v(300.0, 2.0, 300.0), floor.clone());
+        scene.cube(v(-3.5, 4.0, 0.0), v(1.0, 8.0, 200.0), wall.clone());
+        scene.sun(DirectionalLight::new(v(-0.9, -0.44, 0.0), Vec3::ONE).with_intensity(4.0));
+        scene
+    };
+    let (eye, foot) = (v(3.0, 1.5, 0.0), Vec3::ZERO);
+    let mirrored = v(-3.0, 1.5, 0.0);
+    let direct = sees(eye, mirrored);
+    let Some(whole) = light_under(0.0, &direct, mirrored, SkyOpenness::None) else {
+        return;
+    };
+    let scene = sees(eye, foot);
+    let without = light_under(0.0, &scene, foot, SkyOpenness::None).expect("a GPU") / whole;
+    println!("the wall {whole:.3}, mirrored without the volume {without:.3}");
+    for tier in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
+        let light = light_under(0.0, &scene, foot, SkyOpenness::Cells(tier)).expect("a GPU");
+        println!("{tier:?}: mirrored {:.3} of the wall", light / whole);
+        assert!(
+            (0.5..1.5).contains(&(light / whole)),
+            "{tier:?}: {light}, the wall {whole}"
+        );
+    }
 }

@@ -165,8 +165,8 @@ impl FrameFeatures {
         !std::mem::replace(&mut self.draws_world_text, true)
     }
 
-    /// Whether the light that bounces is still measured, or the openness of the sky, so that a picture of a still scene
-    /// can still change (ADR-0045).
+    /// Whether the light that bounces is still measured, or the openness of the sky, so that a
+    /// picture of a still scene can still change (ADR-0045).
     #[must_use]
     pub fn measures_light(&self) -> bool {
         let made = self.open_sky.as_ref().and_then(OpenSky::rests);

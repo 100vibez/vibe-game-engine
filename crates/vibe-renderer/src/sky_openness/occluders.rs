@@ -2,7 +2,7 @@
 
 use glam::Vec3;
 
-use crate::gi::{Bvh, TraceTriangle};
+use crate::gi::{Bvh, BvhNode, TraceTriangle};
 
 /// A triangle that hides the sky.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -104,8 +104,18 @@ impl Occluders {
         false
     }
 
-    /// Follows a ray as far as `reach`.
+    /// The part of the light that comes along a ray, which ends at the first wall that is found.
+    pub(super) fn light_along(&self, origin: Vec3, direction: Vec3, reach: f32) -> f32 {
+        self.search(origin, direction, reach, true).open
+    }
+
+    /// Follows a ray to its nearest wall, or as far as `reach`.
     pub(super) fn follow(&self, origin: Vec3, direction: Vec3, reach: f32) -> Way {
+        self.search(origin, direction, reach, false)
+    }
+
+    /// With `takes_any` it ends at any wall, else at the nearest.
+    fn search(&self, origin: Vec3, direction: Vec3, reach: f32, takes_any: bool) -> Way {
         let mut way = Way {
             open: 1.0,
             from_inside: false,
@@ -114,25 +124,22 @@ impl Occluders {
         if self.tree.nodes.is_empty() {
             return way;
         }
-        let inverse = direction.recip();
+        let ray = Ray {
+            origin,
+            inverse: direction.recip(),
+        };
         let mut nearest: Option<(Hit, &TraceTriangle)> = None;
         let mut wall = reach;
-        // One box waits for each level of the tree at the most.
-        let mut waiting = [0_u32; 64];
-        let mut count = 1;
-        while count > 0 {
-            count -= 1;
-            let node = &self.tree.nodes[waiting[count] as usize];
-            let a = (Vec3::from(node.min) - origin) * inverse;
-            let b = (Vec3::from(node.max) - origin) * inverse;
-            let near = a.min(b).max_element().max(0.0);
-            if near > a.max(b).min_element() || near > wall {
+        let mut waiting = Waiting::default();
+        waiting.push(0, ray.entry(&self.tree.nodes[0]));
+        while let Some((index, near)) = waiting.pop() {
+            if near > wall {
                 continue;
             }
+            let node = &self.tree.nodes[index as usize];
             if node.count == 0 {
-                waiting[count] = node.first;
-                waiting[count + 1] = node.first + 1;
-                count += 2;
+                let entry = |child: u32| ray.entry(&self.tree.nodes[child as usize]);
+                waiting.push_both(node.first, [0, 1].map(|side| entry(node.first + side)));
                 continue;
             }
             let triangles = node.first as usize..(node.first + node.count) as usize;
@@ -147,6 +154,9 @@ impl Occluders {
                     .or(nearest);
                 wall = nearest.as_ref().map_or(reach, |(hit, _)| hit.distance);
             }
+            if takes_any && nearest.is_some() {
+                break;
+            }
         }
         if let Some((hit, triangle)) = nearest {
             way.from_inside = hit.is_back;
@@ -154,6 +164,65 @@ impl Occluders {
             way.wall = Some(Wall::of(triangle, direction, (hit.distance, through)));
         }
         way
+    }
+}
+
+/// A ray, prepared for boxes.
+struct Ray {
+    origin: Vec3,
+    inverse: Vec3,
+}
+
+impl Ray {
+    /// How far away the ray enters the box of a node, or `None` if it does not.
+    fn entry(&self, node: &BvhNode) -> Option<f32> {
+        let a = (Vec3::from(node.min) - self.origin) * self.inverse;
+        let b = (Vec3::from(node.max) - self.origin) * self.inverse;
+        let near = a.min(b).max_element().max(0.0);
+        (near <= a.max(b).min_element()).then_some(near)
+    }
+}
+
+/// The nodes that a ray has still to visit, each with how far away it enters them. One waits for
+/// each level of the tree at the most.
+struct Waiting {
+    nodes: [(u32, f32); 64],
+    count: usize,
+}
+
+impl Default for Waiting {
+    fn default() -> Self {
+        Self {
+            nodes: [(0, 0.0); 64],
+            count: 0,
+        }
+    }
+}
+
+impl Waiting {
+    fn push(&mut self, node: u32, entry: Option<f32>) {
+        if let Some(near) = entry {
+            self.nodes[self.count] = (node, near);
+            self.count += 1;
+        }
+    }
+
+    /// Two nodes beside one another. The nearer one is taken first, so that its wall hides what is
+    /// in the other.
+    fn push_both(&mut self, first: u32, [a, b]: [Option<f32>; 2]) {
+        let far = |entry: Option<f32>| entry.unwrap_or(f32::INFINITY);
+        if far(a) < far(b) {
+            self.push(first + 1, b);
+            self.push(first, a);
+        } else {
+            self.push(first, a);
+            self.push(first + 1, b);
+        }
+    }
+
+    fn pop(&mut self) -> Option<(u32, f32)> {
+        self.count = self.count.checked_sub(1)?;
+        Some(self.nodes[self.count])
     }
 }
 

@@ -7,17 +7,23 @@ use glam::{Vec2, Vec3};
 use super::block::{directions, RAYS};
 
 /// Rays that go up, and as many bits of a cell.
-const UP: usize = RAYS / 2;
+pub(super) const UP: usize = RAYS / 2;
 
 /// Directions along each side of the table. NOTE: must match `UP_TABLE` in
 /// `surface/indirect_sky_open.wgsl`.
-const SIDE: usize = 16;
+const SIDE: usize = 32;
 
 /// Rays that a direction reads.
-const NEAREST: usize = 10;
+const NEAREST: usize = 5;
 
 /// Pairs of numbers before the bits of the cells. NOTE: must match `UP_HEAD` in the shader.
-pub(crate) const UP_HEAD: usize = UP + SIDE * SIDE;
+pub(crate) const UP_HEAD: usize = SIDE * SIDE;
+
+/// The directions of the rays that go up, the steepest first.
+pub(super) fn up_rays() -> [Vec3; UP] {
+    let rays = directions();
+    std::array::from_fn(|number| rays[number])
+}
 
 /// The direction of a place from -1 to 1 along each side of the table.
 fn direction_at(place: Vec2) -> Vec3 {
@@ -26,15 +32,10 @@ fn direction_at(place: Vec2) -> Vec3 {
     Vec3::new(flat.x, up, flat.y).normalize()
 }
 
-/// The head of the buffer: the direction of each ray that goes up, then for each direction of the
-/// table the numbers of the rays that are nearest to it, with six bits each and five in a number.
+/// The head of the buffer: for each direction of the table the numbers of the rays that are nearest
+/// to it, the nearest first, with six bits each. The second number of a pair is not used.
 pub(crate) fn up_table() -> Vec<[u32; 2]> {
-    let rays = directions();
-    let rays = &rays[..UP];
-    let ray = |ray: &Vec3| {
-        let [x, z] = [ray.x, ray.z].map(|part| (part * 32767.0).round() as i16 as u16);
-        [u32::from(x) | u32::from(z) << 16, ray.y.to_bits()]
-    };
+    let rays = up_rays();
     let nearest = |index: usize| {
         let at = Vec2::new((index % SIDE) as f32, (index / SIDE) as f32);
         let direction = direction_at((at + 0.5) * 2.0 / SIDE as f32 - 1.0);
@@ -42,11 +43,9 @@ pub(crate) fn up_table() -> Vec<[u32; 2]> {
         let near = |number: &u32| rays[*number as usize].dot(direction);
         numbers.sort_by(|a, b| near(b).total_cmp(&near(a)));
         let packed = |numbers: &[u32]| numbers.iter().rev().fold(0, |all, one| all << 6 | one);
-        let (first, second) = numbers[..NEAREST].split_at(NEAREST / 2);
-        [packed(first), packed(second)]
+        [packed(&numbers[..NEAREST]), 0]
     };
-    let table = (0..SIDE * SIDE).map(nearest);
-    rays.iter().map(ray).chain(table).collect()
+    (0..SIDE * SIDE).map(nearest).collect()
 }
 
 #[cfg(test)]
@@ -58,8 +57,8 @@ mod tests {
         let square = direction / (direction.x.abs() + direction.y + direction.z.abs());
         let place = Vec2::new(square.x + square.z, square.x - square.z);
         let at = ((place * 0.5 + 0.5) * SIDE as f32).min(Vec2::splat(SIDE as f32 - 1.0));
-        let halves = table[UP + at.x as usize + SIDE * at.y as usize];
-        let ray = |number: usize| (halves[number / 5] >> (number % 5 * 6) & 63) as usize;
+        let [rays, _] = table[at.x as usize + SIDE * at.y as usize];
+        let ray = |number: usize| (rays >> (number * 6) & 63) as usize;
         (0..NEAREST).map(ray).collect()
     }
 
@@ -78,8 +77,8 @@ mod tests {
             let near = |ray: &usize| rays[*ray].dot(direction);
             let mut all: Vec<usize> = (0..UP).collect();
             all.sort_by(|a, b| near(b).total_cmp(&near(a)));
-            // The three that count most are always among them.
-            assert!(all[..3].iter().all(|ray| read.contains(ray)), "{direction}");
+            // The two that count most are always among them.
+            assert!(all[..2].iter().all(|ray| read.contains(ray)), "{direction}");
         }
     }
 }

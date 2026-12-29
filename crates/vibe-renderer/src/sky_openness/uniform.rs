@@ -3,6 +3,7 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
+use super::up_table::{up_rays, UP};
 use super::{BlockPlace, Window, WINDOW_BLOCKS};
 
 /// Sizes of cells that a frame has at the most.
@@ -26,9 +27,13 @@ struct LevelUniform {
 pub(crate) struct OpenSkyUniform {
     levels: [LevelUniform; MAX_LEVELS],
     count: u32,
-    padding: [u32; 3],
+    /// A bit for each level of which every block is shown.
+    whole: u32,
+    padding: [u32; 2],
     /// What the light of the sun becomes when it comes back, at a brightness of 1.
     sunlit: [f32; 4],
+    /// The directions of the rays that go up.
+    rays: [[f32; 4]; UP],
 }
 
 impl OpenSkyUniform {
@@ -49,9 +54,12 @@ impl OpenSkyUniform {
             for (value, block) in level.shown.iter_mut().zip(window.blocks()) {
                 *value = shown(block);
             }
+            let is_whole = level.shown.iter().all(|shown| *shown >= 1.0);
+            uniform.whole |= u32::from(is_whole) << uniform.count;
             uniform.count += 1;
         }
         uniform.sunlit = sunlit.extend(0.0).to_array();
+        uniform.rays = up_rays().map(|ray| ray.extend(0.0).to_array());
         uniform
     }
 }
@@ -78,9 +86,11 @@ mod tests {
         let one = first + IVec3::new(2, 1, 3);
         let shown = |block: BlockPlace| f32::from(block.number == one);
         let uniform = OpenSkyUniform::new([&window].into_iter(), shown, Vec3::ONE);
-        assert_eq!(uniform.count, 1);
+        assert_eq!((uniform.count, uniform.whole), (1, 0));
+        let all = OpenSkyUniform::new([&window].into_iter(), |_| 1.0, Vec3::ONE);
+        assert_eq!(all.whole, 1);
         assert_eq!(uniform.levels[0].shown[index(one - first)], 1.0);
         assert_eq!(uniform.levels[0].shown.iter().sum::<f32>(), 1.0);
-        assert_eq!(size_of::<OpenSkyUniform>(), 608);
+        assert_eq!(size_of::<OpenSkyUniform>(), 1632);
     }
 }
