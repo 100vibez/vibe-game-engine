@@ -318,7 +318,7 @@ fn local_of(placed: &Placed) -> Transform {
 mod tests {
     use glam::{Quat, Vec3};
     use tempfile::TempDir;
-    use vibe_renderer::{Mesh, MeshShadow};
+    use vibe_renderer::{Mesh, MeshShadow, Sprite};
     use vibe_scene::ComponentData;
 
     use super::*;
@@ -366,12 +366,20 @@ mod tests {
         (session, ids)
     }
 
-    /// What a click along `ray` selects in the picture that the editor draws.
+    /// What a click along `ray` selects in the picture that the editor draws: a mesh by its
+    /// triangles, a sprite anywhere in its rectangle and at the depth of its entity.
     fn nearest(session: &mut EditorSession, ray: &Ray) -> Option<Uuid> {
         let entities = session.pickable_entities();
         let hits = entities.iter().filter_map(|entity| {
-            let distance = session.hit_mesh(ray, entity)?;
-            Some((distance, entity.id))
+            let depth = (entity.place.w_axis.truncate() - ray.origin).dot(ray.direction);
+            let distance = match entity.look {
+                Look::Sprite(_) => {
+                    let rect = session.sprite_rect(entity);
+                    rect.filter(|rect| rect.is_hit(ray)).map(|_| depth)
+                }
+                _ => session.hit_mesh(ray, entity),
+            };
+            Some((distance?, entity.id))
         });
         hits.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
     }
@@ -396,5 +404,27 @@ mod tests {
         }
         session.play_state = PlayState::Editing;
         assert_eq!(nearest(&mut session, &ray), Some(front), "edited again");
+    }
+
+    // REQ-RND-157, criterion 7
+    #[test]
+    fn req_rnd_157_a_sprite_beside_a_mesh_that_only_casts_is_picked_in_play() {
+        let dir = TempDir::new().expect("a folder");
+        let (mut session, [front, back]) = one_that_only_casts_before_a_cube(&dir);
+        // The entity in front also has a sprite, a fifth of a unit wide, which a game draws.
+        let sprite = Sprite {
+            pixels_per_unit: 5.0,
+            ..Sprite::default()
+        };
+        let sprite = ComponentData(serde_json::to_value(sprite).expect("a sprite"));
+        let document = session.active_document_mut().expect("a scene");
+        document.entities[0]
+            .components
+            .insert("Sprite".to_owned(), sprite);
+        let through = |x: f32| Ray::new(Vec3::new(x, x, 10.0), Vec3::NEG_Z);
+        session.play_state = PlayState::Playing;
+        assert_eq!(nearest(&mut session, &through(0.05)), Some(front), "in it");
+        // Beside the sprite there is only the mesh that is not drawn.
+        assert_eq!(nearest(&mut session, &through(0.4)), Some(back), "beside");
     }
 }

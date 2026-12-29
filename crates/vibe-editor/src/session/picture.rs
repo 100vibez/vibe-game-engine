@@ -144,9 +144,9 @@ impl EditorSession {
 
     /// The entities of the active scene that the viewport shows: those that a game draws, and
     /// those that get a marker because a game draws nothing for them. What is not enabled, or
-    /// under an entity that is not, what the user hid in the viewport (REQ-EDITOR-113), what
-    /// the renderer left out and, in play, a mesh that only casts a shadow (REQ-RND-157) is
-    /// not in the list.
+    /// under an entity that is not, what the user hid in the viewport (REQ-EDITOR-113) and
+    /// what the renderer left out is not in the list. In play a mesh that only casts a shadow
+    /// (REQ-RND-157) does not count: its entity is in the list if it has a sprite.
     ///
     /// The drawing of the markers takes its entities from here.
     pub(crate) fn visible_entities(&self) -> Vec<Visible> {
@@ -164,15 +164,14 @@ impl EditorSession {
             .collect();
         let places = places(document).by_id;
         // In play nothing is drawn of a mesh that only casts a shadow (REQ-RND-157).
-        let unseen = !self.shows_shadow_only();
+        let meshes = self.shows_shadow_only();
         let entities = document.entities.iter();
-        let entities = entities.filter(|entity| !(unseen && only_casts(entity)));
         let shown = entities.filter_map(|entity| {
             let place = places.get(&entity.id)?;
             (place.enabled && !left_out.contains(&entity.id)).then(|| Visible {
                 id: entity.id,
                 place: place.matrix,
-                look: look_of(entity, self.asset_root(), &unreadable),
+                look: look_of(entity, self.asset_root(), &unreadable, meshes),
             })
         });
         let markers = self.play_state.is_editing();
@@ -270,11 +269,19 @@ fn left_out_text(count: usize) -> String {
     }
 }
 
-/// How the engine draws an entity. `unreadable` has the files that could not be read.
-fn look_of(entity: &EntityData, root: &AssetRoot, unreadable: &HashSet<&str>) -> Look {
+/// How the engine draws an entity. `unreadable` has the files that could not be read. A
+/// mesh that only casts a shadow counts as drawn if `shadow_only` says that the viewport
+/// shows it; otherwise the entity is what it would be without the mesh, as its sprite.
+fn look_of(
+    entity: &EntityData,
+    root: &AssetRoot,
+    unreadable: &HashSet<&str>,
+    shadow_only: bool,
+) -> Look {
     let material = entity.components.get("Material");
     let material = material.and_then(|data| Material::deserialize(data.as_json()).ok());
-    let drawn = mesh_of(entity).filter(|source| match source {
+    let mesh = mesh_of(entity).filter(|_| shadow_only || !only_casts(entity));
+    let drawn = mesh.filter(|source| match source {
         MeshSource::Primitive(_) => material.is_some(),
         MeshSource::Asset(name) => {
             // A name that gives no asset is reported as it is, without its hint.

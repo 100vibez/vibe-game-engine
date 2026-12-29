@@ -6,6 +6,7 @@ use std::hash::{Hash, Hasher};
 use super::{BatchKey, Bounds, DrawObject, SurfaceKind};
 use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
+use crate::TextureFlags;
 
 /// Objects, and the rows of the table that they use.
 type Contents<'a> = (&'a [DrawObject], &'a [ModelUniformPbr]);
@@ -22,7 +23,7 @@ struct Look {
     moving: bool,
     is_caster: bool,
     seen: bool,
-    holes: Option<[u32; 8]>,
+    holes: Option<[u32; 6]>,
 }
 
 /// Only the place and the transform, mixed into one number. They tell nearly all objects
@@ -39,11 +40,14 @@ impl Hash for Look {
 
 fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
     let row = &rows[object.row as usize];
-    // Where a masked object has holes depends on the values of its material.
+    // Where a masked object has holes depends on the values of its material that the shadow
+    // pass reads: its alpha, whether its base map is read, its cutoff and where its maps lie.
+    // What only colours it, as the map of the light that it sends out, makes no hole.
     let holes = (object.kind == SurfaceKind::Masked).then(|| {
-        let [a, b, c, d] = row.texture_params;
+        let [flags, _, cutoff, _] = row.texture_params;
+        let base_map = (flags as u32 & TextureFlags::HAS_BASE_COLOR) as f32;
         let [across, down, mode, _] = row.texture_mapping;
-        [row.base_color[3], a, b, c, d, across, down, mode].map(f32::to_bits)
+        [row.base_color[3], base_map, cutoff, across, down, mode].map(f32::to_bits)
     });
     let Bounds { center, radius, .. } = object.bounds;
     Look {

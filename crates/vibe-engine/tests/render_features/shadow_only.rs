@@ -8,13 +8,14 @@
 
 use std::ops::Range;
 
+use serde_json::json;
 use vibe_engine::core::ecs::Entity;
 use vibe_engine::core::Transform;
-use vibe_engine::math::Vec3;
+use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    Bloom, BloomSettings, DebugVisualization, DirectionalLight, LevelWater, Material, Mesh,
-    MeshShadow, ReflectionProbe, RenderConfig, Smoothing, Surface,
+    Bloom, BloomSettings, ClearCoat, DebugVisualization, DirectionalLight, LevelWater, Material,
+    Mesh, MeshShadow, MeshSource, PrimitiveType, ReflectionProbe, RenderConfig, Smoothing, Surface,
 };
 use vibe_engine::scene::SceneBuilderExt;
 

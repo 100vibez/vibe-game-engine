@@ -5,7 +5,7 @@ use vibe_engine::core::Transform;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::work::LampMapRedraw as Why;
-use vibe_engine::renderer::{DirectionalLight, Mesh, PointLight, RenderConfig};
+use vibe_engine::renderer::{DirectionalLight, Material, Mesh, PointLight, RenderConfig};
 use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::*;

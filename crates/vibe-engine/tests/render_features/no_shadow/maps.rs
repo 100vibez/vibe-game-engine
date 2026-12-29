@@ -91,9 +91,28 @@ impl Yard {
 
     /// Puts a sheet over the floor, a metre above it.
     fn sheet(&mut self, mesh: Mesh) -> Entity {
+        self.sheet_of(mesh, matte(0.2, 0.3, 0.5))
+    }
+
+    fn sheet_of(&mut self, mesh: Mesh, material: Material) -> Entity {
         let place = Transform::from_xyz(0.0, 1.0, 0.0).with_scale(Vec3::new(3.0, 1.0, 3.0));
-        let sheet = (place, mesh, matte(0.2, 0.3, 0.5));
-        self.renderer.world_mut().spawn(sheet)
+        self.renderer.world_mut().spawn((place, mesh, material))
+    }
+
+    /// Draws frames until no map is drawn again in two of them, as when the pictures of a
+    /// material are read. Returns whether a map of the lamp and one of the sun were drawn.
+    fn comes_to_rest(&mut self) -> (bool, bool) {
+        let (mut lamp, mut sun, mut still) = (false, false, 0);
+        for _ in 0..60 {
+            let drawn = self.frame();
+            lamp |= drawn.0 > 0;
+            sun |= drawn.1 > 0;
+            still = if drawn == (0, 0) { still + 1 } else { 0 };
+            if still == 2 {
+                return (lamp, sun);
+            }
+        }
+        panic!("the maps are drawn again in every frame");
     }
 
     fn set(&mut self, sheet: Entity, mesh: Mesh) {
@@ -178,4 +197,29 @@ fn req_rnd_157_what_casts_no_shadow_still_places_the_maps_of_the_sun() {
     let (_, sun) = far.frame();
     assert!(sun > 0, "the maps reach out again");
     far.keeps_its_maps("after it went");
+}
+
+// REQ-RND-157, criterion 4
+#[test]
+fn req_rnd_157_a_cutout_that_only_stops_being_seen_has_no_shadow_map_drawn_again() {
+    let mut yard = require_gpu!(Yard::new());
+    // A card with holes, and a picture of the light that it sends out: what only casts does
+    // not send out its own light, and its holes are where they were.
+    let holes = split_texture("no_shadow_cutout", [255, 255, 255, 0], [255; 4]);
+    let glow = split_texture("no_shadow_cutout_glow", [255, 0, 0, 255], [0, 0, 255, 255]);
+    let card = matte(0.2, 0.3, 0.5).with_base_color_texture(holes);
+    let mut card = card.with_emissive_texture(glow);
+    card.alpha_cutoff = Some(0.5);
+    let sheet = yard.sheet_of(Mesh::plane(), card.clone());
+    assert_eq!(yard.comes_to_rest(), (true, true), "a cutout appears");
+    yard.set(sheet, Mesh::plane().shadow_only());
+    yard.keeps_its_maps("the cutout is seen no more");
+    yard.keeps_its_maps("the cutout only casts");
+    yard.set(sheet, Mesh::plane());
+    yard.keeps_its_maps("the cutout is seen again");
+    yard.keeps_its_maps("the cutout is seen");
+    // Another cutoff can put the holes elsewhere: the maps are drawn again.
+    card.alpha_cutoff = Some(0.9);
+    yard.renderer.world_mut().insert(sheet, card);
+    assert_eq!(yard.comes_to_rest(), (true, true), "another cutoff");
 }

@@ -122,7 +122,6 @@ fn req_rnd_157_a_kept_reflection_follows_what_is_seen() {
     removed.later("before_removal");
     removed.renderer.world_mut().despawn(removed.cube);
     let without = removed.later("removed");
-    removed.later("removed_longer");
     let fresh = {
         let mut fresh = KeptProbe::new().expect("a GPU");
         fresh.renderer.world_mut().despawn(fresh.cube);
@@ -148,6 +147,133 @@ fn req_rnd_157_a_kept_reflection_follows_what_is_seen() {
     kept.show_shadow_only(false);
     let left = whole(&kept.later("shown_no_more"), &only);
     assert!(left < 0.75 * shown, "{left} of {shown} is left");
+}
+
+/// How many pixels of the columns two pictures differ in.
+fn changed_in(columns: Range<u32>, a: &Shot, b: &Shot) -> usize {
+    let pixels = columns.flat_map(|x| (0..HEIGHT).map(move |y| (x, y)));
+    let green = |shot: &Shot, (x, y)| shot.image.get_pixel(x, y).0[1];
+    let differs = |at: &(u32, u32)| green(a, *at).abs_diff(green(b, *at)) > 8;
+    pixels.filter(differs).count()
+}
+
+/// The bed and its pillar in the view of an editor, which shows what only casts, with what
+/// `add` puts over the bed.
+fn bed_in_an_editor(name: &str, add: impl FnOnce(&mut HeadlessRenderer)) -> Option<Shot> {
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 5.0, 9.0), Vec3::ZERO);
+    scene.exposed(0.0);
+    scene.sun(DirectionalLight::new(sun_light().direction, Vec3::ONE).with_intensity(1.0));
+    let pillar = Vec3::new(0.0, 2.5, -3.0);
+    scene.cube(pillar, Vec3::new(1.0, 5.0, 1.0), red_light(8.0));
+    let mut config = RenderConfig::default();
+    config.debug.shadow_only_shown = true;
+    let mut renderer = scene.renderer(&config)?;
+    add(&mut renderer);
+    renderer.run(3).expect("frames");
+    let name = format!("shadow_only_editor_water_{name}");
+    Some(scene.shoot_with(&mut renderer, &name, 1))
+}
+
+/// A model of two black squares that lie flat side by side over the bed. The left one is
+/// the first node, lies higher and only casts a shadow; the right one is seen.
+fn two_pools() -> String {
+    let part = |position: usize| {
+        let attributes = json!({"POSITION": position, "NORMAL": 2, "TEXCOORD_0": 3});
+        json!({"primitives": [{"attributes": attributes, "indices": 4, "material": 0}]})
+    };
+    let black = json!({
+        "baseColorFactor": [0.001, 0.002, 0.003, 1.0], "metallicFactor": 0, "roughnessFactor": 0.08
+    });
+    let upper = json!({"mesh": 0, "translation": [0, 0, 0.5], "extras": {"shadow": "only"}});
+    let content = json!({
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"children": [1, 2]}, upper, {"mesh": 1}],
+        "meshes": [part(0), part(1)],
+        "materials": [{"pbrMetallicRoughness": black}],
+    });
+    crate::models::write_gltf("shadow_only_two_pools", content)
+}
+
+// REQ-RND-157, criteria 6 and 7
+#[test]
+fn req_rnd_157_an_editor_shows_no_water_on_what_only_casts() {
+    // One plane that only casts: its one colour is not painted over with water.
+    let plane = |water: bool| {
+        move |renderer: &mut HeadlessRenderer| {
+            let place = Transform {
+                position: Vec3::Y * 0.5,
+                scale: Vec3::new(32.0, 1.0, 32.0),
+                ..Transform::default()
+            };
+            let mesh = Mesh::plane().shadow_only();
+            let world = renderer.world_mut();
+            let plane = world.spawn((place, mesh, matte(0.001, 0.002, 0.003)));
+            if water {
+                world.insert(plane, LevelWater { ripples: 0.0 });
+            }
+        }
+    };
+    let dry = require_gpu!(bed_in_an_editor("plane_dry", plane(false)));
+    let wet = bed_in_an_editor("plane_wet", plane(true)).expect("a GPU");
+    let changed = wet.changed_pixels(&dry);
+    assert_eq!(changed, 0, "pixels of water on the plane that only casts");
+
+    // Two pieces of one model: the higher one, which only casts, is first. The lower one
+    // has its water, at its own height.
+    let model = two_pools();
+    let pools = |water: bool| {
+        let model = model.clone();
+        move |renderer: &mut HeadlessRenderer| {
+            let place = Transform {
+                position: Vec3::Y * 0.5,
+                rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+                scale: Vec3::new(3.0, 3.0, 1.0),
+            };
+            let world = renderer.world_mut();
+            let pools = world.spawn((place, Mesh::asset(model)));
+            if water {
+                world.insert(pools, LevelWater { ripples: 0.0 });
+            }
+        }
+    };
+    let dry = bed_in_an_editor("pools_dry", pools(false)).expect("a GPU");
+    let wet = bed_in_an_editor("pools_wet", pools(true)).expect("a GPU");
+    let middle = WIDTH / 2;
+    let left = changed_in(0..middle - 4, &wet, &dry);
+    let right = changed_in(middle + 4..WIDTH, &wet, &dry);
+    assert_eq!(left, 0, "pixels of water on the piece that only casts");
+    assert!(
+        right > 1000,
+        "{right} pixels of water on the piece that is seen"
+    );
+}
+
+// REQ-RND-157, criterion 7
+#[test]
+fn req_rnd_157_an_editor_shows_no_coat_on_what_only_casts() {
+    let ball = |name: &str, material: Material| {
+        let mut scene = floor_under_a_sun(EYE, sun_light().direction, 2.0);
+        let ball = scene.doc.spawn("Ball").position(1.0, 2.0, 0.0);
+        let mesh = Mesh {
+            shadow: MeshShadow::Only,
+            ..Mesh::from(MeshSource::Primitive(PrimitiveType::Sphere {
+                subdivisions: 32,
+            }))
+        };
+        ball.material(material).component("Mesh", &mesh).build();
+        let mut config = RenderConfig::default();
+        cast_shadows(&mut config);
+        config.clear_coat = ClearCoat::Layer;
+        config.debug.shadow_only_shown = true;
+        scene.shoot(&format!("shadow_only_editor_{name}"), &config, 2)
+    };
+    let plain = require_gpu!(ball("ball", red_matte()));
+    let mut coated = red_matte();
+    coated.clearcoat = 1.0;
+    coated.clearcoat_roughness = 0.05;
+    let coated = ball("coated_ball", coated).expect("a GPU");
+    let changed = coated.changed_pixels(&plain);
+    assert_eq!(changed, 0, "pixels of the ball show its coat");
 }
 
 // REQ-RND-157, criterion 7
