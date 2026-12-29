@@ -31,12 +31,15 @@ A large ground is a grid of heights ([REQ-RND-161](../rendering/REQ-RND-161.md))
 6. A grid with fewer than two posts along a side, with a spacing that is not above zero, with a count of heights or of holes that is not that of its posts, or with a height that is not a number, makes no collider: `Collider::heights` gives `None`.
 7. A scene does not hold the heights. A `ColliderShape::Heights` that is read from a scene has none and makes no collider, as a shape of a model that is not cooked yet makes none; what made the collider makes it again.
 8. A ball of 0.3 m cast onto a grid with posts 0.25 m apart, onto a face of 85 degrees between two levels, and onto the rim of a cell without ground in level ground and in such a face, ends within 0.05 mm of where it touches, with the normal of what it touches within 0.0001 of its cosine; no normal rises over the true one by more than 0.01. The casts go straight down, lean into the face and away from it, and run along the face into it at a small angle, from inside a cell, from its diagonal and from its border. A wheel therefore does not take a wall for ground (issue #1709).
+9. A terrain ([REQ-RND-161](../rendering/REQ-RND-161.md)) has one collider for each spacing of its posts. Where a finer spacing has the ground, the collider of the wider one has holes, so that a ray from above finds the height of the fine posts between the wide ones; both lie at the heights that the folder holds, within 0.2 mm. The colliders go when the terrain goes, and a folder that cannot be read makes none.
+10. The spacing of the collider is not a level of quality: it does not follow the settings of the project. A game can give the collider of a terrain every second or every fourth post of the finest spacing (`Terrain::collider_step`); a post that is left out then lies on the line between its neighbours, and with another step the colliders are made again.
 
 ## Verification
 
 - Criteria 1, 3, 4, 6 and 7, and the bodies and the ray of criterion 5: the tests `req_phys_046_*` in `crates/vibe-physics/tests/heights.rs`.
 - Criterion 2 and the cast of criterion 5: the tests `req_phys_046_*` in `crates/vibe-physics/src/cast/tests/heights.rs`.
 - Criterion 8: the tests `req_phys_046_*` in `crates/vibe-physics/src/cast/tests/heights_faces.rs`, which compare every cast with the nearest point of all triangles of the grid, found in numbers of 64 bits.
+- Criteria 9 and 10: the tests `req_phys_046_*` in `crates/vibe-engine/tests/terrain_ground.rs`. That no setting of the project reaches the collider is not tested: no code reads one there.
 
 ## Notes
 

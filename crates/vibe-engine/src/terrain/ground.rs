@@ -65,12 +65,47 @@ pub(super) fn level_grid(data: &TerrainData, level: usize) -> Option<LevelGrid> 
     })
 }
 
+impl LevelGrid {
+    /// The grid with every `step`th post alone: 2 or 4, where a tile has a whole number of
+    /// such cells; the grid as it is for any other step. A cell is a hole where one of the
+    /// cells that it is made of was.
+    fn with_step(self, step: u32, tile_cells: u32) -> Self {
+        let by = step as usize;
+        if !matches!(step, 2 | 4) || !tile_cells.is_multiple_of(step) {
+            return self;
+        }
+        let across = [0, 1].map(|axis| (self.posts[axis] as usize - 1) / by);
+        let wide = self.posts[0] as usize;
+        let kept = (0..(across[0] + 1) * (across[1] + 1))
+            .map(|n| (n % (across[0] + 1) * by, n / (across[0] + 1) * by));
+        let hole = |n: usize| {
+            let (x, z) = (n % across[0] * by, n / across[0] * by);
+            (0..by * by).any(|part| self.holes[(z + part / by) * (wide - 1) + x + part % by])
+        };
+        Self {
+            posts: [across[0] as u32 + 1, across[1] as u32 + 1],
+            spacing: self.spacing * step as f32,
+            middle: self.middle,
+            heights: kept.map(|(x, z)| self.heights[z * wide + x]).collect(),
+            holes: (0..across[0] * across[1]).map(hole).collect(),
+        }
+    }
+}
+
 /// Makes the colliders of a terrain, one entity for each level, and gives the entities.
-pub(super) fn spawn(world: &mut World, data: &TerrainData) -> Vec<Entity> {
+/// The finest level has every `step`th of its posts ([`Terrain::collider_step`]).
+///
+/// [`Terrain::collider_step`]: super::Terrain::collider_step
+pub(super) fn spawn(world: &mut World, data: &TerrainData, step: u32) -> Vec<Entity> {
     let mut grounds = Vec::new();
     for level in 0..data.levels.len() {
         let Some(grid) = level_grid(data, level) else {
             continue;
+        };
+        let grid = if level == 0 {
+            grid.with_step(step, data.tile_cells)
+        } else {
+            grid
         };
         if grid.holes.iter().all(|hole| *hole) {
             continue;

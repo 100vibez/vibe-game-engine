@@ -44,6 +44,7 @@ Option 1 in all three.
 - **Both sides are drawn with the normal of the upper side.** A triangle that is almost gone at the far side of its ring can lie turned over on its neighbours, and with a normal of its own side it was a dark speck.
 - **The maps of the sun** have the ground as pieces of ONE ring for each map: the finest of which eight in a row cover the map. Nothing slides in them, and they do not depend on the eye, so a map that is kept shows what a new one would.
 - **The collider** is one grid of the physics library for each level, with the cells cut out where the level has no tile or a finer level has one. Casts use the engine's own search over the triangles ([REQ-PHYS-046](../requirements/physics/REQ-PHYS-046.md)); the cells have the diagonal that is drawn.
+- **The spacing of the collider is not a level of quality.** A level may change the picture, never where a wall stands: what a car hits is the same on every device. The collider has the finest posts of the folder on every machine. A game may give a terrain a wider collider (`Terrain::collider_step`); that is a choice of the game for all who play it, and the settings of the project do not have it.
 - **A terrain is a component** that names the folder. The folder says where the ground lies.
 
 ## Levels
@@ -80,12 +81,25 @@ Release build, 1920 by 1080, a desktop card of 2019 with 8 GB, the valley above,
 | Memory of the process after the first frame | 477 MB | 328 MB |
 | Until the first frame | 2.4 s | 0.5 s |
 
-Not measured: Medium, Low and Ultra; a phone; the web; the collider as the physics builds it; and what reading whole numbers by the place of a texel costs against a filtered format of 16 bits where a desktop has one.
+The memory of the process, counted by the allocator of a program without a GPU (`ground-memory` of the benchmark tool), the same valley:
+
+| | |
+|---|---|
+| The four colliders | 65.9 MB, of them the one of the 0.25 m posts 50.5 MB with what physics keeps of it |
+| The numbers of the folder that the engine keeps | 72.8 MB |
+| The most while the terrain is made | 165.9 MB |
+| Read and made, without the GPU | 0.44 to 0.53 s |
+
+So the ground costs about 139 MB of the memory of the process today, besides 88.6 MB on the card.
+
+**Why the collider keeps the finest posts.** With every second post left out, the collider of the fine level would hold 12.6 MB in place of 50.5 MB. Of the 6.39 million posts that would be left out, the median lies 13.5 mm off the triangles of the rest and 99 of 100 under 132 mm. Within 6 m of the edge of the road the median is 1.5 mm, but one post of a hundred is more than 0.85 m off and one of a thousand more than 1.65 m: the feet and the tops of the steep faces beside the road move by up to a quarter of a metre on the plan. A kart of 190 kg that coasts at 15 m/s along 49 m of the bed of the road does not tell the two apart: every wheel has ground on both, the body rises or falls at most 6.8 mm and 6.6 mm in a step, the two bodies are never more than 2.9 mm apart in height, and a step of physics takes 0.034 ms against 0.023 ms. The faces beside the road are what a car hits, so the posts stay.
+
+Not measured: a phone; the web; and what reading whole numbers by the place of a texel costs against a filtered format of 16 bits where a desktop has one.
 
 ## Limits that are stated and not hidden
 
 - The folder is read whole, in the frame in which the entity appears: 1.9 s for the valley. Reading tiles as the eye comes near is a later part.
-- The engine keeps the numbers of the folder in memory after it has sent them to the GPU.
+- The engine keeps the numbers of the folder in memory after the GPU and the colliders have them: 72.8 MB for the valley, which nothing reads again as long as the terrain stays. It is to be freed before the first run on a phone (its own issue).
 - One terrain is drawn in a scene. The place, the turn and the scale of its entity are not read.
 - The ground is drawn where surfaces are lit after they are drawn, which is how every level draws by default. It is not drawn with `Surface::Forward`, and it is not in the shadow maps of lamps, in what reflection probes capture, in the mirrored view of water or in what bounced light is traced against.
 - The maps of the sun reach as far as the shadows of the sun are set to reach. Beyond that the ground throws no shadow, which from high up under a low sun is most of the picture.

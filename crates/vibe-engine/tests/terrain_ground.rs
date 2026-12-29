@@ -1,0 +1,171 @@
+//! The colliders that the engine makes of a terrain (REQ-PHYS-046, criterion 9): one for each
+//! spacing, the wider one cut out where the finer one has the ground, both at the heights of
+//! the posts, and gone with the terrain.
+
+#[path = "render_features/terrain/folder.rs"]
+mod folder;
+
+use folder::{Ground, CELLS, SPACING};
+use vibe_engine::core::{App, Clock, CorePlugin, FixedTime, Transform};
+use vibe_engine::ecs::Entity;
+use vibe_engine::math::Vec3;
+use vibe_engine::physics::prelude::*;
+use vibe_engine::{Terrain, TerrainPlugin};
+
+/// A height for each fine post with no order in it, from 4 m to 5 m: the wide posts around
+/// a fine post say nothing about its height.
+fn rough(x: f32, z: f32) -> f32 {
+    let (i, j) = ((x * 2.0).round() as i32, (z * 2.0).round() as i32);
+    let mixed = (i.wrapping_mul(73_856_093) ^ j.wrapping_mul(19_349_663)) as u32;
+    4.0 + (mixed.wrapping_mul(2_654_435_761) >> 16) as f32 / 65_536.0
+}
+
+/// The height that the folder holds for a place: a whole number of steps of 1 mm, rounded
+/// as the writer of the folder rounds it.
+fn written(x: f32, z: f32) -> f32 {
+    (rough(x, z) / 0.001).round() * 0.001
+}
+
+fn steps(app: &mut App, count: u32) {
+    let step = app.world().resource::<FixedTime>().step();
+    for _ in 0..count {
+        app.world_mut().resource_mut::<Clock>().set_frame(step);
+        app.update();
+    }
+}
+
+/// A world with physics and a terrain: wide tiles over 128 m by 128 m, and fine tiles over
+/// the part from 0 m to 64 m along x and from 32 m to 96 m along z.
+fn world(name: &str) -> (App, Entity) {
+    world_with(name, 1)
+}
+
+/// The same with a collider of every `step`th fine post.
+fn world_with(name: &str, step: u32) -> (App, Entity) {
+    let ground = Ground {
+        fine: Ground::tiles(0..8, 4..12),
+        wide: Ground::tiles(0..4, 0..4),
+        height: rough,
+        colour: [128, 128, 128],
+        road: None,
+    };
+    let folder = ground.write(name);
+    let mut app = App::new();
+    app.add_plugin(CorePlugin);
+    app.add_plugin(PhysicsPlugin);
+    app.add_plugin(TerrainPlugin);
+    let terrain = app.world_mut().spawn((
+        Transform::IDENTITY,
+        Terrain::new(folder).with_collider_step(step),
+    ));
+    steps(&mut app, 2);
+    (app, terrain)
+}
+
+fn grounds(app: &mut App) -> Vec<Entity> {
+    let world = app.world_mut();
+    let mut query = world.query::<(Entity, &Collider)>();
+    query.iter(world).map(|(entity, _)| entity).collect()
+}
+
+/// What a ray straight down finds at a place: the entity and the height.
+fn under(app: &App, x: f32, z: f32) -> (Entity, f32) {
+    let physics = app.world().resource::<PhysicsWorld>();
+    let hit = physics.ray_cast(Vec3::new(x, 50.0, z), Vec3::NEG_Y, 100.0, true);
+    let hit = hit.unwrap_or_else(|| panic!("no ground at {x}, {z}"));
+    (hit.entity, hit.point.y)
+}
+
+#[test]
+fn req_phys_046_a_terrain_has_one_collider_for_each_spacing_at_the_heights_of_its_posts() {
+    let (mut app, _) = world("colliders");
+    let made = grounds(&mut app);
+    assert_eq!(made.len(), 2, "one collider for each spacing");
+    // Fine posts inside the fine tiles, most of them between the wide posts: were the wide
+    // collider not cut out there, it would lie over about half of them.
+    let mut fine = Vec::new();
+    for post in 0..120 * 120 {
+        let (x, z) = (
+            2.0 + (post % 120) as f32 * SPACING,
+            34.0 + (post / 120) as f32 * SPACING,
+        );
+        let (entity, height) = under(&app, x, z);
+        assert!(
+            (height - written(x, z)).abs() < 2e-4,
+            "the fine post at {x}, {z}: {height} for {}",
+            written(x, z)
+        );
+        fine.push(entity);
+    }
+    // Wide posts where the terrain has no fine tile.
+    let wide_spacing = SPACING * 4.0;
+    let mut wide = Vec::new();
+    for post in 0..30 * 14 {
+        let (x, z) = (
+            66.0 + (post % 30) as f32 * wide_spacing,
+            2.0 + (post / 30) as f32 * wide_spacing,
+        );
+        let (entity, height) = under(&app, x, z);
+        assert!(
+            (height - written(x, z)).abs() < 2e-4,
+            "the wide post at {x}, {z}: {height} for {}",
+            written(x, z)
+        );
+        wide.push(entity);
+    }
+    assert!(fine.iter().all(|entity| *entity == fine[0]));
+    assert!(wide.iter().all(|entity| *entity == wide[0]));
+    assert_ne!(fine[0], wide[0], "each spacing has its own collider");
+    // A tile of the test has this many cells; the ground ends where its tiles end.
+    let end = 4.0 * CELLS as f32 * wide_spacing;
+    let physics = app.world().resource::<PhysicsWorld>();
+    let beside = Vec3::new(end + 1.0, 50.0, 20.0);
+    assert!(physics.ray_cast(beside, Vec3::NEG_Y, 100.0, true).is_none());
+}
+
+#[test]
+fn req_phys_046_the_colliders_of_a_terrain_go_with_it_and_a_folder_that_is_not_there_makes_none() {
+    let (mut app, terrain) = world("gone");
+    assert_eq!(grounds(&mut app).len(), 2);
+    app.world_mut().despawn(terrain);
+    steps(&mut app, 1);
+    assert!(grounds(&mut app).is_empty(), "the colliders are gone");
+
+    let missing = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("no-such-terrain");
+    let named = Terrain::new(missing.to_string_lossy());
+    app.world_mut().spawn((Transform::IDENTITY, named));
+    steps(&mut app, 2);
+    assert!(grounds(&mut app).is_empty(), "nothing is made of no folder");
+}
+
+#[test]
+fn req_phys_046_a_game_can_give_the_collider_of_a_terrain_every_second_post() {
+    let (mut app, terrain) = world_with("step", 2);
+    assert_eq!(grounds(&mut app).len(), 2);
+    // Along a row of posts that are kept: a kept post is at its height, and a post that is
+    // left out lies on the line between its neighbours.
+    let between = |app: &App, written_there: bool| {
+        for post in 0..118 {
+            let (x, z) = (2.0 + post as f32 * SPACING, 40.0);
+            let kept = post % 2 == 0;
+            let expected = if kept || written_there {
+                written(x, z)
+            } else {
+                f32::midpoint(written(x - SPACING, z), written(x + SPACING, z))
+            };
+            let (_, height) = under(app, x, z);
+            assert!(
+                (height - expected).abs() < 2e-4,
+                "the post at {x}, {z}: {height} for {expected}"
+            );
+        }
+    };
+    between(&app, false);
+    // With another step the colliders are made again.
+    let folder = app.world().get::<Terrain>(terrain).expect("named").clone();
+    app.world_mut()
+        .insert(terrain, folder.with_collider_step(1));
+    steps(&mut app, 2);
+    assert_eq!(grounds(&mut app).len(), 2);
+    between(&app, true);
+}

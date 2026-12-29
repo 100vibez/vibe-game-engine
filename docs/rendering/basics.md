@@ -311,7 +311,7 @@ commands.spawn((Name::new("Ground"), Terrain::new("ground/valley")));
 In a scene file the same is `"Terrain": { "folder": "ground/valley" }`. The header of the folder says where the ground lies in the world; the place of the entity is not read.
 
 - **Drawn** near the eye at the finest posts that the folder has there, and further away at wider ones, without a step where the spacing changes ([REQ-RND-161](../requirements/rendering/REQ-RND-161.md)). The ground is lit and shadowed as a surface of its colour and throws its shadow in the light of the sun.
-- **Stood on**: the engine makes one collider for each spacing, of the same triangles that are drawn ([REQ-PHYS-046](../requirements/physics/REQ-PHYS-046.md)).
+- **Stood on**: the engine makes one collider for each spacing, of the same triangles that are drawn ([REQ-PHYS-046](../requirements/physics/REQ-PHYS-046.md)). Its spacing is not a setting of quality: what a car hits is the same on every device. A game can make it wider for all who play with `Terrain::with_collider_step`.
 - **A road** that the folder marks is left out of the ground, so that the model of the road lies in the cut.
 - **Terrain** in the [project settings](../editor/projects-and-scenes.md#project-settings), `terrain` in code, says how finely it is drawn: `Low` and `Medium` with posts four times and twice as far apart as `High` at the same distance, `Ultra` with the finest posts further out, `Off` not at all ([REQ-RND-162](../requirements/rendering/REQ-RND-162.md)).
 

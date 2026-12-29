@@ -27,6 +27,10 @@ mod read;
 pub struct Terrain {
     /// The folder of the terrain among the assets of the project.
     pub folder: String,
+    /// Which posts of the finest spacing the collider has: every one (1, and 0), every second
+    /// (2) or every fourth (4). What bodies meet is then the same on every device, whatever
+    /// its settings draw: this is a choice of the game, not a level of quality.
+    pub collider_step: u32,
 }
 vibe_core::component!(Terrain);
 
@@ -36,14 +40,22 @@ impl Terrain {
     pub fn new(folder: impl Into<String>) -> Self {
         Self {
             folder: folder.into(),
+            collider_step: 1,
         }
+    }
+
+    /// The same with a collider of every `step`th post of the finest spacing: 1, 2 or 4.
+    #[must_use]
+    pub fn with_collider_step(mut self, step: u32) -> Self {
+        self.collider_step = step;
+        self
     }
 }
 
 /// What was made of a [`Terrain`].
 struct Made {
-    /// The folder that it was read from.
-    folder: String,
+    /// The terrain as it was named when this was made.
+    of: Terrain,
     /// `None`: the folder could not be read. It is not tried again until it is named anew.
     data: Option<Arc<TerrainData>>,
     /// The entities of its colliders.
@@ -85,12 +97,12 @@ impl Plugin for TerrainPlugin {
 /// of the editor is one.
 pub(crate) fn follow(world: &mut World) {
     let mut query = world.query::<(Entity, &Terrain)>();
-    let named: HashMap<Entity, String> = query
+    let named: HashMap<Entity, Terrain> = query
         .iter(world)
-        .map(|(entity, terrain)| (entity, terrain.folder.clone()))
+        .map(|(entity, terrain)| (entity, terrain.clone()))
         .collect();
     let mut terrains = world.remove_resource::<Terrains>().unwrap_or_default();
-    let is_current = |entity: &Entity, made: &Made| named.get(entity) == Some(&made.folder);
+    let is_current = |entity: &Entity, made: &Made| named.get(entity) == Some(&made.of);
     let gone: Vec<Entity> = terrains
         .0
         .iter()
@@ -103,16 +115,17 @@ pub(crate) fn follow(world: &mut World) {
             world.despawn(ground);
         }
     }
-    for (entity, folder) in named {
+    for (entity, of) in named {
         if terrains.0.contains_key(&entity) {
             continue;
         }
-        let data = read_folder(world, &folder);
-        let grounds = data.as_ref().map(|data| ground::spawn(world, data));
+        let data = read_folder(world, &of.folder);
+        let step = of.collider_step;
+        let grounds = data.as_ref().map(|data| ground::spawn(world, data, step));
         terrains.0.insert(
             entity,
             Made {
-                folder,
+                of,
                 data: data.map(Arc::new),
                 grounds: grounds.unwrap_or_default(),
             },
