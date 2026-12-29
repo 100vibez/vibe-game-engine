@@ -90,9 +90,14 @@ fn count() -> usize {
 
 impl Makers {
     pub fn new() -> Self {
+        Self::with_threads(count())
+    }
+
+    /// With none, no block is ever done.
+    pub(super) fn with_threads(count: usize) -> Self {
         let shared = Arc::<Shared>::default();
         let (send, done) = channel();
-        for number in 0..count() {
+        for number in 0..count {
             let (shared, send) = (Arc::clone(&shared), send.clone());
             let thread = std::thread::Builder::new().name(format!("open sky {number}"));
             if let Err(error) = thread.spawn(move || work(&shared, &send)) {
