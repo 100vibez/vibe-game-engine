@@ -204,7 +204,9 @@ fn req_rnd_156_a_smooth_floor_mirrors_the_share_of_the_sky_that_a_card_lets_thro
     let mut wrong = Vec::new();
     for tier in TIERS {
         let openness = SkyOpenness::Cells(tier);
-        let seen = |card, is_closed, place| seen(card, is_closed, place, openness).expect("a GPU");
+        let seen = |card: Option<&Material>, is_closed, place| {
+            seen(card, is_closed, place, openness).expect("a GPU")
+        };
         for (picture, through) in &pictures {
             let masked = matt()
                 .with_base_color_texture(picture.clone())
