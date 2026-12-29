@@ -138,12 +138,7 @@ impl RenderState {
         let mut known = Vec::with_capacity(entities.len());
         let (room, mut left_out) = (self.room(), Vec::new());
         for entity in entities {
-            let mut before = former.get(&entity.entity).copied().unwrap_or(Former {
-                transform: entity.transform,
-                moving: false,
-            });
-            let carried = entity.places.is_some() && self.has_carried(entity, &before);
-            before.moving |= carried;
+            let (before, carried) = self.before_of(entity, former.get(&entity.entity));
             let size = new.size();
             let leveled = new.leveled.len();
             let mut rows = self.add_drawn(&mut new, (before, entity.transform), entity, stores);

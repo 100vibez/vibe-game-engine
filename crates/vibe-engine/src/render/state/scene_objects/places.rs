@@ -148,10 +148,26 @@ impl Placing {
 }
 
 impl RenderState {
+    /// Where an entity was in the table before, if it was there, and whether it has carried
+    /// its places from there: they move then as it does.
+    pub(super) fn before_of(
+        &self,
+        entity: &RenderableEntity,
+        former: Option<&Former>,
+    ) -> (Former, bool) {
+        let mut before = former.copied().unwrap_or(Former {
+            transform: entity.transform,
+            moving: false,
+        });
+        let carried = entity.places.is_some() && self.has_carried(entity, &before);
+        before.moving |= carried;
+        (before, carried)
+    }
+
     /// Whether the places of an entity have moved with it since the table before: it has
     /// them as the table knows them, the same part of them is kept, and it is elsewhere.
     /// Places that are others, or the places of an entity that is new, begin without motion.
-    pub(super) fn has_carried(&self, entity: &RenderableEntity, before: &Former) -> bool {
+    fn has_carried(&self, entity: &RenderableEntity, before: &Former) -> bool {
         let mut known = self.known.entities.iter();
         let known = known.find(|known| known.entity == entity.entity);
         let same = known
