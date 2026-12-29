@@ -25,7 +25,7 @@ impl RenderFeature for WaterMirror {
             .read_many(lights(targets).into_iter().flatten())
             .read_many(targets.lit_air)
             .read_many(
-                [targets.occlusion, targets.hiz_pyramid]
+                [targets.occlusion, targets.hiz_pyramid, targets.ray_shadows]
                     .into_iter()
                     .flatten(),
             )

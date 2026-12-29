@@ -26,12 +26,16 @@ struct WaterPixel {
     @builtin(position) clip: vec4f, @location(0) position: vec3f,
     // The colour of the material, without what a metal swallows
     @location(1) base: vec3f, @location(2) roughness: f32,
+    // Row of the look in the table of the scene
+    @location(3) @interpolate(flat) look: u32,
 }
 @vertex fn water_vertex(@location(0) p: vec3f, @builtin(instance_index) row: u32) -> WaterPixel {
     let model = models[row];
     let position = model.model * vec4f(p, 1.);
     let base = model.base.rgb * (1. - model.material.x);
-    return WaterPixel(camera.view_proj * position, position.xyz, base, model.material.y);
+    // The row of the look is in the flags above those of the textures (ADR-0218).
+    let look = (u32(model.textures.x) >> 8u) & 15u;
+    return WaterPixel(camera.view_proj * position, position.xyz, base, model.material.y, look);
 }
 
 fn picture_position(p: vec3f) -> vec2f {
@@ -63,6 +67,9 @@ fn own_light(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> vec3f {
     surface.roughness = 1.;
     surface.occlusion = 1.;
     surface.pixel = at;
+    surface.look = pixel.look;
+    surface.turn_across = dpdx(normal);
+    surface.turn_down = dpdy(normal);
     flat_normal = surface.flat_normal;
     energy = SurfaceEnergy(vec3f(0.), vec3f(0.), 1.);
     look_begins(surface);

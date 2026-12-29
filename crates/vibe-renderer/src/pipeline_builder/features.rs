@@ -278,7 +278,13 @@ impl FrameFeatures {
         let reflections = self.screen_reflections(config, deferred);
         set(&mut self.reflections, reflections);
         let water = self.has_water && deferred.is_some() && config.debug.mode.is_none();
-        set(&mut self.water, water.then_some(shader));
+        // The water is one of the solid surfaces in the depth that the rays of a lamp start from,
+        // so what they found holds for it, too.
+        let mirror = SurfaceShader {
+            ray_shadows: self.ray_shadows.is_some(),
+            ..shader
+        };
+        set(&mut self.water, water.then_some(mirror));
         let transparent = config.transparent == Transparent::SortedBlended;
         // The occlusion belongs to the surfaces behind transparent objects.
         let blended = SurfaceShader {

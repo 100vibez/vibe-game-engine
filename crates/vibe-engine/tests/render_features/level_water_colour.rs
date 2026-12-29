@@ -1,9 +1,13 @@
 //! REQ-RND-093, criterion 5: the water's own colour is lit by the scene (issue #1374).
 use crate::common::*;
+use crate::gpu_driver;
+use crate::surface_looks::add_looks;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::renderer::rays::RayPreference;
 use vibe_engine::renderer::{
-    AmbientLight, DirectionalLight, LevelWater, Material, QualityTier, RenderConfig, SunShadows,
+    AmbientLight, BandEdge, DirectionalLight, LampShadows, LevelWater, Material, PointLight,
+    QualityTier, RenderConfig, SunShadows, Surface, SurfaceLook,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -11,19 +15,69 @@ use vibe_engine::scene::SceneBuilderExt;
 const MUD: Vec3 = Vec3::new(0.035, 0.030, 0.022);
 /// On the ground, in the sun and in the shadow of the wall. The camera sees both.
 const PLACES: [Vec3; 2] = [Vec3::new(-1., 0., 0.), Vec3::new(3., 0., 0.)];
+/// Where the two places mirror a thing, seen from the camera.
+const MIRRORED: [Vec3; 2] = [Vec3::new(-1.4, 2., -2.), Vec3::new(4.2, 2., -2.)];
+/// A look that leaves a quarter of the light of the sun.
+const QUARTER: &str = "quarter";
 
 /// What covers the ground of the scene.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Ground {
     Water,
     Matt,
 }
 
 /// A yard with a wall beside it, whose shadow is three metres long.
-fn yard(ground: Ground, color: Vec3, ev100: f32, sun: f32) -> TestScene {
-    let mut scene = TestScene::new(Vec3::new(0., 5., 5.), Vec3::ZERO);
+#[derive(Clone, Copy)]
+struct Yard {
+    ground: Ground,
+    color: Vec3,
+    look: Option<&'static str>,
+    ev100: f32,
+    sun: f32,
+    /// How bright two cubes glow at [`MIRRORED`].
+    glow: f32,
+}
+
+impl Yard {
+    fn new(ground: Ground) -> Self {
+        Self {
+            ground,
+            color: MUD,
+            look: None,
+            ev100: 0.,
+            sun: 3.,
+            glow: 0.,
+        }
+    }
+
+    fn scene(self) -> TestScene {
+        let mut scene = TestScene::new(Vec3::new(0., 5., 5.), Vec3::ZERO);
+        cover(&mut scene, self.ground, self.color, self.look);
+        let grey = matte(0.5, 0.5, 0.5);
+        scene.cube(Vec3::new(5.5, 1.5, 0.), Vec3::new(1., 3., 20.), grey);
+        for (place, color) in MIRRORED.into_iter().zip([Vec3::X, Vec3::Y]) {
+            scene.cube(place, Vec3::splat(0.7), glowing(color, self.glow));
+        }
+        let light = DirectionalLight::new(Vec3::new(-1., -1., 0.).normalize(), Vec3::ONE);
+        scene.sun(light.with_intensity(self.sun).with_shadows(true));
+        let quarter = SurfaceLook {
+            edges: vec![BandEdge { at: 0., soft: 0. }],
+            levels: vec![0., 0.25],
+            ..SurfaceLook::named(QUARTER)
+        };
+        // Row 1 of the table is another look, so that the right row has to be found.
+        add_looks(&mut scene, vec![SurfaceLook::named("other"), quarter]);
+        scene.exposed(self.ev100);
+        scene
+    }
+}
+
+/// Covers the ground.
+fn cover(scene: &mut TestScene, ground: Ground, color: Vec3, look: Option<&str>) {
     let material = Material {
         roughness: 1.,
+        look: look.map(str::to_owned),
         ..matte(color.x, color.y, color.z)
     };
     let plane = scene.doc.spawn_plane().scale(40., 1., 40.);
@@ -33,91 +87,255 @@ fn yard(ground: Ground, color: Vec3, ev100: f32, sun: f32) -> TestScene {
         Ground::Matt => plane,
     }
     .build();
-    scene.cube(
-        Vec3::new(5.5, 1.5, 0.),
-        Vec3::new(1., 3., 20.),
-        matte(0.5, 0.5, 0.5),
-    );
-    let light = DirectionalLight::new(Vec3::new(-1., -1., 0.).normalize(), Vec3::ONE);
-    scene.sun(light.with_intensity(sun).with_shadows(true));
-    scene.exposed(ev100);
-    scene
 }
 
-/// The light at the two places, before tone mapping.
-fn light(scene: &TestScene, config: &RenderConfig) -> Option<[Vec3; 2]> {
+fn no_light_from_all_sides(scene: &mut TestScene) {
+    let none = AmbientLight {
+        color: Vec3::ZERO,
+        intensity: 0.,
+    };
+    let entity = scene.doc.spawn("No ambient light");
+    entity.component("AmbientLight", &none).build();
+}
+
+fn with_sun_shadows() -> RenderConfig {
+    RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        ..Default::default()
+    }
+}
+
+/// The light at places, before tone mapping.
+fn light(
+    scene: &TestScene,
+    config: &RenderConfig,
+    frames: u32,
+    places: &[Vec3],
+) -> Option<Vec<Vec3>> {
     let mut renderer: HeadlessRenderer = scene.renderer(config)?;
-    let picture = renderer.render_hdr(4).expect("a picture");
-    Some(PLACES.map(|place| {
-        let (x, y) = scene.pixel(place, WIDTH, HEIGHT);
-        Vec3::from_slice(&picture.get_pixel(x, y).0[..3])
-    }))
+    let picture = renderer.render_hdr(frames).expect("a picture");
+    let at = |place: &Vec3| {
+        let (x, y) = scene.pixel(*place, WIDTH, HEIGHT);
+        let light = Vec3::from_slice(&picture.get_pixel(x, y).0[..3]);
+        assert!(light.is_finite(), "a light of {light} at {place}");
+        light
+    };
+    Some(places.iter().map(at).collect())
+}
+
+fn less(all: Vec<Vec3>, without: Vec<Vec3>) -> Vec<Vec3> {
+    all.into_iter().zip(without).map(|(a, b)| a - b).collect()
 }
 
 /// What the colour of the ground adds to the picture at the two places: the picture without
 /// that of black ground, which has the same reflections.
-fn own(ground: Ground, ev100: f32) -> Option<[Vec3; 2]> {
-    let config = RenderConfig {
-        sun_shadows: SunShadows::of(QualityTier::High),
-        ..Default::default()
+fn own(yard: Yard, config: &RenderConfig) -> Option<Vec<Vec3>> {
+    let black = Yard {
+        color: Vec3::ZERO,
+        ..yard
     };
-    let [sunny, shady] = light(&yard(ground, MUD, ev100, 3.), &config)?;
-    let [no_sunny, no_shady] = light(&yard(ground, Vec3::ZERO, ev100, 3.), &config)?;
-    Some([sunny - no_sunny, shady - no_shady])
+    let all = light(&yard.scene(), config, 4, &PLACES)?;
+    let without = light(&black.scene(), config, 4, &PLACES).expect("same GPU");
+    Some(less(all, without))
 }
 
+/// What the two places show of a red and a green cube that begin to glow.
+fn mirrors(yard: Yard, config: &RenderConfig) -> Option<Vec<Vec3>> {
+    let glowing = Yard { glow: 24., ..yard };
+    let all = light(&glowing.scene(), config, 4, &PLACES)?;
+    let without = light(&yard.scene(), config, 4, &PLACES).expect("same GPU");
+    Some(less(all, without))
+}
+
+/// Without this, ordinary ground would pass every test of the colour.
+fn check_that_it_is_water(yard: Yard, config: &RenderConfig) {
+    assert!(yard.ground == Ground::Water);
+    let seen = mirrors(yard, config).expect("same GPU");
+    assert!(
+        seen[0].x > 0.2 && seen[1].y > 0.2,
+        "no mirrored cubes: {seen:?}"
+    );
+}
+
+/// Whether a light is within a part of another one, which is there.
 fn near(a: Vec3, b: Vec3, part: f32) -> bool {
-    (a - b).abs().cmple(b.abs() * part).all()
+    a.is_finite() && b.is_finite() && b.min_element() > 1e-4 && {
+        (a - b).abs().cmple(b * part).all()
+    }
+}
+
+#[test]
+fn req_rnd_093_only_the_water_mirrors_the_cubes() {
+    let config = with_sun_shadows();
+    let matt = require_gpu!(mirrors(Yard::new(Ground::Matt), &config));
+    println!("matt ground shows {matt:?}");
+    assert!(matt.iter().all(|light| light.abs().max_element() < 0.01));
+    check_that_it_is_water(Yard::new(Ground::Water), &config);
 }
 
 // The table of the issue: the colour did not change with the exposure, and was far brighter
 // than the same material that is no water.
 #[test]
 fn req_rnd_093_the_colour_of_water_is_lit_as_the_same_matt_ground() {
-    let water = require_gpu!(own(Ground::Water, 0.));
-    let matt = own(Ground::Matt, 0.).expect("same GPU");
+    let config = with_sun_shadows();
+    let water = require_gpu!(own(Yard::new(Ground::Water), &config));
+    let matt = own(Yard::new(Ground::Matt), &config).expect("same GPU");
     println!("water {water:?}, matt {matt:?}");
-    for (water, matt) in water.into_iter().zip(matt) {
-        assert!(matt.min_element() > 1e-4, "matt ground has light: {matt}");
-        assert!(near(water, matt, 0.1), "water {water}, matt ground {matt}");
+    for (water, matt) in water.iter().zip(&matt) {
+        assert!(near(*water, *matt, 0.1), "water {water}, ground {matt}");
     }
-    let [sunny, shady] = water;
     assert!(
-        sunny.y > 2. * shady.y,
-        "in the sun {sunny}, in the shadow {shady}"
+        water[0].y > 2. * water[1].y,
+        "in the sun, then in the shadow: {water:?}"
     );
+    check_that_it_is_water(Yard::new(Ground::Water), &config);
+}
+
+#[test]
+fn req_rnd_093_the_colour_of_water_has_the_look_of_its_material() {
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let config = RenderConfig {
+            surface,
+            ..with_sun_shadows()
+        };
+        let yard = |ground| Yard {
+            look: Some(QUARTER),
+            ..Yard::new(ground)
+        };
+        let water = require_gpu!(own(yard(Ground::Water), &config));
+        let matt = own(yard(Ground::Matt), &config).expect("same GPU");
+        let plain = own(Yard::new(Ground::Matt), &config).expect("same GPU");
+        println!("{surface:?}: water {water:?}, ground {matt:?}, without a look {plain:?}");
+        // The light from all sides is in both.
+        assert!(plain[0].x > 1.5 * matt[0].x, "the look changes nothing");
+        for (water, matt) in water.iter().zip(&matt) {
+            assert!(near(*water, *matt, 0.1), "water {water}, ground {matt}");
+        }
+        check_that_it_is_water(yard(Ground::Water), &config);
+    }
+}
+
+/// Whether the shadows of lamps can come from rays here. Says so if not, and panics then if
+/// `VIBE_REQUIRE_RAY_HARDWARE` is set.
+fn has_ray_hardware(config: &RenderConfig) -> bool {
+    gpu_driver::keep_driver_loaded();
+    let empty = TestScene::new(Vec3::ONE, Vec3::ZERO).doc;
+    match HeadlessRenderer::new(empty, config.clone(), 8, 8) {
+        Ok(_) => true,
+        Err(error) => {
+            let is_needed = std::env::var_os("VIBE_REQUIRE_RAY_HARDWARE").is_some();
+            assert!(!is_needed, "no rays: {error}");
+            eprintln!("REQ-RND-093 soft lamp shadows on water not run: {error}");
+            false
+        }
+    }
+}
+
+/// Places across the edge of the shadow of [`half_shaded`].
+fn across_the_edge() -> Vec<Vec3> {
+    let place = |step: i32| Vec3::new(step as f32 * 0.1, 0., 0.);
+    (-12..=12).map(place).collect()
+}
+
+/// Ground under a wide lamp, half of which a board hides from the places in the middle.
+fn half_shaded(ground: Ground, color: Vec3) -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(0., 5., 5.), Vec3::ZERO);
+    cover(&mut scene, ground, color, None);
+    let grey = matte(0.5, 0.5, 0.5);
+    scene.cube(Vec3::new(-1.5, 1.5, 0.), Vec3::new(3., 0.05, 2.), grey);
+    let lamp = PointLight {
+        radius: 0.4,
+        cast_shadows: true,
+        ..PointLight::new(Vec3::ONE, 12.).with_intensity(60.)
+    };
+    let entity = scene.doc.spawn("Lamp").position(0., 3., 0.);
+    entity.component("PointLight", &lamp).build();
+    let dark = DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.);
+    scene.sun(dark);
+    no_light_from_all_sides(&mut scene);
+    scene
+}
+
+#[test]
+fn req_rnd_093_a_wide_lamp_has_the_same_soft_shadow_on_water_and_ground() {
+    let rays = RenderConfig {
+        surface: Surface::Deferred,
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        ray_shadows: Some(RayPreference::Hardware),
+        ..Default::default()
+    };
+    if !has_ray_hardware(&rays) {
+        return;
+    }
+    let maps = RenderConfig {
+        ray_shadows: None,
+        ..rays.clone()
+    };
+    let places = across_the_edge();
+    // The shadow of the rays comes in within eight frames after its scene is made.
+    let own = |ground, config: &RenderConfig| {
+        let all = light(&half_shaded(ground, MUD), config, 40, &places)?;
+        let black = half_shaded(ground, Vec3::ZERO);
+        Some(less(all, light(&black, config, 40, &places)?))
+    };
+    let water = require_gpu!(own(Ground::Water, &rays));
+    let ground = own(Ground::Matt, &rays).expect("same GPU");
+    let by_maps = own(Ground::Matt, &maps).expect("same GPU");
+    let most = ground.iter().map(|light| light.x).fold(0., f32::max);
+    assert!(most > 1e-3, "the lamp lights nothing");
+    let off = |other: &[Vec3]| {
+        let parts = other.iter().zip(&ground);
+        let parts = parts.map(|(a, b)| (*a - *b).abs().max_element() / most);
+        parts.fold(0., f32::max)
+    };
+    let (water_off, maps_off) = (off(&water), off(&by_maps));
+    println!("off the ground: water {water_off:.3}, a shadow of the maps {maps_off:.3}");
+    assert!(maps_off > 0.2, "rays and maps give the same shadow");
+    assert!(water_off < 0.1, "water {water:?}, ground {ground:?}");
+    // The board above the water is seen in it, which it is not on ground.
+    let board = |ground| light(&half_shaded(ground, Vec3::ZERO), &rays, 40, &places);
+    let (on_water, on_ground) = (board(Ground::Water), board(Ground::Matt));
+    let differs = on_water.zip(on_ground).is_some_and(|(water, ground)| {
+        let mut pairs = water.iter().zip(&ground);
+        pairs.any(|(a, b)| (*a - *b).abs().max_element() > 1e-3)
+    });
+    assert!(differs, "the water mirrors nothing");
 }
 
 #[test]
 fn req_rnd_093_the_colour_of_water_passes_through_the_exposure() {
-    let bright = require_gpu!(own(Ground::Water, 0.));
+    let config = with_sun_shadows();
+    let bright = require_gpu!(own(Yard::new(Ground::Water), &config));
     // Three stops are a factor of eight.
-    let dark = own(Ground::Water, 3.).expect("same GPU");
+    let darker = Yard {
+        ev100: 3.,
+        ..Yard::new(Ground::Water)
+    };
+    let dark = own(darker, &config).expect("same GPU");
     println!("bright {bright:?}, dark {dark:?}");
-    for (bright, dark) in bright.into_iter().zip(dark) {
-        assert!(bright.min_element() > 1e-4, "the water has light: {bright}");
-        assert!(near(dark * 8., bright, 0.05), "{bright}, then {dark}");
+    for (bright, dark) in bright.iter().zip(&dark) {
+        assert!(near(*dark * 8., *bright, 0.05), "{bright}, then {dark}");
     }
+    check_that_it_is_water(Yard::new(Ground::Water), &config);
 }
 
 #[test]
 fn req_rnd_093_water_does_not_glow_in_the_dark() {
     let mut config = RenderConfig::default();
     config.debug.uniform_sky = Some(0.);
-    let scene = |sun| {
-        let mut scene = yard(Ground::Water, MUD, 0., sun);
+    let seen = |sun, glow| {
+        let yard = Yard::new(Ground::Water);
+        let mut scene = Yard { sun, glow, ..yard }.scene();
         // Without this a scene has a little light from all sides.
-        let none = AmbientLight {
-            color: Vec3::ZERO,
-            intensity: 0.,
-        };
-        let entity = scene.doc.spawn("No ambient light");
-        entity.component("AmbientLight", &none).build();
-        scene
+        no_light_from_all_sides(&mut scene);
+        light(&scene, &config, 4, &PLACES)
     };
-    let dark = require_gpu!(light(&scene(0.), &config));
-    let lit = light(&scene(3.), &config).expect("same GPU");
-    println!("dark {dark:?}, lit {lit:?}");
+    let dark = require_gpu!(seen(0., 0.));
+    let lit = seen(3., 0.).expect("same GPU");
+    let mirrored = seen(0., 24.).expect("same GPU");
+    println!("dark {dark:?}, lit {lit:?}, with cubes {mirrored:?}");
     assert!(lit[0].min_element() > 1e-3, "the sun lights it: {lit:?}");
     assert!(dark.iter().all(|&l| l == Vec3::ZERO), "it glows: {dark:?}");
+    let is_water = mirrored[0].x > 0.2 && mirrored[1].y > 0.2;
+    assert!(is_water, "no mirrored cubes: {mirrored:?}");
 }
