@@ -248,6 +248,61 @@ fn req_rnd_157_an_editor_shows_no_water_on_what_only_casts() {
     );
 }
 
+/// A model of two grey squares that lie side by side and only cast a shadow. The right one
+/// is of `right`.
+fn two_cards(name: &str, right: &serde_json::Value) -> String {
+    let part = |position: usize| {
+        let attributes = json!({"POSITION": position, "NORMAL": 2, "TEXCOORD_0": 3});
+        json!({"primitives": [{"attributes": attributes, "indices": 4, "material": position}]})
+    };
+    let only = |mesh: usize| json!({"mesh": mesh, "extras": {"shadow": "only"}});
+    let content = json!({
+        "extensionsUsed": ["KHR_materials_diffuse_transmission"],
+        "scenes": [{"nodes": [0, 1]}],
+        "nodes": [only(0), only(1)],
+        "meshes": [part(0), part(1)],
+        "materials": [grey_sheet(), right],
+    });
+    crate::models::write_gltf(name, content)
+}
+
+/// A rough grey sheet with two sides.
+fn grey_sheet() -> serde_json::Value {
+    let grey = json!({"baseColorFactor": [0.5, 0.5, 0.5, 1.0], "metallicFactor": 0});
+    json!({"pbrMetallicRoughness": grey, "doubleSided": true})
+}
+
+// REQ-RND-157, criterion 7
+#[test]
+fn req_rnd_157_an_editor_shows_the_one_colour_on_a_thin_sheet_that_only_casts() {
+    // The light that a thin sheet passes is kept where another surface has its emission,
+    // which is where the one colour is: the sheet is not a thin one while it is shown so.
+    let mut leaf = grey_sheet();
+    leaf["extensions"]["KHR_materials_diffuse_transmission"] = json!({
+        "diffuseTransmissionFactor": 0.4, "diffuseTransmissionColorFactor": [0.25, 1.0, 0.5]
+    });
+    let cards = |name: &str, right: &serde_json::Value| {
+        let model = two_cards(name, right);
+        move |renderer: &mut HeadlessRenderer| {
+            let place = Transform {
+                position: Vec3::Y * 0.5,
+                rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+                scale: Vec3::new(3.0, 3.0, 1.0),
+            };
+            renderer.world_mut().spawn((place, Mesh::asset(model)));
+        }
+    };
+    let plain = cards("shadow_only_cards_plain", &grey_sheet());
+    let plain = require_gpu!(bed_in_an_editor("cards_plain", plain));
+    let thin = cards("shadow_only_cards_thin", &leaf);
+    let thin = bed_in_an_editor("cards_thin", thin).expect("a GPU");
+    let changed = thin.changed_pixels(&plain);
+    assert_eq!(
+        changed, 0,
+        "pixels of the thin sheet are not in the one colour"
+    );
+}
+
 // REQ-RND-157, criterion 7
 #[test]
 fn req_rnd_157_an_editor_shows_no_coat_on_what_only_casts() {

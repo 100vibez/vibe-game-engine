@@ -180,7 +180,24 @@ fn req_rnd_157_a_pack_keeps_what_a_node_says_about_shadows() {
         let all = [(said.is_seen(), said.casts()), below, (true, true)];
         assert_eq!(read.seen_and_casting(), all);
     }
-    const { assert!(MODEL_FORM_VERSION >= 5) };
+    const { assert!(MODEL_FORM_VERSION >= 6) };
+}
+
+// REQ-RND-157, criterion 2
+#[test]
+fn req_rnd_157_a_pack_of_the_form_before_the_shadow_of_a_node_is_refused() {
+    // How a model of form 5 starts. Its nodes have no byte for what they do about shadows,
+    // so read as the form of today they would be out of step: the pack is built again.
+    let mut form = b"VMDL".to_vec();
+    form.extend(5_u32.to_le_bytes());
+    form.extend(1.0_f32.to_le_bytes());
+    form.extend([0; 16]);
+    let error = decode(&form, None).expect_err("the form of before is refused");
+    assert!(matches!(
+        error,
+        ModelError::OtherForm { found: 5, expected } if expected == MODEL_FORM_VERSION
+    ));
+    assert!(error.to_string().contains("build the pack again"));
 }
 
 // REQ-RND-157, criterion 2
