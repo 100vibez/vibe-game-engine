@@ -50,9 +50,8 @@ pub struct RunOptions {
     /// that it is visible, as the user may: then it cannot draw. `None` leaves it as it is.
     pub minimise_after_frames: Option<u64>,
     /// Leaves every request for a redraw unanswered once the window has presented this many
-    /// frames, as the system does while it shows the window no frame: on Wayland a window on
-    /// another workspace, behind a lock screen or on a display that is off (#1693). A window
-    /// trial uses it. `None` answers them.
+    /// frames, as a system does that asks the window for no frame (#1693). A window trial
+    /// uses it. `None` answers them.
     pub unanswered_after_frames: Option<u64>,
 }
 

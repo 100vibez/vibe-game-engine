@@ -5,9 +5,8 @@ use std::time::{Duration, Instant};
 /// How long a request for a redraw may stay unanswered before the window does without a
 /// frame the work that needs no picture.
 ///
-/// The system answers no request while it shows the window no frame. On Wayland a window on
-/// another workspace, behind a lock screen or on a display that is off gets no frame
-/// callback, and the window library holds the redraw back until one comes (#1693).
+/// On Wayland the window library holds a redraw back until the system asks the window for
+/// a frame, and a system that does not show the window may not ask (#1693).
 pub(super) const UNANSWERED_AFTER: Duration = Duration::from_millis(100);
 
 /// A queued redraw can still arrive after exit was requested and before the GPU is dropped.
