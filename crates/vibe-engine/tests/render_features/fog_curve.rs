@@ -61,6 +61,8 @@ pub(crate) struct View {
     pub surface: Surface,
     /// The wall names a look without bands that stands for this air (REQ-RND-160).
     pub air: Option<LookAir>,
+    /// Whether the lamp before the wall is lit. Without it the wall has the even light alone.
+    pub lamp: bool,
 }
 
 impl View {
@@ -70,6 +72,7 @@ impl View {
             sun: None,
             surface: Surface::Deferred,
             air: None,
+            lamp: true,
         }
     }
 
@@ -82,6 +85,11 @@ impl View {
 
     /// The picture, in `fog` if any.
     pub fn picture(self, fog: Option<&FogSettings>) -> Option<Rgba32FImage> {
+        self.picture_of(matte(0.5, 0.5, 0.5), fog)
+    }
+
+    /// The same with a wall of the material `grey`.
+    pub fn picture_of(self, mut grey: Material, fog: Option<&FogSettings>) -> Option<Rgba32FImage> {
         let scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
         let config = RenderConfig {
             surface: self.surface,
@@ -91,7 +99,6 @@ impl View {
         let world = renderer.world_mut();
         let place = Transform::from_position(Vec3::new(0.0, 0.0, -self.distance - 0.5));
         let size = Vec3::new(1200.0, 1200.0, 1.0);
-        let mut grey = matte(0.5, 0.5, 0.5);
         if let Some(air) = self.air {
             grey = Material {
                 look: Some("deep".to_owned()),
@@ -109,7 +116,7 @@ impl View {
         }
         world.spawn((place.with_scale(size), Mesh::cube(), grey));
         let lamp = PointLight::new(Vec3::ONE, 300.0)
-            .with_intensity(20000.0)
+            .with_intensity(if self.lamp { 20000.0 } else { 0.0 })
             .with_shadows(false);
         world.spawn((Transform::from_position(Vec3::new(3.0, 2.0, -5.0)), lamp));
         if let Some(degrees) = self.sun {

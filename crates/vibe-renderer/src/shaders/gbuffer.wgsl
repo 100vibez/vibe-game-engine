@@ -91,8 +91,11 @@ fn with_look(occlusion: f32, look: u32) -> f32 {
     if look == 0u {
         return occlusion;
     }
-    // The smallest step of a half float below 16 is 1 / 128.
-    return f32(look) + clamp(occlusion, 1.0 / 128.0, 1.0);
+    // The smallest step of a half float below 16 is 1 / 128. The row itself is the full
+    // occlusion of the row below, so one step above it stands for an occlusion of 0, which a
+    // look keeps (REQ-RND-160), and the smallest other occlusion of a row is two steps.
+    let kept = select(clamp(occlusion, 2.0 / 128.0, 1.0), 1.0 / 128.0, occlusion <= 0.0);
+    return f32(look) + kept;
 }
 
 /// Unfolds a sphere to a square from -1 to 1 (octahedral map, Cigolle et al. 2014).

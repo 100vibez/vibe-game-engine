@@ -6,9 +6,12 @@ fn look_of(packed: f32) -> u32 {
     return u32(clamp(ceil(packed) - 1.0, 0.0, 15.0));
 }
 
-/// The occlusion of the material in the same number.
+/// The occlusion of the material in the same number. One step above a row stands for an
+/// occlusion of 0 (`with_look` in gbuffer.wgsl).
 fn occlusion_of(packed: f32) -> f32 {
-    return packed - f32(look_of(packed));
+    let row = look_of(packed);
+    let rest = packed - f32(row);
+    return select(rest, 0.0, row > 0u && rest == 1.0 / 128.0);
 }
 
 /// How far the normal turns to the next pixel across (x) and down (y). The pass draws one

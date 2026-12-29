@@ -6,8 +6,9 @@
 use crate::clear_air::{largest, middle};
 use crate::common::*;
 use crate::fog_curve::{assert_near, fog, knots, through, two_colours, View, AWAY, TOWARDS};
+use vibe_engine::math::Vec3;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
-use vibe_engine::renderer::{LookAir, Surface};
+use vibe_engine::renderer::{LookAir, Material, Surface};
 
 /// The air that the wall stands for: towards the sun, and away from it.
 const MORE: [f32; 3] = [0.3, 0.2, 0.1];
@@ -98,4 +99,47 @@ fn req_rnd_160_without_fog_there_is_no_air_and_no_bands_is_no_look() {
     let deep = require_gpu!(deep(30.0).picture(None));
     assert!(luma(middle(&plain)) > 0.05, "the wall is lit");
     assert_eq!(largest(&plain, &deep), 0.0);
+}
+
+/// A white wall whose occlusion texture is black or white, at full strength.
+fn occluded(black: bool) -> Material {
+    let shade = if black { 0 } else { 255 };
+    let name = format!("air_of_a_look_occlusion_{shade}");
+    let texture = split_texture(
+        &name,
+        [shade, shade, shade, 255],
+        [shade, shade, shade, 255],
+    );
+    Material {
+        ao_strength: 1.0,
+        ..matte(1.0, 1.0, 1.0).with_ao_texture(texture)
+    }
+}
+
+/// Criterion 5: a look without bands keeps the occlusion of a material as it is, also where
+/// that is none of the light around it. The wall has that light alone, so where its occlusion
+/// is black it is black. In both ways to light surfaces, without fog and in it.
+#[test]
+fn req_rnd_160_a_look_without_bands_keeps_an_occlusion_of_none() {
+    let no_air = Some(LookAir::default());
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let wall = |air| View {
+            surface,
+            air,
+            lamp: false,
+            ..View::at(30.0)
+        };
+        let open = require_gpu!(wall(None).picture_of(occluded(false), None));
+        assert!(luma(middle(&open)) > 0.05, "light is around the wall");
+        let plain = require_gpu!(wall(None).picture_of(occluded(true), None));
+        assert_eq!(middle(&plain), Vec3::ZERO, "none of it reaches the wall");
+        let deep = require_gpu!(wall(deep(30.0).air).picture_of(occluded(true), None));
+        let change = largest(&plain, &deep);
+        assert!(change == 0.0, "{surface:?}, without fog: {change}");
+        let fog = fog(knots(), None);
+        let plain = require_gpu!(wall(None).picture_of(occluded(true), Some(&fog)));
+        let named = require_gpu!(wall(no_air).picture_of(occluded(true), Some(&fog)));
+        let change = largest(&plain, &named);
+        assert!(change == 0.0, "{surface:?}, in fog: {change}");
+    }
 }
