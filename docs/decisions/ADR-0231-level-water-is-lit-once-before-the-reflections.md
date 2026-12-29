@@ -45,6 +45,20 @@ The pass of the water also came after the reflections on the screen. These take 
 - A pass of a game at `AfterSolid` now gets a picture with the water in it.
 - A camera below the surface sees an ordinary surface from below, if the material has two sides. A look under water is not part of this.
 
+## Cost
+
+Measured on 29 December 2026 on an Apple M5 at 2560 × 1440, release build, the harbour of `measure_req_rnd_093_harbour`, 400 frames in each of six rounds in turns, without pauses. Medians of whole frames:
+
+| | Time |
+|---|---|
+| Water lit twice, as after issue #1374 | 2.90 ms |
+| Water lit once | 2.04 ms |
+| The same surface as ordinary ground, without a mirror | 2.05 ms |
+
+The gain is 0.86 ms in every round (0.85 to 0.87). The times of the passes on the GPU say where it comes from: the light of the solid surfaces takes 0.25 ms in place of 1.00, the pass of the water 0.76 in place of 0.83, and the G-buffer 0.21 in place of 0.25. The first light had the highlights and the mirrored sky in it, so it cost more than the light of the matt base colour alone.
+
+With the reflections on the screen at `High`, the rays that the hidden ground sent out go away too: that pass takes 1.13 ms in place of 5.64 in this scene, where the water fills the lower half of the picture. This is the time of the pass alone, of a build with debug information, from two runs of each.
+
 ## Evidence
 
-`crates/vibe-renderer/src/water/`, `crates/vibe-renderer/src/objects/lists.rs`, `crates/vibe-engine/tests/render_features/level_water_order.rs`. The cost is in the pull request of #1711.
+`crates/vibe-renderer/src/water/`, `crates/vibe-renderer/src/objects/lists.rs`, `crates/vibe-engine/tests/render_features/level_water_order.rs`.
