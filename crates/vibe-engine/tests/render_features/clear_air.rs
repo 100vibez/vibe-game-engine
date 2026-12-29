@@ -293,7 +293,7 @@ fn a_light_below_nothing_is_near_no_other() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "no light to compare")]
 fn a_light_that_is_no_number_is_near_no_other() {
     assert_near(Vec3::splat(f32::NAN), Vec3::splat(0.5), "no number");
 }
