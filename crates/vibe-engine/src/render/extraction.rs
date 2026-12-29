@@ -14,8 +14,8 @@ use vibe_core::ecs::Tick;
 use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
-    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, SceneBloom, SceneBouncedLight,
-    SceneFilm, SceneGrade, SceneSmoothing, Skybox,
+    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, Places, SceneBloom,
+    SceneBouncedLight, SceneFilm, SceneGrade, SceneSmoothing, Skybox,
 };
 
 use super::asset_paths::{self, TextureIds};
@@ -72,6 +72,8 @@ pub(crate) struct RenderableEntity {
     pub mesh: Arc<MeshSource>,
     /// The handle of the model, if the mesh is one.
     pub model: Option<AssetId>,
+    /// The places at which the mesh is drawn, if not where the entity is (REQ-RND-158).
+    pub places: Option<Places>,
 }
 
 /// Copies of the components of an entity, and when they were changed last.
@@ -203,13 +205,13 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
     let entities = with_names(world, |world, names| {
         let mut assets = (&root, names, &mut named);
         let mut query =
-            world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>), (With<Transform>, Active)>();
+            world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>, Option<&Places>), (With<Transform>, Active)>();
         let places = DrawnPlaces::of(world);
-        let drawn = query.iter(world).filter(|(_, mesh, material)| {
+        let drawn = query.iter(world).filter(|(_, mesh, material, _)| {
             material.is_some() || matches!(mesh.source, MeshSource::Asset(_))
         });
         drawn
-            .map(|(entity, mesh, material)| {
+            .map(|(entity, mesh, material, at_many)| {
                 let known = cache
                     .entities
                     .entry(entity)
@@ -233,6 +235,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                     textures: material.map_or([None; 5], |(_, _, textures)| *textures),
                     mesh: Arc::clone(&known.mesh.1),
                     model: known.mesh.2,
+                    places: at_many.cloned(),
                 }
             })
             .collect()

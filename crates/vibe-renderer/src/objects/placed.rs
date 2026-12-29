@@ -1,0 +1,340 @@
+//! Meshes that stand at many places, tile by tile (REQ-RND-158, ADR-0228).
+//!
+//! A tile is in the table as a few objects, one for each part of its mesh, and each of them
+//! draws one row for every place of the tile. So a frame walks the tiles and not the places:
+//! it asks once for each tile whether a view sees it, how many of its places the view draws and
+//! at which level of detail. The first places of a tile are drawn, in the order that
+//! [`Places`](crate::Places) gave them.
+
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
+use std::sync::Arc;
+
+use glam::{Mat4, Vec3};
+use vibe_core::ecs::Entity;
+
+use super::levels::{level_at, level_on_sun_map, WAY_BACK};
+use super::object::BatchKey;
+use super::{Bounds, DrawObject, InLevels, ObjectTable, SurfaceKind, Viewer};
+use crate::places::kept;
+use crate::slots::{MeshLevels, PlacesDrawn};
+
+/// A part of a mesh at the places of one tile.
+#[derive(Clone)]
+pub struct PlacedObject {
+    /// How it is drawn. Its row is the one of the first place, the rows of the others follow
+    /// it, and its bounds are those of the tile.
+    pub object: DrawObject,
+    /// The levels of detail that it is a part of, if the mesh has any.
+    pub levels: Option<InLevels>,
+}
+
+/// The places of an entity in one tile.
+#[derive(Debug, Clone)]
+pub struct PlacedTile {
+    /// The entity that has the places.
+    pub entity: Entity,
+    /// Everything that stands in the tile, in the world.
+    pub bounds: Bounds,
+    /// How many places it has. Each of its objects has as many rows.
+    pub places: u32,
+    /// Its objects in the list that [`ObjectTable::set_placed`] got.
+    pub objects: Range<usize>,
+    /// The radius of the ball around the largest of them, in the world.
+    pub radius: f32,
+    /// Up to this distance from a view all of them are drawn, and from the second on none, in
+    /// metres of the world.
+    pub thinned: [f32; 2],
+    /// The sizes at which the levels of detail of the mesh change, as in
+    /// [`Leveled`](super::Leveled). Empty for a mesh without levels.
+    pub sizes: Arc<[f32]>,
+    /// How many levels have a mesh.
+    pub count: usize,
+}
+
+/// What a view draws of a tile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Drawn {
+    /// The level of detail, or `None` for the finest that has a mesh.
+    pub level: Option<usize>,
+    /// How many of its places, the first ones.
+    pub places: u32,
+}
+
+/// What tells a tile from another one, for the maps that are kept: who has it, where it is,
+/// how many stand there and what is drawn of them.
+type Look = (Entity, [u32; 4], u32, Vec<Drawing>);
+
+/// A [`BatchKey`] as numbers: which buffers and which material, by where they are in memory.
+type Drawing = ([usize; 3], Range<u32>, SurfaceKind, [bool; 2]);
+
+fn drawing((vertices, indices, range, material, kind, flags): BatchKey) -> Drawing {
+    let at = [vertices.addr(), indices.addr(), material.addr()];
+    (at, range, kind, flags)
+}
+
+/// All tiles of the table.
+#[derive(Default)]
+pub(super) struct Placed {
+    pub tiles: Vec<PlacedTile>,
+    pub objects: Vec<PlacedObject>,
+    /// The batch of each object.
+    pub batches: Vec<u32>,
+    /// What the camera draws of each tile. Parallel to `tiles`.
+    camera: Vec<Drawn>,
+    /// The rows of all tiles together.
+    pub rows: u32,
+    settings: PlacesDrawn,
+    /// The tiles of the table before, and where they were.
+    before: Vec<(Look, Bounds)>,
+    /// The objects of the table before. While they are here, nothing new is in memory where
+    /// their buffers are, so a look that is equal is the same mesh.
+    held: Vec<PlacedObject>,
+}
+
+impl PlacedTile {
+    /// How many of the places a view draws that is `distance` metres away.
+    fn places_at(&self, distance: f32, settings: PlacesDrawn) -> u32 {
+        if settings.reach <= 0.0 {
+            return 0;
+        }
+        let [near, far] = self.thinned.map(|at| at * settings.reach);
+        let part = if distance <= near {
+            1.0
+        } else if distance >= far {
+            0.0
+        } else {
+            (far - distance) / (far - near)
+        };
+        kept(self.places as usize, part) as u32
+    }
+
+    /// What a view draws that chooses for itself: a lamp or a probe from its place, a map of
+    /// the sun from what it shows. `nearer` multiplies the sizes at which the levels of detail
+    /// change, if they are chosen by size.
+    fn drawn_by(&self, viewer: Viewer, settings: PlacesDrawn, nearer: Option<f32>) -> Drawn {
+        match viewer {
+            Viewer::Camera | Viewer::Shown => Drawn {
+                level: None,
+                places: self.places,
+            },
+            Viewer::Place { eye, focal } => {
+                let distance = self.bounds.box_distance(eye);
+                let size = self.size_at(distance, focal);
+                Drawn {
+                    level: nearer.map(|nearer| level_at(size, &self.sizes, nearer)),
+                    places: self.places_at(distance, settings),
+                }
+            }
+            Viewer::SunMap {
+                middle,
+                reach,
+                texel,
+            } => {
+                // What a camera in the middle of the map draws. The maps are made around the
+                // camera, so a place that it draws has its shadow, and the choice follows
+                // from the map alone: one that is kept shows what a new one would. A thing
+                // smaller than a texel has no shadow.
+                let shown = settings.sun_shadows && self.radius * 2.0 >= texel;
+                let levels = (&*self.sizes, self.count);
+                let on_map = |nearer| level_on_sun_map(self.radius, (reach, texel), levels, nearer);
+                let distance = self.bounds.box_distance(middle);
+                Drawn {
+                    level: nearer.map(on_map),
+                    places: if shown {
+                        self.places_at(distance, settings)
+                    } else {
+                        0
+                    },
+                }
+            }
+        }
+    }
+
+    /// How large one of the things is on a picture that is `distance` metres away, as a part
+    /// of its height.
+    fn size_at(&self, distance: f32, focal: f32) -> f32 {
+        if distance <= 0.0 {
+            return f32::INFINITY;
+        }
+        self.radius * focal / distance
+    }
+}
+
+impl ObjectTable {
+    /// Says which meshes of a table that [`Self::replace`] has made stand at many places. The
+    /// rows of every tile are in the table already.
+    pub fn set_placed(&mut self, tiles: Vec<PlacedTile>, objects: Vec<PlacedObject>) {
+        let own = self.objects.len() as u32;
+        let key = |index: &u32| self.objects[*index as usize].batch_key();
+        let known = (0..).zip(&self.batch_objects);
+        let mut numbers: HashMap<BatchKey, u32> =
+            known.map(|(batch, index)| (key(index), batch)).collect();
+        let mut firsts = Vec::new();
+        let batches = (0..).zip(&objects).map(|(index, placed): (u32, _)| {
+            let next = (self.batch_objects.len() + firsts.len()) as u32;
+            *numbers.entry(placed.object.batch_key()).or_insert_with(|| {
+                firsts.push(own + index);
+                next
+            })
+        });
+        let batches: Vec<u32> = batches.collect();
+        self.batch_objects.extend(firsts);
+        let all = |tile: &PlacedTile| Drawn {
+            level: None,
+            places: tile.places,
+        };
+        let before = std::mem::take(&mut self.placed.before);
+        let held = std::mem::take(&mut self.placed.held);
+        self.placed = Placed {
+            camera: tiles.iter().map(all).collect(),
+            rows: tiles
+                .iter()
+                .map(|t| t.places * t.objects.len() as u32)
+                .sum(),
+            settings: self.placed.settings,
+            batches,
+            tiles,
+            objects,
+            before: Vec::new(),
+            held: Vec::new(),
+        };
+        self.note_other_tiles(&before);
+        drop(held);
+    }
+
+    /// Forgets the tiles, and keeps what the maps that are kept have of them.
+    pub(super) fn end_placed(&mut self) {
+        let before = self.placed_looks();
+        self.placed = Placed {
+            settings: self.placed.settings,
+            before,
+            held: std::mem::take(&mut self.placed.objects),
+            ..Default::default()
+        };
+        // The batches of the tiles go with them.
+        let own = self.objects.len() as u32;
+        self.batch_objects.retain(|index| *index < own);
+    }
+
+    fn placed_looks(&self) -> Vec<(Look, Bounds)> {
+        let look = |tile: &PlacedTile| {
+            let Bounds { center, radius, .. } = tile.bounds;
+            let objects = &self.placed.objects[tile.objects.clone()];
+            let drawn = objects
+                .iter()
+                .map(|placed| drawing(placed.object.batch_key()));
+            let place = center.extend(radius).to_array().map(f32::to_bits);
+            (
+                (tile.entity, place, tile.places, drawn.collect()),
+                tile.bounds,
+            )
+        };
+        self.placed.tiles.iter().map(look).collect()
+    }
+
+    /// Notes the tiles that are not as before as changes, for the maps that are kept.
+    fn note_other_tiles(&mut self, before: &[(Look, Bounds)]) {
+        let now = self.placed_looks();
+        let old: HashSet<&Look> = before.iter().map(|(look, _)| look).collect();
+        let new: HashSet<&Look> = now.iter().map(|(look, _)| look).collect();
+        let gone = before.iter().filter(|(look, _)| !new.contains(look));
+        let come = now.iter().filter(|(look, _)| !old.contains(look));
+        for (look, bounds) in gone.chain(come) {
+            self.changes.push(*bounds);
+            self.changed_entities.push(Some(look.0));
+            self.still_changes.push(*bounds);
+        }
+    }
+
+    /// Chooses what the camera of a frame draws of each tile: how many of its places, by the
+    /// distance, and the level of detail of all of them, by the size of one of them where the
+    /// tile is nearest. A finer level comes back a little later than it went.
+    pub fn choose_places(&mut self, (projection, eye): (&Mat4, Vec3), settings: PlacesDrawn) {
+        if settings != std::mem::replace(&mut self.placed.settings, settings) {
+            self.note_all_tiles();
+        }
+        let is_flat = projection.w_axis.w != 0.0;
+        let focal = projection.y_axis.y.abs();
+        let levels = self.levels.settings();
+        for (tile, drawn) in self.placed.tiles.iter().zip(&mut self.placed.camera) {
+            let distance = tile.bounds.box_distance(eye);
+            let size = if is_flat {
+                tile.radius * focal
+            } else {
+                tile.size_at(distance, focal)
+            };
+            let level = match levels {
+                MeshLevels::BySize(by_size) if !tile.sizes.is_empty() => {
+                    let level = level_at(size, &tile.sizes, by_size.nearer);
+                    let back = level_at(size, &tile.sizes, by_size.nearer * WAY_BACK);
+                    Some(match drawn.level {
+                        Some(old) if level < old => back.min(old),
+                        _ => level,
+                    })
+                }
+                _ => None,
+            };
+            let places = if is_flat {
+                tile.places
+            } else {
+                tile.places_at(distance, settings)
+            };
+            *drawn = Drawn { level, places };
+        }
+    }
+
+    /// With other settings every map that is kept shows other places.
+    fn note_all_tiles(&mut self) {
+        for tile in &self.placed.tiles {
+            self.changes.push(tile.bounds);
+            self.changed_entities.push(Some(tile.entity));
+            self.still_changes.push(tile.bounds);
+        }
+    }
+
+    /// What a view draws of a tile.
+    pub(super) fn drawn_of(&self, tile: usize, viewer: Viewer) -> Drawn {
+        let of = &self.placed.tiles[tile];
+        let nearer = match self.levels.settings() {
+            MeshLevels::BySize(by_size) if !of.sizes.is_empty() => Some(by_size.nearer),
+            _ => None,
+        };
+        match viewer {
+            Viewer::Camera | Viewer::Shown => self.placed.camera[tile],
+            _ => of.drawn_by(viewer, self.placed.settings, nearer),
+        }
+    }
+
+    /// Whether a view that draws `level` of a tile draws this object of it.
+    pub(super) fn is_at_level(&self, placed: &PlacedObject, level: Option<usize>) -> bool {
+        let part = placed.levels.as_ref();
+        part.is_none_or(|part| self.levels.has(part, level))
+    }
+
+    /// The object that a batch is drawn as: one of the table, or one of a tile.
+    pub(super) fn drawn(&self, index: u32) -> &DrawObject {
+        let own = self.objects.len();
+        match self.objects.get(index as usize) {
+            Some(object) => object,
+            None => &self.placed.objects[index as usize - own].object,
+        }
+    }
+
+    /// How many rows the table has: one for each material of an object, and for each place of
+    /// a mesh that stands at many.
+    #[must_use]
+    pub fn rows(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// How many tiles the table has, and how many places in all of them.
+    #[must_use]
+    pub fn placed(&self) -> (usize, u32) {
+        let places = self.placed.tiles.iter().map(|tile| tile.places).sum();
+        (self.placed.tiles.len(), places)
+    }
+}
+
+#[cfg(test)]
+mod tests;

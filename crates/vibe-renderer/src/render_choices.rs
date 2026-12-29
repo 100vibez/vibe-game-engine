@@ -11,8 +11,8 @@ use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemappin
 use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, Smoothing, SunShadows, Surface,
-    Transparent,
+    LitAir, LocalExposure, MeshLevels, Occlusion, PlacesDrawn, Reflections, Smoothing, SunShadows,
+    Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -113,6 +113,9 @@ pub struct RenderChoices {
     /// How soon models with levels of detail change to coarser ones: `Off` draws the finest
     /// always, `Low` changes at half of the distance of `High`, from one frame to the next.
     pub mesh_levels: Quality,
+    /// How much is drawn of a mesh that stands at many places, such as grass and stones: `Low`
+    /// has a quarter of them to half of the distance and without shadows, `Off` has none.
+    pub places: Quality,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
     /// The air between the camera and the surfaces, as a volume of its default size.
@@ -157,6 +160,7 @@ impl Default for RenderChoices {
             reflections: Quality::Off,
             clear_coat: Quality::High,
             mesh_levels: Quality::High,
+            places: Quality::High,
             transparent: Transparent::SortedBlended,
             aerial_perspective: true,
             lit_air: false,
@@ -230,6 +234,8 @@ impl RenderChoices {
         self.apply_reflections(config);
         let mesh_levels = self.mesh_levels.tier();
         config.mesh_levels = mesh_levels.map_or(MeshLevels::Finest, MeshLevels::of);
+        let places = self.places.tier();
+        config.places = places.map_or(PlacesDrawn::NONE, PlacesDrawn::of);
         config.transparent = self.transparent;
         config.aerial_perspective = if self.aerial_perspective {
             AerialPerspective::default()

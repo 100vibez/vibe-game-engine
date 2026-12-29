@@ -107,7 +107,8 @@ fn req_rnd_155_a_shadow_map_leaves_out_what_is_smaller_than_a_texel() {
         sizes: SIZES.into(),
         count: 3,
     };
-    let level = |radius| level_on_sun_map(radius, (100.0, 0.2), &thing, 1.0);
+    let levels = (&*thing.sizes, thing.count);
+    let level = |radius| level_on_sun_map(radius, (100.0, 0.2), levels, 1.0);
     assert_eq!(level(0.09), usize::MAX);
     // The last size, below which the picture does not draw the thing, is not for shadows.
     assert_eq!([0.11, 30.0, 60.0, 120.0].map(level), [2, 2, 1, 0]);

@@ -13,6 +13,7 @@ cargo run -p vibe-benchmark -- counts --check tools/benchmark/counts.json   # di
 scripts/same_pictures.sh                                 # do the pictures stay the same? See below
 cargo run --release -p vibe-benchmark -- stability tools/benchmark/stability/street.json   # does the picture jump or flicker? See below
 cargo run --release -p vibe-benchmark -- light-curve      # how long does bounced light take after a change? See below
+cargo run --release -p vibe-benchmark -- places           # what do thousands of small things cost, as entities and as places?
 ```
 
 It opens no window and does not wait for a display. The scene with Intel Sponza needs its glTF version. `python3 scripts/fetch_sponza.py` downloads it from Intel, checks it and unpacks it into `external/sponza/`, where it is found. `VIBE_SPONZA`, with the path of the `.gltf` file, names a copy in another place.
@@ -52,6 +53,8 @@ Run it twice and compare the two reports to see how much the numbers vary on a m
 To compare two versions of the engine, do not count the first run, then run the two in turn, five times each and without a pause, and compare the medians (REQ-RND-031, criterion 5, with the measurement behind it).
 
 ## Jumps and flicker
+
+`places` draws a floor and 0, 3,000, 10,000 and 30,000 small boxes, or the counts that are named, once as an entity for each and once as the places of one entity (REQ-RND-158). The boxes stand far behind the camera, so nothing of them is drawn and what a frame takes longer is the work of the CPU for each of them. With `--seen` they stand in front of the camera. Each row has the middle frame of 300, the mean time of the steps before the passes and of recording the passes, and the draw calls and triangles of the last frame.
 
 `stability` films walks of the camera through a scene and finds what changes from one frame to the next, although nothing in the scene does.
 
