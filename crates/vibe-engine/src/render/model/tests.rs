@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use vibe_assets::ModelTexture;
+use vibe_assets::{ModelTexture, TextureSlot};
 
 // REQ-RND-009, criterion 2
 #[test]
@@ -132,4 +132,57 @@ fn req_asset_044_the_roughness_takes_the_spread_of_a_normal_map_only_where_both_
         let pairs = spread_pairs(&[source]);
         assert_eq!(pairs.len(), usize::from(with_normals.is_some()));
     }
+}
+
+// REQ-RND-154, criterion 8
+#[test]
+fn req_rnd_154_the_colour_of_a_cutout_is_a_texture_of_its_own() {
+    let texture = |image_index| ModelTexture {
+        image_index,
+        ..Default::default()
+    };
+    let scene = ModelData {
+        nodes: vec![],
+        clips: Vec::new(),
+        meshes: vec![],
+        materials: vec![],
+        textures: vec![texture(3), texture(4)],
+        picture_settings: Default::default(),
+        emissive_luminance: 1.0,
+        level_sizes: Vec::new(),
+    };
+    let cut = ModelMaterial {
+        base_color_texture_index: Some(0),
+        emissive_texture_index: Some(1),
+        alpha_mode: vibe_assets::AlphaMode::Mask { cutoff: 0.5 },
+        ..Default::default()
+    };
+    assert_eq!(cutout::cut_texture(&cut), Some((0, 0.5)));
+    // The shaders multiply the alpha of the texture by that of the colour factor, so the
+    // texture is made for the cutoff over the factor.
+    let fainter = |alpha| ModelMaterial {
+        base_color: [1.0, 1.0, 1.0, alpha],
+        ..cut.clone()
+    };
+    assert_eq!(cutout::cut_texture(&fainter(0.625)), Some((0, 0.8)));
+    assert_eq!(
+        cutout::cut_texture(&fainter(0.4)),
+        None,
+        "nothing reaches it"
+    );
+    assert_eq!(cutout::cut_texture(&fainter(0.0)), None);
+    // The plain texture of its colour is not made: the material shows the one that is made
+    // for its cutoff.
+    let images = used_images(&scene, &[&cut]);
+    assert_eq!(images.keys().copied().collect::<Vec<_>>(), [4]);
+
+    // A material that blends the same picture shows it as before.
+    let blended = ModelMaterial {
+        alpha_mode: vibe_assets::AlphaMode::Blend,
+        ..cut.clone()
+    };
+    assert_eq!(cutout::cut_texture(&blended), None);
+    let images = used_images(&scene, &[&cut, &blended]);
+    assert_eq!(images.keys().copied().collect::<Vec<_>>(), [3, 4]);
+    assert!(images[&3].contents.contains(&TextureContent::Color));
 }

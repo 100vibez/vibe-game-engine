@@ -32,6 +32,7 @@ pub struct WaterBody {
     pub entity: Entity,
     /// Reflection settings for this frame.
     pub water: LevelWater,
-    /// Elapsed game time in seconds, when supplied by the world.
+    /// The time of the world in the picture, in seconds, if the world has a clock. The
+    /// ripples are at this time, and without one they stand (REQ-RND-093, criterion 1).
     pub time: Option<f32>,
 }

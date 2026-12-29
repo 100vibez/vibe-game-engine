@@ -22,11 +22,14 @@ pub enum TextureSlot {
     Transmission,
     /// How much of a clear coat there is, and its roughness.
     ClearCoat,
+    /// How much light a thin surface passes to its far side, and its colour: one picture
+    /// for both (REQ-RND-154).
+    DiffuseTransmission,
 }
 
 impl TextureSlot {
     /// Every slot, in its order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::BaseColor,
         Self::MetallicRoughness,
         Self::Normal,
@@ -34,6 +37,7 @@ impl TextureSlot {
         Self::Emissive,
         Self::Transmission,
         Self::ClearCoat,
+        Self::DiffuseTransmission,
     ];
 
     /// The slot whose picture this one is put into, as the renderer has no room for one more:
@@ -59,6 +63,7 @@ impl TextureSlot {
             Self::Emissive => "emissive",
             Self::Transmission => "transmission",
             Self::ClearCoat => "clear coat",
+            Self::DiffuseTransmission => "diffuse transmission",
         }
     }
 }
@@ -143,6 +148,11 @@ impl ModelMaterial {
     /// The index of the texture of a slot, if it has one.
     #[must_use]
     pub fn texture_index(&self, slot: TextureSlot) -> Option<usize> {
+        // The picture of the light that passes has the place of these two (REQ-RND-154).
+        let replaced = matches!(slot, TextureSlot::Emissive | TextureSlot::Transmission);
+        if replaced && self.passes_light() {
+            return None;
+        }
         match slot {
             TextureSlot::BaseColor => self.base_color_texture_index,
             TextureSlot::MetallicRoughness => self.metallic_roughness_texture_index,
@@ -151,7 +161,20 @@ impl ModelMaterial {
             TextureSlot::Emissive => self.emissive_texture_index,
             TextureSlot::Transmission => self.transmission_texture_index,
             TextureSlot::ClearCoat => self.clearcoat_texture_index,
+            TextureSlot::DiffuseTransmission => self
+                .diffuse_transmission_color_texture_index
+                .or(self.diffuse_transmission_texture_index),
         }
+    }
+
+    /// Whether the material is a thin one that passes light to its far side (REQ-RND-154).
+    /// One with an emission or of clear glass is not: a renderer keeps the share that passes
+    /// where it keeps those (ADR-0225). The reader of model files gives a material only one
+    /// of them; a model made in code can name more.
+    #[must_use]
+    pub fn passes_light(&self) -> bool {
+        let glows = self.emissive_strength > 0.0 && self.emissive.iter().any(|v| *v > 0.0);
+        self.diffuse_transmission > 0.0 && self.transmission == 0.0 && !glows
     }
 
     /// Where the texture of a slot lies on the mesh.
@@ -168,7 +191,9 @@ impl ModelMaterial {
     /// first placement after it that differs. A slot that needs a third is left out. The
     /// emissive and the transmission texture are read as one picture, and so are the occlusion
     /// and the clear coat texture: the second of a pair is left out if it lies otherwise, and
-    /// takes no coordinate.
+    /// takes no coordinate. The texture of the light that a thin surface passes takes the
+    /// place of the emissive one (REQ-RND-154): a material that passes light shows neither
+    /// an emissive nor a transmission texture.
     #[must_use]
     pub fn coordinate_streams(&self) -> CoordinateStreams {
         let (apart, mut textured): (Vec<_>, Vec<_>) = TextureSlot::ALL

@@ -5,7 +5,29 @@ use std::collections::{BTreeMap, BTreeSet};
 use vibe_assets::gpu_texture::TextureContent;
 use vibe_assets::{Model as ModelData, ModelMaterial, TextureSlot};
 
-use super::material_textures;
+use super::cutout::cut_texture;
+use super::through;
+
+/// The textures of a material that are applied, and what they hold.
+pub(super) fn material_textures(material: &ModelMaterial) -> [(Option<usize>, TextureContent); 5] {
+    let of = |slot| material.applied_texture(slot);
+    let glow = if through::is_thin(material) {
+        TextureSlot::DiffuseTransmission
+    } else {
+        TextureSlot::Emissive
+    };
+    [
+        (of(TextureSlot::BaseColor), TextureContent::Color),
+        (
+            of(TextureSlot::MetallicRoughness),
+            TextureContent::MetallicRoughness,
+        ),
+        (of(TextureSlot::Normal), TextureContent::Normal),
+        // The picture of the light that a thin material passes is in the slot of the emission.
+        (of(glow), TextureContent::Color),
+        (of(TextureSlot::Occlusion), TextureContent::Occlusion),
+    ]
+}
 
 /// The roughness texture and the normal map of each material that has both, once each.
 pub(super) fn spread_pairs(materials: &[&ModelMaterial]) -> BTreeSet<(usize, usize)> {
@@ -41,14 +63,19 @@ pub(super) fn used_images(
     materials: &[&ModelMaterial],
 ) -> BTreeMap<usize, ImageUse> {
     let mut images = BTreeMap::new();
-    // The roughness of a material with a normal map is made with it, see `spread_pairs`.
+    // The roughness of a material with a normal map is made with it, see `spread_pairs`,
+    // and the colour of a material with a cutoff for that cutoff, see `cut_texture`.
     let plain = |material: &&&ModelMaterial| {
         let has_normals = spread_normals(material).is_some();
-        material_textures(material)
-            .into_iter()
-            .filter(move |(_, content)| {
-                !has_normals || *content != TextureContent::MetallicRoughness
+        let cut = cut_texture(material).map(|(texture, _)| texture);
+        let colour = material.applied_texture(TextureSlot::BaseColor);
+        let is_cut = move |slot: usize| slot == 0 && cut.is_some() && cut == colour;
+        let textures = material_textures(material).into_iter().enumerate();
+        textures
+            .filter(move |(slot, (_, content))| {
+                !is_cut(*slot) && (!has_normals || *content != TextureContent::MetallicRoughness)
             })
+            .map(|(_, texture)| texture)
     };
     for (index, content) in materials.iter().flat_map(|m| plain(&m)) {
         let Some((index, texture)) = index.and_then(|i| Some((i, scene.textures.get(i)?))) else {

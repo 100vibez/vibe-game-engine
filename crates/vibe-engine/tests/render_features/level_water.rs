@@ -184,6 +184,8 @@ fn req_rnd_093_raised_water_reflects_about_its_own_height() {
 
 #[test]
 fn req_rnd_093_ripples_move_the_reflected_edge_behind_an_opaque_quay() {
+    use std::time::Duration;
+    use vibe_engine::core::{FixedTime, WorldClock};
     let mut scene = basin(Vec3::new(0., 1.6, 6.), Vec3::new(0., 0.6, -6.));
     scene.cube(
         Vec3::new(0., 2., -12.),
@@ -198,7 +200,11 @@ fn req_rnd_093_ripples_move_the_reflected_edge_behind_an_opaque_quay() {
     for mut body in world.query::<&mut LevelWater>().iter_mut(world) {
         body.ripples = 1.;
     }
+    world.insert_resource(WorldClock::default());
+    world.insert_resource(FixedTime::default());
     let first = scene.shoot_with(&mut r, "level_water_ripple", 1);
+    let later = Duration::from_millis(300);
+    r.world_mut().resource_mut::<WorldClock>().set(later);
     let later = scene.shoot_with(&mut r, "level_water_ripple_later", 18);
     assert!(flat.changed_pixels(&first) > 12 && first.changed_pixels(&later) > 12);
     let top = quay + Vec3::Y * 0.5;
@@ -287,7 +293,8 @@ fn req_rnd_093_far_water_and_ground_meet_in_the_same_fog() {
 
 #[test]
 fn req_rnd_093_recorded_ripple_time_survives_resize() {
-    use vibe_engine::core::Time;
+    use std::time::Duration;
+    use vibe_engine::core::{FixedTime, WorldClock};
     let mut scene = basin(Vec3::new(0., 1.6, 6.), Vec3::new(0., 0.6, -6.));
     scene.cube(
         Vec3::new(0., 2., -12.),
@@ -299,9 +306,10 @@ fn req_rnd_093_recorded_ripple_time_survives_resize() {
     for mut body in world.query::<&mut LevelWater>().iter_mut(world) {
         body.ripples = 1.;
     }
-    let mut time = Time::new();
-    time.update(std::time::Duration::from_secs(8));
-    world.insert_resource(time);
+    let mut clock = WorldClock::default();
+    clock.set(Duration::from_secs(8));
+    world.insert_resource(clock);
+    world.insert_resource(FixedTime::default());
     let first = r.render(3).expect("water before resize");
     r.resize(WIDTH / 2, HEIGHT / 2);
     r.run(2).expect("smaller view");
@@ -311,11 +319,61 @@ fn req_rnd_093_recorded_ripple_time_survives_resize() {
         "resize changed the recorded ripple phase"
     );
     r.world_mut()
-        .resource_mut::<Time>()
-        .update(std::time::Duration::from_millis(450));
+        .resource_mut::<WorldClock>()
+        .set(Duration::from_millis(8450));
     assert!(
         first != r.render(1).expect("later phase"),
-        "advancing game time kept the ripples still"
+        "a later time of the world kept the ripples still"
+    );
+}
+
+// REQ-RND-093, criterion 1: the ripples are at the time of the world (REQ-CORE-035), which
+// a game stops and sets.
+#[test]
+fn req_rnd_093_ripples_are_at_the_time_of_the_world() {
+    use std::time::Duration;
+    use vibe_engine::core::{FixedTime, Time, WorldClock};
+    use vibe_engine::render::HeadlessRenderer;
+    let mut scene = basin(Vec3::new(0., 1.6, 6.), Vec3::new(0., 0.6, -6.));
+    scene.cube(
+        Vec3::new(0., 2., -12.),
+        Vec3::new(0.7, 4., 1.),
+        glow(Vec3::ONE),
+    );
+    let mut r = require_gpu!(scene.renderer(&RenderConfig::default()));
+    let world = r.world_mut();
+    for mut body in world.query::<&mut LevelWater>().iter_mut(world) {
+        body.ripples = 1.;
+    }
+    let mut clock = WorldClock::default();
+    clock.set(Duration::from_secs(8));
+    clock.pause();
+    world.insert_resource(clock);
+    world.insert_resource(FixedTime::default());
+    let mut time = Time::new();
+    time.update(Duration::from_secs(8));
+    world.insert_resource(time);
+    let stopped = r.render(3).expect("water at eight seconds");
+    // The program goes on, and the world does not.
+    let later = Duration::from_millis(450);
+    r.world_mut().resource_mut::<Time>().update(later);
+    assert!(
+        stopped == r.render(1).expect("the program is later"),
+        "the ripples moved while the clock of the world was stopped"
+    );
+    // A world that is set to another time has other water, and set back the same again, as
+    // a replay needs it.
+    let set = |r: &mut HeadlessRenderer, now: Duration| {
+        r.world_mut().resource_mut::<WorldClock>().set(now);
+        r.render(1).expect("the world at another time")
+    };
+    assert!(
+        stopped != set(&mut r, Duration::from_secs(8) + later),
+        "the ripples stood still when the world was set to a later time"
+    );
+    assert!(
+        stopped == set(&mut r, Duration::from_secs(8)),
+        "the same time of the world gave other water"
     );
 }
 
@@ -347,4 +405,48 @@ fn req_rnd_093_reflected_object_receives_each_fog_segment_once() {
         clear > 0.1 && (fog / clear - expected).abs() < 0.025,
         "clear {clear}, fog {fog}, expected transmission {expected}"
     );
+}
+
+// REQ-RND-093, criterion 1: without the clock of the world, or without the fixed step that
+// says where between two steps the picture is, the ripples stand, whatever time passes for
+// the renderer.
+#[test]
+fn req_rnd_093_ripples_stand_in_a_world_without_its_clock() {
+    use std::time::Duration;
+    use vibe_engine::core::{FixedTime, WorldClock};
+    let mut scene = basin(Vec3::new(0., 1.6, 6.), Vec3::new(0., 0.6, -6.));
+    scene.cube(
+        Vec3::new(0., 2., -12.),
+        Vec3::new(0.7, 4., 1.),
+        glow(Vec3::ONE),
+    );
+    let mut r = require_gpu!(scene.renderer(&RenderConfig::default()));
+    let world = r.world_mut();
+    for mut body in world.query::<&mut LevelWater>().iter_mut(world) {
+        body.ripples = 1.;
+    }
+    // Each frame is a sixtieth of a second to the renderer: 18 of them move ripples that
+    // follow a clock by more than a few pixels.
+    let neither = r.render(3).expect("water without a clock");
+    let later = r.render(18).expect("eighteen frames later");
+    assert!(neither == later, "without a clock the ripples moved");
+    r.world_mut().insert_resource(FixedTime::default());
+    let only_the_step = r.render(18).expect("with the fixed step only");
+    assert!(
+        neither == only_the_step,
+        "the ripples moved without a clock"
+    );
+    r.world_mut().remove_resource::<FixedTime>();
+    let mut clock = WorldClock::default();
+    clock.set(Duration::from_millis(8450));
+    r.world_mut().insert_resource(clock);
+    let only_the_clock = r.render(18).expect("with the clock only");
+    assert!(
+        neither == only_the_clock,
+        "the ripples moved without the step"
+    );
+    // With both, the water is at the time of that clock.
+    r.world_mut().insert_resource(FixedTime::default());
+    let both = r.render(1).expect("with the clock and the step");
+    assert!(neither != both, "the clock of the world moved no ripple");
 }

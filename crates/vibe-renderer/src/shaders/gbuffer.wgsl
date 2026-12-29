@@ -78,7 +78,8 @@ struct GBufferOutput {
     // Base colour (rgb) and metallic (a). Only for deferred lighting, like the next one.
     @location(2) base_color: vec4<f32>,
     // Light that the surface sends out (rgb), and occlusion of the material with the row of
-    // its look (a)
+    // its look (a). For a thin surface the share of the light that it passes (rgb), and the
+    // same number with a minus sign (a), which marks it (REQ-RND-154).
     @location(3) emissive: vec4<f32>,
 }
 
@@ -137,7 +138,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     let occlusion_uv = coordinate_of(in.uv, in.uv1, flags, SECOND_OCCLUSION);
     let surface_sample = read_map(metallic_roughness_texture, metallic_roughness_sampler, surface_uv);
     let mapped = read_normal(normal_texture, normal_sampler, normal_uv, flags);
-    let emissive_sample = read_map(emissive_texture, emissive_sampler, emissive_uv).rgb;
+    let emissive_sample = read_map(emissive_texture, emissive_sampler, emissive_uv);
     let occlusion_sample = read_map(occlusion_texture, occlusion_sampler, occlusion_uv).rgb;
     let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);
 
@@ -177,7 +178,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     // A luminance, stored with the exposure of the camera so that bright glows fit.
     var emissive = model.emissive_color.xyz * model.metallic_roughness.z * camera.exposure.x;
     if (flags & HAS_EMISSIVE_TEXTURE) != 0u {
-        emissive *= emissive_sample;
+        emissive *= emissive_sample.rgb;
     }
     var occlusion = 1.0;
     if (flags & HAS_OCCLUSION_TEXTURE) != 0u {
@@ -202,6 +203,13 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
         colour += colour * vec3<f32>(stagger, 0.0, -stagger);
     }
     out.base_color = vec4<f32>(colour, metallic);
-    out.emissive = vec4<f32>(emissive, with_look(occlusion, (flags >> 8u) & 15u));
+    // A minus sign marks a thin surface, so no other has one, whatever its occlusion.
+    let packed = max(with_look(occlusion, (flags >> 8u) & 15u), 0.0);
+    out.emissive = vec4<f32>(emissive, packed);
+    if (flags & IS_THIN) != 0u {
+        // Never zero, so that the sign is kept.
+        let through = light_through(model.emissive_color.xyz, emissive_sample, flags);
+        out.emissive = vec4<f32>(through, -max(packed, 1.0 / 128.0));
+    }
     return out;
 }

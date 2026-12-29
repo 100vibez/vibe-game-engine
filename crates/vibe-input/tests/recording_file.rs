@@ -1,17 +1,17 @@
 //! Recordings of input written to files and read again (REQ-INPUT-014).
 
-use std::path::PathBuf;
+mod common;
 
 use vibe_core::{App, TouchPhase, WindowReport};
 use vibe_input::{
     InputPlugin, InputRecorder, InputRecording, KeyCode, MouseButton, RecordingError,
 };
 
-/// A file of its own in the folder for the temporary files of the tests.
-fn temporary(name: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("vibe-input-recording-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).expect("a folder for the test");
-    folder.join(name)
+use common::TestFolder;
+
+/// A folder of its own for a test, which goes when the test ends.
+fn temporary(test: &str) -> TestFolder {
+    TestFolder::new(&format!("recording-{test}"))
 }
 
 /// A recording of four frames with every kind of report, made by the recorder.
@@ -80,7 +80,8 @@ fn req_input_014_the_file_names_each_report_and_puts_a_frame_on_a_line() {
 #[cfg_attr(miri, ignore = "writes and reads a file, which Miri does not allow")]
 fn req_input_014_a_recording_written_and_read_again_is_the_same() {
     let recording = recording();
-    let path = temporary("same.json");
+    let folder = temporary("same");
+    let path = folder.join("same.json");
     recording.write_file(&path).expect("the file is written");
 
     let read = InputRecording::read_file(&path).expect("the file is read");
@@ -125,7 +126,8 @@ fn assert_failed_load_refuses_write(step: u64, destination: &str) {
     assert_eq!(incomplete.frame_count(), step);
     assert!(InputRecording::from_json(&incomplete.to_json()).is_err());
 
-    let path = temporary(&format!("failed-{destination}.json"));
+    let folder = temporary(&format!("failed-{destination}"));
+    let path = folder.join("recording.json");
     let check_error = |error| {
         assert!(
             matches!(error, RecordingError::Invalid(ref reason)
@@ -172,12 +174,13 @@ fn req_input_020_a_failed_middle_load_refuses_to_write() {
 #[test]
 #[cfg_attr(miri, ignore = "writes and reads a file, which Miri does not allow")]
 fn req_input_014_a_missing_file_is_missing() {
-    let read = InputRecording::read_file(temporary("there-is-none.json"));
+    let folder = temporary("missing");
+    let read = InputRecording::read_file(folder.join("there-is-none.json"));
     assert!(matches!(read, Err(RecordingError::Missing)), "{read:?}");
 
-    let folder = temporary("a-folder");
-    std::fs::create_dir_all(&folder).expect("a folder");
-    let read = InputRecording::read_file(&folder);
+    let inner = folder.join("a-folder");
+    std::fs::create_dir_all(&inner).expect("a folder");
+    let read = InputRecording::read_file(&inner);
     assert!(matches!(read, Err(RecordingError::Io(_))), "{read:?}");
 }
 

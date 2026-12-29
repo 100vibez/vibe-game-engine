@@ -7,8 +7,9 @@ use gltf::mesh::Mode;
 use gltf::Semantic;
 
 /// The extensions that the reader takes into a model.
-const READ: [&str; 4] = [
+const READ: [&str; 5] = [
     super::clear_coat::NAME,
+    super::light_through::EXTENSION,
     "KHR_materials_emissive_strength",
     "KHR_materials_transmission",
     "KHR_texture_transform",

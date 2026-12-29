@@ -7,7 +7,7 @@ use std::sync::Arc;
 use xxhash_rust::xxh3::{xxh3_128, xxh3_64};
 
 use super::mipmaps::full_size;
-use super::{fine_normals, ktx2_file, normal_angle, widen};
+use super::{coverage, fine_normals, ktx2_file, normal_angle, widen};
 use super::{GpuTexture, MipChain, TextureContent, TextureEncoder};
 use crate::texture::{decode, has_wide_channels, Decoded, Texture, TextureError, TextureLoader};
 use crate::{NormalBits, NormalGreen, PictureCompression, PictureSettings};
@@ -174,6 +174,44 @@ impl TextureImporter {
                 log::info!("Roughness '{name}' gets no spread of its normal map: {mismatch}");
             }
         }
+        let (texture, is_final) = self.compress(name, chain, settings);
+        if let Some(file) = file.filter(|_| is_final) {
+            self.keep(&file, &texture);
+        }
+        Ok(texture)
+    }
+
+    /// Prepares the colour texture of a material that cuts holes where the alpha is below
+    /// `cutoff`: its smaller sizes cover what the full size covers, so that fine shapes such
+    /// as leaf tips stay in the distance (REQ-RND-154). Without smaller sizes, and for a
+    /// picture that covers all or nothing, the texture is that of [`Self::import`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the image cannot be decoded.
+    pub fn import_cutout(
+        &self,
+        name: &str,
+        source: &[u8],
+        cutoff: f32,
+        settings: PictureSettings,
+    ) -> Result<GpuTexture, TextureError> {
+        let content = TextureContent::Color;
+        let cutoff = coverage::cutoff_byte(cutoff);
+        let file = self.files(source, &[content], settings).pop().flatten();
+        let file = file.and_then(|plain| {
+            let stem = plain.file_stem()?.to_string_lossy().into_owned();
+            Some(plain.with_file_name(format!("{stem}-cut-at-{cutoff}.ktx2")))
+        });
+        if let Some(kept) = file
+            .as_ref()
+            .and_then(|file| read_kept(file, content, settings))
+        {
+            return Ok(kept);
+        }
+        let image = TextureLoader::load_from_bytes(source)?;
+        let mut chain = MipChain::new(image.size(), image.data(), content);
+        coverage::keep_coverage(&mut chain, cutoff);
         let (texture, is_final) = self.compress(name, chain, settings);
         if let Some(file) = file.filter(|_| is_final) {
             self.keep(&file, &texture);

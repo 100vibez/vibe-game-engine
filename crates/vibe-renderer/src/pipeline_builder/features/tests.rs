@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::LightThrough;
 
 #[test]
 fn a_feature_that_stays_chosen_is_kept_and_one_that_is_not_is_dropped() {
@@ -31,6 +32,31 @@ fn a_feature_that_stays_chosen_is_kept_and_one_that_is_not_is_dropped() {
 }
 
 // ADR-0140: a missing pass of probes is not taken for rest.
+// REQ-RND-154, criterion 7
+#[test]
+fn req_rnd_154_the_first_thin_material_changes_the_shader_only_where_light_passes() {
+    let passing = RenderConfig::default();
+    assert_eq!(passing.light_through, LightThrough::All);
+    let mut none = RenderConfig::default();
+    none.light_through = LightThrough::None;
+
+    // No thin material yet: no version of the shader has the code.
+    let mut features = FrameFeatures::default();
+    assert_eq!(features.light_through(&passing), LightThrough::None);
+    // The first one, in a frame that passes no light: nothing is made again.
+    assert!(!features.draw_thin(&none));
+    assert_eq!(features.light_through(&none), LightThrough::None);
+    // The choice changes later: the shader that is made then has the code, without a
+    // second word about the material.
+    assert_eq!(features.light_through(&passing), LightThrough::All);
+    assert!(!features.draw_thin(&passing), "it is said once");
+
+    // The first one in a frame that passes light: the shader is made again, once.
+    let mut features = FrameFeatures::default();
+    assert!(features.draw_thin(&passing));
+    assert!(!features.draw_thin(&passing));
+}
+
 #[test]
 fn without_a_pass_of_probes_nothing_is_said_to_rest() {
     let mut config = RenderConfig::default();

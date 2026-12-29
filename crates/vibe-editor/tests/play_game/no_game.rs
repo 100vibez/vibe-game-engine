@@ -13,6 +13,7 @@ use vibe_editor::shell::EditorShell;
 
 use super::viewport::play_in_viewport;
 use super::{game_of, session_playing_with, step_until, PATIENCE};
+use crate::play_game::project_folder;
 use crate::support::{click, click_menu, harness_of, is_disabled, Shell};
 
 /// The texts of the guidance, which a project with a program never shows.
@@ -128,7 +129,7 @@ fn reopen(dir: &TempDir, file: &Path, scene: &Path) -> EditorSession {
 
 #[test]
 fn req_editor_277_reconnect_same_project() {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let mut session = session_playing_with(&dir, None);
     let project = session.project.as_ref().expect("a project");
     let (root, file) = (project.root.clone(), project.file.clone());
@@ -173,7 +174,7 @@ fn shows_without_guidance(session: EditorSession, label: &str) -> Shell {
 #[test]
 fn req_editor_277_configured_play() {
     // In the Viewport: starting, then playing once the Viewport shows a frame.
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let mut session = play_in_viewport(session_playing_with(&dir, Some(VIEWPORT_GAME)));
     show_first_frame(&mut session);
     let mut harness = shows_without_guidance(session, "Playing · Edits reach the game");
@@ -181,7 +182,7 @@ fn req_editor_277_configured_play() {
 
     // In a window of its own: starting until the build ends, then playing once the game
     // says that its window shows a picture.
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let mut session = session_playing_with(&dir, Some("progress::program_that_compiles"));
     session.preferences.play.in_window = true;
     let mut harness = shows_without_guidance(session, "Play");
@@ -210,7 +211,7 @@ fn req_editor_277_configured_play() {
 /// Plays `game` from the top bar until the editor is back to editing, checking at each frame
 /// that no guidance shows, and gives the shell.
 fn play_failing(game: GameConfig) -> Shell {
-    let dir = TempDir::new().expect("temp dir");
+    let dir = project_folder();
     let mut session = session_playing_with(&dir, None);
     session.project.as_mut().expect("a project").descriptor.game = Some(game);
     let mut harness = shows_without_guidance(session, "Play");

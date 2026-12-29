@@ -39,6 +39,7 @@ mod coat;
 mod forward;
 mod level_change;
 mod surface_shader;
+mod through;
 mod uniforms;
 
 // Re-export public types from submodules

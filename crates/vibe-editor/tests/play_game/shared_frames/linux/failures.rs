@@ -52,7 +52,9 @@ fn program_with_missing_descriptors() {
 }
 
 fn send_file(link: &mut Link<ToEditor, ToGame>) {
-    let path = std::env::temp_dir().join(format!("vge-open-failure-{}", std::process::id()));
+    // In the folder of the project, which goes with the test.
+    let folder = std::env::current_dir().expect("the folder in which the game runs");
+    let path = folder.join("vge-open-failure.rgba");
     std::fs::write(&path, vec![255; 256 * 32]).expect("frame file");
     link.send(&ToEditor::Frames(FrameSet {
         set: 2,

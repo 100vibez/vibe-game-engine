@@ -232,6 +232,8 @@ struct Surroundings {
     matt: vec3<f32>,
     /// What is seen in the mirror direction, blurred by the roughness.
     mirrored: vec3<f32>,
+    /// What arrives on the far side of a surface that passes light (REQ-RND-154).
+    behind: vec3<f32>,
 }
 
 // ============================================================================
@@ -357,7 +359,10 @@ fn calculate_lamps(
         }
         let L = light_vec / max(distance, 1e-5);
         let flat_cosine = dot(flat_normal, L);
-        if lamp_is_behind(dot(N, L), flat_cosine) && coat_is_dark(flat_cosine) {
+        // More than zero for a lamp behind a thin surface, which lights its far side.
+        let passes = lamp_passes(dot(N, L), flat_cosine);
+        let dark = lamp_is_behind(dot(N, L), flat_cosine) && coat_is_dark(flat_cosine);
+        if dark && passes <= 0.0 {
             continue;
         }
         let cone = spot_light_falloff(-L, lamp.direction.xyz, lamp.cone.x, lamp.cone.y);
@@ -365,7 +370,16 @@ fn calculate_lamps(
             continue;
         }
         let radiance = lamp.color.rgb * cone * point_light_attenuation(distance, lamp.position.w);
-        let reach = lamp_reaches(lamp, lamp_index, pixel, world_pos, flat_normal, light_vec);
+        // The shadow is looked up on the side of the surface that the lamp lights.
+        let lit_side = select(flat_normal, -flat_normal, passes > 0.0);
+        let reach = lamp_reaches(lamp, lamp_index, pixel, world_pos, lit_side, light_vec);
+        if passes > 0.0 {
+            result += under_coat(lamp_through(radiance * reach * passes));
+            // A look can light the near side from a lamp behind it, too (ADR-0218).
+            if dark {
+                continue;
+            }
+        }
         let lit = lamp_lit(N, V, L, radiance, albedo, metallic, roughness, F0, reach);
         result += lamp_on_coat(lit, V, L, radiance * reach);
     }
@@ -401,6 +415,8 @@ struct Surface {
     // How far the normal turns to the next pixel across and down
     turn_across: vec3<f32>,
     turn_down: vec3<f32>,
+    // Share of the light that a thin surface passes to its far side, by colour (REQ-RND-154)
+    through: vec3<f32>,
 }
 
 /// Light that a surface sends to the camera, before tone mapping.
@@ -413,11 +429,17 @@ override FOG_FROM_WATER: bool = false;
 // Only thin panes in the transparent pass send this share through the surface.
 var<private> transmission: f32;
 var<private> through_pane: vec3<f32>;
+// What the surface passes to its far side, spread evenly (the slot `light_through`).
+var<private> light_passing: vec3<f32>;
 
 fn light_of(surface: Surface) -> vec3<f32> {
     let N = surface.normal;
     let V = surface.viewer;
-    let albedo = surface.albedo * (1.0 - transmission);
+    // What a thin surface passes on, it does not reflect. The largest channel is taken,
+    // since a pixel holds the share by colour and not the factor of the file (ADR-0225).
+    light_passing = passing(surface);
+    let kept = 1.0 - max(light_passing.r, max(light_passing.g, light_passing.b));
+    let albedo = surface.albedo * (1.0 - transmission) * kept;
     let metallic = surface.metallic;
     let roughness = clamp(surface.roughness, MIN_ROUGHNESS, 1.0);
     let F0 = mix(vec3<f32>(DIELECTRIC_F0), surface.albedo, metallic);
@@ -430,6 +452,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let sun = sun_reaches(surface.position, flat_normal);
     var light = calculate_directional_lights(surface.position, N, V, albedo, metallic, roughness, F0, sun);
     light += calculate_lamps(surface.position, N, V, albedo, metallic, roughness, F0, surface.pixel);
+    light += under_coat(sun_through(surface, sun));
 
     // Occlusion only blocks light from the surroundings.
     let screen = screen_occlusion_at(surface.pixel);
@@ -441,6 +464,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let surroundings = light_around(surface.position, N, V, reflected, roughness);
     let matt = lighting.ambient_color.xyz + energy.entered * surroundings.matt;
     light += under_coat(shaded(albedo * (1.0 - metallic) * matt * occlusion));
+    light += under_coat(around_through(surroundings.behind, occlusion));
     let base_mirrored = under_coat(energy.reflected * surroundings.mirrored * occlusion);
     light += base_mirrored;
     let coat_mirrored = coat_mirrors(surface.position, V, occlusion);

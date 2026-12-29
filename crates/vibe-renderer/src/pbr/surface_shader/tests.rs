@@ -28,6 +28,7 @@ fn every_key() -> impl Iterator<Item = SurfaceShader> {
         lit_air: false,
         looks: false,
         clear_coat: ClearCoat::None,
+        light_through: LightThrough::None,
     })
 }
 
@@ -75,6 +76,30 @@ fn cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
                     ENTRIES.map(|entry| (coated, entry))
                 }),
         )
+        .chain(thin_cases())
+}
+
+/// With light through thin surfaces, beside every shadow and every light of the surroundings,
+/// and under a clear coat.
+fn thin_cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
+    every_key()
+        .filter(|key| !key.probe_volumes && !key.contact_shadows && !key.volume_light)
+        .flat_map(|key| {
+            let thin = |light_through| SurfaceShader {
+                light_through,
+                ..key
+            };
+            let coated = SurfaceShader {
+                clear_coat: ClearCoat::Layer,
+                ..thin(LightThrough::All)
+            };
+            [
+                thin(LightThrough::All),
+                thin(LightThrough::Directional),
+                coated,
+            ]
+        })
+        .flat_map(|key| ENTRIES.map(|entry| (key, entry)))
 }
 
 /// A binding that only the file of one version declares, and whether it is chosen.
@@ -172,9 +197,11 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
 
     use super::*;
 
-    /// Whether the shader has a part that few scenes choose: lit air, looks or a clear coat.
+    /// Whether the shader has a part that few scenes choose: lit air, looks, a clear coat or
+    /// light through thin surfaces.
     fn is_special(key: SurfaceShader) -> bool {
-        key.lit_air || key.looks || key.clear_coat != ClearCoat::None
+        let thin = key.light_through != LightThrough::None;
+        key.lit_air || key.looks || key.clear_coat != ClearCoat::None || thin
     }
 
     fn share(entry: SurfaceEntry, special: bool) -> impl Iterator<Item = SurfaceShader> {
@@ -225,6 +252,6 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
             }
         }
         assert_eq!(seen, cases().collect());
-        assert_eq!(seen.len(), 4864);
+        assert_eq!(seen.len(), 5632);
     }
 }

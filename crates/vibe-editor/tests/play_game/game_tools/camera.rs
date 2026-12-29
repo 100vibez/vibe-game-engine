@@ -19,7 +19,7 @@ fn playing(dir: &TempDir, at: Vec3) -> (Shell, Uuid) {
 
 #[test]
 fn req_editor_295_label_waits_for_the_frame_and_the_button_returns_to_game() {
-    let dir = TempDir::new().expect("dir");
+    let dir = project_folder();
     let (mut h, _) = playing(&dir, Vec3::ZERO);
     let before = h.state().session.camera.position();
     key(&mut h, Key::F2);
@@ -50,7 +50,7 @@ fn wait_label(h: &mut Shell, label: &str) {
 
 #[test]
 fn req_editor_295_focus_reaches_an_unseen_cube_and_the_view_survives_restart_and_resize() {
-    let dir = TempDir::new().expect("dir");
+    let dir = project_folder();
     let at = Vec3::X * 40.;
     let (mut h, id) = playing(&dir, at);
     let before = edits(&h.state().session).len();
@@ -119,7 +119,7 @@ fn moved(h: &mut Shell, button: egui::PointerButton, mods: Modifiers) -> vibe_re
 #[test]
 fn req_editor_295_orbit_pan_zoom_fly_and_focus_loss_keep_the_tools_and_scene() {
     use egui::PointerButton::{Middle, Primary, Secondary};
-    let dir = TempDir::new().expect("dir");
+    let dir = project_folder();
     let (mut h, _) = playing(&dir, Vec3::ZERO);
     let initial = h.state().session.camera.position();
     key(&mut h, Key::F2);
@@ -141,7 +141,7 @@ fn req_editor_295_orbit_pan_zoom_fly_and_focus_loss_keep_the_tools_and_scene() {
 
 #[test]
 fn req_editor_295_plane_pans_and_zooms_without_turning() {
-    let dir = TempDir::new().expect("dir");
+    let dir = project_folder();
     let mut session = session_playing_with(&dir, Some(GAME));
     assert!(session.set_2d(true));
     let mut h = harness_of(EditorShell::new(play_in_viewport(session)));
@@ -162,7 +162,7 @@ fn req_editor_295_plane_pans_and_zooms_without_turning() {
 
 #[test]
 fn req_editor_295_flying_uses_q_and_e_without_switching_tool() {
-    let dir = TempDir::new().expect("dir");
+    let dir = project_folder();
     let (mut h, _) = playing(&dir, Vec3::ZERO);
     key(&mut h, Key::F2);
     wait_label(&mut h, "Editor camera Shift+F2");
@@ -196,7 +196,7 @@ fn req_editor_295_flying_uses_q_and_e_without_switching_tool() {
 
 #[test]
 fn req_editor_295_switch_ends_an_editor_camera_drag_as_one_undo() {
-    let dir = TempDir::new().expect("dir");
+    let dir = project_folder();
     let (mut h, id) = playing(&dir, Vec3::ZERO);
     h.state_mut().session.set_selection(vec![id]);
     run_until(&mut h, |s| s.session.game_place(id).is_some());
