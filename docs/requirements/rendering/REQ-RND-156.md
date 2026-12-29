@@ -62,13 +62,13 @@ Known limit: the first picture after a cut of the camera is a long frame, becaus
 
 A phone will need several times that; this was not measured. A cut is a camera that goes more than 16 m in one frame, or more than 64 m in the frame after a wait. Another camera of the same car is none. A game that knows of a cut can make it behind its own black or loading picture. The cure is blocks from a pack (#1676), and a call ahead of a cut is #1688.
 
-Known limit: a camera that is faster than the threads. `Low` and `Medium` do not wait on a drive: in place of a block of the widest cells that is not there yet, they show the nearest cells of one that is, up to 160 m/s without a frame over 15 ms. The light is then that of a neighbouring place until the block comes. `High` waits when the widest cells are missing within 32 m to the side or 16 m up or down, because its stand-ins left a bend of the road too bright. **`High` is not for driving above 30 m/s (108 km/h) until #1676.** The frames of `High` that waited, measured on the same machine in the same scene, on a drive along 346 m with 420 frames at 60 a second for each speed, one run:
+Known limit: a camera that is faster than the threads. `Low` and `Medium` do not wait on a drive: in place of a block of the widest cells that is not there yet, they show the nearest cells of one that is, from 30 to 160 m/s without a frame over 14 ms. The light is then that of a neighbouring place until the block comes. `High` waits when the widest cells are missing within 32 m to the side or 16 m up or down, because its stand-ins left a bend of the road too bright. **`High` is not for driving above 30 m/s (108 km/h) until #1676.** The frames of `High` that waited, measured on the same machine in the same scene, on a drive along 346 m with 420 frames at 60 a second for each speed, one run:
 
 | 30 m/s and slower | 40 m/s | 60 m/s | 80 m/s | 120 m/s | 160 m/s |
 |---|---|---|---|---|---|
-| 0 | 1 | 5 | 7 | 11 | 16 |
+| 0 | 2 | 4 | 7 | 11 | 16 |
 
-At 60 m/s the longest of them took 0.24 s. At 30 m/s no flicker was seen in the frames that were looked at, but parts of a road in the shade were up to 48 of 255 darker than with every block there, until the narrower cells came. The cure of all this is #1676.
+At 60 m/s the longest of them took 0.23 s. At 30 m/s no flicker was seen in the frames that were looked at, but parts of a road in the shade were darker than with every block there until the narrower cells came: by up to 48 of 255 at `Low`, 56 at `Medium` and 44 at `High`. The cure of all this is #1676.
 
 Criterion 3 is not met: the volume of its own that the inside of a thing that moves needs is not built. The rays leave out what moves. A closed room was measured at Medium with 0.000 of the light of the sky at rest. 11 frames after it began to drive this became 1.000 within one frame, and 0.000 again about 38 frames after it stopped.
 
