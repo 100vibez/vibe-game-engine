@@ -82,6 +82,7 @@ mod probe_material_volumes;
 mod probe_small_moves;
 mod probe_volumes;
 mod probe_walk;
+mod ray_hardware;
 mod read_once;
 mod reference;
 mod reflection_borders;
