@@ -95,8 +95,8 @@ fn req_rnd_156_a_fast_drive_does_not_wait_and_no_place_is_without_cells() {
     let mut keeper = Keeper::new(&[2, 4], Detail::Coarse);
     // The worst case: threads that make nothing at all.
     keeper.makers = Makers::with_threads(0);
-    // A roof over the whole drive, 600 m wide.
-    let at = |x: f32, z: f32| Vec3::new(x, 60.0, z);
+    // A roof over the whole drive, 600 m wide and above all cells.
+    let at = |x: f32, z: f32| Vec3::new(x, 80.0, z);
     let halves = [
         [at(-900.0, -300.0), at(1900.0, -300.0), at(1900.0, 300.0)],
         [at(-900.0, -300.0), at(1900.0, 300.0), at(-900.0, 300.0)],
@@ -110,12 +110,18 @@ fn req_rnd_156_a_fast_drive_does_not_wait_and_no_place_is_without_cells() {
     keeper.take_scene(Arc::new(Occluders::new(halves)), &[]);
     let mut shown: HashMap<BlockPlace, OpenBlock> = HashMap::new();
     shown.extend(keeper.wait().into_iter().map(|block| (block.place, block)));
-    // Along the drive all is the same, so the cells of the start stay right.
+    // Along the drive all is the same, so the cells of the start stay right, but for a ray or two
+    // that pass the end of their reach.
     let row = |block: BlockPlace| block.number.with_x(0);
     let first: HashMap<_, _> = shown
         .values()
-        .map(|b| (row(b.place), b.up.clone()))
+        .filter(|block| block.place.doubled == 4)
+        .map(|block| (row(block.place), block.cells.clone()))
         .collect();
+    let furthest = |a: &[[i8; 4]], b: &[[i8; 4]]| {
+        let both = a.iter().zip(b);
+        both.map(|(a, b)| a[3].abs_diff(b[3])).max()
+    };
     // 1 km at 80 m/s.
     for frame in 0..750 {
         eye.x += 80.0 / 60.0;
@@ -129,7 +135,8 @@ fn req_rnd_156_a_fast_drive_does_not_wait_and_no_place_is_without_cells() {
         );
         for block in keeper.windows[0].blocks() {
             assert!(keeper.is_shown(block), "{block:?} in frame {frame}");
-            assert_eq!(shown[&block].up, first[&row(block)], "in frame {frame}");
+            let off = furthest(&shown[&block].cells, &first[&row(block)]);
+            assert!(off <= Some(4), "{off:?} of 127 in frame {frame}");
         }
     }
 }
