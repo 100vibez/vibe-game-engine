@@ -9,8 +9,8 @@ use crate::QualityTier;
 /// Cells along each side of a block. Blocks lie on a lattice that is the same in every scene.
 pub const BLOCK_CELLS: u32 = 16;
 
-/// How far away something can be and still hide the sky of a cell, in metres. What a block shows
-/// depends on nothing farther away.
+/// How far away something can be and still hide the sky of a cell, in metres, and how far from a
+/// wall something can be and still shade it from the sun. [`BlockPlace::depends_on`] has both.
 pub const REACH: f32 = 128.0;
 
 /// How finely a cell knows the sky, for what a smooth surface mirrors.
@@ -91,6 +91,20 @@ impl BlockPlace {
         let corner = self.number.as_vec3() * self.size();
         corner + (cell.as_vec3() + 0.5) * self.cell_size()
     }
+
+    /// The corners of a box that holds all that the block depends on: what its cells see within
+    /// [`REACH`], and what stands between that and the sun within as much again.
+    #[must_use]
+    pub fn depends_on(&self, to_sun: Option<Vec3>) -> [Vec3; 2] {
+        let low = self.number.as_vec3() * self.size();
+        // A cell in a wall looks from up to half a cell outside of the block.
+        let around = REACH + self.cell_size();
+        let shade = to_sun.unwrap_or_default() * REACH;
+        [
+            low - around + shade.min(Vec3::ZERO),
+            low + self.size() + around + shade.max(Vec3::ZERO),
+        ]
+    }
 }
 
 /// The cells of a block.
@@ -116,8 +130,8 @@ pub struct OpenBlock {
 }
 
 impl OpenBlock {
-    /// What the cells of a block see past the `occluders`, which are at least all within
-    /// [`REACH`] of it. `to_sun` is the direction to the sun, if there is one.
+    /// What the cells of a block see past the `occluders`, which are at least all in the box
+    /// [`BlockPlace::depends_on`]. `to_sun` is the direction to the sun, if there is one.
     #[must_use]
     pub fn new(
         place: BlockPlace,
@@ -125,22 +139,62 @@ impl OpenBlock {
         to_sun: Option<Vec3>,
         detail: Detail,
     ) -> Self {
-        let looks = Looks::new(occluders, to_sun, detail);
-        let mut cells = vec![Seen::default(); (BLOCK_CELLS as usize).pow(3)];
-        for number in cells_below(BLOCK_CELLS / GROUP) {
-            let first = number * GROUP;
-            for (cell, seen) in cells_below(GROUP).zip(looks.group(place, first)) {
-                cells[index(first + cell, BLOCK_CELLS)] = seen;
-            }
-        }
+        let begun = Begun::new(place, occluders, to_sun, detail);
+        begun.end((0..Begun::PARTS).map(|part| begun.part(part)))
+    }
+}
+
+/// A block in the making, whose parts can be made on several cores.
+pub(super) struct Begun<'a> {
+    place: BlockPlace,
+    detail: Detail,
+    looks: Looks<'a>,
+}
+
+/// What the cells of a part of a block see.
+pub(super) struct Part(Vec<Seen>);
+
+impl<'a> Begun<'a> {
+    /// Parts of a block.
+    pub const PARTS: u32 = (BLOCK_CELLS / GROUP).pow(3);
+
+    /// See [`OpenBlock::new`].
+    pub fn new(
+        place: BlockPlace,
+        occluders: &'a Occluders,
+        to_sun: Option<Vec3>,
+        detail: Detail,
+    ) -> Self {
         Self {
             place,
+            detail,
+            looks: Looks::new(occluders, to_sun, detail),
+        }
+    }
+
+    /// Makes a part. The parts do not depend on one another.
+    pub fn part(&self, number: u32) -> Part {
+        let side = BLOCK_CELLS / GROUP;
+        let group = UVec3::new(number, number / side, number / side / side) % side;
+        Part(self.looks.group(self.place, group * GROUP))
+    }
+
+    /// The block, from all its parts in their order.
+    pub fn end(&self, parts: impl Iterator<Item = Part>) -> OpenBlock {
+        let mut cells = vec![Seen::default(); (BLOCK_CELLS as usize).pow(3)];
+        for (group, part) in cells_below(BLOCK_CELLS / GROUP).zip(parts) {
+            for (cell, seen) in cells_below(GROUP).zip(part.0) {
+                cells[index(group * GROUP + cell, BLOCK_CELLS)] = seen;
+            }
+        }
+        OpenBlock {
+            place: self.place,
             colour: cells.iter().map(|seen| seen.colour).sum(),
             lit: cells.iter().map(|seen| stored_lit(seen.lit)).collect(),
             cells: cells.iter().map(|seen| stored(seen.open)).collect(),
             up: cells
                 .iter()
-                .flat_map(|seen| words(seen.up, detail))
+                .flat_map(|seen| words(seen.up, self.detail))
                 .collect(),
         }
     }

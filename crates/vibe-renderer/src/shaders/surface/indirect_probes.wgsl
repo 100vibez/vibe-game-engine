@@ -1,5 +1,5 @@
 // Indirect light: probes, which measure the light around them. One version of the slot
-// `indirect_light`. Defines `light_around`, which the shared part calls. Joined with a
+// `indirect_light`. Defines `light_around` and `sky_seen_by_coat`. Joined with a
 // version of `light_from_probes`: `probes_grid.wgsl`, `probes_volumes.wgsl` or
 // `surface/probes_screen.wgsl`.
 
@@ -39,4 +39,9 @@ fn light_around(
     }
     result.mirrored = local.rgb + sky_light * (1.0 - local.a);
     return result;
+}
+
+/// How open the sky is to a clear coat: as the probes found it for the surface below.
+fn sky_seen_by_coat(position: vec3<f32>, reflected: vec3<f32>, roughness: f32) -> f32 {
+    return sky_open;
 }

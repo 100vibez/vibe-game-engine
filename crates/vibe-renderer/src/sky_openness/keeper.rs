@@ -1,16 +1,26 @@
 //! Keeps the blocks around the camera.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use glam::Vec3;
 
 use super::block::BRIGHTNESS;
-use super::makers::{Job, Makers};
-use super::{BlockPlace, Detail, Occluders, OpenBlock, Window, REACH};
+use super::makers::{make_at_once, Job, Makers};
+use super::{BlockPlace, Detail, Occluders, OpenBlock, Window};
 
 /// The cosine of the angle, a degree, by which the sun turns before the blocks are made again.
 const SAME_SUN: f32 = 0.999_848;
+
+/// How far the camera can go in a frame, in metres. Farther is a cut to another place.
+const CUT: f32 = 16.0;
+
+/// How near to the camera the widest cells have to be known, in metres to the side and up or down.
+/// While the camera drives, blocks come in at more than 80 m to the side and 20 m up or down.
+const NEAR: Vec3 = Vec3::new(32.0, 16.0, 32.0);
+
+/// The same for the next narrower cells after a cut.
+const ROOM: Vec3 = Vec3::splat(8.0);
 
 /// What is known of a block in a window.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,6 +47,8 @@ pub(crate) struct Keeper {
     /// Counts the states of the scene.
     scene: u64,
     eye: Vec3,
+    /// Whether the camera has cut to another place, or was nowhere before.
+    has_cut: bool,
     /// Whether the jobs are other ones than the makers have.
     is_changed: bool,
 }
@@ -55,6 +67,7 @@ impl Keeper {
             to_sun: None,
             scene: 0,
             eye: Vec3::ZERO,
+            has_cut: true,
             is_changed: false,
         }
     }
@@ -89,6 +102,7 @@ impl Keeper {
 
     /// Moves the windows with the camera.
     pub fn follow(&mut self, eye: Vec3) {
+        self.has_cut |= eye.distance(self.eye) > CUT;
         self.eye = eye;
         for window in &mut self.windows {
             for block in window.follow(eye) {
@@ -106,6 +120,36 @@ impl Keeper {
         self.known.retain(|block, _| is_kept(block));
     }
 
+    /// The blocks that have to be there before the next picture. Where the widest cells are missing,
+    /// a place has the light of the full sky.
+    ///
+    /// At the start and after a cut of the camera these are all of the widest, and around the camera
+    /// the next narrower ones too, because a cell of 4 m is too wide for a room. Else they are the
+    /// widest near the camera, which are only missing if it is faster than the threads.
+    fn needed(&self) -> HashSet<BlockPlace> {
+        let is_near = |block: &BlockPlace, reach: Vec3| {
+            let low = block.number.as_vec3() * block.size();
+            let nearest = self.eye.clamp(low, low + block.size());
+            (nearest - self.eye).abs().cmple(reach).all()
+        };
+        let blocks = |window: usize| {
+            self.windows
+                .get(window)
+                .into_iter()
+                .flat_map(Window::blocks)
+        };
+        if !self.has_cut {
+            return blocks(0).filter(|block| is_near(block, NEAR)).collect();
+        }
+        let narrower = blocks(1).filter(|block| is_near(block, ROOM));
+        blocks(0).chain(narrower).collect()
+    }
+
+    /// Whether the next picture has to wait for blocks ([`Self::wait`]).
+    pub fn must_wait(&self) -> bool {
+        self.needed().iter().any(|block| !self.is_ready(*block))
+    }
+
     /// Takes another scene. `changed` are the corners of the boxes in which something came, went
     /// or changed; a block that none of them can shade stays as it is. An old block is shown until
     /// the new one is there.
@@ -113,8 +157,7 @@ impl Keeper {
         self.occluders = Some(occluders);
         self.scene += 1;
         for (block, known) in &mut self.known {
-            let from = block.number.as_vec3() * block.size() - REACH;
-            let to = from + block.size() + 2.0 * REACH;
+            let [from, to] = block.depends_on(self.to_sun);
             let is_near = |[low, high]: &[Vec3; 2]| low.cmple(to).all() && high.cmpge(from).all();
             if known.made_for.is_none() || changed.iter().any(is_near) {
                 known.asked_for = Some(self.scene);
@@ -143,6 +186,7 @@ impl Keeper {
 
     /// Takes the blocks that were made, and gives the makers what is still missing.
     pub fn update(&mut self) -> Vec<OpenBlock> {
+        self.has_cut = false;
         let done: Vec<_> = self.makers.take().collect();
         let mut new = Vec::new();
         for (scene, block) in done {
@@ -154,19 +198,32 @@ impl Keeper {
         new
     }
 
-    /// Waits for the widest cells, so that the first picture of a scene has its shade. They are
-    /// the first that are made.
-    pub fn wait_for_widest(&mut self) -> Vec<OpenBlock> {
+    /// Makes the blocks without which a picture has the light of the full sky in the shade. All
+    /// cores make them, because the frame has nothing else to do.
+    pub fn wait(&mut self) -> Vec<OpenBlock> {
+        let needed = self.needed();
+        // Nothing is asked for before these are made, so that no thread makes one of them alone.
+        self.is_changed = false;
         let mut new = self.update();
-        let widest = self.windows.first().cloned();
-        let blocks = || widest.iter().flat_map(Window::blocks);
-        while self.occluders.is_some() && !blocks().all(|block| self.is_ready(block)) {
-            let Some((scene, block)) = self.makers.wait() else {
-                break;
-            };
+        let missing = needed.into_iter().filter(|block| !self.is_ready(*block));
+        let missing: Vec<_> = missing.filter_map(|block| self.job(block)).collect();
+        for (scene, block) in make_at_once(&missing) {
             new.extend(self.accept(scene, block));
         }
+        // The threads do not make them once more.
+        self.ask();
         new
+    }
+
+    /// What it takes to make a block, once there is a scene.
+    fn job(&self, place: BlockPlace) -> Option<Job> {
+        Some(Job {
+            place,
+            scene: self.scene,
+            occluders: Arc::clone(self.occluders.as_ref()?),
+            to_sun: self.to_sun,
+            detail: self.detail,
+        })
     }
 
     /// A block that is still wanted and newer than the one there.
@@ -186,9 +243,6 @@ impl Keeper {
     /// Asks for all that is missing: what has no block yet before what has an old one, wide cells
     /// before narrow ones, and near before far.
     fn ask(&self) {
-        let Some(occluders) = &self.occluders else {
-            return;
-        };
         let missing = self
             .known
             .iter()
@@ -203,14 +257,8 @@ impl Keeper {
             let wide = b.doubled.cmp(&a.doubled);
             first.then(wide).then(far(a).total_cmp(&far(b)))
         });
-        let job = |(place, _)| Job {
-            place,
-            scene: self.scene,
-            occluders: Arc::clone(occluders),
-            to_sun: self.to_sun,
-            detail: self.detail,
-        };
-        self.makers.ask(missing.into_iter().map(job).collect());
+        let jobs = missing.into_iter().filter_map(|(place, _)| self.job(place));
+        self.makers.ask(jobs.collect());
     }
 }
 
@@ -268,6 +316,42 @@ mod tests {
         keeper.take_scene(roof(3.0), &[near]);
         assert!(!keeper.rests() && all.iter().all(|block| keeper.is_ready(block.place)));
         assert_eq!(made(&mut keeper).len(), 64);
+    }
+
+    // REQ-RND-156, criterion 5
+    #[test]
+    fn req_rnd_156_a_picture_waits_for_the_widest_cells_after_a_cut_and_not_on_a_drive() {
+        let mut keeper = Keeper::new(&[2, 4], Detail::Coarse);
+        keeper.follow(Vec3::Y);
+        keeper.take_scene(roof(0.0), &[]);
+        assert!(keeper.must_wait(), "nothing is there at the start");
+        let is_whole = |keeper: &Keeper| {
+            let mut blocks = keeper.windows[0].blocks();
+            blocks.all(|block| keeper.is_ready(block))
+        };
+        for eye in [Vec3::Y, Vec3::X * 1000.0, Vec3::X * 1070.0, Vec3::Y * 90.0] {
+            keeper.follow(eye);
+            assert!(!is_whole(&keeper) && keeper.must_wait(), "a cut to {eye}");
+            keeper.wait();
+            assert!(is_whole(&keeper) && !keeper.must_wait());
+        }
+        // 72 km/h and up a hill, with threads that are 2 s late.
+        let mut eye = keeper.eye;
+        let mut late = std::collections::VecDeque::new();
+        for frame in 0..1800 {
+            eye += Vec3::new(20.0, 2.0, 5.0) / 60.0;
+            keeper.follow(eye);
+            assert!(!keeper.must_wait(), "in frame {frame}");
+            late.push_back(keeper.windows[0].blocks().collect::<Vec<_>>());
+            if late.len() < 120 {
+                continue;
+            }
+            for block in late.pop_front().into_iter().flatten() {
+                if let Some(known) = keeper.known.get_mut(&block) {
+                    known.made_for = Some(1);
+                }
+            }
+        }
     }
 
     /// The sides of boxes.

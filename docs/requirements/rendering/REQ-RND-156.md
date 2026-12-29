@@ -25,10 +25,10 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 2. The mirrored light of the sky is held back where the mirrored direction is closed: under a span, in a room and in a cut, for smooth and for rough surfaces.
 3. The inside of a thing that moves has the same light in every place and direction under an even sky, as far as nothing else is over it.
 4. A thing that moves under a span gets darker without a step.
-5. The volume follows the camera over a route of any length with the same memory. Until a part that comes in is known, a wider one is read, and no surface has the light of the full sky meanwhile.
+5. The volume follows the camera over a route of any length with the same memory. Until a part that comes in is known, a wider one is read, and no surface has the light of the full sky meanwhile, also in the first picture after a cut of the camera.
 6. With the choice at its lowest value the picture is that of before, bit for bit.
-7. A card with a mask holds back the mean part of the light that its mask covers, and several cards one after the other each hold back their part.
-8. A block of the volume follows from the triangles around it alone. Made twice, it is equal in every byte.
+7. A card with a mask holds back the part of the light that its mask draws, by its cutoff and with the alpha of the material, and several cards one after the other each hold back their part.
+8. A block of the volume follows from the triangles around it and the direction of the sun alone. Made twice, it is equal in every byte. When anything that it depends on changes, it is made again.
 9. On an Apple M5 at 1920 × 1080 the frame takes at most 0.5 ms more at Medium and 1 ms more at High, with every block there. This is the median of at least five pairs of runs, with and without, in turns. The worst pair is shown beside it. In motion the picture keeps to the limits of [REQ-RND-110](REQ-RND-110.md).
 10. A place in the shade gets light back from a wall that the sun lights, within 0.05 of a count of 20,000 rays, as a part of the light of the sun. Without a sun it gets none.
 
@@ -37,17 +37,17 @@ Shade outdoors is lit by the sky alone. A road in a cut, under a bridge or in a 
 | Criterion | How |
 |---|---|
 | 1 | `req_rnd_156_a_place_sees_as_much_of_the_sky_as_many_rays_find` and `req_rnd_156_a_closed_room_sees_nothing_and_a_cell_in_a_wall_sees_the_free_side` in `crates/vibe-renderer/src/sky_openness/block/tests.rs` |
-| 2 | `req_rnd_156_a_smooth_floor_mirrors_the_sky_only_where_it_is_open` in `crates/vibe-engine/tests/render_features/open_sky.rs`; `req_rnd_156_the_bits_of_a_place_tell_a_narrow_strip_of_sky_from_the_walls_beside_it` in `block/tests.rs`; `req_rnd_156_every_direction_finds_the_rays_around_it` in `crates/vibe-renderer/src/sky_openness/up_table.rs` |
+| 2 | `req_rnd_156_a_smooth_floor_mirrors_the_sky_only_where_it_is_open` in `crates/vibe-engine/tests/render_features/open_sky.rs`; `req_rnd_156_a_rough_floor_mirrors_no_sky_in_a_closed_room` and `req_rnd_156_a_clear_coat_has_its_own_view_of_the_sky` in `open_sky_surfaces.rs` beside it; `req_rnd_156_the_bits_of_a_place_tell_a_narrow_strip_of_sky_from_the_walls_beside_it` in `block/tests.rs`; `req_rnd_156_every_direction_finds_the_rays_around_it` in `crates/vibe-renderer/src/sky_openness/up_table.rs` |
 | 4 | `req_rnd_156_a_thing_that_drives_under_a_span_darkens_without_a_step` in `crates/vibe-engine/tests/render_features/open_sky.rs` |
-| 5 | `req_rnd_156_a_drive_asks_once_for_each_block_and_none_loses_its_place` in `crates/vibe-renderer/src/sky_openness/window.rs` |
-| 7, 8 | `req_rnd_156_a_card_of_leaves_holds_back_its_cover` and `req_rnd_156_a_block_is_the_same_however_often_it_is_made` in `block/tests.rs` |
-| 10 | `req_rnd_156_a_place_in_the_shade_gets_the_sun_back_from_a_wall_that_it_lights` in `block/tests.rs`; `req_rnd_156_a_smooth_floor_mirrors_a_wall_that_the_sun_lights` in `crates/vibe-engine/tests/render_features/open_sky.rs` |
+| 5 | `req_rnd_156_a_drive_asks_once_for_each_block_and_none_loses_its_place` in `crates/vibe-renderer/src/sky_openness/window.rs`; `req_rnd_156_a_picture_waits_for_the_widest_cells_after_a_cut_and_not_on_a_drive` in `keeper.rs` beside it; `req_rnd_156_a_cut_to_another_closed_room_shows_no_sky` in `crates/vibe-engine/tests/render_features/open_sky_changes.rs` |
+| 7, 8 | `req_rnd_156_a_card_of_leaves_holds_back_its_cover` and `req_rnd_156_a_block_is_the_same_however_often_it_is_made` in `block/tests.rs`; `req_rnd_156_blocks_that_all_cores_make_at_once_are_the_same` in `crates/vibe-renderer/src/sky_openness/makers.rs`; `req_rnd_156_a_card_holds_back_what_its_mask_draws` in `crates/vibe-engine/tests/render_features/open_sky_surfaces.rs`; `req_rnd_156_what_shades_a_wall_that_a_block_sees_makes_the_block_again` in `crates/vibe-renderer/src/sky_openness/keeper.rs`; `req_rnd_156_all_that_a_block_depends_on_is_a_change_of_the_scene` in `crates/vibe-renderer/src/pass/open_sky_pass/scene.rs` |
+| 10 | `req_rnd_156_a_place_in_the_shade_gets_the_sun_back_from_a_wall_that_it_lights` in `block/tests.rs`; `req_rnd_156_a_smooth_floor_mirrors_a_wall_that_the_sun_lights` in `crates/vibe-engine/tests/render_features/open_sky.rs`; `req_rnd_156_a_wall_that_is_painted_sends_back_its_new_colour` in `open_sky_changes.rs` beside it |
 
 ## Notes
 
 The 14 % are measured and come from the form in which a cell is stored: four numbers, the part of the directions that is open and their mean. The worst cases are 12 % in the cut and at the wall and 13 % under the span. Without this requirement the shade of such places is two to five times too bright. For matt light a form with nine numbers could come nearer, at the cost of more memory and more reads at each pixel. It is left for a higher level later. For mirrored light neither form is enough: on the floor of a cut that leaves 10 % of all directions open, a mirrored ray whose surroundings are 98 % open was given 11 % from four numbers and 32 % from nine. So a cell also keeps a bit for each ray that goes up. One of 64 bits stands for about 10° around its ray. The test of criterion 2 fails at Low and Medium for that reason at present: a ray that passes about 5° beside the edge of a span mirrors 0.42 of the sky, where less than 0.40 is asked. At High, with 128 bits, it mirrors 0.17.
 
-Criterion 9 named no measure of the time at first. The median of five pairs was added after the first runs, one of which was over 0.5 ms at Medium; the limit is the same. In two places of a measured scene Medium takes 0.47 ms more (0.51 in the worst pair) and 0.38 ms (0.42).
+Criterion 9 named no measure of the time at first. That every block is there, and the median of five pairs, were added after the first runs, one of which was over 0.5 ms at Medium; the limits are the same. In two places of a measured scene Medium takes 0.47 ms more (0.51 in the worst pair) and 0.38 ms (0.42).
 
 Criterion 3 is not met: the volume of its own that the inside of a thing that moves needs is not built. The rays leave out what moves. A closed room was measured at Medium with 0.000 of the light of the sky at rest. 11 frames after it began to drive this became 1.000 within one frame, and 0.000 again about 38 frames after it stopped.
 

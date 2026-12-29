@@ -5,8 +5,9 @@ use std::sync::Arc;
 use glam::UVec3;
 use wgpu::{Buffer, Device, Sampler, Texture, TextureView};
 
-use super::OpenBlock;
-use crate::sky_openness::{up_table, Detail, Window, BLOCK_CELLS, UP_HEAD, WINDOW_BLOCKS};
+use crate::sky_openness::{
+    up_table, Detail, OpenBlock, Window, BLOCK_CELLS, UP_HEAD, WINDOW_BLOCKS,
+};
 use crate::work::{CountedDevice, CountedQueue};
 
 /// Rows of a window. NOTE: must match `OPEN_ROWS` in `surface/indirect_sky_open.wgsl`.

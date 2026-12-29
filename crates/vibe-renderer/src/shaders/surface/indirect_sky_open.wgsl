@@ -1,5 +1,5 @@
 // Indirect light: the part of the sky that each place sees (ADR-0227). One version of the slot
-// `indirect_light`. Defines `light_around`, which the shared part calls. `OPEN_PAIRS`, the pairs of
+// `indirect_light`. Defines `light_around` and `sky_seen_by_coat`. `OPEN_PAIRS`, the pairs of
 // numbers that hold the bits of a cell, comes before it (`Detail::words`).
 
 /// Cells of one size. NOTE: must match `LevelUniform` in `sky_openness/uniform.rs`.
@@ -272,12 +272,17 @@ fn light_around(
     let local = light_from_reflection_probes(position, reflected, roughness);
     var sky = vec3<f32>(0.0);
     if local.a < 1.0 {
-        sky_open = seen.mirrored;
         // The light is a mean of all directions, and only the hidden ones send it.
         let bright = max(around.lit.w + 3.0 * dot(around.lit.xyz, reflected), 0.0);
         let hidden = returned + sunlit * bright / max(1.0 - open.w, 0.1);
-        sky = mix(hidden, sample_prefiltered(reflected, roughness), sky_open);
+        sky = mix(hidden, sample_prefiltered(reflected, roughness), seen.mirrored);
     }
     result.mirrored = local.rgb + sky * (1.0 - local.a);
     return result;
+}
+
+/// How open the sky is to a clear coat, which mirrors another direction than the surface below it,
+/// and more sharply.
+fn sky_seen_by_coat(position: vec3<f32>, reflected: vec3<f32>, roughness: f32) -> f32 {
+    return open_around(position, reflected, roughness).mirrored;
 }

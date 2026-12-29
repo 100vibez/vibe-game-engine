@@ -6,20 +6,21 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 use wgpu::{Buffer, Device, Sampler, TextureView};
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
-use crate::gi::{scene_triangles, TraceObject};
 use crate::light_uniform::LightingUniform;
 use crate::objects::ObjectTable;
-use crate::sky_openness::{BlockPlace, Detail, Keeper, Occluders, OpenBlock, OpenSkyUniform};
+use crate::sky_openness::{BlockPlace, Detail, Keeper, OpenSkyUniform};
 use crate::work::{CountedDevice, CountedQueue};
 use crate::QualityTier;
 
 mod cells;
+mod scene;
 
 use cells::Cells;
+use scene::{to_prepare, Known, Prepared};
 
 /// Seconds in which a block that has come fades in.
 const FADE: f32 = 0.4;
@@ -31,15 +32,6 @@ pub struct OpenSkyOutput {
     pub sampler: Arc<Sampler>,
     pub uniform: Arc<Buffer>,
     pub up: Arc<Buffer>,
-}
-
-/// An object that hides the sky, by its mesh, its place and its cover, each by its bits.
-type Known = HashMap<(usize, [u32; 16], u32), [Vec3; 2]>;
-
-/// The things of a scene, prepared for rays.
-struct Prepared {
-    occluders: Arc<Occluders>,
-    known: Known,
 }
 
 struct State {
@@ -92,7 +84,7 @@ impl OpenSkyPass {
                 uniform: Arc::new(uniform),
                 written: None,
                 shown: HashMap::new(),
-                known: Known::new(),
+                known: Known::default(),
                 coming: None,
                 is_outdated: false,
                 has_scene: false,
@@ -119,45 +111,9 @@ fn to_sun(light: &LightingUniform) -> Option<Vec3> {
     (shines && to_sun != Vec3::ZERO).then_some(to_sun)
 }
 
-/// The corners of the box of an object in the world.
-fn place_of(object: &TraceObject, transform: &Mat4) -> [Vec3; 2] {
-    let bounds = object.mesh.bounds().transformed(transform);
-    [
-        bounds.center - bounds.half_size,
-        bounds.center + bounds.half_size,
-    ]
-}
-
-/// What is needed to prepare the scene of a table on a thread.
-fn to_prepare(table: &ObjectTable) -> impl FnOnce() -> Prepared + Send + 'static {
-    let triangles = scene_triangles(table.trace_objects());
-    let covers: Vec<f32> = table
-        .trace_objects()
-        .map(|(object, _)| object.cover)
-        .collect();
-    let known = table.trace_objects().map(|(object, transform)| {
-        let mesh = Arc::as_ptr(&object.mesh) as usize;
-        let place = transform.to_cols_array().map(f32::to_bits);
-        let key = (mesh, place, object.cover.to_bits());
-        (key, place_of(object, &transform))
-    });
-    let known = known.collect();
-    move || Prepared {
-        occluders: Arc::new(Occluders::of_objects(triangles, &covers)),
-        known,
-    }
-}
-
-/// The boxes of what is in one of the scenes alone.
-fn changes(before: &Known, after: &Known) -> Vec<[Vec3; 2]> {
-    let gone = before.iter().filter(|(key, _)| !after.contains_key(*key));
-    let new = after.iter().filter(|(key, _)| !before.contains_key(*key));
-    gone.chain(new).map(|(_, corners)| *corners).collect()
-}
-
 impl State {
-    /// Brings the things of the scene up to date. The first time the frame waits for them, and
-    /// later they are prepared beside it.
+    /// Brings the things of the scene up to date. At the start and after a cut of the camera the
+    /// frame waits for them, and else they are prepared beside it.
     fn follow_scene(&mut self, table: &ObjectTable) {
         let missed = table.missed_since(&mut self.read);
         self.is_outdated |= missed || table.trace_changed();
@@ -170,9 +126,11 @@ impl State {
             }
             None => {}
         }
-        if !self.has_scene {
+        let must_wait = self.is_outdated || self.coming.is_some();
+        if !self.has_scene || (must_wait && self.keeper.must_wait()) {
             self.has_scene = true;
             self.is_outdated = false;
+            self.coming = None;
             self.take(to_prepare(table)());
         } else if self.is_outdated && self.coming.is_none() {
             self.is_outdated = false;
@@ -181,19 +139,21 @@ impl State {
     }
 
     fn take(&mut self, prepared: Prepared) {
-        let changed = changes(&self.known, &prepared.known);
+        let changed = prepared.known.changes_since(&self.known);
         self.known = prepared.known;
         if !changed.is_empty() || self.shown.is_empty() {
             self.keeper.take_scene(prepared.occluders, &changed);
         }
     }
 
-    /// Takes the blocks that are done. Those of the first picture are shown at once.
+    /// Takes the blocks that are done. Those of the first picture of a place are shown at once.
     fn follow_blocks(&mut self, queue: &wgpu::Queue, delta_time: f32) {
-        let is_first = self.shown.is_empty();
-        let new = if is_first {
+        if self.shown.is_empty() {
             self.cells.begin(queue);
-            self.keeper.wait_for_widest()
+        }
+        let is_first = self.keeper.must_wait();
+        let new = if is_first {
+            self.keeper.wait()
         } else {
             self.keeper.update()
         };
