@@ -36,4 +36,8 @@ pub struct SceneBuffers {
     /// The table of the looks of surfaces, sixteen `LookUniform`, in a scene with looks
     /// (ADR-0218).
     pub looks: Option<Arc<Buffer>>,
+    /// Another number whenever the fog that is drawn changes, or what it reads of the table
+    /// of the looks, for what keeps a picture of the scene. The light of the fog does not
+    /// count: the lights of the scene say that.
+    pub air_version: u64,
 }

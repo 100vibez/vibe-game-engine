@@ -345,6 +345,12 @@ impl GBufferPass {
             pass.set_bind_group(0, &camera_bind_group, &[]);
             terrain.on_gpu.draw(&mut pass, 1, TerrainView::Camera);
         }
+        if !lists.water.is_empty() {
+            let material = Some((2, &pipeline.untextured));
+            table.draw(&mut pass, &lists.water, 1, material, |object| {
+                pipeline.choose_water(ctx.device, object)
+            });
+        }
 
         Ok(())
     }

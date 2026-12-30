@@ -394,6 +394,8 @@ impl FrameFeatures {
             chosen(&mut self.contact_shadows),
             chosen(&mut self.volume_light),
             chosen(&mut self.surface_light),
+            // It lights itself, so whatever reads the solid surfaces comes after it.
+            chosen(&mut self.water),
         ]
         .into_iter()
         .flatten()
@@ -401,7 +403,6 @@ impl FrameFeatures {
         order.extend(after_solid);
         let see_through = [
             chosen(&mut self.reflections),
-            chosen(&mut self.water),
             chosen(&mut self.transparent),
             chosen(&mut self.material_views),
         ];

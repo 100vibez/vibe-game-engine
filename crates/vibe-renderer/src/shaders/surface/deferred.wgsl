@@ -33,12 +33,16 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
         // The sky is there already.
         discard;
     }
+    let emissive = textureLoad(gbuffer_emissive, pixel, 0);
+    if emissive.a < -16.5 {
+        // Level water, which its own pass lights: a mark beyond every row of a look.
+        discard;
+    }
     let uv = position.xy / vec2<f32>(textureDimensions(gbuffer_depth));
     let clip = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
     let world = camera.inverse_view_proj * clip;
     let normals = textureLoad(gbuffer_normals, pixel, 0);
     let base_color = textureLoad(gbuffer_base_color, pixel, 0);
-    let emissive = textureLoad(gbuffer_emissive, pixel, 0);
 
     var surface: Surface;
     surface.position = world.xyz / world.w;

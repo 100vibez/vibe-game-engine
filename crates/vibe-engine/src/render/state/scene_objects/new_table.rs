@@ -146,7 +146,9 @@ impl RenderState {
             (levels, water),
             seconds,
         );
-        let lists = table.camera_lists(queue, (view, &camera.projection), eye);
+        // The views of the frame show the water as an ordinary surface.
+        let water = water.filter(|_| config.debug.mode.is_none());
+        let lists = table.camera_lists(queue, (view, &camera.projection), eye, water);
         let transparent = config.transparent != Transparent::None;
         table.count_camera(&lists, config.surface != Surface::None, transparent);
         lists

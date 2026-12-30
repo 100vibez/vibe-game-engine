@@ -1,5 +1,7 @@
 //! The pipelines of the G-buffer pass.
 
+use std::sync::OnceLock;
+
 use wgpu::{
     BindGroup, BindGroupLayout, ColorTargetState, Device, Queue, RenderPipeline, TextureFormat,
 };
@@ -14,6 +16,8 @@ use crate::{shader, work::CountedDevice};
 
 pub(super) struct GBufferPipeline {
     pipelines: ObjectPipelines,
+    /// Made with the first level water.
+    water: OnceLock<ObjectPipelines>,
     source: Source,
     camera_bind_group_layout: BindGroupLayout,
     /// For the ground from a grid of heights, made when a frame first has one.
@@ -68,7 +72,8 @@ impl GBufferPipeline {
 
         let textures = DefaultTextures::new(device, queue);
         Self {
-            pipelines: ObjectPipelines::new(|drawing| source.create(device, drawing)),
+            pipelines: ObjectPipelines::new(|drawing| source.create(device, drawing, "fs_main")),
+            water: OnceLock::new(),
             source,
             camera_bind_group_layout,
             terrain: std::sync::OnceLock::new(),
@@ -83,8 +88,16 @@ impl GBufferPipeline {
 
     /// The pipeline for an object.
     pub fn choose(&self, device: &Device, object: &DrawObject) -> &RenderPipeline {
-        self.pipelines
-            .choose(object, |drawing| self.source.create(device, drawing))
+        self.pipelines.choose(object, |drawing| {
+            self.source.create(device, drawing, "fs_main")
+        })
+    }
+
+    /// The pipeline for a piece of level water, which is marked so that its own pass lights it.
+    pub fn choose_water(&self, device: &Device, object: &DrawObject) -> &RenderPipeline {
+        let make = |drawing| self.source.create(device, drawing, "fs_water");
+        let water = self.water.get_or_init(|| ObjectPipelines::new(make));
+        water.choose(object, make)
     }
 
     /// The pipeline for the ground from a grid of heights (REQ-RND-161).
@@ -153,7 +166,8 @@ struct Source {
 }
 
 impl Source {
-    fn create(&self, device: &Device, drawing: Drawing) -> RenderPipeline {
+    /// The pipeline whose pixels come from `entry`.
+    fn create(&self, device: &Device, drawing: Drawing, entry: &str) -> RenderPipeline {
         let shader = self.shaders.get(drawing, || {
             shader::create_material_shader(
                 device,
@@ -172,7 +186,7 @@ impl Source {
             },
             fragment: Some(wgpu::FragmentState {
                 module: shader,
-                entry_point: Some("fs_main"),
+                entry_point: Some(entry),
                 targets: &self.targets,
                 compilation_options: Default::default(),
             }),

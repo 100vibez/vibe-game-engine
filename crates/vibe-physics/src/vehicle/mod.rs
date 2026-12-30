@@ -4,10 +4,12 @@
 //! the size of the tyre is cast down from the body to find the ground. A spring pushes the
 //! body up there, and the tyre pushes it along and across within its grip. 3D only.
 
+mod carry;
 mod components;
 mod contact;
 mod math;
 mod solve;
+mod sum;
 mod system;
 
 pub use components::{

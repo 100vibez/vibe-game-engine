@@ -16,6 +16,11 @@ struct Look {
     shade: vec4<f32>,
     // The same where only a cast shadow keeps the sun away (rgb)
     cast_shadow: vec4<f32>,
+    // The optical depth of the air that the surface stands for, more than its distance says
+    // (rgb), REQ-RND-160
+    air: vec4<f32>,
+    // The same where the surface is seen away from the sun (rgb)
+    air_away: vec4<f32>,
 }
 
 struct Looks {
@@ -53,6 +58,16 @@ fn look_begins(surface: Surface) {
 
 fn has_look() -> bool {
     return look.low.a > 0.0;
+}
+
+/// The optical depth of the air that the surface stands for, more than its distance says
+/// (REQ-RND-160): seen towards the sun, and away from it.
+fn look_air() -> vec3<f32> {
+    return look.air.xyz;
+}
+
+fn look_air_away() -> vec3<f32> {
+    return look.air_away.xyz;
 }
 
 /// The cosine between the surface and a light. A normal map cannot turn a surface towards a

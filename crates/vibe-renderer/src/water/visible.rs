@@ -1,57 +1,34 @@
-//! Keep the indices of the water pieces until the table or the marked entity changes.
+//! Which meshes of the marked entity are water in a frame.
 use crate::culling::Frustum;
-use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
+use crate::objects::DrawObject;
 use vibe_core::ecs::Entity;
-use wgpu::Buffer;
 
-#[derive(Default)]
-pub(super) struct WaterPieces {
-    source: Option<(Entity, Buffer)>,
-    indices: Vec<usize>,
-}
-
-impl WaterPieces {
-    pub fn visible<'a>(
-        &mut self,
-        table: &'a ObjectTable,
-        entity: Entity,
-        view: &Frustum,
-        eye_y: f32,
-    ) -> Vec<&'a DrawObject> {
-        let buffer = table.model_buffer();
-        if self
-            .source
-            .as_ref()
-            .is_none_or(|(old, rows)| *old != entity || rows != buffer)
-        {
-            self.indices = table
-                .objects()
-                .iter()
-                .enumerate()
-                .filter(|(_, o)| o.entity == entity)
-                .map(|(i, _)| i)
-                .collect();
-            self.source = Some((entity, buffer.clone()));
-        }
-        let visible = self
-            .indices
-            .iter()
-            .filter_map(|&i| table.objects().get(i))
-            // What only casts a shadow has no water, also where an editor shows it in its
-            // one colour (REQ-RND-157).
-            .filter(|o| o.seen && table.is_shown(o))
-            .filter(|o| {
-                let b = o.bounds;
-                o.kind == SurfaceKind::Opaque
-                    && b.half_size.y <= 0.0001
-                    && b.center.y < eye_y
-                    && view.intersects_aabb(b.center - b.half_size, b.center + b.half_size)
-            });
-        let mut pieces: Vec<_> = visible.collect();
-        if let Some(first) = pieces.first() {
-            let height = first.bounds.center.y;
-            pieces.retain(|p| (p.bounds.center.y - height).abs() <= 0.0001);
-        }
-        pieces
+/// The numbers of the flat meshes of `entity` that the camera, in `view`, sees from above, all at the height
+/// of the first. The pass of the water draws and lights these and the solid surfaces leave them
+/// out, so everything else of the entity stays an ordinary surface.
+pub(crate) fn water_pieces(
+    objects: &[DrawObject],
+    entity: Entity,
+    (view, eye_y): (&Frustum, f32),
+    is_seen: impl Fn(&DrawObject) -> bool,
+) -> Vec<usize> {
+    let is_water = |object: &DrawObject| {
+        let bounds = object.bounds;
+        // What only casts a shadow has no water, also where an editor shows it in its one
+        // colour (REQ-RND-157).
+        object.entity == entity
+            && object.seen
+            && bounds.half_size.y <= 0.0001
+            && bounds.center.y < eye_y
+            && is_seen(object)
+            // The ball around a wide lake is in nearly every picture, its box is not.
+            && view.intersects_aabb(bounds.center - bounds.half_size, bounds.center + bounds.half_size)
+    };
+    let numbers = 0..objects.len();
+    let mut pieces: Vec<_> = numbers.filter(|i| is_water(&objects[*i])).collect();
+    if let Some(first) = pieces.first() {
+        let height = objects[*first].bounds.center.y;
+        pieces.retain(|i| (objects[*i].bounds.center.y - height).abs() <= 0.0001);
     }
+    pieces
 }
