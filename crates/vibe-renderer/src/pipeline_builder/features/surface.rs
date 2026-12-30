@@ -67,7 +67,8 @@ impl FrameFeatures {
         deferred: Option<bool>,
         shader: SurfaceShader,
     ) -> Option<SurfaceShader> {
-        let is_drawn = self.has_water && deferred.is_some() && config.debug.mode.is_none();
+        let is_lit = config.debug.mode.is_none() && !config.debug.water_unlit;
+        let is_drawn = self.has_water && deferred.is_some() && is_lit;
         // The water is one of the solid surfaces in the depth that the rays of a lamp start from,
         // so what they found holds for it, too.
         is_drawn.then_some(SurfaceShader {

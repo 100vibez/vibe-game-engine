@@ -309,6 +309,9 @@ pub struct DebugSettings {
     /// Shows what only casts a shadow (REQ-RND-157), in one colour, so that an author finds
     /// it. The viewport of an editor sets it; a game never does.
     pub shadow_only_shown: bool,
+    /// Leaves out the pass that lights level water, so that its pixels show what the passes
+    /// before it left there. Nothing else may light them (REQ-RND-093, criterion 6).
+    pub water_unlit: bool,
 }
 
 impl Default for DebugSettings {
@@ -319,6 +322,7 @@ impl Default for DebugSettings {
             ssr_debug_mode: 0,
             uniform_sky: None,
             shadow_only_shown: false,
+            water_unlit: false,
         }
     }
 }

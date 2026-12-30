@@ -34,8 +34,8 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
         discard;
     }
     let emissive = textureLoad(gbuffer_emissive, pixel, 0);
-    if emissive.r < 0.0 {
-        // Level water, which its own pass lights.
+    if emissive.a < -16.5 {
+        // Level water, which its own pass lights: a mark beyond every row of a look.
         discard;
     }
     let uv = position.xy / vec2<f32>(textureDimensions(gbuffer_depth));
