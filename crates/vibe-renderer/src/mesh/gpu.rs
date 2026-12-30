@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use wgpu::util::BufferInitDescriptor;
 
-use super::corners::Corners;
 use super::{split_into_chunks, GpuMesh, MeshChunk, MeshData, ProxyMesh};
 use crate::work::CountedDevice as _;
 
@@ -43,12 +42,15 @@ impl GpuMesh {
             usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE | ray_usage,
         }));
 
+        let sorted = (&indices[..], &chunks[..]);
+        let (proxy, proxy_pieces) = ProxyMesh::with_pieces(&data.vertices, &data.indices, sorted);
+
         Self {
             vertex_buffer,
             index_buffer,
             num_indices: data.indices.len() as u32,
-            proxy: Arc::new(ProxyMesh::new(&data.vertices, &data.indices)),
-            corners: Corners::of(&data.vertices, &indices, &chunks).map(Arc::new),
+            proxy: Arc::new(proxy),
+            proxy_pieces: proxy_pieces.map(Arc::new),
             chunks: chunks.into(),
             second_coordinates: None,
             seen: true,
@@ -118,8 +120,19 @@ impl GpuMesh {
             index_buffer: Arc::new(index_buffer),
             num_indices: count,
             chunks,
-            corners: None,
+            proxy_pieces: None,
             ..self.clone()
+        }
+    }
+
+    /// The coarse copy for rays of the pieces for whose number `is_in` is true, and nothing of the
+    /// others. A mesh of one piece is in it or not.
+    #[must_use]
+    pub fn proxy_of(&self, is_in: impl Fn(usize) -> bool) -> ProxyMesh {
+        match &self.proxy_pieces {
+            Some(pieces) => pieces.only(is_in),
+            None if is_in(0) => ProxyMesh::clone(&self.proxy),
+            None => ProxyMesh::default(),
         }
     }
 
