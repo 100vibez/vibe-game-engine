@@ -17,6 +17,7 @@ use vibe_engine::physics::{
 };
 use vibe_engine::prelude::*;
 
+use crate::joints::joined;
 use crate::road::surface;
 
 /// The version of the form that is read.
@@ -224,18 +225,18 @@ fn tall(radius: f32) -> f32 {
 
 impl Solids {
     /// What stands in the world: a collider for each range and each trunk, where it is, with
-    /// its kind of surface. None of them moves.
+    /// its kind of surface. None of them moves. The pieces of a wall are [`joined`] to one.
     #[must_use]
     pub fn colliders(&self) -> Vec<(Transform, Collider, SurfaceKind)> {
-        let ranges = self.ranges.iter().map(|range| {
+        let ranges = joined(&self.ranges).into_iter().map(|range| {
             let shape = if range.is_convex {
                 ColliderShape::ConvexHull {
-                    points: range.positions.clone(),
+                    points: range.positions,
                 }
             } else {
                 ColliderShape::TriMesh {
-                    vertices: range.positions.clone(),
-                    indices: range.triangles.clone(),
+                    vertices: range.positions,
+                    indices: range.triangles,
                 }
             };
             let kind = SurfaceKind(range.surface);
