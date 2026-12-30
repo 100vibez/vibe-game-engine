@@ -96,3 +96,45 @@ fn req_rnd_093_ripples_mirror_a_far_thing_with_parallel_rays() {
         assert_eq!(flat, 0, "the cube stands over the pond itself");
     }
 }
+
+/// A cube high over a narrow strip of rippled water, seen through a very wide lens.
+fn cube_through_a_wide_lens(length: f32, ripples: f32, intensity: f32) -> TestScene {
+    let (eye, target) = (Vec3::new(0., 10., 19.9), Vec3::new(0., 10., 0.));
+    let mut doc = SceneDocument::new("a wide lens");
+    let camera = doc.spawn("Camera").position_vec(eye).looking_at(target);
+    camera.camera_perspective(164.).build();
+    let mut scene = TestScene { doc, eye, target };
+    water(
+        &mut scene,
+        (18.198_385, Vec3::new(1.5, 1., length)),
+        0.04,
+        ripples,
+    );
+    let cube = Vec3::new(-0.558_688_3, 40.281_95, 9.9);
+    scene.cube(
+        cube,
+        Vec3::new(0.35, 0.35, 0.02),
+        glowing(Vec3::X, intensity),
+    );
+    scene
+}
+
+// In the corner of such a picture the ray and the turn of a ripple are a right angle together.
+#[test]
+fn req_rnd_093_ripples_mirror_through_a_very_wide_lens() {
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let red = |length: f32, ripples: f32| {
+            let scene = |intensity| cube_through_a_wide_lens(length, ripples, intensity);
+            let pixels = glow(scene, surface)?;
+            let is_it = |pixel: &&(u32, u32, f32)| (pixel.0, pixel.1) == (240, 246);
+            Some(pixels.iter().find(is_it).expect("in the picture").2)
+        };
+        let short = require_gpu!(red(0.04, 2.));
+        let long = red(1.2, 2.).expect("same GPU");
+        let flat = red(0.04, 0.).expect("same GPU");
+        println!("{surface:?}: {short} in the strip, {long} within longer water, {flat} flat");
+        assert!(long > 1., "nothing is mirrored there");
+        assert_eq!(flat, 0., "only a ripple turns the ray to the cube");
+        assert!((short - long).abs() < 0.02 * long, "{short} for {long}");
+    }
+}

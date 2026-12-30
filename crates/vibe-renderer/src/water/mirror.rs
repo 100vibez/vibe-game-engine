@@ -19,6 +19,10 @@ const STEEPEST: f32 = 0.008 * 0.858 + 0.003 * 1.410 + 0.001 * 2.885;
 /// How far the blur of `mirrored_view` reaches at roughness 1, in heights of the picture.
 const BLUR: f32 = 0.008 * 14.0;
 
+/// The angle between the middle of the picture and a mirrored ray from which on the whole mirrored
+/// view is drawn, in radians. At a right angle there is no bound for the place that a ray meets.
+const WIDEST: f32 = 1.5;
+
 /// What the water of a frame can mirror. Whoever draws into the mirrored view cuts by it.
 #[derive(Clone, Copy, Debug)]
 pub struct MirroredPart {
@@ -145,10 +149,15 @@ fn margin(projection: &Mat4, water: LevelWater, roughness: f32) -> Vec2 {
     // place that it meets is turned by less. The turn counts most in the corner of the picture.
     let turn = 2. * (STEEPEST * water.ripples.clamp(0., 2.)).atan();
     let corner = focal.recip().length();
-    let turned = (corner.atan() + turn).min(1.5).tan() - corner;
+    let angle = corner.atan() + turn;
+    if angle >= WIDEST {
+        // Such a ray can come from anywhere in the picture, which goes from -1 to 1.
+        return Vec2::splat(2.);
+    }
+    let turned = angle.tan() - corner;
     let blur = 2. * BLUR * roughness.clamp(0., 1.).powi(2);
     let shape = Vec2::new(focal.x / focal.y, 1.);
-    turned.max(0.) * focal + blur * shape
+    turned * focal + blur * shape
 }
 
 #[cfg(test)]
@@ -225,6 +234,23 @@ mod tests {
             }
         }
         assert!(looks > 20_000, "{looks} looks");
+    }
+
+    // The same turn moves a slanting ray by more. As the slope of the ray, and not as a part of the
+    // picture, the room grows with the angle up to the right angle.
+    #[test]
+    fn req_rnd_093_the_room_for_ripples_never_gets_smaller_in_a_wider_lens() {
+        for ripples in [0.1, 1., 2.] {
+            let mut before = Vec2::ZERO;
+            for degrees in 10_u8..179 {
+                let angle = f32::from(degrees).to_radians();
+                let projection = guarded(&directx::perspective(angle, 16. / 9., 0.1, 2000.));
+                let room = margin(&projection, LevelWater { ripples }, 0.);
+                let slope = room / Vec2::new(projection.x_axis.x, projection.y_axis.y);
+                assert!(slope.cmpgt(before).all(), "{degrees} degrees: {slope}");
+                before = slope;
+            }
+        }
     }
 
     // Near the edge of the water a lookup reads the pixel beside it, too, whatever its size is.
