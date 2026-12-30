@@ -108,7 +108,10 @@ fn the_probe_follows(before: Air, after: Air) {
     let fresh = image(&mut fresh, "air_fresh");
     println!("the image was {was}, is {now}, and {fresh} in a scene that began so");
     assert!(!near(was, fresh, 0.2), "the air is seen: {was}, {fresh}");
-    assert!(near(now, fresh, 0.02), "{now}, drawn anew {fresh}");
+    assert!(
+        now.is_finite() && near(now, fresh, 0.02),
+        "{now}, drawn anew {fresh}"
+    );
     // The image is that of the red wall, which only the probe gives the floor: without a
     // probe the floor mirrors the sky, which is grey and darker in more air as well.
     for (when, image) in [("at first", was), ("drawn anew", fresh)] {
