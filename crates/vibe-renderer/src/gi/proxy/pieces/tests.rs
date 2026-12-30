@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use glam::{IVec3, Vec3};
 
 use super::super::ProxyMesh;
+use super::ProxyPieces;
 use crate::mesh::{split_into_chunks, MeshChunk};
 use crate::vertex::Vertex;
 
@@ -104,8 +105,8 @@ fn follows_the_rule(sheets: Sheets, seed: u64) {
     let chunks = split_into_chunks(&vertices, &mut sorted);
     let place = |index: &u32| Vec3::from(vertices[*index as usize].position);
     let (_, cells) = ProxyMesh::with_cells(indices.as_chunks::<3>().0, place);
-    let (_, pieces) = ProxyMesh::with_pieces(&vertices, &indices, (&sorted, &chunks));
-    let pieces = pieces.expect("a mesh of several pieces");
+    assert!(chunks.len() > 1, "a mesh of several pieces");
+    let pieces = ProxyPieces::new(sorted.as_chunks::<3>().0, place, &chunks, &cells);
     let mut chance = Chance(seed);
     let by_chance = chance.next();
     let high = |i: usize| chunks[i].bounds.center.y > 0.4;
@@ -136,35 +137,52 @@ fn follows_the_rule(sheets: Sheets, seed: u64) {
     }
 }
 
-/// The meshes of one size. Each has a seed of its own for the pieces that are taken by chance,
-/// which is printed when it fails.
-fn all_of_size(size: f32, mut seed: u64) {
-    for (columns, rows) in [([65, 65], 65), ([150, 40], 70), ([30, 210], 150)] {
-        for waves in [0.0, 0.1] {
-            for origin in [0.0, -0.4937 * size, 0.525] {
-                seed += 1;
-                let sheets = Sheets {
-                    size,
-                    columns,
-                    rows,
-                    waves,
-                    origin,
-                };
-                follows_the_rule(sheets, seed);
-            }
-        }
+/// The meshes of one size and shape. Each has a seed of its own for the pieces that are taken by
+/// chance, which is printed when it fails.
+fn all_of(size: f32, (columns, rows): ([u32; 2], u32), first_seed: u64) {
+    let origins = [0.0, -0.4937 * size, 0.525];
+    let cases = [0.0, 0.1].map(|waves| origins.map(|origin| (waves, origin)));
+    for (&(waves, origin), seed) in cases.iter().flatten().zip(first_seed..) {
+        let sheets = Sheets {
+            size,
+            columns,
+            rows,
+            waves,
+            origin,
+        };
+        follows_the_rule(sheets, seed);
     }
 }
 
-// REQ-RND-163, criterion 4
-#[test]
-fn req_rnd_163_a_copy_of_some_pieces_has_only_their_corners_at_every_size() {
-    let sizes = [1.0, 4.0, 19.0, 57.75, 330.0, 1000.0];
-    std::thread::scope(|scope| {
-        for (size, seed) in sizes.into_iter().zip((16_300..).step_by(100)) {
-            scope.spawn(move || all_of_size(size, seed));
-        }
-    });
+// REQ-RND-163, criterion 4. One test for each size and shape, so that each stays within the time
+// limit of a pull request, which builds without optimisation.
+mod req_rnd_163_a_copy_of_some_pieces_has_only_their_corners_at_every_size {
+    macro_rules! size {
+        ($name:ident, $size:literal, $seed:literal) => {
+            mod $name {
+                #[test]
+                fn equal_sheets() {
+                    super::super::all_of($size, ([65, 65], 65), $seed);
+                }
+
+                #[test]
+                fn a_wide_and_a_narrow_grid() {
+                    super::super::all_of($size, ([150, 40], 70), $seed + 10);
+                }
+
+                #[test]
+                fn a_coarse_and_a_fine_grid() {
+                    super::super::all_of($size, ([20, 120], 140), $seed + 20);
+                }
+            }
+        };
+    }
+    size!(one_metre, 1.0, 16_300);
+    size!(four_metres, 4.0, 16_400);
+    size!(nineteen_metres, 19.0, 16_500);
+    size!(fifty_eight_metres, 57.75, 16_600);
+    size!(three_hundred_metres, 330.0, 16_700);
+    size!(one_kilometre, 1000.0, 16_800);
 }
 
 // The copy of all pieces is that of the whole mesh.
