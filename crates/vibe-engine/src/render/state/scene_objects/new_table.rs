@@ -2,7 +2,6 @@
 
 use std::ops::Range;
 
-use glam::Mat4;
 use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
@@ -130,15 +129,10 @@ impl RenderState {
 
     /// Adds what light meets of a piece whose row this is: bounced light, and the rays of the
     /// shadow of a lamp. Neither meets what is seen through, nor water over its bed.
-    pub(super) fn add_solid_part(
-        &mut self,
-        new: &mut NewTable,
-        piece: &Piece<'_>,
-        (row, place): (u32, &Mat4),
-    ) {
+    pub(super) fn add_solid_part(&mut self, new: &mut NewTable, piece: &Piece<'_>, row: u32) {
         // Bounced light does not meet what is not seen, and the rays of a lamp do not meet what
         // casts no shadow (REQ-RND-157).
-        let proxy = piece.is_seen().then(|| self.solid_proxy(piece, place));
+        let proxy = piece.is_seen().then(|| self.solid_proxy(piece));
         if let Some(mesh) = proxy.flatten() {
             new.traced.push(TraceObject {
                 mesh,
@@ -152,7 +146,7 @@ impl RenderState {
         if !piece.casts_shadows() || !RasterRays::wants(&self.context, &self.settings.config) {
             return;
         }
-        let Some(mesh) = self.solid_mesh(piece, place) else {
+        let Some(mesh) = self.solid_mesh(piece) else {
             return;
         };
         let coverage = piece.textures[0]
