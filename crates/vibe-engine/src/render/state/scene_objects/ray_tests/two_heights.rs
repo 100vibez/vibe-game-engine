@@ -183,7 +183,8 @@ fn req_rnd_163_bounced_light_meets_the_rest_of_a_mesh_at_every_scale() {
         are_the_upper_grid(&bounced(&state), grids);
         // As in a scene that never had the other scale.
         draw(&mut fresh, &mut world);
-        assert!(bounced(&state) == bounced(&fresh));
+        let same = bounced(&state) == bounced(&fresh);
+        assert!(same, "the triangles of a fresh scene");
     }
 }
 
