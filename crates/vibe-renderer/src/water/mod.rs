@@ -14,6 +14,7 @@ use vibe_core::ecs::Entity;
 use crate::pbr::SurfaceShader;
 
 pub use depth::{DepthOfWater, WaterDepth};
+pub(crate) use lookup::MARKS_FORMAT;
 pub use mirror::MirroredPart;
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
@@ -59,6 +60,7 @@ pub(crate) struct WaterParts {
     pub has_depth: bool,
     /// Whether it reads the bed from a copy of the picture, and is not blended over it.
     pub copies_bed: bool,
-    /// Whether what lies under it is kept from sending rays for the reflections on the screen.
+    /// Whether it marks its pixels, so that they and what lies under them send no rays for the
+    /// reflections on the screen.
     pub hides_rays: bool,
 }

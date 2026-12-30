@@ -325,6 +325,7 @@ impl SsrResolvePipeline {
         roughness_view: &TextureView,
         normal_view: &TextureView,
         sampler: &Sampler,
+        water_marks: &TextureView,
         base_color: Option<&TextureView>,
     ) -> BindGroup {
         use wgpu::BindingResource::{Sampler, TextureView};
@@ -332,6 +333,7 @@ impl SsrResolvePipeline {
             TextureView(roughness_view),
             TextureView(normal_view),
             Sampler(sampler),
+            TextureView(water_marks),
         ];
         let resources = first.into_iter().chain(base_color.map(TextureView));
         let entries: Vec<_> = (0..)

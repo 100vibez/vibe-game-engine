@@ -133,7 +133,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
 @fragment
 fn fs_water(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOutput {
     var out = surface_of(in, is_front);
-    // No reflection is searched on the screen for the roughest surface.
+    // The roughest surface, for whoever reads this picture.
     out.reflectance = vec4<f32>(1.0, 0.0, 0.0, 0.0);
     // A mark that no material can have: a thin surface ends at -16, the last row of the looks.
     out.emissive = vec4<f32>(0.0, 0.0, 0.0, -32.0);
