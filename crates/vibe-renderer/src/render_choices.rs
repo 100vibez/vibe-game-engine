@@ -387,6 +387,17 @@ mod tests {
     }
 
     #[test]
+    fn req_rnd_163_the_levels_of_quality_of_water() {
+        let of = |tier| (WaterBed::of(tier), WaterReflection::of(tier));
+        let sky = WaterReflection::SkyAndProbes;
+        let mirror = WaterReflection::MirroredView;
+        assert_eq!(of(QualityTier::Low), (WaterBed::Blended, sky));
+        assert_eq!(of(QualityTier::Medium), (WaterBed::FromPicture, sky));
+        assert_eq!(of(QualityTier::High), (WaterBed::FromPicture, mirror));
+        assert_eq!(of(QualityTier::Ultra), (WaterBed::FromPicture, mirror));
+    }
+
+    #[test]
     fn req_rnd_152_the_clear_coat_is_a_choice_with_two_forms() {
         let read = |text: &str| -> RenderChoices {
             serde_json::from_str(text).expect("the choice is read")
