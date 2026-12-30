@@ -162,6 +162,50 @@ fn req_phys_046_a_ray_finds_the_ground_of_a_terrain_at_every_post() {
     );
 }
 
+/// A folder of level ground at a height, four fine tiles under one wide tile.
+fn level_at(name: &str, height: fn(f32, f32) -> f32) -> String {
+    let ground = Ground {
+        fine: Ground::tiles(0..2, 0..2),
+        wide: Ground::tiles(0..1, 0..1),
+        height,
+        colour: [128, 128, 128],
+        road: None,
+    };
+    ground.write(name)
+}
+
+#[test]
+fn req_phys_046_the_world_of_physics_has_the_ground_in_the_update_that_names_it() {
+    let (low, high) = (level_at("at-5", |_, _| 5.0), level_at("at-8", |_, _| 8.0));
+    let mut app = App::new();
+    app.add_plugin(CorePlugin);
+    app.add_plugin(PhysicsPlugin);
+    app.add_plugin(TerrainPlugin);
+    let terrain = app
+        .world_mut()
+        .spawn((Transform::IDENTITY, Terrain::new(low)));
+    // Six updates with one step of physics each. Before the third the terrain names the
+    // folder at 8 m, before the fifth it is gone. After each update a ray asks the world
+    // of physics for the height in millimetres: it is that of the terrain as it is named.
+    let mut found = Vec::new();
+    for update in 1..=6 {
+        if update == 3 {
+            app.world_mut().insert(terrain, Terrain::new(high.clone()));
+        }
+        if update == 5 {
+            app.world_mut().despawn(terrain);
+        }
+        steps(&mut app, 1);
+        let physics = app.world().resource::<PhysicsWorld>();
+        let hit = physics.ray_cast(Vec3::new(3.3, 50.0, 4.7), Vec3::NEG_Y, 100.0, true);
+        found.push(hit.map(|hit| (hit.point.y * 1000.0).round() as i32));
+        let colliders = grounds(&mut app).len();
+        assert_eq!(colliders, if update < 5 { 2 } else { 0 }, "update {update}");
+    }
+    let named = [Some(5000), Some(5000), Some(8000), Some(8000), None, None];
+    assert_eq!(found, named, "the height under a ray after each update");
+}
+
 #[test]
 fn req_phys_046_the_colliders_of_a_terrain_go_with_it_and_a_folder_that_is_not_there_makes_none() {
     let (mut app, terrain) = world("gone");

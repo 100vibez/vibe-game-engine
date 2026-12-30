@@ -3,14 +3,18 @@
 //! An entity with [`Terrain`] names the folder. The engine reads it once, draws it, and
 //! makes the colliders that bodies, wheels and characters stand on: one for each spacing
 //! of the posts, with the cells cut out where a finer spacing has the ground.
+//!
+//! The terrains are followed at the start of a frame, before the steps of physics: a
+//! terrain that is named, named anew or gone before an update is in the world of physics,
+//! or out of it, in that update, and what is drawn in a frame is what is stood on in it.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use vibe_assets::{AssetReader, AssetRoot};
-use vibe_core::ecs::{Commands, Entity, OptionalRes, Query, ResMut, World};
-use vibe_core::{App, Phase, Plugin, Transform};
+use vibe_core::ecs::{Commands, Entity, OptionalRes, Query, ResMut, SystemOrder, World};
+use vibe_core::{App, Phase, Plugin, Transform, WindowInput};
 use vibe_physics::Collider;
 use vibe_renderer::terrain::TerrainData;
 
@@ -79,13 +83,20 @@ impl Terrains {
 }
 
 /// Adds the system that reads the terrains of the world and makes their colliders. It runs
-/// in the phase `Derive`. [`DefaultPlugins`](crate::DefaultPlugins) adds it.
+/// in the phase `Input`, after the scenes that are asked for in the frame are there and
+/// before the steps of physics, which so have the ground of the frame.
+/// [`DefaultPlugins`](crate::DefaultPlugins) adds it.
 pub struct TerrainPlugin;
 
 impl Plugin for TerrainPlugin {
     fn build(&self, app: &mut App) {
         app.world_mut().init_resource::<Terrains>();
-        app.add_system_in(Phase::Derive, follow_in_frame);
+        // The scenes of a game are made after `WindowInput` and before `MenuControls`.
+        let follow = follow_in_frame
+            .after(WindowInput)
+            .after(crate::ui::MenuControls)
+            .after(crate::ui::MenuInput);
+        app.add_system_in(Phase::Input, follow);
     }
 
     fn name(&self) -> &'static str {
@@ -133,8 +144,8 @@ impl Terrains {
 
 /// Reads the terrains that are new or name another folder, with their colliders, and takes
 /// away what was made of those that are gone. It changes nothing but its own record and,
-/// by commands, the entities of its colliders, so it needs no place among the other systems
-/// of the phase.
+/// by commands, the entities of its colliders. The commands are done when the phase ends,
+/// so the steps of physics of the same frame have the colliders, or have them no more.
 fn follow_in_frame(
     named: Query<(Entity, &Terrain)>,
     mut terrains: ResMut<Terrains>,
