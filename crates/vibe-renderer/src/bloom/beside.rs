@@ -27,6 +27,7 @@ use self::smooth::{Smooth, Wide};
 use self::sun::{SunDisc, SunPass};
 use self::wider::Enlarged;
 use super::beside_pipelines::BesidePipelines;
+use crate::look::LookRows;
 use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
 use crate::pass::{NodeContext, NodeError, PassResources, SpriteGroups};
 use crate::pipeline_builder::Unmade;
@@ -82,6 +83,8 @@ pub(super) struct Beside {
     /// The matrix of the wide picture.
     wide_view_proj: Buffer,
     enlarged: Buffer,
+    /// A table of looks without any, for a scene that has none. Made when one is drawn.
+    no_looks: Option<Buffer>,
     sun: SunPass,
     over: Over,
     smooth: Smooth,
@@ -110,6 +113,7 @@ impl Beside {
                 mapped_at_creation: false,
             }),
             enlarged: rows_buffer(device, 1),
+            no_looks: None,
             sides: 0,
         }
     }
@@ -328,7 +332,13 @@ impl Beside {
         let first = (glowing.rows.start * ROW) as u64;
         let bytes = bytemuck::cast_slice(&glowing.enlarged[glowing.rows.clone()]);
         ctx.queue.upload_buffer(&self.enlarged, first, bytes);
-        let (camera, fog) = (&resources.view()?.camera, &resources.scene()?.fog);
+        let scene = resources.scene()?;
+        let (camera, fog) = (&resources.view()?.camera, &scene.fog);
+        // The air of a look counts for the glow of its bodies (REQ-RND-160).
+        let looks = match &scene.looks {
+            Some(looks) => &**looks,
+            None => &*self.no_looks.get_or_insert_with(|| no_looks(ctx.device)),
+        };
         let (rows, exposure) = (&self.enlarged, exposure.as_entire_binding());
         let read = |depth| {
             [
@@ -339,6 +349,7 @@ impl Beside {
                 exposure.clone(),
                 wgpu::BindingResource::TextureView(depth),
                 wgpu::BindingResource::TextureView(&pictures.small_depth),
+                looks.as_entire_binding(),
             ]
         };
         let mut group = |read: &[_]| self.pipelines.bind_group(ctx.bind_groups, read);
@@ -413,6 +424,16 @@ pub(super) fn texture(
         texture_binding_view_dimension: None,
     });
     texture.create_view(&wgpu::TextureViewDescriptor::default())
+}
+
+/// The table of looks of a scene without looks: every row is empty, and so without air.
+fn no_looks(device: &Device) -> Buffer {
+    device.make_buffer(&wgpu::BufferDescriptor {
+        label: Some("Glow Beside No Looks Buffer"),
+        size: std::mem::size_of::<LookRows>() as u64,
+        usage: BufferUsages::UNIFORM,
+        mapped_at_creation: false,
+    })
 }
 
 fn rows_buffer(device: &Device, rows: usize) -> Buffer {
