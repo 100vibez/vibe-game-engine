@@ -91,6 +91,15 @@ fn the_probe_follows(before: Air, after: Air) {
     println!("the image was {was}, is {now}, and {fresh} in a scene that began so");
     assert!(!near(was, fresh, 0.2), "the air is seen: {was}, {fresh}");
     assert!(near(now, fresh, 0.02), "{now}, drawn anew {fresh}");
+    // The image is that of the red wall, which only the probe gives the floor: without a
+    // probe the floor mirrors the sky, which is grey and darker in more air as well.
+    for (when, image) in [("at first", was), ("drawn anew", fresh)] {
+        let others = image.y.max(image.z);
+        assert!(
+            image.is_finite() && others > 0.0 && image.x > 5.0 * others,
+            "{when} the floor mirrors the red wall: {image}"
+        );
+    }
     for frame in 0..30 {
         kept.run(1).expect("a frame should render");
         let draws = kept.frame_counts().draw_calls;
