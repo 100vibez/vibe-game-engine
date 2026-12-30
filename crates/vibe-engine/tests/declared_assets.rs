@@ -85,5 +85,5 @@ fn req_editor_299_the_declared_assets_are_those_that_a_build_takes() {
         wrong.is_empty(),
         "declared or taken, and not both: {wrong:?}"
     );
-    assert_eq!(declared, 18, "the number of declared fields changed");
+    assert_eq!(declared, 19, "the number of declared fields changed");
 }

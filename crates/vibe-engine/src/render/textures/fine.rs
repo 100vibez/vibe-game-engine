@@ -32,8 +32,11 @@ impl Fine {
     /// one or two bytes for each channel.
     pub fn format(self, kind: (TextureContent, bool, usize)) -> wgpu::TextureFormat {
         use wgpu::TextureFormat as Format;
-        use TextureContent::{Color, MetallicRoughness, Normal, Occlusion, PremultipliedColor};
+        use TextureContent::{
+            Color, MetallicRoughness, Normal, Numbers, Occlusion, PremultipliedColor,
+        };
         match kind {
+            (Numbers, ..) => Format::Rgba8Unorm,
             (_, false, 2) if self == Self::Numbers => Format::Rg16Unorm,
             (_, false, 2) => Format::Rg16Float,
             (Color | PremultipliedColor, true, _) => Format::Bc7RgbaUnormSrgb,

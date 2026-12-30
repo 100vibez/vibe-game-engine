@@ -1,13 +1,22 @@
 //! A second view of opaque geometry above a level water mesh (ADR-0173).
 
+mod depth;
 mod lookup;
+mod mirror;
 mod pass;
 mod pipeline;
+mod seen;
 mod visible;
 
 use serde::{Deserialize, Serialize};
 use vibe_core::ecs::Entity;
+use wgpu::TextureFormat;
 
+use crate::pbr::SurfaceShader;
+use crate::HDR_FORMAT;
+
+pub use depth::{DepthOfWater, WaterDepth};
+pub use mirror::MirroredPart;
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
 
@@ -28,7 +37,7 @@ impl Default for LevelWater {
 }
 
 /// The active body of water in this scene. The render table supplies its world-space plane.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct WaterBody {
     /// Entity carrying the mesh and the component.
     pub entity: Entity,
@@ -37,4 +46,30 @@ pub struct WaterBody {
     /// The time of the world in the picture, in seconds, if the world has a clock. The
     /// ripples are at this time, and without one they stand (REQ-RND-093, criterion 1).
     pub time: Option<f32>,
+    /// How deep it is, if the scene says so with [`WaterDepth`]. The bed is seen through it then.
+    pub depth: Option<DepthOfWater>,
+}
+
+/// What the pass of the water is made for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct WaterParts {
+    /// How its own colour is lit.
+    pub shader: SurfaceShader,
+    /// Whether it mirrors a view of the scene of its own, or the sky and the probes.
+    pub mirrors_view: bool,
+    /// Whether the bed is seen through it.
+    pub has_depth: bool,
+    /// Whether it reads the bed from a copy of the picture, and is not blended over it.
+    pub copies_bed: bool,
+    /// Whether it marks its pixels, so that they and what lies under them send no rays for the
+    /// reflections on the screen.
+    pub hides_rays: bool,
+}
+
+impl WaterParts {
+    /// The formats of the pictures that the water is drawn into.
+    fn pictures(self) -> Vec<TextureFormat> {
+        let marks = self.hides_rays.then_some(lookup::MARKS_FORMAT);
+        std::iter::once(HDR_FORMAT).chain(marks).collect()
+    }
 }

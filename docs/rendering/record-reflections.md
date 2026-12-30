@@ -359,3 +359,37 @@ the pull request" has no number here (`docs/decisions/ADR-0133-reflections-read-
 Add **LevelWater** to an opaque, horizontal water mesh. Its world-space height places the mirror and its actual triangles define the shoreline. Use a dark base colour and a roughness around 0.05–0.15 for black water. The scene lights the base colour as it lights matt ground, with the sun, lamps, shadows, sky and exposure, so muddy water can have the colour of mud. Set `ripples` to zero for still water or one for gentle moving ripples. The ripples follow the clock of the world (`WorldClock`), not the time of the program. A world that is set to a saved time has its ripples in the phase of that time. When a game stops the clock, the ripples run on to the time of the clock, for one fixed step at most, and then stand. A world that is drawn without `WorldClock` and `FixedTime`, as the scene in the editor while it is not played, has ripples that stand. The component works with `Reflections::SkyOnly`.
 
 The half-size view includes the sky, distant architecture, moving and emissive meshes, cutouts, and shadows within the existing maps. The player can look down at a reflection of an object outside the main picture. The first version supports one level seen from above and excludes transparent objects, world text and sprites from the capture. [ADR-0173](../decisions/ADR-0173-level-water-mirror.md)
+
+### The bed below the water
+
+Add **WaterDepth** beside `LevelWater` and the bed shows through the water, less of it the deeper it is ([REQ-RND-163](../requirements/rendering/REQ-RND-163.md)). There has to be a bed: ground below the sheet that the scene draws.
+
+- `loss` is what red, green and blue light lose on each metre. Clear water has about `[0.35, 0.07, 0.05]`, a pond in a wood about `[0.9, 0.4, 0.5]`. The colour of deep water is the base colour of the material of the sheet.
+- `deepest` is the greatest depth in metres. Without a map the water is this deep everywhere. Zero is no water.
+- `highest` is how far the highest ground beside the water stands above it. The map counts dry ground from it. Leave it at 0 for a map that does not say it.
+- `map` is a picture with the depth of each place, with `corner` and `size` in the space of the entity.
+
+`scripts/water_depth.py` makes the picture from a grid of heights, and says `deepest`, `highest`, `corner` and `size`:
+
+```text
+python3 scripts/water_depth.py bed.json pond-depth.png
+```
+
+Its first lines describe the grid. It stops with a message when the water has no bed or a bank is lower than the water. Name an outlet, where the water does leave, with `--open X Z R`.
+
+Let the sheet reach into the bank. The water ends where the ground meets it and fades over the first 3 cm of depth, so the edge of the mesh is never seen.
+
+### The levels of quality of water
+
+Two settings of the project, under Lighting, say how water is drawn. In code they are `water_reflection` and `water_bed` of `RenderConfig`, and `WaterReflection::of(tier)` and `WaterBed::of(tier)` give those of a level.
+
+| Level | Water reflection | Water bed |
+|---|---|---|
+| Low | Sky and probes | Blended |
+| Medium, High | Sky and probes | From the picture |
+| Ultra | Mirrored view, yet without terrain | From the picture |
+
+- **Sky and probes** draws the scene only once. The bank and what stands in the water are not mirrored unless a reflection probe holds them. Place a `ReflectionProbe` over the water, or keep the mirrored view: the two settings do not depend on each other.
+- **Mirrored view** draws a part of the scene a second time, at half the size: what stands over the part of the picture that the water fills, and with an orthographic camera all that stands over the picture. Water has no second drawing where something hides it and the 3 m over it and beside it. When it comes out from behind that thing at once, it mirrors the sky for up to four frames. A new project has it; for a wide scene on the levels below Ultra, take it out. In a wooded valley with a pond, on an RTX 2080 SUPER, it took the card about 1 ms and the processor 0.7 ms more, without the ground in it. It drew 300,000 triangles more before the drawing was cut to the water (issue #1728). It does not draw terrain yet (issue #1620): beside such ground the water mirrors the models and the sky, and not the hillsides.
+- **From the picture** lets the ripples move the bed, takes the red from it first, and gives a stone in the water the depth at which it lies.
+- **Blended** needs no copy of the picture. The bed stands still and fades evenly, so clear water over a bright bed is grey-brown and not green.

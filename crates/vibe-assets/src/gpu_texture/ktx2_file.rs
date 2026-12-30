@@ -20,7 +20,9 @@ const SHARES: &str = "vibe.alphaShares";
 /// The format of a texture in a file. `None` for one that the engine does not make: only a
 /// normal map has two bytes for a channel, and only without compression.
 fn format(content: TextureContent, is_compressed: bool, channel_bytes: usize) -> Option<Format> {
-    use TextureContent::{Color, MetallicRoughness, Normal, Occlusion, PremultipliedColor};
+    use TextureContent::{
+        Color, MetallicRoughness, Normal, Numbers, Occlusion, PremultipliedColor,
+    };
     Some(match (content, is_compressed, channel_bytes) {
         (Color | PremultipliedColor, true, 1) => Format::BC7_SRGB_BLOCK,
         (Color | PremultipliedColor, false, 1) => Format::R8G8B8A8_SRGB,
@@ -29,6 +31,7 @@ fn format(content: TextureContent, is_compressed: bool, channel_bytes: usize) ->
         (Normal, false, 2) => Format::R16G16_UNORM,
         (Occlusion, true, 1) => Format::BC4_UNORM_BLOCK,
         (Occlusion, false, 1) => Format::R8_UNORM,
+        (Numbers, false, 1) => Format::R8G8B8A8_UNORM,
         _ => return None,
     })
 }

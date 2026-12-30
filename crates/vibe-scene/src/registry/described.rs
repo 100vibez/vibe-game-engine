@@ -125,14 +125,9 @@ impl ComponentRegistry {
                 .unit("half_size", METRES)
                 .unit("spacing", METRES),
         );
-        let sky = ComponentType::of::<Skybox>("Skybox");
-        self.describe(
-            sky.field("picture", FieldKind::asset(&["hdr"]))
-                .unit("intensity", SKY)
-                .unit("illuminance", LUX)
-                .unit("rotation", DEGREES),
-        );
+        self.describe(sky(ComponentType::of::<Skybox>("Skybox")));
         self.describe(sprite(ComponentType::of::<Sprite>("Sprite")));
+        self.describe(water_depth());
         let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
         self.describe(
             on_screen
@@ -241,6 +236,24 @@ fn material() -> ComponentType {
     material
 }
 
+/// The depth of water: what it takes from light, and its map.
+fn water_depth() -> ComponentType {
+    ComponentType::of::<vibe_renderer::WaterDepth>("WaterDepth")
+        .field("loss", FieldKind::Vector)
+        .unit("loss", PER_METRE)
+        .unit("deepest", METRES)
+        .unit("highest", METRES)
+        .field("map", FieldKind::asset(&PICTURES))
+}
+
+/// A sky: its picture, how it is turned and how bright it is.
+fn sky(kind: ComponentType) -> ComponentType {
+    kind.field("picture", FieldKind::asset(&["hdr"]))
+        .unit("intensity", SKY)
+        .unit("illuminance", LUX)
+        .unit("rotation", DEGREES)
+}
+
 /// A sprite: its picture, its colour and where it is turned to.
 fn sprite(kind: ComponentType) -> ComponentType {
     let facings = [
@@ -336,6 +349,9 @@ mod tests {
         assert_eq!(sprite.kind_of("color"), Some(&FieldKind::Colour));
         let picture = FieldKind::asset(&PICTURES);
         assert_eq!(sprite.kind_of("picture"), Some(&picture));
+        // So that the map of a pond gets into a pack and keeps its place when it is renamed.
+        let water = types.get("WaterDepth").expect("water");
+        assert_eq!(water.kind_of("map"), Some(&picture));
         let facings = [
             SpriteFacing::Entity,
             SpriteFacing::Camera,
