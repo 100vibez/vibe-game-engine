@@ -134,20 +134,24 @@ fn req_phys_049_a_closed_wall_whose_corners_are_not_joined_has_one_side() {
     assert!(!pushes_to_both_sides((own, indices)));
 }
 
+/// A ball of 0.1 m goes straight into the closed wall at `speed`, as in REQ-PHYS-047: its
+/// middle under the top edge by 0.3 m to 1 mm, from four distances.
+fn the_closed_wall_stops_a_ball(speed: f32, continuous: bool) {
+    for from in [2.0_f32, 2.03, 2.11, 2.27] {
+        for over in [-0.3_f32, -0.05, -0.01, -0.001] {
+            let shot = (speed, from, over);
+            let behind = through(closed_tube(), Collider::sphere(0.1), shot, continuous);
+            let told = format!("continuous {continuous}, {shot:?}: {behind} m behind");
+            assert!(behind < 0.0, "{told}");
+        }
+    }
+}
+
 #[test]
 fn req_phys_049_a_closed_wall_stays_solid() {
     for speed in [10.0_f32, 20.0, 30.0, 45.0, 60.0] {
-        for from in [2.0_f32, 2.03, 2.11, 2.27] {
-            for over in [-0.3_f32, -0.05, -0.01, -0.001] {
-                for continuous in [false, true] {
-                    let shot = (speed, from, over);
-                    let ball = Collider::sphere(0.1);
-                    let behind = through(closed_tube(), ball, shot, continuous);
-                    let told = format!("continuous {continuous}, {shot:?}: {behind} m behind");
-                    assert!(behind < 0.0, "{told}");
-                }
-            }
-        }
+        the_closed_wall_stops_a_ball(speed, false);
+        the_closed_wall_stops_a_ball(speed, true);
     }
     for speed in [15.0_f32, 30.0, 45.0] {
         let shell = Collider::cuboid(1.104, 0.546, 2.180_5);
@@ -160,27 +164,19 @@ fn req_phys_049_a_closed_wall_stays_solid() {
 /// zero, closed at its four sides.
 fn slab() -> Mesh {
     const SIDE: u32 = 11;
-    let mut vertices = Vec::new();
-    for level in 0..2 {
-        for z in 0..SIDE {
-            for x in 0..SIDE {
-                let top = ((x * 7 + z * 13) % 4) as f32 * 0.1;
-                let height = if level == 0 { top } else { -0.5 };
-                let (x, z) = (x as f32 * 2.0 - 10.0, z as f32 * 2.0 - 10.0);
-                vertices.push(Vec3::new(x, height, z));
-            }
-        }
-    }
+    let corner = |n: u32| {
+        let (x, z) = (n % SIDE, n / SIDE % SIDE);
+        let top = ((x * 7 + z * 13) % 4) as f32 * 0.1;
+        let height = if n < SIDE * SIDE { top } else { -0.5 };
+        Vec3::new(x as f32 * 2.0 - 10.0, height, z as f32 * 2.0 - 10.0)
+    };
     let under = SIDE * SIDE;
+    let vertices = (0..under * 2).map(corner).collect();
     let mut indices = Vec::new();
-    for z in 0..SIDE - 1 {
-        for x in 0..SIDE - 1 {
-            let at = z * SIDE + x;
-            let (one, other) = ([at, at + SIDE, at + 1], [at + 1, at + SIDE, at + SIDE + 1]);
-            indices.extend([one, other]);
-            let below = |[a, b, c]: [u32; 3]| [a + under, c + under, b + under];
-            indices.extend([below(one), below(other)]);
-        }
+    for at in (0..under - SIDE).filter(|at| at % SIDE != SIDE - 1) {
+        let (one, other) = ([at, at + SIDE, at + 1], [at + 1, at + SIDE, at + SIDE + 1]);
+        let below = |[a, b, c]: [u32; 3]| [a + under, c + under, b + under];
+        indices.extend([one, other, below(one), below(other)]);
     }
     let last = SIDE - 1;
     let mut side = |from: u32, to: u32| {
