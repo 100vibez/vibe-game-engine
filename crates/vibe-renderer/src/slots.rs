@@ -199,8 +199,8 @@ pub enum WaterReflection {
 
 impl WaterReflection {
     /// The version of a quality tier: a view of its own for [`QualityTier::Ultra`] alone. It
-    /// draws the scene a second time, which cost 2 to 3 ms in a wide valley on an RTX 2080
-    /// SUPER.
+    /// draws the scene a second time. In a wide valley without its ground that cost an RTX 2080
+    /// SUPER about 1 ms, and the processor 0.7 ms to record.
     #[must_use]
     pub fn of(tier: QualityTier) -> Self {
         match tier {
