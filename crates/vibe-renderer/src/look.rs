@@ -10,7 +10,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 mod in_effect;
-pub use in_effect::{rows_in_effect, rows_left_out};
+pub use in_effect::{any_row_says_something, rows_in_effect, rows_left_out};
 
 /// Named looks that one scene can hold.
 pub const MAX_LOOKS: usize = 15;

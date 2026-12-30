@@ -23,7 +23,9 @@ impl RenderState {
         // renderer counts are not a time of the world.
         passes.water = data.water;
         let water_changed = self.features.set_water(data.water.is_some());
-        let looks_changed = self.features.set_looks(data.lights.looks.is_some());
+        // A table in which no look says anything is not there (REQ-RND-160).
+        let has_looks = passes.scene.as_ref().is_some_and(|s| s.looks.is_some());
+        let looks_changed = self.features.set_looks(has_looks);
         let focus = &mut self.over_time.focus;
         let lens = focus.follow(data.lens.as_ref(), passes.delta_time);
         passes.lens = lens.map(|lens| lens.blur(&data.camera.projection));

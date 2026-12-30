@@ -347,3 +347,4 @@ fn req_scene_045_settings_that_change_while_a_pass_is_made_hold() {
 }
 
 mod lamp_maps;
+mod looks;

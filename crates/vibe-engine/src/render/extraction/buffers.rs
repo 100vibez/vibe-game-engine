@@ -2,20 +2,21 @@
 //! read from the world in the next ones (#382).
 
 use glam::Vec3;
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use vibe_renderer::fog::{FogMode, FogSettings, FogUniform};
 use vibe_renderer::pass::{SceneBuffers, ViewBuffers};
 use vibe_renderer::work::{CountedDevice, CountedQueue};
 use vibe_renderer::{
-    rows_in_effect, rows_left_out, CameraUniformPbr, ContactShadowUniform, ContactShadows,
-    LampUniform, LightClusters, Lighting, LightingUniform, LookRows, RenderConfig, SkyboxUniform,
+    CameraUniformPbr, ContactShadowUniform, ContactShadows, LampUniform, LightClusters, Lighting,
+    LightingUniform, LookRows, RenderConfig, SkyboxUniform,
 };
 use wgpu::{Buffer, BufferUsages, Device, Queue};
 
 use super::{CameraData, TEXTURE_LOD_BIAS};
+use air::{air_of, EVERY_ROW};
+
+mod air;
 
 /// The label of the buffer of the looks of surfaces.
 const LOOKS: &str = "Surface Looks";
@@ -60,7 +61,8 @@ pub(crate) struct FrameBuffers {
     lamps: KeptBuffer,
     fog: KeptBuffer,
     contact_shadow: KeptBuffer,
-    /// Made when a scene first has looks: a scene without them has no buffer for them.
+    /// The table of the looks, in a frame in which one of them says something. The surface
+    /// shader reads looks only when it is there.
     looks: Option<KeptBuffer>,
     /// Whether the fog of the frame is on.
     fog_enabled: bool,
@@ -78,7 +80,7 @@ impl FrameBuffers {
         let contents = Contents::new(data);
         let (uniform, storage) = (BufferUsages::UNIFORM, BufferUsages::STORAGE);
         let make = |label, usage, bytes| KeptBuffer::new(gpu, label, usage, bytes, 0);
-        let looks = data.looks.as_ref();
+        let looks = contents.looks.as_ref();
         Self {
             looks: looks.map(|rows| make(LOOKS, uniform, bytemuck::bytes_of(rows))),
             camera: make("Camera Uniform Buffer", uniform, contents.camera()),
@@ -115,7 +117,7 @@ impl FrameBuffers {
         self.lamps.write(gpu, contents.lamps());
         self.fog.write(gpu, contents.fog());
         self.contact_shadow.write(gpu, contents.contact_shadow());
-        self.write_looks(gpu, data.looks.as_ref());
+        self.write_looks(gpu, contents.looks.as_ref());
         self.fog_enabled = data.fog.enabled;
         self.fog_scatters = scatters(data.fog);
         self.air_version = contents.air_version;
@@ -167,26 +169,6 @@ impl FrameBuffers {
     }
 }
 
-/// What follows from the air of a frame, both from one view of it: the fog as it is drawn
-/// (`fog`, lit) and what that fog reads of the table of the looks ([`rows_in_effect`]).
-///
-/// First a number that is another one when one of the two changes: a picture of the scene
-/// that is kept, as that of a reflection probe, was drawn with them. Of the fog, what is in
-/// effect counts ([`FogUniform::in_effect`]): not its light, which follows the lights and the
-/// exposure, and not a number that its mode does not read. Fog that is not drawn is all the
-/// same, and so is air of a look that the fog does not read. Then the rows that the G-buffer
-/// leaves out, as bits ([`rows_left_out`]), of the rows `plain` that have no bands.
-fn air_of(fog: &FogUniform, looks: Option<&LookRows>, plain: u32) -> (u64, u32) {
-    let mut hasher = DefaultHasher::new();
-    if let Some(read) = fog.in_effect() {
-        bytemuck::bytes_of(&read).hash(&mut hasher);
-    }
-    let read = looks.map(|rows| rows_in_effect(rows, fog));
-    read.as_ref().map(bytemuck::bytes_of).hash(&mut hasher);
-    let left_out = read.map_or(0, |rows| rows_left_out(&rows, plain));
-    (hasher.finish(), left_out)
-}
-
 /// Whether the fog scatters light on its way (ADR-0174): only light that falls off evenly with
 /// the way through the fog can be added up along a ray.
 fn scatters(fog: &FogSettings) -> bool {
@@ -213,6 +195,8 @@ struct Contents<'a> {
     contact_shadow: ContactShadowUniform,
     /// See [`air_of`].
     air_version: u64,
+    /// See [`FrameBuffers::looks`].
+    looks: Option<LookRows>,
 }
 
 /// The sky as the camera sees it, with the disc of the sun if it has one.
@@ -259,7 +243,8 @@ impl<'a> Contents<'a> {
         let contact_shadow = contact_shadow(data.config);
         let fog = fog_uniform(data.fog, data.lighting);
         let (air_version, left_out) = air_of(&fog, data.looks.as_ref(), data.looks_without_bands);
-        camera_uniform.exposure[2] = left_out as f32;
+        // Without looks no row is written beside an occlusion: no shader takes it out again.
+        camera_uniform.exposure[2] = left_out.unwrap_or(EVERY_ROW) as f32;
 
         Self {
             camera: camera_uniform,
@@ -270,6 +255,7 @@ impl<'a> Contents<'a> {
             fog,
             contact_shadow,
             air_version,
+            looks: data.looks.filter(|_| left_out.is_some()),
         }
     }
 
@@ -383,116 +369,5 @@ fn contact_shadow(config: &RenderConfig) -> ContactShadowUniform {
     match config.contact_shadows {
         ContactShadows::ScreenSpace(settings) => ContactShadowUniform::from(&settings),
         ContactShadows::None => ContactShadowUniform::default(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use vibe_renderer::fog::{FogAway, FogCurve, FogKnot};
-    use vibe_renderer::{LookAir, LookNames, SurfaceLook, SurfaceLooks};
-
-    use super::*;
-
-    fn curve(depth: f32) -> FogSettings {
-        let knots = vec![FogKnot::new(10.0, [depth; 3])];
-        FogSettings {
-            enabled: true,
-            mode: FogMode::Curve,
-            curve: FogCurve { knots, away: None },
-            ..FogSettings::default()
-        }
-    }
-
-    /// The table of a look with the air `depth` and, away from the sun, `away`.
-    fn rows_of(depth: f32, away: f32) -> LookRows {
-        let air = LookAir {
-            depth: [depth; 3],
-            away: Some([away; 3]),
-        };
-        let look = SurfaceLook {
-            air: Some(air),
-            ..SurfaceLook::named("deep")
-        };
-        LookNames::default().rows(&SurfaceLooks {
-            looks: vec![look],
-            default_look: None,
-        })
-    }
-
-    fn rows(depth: f32) -> LookRows {
-        rows_of(depth, depth)
-    }
-
-    fn air_version(fog: &FogUniform, looks: Option<&LookRows>) -> u64 {
-        air_of(fog, looks, 0).0
-    }
-
-    // What a kept picture of the scene is drawn again for (REQ-RND-159, REQ-RND-160).
-    #[test]
-    fn req_rnd_159_the_version_of_the_air_follows_the_fog_and_the_looks_and_not_their_light() {
-        let version =
-            |fog: &FogSettings, looks: f32| air_version(&FogUniform::from(fog), Some(&rows(looks)));
-        let before = version(&curve(0.1), 0.2);
-        assert_eq!(before, version(&curve(0.1), 0.2), "the same air");
-        assert_ne!(before, version(&curve(0.2), 0.2), "a depth of the curve");
-        assert_ne!(before, version(&curve(0.1), 0.3), "the air of a look");
-        let fog = FogUniform::from(&curve(0.1));
-        assert_ne!(before, air_version(&fog, None), "no looks");
-        // The light of the fog follows the exposure, which can change in every frame.
-        let lit = fog.lit_by(Some((Vec3::X, Vec3::ONE)), Vec3::splat(0.5));
-        assert_eq!(before, air_version(&lit, Some(&rows(0.2))));
-        let off = |density| FogSettings {
-            enabled: false,
-            density,
-            ..curve(0.1)
-        };
-        assert_eq!(version(&off(0.1), 0.2), version(&off(0.9), 0.2), "no fog");
-    }
-
-    // REQ-RND-160, criteria 3 and 5: air of a look that the fog does not read draws no probe.
-    #[test]
-    fn req_rnd_160_the_version_of_the_air_leaves_out_air_of_a_look_that_the_fog_does_not_read() {
-        let version =
-            |fog: &FogUniform, air: [f32; 2]| air_version(fog, Some(&rows_of(air[0], air[1])));
-        let same = |fog: &FogUniform, air| version(fog, [0.2, 0.2]) == version(fog, air);
-        let mut settings = curve(0.1);
-        let one = FogUniform::from(&settings);
-        assert!(same(&one, [0.2, 0.4]), "air away from the sun, one colour");
-        assert!(!same(&one, [0.3, 0.2]), "air towards the sun");
-        settings.curve.away = Some(FogAway::default());
-        let two = FogUniform::from(&settings);
-        assert!(same(&two.lit_by(None, Vec3::ZERO), [0.2, 0.4]), "no sun");
-        let lit = two.lit_by(Some((Vec3::X, Vec3::ONE)), Vec3::ZERO);
-        assert!(!same(&lit, [0.2, 0.4]), "two colours under a sun");
-        settings.enabled = false;
-        assert!(same(&FogUniform::from(&settings), [0.3, 0.4]), "no fog");
-    }
-
-    // Numbers that the mode of the fog does not read change no picture (REQ-RND-159,
-    // criterion 3), so a kept picture is not drawn again for them.
-    #[test]
-    fn req_rnd_159_the_version_of_the_air_leaves_out_what_the_mode_of_the_fog_ignores() {
-        let version = |fog: &FogSettings| air_version(&FogUniform::from(fog), None);
-        let other = FogSettings {
-            density: 0.25,
-            start: 3.0,
-            end: 9.0,
-            height_falloff: 0.4,
-            base_height: 1.0,
-            clear_distance: 2.0,
-            ..curve(0.1)
-        };
-        assert_eq!(version(&curve(0.1)), version(&other), "under a curve");
-        let exponential = |density| FogSettings {
-            mode: FogMode::Exponential,
-            density,
-            ..curve(0.1)
-        };
-        let thicker = version(&exponential(0.25));
-        assert_ne!(
-            version(&exponential(0.01)),
-            thicker,
-            "a density that is read"
-        );
     }
 }

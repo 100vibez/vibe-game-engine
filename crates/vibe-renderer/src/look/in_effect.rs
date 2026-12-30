@@ -20,6 +20,18 @@ pub fn rows_in_effect(rows: &LookRows, fog: &FogUniform) -> LookRows {
     })
 }
 
+/// Whether a row of `rows`, which are those of [`rows_in_effect`], says anything: it has bands
+/// or air. A frame in which none does is drawn as one of a scene without looks, with the same
+/// shaders. Two shaders that do the same sums can differ in the last bit, because a compiler
+/// may join a product and a sum in one of them and not in the other; one shader cannot
+/// (REQ-RND-160, criterion 5).
+#[must_use]
+pub fn any_row_says_something(rows: &LookRows) -> bool {
+    let is_silent =
+        |row: &LookUniform| row.low[3] == 0.0 && row.air == [0.0; 4] && row.air_away == [0.0; 4];
+    !rows.iter().all(is_silent)
+}
+
 /// The rows that the G-buffer leaves out, as bits (ADR-0218): their pixels are written as
 /// those of row 0, with the occlusion of the material as it is, to the last bit. `rows` are
 /// those of [`rows_in_effect`]. A row is left out when its look has no bands (`without_bands`,
@@ -114,6 +126,8 @@ mod tests {
         let names = &mut LookNames::default();
         let (rows, plain) = (names.rows(&looks), names.without_bands(&looks));
         let left_out = |fog: &FogUniform| rows_left_out(&rows_in_effect(&rows, fog), plain);
+        let speaks = |fog: &FogUniform| any_row_says_something(&rows_in_effect(&rows, fog));
+        assert!(speaks(&FogUniform::new()), "the look with bands");
         // The second air alone says nothing in fog of one colour; the first is read there.
         assert_eq!(left_out(&fog(false)), 0b0010);
         assert_eq!(left_out(&fog(true)), 0, "fog of two colours under a sun");

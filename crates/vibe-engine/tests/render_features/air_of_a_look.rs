@@ -101,6 +101,49 @@ fn req_rnd_160_without_fog_there_is_no_air_and_no_bands_is_no_look() {
     assert_eq!(largest(&plain, &deep), 0.0);
 }
 
+/// Criterion 5: without fog the air of a look changes no pixel beside the same look without
+/// air, and neither does it where another look of the scene has bands.
+#[test]
+fn req_rnd_160_without_fog_a_look_with_air_is_the_same_look_without_it() {
+    for bands in [false, true] {
+        let with = View {
+            bands,
+            ..deep(30.0)
+        };
+        let without = View {
+            air: Some(LookAir::default()),
+            ..with
+        };
+        let without = require_gpu!(without.picture(None));
+        let with = require_gpu!(with.picture(None));
+        assert!(luma(middle(&without)) > 0.05, "the wall is lit");
+        assert_eq!(largest(&without, &with), 0.0, "bands: {bands}");
+    }
+}
+
+/// Criterion 5: a material can name a look that its scene does not hold, and it keeps its
+/// occlusion: in a scene without looks, and in one whose looks say nothing.
+#[test]
+fn req_rnd_160_a_name_without_its_look_keeps_the_occlusion_of_a_material() {
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let wall = |air| View {
+            surface,
+            air,
+            lamp: false,
+            ..View::at(30.0)
+        };
+        let named = Material {
+            look: Some("gone".to_owned()),
+            ..occluded(128)
+        };
+        let plain = require_gpu!(wall(None).picture_of(occluded(128), None));
+        assert!(luma(middle(&plain)) > 0.0, "some light reaches the wall");
+        let gone = require_gpu!(wall(None).picture_of(named, None));
+        let change = largest(&plain, &gone);
+        assert!(change == 0.0, "{surface:?}: {change}");
+    }
+}
+
 /// A white wall whose occlusion texture has the value `shade` everywhere, at full strength.
 fn occluded(shade: u8) -> Material {
     let name = format!("air_of_a_look_occlusion_{shade}");
