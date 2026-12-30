@@ -35,4 +35,14 @@ The road right under a car should be the darkest place around it. The picture do
 
 ## Verification
 
-Named with the tests when they are built. The values of criterion 2 were counted with 30,000 rays or more for each place, outside of the engine.
+| Criterion | How |
+|---|---|
+| 1 | `req_rnd_171_the_box_follows_the_place_the_turn_and_the_scale_of_its_entity` and `req_rnd_171_a_box_without_a_size_or_a_place_is_none` in `crates/vibe-renderer/src/body_shade.rs`; the component goes both ways through a scene file in `crates/vibe-engine/tests/both_ways/mod.rs` |
+| 2 | `req_rnd_171_a_road_has_the_light_that_a_body_over_it_leaves` in `crates/vibe-engine/tests/render_features/body_shade.rs` |
+| 3 | Not tested yet: criterion 2 on each level, and a body that moves |
+| 4 | `req_rnd_171_the_first_body_of_a_scene_makes_no_pipeline` in `crates/vibe-engine/src/render/state/shader_making/tests.rs`; the pictures of `scripts/same_pictures.sh`, not compared yet |
+| 5 | `req_rnd_171_the_shade_of_a_body_ends_without_a_border` and `req_rnd_171_what_lies_inside_of_the_box_keeps_its_light` in `crates/vibe-engine/tests/render_features/body_shade.rs` |
+| 6 | `req_rnd_171_the_light_of_the_sun_and_of_lamps_stays` beside them |
+| 7 | `req_rnd_171_the_shader_has_room_for_as_many_boxes` and `req_rnd_171_the_boxes_that_look_largest_count_and_the_last_ones_fade` in `crates/vibe-renderer/src/body_shade.rs` |
+
+The values of criterion 2 were counted with 30,000 rays or more for each place, outside of the engine.
