@@ -19,6 +19,7 @@ use super::components::{
 use super::contact::{ground_under, Frame, Touch};
 use super::math::{angle_of, sin_cos, turned, unit};
 use super::solve::{solve, Moving, Patch};
+use super::sum::Sum;
 use crate::components::ExternalForce;
 use crate::config::PhysicsConfig;
 use crate::world::PhysicsWorld;
@@ -362,11 +363,8 @@ impl Step<'_> {
         };
         let wheels = self.vehicle.wheels.iter().enumerate();
         let mut wheels: Vec<WheelState> = wheels.map(in_the_air).collect();
-        // The wheel of the contact before, and the most that one ground carries of it.
-        let mut before = (usize::MAX, 0.0_f32);
+        let mut sums = vec![Sum::default(); wheels.len()];
         for (found, patch) in standing.iter().zip(patches) {
-            let speed = patch.slide(moving).dot(patch.forward);
-            let rolled = speed * self.length / self.vehicle.wheels[found.wheel].radius;
             let used = (patch.along * patch.along + patch.across * patch.across).sqrt();
             let state = &mut wheels[found.wheel];
             let on_this = WheelState {
@@ -376,25 +374,20 @@ impl Step<'_> {
                 load: found.load + patch.stop / self.length,
                 forward_force: patch.along / self.length,
                 side_force: patch.across / self.length,
-                grip_used: if patch.grip > 0.0 {
-                    used / patch.grip
-                } else {
-                    0.0
-                },
+                grip_used: 0.0,
                 slip: found.slip,
-                speed,
+                speed: patch.slide(moving).dot(patch.forward),
                 point: patch.point,
                 normal: patch.normal,
-                rolled: (state.rolled + rolled).rem_euclid(TAU),
+                rolled: state.rolled,
             };
-            let weight = found.touch.weight;
-            if before.0 == found.wheel {
-                *state = on_both(*state, on_this, weight > before.1);
-                before.1 = before.1.max(weight);
-            } else {
-                *state = on_this;
-                before = (found.wheel, weight);
-            }
+            sums[found.wheel].add(state, on_this, (used, patch.grip));
+        }
+        // A wheel turns once in a step, by its speed over the ground that it names.
+        let on_ground = wheels.iter_mut().zip(&self.vehicle.wheels);
+        for (state, wheel) in on_ground.filter(|(state, _)| state.ground.is_some()) {
+            let rolled = state.speed * self.length / wheel.radius;
+            state.rolled = (state.rolled + rolled).rem_euclid(TAU);
         }
         VehicleState { wheels }
     }
@@ -409,24 +402,6 @@ impl Step<'_> {
             let carried = patch.normal * (found.load * self.length);
             ground.apply_impulse_at_point(-(carried + patch.impulse()), patch.point, true);
         }
-    }
-}
-
-/// What a wheel does that stands on two grounds: its forces on both together, and for the
-/// rest what it does on the ground that carries more of it.
-fn on_both(first: WheelState, second: WheelState, second_carries_more: bool) -> WheelState {
-    let (most, other) = if second_carries_more {
-        (second, first)
-    } else {
-        (first, second)
-    };
-    WheelState {
-        load: most.load + other.load,
-        forward_force: most.forward_force + other.forward_force,
-        side_force: most.side_force + other.side_force,
-        grip_used: most.grip_used.max(other.grip_used),
-        rolled: first.rolled,
-        ..most
     }
 }
 

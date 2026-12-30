@@ -9,6 +9,7 @@ mod components;
 mod contact;
 mod math;
 mod solve;
+mod sum;
 mod system;
 
 pub use components::{
