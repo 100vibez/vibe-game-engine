@@ -246,39 +246,40 @@ fn req_rnd_093_a_material_with_any_glow_is_not_taken_for_water() {
     }
 }
 
+/// A smooth sheet over a mirror, before a white wall. It is ground, or water, or water over a bed.
+fn sheet_before_a_wall(water: Option<Option<WaterDepth>>) -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(0., 2., 4.), Vec3::ZERO);
+    let sheet = scene.doc.spawn_plane().scale(20., 1., 20.);
+    let sheet = sheet.material(Material {
+        roughness: 0.1,
+        ..matte(0.2, 0.2, 0.2)
+    });
+    let sheet = match &water {
+        Some(_) => sheet.component("LevelWater", &LevelWater { ripples: 0. }),
+        None => sheet,
+    };
+    match water.flatten() {
+        Some(depth) => sheet.component("WaterDepth", &depth),
+        None => sheet,
+    }
+    .build();
+    let bed = scene.doc.spawn_plane().scale(20., 1., 20.);
+    let bed = bed.position(0., -0.5, 0.);
+    bed.material(mirror(Vec3::ONE)).build();
+    let wall = Vec3::new(12., 4., 1.);
+    scene.cube(Vec3::new(0., 2., -2.5), wall, matte(0.8, 0.8, 0.8));
+    let down = Vec3::new(0., -1., -1.).normalize();
+    scene.sun(DirectionalLight::new(down, Vec3::ONE));
+    scene
+}
+
 // The water has the greatest roughness, and a game can set the limit of the rays that high.
 #[test]
 fn req_rnd_093_the_water_sends_no_ray_at_any_limit_of_the_reflections() {
     let place = Vec3::new(0., 0., 0.5);
     for surface in BOTH {
         let hit = |roughness_threshold: f32, water: Option<Option<WaterDepth>>| {
-            let mut scene = TestScene::new(Vec3::new(0., 2., 4.), Vec3::ZERO);
-            let sheet = scene.doc.spawn_plane().scale(20., 1., 20.);
-            let sheet = sheet.material(Material {
-                roughness: 0.1,
-                ..matte(0.2, 0.2, 0.2)
-            });
-            let sheet = match &water {
-                Some(_) => sheet.component("LevelWater", &LevelWater { ripples: 0. }),
-                None => sheet,
-            };
-            match water.flatten() {
-                Some(depth) => sheet.component("WaterDepth", &depth),
-                None => sheet,
-            }
-            .build();
-            let bed = scene.doc.spawn_plane().scale(20., 1., 20.);
-            let bed = bed.position(0., -0.5, 0.);
-            bed.material(mirror(Vec3::ONE)).build();
-            scene.cube(
-                Vec3::new(0., 2., -2.5),
-                Vec3::new(12., 4., 1.),
-                matte(0.8, 0.8, 0.8),
-            );
-            scene.sun(DirectionalLight::new(
-                Vec3::new(0., -1., -1.).normalize(),
-                Vec3::ONE,
-            ));
+            let scene = sheet_before_a_wall(water);
             let mut config = config(surface);
             let mut rays = QualityTier::High.ssr_settings();
             rays.roughness_threshold = roughness_threshold;
