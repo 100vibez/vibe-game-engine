@@ -98,7 +98,22 @@ fn surface_of_water(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> Surface 
     return surface;
 }
 
+struct Marked {
+    @location(0) light: vec4f,
+    @location(1) mark: f32,
+}
+
 @fragment fn water_pixel(pixel: WaterPixel) -> @location(0) vec4f {
+    return light_of_water(pixel);
+}
+
+/// The same where reflections are searched on the screen: the mark says that this pixel has its
+/// mirror already.
+@fragment fn water_pixel_marked(pixel: WaterPixel) -> Marked {
+    return Marked(light_of_water(pixel), 1.);
+}
+
+fn light_of_water(pixel: WaterPixel) -> vec4f {
     let p = pixel.position;
     let incident = -toward_viewer(p);
     let normal = ripple_normal(p.xz);

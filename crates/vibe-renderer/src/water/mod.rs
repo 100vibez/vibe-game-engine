@@ -8,6 +8,7 @@ mod visible;
 use serde::{Deserialize, Serialize};
 use vibe_core::ecs::Entity;
 
+pub(crate) use lookup::MARKS_FORMAT;
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
 

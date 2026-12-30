@@ -54,6 +54,7 @@ mod lamps;
 mod large_shapes;
 mod level_water;
 mod level_water_colour;
+mod level_water_hidden;
 mod level_water_marks;
 mod level_water_order;
 mod light_around_air;
