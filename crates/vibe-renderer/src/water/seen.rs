@@ -65,7 +65,7 @@ impl Eye {
         self.place.cmpge(low).all() && self.place.cmple(high).all()
     }
 
-    /// Whether what this eye did not see is news for one at `now`.
+    /// Whether what this eye did not see is hidden from one at `now` as well.
     fn is_near(self, now: Self) -> bool {
         self.place.distance(now.place) <= LARGER && self.ahead.dot(now.ahead) >= TURNED
     }
@@ -85,6 +85,17 @@ fn box_over(pieces: &[Bounds]) -> (Vec3, Vec3) {
 struct Question {
     report: Report,
     eye: Option<Eye>,
+    /// The frames since it was asked.
+    age: u32,
+}
+
+impl Question {
+    /// Whether an answer that comes now says something about the water of this frame. In a
+    /// browser nobody can wait for one, and it can come later than it is due: what it did not see
+    /// may be in the open for as long.
+    fn is_of_use(&self, now: Eye) -> bool {
+        self.age <= report::FRAMES && self.eye.is_some_and(|eye| eye.is_near(now))
+    }
 }
 
 /// The questions of the last frames.
@@ -96,6 +107,8 @@ pub(super) struct Seen {
     next: usize,
     /// The eye of this frame, if it asks.
     asking: Option<Eye>,
+    /// The eye of the frame before.
+    last: Option<Eye>,
 }
 
 impl Seen {
@@ -104,6 +117,7 @@ impl Seen {
         let question = |_| Question {
             report: Report::new(device, flag(device)),
             eye: None,
+            age: 0,
         };
         Self {
             set: device.create_query_set(&QuerySetDescriptor {
@@ -121,6 +135,7 @@ impl Seen {
             questions: (0..report::FRAMES).map(question).collect(),
             next: 0,
             asking: None,
+            last: None,
         }
     }
 
@@ -131,16 +146,27 @@ impl Seen {
             question.eye = None;
         }
         self.asking = None;
+        self.last = None;
     }
 
     /// Goes on by a frame. Returns whether the water is known to be hidden.
     pub fn is_hidden(&mut self, device: &Device, r: &PassResources) -> bool {
-        let now = Eye::of(r);
+        self.is_hidden_from(device, Eye::of(r))
+    }
+
+    fn is_hidden_from(&mut self, device: &Device, now: Eye) -> bool {
+        // After a cut no answer counts, also when a second cut comes back to where it was asked:
+        // the frames between them were of another place, and nobody knows what happened here.
+        if self.last.is_some_and(|last| !last.is_near(now)) {
+            self.forget();
+        }
+        self.last = Some(now);
         let mut is_hidden = false;
-        for Question { report, eye } in &mut self.questions {
+        for question in &mut self.questions {
+            question.age += 1;
             // No pixel of the box was seen, and not from elsewhere.
-            let nothing = report.next_frame(device);
-            is_hidden |= nothing && eye.is_some_and(|eye| eye.is_near(now));
+            let nothing = question.report.next_frame(device);
+            is_hidden |= nothing && question.is_of_use(now);
         }
         is_hidden
     }
@@ -180,7 +206,7 @@ impl Seen {
             encoder.resolve_query_set(&self.set, 0..1, &flag, 0);
         });
         if is_asked {
-            question.eye = Some(eye);
+            (question.eye, question.age) = (Some(eye), 0);
         }
     }
 }
@@ -256,4 +282,94 @@ fn pipeline(device: &Device, depth: TextureFormat, colors: &[TextureFormat]) -> 
         multiview_mask: None,
         cache: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::timing::TimedEncoder;
+    use crate::RenderContext;
+    use crate::HDR_FORMAT;
+
+    /// A frame that asks from `eye` and sees no pixel. Returns whether the water counts as hidden.
+    fn frame(context: &RenderContext, seen: &mut Seen, eye: Eye) -> bool {
+        let is_hidden = seen.is_hidden_from(&context.device, eye);
+        let mut encoder = context.device.create_command_encoder(&Default::default());
+        let size = wgpu::Extent3d::default();
+        let picture = context.device.make_texture(&wgpu::TextureDescriptor {
+            label: Some("Nothing"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: HDR_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let view = picture.create_view(&Default::default());
+        let mut pass = encoder.start_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: Default::default(),
+            })],
+            occlusion_query_set: Some(&seen.set),
+            ..Default::default()
+        });
+        pass.begin_occlusion_query(0);
+        pass.end_occlusion_query();
+        drop(pass);
+        seen.asking = Some(eye);
+        seen.fetch(&mut encoder);
+        context.queue.submit([encoder.finish()]);
+        is_hidden
+    }
+
+    /// The number of frames that count as hidden, of so many from each of these eyes.
+    fn hidden(delay: u32, eyes: &[(Eye, u32)]) -> Option<Vec<u32>> {
+        let context = crate::pass::test_context()?;
+        let mut seen = Seen::new(&context.device, TextureFormat::Depth32Float, &[HDR_FORMAT]);
+        for question in &mut seen.questions {
+            question.report.delay = delay;
+        }
+        let count = |(eye, frames): &(Eye, u32)| {
+            let frames = (0..*frames).filter(|_| frame(&context, &mut seen, *eye));
+            u32::try_from(frames.count()).expect("few")
+        };
+        Some(eyes.iter().map(count).collect())
+    }
+
+    fn eye(x: f32, ahead: Vec3) -> Eye {
+        Eye {
+            place: Vec3::X * x,
+            ahead: ahead.normalize(),
+        }
+    }
+
+    // In a browser an answer can come later than it is due. What hid the water may be gone by then.
+    #[test]
+    fn req_rnd_093_a_late_answer_hides_no_water() {
+        let here = eye(0., Vec3::NEG_Z);
+        let Some(in_time) = hidden(0, &[(here, 12)]) else {
+            return;
+        };
+        assert_eq!(in_time, [12 - report::FRAMES]);
+        assert_eq!(hidden(1, &[(here, 12)]), Some(vec![0]));
+    }
+
+    #[test]
+    fn req_rnd_093_a_cut_away_and_back_begins_anew() {
+        let (here, there) = (eye(0., Vec3::NEG_Z), eye(5., Vec3::NEG_Z));
+        let turned = eye(0., Vec3::new(0.3, 0., -1.));
+        for other in [there, turned] {
+            let Some(frames) = hidden(0, &[(here, 8), (other, 1), (here, 4), (here, 4)]) else {
+                return;
+            };
+            assert_eq!(frames, [4, 0, 0, 4]);
+        }
+        let step = eye(2.9, Vec3::new(0.2, 0., -1.));
+        assert_eq!(hidden(0, &[(here, 8), (step, 4)]), Some(vec![4, 4]));
+    }
 }

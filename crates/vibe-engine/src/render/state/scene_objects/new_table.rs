@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use glam::Mat4;
 use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
@@ -10,11 +11,15 @@ use vibe_renderer::objects::{
 };
 use vibe_renderer::{
     DebugVisualization, GpuMesh, Material, MeshShadow, ModelUniformPbr, Surface, Transparent,
-    WaterBody,
+    WaterBody, WaterReflection,
 };
 
-use super::super::{ray_snapshot::RasterPiece, RenderState};
-use crate::render::extraction::{CameraData, RenderableEntity};
+use super::super::{
+    ray_snapshot::{RasterPiece, RasterRays},
+    RenderState,
+};
+use super::level_water::{Sheet, WaterInMesh};
+use crate::render::extraction::CameraData;
 use crate::render::model::{ModelLevels, Thin};
 use crate::render::textures::MaterialTextures;
 
@@ -29,26 +34,6 @@ pub(super) fn surface_kind(material: &Material) -> SurfaceKind {
     }
 }
 
-/// The kind of a mesh of `entity`, which is `kind` for its material. Through a flat sheet of
-/// water with a bed the bed is seen, so the sheet is in no depth, and the bed gets the light of
-/// the sun (REQ-RND-163). A side wall of the same entity stays solid.
-pub(super) fn kind_over_bed(
-    entity: &RenderableEntity,
-    mesh: &GpuMesh,
-    kind: SurfaceKind,
-) -> SurfaceKind {
-    let mut bounds = mesh
-        .chunks
-        .iter()
-        .map(|chunk| chunk.bounds.transformed(&entity.transform));
-    let is_flat = entity.over_bed && bounds.all(|bounds| bounds.half_size.y <= 0.0001);
-    if is_flat && kind == SurfaceKind::Opaque {
-        SurfaceKind::Transparent
-    } else {
-        kind
-    }
-}
-
 /// A mesh with one material, as part of an entity.
 pub(super) struct Piece<'a> {
     pub entity: Entity,
@@ -58,6 +43,7 @@ pub(super) struct Piece<'a> {
     /// The textures that the material shows.
     pub textures: MaterialTextures,
     pub kind: SurfaceKind,
+    pub water: WaterInMesh,
     pub glass: [f32; 2],
     pub thin: Thin,
     pub double_sided: bool,
@@ -89,6 +75,8 @@ pub(super) struct NewTable {
     pub leveled: Vec<Leveled>,
     /// The levels of detail of the entity that is being added.
     pub levels: Option<ModelLevels>,
+    /// The level water of the entity that is being added.
+    pub sheet: Sheet,
 }
 
 impl NewTable {
@@ -140,6 +128,46 @@ impl RenderState {
         self.models.get(&model?)?.levels().cloned()
     }
 
+    /// Adds what light meets of a piece whose row this is: bounced light, and the rays of the
+    /// shadow of a lamp. Neither meets what is seen through, nor water over its bed.
+    pub(super) fn add_solid_part(
+        &mut self,
+        new: &mut NewTable,
+        piece: &Piece<'_>,
+        (row, place): (u32, &Mat4),
+    ) {
+        // Bounced light does not meet what is not seen, and the rays of a lamp do not meet what
+        // casts no shadow (REQ-RND-157).
+        let proxy = piece.is_seen().then(|| self.solid_proxy(piece, place));
+        if let Some(mesh) = proxy.flatten() {
+            new.traced.push(TraceObject {
+                mesh,
+                row,
+                size: piece.mesh.radius(),
+                albedo: self.average_albedo(piece.material, piece.textures[0]),
+                emissive: self.average_emission(piece.material, piece.textures[3]),
+                cover: self.cover(piece),
+            });
+        }
+        if !piece.casts_shadows() || !RasterRays::wants(&self.context, &self.settings.config) {
+            return;
+        }
+        let Some(mesh) = self.solid_mesh(piece, place) else {
+            return;
+        };
+        let coverage = piece.textures[0]
+            .filter(|_| piece.material.base_color_texture.is_some())
+            .and_then(|id| self.textures.raster_coverage(id));
+        new.rays.push(RasterPiece {
+            entity: piece.entity,
+            piece: piece.piece,
+            row,
+            mesh,
+            material: piece.material.clone(),
+            coverage,
+        });
+    }
+
     /// What the camera sees in a frame, `seconds` after the one before, with the levels of
     /// detail that it chooses. The surface of `water` changes at once, since its pass draws over
     /// what the camera sees of it.
@@ -169,7 +197,9 @@ impl RenderState {
         );
         // The views of the frame show the water as an ordinary surface.
         let water = water.filter(|_| config.debug.mode.is_none());
-        let lists = table.camera_lists(queue, (view, &camera.projection), eye, water);
+        let mirrors = config.water_reflection != WaterReflection::SkyAndProbes;
+        let mirror = mirrors.then(|| config.render_size(self.dimensions()));
+        let lists = table.camera_lists(queue, (view, &camera.projection), eye, water, mirror);
         let transparent = config.transparent != Transparent::None;
         table.count_camera(&lists, config.surface != Surface::None, transparent);
         lists

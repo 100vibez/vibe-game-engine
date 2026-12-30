@@ -63,14 +63,16 @@ fn light_at(scene: &TestScene, config: &RenderConfig, places: &[Vec3]) -> Option
 }
 
 /// What a red cube adds to a polished stone whose top is at `top`, at the place where the
-/// stone shows it. The water is at a height of 0.
-fn cube_in_the_stone(way: (Surface, WaterBed), top: f32) -> Option<f32> {
+/// stone shows it. The water is at a height of 0, and as deep as `deepest` says.
+fn cube_in_the_stone(way: (Surface, WaterBed), top: f32, deepest: Option<f32>) -> Option<f32> {
     let light = |glow| {
         let eye = Vec3::new(0., top + 2., 4.);
         let mut scene = TestScene::new(eye, Vec3::new(0., top, 0.));
         let stone = mirror(Vec3::ONE);
         scene.cube(Vec3::new(0., top - 0.5, 0.), Vec3::new(8., 1., 8.), stone);
-        water(&mut scene, Vec3::ZERO, &clear(0.3));
+        if let Some(deepest) = deepest {
+            water(&mut scene, Vec3::ZERO, &clear(deepest));
+        }
         let cube = Vec3::new(0., top + 2., -4.);
         scene.cube(cube, Vec3::new(2., 1.6, 1.), glowing(Vec3::X, glow));
         scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
@@ -84,16 +86,27 @@ fn cube_in_the_stone(way: (Surface, WaterBed), top: f32) -> Option<f32> {
 #[test]
 fn req_rnd_163_a_polished_stone_under_water_lays_no_reflection_on_top_of_it() {
     for way in WAYS {
-        let under = require_gpu!(cube_in_the_stone(way, -0.3));
+        let under = require_gpu!(cube_in_the_stone(way, -0.3, Some(0.3)));
         println!("{way:?}: the cube adds {under:.3} to the stone under water");
         assert!(under.abs() < 0.01);
+    }
+}
+
+// A pool that has run dry has no water that could keep a reflection off its ground.
+#[test]
+fn req_rnd_163_water_without_a_depth_of_its_own_is_no_water() {
+    for way in WAYS {
+        let without = require_gpu!(cube_in_the_stone(way, -0.3, None));
+        let dry = cube_in_the_stone(way, -0.3, Some(0.)).expect("same GPU");
+        println!("{way:?}: the cube adds {dry:.3} in a dry pool, {without:.3} without one");
+        assert!(without > 5. && (dry - without).abs() < 0.001 * without);
     }
 }
 
 #[test]
 fn req_rnd_163_the_same_stone_above_the_water_has_its_reflection() {
     for way in WAYS {
-        let above = require_gpu!(cube_in_the_stone(way, 0.3));
+        let above = require_gpu!(cube_in_the_stone(way, 0.3, Some(0.3)));
         println!("{way:?}: the cube adds {above:.3} to the stone above the water");
         assert!(above > 5.);
     }

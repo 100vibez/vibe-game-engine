@@ -87,18 +87,28 @@ impl MirroredPart {
             && self.frustum.intersects_sphere(bounds.center, bounds.radius)
     }
 
-    /// For flat `pieces` of water at one height, the greatest roughness of which is `roughness`.
+    /// For flat `pieces` of water at one height, the greatest roughness of which is `roughness`,
+    /// in a frame of `size` pixels.
     pub(crate) fn of(
         (view, projection): (&Mat4, &Mat4),
         water: LevelWater,
         roughness: f32,
         pieces: &[Bounds],
+        size: (u32, u32),
     ) -> Option<Self> {
         let height = pieces.first()?.center.y;
         let projection = guarded(projection);
         let reflected = projection * *view * flip(height);
+        if is_parallel(&projection) {
+            // A ripple moves the lookup by more the farther the mirrored thing is, without a
+            // bound as the angle of a perspective view gives it.
+            return Some(Self {
+                frustum: Frustum::from_view_proj(&reflected),
+                height,
+            });
+        }
         let (low, high) = covered(&reflected, pieces)?;
-        let margin = margin(&projection, water, roughness);
+        let margin = margin(&projection, water, roughness) + beside(size);
         let low = (low - margin).max(Vec2::NEG_ONE);
         let high = (high + margin).min(Vec2::ONE);
         Some(Self {
@@ -160,10 +170,27 @@ fn in_front(reflected: &Mat4, piece: &Bounds) -> Vec<Vec4> {
     before.chain(cuts).collect()
 }
 
+/// Whether all rays of a view go the same way, as those of an orthographic camera do.
+fn is_parallel(projection: &Mat4) -> bool {
+    projection.row(3).truncate() == Vec3::ZERO
+}
+
+/// The sides of the mirrored picture of a frame of this size.
+pub(super) fn half_of((width, height): (u32, u32)) -> (u32, u32) {
+    (width.div_ceil(2).max(1), height.div_ceil(2).max(1))
+}
+
+/// How far a lookup reaches beside its place for what lies between two pixels of the mirrored
+/// picture of a frame of `size` pixels: one pixel of it for the filter. Half of one more is for the
+/// shift of temporal smoothing, which is up to half a pixel of the frame.
+fn beside(size: (u32, u32)) -> Vec2 {
+    let (width, height) = half_of(size);
+    // The picture goes from -1 to 1.
+    1.5 * 2. / Vec2::new(width as f32, height as f32)
+}
+
 /// How far beside its own place a pixel of the water looks into the mirrored picture, at most.
 fn margin(projection: &Mat4, water: LevelWater, roughness: f32) -> Vec2 {
-    /// For the filter between pixels and the shift of temporal anti-aliasing.
-    const PIXELS: f32 = 0.01;
     let focal = Vec2::new(projection.x_axis.x, projection.y_axis.y).abs();
     // A tilted normal turns the mirrored ray by twice its angle. Seen from the mirrored eye the
     // place that it meets is turned by less. The turn counts most in the corner of the picture.
@@ -172,7 +199,7 @@ fn margin(projection: &Mat4, water: LevelWater, roughness: f32) -> Vec2 {
     let turned = (corner.atan() + turn).min(1.5).tan() - corner;
     let blur = 2. * BLUR * roughness.clamp(0., 1.).powi(2);
     let shape = Vec2::new(focal.x / focal.y, 1.);
-    turned.max(0.) * focal + blur * shape + PIXELS
+    turned.max(0.) * focal + blur * shape
 }
 
 #[cfg(test)]
@@ -196,9 +223,12 @@ mod tests {
         }
     }
 
+    const SIZE: (u32, u32) = (480, 270);
+
     fn part(ripples: f32, pieces: &[Bounds]) -> Option<MirroredPart> {
         let (view, projection) = camera();
-        MirroredPart::of((&view, &projection), LevelWater { ripples }, 0.1, pieces)
+        let water = LevelWater { ripples };
+        MirroredPart::of((&view, &projection), water, 0.1, pieces, SIZE)
     }
 
     /// The whole mirrored view, as it was drawn before.
@@ -246,6 +276,40 @@ mod tests {
             }
         }
         assert!(looks > 20_000, "{looks} looks");
+    }
+
+    // Near the edge of the water a lookup reads the pixel beside it, too, whatever its size is.
+    #[test]
+    fn req_rnd_093_the_filter_never_reads_past_the_part_that_is_drawn() {
+        let (view, projection) = camera();
+        let pond = sheet(Vec3::new(0., 0., -40.), 5.);
+        for size in [(480, 270), (1920, 1080), (101, 57)] {
+            let still = LevelWater { ripples: 0. };
+            let part = MirroredPart::of((&view, &projection), still, 0., &[pond], size);
+            let part = part.expect("in the view");
+            let reflected = guarded(&projection) * view * flip(0.);
+            let (low, high) = covered(&reflected, &[pond]).expect("in the view");
+            let (width, height) = half_of(size);
+            let pixel = 2. / Vec2::new(width as f32, height as f32);
+            let far = |place: Vec2| reflected.inverse().project_point3(place.extend(0.9));
+            for (corner, away) in [(low, -pixel), (high, pixel)] {
+                assert!(part.frustum.contains_point(far(corner + away)));
+                assert!(!part.frustum.contains_point(far(corner + 3. * away)));
+            }
+        }
+    }
+
+    #[test]
+    fn req_rnd_093_parallel_rays_have_the_whole_mirrored_view() {
+        let (view, _) = camera();
+        let projection = directx::orthographic(-20., 20., -11., 11., 0.1, 200.);
+        let pond = sheet(Vec3::new(0., 0., -4.), 0.5);
+        let still = LevelWater { ripples: 0. };
+        let part = MirroredPart::of((&view, &projection), still, 0., &[pond], SIZE);
+        let part = part.expect("in the view").frustum;
+        let whole = Frustum::from_view_proj(&(guarded(&projection) * view * flip(0.)));
+        let aside = Vec3::new(18., 1., -20.);
+        assert!(whole.contains_point(aside) && part.contains_point(aside));
     }
 
     #[test]

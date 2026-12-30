@@ -27,6 +27,9 @@ pub(crate) struct Report {
     pub flag: Buffer,
     answer: Buffer,
     asked: Asked,
+    /// How many frames later than it is due the answer can be read, for tests.
+    #[cfg(test)]
+    pub delay: u32,
 }
 
 impl Report {
@@ -42,7 +45,20 @@ impl Report {
             flag,
             answer,
             asked: Asked::Nothing,
+            #[cfg(test)]
+            delay: 0,
         }
+    }
+
+    /// The frames until the answer is read.
+    #[cfg(not(test))]
+    fn due(&self) -> u32 {
+        FRAMES
+    }
+
+    #[cfg(test)]
+    fn due(&self) -> u32 {
+        FRAMES + self.delay
     }
 
     /// Forgets the question: what it was about has changed.
@@ -68,7 +84,7 @@ impl Report {
                 log::warn!("An answer of the graphics card did not come: {error}");
             }
         }
-        let known = ready.get().copied().filter(|_| frames >= FRAMES);
+        let known = ready.get().copied().filter(|_| frames >= self.due());
         let Some(can_be_read) = known else {
             self.asked = Asked::Mapped(frames, ready);
             return false;

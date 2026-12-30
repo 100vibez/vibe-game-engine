@@ -14,9 +14,11 @@ Z, with X the fastest, as little-endian unsigned 16-bit numbers:
 
 The picture has one pixel for each point, and holds numbers and no colour. Red is the square root of
 the depth over the greatest depth, so that shallow water has the finest steps. Green is the distance
-to the nearest dry point, up to `--reach` metres. Blue is what red is, for a dry point: how far it
-stands above the water. With it the shore lies where the ground meets the water, between two points.
-A mesh that is tucked into the bank is dry there and no fault.
+to the nearest dry point, up to `--reach` metres. Blue is what red is, for a dry point: the square
+root of how far it stands above the water, over the highest dry point beside a wet one. With it the
+shore lies where the ground meets the water, between two points, however steep the bank is. Ground
+farther away that is higher has the greatest blue. A mesh that is tucked into the bank is dry there
+and no fault.
 
 It refuses water that has no bed, a bank that is lower than the water beside its outline, and a grid
 that does not cover the outline. An outlet, where water does leave, is named with `--open X Z R`.
@@ -32,6 +34,7 @@ import struct
 import sys
 import zlib
 from array import array
+from collections.abc import Sequence
 from pathlib import Path
 
 FAR = 1e20
@@ -119,6 +122,12 @@ def from_outline(grid: Grid, x: float, z: float) -> float:
     return found
 
 
+def is_open(grid: Grid, index: int, open_at: list[list[float]]) -> bool:
+    """Whether a point is at an outlet, where the water does leave."""
+    x, z = grid.place(index)
+    return any(math.hypot(x - ox, z - oz) <= r for ox, oz, r in open_at)
+
+
 def low_banks(grid: Grid, wet_side: bytearray, open_at: list[list[float]]) -> list[int]:
     """Points of the land that are lower than the water and hang together with its outline.
 
@@ -127,12 +136,8 @@ def low_banks(grid: Grid, wet_side: bytearray, open_at: list[list[float]]) -> li
     """
 
     def is_low(index: int) -> bool:
-        x, z = grid.place(index)
-        return (
-            not wet_side[index]
-            and grid.heights[index] < grid.level
-            and not any(math.hypot(x - ox, z - oz) <= r for ox, oz, r in open_at)
-        )
+        is_lower = not wet_side[index] and grid.heights[index] < grid.level
+        return is_lower and not is_open(grid, index, open_at)
 
     todo = [
         index
@@ -202,8 +207,7 @@ def bake(file: Path, reach: float, open_at: list[list[float]]) -> tuple[bytes, d
     wet_side = inside(grid)
     under = [grid.level - h for h in grid.heights]
     depth = [max(d, 0.0) if w else 0.0 for d, w in zip(under, wet_side)]
-    deepest = max(depth)
-    if deepest <= 0:
+    if max(depth) <= 0:
         raise Refused("the water has no bed: nothing inside its outline is lower than the water")
     low = low_banks(grid, wet_side, open_at)
     if low:
@@ -214,20 +218,38 @@ def bake(file: Path, reach: float, open_at: list[list[float]]) -> tuple[bytes, d
             f"at most by {under[worst]:.3f} m at {x:.2f}, {z:.2f}"
         )
     shore = shore_distance(grid, depth)
+    wet = [d > 0 and touches(wet_side, grid, i) for i, d in enumerate(under)]
+    # Behind an outlet the ground can fall far, and the water does not stand there.
+    stands = (i for i, w in enumerate(wet) if w and (wet_side[i] or not is_open(grid, i, open_at)))
+    deepest = max(under[index] for index in stands)
+    # A place is read from the four points around it, so what stands beside no wet point can be
+    # lower than it is without moving the shore.
+    beside_wet = (-d for i, d in enumerate(under) if d <= 0 and touches(wet, grid, i))
+    highest = max(beside_wet, default=0.0) or deepest
     pixels = bytearray()
-    for index, distance in enumerate(shore):
-        root = round(255 * math.sqrt(min(abs(under[index]) / deepest, 1.0)))
-        # Land that the water does not touch is as high as the picture can say.
-        near = wet_side[index] or any(wet_side[other] for other in beside(grid, index))
-        red, blue = (root, 0) if near and under[index] > 0 else (0, root if near else 255)
+    for distance, d, is_wet in zip(shore, under, wet):
+        red = root(d / deepest) if is_wet else 0
+        # Lower ground that the water does not touch is as high as the picture can say.
+        blue = 0 if is_wet else root(-d / highest) if d <= 0 else 255
         pixels += bytes((red, min(round(255 * distance / reach), 255), blue))
     return png(grid.nx, grid.nz, bytes(pixels)), {
         "deepest": round(deepest, 4),
+        "highest": round(highest, 4),
         "corner": list(grid.corner),
         "size": [(grid.nx - 1) * grid.spacing, (grid.nz - 1) * grid.spacing],
         "wet": sum(d > 0 for d in depth),
         "tucked_in": sum(1 for d, w in zip(depth, wet_side) if w and d <= 0),
     }
+
+
+def touches(which: Sequence[int], grid: Grid, index: int) -> bool:
+    """Whether one of the points around a point is one of these."""
+    return any(which[other] for other in beside(grid, index))
+
+
+def root(part: float) -> int:
+    """A part of a scale as the picture holds it."""
+    return round(255 * math.sqrt(min(part, 1.0)))
 
 
 def main() -> int:
