@@ -47,7 +47,7 @@ The engine drew ground only as a model. A model of a valley is either too coarse
 
 ## Notes
 
-The arithmetic of a corner is written twice, in `terrain::corner` and in the shader; criteria 1 to 3 test the first and criteria 4 and 5 the second.
+The arithmetic of a corner is written twice, in `terrain::corner` and in the shader; criteria 1 to 3 test the first and criteria 4 and 5 the second. One test of criterion 2 reads every corner back from the shader and compares the two.
 
 Not met, and stated:
 
