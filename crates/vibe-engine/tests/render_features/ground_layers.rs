@@ -197,6 +197,25 @@ fn req_rnd_167_layers_take_the_tone_of_the_bake_and_keep_their_detail() {
         halves("toned_detail", [[80, 80, 80, 128], [180, 180, 180, 128]]).expect("there is a GPU");
     assert_eq!([dark, light].map(main_colour), ["blue"; 2]);
     assert!(light.z > 1.4 * dark.z, "{dark} and {light}");
+    // Half pale stone, half dark earth. Each keeps what it is beside the other, and the two
+    // together have the tone of the bake.
+    let ground = Ground {
+        mask: [128, 127, 0, 0],
+        colours: [
+            [high([200; 4], 255), high([200; 4], 0)],
+            [high([110; 4], 128); 2],
+        ],
+        tone: 1.0,
+        ..red()
+    };
+    let shot = shoot(
+        "toned_apart",
+        &ground,
+        (5.0, Vec3::NEG_Z),
+        &lit_afterwards(),
+    );
+    let [stone, earth] = HALVES.map(|half| shot.as_ref().expect("there is a GPU").color(half));
+    assert!(stone.z > 1.3 * earth.z, "{stone} and {earth}");
 }
 
 /// Criterion 3: the normals of a layer lean along the second coordinates, which are metres, also

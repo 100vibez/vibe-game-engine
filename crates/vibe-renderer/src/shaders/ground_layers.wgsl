@@ -24,7 +24,8 @@ struct GroundSet {
 
 struct GroundLook {
     colour: vec3<f32>,
-    // The colour that the layers here have on average. `colour` over it is their detail alone.
+    // The colour that this mixture of layers has on average, by their shares and not by which of
+    // them is on top here: over it, moss stays greener than the earth beside it.
     mean: vec3<f32>,
     roughness: f32,
     // X and Y of the normal: how it leans along the first and the second coordinate of the place.
@@ -48,6 +49,7 @@ fn ground_look(
 ) -> GroundLook {
     var colours: array<vec4<f32>, 4>;
     var tops = vec4<f32>(-2.0);
+    var mean = vec3<f32>(0.0);
     let sum = max(dot(shares, vec4<f32>(1.0)), 1e-4);
     let part = shares / sum;
     for (var i = 0u; i < 4u; i++) {
@@ -62,6 +64,7 @@ fn ground_look(
                 across * repeats,
                 down * repeats,
             );
+            mean += part[i] * ground_set.means[layer].rgb;
             // Counted from the mean height of the layer. Otherwise a scan that lies high in its own
             // range covers more of the ground than its share.
             tops[i] = part[i] + colours[i].a - ground_set.means[layer].w;
@@ -73,7 +76,6 @@ fn ground_look(
     counts /= dot(counts, vec4<f32>(1.0));
 
     var colour = vec3<f32>(0.0);
-    var mean = vec3<f32>(0.0);
     var detail = vec2<f32>(0.0);
     var slope = vec2<f32>(0.0);
     for (var i = 0u; i < 4u; i++) {
@@ -91,7 +93,6 @@ fn ground_look(
             let normal = read.xy * 2.0 - 1.0;
             let up = sqrt(max(1.0 - dot(normal, normal), 0.01));
             colour += counts[i] * colours[i].rgb;
-            mean += counts[i] * ground_set.means[layer].rgb;
             detail += counts[i] * read.zw;
             slope += counts[i] * normal / up;
         }
