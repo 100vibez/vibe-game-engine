@@ -64,13 +64,51 @@ const NARROWEST_EDGE: f32 = 1.5;
 // The angle between two reads of a disc, in radians, that spreads any number of them evenly.
 const EDGE_TURN: f32 = 2.3999632;
 
-/// Part of the light that arrives, from one shadow map, with an edge as wide as the sun makes it
-/// (REQ-RND-173).
+/// The edge that the things in the direction of the sun make at a place.
+struct SunEdge {
+    /// How far the reads spread, in texels.
+    radius: f32,
+    /// Whether every thing that was found is too near to hide a part of the sun from where it is.
+    beside: bool,
+}
+
+/// Looks for what hides a part of the sun from a place of the map, and says how wide its edge is.
 ///
 /// Seen from a place, the sun is a disc, and what is `d` metres away in its direction can hide a
-/// part of it as far as `d * SUN_RADIUS` to the side. The first reads find how far away on
-/// average the things are that do so. The second ones find how much of the disc at that distance
-/// is hidden.
+/// part of it as far as `d * SUN_RADIUS` to the side. Each thing that does so counts by the share
+/// of its disc that one read stands for, so that a thing at the ground keeps its sharp edge under
+/// a tree. Where no read found one, the things beside say how wide an edge would be: with few
+/// reads the disc of a near thing is easily missed, and the light would jump.
+fn find_sun_edge(place: vec2<f32>, depth: f32, slope: vec2<f32>, widening: f32, cascade_idx: u32) -> SunEdge {
+    let last = 1.0 / csm.cascades[cascade_idx].texel_size - 1.0;
+    let searches = max(csm.edge_taps / 2u, 1u);
+    let farthest = NARROWEST_EDGE + max(depth, 0.0) * widening;
+    var hiding = vec2<f32>(0.0);
+    var beside = vec2<f32>(0.0);
+    for (var i = 0u; i < searches; i++) {
+        let away = farthest * f32(i) / f32(searches);
+        let angle = f32(i) * EDGE_TURN;
+        let offset = away * vec2<f32>(cos(angle), sin(angle));
+        let texel = vec2<i32>(clamp(place + offset, vec2<f32>(0.0), vec2<f32>(last)));
+        let ahead = depth + dot(slope, offset) - textureLoad(sun_shadow_maps, texel, cascade_idx, 0);
+        if ahead <= 0.0 {
+            continue;
+        }
+        let disc = NARROWEST_EDGE + ahead * widening;
+        if away <= disc {
+            hiding += vec2<f32>(ahead, 1.0) / (disc * disc);
+        } else {
+            beside += vec2<f32>(ahead, 1.0);
+        }
+    }
+    let is_beside = hiding.y == 0.0;
+    let found = select(hiding, beside, is_beside);
+    let ahead = found.x / max(found.y, 1e-9);
+    return SunEdge(max(ahead * widening, NARROWEST_EDGE), is_beside);
+}
+
+/// Part of the light that arrives, from one shadow map, with an edge as wide as the sun makes it
+/// (REQ-RND-173).
 fn sample_wide_edge(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32 {
     let cascade = csm.cascades[cascade_idx];
     let size = 1.0 / cascade.texel_size;
@@ -83,31 +121,15 @@ fn sample_wide_edge(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32
     let depth_per_metre = length(vec3<f32>(matrix[0].z, matrix[1].z, matrix[2].z));
     let widening = SUN_RADIUS * 0.5 * size / (cascade.reach * depth_per_metre);
 
-    // The reads lie closer to each other in the middle, where near things count.
-    let searches = max(csm.edge_taps / 2u, 1u);
-    let farthest = NARROWEST_EDGE + max(depth, 0.0) * widening;
-    var ahead = 0.0;
-    var found = 0.0;
-    for (var i = 0u; i < searches; i++) {
-        let away = farthest * (f32(i) + 0.5) / f32(searches);
-        let angle = f32(i) * EDGE_TURN;
-        let offset = away * vec2<f32>(cos(angle), sin(angle));
-        let texel = vec2<i32>(clamp(place + offset, vec2<f32>(0.0), vec2<f32>(size - 1.0)));
-        let caster = textureLoad(sun_shadow_maps, texel, cascade_idx, 0);
-        let before = depth + dot(slope, offset) - caster;
-        if before > 0.0 && away <= NARROWEST_EDGE + before * widening {
-            ahead += before;
-            found += 1.0;
-        }
-    }
-
-    let radius = max(ahead / max(found, 1.0) * widening, NARROWEST_EDGE);
+    let edge = find_sun_edge(place, depth, slope, widening, cascade_idx);
     var lit = 0.0;
     for (var i = 0u; i < csm.edge_taps; i++) {
-        let away = radius * sqrt((f32(i) + 0.5) / f32(csm.edge_taps));
+        let away = edge.radius * sqrt((f32(i) + 0.5) / f32(csm.edge_taps));
         let angle = f32(i) * EDGE_TURN;
         let offset = away * vec2<f32>(cos(angle), sin(angle));
-        let expected = clamp(depth + dot(slope, offset), 0.0, 1.0);
+        // Beside things count only from the distance at which they hide the sun this far aside.
+        let least = select(0.0, max(away - NARROWEST_EDGE, 0.0) / widening, edge.beside);
+        let expected = clamp(depth + dot(slope, offset) - least, 0.0, 1.0);
         let uv = (place + offset) * cascade.texel_size;
         lit += textureSampleCompareLevel(sun_shadow_maps, csm_sampler, uv, cascade_idx, expected);
     }
