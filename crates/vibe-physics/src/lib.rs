@@ -49,6 +49,8 @@ mod plugin;
 #[cfg(dim3)]
 mod points;
 mod query;
+#[cfg(dim3)]
+mod seams;
 mod shape;
 mod step;
 mod step_poses;
