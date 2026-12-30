@@ -73,10 +73,8 @@ impl ScenePicture {
     ) -> Result<PictureReport, String> {
         self.read_from(session)?;
         // The render settings of the project (REQ-EDITOR-095), in the view mode of the
-        // viewport (REQ-EDITOR-145).
-        let config = session.viewport_render().0;
-        self.renderer
-            .configure(session.view_mode.applied_to(config));
+        // viewport (REQ-EDITOR-145), with what only casts a shadow shown (REQ-RND-157).
+        self.renderer.configure(session.scene_picture_config());
         self.renderer.resize(size[0], size[1]);
         let (position, rotation, camera) = engine_camera(&session.camera);
         self.renderer.look_from(position, rotation, camera);

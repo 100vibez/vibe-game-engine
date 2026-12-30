@@ -78,6 +78,7 @@ pub mod places;
 pub mod shader;
 pub mod shadow;
 pub mod sky;
+pub mod sky_openness;
 pub mod sprite;
 pub mod text;
 pub mod texture_utils;
@@ -104,7 +105,7 @@ pub use local_exposure::LocalExposureSettings;
 pub use material::{
     Material, MaterialTextures, ModelUniform, TextureFlags, TextureMapping, UnlitModelUniform,
 };
-pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType, SecondCoordinates};
+pub use mesh::{GpuMesh, Mesh, MeshData, MeshShadow, MeshSource, PrimitiveType, SecondCoordinates};
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use pixel_art::PixelArtView;
 pub use places::{Place, Places};
@@ -150,7 +151,7 @@ pub use rounding::{Dithering, SceneDithering};
 pub use slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
     LightThrough, LitAir, LocalExposure, MeshLevelSettings, MeshLevels, Occlusion, PlacesDrawn,
-    Reflections, Smoothing, SunShadows, Surface, Transparent,
+    Reflections, SkyOpenness, Smoothing, SunShadows, Surface, Transparent,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

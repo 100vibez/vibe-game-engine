@@ -400,6 +400,7 @@ fn create_targets(graph: &mut RenderGraph, plan: &FramePlan, reads: Reads) -> Fr
         lamp_shadows: None,
         ray_shadows: None,
         probes: None,
+        open_sky: None,
         reflection_probes: None,
         air: None,
         lit_air: None,

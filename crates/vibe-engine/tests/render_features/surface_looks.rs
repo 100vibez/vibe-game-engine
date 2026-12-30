@@ -58,7 +58,7 @@ pub fn add_ball(scene: &mut TestScene, centre: Vec3, material: Material) {
     let source = MeshSource::Primitive(PrimitiveType::Sphere { subdivisions: 128 });
     let ball = scene.doc.spawn("Ball").position_vec(centre);
     let ball = ball.uniform_scale(2.0 * RADIUS).material(material);
-    ball.component("Mesh", &Mesh { source }).build();
+    ball.component("Mesh", &Mesh::from(source)).build();
 }
 
 /// A renderer of pictures of [`SIZE`], or `None` without a GPU.

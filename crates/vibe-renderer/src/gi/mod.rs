@@ -49,6 +49,7 @@ pub(crate) use layers::{Folded, Layers, GRID_EVERY};
 use probes::read_back as probes_read_back;
 pub(crate) use probes::{skip_table, Picture};
 pub use probes::{LightSources, ProbeResources, Probes};
+pub(crate) use proxy::detailed_triangles;
 pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
 pub use reach::ProbeReach;
 pub(crate) use rounds::Rounds;

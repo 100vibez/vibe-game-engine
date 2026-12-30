@@ -78,9 +78,17 @@ struct Look {
     /// The distances between which fewer and fewer are drawn.
     thinned: [u32; 2],
     /// What is drawn of each, and where it has holes if it is masked.
-    drawn: Vec<(Drawing, Option<[u32; 8]>)>,
+    drawn: Vec<(Drawing, Option<[u32; 6]>)>,
     /// Whether it moves with its entity: the maps that are kept do not have it then.
     moving: bool,
+    /// Which of its parts the views show, and which cast a shadow (REQ-RND-157).
+    shown: Vec<[bool; 2]>,
+}
+
+impl Look {
+    fn casts(&self) -> bool {
+        self.shown.iter().any(|[_, casts]| *casts)
+    }
 }
 
 /// A [`BatchKey`] as numbers: which buffers and which material, by where they are in memory.
@@ -292,6 +300,9 @@ impl ObjectTable {
                 thinned: tile.thinned.map(f32::to_bits),
                 drawn: drawn.collect(),
                 moving: objects.iter().any(|placed| placed.object.moving),
+                shown: (objects.iter())
+                    .map(|PlacedObject { object, .. }| [object.seen, object.is_caster()])
+                    .collect(),
             };
             (look, tile.bounds)
         };
@@ -306,10 +317,13 @@ impl ObjectTable {
         let gone = before.iter().filter(|(look, _)| !new.contains(look));
         let come = now.iter().filter(|(look, _)| !old.contains(look));
         for (look, bounds) in gone.chain(come) {
+            // What casts no shadow changes no map of shadows (REQ-RND-157).
+            let casts = look.casts();
             self.changes.push(*bounds);
-            self.changed_entities.push(Some(look.entity));
+            self.changed_entities.push(casts.then_some(look.entity));
             if !look.moving {
                 self.still_changes.push(*bounds);
+                self.still_casters.changes.extend(casts.then_some(*bounds));
             }
         }
     }
@@ -363,9 +377,14 @@ impl ObjectTable {
     /// detail of them.
     pub(super) fn note_all_tiles(&mut self) {
         for tile in &self.placed.tiles {
+            let objects = &self.placed.objects[tile.objects.clone()];
+            let casts = objects.iter().any(|placed| placed.object.is_caster());
             self.changes.push(tile.bounds);
-            self.changed_entities.push(Some(tile.entity));
+            self.changed_entities.push(casts.then_some(tile.entity));
             self.still_changes.push(tile.bounds);
+            self.still_casters
+                .changes
+                .extend(casts.then_some(tile.bounds));
         }
     }
 

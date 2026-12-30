@@ -5,7 +5,7 @@ use std::path::Path;
 use super::{MAGIC, MODEL_FORM_VERSION};
 use crate::model::{
     AlphaMode, ClipTrack, MeshInModel, MeshPart, Model, ModelClip, ModelError, ModelMaterial,
-    ModelNode, ModelTexture, TexturePlacement,
+    ModelNode, ModelTexture, NodeShadow, TexturePlacement,
 };
 use crate::PictureSettings;
 
@@ -76,6 +76,12 @@ fn node(input: &mut Reader) -> Result<ModelNode, ModelError> {
         parent,
         mesh,
         transform,
+        shadow: match input.u8()? {
+            0 => NodeShadow::Casts,
+            1 => NodeShadow::None,
+            2 => NodeShadow::Only,
+            _ => return Err(ModelError::NotTheForm("a shadow is not 0, 1 or 2".into())),
+        },
     })
 }
 

@@ -14,7 +14,7 @@ use vibe_core::ecs::Tick;
 use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
-    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshSource, Places, SceneBloom,
+    fog::FogSettings, Camera, Lighting, Material, Mesh, MeshShadow, MeshSource, Places, SceneBloom,
     SceneBouncedLight, SceneFilm, SceneGrade, SceneSmoothing, Skybox,
 };
 
@@ -74,6 +74,8 @@ pub(crate) struct RenderableEntity {
     pub model: Option<AssetId>,
     /// The places at which the mesh is drawn, if not where the entity is (REQ-RND-158).
     pub places: Option<Places>,
+    /// Whether the scene lets it be seen and cast a shadow (REQ-RND-157).
+    pub shadow: MeshShadow,
 }
 
 /// Copies of the components of an entity, and when they were changed last.
@@ -236,6 +238,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                     mesh: Arc::clone(&known.mesh.1),
                     model: known.mesh.2,
                     places: at_many.cloned(),
+                    shadow: mesh.shadow,
                 }
             })
             .collect()

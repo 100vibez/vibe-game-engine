@@ -36,14 +36,16 @@ pub(crate) fn frame_view(world: &mut World, watched: &[Uuid]) -> FrameView {
     }
 }
 
-/// Where every entity of the scenes of the world that has a mesh or a sprite is drawn in the
-/// last frame, by its id.
+/// Where every entity of the scenes of the world that has a sprite, or a mesh that is seen, is
+/// drawn in the last frame, by its id. A mesh that only casts a shadow is drawn nowhere
+/// (REQ-RND-157), so the editor is told no place for it and a click goes through it.
 pub(super) fn all_places(world: &World) -> Vec<(Uuid, Mat4)> {
     let Some(ids) = world.get_resource::<EntityIdMap>() else {
         return Vec::new();
     };
     let drawn = |entity: Entity| {
-        world.get::<Mesh>(entity).is_some() || world.get::<Sprite>(entity).is_some()
+        let mesh = world.get::<Mesh>(entity);
+        mesh.is_some_and(|mesh| mesh.shadow.is_seen()) || world.get::<Sprite>(entity).is_some()
     };
     let mut places: Vec<_> = ids
         .iter()

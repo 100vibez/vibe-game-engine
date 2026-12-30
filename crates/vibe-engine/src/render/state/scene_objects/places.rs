@@ -242,6 +242,8 @@ impl RenderState {
                     material: material.clone(),
                     kind: piece.kind,
                     double_sided: piece.double_sided,
+                    seen: piece.is_seen(),
+                    cast_shadows: piece.casts_shadows(),
                     hides_repeats,
                     row: firsts[number],
                     local: chunk.bounds,

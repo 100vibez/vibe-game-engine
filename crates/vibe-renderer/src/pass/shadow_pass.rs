@@ -19,7 +19,7 @@ use wgpu::{
 };
 
 use crate::csm::{cascade_center, reach_scale, Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
-use crate::objects::{Bounds, DrawObject, ObjectTable, SurfaceKind, Viewer};
+use crate::objects::{Bounds, DrawObject, ObjectTable, Viewer};
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
@@ -111,11 +111,13 @@ impl ShadowPass {
         let valid = state.kept[layer].take().and_then(|mut kept| {
             let cascade = kept.cascade;
             let sees = |places: &[Bounds]| places.iter().any(|p| cascade.sees(p.center, p.radius));
-            changed = sees(table.changes());
-            kept.lacks_settled |= sees(table.settled());
+            // What casts no shadow changes no map when it moves (REQ-RND-157).
+            changed = (table.caster_changes()).any(|(_, p)| cascade.sees(p.center, p.radius));
+            let (still_changes, settled) = table.still_casters();
+            kept.lacks_settled |= sees(settled);
             let off = cascade.center.distance(eye) + (cascade.reach - reach).abs();
             let moved = off > FREE_MOVE * reach;
-            let is_outdated = sees(table.still_changes()) || (changed && kept.lacks_settled);
+            let is_outdated = sees(still_changes) || (changed && kept.lacks_settled);
             ((kept.setting - setting).abs() < 1e-3 && !moved && !is_outdated).then_some(kept)
         });
         let redraw = valid.is_none();
@@ -138,7 +140,7 @@ impl ShadowPass {
             self.draw(ctx, table, still, light, LoadOp::Clear(1.0), false);
         }
         copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
-        if table.any_moves(sees) {
+        if table.any_moves(|object| object.is_caster() && sees(object)) {
             self.draw(
                 ctx,
                 table,
@@ -162,10 +164,8 @@ impl ShadowPass {
         moving: bool,
     ) {
         let target = layer_view(maps, layer);
-        let list = table.list_for(ctx.queue, None, Viewer::of_sun_map(cascade), |object| {
-            object.kind != SurfaceKind::Transparent
-                && object.moving == moving
-                && cascade.sees(object.bounds.center, object.bounds.radius)
+        let list = table.list_casters(ctx.queue, Viewer::of_sun_map(cascade), |object| {
+            object.moving == moving && cascade.sees(object.bounds.center, object.bounds.radius)
         });
         crate::work::count_sun_map(layer, table.counts_of(&list));
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {

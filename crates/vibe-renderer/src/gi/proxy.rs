@@ -89,6 +89,14 @@ impl ProxyMesh {
 pub fn scene_triangles<'a>(
     objects: impl Iterator<Item = (&'a TraceObject, Mat4)>,
 ) -> Vec<TraceTriangle> {
+    detailed_triangles(objects).0
+}
+
+/// The same, and how many triangles each object has. The detail of an object depends on all others,
+/// so it can change when something far away comes or goes.
+pub(crate) fn detailed_triangles<'a>(
+    objects: impl Iterator<Item = (&'a TraceObject, Mat4)>,
+) -> (Vec<TraceTriangle>, Vec<usize>) {
     let coarsest = LEVEL_TRIANGLES.len() - 1;
     let mut objects: Vec<_> = (0..)
         .zip(objects)
@@ -98,6 +106,7 @@ pub fn scene_triangles<'a>(
             (object, transform, size, coarsest, number)
         })
         .collect();
+    let mut counts = vec![0; objects.len()];
     objects.sort_by(|a, b| b.2.total_cmp(&a.2));
     let count = |object: &TraceObject, level| object.mesh.level(level).len();
 
@@ -113,8 +122,11 @@ pub fn scene_triangles<'a>(
         *chosen = (0..coarsest).find(fits).unwrap_or(coarsest);
         total = rest + count(object, *chosen);
     }
+    for (object, _, _, level, number) in &objects {
+        counts[*number as usize] = count(object, *level);
+    }
     let triangles = objects.iter();
-    triangles
+    let triangles = triangles
         .flat_map(|(object, transform, _, level, number)| {
             let triangles = object.triangles(*transform, *level);
             triangles.map(|triangle| TraceTriangle {
@@ -122,7 +134,8 @@ pub fn scene_triangles<'a>(
                 ..triangle
             })
         })
-        .collect()
+        .collect();
+    (triangles, counts)
 }
 
 /// Moves all vertices in a cell to their average, and drops what becomes flat.
@@ -167,9 +180,16 @@ pub struct TraceObject {
     pub albedo: Vec3,
     /// Light that the surface sends out.
     pub emissive: Vec3,
+    /// The part of the light that it holds back: less than 1 with a mask.
+    pub cover: f32,
 }
 
 impl TraceObject {
+    /// Its colour as the rays know it, with 8 bits for each channel.
+    pub(crate) fn colour(&self) -> u32 {
+        TraceTriangle::new([Vec3::ZERO; 3], self.albedo, Vec3::ZERO).albedo
+    }
+
     /// The triangles of a level in the world.
     fn triangles(&self, transform: Mat4, level: usize) -> impl Iterator<Item = TraceTriangle> + '_ {
         let mirrored = transform.determinant() < 0.0;
@@ -259,6 +279,7 @@ mod tests {
             size: 1.0,
             albedo: Vec3::ONE,
             emissive: Vec3::ZERO,
+            cover: 1.0,
         };
         let one = scene_triangles([(&object, Mat4::IDENTITY)].into_iter()).len();
         assert_eq!(one, object.mesh.triangles().len());
