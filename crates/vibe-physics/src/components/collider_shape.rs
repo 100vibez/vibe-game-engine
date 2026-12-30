@@ -20,7 +20,16 @@ pub enum ColliderShape {
     Cone { half_height: f32, radius: f32 },
     /// Convex hull from points.
     ConvexHull { points: Vec<Vec3> },
-    /// Triangle mesh (for static geometry only).
+    /// Triangles that a game makes in code, for bodies that do not move. They are cooked as
+    /// those of a model are (REQ-PHYS-025): a body slides over the edges between them.
+    ///
+    /// The cooking is done in the frame in which the collider is made, and again whenever its
+    /// triangles or its scale change. An entity that is turned off and on again, or that gets
+    /// a body, keeps the triangles that it has, and a cast with this shape builds them as
+    /// they are given. On a desktop processor of 2018 the frame that made them took 0.6 ms
+    /// for 450 triangles, 56 ms for 20,000 and 2 s for 320,000. A game that makes such
+    /// triangles again and again while it runs, and can do without the sliding, takes
+    /// [`ColliderShape::TriMeshAsGiven`].
     TriMesh {
         vertices: Vec<Vec3>,
         indices: Vec<[u32; 3]>,
@@ -29,6 +38,20 @@ pub enum ColliderShape {
     ModelTriMesh(ModelShape),
     /// The convex hull of a mesh of a model, for bodies that move (REQ-PHYS-025).
     ModelConvexHull(ModelShape),
+    // A scene in its binary form stores a shape by the place of its variant in this list
+    // (REQ-SCENE-027), so a new variant goes at the end: put anywhere else it would turn
+    // the shapes after it into other shapes in every scene stored before.
+    /// Triangles that a game makes in code, built as they are given, without the cooking of
+    /// [`ColliderShape::TriMesh`]. Making them is about four to eleven times quicker (0.2 ms
+    /// for 450 triangles, 9 ms for 20,000, 0.18 s for 320,000, on the same processor), and
+    /// the price is in the play: a body that slides over them can catch on the edges between
+    /// two triangles, hop and lose its speed. For ground that is made anew while the game
+    /// runs and that bodies fall on or rest on, not for ground that something slides or
+    /// drives along.
+    TriMeshAsGiven {
+        vertices: Vec<Vec3>,
+        indices: Vec<[u32; 3]>,
+    },
 }
 
 impl ColliderShape {

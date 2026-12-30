@@ -327,6 +327,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 |---|---|---|---|
 | `req_phys_018_many_random_casts_end_where_they_should` | `crates/vibe-physics/src/cast/tests/random.rs` | `cargo test -p vibe-physics --lib req_phys_018_many_random_casts_end_where_they_should -- --ignored --nocapture` | #1489 |
 
+### `open-defect`: a check that fails until an open issue is cured
+
+- **Why:** it fails. The sweep that the library makes for a fast body takes the next triangle of level ground for an impact, so a box that slides at 10 m/s covers up to a fifth less ground in its first second than on one box. The cure is a change of its own, whose price is to be measured first. The same check at 7 m/s, where the library makes no sweep, runs by default: `req_phys_025_a_box_goes_as_far_over_triangles_as_over_one_box`.
+- **Needs:** nothing.
+- **Asserts:** that a box goes as far over triangles as over one box, to a hundredth, in its first second and in the two after, from four starts.
+- **Decision:** #1738.
+- **Revisit:** with the cure of #1738: the test then runs by default, and this entry goes.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `req_phys_025_a_fast_box_goes_as_far_over_triangles_as_over_one_box` | `crates/vibe-physics/tests/mesh_slide.rs` | `cargo test -p vibe-physics --test mesh_slide req_phys_025_a_fast_box_goes_as_far_over_triangles_as_over_one_box -- --ignored` | #1716 |
+
 ### `kept-measurement`: a measurement kept with its results, outside the crates
 
 - **Why:** it counts the work that lamps cause when all, half or a few of them are active (REQ-CORE-028, criterion 4). The file is in no crate, so no `cargo test` of the workspace compiles it: it is kept next to its results in `devlog/measurements/2026-12-activation/`. The steps of that folder's README, "Reproduce", copy it into `vibe-engine` in an export of the measured commit, with the counters of `counters.patch`.

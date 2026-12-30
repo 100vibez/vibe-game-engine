@@ -11,7 +11,7 @@ const ABBREVIATIONS: [&str; 8] = ["ao", "ev100", "fov", "hdr", "id", "rgb", "ui"
 /// Choices whose words alone would not say what they are, or would be long: the kinds of a
 /// rigid body, the shapes of a collider made from a model or from points, the falloff
 /// of fog, what a scene takes from its project, and a tone curve whose name is not words.
-const CHOICES: [(&str, &str); 10] = [
+const CHOICES: [(&str, &str); 11] = [
     ("AsProject", "As the project"),
     ("AgX", "AgX"),
     ("NewEachFrame", "New each frame"),
@@ -20,6 +20,7 @@ const CHOICES: [(&str, &str); 10] = [
     ("ModelTriMesh", "Model (triangles)"),
     ("ModelConvexHull", "Model (convex hull)"),
     ("TriMesh", "Triangles"),
+    ("TriMeshAsGiven", "Triangles (as given)"),
     ("ConvexHull", "Convex hull"),
     ("ExponentialSquared", "Exponential²"),
 ];

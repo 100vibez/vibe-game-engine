@@ -165,7 +165,8 @@ impl PhysicsWorld {
     /// units along `direction`, whose length does not matter. A collider that the shape
     /// touches or overlaps at the start is hit at distance 0. `None` when nothing is hit,
     /// when `direction` is zero or not finite, or when the library cannot build the shape
-    /// (REQ-PHYS-012). A convex hull or a mesh is built again for each call.
+    /// (REQ-PHYS-012). A convex hull or a mesh is built again for each call, triangles as
+    /// they are given, without the cooking of a collider.
     #[must_use]
     pub fn shape_cast(
         &self,
@@ -176,7 +177,7 @@ impl PhysicsWorld {
         max_distance: f32,
         filter: &QueryFilter,
     ) -> Option<ShapeHit> {
-        let built = crate::shape::build(shape, glam::Vec3::ONE)?;
+        let built = crate::shape::build_plain(shape, glam::Vec3::ONE)?;
         let excluded = self.excluded(filter);
         let admits =
             |handle, collider: &LibraryCollider| self.admits(filter, &excluded, handle, collider);

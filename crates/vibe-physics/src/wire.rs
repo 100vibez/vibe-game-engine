@@ -14,7 +14,7 @@ impl Collider {
         if !scale.is_finite() || scale.abs().min_element() <= 0. || !valid(&self.shape) {
             return None;
         }
-        let shape = crate::shape::build(&self.shape, scale)?;
+        let shape = crate::shape::build_plain(&self.shape, scale)?;
         edges(&shape)
     }
 }
@@ -40,7 +40,8 @@ fn valid(shape: &ColliderShape) -> bool {
             radius,
         } => positive(*half_height) && positive(*radius),
         ColliderShape::ConvexHull { points } => points.len() >= 4 && points_valid(points),
-        ColliderShape::TriMesh { vertices, indices } => {
+        ColliderShape::TriMesh { vertices, indices }
+        | ColliderShape::TriMeshAsGiven { vertices, indices } => {
             !indices.is_empty() && points_valid(vertices)
         }
         ColliderShape::ModelTriMesh(_) | ColliderShape::ModelConvexHull(_) => true,

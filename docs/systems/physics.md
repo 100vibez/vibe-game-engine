@@ -188,7 +188,8 @@ Not followed: a change of the `Transform` of a parent does not move the body or 
 | `Cylinder { half_height, radius }`, along Y | `Collider::cylinder(half_height, radius)` |
 | `Cone { half_height, radius }`, along Y | `Collider::new(shape)` |
 | `ConvexHull { points }` | `Collider::new(shape)` |
-| `TriMesh { vertices, indices }` | `Collider::new(shape)` |
+| `TriMesh { vertices, indices }`: triangles made in code, cooked as those of a model | `Collider::new(shape)` |
+| `TriMeshAsGiven { vertices, indices }`: the same triangles built as they are given, four to eleven times quicker to make; a body that slides over them can catch on their edges | `Collider::new(shape)` |
 | `ModelTriMesh(ModelShape)`: the triangles of a model | `Collider::model_trimesh()`. See [Colliders from models](#colliders-from-models) |
 | `ModelConvexHull(ModelShape)`: the convex hull of a model | `Collider::model_convex_hull()` |
 
@@ -242,7 +243,7 @@ fn build_level(world: &mut World) {
 | `model` | The path of a model file, as `Mesh::asset` names it. `None`: the model that the `Mesh` of the entity draws |
 | `mesh` | `MeshOfModel::Index(n)`, the place of the mesh in the file from 0, or `MeshOfModel::Name(name)`. `None`: every mesh that the model places |
 
-- **Triangles or hull.** `ModelTriMesh` is for a body that does not move: a floor, a wall, stairs. Two triangle shapes do not touch each other, so a body that moves takes `ModelConvexHull`. Vertices at the same place are joined, and a body slides over the edges between triangles without bumping, from either side of the surface.
+- **Triangles or hull.** `ModelTriMesh` is for a body that does not move: a floor, a wall, stairs. Two triangle shapes do not touch each other, so a body that moves takes `ModelConvexHull`. Vertices at the same place are joined, and a body slides over the edges between triangles without bumping, from either side of the surface. The same holds for triangles that a game makes in code (`TriMesh`); those are cooked in the frame in which the collider is made, which takes 0.6 ms for 450 triangles, 56 ms for 20 000 and two seconds for 320 000 in one mesh (a desktop processor of 2018), so a large ground is better made of many meshes or as a model. The frame in which a collider is made pays for the cooking, and each frame in which its triangles or its scale change; turning the entity off and on again or giving it a body does not cook again, and a cast with such a shape builds it without the cooking. Ground that a game makes anew while it runs can be `TriMeshAsGiven`: built as given, at the old cost, for things that fall or rest on it and not for things that slide or drive along it.
 - **Where.** Each mesh is where the nodes of the file put it, as it is drawn. A mesh that no node places is at the origin of the model. The shape has the scale of the entity, and follows a change of it ([REQ-PHYS-026](../requirements/physics/REQ-PHYS-026.md)).
 - **Before the model is loaded** the entity has no collider, and its body is disabled: it stays where it is, and joins the simulation when its collider is made. `ModelColliders::waiting` counts these entities. A body does not wait for the collider of another entity, so a crate above a floor whose collider waits falls through it. A game starts a level when `AssetQueue::is_idle` and `ModelColliders::is_idle`, or keeps `PhysicsConfig::paused` until then ([REQ-PHYS-027](../requirements/physics/REQ-PHYS-027.md)).
 - **When no shape can be made**, the entity has no collider, and its body moves as a body without one. A missing model file is logged once, by the loader. A mesh that the model does not have, a mesh without triangles, or an entity that draws no model is logged once for each change of the `Collider`.
