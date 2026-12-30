@@ -170,7 +170,12 @@ impl ObjectTable {
     }
 
     /// Lists everything that the camera sees. While one level of detail gives way to another,
-    /// both are there. `water` is the level water that has a pass of its own.
+    /// both are there.
+    ///
+    /// `water` is the level water of the scene, or `None` without one. Its level meshes that the
+    /// camera sees from above are in [`CameraLists::water`] alone, or in no list if it has a
+    /// depth, for a pass that lights them. A caller without such a pass gives `None`. Everything
+    /// else of the entity is in the list of its kind.
     #[must_use]
     pub fn camera_lists(
         &self,
@@ -199,9 +204,16 @@ impl ObjectTable {
             });
             water_pieces(&self.objects, water.entity, (&frustum, eye.y), is_seen)
         });
+        // Each piece by itself: the pieces of a large mesh share a row, and one at another height
+        // is no water.
         let is_water = |object: &DrawObject| {
-            let same = |index: &usize| self.objects[*index].row == object.row;
+            let same = |index: &usize| std::ptr::eq(&raw const self.objects[*index], object);
             water_objects.iter().any(same)
+        };
+        let water = if has_depth || water_objects.is_empty() {
+            DrawList::default()
+        } else {
+            self.list_all(queue, None, is_water)
         };
         let is_opaque = sees(SurfaceKind::Opaque);
         let is_transparent = sees(SurfaceKind::Transparent);
@@ -209,7 +221,7 @@ impl ObjectTable {
             opaque: self.list_all(queue, Some(eye), |object| {
                 is_opaque(object) && !is_water(object)
             }),
-            water: self.list_all(queue, None, |object| !has_depth && is_water(object)),
+            water,
             masked: self.list_all(queue, Some(eye), sees(SurfaceKind::Masked)),
             transparent: self.list_back_to_front(queue, order, |object| {
                 is_transparent(object) && !is_water(object)
