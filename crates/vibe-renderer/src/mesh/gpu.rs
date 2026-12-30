@@ -78,6 +78,48 @@ impl GpuMesh {
         self
     }
 
+    /// The mesh with these pieces of it alone, for the scene of rays. Their triangles are copied
+    /// on the GPU. It needs a device that traces rays: the buffers of others cannot be read.
+    #[must_use]
+    pub fn with_only(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        chunks: &[MeshChunk],
+    ) -> Self {
+        let count = chunks.iter().map(|chunk| chunk.indices.len() as u32).sum();
+        let index_buffer = device.make_buffer(&wgpu::BufferDescriptor {
+            label: Some("Index Buffer of Pieces"),
+            size: u64::from(count) * 4,
+            usage: self.index_buffer.usage() | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let mut first = 0;
+        let copied = chunks.iter().map(|chunk| {
+            let (from, size) = (
+                u64::from(chunk.indices.start) * 4,
+                chunk.indices.len() as u32,
+            );
+            let to = u64::from(first) * 4;
+            let bytes = u64::from(size) * 4;
+            encoder.copy_buffer_to_buffer(&self.index_buffer, from, &index_buffer, to, bytes);
+            first += size;
+            MeshChunk {
+                indices: first - size..first,
+                bounds: chunk.bounds,
+            }
+        });
+        let chunks = copied.collect();
+        queue.submit([encoder.finish()]);
+        Self {
+            index_buffer: Arc::new(index_buffer),
+            num_indices: count,
+            chunks,
+            ..self.clone()
+        }
+    }
+
     /// The maps that read the second texture coordinate: `SECOND_` bits, or 0.
     #[must_use]
     pub fn second_maps(&self) -> u32 {
