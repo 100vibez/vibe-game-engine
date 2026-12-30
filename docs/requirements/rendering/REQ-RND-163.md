@@ -20,26 +20,35 @@ A scene SHALL be able to say for level water how much light it takes on each met
 ## Acceptance criteria
 
 1. `WaterDepth` on the entity of a `LevelWater` has the loss on each metre for red, green and blue, the greatest depth, and optionally a map: a picture, the place of its first point and its size, in the space of the entity. Without a map, or until it is loaded, the water is as deep as its greatest depth everywhere. A `LevelWater` without the component gives the picture that it gave before, also after the component was there and was taken away.
-2. After a depth `d`, light has gone `d` metres down and the way to the eye that the surface bends (1.333), and `exp(-loss × way)` of it is left. The colour of the water is that of its material, which the scene lights (REQ-RND-093, criterion 5); it comes in with the depth, each of red, green and blue by its own loss. The bed is seen with one share for all three, the mean of theirs, less what the surface mirrors. At depths of 0.5, 1 and 2 m both are within 0.01 of this.
+2. After a depth `d`, light has gone `d` metres down and the way to the eye that the surface bends (1.333), and `exp(-loss × way)` of it is left. The colour of the water is that of its material, which the scene lights (REQ-RND-093, criterion 5); it comes in with the depth, each of red, green and blue by its own loss. With `WaterBed::FromPicture` the bed loses each colour by its own share; with `Blended` it has one share for all three, the mean of theirs. Both are less what the surface mirrors. At depths of 0.5, 1 and 2 m both are within 0.01 of this.
 3. Between the points of the map the depth is mixed, and not what the map stores. On dry ground, also where the sheet is tucked into the bank, there is no water. From the shore the water begins over the first 3 cm of depth.
 4. The bed is lit as if there were no water: the sheet throws no shadow on it, and is in no depth, in no reflection probe and in no ray of a lamp.
 5. The water is drawn after the solid surfaces and before the reflections on the screen. A shiny wall beside it mirrors the water with the bed in it. A shiny stone under the water sends no ray, so that no reflection lies on top of the water; the same stone above the water has its reflection. Glass, sprites and with them smoke and particles take as much light from it as from ground. It has the fog of a surface at its own distance.
-6. `RenderConfig::water_reflection` is `MirroredView`, as before, or `SkyAndProbes`, which the lowest level of quality has: the water mirrors the sky and the reflection probes as every other surface does, has the highlights of the sun and of lamps, and draws no view of the scene. The water is blended over its bed in one pass, without a copy of the picture or of the depth, and reads neither.
+6. `RenderConfig::water_reflection` is `MirroredView`, as before, or `SkyAndProbes`, which the levels Low and Medium have: the water mirrors the sky and the reflection probes as every other surface does, has the highlights of the sun and of lamps, and draws no view of the scene.
 7. `scripts/water_depth.py` makes the map from a grid of heights. It refuses water without a bed, a bank that is lower than the water beside its outline, a grid that does not cover the outline, and a file of heights that is not the one named. A sheet that is tucked into the bank is no fault. A map with one point for each 0.25 m has less than 0.5 MB for a pond of 110 × 75 m.
 8. The map holds numbers and no colours. It is read without the curve of sRGB, has one size and is never compressed in blocks, whatever the settings beside its file say.
 9. A camera below the surface gets a picture without broken pixels.
+10. `RenderConfig::water_bed` is a choice of its own. With `Blended`, which the level Low has, the water is blended over its bed in one pass, without a copy of the picture or of the depth, and reads neither. With `FromPicture`, the default, which the levels from Medium on have, it reads the bed from a copy of the picture, and:
+    - the depth of each pixel is that of the thing seen there, so the top of a stone 20 cm below the surface of deep water is as clear as a bed at 20 cm, within 2 %. The map still says where water is;
+    - the ripples bend the way to the bed, and nothing that stands before or above the water comes into it, also not at its edges.
+11. The picture is copied only in a frame that has such water in it.
+12. In clear water 15 cm deep, the shadow of a wide lamp by rays has the soft edge that it has on the bare bed, within 5 % of the light, on every level. The colour of the water itself has the shadow of the shadow maps.
+13. A project chooses both in its settings, each apart from the other.
+
+## The levels of quality
+
+| Level | The bed (`WaterBed::of`) | What the water mirrors (`WaterReflection::of`) |
+|---|---|---|
+| Low | `Blended` | `SkyAndProbes` |
+| Medium | `FromPicture` | `SkyAndProbes` |
+| High, Ultra | `FromPicture` | `MirroredView` |
 
 ## What a viewer misses
 
-On every level, for now:
-
-- The bed does not waver with the ripples.
-- It fades evenly, instead of losing its red first. The colour of the water, which comes in by depth, still turns deep water green or brown.
-- What stands in the water has the depth of the bed around it, and not its own.
-
-With `SkyAndProbes` also: the water does not show the bank, a building or a thing that moves beside it, unless a reflection probe has them.
-
-The shadow of a wide lamp has a harder edge on this water than on the ground beside it. The rays that find the soft edge start from the depth of the picture, and under clear water that is the bed. So the water reads the shadow maps, as glass does. A `LevelWater` without a depth keeps the soft edge.
+- **With `SkyAndProbes` (Low, Medium):** the bank and what stands in the water are not mirrored unless a reflection probe holds them.
+- **With `Blended` (Low):** the bed does not waver with the ripples. It fades evenly, instead of losing its red first; the colour of the water, which comes in by depth, still turns deep water green or brown. What stands in the water has the depth of the bed around it, and not its own.
+- **With `FromPicture`:** the bed is what the picture has. Where the ripples would show a part of it that a thing hides or that lies outside of the picture, the water shows the part straight below instead.
+- **On every level:** the bed lies where it is drawn. A look into real water lifts it, by about a quarter of its depth from above.
 
 ## Limits
 

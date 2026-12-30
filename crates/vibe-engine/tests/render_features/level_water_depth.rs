@@ -4,8 +4,8 @@ use vibe_engine::core::Transform;
 use vibe_engine::ecs::World;
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{
-    DirectionalLight, LevelWater, Material, Mesh, QualityTier, RenderConfig, Surface, WaterDepth,
-    WaterReflection,
+    DirectionalLight, LevelWater, Material, Mesh, QualityTier, RenderConfig, Surface, WaterBed,
+    WaterDepth, WaterReflection,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -68,6 +68,7 @@ fn config(surface: Surface, water_reflection: WaterReflection) -> RenderConfig {
     let mut config = RenderConfig {
         surface,
         water_reflection,
+        water_bed: WaterBed::Blended,
         ..Default::default()
     };
     cast_shadows(&mut config);

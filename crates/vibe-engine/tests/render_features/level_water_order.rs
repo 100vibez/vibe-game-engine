@@ -5,7 +5,7 @@ use vibe_engine::ecs::World;
 use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::renderer::{
     DirectionalLight, LevelWater, Material, Mesh, QualityTier, Reflections, RenderConfig, Sprite,
-    Surface,
+    Surface, WaterDepth, WaterReflection,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -266,4 +266,25 @@ fn req_rnd_093_a_wide_lake_behind_the_camera_draws_no_mirror() {
         before > without + 1,
         "a lake in the picture draws no mirror"
     );
+}
+
+// Its two targets and its copy of the picture are made with the first water in the picture.
+#[test]
+fn req_rnd_163_a_wide_lake_with_a_bed_behind_the_camera_copies_no_picture() {
+    let scene = TestScene::with_floor(Vec3::new(0., 2., 6.), Vec3::ZERO);
+    let config = RenderConfig {
+        water_reflection: WaterReflection::SkyAndProbes,
+        ..Default::default()
+    };
+    let mut renderer = require_gpu!(scene.renderer(&config));
+    let at = |z| Transform::from_xyz(0., 0.01, z).with_scale(Vec3::new(400., 1., 400.));
+    let water = (LevelWater::default(), WaterDepth::default());
+    let lake = (at(220.), Mesh::plane(), matte(0., 0., 0.), water.0, water.1);
+    let lake = renderer.world_mut().spawn(lake);
+    renderer.run(4).expect("frames");
+    *(renderer.world_mut().get_mut::<Transform>(lake)).expect("the lake") = at(-180.);
+    renderer.run(1).expect("a frame");
+    let made = renderer.frame_counts().textures;
+    println!("{made} textures are made when the lake comes into the picture");
+    assert_eq!(made, 3);
 }

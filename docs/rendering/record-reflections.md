@@ -378,4 +378,16 @@ Its first lines describe the grid. It stops with a message when the water has no
 
 Let the sheet reach into the bank. The water ends where the ground meets it and fades over the first 3 cm of depth, so the edge of the mesh is never seen.
 
-`RenderConfig::water_reflection` says what the water mirrors. `SkyAndProbes` is for weak hardware: the water does not draw the scene a second time, and shows the sky and the nearest reflection probe.
+### The levels of quality of water
+
+Two settings of the project, under Lighting, say how water is drawn. In code they are `water_reflection` and `water_bed` of `RenderConfig`, and `WaterReflection::of(tier)` and `WaterBed::of(tier)` give those of a level.
+
+| Level | Water reflection | Water bed |
+|---|---|---|
+| Low | Sky and probes | Blended |
+| Medium | Sky and probes | From the picture |
+| High, Ultra | Mirrored view | From the picture |
+
+- **Sky and probes** draws the scene only once. The bank and what stands in the water are not mirrored unless a reflection probe holds them. Place a `ReflectionProbe` over the water, or keep the mirrored view: the two settings do not depend on each other.
+- **From the picture** lets the ripples move the bed, takes the red from it first, and gives a stone in the water the depth at which it lies.
+- **Blended** needs no copy of the picture. The bed stands still and fades evenly.
