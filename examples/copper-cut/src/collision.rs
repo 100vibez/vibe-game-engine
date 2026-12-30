@@ -44,6 +44,27 @@ pub struct Range {
     pub triangles: Vec<[u32; 3]>,
 }
 
+/// A closed rock lower than this lies loose at the foot of a rock face, in metres.
+const LOOSE: f32 = 1.0;
+
+impl Range {
+    /// Whether it is a small stone that lies loose, which a car does not meet.
+    ///
+    /// The floor of the car is 0.12 m over the road. The stones at the foot of the rock of
+    /// Fern Weir are up to 0.36 m high: a car that was held into the rock rode up on them with
+    /// the lower edge of its body, at 100 km/h onto its roof. The rock behind them, the ditch
+    /// and the bank are solid without them. This is a rule of this game, and not of the form of
+    /// a pack: the ranges have the stones as the pack gives them.
+    #[must_use]
+    pub fn is_loose_stone(&self) -> bool {
+        let heights = self.positions.iter().map(|place| place.y);
+        let (low, high) = heights.fold((f32::MAX, f32::MIN), |(low, high), y| {
+            (low.min(y), high.max(y))
+        });
+        self.kind == "rock" && self.is_convex && high - low < LOOSE
+    }
+}
+
 /// A trunk: an upright capsule.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Trunk {
@@ -225,10 +246,13 @@ fn tall(radius: f32) -> f32 {
 
 impl Solids {
     /// What stands in the world: a collider for each range and each trunk, where it is, with
-    /// its kind of surface. None of them moves. The pieces of a wall are [`joined`] to one.
+    /// its kind of surface. None of them moves. The pieces of a wall are [`joined`] to one, and
+    /// a [loose stone](Range::is_loose_stone) has none.
     #[must_use]
     pub fn colliders(&self) -> Vec<(Transform, Collider, SurfaceKind)> {
-        let ranges = joined(&self.ranges).into_iter().map(|range| {
+        let solid = |range: &Range| !range.is_loose_stone();
+        let ranges = joined(&self.ranges).into_iter().filter(solid);
+        let ranges = ranges.map(|range| {
             let shape = if range.is_convex {
                 ColliderShape::ConvexHull {
                     points: range.positions,
@@ -363,6 +387,27 @@ mod tests {
         assert!(parse(&far, &numbers)
             .expect_err("range")
             .contains("its points"));
+    }
+
+    #[test]
+    fn a_small_stone_has_no_collider_and_a_boulder_has_one() {
+        let block = |kind: &str, high: f32, is_convex| Range {
+            id: format!("{kind}-{high}"),
+            kind: kind.to_owned(),
+            surface: surface::SLOPE,
+            is_convex,
+            positions: vec![Vec3::ZERO, Vec3::X, Vec3::Z, Vec3::new(0.3, high, 0.3)],
+            triangles: vec![[0, 1, 2], [0, 3, 1], [1, 3, 2], [2, 3, 0]],
+        };
+        let met = |range: Range| {
+            let ranges = vec![range];
+            let trunks = Vec::new();
+            !Solids { ranges, trunks }.colliders().is_empty()
+        };
+        assert!(!met(block("rock", 0.67, true)), "a stone at the foot");
+        assert!(met(block("rock", 1.2, true)), "a boulder");
+        assert!(met(block("rock", 0.67, false)), "a piece of a rock face");
+        assert!(met(block("other", 0.67, true)), "a log");
     }
 
     #[test]
