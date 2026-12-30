@@ -43,7 +43,7 @@ const CUT: f32 = 4.0;
 
 /// Whether these pictures are asked for.
 pub fn is_asked(name: &str) -> bool {
-    matches!(name, "route" | "size" | "route-drive" | "views")
+    matches!(name, "route" | "size" | "route-drive" | "views" | "cost")
 }
 
 /// Draws the pictures that are `asked` for into `folder`.
@@ -69,12 +69,42 @@ pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Re
         return draw_size(&mut renderer, car, &route.recovery(at), folder);
     }
     if asked.iter().any(|name| name == "views") {
-        return draw_views(&mut renderer, car, (&route, &pack), &stations, folder);
+        let named = |view: &View| asked.contains(&format!("view-{}", view.number() + 1));
+        let mut views: Vec<View> = View::ROUND.into_iter().chain([View::COMING]).collect();
+        if views.iter().any(named) {
+            views.retain(named);
+        }
+        return draw_views(
+            &mut renderer,
+            car,
+            (&route, &pack),
+            (&stations, &views),
+            folder,
+        );
     }
+    let is_cost = asked.iter().any(|name| name == "cost");
     for at in stations {
-        draw_place(&mut renderer, car, &route, at, folder)?;
+        if is_cost {
+            cost(&mut renderer, car, &route.recovery(at), at)?;
+        } else {
+            draw_place(&mut renderer, car, &route, at, folder)?;
+        }
     }
     Ok(())
+}
+
+/// What a frame costs from the seat while the car stands at a station.
+fn cost(
+    renderer: &mut HeadlessRenderer,
+    car: Entity,
+    stands: &Transform,
+    at: f64,
+) -> Result<(), String> {
+    show(renderer, View::Seat);
+    let mut settled = *stands;
+    settled.position -= stands.up() * super::PUT_AT;
+    put(renderer, car, &settled, &seat_of(&settled));
+    super::cost::tell(renderer, &format!("seat {at:.0}"))
 }
 
 /// The car at a station, from the seat and from outside.
@@ -103,12 +133,12 @@ fn draw_place(
     Ok(())
 }
 
-/// The car on its wheels at each station, from every view of the game and the one that is coming.
+/// The car on its wheels at each station, from these views.
 fn draw_views(
     renderer: &mut HeadlessRenderer,
     car: Entity,
     (route, pack): (&Route, &Path),
-    stations: &[f64],
+    (stations, views): (&[f64], &[View]),
     folder: &Path,
 ) -> Result<(), String> {
     let solids = collision::read(&collision::folder_of(pack))?;
@@ -123,7 +153,7 @@ fn draw_views(
             seat: None,
         };
         let world = sim.app.world().resource::<PhysicsWorld>();
-        for view in View::ROUND.into_iter().chain([View::COMING]) {
+        for &view in views {
             let mut chase = Chase::default();
             chase.choose(view);
             let shot = chase.shot(&seen, (&route.course, world), 1.0 / 60.0);
@@ -330,6 +360,7 @@ fn tell(steps: &[Step], end: f64) {
 /// Each frame is waited for until the GPU has done it, so that a slow one has its place on the
 /// road. In a game the processor and the GPU work at the same time, and a frame takes less: on an
 /// Apple M5 12.6 ms where this says 21.6. Compare these times with each other only.
+/// `COPPER_TIMES=<file>` keeps the time of every frame with its station.
 fn drive(
     renderer: &mut HeadlessRenderer,
     car: Entity,
@@ -339,6 +370,7 @@ fn drive(
     let steps = driven(route, pack)?;
     tell(&steps, route.end);
     renderer.set_frame_seconds(super::EVERY as f32 / 60.0);
+    let mut every = String::from("view,station,ms\n");
     for view in [CarView::Seat, CarView::Outside] {
         scenery::show_view(renderer.world_mut(), view);
         look::expose(renderer.world_mut(), view == CarView::Seat);
@@ -355,12 +387,18 @@ fn drive(
             }
             let start = Instant::now();
             renderer.run(1)?;
-            frames.add(start.elapsed(), step.station);
+            let took = start.elapsed();
+            frames.add(took, step.station);
+            let ms = took.as_secs_f64() * 1000.0;
+            every += &format!("{view:?},{:.2},{ms:.3}\n", step.station);
         }
         println!(
             "{}",
             frames.report(&format!("{:?}, {view:?}, each waited for", look::level()))
         );
+    }
+    if let Some(file) = std::env::var_os("COPPER_TIMES") {
+        std::fs::write(file, every).map_err(|error| error.to_string())?;
     }
     Ok(())
 }

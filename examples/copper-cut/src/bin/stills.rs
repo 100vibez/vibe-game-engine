@@ -44,6 +44,8 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::QualityTier;
 
 // Beside this file a module would be taken for a program of its own.
+#[path = "stills/cost.rs"]
+mod cost;
 #[path = "stills/pad.rs"]
 mod pad;
 #[path = "stills/route.rs"]
