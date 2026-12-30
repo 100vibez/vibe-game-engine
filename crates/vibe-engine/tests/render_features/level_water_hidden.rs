@@ -1,7 +1,8 @@
 //! REQ-RND-093, criterion 2: level water changes its own pixels and what mirrors them, and
 //! nothing else (issue #1711). A sheet under the floor is in the view of the camera, and the
 //! renderer takes it for water, but it has no pixel. So the picture is the one with an ordinary
-//! sheet there, bit for bit, whatever a game has switched on.
+//! sheet there, bit for bit, whatever a game has switched on. Water over a bed is compared with a
+//! pane of glass.
 
 use crate::common::*;
 use vibe_engine::math::{Vec3, Vec4};
@@ -16,6 +17,8 @@ use vibe_engine::scene::SceneBuilderExt;
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Sheet {
     Plain,
+    /// Seen through, as water over a bed is: it throws no shadow, and no probe sees it.
+    Pane,
     Water,
     WaterOverABed,
 }
@@ -40,8 +43,13 @@ fn scene(sheet: Sheet, is_seen: bool) -> TestScene {
     let plane = scene.doc.spawn_plane().position(0., height, 0.);
     let plane = plane.scale(2., 1., 2.).material(matte(0.3, 0.3, 0.3));
     let water = LevelWater { ripples: 0. };
+    let see_through = Material {
+        base_color: Vec4::new(0.3, 0.3, 0.3, 0.5),
+        ..matte(1., 1., 1.)
+    };
     match sheet {
         Sheet::Plain => plane,
+        Sheet::Pane => plane.material(see_through),
         Sheet::Water => plane.component("LevelWater", &water),
         Sheet::WaterOverABed => {
             let depth = WaterDepth::default();
@@ -148,8 +156,12 @@ fn differences<T: PartialEq>(a: &[T], b: &[T]) -> usize {
 fn no_dry_pixel_changes(surface: Surface) {
     for (name, mut config) in choices() {
         config.surface = surface;
-        let plain = require_gpu!(pictures(&scene(Sheet::Plain, false), &config));
-        for sheet in [Sheet::Water, Sheet::WaterOverABed] {
+        let kinds = [
+            (Sheet::Plain, Sheet::Water),
+            (Sheet::Pane, Sheet::WaterOverABed),
+        ];
+        for (without, sheet) in kinds {
+            let plain = require_gpu!(pictures(&scene(without, false), &config));
             let water = pictures(&scene(sheet, false), &config).expect("same GPU");
             let light = differences(&plain.0, &water.0);
             let shown = differences(&plain.1, &water.1);
