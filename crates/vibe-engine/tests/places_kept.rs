@@ -18,8 +18,8 @@ use vibe_engine::math::{Mat4, Quat, Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::work::FrameCounts;
 use vibe_engine::renderer::{
-    Material, Mesh, MeshLevelSettings, MeshLevels, Place, Places, PlacesDrawn, ReflectionProbe,
-    RenderConfig,
+    Material, Mesh, MeshLevelSettings, MeshLevels, MeshShadow, Place, Places, PlacesDrawn,
+    ReflectionProbe, RenderConfig,
 };
 
 /// How large each of the things is.
@@ -251,4 +251,136 @@ fn req_rnd_158_a_place_that_is_another_one_leaves_in_a_reflection_probe_what_an_
     // the scene that begins with the change is not the measure here.
     assert!(unlike(&places.before, &places.kept) > 30, "nothing changed");
     assert_eq!(unlike(&places.kept, &entities.kept), 0);
+}
+
+/// A cube behind the camera of [`mirror_and_probe`], which only the picture of the probe shows.
+fn cube_at(x: f32) -> Transform {
+    Transform::from_position(Vec3::new(x, 1.0, -6.0))
+}
+
+fn coloured(color: Vec3) -> Material {
+    Material {
+        base_color: color.extend(1.0),
+        ..Material::default()
+    }
+}
+
+fn own_place() -> Places {
+    in_one_tile(vec![Place::at(Vec3::ZERO)])
+}
+
+// REQ-RND-158, criterion 5
+#[test]
+fn req_rnd_158_a_moving_mesh_that_gets_its_first_places_comes_to_rest_with_them() {
+    let model = model(&[FINE], &[]);
+    let make = |renderer: &mut HeadlessRenderer| {
+        mirror_and_probe(renderer);
+        let cube = (cube_at(3.0), Mesh::cube(), coloured(Vec3::X));
+        renderer.world_mut().spawn(cube)
+    };
+    // It moves in two frames, and in the second it gets the list. Nothing moves after that.
+    let to = |renderer: &mut HeadlessRenderer, entity, x| {
+        let world = renderer.world_mut();
+        *world.get_mut::<Transform>(entity).expect("the cube") = cube_at(x);
+    };
+    let gets_places = |renderer: &mut HeadlessRenderer, entity| {
+        to(renderer, entity, 4.0);
+        renderer.run(1).expect("a frame");
+        to(renderer, entity, 5.0);
+        renderer.world_mut().insert(entity, own_place());
+    };
+    let Some(first) = change((&model, &all()), make, gets_places, 90) else {
+        return;
+    };
+    // The control: the cube goes, and a new one with the same list stands there.
+    let is_replaced = |renderer: &mut HeadlessRenderer, entity| {
+        to(renderer, entity, 4.0);
+        renderer.run(1).expect("a frame");
+        let world = renderer.world_mut();
+        world.despawn(entity);
+        let cube = (cube_at(5.0), Mesh::cube(), coloured(Vec3::X), own_place());
+        world.spawn(cube);
+    };
+    let new = change((&model, &all()), make, is_replaced, 90).expect("a GPU");
+    let moved = unlike(&new.before, &new.kept);
+    let apart = unlike(&first.kept, &new.kept);
+    println!("the move changes {moved} pixels, the first list {apart}");
+    assert!(moved > 30, "the probe shows the cube: {moved}");
+    assert_eq!(apart, 0);
+}
+
+// REQ-RND-158, criteria 1 and 7
+#[test]
+fn req_rnd_158_another_colour_at_places_is_seen_in_a_probe_and_draws_no_map_of_the_sun() {
+    let model = model(&[FINE], &[]);
+    let of = |as_place: bool| {
+        let make = move |renderer: &mut HeadlessRenderer| {
+            mirror_and_probe(renderer);
+            let cube = (cube_at(5.0), Mesh::cube(), coloured(Vec3::X));
+            let world = renderer.world_mut();
+            let entity = world.spawn(cube);
+            if as_place {
+                world.insert(entity, own_place());
+            }
+            entity
+        };
+        let green = |renderer: &mut HeadlessRenderer, entity| {
+            renderer.world_mut().insert(entity, coloured(Vec3::Y));
+        };
+        change((&model, &all()), make, green, 90)
+    };
+    let Some(entity) = of(false) else {
+        return;
+    };
+    let place = of(true).expect("a GPU");
+    for (name, seen) in [("entity", &entity), ("place", &place)] {
+        let maps = &seen.counts.sun_maps;
+        let drawn = maps.iter().any(|map| map.draw_calls > 0);
+        let changed = unlike(&seen.before, &seen.kept);
+        println!("{name}: {changed} pixels change, a map of the sun is drawn: {drawn}");
+        assert!(!drawn, "{name}: a colour makes no shadow: {maps:?}");
+    }
+    assert!(
+        unlike(&entity.before, &entity.kept) > 30,
+        "the probe shows it"
+    );
+    assert_eq!(unlike(&place.kept, &entity.kept), 0);
+}
+
+// REQ-RND-158, criteria 1 and 7, with REQ-RND-157
+#[test]
+fn req_rnd_158_a_map_of_the_sun_is_drawn_again_for_places_when_it_is_for_an_entity() {
+    let model = model(&[FINE], &[]);
+    let of = |as_place: bool, shadow: MeshShadow| {
+        let at = Vec3::new(4.0, 0.0, -6.0);
+        let make = move |renderer: &mut HeadlessRenderer| {
+            if as_place {
+                return balls(renderer, in_one_tile(vec![Place::at(at)]));
+            }
+            let world = renderer.world_mut();
+            world.spawn((Transform::from_position(at), Mesh::asset(MODEL)))
+        };
+        let other = move |renderer: &mut HeadlessRenderer, entity| {
+            let mesh = Mesh {
+                shadow,
+                ..Mesh::asset(MODEL)
+            };
+            renderer.world_mut().insert(entity, mesh);
+        };
+        change((&model, &all()), make, other, 1)
+    };
+    // What is hidden and still casts its shadow changes no map. What casts none does.
+    for (shadow, redraws) in [(MeshShadow::Only, false), (MeshShadow::None, true)] {
+        let Some(entity) = of(false, shadow) else {
+            return;
+        };
+        let place = of(true, shadow).expect("a GPU");
+        for (name, seen) in [("entity", &entity), ("place", &place)] {
+            let maps = &seen.counts.sun_maps;
+            let drawn = maps.iter().any(|map| map.draw_calls > 0);
+            assert_eq!(drawn, redraws, "{name}, {shadow:?}: {maps:?}");
+            assert!(unlike(&seen.before, &seen.kept) > 30, "{name}, {shadow:?}");
+        }
+        assert_eq!(unlike(&place.kept, &entity.kept), 0, "{shadow:?}");
+    }
 }
