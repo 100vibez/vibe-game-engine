@@ -160,7 +160,8 @@ fn assert_built_in_names() {
             "SurfaceLooks",
             "TextInWorld",
             "TextOnScreen",
-            "WaterDepth"
+            "WaterDepth",
+            "WaterWind"
         ]
     );
 }

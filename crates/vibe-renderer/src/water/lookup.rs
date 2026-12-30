@@ -1,6 +1,7 @@
 //! Draws the visible water: the mirrored picture over its own colour, which the scene lights.
 use super::pass::{entry, missing};
 use super::seen::BoxOfWater;
+use super::wind::{STEEPEST_WAVES, WIDEST_TILT};
 use super::WaterParts;
 use crate::objects::{DrawObject, ObjectTable};
 use crate::pass::{surface_groups, NodeContext, NodeError, PassResources};
@@ -157,6 +158,19 @@ fn map_of(r: &PassResources) -> Option<&TextureView> {
     r.water.as_ref()?.depth.as_ref()?.map.as_ref()
 }
 
+/// What the shader is made with: whether there is a mirrored view, and the waves of a wind.
+fn constants_of(parts: WaterParts) -> [(&'static str, f64); 5] {
+    let mirrors = f64::from(u8::from(parts.mirrored.is_some()));
+    let (waves, looks) = parts.waves.map_or((0, 1), |w| (w.count(), w.looks()));
+    [
+        ("mirrors_view", mirrors),
+        ("wave_count", waves as f64),
+        ("tilts", looks as f64),
+        ("steepest_waves", f64::from(STEEPEST_WAVES)),
+        ("widest_tilt", f64::from(WIDEST_TILT)),
+    ]
+}
+
 /// A picture that the water is drawn into.
 fn drawn_over(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {
     RenderPassColorAttachment {
@@ -270,7 +284,6 @@ fn pipeline(
     });
     let source = surfaces.shader().source(SurfaceEntry::LevelWater);
     let module = crate::shader::create_shader_module(device, &source, "Level water");
-    let mirrors = f64::from(u8::from(parts.mirrored.is_some()));
     let entry_point = match (parts.has_depth, parts.copies_bed, parts.hides_rays) {
         (false, _, false) => "water_pixel",
         (false, _, true) => "water_pixel_marked",
@@ -294,7 +307,7 @@ fn pipeline(
             entry_point: Some(entry_point),
             targets: &targets,
             compilation_options: PipelineCompilationOptions {
-                constants: &[("mirrors_view", mirrors)],
+                constants: &constants_of(parts),
                 ..Default::default()
             },
         }),

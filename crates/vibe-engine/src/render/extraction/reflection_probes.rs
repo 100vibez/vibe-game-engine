@@ -3,6 +3,7 @@
 use vibe_core::ecs::{Active, Entity, World};
 use vibe_renderer::{
     DepthOfWater, ProbePlace, ProbeVolume, ReflectionProbe, VolumePlace, WaterBody, WaterDepth,
+    WaterWind,
 };
 
 use super::super::asset_paths;
@@ -58,6 +59,7 @@ fn water(world: &mut World) -> Option<WaterBody> {
         water: settings,
         time: world_time(world),
         depth: depth.map(|depth| DepthOfWater::of(depth, &place)),
+        wind: world.get::<WaterWind>(entity).copied(),
     })
 }
 

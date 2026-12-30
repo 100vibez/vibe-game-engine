@@ -12,7 +12,7 @@ use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
     LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, SkyOpenness,
-    Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection,
+    Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection, WaterWaves,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -233,6 +233,8 @@ pub struct RenderConfig {
     pub water_reflection: WaterReflection,
     /// How the bed is seen through level water with a depth.
     pub water_bed: WaterBed,
+    /// How many waves are drawn of those that a [`WaterWind`](crate::WaterWind) makes.
+    pub water_waves: WaterWaves,
     /// Light that passes through thin surfaces to their far side.
     pub light_through: LightThrough,
     /// Which level of detail is drawn of models that have more than one.
@@ -284,6 +286,7 @@ impl Default for RenderConfig {
             clear_coat: ClearCoat::Layer,
             water_reflection: WaterReflection::MirroredView,
             water_bed: WaterBed::FromPicture,
+            water_waves: WaterWaves::Twelve,
             light_through: LightThrough::All,
             mesh_levels: MeshLevels::of(QualityTier::High),
             transparent: Transparent::SortedBlended,

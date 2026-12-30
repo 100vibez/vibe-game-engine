@@ -4,12 +4,14 @@ use super::lookup::{Lookup, MARKS_FORMAT};
 use super::mirror::{flip, guarded, MirroredDetail, MirroredPart, Sizes};
 use super::pipeline::{target, Surface};
 use super::seen::Seen;
+use super::wind::WindUniform;
 use super::WaterParts;
 use crate::objects::{ObjectTable, SurfaceKind, Viewer};
 use crate::pass::{Node, NodeContext, NodeError, PassResources};
 use crate::pbr::CameraUniformPbr;
 use crate::reflection_probes::{begin_capture, Capture};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
+use crate::WaterWaves;
 use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -28,6 +30,7 @@ struct WaterView {
     inverse_reflected: [[f32; 4]; 4],
     wave: [f32; 4],
     depth: DepthUniform,
+    wind: WindUniform,
 }
 
 struct View {
@@ -38,10 +41,19 @@ struct View {
 
 impl View {
     /// For a frame with `rows` rows of pixels.
-    fn new(r: &PassResources, height: f32, body: &crate::WaterBody, rows: u32) -> Self {
+    fn new(
+        r: &PassResources,
+        height: f32,
+        body: &crate::WaterBody,
+        (rows, waves): (u32, usize),
+    ) -> Self {
         let ripple = body.water.ripples.clamp(0., 2.);
         let time = body.time.unwrap_or_default();
         let depth = body.depth.as_ref().map(DepthOfWater::uniform);
+        let wind = body
+            .wind
+            .as_ref()
+            .map(|wind| wind.uniform(waves, f64::from(time), r.camera_position));
         let flip = flip(height);
         let view = r.camera_view * flip;
         let eye = flip.transform_point3(r.camera_position);
@@ -52,6 +64,7 @@ impl View {
             inverse_reflected: reflected.inverse().to_cols_array_2d(),
             wave: [ripple, time, height, 0.],
             depth: depth.unwrap_or_default(),
+            wind: wind.unwrap_or_default(),
         };
         let mut surface = CameraUniformPbr::from_matrices(view, projection, eye);
         surface.exposure[1] = height;
@@ -69,6 +82,7 @@ pub(crate) struct WaterPass {
     /// Whether something hides the water, for which nothing need be mirrored.
     seen: Option<Mutex<Seen>>,
     size: [u32; 2],
+    waves: usize,
     targets: OnceLock<[TextureView; 2]>,
     /// The copy of the picture that has the bed, if the water reads it from there.
     behind: Option<OnceLock<TextureView>>,
@@ -109,10 +123,11 @@ impl WaterPass {
             } else {
                 [1; 2]
             },
+            waves: parts.waves.map_or(0, WaterWaves::count),
             targets: OnceLock::new(),
             behind: parts.copies_bed.then(OnceLock::new),
             marks: parts.hides_rays.then(|| Arc::new(marks_of(d, [w, h]))),
-            sky: Surface::sky(d),
+            sky: Surface::sky(d, parts.waves.is_none()),
             lookup: Lookup::new(d, depth, parts),
             view: d.make_buffer(&BufferDescriptor {
                 label: Some("Level water view"),
@@ -270,7 +285,7 @@ impl Node for WaterPass {
             }
             return Ok(());
         };
-        let mut view = View::new(r, first.bounds.center.y, body, self.size[1]);
+        let mut view = View::new(r, first.bounds.center.y, body, (self.size[1], self.waves));
         let is_hidden = (seen.as_mut()).is_some_and(|seen| seen.is_hidden(ctx.device, r));
         view.water.wave[3] = f32::from(u8::from(is_hidden));
         ctx.queue
