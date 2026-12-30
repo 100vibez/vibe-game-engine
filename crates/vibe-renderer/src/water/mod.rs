@@ -1,5 +1,6 @@
 //! A second view of opaque geometry above a level water mesh (ADR-0173).
 
+mod lookup;
 mod pass;
 mod pipeline;
 mod visible;
