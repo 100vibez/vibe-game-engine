@@ -28,6 +28,7 @@ impl Textures {
         for content in contents {
             let key = (id, *content);
             self.making.remove(&key);
+            self.forget_grounds_with(id);
             if let Some(before) = self.loaded.remove(&key) {
                 self.bytes -= before.bytes;
             }

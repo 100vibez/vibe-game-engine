@@ -20,6 +20,7 @@ mod combined;
 mod cutout;
 mod fine;
 mod glass;
+mod ground;
 mod pictures;
 mod renewal;
 mod repeats;
@@ -76,6 +77,8 @@ pub(super) struct Textures {
     samplings: HashMap<TextureId, Sampling>,
     /// The samplers in use, one for each kind.
     samplers: HashMap<Sampling, wgpu::Sampler>,
+    /// The sets of layers of ground that a material shows.
+    ground_sets: ground::Sets,
     /// Memory that the textures need.
     bytes: usize,
     /// How this device keeps a normal map with 16 bits for each channel.
@@ -104,6 +107,7 @@ impl Textures {
             averages: HashMap::new(),
             samplings: HashMap::new(),
             samplers: HashMap::new(),
+            ground_sets: ground::Sets::default(),
             bytes: 0,
             fine: Fine::of(device, settings.fine_normals),
             time: Duration::ZERO,
@@ -159,11 +163,6 @@ impl Textures {
         self.samplings.insert(id, sampling);
         let sampler = || sampler(&self.device, sampling);
         self.samplers.entry(sampling).or_insert_with(sampler);
-    }
-
-    /// The average of a colour texture, in linear light.
-    pub fn average_color(&self, id: TextureId) -> Option<Vec3> {
-        self.averages.get(&id).map(|average| average.0)
     }
 
     /// How much of a colour texture a mask keeps. `None` if all of it is solid.
@@ -420,7 +419,10 @@ fn make(
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        // The layers of ground are copied into arrays.
+        usage: wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_DST
+            | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
         texture_binding_view_dimension: None,
     });

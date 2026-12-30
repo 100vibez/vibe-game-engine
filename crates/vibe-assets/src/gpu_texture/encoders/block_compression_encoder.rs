@@ -55,14 +55,15 @@ impl TextureEncoder for BlockCompressionEncoder {
 pub fn variant(content: TextureContent, has_alpha: bool, careful: bool) -> CompressionVariant {
     match content {
         // The importer gives no numbers to an encoder.
-        TextureContent::Color | TextureContent::PremultipliedColor | TextureContent::Numbers => {
-            CompressionVariant::BC7(match (has_alpha, careful) {
-                (false, false) => BC7Settings::opaque_ultra_fast(),
-                (false, true) => BC7Settings::opaque_very_fast(),
-                (true, false) => BC7Settings::alpha_ultrafast(),
-                (true, true) => BC7Settings::alpha_very_fast(),
-            })
-        }
+        TextureContent::Color
+        | TextureContent::PremultipliedColor
+        | TextureContent::GroundDetail
+        | TextureContent::Numbers => CompressionVariant::BC7(match (has_alpha, careful) {
+            (false, false) => BC7Settings::opaque_ultra_fast(),
+            (false, true) => BC7Settings::opaque_very_fast(),
+            (true, false) => BC7Settings::alpha_ultrafast(),
+            (true, true) => BC7Settings::alpha_very_fast(),
+        }),
         TextureContent::Normal | TextureContent::MetallicRoughness => CompressionVariant::BC5,
         TextureContent::Occlusion => CompressionVariant::BC4,
     }

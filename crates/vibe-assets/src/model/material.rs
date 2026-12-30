@@ -158,6 +158,10 @@ pub struct ModelMaterial {
     /// set of texture coordinates and the transform of `KHR_texture_transform`
     /// (REQ-ASSET-044). Read it with [`Self::placement`].
     pub placements: [super::TexturePlacement; 8],
+
+    /// Layers of ground that are drawn near the camera in place of the baked maps, if any
+    /// (REQ-RND-167).
+    pub layers: Option<super::GroundLayers>,
 }
 
 impl Default for ModelMaterial {
@@ -188,6 +192,7 @@ impl Default for ModelMaterial {
             occlusion_texture_index: None,
             emissive_texture_index: None,
             placements: [super::TexturePlacement::default(); 8],
+            layers: None,
         }
     }
 }

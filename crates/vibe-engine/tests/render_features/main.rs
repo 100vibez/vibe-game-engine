@@ -44,6 +44,7 @@ mod glowing_cost;
 mod glowing_shapes;
 #[path = "../gpu_driver/mod.rs"]
 mod gpu_driver;
+mod ground_layers;
 mod hidden_repeats;
 mod highlights;
 mod horizon;

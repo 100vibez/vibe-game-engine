@@ -50,15 +50,17 @@ impl ObjectTable {
         material: Option<(u32, &BindGroup)>,
         pipeline: impl Fn(&DrawObject) -> &'a RenderPipeline,
     ) {
-        self.draw_layers(pass, list, table, material, pipeline, None);
+        self.draw_layers(pass, list, table, (material, None), pipeline, None);
     }
 
+    /// Draws a list as [`Self::draw`] does. `ground` is the group of the layers of ground, for a
+    /// pass that draws them, and `glass` gives the pipelines of the channels of thin glass.
     pub(crate) fn draw_layers<'a>(
         &self,
         pass: &mut RenderPass<'_>,
         list: &DrawList,
         table: u32,
-        material: Option<(u32, &BindGroup)>,
+        (material, ground): (Option<(u32, &BindGroup)>, Option<u32>),
         pipeline: impl Fn(&DrawObject) -> &'a RenderPipeline,
         glass: Option<&dyn Fn() -> &'a [RenderPipeline; 3]>,
     ) {
@@ -84,6 +86,9 @@ impl ObjectTable {
             let channels = glass
                 .filter(|_| self.is_thin_glass(object))
                 .map(|get| get());
+            if let (Some(group), Some(layers)) = (ground, &object.ground) {
+                pass.set_bind_group(group, layers.as_ref(), &[]);
+            }
             draw_surface(pass, object, batch, last, material, chosen, channels);
             last = Some(object);
         }

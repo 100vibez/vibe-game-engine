@@ -77,7 +77,9 @@ pub(super) fn used_images(
             })
             .map(|(_, texture)| texture)
     };
-    for (index, content) in materials.iter().flat_map(|m| plain(&m)) {
+    let of_ground = materials.iter().flat_map(|m| super::ground::textures_of(m));
+    let of_ground = of_ground.map(|(index, content)| (Some(index), content));
+    for (index, content) in materials.iter().flat_map(|m| plain(&m)).chain(of_ground) {
         let Some((index, texture)) = index.and_then(|i| Some((i, scene.textures.get(i)?))) else {
             continue;
         };

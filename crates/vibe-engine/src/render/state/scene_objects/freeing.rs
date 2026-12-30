@@ -131,9 +131,12 @@ impl RenderState {
         let making = self.textures.making().filter(|(id, _)| !is_kept(*id));
         self.copies.old_textures.extend(making);
         // The table asks for the textures of picture files itself. A model asks for the
-        // others, as the one of its glass, so it is made again as a whole.
+        // others, as the one of its glass or of a layer of ground, so it is made again as a
+        // whole.
         let of_model = |id: TextureId| !is_of_files(id) && has_changed(id);
-        let with_such = |(_, model): &(&AssetId, &Model)| model.textures().any(of_model);
+        let with_such = |(_, model): &(&AssetId, &Model)| {
+            model.textures().any(of_model) || model.textures_of_ground().any(has_changed)
+        };
         let remade: Vec<AssetId> = self
             .models
             .iter()

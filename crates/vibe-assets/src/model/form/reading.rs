@@ -4,8 +4,9 @@ use std::path::Path;
 
 use super::{MAGIC, MODEL_FORM_VERSION};
 use crate::model::{
-    AlphaMode, ClipTrack, MeshInModel, MeshPart, Model, ModelClip, ModelError, ModelMaterial,
-    ModelNode, ModelTexture, NodeShadow, TexturePlacement,
+    AlphaMode, ClipTrack, GroundLayer, GroundLayers, MeshInModel, MeshPart, Model, ModelClip,
+    ModelError, ModelMaterial, ModelNode, ModelTexture, NodeShadow, TexturePlacement,
+    LAYERS_OF_A_SET, MIXED_LAYERS,
 };
 use crate::PictureSettings;
 
@@ -181,6 +182,37 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         diffuse_transmission_color: input.floats::<3>()?,
         diffuse_transmission_texture_index: input.maybe(Reader::len)?,
         diffuse_transmission_color_texture_index: input.maybe(Reader::len)?,
+        layers: input.maybe(layers)?,
+    })
+}
+
+/// The layers of ground of a material (REQ-RND-167).
+fn layers(input: &mut Reader) -> Result<GroundLayers, ModelError> {
+    let mask = input.len()?;
+    let mut channels = [0; MIXED_LAYERS];
+    for channel in &mut channels {
+        *channel = input.len()?;
+    }
+    let tone = input.f32()?;
+    let count = input.len()?;
+    if count > LAYERS_OF_A_SET || channels.iter().any(|&channel| channel >= count) {
+        return Err(ModelError::NotTheForm(
+            "a layer of ground is unknown".into(),
+        ));
+    }
+    let mut set = Vec::with_capacity(count);
+    for _ in 0..count {
+        set.push(GroundLayer {
+            colour: input.len()?,
+            detail: input.len()?,
+            metres: input.f32()?,
+        });
+    }
+    Ok(GroundLayers {
+        mask,
+        channels,
+        tone,
+        set,
     })
 }
 
