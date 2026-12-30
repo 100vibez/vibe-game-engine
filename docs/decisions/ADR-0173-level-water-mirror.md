@@ -27,9 +27,19 @@ The capture applies scene fog from the water-plane crossing to the reflected obj
 The capture used to draw everything in the frustum of the whole picture, also for a pond far off, and for one behind a hill.
 
 - **The frustum is cut to the rectangle around the water in the picture.** What lies in the plane of the water is at the same place in the mirrored view and in the view of the camera, so the corners of the water's bounds give the rectangle. It is wider on each side by as far as the steepest ripple and the blur of the material's roughness can move a lookup. The picture of the mirror keeps its size and its projection, and no pixel of it changes that the water reads. The list of what the camera sees holds the cut view (`CameraLists::mirrored`), for every pass that draws into the mirror.
-- **Hidden water has no mirrored view.** After the solid surfaces the pass draws a box over the water against the depth of the frame, without writing anything, and asks the graphics card whether a pixel of it was seen (an occlusion query). The box is 3 m larger than the water to each side and upwards. The answer is read four frames later, as that of the probes is. A window holds back fewer frames than that, so there the processor does not wait for it. Without an answer the water counts as seen. An answer counts only while the camera is within 3 m and 15 degrees of where it was asked.
+- **Hidden water has no mirrored view.** In the pass that draws the water, a box over it is drawn against the depth of the solid surfaces, without writing anything, and the pass asks the graphics card whether a pixel of it was seen (an occlusion query). The box is 3 m larger than the water to each side and upwards. The answer is read four frames later, as that of the probes is. A window holds back fewer frames than that, so there the processor does not wait for it. Without an answer the water counts as seen. An answer counts only while the camera is within 3 m and 15 degrees of where it was asked.
 
 The price is a delay. Where something that hid the water vanishes at once, or moves away faster than 3 m in four frames, the water mirrors the sky and the probes for at most four frames. A test of the bounds on the processor would have no delay, but it would need a depth to test against, which it has not. Asking and drawing in the same frame would need indirect draws for every mesh of the mirror, and would still prepare them all.
+
+Measured on 30 December 2026 on an Apple M5 at 1920 × 1080, release build: a pond before 2,000 spheres of 1,000 triangles each, the shadows of the sun at `High`. Whole frames in milliseconds, medians of six rounds in turns, 300 frames each without pauses:
+
+| | Before | Now | The sheet as ordinary ground |
+|---|---|---|---|
+| Hidden behind a wall | 3.12 | **2.53** | 2.48 |
+| Far off, a small part of the picture | 3.14 | **2.83** | 2.50 |
+| Near, a large part of the picture | 3.11 | 3.12 | |
+
+A first version asked the question in a pass of its own. That made water in full view 0.06 ms dearer.
 
 ## Cost and alternatives
 
