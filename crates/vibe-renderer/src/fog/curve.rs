@@ -2,9 +2,23 @@
 //! what is seen away from the sun (REQ-RND-159, ADR-0229).
 
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The most knots that the shader reads of a [`FogCurve`].
 pub const MAX_FOG_KNOTS: usize = 24;
+
+/// How many knots the curve that was read last holds beyond [`MAX_FOG_KNOTS`]. The curve of a
+/// scene is read in every frame, and the message about a curve that holds too many is for
+/// the scene, not for each of its frames.
+static LEFT_OUT: AtomicUsize = AtomicUsize::new(0);
+
+/// Notes in `noted` that a curve was read of which `left_out` knots are not kept, and says
+/// whether the message about them is due: when there are any and the curve read before did
+/// not leave out as many. A curve that is read again and again is said once, one that grows
+/// or shrinks is said again, and so is one that comes back after a curve that had room.
+pub(super) fn left_out_is_news(left_out: usize, noted: &AtomicUsize) -> bool {
+    noted.swap(left_out, Ordering::Relaxed) != left_out && left_out > 0
+}
 
 /// One knot of a [`FogCurve`]: how much fog lies between the camera and a distance.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -114,13 +128,11 @@ impl FogCurve {
             }
             same
         });
-        if knots.len() > MAX_FOG_KNOTS {
-            log::warn!(
-                "A fog curve holds at most {MAX_FOG_KNOTS} knots; {} are left out",
-                knots.len() - MAX_FOG_KNOTS
-            );
-            knots.truncate(MAX_FOG_KNOTS);
+        let left_out = knots.len().saturating_sub(MAX_FOG_KNOTS);
+        if left_out_is_news(left_out, &LEFT_OUT) {
+            log::warn!("A fog curve holds at most {MAX_FOG_KNOTS} knots; {left_out} are left out");
         }
+        knots.truncate(MAX_FOG_KNOTS);
         knots
     }
 }

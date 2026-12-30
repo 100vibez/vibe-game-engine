@@ -70,6 +70,25 @@ fn req_rnd_159_of_more_knots_than_the_shader_reads_the_nearest_are_kept() {
     );
 }
 
+// Criterion 8: the message about knots that are left out is for a curve, not for each of the
+// frames that read it.
+#[test]
+fn req_rnd_159_knots_that_are_left_out_are_said_once_for_a_curve() {
+    let noted = std::sync::atomic::AtomicUsize::new(0);
+    let news = |left_out| crate::fog::curve::left_out_is_news(left_out, &noted);
+    assert!(
+        news(3),
+        "the first read of a curve with three knots too many"
+    );
+    assert!(!news(3) && !news(3), "not when it is read again");
+    assert!(news(5), "a curve that grew");
+    assert!(!news(0), "a curve that has room has no message");
+    assert!(
+        news(5),
+        "and the one before it is said again when it comes back"
+    );
+}
+
 // Criterion 8: two knots at one distance leave the curve without a slope between them, so
 // the later one of the list is read alone, with both of its depths.
 #[test]
