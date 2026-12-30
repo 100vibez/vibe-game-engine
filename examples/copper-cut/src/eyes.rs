@@ -12,10 +12,11 @@ use crate::road::to_world;
 
 /// What is nearer to a camera outside of the car than this is cut away, in metres.
 const NEAREST: f32 = 0.1;
-/// The same for the driver, whose eye has the lining of the roof 89 mm before it. Every step
-/// nearer makes the depth of what is far away coarser, so it is no nearer than it has to be.
+/// The same for the driver, whose eye has the lining of the roof beside it: at 80 mm its roll
+/// was still cut open. Every step nearer makes the depth of what is far away coarser, so it
+/// is no nearer than it has to be.
 /// `COPPER_LOOK_SEAT_NEAREST` replaces it while it is tuned.
-const SEAT_NEAREST: f32 = 0.08;
+const SEAT_NEAREST: f32 = 0.05;
 /// How far a camera sees, in metres.
 const FARTHEST: f32 = 4000.0;
 
@@ -216,7 +217,7 @@ mod tests {
             Projection::Perspective { near, .. } => near,
             Projection::Orthographic { .. } => panic!("no perspective"),
         };
-        assert!(near(true) < 0.089, "the lining is cut at {} m", near(true));
+        assert!(near(true) < 0.08, "the lining is cut at {} m", near(true));
         assert!((near(false) - 0.1).abs() < 1.0e-6);
     }
 

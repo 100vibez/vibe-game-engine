@@ -21,7 +21,7 @@ const NUMBERS: [(&str, f32); 14] = [
     ("SATURATION", 1.0),
     ("GLOW", 1.34),
     ("AIR", 1000.0),
-    ("AIR_FALL", 0.03),
+    ("AIR_FALL", 0.06),
     ("AIR_FORWARD", 0.68),
     ("AIR_RED", 1.0),
     ("AIR_GREEN", 0.95),
