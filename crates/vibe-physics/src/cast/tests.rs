@@ -4,6 +4,8 @@
 mod grazing;
 mod heights;
 mod heights_faces;
+mod heights_starts;
+mod mesh_starts;
 mod random;
 mod seams;
 mod starts;

@@ -3,9 +3,12 @@
 //! The library walks the cells of the grid under the way of the shape and searches each
 //! triangle in `f32`; on a slope that loses the ground, or finds it metres from where it is
 //! (issue #1620). Here every triangle under the way of the shape is searched as the parts
-//! of a mesh are, in `f64` ([`super::search`]), and the first hit is kept.
+//! of a mesh are, in `f64` ([`super::search`]), and the first hit is kept: the earliest,
+//! and of the triangles that the shape lies in at its start the one that it lies in most
+//! ([`super::is_first_of`]).
 
-use super::{cast as onto_convex, DefaultQueryDispatcher, Pose, QueryDispatcher, Vector};
+use super::Vector;
+use super::{cast as onto_convex, is_first_of, DefaultQueryDispatcher, Pose, QueryDispatcher};
 use super::{Shape, ShapeCastHit, ShapeCastOptions, Unsupported};
 use crate::rapier::parry::bounding_volume::BoundingVolume;
 use crate::rapier::parry::shape::HeightField;
@@ -40,7 +43,7 @@ pub(super) fn cast(
             library.ok().flatten()
         });
         let Some(hit) = hit else { return };
-        if first.is_none_or(|first| hit.time_of_impact < first.time_of_impact) {
+        if first.is_none_or(|first| is_first_of(&hit, &first, pose)) {
             first = Some(hit);
         }
     });

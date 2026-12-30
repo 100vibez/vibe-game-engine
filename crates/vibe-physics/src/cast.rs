@@ -9,6 +9,8 @@
 //! of a mesh.
 
 mod heights;
+#[cfg(dim3)]
+mod mesh;
 mod search;
 
 use crate::rapier::math::{Pose, Real, Vector};
@@ -77,6 +79,39 @@ fn cast(
     }))
 }
 
+/// How far a point of a collider is from the middle of a shape, in metres.
+///
+/// A shape that lies in several triangles of one collider when its cast begins meets each of
+/// them at the time 0. The one whose nearest point has the least of this measure is the one
+/// that the shape lies in most, and its normal is that of the ground there: beside it the
+/// nearest point of a triangle is on an edge, and the direction from there to the middle of
+/// the shape rises over the face (REQ-PHYS-046, criterion 8). What orders triangles by how
+/// near they are to a shape uses this one measure.
+pub(crate) fn from_the_middle(on_collider: Vector, middle: Vector) -> f64 {
+    #[cfg(dim3)]
+    let apart = on_collider.as_dvec3() - middle.as_dvec3();
+    #[cfg(dim2)]
+    let apart = on_collider.as_dvec2() - middle.as_dvec2();
+    apart.length()
+}
+
+/// Whether, of two hits of one cast against two triangles of a collider, `hit` is the one
+/// to keep in place of `found`, which was found before it. The shape is at `pose` in the
+/// frame of the collider when the cast begins.
+///
+/// The earlier hit is kept, and of two at one later time the one that was found first. Of
+/// two at the start, where the shape lies in both triangles, the one whose point is nearer
+/// to the middle of the shape is kept ([`from_the_middle`]). It only chooses: a hit is
+/// what the cast against its triangle alone gives.
+fn is_first_of(hit: &ShapeCastHit, found: &ShapeCastHit, pose: &Pose) -> bool {
+    let at_the_start = hit.time_of_impact == 0.0 && found.time_of_impact == 0.0;
+    if !at_the_start {
+        return hit.time_of_impact < found.time_of_impact;
+    }
+    let near = |hit: &ShapeCastHit| from_the_middle(hit.witness1, pose.translation);
+    near(hit) < near(found)
+}
+
 impl QueryDispatcher for Dispatcher {
     fn cast_shapes(
         &self,
@@ -88,14 +123,19 @@ impl QueryDispatcher for Dispatcher {
     ) -> Hit {
         let is_convex = g1.as_support_map().is_some();
         if let Some(parts) = g1.as_composite_shape().filter(|_| !is_convex) {
-            return Ok(details::cast_shapes_composite_shape_shape(
+            let hit = details::cast_shapes_composite_shape_shape(
                 self,
                 pos12,
                 local_vel12,
                 parts,
                 g2,
                 options,
-            ));
+            );
+            // Of the triangles of a mesh that the shape lies in at its start, the one that
+            // it lies in most (REQ-PHYS-018, Notes).
+            #[cfg(dim3)]
+            let hit = mesh::first_hit(self, (g1, parts), (g2, pos12), local_vel12, options, hit);
+            return Ok(hit);
         }
         // A grid of heights is searched triangle by triangle (REQ-PHYS-046).
         if let Some(field) = g1.as_heightfield() {

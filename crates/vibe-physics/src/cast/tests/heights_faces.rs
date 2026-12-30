@@ -36,12 +36,12 @@ fn field(height: impl Fn(f32, f32) -> f32) -> HeightField {
 
 /// Level ground at 0 m for x up to 0, a face of 3 m over one cell (85 degrees), and level
 /// ground above it.
-fn cliff() -> HeightField {
+pub(super) fn cliff() -> HeightField {
     field(|x, _| if x > SPACING / 2.0 { 3.0 } else { 0.0 })
 }
 
 /// The point of a triangle nearest to `point`.
-fn nearest_on([a, b, c]: [DVec3; 3], point: DVec3) -> DVec3 {
+pub(super) fn nearest_on([a, b, c]: [DVec3; 3], point: DVec3) -> DVec3 {
     let (ab, ac, ap) = (b - a, c - a, point - a);
     let (d1, d2) = (ab.dot(ap), ac.dot(ap));
     if d1 <= 0.0 && d2 <= 0.0 {
