@@ -210,6 +210,47 @@ impl WaterReflection {
     }
 }
 
+/// The layers of scanned ground of a material near the camera, in place of its baked maps
+/// (REQ-RND-167). Only surfaces that are lit afterwards have them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GroundLayers {
+    /// The baked maps everywhere.
+    None,
+    /// The layers near the camera.
+    Near(GroundLayerSettings),
+}
+
+/// How much is drawn of layers of ground.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GroundLayerSettings {
+    /// How far from the camera they end, in metres. They fade into the baked maps over the last
+    /// quarter of it.
+    pub reach: f32,
+    /// The most layers that a pixel mixes: 2 for the strongest two, or 4.
+    pub mixed: u32,
+}
+
+impl Default for GroundLayers {
+    /// Those of [`QualityTier::High`].
+    fn default() -> Self {
+        Self::of(QualityTier::High)
+    }
+}
+
+impl GroundLayers {
+    /// The version of a quality tier: none at [`QualityTier::Low`], the two strongest layers of a
+    /// pixel at [`QualityTier::Medium`], and all four above it.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        let (reach, mixed) = match tier {
+            QualityTier::Low => return Self::None,
+            QualityTier::Medium => (40.0, 2),
+            QualityTier::High | QualityTier::Ultra => (80.0, 4),
+        };
+        Self::Near(GroundLayerSettings { reach, mixed })
+    }
+}
+
 /// How the bed is seen through level water with a depth ([`WaterDepth`](crate::WaterDepth)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum WaterBed {

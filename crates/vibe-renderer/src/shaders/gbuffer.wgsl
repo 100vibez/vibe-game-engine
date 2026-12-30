@@ -212,7 +212,8 @@ fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
         occlusion = mix(1.0, occlusion_sample.r, model.texture_params.y);
     }
 
-    let ground = on_ground(Ground(base_color.rgb, roughness, normal, occlusion), in, flat_normal);
+    let baked = Ground(base_color.rgb, roughness, normal, occlusion);
+    let ground = on_ground(baked, in, flat_normal, model.base_color.rgb);
     base_color = vec4<f32>(ground.colour, base_color.a);
     roughness = widened_roughness(ground.roughness, curvature);
     normal = ground.normal;

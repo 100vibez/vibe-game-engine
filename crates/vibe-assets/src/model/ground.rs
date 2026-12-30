@@ -26,6 +26,9 @@ pub struct GroundLayers {
     pub mask: usize,
     /// Which layer of the set each channel of the mask is.
     pub channels: [usize; MIXED_LAYERS],
+    /// How much of the broad tone of the baked colour the layers take, from 0 to 1. At 1 the
+    /// layers give the detail alone, and at 0 they have the colours of their pictures.
+    pub tone: f32,
     /// The set. Materials that name the same pictures share one set on the GPU.
     pub set: Vec<GroundLayer>,
 }

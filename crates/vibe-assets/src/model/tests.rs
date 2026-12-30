@@ -152,6 +152,7 @@ fn materials() -> (ModelMaterial, ModelMaterial) {
         layers: Some(GroundLayers {
             mask: 1,
             channels: [1, 0, 0, 1],
+            tone: 0.75,
             set: [2.0, 1.6]
                 .map(|metres| GroundLayer {
                     colour: 0,

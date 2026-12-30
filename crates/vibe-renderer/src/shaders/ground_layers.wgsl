@@ -11,6 +11,8 @@ const LEAST_SHARE: f32 = 0.006;
 struct GroundSet {
     // How many repeats of each layer lie in a metre, four layers to a row.
     repeats: array<vec4<f32>, 4>,
+    // The mean colour of each layer (xyz).
+    means: array<vec4<f32>, LAYERS_OF_A_SET>,
     // The width of the band of heights in which layers mix (x).
     band: vec4<f32>,
 }
@@ -22,6 +24,8 @@ struct GroundSet {
 
 struct GroundLook {
     colour: vec3<f32>,
+    // The colour that the layers here have on average. `colour` over it is their detail alone.
+    mean: vec3<f32>,
     roughness: f32,
     // X and Y of the normal: how it leans along the first and the second coordinate of the place.
     lean: vec2<f32>,
@@ -66,6 +70,7 @@ fn ground_look(
     counts /= dot(counts, vec4<f32>(1.0));
 
     var colour = vec3<f32>(0.0);
+    var mean = vec3<f32>(0.0);
     var detail = vec2<f32>(0.0);
     var slope = vec2<f32>(0.0);
     for (var i = 0u; i < 4u; i++) {
@@ -83,11 +88,12 @@ fn ground_look(
             let normal = read.xy * 2.0 - 1.0;
             let up = sqrt(max(1.0 - dot(normal, normal), 0.01));
             colour += counts[i] * colours[i].rgb;
+            mean += counts[i] * ground_set.means[layer].rgb;
             detail += counts[i] * read.zw;
             slope += counts[i] * normal / up;
         }
     }
     let lean = slope / sqrt(1.0 + dot(slope, slope));
     // Green points up in the picture, against the second coordinate.
-    return GroundLook(colour, detail.x, vec2<f32>(lean.x, -lean.y), detail.y);
+    return GroundLook(colour, mean, detail.x, vec2<f32>(lean.x, -lean.y), detail.y);
 }

@@ -6,7 +6,7 @@ use wgpu::{
     BindGroup, BindGroupLayout, ColorTargetState, Device, Queue, RenderPipeline, TextureFormat,
 };
 
-use super::{BASE_COLOR_FORMAT, EMISSIVE_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
+use super::{SurfaceParts, BASE_COLOR_FORMAT, EMISSIVE_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
 use crate::ground_layers::ground_layout;
 use crate::objects::{create_objects_layout, DrawObject, Drawing, ObjectPipelines, ObjectShaders};
 use crate::pass::kept_bind_groups::KeptBindGroups;
@@ -33,7 +33,7 @@ impl GBufferPipeline {
         device: &Device,
         queue: &Queue,
         depth_format: TextureFormat,
-        (deferred, coats): (bool, bool),
+        parts: SurfaceParts,
     ) -> Self {
         let camera_bind_group_layout = camera_layout(device);
         let objects_layout = create_objects_layout(device);
@@ -61,7 +61,7 @@ impl GBufferPipeline {
         ];
         let targets: Vec<_> = formats
             .into_iter()
-            .take(if deferred { 4 } else { 2 })
+            .take(if parts.deferred { 4 } else { 2 })
             .map(|format| Some(ColorTargetState::from(format)))
             .collect();
         let ground = ground_layout(device);
@@ -80,7 +80,7 @@ impl GBufferPipeline {
             layouts: [pipeline_layout, layered_layout],
             targets,
             depth_format,
-            coats: (deferred, coats),
+            parts,
         };
 
         let textures = DefaultTextures::new(device, queue);
@@ -103,9 +103,7 @@ impl GBufferPipeline {
 
     /// The pipeline for an object.
     pub fn choose(&self, device: &Device, object: &DrawObject) -> &RenderPipeline {
-        // Without deferred lighting the colour comes from another pass, which has no layers.
-        let (deferred, _) = self.source.coats;
-        if deferred && object.ground.is_some() {
+        if self.source.parts.ground.is_some() && object.ground.is_some() {
             let drawing = Drawing {
                 double_sided: object.double_sided,
                 hides_repeats: object.hides_repeats,
@@ -176,8 +174,7 @@ struct Source {
     layouts: [wgpu::PipelineLayout; 2],
     targets: Vec<Option<ColorTargetState>>,
     depth_format: TextureFormat,
-    /// Whether surfaces are lit afterwards, and whether some have clear coats.
-    coats: (bool, bool),
+    parts: SurfaceParts,
 }
 
 impl Source {
@@ -189,10 +186,22 @@ impl Source {
         entry: &str,
     ) -> RenderPipeline {
         let which = usize::from(has_layers);
+        let SurfaceParts {
+            deferred,
+            coats,
+            ground,
+        } = self.parts;
+        let ground = ground.filter(|_| has_layers).map(|ground| {
+            [
+                ("ground_reach", f64::from(ground.reach)),
+                ("ground_mixed", f64::from(ground.mixed)),
+            ]
+        });
+        let constants = ground.as_ref().map_or(&[][..], |both| &both[..]);
         let shader = self.shaders[which].get(drawing, || {
             shader::create_material_shader(
                 device,
-                &source((drawing.hides_repeats, has_layers), self.coats),
+                &source((drawing.hides_repeats, has_layers), (deferred, coats)),
                 "GBuffer",
             )
         });
@@ -209,7 +218,10 @@ impl Source {
                 module: shader,
                 entry_point: Some(entry),
                 targets: &self.targets,
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants,
+                    ..Default::default()
+                },
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,

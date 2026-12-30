@@ -193,6 +193,7 @@ fn layers(input: &mut Reader) -> Result<GroundLayers, ModelError> {
     for channel in &mut channels {
         *channel = input.len()?;
     }
+    let tone = input.f32()?;
     let count = input.len()?;
     if count > LAYERS_OF_A_SET || channels.iter().any(|&channel| channel >= count) {
         return Err(ModelError::NotTheForm(
@@ -210,6 +211,7 @@ fn layers(input: &mut Reader) -> Result<GroundLayers, ModelError> {
     Ok(GroundLayers {
         mask,
         channels,
+        tone,
         set,
     })
 }

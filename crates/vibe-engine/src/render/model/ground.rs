@@ -98,6 +98,12 @@ impl Model {
             MeshGround {
                 mask: mask.ok_or("the texture of the mask could not be made")?,
                 channels: layers.channels,
+                // Without a baked colour there is no tone to take.
+                tone: if material.base_color_texture_index.is_some() {
+                    layers.tone
+                } else {
+                    0.0
+                },
                 metres: Affine2::from_mat2_translation(
                     Mat2::from_cols_array(&matrix),
                     Vec2::from(start),

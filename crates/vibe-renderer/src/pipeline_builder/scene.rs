@@ -8,7 +8,7 @@ use crate::feature::{Reads, RenderFeature};
 use crate::graph::{DepthAttachmentDesc, RenderPassBuilder, TextureHandle};
 use crate::pass::{
     DepthPrepass, GBufferPass, LocalShadowPass, OpaquePass, ReflectionProbePass, ShadowPass,
-    SkyboxPass, SsaoPass, SsrPass, TransparentPass, HDR_FORMAT,
+    SkyboxPass, SsaoPass, SsrPass, SurfaceParts, TransparentPass, HDR_FORMAT,
 };
 use crate::pbr::SurfaceShader;
 use crate::ssao::SsaoSettings;
@@ -112,15 +112,6 @@ pub(super) struct SurfaceDepth {
     passes: (KeptPass<GBufferPass, SurfaceParts>, KeptPass<DepthPrepass>),
 }
 
-/// What the first half of the surface draws.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct SurfaceParts {
-    /// The surfaces are lit afterwards.
-    pub deferred: bool,
-    /// Surfaces have clear coats.
-    pub coats: bool,
-}
-
 version!(SurfaceDepth, SurfaceParts);
 
 impl RenderFeature for SurfaceDepth {
@@ -146,12 +137,10 @@ impl RenderFeature for SurfaceDepth {
 
         let (width, height, format) = (plan.width, plan.height, plan.depth_format);
         if gbuffer {
-            let SurfaceParts { deferred, coats } = self.settings;
+            let parts = self.settings;
             let node = self.passes.0.node(plan, &self.settings);
             frame.add_kept(pass, targets, node, move |gpu| {
-                GBufferPass::new(
-                    gpu.device, gpu.queue, width, height, format, deferred, coats,
-                )
+                GBufferPass::new(gpu.device, gpu.queue, (width, height), format, parts)
             });
         } else {
             let node = self.passes.1.node(plan, &());

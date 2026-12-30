@@ -16,7 +16,7 @@ fn material(extras: &str) -> ModelMaterial {
 #[test]
 fn req_rnd_167_the_layers_of_a_material_are_read() {
     let read = material(
-        r#"{"layers":{"mask":2,"channels":[0,1,1,0],"set":[
+        r#"{"layers":{"mask":2,"tone":0.25,"channels":[0,1,1,0],"set":[
             {"colour":0,"detail":1,"metres":2.0},{"colour":1,"detail":0,"metres":1.6}]}}"#,
     );
     let layer = |colour, detail, metres| GroundLayer {
@@ -27,6 +27,7 @@ fn req_rnd_167_the_layers_of_a_material_are_read() {
     let expected = GroundLayers {
         mask: 2,
         channels: [0, 1, 1, 0],
+        tone: 0.25,
         set: vec![layer(0, 1, 2.0), layer(1, 0, 1.6)],
     };
     assert_eq!(read.layers, Some(expected));
@@ -38,7 +39,8 @@ fn req_rnd_167_layers_that_cannot_be_drawn_are_left_out() {
     let layers = |mask: &str, channels: &str, set: &str| {
         format!(r#"{{"layers":{{"mask":{mask},"channels":{channels},"set":{set}}}}}"#)
     };
-    assert!(material(&layers("2", "[0,0,0,0]", set)).layers.is_some());
+    let whole = material(&layers("2", "[0,0,0,0]", set)).layers;
+    assert_eq!(whole.expect("it can be drawn").tone, 1.0);
     for broken in [
         "{}".to_string(),
         r#"{"layers":{}}"#.to_string(),

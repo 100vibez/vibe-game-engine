@@ -113,7 +113,9 @@ pub use depth_debug_pass::DepthDebugPass;
 pub use depth_prepass::{DepthPrepass, DEPTH_PREPASS_FORMAT};
 pub use exposure_pass::ExposurePass;
 pub(crate) use exposure_pass::{create_exposure_buffer, NO_EXPOSURE};
-pub use gbuffer_pass::{GBufferPass, GBUFFER_DEPTH_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
+pub use gbuffer_pass::{
+    GBufferPass, SurfaceParts, GBUFFER_DEPTH_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT,
+};
 pub use hiz_debug_pass::HizDebugPass;
 pub use indirect_light_pass::IndirectLightPass;
 pub use lens_pass::LensPass;

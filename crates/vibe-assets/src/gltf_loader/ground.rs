@@ -5,7 +5,8 @@ use gltf::json::Value;
 use crate::model::{GroundLayer, GroundLayers, LAYERS_OF_A_SET, MIXED_LAYERS};
 
 /// Reads `"layers"` in the `extras` of a material: the texture of the mask, the layer of each of
-/// its channels, and the set with the two textures and the metres of each layer. `textures` is
+/// its channels, how much `tone` of the baked colour the layers take (all of it if the file does
+/// not say), and the set with the two textures and the metres of each layer. `textures` is
 /// how many the file has. What cannot be read is reported and left out, and the material keeps
 /// its baked maps.
 pub(super) fn of(material: &gltf::Material, textures: usize) -> Option<GroundLayers> {
@@ -48,7 +49,9 @@ fn read(says: &Value, textures: usize) -> Result<GroundLayers, String> {
     let known = |of: &Option<usize>| of.filter(|layer| *layer < set.len());
     let channels: Option<Vec<usize>> = channels.iter().map(known).collect();
     let channels: Option<[usize; MIXED_LAYERS]> = channels.and_then(|all| all.try_into().ok());
+    let tone = says.get("tone").and_then(Value::as_f64).unwrap_or(1.0) as f32;
     Ok(GroundLayers {
+        tone: tone.clamp(0.0, 1.0),
         mask: texture(says, "mask")?,
         channels: channels.ok_or(format!("'channels' names {MIXED_LAYERS} layers of the set"))?,
         set,

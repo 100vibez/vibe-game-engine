@@ -17,9 +17,6 @@ pub const LAYERS_OF_A_SET: usize = 16;
 /// edge of a stone or a leaf sharp.
 const BAND: f32 = 0.2;
 
-/// How far from the camera the layers begin to fade into the baked maps, and end, in metres.
-const REACH: [f32; 2] = [60.0, 80.0];
-
 /// One layer: its two pictures, and how many metres of ground they show.
 #[derive(Clone, Copy)]
 pub struct SetLayer<'a> {
@@ -29,6 +26,8 @@ pub struct SetLayer<'a> {
     pub detail: &'a Texture,
     /// Metres of ground, across and down.
     pub metres: f32,
+    /// The average of the colour, in linear light.
+    pub mean: glam::Vec3,
 }
 
 // NOTE: This struct must match GroundSet in ground_layers.wgsl exactly!
@@ -36,6 +35,7 @@ pub struct SetLayer<'a> {
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct SetUniform {
     repeats: [f32; LAYERS_OF_A_SET],
+    means: [[f32; 4]; LAYERS_OF_A_SET],
     band: [f32; 4],
 }
 
@@ -44,7 +44,6 @@ struct SetUniform {
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct GroundUniform {
     layers: [u32; 4],
-    reach: [f32; 4],
     metres: [f32; 4],
     start: [f32; 4],
 }
@@ -56,6 +55,8 @@ pub struct MeshGround<'a> {
     pub mask: &'a TextureView,
     /// Which layer of the set each channel is.
     pub channels: [usize; 4],
+    /// How much of the broad tone of the baked colour the layers take, from 0 to 1.
+    pub tone: f32,
     /// How the metres on the ground follow from the second texture coordinate of a vertex.
     pub metres: glam::Affine2,
 }
@@ -82,19 +83,21 @@ impl GroundSet {
         }
         let colours: Vec<_> = layers.iter().map(|layer| layer.colour).collect();
         let details: Vec<_> = layers.iter().map(|layer| layer.detail).collect();
-        let mut repeats = [0.0; LAYERS_OF_A_SET];
-        for (repeats, layer) in repeats.iter_mut().zip(layers) {
-            *repeats = 1.0 / layer.metres;
+        let mut set = SetUniform {
+            repeats: [0.0; LAYERS_OF_A_SET],
+            means: [[0.0; 4]; LAYERS_OF_A_SET],
+            band: [BAND, 0.0, 0.0, 0.0],
+        };
+        for (index, layer) in layers.iter().enumerate() {
+            set.repeats[index] = 1.0 / layer.metres;
+            set.means[index] = layer.mean.extend(0.0).to_array();
         }
         Ok(Self {
             colours: array_of(device, queue, "Ground Colours", &colours)?,
             details: array_of(device, queue, "Ground Details", &details)?,
             uniform: device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Ground Set"),
-                contents: bytemuck::bytes_of(&SetUniform {
-                    repeats,
-                    band: [BAND, 0.0, 0.0, 0.0],
-                }),
+                contents: bytemuck::bytes_of(&set),
                 usage: wgpu::BufferUsages::UNIFORM,
             }),
             count: layers.len(),
@@ -110,9 +113,8 @@ impl GroundSet {
             label: Some("Ground of a Mesh"),
             contents: bytemuck::bytes_of(&GroundUniform {
                 layers: ground.channels.map(|layer| layer.min(last) as u32),
-                reach: [REACH[0], REACH[1], 0.0, 0.0],
                 metres: ground.metres.matrix2.to_cols_array(),
-                start: [start.x, start.y, 0.0, 0.0],
+                start: [start.x, start.y, ground.tone, 0.0],
             }),
             usage: wgpu::BufferUsages::UNIFORM,
         });

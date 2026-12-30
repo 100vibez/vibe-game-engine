@@ -32,6 +32,7 @@ impl Textures {
                 colour: texture(colour, TextureContent::Color)?,
                 detail: texture(detail, TextureContent::GroundDetail)?,
                 metres: f32::from_bits(metres),
+                mean: self.average_color(colour).unwrap_or(glam::Vec3::ONE),
             })
         };
         let pictures = layers

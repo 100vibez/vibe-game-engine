@@ -24,6 +24,7 @@ use wgpu::{
     RenderPassDescriptor, StoreOp, Texture, TextureFormat, TextureView,
 };
 
+use crate::slots::GroundLayerSettings;
 use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
 
@@ -48,6 +49,17 @@ pub const EMISSIVE_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// Depth format used for the GBuffer pass.
 pub const GBUFFER_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 
+/// What the first half of the surface of solid objects draws.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SurfaceParts {
+    /// The surfaces are lit afterwards, so the pass draws what that needs.
+    pub deferred: bool,
+    /// Surfaces have clear coats, which the second picture then regards.
+    pub coats: bool,
+    /// Materials with layers of ground show them (REQ-RND-167).
+    pub ground: Option<GroundLayerSettings>,
+}
+
 /// GBuffer pass for rendering deferred data.
 ///
 /// This pass outputs view-space normals and roughness textures needed by
@@ -69,8 +81,7 @@ pub struct GBufferPass {
     roughness_view: Option<TextureView>,
     /// Base colour and emissive light, for deferred lighting.
     material_views: Option<[TextureView; 2]>,
-    deferred: bool,
-    coats: bool,
+    parts: SurfaceParts,
     /// GBuffer render pipeline.
     gbuffer_pipeline: Option<GBufferPipeline>,
     /// Depth buffer format.
@@ -87,19 +98,15 @@ impl GBufferPass {
     ///
     /// * `device` - The wgpu device
     /// * `queue` - The wgpu queue, for uploading fallback textures
-    /// * `width` - Render target width
-    /// * `height` - Render target height
-    /// * `deferred` - Whether to draw what deferred lighting needs
-    /// * `coats` - Whether surfaces have clear coats, which the second picture then regards
+    /// * `width`, `height` - Render target size
+    /// * `parts` - What it draws
     #[must_use]
     pub fn new(
         device: &Device,
         queue: &Queue,
-        width: u32,
-        height: u32,
+        (width, height): (u32, u32),
         depth_format: TextureFormat,
-        deferred: bool,
-        coats: bool,
+        parts: SurfaceParts,
     ) -> Self {
         let mut pass = Self {
             depth_texture: None,
@@ -109,8 +116,7 @@ impl GBufferPass {
             roughness_texture: None,
             roughness_view: None,
             material_views: None,
-            deferred,
-            coats,
+            parts,
             gbuffer_pipeline: None,
             width,
             height,
@@ -172,7 +178,7 @@ impl GBufferPass {
             ..Default::default()
         });
 
-        self.material_views = self.deferred.then(|| {
+        self.material_views = self.parts.deferred.then(|| {
             [BASE_COLOR_FORMAT, EMISSIVE_FORMAT].map(|format| {
                 let texture = device.make_texture(&wgpu::TextureDescriptor {
                     label: Some("GBuffer Material Texture"),
@@ -226,7 +232,7 @@ impl GBufferPass {
                 device,
                 queue,
                 self.depth_format,
-                (self.deferred, self.coats),
+                self.parts,
             ));
         }
     }

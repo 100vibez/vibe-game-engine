@@ -31,6 +31,8 @@ struct Ground {
     mask: [u8; 4],
     colours: [[[u8; 4]; 2]; 2],
     detail: [u8; 4],
+    /// How much of the tone of the baked colour the layers take.
+    tone: f32,
     /// The transform of the baked normal map, which lies on the second coordinates.
     placed: Option<Value>,
 }
@@ -41,6 +43,7 @@ fn red() -> Ground {
         mask: [255, 0, 0, 0],
         colours: [[high(RED, 128); 2], [high(GREEN, 128); 2]],
         detail: LEVEL,
+        tone: 0.0,
         placed: None,
     }
 }
@@ -64,7 +67,7 @@ fn write(name: &str, ground: &Ground) -> String {
         "pbrMetallicRoughness": {
             "metallicFactor": 0.0, "roughnessFactor": 0.9, "baseColorTexture": {"index": 0}
         },
-        "extras": {"layers": {"mask": 1, "channels": [0, 1, 1, 1], "set": [
+        "extras": {"layers": {"mask": 1, "channels": [0, 1, 1, 1], "tone": ground.tone, "set": [
             {"colour": 2, "detail": 4, "metres": 1.0}, {"colour": 3, "detail": 4, "metres": 1.0}
         ]}}
     });
@@ -166,6 +169,31 @@ fn req_rnd_167_the_mask_and_the_heights_choose_the_layer() {
     assert_eq!(level, ["green"; 2]);
     let heights = shown("heights", [128, 127, 0, 0], [255, 0]).expect("there is a GPU");
     assert_eq!(heights, ["red", "green"]);
+}
+
+/// Criterion 6: with the tone of the bake, the layers have its colour on average, and their own
+/// detail in it.
+#[test]
+fn req_rnd_167_layers_take_the_tone_of_the_bake_and_keep_their_detail() {
+    let halves = |name, first| {
+        let ground = Ground {
+            colours: [first, [high(GREEN, 128); 2]],
+            tone: 1.0,
+            ..red()
+        };
+        let shot = shoot(name, &ground, (5.0, Vec3::NEG_Z), &lit_afterwards())?;
+        Some(HALVES.map(|half| shot.color(half)))
+    };
+    let even = require_gpu!(halves("toned", [[120, 100, 80, 128]; 2]));
+    let mut forward = lit_afterwards();
+    forward.surface = Surface::Forward;
+    let bake = shoot("toned_bake", &red(), (5.0, Vec3::NEG_Z), &forward).expect("a GPU");
+    let apart = (even[0] - bake.color(HALVES[0])).abs().max_element();
+    assert!(apart < 0.03, "{even:?} for {}", bake.color(HALVES[0]));
+    let [dark, light] =
+        halves("toned_detail", [[80, 80, 80, 128], [180, 180, 180, 128]]).expect("there is a GPU");
+    assert_eq!([dark, light].map(main_colour), ["blue"; 2]);
+    assert!(light.z > 1.4 * dark.z, "{dark} and {light}");
 }
 
 /// Criterion 3: the normals of a layer lean along the second coordinates, which are metres, also

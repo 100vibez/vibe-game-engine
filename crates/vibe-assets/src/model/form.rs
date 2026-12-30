@@ -150,6 +150,7 @@ fn material_into(out: &mut Writer, material: &ModelMaterial) {
     if let Some(layers) = &material.layers {
         out.len(layers.mask);
         layers.channels.iter().for_each(|&layer| out.len(layer));
+        out.f32(layers.tone);
         out.len(layers.set.len());
         for layer in &layers.set {
             out.len(layer.colour);
