@@ -402,6 +402,12 @@ impl RenderConfig {
         Some(settings)
     }
 
+    /// Whether the reflections of the screen leave out the materials that ask for it.
+    #[must_use]
+    pub fn leaves_materials_out(&self) -> bool {
+        matches!(self.reflections, Reflections::ScreenSpace(settings) if !settings.every_material)
+    }
+
     /// How edges are smoothed, as the passes name it.
     #[must_use]
     pub fn anti_aliasing(&self) -> AntiAliasingMode {

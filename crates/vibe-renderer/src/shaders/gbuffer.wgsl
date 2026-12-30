@@ -12,7 +12,8 @@ struct CameraUniform {
     camera_position: vec4<f32>,
     inverse_view_proj: mat4x4<f32>,
     // The factor of the exposure of the camera (x), and the rows of the looks that the
-    // G-buffer leaves out, as bits (z)
+    // G-buffer leaves out, as bits (z). Not 0 where materials are left out of the reflections
+    // of the screen (w).
     exposure: vec4<f32>,
 }
 
@@ -36,6 +37,12 @@ const HAS_METALLIC_ROUGHNESS_TEXTURE: u32 = 2u;
 const HAS_NORMAL_TEXTURE: u32 = 4u;
 const HAS_EMISSIVE_TEXTURE: u32 = 8u;
 const HAS_OCCLUSION_TEXTURE: u32 = 16u;
+const SKIP_SCREEN_REFLECTIONS: u32 = 262144u;
+
+/// What is added to the first number of the shape's normal, which is from -1 to 1, where the
+/// reflections of the screen leave the surface out (REQ-RND-175). A half float has steps of
+/// 1 / 512 there.
+const LEFT_OUT: f32 = 3.0;
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
 @group(1) @binding(0) var<storage, read> objects: array<ModelUniform>;
@@ -72,7 +79,8 @@ struct VertexOutput {
 }
 
 struct GBufferOutput {
-    // Normals with and without the normal map, unfolded, in view space
+    // Normals with and without the normal map, unfolded, in view space. The first number of the
+    // second one carries a mark, see `LEFT_OUT`.
     @location(0) normals: vec4<f32>,
     // Roughness (x), and F0 colour (yzw) or the clear coat (yz), see `reflectance_of`
     @location(1) reflectance: vec4<f32>,
@@ -210,6 +218,9 @@ fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
         oct_encode(to_view(normal * side)),
         oct_encode(to_view(flat_normal * side)),
     );
+    if (flags & SKIP_SCREEN_REFLECTIONS) != 0u && camera.exposure.w != 0.0 {
+        out.normals.z += LEFT_OUT;
+    }
     var coat = coat_with_picture(row_coat(model.texture_mapping.w), occlusion_sample, flags);
     coat = widened_coat(coat, curvature);
     let viewer = viewer_of(in) * side;

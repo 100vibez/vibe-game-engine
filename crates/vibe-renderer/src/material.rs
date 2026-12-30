@@ -130,6 +130,14 @@ pub struct Material {
     /// surfaces a little blurrier than they are. Default off.
     pub curvature_widens_highlights: bool,
 
+    /// Whether the surface is left out of the reflections of the screen (REQ-RND-175): no ray is
+    /// searched for it, and it keeps the reflection of the sky and of reflection probes. Its
+    /// gloss in the light of lamps and of the sun stays as it is, and other surfaces still mirror
+    /// it. For smooth surfaces that fill much of the picture and on which a reflection is hardly
+    /// seen, as rock and small leaves. The highest level of quality searches for it all the same
+    /// ([`SsrSettings::every_material`](crate::SsrSettings::every_material)). Default off.
+    pub skip_screen_reflections: bool,
+
     /// The name of the look that the surface is lit with, from the looks of the scene
     /// ([`SurfaceLooks`](crate::SurfaceLooks)): light in bands and a colour for shadows
     /// (REQ-RND-144, REQ-RND-147). `None`: the look that the scene gives to materials that name
@@ -362,6 +370,7 @@ impl Default for Material {
             uv_scale: Vec2::ONE,
             hide_repeats: false,
             curvature_widens_highlights: false,
+            skip_screen_reflections: false,
             look: None,
             color: base_color,
         }
