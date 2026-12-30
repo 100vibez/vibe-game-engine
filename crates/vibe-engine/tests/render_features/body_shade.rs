@@ -2,9 +2,11 @@
 //! and behind it, also where no camera sees its underside (#1744).
 
 use vibe_engine::math::Vec3;
+use vibe_engine::prelude::Transform;
+use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    AmbientLight, BodyShade, DirectionalLight, Material, Occlusion, PointLight, Reflections,
-    RenderConfig,
+    AmbientLight, BodyShade, DirectionalLight, LampShadows, Material, Occlusion, PointLight,
+    QualityTier, Reflections, RenderConfig, SunShadows, Surface,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -59,13 +61,13 @@ fn road(color: f32, with_body: bool, shades: bool) -> TestScene {
     scene
 }
 
-/// The light of the picture of a scene under an even sky of a brightness, without the effects
-/// that read the picture.
-fn picture(scene: &TestScene, sky: f32) -> Option<image::Rgba32FImage> {
+/// A renderer of a scene under an even sky of a brightness, without the effects that read the
+/// picture.
+fn under_sky(scene: &TestScene, sky: f32, config: &RenderConfig) -> Option<HeadlessRenderer> {
     let mut config = RenderConfig {
         occlusion: Occlusion::None,
         reflections: Reflections::SkyOnly,
-        ..Default::default()
+        ..config.clone()
     };
     config.debug.uniform_sky = Some(sky);
     let mut renderer = renderer(scene, &config)?;
@@ -73,13 +75,20 @@ fn picture(scene: &TestScene, sky: f32) -> Option<image::Rgba32FImage> {
         color: Vec3::ZERO,
         intensity: 0.0,
     });
+    Some(renderer)
+}
+
+/// The light of the picture of a scene under an even sky of a brightness.
+fn picture(scene: &TestScene, sky: f32) -> Option<image::Rgba32FImage> {
+    let mut renderer = under_sky(scene, sky, &RenderConfig::default())?;
     Some(renderer.render_hdr(4).expect("a frame should render"))
 }
 
 /// The light of the road at each place. A black road has only mirrored light.
-fn light(color: f32, with_body: bool) -> Option<Vec<f32>> {
+fn light(color: f32, with_body: bool, config: &RenderConfig) -> Option<Vec<f32>> {
     let scene = road(color, with_body, with_body);
-    let picture = picture(&scene, 1.0)?;
+    let mut renderer = under_sky(&scene, 1.0, config)?;
+    let picture = renderer.render_hdr(4).expect("a frame should render");
     let at = |behind: f32| {
         let (x, y) = scene.pixel(Vec3::new(0.0, 0.0, HIGH.z + behind), SIZE.0, SIZE.1);
         picture.get_pixel(x, y).0[1]
@@ -87,14 +96,14 @@ fn light(color: f32, with_body: bool) -> Option<Vec<f32>> {
     Some(LEFT.iter().map(|(behind, ..)| at(*behind)).collect())
 }
 
-#[test]
-fn req_rnd_171_a_road_has_the_light_that_a_body_over_it_leaves() {
-    let Some(mirrored) = light(0.0, true) else {
+/// Checks what the body leaves at each place of [`LEFT`] with the settings of `config`.
+fn check_what_is_left(name: &str, config: &RenderConfig) {
+    let Some(mirrored) = light(0.0, true, config) else {
         return;
     };
-    let whole = light(0.3, true).expect("a GPU");
-    let free_mirrored = light(0.0, false).expect("a GPU");
-    let free_whole = light(0.3, false).expect("a GPU");
+    let whole = light(0.3, true, config).expect("a GPU");
+    let free_mirrored = light(0.0, false, config).expect("a GPU");
+    let free_whole = light(0.3, false, config).expect("a GPU");
     let mut wrong = Vec::new();
     for (i, (behind, even_left, mirrored_left)) in LEFT.into_iter().enumerate() {
         let free_even = free_whole[i] - free_mirrored[i];
@@ -102,13 +111,75 @@ fn req_rnd_171_a_road_has_the_light_that_a_body_over_it_leaves() {
         let even = (whole[i] - mirrored[i]) / free_even;
         let mirror = mirrored[i] / free_mirrored[i];
         println!(
-            "{behind:5} m: even {even:.3} of {even_left}, mirrored {mirror:.3} of {mirrored_left}"
+            "{name}, {behind:5} m: even {even:.3} of {even_left}, mirrored {mirror:.3} of \
+             {mirrored_left}"
         );
         if (even - even_left).abs() > NEAR || (mirror - mirrored_left).abs() > NEAR {
             wrong.push(behind);
         }
     }
-    assert!(wrong.is_empty(), "wrong at {wrong:?} m behind the body");
+    assert!(
+        wrong.is_empty(),
+        "{name}: wrong at {wrong:?} m behind the body"
+    );
+}
+
+#[test]
+fn req_rnd_171_a_road_has_the_light_that_a_body_over_it_leaves() {
+    check_what_is_left("default", &RenderConfig::default());
+}
+
+// Criterion 3: the same on every level, also where objects are lit when they are drawn.
+#[test]
+fn req_rnd_171_a_body_leaves_the_same_light_on_every_level() {
+    for (tier, surface) in [
+        (QualityTier::Low, Surface::Forward),
+        (QualityTier::Low, Surface::Deferred),
+        (QualityTier::Medium, Surface::Deferred),
+        (QualityTier::Ultra, Surface::Deferred),
+    ] {
+        let config = RenderConfig {
+            sun_shadows: SunShadows::of(tier),
+            lamp_shadows: LampShadows::of(tier),
+            surface,
+            ..Default::default()
+        };
+        check_what_is_left(&format!("{tier:?} {surface:?}"), &config);
+    }
+}
+
+// Criterion 3: the light follows a body that moves in the same frame.
+#[test]
+fn req_rnd_171_the_shade_follows_a_body_that_moves() {
+    let scene = road(0.3, false, true);
+    let open = || under_sky(&scene, 1.0, &RenderConfig::default());
+    let Some(mut moving) = open() else {
+        return;
+    };
+    let to = |renderer: &mut HeadlessRenderer, z: f32| {
+        let world = renderer.world_mut();
+        let mut bodies = world.query::<(&mut Transform, &BodyShade)>();
+        for (mut place, _) in bodies.iter_mut(world) {
+            place.position.z = z;
+        }
+    };
+    to(&mut moving, -4.0);
+    let start = moving.render_hdr(4).expect("a frame should render");
+    let mut last = start.clone();
+    // 0.5 m a frame, which is 30 m/s at 60 frames a second.
+    for step in 1..=8 {
+        to(&mut moving, -4.0 + 0.5 * step as f32);
+        last = moving.render_hdr(1).expect("a frame should render");
+    }
+    let mut at_rest = open().expect("a GPU");
+    let rest = at_rest.render_hdr(4).expect("a frame should render");
+    let furthest = |one: &image::Rgba32FImage, other: &image::Rgba32FImage| {
+        let pairs = one.pixels().zip(other.pixels());
+        pairs.fold(0.0_f32, |most, (a, b)| most.max((a.0[1] - b.0[1]).abs()))
+    };
+    assert!(furthest(&start, &rest) > 0.1, "the shade has moved");
+    let off = furthest(&last, &rest);
+    assert!(off < 1e-4, "off by {off} after the last step");
 }
 
 // Criterion 5: what is left of the light of the road goes up from the body to the open road

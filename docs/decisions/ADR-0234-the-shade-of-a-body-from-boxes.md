@@ -30,7 +30,7 @@ These were read for this decision:
 - **A box and not capsules.** The underside of a car is flat, wide and close to the road, and what the road mirrors is its straight lower edge. A capsule as wide as a car is as high as it is wide; several beside one another leave gaps between them and cost more than the six edges of one outline. For the limbs of a figure capsules would be right. They can come later as a second shape.
 - **Not a volume texture** (1): it takes a tool, memory and a texture for every body, and holds one cone, which cannot give the edge that a wet road mirrors.
 - **The game gives the box.** The engine does not guess it from the mesh: the box around a car holds its mirrors and its spoiler, reaches down to the road with the tyres, and would hide the gap that is to be shaded.
-- **Levels.** The boxes are the same on every level, without a texture or a pass of their own. `Medium` adds (5), for gaps that the picture shows, and `High` adds (6). A ray, where the hardware has them, may follow.
+- **Levels.** The boxes are the same on every level, without a texture or a pass of their own. A ray, where the hardware has them, may follow. Whether the lowest level bears the price of 16 boxes is a matter of the measured times, and its number may be lower.
 
 ## Consequences
 
@@ -42,4 +42,14 @@ These were read for this decision:
 - **A frame has 16 boxes.** A pixel first asks for each whether it is within reach, which is twice the way from the middle of the box to its corner, and only then adds up its edges. Where several boxes reach one pixel, each takes its part of what the others left. In a scene with more than 16, those count that look largest from the camera, by their size over their distance. The last ones reach less far the closer they are to being left out, so none goes with a step. A field of sixteen karts with one box each is whole. A box whose half diagonal is under a fiftieth of its distance fades out in the same way: for a car from about 120 to 240 m.
 - **Boxes that stand behind each other count twice.** What one box leaves is multiplied by what the next one leaves, also where both hide the same part of the sky. More boxes are not always better. The outline of a car, built from its measures and counted with rays outside of the engine at 36 places and looks, was met best in the even light by one box around the lower body, up to the edge of the tail (off by 0.014 on average, 0.03 at the worst). With a second box for the cabin it was off by 0.043 and 0.12, because the body already hides the cabin from the road beside it. The mirrored light was a little better with the cabin: 0.025 on average against 0.032. One box up to the roof was the worst in the mirrored light, 0.069 and 0.62: it makes the road too dark far behind the tail. A game should begin with the part of a body that is lowest and widest.
 - With the openness of the sky (ADR-0227) or light probes a body at rest is also met by their rays. The ground under it then loses the light twice and is too dark. ADR-0227 stays off in games with a cabin that is driven, so no game has both today.
+- Rejected after a count: the formula (5) on `Medium` and the cone (6) on `High`. The mirrored light of an even sky was counted with rays on a road beside a black wall 3 m high, in 180 cases: open road and 0.1 to 4 m from the wall, roughness 0.15 to 0.9, the camera 8°, 20° and 45° over the road, looking at the wall, along it and away from it. The count was made in a script with the true part of the even light, not in the engine, so it shows the best that both can do. The part under the horizon was divided out of the cone, whose overlap with the lobe is an approximation. The mean distance from the count:
+
+  | | Today: the even part | Formula (5) | Cone (6) |
+  |---|---|---|---|
+  | All cases | 0.231 | 0.230 | 0.212 |
+  | Looking at the wall | 0.377 | 0.376 | 0.066 |
+  | Looking along the wall | 0.120 | 0.119 | 0.386 |
+  | Camera 8° over the road | 0.264 | 0.265 | 0.351 |
+
+  The formula gains nothing. The cone is right where the road mirrors the wall, too dark along the wall, and worse than today at the flat view of a driver. Both would also change the mirrored light of every picture without a box, and neither sees the underside of a body.
 - Rejected: a wider or thicker occlusion on the screen. It reads the same picture, without an underside.
