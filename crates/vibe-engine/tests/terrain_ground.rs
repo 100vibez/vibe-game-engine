@@ -124,6 +124,45 @@ fn req_phys_046_a_terrain_has_one_collider_for_each_spacing_at_the_heights_of_it
 }
 
 #[test]
+fn req_phys_046_a_ray_finds_the_ground_of_a_terrain_at_every_post() {
+    // Three fine tiles a side under one wide tile, level at 5 m: 48 cells, which is no
+    // power of two. The case of the review of pull request 1730: 984 of these 2,209 rays
+    // found no ground, among them the one at (0.5, 7).
+    let ground = Ground {
+        fine: Ground::tiles(0..3, 0..3),
+        wide: Ground::tiles(0..1, 0..1),
+        height: |_, _| 5.0,
+        colour: [128, 128, 128],
+        road: None,
+    };
+    let mut app = App::new();
+    app.add_plugin(CorePlugin);
+    app.add_plugin(PhysicsPlugin);
+    app.add_plugin(TerrainPlugin);
+    app.world_mut()
+        .spawn((Transform::IDENTITY, Terrain::new(ground.write("posts"))));
+    steps(&mut app, 2);
+    let physics = app.world().resource::<PhysicsWorld>();
+    let mut missed = Vec::new();
+    for post in 0..47 * 47 {
+        let (x, z) = (
+            0.5 + (post % 47) as f32 * SPACING,
+            0.5 + (post / 47) as f32 * SPACING,
+        );
+        match physics.ray_cast(Vec3::new(x, 50.0, z), Vec3::NEG_Y, 100.0, true) {
+            None => missed.push((x, z)),
+            Some(hit) => assert!((hit.point.y - 5.0).abs() < 2e-4, "{x}, {z}: {hit:?}"),
+        }
+    }
+    assert!(
+        missed.is_empty(),
+        "{} of 2,209 rays found no ground, the first at {:?}",
+        missed.len(),
+        missed.first()
+    );
+}
+
+#[test]
 fn req_phys_046_the_colliders_of_a_terrain_go_with_it_and_a_folder_that_is_not_there_makes_none() {
     let (mut app, terrain) = world("gone");
     assert_eq!(grounds(&mut app).len(), 2);
