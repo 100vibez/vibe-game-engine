@@ -246,21 +246,29 @@ fn req_rnd_093_a_material_with_any_glow_is_not_taken_for_water() {
     }
 }
 
-/// A smooth sheet over a mirror, before a white wall. It is ground, or water, or water over a bed.
-fn sheet_before_a_wall(water: Option<Option<WaterDepth>>) -> TestScene {
+/// What a sheet is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Sheet {
+    Ground,
+    Water,
+    WaterOverABed,
+}
+
+/// A smooth sheet over a mirror, before a white wall.
+fn sheet_before_a_wall(kind: Sheet) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0., 2., 4.), Vec3::ZERO);
     let sheet = scene.doc.spawn_plane().scale(20., 1., 20.);
     let sheet = sheet.material(Material {
         roughness: 0.1,
         ..matte(0.2, 0.2, 0.2)
     });
-    let sheet = match &water {
-        Some(_) => sheet.component("LevelWater", &LevelWater { ripples: 0. }),
-        None => sheet,
+    let sheet = match kind {
+        Sheet::Ground => sheet,
+        _ => sheet.component("LevelWater", &LevelWater { ripples: 0. }),
     };
-    match water.flatten() {
-        Some(depth) => sheet.component("WaterDepth", &depth),
-        None => sheet,
+    match kind {
+        Sheet::WaterOverABed => sheet.component("WaterDepth", &WaterDepth::default()),
+        _ => sheet,
     }
     .build();
     let bed = scene.doc.spawn_plane().scale(20., 1., 20.);
@@ -278,8 +286,8 @@ fn sheet_before_a_wall(water: Option<Option<WaterDepth>>) -> TestScene {
 fn req_rnd_093_the_water_sends_no_ray_at_any_limit_of_the_reflections() {
     let place = Vec3::new(0., 0., 0.5);
     for surface in BOTH {
-        let hit = |roughness_threshold: f32, water: Option<Option<WaterDepth>>| {
-            let scene = sheet_before_a_wall(water);
+        let hit = |roughness_threshold: f32, kind: Sheet| {
+            let scene = sheet_before_a_wall(kind);
             let mut config = config(surface);
             let mut rays = QualityTier::High.ssr_settings();
             rays.roughness_threshold = roughness_threshold;
@@ -287,17 +295,13 @@ fn req_rnd_093_the_water_sends_no_ray_at_any_limit_of_the_reflections() {
             config.debug.ssr_debug_mode = 1;
             Some(light_at(&mut scene.renderer(&config)?, &scene, &[place])[0].x)
         };
-        let ground = require_gpu!(hit(1., None));
+        let ground = require_gpu!(hit(1., Sheet::Ground));
         assert!(ground > 0.5, "the mask shows no hit on smooth ground");
         for limit in [0.6, 0.999, 1., 1.01] {
-            for depth in [None, Some(WaterDepth::default())] {
-                let has_depth = depth.is_some();
-                let water = hit(limit, Some(depth)).expect("same GPU");
-                println!("{surface:?}: a mask of {water} at {limit}, {ground} on ground");
-                assert!(
-                    water == 0.,
-                    "{surface:?}: a ray at {limit}, a bed: {has_depth}"
-                );
+            for kind in [Sheet::Water, Sheet::WaterOverABed] {
+                let water = hit(limit, kind).expect("same GPU");
+                println!("{surface:?}, {kind:?}: a mask of {water} at {limit}, {ground} on ground");
+                assert!(water == 0., "{surface:?}, {kind:?}: a ray at {limit}");
             }
         }
     }
