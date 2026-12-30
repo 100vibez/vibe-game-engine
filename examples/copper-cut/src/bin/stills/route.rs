@@ -43,7 +43,10 @@ const CUT: f32 = 4.0;
 
 /// Whether these pictures are asked for.
 pub fn is_asked(name: &str) -> bool {
-    matches!(name, "route" | "size" | "route-drive" | "views" | "cost")
+    matches!(
+        name,
+        "route" | "size" | "route-drive" | "views" | "cost" | "film" | "times"
+    )
 }
 
 /// Draws the pictures that are `asked` for into `folder`.
@@ -68,11 +71,16 @@ pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Re
         let at = stations.first().copied().unwrap_or(0.0);
         return draw_size(&mut renderer, car, &route.recovery(at), folder);
     }
-    if asked.iter().any(|name| name == "views") {
+    let is_film = asked.iter().any(|name| name == "film");
+    if is_film || asked.iter().any(|name| name == "views" || name == "times") {
         let named = |view: &View| asked.contains(&format!("view-{}", view.number() + 1));
         let mut views: Vec<View> = View::ROUND.into_iter().chain([View::COMING]).collect();
         if views.iter().any(named) {
             views.retain(named);
+        }
+        if is_film || !asked.iter().any(|name| name == "views") {
+            let to = (folder, is_film);
+            return super::film::draw(&mut renderer, car, (&route, &pack), &views, to);
         }
         return draw_views(
             &mut renderer,
@@ -192,7 +200,7 @@ fn settled(solids: &Solids, place: Transform) -> Sim {
 
 /// Shows what a view shows of the car, with its exposure. Of the body that a view leaves out the
 /// shadow stays.
-fn show(renderer: &mut HeadlessRenderer, view: View) {
+pub(super) fn show(renderer: &mut HeadlessRenderer, view: View) {
     let is_seat = view == View::Seat;
     let part = if is_seat {
         CarView::Seat
@@ -285,7 +293,7 @@ fn outside(car: &Transform, route: &Route, at: f64, speed: f32) -> Eye {
 }
 
 /// The car in a step of the drive.
-struct Step {
+pub(super) struct Step {
     station: f64,
     body: Transform,
     /// Its speed along its nose, in m/s.
@@ -304,8 +312,12 @@ const SETTLES: u32 = 120;
 const MOST: u32 = 18_000;
 
 /// Drives the route from its start until the car rests at its end, on the solid things of the
-/// pack.
-fn driven(route: &Route, pack: &Path) -> Result<Vec<Step>, String> {
+/// pack. After each step `each` sees where everything is.
+pub(super) fn driven(
+    route: &Route,
+    pack: &Path,
+    mut each: impl FnMut(&Sim),
+) -> Result<Vec<Step>, String> {
     let solids = collision::read(&collision::folder_of(pack))?;
     let mut sim = Sim::on_solids(&solids, route.start);
     sim.course = Some(route.course.clone());
@@ -321,6 +333,7 @@ fn driven(route: &Route, pack: &Path) -> Result<Vec<Step>, String> {
         if !sim.is_over_ground() {
             return Err(format!("no ground under the car at {station:.0} m"));
         }
+        each(&sim);
         let right = sim.place.map_or(route.lane, |(_, right)| right);
         steps.push(Step {
             station,
@@ -367,7 +380,7 @@ fn drive(
     route: &Route,
     pack: &Path,
 ) -> Result<(), String> {
-    let steps = driven(route, pack)?;
+    let steps = driven(route, pack, |_| ())?;
     tell(&steps, route.end);
     renderer.set_frame_seconds(super::EVERY as f32 / 60.0);
     let mut every = String::from("view,station,ms\n");
