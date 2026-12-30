@@ -21,6 +21,7 @@ mod tables;
 
 use fade::Fade;
 use gather::gather;
+pub(super) use gather::PlaceHasher;
 pub(crate) use live::{LiveSurfaces, LOOK_RAYS};
 use place::spacing;
 pub(crate) use place::Place;
