@@ -126,6 +126,30 @@ impl Levels {
             MeshLevels::BySize(_) => part.levels.contains(&level.unwrap_or(0)),
         }
     }
+
+    /// Whether the camera sees a part of a thing: the new level, while one gives way to another.
+    fn shows(&self, part: &InLevels) -> bool {
+        let chosen = self.chosen.get(part.thing as usize);
+        self.has(part, chosen.map(|chosen| chosen.level))
+    }
+
+    /// How far a part of a thing has come or gone, if one level gives way to another and only
+    /// one of them has it: the part of the pixels that the new level has, and whether the part
+    /// leaves.
+    fn change_of(&self, part: &InLevels) -> Option<(f32, bool)> {
+        let chosen = self.chosen.get(part.thing as usize)?;
+        let (before, gone) = chosen.leaving?;
+        let comes = part.levels.contains(&chosen.level);
+        (comes != part.levels.contains(&before)).then_some((gone, !comes))
+    }
+
+    /// Whether a viewer that chose `levels` has a part of a thing.
+    fn lists(&self, part: &InLevels, viewer: Viewer, levels: &[usize]) -> bool {
+        if matches!(viewer, Viewer::Camera) {
+            return self.shows(part) || self.change_of(part).is_some();
+        }
+        self.has(part, levels.get(part.thing as usize).copied())
+    }
 }
 
 /// The level of a thing of the size `size`.
@@ -338,11 +362,7 @@ impl ObjectTable {
     /// them has it: the part of the pixels that the new level has, and whether the object
     /// leaves.
     fn change_of(&self, object: &DrawObject) -> Option<(f32, bool)> {
-        let part = object.in_levels.as_ref()?;
-        let chosen = self.levels.chosen.get(part.thing as usize)?;
-        let (before, gone) = chosen.leaving?;
-        let comes = part.levels.contains(&chosen.level);
-        (comes != part.levels.contains(&before)).then_some((gone, !comes))
+        self.levels.change_of(object.in_levels.as_ref()?)
     }
 
     /// Whether the camera sees the object cut into a pattern of pixels, because one level of
@@ -363,10 +383,8 @@ impl ObjectTable {
     /// level. While one level gives way to another, that is the new one.
     #[must_use]
     pub fn is_shown(&self, object: &DrawObject) -> bool {
-        object.in_levels.as_ref().is_none_or(|part| {
-            let chosen = self.levels.chosen.get(part.thing as usize);
-            self.levels.has(part, chosen.map(|chosen| chosen.level))
-        })
+        let part = object.in_levels.as_ref();
+        part.is_none_or(|part| self.levels.shows(part))
     }
 
     /// Whether the camera draws the object. While one level of detail gives way to another it
@@ -383,14 +401,8 @@ impl ObjectTable {
 
     /// Whether a viewer that chose `levels` has the object.
     pub(super) fn is_listed(&self, object: &DrawObject, viewer: Viewer, levels: &[usize]) -> bool {
-        let Some(part) = object.in_levels.as_ref() else {
-            return true;
-        };
-        if matches!(viewer, Viewer::Camera) {
-            return self.is_drawn(object);
-        }
-        self.levels
-            .has(part, levels.get(part.thing as usize).copied())
+        let part = object.in_levels.as_ref();
+        part.is_none_or(|part| self.levels.lists(part, viewer, levels))
     }
 
     /// The level of each thing for a viewer. Empty when no level is chosen.

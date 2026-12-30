@@ -135,21 +135,29 @@ fn req_rnd_155_a_thing_too_small_for_the_camera_is_in_no_coarser_view() {
 #[test]
 fn req_rnd_155_a_coarser_view_has_one_level_while_two_change_over() {
     let changing = seen(&[0.6, 0.45], Some(0.25))[1];
-    assert_eq!(changing.leaving, Some((0, 0.0)), "nothing changes over");
+    assert_eq!((changing.level, changing.leaving), (1, Some((0, 0.0))));
     let levels = Levels {
+        chosen: vec![changing],
         settings: MeshLevels::of(crate::QualityTier::High),
         ..Levels::default()
     };
-    for steps in 0..=2 {
-        let chosen = coarser(changing.level, steps, 3);
-        let has = |level: usize| {
+    let listed = |viewer, chosen: usize| {
+        [0, 1, 2].map(|level| {
             let part = InLevels {
                 thing: 0,
                 levels: level..level + 1,
                 is_finest: level == 0,
             };
-            levels.has(&part, Some(chosen))
-        };
-        assert_eq!((0..3).filter(|level| has(*level)).count(), 1, "{steps}");
+            levels.lists(&part, viewer, &[chosen])
+        })
+    };
+    assert_eq!(listed(Viewer::Camera, 1), [true, true, false]);
+    for (steps, expected) in [
+        (0, [false, true, false]),
+        (1, [false, false, true]),
+        (2, [false, false, true]),
+    ] {
+        let chosen = coarser(changing.level, steps, 3);
+        assert_eq!(listed(Viewer::Coarser { steps }, chosen), expected);
     }
 }
