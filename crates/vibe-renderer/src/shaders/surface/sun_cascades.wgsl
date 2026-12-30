@@ -79,7 +79,7 @@ struct SunEdge {
 /// of its disc that one read stands for, so that a thing at the ground keeps its sharp edge under
 /// a tree. Where no read found one, the things beside say how wide an edge would be: with few
 /// reads the disc of a near thing is easily missed, and the light would jump.
-fn find_sun_edge(place: vec2<f32>, depth: f32, slope: vec2<f32>, widening: f32, cascade_idx: u32) -> SunEdge {
+fn find_sun_edge(place: vec2<f32>, depth: f32, slope: vec2<f32>, widening: f32, turn: f32, cascade_idx: u32) -> SunEdge {
     let last = 1.0 / csm.cascades[cascade_idx].texel_size - 1.0;
     let searches = max(csm.edge_taps / 2u, 1u);
     let farthest = NARROWEST_EDGE + max(depth, 0.0) * widening;
@@ -87,7 +87,7 @@ fn find_sun_edge(place: vec2<f32>, depth: f32, slope: vec2<f32>, widening: f32, 
     var beside = vec2<f32>(0.0);
     for (var i = 0u; i < searches; i++) {
         let away = farthest * f32(i) / f32(searches);
-        let angle = f32(i) * EDGE_TURN;
+        let angle = turn + f32(i) * EDGE_TURN;
         let offset = away * vec2<f32>(cos(angle), sin(angle));
         let texel = vec2<i32>(clamp(place + offset, vec2<f32>(0.0), vec2<f32>(last)));
         let ahead = depth + dot(slope, offset) - textureLoad(sun_shadow_maps, texel, cascade_idx, 0);
@@ -109,7 +109,7 @@ fn find_sun_edge(place: vec2<f32>, depth: f32, slope: vec2<f32>, widening: f32, 
 
 /// Part of the light that arrives, from one shadow map, with an edge as wide as the sun makes it
 /// (REQ-RND-173).
-fn sample_wide_edge(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32 {
+fn sample_wide_edge(clip: vec3<f32>, normal: vec3<f32>, turn: f32, cascade_idx: u32) -> f32 {
     let cascade = csm.cascades[cascade_idx];
     let size = 1.0 / cascade.texel_size;
     let place = vec2<f32>(clip.x * 0.5 + 0.5, clip.y * -0.5 + 0.5) * size;
@@ -121,11 +121,11 @@ fn sample_wide_edge(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32
     let depth_per_metre = length(vec3<f32>(matrix[0].z, matrix[1].z, matrix[2].z));
     let widening = SUN_RADIUS * 0.5 * size / (cascade.reach * depth_per_metre);
 
-    let edge = find_sun_edge(place, depth, slope, widening, cascade_idx);
+    let edge = find_sun_edge(place, depth, slope, widening, turn, cascade_idx);
     var lit = 0.0;
     for (var i = 0u; i < csm.edge_taps; i++) {
         let away = edge.radius * sqrt((f32(i) + 0.5) / f32(csm.edge_taps));
-        let angle = f32(i) * EDGE_TURN;
+        let angle = turn + f32(i) * EDGE_TURN;
         let offset = away * vec2<f32>(cos(angle), sin(angle));
         // Beside things count only from the distance at which they hide the sun this far aside.
         let least = select(0.0, max(away - NARROWEST_EDGE, 0.0) / widening, edge.beside);
@@ -137,18 +137,32 @@ fn sample_wide_edge(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32
 }
 
 /// Part of the light that arrives, from one shadow map.
-fn sample_sun_map(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32 {
+fn sample_sun_map(clip: vec3<f32>, normal: vec3<f32>, turn: f32, cascade_idx: u32) -> f32 {
     if csm.edge_taps == 0u {
         return sample_csm_cascade(clip, normal, cascade_idx);
     }
-    return sample_wide_edge(clip, normal, cascade_idx);
+    return sample_wide_edge(clip, normal, turn, cascade_idx);
+}
+
+/// How far the reads for an edge are turned at a pixel, in radians. A gap between leaves is often
+/// one texel of a map, and reads that lie the same for all pixels show it once for each of them,
+/// side by side. Turned by another angle in each pixel and frame, smoothing over time makes one
+/// soft spot of them.
+fn sun_edge_turn(pixel: vec2<i32>) -> f32 {
+    if csm.edge_turn < 0.0 {
+        return 0.0;
+    }
+    // Interleaved gradient noise (Jimenez 2014), as in `lens.wgsl`.
+    let noise = fract(52.9829189 * fract(dot(vec2<f32>(pixel), vec2<f32>(0.06711056, 0.00583715))));
+    return 6.2831853 * fract(noise + csm.edge_turn);
 }
 
 /// Part of the light of the sun that arrives at a place.
 ///
 /// The finest map that contains the place is used. At its border, it is mixed with the
 /// next one, so that there is no visible line. Beyond the last one, all light arrives.
-fn sun_reaches(world_pos: vec3<f32>, normal: vec3<f32>) -> f32 {
+fn sun_reaches(world_pos: vec3<f32>, normal: vec3<f32>, pixel: vec2<i32>) -> f32 {
+    let turn = sun_edge_turn(pixel);
     var lit = 0.0;
     var open = 1.0;
     for (var i = 0u; i < csm.cascade_count; i = i + 1u) {
@@ -161,7 +175,7 @@ fn sun_reaches(world_pos: vec3<f32>, normal: vec3<f32>) -> f32 {
         }
         let begin = select(end, 0.9 * end, csm.blend_enabled != 0u);
         let part = open * (1.0 - smoothstep(begin, end, edge));
-        lit += part * sample_sun_map(clip, normal, i);
+        lit += part * sample_sun_map(clip, normal, turn, i);
         open -= part;
         if open <= 0.001 {
             break;

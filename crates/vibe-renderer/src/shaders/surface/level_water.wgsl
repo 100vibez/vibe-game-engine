@@ -88,7 +88,7 @@ fn own_light(water: Surface) -> vec3f {
     coat_begins(surface);
 
     let none = vec3f(0.);
-    let sun = sun_reaches(p, flat_normal);
+    let sun = sun_reaches(p, flat_normal, at);
     var light = calculate_directional_lights(p, normal, viewer, base, 0., 1., none, sun);
     light += calculate_lamps(p, normal, viewer, base, 0., 1., none, at);
     let around = light_around(p, normal, viewer, reflect(-viewer, normal), 1.);
@@ -188,7 +188,7 @@ fn light_without_a_view(water: Surface, colour: vec3f) -> vec3f {
     energy = surface_energy(max(dot(normal, viewer), 1e-4), roughness, F0);
     look_begins(water);
     coat_begins(water);
-    let sun = sun_reaches(p, flat_normal);
+    let sun = sun_reaches(p, flat_normal, water.pixel);
     var light = calculate_directional_lights(p, normal, viewer, colour, 0., roughness, F0, sun);
     light += calculate_lamps(p, normal, viewer, colour, 0., roughness, F0, water.pixel);
     let toward = compute_reflection_direction(viewer, normal);

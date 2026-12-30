@@ -289,6 +289,7 @@ impl Node for ShadowPass {
                 })
                 .collect();
             uniform = CsmUniform::new(&config, &cascades);
+            uniform.edge_turn = edge_turn(resources);
         }
         ctx.queue
             .upload_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
@@ -297,6 +298,16 @@ impl Node for ShadowPass {
         outputs.cascades = Some(Arc::clone(&self.uniform));
         Ok(())
     }
+}
+
+/// How far the reads for the edge of a shadow are turned in this frame, in turns, or less than 0
+/// for reads that are the same for every pixel. Only smoothing over time makes one picture from
+/// frames whose reads differ. The golden ratio spreads any number of them evenly.
+fn edge_turn(resources: &PassResources) -> f32 {
+    if resources.jitter_offset == [0.0, 0.0] {
+        return -1.0;
+    }
+    (resources.taa_frame_index as f32 * 0.618_034).fract()
 }
 
 /// The centre of the cascades of the camera, and how many times further than the settings
