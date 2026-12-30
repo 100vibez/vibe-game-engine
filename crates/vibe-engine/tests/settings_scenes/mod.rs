@@ -50,13 +50,13 @@ pub fn settings(world: &World) -> [String; 8] {
     }
     [
         of::<AmbientLight>(world),
-        of::<AmbientGround>(world),
         of::<FogSettings>(world),
         of::<SceneBloom>(world),
         of::<SceneGrade>(world),
         of::<SceneFilm>(world),
         of::<SceneBouncedLight>(world),
         of::<SceneSmoothing>(world),
+        of::<AmbientGround>(world),
     ]
 }
 
