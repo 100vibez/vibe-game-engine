@@ -178,6 +178,7 @@ Variables of the environment change what is drawn:
 | `COPPER_TIER` | The models: `mid` (also without it), `low` for a slower computer, or `high` for the finest body and wheels of the car, with the rest in `mid` |
 | `COPPER_KITS` | Another folder of unpacked kits |
 | `COPPER_LOOK_SEAT_STOPS` | How many stops brighter the picture from the driver's seat is exposed than the one from behind the car: 0.9 without it, `0` turns it off. A change of view takes half a second |
+| `COPPER_LOOK_SEAT_NEAREST` | What is nearer than this to the driver's eye is cut away, in metres: 0.08 without it, so that the lining of the roof stays whole. A smaller one makes the depth of far things coarser |
 
 Medium is the level for an Apple M5: at 1920 x 1080 a frame takes 10 to 12 ms. The high level
 looks better in single pictures, but more of its frames take longer than 17.5 ms, and the

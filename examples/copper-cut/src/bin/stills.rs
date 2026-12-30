@@ -115,7 +115,7 @@ fn main() -> Result<(), String> {
             scenery::show_view(renderer.world_mut(), view);
             look::expose(renderer.world_mut(), check.from_the_seat);
             let (to, eye) = (Path::new(&folder).join(check.name), check.eye());
-            let lens = Camera::perspective(eye.view, 0.1, 4000.0);
+            let lens = chase::lens(eye.view, check.from_the_seat);
             draw(&mut renderer, car, chase::stands(check), &eye, lens, &to)?;
         }
     }

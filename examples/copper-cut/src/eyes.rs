@@ -1,11 +1,35 @@
 //! The fixed eyes of the design: pictures that every build is compared by. The stills tool
 //! draws them.
 
+use std::sync::OnceLock;
+
 use glam::{DVec3, Mat3};
 use vibe_engine::prelude::*;
 
 use crate::chase::SEAT;
+use crate::look::knob;
 use crate::road::to_world;
+
+/// What is nearer to a camera outside of the car than this is cut away, in metres.
+const NEAREST: f32 = 0.1;
+/// The same for the driver, whose eye has the lining of the roof 89 mm before it. Every step
+/// nearer makes the depth of what is far away coarser, so it is no nearer than it has to be.
+/// `COPPER_LOOK_SEAT_NEAREST` replaces it while it is tuned.
+const SEAT_NEAREST: f32 = 0.08;
+/// How far a camera sees, in metres.
+const FARTHEST: f32 = 4000.0;
+
+/// The camera with the angle `view` from top to bottom, in degrees, from the seat or not.
+#[must_use]
+pub fn lens(view: f32, from_the_seat: bool) -> Camera {
+    static SEATED: OnceLock<f32> = OnceLock::new();
+    let nearest = if from_the_seat {
+        *SEATED.get_or_init(|| knob("SEAT_NEAREST", SEAT_NEAREST))
+    } else {
+        NEAREST
+    };
+    Camera::perspective(view, nearest, FARTHEST)
+}
 
 /// An eye that stands still.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -184,6 +208,16 @@ mod tests {
         assert!((middle - 0.5).abs() < 0.02, "{middle} of the width");
         assert!((0.34..0.40).contains(&(across.1 - across.0)), "{across:?}");
         assert!((0.47..0.55).contains(&down.0) && down.1 < 1.0, "{down:?}");
+    }
+
+    #[test]
+    fn the_driver_sees_the_lining_of_the_roof_and_a_camera_outside_keeps_its_depth() {
+        let near = |from_the_seat| match lens(50.0, from_the_seat).projection {
+            Projection::Perspective { near, .. } => near,
+            Projection::Orthographic { .. } => panic!("no perspective"),
+        };
+        assert!(near(true) < 0.089, "the lining is cut at {} m", near(true));
+        assert!((near(false) - 0.1).abs() < 1.0e-6);
     }
 
     #[test]

@@ -59,7 +59,7 @@ const SHADE: f32 = 400.0;
 
 /// A number of the look, which `COPPER_LOOK_<NAME>` replaces while the look is tuned. A route
 /// has some numbers of its own.
-fn knob(name: &str, value: f32) -> f32 {
+pub(crate) fn knob(name: &str, value: f32) -> f32 {
     std::env::var(format!("COPPER_LOOK_{name}"))
         .ok()
         .and_then(|text| text.parse().ok())

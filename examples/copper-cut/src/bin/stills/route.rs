@@ -103,7 +103,7 @@ fn cost(
     show(renderer, View::Seat);
     let mut settled = *stands;
     settled.position -= stands.up() * super::PUT_AT;
-    put(renderer, car, &settled, &seat_of(&settled));
+    put(renderer, car, &settled, (&seat_of(&settled), true));
     super::cost::tell(renderer, &format!("seat {at:.0}"))
 }
 
@@ -126,7 +126,7 @@ fn draw_place(
     ] {
         scenery::show_view(renderer.world_mut(), view);
         look::expose(renderer.world_mut(), view == CarView::Seat);
-        let lens = Camera::perspective(eye.view, 0.1, 4000.0);
+        let lens = chase::lens(eye.view, view == CarView::Seat);
         let to = folder.join(format!("{name}-{at:04.0}"));
         super::draw(renderer, car, stands, &eye, lens, &to)?;
     }
@@ -165,7 +165,7 @@ fn draw_views(
             };
             show(renderer, view);
             let to = folder.join(format!("{station:04.0}-{}", view.number() + 1));
-            let lens = Camera::perspective(eye.view, 0.1, 4000.0);
+            let lens = chase::lens(eye.view, view == View::Seat);
             // The picture takes the car down again by what a car is put over the road.
             let mut put = stands;
             put.position += put.up() * super::PUT_AT;
@@ -380,7 +380,7 @@ fn drive(
                 CarView::Seat => seat_of(&step.body),
                 CarView::Outside => outside(&step.body, route, step.station, step.speed),
             };
-            put(renderer, car, &step.body, &eye);
+            put(renderer, car, &step.body, (&eye, view == CarView::Seat));
             if number == 0 {
                 // The first picture of a view waits for what it needs.
                 renderer.run(super::BEFORE)?;
@@ -403,14 +403,20 @@ fn drive(
     Ok(())
 }
 
-/// Puts the models of the car where its body is, and the camera at the eye.
-fn put(renderer: &mut HeadlessRenderer, car: Entity, body: &Transform, eye: &Eye) {
+/// Puts the models of the car where its body is, and the camera at the eye, which is in the
+/// seat or not.
+fn put(
+    renderer: &mut HeadlessRenderer,
+    car: Entity,
+    body: &Transform,
+    (eye, seated): (&Eye, bool),
+) {
     let world = renderer.world_mut();
     if let Some(mut place) = world.get_mut::<Transform>(car) {
         *place = super::model(body);
     }
     for mut camera in world.query::<&mut Camera>().iter_mut(world) {
-        *camera = Camera::perspective(eye.view, 0.1, 4000.0);
+        *camera = chase::lens(eye.view, seated);
     }
     renderer.move_camera(eye.place, chase::looking(eye.place, eye.aim, 0.0));
 }

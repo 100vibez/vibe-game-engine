@@ -16,7 +16,7 @@ use crate::road::Course;
 use crate::shown::InView;
 use crate::views::{Mount, OnBody, View};
 
-pub use crate::eyes::{looking, stands, Check, Eye, CHECKS};
+pub use crate::eyes::{lens, looking, stands, Check, Eye, CHECKS};
 
 /// How much of the way from where the car goes to where its nose points the camera looks.
 const TO_NOSE: f32 = 0.45;
@@ -469,7 +469,7 @@ pub fn follow(
         return;
     };
     if let Some(eye) = chase.fixed {
-        *camera = Camera::perspective(eye.view, 0.1, 4000.0);
+        *camera = lens(eye.view, chase.from_the_seat());
         transform.position = eye.place;
         transform.rotation = looking(eye.place, eye.aim, eye.roll.to_radians());
         return;
@@ -485,7 +485,7 @@ pub fn follow(
         seat: parts.get().map(|view| view.seat),
     };
     let shot = chase.shot(&car, (&course, &solid), time.delta_secs());
-    *camera = Camera::perspective(shot.view, 0.1, 4000.0);
+    *camera = lens(shot.view, chase.from_the_seat());
     transform.position = shot.place;
     transform.rotation = shot.turned;
 }
