@@ -228,10 +228,10 @@ impl TerrainOnGpu {
         }
         let row = |piece: &Piece| PieceRow {
             post: piece.post,
-            // The cells, and over them the sides at which the level ends.
+            // The cells, and over them for each side how much wider the piece beyond is.
             what: [
                 piece.ring,
-                piece.cells(grid) | u32::from(piece.ends) << 8,
+                piece.cells(grid) | ends_in_bits(piece.ends) << 8,
                 piece.level,
                 piece.on_gpu.layer,
             ],
@@ -282,6 +282,27 @@ impl TerrainOnGpu {
         }
     }
 
+    /// Draws every corner of every piece of a view as a point, with the pipeline that is
+    /// set and the terrain as the bind group 1: for a test that reads the corners back.
+    /// `corners` are those of a whole piece; the pieces are in the order in which
+    /// [`TerrainOnGpu::set_view`] sends them, the whole ones before the quarters.
+    #[cfg(test)]
+    pub(super) fn draw_corners(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        view: TerrainView,
+        corners: u32,
+    ) {
+        let slots = self.slots.lock().expect("terrain views lock poisoned");
+        let slot = &slots[view.slot()];
+        let Some(pieces) = slot.pieces.buffer.as_ref() else {
+            return;
+        };
+        pass.set_bind_group(1, &slot.group, &[]);
+        pass.set_vertex_buffer(0, pieces.slice(..));
+        pass.draw_counted(0..corners, 0..slot.quarters.end);
+    }
+
     /// How a pipeline that draws the terrain takes its pieces: one for each instance.
     #[must_use]
     pub fn piece_layout() -> wgpu::VertexBufferLayout<'static> {
@@ -293,6 +314,13 @@ impl TerrainOnGpu {
             attributes: &ATTRIBUTES,
         }
     }
+}
+
+/// The numbers of the four sides of a piece ([`Piece::ends`]) in four bits each, the first
+/// side lowest, as the shader reads them.
+fn ends_in_bits(ends: [u8; 4]) -> u32 {
+    let sides = ends.iter().rev();
+    sides.fold(0, |all, side| all << 4 | u32::from(*side).min(15))
 }
 
 /// The buffers and the group of one view.

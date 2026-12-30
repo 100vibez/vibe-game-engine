@@ -7,6 +7,10 @@ use glam::Vec3;
 
 use super::{corner, pieces, Detail, Piece, TerrainTiles, TileOnGpu, STEP};
 
+mod ends;
+mod on_gpu;
+mod posts;
+
 const CELLS: i32 = 16;
 const DETAIL: Detail = Detail {
     grid: 8,

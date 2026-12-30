@@ -48,8 +48,9 @@ struct Terrain {
 struct Piece {
     // The corner of lowest x and z, in posts of the finest level.
     @location(0) post: vec2<i32>,
-    // The ring (x), the cells along a side with the sides at which the level ends over
-    // them (y), the level of the tile (z), its layer (w).
+    // The ring (x); the cells along a side in the lowest 8 bits and over them, in 4 bits
+    // each for the sides of lowest x, highest x, lowest z and highest z, by how many levels
+    // the piece beyond the side is wider, or 0 (y); the level of the tile (z); its layer (w).
     @location(1) what: vec4<u32>,
     // The tile, by column and row in its level.
     @location(2) tile: vec2<i32>,
@@ -111,17 +112,22 @@ fn terrain_corner(piece: Piece, vertex: u32) -> GroundCorner {
     let level = piece.what.z;
     let stride = i32(1u << (2u * level));
     // On a side of the piece where the posts of its level end and a wider level goes on,
-    // a corner lies on the post of the wider level before it: those are the corners of the
-    // piece beyond the side. Heights in whole codes do not lie on the line between two
-    // wider posts to the last bit, and the border would have a gap.
-    let last = i32(cells);
-    let ends_x = ((ends & 1u) != 0u && index.x == 0) || ((ends & 2u) != 0u && index.x == last);
-    let ends_z = ((ends & 4u) != 0u && index.y == 0) || ((ends & 8u) != 0u && index.y == last);
-    let is_end = ends_x || ends_z;
+    // a corner lies on the post before it of the level of the piece beyond the side, which
+    // can be more than one level wider: those are the corners of that piece. Heights in
+    // whole codes do not lie on the line between two wider posts to the last bit, and the
+    // border would have a gap.
+    let at_low = index == vec2<i32>(0);
+    let at_high = index == vec2<i32>(i32(cells));
+    let low = vec2<u32>(ends & 15u, (ends >> 8u) & 15u);
+    let high = vec2<u32>((ends >> 4u) & 15u, (ends >> 12u) & 15u);
+    // By how many levels the piece beyond is wider, at the side across x (x) and across z
+    // (y) that this corner is on.
+    let wider = select(select(vec2<u32>(0u), high, at_high), low, at_low);
+    let is_end = any(wider != vec2<u32>(0u));
     if is_end {
-        // A side along z has its x on a line of tiles; the corner moves along the side.
-        let before = own - (own & vec2<i32>(4 * stride - 1));
-        onto = vec2<i32>(select(own.x, before.x, ends_z), select(own.y, before.y, ends_x));
+        // A side across x has its x on a line of tiles; the corner moves along the side.
+        let beyond = vec2<i32>(stride) << (2u * wider.yx);
+        onto = own - (own & (beyond - vec2<i32>(1)));
     }
     let tile_first = piece.tile * terrain.tile_cells * stride;
     let own_inside = (own - tile_first) / stride;
@@ -144,9 +150,11 @@ fn terrain_corner(piece: Piece, vertex: u32) -> GroundCorner {
         up = onto_up;
     }
     // The slope from the posts of the ring, and at the post that it moves onto from the
-    // posts of the next ring: where two rings meet both have the second.
+    // posts of the next ring, or of the level beyond a side where the level ends, as far
+    // as the tile has them around it: where two rings meet both have the second.
     let near = terrain_slope(own_inside, gap / stride, stride, layer);
-    let wide = terrain_slope(onto_inside, select(2 * gap / stride, 4, is_end), stride, layer);
+    let wide_gap = select(2 * gap / stride, i32(1u << (2u * max(wider.x, wider.y))), is_end);
+    let wide = terrain_slope(onto_inside, wide_gap, stride, layer);
     let slope = mix(near, wide, part);
     var corner: GroundCorner;
     corner.world = vec3<f32>(on_plan.x, up, on_plan.y);
