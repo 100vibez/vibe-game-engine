@@ -81,14 +81,26 @@ struct Look {
     drawn: Vec<(Drawing, Option<[u32; 6]>)>,
     /// Whether it moves with its entity: the maps that are kept do not have it then.
     moving: bool,
-    /// Which of its parts the views show, and which cast a shadow (REQ-RND-157).
-    shown: Vec<[bool; 2]>,
+    /// Which of its parts cast a shadow (REQ-RND-157).
+    casts: Vec<bool>,
 }
 
 impl Look {
-    fn casts(&self) -> bool {
-        self.shown.iter().any(|[_, casts]| *casts)
+    fn caster(&self) -> Option<Entity> {
+        self.casts.contains(&true).then_some(self.entity)
     }
+}
+
+/// What a view shows of a tile and no map of shadows has: of each part whether it is seen, its
+/// colour and its glow.
+#[derive(PartialEq, Eq)]
+struct Face(Vec<(bool, [u32; 8])>);
+
+/// A tile as the table before had it.
+struct Known {
+    look: Look,
+    face: Face,
+    bounds: Bounds,
 }
 
 /// A [`BatchKey`] as numbers: which buffers and which material, by where they are in memory.
@@ -111,8 +123,8 @@ pub(super) struct Placed {
     /// The most rows that one view names of all tiles together.
     pub rows: u64,
     settings: PlacesDrawn,
-    /// The tiles of the table before, and where they were.
-    before: Vec<(Look, Bounds)>,
+    /// The tiles of the table before.
+    before: Vec<Known>,
     /// The objects of the table before. While they are here, nothing new is in memory where
     /// their buffers are, so a look that is equal is the same mesh.
     held: Vec<PlacedObject>,
@@ -268,7 +280,7 @@ impl ObjectTable {
 
     /// Forgets the tiles, and keeps what the maps that are kept have of them.
     pub(super) fn end_placed(&mut self) {
-        let before = self.placed_looks();
+        let before = self.known_tiles();
         let tiles = self.placed.tiles.iter().zip(&self.placed.camera);
         let chosen = tiles.map(|(tile, drawn)| {
             let at = (tile.entity, place_of(&tile.bounds));
@@ -286,7 +298,20 @@ impl ObjectTable {
         self.batch_objects.retain(|index| *index < own);
     }
 
-    fn placed_looks(&self) -> Vec<(Look, Bounds)> {
+    /// What a view shows of the parts of a tile.
+    fn face_of(&self, objects: &[PlacedObject]) -> Face {
+        let face = |PlacedObject { object, .. }: &PlacedObject| {
+            let row = &self.rows[object.row as usize];
+            let [red, green, blue, alpha] = row.base_color;
+            let [r, g, b, _] = row.emissive_color;
+            let strength = row.metallic_roughness[2];
+            let light = [red, green, blue, alpha, r, g, b, strength];
+            (object.seen, light.map(f32::to_bits))
+        };
+        Face(objects.iter().map(face).collect())
+    }
+
+    fn known_tiles(&self) -> Vec<Known> {
         let look = |tile: &PlacedTile| {
             let objects = &self.placed.objects[tile.objects.clone()];
             let drawn = objects.iter().map(|placed| {
@@ -300,31 +325,45 @@ impl ObjectTable {
                 thinned: tile.thinned.map(f32::to_bits),
                 drawn: drawn.collect(),
                 moving: objects.iter().any(|placed| placed.object.moving),
-                shown: (objects.iter())
-                    .map(|PlacedObject { object, .. }| [object.seen, object.is_caster()])
-                    .collect(),
+                casts: objects.iter().map(|o| o.object.is_caster()).collect(),
             };
-            (look, tile.bounds)
+            Known {
+                look,
+                face: self.face_of(objects),
+                bounds: tile.bounds,
+            }
         };
         self.placed.tiles.iter().map(look).collect()
     }
 
     /// Notes the tiles that are not as before as changes, for the maps that are kept.
-    fn note_other_tiles(&mut self, before: &[(Look, Bounds)]) {
-        let now = self.placed_looks();
-        let old: HashSet<&Look> = before.iter().map(|(look, _)| look).collect();
-        let new: HashSet<&Look> = now.iter().map(|(look, _)| look).collect();
-        let gone = before.iter().filter(|(look, _)| !new.contains(look));
-        let come = now.iter().filter(|(look, _)| !old.contains(look));
-        for (look, bounds) in gone.chain(come) {
-            // What casts no shadow changes no map of shadows (REQ-RND-157).
-            let casts = look.casts();
-            self.changes.push(*bounds);
-            self.changed_entities.push(casts.then_some(look.entity));
-            if !look.moving {
-                self.still_changes.push(*bounds);
-                self.still_casters.changes.extend(casts.then_some(*bounds));
+    fn note_other_tiles(&mut self, before: &[Known]) {
+        let now = self.known_tiles();
+        let old: HashMap<&Look, &Face> = before.iter().map(|b| (&b.look, &b.face)).collect();
+        let new: HashSet<&Look> = now.iter().map(|known| &known.look).collect();
+        let gone = before.iter().filter(|known| !new.contains(&known.look));
+        let come = now.iter().filter(|known| !old.contains_key(&known.look));
+        for known in gone.chain(come) {
+            self.note_tile(known.bounds, known.look.caster(), known.look.moving);
+        }
+        // What only looks different goes on casting its shadow: no map of the sun is drawn
+        // again for it (REQ-RND-157), while a probe that shows it is.
+        for Known { look, face, bounds } in &now {
+            if old.get(look).is_some_and(|old| *old != face) {
+                self.surfaces_changed = true;
+                self.note_tile(*bounds, None, look.moving);
             }
+        }
+    }
+
+    /// Notes that a tile is another one. `caster` is its entity, if it casts a shadow.
+    fn note_tile(&mut self, bounds: Bounds, caster: Option<Entity>, moving: bool) {
+        self.changes.push(bounds);
+        self.changed_entities.push(caster);
+        if !moving {
+            self.still_changes.push(bounds);
+            let casts = caster.map(|_| bounds);
+            self.still_casters.changes.extend(casts);
         }
     }
 
@@ -376,15 +415,12 @@ impl ObjectTable {
     /// With other settings every map that is kept shows other places, or other levels of
     /// detail of them.
     pub(super) fn note_all_tiles(&mut self) {
-        for tile in &self.placed.tiles {
-            let objects = &self.placed.objects[tile.objects.clone()];
+        for tile in 0..self.placed.tiles.len() {
+            let of = &self.placed.tiles[tile];
+            let objects = &self.placed.objects[of.objects.clone()];
             let casts = objects.iter().any(|placed| placed.object.is_caster());
-            self.changes.push(tile.bounds);
-            self.changed_entities.push(casts.then_some(tile.entity));
-            self.still_changes.push(tile.bounds);
-            self.still_casters
-                .changes
-                .extend(casts.then_some(tile.bounds));
+            let (bounds, caster) = (of.bounds, casts.then_some(of.entity));
+            self.note_tile(bounds, caster, false);
         }
     }
 

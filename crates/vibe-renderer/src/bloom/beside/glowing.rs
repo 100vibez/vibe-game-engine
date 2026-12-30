@@ -49,6 +49,9 @@ impl Glowing {
                 all.write(object, &as_it_is);
             }
         }
+        for object in table.glowing_places() {
+            all.add(&object, table.half_sides(&object), band);
+        }
         let mut behind = Vec::new();
         let hidden = all.large.iter().copied();
         let hidden = hidden.filter(|&row| all.hides_large(row, band));

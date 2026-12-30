@@ -36,7 +36,7 @@ impl Lists {
         let order = BlendOrder::of(&band.view);
         // While one level of detail gives way to another both are there, cut as in the picture.
         let list = |eye, sees: &dyn Fn(&DrawObject) -> bool| {
-            table.list_for(queue, eye, Viewer::Camera, sees)
+            table.list_glowing_by_place(queue, eye, Viewer::Camera, sees)
         };
         Self {
             hiding: list(Some(band.eye), &|o| glowing.may_be_hidden_by(o, band)),

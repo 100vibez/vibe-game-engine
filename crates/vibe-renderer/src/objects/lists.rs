@@ -5,7 +5,7 @@ use std::ops::Range;
 use glam::{Mat4, Vec3};
 use wgpu::Queue;
 
-use super::{BlendOrder, Bounds, DrawObject, ObjectTable, SurfaceKind, Viewer};
+use super::{BlendOrder, Bounds, DrawObject, ObjectTable, PlacedObject, SurfaceKind, Viewer};
 use crate::culling::Frustum;
 use crate::work::{count_camera, CountedQueue, ViewCounts};
 
@@ -125,6 +125,22 @@ impl ObjectTable {
         })
     }
 
+    /// The same for a view that treats each glowing thing by itself: `sees` is asked for every
+    /// place of a glowing mesh that stands at many, and for the other tiles as wholes.
+    pub(crate) fn list_glowing_by_place(
+        &self,
+        queue: &Queue,
+        eye: Option<Vec3>,
+        viewer: Viewer,
+        sees: impl Fn(&DrawObject) -> bool,
+    ) -> DrawList {
+        let levels = self.levels_for(viewer);
+        let sees = |object: &DrawObject| {
+            self.is_seen(object) && self.is_listed(object, viewer, &levels) && sees(object)
+        };
+        self.list_tiles(queue, eye, viewer, (&sees, true))
+    }
+
     /// Lists what casts a shadow into the map of `viewer`, seen or not (REQ-RND-157).
     pub fn list_casters(
         &self,
@@ -162,6 +178,17 @@ impl ObjectTable {
         viewer: Viewer,
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
+        self.list_tiles(queue, eye, viewer, (&sees, false))
+    }
+
+    /// The same. `by_place` is whether each place of what glows is asked for.
+    fn list_tiles(
+        &self,
+        queue: &Queue,
+        eye: Option<Vec3>,
+        viewer: Viewer,
+        (sees, by_place): (&dyn Fn(&DrawObject) -> bool, bool),
+    ) -> DrawList {
         let mut seen = Seen::new(self.batch_objects.len(), eye);
         let mut single = Vec::new();
         for (index, object) in self.objects.iter().enumerate() {
@@ -171,7 +198,7 @@ impl ObjectTable {
             seen.add(self.batches[index] as usize, 1, &object.bounds);
             single.push(index as u32);
         }
-        let tiles = self.seen_tiles(viewer, &sees, &mut seen);
+        let tiles = self.seen_tiles(viewer, (sees, by_place), &mut seen);
         let (order, starts) = seen.order();
         let mut rows = vec![0_u32; seen.rows.iter().sum::<u32>() as usize];
         let mut next = starts.clone();
@@ -180,13 +207,12 @@ impl ObjectTable {
             rows[next[batch] as usize] = self.objects[index as usize].row;
             next[batch] += 1;
         }
-        for (index, places) in tiles {
+        for (index, of_tile) in tiles {
             let batch = self.placed.batches[index] as usize;
-            let first = self.placed.objects[index].object.row;
-            let at = next[batch] as usize;
-            let of_tile = &mut rows[at..at + places as usize];
-            (first..).zip(of_tile).for_each(|(row, place)| *place = row);
-            next[batch] += places;
+            let (at, places) = (next[batch] as usize, of_tile.len());
+            let listed = &mut rows[at..at + places];
+            of_tile.zip(listed).for_each(|(row, place)| *place = row);
+            next[batch] += places as u32;
         }
         let first = self.write_visible(queue, &rows);
         let batches = order.into_iter().map(|batch| {
@@ -201,32 +227,72 @@ impl ObjectTable {
         }
     }
 
-    /// The objects of the tiles that a view draws, and how many places of each. Counts them
-    /// among what the view has seen.
+    /// The objects of the tiles that a view draws, and the rows of each. Counts them among what
+    /// the view has seen.
     fn seen_tiles(
         &self,
         viewer: Viewer,
-        sees: &impl Fn(&DrawObject) -> bool,
+        (sees, by_place): (&dyn Fn(&DrawObject) -> bool, bool),
         seen: &mut Seen,
-    ) -> Vec<(usize, u32)> {
+    ) -> Vec<(usize, Range<u32>)> {
         let mut tiles = Vec::new();
         for (tile, of) in self.placed.tiles.iter().enumerate() {
             let drawn = self.drawn_of(tile, viewer);
             if drawn.places == 0 {
                 continue;
             }
-            let shown = |index: &usize| {
-                let placed = &self.placed.objects[*index];
-                self.is_at_level(placed, drawn.level) && sees(&placed.object)
-            };
-            for index in of.objects.clone().filter(shown) {
+            for index in of.objects.clone() {
+                let placed = &self.placed.objects[index];
+                if !self.is_at_level(placed, drawn.level) {
+                    continue;
+                }
                 let batch = self.placed.batches[index] as usize;
-                let bounds = &self.placed.objects[index].object.bounds;
-                seen.add(batch, drawn.places, bounds);
-                tiles.push((index, drawn.places));
+                let object = &placed.object;
+                if by_place && self.glows(object) {
+                    for place in self.at_places(placed, drawn.places).filter(|o| sees(o)) {
+                        seen.add(batch, 1, &place.bounds);
+                        tiles.push((index, place.row..place.row + 1));
+                    }
+                } else if sees(object) {
+                    seen.add(batch, drawn.places, &object.bounds);
+                    tiles.push((index, object.row..object.row + drawn.places));
+                }
             }
         }
         tiles
+    }
+
+    /// The first `places` of a tile as things by themselves, each with its row and its bounds.
+    fn at_places<'a>(
+        &'a self,
+        placed: &'a PlacedObject,
+        places: u32,
+    ) -> impl Iterator<Item = DrawObject> + 'a {
+        let first = placed.object.row;
+        (first..first + places).map(|row| {
+            let transform = Mat4::from_cols_array_2d(&self.rows[row as usize].model);
+            DrawObject {
+                row,
+                bounds: placed.object.local.transformed(&transform),
+                ..placed.object.clone()
+            }
+        })
+    }
+
+    /// What glows at places and is drawn for the camera, each as a thing by itself.
+    pub(crate) fn glowing_places(&self) -> impl Iterator<Item = DrawObject> + '_ {
+        let tiles = self.placed.tiles.iter().enumerate();
+        tiles.flat_map(move |(tile, of)| {
+            let drawn = self.drawn_of(tile, Viewer::Camera);
+            let objects = self.placed.objects[of.objects.clone()].iter();
+            let glows = move |placed: &&PlacedObject| {
+                self.is_at_level(placed, drawn.level)
+                    && self.is_seen(&placed.object)
+                    && self.glows(&placed.object)
+            };
+            let glowing = objects.filter(glows);
+            glowing.flat_map(move |placed| self.at_places(placed, drawn.places))
+        })
     }
 
     /// Lists everything that the camera sees. While one level of detail gives way to another,

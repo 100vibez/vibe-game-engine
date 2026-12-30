@@ -160,7 +160,10 @@ impl RenderState {
             moving: false,
         });
         let carried = entity.places.is_some() && self.has_carried(entity, &before);
-        before.moving |= carried;
+        if entity.places.is_some() {
+            // A list that is new begins without motion, also on what moved without one.
+            before.moving = carried;
+        }
         (before, carried)
     }
 
@@ -219,6 +222,7 @@ impl RenderState {
         };
         let (template, material) = self.row_and_textures((still, transform), piece, stores);
         self.known.coated |= template.has_coat();
+        self.known.thin |= template.is_thin();
         let hides_repeats = self.hides_repeats(piece);
         let levels = new.in_levels(piece);
         let Some(placing) = new.placing.as_mut() else {
