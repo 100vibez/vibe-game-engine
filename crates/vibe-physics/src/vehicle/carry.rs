@@ -8,12 +8,18 @@
 //! A part carries the wheel when the direction from the touched point to the middle of the
 //! ball is ground, and, for a triangle, when its face is ground too and looks toward the
 //! ball.
+//!
+//! A part within [`FADE`] degrees of the steepest ground carries only a part of the load of
+//! the wheel, and what it does not carry is left to the next part on the way of the ball.
+//! So a wheel goes from a bank to the road under it without a jump, as the bank gets too
+//! steep to be ground.
 
 use crate::rapier::geometry::{Aabb, Ball, Collider as LibraryCollider, Shape};
 use crate::rapier::math::{Pose, Vector};
 use crate::rapier::parry::query::{QueryDispatcher, ShapeCastHit, ShapeCastOptions};
 use crate::rapier::pipeline::QueryFilter as LibraryFilter;
 use glam::Vec3;
+use std::cmp::Ordering;
 use vibe_core::ecs::Entity;
 
 use super::math::sin_cos;
@@ -43,16 +49,22 @@ impl Steepest {
     /// one, and less over the last [`FADE`] degrees, down to nothing at the steepest ground.
     /// A face that rounding takes in one step and refuses in the next carries next to
     /// nothing either way.
+    ///
+    /// A steepest ground of less than [`FADE`] degrees has a fade that begins at level
+    /// ground. One so near to level that its cosine is one has no fade: level ground
+    /// carries the whole load, and nothing else carries any.
     fn weight(&self, cosine: f32) -> f32 {
         if cosine >= self.whole {
             return 1.0;
         }
-        let over = (cosine - self.least).max(0.0);
-        (over / (self.whole - self.least)).min(1.0)
+        if cosine <= self.least {
+            return 0.0;
+        }
+        (cosine - self.least) / (self.whole - self.least)
     }
 }
 
-/// The part that carries a wheel.
+/// A part that carries a wheel, or a part of its load.
 pub(super) struct Carried {
     /// The entity of the collider.
     pub entity: Entity,
@@ -64,6 +76,65 @@ pub(super) struct Carried {
     pub normal: Vec3,
     /// What part of its load the wheel has on it, above zero.
     pub weight: f32,
+}
+
+/// A part that carries the ball, with the collider that it is of.
+struct Part {
+    met: Met,
+    entity: Entity,
+    /// Where the collider is.
+    place: Pose,
+}
+
+/// The parts that can carry the ball of one wheel, as the search finds them.
+#[derive(Default)]
+struct Parts {
+    /// The first of those that carry the whole load.
+    whole: Option<Part>,
+    /// Those that carry less: faces within [`FADE`] degrees of the steepest ground.
+    fading: Vec<Part>,
+}
+
+impl Parts {
+    /// Keeps a part that the search found.
+    fn take(&mut self, part: Part) {
+        if part.met.weight < 1.0 {
+            self.fading.push(part);
+        } else if self
+            .whole
+            .as_ref()
+            .is_none_or(|whole| part.met.is_before(&whole.met))
+        {
+            self.whole = Some(part);
+        }
+    }
+
+    /// Gives each part what it carries of the load of the wheel, in the order in which the
+    /// ball meets them. A part that fades carries its weight, less what the parts before it
+    /// carry already: the triangles of one bank carry together what one of them would. The
+    /// first part that carries the whole load carries all that is left, and what the ball
+    /// would meet after it carries nothing.
+    fn share_out(mut self, carried: &mut Vec<Carried>) {
+        let whole = self.whole.as_ref();
+        self.fading
+            .retain(|part| whole.is_none_or(|whole| part.met.is_before(&whole.met)));
+        self.fading.sort_by(|one, other| one.met.order(&other.met));
+        let mut given = 0.0_f32;
+        for part in self.fading.iter().chain(&self.whole) {
+            let weight = part.met.weight - given;
+            if weight <= 0.0 {
+                continue;
+            }
+            given = part.met.weight;
+            carried.push(Carried {
+                entity: part.entity,
+                distance: part.met.distance,
+                point: part.place * part.met.point,
+                normal: part.place.rotation * part.met.normal,
+                weight,
+            });
+        }
+    }
 }
 
 /// A part that carries the ball, in the frame of its collider.
@@ -87,6 +158,17 @@ impl Met {
     fn is_before(&self, other: &Met) -> bool {
         let this = (self.distance, self.gap, -self.weight);
         this < (other.distance, other.gap, -other.weight)
+    }
+
+    /// The order of two parts on the way of the ball.
+    fn order(&self, other: &Met) -> Ordering {
+        if self.is_before(other) {
+            Ordering::Less
+        } else if other.is_before(self) {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
     }
 }
 
@@ -152,29 +234,34 @@ impl Down<'_> {
     }
 }
 
-/// The first part that carries a ball of `radius` on its way from `top` down along `-up`,
-/// no further than `reach`, among the colliders that `filter` admits. Of two parts met at
-/// the same place the one that carries more.
-pub(super) fn first_carrying(
+/// Finds what carries a ball of `radius` on its way from `top` down along `-up`, no further
+/// than `reach`, among the colliders that `filter` admits, and writes it to `carried`: the
+/// first part that the ball meets, and when that one fades, the parts after it that carry
+/// the rest. Of two parts met at the same place the one that carries more is the first.
+pub(super) fn carrying(
     world: &PhysicsWorld,
     filter: LibraryFilter<'_>,
     (top, up): (Vec3, Vec3),
     (radius, reach): (f32, f32),
     steepest: &Steepest,
-) -> Option<Carried> {
+    carried: &mut Vec<Carried>,
+) {
+    carried.clear();
     let ball = Ball::new(radius);
     // Made as the cast of the world makes it, to the last digit.
-    let way = (-up).try_normalize()?;
+    let Some(way) = (-up).try_normalize() else {
+        return;
+    };
     let bottom = top - up * reach;
     let around = Vec3::splat(radius * 1.01 + 0.001);
     let swept = Aabb::new(top.min(bottom) - around, top.max(bottom) + around);
     let pipeline = world.pipeline(filter);
-    let mut best: Option<(Met, Entity, Pose)> = None;
+    let mut parts = Parts::default();
     for (handle, collider) in pipeline.intersect_aabb_conservative(swept) {
         let Some(entity) = world.collider_entity(handle) else {
             continue;
         };
-        let place = collider.position();
+        let place = *collider.position();
         let down = Down {
             ball: &ball,
             start: place.inv_mul(&Pose::from_translation(top)),
@@ -182,40 +269,29 @@ pub(super) fn first_carrying(
             reach,
             steepest,
         };
-        let Some(met) = first_of(collider, &down, &swept) else {
-            continue;
-        };
-        if best.as_ref().is_none_or(|(best, ..)| met.is_before(best)) {
-            best = Some((met, entity, *place));
-        }
+        each_part(collider, &down, &swept, &mut |met| {
+            parts.take(Part { met, entity, place });
+        });
     }
-    let (met, entity, place) = best?;
-    Some(Carried {
-        entity,
-        distance: met.distance,
-        point: place * met.point,
-        normal: place.rotation * met.normal,
-        weight: met.weight,
-    })
+    parts.share_out(carried);
 }
 
-/// The first part of one collider that carries the ball, in the frame of the collider.
-fn first_of(collider: &LibraryCollider, down: &Down<'_>, swept: &Aabb) -> Option<Met> {
+/// Gives `take` each part of one collider that can carry the ball, in the frame of the
+/// collider.
+fn each_part(collider: &LibraryCollider, down: &Down<'_>, swept: &Aabb, take: &mut dyn FnMut(Met)) {
     let shape = collider.shape();
     let Some(parts) = shape.as_composite_shape() else {
-        return down.on(shape, None);
+        if let Some(met) = down.on(shape, None) {
+            take(met);
+        }
+        return;
     };
     let near = swept.transform_by(&collider.position().inverse());
-    let mut best: Option<Met> = None;
     for part in parts.bvh().intersect_aabb(&near) {
         parts.map_part_at(part, &mut |pose, part, _| {
-            let Some(found) = down.on(part, pose) else {
-                return;
-            };
-            if best.as_ref().is_none_or(|best| found.is_before(best)) {
-                best = Some(found);
+            if let Some(met) = down.on(part, pose) {
+                take(met);
             }
         });
     }
-    best
 }

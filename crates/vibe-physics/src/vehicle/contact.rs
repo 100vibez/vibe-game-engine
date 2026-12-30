@@ -4,7 +4,7 @@ use crate::rapier::pipeline::QueryFilter as LibraryFilter;
 use glam::{Quat, Vec3};
 use vibe_core::ecs::Entity;
 
-use super::carry::{first_carrying, Steepest};
+use super::carry::{carrying, Carried, Steepest};
 use super::components::Wheel;
 use super::math::turned;
 use crate::world::PhysicsWorld;
@@ -30,8 +30,10 @@ pub(super) struct Touch {
     /// The normal of the ground there, out of the ground.
     pub normal: Vec3,
     /// What part of its load the wheel has there: one, and less on ground within
-    /// [`FADE`](super::carry::FADE) degrees of the steepest.
+    /// [`FADE`](super::carry::FADE) degrees of the steepest and on the ground under such.
     pub weight: f32,
+    /// What part this is of all that the wheel stands on: one for a wheel on one ground.
+    pub part: f32,
 }
 
 /// The ground under a wheel, between the end of its bump and the end of its droop.
@@ -46,22 +48,29 @@ pub(super) struct Touch {
 /// touches it, and the first part that can carry the wheel is its ground (issue #1712).
 /// The face decides, not the direction from the touched point to the ball: at the edge of
 /// a wall that direction can lean up like ground. A face seen from behind carries nothing.
-pub(super) fn ground_under(
+///
+/// Mostly that is one ground. Ground that fades carries a part of the load, and the ground
+/// that the ball meets after it carries the rest: then the wheel stands on both. `found` is
+/// room for the search, kept from wheel to wheel.
+pub(super) fn ground_under<'a>(
     world: &PhysicsWorld,
     filter: LibraryFilter<'_>,
     frame: &Frame,
-    wheel: &Wheel,
+    wheel: &'a Wheel,
     steepest: &Steepest,
-) -> Option<Touch> {
+    found: &'a mut Vec<Carried>,
+) -> impl Iterator<Item = Touch> + 'a {
     let top = frame.origin + turned(frame.rotation, wheel.centre) + frame.up * wheel.bump;
     let reach = wheel.bump + wheel.droop;
     let sizes = (wheel.radius, reach);
-    let carried = first_carrying(world, filter, (top, frame.up), sizes, steepest)?;
-    Some(Touch {
+    carrying(world, filter, (top, frame.up), sizes, steepest, found);
+    let all: f32 = found.iter().map(|carried| carried.weight).sum();
+    found.iter().map(move |carried| Touch {
         entity: carried.entity,
         travel: wheel.bump - carried.distance,
         point: carried.point,
         normal: carried.normal,
         weight: carried.weight,
+        part: carried.weight / all,
     })
 }
