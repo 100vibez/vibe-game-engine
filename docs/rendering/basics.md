@@ -304,8 +304,13 @@ fn wave_the_flag(mut models: ResMut<Assets<Model>>, flag: Res<Flag>) {
 
 Ground that reaches from under the wheels to the horizon is not a model. It is a folder of tiles: the height of the ground at each post of a grid, at several spacings, with a colour for each post ([REQ-ASSET-045](../requirements/assets/REQ-ASSET-045.md) has the form of the folder). A tool outside the engine writes it. An entity names the folder:
 
-```rust,ignore
-commands.spawn((Name::new("Ground"), Terrain::new("ground/valley")));
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::Terrain;
+
+fn spawn_ground(mut commands: Commands) {
+    commands.spawn((Name::new("Ground"), Terrain::new("ground/valley")));
+}
 ```
 
 In a scene file the same is `"Terrain": { "folder": "ground/valley" }`. The header of the folder says where the ground lies in the world; the place of the entity is not read.

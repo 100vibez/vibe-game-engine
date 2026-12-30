@@ -81,6 +81,17 @@ Release build, 1920 by 1080, a desktop card of 2019 with 8 GB, the valley above,
 | Memory of the process after the first frame | 477 MB | 328 MB |
 | Until the first frame | 2.4 s | 0.5 s |
 
+The levels, the same build, valley, eyes and settings with only the level of the ground changed, each a run of its own:
+
+| Level | Triangles in a frame | A frame, median of 300 | The pass of the surfaces |
+|---|---|---|---|
+| Low | 15,266 to 27,426 | 3.05 to 4.26 ms | 0.25 to 0.32 ms |
+| Medium | 57,890 to 98,850 | 3.09 to 4.31 ms | 0.34 to 0.39 ms |
+| High | 219,170 to 325,666 | 3.18 to 4.52 ms | 0.40 to 0.47 ms |
+| Ultra | 335,906 to 487,458 | 3.18 to 4.55 ms | 0.41 to 0.50 ms |
+
+The triangles are those of the whole frame, with the ground in the maps of the sun. On this card a level changes the frame by less than 0.3 ms while the triangles differ twenty times: what a level saves is to be seen on the hardware that it is written for, which was not measured. Every level holds the same 88.6 MB of maps on the GPU.
+
 The memory of the process, counted by the allocator of a program without a GPU (`ground-memory` of the benchmark tool), the same valley:
 
 | | |
@@ -97,6 +108,8 @@ So the ground costs about 139 MB of the memory of the process today, besides 88.
 **Heights in whole steps under a low sun.** A code of 3 mm with posts 0.25 m apart could show as bands in the light where smooth ground lies under a low sun. Measured in a picture test with a code as coarse against its posts (6 mm at 0.5 m), smooth ground with a slope and a swell, and a sun 13 degrees over the horizon along the slope, against the same ground with heights that are not in such steps: from a seat 999 of 1,000 pixels of the ground are within 0.79 % of the brightness and the mean difference is 0.13 %, from above 0.86 % and 0.05 %. A step of a picture of 8 bits at a middle grey is 0.78 %. So there are no bands, and the slope stays what the neighbouring posts give.
 
 **A surface 10 mm from the ground.** The road and what else is laid on the ground lie a little over or under it. A strip 10 mm over level ground and one 10 mm under it, measured in a picture test: from a seat 1.2 m over the ground the first hides the ground and the second is hidden at every distance out to 260 m. From an eye that looks down from 30 m and 60 m as well. From 120 m above the strip under the ground shows through it, and from 240 m the one over it has holes too. The depth of a frame has 32 bits as a float, with the near side at 0 and the camera's nearest distance at 0.1 m: by arithmetic its steps are about 2 mm at 60 m and 9 mm at 120 m, and what has the same depth as something drawn before it is not drawn. Solid objects are drawn before the ground. That is a limit of every surface of the renderer and not of the ground alone (issue #1724).
+
+**Pale patches on the far hills.** In the pictures of the valley some far slopes are pale grey-blue beside brown and green ones, which looked like a mirror of the sky at a flat angle. It is not: the picture of the ground alone is the same to the last bit with screen reflections switched off and with reflection probes switched off (the ground is rougher than the limit above which no reflection ray is sent), the patches stay with ambient occlusion, local exposure and bloom off, and they stay at the same places under a sun of 60 degrees. They are the far colour of the folder where its layer of rock has the most weight.
 
 Not measured: a phone; the web; and what reading whole numbers by the place of a texel costs against a filtered format of 16 bits where a desktop has one.
 
