@@ -82,30 +82,31 @@ fn cut_to(low: Vec2, high: Vec2) -> Mat4 {
 /// The rectangle around the pieces in the picture, or `None` if all are behind the camera. What
 /// lies in the water's plane is at the same place in the mirrored view and in that of the camera.
 fn covered(reflected: &Mat4, pieces: &[Bounds]) -> Option<(Vec2, Vec2)> {
-    const IN_FRONT: f32 = 1e-3;
     let mut low = Vec2::INFINITY;
     let mut high = Vec2::NEG_INFINITY;
-    let mut add = |corner: Vec4| {
+    for corner in pieces.iter().flat_map(|piece| in_front(reflected, piece)) {
         let place = Vec2::new(corner.x, corner.y) / corner.w;
         low = low.min(place);
         high = high.max(place);
-    };
-    for piece in pieces {
-        let corners = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].map(|(x, z)| {
-            let corner = piece.center + piece.half_size * Vec3::new(x, 0., z);
-            *reflected * corner.extend(1.)
-        });
-        for (i, a) in corners.iter().enumerate() {
-            let b = corners[(i + 1) % 4];
-            if a.w >= IN_FRONT {
-                add(*a);
-            }
-            if (a.w >= IN_FRONT) != (b.w >= IN_FRONT) {
-                add(a.lerp(b, (IN_FRONT - a.w) / (b.w - a.w)));
-            }
-        }
     }
     (low.x <= high.x).then_some((low, high))
+}
+
+/// The corners of the part of a flat piece that is before the camera.
+fn in_front(reflected: &Mat4, piece: &Bounds) -> Vec<Vec4> {
+    const NEAR: f32 = 1e-3;
+    let corners = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].map(|(x, z)| {
+        let corner = piece.center + piece.half_size * Vec3::new(x, 0., z);
+        *reflected * corner.extend(1.)
+    });
+    let next = corners.iter().cycle().skip(1);
+    let sides = corners.iter().zip(next);
+    // Where a side goes from before the camera to behind it, it is cut.
+    let cuts = sides
+        .filter(|(a, b)| (a.w >= NEAR) != (b.w >= NEAR))
+        .map(|(a, b)| a.lerp(*b, (NEAR - a.w) / (b.w - a.w)));
+    let before = corners.iter().copied().filter(|a| a.w >= NEAR);
+    before.chain(cuts).collect()
 }
 
 /// How far beside its own place a pixel of the water looks into the mirrored picture, at most.
@@ -187,13 +188,10 @@ mod tests {
                 let normal = Vec3::new(turn.cos() * slope, 1., turn.sin() * slope).normalize();
                 let ray = (p - EYE).normalize().reflect(normal);
                 let seen = p + ray * [2., 30., 900.][usize::try_from(i / 6400).expect("small")];
-                if whole().contains_point(seen) {
-                    looks += 1;
-                    assert!(
-                        part.frustum.contains_point(seen),
-                        "{ripples}: {p} to {seen}"
-                    );
-                }
+                let is_drawn = part.frustum.contains_point(seen);
+                let was_drawn = whole().contains_point(seen);
+                looks += i32::from(was_drawn);
+                assert!(is_drawn || !was_drawn, "{ripples}: {p} to {seen}");
             }
         }
         assert!(looks > 20_000, "{looks} looks");

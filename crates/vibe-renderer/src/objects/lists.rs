@@ -206,15 +206,8 @@ impl ObjectTable {
             });
             water_pieces(&self.objects, water.entity, (&frustum, eye.y), is_seen)
         });
-        let mirrored = water.and_then(|water| {
-            let pieces = water_objects.iter().map(|i| &self.objects[*i]);
-            let roughness = pieces
-                .clone()
-                .map(|o| self.rows[o.row as usize].metallic_roughness[1]);
-            let roughness = roughness.fold(0., f32::max);
-            let pieces: Vec<_> = pieces.map(|o| o.bounds).collect();
-            MirroredPart::of((view, projection), water.water, roughness, &pieces)
-        });
+        let mirrored =
+            water.and_then(|water| self.mirrored_part((view, projection), water, &water_objects));
         // Each piece by itself: the pieces of a large mesh share a row, and one at another height
         // is no water.
         let is_water = |object: &DrawObject| {
@@ -240,6 +233,20 @@ impl ObjectTable {
             water_objects,
             mirrored,
         }
+    }
+
+    /// What the water of these objects can mirror.
+    fn mirrored_part(
+        &self,
+        camera: (&Mat4, &Mat4),
+        water: &WaterBody,
+        objects: &[usize],
+    ) -> Option<MirroredPart> {
+        let pieces = objects.iter().map(|index| &self.objects[*index]);
+        let roughness = |object: &DrawObject| self.rows[object.row as usize].metallic_roughness[1];
+        let roughest = pieces.clone().map(roughness).fold(0., f32::max);
+        let bounds: Vec<_> = pieces.map(|object| object.bounds).collect();
+        MirroredPart::of(camera, water.water, roughest, &bounds)
     }
 
     /// Writes row numbers for the GPU, and returns the place of the first.

@@ -36,6 +36,16 @@ struct Asked {
     high: [f32; 4],
 }
 
+impl Asked {
+    fn about(r: &PassResources, (low, high): (Vec3, Vec3)) -> Self {
+        Self {
+            view_projection: (r.camera_projection * r.camera_view).to_cols_array_2d(),
+            low: low.extend(0.).to_array(),
+            high: high.extend(0.).to_array(),
+        }
+    }
+}
+
 /// Where the camera is, and where it looks.
 #[derive(Clone, Copy)]
 struct Eye {
@@ -49,6 +59,10 @@ impl Eye {
             place: r.camera_position,
             ahead: -r.camera_view.row(2).truncate(),
         }
+    }
+
+    fn is_within(self, (low, high): (Vec3, Vec3)) -> bool {
+        self.place.cmpge(low).all() && self.place.cmple(high).all()
     }
 
     /// Whether what this eye did not see is news for one at `now`.
@@ -133,18 +147,13 @@ impl Seen {
         r: &PassResources,
         pieces: &[Bounds],
     ) -> Result<(), NodeError> {
-        let (low, high) = box_over(pieces);
-        let eye = Eye::of(r);
-        if eye.place.cmpge(low).all() && eye.place.cmple(high).all() {
+        let (eye, corners) = (Eye::of(r), box_over(pieces));
+        if eye.is_within(corners) {
             // From within the box nothing hides it.
             return Ok(());
         }
         let depth = r.targets.depth.as_deref().ok_or_else(|| missing("depth"))?;
-        let asked = Asked {
-            view_projection: (r.camera_projection * r.camera_view).to_cols_array_2d(),
-            low: low.extend(0.).to_array(),
-            high: high.extend(0.).to_array(),
-        };
+        let asked = Asked::about(r, corners);
         ctx.queue
             .upload_buffer(&self.corners, 0, bytemuck::bytes_of(&asked));
         let group = ctx.bind_groups.get(&BindGroupDescriptor {
