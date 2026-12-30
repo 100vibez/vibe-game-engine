@@ -80,7 +80,7 @@ fn ripples_at(p: vec3f) -> vec3f {
         let held = vec2f(dot(wave.xy, across), dot(wave.xy, down));
         let kept = exp(-0.25 * dot(held, held));
         let turned = 2.2 * dot(groups, mixed);
-        let high = 1. + 0.9 * dot(groups, vec2f(-mixed.y, mixed.x));
+        let high = (1. + 0.9 * dot(groups, vec2f(-mixed.y, mixed.x))) / GROUPED;
         slope += wave.xy * (wave.w * kept * high * cos(dot(wave.xy, here) + wave.z + turned));
         lost += 0.5 * each * each * (1. - kept * kept);
         // Each wave has the groups in its own way.
@@ -104,6 +104,11 @@ fn with_spread(roughness: f32) -> f32 {
 
 /// How many groups of crests lie along one gust.
 const GROUPS: f32 = 30.;
+
+/// The root of the mean square of a wave that is 0.9 higher and lower in its groups, so that the
+/// groups make no wind stronger. A corner of the net has a variance of 1/3 between -1 and 1, and
+/// what is mixed of four of them has 0.7429 of that for each axis: 1 + 0.9² × 0.7429² / 3.
+const GROUPED: f32 = 1.07192;
 
 /// The normal of one part of the small ripples, tilted to the eye or away from it, and how much
 /// of what the eye sees that part is.
@@ -153,5 +158,12 @@ fn mirrored_in_wind(p: vec3f, incident: vec3f, normal: vec3f) -> vec4f {
         let weight = part.w * (WATER_F0 + (1. - WATER_F0) * square * square * away);
         light += vec4f(textureSampleLevel(capture, linear_sampler, uv, 0.).rgb, 1.) * weight;
     }
-    return vec4f(light.rgb / max(light.a, 1e-6), 1.);
+    if light.a < 1e-6 {
+        // A slope that faces away, of which the eye sees none of the parts.
+        var middle = reflect(incident, normal);
+        middle.y = abs(middle.y);
+        let uv = saturate(picture_position(p + middle * level));
+        return vec4f(textureSampleLevel(capture, linear_sampler, uv, 0.).rgb, 1.);
+    }
+    return vec4f(light.rgb / light.a, 1.);
 }

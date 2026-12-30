@@ -8,10 +8,10 @@ use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::prelude::{Mesh, World};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    DirectionalLight, LevelWater, Material, RenderConfig, SunShadows, WaterDepth, WaterReflection,
-    WaterWaves, WaterWind,
+    DirectionalLight, LevelWater, Material, RenderConfig, SunShadows, Surface, WaterDepth,
+    WaterReflection, WaterWaves, WaterWind,
 };
-use vibe_engine::scene::SceneBuilderExt;
+use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 const WIND: WaterWind = WaterWind {
     speed: 3.,
@@ -19,6 +19,13 @@ const WIND: WaterWind = WaterWind {
     gusts: 0.,
     open_water: 100.,
 };
+
+const WAVES: [WaterWaves; 4] = [
+    WaterWaves::Four,
+    WaterWaves::Eight,
+    WaterWaves::Twelve,
+    WaterWaves::Sixteen,
+];
 
 /// The eye of a driver at the bank.
 const EYE: Vec3 = Vec3::new(-20., 1.2, 1.);
@@ -89,13 +96,16 @@ fn req_rnd_164_water_without_a_wind_is_as_it_was() {
     assert!(before == after, "something of the wind stayed");
 }
 
-/// The pond with a low sun over its far bank, drawn at 960 × 540.
-fn path_of_the_sun(waves: WaterWaves, mirror: WaterReflection) -> Option<HeadlessRenderer> {
+/// The pond with a low sun of this strength over its far bank, drawn at 960 × 540.
+fn path_of_the_sun(
+    strength: f32,
+    waves: WaterWaves,
+    mirror: WaterReflection,
+) -> Option<HeadlessRenderer> {
     let mut scene = pond(Some(WIND), None);
     scene.sky();
     let sun = DirectionalLight::new(Vec3::new(-0.1, -0.22, 1.).normalize(), Vec3::ONE);
-    // So dim that no pixel of its path is white, where nothing could flicker.
-    scene.sun(sun.with_intensity(0.4));
+    scene.sun(sun.with_intensity(strength));
     let mut renderer = scene.renderer(&RenderConfig {
         water_waves: waves,
         water_reflection: mirror,
@@ -110,7 +120,8 @@ fn path_of_the_sun(waves: WaterWaves, mirror: WaterReflection) -> Option<Headles
 /// How much that path flickers in a drive past at 20 m/s, 12 to 50 m away: the mean of
 /// |a - 2b + c| over each three frames, in levels of 255.
 fn flicker(waves: WaterWaves, mirror: WaterReflection) -> Option<f32> {
-    let mut renderer = path_of_the_sun(waves, mirror)?;
+    // So dim that no pixel of its path is white, where nothing could flicker.
+    let mut renderer = path_of_the_sun(0.08, waves, mirror)?;
     let frames: Vec<_> = (0_u8..16)
         .map(|frame| {
             let seconds = f32::from(frame) / 60.;
@@ -125,6 +136,20 @@ fn flicker(waves: WaterWaves, mirror: WaterReflection) -> Option<f32> {
         (r + g + b) / 3.
     };
     let places = (258..290).flat_map(|y| (330..700).map(move |x| (x, y)));
+    // Without a path of the sun, or in a white pixel, nothing could flicker.
+    let parts = places
+        .clone()
+        .flat_map(|(x, y)| (0..frames.len()).map(move |f| (f, x, y)));
+    let brightest = parts.map(|(f, x, y)| frames[f].get_pixel(x, y).0[..3].iter().max().copied());
+    let brightest = brightest.max().flatten().expect("pixels");
+    let column = |x| (264..270).map(|y| light(0, x, y)).sum::<f32>() / 6.;
+    let path = (330..700).map(column).fold(0., f32::max);
+    println!(
+        "the path has {path:.0} of 255, {:.0} beside it, {brightest} at most",
+        column(300)
+    );
+    assert!(brightest < 255, "white pixels cannot flicker");
+    assert!(path > column(300) + 60., "{path}: no path of the sun");
     let jumps = places.flat_map(|(x, y)| (1..frames.len() - 1).map(move |f| (f, x, y)));
     let jumps: Vec<f32> = jumps
         .map(|(f, x, y)| (light(f - 1, x, y) - 2. * light(f, x, y) + light(f + 1, x, y)).abs())
@@ -135,27 +160,37 @@ fn flicker(waves: WaterWaves, mirror: WaterReflection) -> Option<f32> {
 // Criterion 5
 #[test]
 fn req_rnd_164_the_sun_on_far_water_does_not_flicker_in_a_drive_past() {
-    for waves in [WaterWaves::Four, WaterWaves::Twelve, WaterWaves::Sixteen] {
+    for waves in WAVES {
         for mirror in [WaterReflection::SkyAndProbes, WaterReflection::MirroredView] {
             let flicker = require_gpu!(flicker(waves, mirror));
             println!("{waves:?}, {mirror:?}: {flicker:.2} of 255 from frame to frame");
-            assert!(flicker < 5., "{waves:?}, {mirror:?}: {flicker} of 255");
+            assert!(
+                (0.01..5.).contains(&flicker),
+                "{waves:?}, {mirror:?}: {flicker}"
+            );
         }
     }
 }
 
-/// How many times brighter that path is than the water beside it, 30 m away. The sun stands at
-/// 12 degrees and the eye looks down by 2, so still water shows it much nearer.
-fn light_of_the_path(waves: WaterWaves, mirror: WaterReflection) -> Option<f32> {
-    let mut renderer = path_of_the_sun(waves, mirror)?;
+/// The light of that path 30 m away, and how many times brighter it is than the water beside it. The
+/// sun stands at 12 degrees and the eye looks down by 2, so still water shows it much nearer.
+fn light_of_the_path(waves: WaterWaves, mirror: WaterReflection) -> Option<[f32; 2]> {
+    let mut renderer = path_of_the_sun(0.4, waves, mirror)?;
     let picture = renderer.render_hdr(1).expect("a picture");
+    // `max` passes over what is no number.
+    let rows = (264..270).flat_map(|y| (0..picture.width()).map(move |x| (x, y)));
+    let light_at = |(x, y)| picture.get_pixel(x, y).0;
+    assert!(rows
+        .map(light_at)
+        .all(|light| light.iter().all(|part| part.is_finite())));
     let light = |x: u32| {
         (264..270)
             .map(|y| picture.get_pixel(x, y).0[1])
             .sum::<f32>()
     };
     let path = (0..picture.width()).map(light).fold(0., f32::max);
-    Some(path / light(300))
+    assert!(light(300) > 0., "no light on the water beside it");
+    Some([path, path / light(300)])
 }
 
 // Criterion 3: what a pixel cannot show makes the water rough, with any number of waves.
@@ -164,9 +199,11 @@ fn req_rnd_164_far_water_shows_the_sun_with_four_waves_as_with_sixteen() {
     for mirror in [WaterReflection::SkyAndProbes, WaterReflection::MirroredView] {
         let few = require_gpu!(light_of_the_path(WaterWaves::Four, mirror));
         let many = light_of_the_path(WaterWaves::Sixteen, mirror).expect("same GPU");
-        println!("{mirror:?}: {few:.2} times brighter with 4 waves, {many:.2} with 16");
-        assert!((few / many - 1.).abs() < 0.1, "{few} and {many}");
-        assert!(many > 80., "{many}: the path is that of still water");
+        println!("{mirror:?}: {few:.2?} with 4 waves, the light and against its side; {many:.2?} with 16");
+        for (few, many) in few.into_iter().zip(many) {
+            assert!((few / many - 1.).abs() < 0.1, "{few} and {many}");
+        }
+        assert!(many[1] > 80., "{many:?}: the path is that of still water");
     }
 }
 
@@ -237,4 +274,132 @@ fn req_rnd_164_the_mirror_of_a_strong_wind_has_what_stands_beside_the_pond() {
     let strong = WaterWind { speed: 12., ..WIND };
     let with = draws_beside_a_far_pond(Some(strong)).expect("same GPU");
     assert_eq!(with, without + 1, "the block is drawn into the mirror");
+}
+
+// Criterion 4: gusts are a part of the mean, so without a mean there is nothing to go anywhere.
+#[test]
+fn req_rnd_164_water_in_still_air_does_not_move() {
+    for mirror in [WaterReflection::SkyAndProbes, WaterReflection::MirroredView] {
+        let picture = |speed: f32| {
+            let wind = WaterWind {
+                speed,
+                gusts: 1.,
+                ..WIND
+            };
+            let mut scene = pond(Some(wind), None);
+            scene.sky();
+            scene.sun(sun_light());
+            let config = RenderConfig {
+                water_reflection: mirror,
+                ..RenderConfig::default()
+            };
+            let mut renderer = scene.renderer(&config)?;
+            Some([8., 8.5].map(|seconds| {
+                at_time(&mut renderer, Duration::from_secs_f32(seconds));
+                renderer.render_hdr(6).expect("a picture").into_raw()
+            }))
+        };
+        let [before, after] = require_gpu!(picture(0.));
+        assert!(before == after, "{mirror:?}: still water moved");
+        let [before, after] = picture(3.).expect("same GPU");
+        assert!(before != after, "{mirror:?}: water in a wind stood still");
+    }
+}
+
+/// Black water in a wind and nothing else but what glows, in parallel rays that show so many
+/// metres from top to bottom.
+fn dark_water(
+    (eye, target): (Vec3, Vec3),
+    rows: f32,
+    sheet: [Vec3; 2],
+    (wind, ripples): (WaterWind, f32),
+) -> TestScene {
+    let mut doc = SceneDocument::new("water in a wind");
+    let camera = doc.spawn("Camera").position_vec(eye).looking_at(target);
+    camera.camera_orthographic(rows).build();
+    let [place, scale] = sheet;
+    let water = doc
+        .spawn_plane()
+        .position_vec(place)
+        .scale(scale.x, 1., scale.z);
+    let water = water.material(Material {
+        roughness: 0.1,
+        ..matte(0., 0., 0.)
+    });
+    water
+        .component("LevelWater", &LevelWater { ripples })
+        .component("WaterWind", &wind)
+        .build();
+    let mut scene = TestScene { doc, eye, target };
+    scene.sun(sun_light().with_intensity(0.));
+    scene
+}
+
+fn in_the_dark(surface: Surface, waves: WaterWaves) -> RenderConfig {
+    let mut config = RenderConfig {
+        surface,
+        water_waves: waves,
+        water_reflection: WaterReflection::MirroredView,
+        ..RenderConfig::default()
+    };
+    config.debug.uniform_sky = Some(0.);
+    config
+}
+
+// The side of a steep wave that faces away has no small ripple that the eye sees.
+#[test]
+fn req_rnd_164_an_even_mirror_has_no_black_gaps() {
+    let eye = Vec3::new(0., 1.25, 0.);
+    let wind = WaterWind {
+        speed: 12.,
+        toward: [0., -1.],
+        gusts: 0.,
+        open_water: 10.,
+    };
+    let far = Vec3::Z * -10.;
+    let sheet = [far, Vec3::new(10., 1., 14.)];
+    let mut scene = dark_water((eye, far), 0.135, sheet, (wind, 2.));
+    let wall = Vec3::new(0., 5., -20.);
+    scene.cube(wall, Vec3::new(20., 10., 0.2), glowing(Vec3::ONE, 4.));
+    let config = in_the_dark(Surface::Deferred, WaterWaves::Sixteen);
+    let mut renderer = require_gpu!(scene.renderer(&config));
+    let mut least = f32::MAX;
+    for frame in 0_u8..8 {
+        let seconds = 3. + 0.11 * f32::from(frame);
+        at_time(&mut renderer, Duration::from_secs_f32(seconds));
+        let picture = renderer.render_hdr(2).expect("a picture");
+        let green: Vec<f32> = picture.pixels().map(|pixel| pixel.0[1]).collect();
+        assert!(green.iter().all(|light| light.is_finite()));
+        let gaps = green.iter().filter(|light| **light < 0.001).count();
+        assert_eq!(gaps, 0, "black pixels at {seconds} s");
+        least = green.into_iter().fold(least, f32::min);
+    }
+    println!("the darkest pixel has {least:.3}");
+}
+
+// Criterion 8, with parallel rays: they turn by an angle, and the thing is far.
+#[test]
+fn req_rnd_164_a_wind_mirrors_a_far_thing_with_parallel_rays() {
+    let wind = WaterWind {
+        toward: [0., -1.],
+        ..WIND
+    };
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let picture = |glow: f32| {
+            let eyes = (Vec3::new(0., 12., 16.), Vec3::ZERO);
+            let mut scene = dark_water(eyes, 20., [Vec3::ZERO, Vec3::ONE], (wind, 1.));
+            let behind = Vec3::new(0., 60., -80.);
+            scene.cube(behind, Vec3::new(20., 20., 0.2), matte(0., 0., 0.));
+            let block = Vec3::new(0., 69., -79.);
+            scene.cube(block, Vec3::new(5., 8., 1.), glowing(Vec3::X, glow));
+            let mut renderer = scene.renderer(&in_the_dark(surface, WaterWaves::Twelve))?;
+            Some(renderer.render_hdr(4).expect("a picture"))
+        };
+        let dark = require_gpu!(picture(0.));
+        let bright = picture(100.).expect("same GPU");
+        let pairs = dark.pixels().zip(bright.pixels());
+        let red = pairs.filter(|(a, b)| b.0[0] - a.0[0] > 0.01).count();
+        println!("{surface:?}: {red} pixels mirror the block");
+        assert!(red > 50, "{red} pixels mirror the block");
+    }
 }

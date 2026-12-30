@@ -94,11 +94,20 @@ fn strongest(speed: f64, open_water: f64) -> (f64, f64) {
     let sea = 0.77 * GRAVITY / (speed * speed);
     let reach = GRAVITY * open_water / (speed * speed);
     let turning = TAU * 3.5 * GRAVITY / speed * reach.powf(-0.33);
-    let mut k = turning * turning / GRAVITY;
-    for _ in 0..24 {
-        k = turning * turning / (GRAVITY + TENSION * k * k);
+    (turns_of(turning).max(sea), sea)
+}
+
+/// The number of turns in 2π metres of a wave with an angular speed: what [`turning`] undoes.
+fn turns_of(turning: f64) -> f64 {
+    let square = turning * turning;
+    // Newton's way. It begins above the answer and the curve bends upwards, so each step comes
+    // nearer from the same side.
+    let mut k = square / GRAVITY;
+    for _ in 0..12 {
+        let over = GRAVITY * k + TENSION * k.powi(3) - square;
+        k -= over / (GRAVITY + 3.0 * TENSION * k * k);
     }
-    (k.max(sea), sea)
+    k
 }
 
 /// The mean square slope that a wind gives open water (Cox and Munk, 1954). Below 1 m/s a wind
@@ -110,13 +119,21 @@ pub(super) fn mean_square_slope(speed: f32) -> f32 {
 
 impl WaterWind {
     fn mean(&self) -> f64 {
-        f64::from(self.speed.clamp(0.5, 25.0))
+        f64::from(self.speed.clamp(0.0, 25.0))
+    }
+
+    /// The mean speed for the lengths of the waves, which a wind of no speed does not have.
+    fn that_makes_waves(&self) -> f64 {
+        self.mean().max(0.5)
     }
 
     /// The turns in 2π metres of the longest waves that count, and the logarithm of how many
     /// times longer they are than the shortest.
     fn waves(&self) -> (f64, f64) {
-        let (peak, _) = strongest(self.mean(), f64::from(self.open_water.clamp(1.0, 1e5)));
+        let (peak, _) = strongest(
+            self.that_makes_waves(),
+            f64::from(self.open_water.clamp(1.0, 1e5)),
+        );
         let longest = peak / 1.5;
         (longest, (TAU / SHORTEST / longest).ln())
     }
@@ -125,7 +142,7 @@ impl WaterWind {
     /// as steep as the next, and a pond has fewer of them.
     fn share(&self) -> f64 {
         let (longest, all) = self.waves();
-        let (_, sea) = strongest(self.mean(), 1.0);
+        let (_, sea) = strongest(self.that_makes_waves(), 1.0);
         all / (TAU / SHORTEST / sea.min(longest)).ln()
     }
 
@@ -173,13 +190,16 @@ impl WaterWind {
     /// The steepest slope that a part of the water can have: the waves up to
     /// [`STEEPEST_WAVES`], and the small ripples on them up to [`WIDEST_TILT`].
     pub(super) fn steepest(&self, ripples: f32) -> f32 {
-        let speed = self.speed.clamp(0.5, 25.0) * (1.0 + self.gusts.clamp(0.0, 1.0));
+        let speed = self.speed.clamp(0.0, 25.0) * (1.0 + self.gusts.clamp(0.0, 1.0));
         let along = 0.5 * mean_square_slope(speed) * self.share() as f32;
         let one = ripples * along.sqrt();
         let waves = STEEPEST_WAVES * one;
         waves + WIDEST_TILT * one * waves.hypot(1.0)
     }
 }
+
+#[cfg(test)]
+mod slope_tests;
 
 #[cfg(test)]
 mod tests {
@@ -216,6 +236,43 @@ mod tests {
         // The slowest wave of water is 1.7 cm long and goes 23 cm in a second.
         let slowest = turning(TAU / 0.017) / (TAU / 0.017);
         assert!((slowest - 0.231).abs() < 0.002, "{slowest} m/s");
+    }
+
+    // REQ-RND-164, criteria 3, 4 and 8: also a puddle in the weakest wind has waves.
+    #[test]
+    fn req_rnd_164_every_wind_and_size_of_water_gives_numbers() {
+        for speed in [0.0, 0.5, 0.9, 1.0, 3.0, 25.0, 90.0] {
+            for open_water in [0.0, 1.0, 3.0, 100.0, 1e7] {
+                let wind = WaterWind {
+                    open_water,
+                    ..wind(speed)
+                };
+                let uniform = wind.uniform(12, 1.2, Vec3::ZERO);
+                let mut numbers = uniform.waves[..12].iter().flatten().chain(&uniform.air);
+                assert!(numbers.all(|number| number.is_finite()), "{wind:?}");
+                assert!(uniform.waves[..12].iter().all(|wave| wave[3] > 0.0));
+                assert!(wind.steepest(1.0).is_finite() && wind.steepest(1.0) >= 0.0);
+                let (longest, all) = wind.waves();
+                assert!(TAU / longest > 1.3 * SHORTEST && all > 0.0, "{wind:?}");
+            }
+        }
+        for asked in [0.5, 5.0, 60.0, 130.0, 600.0] {
+            let found = turning(turns_of(asked));
+            assert!((found / asked - 1.0).abs() < 1e-9, "{found} for {asked}");
+        }
+    }
+
+    // REQ-RND-164, criterion 4
+    #[test]
+    fn req_rnd_164_without_a_wind_nothing_moves() {
+        let still = WaterWind {
+            gusts: 1.0,
+            ..wind(0.0)
+        };
+        let uniform = |time| still.uniform(12, time, Vec3::ZERO);
+        assert_eq!(uniform(8.0).air[0], 0.0, "the gusts make a wind of it");
+        assert_eq!(uniform(8.0).origin, uniform(8.5).origin);
+        assert_eq!(still.steepest(2.0), 0.0);
     }
 
     // REQ-RND-164, criterion 3
