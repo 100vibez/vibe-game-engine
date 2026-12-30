@@ -3,6 +3,7 @@ use super::*;
 use glam::Vec3;
 
 mod curve;
+mod in_effect;
 
 #[test]
 fn test_fog_settings_default() {

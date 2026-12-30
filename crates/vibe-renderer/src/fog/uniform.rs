@@ -130,6 +130,49 @@ impl FogUniform {
     }
 }
 
+impl FogUniform {
+    /// What of this block a picture depends on, apart from the light on the fog: the numbers
+    /// that the shaders read in its mode, and 0 in place of those that they do not. `None`
+    /// for fog that is not drawn. Fogs that differ only in what their mode ignores give the
+    /// same, so that a picture of the scene that is kept, as that of a reflection probe, is
+    /// not drawn again for them.
+    ///
+    /// Linear fog reads no density, and the exponential modes read neither of its two
+    /// distances. A curve reads none of the three and no falloff with height; its second
+    /// depths, colour and angles count only where a sun lights a scene whose fog has them.
+    /// The anisotropy turns the light of lit fog only.
+    #[must_use]
+    pub fn in_effect(&self) -> Option<Self> {
+        let [mode, drawn, lit, _] = self.mode_enabled;
+        if drawn <= 0.0 {
+            return None;
+        }
+        let mut read = Self {
+            sun_direction: [0.0; 4],
+            sun_light: [0.0; 4],
+            ambient: [0.0, 0.0, 0.0, self.ambient[3]],
+            ..*self
+        };
+        if lit == 0.0 {
+            read.mode_enabled[3] = 0.0;
+        }
+        match mode as u32 {
+            0 => read.color_density[3] = 0.0,
+            1 | 2 => read.distance_params[..2].fill(0.0),
+            _ => {
+                read.color_density[3] = 0.0;
+                read.distance_params = [0.0; 4];
+                if self.turn[2] <= 0.0 {
+                    read.knots_away = [[0.0; 4]; MAX_FOG_KNOTS];
+                    read.away[..3].fill(0.0);
+                    read.turn[..2].fill(0.0);
+                }
+            }
+        }
+        Some(read)
+    }
+}
+
 /// The part of the block that holds the curve of [`FogMode::Curve`].
 struct Curve {
     knots: [[f32; 4]; MAX_FOG_KNOTS],

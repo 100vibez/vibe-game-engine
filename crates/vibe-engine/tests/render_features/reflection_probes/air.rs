@@ -121,3 +121,62 @@ fn req_rnd_160_a_probe_at_rest_is_drawn_again_when_the_air_of_a_look_changes() {
         },
     );
 }
+
+/// The same fog with other numbers where a curve reads none (REQ-RND-159, criterion 3).
+fn with_other_numbers_that_a_curve_ignores(fog: FogSettings) -> FogSettings {
+    FogSettings {
+        density: 0.25,
+        start: 3.0,
+        end: 9.0,
+        height_falloff: 0.4,
+        base_height: 1.0,
+        clear_distance: 2.0,
+        anisotropy: 0.1,
+        ..fog
+    }
+}
+
+/// The most draws of a frame in 30 frames, each of which is given `fog` anew.
+fn most_draws(renderer: &mut HeadlessRenderer, fog: &FogSettings) -> u64 {
+    let draws = (0..30).map(|_| {
+        renderer.world_mut().insert_resource(fog.clone());
+        renderer.run(1).expect("a frame should render");
+        renderer.frame_counts().draw_calls
+    });
+    draws.max().expect("frames")
+}
+
+/// A probe at rest is drawn with the fog that is drawn. Numbers of the fog that its mode does
+/// not read change no picture, so they leave the probe at rest and its image as it is, and so
+/// does the same fog given again in every frame. A depth of the curve draws it again.
+#[test]
+fn req_rnd_159_a_probe_stays_at_rest_when_numbers_that_the_curve_ignores_change() {
+    let air = Air {
+        fog: 0.5,
+        look: 0.3,
+    };
+    let (scene, kept) = air.room();
+    let mut kept = require_gpu!(kept);
+    let wall = mirrored(scene.eye, Vec3::new(-HALF, 1.5, -1.0));
+    let was = light_at(&scene, &shoot(&mut kept, SETTLED, "air_at_rest"), wall);
+    let rest = kept.frame_counts().draw_calls;
+    let again = most_draws(&mut kept, &air.fog());
+    assert_eq!(again, rest, "the same fog given again in each frame");
+    let other = with_other_numbers_that_a_curve_ignores(air.fog());
+    let ignored = most_draws(&mut kept, &other);
+    assert_eq!(ignored, rest, "numbers that the curve ignores");
+    let now = light_at(&scene, &shoot(&mut kept, 1, "air_ignored"), wall);
+    println!("the image was {was} at {rest} draws, and is {now} at {ignored} at most");
+    assert_eq!(now, was, "the image of the red wall stays as it is");
+    let thicker = Air { fog: 2.0, ..air };
+    let read = most_draws(
+        &mut kept,
+        &with_other_numbers_that_a_curve_ignores(thicker.fog()),
+    );
+    assert!(read > rest, "a depth of the curve draws the probe: {read}");
+    let changed = light_at(&scene, &shoot(&mut kept, 1, "air_read"), wall);
+    assert!(
+        !near(changed, was, 0.2),
+        "the air is seen: {was}, {changed}"
+    );
+}

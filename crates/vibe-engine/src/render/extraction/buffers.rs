@@ -169,18 +169,13 @@ impl FrameBuffers {
 
 /// A number that is another one when the fog that is drawn or the table of the looks changes:
 /// a picture of the scene that is kept, as that of a reflection probe, was drawn with them.
-/// The light of the fog does not count, which follows the lights and the exposure, and fog
+/// Of the fog, what is in effect counts ([`FogUniform::in_effect`]): not its light, which
+/// follows the lights and the exposure, and not a number that its mode does not read. Fog
 /// that is not drawn is all the same.
 fn air_version(fog: &FogUniform, looks: Option<&LookRows>) -> u64 {
     let mut hasher = DefaultHasher::new();
-    if fog.mode_enabled[1] > 0.0 {
-        let unlit = FogUniform {
-            sun_direction: [0.0; 4],
-            sun_light: [0.0; 4],
-            ambient: [0.0, 0.0, 0.0, fog.ambient[3]],
-            ..*fog
-        };
-        bytemuck::bytes_of(&unlit).hash(&mut hasher);
+    if let Some(read) = fog.in_effect() {
+        bytemuck::bytes_of(&read).hash(&mut hasher);
     }
     looks.map(bytemuck::bytes_of).hash(&mut hasher);
     hasher.finish()
@@ -438,5 +433,33 @@ mod tests {
             ..curve(0.1)
         };
         assert_eq!(version(&off(0.1), 0.2), version(&off(0.9), 0.2), "no fog");
+    }
+
+    // Numbers that the mode of the fog does not read change no picture (REQ-RND-159,
+    // criterion 3), so a kept picture is not drawn again for them.
+    #[test]
+    fn req_rnd_159_the_version_of_the_air_leaves_out_what_the_mode_of_the_fog_ignores() {
+        let version = |fog: &FogSettings| air_version(&FogUniform::from(fog), None);
+        let other = FogSettings {
+            density: 0.25,
+            start: 3.0,
+            end: 9.0,
+            height_falloff: 0.4,
+            base_height: 1.0,
+            clear_distance: 2.0,
+            ..curve(0.1)
+        };
+        assert_eq!(version(&curve(0.1)), version(&other), "under a curve");
+        let exponential = |density| FogSettings {
+            mode: FogMode::Exponential,
+            density,
+            ..curve(0.1)
+        };
+        let thicker = version(&exponential(0.25));
+        assert_ne!(
+            version(&exponential(0.01)),
+            thicker,
+            "a density that is read"
+        );
     }
 }
