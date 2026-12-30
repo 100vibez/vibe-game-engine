@@ -304,7 +304,7 @@ fn clear_coat() -> Setting {
 fn water_reflection() -> Setting {
     Setting {
         name: "Water reflection",
-        hint: "What level water mirrors. Sky and probes draws the scene only once, for levels Low and Medium: the bank and what stands in the water are not mirrored unless a reflection probe holds them.",
+        hint: "What level water mirrors. Mirrored view is for level Ultra: it draws the scene a second time. Sky and probes does not: the bank and what stands in the water are not mirrored unless a reflection probe holds them.",
         draw: |ui, name, choices| {
             pick(ui, name, &mut choices.water_reflection, &WATER_REFLECTIONS)
         },

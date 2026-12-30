@@ -244,7 +244,7 @@ fn req_rnd_163_the_lowest_level_mirrors_the_sky_and_draws_no_view_for_it() {
     };
     for has_depth in [false, true] {
         let (low, few) = require_gpu!(seen(QualityTier::Low, has_depth));
-        let (high, more) = seen(QualityTier::High, has_depth).expect("same GPU");
+        let (high, more) = seen(QualityTier::Ultra, has_depth).expect("same GPU");
         println!("depth {has_depth}: {low} with {few} draws, {high} with {more}");
         assert!(high.x > 0.3 && high.y < 0.01, "no cube in the water");
         assert!(low.y > 0.01 && (low.x - low.y).abs() < 0.01, "no sky in it");

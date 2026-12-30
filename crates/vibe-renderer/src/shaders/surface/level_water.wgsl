@@ -239,16 +239,31 @@ fn over_the_bed(pixel: WaterPixel) -> vec4f {
     return vec4f(from_water(seen.light / covered, p) * covered, covered);
 }
 
-/// How far below the surface the thing is that the picture shows at a pixel, in metres. Less than
-/// zero for what stands before the water or over it, and `deepest` where the picture has nothing.
-fn depth_behind(at: vec2f, surface: f32, deepest: f32) -> f32 {
-    let depth = textureLoad(behind_depth, vec2i(at), 0);
+/// How far below the surface the thing is that has a depth in the picture at a pixel, in metres.
+/// Less than zero for what stands before the water or over it, and `deepest` where the picture
+/// has nothing.
+fn below(at: vec2f, depth: f32, surface: f32, deepest: f32) -> f32 {
     if depth >= 1. {
         return deepest;
     }
     let uv = at / vec2f(textureDimensions(behind_depth));
     let place = camera.inverse_view_proj * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), depth, 1.);
     return surface - place.y / place.w;
+}
+
+fn depth_behind(at: vec2f, surface: f32, deepest: f32) -> f32 {
+    return below(at, textureLoad(behind_depth, vec2i(at), 0), surface, deepest);
+}
+
+/// Whether one of the four pixels that are mixed at a place shows a thing that stands before the
+/// water. Along a ray everything before the water is above it, so the nearest of them says it.
+fn is_hidden(at: vec2f, surface: f32) -> bool {
+    let first = vec2i(at - 0.5);
+    let nearest = min(
+        min(textureLoad(behind_depth, first, 0), textureLoad(behind_depth, first + vec2i(1, 0), 0)),
+        min(textureLoad(behind_depth, first + vec2i(0, 1), 0), textureLoad(behind_depth, first + 1, 0)),
+    );
+    return below(at, nearest, surface, 1.) <= 0.;
 }
 
 /// The pixel that shows the bed through a surface that the ripples turn. Without ripples it is
@@ -277,17 +292,10 @@ fn with_the_bed(pixel: WaterPixel) -> vec4f {
     var at = pixel.clip.xy;
     var depth = max(depth_behind(at, p.y, mapped), 0.);
     let bent = bent_by_ripples(p, incident, normal, min(depth, mapped));
-    if all(bent >= vec2f(0.5)) && all(bent <= size - 0.5) {
-        let there = depth_behind(bent, p.y, mapped);
-        // The four pixels that are mixed there, none of a thing that stands before the water.
-        var highest = there;
-        for (var i = 0u; i < 4u; i += 1u) {
-            let corner = bent + vec2f(f32(i & 1u), f32(i >> 1u)) - 0.5;
-            highest = min(highest, depth_behind(corner, p.y, mapped));
-        }
-        if highest > 0. {
+    if all(bent >= vec2f(0.5)) && all(bent < size - 0.5) {
+        if !is_hidden(bent, p.y) {
             at = bent;
-            depth = there;
+            depth = max(depth_behind(bent, p.y, mapped), 0.);
         }
     }
     let seen = in_the_water(pixel, normal, incident, depth);

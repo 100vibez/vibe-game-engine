@@ -24,7 +24,7 @@ A scene SHALL be able to say for level water how much light it takes on each met
 3. Between the points of the map the depth is mixed, and not what the map stores. On dry ground, also where the sheet is tucked into the bank, there is no water. From the shore the water begins over the first 3 cm of depth.
 4. The bed is lit as if there were no water: the sheet throws no shadow on it, and is in no depth, in no reflection probe and in no ray of a lamp.
 5. The water is drawn after the solid surfaces and before the reflections on the screen. A shiny wall beside it mirrors the water with the bed in it. A shiny stone under the water sends no ray, so that no reflection lies on top of the water; the same stone above the water has its reflection. Glass, sprites and with them smoke and particles take as much light from it as from ground. It has the fog of a surface at its own distance.
-6. `RenderConfig::water_reflection` is `MirroredView`, as before, or `SkyAndProbes`, which the levels Low and Medium have: the water mirrors the sky and the reflection probes as every other surface does, has the highlights of the sun and of lamps, and draws no view of the scene.
+6. `RenderConfig::water_reflection` is `MirroredView`, as before, or `SkyAndProbes`, which the levels from Low to High have: the water mirrors the sky and the reflection probes as every other surface does, has the highlights of the sun and of lamps, and draws no view of the scene.
 7. `scripts/water_depth.py` makes the map from a grid of heights. It refuses water without a bed, a bank that is lower than the water beside its outline, a grid that does not cover the outline, and a file of heights that is not the one named. A sheet that is tucked into the bank is no fault. A map with one point for each 0.25 m has less than 0.5 MB for a pond of 110 × 75 m.
 8. The map holds numbers and no colours. It is read without the curve of sRGB, has one size and is never compressed in blocks, whatever the settings beside its file say.
 9. A camera below the surface gets a picture without broken pixels.
@@ -40,14 +40,14 @@ A scene SHALL be able to say for level water how much light it takes on each met
 | Level | The bed (`WaterBed::of`) | What the water mirrors (`WaterReflection::of`) |
 |---|---|---|
 | Low | `Blended` | `SkyAndProbes` |
-| Medium | `FromPicture` | `SkyAndProbes` |
-| High, Ultra | `FromPicture` | `MirroredView` |
+| Medium, High | `FromPicture` | `SkyAndProbes` |
+| Ultra | `FromPicture` | `MirroredView` |
 
 ## What a viewer misses
 
-- **With `SkyAndProbes` (Low, Medium):** the bank and what stands in the water are not mirrored unless a reflection probe holds them.
+- **With `SkyAndProbes` (Low, Medium, High):** the bank and what stands in the water are not mirrored unless a reflection probe holds them.
 - **With `Blended` (Low):** the bed does not waver with the ripples. It fades evenly, instead of losing its red first; the colour of the water, which comes in by depth, still turns deep water green or brown. What stands in the water has the depth of the bed around it, and not its own. Clear water over a bright bed is grey-brown here, where the levels above are green.
-- **With `MirroredView` (High, Ultra):** terrain is not drawn in the view yet (issue #1620). Beside such ground the water mirrors the models and the sky, and not the hillsides.
+- **With `MirroredView` (Ultra):** terrain is not drawn in the view yet (issue #1620). Beside such ground the water mirrors the models and the sky, and not the hillsides.
 - **With `FromPicture`:** the bed is what the picture has. Where the ripples would show a part of it that a thing hides or that lies outside of the picture, the water shows the part straight below instead.
 - **On every level:** the bed lies where it is drawn. A look into real water lifts it, by about a quarter of its depth from above.
 

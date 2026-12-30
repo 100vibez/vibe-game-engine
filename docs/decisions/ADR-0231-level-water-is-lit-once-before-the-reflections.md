@@ -50,7 +50,11 @@ The plan of issue #1711 had put it after them, so that the reflections of the be
   - `Blended` covers the bed by one number. A blended pixel has one factor for what is behind it. The water's own light comes in by colour.
   - `FromPicture` copies the lit picture before the water is drawn and writes the finished pixel. So each colour has its own loss, the ripples can move the bed, and the depth of the pass, which it only reads, says how deep each thing stands. The depth needs no copy. The copy that the reflections on the screen read cannot serve: it is made after the water, because they mirror the water.
 - **The fog is that of the water's distance**, on the share of the pixel that the water covers. The bed has its own in the picture already.
-- **The mirrored view is a choice** (`water_reflection`). The levels Low and Medium mirror the sky and the reflection probes. A search of the picture along the mirrored ray was tried for Medium: at 1440p on an Apple M5, in a scene of 320 boxes, 16 steps cost 0.96 ms and the mirrored view 0.14 ms, which also shows what is outside of the picture. So there is no such search.
+- **The mirrored view is a choice** (`water_reflection`), and of the levels only Ultra has it. The others mirror the sky and the reflection probes.
+  - It draws the scene again. In a wooded valley with a pond of 110 × 75 m, on an RTX 2080 SUPER, its pass took 2.1 to 2.9 ms, with 290 to 415 draws and about 300,000 triangles more. This is a floor: terrain is not drawn in it yet (issue #1620). A small scene of 320 cubes, where the view costs about 0.15 ms on an Apple M5, says nothing about a valley.
+  - It is drawn in full when the water is in the view and something hides it.
+  - It can go back to a level below when it has rules of its own for what it draws: a distance, coarser models, no small things.
+  - A search of the picture along the mirrored ray was tried and is not built: 16 steps cost 0.96 ms at 1440p on an Apple M5, for a mirror without anything that is outside of the picture.
 
 The map is a picture with 8 bits a channel and no format of its own. It is a new kind of texture, `Numbers`, which no setting can compress in blocks. A height field of floats was the other way: four times the memory for steps that nobody sees in deep water.
 

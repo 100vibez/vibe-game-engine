@@ -9,8 +9,8 @@ use vibe_engine::renderer::{
 };
 use vibe_engine::scene::SceneBuilderExt;
 
-/// High and Ultra have the same water.
-const LEVELS: [QualityTier; 3] = [QualityTier::Low, QualityTier::Medium, QualityTier::High];
+/// Medium and High have the same water.
+const LEVELS: [QualityTier; 3] = [QualityTier::Low, QualityTier::Medium, QualityTier::Ultra];
 
 fn config(tier: QualityTier) -> RenderConfig {
     RenderConfig {
@@ -126,7 +126,7 @@ fn req_rnd_163_a_wide_lamps_shadow_has_its_soft_edge_in_clear_shallow_water() {
     }
     save_row(
         &pictures,
-        "req_rnd_163_soft_shadow_bare_low_medium_high.png",
+        "req_rnd_163_soft_shadow_bare_low_medium_ultra.png",
     );
 }
 

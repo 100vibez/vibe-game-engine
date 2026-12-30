@@ -67,8 +67,8 @@ The window opens in the middle of the editor and does not block it: a change sho
 | Lighting | Indirect light | Sky only, Probes (light that bounces) |
 | Lighting | Openness of the sky (with Sky only), Ambient occlusion, Reflections | Off, Low, Medium, High, Ultra |
 | Lighting | Clear coat | Off, Low (the sun and the sky alone), Medium and above (all lights and reflections) |
-| Lighting | [Water reflection](../rendering/record-reflections.md#the-levels-of-quality-of-water) | Mirrored view (High and Ultra), Sky and probes (Low and Medium: the bank and what stands in the water are not mirrored unless a reflection probe holds them) |
-| Lighting | [Water bed](../rendering/record-reflections.md#the-levels-of-quality-of-water) | From the picture (Medium and above), Blended (Low) |
+| Lighting | Water reflection | Mirrored view (for Ultra: draws the scene a second time, yet without terrain), Sky and probes (Low to High: the bank and what stands in the water are not mirrored unless a reflection probe holds them) |
+| Lighting | Water bed | From the picture (Medium and above), Blended (Low) |
 | Lighting | Aerial perspective | On or off |
 | Lighting | Light in the air | On or off |
 | Post-processing | Smoothing | Off, Fast (FXAA), Temporal (TAA) |

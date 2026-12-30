@@ -393,7 +393,7 @@ mod tests {
         let mirror = WaterReflection::MirroredView;
         assert_eq!(of(QualityTier::Low), (WaterBed::Blended, sky));
         assert_eq!(of(QualityTier::Medium), (WaterBed::FromPicture, sky));
-        assert_eq!(of(QualityTier::High), (WaterBed::FromPicture, mirror));
+        assert_eq!(of(QualityTier::High), (WaterBed::FromPicture, sky));
         assert_eq!(of(QualityTier::Ultra), (WaterBed::FromPicture, mirror));
     }
 
