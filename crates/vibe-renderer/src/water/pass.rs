@@ -275,8 +275,10 @@ impl Node for WaterPass {
         let behind = self.behind.as_ref().and_then(OnceLock::get);
         let pictures = (targets, behind);
         let marks = self.marks.as_deref();
-        let bounds: Vec<_> = pieces.iter().map(|piece| piece.bounds).collect();
-        let question = (seen.as_mut()).and_then(|seen| seen.question(ctx, r, &bounds));
+        let question = seen.as_mut().and_then(|seen| {
+            let bounds: Vec<_> = pieces.iter().map(|piece| piece.bounds).collect();
+            seen.question(ctx, r, &bounds)
+        });
         let water: (&ObjectTable, &[_]) = (&table, &pieces);
         (self.lookup).draw(ctx, r, water, bound, pictures, marks, question.as_ref())?;
         if let Some(seen) = &mut seen {

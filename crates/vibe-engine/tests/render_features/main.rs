@@ -55,6 +55,7 @@ mod large_shapes;
 mod level_water;
 mod level_water_bed;
 mod level_water_colour;
+mod level_water_crop;
 mod level_water_depth;
 mod level_water_depth_order;
 mod level_water_hidden;

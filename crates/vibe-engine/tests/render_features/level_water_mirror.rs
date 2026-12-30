@@ -3,7 +3,7 @@
 use crate::common::*;
 use vibe_engine::core::Transform;
 use vibe_engine::math::Vec3;
-use vibe_engine::prelude::{Entity, Mesh, With};
+use vibe_engine::prelude::{Camera, Entity, Mesh, With};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{LevelWater, Material, RenderConfig, WaterReflection};
 use vibe_engine::scene::SceneBuilderExt;
@@ -107,9 +107,7 @@ fn req_rnd_093_the_mirror_is_back_four_frames_after_the_wall_is_gone() {
         .renderer(&config)
         .expect("same GPU");
     let hidden = draws_after(&mut renderer, 2 * LATE);
-    let wall = wall(&mut renderer);
-    let mut place = renderer.world_mut().get_mut::<Transform>(wall).expect("it");
-    place.position = AWAY;
+    move_wall(&mut renderer, AWAY);
     let first = draws_after(&mut renderer, 1);
     let later = draws_after(&mut renderer, LATE);
     println!("{hidden} draws behind the wall, then {first}, then {later}; {in_the_open} without");
@@ -164,9 +162,7 @@ fn req_rnd_093_until_the_answer_is_there_the_water_mirrors_the_sky() {
     let behind = pond_behind_a_wall(true, true);
     let mut renderer = behind.renderer(&config).expect("same GPU");
     draws_after(&mut renderer, 2 * LATE);
-    let wall = wall(&mut renderer);
-    let mut place = renderer.world_mut().get_mut::<Transform>(wall).expect("it");
-    place.position = AWAY;
+    move_wall(&mut renderer, AWAY);
     let first = light_on_the_pond(&scene, &mut renderer);
     println!("{first:?} at first, {sky:?} of the sky, {block:?} with the block");
     for i in 0..2 {
@@ -175,5 +171,67 @@ fn req_rnd_093_until_the_answer_is_there_the_water_mirrors_the_sky() {
             !first[i].abs_diff_eq(block[i], 0.01),
             "no block in the mirror"
         );
+    }
+}
+
+fn move_wall(renderer: &mut HeadlessRenderer, to: Vec3) {
+    let wall = wall(renderer);
+    let mut place = renderer.world_mut().get_mut::<Transform>(wall).expect("it");
+    place.position = to;
+}
+
+// The answers from before the first cut are of the place that the second one comes back to.
+#[test]
+fn req_rnd_093_a_camera_that_jumps_away_and_back_has_the_mirror_at_once() {
+    let config = RenderConfig::default();
+    let scene = pond_behind_a_wall(true, true);
+    let mut renderer = require_gpu!(scene.renderer(&config));
+    let hidden = draws_after(&mut renderer, 2 * LATE);
+    move_wall(&mut renderer, AWAY);
+    let open = pond_behind_a_wall(true, false);
+    let mut always = open.renderer(&config).expect("same GPU");
+    let in_the_open = draws_after(&mut always, 2 * LATE);
+    assert!(hidden < in_the_open, "nothing was hidden");
+    let block = light_on_the_pond(&open, &mut always);
+    let rotation = |renderer: &mut HeadlessRenderer| {
+        let world = renderer.world_mut();
+        let mut cameras = world.query::<(&Transform, &Camera)>();
+        cameras.iter(world).next().expect("a camera").0.rotation
+    };
+    let home = rotation(&mut renderer);
+    renderer.move_camera(Vec3::new(0., 2., 1.), home);
+    draws_after(&mut renderer, 1);
+    renderer.move_camera(Vec3::new(0., 2., 6.), home);
+    for frame in 0..LATE {
+        let light = light_on_the_pond(&open, &mut renderer);
+        let draws = renderer.frame_counts().draw_calls;
+        println!("frame {frame}: {draws} draws, {light:?} for {block:?}");
+        assert_eq!(draws, in_the_open, "frame {frame} has no mirror");
+        for (light, block) in light.iter().zip(block) {
+            assert!(light.abs_diff_eq(block, 0.002), "{light} for {block}");
+        }
+    }
+}
+
+// The question is about a box that is larger than the water, so that the mirror is there before the
+// water is. A wall that hides the water alone does not save the view.
+#[test]
+fn req_rnd_093_the_wall_has_to_hide_the_room_over_the_water_as_well() {
+    let draws = |is_water: bool, top: f32| {
+        let mut scene = pond_behind_a_wall(is_water, false);
+        let place = AT_THE_CAMERA.with_y((top - 1.) / 2.);
+        let wall = WALL.with_y(top + 1.);
+        scene.cube(place, wall, matte(0.5, 0.5, 0.5));
+        let mut renderer = scene.renderer(&RenderConfig::default())?;
+        let draws = draws_after(&mut renderer, 3 * LATE);
+        Some((draws, renderer.render_hdr(1).expect("a picture")))
+    };
+    for (top, has_view) in [(1.65, true), (4., false)] {
+        let (water, picture) = require_gpu!(draws(true, top));
+        let (ground, same) = draws(false, top).expect("same GPU");
+        let added = water - ground;
+        println!("a wall up to {top} m: the water adds {added} draws");
+        assert_eq!(picture.as_raw(), same.as_raw(), "the wall hides the water");
+        assert_eq!(added > OWN, has_view, "{added} draws, {top} m");
     }
 }
