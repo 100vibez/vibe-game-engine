@@ -157,6 +157,7 @@ fn pond(far: f32, is_water: bool) -> TestScene {
             map: Some(file.to_string_lossy().into_owned()),
             corner: [-0.5, -0.5],
             size: [1., 1.],
+            ..Default::default()
         };
         lay_water(&mut scene, 40., &depth, 1.);
     }

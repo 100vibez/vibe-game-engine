@@ -33,7 +33,7 @@ fn light_at(renderer: &mut HeadlessRenderer, scene: &TestScene, places: &[Vec3])
 
 /// One mesh of two level grids of 65 x 65 cells: the left one at 0 and the right one at 0.5.
 /// Its 16,900 triangles are more than one piece of a mesh holds, so it is drawn in pieces.
-fn two_heights() -> String {
+pub(crate) fn two_heights() -> String {
     const CELLS: u32 = 65;
     let (mut places, mut indices) = (Vec::new(), Vec::<u32>::new());
     for (left, height) in [(-4_f32, 0_f32), (0.15, 0.5)] {

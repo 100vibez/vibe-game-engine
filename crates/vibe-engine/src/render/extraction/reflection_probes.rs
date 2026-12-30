@@ -61,21 +61,34 @@ fn water(world: &mut World) -> Option<WaterBody> {
     })
 }
 
-/// The level water of the world, with the picture of its depth if it names one. The entity of
-/// water whose bed is seen is marked among `entities`, and its picture added to `named`
-/// (REQ-RND-163).
-pub(super) fn water_over_bed(
+/// What an entity has to do with the level water of the scene.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum InWater {
+    #[default]
+    No,
+    /// Level parts of it are the water.
+    Sheet,
+    /// The same, and the bed is seen through them (REQ-RND-163).
+    OverBed,
+}
+
+/// The level water of the world, with the picture of its depth if it names one. Its entity is
+/// marked among `entities`, and its picture added to `named` (REQ-RND-163).
+pub(super) fn level_water(
     world: &mut World,
     entities: &mut [RenderableEntity],
     named: &mut Vec<Named>,
 ) -> (Option<WaterBody>, Option<PictureOfSprites>) {
     let water = water(world);
-    let over_bed = water.as_ref().filter(|water| water.depth.is_some());
-    let Some(entity) = over_bed.map(|water| water.entity) else {
+    let Some((entity, has_bed)) = water.as_ref().map(|w| (w.entity, w.depth.is_some())) else {
         return (water, None);
     };
-    for drawn in entities {
-        drawn.over_bed = drawn.entity == entity;
+    for drawn in entities.iter_mut().filter(|drawn| drawn.entity == entity) {
+        drawn.water = if has_bed {
+            InWater::OverBed
+        } else {
+            InWater::Sheet
+        };
     }
     let map = world.get::<WaterDepth>(entity);
     let map = map.and_then(|depth| depth.map.clone());
