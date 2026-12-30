@@ -6,6 +6,21 @@
       "default": {}
     },
     {
+      "name": "AmbientGround",
+      "default": {
+        "color": [
+          0.20000000298023224,
+          0.20000000298023224,
+          0.20000000298023224
+        ]
+      },
+      "fields": {
+        "color": {
+          "kind": "colour"
+        }
+      }
+    },
+    {
       "name": "AmbientLight",
       "default": {
         "color": [
