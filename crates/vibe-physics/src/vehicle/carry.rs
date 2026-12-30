@@ -1,9 +1,10 @@
 //! Which part of the world can carry a wheel (REQ-PHYS-042, issue #1712).
 //!
 //! The ball of a wheel is cast against each part by itself: each collider, and each
-//! triangle of a mesh. A part that cannot carry the wheel is passed, and the ball goes on
-//! down to the next. So a wall that the ball is in, or only touches, hides no ground from
-//! the wheel, and what is refused here is left to the collider of the body.
+//! triangle of a mesh or of a grid of heights. A part that cannot carry the wheel is
+//! passed, and the ball goes on down to the next. So a wall that the ball is in, or only
+//! touches, hides no ground from the wheel, and what is refused here is left to the
+//! collider of the body.
 //!
 //! A part carries the wheel when the direction from the touched point to the middle of the
 //! ball is ground, and, for a triangle, when its face is ground too and looks toward the
@@ -280,13 +281,22 @@ pub(super) fn carrying(
 /// collider.
 fn each_part(collider: &LibraryCollider, down: &Down<'_>, swept: &Aabb, take: &mut dyn FnMut(Met)) {
     let shape = collider.shape();
+    let near = swept.transform_by(&collider.position().inverse());
+    // The library does not give a grid of heights as a shape of parts.
+    if let Some(field) = shape.as_heightfield() {
+        field.map_elements_in_local_aabb(&near, &mut |_, triangle| {
+            if let Some(met) = down.on(triangle, None) {
+                take(met);
+            }
+        });
+        return;
+    }
     let Some(parts) = shape.as_composite_shape() else {
         if let Some(met) = down.on(shape, None) {
             take(met);
         }
         return;
     };
-    let near = swept.transform_by(&collider.position().inverse());
     for part in parts.bvh().intersect_aabb(&near) {
         parts.map_part_at(part, &mut |pose, part, _| {
             if let Some(met) = down.on(part, pose) {
