@@ -22,7 +22,8 @@ The shadow maps of the sun are read with a square of 3 × 3 or 5 × 5 comparison
 
 - **Option 1**, in the shader function that the slot `sun_shadows` already has.
 - **The width has no setting.** The radius of the sun over its distance is a constant, 0.00465.
-- **The search looks as far to the side as the sun could reach from the start of the map.** A read counts only when what it finds can hide a part of the sun from this place: `d` metres ahead, at most `d` × 0.00465 to the side, or within the narrowest edge. So a far thing beside the place does not widen the edge of a near one.
+- **The search looks as far to the side as the sun could reach from the start of the map, first at the place itself.** A read counts when what it finds can hide a part of the sun from this place: `d` metres ahead, at most `d` × 0.00465 to the side, or within the narrowest edge. It counts by one over the area of that disc, so a thing near the ground keeps its sharp edge under a tree.
+- **Where no read counts, the things found beside give the width**, and the filter then takes a thing only from the distance at which it hides the sun that far to the side. The first form took the narrowest edge there. With 12 reads over the widest edge the disc of a thing 10 m away was often missed, and the light in the edge jumped by up to 0.44 of the sun (by calculation; the test of criterion 1 failed with it). To count everything that is found, as the usual form does, cures that and softens the shadow of what touches the ground.
 - **Both sets of reads lie on a spiral that is the same for every pixel.** A turn for each pixel would need the smoothing over time to hide its grain, and not every level has it.
 - **The narrowest edge is 1.5 texels to each side**, so that an edge of a coarse map has no steps of its texels.
 - **`CsmConfig::edge_taps` says how many reads the filter has; the search has half as many.** 0 keeps the square. Stored settings without the field read as 0.
