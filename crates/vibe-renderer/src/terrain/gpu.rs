@@ -190,7 +190,7 @@ impl TerrainOnGpu {
         let views = [&maps.heights, &maps.colour, &maps.table, &maps.road];
         let slots = (0..TerrainView::COUNT).map(|_| slot(device, &layout, views, &sampler));
         Ok(Self {
-            tiles: data.tiles(),
+            tiles: data.tiles().bounded_by_finer(),
             numbers,
             slots: Mutex::new(slots.collect()),
             grids: Mutex::new(None),

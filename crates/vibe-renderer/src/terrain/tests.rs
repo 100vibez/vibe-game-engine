@@ -7,6 +7,7 @@ use glam::Vec3;
 
 use super::{corner, pieces, Detail, Piece, TerrainTiles, TileOnGpu, STEP};
 
+mod crest;
 mod ends;
 mod on_gpu;
 mod posts;
