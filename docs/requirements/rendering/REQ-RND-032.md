@@ -34,7 +34,7 @@ Unit tests named `req_rnd_032_*` in `crates/vibe-engine/src/scene_settings/tests
 
 ## Notes
 
-The same rules hold for `SceneBloom` (REQ-RND-097), `SceneGrade` (REQ-RND-098), `SceneFilm` (REQ-RND-101), `SceneBouncedLight` (REQ-RND-105) and `SceneSmoothing` (REQ-RND-021, criterion 12), the other settings of a scene.
+The same rules hold for `SceneBloom` (REQ-RND-097), `SceneGrade` (REQ-RND-098), `SceneFilm` (REQ-RND-101), `SceneBouncedLight` (REQ-RND-105), `SceneSmoothing` (REQ-RND-021, criterion 12) and `AmbientGround` (REQ-RND-168), the other settings of a scene.
 
 Which entity's setting is used when several entities have one is not changed: the first spawned entity that has a readable one. A setting on an entity that is not spawned is not read (REQ-SCENE-004).
 

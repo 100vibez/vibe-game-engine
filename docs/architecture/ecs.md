@@ -213,7 +213,7 @@ There is no `looking_at` on `Transform`. The scene builder has one: see [Renderi
 | `WindowHandle` | After the window is created | The `winit` window |
 | `PendingResize` | From a resize until the renderer handles it | New width and height |
 | `RenderConfigResource` | With `Game` | Renderer settings |
-| `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm`, `SceneBouncedLight`, `SceneSmoothing` | If the scene or the game inserts them | Global light, fog, the strength and width of bloom, the colour grading, the film grain and vignette, how fast bounced light changes, and what temporal smoothing keeps |
+| `AmbientLight`, `AmbientGround`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm`, `SceneBouncedLight`, `SceneSmoothing` | If the scene or the game inserts them | Global light, the colour of the ground for the light of the sky, fog, the strength and width of bloom, the colour grading, the film grain and vignette, how fast bounced light changes, and what temporal smoothing keeps |
 | `SceneDocument`, `EntityIdMap` | With `Game`, after the scene is spawned | The scene, and the entity for each UUID of every spawned scene |
 
 `InputPlugin` inserts an empty `InputActions`. A game that wants named actions binds them in it and passes the three input resources to each call, as in `actions.pressed("Jump", &keyboard, &mouse, &touches)`.

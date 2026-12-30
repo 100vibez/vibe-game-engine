@@ -346,14 +346,15 @@ Every field of these three components can be left out. Angles are in radians, un
 
 A point or spot light shines from the position of its entity. `direction` is relative to the entity, so a directional or spot light turns with its entity and its parents ([REQ-RND-003](../requirements/rendering/REQ-RND-003.md)). See [PBR Pipeline](../rendering/pbr-pipeline.md) and [Shadows](../rendering/shadows.md).
 
-### AmbientLight, FogSettings, SceneBloom, SceneGrade, SceneFilm, SceneBouncedLight and SceneSmoothing
+### AmbientLight, AmbientGround, FogSettings, SceneBloom, SceneGrade, SceneFilm, SceneBouncedLight and SceneSmoothing
 
-These seven are not components. `Game`, `SceneRenderer` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. A scene without an entry has what the program itself had set, or the default, and nothing of the scene before it. `SceneSpawner::spawn` alone does not insert them; `vibe_scene::read_setting` reads one entry.
+These eight are not components. `Game`, `SceneRenderer` and `HeadlessRenderer` take the first spawned entity whose entry reads and insert it as a resource for the whole scene. A scene without an entry has what the program itself had set, or the default, and nothing of the scene before it. `SceneSpawner::spawn` alone does not insert them; `vibe_scene::read_setting` reads one entry.
 
 They are read with the rules of a component that the spawner knows ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)). A field that is left out takes its default, the value in the example below. A field that the setting does not have gives a warning, and the setting is read from its other fields. Data that cannot be read gives a warning, and the entry is left out. The entries of every spawned entity are checked, not only the one that is used. A warning names the entity and the setting; the engine writes it to the log, as it does for components.
 
 ```json
 "AmbientLight": { "color": [1.0, 1.0, 1.0], "intensity": 0.1 },
+"AmbientGround": { "color": [0.2, 0.2, 0.2] },
 "FogSettings": {
   "enabled": true,
   "mode": "ExponentialSquared",
@@ -381,7 +382,7 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
 "SceneSmoothing": { "keep_thin_things": true }
 ```
 
-`mode` is `"Linear"`, `"Exponential"` or `"ExponentialSquared"`. `strength` and `width` are in percent, and work where the project has [bloom](../rendering/post-processing.md#bloom) on. `SceneGrade` is the [colour grading](../rendering/post-processing.md#colour-grading), with the [tone curve of the scene](../rendering/post-processing.md#the-tone-curve-of-a-scene), and `SceneFilm` the [film grain and the vignette](../rendering/post-processing.md#film-grain-and-vignette). `SceneBouncedLight` says [how fast bounced light changes](../rendering/ibl.md#how-fast-bounced-light-changes). `SceneSmoothing` says whether [temporal smoothing keeps thin things calm](../rendering/post-processing.md#anti-aliasing), in place of the project, and works where the project has that smoothing. See [Post-Processing](../rendering/post-processing.md).
+`AmbientGround` is the [colour of the ground](../rendering/ibl.md#the-colour-of-the-ground) for the light of the sky; a scene without the entry has none, and is lit as if the setting did not exist. `mode` is `"Linear"`, `"Exponential"` or `"ExponentialSquared"`. `strength` and `width` are in percent, and work where the project has [bloom](../rendering/post-processing.md#bloom) on. `SceneGrade` is the [colour grading](../rendering/post-processing.md#colour-grading), with the [tone curve of the scene](../rendering/post-processing.md#the-tone-curve-of-a-scene), and `SceneFilm` the [film grain and the vignette](../rendering/post-processing.md#film-grain-and-vignette). `SceneBouncedLight` says [how fast bounced light changes](../rendering/ibl.md#how-fast-bounced-light-changes). `SceneSmoothing` says whether [temporal smoothing keeps thin things calm](../rendering/post-processing.md#anti-aliasing), in place of the project, and works where the project has that smoothing. See [Post-Processing](../rendering/post-processing.md).
 
 ### Skybox
 
@@ -610,7 +611,7 @@ When a registered component has a field that its type does not have, the compone
 Scene 'Level': entity 'Crate': the component Material has no field 'color'; it is not read
 ```
 
-This is usually a typing error, or a name from an older shape of the format. The fields of a component whose name is not registered are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)). The fields of `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm`, `SceneBouncedLight` and `SceneSmoothing` are checked by the same rules when the settings are read ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)), as [AmbientLight, FogSettings, SceneBloom, SceneGrade, SceneFilm, SceneBouncedLight and SceneSmoothing](#ambientlight-fogsettings-scenebloom-scenegrade-scenefilm-scenebouncedlight-and-scenesmoothing) describes.
+This is usually a typing error, or a name from an older shape of the format. The fields of a component whose name is not registered are not checked ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)). The fields of `AmbientLight`, `FogSettings`, `SceneBloom`, `SceneGrade`, `SceneFilm`, `SceneBouncedLight` and `SceneSmoothing` are checked by the same rules when the settings are read ([REQ-RND-032](../requirements/rendering/REQ-RND-032.md)), as [AmbientLight, FogSettings, SceneBloom, SceneGrade, SceneFilm, SceneBouncedLight and SceneSmoothing](#ambientlight-ambientground-fogsettings-scenebloom-scenegrade-scenefilm-scenebouncedlight-and-scenesmoothing) describes.
 
 ## Scenes from the editor
 

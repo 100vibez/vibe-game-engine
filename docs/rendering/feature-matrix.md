@@ -58,6 +58,7 @@ tracks planned work.
 |---|---|---|
 | [Darken crevices](post-processing.md#ssao) | Screen-space ambient occlusion | Only visible surfaces contribute |
 | [Bounce light](ibl.md#indirect-light) | A grid of probes and denser [probe volumes](ibl.md#volumes-of-probes) for rooms | Moving objects do not block the rays. Volumes align with the world axes |
+| [Light the undersides of things outdoors](ibl.md#the-colour-of-the-ground) | `AmbientGround`: one colour of the ground for the light of the sky | One colour for the whole scene, no shadow on the ground. Not read with `IndirectLight::Probes` |
 
 ## Reflections
 

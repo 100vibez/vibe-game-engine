@@ -162,6 +162,37 @@ The middle of the picture is in the direction of -Z. See [sky calibration](light
 
 The path is read against the [asset root](basics.md#where-files-are-read-from). In a game, frames continue while the [picture loads in the background](basics.md#whether-an-asset-is-loaded). If the picture cannot be loaded, the log says so and the sky of a clear day is used.
 
+## The colour of the ground
+
+The picture of the sky has no ground of the scene in its lower half: it is sky again, or the dark that a photograph has below its horizon. A matt face that looks down takes all of its sky light from that half, and a wall half of it. So the underside of a rock or a ledge can be near black beside ground that lies in full light.
+
+`AmbientGround` on an entity of the scene states the colour of the ground: the share of the light that it sends back, in linear RGB, each part from 0 to 1.
+
+```json
+"AmbientGround": { "color": [0.25, 0.2, 0.15] }
+```
+
+A matt face then receives, in the place of the lower half of the sky, this colour times the light that falls on level ground in the open: the light of the sky from above, the ambient light and the directional lights. A face that looks straight down gets all of it, a wall half, and a face that looks straight up none, so floors and level water keep their light ([REQ-RND-168](../requirements/rendering/REQ-RND-168.md) has the rule). The light follows the sun and the sky of each frame.
+
+In code it is a resource, as the other settings of a scene are:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let mut scene = SceneDocument::new("Gorge");
+let dry_earth = AmbientGround::new(Vec3::new(0.25, 0.2, 0.15));
+scene
+    .spawn("Environment")
+    .component("AmbientGround", &dry_earth)
+    .build();
+```
+
+- **It is off unless a scene states it.** A scene without it is lit exactly as before.
+- **One colour for the whole ground.** It is not light that bounces between surfaces: a red wall does not colour the floor beside it, and a terrain does not send up its own colours.
+- **No shadow falls on this ground.** It is lit as level ground in the open, also under a roof or in a gorge. Choose a darker colour for a scene that lies in shade.
+- **Not with `IndirectLight::Probes`.** There the probes measure the light, and the setting is not read.
+- Reflections, the fog and the picture of the sky do not change.
+
 ## Limits
 
 - A sun in the picture lights surfaces, but casts no shadow. Add a `DirectionalLight` in the same direction if it should, and use a picture without its sun.
