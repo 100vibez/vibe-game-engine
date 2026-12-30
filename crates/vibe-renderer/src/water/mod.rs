@@ -2,16 +2,21 @@
 
 mod depth;
 mod lookup;
+mod mirror;
 mod pass;
 mod pipeline;
+mod seen;
 mod visible;
 
 use serde::{Deserialize, Serialize};
 use vibe_core::ecs::Entity;
+use wgpu::TextureFormat;
 
 use crate::pbr::SurfaceShader;
+use crate::HDR_FORMAT;
 
 pub use depth::{DepthOfWater, WaterDepth};
+pub use mirror::MirroredPart;
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
 
@@ -59,4 +64,12 @@ pub(crate) struct WaterParts {
     /// Whether it marks its pixels, so that they and what lies under them send no rays for the
     /// reflections on the screen.
     pub hides_rays: bool,
+}
+
+impl WaterParts {
+    /// The formats of the pictures that the water is drawn into.
+    fn pictures(self) -> Vec<TextureFormat> {
+        let marks = self.hides_rays.then_some(lookup::MARKS_FORMAT);
+        std::iter::once(HDR_FORMAT).chain(marks).collect()
+    }
 }
