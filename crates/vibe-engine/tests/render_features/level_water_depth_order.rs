@@ -260,7 +260,10 @@ fn req_rnd_163_a_camera_below_the_water_gets_a_picture() {
             let mut renderer = require_gpu!(scene.renderer(&config(surface)));
             let picture = renderer.render_hdr(3).expect("a picture").into_raw();
             assert!(picture.iter().all(|value| value.is_finite()));
-            assert!(picture.iter().any(|value| *value > 0.01), "a black picture");
+            // The fourth value of a pixel is no light.
+            let mut pixels = picture.chunks(4);
+            let is_lit = pixels.any(|pixel| pixel[..3].iter().all(|value| *value > 0.01));
+            assert!(is_lit, "a black picture");
         }
     }
 }
