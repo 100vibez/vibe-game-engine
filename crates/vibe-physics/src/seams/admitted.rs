@@ -57,17 +57,10 @@ impl Folds {
     pub fn of(corners: [Vector; 3], face: Vector, between: [Vector; 3]) -> Self {
         let (mut across, mut fold) = ([face; 3], [0.0; 3]);
         for edge in 0..3 {
-            let Some(middle) = between[edge].try_normalize() else {
-                continue;
-            };
-            let mirrored = (middle * (2.0 * face.dot(middle)) - face).try_normalize();
             let along = corners[(edge + 1) % 3] - corners[edge];
-            let out = along.cross(face).try_normalize();
-            let (Some(other), Some(out)) = (mirrored, out) else {
-                continue;
-            };
-            across[edge] = other;
-            fold[edge] = other.dot(out);
+            if let Some(known) = over_the_edge(face, between[edge], along) {
+                (across[edge], fold[edge]) = known;
+            }
         }
         Self {
             corners,
@@ -90,6 +83,15 @@ impl Folds {
             cone: None,
         }
     }
+}
+
+/// The normal of the face across an edge that goes `along`, and the sine of the angle by
+/// which the surface folds there. `None` when no middle is known, or the edge has no length.
+fn over_the_edge(face: Vector, between: Vector, along: Vector) -> Option<(Vector, Real)> {
+    let middle = between.try_normalize()?;
+    let other = (middle * (2.0 * face.dot(middle)) - face).try_normalize()?;
+    let out = along.cross(face).try_normalize()?;
+    Some((other, other.dot(out)))
 }
 
 /// How far a point is from the stretch between two others.
@@ -205,16 +207,19 @@ impl Admitted {
             _ => {
                 let arcs = [(face, one), (face, other), (one, other)];
                 let nearest = arcs.map(|(from, to)| on_the_arc(direction, from, to));
-                let best = |best: (Vector, Real), next: (Vector, Real)| {
-                    if next.1 > best.1 {
-                        next
-                    } else {
-                        best
-                    }
-                };
-                nearest.into_iter().fold((face, -1.0), best).0
+                nearest.into_iter().fold((face, -1.0), nearer).0
             }
         }
+    }
+}
+
+/// Of two directions, each with its cosine, the one with the larger cosine: the first when
+/// the two are alike.
+fn nearer(one: (Vector, Real), other: (Vector, Real)) -> (Vector, Real) {
+    if other.1 > one.1 {
+        other
+    } else {
+        one
     }
 }
 

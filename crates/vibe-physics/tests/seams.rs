@@ -41,22 +41,26 @@ fn req_phys_047_no_fold_at_the_top_of_a_face_stops_a_box_at_its_seams() {
     }
 }
 
+/// A ball of 0.1 m goes straight into the face at `speed`, its middle under the top edge by
+/// 0.3 m to 1 mm, from four distances, so that the step in which it arrives differs.
+fn the_face_stops_a_ball(speed: f32, continuous: bool) {
+    let all = [0, 1, 2, 3];
+    for from in [2.0_f32, 2.03, 2.11, 2.27] {
+        for over in [-0.3_f32, -0.05, -0.01, -0.001] {
+            let shot = (speed, from, over);
+            let behind = through(tube(&all), Collider::sphere(0.1), shot, continuous);
+            let told = format!("continuous {continuous}, {shot:?}: {behind} m behind");
+            assert!(behind < 0.0, "{told}");
+        }
+    }
+}
+
 #[test]
 fn req_phys_047_a_wall_of_cooked_triangles_stays_solid() {
-    // A ball of 0.1 m goes straight into the face, its middle under the top edge by 0.3 m
-    // to 1 mm, from four distances, so that the step in which it arrives differs.
     let all = [0, 1, 2, 3];
-    for continuous in [false, true] {
-        for speed in [10.0_f32, 20.0, 30.0, 45.0, 60.0] {
-            for from in [2.0_f32, 2.03, 2.11, 2.27] {
-                for over in [-0.3_f32, -0.05, -0.01, -0.001] {
-                    let shot = (speed, from, over);
-                    let behind = through(tube(&all), Collider::sphere(0.1), shot, continuous);
-                    let told = format!("continuous {continuous}, {shot:?}: {behind} m behind");
-                    assert!(behind < 0.0, "{told}");
-                }
-            }
-        }
+    for speed in [10.0_f32, 20.0, 30.0, 45.0, 60.0] {
+        the_face_stops_a_ball(speed, false);
+        the_face_stops_a_ball(speed, true);
     }
     // A box of the size of the shell of a car, its middle at the height of the top edge.
     for speed in [15.0_f32, 30.0, 45.0] {
