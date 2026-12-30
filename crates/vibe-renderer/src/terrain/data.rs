@@ -109,12 +109,12 @@ impl TerrainData {
             let times = u32::try_from(level).ok();
             let times = times.and_then(|level| i64::from(STEP).checked_pow(level));
             let side = times.and_then(|times| times.checked_mul(i64::from(self.tile_cells)));
-            let side = side.filter(|side| *side <= FURTHEST_POST);
+            let Some(side) = side.filter(|side| *side <= FURTHEST_POST) else {
+                return tiles.is_empty();
+            };
             let reached = |at: i32| {
-                side.is_some_and(|side| {
-                    let first = i64::from(at) * side;
-                    first >= -FURTHEST_POST && first + side <= FURTHEST_POST
-                })
+                let first = i64::from(at) * side;
+                first >= -FURTHEST_POST && first + side <= FURTHEST_POST
             };
             tiles.keys().all(|tile| tile.iter().all(|at| reached(*at)))
         })
