@@ -67,7 +67,6 @@ struct VertexOutput {
     @location(0) world_position: vec3<f32>,
     @location(1) world_normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
-    @location(3) view_direction: vec3<f32>,
     // World-space tangent for TBN matrix construction
     @location(4) world_tangent: vec3<f32>,
     // Bitangent sign (handedness) for TBN matrix
@@ -105,9 +104,6 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
 
     out.uv = mapped.uv;
     out.uv1 = map_second(mapped, in.uv1, objects[row].texture_mapping);
-
-    // Calculate view direction (from surface to camera)
-    out.view_direction = toward_viewer(out.world_position);
 
     out.row = row;
     return out;
@@ -210,7 +206,8 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
 
     var surface: Surface;
     surface.position = in.world_position;
-    surface.viewer = normalize(in.view_direction);
+    // Not from the corners: between them the direction does not go in a straight line.
+    surface.viewer = toward_viewer(in.world_position);
     surface.flat_normal = normalize(in.world_normal) * side;
     surface.normal = surface.flat_normal;
     if has_texture(flags, HAS_NORMAL_TEXTURE) {

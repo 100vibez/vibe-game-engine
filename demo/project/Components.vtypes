@@ -58,6 +58,33 @@
       }
     },
     {
+      "name": "BodyShade",
+      "default": {
+        "half_size": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "middle": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "fields": {
+        "half_size": {
+          "kind": "vector"
+        },
+        "middle": {
+          "kind": "vector"
+        }
+      },
+      "units": {
+        "half_size": "m",
+        "middle": "m"
+      }
+    },
+    {
       "name": "Camera",
       "default": {
         "is_active": true,

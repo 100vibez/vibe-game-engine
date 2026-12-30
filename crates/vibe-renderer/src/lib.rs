@@ -20,6 +20,7 @@ mod air_volume;
 mod backends;
 mod blit;
 mod bloom;
+mod body_shade;
 mod brdf_lut;
 mod camera;
 mod camera_view;
@@ -160,6 +161,8 @@ pub use texture_utils::{
 };
 
 // HDR and post-processing exports
+pub use body_shade::{choose_bodies, BodyShade, BodyUniform, MAX_BODIES};
+
 pub use blit::{BlitParams, BlitPipeline, BLIT_SHADER};
 pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
 pub use tonemapping::{

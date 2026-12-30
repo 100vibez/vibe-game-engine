@@ -3,6 +3,7 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
+use crate::body_shade::{BodyUniform, MAX_BODIES};
 use crate::light::{DirectionalLight, PointLight, SpotLight};
 use crate::light_clusters::ClusterUniform;
 
@@ -131,9 +132,12 @@ pub struct LightingUniform {
     /// The factor that all light was multiplied by, from the exposure of the camera. The
     /// shaders multiply the glow of materials by it (ADR-0040).
     pub exposure: f32,
-    padding: u32,
+    /// Number of bodies.
+    pub num_bodies: u32,
     /// How the lists of lamps for parts of the view are ordered.
     pub clusters: ClusterUniform,
+    /// The boxes of bodies; the first `num_bodies` are used.
+    pub bodies: [BodyUniform; MAX_BODIES],
 }
 
 /// All lights of a scene.
@@ -206,6 +210,14 @@ impl Lighting {
         *slot = light;
         self.uniform.num_directional += 1;
         true
+    }
+
+    /// Sets the boxes of bodies, of which there is room for [`MAX_BODIES`].
+    pub fn set_bodies(&mut self, bodies: &[BodyUniform]) {
+        let count = bodies.len().min(MAX_BODIES);
+        self.uniform.bodies = [BodyUniform::zeroed(); MAX_BODIES];
+        self.uniform.bodies[..count].copy_from_slice(&bodies[..count]);
+        self.uniform.num_bodies = count as u32;
     }
 
     /// Adds a point or spot light.

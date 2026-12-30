@@ -18,6 +18,7 @@ mod beams;
 mod before_rounding;
 mod blended_order;
 mod bloom;
+mod body_shade;
 mod camera_and_meshes;
 mod camera_lens;
 mod camera_view;
