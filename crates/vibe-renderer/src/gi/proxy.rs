@@ -64,6 +64,20 @@ impl ProxyMesh {
         Self { levels, bounds }
     }
 
+    /// A copy that leaves out the triangles for which `is_gone` is true. The place is still that
+    /// of the whole mesh.
+    #[must_use]
+    pub fn without(&self, is_gone: impl Fn(&[Vec3; 3]) -> bool) -> Self {
+        let rest = |level: &Vec<[Vec3; 3]>| {
+            let triangles = level.iter().filter(|corners| !is_gone(corners));
+            triangles.copied().collect()
+        };
+        Self {
+            levels: self.levels.iter().map(rest).collect(),
+            bounds: self.bounds,
+        }
+    }
+
     /// The place of the mesh, before any transform.
     #[must_use]
     pub fn bounds(&self) -> &Bounds {
@@ -267,6 +281,20 @@ mod tests {
             (volume.abs() - expected).abs() < 0.05 * expected,
             "{volume}"
         );
+    }
+
+    #[test]
+    fn a_copy_without_some_triangles_has_the_rest_on_every_level() {
+        let (vertices, indices) = ball(160);
+        let mesh = ProxyMesh::new(&vertices, &indices);
+        let is_low = |corners: &[Vec3; 3]| corners.iter().all(|corner| corner.y < 0.0);
+        let rest = mesh.without(is_low);
+        assert_eq!(rest.bounds(), mesh.bounds());
+        for level in 0..LEVEL_TRIANGLES.len() {
+            let left = mesh.level(level).iter().filter(|t| !is_low(t)).copied();
+            assert_eq!(rest.level(level), left.collect::<Vec<_>>());
+            assert!(rest.level(level).len() < mesh.level(level).len());
+        }
     }
 
     #[test]

@@ -47,6 +47,7 @@ pub(crate) use lights::{
 };
 pub(crate) use parallax::Followed;
 pub(crate) use pixel_art::{drawn_view, ArtGrid};
+pub(crate) use reflection_probes::InWater;
 pub(crate) use sprites::{collect_sprites, ExtractedSprites, PictureOfSprites, SpriteToDraw};
 pub(crate) use texts::{
     collect_texts, collect_world_texts, ExtractedMenu, ExtractedText, ExtractedTexts,
@@ -72,8 +73,8 @@ pub(crate) struct RenderableEntity {
     pub model: Option<AssetId>,
     /// Whether the scene lets it be seen and cast a shadow (REQ-RND-157).
     pub shadow: MeshShadow,
-    /// Whether it is level water whose bed is seen through it (REQ-RND-163).
-    pub over_bed: bool,
+    /// What it has to do with the level water of the scene.
+    pub water: InWater,
 }
 
 /// Copies of the components of an entity, and when they were changed last.
@@ -242,7 +243,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                     mesh: Arc::clone(&known.mesh.1),
                     model: known.mesh.2,
                     shadow: mesh.shadow,
-                    over_bed: false,
+                    water: InWater::No,
                 }
             })
             .collect()
@@ -395,7 +396,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     let mut sprites = collect_sprites(world);
     named.extend(tiles::collect_tile_layers(world, &mut sprites));
     named.extend(sprites.pictures.iter().map(|shown| Named::Image(shown.id)));
-    let (water, water_map) = reflection_probes::water_over_bed(world, &mut entities, &mut named);
+    let (water, water_map) = reflection_probes::level_water(world, &mut entities, &mut named);
     let exposure = active_camera::exposure_of_active_camera(world);
     let lens = lens::collect_lens(world, &camera);
 
