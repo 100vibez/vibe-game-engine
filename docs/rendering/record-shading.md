@@ -261,6 +261,7 @@ sun add up within 0.002 (`reference.rs:37-49`); `ambient_light_brightens_everyth
 | `texture_mapping`, `uv_scale` | Mesh, (1, 1) | not in glTF |
 | `hide_repeats` | off | not in glTF |
 | `curvature_widens_highlights` | off | not in glTF |
+| `skip_screen_reflections` | off | off; `"screen_reflections": false` in the `extras` turns it on |
 
 Sources: `material.rs:313-335`, `crates/vibe-assets/src/gltf_loader/materials.rs:139-160`. No
 tiers. The import setting "green points down" is REQ-RND-038.

@@ -282,6 +282,7 @@ not measured; bent normals and specular occlusion are not done
 | `half_resolution` | true | true | false | false |
 | `roughness_threshold` | 0.5 | 0.15 | 0.6 | 0.7 |
 | `cone_borders` | true | false | true | true |
+| `every_material` | false | false | false | true |
 
 All: `max_distance` 100, `thickness` 0.1, `edge_fade_distance` 0.1, `intensity` 1.0
 (`ssr/settings.rs:61-127`); `jitter_enabled` follows `Smoothing::Temporal`

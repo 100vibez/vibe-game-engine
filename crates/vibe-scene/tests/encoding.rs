@@ -229,6 +229,28 @@ fn req_rnd_085_the_choice_to_hide_repeats_is_kept_in_text_and_in_bytes() {
     }
 }
 
+/// REQ-RND-175, criterion 6: a material without the choice has its reflections of the screen, and
+/// the choice comes back from the text and from the bytes of a pack.
+#[test]
+fn req_rnd_175_the_choice_is_kept_in_text_and_in_bytes() {
+    let registry = ComponentRegistry::with_builtins();
+    let old = from_text::<Material>(&registry, "Material", &json!({}));
+    assert_eq!(old["skip_screen_reflections"], json!(false));
+    for skip_screen_reflections in [false, true] {
+        let material = written(&Material {
+            skip_screen_reflections,
+            ..Default::default()
+        });
+        let encoded = through::<Material>(&registry, "Material", &material);
+        let read = from_encoded::<Material>(&registry, "Material", &encoded.data);
+        assert_eq!(
+            read["skip_screen_reflections"],
+            json!(skip_screen_reflections)
+        );
+        assert_eq!(read, material);
+    }
+}
+
 /// REQ-RND-157, criterion 1: what a mesh does about shadows comes back from the text and from
 /// the bytes of a pack, and a mesh that says nothing has nothing about it in the text.
 #[test]
