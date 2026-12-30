@@ -5,8 +5,6 @@ use std::borrow::Cow;
 
 use wgpu::{BindGroupLayout, Device, ShaderStages};
 
-use crate::work::CountedDevice;
-
 /// Which layer of a surface the reflections on the screen serve, and where its reflectance is.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Mirror {
@@ -116,22 +114,6 @@ impl Mirror {
             entries: &entries,
         })
     }
-}
-
-/// The marks of level water in a frame without any: one black pixel. A read beside it is black.
-pub(crate) fn no_water(device: &Device) -> wgpu::TextureView {
-    let texture = device.make_texture(&wgpu::TextureDescriptor {
-        label: Some("SSR No Water"),
-        size: wgpu::Extent3d::default(),
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: crate::water::MARKS_FORMAT,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    texture.create_view(&wgpu::TextureViewDescriptor::default())
 }
 
 /// The pictures that the search reads (group 1): depth (0), normals (1), roughness (2), their

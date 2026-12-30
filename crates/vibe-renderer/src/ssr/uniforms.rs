@@ -28,8 +28,8 @@ pub struct SsrParams {
     pub edge_fade_distance: f32,
     /// Intensity multiplier.
     pub intensity: f32,
-    /// Padding for 16-byte alignment.
-    pub _padding: f32,
+    /// Not 0 in a frame where level water has marked its pixels.
+    pub has_marks: u32,
 
     /// Which pixel of a block is traced, when there is one ray for several.
     pub traced_pixel: [u32; 2],
@@ -47,7 +47,7 @@ impl Default for SsrParams {
             roughness_threshold: 0.5,
             edge_fade_distance: 0.1,
             intensity: 1.0,
-            _padding: 0.0,
+            has_marks: 0,
             traced_pixel: [0, 0],
             _padding_2: [0, 0],
         }
@@ -66,7 +66,7 @@ impl SsrParams {
             roughness_threshold: settings.roughness_threshold,
             edge_fade_distance: settings.edge_fade_distance,
             intensity: settings.intensity,
-            _padding: 0.0,
+            has_marks: 0,
             traced_pixel: traced_pixel(settings, frame_index, has_history),
             _padding_2: [0, 0],
         }
