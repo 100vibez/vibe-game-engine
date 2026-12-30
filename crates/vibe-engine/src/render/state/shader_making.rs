@@ -9,6 +9,7 @@ use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
+use vibe_renderer::graph::{GraphExecuteError, GraphImports, PassTime};
 use vibe_renderer::pass::PassResources;
 use vibe_renderer::{PassGpu, Unmade};
 
@@ -32,6 +33,9 @@ pub(super) struct ShaderMaking {
     threads: Vec<JoinHandle<()>>,
     /// The names of what the last frame did not have.
     lacks: Vec<String>,
+    /// The names of what a frame that is seen does not have before its passes run. They make
+    /// what they draw with, and leave what the scene may need another time.
+    missing: Vec<String>,
     /// A thread ended without making its part. The frame then makes it, so that the failure
     /// is reported as that of any other frame.
     failed: bool,
@@ -54,6 +58,7 @@ impl Default for ShaderMaking {
             most_threads: MOST_THREADS,
             threads: Vec::new(),
             lacks: Vec::new(),
+            missing: Vec::new(),
             failed: false,
             prepared: false,
             known: HashSet::new(),
@@ -111,22 +116,20 @@ impl ShaderMaking {
     /// Notes what a frame that nobody sees makes.
     fn note(&mut self, unmade: &[Unmade]) {
         self.played = 0.0;
-        self.known
-            .extend(unmade.iter().map(|part| part.name().to_owned()));
+        self.known.extend(names_of(unmade));
     }
 
-    /// Notes what a frame of `size` that is seen has to wait for, `seconds` after the last one.
+    /// Notes what a frame of `size` that is seen has made, `seconds` after the last one.
     /// Returns the names to tell the author of, each once.
     ///
     /// They are those that a scene did not have when it was prepared, and in the midst of play
     /// also those that it had with another shader: a pass is made again when what it draws
     /// asks for one. A new size of the window makes them all again, and that is no news.
-    fn note_seen(&mut self, unmade: &[Unmade], size: (u32, u32), seconds: f32) -> Vec<String> {
+    fn note_seen(&mut self, made: Vec<String>, size: (u32, u32), seconds: f32) -> Vec<String> {
         self.played += seconds;
         let resized = std::mem::replace(&mut self.size, size) != size;
         let in_play = self.played > START_OF_PLAY && !resized;
-        let names = unmade.iter().map(|part| part.name().to_owned());
-        names
+        made.into_iter()
             .filter(|name| {
                 let is_new = self.known.insert(name.clone()) && self.prepared;
                 (is_new || in_play) && self.told.insert(name.clone())
@@ -143,6 +146,10 @@ impl Drop for ShaderMaking {
             let _ = thread.join();
         }
     }
+}
+
+fn names_of(parts: &[Unmade]) -> Vec<String> {
+    parts.iter().map(|part| part.name().to_owned()).collect()
 }
 
 fn lock(queue: &Queue) -> std::sync::MutexGuard<'_, VecDeque<Unmade>> {
@@ -170,9 +177,43 @@ impl RenderState {
         !self.making.lacks().is_empty()
     }
 
+    /// Runs the passes, if they draw this frame, and tells the author of the game which shaders
+    /// a frame that is seen had to wait for.
+    pub(super) fn run_passes_when_made(
+        &mut self,
+        resources: &PassResources,
+        imports: &GraphImports<'_>,
+        measure: bool,
+    ) -> Result<Vec<PassTime>, GraphExecuteError> {
+        if !self.passes_can_run(resources) {
+            return Ok(Vec::new());
+        }
+        let times = self.run_passes(imports, measure);
+        if !self.kept_picture.covers() {
+            self.tell_what_was_made(resources);
+        }
+        times
+    }
+
+    /// Tells of what was missing before the passes ran and is there now.
+    fn tell_what_was_made(&mut self, resources: &PassResources) {
+        let mut made = std::mem::take(&mut self.making.missing);
+        if !made.is_empty() {
+            let left = self.graph_pipeline.makers.unmade(resources);
+            made.retain(|name| left.iter().all(|part| part.name() != name));
+        }
+        let size = self.dimensions();
+        for name in self.making.note_seen(made, size, resources.delta_time) {
+            log::warn!(
+                "The shaders for '{name}' were made in a frame that is seen, which may take \
+                 long: the scene did not have it, or had it in another form, when it was loaded"
+            );
+        }
+    }
+
     /// Whether the passes draw this frame: not while the scene is prepared unseen and
     /// something for them is being made.
-    pub(super) fn passes_can_run(&mut self, resources: &PassResources) -> bool {
+    fn passes_can_run(&mut self, resources: &PassResources) -> bool {
         let unseen = self.kept_picture.covers();
         // Before the question: what a thread finishes in between is not made twice.
         let busy = unseen && self.making.is_busy();
@@ -182,13 +223,7 @@ impl RenderState {
             unmade.extend(self.kept_picture.unmade(format));
         }
         if !unseen {
-            let size = self.dimensions();
-            for name in self.making.note_seen(&unmade, size, resources.delta_time) {
-                log::warn!(
-                    "The shaders for '{name}' are made in a frame that is seen, which may take \
-                     long: the scene did not have it, or had it in another form, when it was loaded"
-                );
-            }
+            self.making.missing = names_of(&unmade);
             self.making.lacks.clear();
             self.making.failed = false;
             return true;
@@ -199,7 +234,7 @@ impl RenderState {
             self.making.prepared = true;
             return true;
         }
-        self.making.lacks = unmade.iter().map(|part| part.name().to_owned()).collect();
+        self.making.lacks = names_of(&unmade);
         if !busy {
             let gpu = (&self.context.device, &self.context.queue);
             self.making.start(gpu, unmade);

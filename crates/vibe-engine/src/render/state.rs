@@ -545,11 +545,7 @@ impl RenderState {
         let mut imports = GraphImports::new(&textures, &buffers);
         imports.submitted = prepared.submission.as_deref();
 
-        let times = if self.passes_can_run(&prepared) {
-            self.run_passes(&imports, measure)
-        } else {
-            Ok(Vec::new())
-        };
+        let times = self.run_passes_when_made(&prepared, &imports, measure);
         self.show_kept_picture(output_view);
         self.draw_over_picture(output_view, (scene_data, stores), times.is_ok());
         times

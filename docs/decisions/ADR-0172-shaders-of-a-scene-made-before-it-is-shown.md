@@ -39,7 +39,9 @@ wgpu has no call that makes a pipeline without waiting. Its device can be used f
    black with the menus over it. When it is ready the game lets go of all keys, so that only a new
    press counts, in the game and in a recording of it.
 4. **What comes later is made in its frame, as before.** A script or a changed file may bring
-   something that the scene did not have. The log names each such thing once. After the first
+   something that the scene did not have. The log names each such thing once, when a frame has
+   made it: what a scene may need one day, as the glow of its sun at the edge of the picture, is
+   made ahead while it is prepared, and is not named while nothing waits for it. After the first
    second in which a scene is seen it also names, once, a pass that the scene had and that is
    made again with another shader, as when fog comes on over looks without bands (REQ-RND-160)
    or a game changes its settings. A change of the window's size makes the passes again; the log
