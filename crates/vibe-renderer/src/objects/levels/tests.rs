@@ -105,29 +105,46 @@ fn req_rnd_155_a_shadow_map_leaves_out_what_is_smaller_than_a_texel() {
         objects: 0..1,
         local: Bounds::default(),
         sizes: SIZES.into(),
-        count: 3,
+        has_objects: [true; 3].into(),
     };
     let level = |radius| level_on_sun_map(radius, (100.0, 0.2), &thing, 1.0);
     assert_eq!(level(0.09), usize::MAX);
     // The last size, below which the picture does not draw the thing, is not for shadows.
     assert_eq!([0.11, 30.0, 60.0, 120.0].map(level), [2, 2, 1, 0]);
+    // Nor is a last level without objects.
+    let thing = Leveled {
+        has_objects: [true, true, false].into(),
+        ..thing
+    };
+    let level = |radius| level_on_sun_map(radius, (100.0, 0.2), &thing, 1.0);
+    assert_eq!([0.11, 30.0, 60.0, 120.0].map(level), [1, 1, 1, 0]);
 }
 
 // REQ-RND-155, criterion 6
 #[test]
 fn req_rnd_155_a_coarser_view_stops_at_the_last_level_with_objects() {
-    let levels = |steps| [0, 1, 2].map(|seen| coarser(seen, steps, 3));
+    let levels = |steps| [0, 1, 2].map(|seen| coarser(seen, steps, &[true; 3]));
     assert_eq!(levels(0), [0, 1, 2], "not what the camera shows");
     assert_eq!(levels(1), [1, 2, 2]);
     assert_eq!(levels(2), [2, 2, 2]);
-    assert_eq!(coarser(0, 2, 1), 0, "a thing with one level is gone");
+    assert_eq!(coarser(0, 2, &[true]), 0, "a thing with one level is gone");
+    assert_eq!(levels(usize::MAX), [2, 2, 2]);
+    // One without objects: the last, one between two others, and the first.
+    let levels = |has: [bool; 3]| [0, 1, 2].map(|seen| coarser(seen, 1, &has));
+    assert_eq!(levels([true, true, false]), [1, 1, 2]);
+    assert_eq!(levels([true, false, true]), [0, 1, 2]);
+    assert_eq!(
+        levels([false, true, true]),
+        [0, 2, 2],
+        "an empty level shows something"
+    );
 }
 
 // REQ-RND-155, criterion 6
 #[test]
 fn req_rnd_155_a_thing_too_small_for_the_camera_is_in_no_coarser_view() {
     for steps in 0..=2 {
-        assert_eq!(coarser(3, steps, 3), 3);
+        assert_eq!(coarser(3, steps, &[true; 3]), 3);
     }
 }
 
@@ -157,7 +174,7 @@ fn req_rnd_155_a_coarser_view_has_one_level_while_two_change_over() {
         (1, [false, false, true]),
         (2, [false, false, true]),
     ] {
-        let chosen = coarser(changing.level, steps, 3);
+        let chosen = coarser(changing.level, steps, &[true; 3]);
         assert_eq!(listed(Viewer::Coarser { steps }, chosen), expected);
     }
 }

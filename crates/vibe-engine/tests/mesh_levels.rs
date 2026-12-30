@@ -5,6 +5,8 @@
 
 #[path = "mesh_levels/changing.rs"]
 mod changing;
+#[path = "mesh_levels/empty.rs"]
+mod empty;
 #[path = "mesh_levels/finest.rs"]
 mod finest;
 mod gpu_driver;

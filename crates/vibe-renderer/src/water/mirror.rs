@@ -44,9 +44,10 @@ impl MirroredDetail {
 
 /// How large things are on the mirrored picture.
 pub(super) struct Sizes {
-    /// From the world into the picture.
-    reflected: Mat4,
-    /// The pixels from side to side of a ball with a radius of 1 m at a depth of 1 m.
+    /// From the world to the mirrored eye.
+    view: Mat4,
+    is_parallel: bool,
+    /// The pixels of 1 m, at a depth of 1 m in a view with perspective.
     pixels: f32,
 }
 
@@ -54,19 +55,27 @@ impl Sizes {
     /// For a mirrored `view` and its `projection`, on a picture with `height` rows.
     pub fn new(view: &Mat4, projection: &Mat4, height: u32) -> Self {
         Self {
-            reflected: *projection * *view,
-            pixels: projection.y_axis.y.abs() * height as f32,
+            view: *view,
+            is_parallel: is_parallel(projection),
+            pixels: projection.y_axis.y.abs() * height as f32 / 2.,
         }
     }
 
     /// The pixels from side to side of a ball.
     pub fn of(&self, ball: &Bounds) -> f32 {
-        let depth = (self.reflected * ball.center.extend(1.)).w;
-        // The eye may be in it.
-        if depth <= ball.radius {
+        let (center, radius) = (self.view.transform_point3(ball.center), ball.radius);
+        if self.is_parallel {
+            return 2. * radius * self.pixels;
+        }
+        let (aside, depth) = (center.x, -center.z);
+        // It may be around the eye.
+        if depth <= radius {
             return f32::INFINITY;
         }
-        ball.radius * self.pixels / depth
+        // Between the two rays that touch the ball from left and right. Aside of the middle of the
+        // picture it is wider than its radius over its depth says.
+        let squared = depth * depth - radius * radius;
+        2. * radius * self.pixels * (squared + aside * aside).sqrt() / squared
     }
 }
 
@@ -330,6 +339,56 @@ mod tests {
         let expected = 540. / (100. * 2. * 0.5_f32.tan() * GUARD);
         assert!((across(100., 0.5) - expected).abs() < 1e-2, "{expected}");
         assert_eq!(across(1., 2.), f32::INFINITY, "the eye is in it");
+    }
+
+    // The widths of the picture, from the rays that touch the ball.
+    #[test]
+    fn req_rnd_093_a_thing_is_wider_at_the_side_of_the_picture() {
+        let projection = guarded(&directx::perspective(1., 16. / 9., 0.1, 2000.));
+        let sizes = Sizes::new(&Mat4::IDENTITY, &projection, 135);
+        for (x, z, radius) in [(0., -90., 0.8_f32), (90., -90., 0.8), (-120., -80., 3.)] {
+            let width = |ball: Vec3| {
+                let turn = (radius / ball.length()).asin();
+                let middle = (ball.x / -ball.z).atan();
+                let [left, right] = [middle - turn, middle + turn].map(f32::tan);
+                (right - left) * projection.y_axis.y * 135. / 2.
+            };
+            let center = Vec3::new(x, 0., z);
+            let half_size = Vec3::splat(radius);
+            let seen = sizes.of(&Bounds {
+                center,
+                radius,
+                half_size,
+            });
+            assert!(
+                (seen / width(center) - 1.).abs() < 1e-3,
+                "{seen} at {center}"
+            );
+        }
+    }
+
+    #[test]
+    fn req_rnd_093_parallel_rays_show_a_thing_in_one_size_everywhere() {
+        let projection = guarded(&directx::orthographic(-400., 400., -250., 250., 0.1, 900.));
+        let sizes = Sizes::new(&Mat4::IDENTITY, &projection, 135);
+        let across = |radius: f32, z: f32| {
+            let center = Vec3::new(30., 0., z);
+            let half_size = Vec3::splat(radius);
+            sizes.of(&Bounds {
+                center,
+                radius,
+                half_size,
+            })
+        };
+        for radius in [0.9, 1.1, 9.] {
+            let expected = 2. * radius * 135. / (500. * GUARD);
+            for z in [-0.5, -50., -500.] {
+                assert!(
+                    (across(radius, z) - expected).abs() < 1e-3,
+                    "{radius} m at {z}"
+                );
+            }
+        }
     }
 
     #[test]

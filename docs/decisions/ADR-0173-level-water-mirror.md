@@ -47,7 +47,7 @@ A first version asked the question in a pass of its own. That made water in full
 The mirrored picture has half the height of the frame, and ripples and roughness break it up. It took the levels of detail of the camera and every thing down to parts of a pixel.
 
 - **Coarser models.** Each thing is one level coarser than the camera shows it (`Viewer::Coarser`), or two with `CoarseMirroredView`. It follows the choice of the camera and does not measure sizes itself. So it needs no state against flicker, and a thing changes in the mirror when it changes in the camera.
-- **No small things.** What fills fewer than 2 pixels of the mirrored picture from side to side is not drawn, or 4 with `CoarseMirroredView`. The size is that of the ball around each part of a model. What sends out light is drawn at any size: a lamp far off is a bright point in the water at night.
+- **No small things.** What fills fewer than 2 pixels of the mirrored picture from side to side is not drawn, or 4 with `CoarseMirroredView`. The size is that of the ball around each part of a model, where it stands in the picture: at the side it is wider than in the middle. What sends out light is drawn at any size: a lamp far off is a bright point in the water at night.
 
 What a viewer can miss: a thing leaves the mirror from one frame to the next, without a change-over. Many small things side by side, such as reeds or a wood far off, leave it too, though together they were a surface. With 540 rows and a camera that sees 60 degrees, a tree of 10 m is left out from about 2,200 m on, and from 1,100 m with the coarse view. A thing whose coarser level has another outline or colour shows that in the mirror.
 
