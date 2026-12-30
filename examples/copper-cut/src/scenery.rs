@@ -24,6 +24,7 @@ use serde_json::Value;
 use vibe_engine::core::Parent;
 use vibe_engine::ecs::{Commands, Entity, Inactive, Query, Res, World};
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::BodyShade;
 
 use crate::chase::Chase;
 use arms::Arm;
@@ -297,6 +298,10 @@ fn arm(name: &str, parts: &BTreeMap<String, Part>) -> Option<Moves> {
     }))
 }
 
+/// The box of the lower body, by which the road under and behind the car gets dark
+/// (REQ-RND-171): its middle and half of its size, in metres from the origin of the car.
+const SHADE: (Vec3, Vec3) = (Vec3::new(0.0, 0.475, 0.258), Vec3::new(1.05, 0.375, 2.180));
+
 /// Puts the car into the world, with its parts under one entity, and gives that entity.
 ///
 /// # Errors
@@ -329,6 +334,12 @@ pub fn place_car(world: &mut World, kits: &Kits) -> Result<Entity, String> {
             CarView::Seat,
         ));
     }
+    world.spawn((
+        Name::new("Shade"),
+        Parent(root),
+        Transform::default(),
+        BodyShade::new(SHADE.0, SHADE.1),
+    ));
     place_parts(world, root, "gear", &gear);
     place_parts(world, root, "cabin", &cabin);
     Ok(root)

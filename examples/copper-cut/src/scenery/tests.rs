@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use serde_json::json;
+use vibe_engine::renderer::BodyShade;
 
 use super::*;
 
@@ -214,4 +215,33 @@ fn only_the_parts_of_the_view_are_drawn() {
             assert_eq!(world.is_active(part), part == seen, "{view:?}");
         }
     }
+}
+
+#[test]
+fn the_car_takes_the_light_of_the_sky_from_the_road_under_it() {
+    let folder = std::env::temp_dir().join(format!("copper-shade-{}", std::process::id()));
+    for kit in ["gear-1/mid", "cabin-4/mid", "copper-shell-second/mid"] {
+        std::fs::create_dir_all(folder.join(kit)).expect("a folder");
+        std::fs::write(folder.join(kit).join("parts.json"), "{}").expect("a list");
+    }
+    let kits = Kits {
+        folder,
+        ..no_kits()
+    };
+    let mut world = World::new();
+    let car = place_car(&mut world, &kits);
+    std::fs::remove_dir_all(&kits.folder).expect("the folder goes");
+    let car = car.expect("the car is placed");
+    let mut boxes = world.query::<(&Parent, &Transform, &BodyShade)>();
+    let found: Vec<_> = boxes.iter(&world).collect();
+    assert_eq!(found.len(), 1, "one box for the body");
+    let (parent, place, shade) = found[0];
+    assert_eq!(parent.0, car, "the box moves with the drawn car");
+    assert_eq!(place.position, Vec3::ZERO);
+    assert_eq!(place.rotation, Quat::IDENTITY);
+    // From above the road up to the belt line, and inside of the skin.
+    let low = shade.middle.y - shade.half_size.y;
+    let high = shade.middle.y + shade.half_size.y;
+    assert!(low > 0.05 && low < 0.15, "{low} m is no underside");
+    assert!(high < 1.0, "{high} m is over the belt line");
 }
