@@ -1,15 +1,13 @@
-use crate::gi::ProxyMesh;
+use crate::gi::{ProxyMesh, ProxyPieces};
 use crate::objects::Bounds;
 use crate::vertex::Vertex;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 mod component;
-mod corners;
 mod gpu;
 
 pub use component::{Mesh, MeshShadow};
-pub use corners::Corners;
 pub use gpu::SecondCoordinates;
 
 /// Mesh data containing vertices and indices
@@ -368,8 +366,8 @@ pub struct GpuMesh {
     pub proxy: std::sync::Arc<ProxyMesh>,
     /// The mesh in pieces that can be left out when they are not visible.
     pub chunks: std::sync::Arc<[MeshChunk]>,
-    /// Its triangles, if a part of it may be water.
-    pub corners: Option<std::sync::Arc<Corners>>,
+    /// What a coarse copy of some of its pieces is made from, if it has several.
+    pub proxy_pieces: Option<std::sync::Arc<ProxyPieces>>,
     /// The second texture coordinate of each vertex, if maps of the material read one.
     pub second_coordinates: Option<SecondCoordinates>,
     /// Whether the model that it is a part of lets it be seen, and cast a shadow (REQ-RND-157).
@@ -388,7 +386,7 @@ pub struct MeshChunk {
 const CHUNK_TRIANGLES: usize = 16 * 1024;
 
 /// Splits a mesh into chunks, and sorts its triangles by them.
-fn split_into_chunks(vertices: &[Vertex], indices: &mut [u32]) -> Vec<MeshChunk> {
+pub(crate) fn split_into_chunks(vertices: &[Vertex], indices: &mut [u32]) -> Vec<MeshChunk> {
     let position = |index: u32| Vec3::from(vertices[index as usize].position);
     let mut chunks = Vec::new();
     let (triangles, _) = indices.as_chunks_mut::<3>();

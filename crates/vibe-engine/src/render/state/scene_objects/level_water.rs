@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Weak};
 
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use vibe_renderer::gi::ProxyMesh;
 use vibe_renderer::objects::{Bounds, SurfaceKind};
 use vibe_renderer::{GpuMesh, MeshChunk};
@@ -129,25 +129,6 @@ impl Piece<'_> {
             (true, false) => Solid::Nothing,
         }
     }
-
-    /// The simplified copy of what is no water. It depends on the pieces alone and not on where
-    /// the entity is, since it is kept while that changes.
-    fn proxy_without_water(&self) -> ProxyMesh {
-        let chunks = || self.mesh.chunks.iter().zip(&self.water.pieces);
-        let of_kind = |water| {
-            let of_kind = chunks().filter(move |(_, is_water)| **is_water == water);
-            of_kind.map(|(chunk, _)| chunk)
-        };
-        self.mesh.proxy_of(of_kind(false)).unwrap_or_else(|| {
-            // No piece of the mesh is flat, but the scale of the entity makes one so. What lies in
-            // the box of water alone is left out.
-            self.mesh.proxy.without(|corners| {
-                let middle = corners.iter().sum::<Vec3>() / 3.0;
-                let holds = |chunk: &MeshChunk| chunk.bounds.box_distance(middle) <= 0.0;
-                of_kind(true).any(holds) && !of_kind(false).any(holds)
-            })
-        })
-    }
 }
 
 enum Solid {
@@ -196,7 +177,9 @@ impl RenderState {
             rests.push(Rest {
                 whole: Arc::downgrade(whole),
                 water: piece.water.pieces.clone(),
-                proxy: Arc::new(piece.proxy_without_water()),
+                // Of the same pieces as the mesh for exact rays, and of nothing else: it is kept while
+                // the entity moves and changes its scale.
+                proxy: Arc::new(piece.mesh.proxy_of(|i| !piece.water.pieces[i])),
                 mesh: None,
                 is_used: true,
             });

@@ -8,7 +8,7 @@ use super::*;
 
 /// One mesh of two grids of 65 x 65 cells, more triangles than one piece of a mesh has. The
 /// second one is 0.5 above the first, and is no water.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 struct Grids {
     /// Where each begins, and how wide both are.
     left: [f32; 2],
@@ -144,23 +144,62 @@ fn req_rnd_163_rays_meet_what_is_no_water_in_a_mesh_with_water() {
     assert_eq!(seen(&mut world), ([false, true], 0.5, builds + 2));
 }
 
+/// Two grids of this size, and how far apart they are.
+fn grids_of(width: f32, gap: f32, waves: f32) -> Grids {
+    Grids {
+        left: [-width - gap / 2.0, gap / 2.0],
+        width,
+        depth: width,
+        waves,
+    }
+}
+
+/// Draws the grids with their origin moved by `origin`, at the same place in the world, scaled
+/// in height by `scale`, and looks at what bounced light meets.
+fn bounces_the_upper_grid(grids: Grids, origin: f32, scale: f32) -> bool {
+    println!("{grids:?}, origin {origin}, scale {scale}");
+    let Some(mut state) = state() else {
+        return false;
+    };
+    let mut world = World::new();
+    let moved = Grids {
+        left: grids.left.map(|left| left - origin),
+        ..grids
+    };
+    let place = Transform::from_xyz(origin, 0.0, 0.0);
+    let water = moved.spawn(&mut world, place.with_scale(Vec3::new(1.0, scale, 1.0)));
+    world.insert(water, water_with_a_bed());
+    draw(&mut state, &mut world);
+    are_the_upper_grid(&bounced(&state), grids);
+    true
+}
+
 // The simplified copy joins corners that are near each other. None of them is of the water,
-// wherever the mesh has its origin.
+// whatever the size of the mesh, wherever it has its origin, and also when only the scale of the
+// entity makes the water flat.
 #[test]
-fn req_rnd_163_bounced_light_meets_no_triangle_between_the_water_and_the_rest() {
-    for (grids, origin) in [(SMALL, 0.0), (LARGE, 0.0), (LARGE, 0.525)] {
-        let Some(mut state) = state() else {
-            return;
-        };
-        let mut world = World::new();
-        let shifted = Grids {
-            left: grids.left.map(|left| left - origin),
-            ..grids
-        };
-        let water = shifted.spawn(&mut world, Transform::from_xyz(origin, 0.0, 0.0));
-        world.insert(water, water_with_a_bed());
-        draw(&mut state, &mut world);
-        are_the_upper_grid(&bounced(&state), grids);
+fn req_rnd_163_bounced_light_meets_the_rest_and_no_water_at_every_size() {
+    for width in [1.0, 4.0, 19.0, 57.75, 330.0, 1000.0] {
+        for (waves, scale) in [(0.0, 1.0), (0.0, 0.001), (0.1, 0.001)] {
+            for origin in [0.0, 0.525] {
+                let grids = grids_of(width, 0.0026 * width, waves);
+                if !bounces_the_upper_grid(grids, origin, scale) {
+                    return;
+                }
+            }
+        }
+    }
+    let wavy = |grids| Grids {
+        waves: 0.1,
+        ..grids
+    };
+    for (grids, scale) in [
+        (SMALL, 1.0),
+        (LARGE, 1.0),
+        (wavy(SMALL), 0.001),
+        (wavy(LARGE), 0.001),
+    ] {
+        bounces_the_upper_grid(grids, 0.0, scale);
     }
 }
 
@@ -186,24 +225,4 @@ fn req_rnd_163_bounced_light_meets_the_rest_of_a_mesh_at_every_scale() {
         let same = bounced(&state) == bounced(&fresh);
         assert!(same, "the triangles of a fresh scene");
     }
-}
-
-// No part of this mesh is flat, so it does not keep its triangles. Its scale makes them flat.
-#[test]
-fn req_rnd_163_bounced_light_does_not_meet_water_that_its_scale_makes_flat() {
-    let Some(mut state) = state() else {
-        return;
-    };
-    let grids = Grids {
-        waves: 0.1,
-        ..SMALL
-    };
-    let mut world = World::new();
-    let flat = Transform::from_scale(Vec3::new(1.0, 0.001, 1.0));
-    let water = grids.spawn(&mut world, flat);
-    draw(&mut state, &mut world);
-    assert!(lowest(&bounced(&state)) < 0.1, "both grids are there");
-    world.insert(water, water_with_a_bed());
-    draw(&mut state, &mut world);
-    are_the_upper_grid(&bounced(&state), grids);
 }
