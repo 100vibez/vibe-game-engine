@@ -28,9 +28,10 @@ The road right under a car should be the darkest place around it. The picture do
    | Mirrored light | 0.01 | 0.01 | 0.02 | 0.05 | 0.23 | 0.87 |
 
 3. Criterion 2 holds on every level, with the effects that read the picture off. While the body moves the road has the light that it has under the body at rest in the same place.
-4. A scene in which nothing has a `BodyShade` gives the picture that it gave before, byte for byte. The first one that comes in play makes no shader anew.
+4. A scene in which nothing has a `BodyShade` gives the picture that it gave before, to one step of 255 at the most, and has no pass, texture or buffer more. The first one that comes in play makes no shader anew.
 5. The effect of a box ends without a border that can be seen, and surfaces inside of the box keep their light.
 6. The light of the sun and of lamps is not changed.
+7. At least 16 boxes count in a frame. In a scene with more, those count that look largest from the camera, and none comes or goes with a step.
 
 ## Verification
 

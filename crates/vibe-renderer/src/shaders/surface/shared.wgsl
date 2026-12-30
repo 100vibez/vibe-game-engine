@@ -457,15 +457,18 @@ fn light_of(surface: Surface) -> vec3<f32> {
     // Occlusion only blocks light from the surroundings.
     let screen = screen_occlusion_at(surface.pixel);
     let occlusion = min(surface.occlusion, screen);
+    let bodies = bodies_leave(surface.position, N, V, roughness);
+    let occlusion_even = min(occlusion, bodies.x);
+    let occlusion_mirrored = min(occlusion, bodies.y);
 
     // Light from the surroundings. Metals have no diffuse reflection.
     let reflected = compute_reflection_direction(V, N);
     sky_open = 1.0;
     let surroundings = light_around(surface.position, N, V, reflected, roughness);
     let matt = lighting.ambient_color.xyz + energy.entered * surroundings.matt;
-    light += under_coat(shaded(albedo * (1.0 - metallic) * matt * occlusion));
+    light += under_coat(shaded(albedo * (1.0 - metallic) * matt * occlusion_even));
     light += under_coat(around_through(surroundings.behind, occlusion));
-    let base_mirrored = under_coat(energy.reflected * surroundings.mirrored * occlusion);
+    let base_mirrored = under_coat(energy.reflected * surroundings.mirrored * occlusion_mirrored);
     light += base_mirrored;
     let coat_mirrored = coat_mirrors(surface.position, V, occlusion);
     light += coat_mirrored;
