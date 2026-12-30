@@ -16,7 +16,8 @@
 //! a level pad instead, for the look sheet of the car: see `pad.rs`.
 //!
 //! With `COPPER_ROUTE`, `... --bin stills -- <folder> route` or `size` draws the car on that
-//! route: see `route.rs`. `film` and `times` draw the whole drive of it: see `film.rs`.
+//! route: see `route.rs`. `film` and `times` draw the whole drive of it, `swing` a hand
+//! that holds the car into a wall: see `film.rs`.
 //!
 //! `COPPER_SIZE=1256x680` gives the pictures another size.
 //!

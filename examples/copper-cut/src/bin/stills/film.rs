@@ -10,6 +10,10 @@
 //! time, the sums of the steps and passes on the processor and on the card, draws and triangles.
 //! Each frame is waited for, so it takes longer than in a game: compare these times with each
 //! other only.
+//!
+//! `... -- <folder> swing 318 view-2` is a film of what a hand does that holds the car into the
+//! wall on the right: the own driver up to that station, then the throttle and the steering
+//! held ([`HELD`]). It begins a second before that place.
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -17,8 +21,10 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::Instant;
 
+use copper_cut::autopilot::pace_to;
 use copper_cut::car;
 use copper_cut::chase::{self, Chase, Seen, Shot};
+use copper_cut::driving::Controls;
 use copper_cut::route::Route;
 use copper_cut::scenery::{self, CarPose};
 use copper_cut::shown::STEERING_WHEEL;
@@ -35,6 +41,10 @@ const FRAME: f32 = 1.0 / 60.0;
 /// One of so many frames is a picture of the film.
 const EVERY: usize = 2;
 
+/// What a hand holds in a swing, one after the other: the steering, with the throttle always
+/// down, and for how many steps. Into the wall, straight on, and into the wall again.
+const HELD: [(f32, usize); 3] = [(-1.0, 300), (0.0, 90), (-1.0, 300)];
+
 /// A frame of the drive.
 struct Frame {
     station: f64,
@@ -50,10 +60,14 @@ pub fn draw(
     car: Entity,
     (route, pack): (&Route, &Path),
     views: &[View],
-    (folder, is_film): (&Path, bool),
+    (folder, is_film, swing): (&Path, bool, Option<f64>),
 ) -> Result<(), String> {
     std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
-    let frames = frames(route, pack, views)?;
+    let mut frames = frames(route, pack, views, swing)?;
+    if let Some(from) = swing {
+        let begins = frames.iter().position(|frame| frame.station >= from);
+        frames.drain(..begins.unwrap_or(0).saturating_sub(60));
+    }
     println!(
         "{} frames, {:.1} s",
         frames.len(),
@@ -78,13 +92,18 @@ pub fn draw(
 }
 
 /// Drives the route and keeps what a picture needs of each step.
-fn frames(route: &Route, pack: &Path, views: &[View]) -> Result<Vec<Frame>, String> {
+fn frames(
+    route: &Route,
+    pack: &Path,
+    views: &[View],
+    swing: Option<f64>,
+) -> Result<Vec<Frame>, String> {
     let mut cameras: Vec<Chase> = views.iter().map(|_| Chase::default()).collect();
     for (camera, &view) in cameras.iter_mut().zip(views) {
         camera.choose(view);
     }
     let (mut frames, mut rolled) = (Vec::new(), [0.0; 4]);
-    super::route::driven(route, pack, |sim| {
+    let see = |sim: &Sim| {
         let body = sim.transform();
         let seen = Seen {
             entity: sim.car,
@@ -103,8 +122,39 @@ fn frames(route: &Route, pack: &Path, views: &[View]) -> Result<Vec<Frame>, Stri
                 .map(|camera| camera.shot(&seen, (&route.course, solid), FRAME))
                 .collect(),
         });
-    })?;
+    };
+    match swing {
+        Some(from) => swung(route, pack, from, see)?,
+        None => drop(super::route::driven(route, pack, see)?),
+    }
     Ok(frames)
+}
+
+/// Drives by itself up to a station and holds the car into the wall on the right from there.
+/// After each step `each` sees where everything is.
+fn swung(route: &Route, pack: &Path, from: f64, mut each: impl FnMut(&Sim)) -> Result<(), String> {
+    let mut sim = super::route::at_the_start(route, pack)?;
+    let mut steps = 0;
+    while sim.surveyed() < from {
+        steps += 1;
+        if steps > super::route::MOST {
+            return Err(format!("the car did not come to {from:.0} m"));
+        }
+        sim.line.1 = Some(pace_to(route.end, sim.surveyed()));
+        sim.step_with_autopilot();
+        each(&sim);
+    }
+    for (steer, count) in HELD {
+        for _ in 0..count {
+            sim.step(Controls {
+                steer,
+                throttle: 1.0,
+                brake: 0.0,
+            });
+            each(&sim);
+        }
+    }
+    Ok(())
 }
 
 /// How the wheels, the steering wheel and the needle stand after a step, as the game shows them.
