@@ -7,10 +7,8 @@ use vibe_engine::renderer::{AmbientLight, IndirectLight, ProbeVolume, RenderConf
 use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::*;
+use crate::probe_material::settle;
 
-/// Frames after which the probes of the grid and of the volume rest: 100 measurements of
-/// each, 1024 in a frame.
-const REST: u32 = 760;
 /// The inside of the room: 10.6 × 3 × 10.6 m, its floor at 0.
 const INSIDE: Vec3 = Vec3::new(10.6, 3.0, 10.6);
 /// Thickness of the walls, and of the ceiling.
@@ -127,7 +125,7 @@ pub(crate) fn rested(scene: &TestScene, name: &str) -> Option<Light> {
         color: Vec3::ZERO,
         intensity: 0.0,
     });
-    renderer.run(REST).expect("frames should render");
+    settle(&mut renderer);
     let shot = scene.shoot_with(&mut renderer, &format!("probe_volumes_{name}"), 1);
     let hdr = renderer.render_hdr(1).expect("a frame should render");
     Some(Light { shot, hdr })

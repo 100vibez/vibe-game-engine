@@ -7,10 +7,8 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{IndirectLight, Mesh, RenderConfig};
 
 use crate::common::*;
+use crate::probe_material::settle;
 
-/// Frames after which the probes rest: a grid has at most 4096 probes, 1024 of them are
-/// measured in a frame, and each is measured 100 times.
-const REST: u32 = 420;
 /// Frames after which the content that comes late arrives. By then every probe has been
 /// measured and moved out of walls three times, in the scene without it.
 const LATE: u32 = 11;
@@ -65,6 +63,8 @@ fn add_content(renderer: &mut HeadlessRenderer) {
 
 /// The picture once the probes rest, with the content there from the first frame or arriving
 /// after `late` frames. `None` without a GPU.
+///
+/// The scene of the rays is prepared on a thread, so on a busy computer the probes rest later.
 fn rested(scene: &TestScene, late: u32) -> Option<image::RgbaImage> {
     let mut config = RenderConfig::default();
     config.indirect_light = IndirectLight::Probes;
@@ -72,7 +72,7 @@ fn rested(scene: &TestScene, late: u32) -> Option<image::RgbaImage> {
     let mut renderer = scene.renderer(&config)?;
     renderer.run(late).expect("frames should render");
     add_content(&mut renderer);
-    renderer.run(REST).expect("frames should render");
+    settle(&mut renderer);
     Some(
         scene
             .shoot_with(&mut renderer, &format!("probe_history_{late}"), 1)
