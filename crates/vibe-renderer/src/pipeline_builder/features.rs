@@ -85,7 +85,8 @@ pub struct FrameFeatures {
     contact_shadows: Option<ScreenSpaceContactShadows>,
     surface_light: Option<SurfaceLight>,
     reflections: Option<ScreenSpaceReflections>,
-    has_water: bool,
+    /// The level water of the scene, if there is some, and whether its bed is seen.
+    water_with_bed: Option<bool>,
     has_looks: bool,
     /// Whether a material has a clear coat, from [`Self::draw_coats`] on.
     draws_coats: bool,
@@ -116,9 +117,10 @@ pub struct FrameFeatures {
 }
 
 impl FrameFeatures {
-    /// Changes whether the graph needs a level-water capture. Returns whether to rebuild it.
-    pub fn set_water(&mut self, present: bool) -> bool {
-        std::mem::replace(&mut self.has_water, present) != present
+    /// Changes how the graph draws level water. Returns whether to rebuild it.
+    pub fn set_water(&mut self, water: Option<&crate::WaterBody>) -> bool {
+        let new = water.map(|water| water.depth.is_some());
+        std::mem::replace(&mut self.water_with_bed, new) != new
     }
 
     /// Changes whether surfaces read looks (ADR-0218). Returns whether to rebuild the graph.
@@ -282,7 +284,7 @@ impl FrameFeatures {
         let shader = self.update_surface_light(config, deferred);
         let reflections = self.screen_reflections(config, deferred);
         set(&mut self.reflections, reflections);
-        let water = self.water_shader(config, deferred, shader);
+        let water = self.water_parts(config, deferred, shader);
         set(&mut self.water, water);
         let transparent = config.transparent == Transparent::SortedBlended;
         // The occlusion belongs to the surfaces behind transparent objects.

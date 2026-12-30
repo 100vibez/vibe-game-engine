@@ -47,9 +47,8 @@ pub(crate) use lights::{
 };
 pub(crate) use parallax::Followed;
 pub(crate) use pixel_art::{drawn_view, ArtGrid};
-#[cfg(test)]
-pub(crate) use sprites::PictureOfSprites;
-pub(crate) use sprites::{collect_sprites, ExtractedSprites, SpriteToDraw};
+pub(crate) use reflection_probes::InWater;
+pub(crate) use sprites::{collect_sprites, ExtractedSprites, PictureOfSprites, SpriteToDraw};
 pub(crate) use texts::{
     collect_texts, collect_world_texts, ExtractedMenu, ExtractedText, ExtractedTexts,
     ExtractedWorldText, SceneText,
@@ -74,6 +73,8 @@ pub(crate) struct RenderableEntity {
     pub model: Option<AssetId>,
     /// Whether the scene lets it be seen and cast a shadow (REQ-RND-157).
     pub shadow: MeshShadow,
+    /// What it has to do with the level water of the scene.
+    pub water: InWater,
 }
 
 /// Copies of the components of an entity, and when they were changed last.
@@ -82,6 +83,16 @@ struct ExtractedEntity {
     mesh: (Tick, Arc<MeshSource>, Option<AssetId>),
     /// Frame in which the entity was seen last.
     frame: u64,
+}
+
+impl ExtractedEntity {
+    fn new(mesh: (Tick, Arc<MeshSource>, Option<AssetId>)) -> Self {
+        Self {
+            material: None,
+            mesh,
+            frame: 0,
+        }
+    }
 }
 
 /// What was read from the world in the frame before.
@@ -215,11 +226,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                 let known = cache
                     .entities
                     .entry(entity)
-                    .or_insert_with(|| ExtractedEntity {
-                        material: None,
-                        mesh: copy_of_mesh(&mesh, &mut assets),
-                        frame: 0,
-                    });
+                    .or_insert_with(|| ExtractedEntity::new(copy_of_mesh(&mesh, &mut assets)));
                 known.frame = cache.frame;
                 if known.mesh.0 != mesh.last_changed() {
                     known.mesh = copy_of_mesh(&mesh, &mut assets);
@@ -236,6 +243,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                     mesh: Arc::clone(&known.mesh.1),
                     model: known.mesh.2,
                     shadow: mesh.shadow,
+                    water: InWater::No,
                 }
             })
             .collect()
@@ -314,6 +322,8 @@ pub(crate) struct ExtractedSceneData {
     pub sky_picture: Option<AssetId>,
     /// The active body of level water, if any.
     pub water: Option<vibe_renderer::WaterBody>,
+    /// The picture with its depth, if it has one.
+    pub water_map: Option<PictureOfSprites>,
     /// The reflection probes, in their places.
     pub reflection_probes: Vec<vibe_renderer::ProbePlace>,
     /// The volumes of light probes, in their places.
@@ -360,17 +370,22 @@ pub(crate) fn extract_scene_data(world: &mut World, size: (u32, u32)) -> Extract
     scene
 }
 
+/// The assets that the copies name which were made in this frame.
+fn take_named(world: &mut World) -> Vec<Named> {
+    match world.get_resource_mut::<ExtractionCache>() {
+        Some(mut cache) => std::mem::take(&mut cache.named),
+        None => Vec::new(),
+    }
+}
+
 /// The same, seen from `camera`.
 pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSceneData {
     let start = std::time::Instant::now();
     let lights = collect_lights(world);
     let lighting = build_lighting(&lights);
-    let entities = collect_renderable_entities(world);
+    let mut entities = collect_renderable_entities(world);
     let (skybox, sky_picture) = sky::get_skybox(world).unzip();
-    let mut named = match world.get_resource_mut::<ExtractionCache>() {
-        Some(mut cache) => std::mem::take(&mut cache.named),
-        None => Vec::new(),
-    };
+    let mut named = take_named(world);
     named.extend(sky_picture.flatten().map(Named::Sky));
     let texts = collect_texts(world);
     let mut world_texts = collect_world_texts(world);
@@ -380,8 +395,8 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     parallax::find_layer_shifts(world, &camera);
     let mut sprites = collect_sprites(world);
     named.extend(tiles::collect_tile_layers(world, &mut sprites));
-    let pictures = sprites.pictures.iter();
-    named.extend(pictures.map(|picture| Named::Image(picture.id)));
+    named.extend(sprites.pictures.iter().map(|shown| Named::Image(shown.id)));
+    let (water, water_map) = reflection_probes::level_water(world, &mut entities, &mut named);
     let exposure = active_camera::exposure_of_active_camera(world);
     let lens = lens::collect_lens(world, &camera);
 
@@ -397,7 +412,8 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         entities,
         skybox,
         sky_picture: sky_picture.flatten(),
-        water: reflection_probes::water(world),
+        water,
+        water_map,
         reflection_probes: reflection_probes::collect_reflection_probes(world),
         probe_volumes: reflection_probes::collect_probe_volumes(world),
         named,

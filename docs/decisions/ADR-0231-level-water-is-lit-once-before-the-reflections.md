@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-29 |
-| Serves | [REQ-RND-093](../requirements/rendering/REQ-RND-093.md), issue #1711 |
+| Serves | [REQ-RND-093](../requirements/rendering/REQ-RND-093.md), [REQ-RND-163](../requirements/rendering/REQ-RND-163.md), issue #1711 |
 | Rests on | [ADR-0173](ADR-0173-level-water-mirror.md), [ADR-0223](ADR-0223-a-clear-coat-over-a-material.md) |
 
 ## Context
@@ -22,7 +22,7 @@ The pass of the water also came after the reflections on the screen. These take 
 ## Decision
 
 - **The pass of level water comes directly after the light of the solid surfaces** (option 1), before the passes of a game that ask for `AfterSolid`, the reflections on the screen and everything that is blended.
-- **The water has a list of its own** beside the opaque and the masked things. In it are exactly the meshes that the pass draws: flat, opaque, in the picture, seen from above and at one height. Everything else of the marked entity stays an ordinary surface in the main view: a side wall, a second height, also where it is a piece of the same mesh, and all of it when the camera is below the water. The views for debugging show the water as an ordinary surface. The mirrored view of the water leaves out the whole entity, as it did before.
+- **The water has a list of its own** beside the opaque and the masked things. In it are exactly the meshes that the pass draws: flat, opaque, in the picture, seen from above and at one height. The height is that of the first flat piece of the entity, seen or not: chosen from what the camera sees, a second height became the water when the first one left the picture. Everything else of the marked entity stays an ordinary surface in the main view: a side wall, a second height, also where it is a piece of the same mesh, and all of it when the camera is below the water. The views for debugging show the water as an ordinary surface. The mirrored view of the water leaves out the whole entity, as it did before.
 - **With deferred lighting its pixels are marked in the G-buffer** by a number in the place of the occlusion and the look that no material can give, whatever its glow is, and the lighting leaves them out. With forward lighting the solid pass does not draw them.
 - **Its pixels send no rays on the screen.** They have the roughness of a matt surface in the G-buffer, and no clear coat: the mirrored picture is their reflection. Where a frame has reflections on the screen, the pass of the water also draws a mark for each of its pixels into a small picture (`R8Unorm`). The search sends no ray from a marked pixel and the resolve leaves it as it is, whatever limit of the roughness a game sets.
 - Nothing is decided for the whole frame because there is water in the scene: water that something hides has no pixel and no mark, and the picture is the one without it, bit for bit. The first two cures moved the limit of the rays, for all frames and then for frames with water in the view, and both took reflections from dry floors.
@@ -36,6 +36,22 @@ The pass of the water also came after the reflections on the screen. These take 
 | Sprites, and with them particles and smoke | After the water, in the same pass | The same |
 | Fog by distance | The water puts it on itself: from the mirrored thing to the water, and from the water to the eye | `req_rnd_093_reflected_object_receives_each_fog_segment_once`, `req_rnd_093_far_water_and_ground_meet_in_the_same_fog` |
 | The air and the light in it | The water reads it at its own distance, as a wall does | `req_rnd_094_level_water_has_the_air_of_a_floor` |
+
+The same holds for water with a bed, with the tests `req_rnd_163_glass_and_sprites_stand_before_the_water` and `req_rnd_163_the_water_has_the_fog_of_its_own_distance`.
+
+## Water with a bed
+
+`WaterDepth` lets the bed be seen through the water ([REQ-RND-163](../requirements/rendering/REQ-RND-163.md)). It is drawn **in the same place, before the reflections on the screen**.
+
+The plan of issue #1711 had put it after them, so that the reflections of the bed are finished when the water covers it. Other surfaces would then have mirrored the bare bed and no water, and the cure for that would have been a kept picture of the frame before, with a frame of delay. Before the reflections, others mirror the water with the bed in it, and nothing has to be kept. This has one price, and it is the right one: a shiny thing **under** the water must not search a reflection, because what it finds would be laid on top of the water. The pass of the water writes the roughness of a matt surface into the G-buffer for its pixels, in a frame that has these reflections.
+
+- **The sheet counts as a thing that is seen through.** So it is in no depth, no shadow map, no reflection probe and no ray, and the bed gets its light. Everything else of the same entity stays solid, also a second height in the same mesh. This is decided where the table of objects is made, once for the whole mesh and piece by piece, and nothing that draws had to learn a new kind. When a turn of the entity makes other pieces level, the table is made again.
+- **It is lit as glass is**: with the shadow maps, and without the occlusion that is measured on the picture. Rays and occlusion belong to the depth, and there that is the bed.
+- **It covers its bed by one number.** A blended pixel has one factor for what is behind it. Its own light comes in by colour.
+- **The fog is that of the water's distance**, on the share of the pixel that the water covers. The bed has its own in the picture already.
+- **The mirrored view is a choice** (`water_reflection`). The lowest level mirrors the sky and the reflection probes.
+
+The map is a picture with 8 bits a channel and no format of its own. It is a new kind of texture, `Numbers`, which no setting can compress in blocks. A height field of floats was the other way: four times the memory for steps that nobody sees in deep water.
 
 ## Consequences
 

@@ -5,6 +5,7 @@ use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
     DirectionalLight, LevelWater, Material, QualityTier, Reflections, RenderConfig, Surface,
+    WaterDepth,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -32,7 +33,7 @@ fn light_at(renderer: &mut HeadlessRenderer, scene: &TestScene, places: &[Vec3])
 
 /// One mesh of two level grids of 65 x 65 cells: the left one at 0 and the right one at 0.5.
 /// Its 16,900 triangles are more than one piece of a mesh holds, so it is drawn in pieces.
-fn two_heights() -> String {
+pub(crate) fn two_heights() -> String {
     const CELLS: u32 = 65;
     let (mut places, mut indices) = (Vec::new(), Vec::<u32>::new());
     for (left, height) in [(-4_f32, 0_f32), (0.15, 0.5)] {
@@ -115,6 +116,40 @@ fn req_rnd_093_a_second_height_of_the_water_is_an_ordinary_surface() {
     }
 }
 
+// Over a bed the pieces are seen through. The upper grid stays a surface that is lit.
+#[test]
+fn req_rnd_163_a_second_height_of_water_with_a_bed_is_an_ordinary_surface() {
+    let model = two_heights();
+    let above = [Vec3::new(1., 0.5, 0.), Vec3::new(3., 0.5, 1.)];
+    for surface in BOTH {
+        let light = |is_water: bool| {
+            let mut scene = TestScene::new(Vec3::new(0., 5., 8.), Vec3::ZERO);
+            let sheet = scene.doc.spawn("Sheet").mesh_asset(&model);
+            let sheet = sheet.material(matte(0.5, 0.5, 0.5));
+            if is_water {
+                let water = sheet.component("LevelWater", &LevelWater { ripples: 0. });
+                water.component("WaterDepth", &WaterDepth::default())
+            } else {
+                sheet
+            }
+            .build();
+            scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE));
+            Some(light_at(
+                &mut scene.renderer(&config(surface))?,
+                &scene,
+                &above,
+            ))
+        };
+        let water = require_gpu!(light(true));
+        let ground = light(false).expect("same GPU");
+        println!("{surface:?}: above water with a bed {water:?}, on ground {ground:?}");
+        for (water, ground) in water.iter().zip(&ground) {
+            assert!(ground.min_element() > 0.05);
+            assert!((*water / *ground - 1.).abs().max_element() < 0.02);
+        }
+    }
+}
+
 // What the solid surfaces leave under the water is drawn over, so nobody sees it in the picture.
 #[test]
 fn req_rnd_093_no_pass_before_the_water_lights_it() {
@@ -149,6 +184,39 @@ fn req_rnd_093_no_pass_before_the_water_lights_it() {
     }
 }
 
+// Over a bed the pass blends the water. Drawn by another pass as well, it would lie there twice.
+#[test]
+fn req_rnd_163_no_other_pass_draws_the_water_over_its_bed() {
+    for surface in BOTH {
+        let picture = |has_sheet: bool, water_unlit: bool| {
+            let mut scene = TestScene::new(Vec3::new(0., 4., 5.), Vec3::ZERO);
+            let bed = scene.doc.spawn_plane().scale(40., 1., 40.);
+            let bed = bed.position(0., -1., 0.);
+            bed.material(matte(0.5, 0.4, 0.3)).build();
+            if has_sheet {
+                let sheet = scene.doc.spawn_plane().scale(20., 1., 20.);
+                let sheet = sheet.material(matte(0.1, 0.5, 0.5));
+                let sheet = sheet.component("LevelWater", &LevelWater { ripples: 0. });
+                sheet
+                    .component("WaterDepth", &WaterDepth::default())
+                    .build();
+            }
+            scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_shadows(true));
+            let mut config = config(surface);
+            config.debug.water_unlit = water_unlit;
+            let picture = scene.renderer(&config)?.render_hdr(3).expect("a picture");
+            Some(picture.into_raw())
+        };
+        let bed = require_gpu!(picture(false, false));
+        assert!(bed.iter().all(|value| value.is_finite()));
+        // Not `assert_eq!`, which would print every value.
+        let before = picture(true, true).expect("same GPU");
+        assert!(before == bed, "{surface:?}: something else draws the water");
+        let water = picture(true, false).expect("same GPU");
+        assert!(water != bed, "{surface:?}: there is no water");
+    }
+}
+
 // The mark of the water in the G-buffer is no value that a material can have.
 #[test]
 fn req_rnd_093_a_material_with_any_glow_is_not_taken_for_water() {
@@ -178,33 +246,48 @@ fn req_rnd_093_a_material_with_any_glow_is_not_taken_for_water() {
     }
 }
 
+/// What a sheet is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Sheet {
+    Ground,
+    Water,
+    WaterOverABed,
+}
+
+/// A smooth sheet over a mirror, before a white wall.
+fn sheet_before_a_wall(kind: Sheet) -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(0., 2., 4.), Vec3::ZERO);
+    let sheet = scene.doc.spawn_plane().scale(20., 1., 20.);
+    let sheet = sheet.material(Material {
+        roughness: 0.1,
+        ..matte(0.2, 0.2, 0.2)
+    });
+    let sheet = match kind {
+        Sheet::Ground => sheet,
+        _ => sheet.component("LevelWater", &LevelWater { ripples: 0. }),
+    };
+    match kind {
+        Sheet::WaterOverABed => sheet.component("WaterDepth", &WaterDepth::default()),
+        _ => sheet,
+    }
+    .build();
+    let bed = scene.doc.spawn_plane().scale(20., 1., 20.);
+    let bed = bed.position(0., -0.5, 0.);
+    bed.material(mirror(Vec3::ONE)).build();
+    let wall = Vec3::new(12., 4., 1.);
+    scene.cube(Vec3::new(0., 2., -2.5), wall, matte(0.8, 0.8, 0.8));
+    let down = Vec3::new(0., -1., -1.).normalize();
+    scene.sun(DirectionalLight::new(down, Vec3::ONE));
+    scene
+}
+
 // The water has the greatest roughness, and a game can set the limit of the rays that high.
 #[test]
 fn req_rnd_093_the_water_sends_no_ray_at_any_limit_of_the_reflections() {
     let place = Vec3::new(0., 0., 0.5);
     for surface in BOTH {
-        let hit = |roughness_threshold: f32, is_water: bool| {
-            let mut scene = TestScene::new(Vec3::new(0., 2., 4.), Vec3::ZERO);
-            let sheet = scene.doc.spawn_plane().scale(20., 1., 20.);
-            let sheet = sheet.material(Material {
-                roughness: 0.1,
-                ..matte(0.2, 0.2, 0.2)
-            });
-            if is_water {
-                sheet.component("LevelWater", &LevelWater { ripples: 0. })
-            } else {
-                sheet
-            }
-            .build();
-            scene.cube(
-                Vec3::new(0., 2., -2.5),
-                Vec3::new(12., 4., 1.),
-                matte(0.8, 0.8, 0.8),
-            );
-            scene.sun(DirectionalLight::new(
-                Vec3::new(0., -1., -1.).normalize(),
-                Vec3::ONE,
-            ));
+        let hit = |roughness_threshold: f32, kind: Sheet| {
+            let scene = sheet_before_a_wall(kind);
             let mut config = config(surface);
             let mut rays = QualityTier::High.ssr_settings();
             rays.roughness_threshold = roughness_threshold;
@@ -212,12 +295,14 @@ fn req_rnd_093_the_water_sends_no_ray_at_any_limit_of_the_reflections() {
             config.debug.ssr_debug_mode = 1;
             Some(light_at(&mut scene.renderer(&config)?, &scene, &[place])[0].x)
         };
-        let ground = require_gpu!(hit(1., false));
+        let ground = require_gpu!(hit(1., Sheet::Ground));
         assert!(ground > 0.5, "the mask shows no hit on smooth ground");
         for limit in [0.6, 0.999, 1., 1.01] {
-            let water = hit(limit, true).expect("same GPU");
-            println!("{surface:?}: a mask of {water} at the limit {limit}, {ground} on ground");
-            assert!(water == 0., "{surface:?}: a ray at {limit}");
+            for kind in [Sheet::Water, Sheet::WaterOverABed] {
+                let water = hit(limit, kind).expect("same GPU");
+                println!("{surface:?}, {kind:?}: a mask of {water} at {limit}, {ground} on ground");
+                assert!(water == 0., "{surface:?}, {kind:?}: a ray at {limit}");
+            }
         }
     }
 }

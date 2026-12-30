@@ -82,7 +82,7 @@ impl TextureImporter {
     ) -> Result<Vec<GpuTexture>, TextureError> {
         let files = self.files(source, contents, settings);
         let read = |(file, content): (&Option<PathBuf>, &TextureContent)| {
-            read_kept(file.as_ref()?, *content, settings)
+            read_kept(file.as_ref()?, *content, settings_for(*content, settings))
         };
         let kept: Vec<_> = files.iter().zip(contents).map(read).collect();
         if !kept.is_empty() && kept.iter().all(Option::is_some) {
@@ -94,6 +94,7 @@ impl TextureImporter {
         Ok(textures
             .map(|((kept, file), &content)| {
                 kept.unwrap_or_else(|| {
+                    let settings = settings_for(content, settings);
                     let (texture, is_final) = self.make(name, &image, content, settings);
                     if let Some(file) = file.as_ref().filter(|_| is_final) {
                         self.keep(file, &texture);
@@ -241,7 +242,8 @@ impl TextureImporter {
     }
 
     /// The file for each content, if files are used. Settings that give other textures give
-    /// other names. The filter and the edges change nothing in a texture.
+    /// other names. The filter and the edges change nothing in a texture. Numbers are never
+    /// compressed, so they have no file.
     fn files(
         &self,
         source: &[u8],
@@ -264,7 +266,9 @@ impl TextureImporter {
         };
         contents
             .iter()
-            .map(|content| Some(folder.join(name(content))))
+            .map(|content| {
+                (*content != TextureContent::Numbers).then(|| folder.join(name(content)))
+            })
             .collect()
     }
 
@@ -328,6 +332,18 @@ impl TextureImporter {
                 );
             }
         }
+    }
+}
+
+/// The settings with which a content is made. Numbers have one size and no blocks.
+fn settings_for(content: TextureContent, settings: PictureSettings) -> PictureSettings {
+    if content != TextureContent::Numbers {
+        return settings;
+    }
+    PictureSettings {
+        generate_mips: false,
+        compression: PictureCompression::None,
+        ..settings
     }
 }
 

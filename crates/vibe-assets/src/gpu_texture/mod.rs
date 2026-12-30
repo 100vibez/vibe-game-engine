@@ -54,6 +54,10 @@ pub enum TextureContent {
     MetallicRoughness,
     /// How much light from the surroundings arrives. Red is kept.
     Occlusion,
+    /// Numbers that are no colours, such as the depth of water (REQ-RND-163). All four channels
+    /// are kept as they are, in one size and never in blocks, whatever the settings of the
+    /// picture say: blocks would make steps of what changes slowly.
+    Numbers,
 }
 
 impl TextureContent {
@@ -61,7 +65,7 @@ impl TextureContent {
     #[must_use]
     pub fn channels(self) -> usize {
         match self {
-            Self::Color | Self::PremultipliedColor => 4,
+            Self::Color | Self::PremultipliedColor | Self::Numbers => 4,
             Self::Normal | Self::MetallicRoughness => 2,
             Self::Occlusion => 1,
         }
@@ -86,6 +90,7 @@ impl TextureContent {
             Self::Normal => "normal",
             Self::MetallicRoughness => "roughness",
             Self::Occlusion => "occlusion",
+            Self::Numbers => "numbers",
         }
     }
 }
