@@ -284,8 +284,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     // Early out for rough surfaces. The roughness is that of what mirrors (`mirror_of`):
-    // the surface, or its clear coat.
-    if roughness > params.roughness_threshold {
+    // the surface, or its clear coat. At the limit itself nothing is left of a reflection.
+    if roughness >= params.roughness_threshold {
         textureStore(output_hit_uv, pixel, vec4<f32>(0.0));
         textureStore(output_mask, pixel, vec4<f32>(0.0));
         return;

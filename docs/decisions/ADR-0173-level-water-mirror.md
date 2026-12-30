@@ -32,7 +32,7 @@ The CPU tests world-space bounds once per object for the reflected list and batc
 
 ### RTX production measurements
 
-The sky and reflected objects share one colour/depth pass. The sky draws at far depth after the geometry. Colour and depth stay available for the water lookup. There are no capture-to-texture or HDR scene copies. Only visible water triangles run the lookup. The water piece indices are found again when the object table or the marked entity changes. On later frames the renderer checks those pieces against the camera frustum before opening a pass or allocating capture textures.
+The sky and reflected objects share one colour/depth pass. The sky draws at far depth after the geometry. Colour and depth stay available for the water lookup. There are no capture-to-texture or HDR scene copies. Only visible water triangles run the lookup. The water pieces are found in every frame, with the lists of what the camera sees (ADR-0231), and without one in the picture the renderer opens no pass and allocates no capture textures.
 
 The table records the initial production head e530bc9c, before the water-surface haze and depth changes. It gives cumulative GPU microseconds from the graph profiler. Each column pools two 120-frame blocks in opposite order on the RTX at 1440p. Each control adds the operation in its row. The vertex control transforms the submitted mesh vertices and moves them outside the clip volume. The depth control restores rasterisation with clipping and a constant-colour fragment. Vertex processing alone was within run variation. Fast clears and vertex work can overlap other work. Elapsed whole-frame costs also include CPU recording, queue submission and waiting for GPU completion.
 

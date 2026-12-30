@@ -135,8 +135,8 @@ fn fs_water(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferO
     var out = surface_of(in, is_front);
     // No reflection is searched on the screen for the roughest surface.
     out.reflectance = vec4<f32>(1.0, 0.0, 0.0, 0.0);
-    // No other surface sends out less than no light.
-    out.emissive = vec4<f32>(-1.0, 0.0, 0.0, 1.0);
+    // A mark that no material can have: a thin surface ends at -16, the last row of the looks.
+    out.emissive = vec4<f32>(0.0, 0.0, 0.0, -32.0);
     return out;
 }
 
@@ -223,9 +223,9 @@ fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
     let packed = max(with_look(occlusion, (flags >> 8u) & 15u), 0.0);
     out.emissive = vec4<f32>(emissive, packed);
     if (flags & IS_THIN) != 0u {
-        // Never zero, so that the sign is kept.
+        // Never zero, so that the sign is kept, and never the mark of the water.
         let through = light_through(model.emissive_color.xyz, emissive_sample, flags);
-        out.emissive = vec4<f32>(through, -max(packed, 1.0 / 128.0));
+        out.emissive = vec4<f32>(through, -clamp(packed, 1.0 / 128.0, 16.0));
     }
     return out;
 }

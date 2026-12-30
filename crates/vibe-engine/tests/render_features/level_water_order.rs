@@ -192,7 +192,10 @@ fn req_rnd_093_a_camera_below_the_water_sees_the_scene_without_the_mark() {
     for surface in [Surface::Deferred, Surface::Forward] {
         let marked = require_gpu!(seen(surface, true));
         assert!(marked.iter().all(|value| value.is_finite()));
-        assert!(marked.iter().any(|value| *value > 0.01), "a black picture");
+        // The middle of the upper edge shows the underside. The fourth value is no light.
+        let below = &marked[WIDTH as usize / 2 * 4..][..3];
+        println!("{surface:?}: the underside has {below:?}");
+        assert!(below.iter().all(|value| *value > 0.01), "a black underside");
         // Not `assert_eq!`, which would print every value.
         let is_same = marked == seen(surface, false).expect("same GPU");
         assert!(is_same, "{surface:?}: the mark changes the picture");
@@ -228,11 +231,14 @@ fn req_rnd_093_no_pixel_of_the_water_is_left_without_light() {
         let darkest = water.chunks(4).map(|p| p[0].min(p[1]).min(p[2]));
         let darkest = darkest.fold(f32::MAX, f32::min);
         let ground = waves_from_above(surface, false).expect("same GPU");
+        // `f32::min` leaves out what is no number.
+        let finite = |picture: &[f32]| picture.iter().all(|value| value.is_finite());
+        assert!(finite(&water) && finite(&ground), "a broken pixel");
         let pairs = water.chunks(4).zip(ground.chunks(4));
         let other = pairs.filter(|(a, b)| (a[0] - b[0]).abs() > 1e-3).count();
         let part = other as f32 / (WIDTH * HEIGHT) as f32;
         println!("{surface:?}: the darkest pixel has {darkest}, {part:.3} are not as on ground");
-        assert!(darkest.is_finite() && darkest > 0.05);
+        assert!(darkest > 0.05);
         assert!(part > 0.9, "this is no water");
     }
 }

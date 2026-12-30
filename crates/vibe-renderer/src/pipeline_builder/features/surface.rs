@@ -68,8 +68,8 @@ impl FrameFeatures {
         deferred: Option<bool>,
         shader: SurfaceShader,
     ) -> Option<WaterParts> {
-        let has_depth =
-            (self.water_with_bed).filter(|_| deferred.is_some() && config.debug.mode.is_none())?;
+        let is_lit = config.debug.mode.is_none() && !config.debug.water_unlit;
+        let has_depth = (self.water_with_bed).filter(|_| deferred.is_some() && is_lit)?;
         // Water without a bed is one of the solid surfaces in the depth that the rays of a lamp
         // start from and that the occlusion is measured on, so what they found holds for it, too.
         // Over a bed the depth is that of the bed: the water reads the maps, as glass does.

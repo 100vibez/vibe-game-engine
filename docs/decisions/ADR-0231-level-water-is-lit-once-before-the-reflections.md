@@ -22,8 +22,8 @@ The pass of the water also came after the reflections on the screen. These take 
 ## Decision
 
 - **The pass of level water comes directly after the light of the solid surfaces** (option 1), before the passes of a game that ask for `AfterSolid`, the reflections on the screen and everything that is blended.
-- **The water has a list of its own** beside the opaque and the masked things. In it are exactly the meshes that the pass draws: flat, opaque, in the picture, seen from above and at one height. Everything else of the marked entity stays an ordinary surface: a side wall, a second height, and all of it when the camera is below the water. The views for debugging show the water as an ordinary surface.
-- **With deferred lighting its pixels are marked in the G-buffer** by a glow less than zero, which no other surface has, and the lighting leaves them out. With forward lighting the solid pass does not draw them.
+- **The water has a list of its own** beside the opaque and the masked things. In it are exactly the meshes that the pass draws: flat, opaque, in the picture, seen from above and at one height. Everything else of the marked entity stays an ordinary surface: a side wall, a second height, also where it is a piece of the same mesh, and all of it when the camera is below the water. The views for debugging show the water as an ordinary surface.
+- **With deferred lighting its pixels are marked in the G-buffer** by a number in the place of the occlusion and the look that no material can give, whatever its glow is, and the lighting leaves them out. With forward lighting the solid pass does not draw them.
 - **Its pixels send no rays on the screen.** They have the roughness of a matt surface in the G-buffer, and no clear coat: the mirrored picture is their reflection.
 - **Where the mirrored picture ends, the water is an ordinary surface.** No other pass has lit it there, so the same shader lights it with the sky and the reflection probes.
 
@@ -56,7 +56,7 @@ The map is a picture with 8 bits a channel and no format of its own. It is a new
 
 - A shiny surface beside the water mirrors the finished water.
 - Pictures change where a surface with reflections on the screen has water in its view.
-- A pass that reads the glow of the G-buffer must know the mark, besides the one for thin surfaces (ADR-0225). Today the deferred lighting is the only one.
+- A pass that reads the occlusion of the G-buffer must know the mark, besides the one for thin surfaces (ADR-0225). Today the deferred lighting is the only one.
 - A pass that reads the roughness of the G-buffer finds a matt surface at the water.
 - A pass of a game at `AfterSolid` now gets a picture with the water in it.
 - A camera below the surface sees an ordinary surface from below, if the material has two sides. A look under water is not part of this.
