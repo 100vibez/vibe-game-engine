@@ -1,0 +1,44 @@
+# REQ-RND-173: The edge of a sun shadow is as wide as the sun makes it
+
+| Field | Value |
+|---|---|
+| ID | REQ-RND-173 |
+| Area | Rendering |
+| Priority | High |
+| Status | Proposed |
+| Source | Issue #1332, from the shadows of overhead wires on snow; seen again under trees on a wet road |
+| Crates | `vibe-renderer`, `vibe-engine` |
+
+## Requirement
+
+The edge of a shadow of the sun SHALL be as wide as a sun of 0.533 degrees makes it, by the distance along the light between the surface and what casts the shadow, and no finer than the shadow map can show. A level of quality MAY keep an edge of one width.
+
+## Rationale
+
+The filter of the shadow maps had one width in texels, 3 × 3 reads. The shadow of a leaf 30 m along the light had the same edge as that of a stone on the ground. Where a texel of the map is large, the edge showed the steps of the map. On a wet road under a low sun, which mirrors the sun many times brighter than white, these steps read as paper cut-outs with a bright rim.
+
+The width is not a setting. It follows from the size of the sun in the sky: 0.93 cm for each metre between the surface and the caster, measured across the light.
+
+## Acceptance criteria
+
+1. Under a sun straight above, on the High level, the floor below the straight edge of a slab 10 m and 40 m above it has the part of the sun's light that the open part of the sun's disc gives, within 0.08, at half a radius of the sun to each side of the middle of the edge and in the middle.
+2. Where the slab lies on the floor, the floor 3 cm beside it has more than 0.98 of the light that it has without the slab.
+3. The Low level keeps the edge of one width that it had, and its pictures stay the same to the byte. So do those of any settings with `edge_taps` 0.
+4. An open flat floor does not shadow itself (REQ-RND-072, criterion 5).
+
+## Verification
+
+| Criterion | Test |
+|---|---|
+| 1 | `req_rnd_173_an_edge_is_as_wide_as_the_sun_makes_it` in `crates/vibe-engine/tests/render_features/sun_shadow_edge.rs`, on the GPU |
+| 2 | `req_rnd_173_an_edge_is_sharp_where_the_thing_touches`, in the same file |
+| 3 | `req_rnd_173_low_has_the_edge_that_it_had`, in the same file, for the settings; the pictures with `scripts/same_pictures.sh` |
+| 4 | `req_rnd_072_the_open_floor_does_not_shadow_itself_far_away` in `crates/vibe-engine/tests/render_features/sun_shadow_reach.rs`, on the GPU |
+
+## Limits
+
+- The map holds only the caster nearest to the sun. Where a leaf hangs high above a branch that is near the ground, the edge has the width of the leaf.
+- Near things and far things that hide the same part of the sun give one width, the mean of theirs.
+- The edge is never narrower than 1.5 texels of the map to each side. In the far maps that is wider than what the sun makes from a near caster.
+- The light in the air (REQ-RND-094) reads the maps with one read and has no such edge.
+- Every directional light with shadows has the size of the sun. The moon is as large.
