@@ -3,7 +3,7 @@
 // second picture of the G-buffer holds the coat, so that of the surface follows from its base
 // colour and metallic. `COAT_ON_SCREEN` stands before this file.
 
-@group(3) @binding(3) var gbuffer_base_color: texture_2d<f32>;
+@group(3) @binding(4) var gbuffer_base_color: texture_2d<f32>;
 
 /// How much of the reflected light reaches the camera: from the coat, which may cover a part, or
 /// from the surface under it, which gives what the coat lets through. `cosine` is that between

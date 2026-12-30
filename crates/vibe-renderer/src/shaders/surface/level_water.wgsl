@@ -154,6 +154,10 @@ fn from_water(light: vec3f, p: vec3f) -> vec3f {
 }
 
 @fragment fn water_pixel(pixel: WaterPixel) -> @location(0) vec4f {
+    return on_the_ground(pixel);
+}
+
+fn on_the_ground(pixel: WaterPixel) -> vec4f {
     let p = pixel.position;
     let incident = -toward_viewer(p);
     let normal = ripple_normal(p.xz);
@@ -230,14 +234,19 @@ fn over_the_bed(pixel: WaterPixel) -> vec4f {
     return over_the_bed(pixel);
 }
 
-struct OverBed {
+struct Marked {
     @location(0) light: vec4f,
-    // The roughness and the reflectance of the G-buffer
-    @location(1) reflectance: vec4f,
+    @location(1) mark: f32,
 }
 
-/// The same where reflections are searched on the screen: a smooth stone under water sends no
-/// ray, since what it finds would lie on top of the water.
-@fragment fn water_over_bed_marked(pixel: WaterPixel) -> OverBed {
-    return OverBed(over_the_bed(pixel), vec4f(1., 0., 0., 0.));
+/// Where reflections are searched on the screen, the mark says that this pixel has its mirror
+/// already.
+@fragment fn water_pixel_marked(pixel: WaterPixel) -> Marked {
+    return Marked(on_the_ground(pixel), 1.);
+}
+
+/// The same over a bed: a smooth stone under water sends no ray, since what it finds would lie on
+/// top of the water.
+@fragment fn water_over_bed_marked(pixel: WaterPixel) -> Marked {
+    return Marked(over_the_bed(pixel), 1.);
 }

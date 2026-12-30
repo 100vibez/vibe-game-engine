@@ -3,7 +3,7 @@ use super::pass::{entry, missing};
 use super::WaterParts;
 use crate::objects::{DrawObject, ObjectTable};
 use crate::pass::{surface_groups, NodeContext, NodeError, PassResources};
-use crate::pass::{SurfaceLayouts, SurfaceSamplers, ROUGHNESS_FORMAT};
+use crate::pass::{SurfaceLayouts, SurfaceSamplers};
 use crate::pbr::{PbrPipeline, SurfaceEntry};
 use crate::timing::TimedEncoder;
 use crate::vertex::Vertex;
@@ -12,13 +12,16 @@ use crate::HDR_FORMAT;
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, BlendState, Buffer, BufferBindingType,
-    ColorTargetState, ColorWrites, CompareFunction, DepthBiasState, DepthStencilState, Device,
-    FilterMode, FragmentState, IndexFormat, LoadOp, Operations, PipelineCompilationOptions,
+    Color, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState, DepthStencilState,
+    Device, FilterMode, FragmentState, IndexFormat, LoadOp, Operations, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
     RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler, SamplerBindingType,
     SamplerDescriptor, ShaderStages, StoreOp, TextureFormat, TextureSampleType, TextureView,
     TextureViewDimension, VertexState,
 };
+
+/// The picture that marks the pixels of the water, for the reflections on the screen.
+pub(crate) const MARKS_FORMAT: TextureFormat = TextureFormat::R8Unorm;
 
 pub(super) struct Lookup {
     /// The layouts of the groups that all lit surfaces have. It makes no pipeline of its own.
@@ -26,8 +29,6 @@ pub(super) struct Lookup {
     layout: BindGroupLayout,
     pipe: RenderPipeline,
     shadow_sampler: Sampler,
-    /// Whether it writes into the G-buffer that what lies under the water sends no rays.
-    hides_rays: bool,
 }
 
 impl Lookup {
@@ -47,7 +48,6 @@ impl Lookup {
             layout,
             pipe,
             shadow_sampler,
-            hides_rays: parts.hides_rays,
         }
     }
 
@@ -104,21 +104,17 @@ impl Lookup {
         r: &PassResources,
         (table, pieces): (&ObjectTable, &[&DrawObject]),
         view: (&Buffer, &Sampler),
-        capture: &[TextureView; 2],
+        (capture, marks): (&[TextureView; 2], Option<&TextureView>),
     ) -> Result<(), NodeError> {
         let hdr = r.targets.hdr.as_deref().ok_or_else(|| missing("HDR"))?;
         let depth = r.targets.depth.as_deref().ok_or_else(|| missing("depth"))?;
         let groups = self.groups(ctx, r, table, view, capture)?;
-        let marks = match (self.hides_rays, r.targets.roughness.as_deref()) {
-            (false, _) => None,
-            (true, Some(view)) => Some(drawn_over(view)),
-            (true, None) => return Err(missing("roughness")),
-        };
-        let colors = [Some(drawn_over(hdr)), marks];
-        let used = 1 + usize::from(self.hides_rays);
+        let lit = Some(drawn_over(hdr, LoadOp::Load));
+        let marks = marks.map(|marks| Some(drawn_over(marks, LoadOp::Clear(Color::BLACK))));
+        let colors: Vec<_> = std::iter::once(lit).chain(marks).collect();
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Level water surface"),
-            color_attachments: &colors[..used],
+            color_attachments: &colors,
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: depth,
                 depth_ops: None,
@@ -145,13 +141,13 @@ fn map_of(r: &PassResources) -> Option<&TextureView> {
 }
 
 /// A picture that the water is drawn into.
-fn drawn_over(view: &TextureView) -> RenderPassColorAttachment<'_> {
+fn drawn_over(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {
     RenderPassColorAttachment {
         view,
         depth_slice: None,
         resolve_target: None,
         ops: Operations {
-            load: LoadOp::Load,
+            load,
             store: StoreOp::Store,
         },
     }
@@ -218,14 +214,14 @@ fn before_the_ground(format: TextureFormat) -> DepthStencilState {
     }
 }
 
-/// The lit picture, and the picture of the G-buffer that says what sends rays.
+/// The lit picture, and the marks for the reflections on the screen.
 fn drawn_into(parts: WaterParts) -> Vec<Option<ColorTargetState>> {
     let lit = ColorTargetState {
         format: HDR_FORMAT,
         blend: (parts.has_depth).then_some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         write_mask: ColorWrites::ALL,
     };
-    let marks = parts.hides_rays.then(|| ROUGHNESS_FORMAT.into());
+    let marks = parts.hides_rays.then(|| MARKS_FORMAT.into());
     std::iter::once(lit).chain(marks).map(Some).collect()
 }
 
@@ -252,7 +248,8 @@ fn pipeline(
     let module = crate::shader::create_shader_module(device, &source, "Level water");
     let mirrors = [("mirrors_view", f64::from(u8::from(parts.mirrors_view)))];
     let entry_point = match (parts.has_depth, parts.hides_rays) {
-        (false, _) => "water_pixel",
+        (false, false) => "water_pixel",
+        (false, true) => "water_pixel_marked",
         (true, false) => "water_over_bed",
         (true, true) => "water_over_bed_marked",
     };

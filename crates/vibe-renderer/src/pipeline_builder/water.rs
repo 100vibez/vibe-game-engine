@@ -29,7 +29,6 @@ impl RenderFeature for WaterMirror {
                     .flatten(),
             )
             .write(targets.hdr);
-        let pass = pass.write_many(targets.roughness.filter(|_| self.settings.hides_rays));
         let pass = read_light_buffers(pass, targets);
         let plan = frame.plan();
         let parts = self.settings;
