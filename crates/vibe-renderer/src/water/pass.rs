@@ -94,7 +94,9 @@ impl WaterPass {
         let capture = || Mutex::new(Capture::for_water(d, q, parts.shader));
         Self {
             capture: parts.mirrors_view.then(capture),
-            seen: parts.mirrors_view.then(|| Mutex::new(Seen::new(d, depth))),
+            seen: parts
+                .mirrors_view
+                .then(|| Mutex::new(Seen::new(d, depth, &parts.pictures()))),
             // Without the view nothing reads its picture, but the layout has a place for it.
             size: if parts.mirrors_view { [w, h] } else { [1; 2] },
             targets: OnceLock::new(),
@@ -267,17 +269,19 @@ impl Node for WaterPass {
         if let Some(part) = part.filter(|_| !is_hidden) {
             self.geometry(ctx, r, &table, (&view, part), body.entity, targets)?;
         }
-        if let Some(seen) = &mut seen {
-            let bounds: Vec<_> = pieces.iter().map(|piece| piece.bounds).collect();
-            seen.ask(ctx, r, &bounds)?;
-        }
         self.copy_bed(ctx, r)?;
         let bound = (&self.view, &self.sampler);
         r.outputs.borrow_mut().water_marks = self.marks.clone();
         let behind = self.behind.as_ref().and_then(OnceLock::get);
         let pictures = (targets, behind);
         let marks = self.marks.as_deref();
-        self.lookup
-            .draw(ctx, r, (&table, &pieces), bound, pictures, marks)
+        let bounds: Vec<_> = pieces.iter().map(|piece| piece.bounds).collect();
+        let question = (seen.as_mut()).and_then(|seen| seen.question(ctx, r, &bounds));
+        let water: (&ObjectTable, &[_]) = (&table, &pieces);
+        (self.lookup).draw(ctx, r, water, bound, pictures, marks, question.as_ref())?;
+        if let Some(seen) = &mut seen {
+            seen.fetch(ctx.encoder);
+        }
+        Ok(())
     }
 }

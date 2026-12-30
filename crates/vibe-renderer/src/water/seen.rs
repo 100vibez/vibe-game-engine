@@ -1,6 +1,6 @@
 //! Whether anything of the water can be seen behind what stands before it (issue #1728).
 //!
-//! The pass draws a box over the water against the depth of the frame and asks the graphics card
+//! The pass of the water draws a box over it against the depth of the frame and asks the graphics card
 //! whether a pixel of it survived. Every ray to the water goes through the box, so where the box
 //! is hidden, the water is. The answer is read [`report::FRAMES`] frames later, and until then the
 //! water counts as seen. The box is larger than the water: a camera that moves meets it first.
@@ -8,17 +8,16 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use wgpu::{
-    BindGroupDescriptor, Buffer, BufferDescriptor, BufferUsages, CompareFunction,
-    DepthStencilState, Device, PrimitiveState, QuerySet, QuerySetDescriptor, QueryType,
-    RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline,
+    BindGroup, BindGroupDescriptor, Buffer, BufferDescriptor, BufferUsages, ColorTargetState,
+    ColorWrites, CommandEncoder, CompareFunction, DepthStencilState, Device, FragmentState,
+    PrimitiveState, QuerySet, QuerySetDescriptor, QueryType, RenderPass, RenderPipeline,
     RenderPipelineDescriptor, TextureFormat, VertexState,
 };
 
-use super::pass::{entry, missing};
+use super::pass::entry;
 use crate::objects::Bounds;
-use crate::pass::{NodeContext, NodeError, PassResources};
+use crate::pass::{NodeContext, PassResources};
 use crate::report::{self, Report};
-use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// How much larger than the water the box is, in metres to each side and upwards. A car at
@@ -94,10 +93,13 @@ pub(super) struct Seen {
     pipe: RenderPipeline,
     questions: Vec<Question>,
     next: usize,
+    /// The eye of this frame, if it asks.
+    asking: Option<Eye>,
 }
 
 impl Seen {
-    pub fn new(device: &Device, depth: TextureFormat) -> Self {
+    /// For a pass that draws into pictures of the formats `colors`, against one of `depth`.
+    pub fn new(device: &Device, depth: TextureFormat, colors: &[TextureFormat]) -> Self {
         let question = |_| Question {
             report: Report::new(device, flag(device)),
             eye: None,
@@ -114,9 +116,10 @@ impl Seen {
                 usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }),
-            pipe: pipeline(device, depth),
+            pipe: pipeline(device, depth, colors),
             questions: (0..report::FRAMES).map(question).collect(),
             next: 0,
+            asking: None,
         }
     }
 
@@ -126,6 +129,7 @@ impl Seen {
             question.report.forget();
             question.eye = None;
         }
+        self.asking = None;
     }
 
     /// Goes on by a frame. Returns whether the water is known to be hidden.
@@ -140,19 +144,18 @@ impl Seen {
         is_hidden
     }
 
-    /// Asks about the depth of this frame.
-    pub fn ask(
+    /// Gets the question about the depth of this frame ready, for a pass that is drawn against it.
+    /// `None` where nothing need be asked.
+    pub fn question(
         &mut self,
         ctx: &mut NodeContext<'_>,
         r: &PassResources,
         pieces: &[Bounds],
-    ) -> Result<(), NodeError> {
+    ) -> Option<BoxOfWater<'_>> {
         let (eye, corners) = (Eye::of(r), box_over(pieces));
-        if eye.is_within(corners) {
-            // From within the box nothing hides it.
-            return Ok(());
-        }
-        let depth = r.targets.depth.as_deref().ok_or_else(|| missing("depth"))?;
+        // From within the box nothing hides it.
+        self.asking = (!eye.is_within(corners)).then_some(eye);
+        self.asking?;
         let asked = Asked::about(r, corners);
         ctx.queue
             .upload_buffer(&self.corners, 0, bytemuck::bytes_of(&asked));
@@ -161,32 +164,45 @@ impl Seen {
             layout: &self.pipe.get_bind_group_layout(0),
             entries: &[entry(0, self.corners.as_entire_binding())],
         });
+        Some(BoxOfWater { seen: self, group })
+    }
+
+    /// Fetches the answer, after the pass with the question.
+    pub fn fetch(&mut self, encoder: &mut CommandEncoder) {
+        let Some(eye) = self.asking.take() else {
+            return;
+        };
         let question = &mut self.questions[self.next];
         self.next = (self.next + 1) % report::FRAMES as usize;
         let flag = question.report.flag.clone();
-        let is_asked = question.report.ask(ctx.encoder, |encoder| {
-            let mut pass = encoder.start_render_pass(&RenderPassDescriptor {
-                label: Some("Level water seen"),
-                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                    view: depth,
-                    depth_ops: None,
-                    stencil_ops: None,
-                }),
-                occlusion_query_set: Some(&self.set),
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.pipe);
-            pass.set_bind_group(0, &group, &[]);
-            pass.begin_occlusion_query(0);
-            pass.draw_counted(0..36, 0..1);
-            pass.end_occlusion_query();
-            drop(pass);
+        let is_asked = question.report.ask(encoder, |encoder| {
             encoder.resolve_query_set(&self.set, 0..1, &flag, 0);
         });
         if is_asked {
             question.eye = Some(eye);
         }
-        Ok(())
+    }
+}
+
+/// The question of a frame, for the pass that asks it.
+pub(super) struct BoxOfWater<'a> {
+    seen: &'a Seen,
+    group: BindGroup,
+}
+
+impl BoxOfWater<'_> {
+    /// What the pass has to be started with.
+    pub fn answers(&self) -> &QuerySet {
+        &self.seen.set
+    }
+
+    /// Asks. It leaves no trace in the pictures of the pass.
+    pub fn draw(&self, pass: &mut RenderPass<'_>) {
+        pass.set_pipeline(&self.seen.pipe);
+        pass.set_bind_group(0, &self.group, &[]);
+        pass.begin_occlusion_query(0);
+        pass.draw_counted(0..36, 0..1);
+        pass.end_occlusion_query();
     }
 }
 
@@ -200,10 +216,18 @@ fn flag(device: &Device) -> Buffer {
     })
 }
 
-/// Draws both sides of the box into nothing, where nothing stands before it.
-fn pipeline(device: &Device, depth: TextureFormat) -> RenderPipeline {
+/// Draws both sides of the box where nothing stands before it, and leaves the pictures alone.
+fn pipeline(device: &Device, depth: TextureFormat, colors: &[TextureFormat]) -> RenderPipeline {
     let source = shader_file!("level_water_seen.wgsl");
     let module = crate::shader::create_shader_module(device, &source, "Level water seen");
+    let untouched = |format: &TextureFormat| {
+        Some(ColorTargetState {
+            format: *format,
+            blend: None,
+            write_mask: ColorWrites::empty(),
+        })
+    };
+    let targets: Vec<_> = colors.iter().map(untouched).collect();
     device.make_render_pipeline(&RenderPipelineDescriptor {
         label: Some("Level water seen"),
         layout: None,
@@ -213,7 +237,12 @@ fn pipeline(device: &Device, depth: TextureFormat) -> RenderPipeline {
             buffers: &[],
             compilation_options: Default::default(),
         },
-        fragment: None,
+        fragment: Some(FragmentState {
+            module: &module,
+            entry_point: Some("no_colour"),
+            targets: &targets,
+            compilation_options: Default::default(),
+        }),
         primitive: PrimitiveState::default(),
         depth_stencil: Some(DepthStencilState {
             format: depth,

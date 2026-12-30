@@ -20,3 +20,7 @@ fn box_corner(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
     let corner = vec3u(corners[index]) >> vec3u(0u, 1u, 2u) & vec3u(1u);
     return asked.view_projection * vec4f(mix(asked.low.xyz, asked.high.xyz, vec3f(corner)), 1.);
 }
+
+@fragment
+fn no_colour() {
+}
