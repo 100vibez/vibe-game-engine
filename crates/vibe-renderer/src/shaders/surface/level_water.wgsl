@@ -243,31 +243,30 @@ fn over_the_bed(pixel: WaterPixel) -> vec4f {
     return vec4f(from_water(seen.light / covered, p) * covered, covered);
 }
 
-/// How far below the surface the thing is that has a depth in the picture at a pixel, in metres.
-/// Less than zero for what stands before the water or over it, and `deepest` where the picture
-/// has nothing.
-fn below(at: vec2f, depth: f32, surface: f32, deepest: f32) -> f32 {
+/// How far below the surface the thing is that the picture shows at a pixel, in metres. Less than
+/// zero for what stands before the water or over it, and `deepest` where the picture has nothing.
+/// The depth is that of the middle of the pixel, whose ray gives the height.
+fn depth_behind(pixel: vec2i, surface: f32, deepest: f32) -> f32 {
+    let depth = textureLoad(behind_depth, pixel, 0);
     if depth >= 1. {
         return deepest;
     }
-    let uv = at / vec2f(textureDimensions(behind_depth));
+    let uv = (vec2f(pixel) + 0.5) / vec2f(textureDimensions(behind_depth));
     let place = camera.inverse_view_proj * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), depth, 1.);
     return surface - place.y / place.w;
 }
 
-fn depth_behind(at: vec2f, surface: f32, deepest: f32) -> f32 {
-    return below(at, textureLoad(behind_depth, vec2i(at), 0), surface, deepest);
-}
-
 /// Whether one of the four pixels that are mixed at a place shows a thing that stands before the
-/// water. Along a ray everything before the water is above it, so the nearest of them says it.
+/// water or over it. Each is asked by itself: a thing just above the water has another depth in
+/// each of them, and only on its own ray that depth has its own height.
 fn is_hidden(at: vec2f, surface: f32) -> bool {
     let first = vec2i(at - 0.5);
-    let nearest = min(
-        min(textureLoad(behind_depth, first, 0), textureLoad(behind_depth, first + vec2i(1, 0), 0)),
-        min(textureLoad(behind_depth, first + vec2i(0, 1), 0), textureLoad(behind_depth, first + 1, 0)),
-    );
-    return below(at, nearest, surface, 1.) <= 0.;
+    for (var i = 0; i < 4; i++) {
+        if depth_behind(first + vec2i(i & 1, i >> 1), surface, 1.) <= 0. {
+            return true;
+        }
+    }
+    return false;
 }
 
 /// The pixel that shows the bed through a surface that the ripples turn. Without ripples it is
@@ -294,12 +293,12 @@ fn with_the_bed(pixel: WaterPixel) -> vec4f {
     let normal = ripple_normal(p.xz);
     let size = vec2f(textureDimensions(behind));
     var at = pixel.clip.xy;
-    var depth = max(depth_behind(at, p.y, mapped), 0.);
+    var depth = max(depth_behind(vec2i(at), p.y, mapped), 0.);
     let bent = bent_by_ripples(p, incident, normal, min(depth, mapped));
     if all(bent >= vec2f(0.5)) && all(bent < size - 0.5) {
         if !is_hidden(bent, p.y) {
             at = bent;
-            depth = max(depth_behind(bent, p.y, mapped), 0.);
+            depth = max(depth_behind(vec2i(bent), p.y, mapped), 0.);
         }
     }
     let seen = in_the_water(pixel, normal, incident, depth);

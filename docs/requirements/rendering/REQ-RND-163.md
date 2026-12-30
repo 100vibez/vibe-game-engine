@@ -30,7 +30,7 @@ A scene SHALL be able to say for level water how much light it takes on each met
 9. A camera below the surface gets a picture without broken pixels.
 10. `RenderConfig::water_bed` is a choice of its own. With `Blended`, which the level Low has, the water is blended over its bed in one pass, without a copy of the picture or of the depth, and reads neither. With `FromPicture`, the default, which the levels from Medium on have, it reads the bed from a copy of the picture, and:
     - the depth of each pixel is that of the thing seen there, so the top of a stone 20 cm below the surface of deep water is as clear as a bed at 20 cm, within 2 %. The map still says where water is;
-    - the ripples bend the way to the bed, and nothing that stands before or above the water comes into it, also not at its edges.
+    - the ripples bend the way to the bed, and nothing that stands before or above the water comes into it, also not at its edges, and also not a thing that lies 2 mm above it.
 11. The picture is copied only in a frame that has such water in it.
 12. In clear water 15 cm deep, the shadow of a wide lamp by rays has the soft edge that it has on the bare bed, within 5 % of the light, on every level. The colour of the water itself has the shadow of the shadow maps.
 13. A project chooses both in its settings, each apart from the other.
@@ -87,5 +87,7 @@ Blue puts the shore where the ground meets the water. With dry points at zero it
 | 7 | `scripts/test_water_depth.py`, one test for each thing that the script refuses |
 | 8 | `numbers_are_kept_as_they_are_whatever_the_settings_say` in `crates/vibe-assets/src/gpu_texture/importer/tests.rs` |
 | 9 | `req_rnd_163_a_camera_below_the_water_gets_a_picture` |
+| 10 | In `level_water_bed.rs`: `req_rnd_163_what_stands_in_the_water_has_its_own_depth`, `req_rnd_163_ripples_move_the_bed_and_not_what_stands_before_the_water`, `req_rnd_163_what_lies_just_above_the_water_does_not_come_into_its_ripples` |
+| 12 | `req_rnd_163_a_wide_lamps_shadow_has_its_soft_edge_in_clear_shallow_water` in `level_water_levels.rs`, which also asks that the water takes some of the light |
 
 The shadow of a wide lamp across clear shallow water is shown on the levels side by side when the middle level is there (#1711).
