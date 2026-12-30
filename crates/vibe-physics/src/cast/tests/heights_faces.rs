@@ -6,6 +6,11 @@
 //! by it (issue #1709). So the normal of every cast here is compared with the direction
 //! from the nearest point of the triangles to the centre of the ball where the cast ends,
 //! found by going through all triangles of the grid in numbers of 64 bits.
+//!
+//! Whether a cast has to end on ground at all, and when, is found without the cast too: the
+//! ball goes on by the distance that is left to the nearest triangle, which never passes a
+//! touch, until it touches or has left the grid. A cast that finds nothing where that way
+//! ends on ground is counted, for each direction of its own, and none is allowed.
 
 use super::*;
 use crate::rapier::parry::shape::{HeightField, HeightFieldCellStatus, HeightFieldFlags};
@@ -73,11 +78,54 @@ pub(super) fn nearest_on([a, b, c]: [DVec3; 3], point: DVec3) -> DVec3 {
     a + ab * (vb * denominator) + ac * (vc * denominator)
 }
 
+/// How far a cast of these tests goes at most, in m.
+const LONGEST: f32 = 20.0;
+
+/// The time at which a ball from `start` along `to`, a direction of the length one, first
+/// touches one of `triangles`: it goes on by what is left between it and the nearest of
+/// them, which never passes a touch. `None` when it has touched none after [`LONGEST`].
+fn first_touch(triangles: &[[DVec3; 3]], (start, to): (DVec3, DVec3)) -> Option<f64> {
+    let radius = f64::from(RADIUS);
+    // Only the triangles that reach into the box around the whole way of the ball.
+    let end = start + to * f64::from(LONGEST);
+    let (low, high) = (start.min(end) - radius, start.max(end) + radius);
+    let on_the_way = |triangle: &&[DVec3; 3]| {
+        let [a, b, c] = **triangle;
+        let (least, most) = (a.min(b).min(c), a.max(b).max(c));
+        least.cmple(high).all() && most.cmpge(low).all()
+    };
+    let near: Vec<[DVec3; 3]> = triangles.iter().filter(on_the_way).copied().collect();
+    let mut time = 0.0;
+    // Where the ball only comes near, the steps get short: after this many it has passed.
+    for _ in 0..100_000 {
+        let centre = start + to * time;
+        let apart = near
+            .iter()
+            .map(|triangle| nearest_on(*triangle, centre).distance(centre))
+            .fold(f64::MAX, f64::min);
+        if apart - radius < 1e-7 {
+            return Some(time);
+        }
+        time += apart - radius;
+        if time > f64::from(LONGEST) {
+            return None;
+        }
+    }
+    None
+}
+
 /// What a set of casts showed.
 #[derive(Debug)]
 struct Shown {
     /// Casts that ended on ground.
     hits: u32,
+    /// Casts that found nothing where the ball touches ground on its way.
+    missed: u32,
+    /// The first of them: where it began and its way.
+    first_missed: Option<(Vec3, Vec3)>,
+    /// The largest difference between the time of a cast and the time at which the ball
+    /// first touches ground on its way.
+    late: f64,
     /// Of these, those that touch where the ground rises more steeply than a wheel takes
     /// for ground: the normal is lower than 0.5.
     steep: u32,
@@ -96,12 +144,46 @@ impl Default for Shown {
     fn default() -> Self {
         Self {
             hits: 0,
+            missed: 0,
+            first_missed: None,
+            late: 0.0,
             steep: 0,
             apart: 0.0,
             cosine: 1.0,
             raised: 0.0,
             worst: None,
         }
+    }
+}
+
+impl Shown {
+    /// Compares the end of a cast from `start` along `to` with the triangles of the grid.
+    fn end(&mut self, triangles: &[[DVec3; 3]], (start, to): (Vec3, Vec3), end: &ShapeCastHit) {
+        let centre = DVec3::from(start) + DVec3::from(to) * f64::from(end.time_of_impact);
+        let nearest = triangles.iter().map(|triangle| {
+            let point = nearest_on(*triangle, centre);
+            (point.distance(centre), point)
+        });
+        let nearest: Vec<(f64, DVec3)> = nearest.collect();
+        let least = nearest.iter().map(|(distance, _)| *distance);
+        let least = least.fold(f64::MAX, f64::min);
+        // Where the ball touches two faces at once, in a corner, either normal is true.
+        let touched = nearest
+            .iter()
+            .filter(|(distance, _)| *distance < least + 1e-5);
+        let normal = DVec3::from(end.normal1);
+        let best = touched
+            .map(|(_, point)| (centre - *point).normalize())
+            .max_by(|a, b| a.dot(normal).total_cmp(&b.dot(normal)))
+            .expect("a grid with triangles");
+        self.hits += 1;
+        self.steep += u32::from(best.y < 0.5);
+        self.apart = self.apart.max((least - f64::from(RADIUS)).abs());
+        if best.dot(normal) < self.cosine {
+            self.worst = Some((start, to, normal, best));
+        }
+        self.cosine = self.cosine.min(best.dot(normal));
+        self.raised = self.raised.max(normal.y - best.y);
     }
 }
 
@@ -126,35 +208,21 @@ fn compare(field: &HeightField, starts: impl Iterator<Item = Vec3>, to: Vec3, sh
             continue;
         }
         let pose = Pose::from_parts(start, Quat::IDENTITY);
-        let options = ShapeCastOptions::with_max_time_of_impact(20.0);
+        let options = ShapeCastOptions::with_max_time_of_impact(LONGEST);
+        let touch = first_touch(&triangles, (DVec3::from(start), DVec3::from(to)));
         let Some(end) = hit((&pose, to), field, &ball, options) else {
+            if touch.is_some() {
+                shown.missed += 1;
+                shown.first_missed.get_or_insert((start, to));
+            }
             continue;
         };
-        let centre = DVec3::from(start) + DVec3::from(to) * f64::from(end.time_of_impact);
-        let nearest = triangles.iter().map(|triangle| {
-            let point = nearest_on(*triangle, centre);
-            (point.distance(centre), point)
-        });
-        let nearest: Vec<(f64, DVec3)> = nearest.collect();
-        let least = nearest.iter().map(|(distance, _)| *distance);
-        let least = least.fold(f64::MAX, f64::min);
-        // Where the ball touches two faces at once, in a corner, either normal is true.
-        let touched = nearest
-            .iter()
-            .filter(|(distance, _)| *distance < least + 1e-5);
-        let normal = DVec3::from(end.normal1);
-        let best = touched
-            .map(|(_, point)| (centre - *point).normalize())
-            .max_by(|a, b| a.dot(normal).total_cmp(&b.dot(normal)))
-            .expect("a grid with triangles");
-        shown.hits += 1;
-        shown.steep += u32::from(best.y < 0.5);
-        shown.apart = shown.apart.max((least - f64::from(RADIUS)).abs());
-        if best.dot(normal) < shown.cosine {
-            shown.worst = Some((start, to, normal, best));
+        if let Some(touch) = touch {
+            shown.late = shown
+                .late
+                .max((f64::from(end.time_of_impact) - touch).abs());
         }
-        shown.cosine = shown.cosine.min(best.dot(normal));
-        shown.raised = shown.raised.max(normal.y - best.y);
+        shown.end(&triangles, (start, to), &end);
     }
 }
 
@@ -176,6 +244,14 @@ fn before_the_face(y: f32) -> impl Iterator<Item = Vec3> {
 
 fn assert_true_normals(shown: &Shown, (hits, steep): (u32, u32)) {
     assert!(shown.hits >= hits && shown.steep >= steep, "{shown:?}");
+    assert_eq!(
+        shown.missed, 0,
+        "casts that found no ground where the ball touches it: {shown:?}"
+    );
+    assert!(
+        shown.late < 1e-4,
+        "the cast ends where the ball first touches: {shown:?}"
+    );
     assert!(
         shown.apart < 5e-5,
         "the ball ends where it touches: {shown:?}"
@@ -209,7 +285,11 @@ fn req_phys_046_a_ball_cast_onto_a_steep_face_gives_the_normal_of_what_it_touche
             .chain(before_the_face(1.0))
             .chain(before_the_face(0.4));
         let starts = starts.map(|start| start - Vec3::Z * length);
+        let before = shown.hits;
         compare(&cliff, starts, to, &mut shown);
+        // Each direction of its own: none may find nothing where the others find ground.
+        assert_eq!(shown.missed, 0, "along {to}: {shown:?}");
+        assert!(shown.hits > before + 200, "along {to}: {shown:?}");
     }
     assert_true_normals(&shown, (4000, 300));
 }
@@ -232,6 +312,7 @@ fn req_phys_046_a_ball_cast_onto_the_rim_of_a_cell_without_ground_gives_the_norm
         Vec3::new(0.36, -1.0, 0.2),
         Vec3::new(-0.36, -1.0, -0.2),
     ] {
+        let before = shown.hits;
         compare(&level, across(1.0), to, &mut shown);
         compare(
             &cliff,
@@ -239,6 +320,8 @@ fn req_phys_046_a_ball_cast_onto_the_rim_of_a_cell_without_ground_gives_the_norm
             to,
             &mut shown,
         );
+        assert_eq!(shown.missed, 0, "along {to}: {shown:?}");
+        assert!(shown.hits > before + 200, "along {to}: {shown:?}");
     }
     assert_true_normals(&shown, (2000, 50));
 }

@@ -253,6 +253,34 @@ fn req_phys_046_a_game_can_give_the_collider_of_a_terrain_every_second_post() {
     between(&app, true);
 }
 
+#[test]
+fn req_phys_046_a_game_can_give_the_collider_of_a_terrain_every_fourth_post() {
+    let (app, _) = world_with("step-4", 4);
+    // Along two rows of posts that are kept: every fourth post is at its height, and the
+    // three between two of them lie on the line between these, a quarter, a half and three
+    // quarters along. The heights have no order from post to post, so a collider of every
+    // post, or of every second, would not have them there.
+    let mut off_the_folder = 0;
+    for z in [40.0_f32, 42.0] {
+        for post in 0..118 {
+            let x = 2.0 + post as f32 * SPACING;
+            let part = (post % 4) as f32 / 4.0;
+            let first = x - (post % 4) as f32 * SPACING;
+            let (from, to) = (written(first, z), written(first + 4.0 * SPACING, z));
+            let expected = from + (to - from) * part;
+            let (_, height) = under(&app, x, z);
+            assert!(
+                (height - expected).abs() < 2e-4,
+                "the post at {x}, {z}: {height} for {expected}"
+            );
+            off_the_folder += u32::from((height - written(x, z)).abs() > 0.01);
+        }
+    }
+    // What the folder holds for the posts that are left out is elsewhere: the lines above
+    // are not the ground of every post.
+    assert!(off_the_folder > 120, "{off_the_folder} of 236 posts");
+}
+
 /// Writes a folder with the header `terrain.json` as given and, for each tile of 16 cells
 /// that is named by its level, column and row, level heights and a colour.
 fn folder_of(name: &str, header: &str, tiles: &[(usize, i32, i32)]) -> String {
