@@ -36,6 +36,11 @@ pub struct PhysicsWorld {
     // World velocities survive suspension even on bodies without a Velocity component.
     pub(crate) suspended: HashMap<Entity, crate::components::Velocity>,
 
+    // The cooked triangles of the entities whose collider is triangles made in code, kept
+    // while the entity has that collider, also while it is turned off (issue #1709).
+    #[cfg(dim3)]
+    pub(crate) cooked: HashMap<Entity, crate::shape::Kept>,
+
     // The bodies that the step can move, and where they were before it (REQ-PHYS-003).
     pub(crate) before_step: Vec<crate::step_poses::BeforeStep>,
     // The entities that the last step recorded in `vibe_core::StepPoses`.
@@ -83,6 +88,8 @@ impl PhysicsWorld {
             seen: HashMap::new(),
             seen_velocities: HashMap::new(),
             suspended: HashMap::new(),
+            #[cfg(dim3)]
+            cooked: HashMap::new(),
             before_step: Vec::new(),
             recorded: Vec::new(),
             impact_colliders: HashSet::new(),

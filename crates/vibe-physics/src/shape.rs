@@ -46,8 +46,18 @@ pub(crate) fn name(shape: &ColliderShape) -> &'static str {
 /// Builds the shape with the scale of the entity. `None` when the library cannot build it
 /// (REQ-PHYS-012).
 pub(crate) fn build(shape: &ColliderShape, scale: Vec3) -> Option<SharedShape> {
-    let shape = unscaled(shape)?;
     let scale = scale.abs();
+    // Triangles that are cooked take the scale before the cooking: the cooking keeps a
+    // direction for each edge, and a scale that is not the same on every axis would turn
+    // those away from the faces, so that a body caught on the edges again (issue #1709).
+    #[cfg(dim3)]
+    if let ColliderShape::TriMesh { vertices, indices } = shape {
+        if !scale.abs_diff_eq(Vec3::ONE, 1e-6) {
+            let scaled: Vec<Vec3> = vertices.iter().map(|at| *at * scale).collect();
+            return triangles(&scaled, indices, TRIANGLE_COOKING);
+        }
+    }
+    let shape = unscaled(shape)?;
     if scale.abs_diff_eq(Vec3::ONE, 1e-6) {
         return Some(shape);
     }
@@ -98,7 +108,8 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
 }
 
 /// Triangles as a shape of the library, with the options given. `None` when an index names
-/// no vertex, which the library does not check, and when the library refuses them.
+/// no vertex, which the library does not check, when the library refuses them, and when the
+/// cooking leaves no triangle: the library would keep a shape without bounds for those.
 #[cfg(dim3)]
 fn triangles(
     vertices: &[Vec3],
@@ -110,7 +121,64 @@ fn triangles(
     if !indices.iter().flatten().all(in_range) {
         return None;
     }
-    SharedShape::trimesh_with_flags(vertices.to_vec(), indices.to_vec(), options).ok()
+    let built = SharedShape::trimesh_with_flags(vertices.to_vec(), indices.to_vec(), options);
+    let built = built.ok()?;
+    let is_empty = built
+        .as_trimesh()
+        .is_none_or(|mesh| mesh.indices().is_empty());
+    (!is_empty).then_some(built)
+}
+
+/// [`build`] for a use that does not read the cooking of triangles: a cast that a game asks
+/// with the shape, and the lines that show it. Triangles made in code are then built as
+/// they are given, which is several times quicker.
+pub(crate) fn build_plain(shape: &ColliderShape, scale: Vec3) -> Option<SharedShape> {
+    #[cfg(dim3)]
+    if let ColliderShape::TriMesh { vertices, indices } = shape {
+        let scale = scale.abs();
+        let scaled: Vec<Vec3> = vertices.iter().map(|at| *at * scale).collect();
+        return triangles(&scaled, indices, TriMeshFlags::empty());
+    }
+    build(shape, scale)
+}
+
+/// The triangles of an entity as they were cooked last, and what they were cooked from
+/// (issue #1709). The cooking is dear, and an entity that is turned on again, or that gets
+/// a body, has the same triangles as before.
+#[cfg(dim3)]
+pub(crate) struct Kept {
+    vertices: Vec<Vec3>,
+    indices: Vec<[u32; 3]>,
+    scale: Vec3,
+    shape: SharedShape,
+}
+
+/// [`build`] for the collider of an entity: cooked triangles are built once and kept in
+/// `kept` for as long as the triangles and the scale of the entity stay the same.
+#[cfg(dim3)]
+pub(crate) fn build_for(
+    kept: &mut Option<Kept>,
+    shape: &ColliderShape,
+    scale: Vec3,
+) -> Option<SharedShape> {
+    let ColliderShape::TriMesh { vertices, indices } = shape else {
+        *kept = None;
+        return build(shape, scale);
+    };
+    let same =
+        |kept: &Kept| kept.scale == scale && kept.vertices == *vertices && kept.indices == *indices;
+    if let Some(kept) = kept.as_ref().filter(|kept| same(kept)) {
+        return Some(kept.shape.clone());
+    }
+    *kept = None;
+    let built = build(shape, scale)?;
+    *kept = Some(Kept {
+        vertices: vertices.clone(),
+        indices: indices.clone(),
+        scale,
+        shape: built.clone(),
+    });
+    Some(built)
 }
 
 #[cfg(dim2)]

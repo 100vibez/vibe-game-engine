@@ -36,6 +36,8 @@ pub fn sync_removed_bodies(
         }
     }
     for entity in by_entity(removed_colliders.read(), |entity| *entity) {
+        #[cfg(dim3)]
+        world.cooked.remove(&entity);
         if world.remove_collider(entity) {
             log::debug!("Removed collider for entity {entity:?}");
         }
@@ -169,7 +171,7 @@ pub(crate) fn bring_collider_in_line(
         hold_body(world, entity, waits);
         return;
     }
-    let Some(shape) = shape::build(&collider.shape, place.scale) else {
+    let Some(shape) = built(world, entity, collider, place) else {
         log::warn!(
             "the shape {} of the collider of the entity {entity:?} cannot be built; \
              the entity has no collider",
@@ -210,6 +212,33 @@ pub(crate) fn bring_collider_in_line(
     }
     crate::impacts::follow(world, entity, collider);
     hold_body(world, entity, false);
+}
+
+/// The shape of the library for a collider at its place. Triangles made in code are cooked
+/// once for an entity and kept (`shape::build_for`).
+#[cfg(dim3)]
+fn built(
+    world: &mut PhysicsWorld,
+    entity: Entity,
+    collider: &Collider,
+    place: &Place,
+) -> Option<SharedShape> {
+    let mut kept = world.cooked.remove(&entity);
+    let shape = shape::build_for(&mut kept, &collider.shape, place.scale);
+    if let Some(kept) = kept {
+        world.cooked.insert(entity, kept);
+    }
+    shape
+}
+
+#[cfg(dim2)]
+fn built(
+    _: &mut PhysicsWorld,
+    _: Entity,
+    collider: &Collider,
+    place: &Place,
+) -> Option<SharedShape> {
+    shape::build(&collider.shape, place.scale)
 }
 
 /// For a shape made from a model that is not cooked: whether it waits (`true`) or failed

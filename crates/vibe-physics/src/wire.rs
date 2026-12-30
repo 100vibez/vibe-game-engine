@@ -14,7 +14,7 @@ impl Collider {
         if !scale.is_finite() || scale.abs().min_element() <= 0. || !valid(&self.shape) {
             return None;
         }
-        let shape = crate::shape::build(&self.shape, scale)?;
+        let shape = crate::shape::build_plain(&self.shape, scale)?;
         edges(&shape)
     }
 }

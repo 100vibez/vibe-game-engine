@@ -14,7 +14,8 @@ use super::{Collider, ColliderShape};
 
 /// How triangles are cooked, those of a model and those that a game makes in code
 /// ([`ColliderShape::TriMesh`], issue #1709): vertices at the same place are joined,
-/// triangles without area and triangles that are there twice are dropped, and a contact at
+/// triangles that then have a vertex twice and triangles that are there twice are dropped
+/// (one whose three vertices lie in a line at three places stays), and a contact at
 /// an edge between two triangles pushes along the surface, on both sides of it. So a body
 /// slides over a floor of many triangles without bumping at their edges, and a wall stops a
 /// body from either side.
