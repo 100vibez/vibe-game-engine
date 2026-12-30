@@ -72,7 +72,7 @@ fn own_light(water: Surface) -> vec3f {
     coat_begins(surface);
 
     let none = vec3f(0.);
-    let sun = sun_reaches(p, flat_normal);
+    let sun = sun_reaches(p, flat_normal, at);
     var light = calculate_directional_lights(p, normal, viewer, base, 0., 1., none, sun);
     light += calculate_lamps(p, normal, viewer, base, 0., 1., none, at);
     let around = light_around(p, normal, viewer, reflect(-viewer, normal), 1.);

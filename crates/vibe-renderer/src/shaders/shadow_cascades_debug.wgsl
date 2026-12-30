@@ -11,13 +11,17 @@ struct CsmCascade {
     depth_bias: f32,
 }
 
-// All of them (matches Rust CsmUniform, 336 bytes)
+// All of them (matches Rust CsmUniform, 352 bytes)
 struct CsmUniform {
     cascades: array<CsmCascade, 4>,
     cascade_count: u32,
     pcf_kernel_size: u32,
     blend_enabled: u32,
     edge_taps: u32,
+    edge_turn: f32,
+    _padding_a: u32,
+    _padding_b: u32,
+    _padding_c: u32,
 }
 
 struct DebugDepthParams {

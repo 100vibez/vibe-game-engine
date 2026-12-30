@@ -449,7 +449,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     coat_begins(surface);
 
     // Light from the sun and from lamps
-    let sun = sun_reaches(surface.position, flat_normal);
+    let sun = sun_reaches(surface.position, flat_normal, surface.pixel);
     var light = calculate_directional_lights(surface.position, N, V, albedo, metallic, roughness, F0, sun);
     light += calculate_lamps(surface.position, N, V, albedo, metallic, roughness, F0, surface.pixel);
     light += under_coat(sun_through(surface, sun));
