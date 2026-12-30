@@ -32,6 +32,13 @@ impl Textures {
         colour.extend(self.mask_shares(id).map_or(1.0, MaskShares::mean))
     }
 
+    /// The sets with this picture are not found any more, because its texture is another one now.
+    /// What draws with them keeps them until it is made again.
+    pub(super) fn forget_grounds_with(&mut self, id: TextureId) {
+        let shows = |layers: &[LayerIds]| layers.iter().any(|(a, b, _)| *a == id || *b == id);
+        self.ground_sets.retain(|layers, _| !shows(layers));
+    }
+
     /// The set with these layers, or why there is none. It is made at the first call.
     pub fn ground_set(&mut self, layers: Vec<LayerIds>) -> Result<Arc<GroundSet>, String> {
         if let Some(set) = self.ground_sets.get(&layers).and_then(Weak::upgrade) {
@@ -60,5 +67,58 @@ impl Textures {
         self.ground_sets.retain(|_, set| set.strong_count() > 0);
         self.ground_sets.insert(layers, Arc::downgrade(&set));
         Ok(set)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use vibe_assets::gpu_texture::GpuTexture;
+    use vibe_assets::AssetId;
+
+    use super::*;
+    use crate::render::texture_settings::TextureSettings;
+
+    fn picture(content: TextureContent) -> GpuTexture {
+        GpuTexture {
+            content,
+            is_compressed: false,
+            channel_bytes: 1,
+            width: 1,
+            height: 1,
+            levels: vec![vec![128; 4]],
+            average_color: [0.5; 3],
+            mask_shares: None,
+        }
+    }
+
+    /// Two materials with the same layers share a set, and other metres are another one. When a
+    /// picture arrives again, the set of before is not found any more, also while it is drawn.
+    // REQ-RND-167, criterion 8
+    #[test]
+    fn req_rnd_167_a_set_is_on_the_gpu_once_and_is_made_again_with_its_pictures() {
+        let Some(gpu) = crate::render::test_gpu::headless(4, 4) else {
+            return;
+        };
+        let mut textures = Textures::new(&gpu.device, &gpu.queue, &TextureSettings::default());
+        let [colour, detail] = [1, 2].map(|id| TextureId::File(AssetId::new(id)));
+        let all = [
+            (colour, TextureContent::Color),
+            (detail, TextureContent::GroundDetail),
+        ];
+        for (id, content) in all {
+            textures.add(id, "ground", &picture(content));
+        }
+        let layers = |metres: f32| vec![(colour, detail, metres.to_bits())];
+        let first = textures.ground_set(layers(2.0)).expect("a set");
+        let second = textures.ground_set(layers(2.0)).expect("a set");
+        assert!(Arc::ptr_eq(&first, &second));
+        let wider = textures.ground_set(layers(3.0)).expect("a set");
+        assert!(!Arc::ptr_eq(&first, &wider));
+
+        textures.arrive(detail, &[TextureContent::GroundDetail]);
+        assert!(textures.ground_set(layers(2.0)).is_err(), "it is missing");
+        textures.add(detail, "ground", &picture(TextureContent::GroundDetail));
+        let renewed = textures.ground_set(layers(2.0)).expect("a set");
+        assert!(!Arc::ptr_eq(&first, &renewed));
     }
 }

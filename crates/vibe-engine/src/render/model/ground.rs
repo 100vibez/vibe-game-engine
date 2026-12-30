@@ -47,6 +47,13 @@ impl ModelPart {
 }
 
 impl Model {
+    /// The textures of the layers of all parts. A layer has no bind group of its own: when one of
+    /// its pictures changes, the model is made again.
+    pub fn textures_of_ground(&self) -> impl Iterator<Item = TextureId> + '_ {
+        let parts = self.parts.iter().flat_map(|parts| parts.iter());
+        parts.flat_map(ModelPart::of_ground)
+    }
+
     /// The layers of the material of each mesh.
     pub(super) fn grounds(
         &self,
