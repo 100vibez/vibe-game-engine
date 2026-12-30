@@ -125,29 +125,43 @@ the volume from the camera (`ADR-0072:90`).
 
 1. **Amount**, on an equivalent distance `s` in metres: linear `1 − clamp((end − s)/(end − start))`,
    exponential `1 − e^(−density·s)`, exponential squared `1 − e^(−(density·s)²)`
-   (`shaders/fog.wgsl:40-61`).
+   (`shaders/fog.wgsl:54-74`).
 2. **Height.** Above `base_height` the density falls by `e^(−falloff (y − base))`, below it is
    constant; `s` is the distance times the mean density along the ray, in closed form, with a branch
-   for nearly level rays (`shaders/fog.wgsl:63-92`, `:110-121`).
+   for nearly level rays (`shaders/fog.wgsl:75-104`, `:178-227`).
 3. **Light.** Lit fog (default): `albedo × (sun × HG(g, cos θ) + sky + ambient)`, `sky` the mean of
-   the matt cube up and down; unlit fog: `color` (`shaders/fog.wgsl:94-108`,
+   the matt cube up and down; unlit fog: `color` (`shaders/fog.wgsl:106-123`,
    `shaders/skybox.wgsl:94-100`). The sun is the first directional light
    (`crates/vibe-engine/src/render/extraction/buffers.rs:149-160`).
-4. **Result.** `light × through + fog_light × amount` (`shaders/fog.wgsl:123-135`), after the air
+4. **Result.** `light × through + fog_light × amount` (`shaders/fog.wgsl:234-245`), after the air
    (`shaders/surface/shared.wgsl:568-588`). No pass: `opaque`, `transparent`, world text, the
    background (`fs_fogged`) and sprites apply it.
+
+5. **A curve by distance** (mode `Curve`, REQ-RND-159). The settings carry up to 24 knots: a
+   distance and the optical depth for red, green and blue, with a second depth for the ray that
+   looks away from the sun. The depth is 0 at the camera, straight between the knots, and goes on
+   with the last slope. What comes through is `e^(−depth)` for each colour, what is added
+   `color × (1 − through)`. With a second colour, both ends are computed whole and blended by
+   `smoothstep` of the cosine between the ray and the way to the sun, between two angles
+   (`fog_by_curve` in `shaders/fog.wgsl`, `fog/curve.rs`, `fog/uniform.rs`). Density, height and
+   clear distance play no part in this mode.
+6. **More air for a surface** (REQ-RND-160). A look of surfaces can carry an optical depth that is
+   added to that of the pixel's distance (`fog_with_more` in `shaders/fog.wgsl`, `look_air` in
+   `shaders/surface/look_bands.wgsl`); in the three older modes it multiplies what comes through.
+7. **The sky.** `over_sky` (default true) says whether the background, the glow of the sun and the
+   sky that level water mirrors are seen through the fog (`fog_over_sky`).
 
 ### Defaults and settings
 
 `FogSettings` is a resource read from a scene entity, not part of `RenderConfig`
-(`docs/rendering/post-processing.md:136`). Defaults (`fog.rs:148-160`): `enabled` false, `mode`
-`ExponentialSquared`, `color` (1, 1, 1) (albedo when lit, light when not; `fog.rs:111-116`),
+(`docs/rendering/post-processing.md:136`). Defaults (`fog.rs:164-182`): `enabled` false, `mode`
+`ExponentialSquared`, `color` (1, 1, 1) (albedo when lit, light when not; `fog.rs:123-126`),
 `density` 0.01, `start` 10, `end` 100, `height_falloff` 0.1, `base_height` 0, `lit` true,
-`anisotropy` 0.6, clamped to ±0.9 (`fog.rs:139-143`, `:316`), `clear_distance` 0 (REQ-RND-151). A new project has no fog.
+`anisotropy` 0.6, clamped to ±0.9 (`fog.rs:158-162`, `fog/uniform.rs:98`), `clear_distance` 0 (REQ-RND-151), `over_sky` true, `curve` without knots (REQ-RND-159). A new project has no fog.
 
 ### Inputs, outputs and limits
 
-`FogUniform`, 96 bytes (`fog.rs:257`): group 6, binding 0 in surfaces
+`FogUniform`, 896 bytes with the 24 knots of the curve twice (`fog/uniform.rs`): group 6, binding 0 in surfaces
 (`shaders/surface/shared.wgsl:97`); group 0, binding 4 in the background
 (`pass/skybox_pass.rs:105-139`). A fogged pixel reads the matt cube twice more and computes one phase
 function; without fog nothing changes (`ADR-0129:78`).
@@ -157,36 +171,45 @@ function; without fog nothing changes (`ADR-0129:78`).
 REQ-RND-032, ambient light and fog read with the rules of a component (Verified). REQ-RND-077, fog
 lit by its sun and sky (Verified). REQ-RND-078, the sky seen through the fog (Verified). REQ-RND-058,
 an orthographic camera draws the same picture from any distance (Verified; a test of fog on
-sprites). ADR-0129, lit fog measured along the way, covering the sky.
+sprites). ADR-0129, lit fog measured along the way, covering the sky. REQ-RND-159, the fog by a curve of
+optical depth by distance for each colour, with two colours by direction; REQ-RND-160, the air that
+a surface stands for; ADR-0229, both as numbers of the fog and of a look (Implemented).
 
 ### Tests and measured costs
 
 Unit, `fog/tests.rs`: `test_fog_settings_default`, `test_fog_settings_linear`,
 `test_fog_settings_exponential`, `test_fog_settings_exponential_squared`,
 `test_fog_settings_with_height_fog`, `test_fog_uniform_from_settings`,
-`req_rnd_077_the_uniform_carries_the_sun_and_the_ambient_light` (`:84`),
-`req_rnd_077_a_scene_from_before_gets_lit_fog` (`:98`), `test_fog_uniform_mode_values`,
-`test_fog_uniform_size` (`:127`), `test_fog_uniform_alignment`. GPU, in
+`req_rnd_077_the_uniform_carries_the_sun_and_the_ambient_light` (`:89`),
+`req_rnd_077_a_scene_from_before_gets_lit_fog` (`:103`), `test_fog_uniform_mode_values`,
+`test_fog_uniform_size` (`:132`), `test_fog_uniform_alignment`. GPU, in
 `crates/vibe-engine/tests/render_features/`:
 `req_rnd_077_the_fog_towards_the_sun_is_brighter_and_has_its_colour` (`lit_fog.rs:84`),
 `req_rnd_077_unlit_fog_keeps_its_colour` (`:113`),
 `req_rnd_078_the_fogged_floor_meets_the_sky_without_a_step` (`:158`), `fog_hides_distant_objects`
 (`lighting.rs:367`), `req_rnd_058_sprites_at_one_depth_have_the_same_fog`
-(`orthographic_view.rs:156`). No timing measurement.
+(`orthographic_view.rs:156`). The curve: `fog/tests/curve.rs`, `fog_curve.rs`, `fog_curve/sky.rs`;
+the air of a look: `air_of_a_look.rs`, `look.rs`. Timing of a trial curve of 17 knots and two
+colours on the grey model of a route, RTX 2080 SUPER, release, median of 300 frames, two rounds:
+no difference to a frame without fog at 1920 × 1080 (lowest 0.61 and 0.59 ms against 0.61 and
+0.58), 0.87 and 0.86 ms against 0.80 and 0.80 at 2560 × 1440 in the lowest (issue #1681). A phone
+was not measured.
 
 ### Known limits
 
 Not shadowed and without the light of lamps, unless [light in the air](#light-in-the-air) is on. No local
-volumes, no variation other than with height (inference from `shaders/fog.wgsl:40-92`). The sky is
-fogged over the distance to the far plane (`REQ-RND-078:35`).
+volumes, no variation other than with height (inference from `shaders/fog.wgsl:54-104`). The sky is
+fogged over the distance to the far plane (`REQ-RND-078:35`). Light in the air does not read the
+curve. The fog of a curve and the air of the sky model lie over each other if a scene has both;
+the engine says so in the log (`render/state/sky/two_airs.rs`).
 
 ### Research
 
 - **Technique and its age.** Height fog in closed form; the repo cites Wenzel 2006 and Quílez
-  (`shaders/fog.wgsl:73`, `ADR-0129:20-21`); Wenzel 2006 was not read for this record. Quílez's form
+  (`shaders/fog.wgsl:85`, `ADR-0129:20-21`); Wenzel 2006 was not read for this record. Quílez's form
   divides by `rd.y` and is singular for level rays ([Quílez 2010](record-sources-m-z.md#quilez)); the
-  engine's has a branch for them (`shaders/fog.wgsl:63-69`). Henyey and Greenstein 1941, the phase
-  function, is cited by the repo (`:95-96`) and was not read.
+  engine's has a branch for them (`shaders/fog.wgsl:75-81`). Henyey and Greenstein 1941, the phase
+  function, is cited by the repo (`:106-107`) and was not read.
 - **State of the art.** Froxel fog, shadowed by the sun's cascades, lit by local lights, integrated
   front to back and read with one 3D lookup by opaque and transparent surfaces, about 1.1 ms in all
   ([Wronski 2014](record-sources-m-z.md#wronski2014), PDF p. 47; the platform of that figure is not

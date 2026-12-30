@@ -180,6 +180,7 @@ fn fog() -> ComponentType {
         FogMode::Linear,
         FogMode::Exponential,
         FogMode::ExponentialSquared,
+        FogMode::Curve,
     ];
     ComponentType::of::<FogSettings>("FogSettings")
         .field("color", FieldKind::Colour)
@@ -401,7 +402,7 @@ mod tests {
         assert_eq!(ambient.kind_of("color"), Some(&FieldKind::Colour));
         let fog = types.get("FogSettings").expect("the fog");
         assert_eq!(fog.kind_of("color"), Some(&FieldKind::Colour));
-        let modes = ["Linear", "Exponential", "ExponentialSquared"].map(str::to_owned);
+        let modes = ["Linear", "Exponential", "ExponentialSquared", "Curve"].map(str::to_owned);
         let choices = FieldKind::Choice {
             choices: modes.to_vec(),
         };

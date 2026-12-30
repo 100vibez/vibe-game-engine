@@ -406,6 +406,40 @@ The fog is lit by the scene's first directional light and by the sky and the amb
 
 The sky is seen through the same fog, as a place at the far plane would be, so the fogged ground meets it at the horizon without a step (REQ-RND-078).
 
+### Fog by a curve of distance
+
+A route whose air is measured gives it as numbers: how much comes through and what is added, for red, green and blue, at some distances. `FogMode::Curve` draws that (REQ-RND-159, ADR-0229):
+
+```rust
+use vibe_engine::renderer::fog::{FogAway, FogCurve, FogKnot, FogMode, FogSettings};
+
+let fog = FogSettings {
+    enabled: true,
+    mode: FogMode::Curve,
+    lit: false,
+    color: [0.92, 0.71, 0.53], // towards the sun
+    over_sky: false,
+    curve: FogCurve {
+        knots: vec![
+            FogKnot::new(8.0, [0.0, 0.0, 0.0]),
+            FogKnot::new(100.0, [0.10, 0.13, 0.19]).with_away([0.07, 0.09, 0.12]),
+            FogKnot::new(312.0, [0.55, 0.66, 0.90]).with_away([0.31, 0.36, 0.45]),
+        ],
+        away: Some(FogAway { color: [0.66, 0.82, 0.98], ..FogAway::default() }),
+    },
+    ..FogSettings::default()
+};
+```
+
+- A knot is a distance from the camera in metres and the optical depth there for each colour: `exp(-depth)` of the light of a place comes through, and `color × (1 − exp(-depth))` is added. The depth is 0 at the camera, straight between the knots, and goes on with the last slope beyond the last. A scene holds up to 24 knots.
+- With `away`, the fog has a second colour, and each knot a second depth, for a ray that looks away from the sun. Up to `towards_until` degrees from the sun (30 by default) the fog is the first, from `away_from` (130) the second, and between them the two are blended. Without a sun there is one direction.
+- `density`, `height_falloff`, `base_height` and `clear_distance` play no part in this mode. `lit` and `anisotropy` do: lit, the colours are albedos as in the other modes.
+- `over_sky: false` leaves the sky, the glow of the sun and the sky that level water mirrors as they are, in every mode. Use it where the colours of the fog are those of the sky already.
+- Under the built-in sky with `aerial_perspective` on, the air of the sky model lies over the curve. Switch it off, or fit the curve with it; the engine says so in the log.
+- The numbers are light before tone mapping. A design that measures its air on displayed pictures has to be fitted through the tone mapping of the scene.
+
+A surface can stand for more air than its distance says, as a backing of trees stands for deep wood: see [the air of a look](materials.md#looks-light-in-bands) (REQ-RND-160).
+
 ### Light in the air
 
 The cone of a lamp in haze, and the shadow of a roof in sunlit fog, need one setting more. It is off by default:
