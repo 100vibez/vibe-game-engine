@@ -38,8 +38,8 @@ The engine drew ground only as a model. A model of a valley is either too coarse
 | 2 | `req_rnd_161_two_pieces_that_meet_have_one_border_whatever_their_spacings`, the same file |
 | 3 | `req_rnd_161_near_the_eye_the_finest_posts_are_drawn_and_far_from_it_wider_ones` and `req_rnd_161_no_corner_moves_by_a_step_when_the_eye_moves`, the same file |
 | 4 | `req_rnd_161_the_ground_has_no_gap_where_its_pieces_tiles_and_spacings_meet` in `crates/vibe-engine/tests/render_features/terrain.rs` |
-| 5 | `req_rnd_161_the_ground_is_drawn_at_the_heights_of_its_posts`, the same file |
-| 6 | `req_rnd_161_the_ground_is_lit_and_shadowed_as_a_surface_of_its_colour`, the same file |
+| 5 | `req_rnd_161_the_ground_is_drawn_at_the_heights_of_its_posts`, the same file; `req_rnd_161_a_surface_10_mm_over_the_ground_hides_it_from_a_seat_out_to_260_m` (`terrain/precision.rs`): from a seat, and from 30 m and 60 m above |
+| 6 | `req_rnd_161_the_ground_is_lit_and_shadowed_as_a_surface_of_its_colour`, the same file; `req_rnd_161_heights_in_whole_steps_leave_no_bands_under_a_sun_of_13_degrees` (`terrain/precision.rs`): smooth ground with heights in steps under a low sun is within 1.6 % of the same ground without steps in 999 of 1,000 pixels |
 | 7 | `req_rnd_161_the_ground_throws_its_shadow_on_itself`, the same file |
 | 8 | `req_rnd_161_far_ground_hides_what_is_behind_it_from_a_low_eye_only`, the same file |
 | 9 | `req_rnd_161_no_ground_is_drawn_on_the_paved_part_of_a_road`, the same file; the depth that tools read is not tested |

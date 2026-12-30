@@ -4,6 +4,7 @@
 
 mod folder;
 mod levels;
+mod precision;
 
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{DirectionalLight, RenderConfig};
