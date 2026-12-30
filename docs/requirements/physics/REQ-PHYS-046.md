@@ -36,17 +36,26 @@ A large ground is a grid of heights ([REQ-RND-161](../rendering/REQ-RND-161.md))
 
 ## Verification
 
-- Criteria 1, 3, 4, 6 and 7, and the bodies and the ray of criterion 5: the tests `req_phys_046_*` in `crates/vibe-physics/tests/heights.rs`.
-- Criterion 2 and the cast of criterion 5: the tests `req_phys_046_*` in `crates/vibe-physics/src/cast/tests/heights.rs`.
-- Criterion 8: the tests `req_phys_046_*` in `crates/vibe-physics/src/cast/tests/heights_faces.rs`, which compare every cast with the nearest point of all triangles of the grid, found in numbers of 64 bits.
-- Criteria 9 and 10: the tests `req_phys_046_*` in `crates/vibe-engine/tests/terrain_ground.rs`. That no setting of the project reaches the collider is not tested: no code reads one there.
+- Criteria 1, 3, 4, 6 and 7, and the bodies and the ray of criterion 5: the tests `req_phys_046_*` in `crates/vibe-physics/tests/heights.rs`. Criterion 7 through a scene file and into a world of physics: `req_phys_046_a_scene_holds_no_heights_and_what_it_holds_makes_no_collider` in `crates/vibe-engine/tests/scene_components.rs`.
+- The rays of criteria 1, 5 and 9 on the posts and the lines of a grid: the tests `req_phys_046_*` in `crates/vibe-physics/tests/heights_rays.rs`. Straight down at every post of a grid of three tiles; on rough ground 2 km and 3 km from the origin of the world, on the posts and one step of a number beside them, within 0.02 mm of the height; on the rim of a cell without ground; and leaning, against the first of all triangles on the way of the ray, found in numbers of 64 bits.
+- Criterion 2 and the cast of criterion 5: the tests `req_phys_046_*` in `crates/vibe-physics/src/cast/tests/heights.rs`, with a cast that keeps a distance to the ground over a way shorter than that distance and the depth of the shape.
+- Criterion 8: the tests `req_phys_046_*` in `crates/vibe-physics/src/cast/tests/heights_faces.rs`, which compare every cast with the nearest point of all triangles of the grid, found in numbers of 64 bits, and ask in every direction that each cast which reaches ground ends on it. A ball that begins in the ground: `crates/vibe-physics/src/cast/tests/heights_starts.rs`, and on a mesh of the same triangles the tests `req_phys_018_*` in `tests/mesh_starts.rs` beside it.
+- Criteria 9 and 10: the tests `req_phys_046_*` in `crates/vibe-engine/tests/terrain_ground.rs`, with the ray at every post of a terrain, every second and every fourth post, a folder that nothing can be made of, and the world of physics asked by a ray after every update in which a terrain is named, named anew and gone. That no setting of the project reaches the collider is not tested: no code reads one there.
 
 ## Notes
 
 Each cell is two triangles with their common edge from the post at +z to the post at +x; what draws the ground uses the same edge.
 
+A ray onto a grid of heights is the engine's own, as the cast is. The library puts a ray into one cell by its own arithmetic and makes the corners of that cell again from the size of the grid: of 2,209 rays straight down at the posts of a level grid of 48 cells a side, 984 found no ground (the review of pull request 1730). The engine's ray takes the posts as whole numbers of cells in numbers of 64 bits, asks both cells at a line between two, and meets a triangle by a test that leaves no gap at a common edge. Every other shape is asked as the library asks it.
+
+A shape that lies in several triangles of a grid when its cast begins meets each of them at the time 0. The cast gives the hit of the triangle whose point is nearest to the middle of the shape: beside it the point of a triangle is on an edge, and the direction from there rises over the face (of 250 balls that began in a face 0.4472 high, 130 had a normal of 0.5 and more). Which triangle is first after the start, and what a cast against one triangle gives, are as before. A collider that is a mesh of triangles has the same rule ([REQ-PHYS-018](REQ-PHYS-018.md), Notes): the same 250 balls on a mesh of the same triangles gave the same 130 before it.
+
+The physics of an update has the ground of a terrain that was named before that update, and no longer that of one that is gone: the terrains are read in the phase `Input`, before the steps of physics. A terrain that a system of the game names later in an update is read, stood on and drawn from the next.
+
+The collider of one spacing is the rectangle around its tiles, and it is made only when that rectangle has no more than 2 to the power of 26 posts (8,192 a side); tiles that lie further apart make no collider for that spacing, with the reason in the log.
+
 Not met, and stated: where two colliders of heights meet, a body with flat sides can hop when it crosses the border at an angle (27 of 64 runs at posts 1 m apart, up to 146 mm; a ball, a cast and a wheel are clean there). A ground with several spacings has such a border where a finer spacing ends against a coarser one (issue #1718).
 
 The load of a wheel changes near a seam of triangles whatever the collider is made of (issue #1710); criterion 4 does not test the load.
 
-Not tested: a body that moves with a grid of heights as its collider, a grid on an entity that is turned or scaled, and a ray onto a sloped grid at a shallow angle.
+Not tested: a body that moves with a grid of heights as its collider, a grid on an entity that is turned or scaled, and a ray that runs level over a grid.

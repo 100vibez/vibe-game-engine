@@ -35,10 +35,12 @@ The ground of a route or of an open world is too large for one model, and it is 
 
 ## Verification
 
-- Criteria 1 to 4: the tests `req_asset_045_*` in `crates/vibe-assets/src/terrain/tests.rs`, one for each criterion in this order.
+- Criteria 1 to 4: the tests `req_asset_045_*` in `crates/vibe-assets/src/terrain/tests.rs`, one for each criterion in this order, and for criterion 3 also `req_asset_045_a_header_without_a_tile_or_with_a_tile_too_far_is_refused`.
 
 ## Notes
 
 A terrain in this form is checked before it is read: the posts of common edges are equal, a post of a coarser level has the number of the finer level's post at its place, and along the outer edge of the finer tiles the posts lie on the line between the coarser posts, so that the ground has no step where a finer level ends. The reader does not test these; a terrain that breaks them is drawn with a crack.
+
+The reader also refuses, with the reason, what criterion 3 does not name: an origin that is not a number, no level, more than 255 layers, a terrain of which no level has a tile, a tile of the road that is named twice, and a tile with a post further than 2 to the power of 24 posts of the finest level from the origin along x or z (`FURTHEST_POST`). Further out a number of 32 bits with a point does not tell two neighbouring posts apart, and what draws the ground and what makes its collider count the posts in whole numbers of 32 bits.
 
 Not in this version: the pictures of the layers and the map that says which layer lies where (issue #1620, the second part).

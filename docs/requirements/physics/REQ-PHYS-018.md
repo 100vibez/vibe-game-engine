@@ -44,6 +44,8 @@ Criteria 7 and 8: tests named `req_phys_018_*` in `crates/vibe-physics/src/cast/
 
 A shape that starts in a collider hits it at distance 0, as in two of the three engines that were looked at. The third leaves such a collider out instead. A character that stands on the ground and casts its capsule down therefore gets the ground at distance 0.
 
+A shape that starts in several triangles of one mesh meets each of them at distance 0. The hit is then that of the triangle whose point is nearest to the middle of the shape, and of several as near that of the triangle with the lowest number: beside the triangle that the shape lies in, the point of a triangle is on an edge, and the normal from there rises over the face, so that a wheel took a wall for ground (the review of pull request 1730; [REQ-PHYS-046](REQ-PHYS-046.md), criterion 8, has the same rule for a grid of heights). A cast that meets the mesh after its start, and a mesh of one triangle, give what they gave before, to the bit (`tests/mesh_starts.rs`). In 2D a mesh is searched as before.
+
 The shape is built for each call. For a sphere, a capsule or a box this is small; a convex hull is computed again each time.
 
 A cast onto a round side, or onto the top of a cylinder or a hull, stops within a tolerance of the surface: 0.001 mm, and for a cylinder or a cone 0.024 mm more at 100 m and 0.24 mm at 1 km. Past the surface it goes only by the rounding of the points of the collider in `f32`: by 0.003 mm at 100 m and 0.03 mm at 1 km. Along a way at 1° to the top of a cylinder of 100 m that is up to 1.2 mm early, and at 0.1° 11 mm. On its round side it is 1.5 and 13 mm early, and 0.1 and 1.6 mm late. Onto a box or a mesh the distance is exact at any angle.
