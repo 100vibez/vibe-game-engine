@@ -31,7 +31,7 @@
 use wgpu::{Device, Sampler, TextureView};
 
 use crate::pipeline_config::AntiAliasingMode;
-use crate::ssr::{Brought, Gathered, Mirror, SceneMips, Surroundings};
+use crate::ssr::{no_water, Brought, Gathered, Mirror, SceneMips, Surroundings};
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
 };
@@ -76,6 +76,8 @@ pub struct SsrPass {
     resolve_pipeline: Option<SsrResolvePipeline>,
     /// Point sampler for HiZ sampling.
     hiz_sampler: Option<Sampler>,
+    /// Stands in for the marks of level water.
+    no_water: TextureView,
 }
 
 impl SsrPass {
@@ -135,6 +137,7 @@ impl SsrPass {
             gathered,
             resolve_pipeline: Some(resolve_pipeline),
             hiz_sampler: Some(hiz_sampler),
+            no_water: no_water(device),
         }
     }
 
@@ -284,13 +287,7 @@ impl Node for SsrPass {
 
         // Create SSR parameters
         let mixes_frames = resources.settings.anti_aliasing == AntiAliasingMode::TAA;
-        let mut ssr_params =
-            SsrParams::from_settings(&self.settings, ctx.frame_index, mixes_frames);
-        if !resources.camera_lists.water_objects.is_empty() {
-            // Level water has the greatest roughness there is, and it sends no ray at any limit.
-            let below_water = 1.0_f32.next_down();
-            ssr_params.roughness_threshold = ssr_params.roughness_threshold.min(below_water);
-        }
+        let ssr_params = SsrParams::from_settings(&self.settings, ctx.frame_index, mixes_frames);
 
         let projection = resources.camera_projection;
         let camera_params = SsrCameraParams {
@@ -308,11 +305,14 @@ impl Node for SsrPass {
 
         let params_bind_group = pipeline.params_bind_group(ctx.bind_groups);
 
+        let water_marks = resources.outputs.borrow().water_marks.clone();
+        let water_marks = water_marks.as_deref().unwrap_or(&self.no_water);
         let gbuffer_bind_group = pipeline.gbuffer_bind_group(
             ctx.bind_groups,
             depth_view,
             normal_view,
             roughness_view,
+            water_marks,
             gbuffer_sampler,
         );
 
@@ -406,6 +406,7 @@ impl Node for SsrPass {
             roughness_view,
             normal_view,
             gbuffer_sampler,
+            water_marks,
             base_color.as_deref().filter(|_| self.mirror.reads_coat()),
         );
         let surroundings = Surroundings {

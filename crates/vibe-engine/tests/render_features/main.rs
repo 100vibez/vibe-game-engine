@@ -57,6 +57,7 @@ mod level_water_bed;
 mod level_water_colour;
 mod level_water_depth;
 mod level_water_depth_order;
+mod level_water_hidden;
 mod level_water_levels;
 mod level_water_marks;
 mod level_water_order;

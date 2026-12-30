@@ -83,7 +83,7 @@ impl FrameFeatures {
             mirrors_view: config.water_reflection == WaterReflection::MirroredView,
             has_depth,
             copies_bed: has_depth && config.water_bed == WaterBed::FromPicture,
-            hides_rays: has_depth && config.ssr_settings().is_some(),
+            hides_rays: config.ssr_settings().is_some(),
         })
     }
 
