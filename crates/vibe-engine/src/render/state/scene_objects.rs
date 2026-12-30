@@ -280,7 +280,7 @@ impl RenderState {
         let in_levels = new.in_levels(&piece);
         let is_finest = in_levels.as_ref().is_none_or(|part| part.is_finest);
         if is_finest {
-            self.add_solid_part(new, &piece, (row, &transform));
+            self.add_solid_part(new, &piece, row);
         }
         let second = piece.mesh.second_coordinates.as_ref();
         let second = second.map(|second| Arc::clone(&second.buffer));

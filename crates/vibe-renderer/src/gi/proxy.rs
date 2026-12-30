@@ -33,8 +33,12 @@ impl ProxyMesh {
     #[must_use]
     pub fn new(vertices: &[Vertex], indices: &[u32]) -> Self {
         let position = |index: &u32| Vec3::from(vertices[*index as usize].position);
-        let triangles = indices.as_chunks::<3>().0;
-        let bounds = Bounds::around(indices.iter().map(position));
+        Self::of(indices.as_chunks::<3>().0, position)
+    }
+
+    /// Simplifies triangles whose corners are at `position`.
+    pub(crate) fn of(triangles: &[[u32; 3]], position: impl Fn(&u32) -> Vec3 + Copy) -> Self {
+        let bounds = Bounds::around(triangles.iter().flatten().map(position));
         if triangles.len() <= LEVEL_TRIANGLES[LEVEL_TRIANGLES.len() - 1] {
             let corners = triangles.iter().map(|t| t.each_ref().map(position));
             return Self {
@@ -88,6 +92,11 @@ impl ProxyMesh {
     #[must_use]
     pub fn triangles(&self) -> &[[Vec3; 3]] {
         self.level(0)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn levels(&self) -> &[Vec<[Vec3; 3]>] {
+        &self.levels
     }
 
     /// The triangles of a level. Behind the last one, there is no less detail.

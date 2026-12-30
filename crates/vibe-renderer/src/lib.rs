@@ -106,7 +106,8 @@ pub use material::{
     Material, MaterialTextures, ModelUniform, TextureFlags, TextureMapping, UnlitModelUniform,
 };
 pub use mesh::{
-    GpuMesh, Mesh, MeshChunk, MeshData, MeshShadow, MeshSource, PrimitiveType, SecondCoordinates,
+    Corners, GpuMesh, Mesh, MeshChunk, MeshData, MeshShadow, MeshSource, PrimitiveType,
+    SecondCoordinates,
 };
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use pixel_art::PixelArtView;
