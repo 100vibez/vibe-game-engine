@@ -112,3 +112,44 @@ fn req_rnd_155_a_shadow_map_leaves_out_what_is_smaller_than_a_texel() {
     // The last size, below which the picture does not draw the thing, is not for shadows.
     assert_eq!([0.11, 30.0, 60.0, 120.0].map(level), [2, 2, 1, 0]);
 }
+
+// REQ-RND-155, criterion 6
+#[test]
+fn req_rnd_155_a_coarser_view_stops_at_the_last_level_with_objects() {
+    let levels = |steps| [0, 1, 2].map(|seen| coarser(seen, steps, 3));
+    assert_eq!(levels(0), [0, 1, 2], "not what the camera shows");
+    assert_eq!(levels(1), [1, 2, 2]);
+    assert_eq!(levels(2), [2, 2, 2]);
+    assert_eq!(coarser(0, 2, 1), 0, "a thing with one level is gone");
+}
+
+// REQ-RND-155, criterion 6
+#[test]
+fn req_rnd_155_a_thing_too_small_for_the_camera_is_in_no_coarser_view() {
+    for steps in 0..=2 {
+        assert_eq!(coarser(3, steps, 3), 3);
+    }
+}
+
+// REQ-RND-155, criterion 6
+#[test]
+fn req_rnd_155_a_coarser_view_has_one_level_while_two_change_over() {
+    let changing = seen(&[0.6, 0.45], Some(0.25))[1];
+    assert_eq!(changing.leaving, Some((0, 0.0)), "nothing changes over");
+    let levels = Levels {
+        settings: MeshLevels::of(crate::QualityTier::High),
+        ..Levels::default()
+    };
+    for steps in 0..=2 {
+        let chosen = coarser(changing.level, steps, 3);
+        let has = |level: usize| {
+            let part = InLevels {
+                thing: 0,
+                levels: level..level + 1,
+                is_finest: level == 0,
+            };
+            levels.has(&part, Some(chosen))
+        };
+        assert_eq!((0..3).filter(|level| has(*level)).count(), 1, "{steps}");
+    }
+}

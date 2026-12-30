@@ -177,3 +177,42 @@ fn req_rnd_093_until_the_answer_is_there_the_water_mirrors_the_sky() {
         );
     }
 }
+
+/// How many draws the water adds with a box of a size far behind it.
+fn draws_with_a_far_box(size: f32, glow: f32, water_reflection: WaterReflection) -> Option<u64> {
+    let config = RenderConfig {
+        water_reflection,
+        ..RenderConfig::default()
+    };
+    let draws = |is_water: bool| {
+        let mut scene = TestScene::new(Vec3::new(0., 3., 10.), Vec3::new(0., 1., -20.));
+        sheet(&mut scene, is_water, 60., 0.);
+        let look = Material {
+            emissive: Vec3::splat(glow),
+            ..matte(0.8, 0.5, 0.5)
+        };
+        scene.cube(Vec3::new(0., 1.5, -90.), Vec3::splat(size), look);
+        let mut renderer = scene.renderer(&config)?;
+        Some(draws_after(&mut renderer, 2))
+    };
+    Some(draws(true)? - draws(false)?)
+}
+
+// The mirrored picture has 135 rows, so at 100 m a ball of 1 m across fills 1.1 of them, and the
+// ball around a box is 1.7 times as large as the box.
+#[test]
+fn req_rnd_093_the_mirror_leaves_out_what_is_small_in_it_unless_it_shines() {
+    let (fine, coarse) = (
+        WaterReflection::MirroredView,
+        WaterReflection::CoarseMirroredView,
+    );
+    let drawn = |size, glow, mirror| draws_with_a_far_box(size, glow, mirror).expect("same GPU");
+    let without = require_gpu!(draws_with_a_far_box(0.1, 0., fine));
+    assert_eq!(drawn(0.8, 0., fine), without, "a box of 1.5 pixels");
+    assert_eq!(drawn(1.5, 0., fine), without + 1, "a box of 2.8 pixels");
+    assert_eq!(drawn(1.5, 0., coarse), without, "a box of 2.8 pixels");
+    assert_eq!(drawn(3., 0., coarse), without + 1, "a box of 5.5 pixels");
+    for mirror in [fine, coarse] {
+        assert_eq!(drawn(0.1, 5., mirror), without + 1, "a small lamp");
+    }
+}

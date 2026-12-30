@@ -41,6 +41,17 @@ Measured on 30 December 2026 on an Apple M5 at 1920 × 1080, release build: a po
 
 A first version asked the question in a pass of its own. That made water in full view 0.06 ms dearer.
 
+### How fine it is (issue #1711)
+
+The mirrored picture has half the height of the frame, and ripples and roughness break it up. It took the levels of detail of the camera and every thing down to parts of a pixel.
+
+- **Coarser models.** Each thing is one level coarser than the camera shows it (`Viewer::Coarser`), or two with `CoarseMirroredView`. It follows the choice of the camera and does not measure sizes itself. So it needs no state against flicker, and a thing changes in the mirror when it changes in the camera.
+- **No small things.** What fills fewer than 2 pixels of the mirrored picture from side to side is not drawn, or 4 with `CoarseMirroredView`. The size is that of the ball around each part of a model. What sends out light is drawn at any size: a lamp far off is a bright point in the water at night.
+
+What a viewer can miss: a thing leaves the mirror from one frame to the next, without a change-over. Many small things side by side, such as reeds or a wood far off, leave it too, though together they were a surface. With 540 rows and a camera that sees 60 degrees, a tree of 10 m is left out from about 2,200 m on, and from 1,100 m with the coarse view. A thing whose coarser level has another outline or colour shows that in the mirror.
+
+`CoarseMirroredView` is for the level `High`. No level has it yet: `WaterReflection::of` gives `High` the sky and the probes until the view with the ground in it costs about 1 ms there.
+
 ## Cost and alternatives
 
 At 2560 × 1440 on an RTX 2080 SUPER the trial's 1280 × 720 reflected view added 2.35–2.54 ms to the median completed frame over the two views, still and moving. A 640 × 360 view saved at most 0.28 ms and softened the lantern ribs. Against a full-size ordinary camera drawing separately inverted geometry, mean absolute error in the four still crops was 0.16–0.68 display levels out of 255 at half size and 0.61–2.40 at quarter. These comparisons share the same water shading and ripple model.

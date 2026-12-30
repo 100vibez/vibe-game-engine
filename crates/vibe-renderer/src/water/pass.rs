@@ -1,11 +1,11 @@
 //! Draw the reflected sky and objects, then shade only the visible triangles of the water.
 use super::depth::{DepthOfWater, DepthUniform};
 use super::lookup::{Lookup, MARKS_FORMAT};
-use super::mirror::{flip, guarded, MirroredPart};
+use super::mirror::{flip, guarded, MirroredDetail, MirroredPart, Sizes};
 use super::pipeline::{target, Surface};
 use super::seen::Seen;
 use super::WaterParts;
-use crate::objects::{ObjectTable, SurfaceKind};
+use crate::objects::{ObjectTable, SurfaceKind, Viewer};
 use crate::pass::{Node, NodeContext, NodeError, PassResources};
 use crate::pbr::CameraUniformPbr;
 use crate::reflection_probes::{begin_capture, Capture};
@@ -33,10 +33,12 @@ struct WaterView {
 struct View {
     water: WaterView,
     surface: CameraUniformPbr,
+    sizes: Sizes,
 }
 
 impl View {
-    fn new(r: &PassResources, height: f32, body: &crate::WaterBody) -> Self {
+    /// For a frame with `rows` rows of pixels.
+    fn new(r: &PassResources, height: f32, body: &crate::WaterBody, rows: u32) -> Self {
         let ripple = body.water.ripples.clamp(0., 2.);
         let time = body.time.unwrap_or_default();
         let depth = body.depth.as_ref().map(DepthOfWater::uniform);
@@ -53,13 +55,17 @@ impl View {
         };
         let mut surface = CameraUniformPbr::from_matrices(view, projection, eye);
         surface.exposure[1] = height;
-        Self { water, surface }
+        Self {
+            water,
+            surface,
+            sizes: Sizes::new(&view, &projection, rows.div_ceil(2)),
+        }
     }
 }
 
 pub(crate) struct WaterPass {
-    /// What draws the mirrored view, if the water has one.
-    capture: Option<Mutex<Capture>>,
+    /// What draws the mirrored view, if the water has one, and what is in it.
+    capture: Option<(Mutex<Capture>, MirroredDetail)>,
     /// Whether something hides the water, for which nothing need be mirrored.
     seen: Option<Mutex<Seen>>,
     size: [u32; 2],
@@ -93,12 +99,16 @@ impl WaterPass {
     ) -> Self {
         let capture = || Mutex::new(Capture::for_water(d, q, parts.shader));
         Self {
-            capture: parts.mirrors_view.then(capture),
+            capture: parts.mirrored.map(|detail| (capture(), detail)),
             seen: parts
-                .mirrors_view
-                .then(|| Mutex::new(Seen::new(d, depth, &parts.pictures()))),
+                .mirrored
+                .map(|_| Mutex::new(Seen::new(d, depth, &parts.pictures()))),
             // Without the view nothing reads its picture, but the layout has a place for it.
-            size: if parts.mirrors_view { [w, h] } else { [1; 2] },
+            size: if parts.mirrored.is_some() {
+                [w, h]
+            } else {
+                [1; 2]
+            },
             targets: OnceLock::new(),
             behind: parts.copies_bed.then(OnceLock::new),
             marks: parts.hides_rays.then(|| Arc::new(marks_of(d, [w, h]))),
@@ -169,11 +179,17 @@ impl WaterPass {
         water: Entity,
         targets: &[TextureView; 2],
     ) -> Result<(), NodeError> {
-        let Some(capture) = &self.capture else {
+        let Some((capture, detail)) = &self.capture else {
             return Ok(());
         };
-        let list = table.list(ctx.queue, None, |o| {
-            o.entity != water && o.kind != SurfaceKind::Transparent && part.shows(&o.bounds)
+        let viewer = Viewer::Coarser {
+            steps: detail.steps,
+        };
+        let list = table.list_for(ctx.queue, None, viewer, |o| {
+            o.entity != water
+                && o.kind != SurfaceKind::Transparent
+                && part.shows(&o.bounds)
+                && (view.sizes.of(&o.bounds) >= detail.least || table.glows(o))
         });
         let sky = self.sky_group(ctx, r);
         let mut pass = begin_capture(
@@ -254,7 +270,7 @@ impl Node for WaterPass {
             }
             return Ok(());
         };
-        let mut view = View::new(r, first.bounds.center.y, body);
+        let mut view = View::new(r, first.bounds.center.y, body, self.size[1]);
         let is_hidden = (seen.as_mut()).is_some_and(|seen| seen.is_hidden(ctx.device, r));
         view.water.wave[3] = f32::from(u8::from(is_hidden));
         ctx.queue

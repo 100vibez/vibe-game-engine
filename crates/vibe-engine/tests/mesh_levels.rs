@@ -8,6 +8,8 @@ mod changing;
 #[path = "mesh_levels/finest.rs"]
 mod finest;
 mod gpu_driver;
+#[path = "mesh_levels/mirrored.rs"]
+mod mirrored;
 
 use image::RgbaImage;
 use vibe_engine::assets::{

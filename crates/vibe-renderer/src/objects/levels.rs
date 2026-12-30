@@ -62,6 +62,10 @@ pub enum Viewer {
     Camera,
     /// What the camera sees, with each thing whole in its new level.
     Shown,
+    /// The same, each thing `steps` levels coarser, but never past the last level that has
+    /// objects. What the camera does not draw for its size is not there either. For a view with
+    /// fewer pixels than the camera's, such as the mirror of level water.
+    Coarser { steps: usize },
     /// A lamp or a reflection probe at a place. The angle that it sees makes things larger by `focal`: 1
     /// for a side of a cube.
     Place { eye: Vec3, focal: f32 },
@@ -127,6 +131,16 @@ impl Levels {
 /// The level of a thing of the size `size`.
 fn level_at(size: f32, sizes: &[f32], larger: f32) -> usize {
     sizes.iter().take_while(|at| size < **at * larger).count()
+}
+
+/// The level that is `steps` coarser than the one that the camera sees, for a thing of which
+/// `count` levels have objects.
+fn coarser(seen: usize, steps: usize, count: usize) -> usize {
+    // From `count` on the thing is too small for the camera, and stays away.
+    if seen >= count {
+        return seen;
+    }
+    (seen + steps).min(count - 1)
 }
 
 /// The size of a ball on a picture, as a part of its height.
@@ -388,6 +402,9 @@ impl ObjectTable {
             let level = |size| level_at(size, &thing.sizes, by_size.nearer);
             match viewer {
                 Viewer::Camera | Viewer::Shown => self.levels.chosen[index].level,
+                Viewer::Coarser { steps } => {
+                    coarser(self.levels.chosen[index].level, steps, thing.count)
+                }
                 Viewer::Place { eye, focal } => level(size_from(eye, focal, &self.ball_of(index))),
                 Viewer::SunMap { reach, texel } => {
                     let radius = self.ball_of(index).radius;

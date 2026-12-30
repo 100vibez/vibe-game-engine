@@ -8,6 +8,7 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 use super::LevelWater;
 use crate::culling::Frustum;
 use crate::objects::Bounds;
+use crate::slots::WaterReflection;
 
 /// Guard band for lookups displaced by the ripple normal.
 pub(super) const GUARD: f32 = 1.06;
@@ -18,6 +19,56 @@ const STEEPEST: f32 = 0.008 * 0.858 + 0.003 * 1.410 + 0.001 * 2.885;
 
 /// How far the blur of `mirrored_view` reaches at roughness 1, in heights of the picture.
 const BLUR: f32 = 0.008 * 14.0;
+
+/// How much of what the camera shows is in the mirrored view. The picture of it has half the
+/// height of the frame, and the ripples break it up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct MirroredDetail {
+    /// How many levels of detail coarser things are than the camera shows them.
+    pub steps: usize,
+    /// How many pixels of the mirrored picture a thing fills from side to side at least. What
+    /// sends out light is there at any size.
+    pub least: f32,
+}
+
+impl MirroredDetail {
+    pub fn of(reflection: WaterReflection) -> Option<Self> {
+        let (steps, least) = match reflection {
+            WaterReflection::MirroredView => (1, 2.),
+            WaterReflection::CoarseMirroredView => (2, 4.),
+            WaterReflection::SkyAndProbes => return None,
+        };
+        Some(Self { steps, least })
+    }
+}
+
+/// How large things are on the mirrored picture.
+pub(super) struct Sizes {
+    /// From the world into the picture.
+    reflected: Mat4,
+    /// The pixels from side to side of a ball with a radius of 1 m at a depth of 1 m.
+    pixels: f32,
+}
+
+impl Sizes {
+    /// For a mirrored `view` and its `projection`, on a picture with `height` rows.
+    pub fn new(view: &Mat4, projection: &Mat4, height: u32) -> Self {
+        Self {
+            reflected: *projection * *view,
+            pixels: projection.y_axis.y.abs() * height as f32,
+        }
+    }
+
+    /// The pixels from side to side of a ball.
+    pub fn of(&self, ball: &Bounds) -> f32 {
+        let depth = (self.reflected * ball.center.extend(1.)).w;
+        // The eye may be in it.
+        if depth <= ball.radius {
+            return f32::INFINITY;
+        }
+        ball.radius * self.pixels / depth
+    }
+}
 
 /// What the water of a frame can mirror. Whoever draws into the mirrored view cuts by it.
 #[derive(Clone, Copy, Debug)]
@@ -195,6 +246,26 @@ mod tests {
             }
         }
         assert!(looks > 20_000, "{looks} looks");
+    }
+
+    #[test]
+    fn req_rnd_093_a_thing_has_its_size_on_the_mirrored_picture() {
+        let (view, projection) = camera();
+        let sizes = Sizes::new(&(view * flip(0.)), &guarded(&projection), 540);
+        let ahead = Vec3::new(0., 1., -20.) - EYE;
+        let across = |far: f32, radius: f32| {
+            let mut center = EYE + ahead.normalize() * far;
+            center.y *= -1.;
+            sizes.of(&Bounds {
+                center,
+                radius,
+                half_size: Vec3::splat(radius),
+            })
+        };
+        // The camera sees 1 radian from top to bottom, and the view has a guard band.
+        let expected = 540. / (100. * 2. * 0.5_f32.tan() * GUARD);
+        assert!((across(100., 0.5) - expected).abs() < 1e-2, "{expected}");
+        assert_eq!(across(1., 2.), f32::INFINITY, "the eye is in it");
     }
 
     #[test]
