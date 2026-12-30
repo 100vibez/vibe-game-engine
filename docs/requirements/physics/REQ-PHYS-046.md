@@ -50,6 +50,8 @@ A ray onto a grid of heights is the engine's own, as the cast is. The library pu
 
 A shape that lies in several triangles of a grid when its cast begins meets each of them at the time 0. The cast gives the hit of the triangle whose point is nearest to the middle of the shape: beside it the point of a triangle is on an edge, and the direction from there rises over the face (of 250 balls that began in a face 0.4472 high, 130 had a normal of 0.5 and more). Which triangle is first after the start, and what a cast against one triangle gives, are as before. A collider that is a mesh of triangles has the same rule ([REQ-PHYS-018](REQ-PHYS-018.md), Notes): the same 250 balls on a mesh of the same triangles gave the same 130 before it.
 
+The wheel of a vehicle does not take its ground from that one hit. Its ball is cast against each triangle by itself, as on a mesh, and a triangle that is no ground for a wheel is passed ([REQ-PHYS-042](REQ-PHYS-042.md), criteria 14 and 19).
+
 The physics of an update has the ground of a terrain that was named before that update, and no longer that of one that is gone: the terrains are read in the phase `Input`, before the steps of physics. A terrain that a system of the game names later in an update is read, stood on and drawn from the next.
 
 The collider of one spacing is the rectangle around its tiles, and it is made only when that rectangle has no more than 2 to the power of 26 posts (8,192 a side); tiles that lie further apart make no collider for that spacing, with the reason in the log.
