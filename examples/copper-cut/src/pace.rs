@@ -6,6 +6,7 @@
 //! that 99 of 100 frames are under, the longest, and how many took longer than a frame of
 //! a 60 Hz display. With `COPPER_FILM_SEAT=1` the camera is in the driver's seat. It logs
 //! the steps and the passes of the three longest frames too, as the renderer measured them.
+//! `COPPER_PACE_FILE=<file>` keeps every frame, with the station of the car.
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
@@ -91,6 +92,22 @@ impl Pace {
                 parts(self.frames[at], self.parts[at]),
                 named(times)
             );
+        }
+    }
+}
+
+impl Pace {
+    /// Writes the station and the milliseconds of every frame into `COPPER_PACE_FILE`.
+    fn keep_every_frame(&self) {
+        let Some(file) = std::env::var_os("COPPER_PACE_FILE") else {
+            return;
+        };
+        let mut text = String::from("station,ms\n");
+        for ((_, station), ms) in self.numbers.iter().zip(&self.frames) {
+            text += &format!("{station:.2},{ms:.3}\n");
+        }
+        if let Err(error) = std::fs::write(&file, text) {
+            log::error!("the times of the frames are not kept: {error}");
         }
     }
 }
@@ -208,6 +225,7 @@ fn time(
         at(&sorted, 0.99),
         at(&sorted, 1.0),
     );
+    pace.keep_every_frame();
     if let Some(state) = seen.1.get() {
         let counts = state.frame_counts();
         log::info!(
