@@ -22,9 +22,9 @@ The pass of the water also came after the reflections on the screen. These take 
 ## Decision
 
 - **The pass of level water comes directly after the light of the solid surfaces** (option 1), before the passes of a game that ask for `AfterSolid`, the reflections on the screen and everything that is blended.
-- **The water has a list of its own** beside the opaque and the masked things. In it are exactly the meshes that the pass draws: flat, opaque, in the picture, seen from above and at one height. Everything else of the marked entity stays an ordinary surface: a side wall, a second height, also where it is a piece of the same mesh, and all of it when the camera is below the water. The views for debugging show the water as an ordinary surface.
+- **The water has a list of its own** beside the opaque and the masked things. In it are exactly the meshes that the pass draws: flat, opaque, in the picture, seen from above and at one height. Everything else of the marked entity stays an ordinary surface in the main view: a side wall, a second height, also where it is a piece of the same mesh, and all of it when the camera is below the water. The views for debugging show the water as an ordinary surface. The mirrored view of the water leaves out the whole entity, as it did before.
 - **With deferred lighting its pixels are marked in the G-buffer** by a number in the place of the occlusion and the look that no material can give, whatever its glow is, and the lighting leaves them out. With forward lighting the solid pass does not draw them.
-- **Its pixels send no rays on the screen.** They have the roughness of a matt surface in the G-buffer, and no clear coat: the mirrored picture is their reflection.
+- **Its pixels send no rays on the screen.** They have the roughness of a matt surface in the G-buffer, and no clear coat: the mirrored picture is their reflection. In a frame with water the limit of the rays stays just below that roughness, whatever a game sets. A frame without water keeps its limit, and with it the rays that a surface at the limit lends to the smoother ones beside it.
 - **Where the mirrored picture ends, the water is an ordinary surface.** No other pass has lit it there, so the same shader lights it with the sky and the reflection probes.
 
 ## Where the water stands against things that are not solid
@@ -69,13 +69,15 @@ The map is a picture with 8 bits a channel and no format of its own. It is a new
 
 ## Cost
 
-Measured on 29 December 2026 on an Apple M5 at 2560 × 1440, release build, the harbour of `measure_req_rnd_093_harbour`, 400 frames in each of six rounds in turns, without pauses. Medians of whole frames:
+Measured on 29 December 2026 at `750d3e1e`, before the cures of the review, on an Apple M5 at 2560 × 1440, release build, the harbour of `measure_req_rnd_093_harbour`, 400 frames in each of six rounds in turns, without pauses. Medians of whole frames:
 
 | | Time |
 |---|---|
 | Water lit twice, as after issue #1374 | 2.90 ms |
 | Water lit once | 2.04 ms |
 | The same surface as ordinary ground, without a mirror | 2.05 ms |
+
+Measured again on 30 December at `8cbf1932`: 2.89 ms lit twice, 2.03 ms lit once. The scene without a mirror went from 2.02 to 2.04 ms with this decision.
 
 The gain is 0.86 ms in every round (0.85 to 0.87). The times of the passes on the GPU say where it comes from: the light of the solid surfaces takes 0.25 ms in place of 1.00, the pass of the water 0.76 in place of 0.83, and the G-buffer 0.21 in place of 0.25. The first light had the highlights and the mirrored sky in it, so it cost more than the light of the matt base colour alone.
 
