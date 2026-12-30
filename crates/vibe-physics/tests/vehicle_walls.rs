@@ -3,6 +3,7 @@
 
 mod common;
 mod kart;
+mod walls;
 
 use common::*;
 use glam::Vec3;
@@ -10,6 +11,7 @@ use kart::*;
 use vibe_core::ecs::Entity;
 use vibe_core::{App, Transform};
 use vibe_physics::prelude::*;
+use walls::*;
 
 /// A wall of triangles in the plane x = 0.85 m, from the road up to 2 m and 40 m long: cells
 /// of one metre, two triangles each. The diagonal of a cell passes every height of a wheel.
@@ -46,69 +48,6 @@ fn wall_as_a_box() -> Collider {
     Collider::cuboid(1.0, 1.0, 20.0).with_local_pose(Vec3::new(1.85, 1.0, -10.0), Vec3::ZERO)
 }
 
-/// A kart whose wheels stand 0.1 m further out: the tyres on the right reach to x = 1.01 and
-/// 1.03 m, and the shell still ends at 0.8 m.
-fn wide() -> Vehicle {
-    let mut tune = tune();
-    for wheel in &mut tune.wheels {
-        wheel.centre.x += 0.1 * wheel.centre.x.signum();
-    }
-    tune
-}
-
-/// What a kart did beside a wall.
-#[derive(Debug)]
-struct Seen {
-    /// The largest load of a wheel, in N.
-    most: f32,
-    /// The least load of a wheel after the first half second, in N.
-    least: f32,
-    /// The least height of the normal of the ground of a wheel.
-    upright: f32,
-    /// How far the body rose and how far it fell, in m.
-    height: (f32, f32),
-    /// In how many of the steps all four wheels stood on the road.
-    on_the_road: u32,
-}
-
-/// A kart with `tune` rolls for `count` steps at `speed` along a wall that stands at
-/// x = 0.85 m, on a road.
-fn beside_a_wall(wall: Collider, tune: Vehicle, speed: f32, count: u32) -> Seen {
-    let mut app = app();
-    let road = road(&mut app, Vec3::ZERO);
-    app.world_mut().spawn((Transform::IDENTITY, wall));
-    steps(&mut app, 1);
-    let entity = kart_with(&mut app, Transform::from_xyz(0.0, 0.0, 0.6), tune);
-    let forward = Velocity::linear(Vec3::NEG_Z * speed);
-    app.world_mut().insert(entity, forward);
-    let mut seen = Seen {
-        most: 0.0,
-        least: f32::MAX,
-        upright: 1.0,
-        height: (0.0, 0.0),
-        on_the_road: 0,
-    };
-    for step in 0..count {
-        steps(&mut app, 1);
-        let wheels = &state(&app, entity).wheels;
-        for wheel in wheels {
-            seen.most = seen.most.max(wheel.load);
-            if step >= 30 {
-                seen.least = seen.least.min(wheel.load);
-            }
-            if wheel.ground.is_some() {
-                seen.upright = seen.upright.min(wheel.normal.y);
-            }
-        }
-        if wheels.iter().all(|wheel| wheel.ground == Some(road)) {
-            seen.on_the_road += 1;
-        }
-        let height = body_position(&app, entity).y;
-        seen.height = (seen.height.0.max(height), seen.height.1.min(height));
-    }
-    seen
-}
-
 #[test]
 fn req_phys_042_a_wall_of_triangles_beside_a_wheel_is_not_its_ground() {
     // The tyres on the right are 0.16 and 0.18 m deep in the wall; the shell does not touch.
@@ -132,9 +71,9 @@ fn req_phys_042_a_wall_of_triangles_beside_a_wheel_is_not_its_ground() {
 }
 
 #[test]
-fn req_phys_042_a_wheel_that_only_touches_a_wall_stands_on_the_road() {
-    // The tyre of the front wheel on the right ends in the plane of the wall, and a little
-    // before it and behind it.
+fn req_phys_042_a_wheel_whose_middle_is_in_the_plane_of_a_wall_stands_on_the_road() {
+    // The middle of the front wheel on the right is in the plane of the wall, and 1 mm
+    // before it and behind it: half of the tyre is in the wall.
     for reach in [0.849_f32, 0.85, 0.851] {
         let mut tune = tune();
         tune.wheels[1].centre.x = reach;
@@ -143,6 +82,24 @@ fn req_phys_042_a_wheel_that_only_touches_a_wall_stands_on_the_road() {
         assert!(seen.most < 1.5 * REST_LOAD, "{told}");
         assert_eq!(seen.on_the_road, 50, "{told}");
         assert!(seen.height.0 < 2.0e-3, "{told}");
+    }
+}
+
+#[test]
+fn req_phys_042_a_tyre_whose_edge_only_touches_a_wall_stands_on_the_road() {
+    // The tyre is 0.3 m. With the middle of the front wheel on the right at x = 0.55 m its
+    // edge only touches the wall; 1 mm less and it is short of it, 1 mm more and it is in
+    // it. The second three have the middle of the wheel in the plane of the wall, as above.
+    for reach in [0.549_f32, 0.55, 0.551, 0.849, 0.85, 0.851] {
+        for speed in [0.0, 3.0, 10.0] {
+            let mut tune = tune();
+            tune.wheels[1].centre.x = reach;
+            let seen = beside_a_wall(wall_of_triangles(false), tune, speed, 120);
+            let told = format!("the wheel at x = {reach}, {speed} m/s: {seen:?}");
+            assert!(seen.most < 1.5 * REST_LOAD, "{told}");
+            assert_eq!(seen.on_the_road, 120, "{told}");
+            assert!(seen.height.0 < 2.0e-3, "{told}");
+        }
     }
 }
 
@@ -221,12 +178,29 @@ fn req_phys_042_a_tyre_takes_the_edge_of_a_step_from_49_degrees_on() {
     //
     // This pins what a wheel did before issue #1712. A box is judged by that direction
     // alone. Were it judged by the nearer of its two faces at the edge, the edge would
-    // carry the tyre only from 45 degrees on, and the wheel would jump 17 mm there.
+    // carry the tyre only from 45 degrees on, and the wheel would jump 17 mm there. A hull
+    // is judged as a box is.
     let a_box = || {
         let at = Vec3::new(0.0, 0.0525, -20.08);
         Collider::cuboid(3.0, 0.0525, 20.0).with_local_pose(at, Vec3::ZERO)
     };
-    for (name, step) in [("a box", a_box()), ("triangles", wall_of_triangles(true))] {
+    // The same step as the hull of its eight corners: a hull is judged as a box is.
+    let a_hull = || {
+        let corner = |index: u32| {
+            let at = |bit: u32, low: f32, high: f32| if index & bit == 0 { low } else { high };
+            Vec3::new(at(1, -3.0, 3.0), at(2, 0.0, 0.105), at(4, -40.08, -0.08))
+        };
+        let points = (0..8).map(corner).collect();
+        Collider::new(ColliderShape::ConvexHull { points })
+    };
+    let kinds = || {
+        [
+            ("a box", a_box()),
+            ("a hull", a_hull()),
+            ("triangles", wall_of_triangles(true)),
+        ]
+    };
+    for (name, step) in kinds() {
         // 0.22 m before the edge the direction is 47.2 degrees from upright.
         let (on_the_step, normal) = at_the_edge_of_a_step(step, 0.22);
         assert!(
@@ -236,34 +210,11 @@ fn req_phys_042_a_tyre_takes_the_edge_of_a_step_from_49_degrees_on() {
         assert!((normal.y - 0.6799).abs() < 2.0e-3, "{name}: {normal}");
         assert!(normal.z > 0.73, "{name}: {normal}");
     }
-    for (name, step) in [("a box", a_box()), ("triangles", wall_of_triangles(true))] {
+    for (name, step) in kinds() {
         // 0.24 m before it, at 53.1 degrees, the edge is lower than the road under the tyre.
         let (on_the_step, normal) = at_the_edge_of_a_step(step, 0.24);
         assert!(!on_the_step && normal.y > 0.9999, "{name}: {normal}");
     }
-}
-
-/// A strip of triangles 40 m long in the plane x = 0.85 m, between two heights: its front
-/// looks toward the kart (-x) or away from it.
-fn strip(low: f32, high: f32, toward_the_kart: bool) -> Collider {
-    let mut vertices = Vec::new();
-    for column in 0..=40 {
-        let z = 10.0 - column as f32;
-        vertices.extend([Vec3::new(0.85, low, z), Vec3::new(0.85, high, z)]);
-    }
-    let mut indices = Vec::new();
-    for column in 0..40 {
-        let near = 2 * column;
-        let cell = [[near, near + 1, near + 3], [near, near + 3, near + 2]];
-        indices.extend(cell.map(|[a, b, c]| {
-            if toward_the_kart {
-                [a, b, c]
-            } else {
-                [a, c, b]
-            }
-        }));
-    }
-    Collider::new(ColliderShape::TriMesh { vertices, indices })
 }
 
 #[test]
@@ -361,49 +312,15 @@ fn req_phys_042_a_face_seen_from_behind_carries_no_wheel() {
         assert_eq!(seen.on_the_road, 60, "{told}");
         assert!(seen.height.0 < 2.0e-3 && seen.height.1 > -5.0e-3, "{told}");
     }
-}
-
-/// The largest load of a wheel in the first step of a kart whose wheels on the right touch
-/// ground that is tilted by `degrees` against the kart, at their place of rest.
-fn load_on_a_tilt(degrees: f32) -> f32 {
-    let mut app = app();
-    let turn = degrees.to_radians();
-    // The face goes through the point of the ball that is nearest to it.
-    let normal = Vec3::new(-turn.sin(), turn.cos(), 0.0);
-    let touched = Vec3::new(0.61, 0.3, 0.0) - normal * 0.3;
-    tilted_road(&mut app, touched, glam::Quat::from_rotation_z(turn));
-    steps(&mut app, 1);
-    let entity = kart(&mut app, Vec3::ZERO);
-    steps(&mut app, 1);
-    let wheels = &state(&app, entity).wheels;
-    wheels.iter().fold(0.0, |most, wheel| most.max(wheel.load))
-}
-
-#[test]
-fn req_phys_042_the_load_of_a_wheel_fades_before_the_steepest_ground() {
-    // The steepest ground of the kart is 60 degrees. Up to 57 a wheel has its whole load.
-    let whole = load_on_a_tilt(57.0);
-    assert!(whole > REST_LOAD, "at 57 degrees {whole} N");
-    let before = load_on_a_tilt(56.0);
-    assert!(
-        (before - whole).abs() < 0.03 * whole,
-        "{before} N and {whole} N"
-    );
-    // Half way through the last three degrees it has about half of it.
-    let half = load_on_a_tilt(58.5);
-    assert!(
-        (half - 0.5 * whole).abs() < 0.1 * whole,
-        "{half} N of {whole}"
-    );
-    // Just under the limit and just over it there is next to nothing either way: a face
-    // that rounding takes in one step and refuses in the next does not shake the kart.
-    for degrees in [59.9, 59.99, 60.0, 60.01, 60.1] {
-        let load = load_on_a_tilt(degrees);
-        assert!(
-            load < 0.05 * whole,
-            "at {degrees} degrees {load} N of {whole}"
-        );
-    }
+    // A face that falls away from the kart by 55 degrees, from an edge 0.2 m over the road
+    // that the tyres on the right reach over: the balls meet that edge from behind the
+    // face. The face is ground by its steepness, and so is the direction from the edge to
+    // the middle of a ball, 52 degrees from upright. Only its looking away refuses it.
+    let seen = beside_a_wall(bank(-55.0, (0.82, 0.2)), tune(), 3.0, 60);
+    let told = format!("a face that falls away from the kart: {seen:?}");
+    assert!(seen.most < 1.5 * REST_LOAD, "{told}");
+    assert_eq!(seen.on_the_road, 60, "{told}");
+    assert!(seen.height.0 < 2.0e-3 && seen.height.1 > -5.0e-3, "{told}");
 }
 
 #[test]
