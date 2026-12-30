@@ -54,17 +54,23 @@ impl TerrainTiles {
     /// theirs. Made once for a terrain, not for a frame.
     #[must_use]
     pub fn bounded_by_finer(mut self) -> Self {
+        // From the finest level up, so that a tile holds all the levels under it.
         for level in 1..self.levels.len() {
-            let (finer, wider) = self.levels.split_at_mut(level);
-            for (at, tile) in &finer[level - 1] {
-                let over = [at[0].div_euclid(STEP), at[1].div_euclid(STEP)];
-                if let Some(wider) = wider[0].get_mut(&over) {
-                    wider.low = wider.low.min(tile.low);
-                    wider.high = wider.high.max(tile.high);
-                }
-            }
+            self.bound_by(level - 1);
         }
         self
+    }
+
+    /// Takes the heights of the tiles of a level into those of the tiles over them.
+    fn bound_by(&mut self, level: usize) {
+        let (finer, wider) = self.levels.split_at_mut(level + 1);
+        for (at, tile) in &finer[level] {
+            let over = [at[0].div_euclid(STEP), at[1].div_euclid(STEP)];
+            if let Some(wider) = wider[0].get_mut(&over) {
+                wider.low = wider.low.min(tile.low);
+                wider.high = wider.high.max(tile.high);
+            }
+        }
     }
 
     /// The box of every tile in the world: its corner of lowest and of highest x, y, z.
