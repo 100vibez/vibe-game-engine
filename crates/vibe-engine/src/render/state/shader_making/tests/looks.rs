@@ -65,3 +65,24 @@ fn req_rnd_160_a_frame_in_which_no_look_says_anything_has_the_shader_of_no_look(
     put_looks(&mut stage, vec![airy(), SurfaceLook::named("wood")]);
     assert!(reads_looks(&mut stage), "a look with bands beside it");
 }
+
+// REQ-RND-160: fog that comes on over looks of which none has bands makes the shader of
+// surfaces again. The author of the game hears of it.
+#[test]
+fn req_rnd_160_fog_that_comes_on_in_play_is_told_to_the_author() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    put_looks(&mut stage, vec![airy()]);
+    for _ in 0..70 {
+        stage.draw(PictureUse::Shown);
+    }
+    assert!(
+        stage.state.making.told.is_empty(),
+        "nothing is made in play"
+    );
+    put_fog(&mut stage, true, 0.1);
+    stage.draw(PictureUse::Shown);
+    let told = &stage.state.making.told;
+    assert!(told.contains("opaque"), "{told:?}");
+}

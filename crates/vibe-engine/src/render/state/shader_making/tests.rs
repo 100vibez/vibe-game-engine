@@ -278,8 +278,29 @@ fn req_scene_045_what_comes_later_is_made_in_its_frame_and_named_once() {
     assert!(stage.state.frame_counts().pipelines > 0);
     let making = &mut stage.state.making;
     let part = |name| [Unmade::new(name, |_| {})];
-    assert!(making.note(&part("reflection_probes")).is_empty(), "twice");
-    assert_eq!(making.note(&part("fire")), ["fire"]);
+    let size = making.size;
+    let mut told = |name, size| making.note_seen(&part(name), size, 0.0);
+    assert!(told("reflection_probes", size).is_empty(), "twice");
+    assert_eq!(told("fire", size), ["fire"]);
+}
+
+// REQ-SCENE-045: the log tells of what is made in the midst of play also when the scene had the
+// same pass with another shader, or was not prepared unseen, as in a renderer without a window.
+#[test]
+fn req_scene_045_a_pass_that_is_made_again_in_play_is_named_once() {
+    let mut making = ShaderMaking::default();
+    let part = || [Unmade::new("opaque", |_| {})];
+    let (size, other) = ((64, 64), (128, 64));
+    assert!(making.note_seen(&part(), size, 0.1).is_empty(), "the start");
+    assert!(making.note_seen(&[], size, 1.0).is_empty(), "nothing");
+    assert!(making.note_seen(&part(), other, 0.1).is_empty(), "a size");
+    assert_eq!(making.note_seen(&part(), other, 0.1), ["opaque"]);
+    assert!(making.note_seen(&part(), other, 0.1).is_empty(), "twice");
+    // After another scene was prepared, its start is a start.
+    let mut making = ShaderMaking::default();
+    assert!(making.note_seen(&[], size, 5.0).is_empty());
+    making.note(&part());
+    assert!(making.note_seen(&part(), size, 0.1).is_empty(), "prepared");
 }
 
 #[test]

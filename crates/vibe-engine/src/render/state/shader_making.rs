@@ -18,6 +18,10 @@ use super::RenderState;
 /// with the longest shader. A browser has none.
 const MOST_THREADS: usize = if cfg!(target_arch = "wasm32") { 0 } else { 4 };
 
+/// Seconds of play after which every shader that a frame has to wait for is told to the author:
+/// before that, a scene that was not prepared unseen makes what it needs.
+const START_OF_PLAY: f32 = 1.0;
+
 /// What is still to be made; the threads take from it.
 type Queue = Arc<Mutex<VecDeque<Unmade>>>;
 
@@ -35,6 +39,12 @@ pub(super) struct ShaderMaking {
     prepared: bool,
     /// The names of all that was made so far. A new size of the window makes it again.
     known: HashSet<String>,
+    /// The names that the log has told of.
+    told: HashSet<String>,
+    /// How many seconds the scene has been seen without a break.
+    played: f32,
+    /// The size of the last frame.
+    size: (u32, u32),
 }
 
 impl Default for ShaderMaking {
@@ -47,6 +57,9 @@ impl Default for ShaderMaking {
             failed: false,
             prepared: false,
             known: HashSet::new(),
+            told: HashSet::new(),
+            played: 0.0,
+            size: (0, 0),
         }
     }
 }
@@ -95,17 +108,30 @@ impl ShaderMaking {
         }
     }
 
-    /// Notes what is made. Returns the names that are new after a scene was prepared: those
-    /// that a frame that is seen has to wait for.
-    fn note(&mut self, unmade: &[Unmade]) -> Vec<String> {
+    /// Notes what a frame that nobody sees makes.
+    fn note(&mut self, unmade: &[Unmade]) {
+        self.played = 0.0;
+        self.known
+            .extend(unmade.iter().map(|part| part.name().to_owned()));
+    }
+
+    /// Notes what a frame of `size` that is seen has to wait for, `seconds` after the last one.
+    /// Returns the names to tell the author of, each once.
+    ///
+    /// They are those that a scene did not have when it was prepared, and in the midst of play
+    /// also those that it had with another shader: a pass is made again when what it draws
+    /// asks for one. A new size of the window makes them all again, and that is no news.
+    fn note_seen(&mut self, unmade: &[Unmade], size: (u32, u32), seconds: f32) -> Vec<String> {
+        self.played += seconds;
+        let resized = std::mem::replace(&mut self.size, size) != size;
+        let in_play = self.played > START_OF_PLAY && !resized;
         let names = unmade.iter().map(|part| part.name().to_owned());
-        let new = names.filter(|name| self.known.insert(name.clone()));
-        let new: Vec<String> = new.collect();
-        if self.prepared {
-            new
-        } else {
-            Vec::new()
-        }
+        names
+            .filter(|name| {
+                let is_new = self.known.insert(name.clone()) && self.prepared;
+                (is_new || in_play) && self.told.insert(name.clone())
+            })
+            .collect()
     }
 }
 
@@ -148,10 +174,6 @@ impl RenderState {
     /// something for them is being made.
     pub(super) fn passes_can_run(&mut self, resources: &PassResources) -> bool {
         let unseen = self.kept_picture.covers();
-        if !unseen && !self.making.prepared {
-            // Nothing was foreseen, so there is nothing to tell of.
-            return true;
-        }
         // Before the question: what a thread finishes in between is not made twice.
         let busy = unseen && self.making.is_busy();
         let mut unmade = self.graph_pipeline.makers.unmade(resources);
@@ -159,19 +181,19 @@ impl RenderState {
             let format = self.context.surface_format();
             unmade.extend(self.kept_picture.unmade(format));
         }
-        let new = self.making.note(&unmade);
         if !unseen {
-            // Once for each name, for the author of the game.
-            for name in new {
+            let size = self.dimensions();
+            for name in self.making.note_seen(&unmade, size, resources.delta_time) {
                 log::warn!(
                     "The shaders for '{name}' are made in a frame that is seen, which may take \
-                     long: the scene did not have it when it was loaded"
+                     long: the scene did not have it, or had it in another form, when it was loaded"
                 );
             }
             self.making.lacks.clear();
             self.making.failed = false;
             return true;
         }
+        self.making.note(&unmade);
         if unmade.is_empty() || self.making.failed {
             self.making.lacks.clear();
             self.making.prepared = true;
