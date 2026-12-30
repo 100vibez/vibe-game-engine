@@ -18,7 +18,7 @@ struct WaterView {
     // Where a place of the world is on the map, from 0 to 1: across and down
     across: vec4f,
     down: vec4f,
-    // 1 if the map is there (x)
+    // 1 if the map is there (x), and the greatest height of dry ground on it in metres (y)
     has_map: vec4f,
 }
 

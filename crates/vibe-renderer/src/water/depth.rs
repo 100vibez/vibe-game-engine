@@ -17,6 +17,7 @@ use wgpu::TextureView;
 /// let pond = WaterDepth {
 ///     loss: [0.9, 0.4, 0.5],
 ///     deepest: 4.683,
+///     highest: 0.41,
 ///     map: Some("pond-depth.png".into()),
 ///     corner: [-263.25, 305.5],
 ///     size: [112.25, 74.75],
@@ -33,6 +34,10 @@ pub struct WaterDepth {
     /// The greatest depth in metres, which the map counts from. Without a map the water is this
     /// deep everywhere.
     pub deepest: f32,
+    /// How far the highest ground beside the water stands above it, in metres, which the map
+    /// counts dry ground from. A map that says nothing about it has 0: it counts dry ground from
+    /// [`Self::deepest`], and its shore is moved where a bank is higher than that.
+    pub highest: f32,
     /// The picture with the depth, as the path of its file. `scripts/water_depth.py` makes it.
     pub map: Option<String>,
     /// The place of the first point of the map, along X and Z in the space of the entity: a
@@ -48,6 +53,7 @@ impl Default for WaterDepth {
         Self {
             loss: [0.9, 0.4, 0.5],
             deepest: 2.0,
+            highest: 0.0,
             map: None,
             corner: [0.0; 2],
             size: [1.0; 2],
@@ -60,6 +66,7 @@ impl Default for WaterDepth {
 pub struct DepthOfWater {
     loss: Vec3,
     deepest: f32,
+    highest: f32,
     to_map: [Vec4; 2],
     /// The picture of [`WaterDepth::map`], once it is there.
     pub map: Option<TextureView>,
@@ -76,7 +83,13 @@ impl DepthOfWater {
         };
         Self {
             loss: Vec3::from(water.loss).max(Vec3::ZERO),
-            deepest: water.deepest.max(1e-3),
+            // Water without a depth is no water.
+            deepest: water.deepest.max(0.0),
+            highest: if water.highest > 0.0 {
+                water.highest
+            } else {
+                water.deepest.max(0.0)
+            },
             to_map: [across(0, 0), across(2, 1)],
             map: None,
         }
@@ -88,7 +101,7 @@ impl DepthOfWater {
             loss: self.loss.extend(self.deepest).to_array(),
             across: self.to_map[0].to_array(),
             down: self.to_map[1].to_array(),
-            has_map: [f32::from(self.map.is_some()), 0.0, 0.0, 0.0],
+            has_map: [f32::from(self.map.is_some()), self.highest, 0.0, 0.0],
         }
     }
 }

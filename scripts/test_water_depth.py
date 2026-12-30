@@ -62,6 +62,18 @@ def read(picture: bytes) -> list[bytes]:
     ]
 
 
+def metres(pixel: bytes, about: dict) -> float:
+    """The depth of one point as `surface/water_depth.wgsl` reads it, less than zero on land."""
+    red, _, blue = (value / 255 for value in pixel)
+    return red * red * about["deepest"] - blue * blue * about["highest"]
+
+
+def shore_between(pixels: list[bytes], about: dict, left: int) -> float:
+    """Where the depth is zero between the point `left` of the middle row and the next one."""
+    dry, wet = (metres(pixels[16 * WIDE + column], about) for column in (left, left + 1))
+    return (left + dry / (dry - wet)) * SPACING
+
+
 class WaterDepth(unittest.TestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
@@ -94,14 +106,32 @@ class WaterDepth(unittest.TestCase):
         self.assertGreater(about["tucked_in"], 0)
         red, green, blue = pixels[16 * WIDE + 7]
         self.assertEqual((red, green), (0, 0))
-        self.assertAlmostEqual((blue / 255) ** 2 * DEEPEST, 0.125, delta=0.003)
+        self.assertAlmostEqual((blue / 255) ** 2 * about["highest"], 0.125, delta=0.003)
 
     def test_req_rnd_163_the_shore_lies_between_two_points(self) -> None:
         # The ground meets the water at 2.1 m, between the points at 2.0 and 2.25 m.
-        pixels, _ = self.bake(ground=lambda x, z: bowl(x - 0.1, z))
-        dry, wet = pixels[16 * WIDE + 8], pixels[16 * WIDE + 9]
-        above, below = (dry[2] / 255) ** 2, (wet[0] / 255) ** 2
-        self.assertAlmostEqual(2.0 + SPACING * above / (above + below), 2.1, delta=0.01)
+        pixels, about = self.bake(ground=lambda x, z: bowl(x - 0.1, z))
+        self.assertAlmostEqual(shore_between(pixels, about, 8), 2.1, delta=0.01)
+
+    def test_req_rnd_163_a_bank_that_is_higher_than_the_water_is_deep_keeps_the_shore(self) -> None:
+        # 30 cm above the water at 2.0 m and 5 cm below it at 2.25 m.
+        def step(x: float, z: float) -> float:
+            return LEVEL - 0.05 if 2.0 < x < 8.0 and 2.0 < z < 6.0 else LEVEL + 0.3
+
+        pixels, about = self.bake(ground=step)
+        self.assertEqual((about["deepest"], about["highest"]), (0.05, 0.3))
+        self.assertAlmostEqual(shore_between(pixels, about, 8), 2.0 + 0.25 * 0.3 / 0.35, delta=5e-4)
+        # `req_rnd_163_the_shore_lies_between_the_points_of_the_map` draws these two.
+        drawn = [list(pixels[16 * WIDE + column]) for column in (8, 9)]
+        self.assertEqual(drawn, [[0, 0, 255], [255, 32, 0]])
+
+    def test_req_rnd_163_a_cliff_behind_the_bank_takes_no_steps_from_it(self) -> None:
+        def ground(x: float, z: float) -> float:
+            return bowl(x - 0.1, z) + (40.0 if x < 1.0 else 0.0)
+
+        pixels, about = self.bake(ground=ground)
+        self.assertLess(about["highest"], 0.3)
+        self.assertEqual(pixels[16 * WIDE][2], 255)
 
     def test_req_rnd_163_water_without_a_bed_is_refused(self) -> None:
         self.refused("no bed", ground=lambda x, z: LEVEL + 0.2)
