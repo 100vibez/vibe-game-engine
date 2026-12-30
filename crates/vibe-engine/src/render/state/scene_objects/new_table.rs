@@ -1,6 +1,7 @@
 //! What a new table of objects is made of.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
@@ -18,8 +19,8 @@ use super::super::{
     RenderState,
 };
 use super::level_water::{Sheet, WaterInMesh};
-use crate::render::extraction::CameraData;
-use crate::render::model::{ModelLevels, Thin};
+use crate::render::extraction::{CameraData, RenderableEntity};
+use crate::render::model::{ModelLevels, ModelPart, Thin};
 use crate::render::textures::MaterialTextures;
 
 /// How a surface is drawn that has a material of the scene.
@@ -53,7 +54,30 @@ pub(super) struct Piece<'a> {
     pub shadow: MeshShadow,
 }
 
-impl Piece<'_> {
+impl<'a> Piece<'a> {
+    /// A part of a model, with the material of its file.
+    pub fn of_part(
+        entity: &RenderableEntity,
+        (index, part): (usize, &'a ModelPart),
+        water: WaterInMesh,
+    ) -> Self {
+        let ground = part.ground.as_ref();
+        Self {
+            entity: entity.entity,
+            piece: index as u32,
+            mesh: part.mesh.clone(),
+            material: &part.material,
+            textures: part.textures,
+            kind: part.kind,
+            water,
+            glass: part.glass,
+            thin: part.thin,
+            double_sided: part.double_sided,
+            ground: ground.map(|ground| Arc::clone(&ground.group)),
+            shadow: entity.shadow,
+        }
+    }
+
     /// Whether the scene and the model let it cast a shadow.
     pub fn casts_shadows(&self) -> bool {
         self.shadow.casts() && self.mesh.cast_shadows

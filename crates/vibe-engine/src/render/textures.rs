@@ -116,10 +116,6 @@ impl Textures {
         }
     }
 
-    pub fn device(&self) -> &wgpu::Device {
-        &self.device
-    }
-
     /// What prepares the images. Other threads can use it while textures are added.
     pub fn importer(&self) -> Arc<TextureImporter> {
         Arc::clone(&self.importer)
@@ -167,11 +163,6 @@ impl Textures {
         self.samplings.insert(id, sampling);
         let sampler = || sampler(&self.device, sampling);
         self.samplers.entry(sampling).or_insert_with(sampler);
-    }
-
-    /// The average of a colour texture, in linear light.
-    pub fn average_color(&self, id: TextureId) -> Option<Vec3> {
-        self.averages.get(&id).map(|average| average.0)
     }
 
     /// How much of a colour texture a mask keeps. `None` if all of it is solid.

@@ -395,16 +395,11 @@ mod tests {
     // REQ-RND-167, criterion 5
     #[test]
     fn req_rnd_167_a_project_chooses_the_layers_of_ground() {
-        let chosen = |file| {
-            let choices: RenderChoices = serde_json::from_str(file).expect("a file is read");
-            choices.config().ground_layers
-        };
-        let near = |reach, mixed| GroundLayers::Near(crate::GroundLayerSettings { reach, mixed });
-        assert_eq!(chosen("{}"), near(80.0, 4));
-        assert_eq!(chosen(r#"{ "ground_layers": "Ultra" }"#), near(80.0, 4));
-        assert_eq!(chosen(r#"{ "ground_layers": "Medium" }"#), near(40.0, 2));
-        assert_eq!(chosen(r#"{ "ground_layers": "Low" }"#), GroundLayers::None);
-        assert_eq!(chosen(r#"{ "ground_layers": "Off" }"#), GroundLayers::None);
+        let of = |file| serde_json::from_str::<RenderChoices>(file).expect("a file is read");
+        let low = of(r#"{ "ground_layers": "Low" }"#).config();
+        let medium = of(r#"{ "ground_layers": "Medium" }"#).config();
+        assert_eq!(low.ground_layers, GroundLayers::None);
+        assert_eq!(medium.ground_layers, GroundLayers::of(QualityTier::Medium));
     }
 
     #[test]

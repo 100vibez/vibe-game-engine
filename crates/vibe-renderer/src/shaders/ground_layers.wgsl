@@ -11,7 +11,7 @@ const LEAST_SHARE: f32 = 0.006;
 struct GroundSet {
     // How many repeats of each layer lie in a metre, four layers to a row.
     repeats: array<vec4<f32>, 4>,
-    // The mean colour of each layer (xyz).
+    // The mean colour of each layer (xyz) and its mean height (w).
     means: array<vec4<f32>, LAYERS_OF_A_SET>,
     // The width of the band of heights in which layers mix (x).
     band: vec4<f32>,
@@ -36,8 +36,9 @@ struct GroundLook {
 /// is of which layer of the set. `across` and `down` are how the place changes from one pixel to the
 /// next, with the bias of the smaller sizes in them.
 ///
-/// The higher layer lies on the lower one: of layers with equal shares the one that is higher at
-/// this place is seen, and within a narrow band of heights both are.
+/// The higher layer lies on the lower one and hides it: of layers with equal shares the one that is
+/// higher at this place is seen, with its colour, normal and occlusion. Only within a narrow band
+/// of heights are both. Mixed over more, a leaf and the moss beside it become one brown.
 fn ground_look(
     shares: vec4<f32>,
     layers: vec4<u32>,
@@ -46,7 +47,7 @@ fn ground_look(
     down: vec2<f32>,
 ) -> GroundLook {
     var colours: array<vec4<f32>, 4>;
-    var tops = vec4<f32>(-1.0);
+    var tops = vec4<f32>(-2.0);
     let sum = max(dot(shares, vec4<f32>(1.0)), 1e-4);
     let part = shares / sum;
     for (var i = 0u; i < 4u; i++) {
@@ -61,7 +62,9 @@ fn ground_look(
                 across * repeats,
                 down * repeats,
             );
-            tops[i] = part[i] + colours[i].a;
+            // Counted from the mean height of the layer. Otherwise a scan that lies high in its own
+            // range covers more of the ground than its share.
+            tops[i] = part[i] + colours[i].a - ground_set.means[layer].w;
         }
     }
     let highest = max(max(tops.x, tops.y), max(tops.z, tops.w));

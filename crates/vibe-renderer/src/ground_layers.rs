@@ -15,7 +15,7 @@ pub const LAYERS_OF_A_SET: usize = 16;
 
 /// The heights in which two layers mix, of the whole height of a layer. A narrow band keeps the
 /// edge of a stone or a leaf sharp.
-const BAND: f32 = 0.2;
+const BAND: f32 = 0.05;
 
 /// One layer: its two pictures, and how many metres of ground they show.
 #[derive(Clone, Copy)]
@@ -26,8 +26,8 @@ pub struct SetLayer<'a> {
     pub detail: &'a Texture,
     /// Metres of ground, across and down.
     pub metres: f32,
-    /// The average of the colour, in linear light.
-    pub mean: glam::Vec3,
+    /// The average of the colour, in linear light, and of the height.
+    pub mean: glam::Vec4,
 }
 
 // NOTE: This struct must match GroundSet in ground_layers.wgsl exactly!
@@ -90,7 +90,7 @@ impl GroundSet {
         };
         for (index, layer) in layers.iter().enumerate() {
             set.repeats[index] = 1.0 / layer.metres;
-            set.means[index] = layer.mean.extend(0.0).to_array();
+            set.means[index] = layer.mean.to_array();
         }
         Ok(Self {
             colours: array_of(device, queue, "Ground Colours", &colours)?,

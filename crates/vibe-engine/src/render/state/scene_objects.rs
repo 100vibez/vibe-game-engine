@@ -223,20 +223,8 @@ impl RenderState {
                 new.levels = self.levels_of(Some(model));
                 new.sheet = Sheet::of(entity, parts.iter().map(|part| (&part.mesh, part.kind)));
                 for (part_index, part) in parts.iter().enumerate() {
-                    let piece = Piece {
-                        entity: entity.entity,
-                        piece: part_index as u32,
-                        mesh: part.mesh.clone(),
-                        material: &part.material,
-                        textures: part.textures,
-                        kind: part.kind,
-                        water: new.sheet.of_mesh(part_index),
-                        glass: part.glass,
-                        thin: part.thin,
-                        double_sided: part.double_sided,
-                        ground: part.ground.as_ref().map(|ground| Arc::clone(&ground.group)),
-                        shadow: entity.shadow,
-                    };
+                    let water = new.sheet.of_mesh(part_index);
+                    let piece = Piece::of_part(entity, (part_index, part), water);
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
             }

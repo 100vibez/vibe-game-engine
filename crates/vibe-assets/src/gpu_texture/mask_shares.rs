@@ -36,6 +36,14 @@ impl MaskShares {
         first.map_or(0.0, |alpha| f32::from(self.0[alpha]) / f32::from(u16::MAX))
     }
 
+    /// The mean alpha, from 0 to 1.
+    #[must_use]
+    pub fn mean(&self) -> f32 {
+        // Each step of alpha counts for the pixels that reach it.
+        let steps: f32 = self.0[1..].iter().map(|share| f32::from(*share)).sum();
+        steps / f32::from(u16::MAX) / 255.0
+    }
+
     pub(super) fn to_bytes(&self) -> Vec<u8> {
         self.0
             .iter()
@@ -73,6 +81,7 @@ mod tests {
         assert!((mixed.drawn(1.0, 0.25) - 0.75).abs() < 1e-4);
         assert!((mixed.drawn(1.0, 0.5) - 0.5).abs() < 1e-4);
         assert!((mixed.drawn(1.0, 1.0) - 0.25).abs() < 1e-4);
+        assert!((mixed.mean() - 483.0 / 4.0 / 255.0).abs() < 1e-4);
         assert_eq!(MaskShares::from_bytes(&mixed.to_bytes()), Some(mixed));
         assert_eq!(MaskShares::from_bytes(&[0; 100]), None);
     }

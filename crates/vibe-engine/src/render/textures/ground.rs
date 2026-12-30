@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
-use vibe_assets::gpu_texture::TextureContent;
+use glam::{Vec3, Vec4};
+use vibe_assets::gpu_texture::{MaskShares, TextureContent};
 use vibe_renderer::{GroundSet, SetLayer};
 
 use super::{TextureId, Textures};
@@ -15,6 +16,22 @@ pub(in crate::render) type LayerIds = (TextureId, TextureId, u32);
 pub(super) type Sets = HashMap<Vec<LayerIds>, Weak<GroundSet>>;
 
 impl Textures {
+    pub fn device(&self) -> &wgpu::Device {
+        &self.device
+    }
+
+    /// The average of a colour texture, in linear light.
+    pub fn average_color(&self, id: TextureId) -> Option<Vec3> {
+        self.averages.get(&id).map(|average| average.0)
+    }
+
+    /// The average of the colour of a layer, and of the height in its alpha.
+    fn average_of_layer(&self, id: TextureId) -> Vec4 {
+        let colour = self.average_color(id).unwrap_or(Vec3::ONE);
+        // A picture that is solid everywhere has one height.
+        colour.extend(self.mask_shares(id).map_or(1.0, MaskShares::mean))
+    }
+
     /// The set with these layers, or why there is none. It is made at the first call.
     pub fn ground_set(&mut self, layers: Vec<LayerIds>) -> Result<Arc<GroundSet>, String> {
         if let Some(set) = self.ground_sets.get(&layers).and_then(Weak::upgrade) {
@@ -32,7 +49,7 @@ impl Textures {
                 colour: texture(colour, TextureContent::Color)?,
                 detail: texture(detail, TextureContent::GroundDetail)?,
                 metres: f32::from_bits(metres),
-                mean: self.average_color(colour).unwrap_or(glam::Vec3::ONE),
+                mean: self.average_of_layer(colour),
             })
         };
         let pictures = layers

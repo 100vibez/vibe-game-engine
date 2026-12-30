@@ -8,7 +8,7 @@ use vibe_assets::{Model as ModelData, ModelMaterial};
 use vibe_renderer::{GroundGroup, GroundSet, MeshGround};
 
 use super::super::textures::{TextureId, Textures};
-use super::Model;
+use super::{Model, ModelPart};
 use crate::asset_loading::Stores;
 
 /// The layers of a part of a model, bound for the pass that draws them.
@@ -38,10 +38,30 @@ pub(super) fn textures_of(
     })
 }
 
+impl ModelPart {
+    /// The textures of its layers.
+    pub(super) fn of_ground(&self) -> impl Iterator<Item = TextureId> + '_ {
+        let grounds = self.ground.iter();
+        grounds.flat_map(|ground| ground.textures.iter().copied())
+    }
+}
+
 impl Model {
+    /// The layers of the material of each mesh.
+    pub(super) fn grounds(
+        &self,
+        stores: Stores<'_>,
+        scene: &ModelData,
+        textures: &mut Textures,
+    ) -> Vec<Option<PartGround>> {
+        let sources = self.sources.iter();
+        let grounds = sources.map(|source| self.ground(stores, scene, source, textures));
+        grounds.collect()
+    }
+
     /// The layers of a material, if it has any and all of their textures are there. Without them
     /// the material is drawn with its baked maps, and the log says why.
-    pub(super) fn ground(
+    fn ground(
         &self,
         stores: Stores<'_>,
         scene: &ModelData,

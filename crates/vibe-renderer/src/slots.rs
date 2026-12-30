@@ -230,6 +230,16 @@ pub struct GroundLayerSettings {
     pub mixed: u32,
 }
 
+impl GroundLayerSettings {
+    /// The constants of the shader that draws them.
+    pub(crate) fn constants(self) -> [(&'static str, f64); 2] {
+        [
+            ("ground_reach", f64::from(self.reach)),
+            ("ground_mixed", f64::from(self.mixed)),
+        ]
+    }
+}
+
 impl Default for GroundLayers {
     /// Those of [`QualityTier::High`].
     fn default() -> Self {
@@ -412,4 +422,20 @@ pub enum Bloom {
     /// None.
     #[default]
     None,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REQ-RND-167, criterion 5
+    #[test]
+    fn req_rnd_167_the_levels_of_quality_of_ground_layers() {
+        let near = |reach, mixed| GroundLayers::Near(GroundLayerSettings { reach, mixed });
+        assert_eq!(GroundLayers::of(QualityTier::Low), GroundLayers::None);
+        assert_eq!(GroundLayers::of(QualityTier::Medium), near(40.0, 2));
+        assert_eq!(GroundLayers::of(QualityTier::High), near(80.0, 4));
+        assert_eq!(GroundLayers::of(QualityTier::Ultra), near(80.0, 4));
+        assert_eq!(GroundLayers::default(), near(80.0, 4));
+    }
 }

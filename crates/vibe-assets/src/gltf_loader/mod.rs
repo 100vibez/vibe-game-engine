@@ -218,9 +218,7 @@ impl GltfLoader {
                 // The second set, if a texture of the part lies on it (REQ-ASSET-044)
                 let material = material_index.and_then(|index| materials.get(index));
                 let second_uvs = material
-                    .filter(|material: &&crate::ModelMaterial| {
-                        material.layers.is_some() || material.reads_second_set()
-                    })
+                    .filter(|material: &&crate::ModelMaterial| material.reads_second_set())
                     .and_then(|_| reader.read_tex_coords(1))
                     .map(|uvs| uvs.into_f32().collect::<Vec<[f32; 2]>>());
 

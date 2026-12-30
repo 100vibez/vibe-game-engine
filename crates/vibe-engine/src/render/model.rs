@@ -205,13 +205,7 @@ impl Model {
     /// The textures that its parts are drawn with.
     pub fn textures(&self) -> impl Iterator<Item = TextureId> + '_ {
         let parts = self.parts.iter().flat_map(|parts| parts.iter());
-        parts.flat_map(|part| {
-            let of_ground = part.ground.iter().flat_map(|ground| &ground.textures);
-            part.textures
-                .into_iter()
-                .flatten()
-                .chain(of_ground.copied())
-        })
+        parts.flat_map(|part| part.textures.into_iter().flatten().chain(part.of_ground()))
     }
 
     /// The levels of detail of the model, if it has any.
@@ -340,10 +334,7 @@ impl Model {
         scene: &ModelData,
         textures: &mut Textures,
     ) -> Arc<[ModelPart]> {
-        let sources = self.sources.iter();
-        let grounds = sources.map(|source| self.ground(stores, scene, source, textures));
-        let grounds: Vec<_> = grounds.collect();
-        let textures = &*textures;
+        let grounds = self.grounds(stores, scene, textures);
         let texture = |texture: usize, content, normals: Option<usize>| {
             let (image, id) = match normals {
                 Some(normals) => self.spread_id(stores, scene, (texture, normals))?,

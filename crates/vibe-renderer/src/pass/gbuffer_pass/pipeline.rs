@@ -11,6 +11,7 @@ use crate::ground_layers::ground_layout;
 use crate::objects::{create_objects_layout, DrawObject, Drawing, ObjectPipelines, ObjectShaders};
 use crate::pass::kept_bind_groups::KeptBindGroups;
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
+use crate::slots::GroundLayerSettings;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 use crate::{shader, work::CountedDevice};
@@ -42,15 +43,14 @@ impl GBufferPipeline {
         let material_bind_group_layout =
             create_material_texture_bind_group_layout(device, "GBuffer Material Bind Group Layout");
 
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("GBuffer Pipeline Layout"),
-            bind_group_layouts: &[
-                Some(&camera_bind_group_layout),
-                Some(&objects_layout),
-                Some(&material_bind_group_layout),
+        let layouts = pipeline_layouts(
+            device,
+            [
+                &camera_bind_group_layout,
+                &objects_layout,
+                &material_bind_group_layout,
             ],
-            immediate_size: 0,
-        });
+        );
 
         // Deferred lighting needs two more pictures.
         let formats = [
@@ -64,20 +64,9 @@ impl GBufferPipeline {
             .take(if parts.deferred { 4 } else { 2 })
             .map(|format| Some(ColorTargetState::from(format)))
             .collect();
-        let ground = ground_layout(device);
-        let layered_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("GBuffer Ground Pipeline Layout"),
-            bind_group_layouts: &[
-                Some(&camera_bind_group_layout),
-                Some(&objects_layout),
-                Some(&material_bind_group_layout),
-                Some(&ground),
-            ],
-            immediate_size: 0,
-        });
         let source = Source {
             shaders: Default::default(),
-            layouts: [pipeline_layout, layered_layout],
+            layouts,
             targets,
             depth_format,
             parts,
@@ -177,7 +166,40 @@ struct Source {
     parts: SurfaceParts,
 }
 
+/// The layouts for a material without layers of ground and with them.
+fn pipeline_layouts(device: &Device, groups: [&BindGroupLayout; 3]) -> [wgpu::PipelineLayout; 2] {
+    let ground = ground_layout(device);
+    let all = [groups[0], groups[1], groups[2], &ground].map(Some);
+    let layout = |label, groups| {
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: groups,
+            immediate_size: 0,
+        })
+    };
+    [
+        layout("GBuffer Pipeline Layout", &all[..3]),
+        layout("GBuffer Ground Pipeline Layout", &all),
+    ]
+}
+
 impl Source {
+    /// The shader for a drawing, for a material with layers of ground or not.
+    fn shader(
+        &self,
+        device: &Device,
+        (drawing, has_layers): (Drawing, bool),
+    ) -> &wgpu::ShaderModule {
+        let frame = (self.parts.deferred, self.parts.coats);
+        self.shaders[usize::from(has_layers)].get(drawing, || {
+            shader::create_material_shader(
+                device,
+                &source((drawing.hides_repeats, has_layers), frame),
+                "GBuffer",
+            )
+        })
+    }
+
     /// The pipeline whose pixels come from `entry`, for a material with layers of ground or not.
     fn create(
         &self,
@@ -186,25 +208,10 @@ impl Source {
         entry: &str,
     ) -> RenderPipeline {
         let which = usize::from(has_layers);
-        let SurfaceParts {
-            deferred,
-            coats,
-            ground,
-        } = self.parts;
-        let ground = ground.filter(|_| has_layers).map(|ground| {
-            [
-                ("ground_reach", f64::from(ground.reach)),
-                ("ground_mixed", f64::from(ground.mixed)),
-            ]
-        });
+        let ground = self.parts.ground.filter(|_| has_layers);
+        let ground = ground.map(GroundLayerSettings::constants);
         let constants = ground.as_ref().map_or(&[][..], |both| &both[..]);
-        let shader = self.shaders[which].get(drawing, || {
-            shader::create_material_shader(
-                device,
-                &source((drawing.hides_repeats, has_layers), (deferred, coats)),
-                "GBuffer",
-            )
-        });
+        let shader = self.shader(device, (drawing, has_layers));
         device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("GBuffer Pipeline"),
             layout: Some(&self.layouts[which]),

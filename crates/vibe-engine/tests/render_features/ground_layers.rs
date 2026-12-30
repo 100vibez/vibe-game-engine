@@ -169,6 +169,9 @@ fn req_rnd_167_the_mask_and_the_heights_choose_the_layer() {
     assert_eq!(level, ["green"; 2]);
     let heights = shown("heights", [128, 127, 0, 0], [255, 0]).expect("there is a GPU");
     assert_eq!(heights, ["red", "green"]);
+    // A scan that lies low everywhere keeps its share: only its own hills and hollows count.
+    let low = shown("low", [145, 110, 0, 0], [20; 2]).expect("there is a GPU");
+    assert_eq!(low, ["red"; 2]);
 }
 
 /// Criterion 6: with the tone of the bake, the layers have its colour on average, and their own
@@ -184,7 +187,7 @@ fn req_rnd_167_layers_take_the_tone_of_the_bake_and_keep_their_detail() {
         let shot = shoot(name, &ground, (5.0, Vec3::NEG_Z), &lit_afterwards())?;
         Some(HALVES.map(|half| shot.color(half)))
     };
-    let even = require_gpu!(halves("toned", [[120, 100, 80, 128]; 2]));
+    let even = require_gpu!(halves("toned", [[140, 140, 140, 128]; 2]));
     let mut forward = lit_afterwards();
     forward.surface = Surface::Forward;
     let bake = shoot("toned_bake", &red(), (5.0, Vec3::NEG_Z), &forward).expect("a GPU");
