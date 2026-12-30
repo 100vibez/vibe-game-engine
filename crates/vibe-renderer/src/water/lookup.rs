@@ -105,8 +105,8 @@ impl Lookup {
         let hdr = r.targets.hdr.as_deref().ok_or_else(|| missing("HDR"))?;
         let depth = r.targets.depth.as_deref().ok_or_else(|| missing("depth"))?;
         let groups = self.groups(ctx, r, table, view, capture)?;
-        let lit = Some(drawn_into(hdr, LoadOp::Load));
-        let marks = marks.map(|marks| Some(drawn_into(marks, LoadOp::Clear(Color::BLACK))));
+        let lit = Some(drawn_over(hdr, LoadOp::Load));
+        let marks = marks.map(|marks| Some(drawn_over(marks, LoadOp::Clear(Color::BLACK))));
         let colors: Vec<_> = std::iter::once(lit).chain(marks).collect();
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Level water surface"),
@@ -132,7 +132,7 @@ impl Lookup {
 }
 
 /// A picture that the water is drawn into.
-fn drawn_into(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {
+fn drawn_over(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {
     RenderPassColorAttachment {
         view,
         depth_slice: None,
@@ -187,6 +187,20 @@ fn water_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
+/// The water is drawn where nothing stands before it, also on its own depth.
+fn before_the_ground(format: TextureFormat) -> DepthStencilState {
+    DepthStencilState {
+        format,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(CompareFunction::LessEqual),
+        stencil: Default::default(),
+        bias: DepthBiasState {
+            constant: -2,
+            ..Default::default()
+        },
+    }
+}
+
 fn pipeline(
     device: &Device,
     depth: TextureFormat,
@@ -231,16 +245,7 @@ fn pipeline(
             compilation_options: Default::default(),
         }),
         primitive: Default::default(),
-        depth_stencil: Some(DepthStencilState {
-            format: depth,
-            depth_write_enabled: Some(false),
-            depth_compare: Some(CompareFunction::LessEqual),
-            stencil: Default::default(),
-            bias: DepthBiasState {
-                constant: -2,
-                ..Default::default()
-            },
-        }),
+        depth_stencil: Some(before_the_ground(depth)),
         multisample: Default::default(),
         multiview_mask: None,
         cache: None,
