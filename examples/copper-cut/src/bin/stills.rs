@@ -16,7 +16,7 @@
 //! a level pad instead, for the look sheet of the car: see `pad.rs`.
 //!
 //! With `COPPER_ROUTE`, `... --bin stills -- <folder> route` or `size` draws the car on that
-//! route: see `route.rs`.
+//! route: see `route.rs`. `film` and `times` draw the whole drive of it: see `film.rs`.
 //!
 //! `COPPER_SIZE=1256x680` gives the pictures another size.
 //!
@@ -46,6 +46,8 @@ use vibe_engine::renderer::QualityTier;
 // Beside this file a module would be taken for a program of its own.
 #[path = "stills/cost.rs"]
 mod cost;
+#[path = "stills/film.rs"]
+mod film;
 #[path = "stills/pad.rs"]
 mod pad;
 #[path = "stills/route.rs"]
