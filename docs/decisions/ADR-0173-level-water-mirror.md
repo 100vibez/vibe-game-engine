@@ -22,13 +22,22 @@ The mirrored picture takes nothing that the frame has found for the pixels of th
 
 The capture applies scene fog from the water-plane crossing to the reflected object or sky. The lookup mixes that light with the water material, samples the main camera's aerial-perspective volume at the water point and applies scene fog between water and eye. Each segment receives scene fog once.
 
+### What is drawn into it (issue #1728)
+
+The capture used to draw everything in the frustum of the whole picture, also for a pond far off, and for one behind a hill.
+
+- **The frustum is cut to the rectangle around the water in the picture.** What lies in the plane of the water is at the same place in the mirrored view and in the view of the camera, so the corners of the water's bounds give the rectangle. It is wider on each side by as far as the steepest ripple and the blur of the material's roughness can move a lookup. The picture of the mirror keeps its size and its projection, and no pixel of it changes that the water reads. The list of what the camera sees holds the cut view (`CameraLists::mirrored`), for every pass that draws into the mirror.
+- **Hidden water has no mirrored view.** After the solid surfaces the pass draws a box over the water against the depth of the frame, without writing anything, and asks the graphics card whether a pixel of it was seen (an occlusion query). The box is 3 m larger than the water to each side and upwards. The answer is read four frames later, as that of the probes is. A window holds back fewer frames than that, so there the processor does not wait for it. Without an answer the water counts as seen. An answer counts only while the camera is within 3 m and 15 degrees of where it was asked.
+
+The price is a delay. Where something that hid the water vanishes at once, or moves away faster than 3 m in four frames, the water mirrors the sky and the probes for at most four frames. A test of the bounds on the processor would have no delay, but it would need a depth to test against, which it has not. Asking and drawing in the same frame would need indirect draws for every mesh of the mirror, and would still prepare them all.
+
 ## Cost and alternatives
 
 At 2560 × 1440 on an RTX 2080 SUPER the trial's 1280 × 720 reflected view added 2.35–2.54 ms to the median completed frame over the two views, still and moving. A 640 × 360 view saved at most 0.28 ms and softened the lantern ribs. Against a full-size ordinary camera drawing separately inverted geometry, mean absolute error in the four still crops was 0.16–0.68 display levels out of 255 at half size and 0.61–2.40 at quarter. These comparisons share the same water shading and ripple model.
 
 An empty pass in the trial's screen-space reflection graph still cost 1.77–1.79 ms above the mirror-off baseline in two runs. The production graph schedules the planar capture directly and requires no screen reflections or depth pyramid. It writes the image straight into the main HDR attachment, without a scene colour copy.
 
-The CPU tests world-space bounds once per object for the reflected list and batches surviving instances by mesh and material. In the trial, with 640 extra visible instances of one stone, CPU list preparation grew from about 39 to 51 µs. Camera and light bindings took about 11 µs and recording the batched draw commands about 4 µs in either case. Distinct meshes and materials increase the number of draw commands. Vertex and shading costs also depend on visible triangles, covered samples and lights. The ordinary camera range preserves the far skyline. The measured list cost did not justify dropping small bright sources or cutting the distant buildings out of the picture.
+The CPU tests world-space bounds once per object for the reflected list and batches surviving instances by mesh and material. In the trial, with 640 extra visible instances of one stone, CPU list preparation grew from about 39 to 51 µs. Camera and light bindings took about 11 µs and recording the batched draw commands about 4 µs in either case. Distinct meshes and materials increase the number of draw commands. Vertex and shading costs also depend on visible triangles, covered samples and lights. The ordinary camera range preserves the far skyline (since issue #1728 inside the rectangle of the water). The measured list cost did not justify dropping small bright sources or cutting the distant buildings out of the picture.
 
 ### RTX production measurements
 

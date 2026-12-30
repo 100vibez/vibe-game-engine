@@ -117,7 +117,8 @@ fn surface_of_water(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> Surface 
 /// The mirrored picture where the water shows it (rgb), and whether it is there (a). It ends a
 /// little outside the picture of the camera.
 fn mirrored_view(p: vec3f, incident: vec3f, normal: vec3f, roughness: f32) -> vec4f {
-    if !mirrors_view {
+    // The last is 1 where the pass drew no view, since something hid the water a moment ago.
+    if !mirrors_view || water.wave.w > 0. {
         return vec4f(0.);
     }
     let base = picture_position(p);

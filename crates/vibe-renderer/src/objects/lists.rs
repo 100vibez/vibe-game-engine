@@ -7,7 +7,7 @@ use wgpu::Queue;
 
 use super::{BlendOrder, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::culling::Frustum;
-use crate::water::{water_pieces, WaterBody};
+use crate::water::{water_pieces, MirroredPart, WaterBody};
 use crate::work::{count_camera, CountedQueue, ViewCounts};
 
 /// Instances that are drawn with one call.
@@ -55,6 +55,8 @@ pub struct CameraLists {
     /// The numbers of the objects that the pass of level water draws. They are in no list but
     /// [`Self::water`].
     pub(crate) water_objects: Vec<usize>,
+    /// The part of the mirrored view that this water can show, if the camera sees any.
+    pub mirrored: Option<MirroredPart>,
     /// From far to near.
     pub transparent: DrawList,
 }
@@ -204,6 +206,15 @@ impl ObjectTable {
             });
             water_pieces(&self.objects, water.entity, (&frustum, eye.y), is_seen)
         });
+        let mirrored = water.and_then(|water| {
+            let pieces = water_objects.iter().map(|i| &self.objects[*i]);
+            let roughness = pieces
+                .clone()
+                .map(|o| self.rows[o.row as usize].metallic_roughness[1]);
+            let roughness = roughness.fold(0., f32::max);
+            let pieces: Vec<_> = pieces.map(|o| o.bounds).collect();
+            MirroredPart::of((view, projection), water.water, roughness, &pieces)
+        });
         // Each piece by itself: the pieces of a large mesh share a row, and one at another height
         // is no water.
         let is_water = |object: &DrawObject| {
@@ -227,6 +238,7 @@ impl ObjectTable {
                 is_transparent(object) && !is_water(object)
             }),
             water_objects,
+            mirrored,
         }
     }
 

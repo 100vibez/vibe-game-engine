@@ -2,8 +2,10 @@
 
 mod depth;
 mod lookup;
+mod mirror;
 mod pass;
 mod pipeline;
+mod seen;
 mod visible;
 
 use serde::{Deserialize, Serialize};
@@ -12,6 +14,7 @@ use vibe_core::ecs::Entity;
 use crate::pbr::SurfaceShader;
 
 pub use depth::{DepthOfWater, WaterDepth};
+pub use mirror::MirroredPart;
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
 

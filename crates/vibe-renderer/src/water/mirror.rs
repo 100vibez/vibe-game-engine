@@ -1,0 +1,210 @@
+//! The part of the mirrored view that the water can show (issue #1728).
+//!
+//! A pond far off fills a small part of the picture. Only what stands over that part is drawn into
+//! its mirror. The picture of the mirror keeps its size and its projection, so no pixel changes.
+
+use glam::{Mat4, Vec2, Vec3, Vec4};
+
+use super::LevelWater;
+use crate::culling::Frustum;
+use crate::objects::Bounds;
+
+/// Guard band for lookups displaced by the ripple normal.
+pub(super) const GUARD: f32 = 1.06;
+
+/// The steepest slope of the ripples of strength 1: each wave of `ripple_normal` in
+/// `level_water.wgsl` at its steepest, all in one direction.
+const STEEPEST: f32 = 0.008 * 0.858 + 0.003 * 1.410 + 0.001 * 2.885;
+
+/// How far the blur of `mirrored_view` reaches at roughness 1, in heights of the picture.
+const BLUR: f32 = 0.008 * 14.0;
+
+/// What the water of a frame can mirror. Whoever draws into the mirrored view cuts by it.
+#[derive(Clone, Copy, Debug)]
+pub struct MirroredPart {
+    /// The space whose mirror image can be seen in the water.
+    pub frustum: Frustum,
+    /// The height of the water. What lies under it is not mirrored.
+    pub height: f32,
+}
+
+impl MirroredPart {
+    /// Whether the water can show a thing.
+    #[must_use]
+    pub fn shows(&self, bounds: &Bounds) -> bool {
+        bounds.center.y + bounds.half_size.y >= self.height
+            && self.frustum.intersects_sphere(bounds.center, bounds.radius)
+    }
+
+    /// For flat `pieces` of water at one height, the greatest roughness of which is `roughness`.
+    pub(crate) fn of(
+        (view, projection): (&Mat4, &Mat4),
+        water: LevelWater,
+        roughness: f32,
+        pieces: &[Bounds],
+    ) -> Option<Self> {
+        let height = pieces.first()?.center.y;
+        let projection = guarded(projection);
+        let reflected = projection * *view * flip(height);
+        let (low, high) = covered(&reflected, pieces)?;
+        let margin = margin(&projection, water, roughness);
+        let low = (low - margin).max(Vec2::NEG_ONE);
+        let high = (high + margin).min(Vec2::ONE);
+        Some(Self {
+            frustum: Frustum::from_view_proj(&(cut_to(low, high) * reflected)),
+            height,
+        })
+    }
+}
+
+/// Mirrors at a plane of this height.
+pub(super) fn flip(height: f32) -> Mat4 {
+    Mat4::from_translation(Vec3::Y * (2. * height)) * Mat4::from_scale(Vec3::new(1., -1., 1.))
+}
+
+/// The projection of the mirrored view: that of the camera with the guard band.
+pub(super) fn guarded(projection: &Mat4) -> Mat4 {
+    Mat4::from_scale(Vec3::new(1. / GUARD, 1. / GUARD, 1.)) * *projection
+}
+
+/// Makes the rectangle from `low` to `high` the whole picture.
+fn cut_to(low: Vec2, high: Vec2) -> Mat4 {
+    let middle = (low + high) / 2.;
+    let half = ((high - low) / 2.).max(Vec2::splat(1e-4));
+    Mat4::from_cols(
+        Vec4::X / half.x,
+        Vec4::Y / half.y,
+        Vec4::Z,
+        Vec4::new(-middle.x / half.x, -middle.y / half.y, 0., 1.),
+    )
+}
+
+/// The rectangle around the pieces in the picture, or `None` if all are behind the camera. What
+/// lies in the water's plane is at the same place in the mirrored view and in that of the camera.
+fn covered(reflected: &Mat4, pieces: &[Bounds]) -> Option<(Vec2, Vec2)> {
+    const IN_FRONT: f32 = 1e-3;
+    let mut low = Vec2::INFINITY;
+    let mut high = Vec2::NEG_INFINITY;
+    let mut add = |corner: Vec4| {
+        let place = Vec2::new(corner.x, corner.y) / corner.w;
+        low = low.min(place);
+        high = high.max(place);
+    };
+    for piece in pieces {
+        let corners = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].map(|(x, z)| {
+            let corner = piece.center + piece.half_size * Vec3::new(x, 0., z);
+            *reflected * corner.extend(1.)
+        });
+        for (i, a) in corners.iter().enumerate() {
+            let b = corners[(i + 1) % 4];
+            if a.w >= IN_FRONT {
+                add(*a);
+            }
+            if (a.w >= IN_FRONT) != (b.w >= IN_FRONT) {
+                add(a.lerp(b, (IN_FRONT - a.w) / (b.w - a.w)));
+            }
+        }
+    }
+    (low.x <= high.x).then_some((low, high))
+}
+
+/// How far beside its own place a pixel of the water looks into the mirrored picture, at most.
+fn margin(projection: &Mat4, water: LevelWater, roughness: f32) -> Vec2 {
+    /// For the filter between pixels and the shift of temporal anti-aliasing.
+    const PIXELS: f32 = 0.01;
+    let focal = Vec2::new(projection.x_axis.x, projection.y_axis.y).abs();
+    // A tilted normal turns the mirrored ray by twice its angle. Seen from the mirrored eye the
+    // place that it meets is turned by less. The turn counts most in the corner of the picture.
+    let turn = 2. * (STEEPEST * water.ripples.clamp(0., 2.)).atan();
+    let corner = focal.recip().length();
+    let turned = (corner.atan() + turn).min(1.5).tan() - corner;
+    let blur = 2. * BLUR * roughness.clamp(0., 1.).powi(2);
+    let shape = Vec2::new(focal.x / focal.y, 1.);
+    turned.max(0.) * focal + blur * shape + PIXELS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::camera::rh::{proj::directx, view::look_at_mat4};
+
+    const EYE: Vec3 = Vec3::new(0., 3., 10.);
+
+    fn camera() -> (Mat4, Mat4) {
+        let view = look_at_mat4(EYE, Vec3::new(0., 1., -20.), Vec3::Y);
+        (view, directx::perspective(1., 16. / 9., 0.1, 2000.))
+    }
+
+    fn sheet(center: Vec3, half: f32) -> Bounds {
+        let half_size = Vec3::new(half, 0., half);
+        Bounds {
+            center,
+            half_size,
+            radius: half_size.length(),
+        }
+    }
+
+    fn part(ripples: f32, pieces: &[Bounds]) -> Option<MirroredPart> {
+        let (view, projection) = camera();
+        MirroredPart::of((&view, &projection), LevelWater { ripples }, 0.1, pieces)
+    }
+
+    /// The whole mirrored view, as it was drawn before.
+    fn whole() -> Frustum {
+        let (view, projection) = camera();
+        Frustum::from_view_proj(&(guarded(&projection) * view * flip(0.)))
+    }
+
+    #[test]
+    fn req_rnd_093_a_far_pond_mirrors_what_stands_over_it_alone() {
+        let part = part(1., &[sheet(Vec3::new(0., 0., -40.), 5.)]).expect("in the view");
+        let tree = |x: f32, y: f32| sheet(Vec3::new(x, y, -60.), 1.);
+        assert!(part.shows(&tree(0., 3.)), "behind the pond");
+        for beside in [tree(-25., 3.), tree(25., 3.), tree(0., 30.)] {
+            assert!(whole().intersects_sphere(beside.center, beside.radius));
+            assert!(!part.shows(&beside), "{:?}", beside.center);
+        }
+        assert!(!part.shows(&tree(0., -3.)), "under the water");
+    }
+
+    // The lookup of `level_water.wgsl`, with a normal tilted as far as the ripples can.
+    #[test]
+    fn req_rnd_093_a_ripple_never_looks_past_the_part_that_is_drawn() {
+        let ponds = [
+            sheet(Vec3::new(0., 0., -40.), 5.),
+            sheet(Vec3::new(-9., 0., -8.), 4.),
+            sheet(Vec3::new(0., 0., 0.), 30.),
+        ];
+        let mut looks = 0;
+        for (pond, ripples) in ponds.iter().flat_map(|p| [0., 1., 2.].map(|r| (p, r))) {
+            let part = part(ripples, &[*pond]).expect("in the view");
+            for i in 0..20 * 20 * 16 * 3 {
+                let step = |n: i32| f32::from(i16::try_from(n).expect("small"));
+                let across = Vec3::new(step(i % 20) / 9.5 - 1., 0., step(i / 20 % 20) / 9.5 - 1.);
+                let p = pond.center + pond.half_size * across;
+                let turn = step(i / 400 % 16) * std::f32::consts::TAU / 16.;
+                let slope = STEEPEST * ripples;
+                let normal = Vec3::new(turn.cos() * slope, 1., turn.sin() * slope).normalize();
+                let ray = (p - EYE).normalize().reflect(normal);
+                let seen = p + ray * [2., 30., 900.][usize::try_from(i / 6400).expect("small")];
+                if whole().contains_point(seen) {
+                    looks += 1;
+                    assert!(
+                        part.frustum.contains_point(seen),
+                        "{ripples}: {p} to {seen}"
+                    );
+                }
+            }
+        }
+        assert!(looks > 20_000, "{looks} looks");
+    }
+
+    #[test]
+    fn req_rnd_093_water_under_the_camera_mirrors_and_water_behind_it_does_not() {
+        let ahead = sheet(Vec3::new(0., 5., -60.), 1.);
+        let around = part(1., &[sheet(EYE * Vec3::new(1., 0., 1.), 200.)]);
+        assert!(around.expect("in the view").shows(&ahead));
+        assert!(part(1., &[sheet(Vec3::new(0., 0., 60.), 5.)]).is_none());
+        assert!(part(1., &[]).is_none());
+    }
+}
