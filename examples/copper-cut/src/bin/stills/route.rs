@@ -45,7 +45,7 @@ const CUT: f32 = 4.0;
 pub fn is_asked(name: &str) -> bool {
     matches!(
         name,
-        "route" | "size" | "route-drive" | "views" | "cost" | "film" | "times"
+        "route" | "size" | "route-drive" | "views" | "cost" | "film" | "times" | "swing"
     )
 }
 
@@ -71,7 +71,8 @@ pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Re
         let at = stations.first().copied().unwrap_or(0.0);
         return draw_size(&mut renderer, car, &route.recovery(at), folder);
     }
-    let is_film = asked.iter().any(|name| name == "film");
+    let is_swing = asked.iter().any(|name| name == "swing");
+    let is_film = is_swing || asked.iter().any(|name| name == "film");
     if is_film || asked.iter().any(|name| name == "views" || name == "times") {
         let named = |view: &View| asked.contains(&format!("view-{}", view.number() + 1));
         let mut views: Vec<View> = View::ROUND.into_iter().chain([View::COMING]).collect();
@@ -79,7 +80,8 @@ pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Re
             views.retain(named);
         }
         if is_film || !asked.iter().any(|name| name == "views") {
-            let to = (folder, is_film);
+            let swing = stations.first().copied().filter(|_| is_swing);
+            let to = (folder, is_film, swing);
             return super::film::draw(&mut renderer, car, (&route, &pack), &views, to);
         }
         return draw_views(
@@ -309,7 +311,19 @@ const STANDS: u32 = 30;
 /// The steps in which the car settles on its wheels before it drives off: two seconds.
 const SETTLES: u32 = 120;
 /// The most steps of a drive: five minutes, more than twice what one takes.
-const MOST: u32 = 18_000;
+pub(super) const MOST: u32 = 18_000;
+
+/// The car at rest at the start of the route, on the solid things of the pack.
+pub(super) fn at_the_start(route: &Route, pack: &Path) -> Result<Sim, String> {
+    let solids = collision::read(&collision::folder_of(pack))?;
+    let mut sim = Sim::on_solids(&solids, route.start);
+    sim.course = Some(route.course.clone());
+    sim.line = (route.lane, Some(0.0));
+    for _ in 0..SETTLES {
+        sim.step_with_autopilot();
+    }
+    Ok(sim)
+}
 
 /// Drives the route from its start until the car rests at its end, on the solid things of the
 /// pack. After each step `each` sees where everything is.
@@ -318,13 +332,7 @@ pub(super) fn driven(
     pack: &Path,
     mut each: impl FnMut(&Sim),
 ) -> Result<Vec<Step>, String> {
-    let solids = collision::read(&collision::folder_of(pack))?;
-    let mut sim = Sim::on_solids(&solids, route.start);
-    sim.course = Some(route.course.clone());
-    sim.line = (route.lane, Some(0.0));
-    for _ in 0..SETTLES {
-        sim.step_with_autopilot();
-    }
+    let mut sim = at_the_start(route, pack)?;
     let mut steps = Vec::new();
     for _ in 0..MOST {
         sim.line.1 = Some(pace_to(route.end, sim.surveyed()));
