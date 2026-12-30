@@ -18,7 +18,7 @@ use crate::gearbox::Gear;
 use crate::road::Course;
 use crate::route::{self, Route};
 use crate::views;
-use crate::{boom, car, chase, collision, drawn, film, flow, pace, road, screen, shown};
+use crate::{boom, car, chase, collision, drawn, film, flow, pace, pointer, road, screen, shown};
 
 /// How far before where it is the car is put back on the road, in metres.
 const BACK: f64 = 8.0;
@@ -48,6 +48,7 @@ impl Plugin for CopperCutPlugin {
         app.add_system(read_keys);
         if !film::is_asked() && !pace::is_asked() {
             flow::set_up(app);
+            pointer::set_up(app);
             app.world_mut().resource_mut::<flow::Flow>().end = route;
         }
         app.add_system_in(Phase::FixedStep, drive.before(PhysicsSystems::Dim3));

@@ -78,6 +78,7 @@ the road. It stands until the throttle is pressed.
 | `Q` `E`, or the mouse with a button held | Looks around the car, in the views 1 and 2 |
 | `R` | Puts the car back on the road, 8 m before where it is |
 | Backspace | Takes the car back to the start |
+| Escape | Gives the pointer of the mouse back, which is hidden while driving |
 | `P` | Lets a driver that follows the right lane drive the proof run of the design, or a route to its end |
 | `H` | Takes the speed and the gear off the screen, and puts them back |
 | `N` | A line of numbers: station, place across the road, turns of the engine |

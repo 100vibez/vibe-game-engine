@@ -31,7 +31,7 @@ const ARRIVES: f64 = 90.0;
 const KEYS: (&str, &str) = (
     "W  throttle      S  brake      A D  steering      C V  views      Enter  start",
     "R  back on the road      Backspace  to the start      1 to 6  each view      \
-     Q E or mouse held  look around",
+     Q E or mouse held  look around      Esc  frees the mouse",
 );
 /// The ivory and the copper of the letters, and the charcoal around them.
 const COLOURS: (Vec4, Vec4, Vec4) = (
