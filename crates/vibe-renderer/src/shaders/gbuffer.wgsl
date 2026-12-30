@@ -88,8 +88,8 @@ struct GBufferOutput {
 /// number is the row, the rest the occlusion. A material without a look keeps its occlusion as
 /// it is. So does one whose look is left out: a look without bands whose air does not count
 /// says nothing to the pass that lights all pixels at once (REQ-RND-160, `rows_left_out` in
-/// look.rs). The G-buffer has no room for a picture of the looks: its four pictures fill the
-/// 32 bytes a pixel that every device gives.
+/// look/in_effect.rs). The G-buffer has no room for a picture of the looks: its four pictures
+/// fill the 32 bytes a pixel that every device gives.
 fn with_look(occlusion: f32, look: u32) -> f32 {
     let left_out = (u32(camera.exposure.z) >> look) & 1u;
     if look == 0u || left_out == 1u {

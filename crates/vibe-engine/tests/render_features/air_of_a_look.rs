@@ -7,7 +7,7 @@ use crate::clear_air::{largest, middle};
 use crate::common::*;
 use crate::fog_curve::{assert_near, fog, knots, through, two_colours, View, AWAY, TOWARDS};
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::fog::{FogMode, FogSettings};
+use vibe_engine::renderer::fog::{FogKnot, FogMode, FogSettings};
 use vibe_engine::renderer::{LookAir, Material, Surface};
 
 /// The air that the wall stands for: towards the sun, and away from it.
@@ -174,6 +174,63 @@ fn req_rnd_160_a_look_without_bands_keeps_every_occlusion_of_a_material() {
     }
 }
 
+/// Black exponential fog that is not lit, of the depth 0.3 at the wall.
+fn black() -> FogSettings {
+    FogSettings {
+        enabled: true,
+        mode: FogMode::Exponential,
+        color: [0.0; 3],
+        density: 0.01,
+        height_falloff: 0.0,
+        lit: false,
+        ..FogSettings::default()
+    }
+}
+
+/// Criterion 5, with criterion 3 and ADR-0218: the air of a look away from the sun counts in
+/// fog that has a second colour. Other fog does not read it, so a look without bands that has
+/// this air alone says nothing there: no pixel changes with it, and where all pixels are lit
+/// at once its material keeps its occlusion, as where surfaces are lit as they are drawn. The
+/// wall has the light around it alone, with an occlusion of 1 of 255, in black fog that is not
+/// lit: of a curve of one colour without depth, and exponential.
+#[test]
+fn req_rnd_160_air_away_from_the_sun_that_the_fog_does_not_read_changes_no_pixel() {
+    let clear = FogSettings {
+        color: [0.0; 3],
+        ..fog(vec![FogKnot::new(1.0, [0.0; 3])], None)
+    };
+    // Both fogs are measured before one of them is judged.
+    let mut walls = Vec::new();
+    for (name, fog) in [("a curve", clear), ("exponential fog", black())] {
+        let seen = |surface, away: f32| {
+            let air = LookAir {
+                depth: [0.0; 3],
+                away: Some([away; 3]),
+            };
+            let wall = View {
+                surface,
+                air: Some(air),
+                lamp: false,
+                ..View::at(30.0)
+            };
+            wall.picture_of(occluded(1), Some(&fog))
+        };
+        let pair = |surface| Some((seen(surface, 0.0)?, seen(surface, 0.3)?));
+        let (without, deferred) = require_gpu!(pair(Surface::Deferred));
+        let (drawn_without, drawn) = pair(Surface::Forward).expect("a GPU");
+        let reds = [&without, &deferred, &drawn_without, &drawn].map(|wall| middle(wall).x);
+        println!("{name}: deferred {reds:?}, without the air and with it; then forward");
+        let changes = [(&without, &deferred), (&drawn_without, &drawn)].map(|(a, b)| largest(a, b));
+        walls.push((name, reds[0], changes, middle(&deferred), middle(&drawn)));
+    }
+    for (name, light, [deferred, forward], lit_at_once, drawn) in walls {
+        assert!(light > 0.0, "{name}: some light reaches the wall: {light}");
+        assert!(deferred == 0.0, "{name}, deferred: {deferred}");
+        assert!(forward == 0.0, "{name}, forward: {forward}");
+        assert_near(lit_at_once, drawn, name);
+    }
+}
+
 /// The share of the light around a wall that the pass which lights all pixels at once gives
 /// it beside a look of bands, for an occlusion of `shade` of 255: not below 1/128, which is
 /// the smallest step of the number that holds the row of the look above it (ADR-0218).
@@ -187,15 +244,7 @@ fn beside_bands(shade: u8) -> f32 {
 /// the engine before the air of looks.
 #[test]
 fn req_rnd_159_a_look_of_bands_shows_the_occlusion_of_its_material_as_before() {
-    let black = FogSettings {
-        enabled: true,
-        mode: FogMode::Exponential,
-        color: [0.0; 3],
-        density: 0.01,
-        height_falloff: 0.0,
-        lit: false,
-        ..FogSettings::default()
-    };
+    let black = black();
     let wall = View {
         bands: true,
         lamp: false,

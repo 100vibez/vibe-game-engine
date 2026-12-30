@@ -9,6 +9,9 @@ use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+mod in_effect;
+pub use in_effect::{rows_in_effect, rows_left_out};
+
 /// Named looks that one scene can hold.
 pub const MAX_LOOKS: usize = 15;
 
@@ -268,25 +271,6 @@ impl LookNames {
     }
 }
 
-/// The rows that the G-buffer leaves out, as bits (ADR-0218): their pixels are written as
-/// those of row 0, with the occlusion of the material as it is, to the last bit. A row is left
-/// out when its look has no bands (`without_bands`, from [`LookNames::without_bands`]) and its
-/// air does not count, which it does only in fog (`in_fog`) and if it is above 0; and only
-/// where row 0 is of that kind too, because the pass that lights all pixels at once reads
-/// such a pixel as row 0. A look of bands is never left out (REQ-RND-160).
-#[must_use]
-pub fn rows_left_out(rows: &LookRows, without_bands: u32, in_fog: bool) -> u32 {
-    let says_nothing = |row: usize| {
-        let no_air = rows[row].air == [0.0; 4] && rows[row].air_away == [0.0; 4];
-        (without_bands >> row) & 1 == 1 && (!in_fog || no_air)
-    };
-    if !says_nothing(0) {
-        return 0;
-    }
-    let named = (1..=MAX_LOOKS).filter(|row| says_nothing(*row));
-    named.fold(0, |bits, row| bits | (1u32 << row))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -406,46 +390,6 @@ mod tests {
         assert!(older.bands);
         assert_eq!(older.air, None);
         assert_eq!(older, SurfaceLook::named("toon"));
-    }
-
-    /// The rows of `looks` that the G-buffer leaves out, without fog and in it.
-    fn left_out(names: &mut LookNames, looks: &SurfaceLooks) -> [u32; 2] {
-        let (rows, plain) = (names.rows(looks), names.without_bands(looks));
-        [false, true].map(|in_fog| rows_left_out(&rows, plain, in_fog))
-    }
-
-    // REQ-RND-160, criterion 5: what keeps the occlusion of a material as it is.
-    #[test]
-    fn req_rnd_160_a_look_without_bands_is_left_out_while_its_air_does_not_count() {
-        let plain = |name: &str, depth: f32| SurfaceLook {
-            bands: false,
-            air: Some(LookAir {
-                depth: [depth, 0.0, 0.0],
-                away: None,
-            }),
-            ..SurfaceLook::named(name)
-        };
-        let mut looks = SurfaceLooks {
-            looks: vec![two_edges(), plain("hill", 0.4), plain("board", 0.0)],
-            default_look: None,
-        };
-        let names = &mut LookNames::default();
-        // Row 1 has bands. The air of row 2 counts in fog, row 3 has none.
-        assert_eq!(left_out(names, &looks), [0b1100, 0b1000]);
-        looks.looks[1].air.as_mut().expect("its air").away = Some([0.0; 3]);
-        assert_eq!(left_out(names, &looks)[1], 0b1000, "air towards the sun");
-        // A pixel without a row is read as the look of materials that name none.
-        looks.default_look = Some("wood".into());
-        assert_eq!(left_out(names, &looks), [0, 0], "which has bands here");
-        looks.default_look = Some("hill".into());
-        assert_eq!(left_out(names, &looks), [0b1100, 0], "and air here");
-        looks.default_look = Some("board".into());
-        assert_eq!(left_out(names, &looks), [0b1100, 0b1000]);
-        // A row whose look the scene does not hold is written as before looks had air.
-        looks.looks.pop();
-        looks.default_look = None;
-        assert_eq!(names.row_of(Some("gone")), 4);
-        assert_eq!(left_out(names, &looks), [0b0100, 0]);
     }
 
     #[test]
