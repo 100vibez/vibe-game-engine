@@ -46,7 +46,8 @@ A scene SHALL be able to say for level water how much light it takes on each met
 ## What a viewer misses
 
 - **With `SkyAndProbes` (Low, Medium):** the bank and what stands in the water are not mirrored unless a reflection probe holds them.
-- **With `Blended` (Low):** the bed does not waver with the ripples. It fades evenly, instead of losing its red first; the colour of the water, which comes in by depth, still turns deep water green or brown. What stands in the water has the depth of the bed around it, and not its own.
+- **With `Blended` (Low):** the bed does not waver with the ripples. It fades evenly, instead of losing its red first; the colour of the water, which comes in by depth, still turns deep water green or brown. What stands in the water has the depth of the bed around it, and not its own. Clear water over a bright bed is grey-brown here, where the levels above are green.
+- **With `MirroredView` (High, Ultra):** terrain is not drawn in the view yet (issue #1620). Beside such ground the water mirrors the models and the sky, and not the hillsides.
 - **With `FromPicture`:** the bed is what the picture has. Where the ripples would show a part of it that a thing hides or that lies outside of the picture, the water shows the part straight below instead.
 - **On every level:** the bed lies where it is drawn. A look into real water lifts it, by about a quarter of its depth from above.
 
