@@ -200,7 +200,7 @@ impl ObjectTable {
         // Each piece by itself: the pieces of a large mesh share a row, and one at another height
         // is no water.
         let is_water = |object: &DrawObject| {
-            let same = |index: &usize| std::ptr::eq(&self.objects[*index], object);
+            let same = |index: &usize| std::ptr::eq(&raw const self.objects[*index], object);
             water_objects.iter().any(same)
         };
         let water = if water_objects.is_empty() {
