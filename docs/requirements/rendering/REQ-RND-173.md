@@ -23,7 +23,7 @@ The width is not a setting. It follows from the size of the sun in the sky: 0.93
 
 1. Under a sun straight above, on the High level, the floor below the straight edge of a slab 10 m and 40 m above it has the part of the sun's light that the open part of the sun's disc gives, within 0.08, at half a radius of the sun to each side of the middle of the edge and in the middle.
 2. Where the slab lies on the floor, the floor 3 cm beside it has more than 0.98 of the light that it has without the slab.
-3. Under the edge of a slab 0.1 m above the floor, the floor 3 cm inside its shadow is as dark with a second slab 30 m above the first one, with its edge over the same line, as without it, within 0.02.
+3. Under the edge of a slab 0.1 m above the floor, the floor 3 cm inside its shadow is as dark with a second slab 30 m above the floor, whose edge is 5 cm further inside, as without it, within 0.02.
 4. The Low level keeps the edge of one width that it had, and its pictures stay the same to the byte. So do those of any settings with `edge_taps` 0.
 5. An open flat floor does not shadow itself (REQ-RND-072, criterion 5).
 
@@ -39,7 +39,7 @@ The width is not a setting. It follows from the size of the sun in the sky: 0.93
 
 ## Limits
 
-- The map holds only the caster nearest to the sun. Where a leaf hangs high above a branch that is near the ground, the edge has the width of the leaf.
+- The map holds only the caster nearest to the sun. Where a crown hides a branch that is near the ground from the sun completely, the map knows only the crown: the shadow of the branch is as soft as that of the crown.
 - Things at different distances that hide the sun from the same place give one width. Each counts by the share of the sun that a read stands for, so the nearest to the surface counts most.
 - The search has few reads. The part of the light in an edge is within 0.09 of the right one with the reads of High and within 0.25 with those of Medium, for one straight edge in any direction, 2 m to 80 m away, by calculation.
 - The edge is never narrower than 1.5 texels of the map to each side. In the far maps that is wider than what the sun makes from a near caster.
