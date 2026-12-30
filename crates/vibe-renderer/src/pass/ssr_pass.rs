@@ -284,7 +284,13 @@ impl Node for SsrPass {
 
         // Create SSR parameters
         let mixes_frames = resources.settings.anti_aliasing == AntiAliasingMode::TAA;
-        let ssr_params = SsrParams::from_settings(&self.settings, ctx.frame_index, mixes_frames);
+        let mut ssr_params =
+            SsrParams::from_settings(&self.settings, ctx.frame_index, mixes_frames);
+        if !resources.camera_lists.water_objects.is_empty() {
+            // Level water has the greatest roughness there is, and it sends no ray at any limit.
+            let below_water = 1.0_f32.next_down();
+            ssr_params.roughness_threshold = ssr_params.roughness_threshold.min(below_water);
+        }
 
         let projection = resources.camera_projection;
         let camera_params = SsrCameraParams {

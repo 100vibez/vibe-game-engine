@@ -165,6 +165,8 @@ fn req_rnd_093_no_pass_before_the_water_lights_it() {
                 sheet
             }
             .build();
+            // With the water alone the pass of the solid surfaces ends before it lights anything.
+            scene.cube(Vec3::new(-2., 0.5, 0.), Vec3::ONE, matte(0.5, 0.5, 0.5));
             scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE));
             let mut config = config(surface);
             config.debug.water_unlit = water_unlit;
@@ -280,7 +282,7 @@ fn req_rnd_093_the_water_sends_no_ray_at_any_limit_of_the_reflections() {
         };
         let ground = require_gpu!(hit(1., false));
         assert!(ground > 0.5, "the mask shows no hit on smooth ground");
-        for limit in [0.6, 0.999, 1.] {
+        for limit in [0.6, 0.999, 1., 1.01] {
             let water = hit(limit, true).expect("same GPU");
             println!("{surface:?}: a mask of {water} at the limit {limit}, {ground} on ground");
             assert!(water == 0., "{surface:?}: a ray at {limit}");
