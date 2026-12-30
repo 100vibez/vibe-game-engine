@@ -72,7 +72,7 @@ They are so long and so flat that they do not flicker: in the drive of criterion
 | 2 | `req_rnd_164_each_wave_goes_at_the_speed_of_its_length` in `crates/vibe-renderer/src/water/wind.rs` |
 | 3 | `req_rnd_164_all_counts_of_waves_are_as_steep_as_the_wind` in the same file, `req_rnd_164_far_water_shows_the_sun_with_four_waves_as_with_sixteen` in `level_water_wind.rs` |
 | 4 | `req_rnd_164_a_pond_has_shorter_waves_than_a_lake` and the test of criterion 3 in `wind.rs` |
-| 5 | `req_rnd_164_the_sun_on_far_water_does_not_flicker_in_a_drive_past`. Without the fold into the roughness it measures 25 in place of 2 to 4, and fails |
+| 5 | `req_rnd_164_the_sun_on_far_water_does_not_flicker_in_a_drive_past`. Without the fold into the roughness it measures 20 with four waves in place of 4, and fails |
 | 6 | `req_rnd_164_the_ripples_of_a_wind_are_at_the_time_of_the_world` |
 | 7 | `req_rnd_164_the_water_is_calmer_near_its_bank` |
 | 8 | `req_rnd_164_the_strongest_wind_never_looks_past_the_part_that_is_drawn` in `crates/vibe-renderer/src/water/mirror.rs`, and `req_rnd_164_the_steepest_slope_is_that_of_a_small_ripple_on_a_steep_wave` in `wind.rs`; `req_rnd_164_the_mirror_of_a_strong_wind_has_what_stands_beside_the_pond` in `level_water_wind.rs` |
