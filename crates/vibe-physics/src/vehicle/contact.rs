@@ -1,11 +1,10 @@
 //! The ground under a wheel (REQ-PHYS-042).
 
-use crate::rapier::geometry::Ball;
-use crate::rapier::math::Pose;
 use crate::rapier::pipeline::QueryFilter as LibraryFilter;
 use glam::{Quat, Vec3};
 use vibe_core::ecs::Entity;
 
+use super::carry::{carrying, Carried, Steepest};
 use super::components::Wheel;
 use super::math::turned;
 use crate::world::PhysicsWorld;
@@ -30,47 +29,48 @@ pub(super) struct Touch {
     pub point: Vec3,
     /// The normal of the ground there, out of the ground.
     pub normal: Vec3,
+    /// What part of its load the wheel has there: one, and less on ground within
+    /// [`FADE`](super::carry::FADE) degrees of the steepest and on the ground under such.
+    pub weight: f32,
+    /// What part this is of all that the wheel stands on: one for a wheel on one ground.
+    pub part: f32,
 }
 
 /// The ground under a wheel, between the end of its bump and the end of its droop.
 ///
 /// A ball of the size of the tyre is cast down along the up axis of the body. A ball rolls
 /// over the edge between two faces of a road with a normal that turns from one to the
-/// other, where a ray would jump. Ground steeper than `least_cosine` allows is a wall
-/// beside the wheel: then a ray under the centre of the wheel looks for the ground, which
-/// the ball touched later than the wall.
-pub(super) fn ground_under(
+/// other, where a ray would jump.
+///
+/// Every part that the ball meets on its way answers for itself: each collider, and each
+/// triangle of a mesh. A part whose face is steeper than `steepest` allows is a wall beside
+/// the wheel: the ball passes it and goes on down, whether it is in the wall or only
+/// touches it, and the first part that can carry the wheel is its ground (issue #1712).
+/// The face decides, not the direction from the touched point to the ball: at the edge of
+/// a wall that direction can lean up like ground. A face seen from behind carries nothing.
+///
+/// Mostly that is one ground. Ground that fades carries a part of the load, and the ground
+/// that the ball meets after it carries the rest: then the wheel stands on both. `found` is
+/// room for the search, kept from wheel to wheel.
+pub(super) fn ground_under<'a>(
     world: &PhysicsWorld,
     filter: LibraryFilter<'_>,
     frame: &Frame,
-    wheel: &Wheel,
-    least_cosine: f32,
-) -> Option<Touch> {
+    wheel: &'a Wheel,
+    steepest: &Steepest,
+    found: &'a mut Vec<Carried>,
+) -> impl Iterator<Item = Touch> + 'a {
     let top = frame.origin + turned(frame.rotation, wheel.centre) + frame.up * wheel.bump;
     let reach = wheel.bump + wheel.droop;
-    let ball = Ball::new(wheel.radius);
-    let start = Pose::from_parts(top, Quat::IDENTITY);
-    let hit = world.first_touched(&ball, &start, -frame.up, reach, filter)?;
-    if hit.normal.dot(frame.up) >= least_cosine {
-        return Some(Touch {
-            entity: hit.entity,
-            travel: wheel.bump - hit.distance,
-            point: hit.point,
-            normal: hit.normal,
-        });
-    }
-    let longest = reach + wheel.radius;
-    let hit = world.first_on_ray(top, -frame.up, longest, true, filter)?;
-    let cosine = hit.normal.dot(frame.up);
-    if cosine < least_cosine {
-        return None;
-    }
-    // How far the ball goes down until it touches the face that the ray met.
-    let down = (hit.distance - wheel.radius / cosine).max(0.0);
-    (down <= reach).then_some(Touch {
-        entity: hit.entity,
-        travel: wheel.bump - down,
-        point: hit.point,
-        normal: hit.normal,
+    let sizes = (wheel.radius, reach);
+    carrying(world, filter, (top, frame.up), sizes, steepest, found);
+    let all: f32 = found.iter().map(|carried| carried.weight).sum();
+    found.iter().map(move |carried| Touch {
+        entity: carried.entity,
+        travel: wheel.bump - carried.distance,
+        point: carried.point,
+        normal: carried.normal,
+        weight: carried.weight,
+        part: carried.weight / all,
     })
 }

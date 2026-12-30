@@ -3,7 +3,7 @@
 use super::*;
 
 /// The disc is 9 pixels wide with these lines.
-const SUN: Way = Way {
+pub(super) const SUN: Way = Way {
     lines: 1080,
     size: 9.0,
     step: 2.0,
@@ -11,13 +11,13 @@ const SUN: Way = Way {
 };
 
 /// A sun straight ahead over nothing. It is weak, so that the sky stays far below white.
-fn scene() -> TestScene {
+pub(super) fn scene() -> TestScene {
     let mut scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
     scene.sun(DirectionalLight::new(Vec3::Z, Vec3::ONE).with_intensity(0.02));
     scene
 }
 
-fn view(scene: &TestScene) -> Option<HeadlessRenderer> {
+pub(super) fn view(scene: &TestScene) -> Option<HeadlessRenderer> {
     SUN.renderer_with(scene, only_glow(), |config| {
         config.debug.uniform_sky = None;
     })

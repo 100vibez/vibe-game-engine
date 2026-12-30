@@ -36,8 +36,8 @@ pub struct CameraUniformPbr {
     pub camera_position: [f32; 4],
     /// From the picture back to the world.
     pub inverse_view_proj: [[f32; 4]; 4],
-    /// The factor of the exposure of the camera (x), which the glow of materials is
-    /// multiplied by before it is stored (ADR-0040).
+    /// The factor of the exposure of the camera (x), which the glow of materials is stored
+    /// with (ADR-0040). The rows that [`rows_left_out`](crate::rows_left_out) gives, as bits (z).
     pub exposure: [f32; 4],
 }
 

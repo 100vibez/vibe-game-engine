@@ -17,7 +17,8 @@ struct SsrParams {
     roughness_threshold: f32,
     edge_fade_distance: f32,
     intensity: f32,
-    _padding: f32,
+    // Not 0 in a frame with the marks of level water.
+    has_marks: u32,
 
     // Which pixel of a block is traced, when there is one ray for several.
     traced_pixel: vec2<u32>,
@@ -43,6 +44,8 @@ struct CameraParams {
 @group(1) @binding(1) var gbuffer_normal: texture_2d<f32>;
 @group(1) @binding(2) var gbuffer_roughness: texture_2d<f32>;
 @group(1) @binding(3) var gbuffer_sampler: sampler;
+// Not 0 at a pixel of level water. Something else in a frame without: see `has_marks`.
+@group(1) @binding(4) var water_marks: texture_2d<f32>;
 
 @group(2) @binding(0) var hiz_pyramid: texture_2d<f32>;
 @group(2) @binding(1) var hiz_sampler: sampler;
@@ -284,8 +287,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     // Early out for rough surfaces. The roughness is that of what mirrors (`mirror_of`):
-    // the surface, or its clear coat.
-    if roughness > params.roughness_threshold {
+    // the surface, or its clear coat. At the limit itself a surface has no reflection left, but
+    // its rays count for the smoother ones beside it.
+    // Level water has its mirror already, whatever the limit.
+    let is_water = params.has_marks != 0u && textureLoad(water_marks, traced, 0).r > 0.0;
+    if roughness > params.roughness_threshold || is_water {
         textureStore(output_hit_uv, pixel, vec4<f32>(0.0));
         textureStore(output_mask, pixel, vec4<f32>(0.0));
         return;
