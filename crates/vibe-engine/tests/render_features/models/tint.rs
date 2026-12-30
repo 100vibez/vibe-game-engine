@@ -220,12 +220,12 @@ fn req_rnd_172_a_tint_comes_and_goes() {
 
     // White is as none, to the byte.
     renderer.world_mut().insert(placed, Tint::default());
-    assert!(renderer.render_hdr(2).expect("a picture") == without);
+    assert_eq!(renderer.render_hdr(2).expect("a picture"), without);
     for tint in [TINT, Vec3::new(1.0, 0.5, 0.5)] {
         renderer.world_mut().insert(placed, Tint::new(tint));
         let [_, sheet] = squares(&renderer.render_hdr(2).expect("a picture"));
         near(sheet, squares(&without)[1] * tint, "a tint in play");
     }
     renderer.world_mut().remove::<Tint>(placed);
-    assert!(renderer.render_hdr(2).expect("a picture") == without);
+    assert_eq!(renderer.render_hdr(2).expect("a picture"), without);
 }
