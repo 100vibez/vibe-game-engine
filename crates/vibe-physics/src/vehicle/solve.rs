@@ -89,6 +89,12 @@ pub(super) struct Patch {
     /// The approach to the ground, in m/s, at which the wheel reaches the end of its bump
     /// in this step.
     pub fastest_approach: f32,
+    /// What part of its load the wheel has on this ground: one, and less on ground that
+    /// fades before the steepest and on the ground under such.
+    pub weight: f32,
+    /// The impulse of the spring and the damper that the wheel does not give in this step
+    /// because this ground carries only a part of its load.
+    pub eased: f32,
     /// The most impulse of the tyre in any direction along the ground: its grip.
     pub grip: f32,
     /// The most impulse of the tyre to its side. Less than the grip at a small slip angle.
@@ -115,10 +121,24 @@ impl Patch {
 
     /// Stops the wheel at the end of its bump, without a bounce: the body comes no nearer
     /// to the ground in this step than the wheel has travel left.
+    ///
+    /// On ground that carries only a part of the load of the wheel the stop gives that
+    /// part of what it would give on ground that carries all of it, where the spring had
+    /// taken `eased` more of the approach before it. It gives way as a soft constraint
+    /// does, the more the less the ground carries, and gives nothing on ground that
+    /// carries nothing: so the stop fades as the spring does (Catto 2011, "Soft
+    /// Constraints", Game Developers Conference).
     fn stop_at_bump(&mut self, body: &mut Moving) {
         let approach = -self.slide(body).dot(self.normal);
         let mass = body.mass_along(self.normal, self.point);
-        let stop = (self.stop + (approach - self.fastest_approach) * mass).max(0.0);
+        let wanted = (approach - self.fastest_approach) * mass;
+        let more = if self.weight < 1.0 {
+            let give = (1.0 - self.weight) / self.weight;
+            (wanted - self.eased - give * self.stop) / (1.0 + give)
+        } else {
+            wanted
+        };
+        let stop = (self.stop + more).max(0.0);
         body.push(self.normal * (stop - self.stop), self.point);
         self.stop = stop;
     }

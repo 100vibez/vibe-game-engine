@@ -316,7 +316,9 @@ pub struct DebugSettings {
     /// it. The viewport of an editor sets it; a game never does.
     pub shadow_only_shown: bool,
     /// Leaves out the pass that lights level water, so that its pixels show what the passes
-    /// before it left there. Nothing else may light them (REQ-RND-093, criterion 6).
+    /// before it left there. None of these may light them (REQ-RND-093, criterion 6). For this look
+    /// the reflections have to be [`crate::Reflections::SkyOnly`]: the pass that is left out also
+    /// marks the water for the reflections on the screen, which come later and could light it.
     pub water_unlit: bool,
 }
 
