@@ -42,8 +42,8 @@ pub struct SsrResolveParams {
     pub traced_pixel: [u32; 2],
     /// The roughness above which the search sends no ray.
     pub roughness_limit: f32,
-    /// Padding for 16-byte alignment.
-    pub _padding: u32,
+    /// Not 0 in a frame where level water has marked its pixels.
+    pub has_marks: u32,
 }
 
 impl SsrResolveParams {
@@ -66,7 +66,7 @@ impl SsrResolveParams {
             cone_borders: 0,
             traced_pixel: [0, 0],
             roughness_limit: 1.0,
-            _padding: 0,
+            has_marks: 0,
         }
     }
 }

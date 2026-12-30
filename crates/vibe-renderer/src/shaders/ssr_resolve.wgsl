@@ -31,7 +31,8 @@ struct ResolveParams {
     traced_pixel: vec2<u32>,
     // The roughness above which the search sends no ray.
     roughness_limit: f32,
-    _padding: u32,
+    // Not 0 in a frame with the marks of level water. Without, `water_marks` is something else.
+    has_marks: u32,
 }
 
 // ============================================================================
@@ -488,7 +489,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // Level water has its mirror already.
-    if textureLoad(water_marks, pixel, 0).r > 0.0 {
+    if params.has_marks != 0u && textureLoad(water_marks, pixel, 0).r > 0.0 {
         return vec4<f32>(scene.rgb, 1.0);
     }
     // Most pixels of most pictures reflect nothing that is on the screen. Without the
