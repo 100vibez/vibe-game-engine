@@ -74,6 +74,9 @@ pub const SOON: f32 = 0.3;
 /// How fast a boom goes in and out, in m/s: 0.17 m in a frame of a sixtieth of a second.
 /// Only before something solid that is there already it goes in at once.
 pub const PACE: f32 = 10.0;
+/// Near the car it goes slower, at most so many times its distance from it in a second: else the
+/// car whirls through the picture. It is 2.1 degrees in a frame.
+const NEARER: f32 = 2.2;
 /// A boom that is shorter than this lifts the camera over the roof, in metres: by how much,
 /// and over how many metres of its length it does so.
 const LIFTS: (f32, f32, f32) = (3.0, 1.2, 2.0);
@@ -254,8 +257,28 @@ impl Way {
         first + free(world, car, corner, self.end).0 * second
     }
 
+    /// The most of its first `long` metres that a ball comes to on a straight way from
+    /// `before`, where the camera was: nearer to the car until that way is free. At the car it
+    /// is, since the boom was free there a frame ago.
+    fn is_open_from(&self, before: Vec3, long: f32, (world, car): (&PhysicsWorld, Entity)) -> f32 {
+        let is_met = |long: f32| free(world, car, before, self.at(long)).1.is_some();
+        if !is_met(long) {
+            return long;
+        }
+        let (mut open, mut shut) = (0.0, long);
+        for _ in 0..HALVED {
+            let middle = f32::midpoint(open, shut);
+            if is_met(middle) {
+                shut = middle;
+            } else {
+                open = middle;
+            }
+        }
+        open
+    }
+
     /// The same way with the car elsewhere, and turned to the left by an angle in radians.
-    fn moved(&self, by: Vec3, turn: f32) -> Self {
+    pub(crate) fn moved(&self, by: Vec3, turn: f32) -> Self {
         let turn = Quat::from_rotation_y(turn);
         let place = |at: Vec3| self.hub + by + turn * (at - self.hub);
         Self {
@@ -266,7 +289,7 @@ impl Way {
     }
 
     /// The way with its end high enough over the ground under it.
-    fn over_ground(mut self, world: &PhysicsWorld, car: Entity) -> Self {
+    pub(crate) fn over_ground(mut self, world: &PhysicsWorld, car: Entity) -> Self {
         self.end = lifted(world, car, self.end);
         self
     }
@@ -366,24 +389,11 @@ impl Boom {
     ) -> Vec3 {
         let way = way.over_ground(world, car);
         let full = way.long();
-        let mut now = way.is_free(world, car);
-        if let Some(before) = self.eye {
-            // Nearer to the car until the way from the last place is free: at the car it
-            // is, since the boom was free there a frame ago.
-            let is_met = |long: f32| free(world, car, before, way.at(long)).1.is_some();
-            if is_met(now) {
-                let (mut open, mut shut) = (0.0, now);
-                for _ in 0..HALVED {
-                    let middle = f32::midpoint(open, shut);
-                    if is_met(middle) {
-                        shut = middle;
-                    } else {
-                        open = middle;
-                    }
-                }
-                now = open;
-            }
-        }
+        let free_now = way.is_free(world, car);
+        let now = match self.eye {
+            Some(before) => way.is_open_from(before, free_now, (world, car)),
+            None => free_now,
+        };
         // Where the car will be, as far as it can go there. On the way it turns by half.
         let part = LOOKS.iter().zip(going.boom).map(|(after, turned)| {
             let half = Quat::from_rotation_y(going.turn * after / 2.0);
@@ -394,7 +404,8 @@ impl Boom {
         });
         let part = part.fold(1.0, f32::min);
         let wanted = now.min(self.ahead.see(part, seconds) * full);
-        let most = PACE * seconds;
+        let near = self.eye.map_or(full, |eye| eye.distance(way.hub));
+        let most = PACE.min(NEARER * near) * seconds;
         let long = match self.long {
             None => now,
             Some(long) if wanted < long => (long - most).max(wanted).min(now),

@@ -21,9 +21,9 @@ use vibe_engine::renderer::QualityTier;
 
 use crate::chase::{Chase, CHECKS};
 use crate::flow::{Flow, Stage};
-use crate::game::{Car, Driven, Keys, VIEWS};
+use crate::game::{Car, Driven, Keys};
 use crate::look;
-use crate::views::View;
+use crate::views::{self, View};
 
 /// The frames in which everything is there before the drive begins.
 const READY: u32 = 60;
@@ -124,6 +124,18 @@ impl Proof {
         let has_begun = self.drives[self.turn].iter().any(|d| !d.frames.is_empty());
         self.turn > 0 && !has_begun && station > HALF
     }
+
+    /// Adds a frame of the drive. At its end the next one begins: gives its level, if there is
+    /// one more.
+    fn drives_on(&mut self, frame: Duration, chase: &Chase, station: f64) -> Option<QualityTier> {
+        let view = usize::from(!chase.from_the_seat());
+        self.drives[self.turn][view].add(frame, station);
+        if station <= END {
+            return None;
+        }
+        self.turn += 1;
+        LEVELS.get(self.turn).copied()
+    }
 }
 
 /// Adds the measured drive when it is asked for.
@@ -198,14 +210,9 @@ fn run(
         press(&mut proof, key);
         return;
     }
-    let (turn, view) = (proof.turn, usize::from(!chase.from_the_seat()));
-    proof.drives[turn][view].add(frame, driven.station);
-    if driven.station > END {
-        proof.turn += 1;
-        if let Some(level) = LEVELS.get(proof.turn) {
-            state.1.set(look::render_config_at(*level));
-            press(&mut proof, KeyCode::Backspace);
-        }
+    if let Some(level) = proof.drives_on(frame, &chase, driven.station) {
+        state.1.set(look::render_config_at(level));
+        press(&mut proof, KeyCode::Backspace);
     }
 }
 
@@ -223,7 +230,7 @@ fn wanted(flow: &Flow, keys: &Keys, chase: &Chase, station: f64) -> Option<KeyCo
     } else {
         View::Near
     };
-    (chase.view() != view).then_some(VIEWS[view.number()])
+    (chase.view() != view).then_some(views::KEYS[view.number()])
 }
 
 /// One frame of the fixed eyes: the next one, or its picture. The car stands there.

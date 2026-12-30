@@ -74,7 +74,7 @@ the road. It stands until the throttle is pressed.
 | `S` or down | Brake. At a standstill it drives backwards |
 | `A` `D` or left, right | Steering |
 | `C` `V` | The next view, and the one before |
-| `1` to `7` | Each view: see [the views](#the-views) |
+| `1` to `6` | Each view: see [the views](#the-views) |
 | `Q` `E`, or the mouse with a button held | Looks around the car, in the views 1 and 2 |
 | `R` | Puts the car back on the road, 8 m before where it is |
 | Backspace | Takes the car back to the start |
@@ -97,11 +97,14 @@ cut, and its name is shown for a second and a half.
 | `4` | Bonnet | 1.15 ahead, 1.06 high, on the body |
 | `5` | Bumper | 2.25 ahead, 0.45 high, on the body. The body is not drawn, its shadow is |
 | `6` | Driver's seat | At the head of the driver |
-| `7` | From the front | 5.2 ahead, 2.4 to the side with more room, 1.1 high, looking back. To look at the car, not to drive |
 
-In the views 1, 2, 3 and 7 a ball goes from the car to the camera in every frame, so that nothing
+A seventh view, from the front, 5.2 ahead and looking back, is coming. No key chooses it yet: when
+the nose of the car is at a wall, a corner of the car can be behind that camera.
+
+In the views 1, 2 and 3 a ball goes from the car to the camera in every frame, so that nothing
 solid is between them. The camera begins to go nearer 0.3 s before it must, and lifts over the roof
-when less than 3 m is left. Leaves are not solid: a high view goes through them.
+when less than 3 m is left. Leaves and limbs are not solid: a high view goes through
+them, and when the car leaves the road a limb can stand before view 2.
 
 The trunks of a pack are solid up to 3 m, and view 2 is higher than that. **As a stopgap** the
 program makes them longer, to at most 8 m, for the camera alone: a car does not meet that part. It
@@ -134,7 +137,7 @@ pedal.
 | Variable | What it does |
 |---|---|
 | `COPPER_FILM=<folder>` | The proof run is driven and written as pictures, 30 for a second |
-| `COPPER_FILM_VIEW=<1 to 7>` | The film is from this view, not from the first one |
+| `COPPER_FILM_VIEW=<1 to 6>` | The film is from this view, not from the first one |
 | `COPPER_FILM_SEAT=1` | The film is from the driver's seat, not from behind the car |
 | `COPPER_FILM_END=<station>` | The film ends at this station of the survey |
 | `COPPER_CHECKS=<folder>` | Writes `A.png`, `C.png` and `B.png` from the three fixed eyes |
@@ -161,7 +164,7 @@ and `gutter` takes the right wheels through the pools, which the proof run leave
 |---|---|
 | `cargo run --release -p copper-cut --bin stills -- drive` | Draws the first 420 m without a window, from the seat and from behind, at the medium and the high level, and says how long the frames took |
 | `cargo run --release -p copper-cut --bin stills -- <folder> pad-front pad-left pad-rear` | Draws the car alone on a level pad under the light of the road, from the three eyes of its accepted paintings, each with the sun on the side that it sees. `COPPER_SIZE=5000x2770` (the side: `5000x1600`) is the size of the paintings, `COPPER_PAD_FLAG=1` puts a flag in the beam of the sun, `COPPER_PAD_BOX=0` leaves out the box that the car mirrors. The air of the road veils the car from these eyes: `COPPER_LOOK_HAZE=0 COPPER_LOOK_SHAFTS=0 COPPER_LOOK_AIR=100000000` takes it away |
-| `COPPER_ROUTE=<pack> cargo run --release -p copper-cut --bin stills -- <folder> route 0 120` | Draws the car at these stations of the route, from the seat and from outside. Without stations it draws every 120 m. `size 1250` draws it there from behind, from the side and from straight above, to compare it with the road. `views 120 650` draws the car at these stations from all seven views |
+| `COPPER_ROUTE=<pack> cargo run --release -p copper-cut --bin stills -- <folder> route 0 120` | Draws the car at these stations of the route, from the seat and from outside. Without stations it draws every 120 m. `size 1250` draws it there from behind, from the side and from straight above, to compare it with the road. `views 120 650` draws the car at these stations from the six views and, as number 7, from the one that is coming |
 | `COPPER_ROUTE=<pack> cargo run --release -p copper-cut --bin stills -- <folder> route-drive` | Drives the route by itself to its end, says how far the car was from its lane and whether a wheel lost the ground, and draws the drive from both views at `COPPER_LEVEL`. Its times are of frames that are each waited for, which is longer than in a game |
 | `COPPER_PROOF=<folder> cargo run --release -p copper-cut` | Drives them twice in the window without a sound, presses the keys for the view and the restart, writes the three fixed eyes, says how long the frames took, and ends within two minutes |
 

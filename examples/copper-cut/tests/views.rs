@@ -1,24 +1,39 @@
 //! What every view must keep on a route: the camera is never in or behind something solid,
 //! the car is in its picture, it neither jumps nor whirls, and it stays over the ground.
 //!
+//! A jump is a movement of the camera that neither following the car nor standing still
+//! explains: more than [`MOVES`] in a frame in the axes of the car, and also in the axes of the
+//! world with the travel of the car taken out. A wall that turns the car by 2 degrees in a frame
+//! moves a camera that stands still 11 m behind it by 0.4 m in the axes of the car. The frames
+//! over the limit in one of the two are told. So that the car does not leave a camera that
+//! stands still, its whole box stays in the picture, and the direction to its middle turns by at
+//! most [`TURNS`] in a frame, as the picture does.
+//!
+//! `COPPER_TRACE=<folder>` keeps what each view saw in the scrapes, to draw it: see `trace` of
+//! the stills.
+//!
 //! These drives need a pack: `COPPER_ROUTE=<pack> cargo test --release -p copper-cut --test
 //! views -- --nocapture`. Without one they say that they were not run.
 
+mod offered;
 mod scraping;
 
 use copper_cut::boom::{Look, HUB};
 use copper_cut::car;
 use copper_cut::chase::{Chase, Seen, Shot};
+use copper_cut::driving::Controls;
 use copper_cut::route::Route;
 use copper_cut::sim::Sim;
 use copper_cut::views::{Mount, View};
+use offered::{is_offered, judge_the_coming};
 use scraping::{among, pack, scrape_seen};
 use vibe_engine::core::Pose;
 use vibe_engine::physics::{PhysicsWorld, QueryFilter};
 use vibe_engine::prelude::*;
 
 /// The limits, fixed before the first run. The place of the camera against the car moves at
-/// most so far in a frame, in metres, and the view turns at most so far, in degrees.
+/// most so far in a frame, in metres. Seen from the camera, neither the picture nor the middle
+/// of the car turns by more than so far in a frame without a cut, in degrees.
 const MOVES: f32 = 0.25;
 const TURNS: f32 = 3.0;
 /// The camera is at least so far over the ground, in metres.
@@ -39,7 +54,17 @@ enum Fault {
     OutOfPicture,
     Moves,
     Turns,
+    Swings,
     Low,
+}
+
+/// How far a view moved in a frame, in metres: in the axes of the car, and in those of the world
+/// without the travel of the car. And the station.
+#[derive(Debug, Clone, Copy, Default)]
+struct Moved {
+    in_the_car: f32,
+    in_the_world: f32,
+    station: f64,
 }
 
 /// What was seen of one view.
@@ -50,13 +75,20 @@ struct Watched {
     frames: u32,
     shortened: u32,
     least: f32,
-    most: (f32, f32),
-    /// The same way of the place of the camera without the turning of the car: how far it
-    /// moves from the car in the axes of the world. It is told and not judged.
-    steady: f32,
-    /// Of the frames in which it moved too far, those in which it would be in or behind
-    /// something if it had stayed where it was beside the car.
-    forced: u32,
+    /// The frame with the largest movement in the axes of the car, and the one in the world.
+    worst: [Moved; 2],
+    /// The frames over the limit only in the axes of the car, and only in the world.
+    alone: [u32; 2],
+    /// The most that the picture turned in a frame, in degrees.
+    turned: f32,
+    /// The most that the middle of the car turned in a frame as the camera sees it, in degrees.
+    swung: f32,
+    /// The frames with a shortened boom in which not all of the car is in the picture.
+    cropped: u32,
+    /// The most that the view from before the car rose over the nose, from 0 to 1.
+    risen: f32,
+    /// What it saw, a line for each frame.
+    trace: String,
     /// The frames in which the camera without a boom would be in or behind something.
     bare: u32,
     lowest: f32,
@@ -74,9 +106,13 @@ impl Watched {
             frames: 0,
             shortened: 0,
             least: f32::MAX,
-            most: (0.0, 0.0),
-            steady: 0.0,
-            forced: 0,
+            worst: [Moved::default(); 2],
+            alone: [0, 0],
+            turned: 0.0,
+            swung: 0.0,
+            cropped: 0,
+            risen: 0.0,
+            trace: String::new(),
             bare: 0,
             lowest: f32::MAX,
             faults: Vec::new(),
@@ -96,12 +132,7 @@ impl Watched {
             seat: None,
         };
         let shot = self.chase.shot(&car, (course, world), FRAME);
-        let filter = QueryFilter::new().excluding(sim.car).without_sensors();
-        let hits = |from: Vec3, to: Vec3| {
-            let way = to - from;
-            let hit = world.ray_cast_filtered(from, way, way.length(), true, &filter);
-            hit.is_some()
-        };
+        let hits = |from: Vec3, to: Vec3| hit(sim, from, to).is_some();
         self.frames += 1;
         let mut found = Vec::new();
         if is_in_or_behind(&shot, &body, self.view, &hits) {
@@ -115,75 +146,106 @@ impl Watched {
             let bare = Shot { place, ..shot };
             self.bare += u32::from(is_in_or_behind(&bare, &body, self.view, &hits));
         }
+        self.risen = self.risen.max(self.chase.rise.part());
         let is_short = self.chase.boom.short > SHORT;
         self.shortened += u32::from(is_short);
         self.least = self.least.min(shot.place.distance(body.position));
-        if !is_short {
-            let out = out_of_picture(&shot, &body, self.view);
-            if out > 0.0 {
-                found.push((Fault::OutOfPicture, out));
-            }
+        let out = out_of_picture(&shot, &body, self.view);
+        self.cropped += u32::from(is_short && out > 0.0);
+        // The view along the flank is judged by its rear wheel, and only on a free way.
+        if out > 0.0 && !(is_short && self.view == View::Low) {
+            found.push((Fault::OutOfPicture, out));
         }
-        let down = world.ray_cast_filtered(shot.place, Vec3::NEG_Y, 30.0, true, &filter);
-        let over = down.map_or(30.0, |hit| hit.distance);
+        let down = hit(sim, shot.place, shot.place + Vec3::NEG_Y * 30.0);
+        let over = down.unwrap_or(30.0);
         self.lowest = self.lowest.min(over);
         if over < OVER_GROUND {
             found.push((Fault::Low, over));
         }
         if let Some((last, stood)) = self.before.filter(|_| !shot.is_cut) {
-            let from_car =
-                |shot: &Shot, body: &Pose| body.rotation.inverse() * (shot.place - body.position);
-            let moved = from_car(&shot, &body).distance(from_car(&last, &stood));
-            let turned = shot.turned.angle_between(last.turned).to_degrees();
-            self.most = (self.most.0.max(moved), self.most.1.max(turned));
-            let offset = |shot: &Shot, body: &Pose| shot.place - body.position;
-            let steady = offset(&shot, &body).distance(offset(&last, &stood));
-            self.steady = self.steady.max(steady);
-            if moved > MOVES {
-                let place = body.position + offset(&last, &stood);
-                let stayed = Shot { place, ..shot };
-                let is_forced = is_in_or_behind(&stayed, &body, self.view, &hits);
-                self.forced += u32::from(is_forced);
-                println!(
-                    "      {} at {station:.1} m: moved {moved:.3} m, {steady:.3} in the world, \
-                     the car at {:.1} m/s turned {:.2} deg, shortened by {:.2} m, forced: {is_forced}",
-                    self.view.name(),
-                    car.velocity.length(),
-                    body.rotation.angle_between(stood.rotation).to_degrees(),
-                    self.chase.boom.short,
-                );
-                found.push((Fault::Moves, moved));
-            }
-            if turned > TURNS {
-                found.push((Fault::Turns, turned));
-            }
+            found.extend(self.moved((&last, &stood), (&shot, &body), station));
         }
+        self.trace += &line(&shot, &body);
         self.before = Some((shot, body));
         let told = found.into_iter().map(|(fault, by)| (fault, station, by));
         self.faults.extend(told);
     }
 
+    /// What moved too far since the frame before.
+    fn moved(
+        &mut self,
+        (last, stood): (&Shot, &Pose),
+        (shot, body): (&Shot, &Pose),
+        station: f64,
+    ) -> Vec<(Fault, f32)> {
+        let from_car = |shot: &Shot, body: &Pose| shot.place - body.position;
+        let (now, before) = (from_car(shot, body), from_car(last, stood));
+        let in_the_car = body.rotation.inverse() * now - stood.rotation.inverse() * before;
+        let moved = Moved {
+            in_the_car: in_the_car.length(),
+            in_the_world: now.distance(before),
+            station,
+        };
+        let both = [moved.in_the_car, moved.in_the_world];
+        let worst = [self.worst[0].in_the_car, self.worst[1].in_the_world];
+        for at in 0..2 {
+            if both[at] > worst[at] {
+                self.worst[at] = moved;
+            }
+            self.alone[at] += u32::from(both[at] > MOVES && both[1 - at] <= MOVES);
+        }
+        let mut found = Vec::new();
+        let least = both[0].min(both[1]);
+        if least > MOVES {
+            found.push((Fault::Moves, least));
+        }
+        let turned = shot.turned.angle_between(last.turned).to_degrees();
+        self.turned = self.turned.max(turned);
+        if turned > TURNS {
+            found.push((Fault::Turns, turned));
+        }
+        let swung = middle(shot, body).angle_between(middle(last, stood));
+        let swung = swung.to_degrees();
+        self.swung = self.swung.max(swung);
+        if swung > TURNS {
+            found.push((Fault::Swings, swung));
+        }
+        found
+    }
+
     fn tell(&self) {
         println!(
-            "  {:<22} {:>5} frames, {:>4} with a shortened boom (nearest {:.2} m), moves {:.3} m \
-             ({:.3} in the world) and turns {:.2} deg at most, {} moves forced, without a boom {} in rock, lowest {:.2} m over the ground, {} faults",
+            "  {:<22} {:>5} frames, {:>4} with a shortened boom (nearest {:.2} m, {} without the \
+             whole car), without a boom {} in rock, lowest {:.2} m over the ground, {} faults",
             self.view.name(),
             self.frames,
             self.shortened,
             self.least,
-            self.most.0,
-            self.steady,
-            self.most.1,
-            self.forced,
+            self.cropped,
             self.bare,
             self.lowest,
             self.faults.len(),
         );
+        println!(
+            "      turns {:.2} deg at most, the middle of the car {:.2} deg, risen by {:.2} at most",
+            self.turned, self.swung, self.risen
+        );
+        for (name, worst, alone) in [
+            ("of the car", self.worst[0], self.alone[0]),
+            ("of the world", self.worst[1], self.alone[1]),
+        ] {
+            println!(
+                "      most in the axes {name}: at {:.1} m, {:.3} m in the car and {:.3} m in the \
+                 world; {alone} frames over the limit in these axes only",
+                worst.station, worst.in_the_car, worst.in_the_world
+            );
+        }
         for fault in [
             Fault::Solid,
             Fault::OutOfPicture,
             Fault::Moves,
             Fault::Turns,
+            Fault::Swings,
             Fault::Low,
         ] {
             let of: Vec<_> = self.faults.iter().filter(|(is, ..)| *is == fault).collect();
@@ -200,6 +262,35 @@ impl Watched {
             );
         }
     }
+}
+
+/// A frame of a view as numbers: the place and the turn of the car, those of the camera, and
+/// its angle of view.
+fn line(shot: &Shot, body: &Pose) -> String {
+    let mut numbers = body.position.to_array().to_vec();
+    numbers.extend(body.rotation.to_array());
+    numbers.extend(shot.place.to_array());
+    numbers.extend(shot.turned.to_array());
+    numbers.push(shot.view);
+    let numbers: Vec<String> = numbers.iter().map(ToString::to_string).collect();
+    numbers.join(" ") + "\n"
+}
+
+/// The direction from the camera to the middle of the car, in the axes of the camera.
+fn middle(shot: &Shot, body: &Pose) -> Vec3 {
+    let (_, high, long, floor) = car::BODY;
+    let middle = Vec3::new(0.0, f32::midpoint(floor, high), long / 2.0 - car::NOSE);
+    let at = body.position + body.rotation * middle;
+    shot.turned.inverse() * (at - shot.place)
+}
+
+/// How far something solid is on the way from a point to another, the car left out.
+fn hit(sim: &Sim, from: Vec3, to: Vec3) -> Option<f32> {
+    let world = sim.app.world().resource::<PhysicsWorld>();
+    let filter = QueryFilter::new().excluding(sim.car).without_sensors();
+    let way = to - from;
+    let hit = world.ray_cast_filtered(from, way, way.length(), true, &filter)?;
+    Some(hit.distance)
 }
 
 /// Whether something solid is at the near plane of the camera, or between it and the car.
@@ -273,14 +364,61 @@ fn out_of_picture(shot: &Shot, body: &Pose, view: View) -> f32 {
 }
 
 fn watched() -> Vec<Watched> {
-    View::ROUND.into_iter().map(Watched::new).collect()
+    let views = View::ROUND.into_iter().chain([View::COMING]);
+    views.map(Watched::new).collect()
 }
 
-/// Tells what was seen, and gives the number of faults.
-fn told(name: &str, views: &[Watched]) -> usize {
+/// Tells what was seen, and gives the number of faults: of the views of the round, and of the
+/// one that is coming.
+fn told(name: &str, views: &[Watched]) -> (usize, usize) {
     println!("{name}");
     views.iter().for_each(Watched::tell);
-    views.iter().map(|view| view.faults.len()).sum()
+    let of = |is_coming: bool| {
+        let views = views
+            .iter()
+            .filter(|view| (view.view == View::COMING) == is_coming);
+        views.map(|view| view.faults.len()).sum()
+    };
+    (of(false), of(true))
+}
+
+/// Runs without a pack too, so that no build offers the view where nobody counted its faults.
+#[test]
+fn no_key_and_no_setting_chooses_the_view_that_is_coming() {
+    for view in View::ROUND {
+        assert!(is_offered(view), "nothing chooses {view:?}");
+    }
+    assert!(!is_offered(View::COMING), "{:?} is offered", View::COMING);
+}
+
+/// One scrape with every view looking. It goes on for a second more than a scrape is measured,
+/// four in all.
+fn scraped(sim: &mut Sim, route: &Route, place: (f64, f32), way: (f32, f32)) -> Vec<Watched> {
+    let mut views = watched();
+    let mut look = |sim: &Sim| {
+        let station = sim.surveyed();
+        for view in &mut views {
+            view.look(sim, station);
+        }
+    };
+    scrape_seen(sim, route, place, way, &mut look);
+    for _ in 0..60 {
+        sim.step(Controls::default());
+        look(sim);
+    }
+    views
+}
+
+/// Writes what each view saw, if `COPPER_TRACE` names a folder.
+fn keep(name: &str, views: &[Watched]) {
+    let Some(folder) = std::env::var_os("COPPER_TRACE") else {
+        return;
+    };
+    for view in views {
+        let file = format!("{name}-view-{}.txt", view.view.number() + 1);
+        let to = std::path::Path::new(&folder).join(file);
+        std::fs::write(to, &view.trace).expect("the trace is written");
+    }
 }
 
 /// Drives the whole route at a speed with every view looking.
@@ -328,7 +466,9 @@ fn every_view_keeps_its_limits_on_the_whole_route() {
             "nothing is in the way of any camera on this route"
         );
         let name = format!("{speed} m/s, at most {widest:.2} m from the middle of the lane");
-        faults += told(&name, &views);
+        // On the route the view that is coming keeps the limits too.
+        let (of_the_round, of_the_coming) = told(&name, &views);
+        faults += of_the_round + of_the_coming;
     }
     assert_eq!(faults, 0, "faults of the views, told above");
 }
@@ -339,19 +479,18 @@ fn every_view_keeps_its_limits_in_the_scrapes() {
         return;
     };
     let mut sim = among(&route, &solids);
-    let mut faults = 0;
+    let (mut faults, mut of_the_coming) = (0, 0);
     for place in [(110.0, 1.0), (960.0, 1.0)] {
         // The slate cut and a retaining wall.
         for (degrees, speed) in [(8.0, 14.0), (8.0, 25.0), (20.0, 14.0), (45.0, 14.0)] {
-            let mut views = watched();
-            scrape_seen(&mut sim, &route, place, (degrees, speed), &mut |sim| {
-                for view in &mut views {
-                    view.look(sim, sim.surveyed());
-                }
-            });
+            let views = scraped(&mut sim, &route, place, (degrees, speed));
+            keep(&format!("{}-{degrees}-{speed}", place.0), &views);
             let name = format!("scrape at {place:?}, {degrees} degrees, {speed} m/s");
-            faults += told(&name, &views);
+            let told = told(&name, &views);
+            faults += told.0;
+            of_the_coming += told.1;
         }
     }
     assert_eq!(faults, 0, "faults of the views, told above");
+    judge_the_coming(of_the_coming);
 }

@@ -21,6 +21,7 @@ pub mod ground;
 pub mod look;
 pub mod pace;
 pub mod proof;
+pub mod rise;
 pub mod road;
 pub mod route;
 pub mod scenery;

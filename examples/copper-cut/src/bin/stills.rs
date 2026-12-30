@@ -48,6 +48,8 @@ use vibe_engine::renderer::QualityTier;
 mod pad;
 #[path = "stills/route.rs"]
 mod route;
+#[path = "stills/trace.rs"]
+mod trace;
 
 /// The size of a picture, when `COPPER_SIZE` does not give another.
 const SIZE: (u32, u32) = (1920, 1080);
@@ -81,6 +83,9 @@ fn main() -> Result<(), String> {
     let size = size();
     if asked.iter().any(|name| pad::is_asked(name)) {
         return pad::draw(&kits, size, &folder, &asked);
+    }
+    if asked.first().is_some_and(|name| name == "trace") {
+        return trace::draw(&kits, size, &folder, &asked[1..]);
     }
     if asked.iter().any(|name| route::is_asked(name)) {
         return route::draw(&kits, size, &folder, &asked);

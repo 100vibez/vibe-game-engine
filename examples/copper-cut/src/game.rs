@@ -17,7 +17,7 @@ use crate::driving::{Controls, Driver};
 use crate::gearbox::Gear;
 use crate::road::Course;
 use crate::route::{self, Route};
-use crate::views::View;
+use crate::views;
 use crate::{boom, car, chase, collision, drawn, film, flow, pace, road, screen, shown};
 
 /// How far before where it is the car is put back on the road, in metres.
@@ -310,7 +310,7 @@ pub(crate) fn read_keys(
     if keyboard.just_pressed(KeyCode::P) {
         keys.autopilot = !keys.autopilot;
     }
-    if let Some(view) = chosen(&keyboard, chase.view()) {
+    if let Some(view) = views::by_key(&keyboard, chase.view()) {
         chase.choose(view);
     }
     if keyboard.just_pressed(KeyCode::H) {
@@ -321,29 +321,6 @@ pub(crate) fn read_keys(
     }
     keys.back_on_road = keyboard.just_pressed(KeyCode::R);
     keys.back_to_start = keyboard.just_pressed(KeyCode::Backspace);
-}
-
-/// The keys of the views, in their round.
-pub(crate) const VIEWS: [KeyCode; 7] = [
-    KeyCode::Digit1,
-    KeyCode::Digit2,
-    KeyCode::Digit3,
-    KeyCode::Digit4,
-    KeyCode::Digit5,
-    KeyCode::Digit6,
-    KeyCode::Digit7,
-];
-
-/// The view that the keys choose: C the next in the round, V the one before, 1 to 7 each.
-fn chosen(keyboard: &Keyboard, now: View) -> Option<View> {
-    if keyboard.just_pressed(KeyCode::C) {
-        return Some(now.on(1));
-    }
-    if keyboard.just_pressed(KeyCode::V) {
-        return Some(now.on(-1));
-    }
-    let number = VIEWS.iter().position(|key| keyboard.just_pressed(*key))?;
-    Some(View::ROUND[number])
 }
 
 /// Asks the wheels of the car for what its driver wants, before each step.

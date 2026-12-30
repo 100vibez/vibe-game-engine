@@ -11,6 +11,7 @@ use vibe_engine::prelude::*;
 
 use crate::boom::{Boom, Going, Look, Reach, Rig, Way, HUB, LOOKS};
 use crate::game::Car;
+use crate::rise::Rise;
 use crate::road::Course;
 use crate::shown::InView;
 use crate::views::{Mount, OnBody, View};
@@ -74,6 +75,8 @@ pub struct Chase {
     pub look: Look,
     /// Its boom.
     pub boom: Boom,
+    /// How far it has risen over the nose, in the view from before the car.
+    pub rise: Rise,
 }
 resource!(Chase);
 
@@ -93,6 +96,7 @@ impl Default for Chase {
             fixed: None,
             look: Look::default(),
             boom: Boom::default(),
+            rise: Rise::default(),
         }
     }
 }
@@ -137,6 +141,7 @@ impl Chase {
         self.height = None;
         self.side = None;
         self.boom.forget();
+        self.rise = Rise::default();
     }
 
     /// The view that is chosen.
@@ -290,9 +295,18 @@ impl Chase {
         if self.from_the_side {
             return (place, looking(place, aim, 0.0), reach.view);
         }
-        let way = way(body, None, place);
+        let mut way = way(body, None, place);
         let going = self.going_on_a_rig(car, wanted, rig.times.1, seconds);
+        let is_before = reach.back < 0.0;
+        if is_before {
+            way = self.rise.way((solid, car.entity), way, &going, seconds);
+        }
+        let place = way.end;
         let eye = self.boom.eye((solid, car.entity), way, going, seconds);
+        if is_before {
+            let left = 1.0 - self.boom.short / way.long();
+            reach.view = self.rise.lens(reach.view, left);
+        }
         // Nearer, the camera looks where it looked: close over the roof an aim at the car would
         // whirl the picture around.
         let aim = aim + (eye - place);

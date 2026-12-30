@@ -1,10 +1,11 @@
 //! The car against what is solid: a wall, a trunk and the edge of the ground. It must not
 //! pass, at the speed of a town and at the speed of the straight.
 
-use copper_cut::boom::{free, Boom, Going, Look, Way, BALL, HUB, NEAR};
+use copper_cut::boom::{free, Boom, Going, Look, Way, BALL, FRONT, HUB, NEAR};
 use copper_cut::car::{BODY, NOSE};
 use copper_cut::collision::{Range, Solids, Trunk};
 use copper_cut::driving::Controls;
+use copper_cut::rise::Rise;
 use copper_cut::road::surface;
 use copper_cut::sim::Sim;
 use vibe_engine::physics::PhysicsWorld;
@@ -287,6 +288,44 @@ fn the_camera_stays_before_a_wall_behind_the_car() {
     let hub = sim.transform().position + Vec3::Y * HUB;
     let off = (eye - hub).normalize().dot((wanted - hub).normalize());
     assert!(off > 0.9999, "{off}");
+}
+
+#[test]
+fn the_camera_before_the_car_rises_over_a_nose_at_a_wall() {
+    // A wall of 12 m, a hand before the nose: there is no room for the camera before the car.
+    let before = NOSE + 0.1;
+    let wall = solid(
+        "wall",
+        Vec3::new(-20.0, 0.0, -before - 0.3),
+        Vec3::new(20.0, 12.0, -before),
+        false,
+    );
+    let place = |ranges: Vec<Range>| {
+        let trunks = vec![];
+        let mut sim = Sim::on_solids(&Solids { ranges, trunks }, Transform::default());
+        for _ in 0..60 {
+            sim.step(Controls::default());
+        }
+        let at = sim.transform().position;
+        let (eye, _) = FRONT
+            .at(0.0)
+            .boom(Vec3::NEG_Z, (0.0, 0.0), &Look::default());
+        let world = sim.app.world().resource::<PhysicsWorld>();
+        let mut rise = Rise::default();
+        let still = Going::default();
+        let risen = rise.way((world, sim.car), way(at, at + eye), &still, 1.0 / 60.0);
+        (
+            rise.part(),
+            risen.is_free(world, sim.car) / risen.long(),
+            risen.end - at,
+        )
+    };
+    let (part, free, eye) = place(vec![ground(100.0), wall]);
+    assert!(part > 0.5 && free > 0.99, "{part} of the rise, {free} free");
+    assert!(eye.y > 5.0 && eye.z > -before + BALL, "{eye}");
+    // On a free road it does not rise.
+    let (part, _, eye) = place(vec![ground(100.0)]);
+    assert!(part < 1.0e-6 && eye.y < 1.2, "{part}, {eye}");
 }
 
 #[test]

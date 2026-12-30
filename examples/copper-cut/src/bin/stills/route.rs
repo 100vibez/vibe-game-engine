@@ -17,6 +17,7 @@ use std::time::Instant;
 use copper_cut::autopilot::pace_to;
 use copper_cut::boom::{Look, NEAR};
 use copper_cut::chase::{self, Chase, Eye, Seen, SEAT, SEAT_DOWN};
+use copper_cut::collision::Solids;
 use copper_cut::driving::Controls;
 use copper_cut::proof::Drive;
 use copper_cut::route::{self, Route};
@@ -102,7 +103,7 @@ fn draw_place(
     Ok(())
 }
 
-/// The car on its wheels at each station, from every view of the game.
+/// The car on its wheels at each station, from every view of the game and the one that is coming.
 fn draw_views(
     renderer: &mut HeadlessRenderer,
     car: Entity,
@@ -111,15 +112,8 @@ fn draw_views(
     folder: &Path,
 ) -> Result<(), String> {
     let solids = collision::read(&collision::folder_of(pack))?;
-    let held = Controls {
-        brake: 1.0,
-        ..Controls::default()
-    };
     for &station in stations {
-        let mut sim = Sim::on_solids(&solids, route.recovery(station));
-        for _ in 0..SETTLES {
-            sim.step(held);
-        }
+        let sim = settled(&solids, route.recovery(station));
         let stands = sim.transform();
         let seen = Seen {
             entity: sim.car,
@@ -129,7 +123,7 @@ fn draw_views(
             seat: None,
         };
         let world = sim.app.world().resource::<PhysicsWorld>();
-        for view in View::ROUND {
+        for view in View::ROUND.into_iter().chain([View::COMING]) {
             let mut chase = Chase::default();
             chase.choose(view);
             let shot = chase.shot(&seen, (&route.course, world), 1.0 / 60.0);
@@ -139,15 +133,7 @@ fn draw_views(
                 view: shot.view,
                 roll: 0.0,
             };
-            let is_seat = view == View::Seat;
-            let part = if is_seat {
-                CarView::Seat
-            } else {
-                CarView::Outside
-            };
-            scenery::show_view(renderer.world_mut(), part);
-            show_the_body(renderer, view.shows_the_body());
-            look::expose(renderer.world_mut(), is_seat);
+            show(renderer, view);
             let to = folder.join(format!("{station:04.0}-{}", view.number() + 1));
             let lens = Camera::perspective(eye.view, 0.1, 4000.0);
             // The picture takes the car down again by what a car is put over the road.
@@ -164,9 +150,29 @@ fn draw_views(
     Ok(())
 }
 
-/// Leaves the body in the picture, or only its shadow.
-fn show_the_body(renderer: &mut HeadlessRenderer, is_seen: bool) {
+/// A car that stands on its wheels at a place. No pedal is held: a brake that is held is the
+/// reverse once the car stands. On the steepest part it rolls by a hand in this time.
+fn settled(solids: &Solids, place: Transform) -> Sim {
+    let mut sim = Sim::on_solids(solids, place);
+    for _ in 0..STANDS {
+        sim.step(Controls::default());
+    }
+    sim
+}
+
+/// Shows what a view shows of the car, with its exposure. Of the body that a view leaves out the
+/// shadow stays.
+fn show(renderer: &mut HeadlessRenderer, view: View) {
+    let is_seat = view == View::Seat;
+    let part = if is_seat {
+        CarView::Seat
+    } else {
+        CarView::Outside
+    };
+    let is_seen = view.shows_the_body();
     let world = renderer.world_mut();
+    scenery::show_view(world, part);
+    look::expose(world, is_seat);
     for (part, mut mesh) in world.query::<(&CarView, &mut Mesh)>().iter_mut(world) {
         mesh.shadow = shadow_of(*part, is_seen);
     }
@@ -260,6 +266,8 @@ struct Step {
     in_the_air: bool,
 }
 
+/// The steps in which the car comes down on its wheels for a still: half a second.
+const STANDS: u32 = 30;
 /// The steps in which the car settles on its wheels before it drives off: two seconds.
 const SETTLES: u32 = 120;
 /// The most steps of a drive: five minutes, more than twice what one takes.

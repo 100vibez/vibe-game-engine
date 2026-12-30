@@ -91,16 +91,19 @@ impl OnBody {
 }
 
 impl View {
-    /// The views in their round: the keys 1 to 7.
-    pub const ROUND: [Self; 7] = [
+    /// The views in their round: the keys 1 to 6.
+    pub const ROUND: [Self; 6] = [
         Self::Near,
         Self::Far,
         Self::Low,
         Self::Bonnet,
         Self::Bumper,
         Self::Seat,
-        Self::Front,
     ];
+    /// The view that no key chooses yet. When the nose of the car is at a wall, a corner of the
+    /// car can be behind this camera: `tests/views.rs` tells in which frames. When it keeps the
+    /// limits of the others it goes to the end of the round.
+    pub const COMING: Self = Self::Front;
 
     /// The name that is shown when the view is chosen.
     #[must_use]
@@ -116,11 +119,11 @@ impl View {
         }
     }
 
-    /// Its number in the round, from 0.
+    /// Its number in the round, from 0. That of [`View::COMING`] is the one after the last.
     #[must_use]
     pub fn number(self) -> usize {
         let at = Self::ROUND.iter().position(|view| *view == self);
-        at.expect("every view is in the round")
+        at.unwrap_or(Self::ROUND.len())
     }
 
     /// The view so many places on in the round, or back.
@@ -158,6 +161,39 @@ impl View {
     }
 }
 
+/// The keys of the views, in their round.
+pub(crate) const KEYS: [KeyCode; View::ROUND.len()] = [
+    KeyCode::Digit1,
+    KeyCode::Digit2,
+    KeyCode::Digit3,
+    KeyCode::Digit4,
+    KeyCode::Digit5,
+    KeyCode::Digit6,
+];
+
+/// The view that the keys choose: C the next in the round, V the one before, 1 to 6 each.
+#[must_use]
+pub fn by_key(keyboard: &Keyboard, now: View) -> Option<View> {
+    if keyboard.just_pressed(KeyCode::C) {
+        return Some(now.on(1));
+    }
+    if keyboard.just_pressed(KeyCode::V) {
+        return Some(now.on(-1));
+    }
+    let number = KEYS.iter().position(|key| keyboard.just_pressed(*key))?;
+    Some(View::ROUND[number])
+}
+
+/// The view that the settings of a film choose: the number that `COPPER_FILM_VIEW` gives, as
+/// the key has it, or the seat with `COPPER_FILM_SEAT`. Else the first one behind the car.
+#[must_use]
+pub fn by_setting(number: Option<&str>, is_seat: bool) -> View {
+    let number = number.and_then(|number| number.parse::<usize>().ok());
+    let asked = number.and_then(|number| View::ROUND.get(number.checked_sub(1)?));
+    let other = if is_seat { View::Seat } else { View::Near };
+    asked.copied().unwrap_or(other)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,7 +208,10 @@ mod tests {
             view = view.on(1);
         }
         assert_eq!(view, View::Near);
-        assert_eq!(View::Near.on(-1), View::Front);
+        assert_eq!(View::Near.on(-1), View::Seat);
+        // No key comes to the view that is not ready.
+        assert!(!View::ROUND.contains(&View::COMING));
+        assert_eq!(View::COMING.number(), View::ROUND.len());
     }
 
     #[test]
