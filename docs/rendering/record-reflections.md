@@ -388,7 +388,7 @@ Add **WaterWind** beside `LevelWater` and the water has the ripples of a wind ([
 - `gusts` is how much stronger and weaker the wind is from place to place: 0 for an even wind. With 0.6 to 0.9 there are still patches that drift with the wind.
 - `open_water` is how far the wind has gone over the water, in metres: the length of the pond. A short way gives short waves.
 
-`ripples` multiplies the slopes of these waves, too. With a map of a `WaterDepth` the water is calmer near its bank. The gusts do not know what shelters the water: for a pond that lies still behind a wood, choose a lower speed.
+`ripples` multiplies the slopes of these waves, too. **At 0 the water stays still, and a `WaterWind` on it shows nothing** and still takes its time, so set `ripples` to 1 when you add a wind. With a map of a `WaterDepth` the water is calmer near its bank. The gusts do not know what shelters the water: for a pond that lies still behind a wood, choose a lower speed.
 
 ### The levels of quality of water
 

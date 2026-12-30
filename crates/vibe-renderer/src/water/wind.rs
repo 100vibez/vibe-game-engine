@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 /// are, where they go, and where the water lies still for a while.
 ///
 /// It belongs on the entity that has the `LevelWater`. That one alone does not change without it.
-/// [`LevelWater::ripples`](crate::LevelWater::ripples) multiplies the slopes here, too.
+/// [`LevelWater::ripples`](crate::LevelWater::ripples) multiplies the slopes here, too: at 0 the
+/// water is still in any wind, and takes the time of a wind all the same.
 ///
 /// ```
 /// use vibe_renderer::WaterWind;
