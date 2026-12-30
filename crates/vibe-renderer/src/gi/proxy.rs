@@ -1,13 +1,16 @@
 //! Simplified meshes for rays.
 
-use std::collections::{HashMap, HashSet};
+use glam::{Mat4, Vec3};
 
-use glam::{IVec3, Mat4, Vec3};
-
+use crate::mesh::MeshChunk;
 use crate::objects::Bounds;
 use crate::vertex::Vertex;
 
 use super::TraceTriangle;
+
+mod pieces;
+use pieces::Joined;
+pub use pieces::ProxyPieces;
 
 /// Triangles that each level of a simplified mesh has at most. Light changes slowly over a
 /// surface, so that much less detail is needed than in the picture.
@@ -33,53 +36,61 @@ impl ProxyMesh {
     #[must_use]
     pub fn new(vertices: &[Vertex], indices: &[u32]) -> Self {
         let position = |index: &u32| Vec3::from(vertices[*index as usize].position);
-        Self::of(indices.as_chunks::<3>().0, position)
+        Self::with_cells(indices.as_chunks::<3>().0, position).0
     }
 
-    /// Simplifies triangles whose corners are at `position`.
-    pub(crate) fn of(triangles: &[[u32; 3]], position: impl Fn(&u32) -> Vec3 + Copy) -> Self {
+    /// The same, and what a copy of some of its pieces is made from, if it has several. The
+    /// triangles of `sorted` are in the order of `chunks`.
+    pub(crate) fn with_pieces(
+        vertices: &[Vertex],
+        indices: &[u32],
+        (sorted, chunks): (&[u32], &[MeshChunk]),
+    ) -> (Self, Option<ProxyPieces>) {
+        let position = |index: &u32| Vec3::from(vertices[*index as usize].position);
+        let (proxy, cells) = Self::with_cells(indices.as_chunks::<3>().0, position);
+        let pieces = (chunks.len() > 1).then(|| {
+            // More than one chunk has more triangles than any level.
+            debug_assert_eq!(cells.len(), LEVEL_TRIANGLES.len());
+            ProxyPieces::new(sorted.as_chunks::<3>().0, position, chunks, &cells)
+        });
+        (proxy, pieces)
+    }
+
+    /// The copy, and the size of the cells of each level whose vertices were joined.
+    fn with_cells(
+        triangles: &[[u32; 3]],
+        position: impl Fn(&u32) -> Vec3 + Copy,
+    ) -> (Self, Vec<f32>) {
         let bounds = Bounds::around(triangles.iter().flatten().map(position));
-        if triangles.len() <= LEVEL_TRIANGLES[LEVEL_TRIANGLES.len() - 1] {
+        let whole = || {
             let corners = triangles.iter().map(|t| t.each_ref().map(position));
-            return Self {
-                levels: vec![corners.collect()],
-                bounds,
-            };
+            corners.collect::<Vec<_>>()
+        };
+        let mut cells = Vec::new();
+        if triangles.len() <= LEVEL_TRIANGLES[LEVEL_TRIANGLES.len() - 1] {
+            let levels = vec![whole()];
+            return (Self { levels, bounds }, cells);
         }
         let mut cell = 2.0 * bounds.radius / FIRST_CELLS;
         let mut levels = Vec::new();
         for limit in LEVEL_TRIANGLES {
             if triangles.len() <= limit {
-                let corners = triangles.iter().map(|t| t.each_ref().map(position));
-                levels.push(corners.collect());
+                levels.push(whole());
                 continue;
             }
             loop {
-                let result = cluster(triangles, &position, cell);
-                if result.len() <= limit {
-                    levels.push(result);
+                let joined = Joined::new(triangles, position, cell);
+                if joined.len() <= limit {
+                    levels.push(Joined::together(std::iter::once(&joined)));
+                    cells.push(cell);
                     break;
                 }
                 // A surface has four times fewer cells when they are twice as large.
-                let too_many = result.len() as f32 / limit as f32;
+                let too_many = joined.len() as f32 / limit as f32;
                 cell *= too_many.sqrt().clamp(1.05, 4.0);
             }
         }
-        Self { levels, bounds }
-    }
-
-    /// A copy that leaves out the triangles for which `is_gone` is true. The place is still that
-    /// of the whole mesh.
-    #[must_use]
-    pub fn without(&self, is_gone: impl Fn(&[Vec3; 3]) -> bool) -> Self {
-        let rest = |level: &Vec<[Vec3; 3]>| {
-            let triangles = level.iter().filter(|corners| !is_gone(corners));
-            triangles.copied().collect()
-        };
-        Self {
-            levels: self.levels.iter().map(rest).collect(),
-            bounds: self.bounds,
-        }
+        (Self { levels, bounds }, cells)
     }
 
     /// The place of the mesh, before any transform.
@@ -92,11 +103,6 @@ impl ProxyMesh {
     #[must_use]
     pub fn triangles(&self) -> &[[Vec3; 3]] {
         self.level(0)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn levels(&self) -> &[Vec<[Vec3; 3]>] {
-        &self.levels
     }
 
     /// The triangles of a level. Behind the last one, there is no less detail.
@@ -159,36 +165,6 @@ pub(crate) fn detailed_triangles<'a>(
         })
         .collect();
     (triangles, counts)
-}
-
-/// Moves all vertices in a cell to their average, and drops what becomes flat.
-fn cluster(triangles: &[[u32; 3]], position: &impl Fn(&u32) -> Vec3, cell: f32) -> Vec<[Vec3; 3]> {
-    let cell_of = |index: &u32| (position(index) / cell).floor().as_ivec3();
-    let mut sums: HashMap<IVec3, (Vec3, f32)> = HashMap::new();
-    for index in triangles.iter().flatten() {
-        let sum = sums.entry(cell_of(index)).or_default();
-        sum.0 += position(index);
-        sum.1 += 1.0;
-    }
-    let mut known = HashSet::new();
-    let mut result = Vec::new();
-    for triangle in triangles {
-        let cells = triangle.each_ref().map(cell_of);
-        if cells[0] == cells[1] || cells[1] == cells[2] || cells[2] == cells[0] {
-            continue;
-        }
-        // The same triangle can come from several, and begins with any corner.
-        let mut key = cells.map(|cell| cell.to_array());
-        let first = (0..3).min_by_key(|i| key[*i]).unwrap_or(0);
-        key.rotate_left(first);
-        if known.insert(key) {
-            result.push(cells.map(|cell| {
-                let (sum, count) = sums[&cell];
-                sum / count
-            }));
-        }
-    }
-    result
 }
 
 /// An object as rays see it.
@@ -290,20 +266,6 @@ mod tests {
             (volume.abs() - expected).abs() < 0.05 * expected,
             "{volume}"
         );
-    }
-
-    #[test]
-    fn a_copy_without_some_triangles_has_the_rest_on_every_level() {
-        let (vertices, indices) = ball(160);
-        let mesh = ProxyMesh::new(&vertices, &indices);
-        let is_low = |corners: &[Vec3; 3]| corners.iter().all(|corner| corner.y < 0.0);
-        let rest = mesh.without(is_low);
-        assert_eq!(rest.bounds(), mesh.bounds());
-        for level in 0..LEVEL_TRIANGLES.len() {
-            let left = mesh.level(level).iter().filter(|t| !is_low(t)).copied();
-            assert_eq!(rest.level(level), left.collect::<Vec<_>>());
-            assert!(rest.level(level).len() < mesh.level(level).len());
-        }
     }
 
     #[test]

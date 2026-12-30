@@ -50,7 +50,7 @@ use probes::read_back as probes_read_back;
 pub(crate) use probes::{skip_table, Picture};
 pub use probes::{LightSources, ProbeResources, Probes};
 pub(crate) use proxy::detailed_triangles;
-pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
+pub use proxy::{scene_triangles, ProxyMesh, ProxyPieces, TraceObject};
 pub use reach::ProbeReach;
 pub(crate) use rounds::Rounds;
 pub(crate) use surfaces::LiveSurfaces;
