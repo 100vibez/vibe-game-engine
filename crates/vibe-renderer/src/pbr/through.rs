@@ -32,6 +32,14 @@ impl ModelUniformPbr {
         self.set_texture_flags(flags | TextureFlags::IS_THIN | (picture & PICTURE));
     }
 
+    /// Multiplies what the surface reflects, for the tint of an entity (REQ-RND-172). What it
+    /// passes to its far side is given to [`Self::set_light_through`] with the tint.
+    pub fn tint(&mut self, factor: glam::Vec3) {
+        for (channel, factor) in self.base_color.iter_mut().zip(factor.to_array()) {
+            *channel *= factor;
+        }
+    }
+
     /// Whether the surface is a thin one that passes light to its far side.
     #[must_use]
     pub fn is_thin(&self) -> bool {

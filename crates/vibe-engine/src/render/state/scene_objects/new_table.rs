@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use glam::Vec3;
 use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
 use vibe_renderer::gi::TraceObject;
@@ -49,6 +50,8 @@ pub(super) struct Piece<'a> {
     /// Whether the scene lets the entity be seen and cast a shadow. The mesh says the same
     /// for its part of a model (REQ-RND-157).
     pub shadow: MeshShadow,
+    /// What the colours of the entity are multiplied by (REQ-RND-172).
+    pub tint: Vec3,
 }
 
 impl Piece<'_> {
@@ -138,7 +141,7 @@ impl RenderState {
                 mesh,
                 row,
                 size: piece.mesh.radius(),
-                albedo: self.average_albedo(piece.material, piece.textures[0]),
+                albedo: self.average_albedo(piece.material, piece.textures[0]) * piece.tint,
                 emissive: self.average_emission(piece.material, piece.textures[3]),
                 cover: self.cover(piece),
             });
