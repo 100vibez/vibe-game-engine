@@ -99,13 +99,13 @@ impl Chance {
 }
 
 /// Compares the copy of the pieces that `is_in` names with the one of the rule, on every level.
-fn follows_the_rule(sheets: Sheets, seed: u64) {
+fn follows_the_rule(sheets: Sheets, least_pieces: usize, seed: u64) {
     let (vertices, indices) = sheets.mesh();
     let mut sorted = indices.clone();
     let chunks = split_into_chunks(&vertices, &mut sorted);
     let place = |index: &u32| Vec3::from(vertices[*index as usize].position);
     let (_, cells) = ProxyMesh::with_cells(indices.as_chunks::<3>().0, place);
-    assert!(chunks.len() > 1, "a mesh of several pieces");
+    assert!(chunks.len() >= least_pieces, "{} pieces", chunks.len());
     let pieces = ProxyPieces::new(sorted.as_chunks::<3>().0, place, &chunks, &cells);
     let mut chance = Chance(seed);
     let by_chance = chance.next();
@@ -150,7 +150,7 @@ fn all_of(size: f32, (columns, rows): ([u32; 2], u32), first_seed: u64) {
             waves,
             origin,
         };
-        follows_the_rule(sheets, seed);
+        follows_the_rule(sheets, 2, seed);
     }
 }
 
@@ -183,6 +183,21 @@ mod req_rnd_163_a_copy_of_some_pieces_has_only_their_corners_at_every_size {
     size!(fifty_eight_metres, 57.75, 16_600);
     size!(three_hundred_metres, 330.0, 16_700);
     size!(one_kilometre, 1000.0, 16_800);
+}
+
+// The same for a mesh of more pieces, at one size.
+#[test]
+fn req_rnd_163_a_copy_of_some_of_eight_pieces_has_only_their_corners() {
+    for (waves, seed) in [(0.0, 16_900), (0.1, 16_901)] {
+        let sheets = Sheets {
+            size: 57.75,
+            columns: [30, 210],
+            rows: 150,
+            waves,
+            origin: 0.0,
+        };
+        follows_the_rule(sheets, 8, seed);
+    }
 }
 
 // The copy of all pieces is that of the whole mesh.
