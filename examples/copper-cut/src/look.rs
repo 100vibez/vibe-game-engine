@@ -302,7 +302,7 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
     if !low && knob("LOCAL", 1.0) > 0.0 {
         // The shade is shown a stop brighter than a light meter would; this holds the
         // bright parts where they were.
-        config.local_exposure = LocalExposure::BilateralGrid(Default::default());
+        config.local_exposure = LocalExposure::BilateralGrid(route::bright_regions());
     }
     if knob("SSR", 1.0) <= 0.0 {
         config.reflections = Reflections::SkyOnly;
