@@ -5,11 +5,12 @@ use std::collections::BTreeSet;
 use super::*;
 use wgpu::naga;
 
-const ENTRIES: [SurfaceEntry; 4] = [
+const ENTRIES: [SurfaceEntry; 5] = [
     SurfaceEntry::Forward,
     SurfaceEntry::ForwardHidingRepeats,
     SurfaceEntry::Deferred,
     SurfaceEntry::Text,
+    SurfaceEntry::LevelWater,
 ];
 
 /// All 512 choices.
@@ -63,14 +64,12 @@ fn open_sky_cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
 fn cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
     every_key()
         .flat_map(|key| ENTRIES.map(|entry| (key, entry)))
-        .chain(every_key().filter(|key| key.lamp_shadows).map(|key| {
-            (
-                SurfaceShader {
-                    ray_shadows: true,
-                    ..key
-                },
-                SurfaceEntry::Deferred,
-            )
+        .chain(every_key().filter(|key| key.lamp_shadows).flat_map(|key| {
+            let rays = SurfaceShader {
+                ray_shadows: true,
+                ..key
+            };
+            [SurfaceEntry::Deferred, SurfaceEntry::LevelWater].map(|entry| (rays, entry))
         }))
         // With and without the air of the sky beside it, and all else that has textures.
         .chain(
@@ -272,6 +271,8 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
         deferred_special: Deferred, true;
         text_plain: Text, false;
         text_special: Text, true;
+        level_water_plain: LevelWater, false;
+        level_water_special: LevelWater, true;
     }
 
     #[test]
@@ -283,6 +284,6 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
             }
         }
         assert_eq!(seen, cases().collect());
-        assert_eq!(seen.len(), 5900);
+        assert_eq!(seen.len(), 7567);
     }
 }

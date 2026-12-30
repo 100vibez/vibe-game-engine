@@ -60,6 +60,22 @@ impl FrameFeatures {
         })
     }
 
+    /// How level water is lit, if the scene has some and the frame draws surfaces.
+    pub(super) fn water_shader(
+        &self,
+        config: &RenderConfig,
+        deferred: Option<bool>,
+        shader: SurfaceShader,
+    ) -> Option<SurfaceShader> {
+        let is_drawn = self.has_water && deferred.is_some() && config.debug.mode.is_none();
+        // The water is one of the solid surfaces in the depth that the rays of a lamp start from,
+        // so what they found holds for it, too.
+        is_drawn.then_some(SurfaceShader {
+            ray_shadows: self.ray_shadows.is_some(),
+            ..shader
+        })
+    }
+
     /// The reflections on the screen, if they are chosen, and the layer that they serve.
     pub(super) fn screen_reflections(
         &self,

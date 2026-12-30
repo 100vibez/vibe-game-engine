@@ -72,6 +72,9 @@ pub enum SurfaceEntry {
     Deferred,
     /// `vs_text` with `fs_lit` and `fs_shining`: texts in the world.
     Text,
+    /// `water_vertex` and `water_pixel`: level water, which mirrors a picture of its own
+    /// (ADR-0173).
+    LevelWater,
 }
 
 impl SurfaceEntry {
@@ -81,6 +84,16 @@ impl SurfaceEntry {
             Self::ForwardHidingRepeats
         } else {
             Self::Forward
+        }
+    }
+
+    /// The file with the entry points.
+    fn file(self) -> Cow<'static, str> {
+        match self {
+            Self::Forward | Self::ForwardHidingRepeats => shader_file!("surface/forward.wgsl"),
+            Self::Deferred => shader_file!("surface/deferred.wgsl"),
+            Self::Text => shader_file!("surface/text.wgsl"),
+            Self::LevelWater => shader_file!("surface/level_water.wgsl"),
         }
     }
 }
@@ -132,13 +145,7 @@ impl SurfaceShader {
                 shader_file!("level_change.wgsl"),
             ]);
         }
-        parts.push(match entry {
-            SurfaceEntry::Forward | SurfaceEntry::ForwardHidingRepeats => {
-                shader_file!("surface/forward.wgsl")
-            }
-            SurfaceEntry::Deferred => shader_file!("surface/deferred.wgsl"),
-            SurfaceEntry::Text => shader_file!("surface/text.wgsl"),
-        });
+        parts.push(entry.file());
         parts.concat()
     }
 
