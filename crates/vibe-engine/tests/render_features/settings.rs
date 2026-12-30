@@ -153,6 +153,7 @@ fn every_setting_of_the_sun_shadows_changes_the_picture() {
         ("pcf_kernel_size", |c| {
             cascades(c).pcf_kernel_size = 1;
         }),
+        ("edge_taps", |c| cascades(c).edge_taps = 24),
         ("lamp_resolution", |c| {
             c.lamp_shadows = LampShadows::SharedMaps { resolution: 128 };
         }),

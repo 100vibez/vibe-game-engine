@@ -30,7 +30,7 @@ fn shadow_depth_slope(normal: vec3<f32>, cascade_idx: u32) -> vec2<f32> {
     return clamp(change, vec2<f32>(-limit), vec2<f32>(limit));
 }
 
-/// Part of the light that arrives, from one shadow map.
+/// Part of the light that arrives, from one shadow map, with an edge of the same width everywhere.
 ///
 /// Each sample of the filter is compared with the depth that the surface itself has
 /// at its place (receiver plane depth bias, Isidoro 2006). The surface then does not
@@ -57,6 +57,71 @@ fn sample_csm_cascade(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f
     return lit / (width * width);
 }
 
+// The radius of the disc of the sun over its distance: half of 0.533 degrees.
+const SUN_RADIUS: f32 = 0.00465;
+// The narrowest edge, in texels to each side. The comparison with a linear filter adds one.
+const NARROWEST_EDGE: f32 = 1.5;
+// The angle between two reads of a disc, in radians, that spreads any number of them evenly.
+const EDGE_TURN: f32 = 2.3999632;
+
+/// Part of the light that arrives, from one shadow map, with an edge as wide as the sun makes it
+/// (REQ-RND-173).
+///
+/// Seen from a place, the sun is a disc, and what is `d` metres away in its direction can hide a
+/// part of it as far as `d * SUN_RADIUS` to the side. The first reads find how far away on
+/// average the things are that do so. The second ones find how much of the disc at that distance
+/// is hidden.
+fn sample_wide_edge(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32 {
+    let cascade = csm.cascades[cascade_idx];
+    let size = 1.0 / cascade.texel_size;
+    let place = vec2<f32>(clip.x * 0.5 + 0.5, clip.y * -0.5 + 0.5) * size;
+    let slope = shadow_depth_slope(normal, cascade_idx);
+    let depth = clip.z - cascade.depth_bias - SLOPE_BIAS * (abs(slope.x) + abs(slope.y));
+
+    // Texels to the side for each step of depth.
+    let matrix = cascade.light_view_proj;
+    let depth_per_metre = length(vec3<f32>(matrix[0].z, matrix[1].z, matrix[2].z));
+    let widening = SUN_RADIUS * 0.5 * size / (cascade.reach * depth_per_metre);
+
+    // The reads lie closer to each other in the middle, where near things count.
+    let searches = max(csm.edge_taps / 2u, 1u);
+    let farthest = NARROWEST_EDGE + max(depth, 0.0) * widening;
+    var ahead = 0.0;
+    var found = 0.0;
+    for (var i = 0u; i < searches; i++) {
+        let away = farthest * (f32(i) + 0.5) / f32(searches);
+        let angle = f32(i) * EDGE_TURN;
+        let offset = away * vec2<f32>(cos(angle), sin(angle));
+        let texel = vec2<i32>(clamp(place + offset, vec2<f32>(0.0), vec2<f32>(size - 1.0)));
+        let caster = textureLoad(sun_shadow_maps, texel, cascade_idx, 0);
+        let before = depth + dot(slope, offset) - caster;
+        if before > 0.0 && away <= NARROWEST_EDGE + before * widening {
+            ahead += before;
+            found += 1.0;
+        }
+    }
+
+    let radius = max(ahead / max(found, 1.0) * widening, NARROWEST_EDGE);
+    var lit = 0.0;
+    for (var i = 0u; i < csm.edge_taps; i++) {
+        let away = radius * sqrt((f32(i) + 0.5) / f32(csm.edge_taps));
+        let angle = f32(i) * EDGE_TURN;
+        let offset = away * vec2<f32>(cos(angle), sin(angle));
+        let expected = clamp(depth + dot(slope, offset), 0.0, 1.0);
+        let uv = (place + offset) * cascade.texel_size;
+        lit += textureSampleCompareLevel(sun_shadow_maps, csm_sampler, uv, cascade_idx, expected);
+    }
+    return lit / f32(csm.edge_taps);
+}
+
+/// Part of the light that arrives, from one shadow map.
+fn sample_sun_map(clip: vec3<f32>, normal: vec3<f32>, cascade_idx: u32) -> f32 {
+    if csm.edge_taps == 0u {
+        return sample_csm_cascade(clip, normal, cascade_idx);
+    }
+    return sample_wide_edge(clip, normal, cascade_idx);
+}
+
 /// Part of the light of the sun that arrives at a place.
 ///
 /// The finest map that contains the place is used. At its border, it is mixed with the
@@ -74,7 +139,7 @@ fn sun_reaches(world_pos: vec3<f32>, normal: vec3<f32>) -> f32 {
         }
         let begin = select(end, 0.9 * end, csm.blend_enabled != 0u);
         let part = open * (1.0 - smoothstep(begin, end, edge));
-        lit += part * sample_csm_cascade(clip, normal, i);
+        lit += part * sample_sun_map(clip, normal, i);
         open -= part;
         if open <= 0.001 {
             break;

@@ -17,7 +17,7 @@ struct CsmUniform {
     cascade_count: u32,
     pcf_kernel_size: u32,
     blend_enabled: u32,
-    _padding: u32,
+    edge_taps: u32,
 }
 
 struct DebugDepthParams {
