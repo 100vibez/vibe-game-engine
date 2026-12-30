@@ -30,7 +30,7 @@ For the pass that lights all pixels at once, a pixel has to say which look it ha
 Option 3, with b.
 
 - A scene holds `SurfaceLooks`: at most 15 looks with names, and the name of the look of materials that name none. A material names a look in `Material::look`.
-- The shader of surfaces has a slot `looks` with the versions "none" and "bands". A scene without a look gets "none": the same arithmetic as before, no table, no read.
+- The shader of surfaces has a slot `looks` with the versions "none" and "bands". A scene without a look gets "none": the same arithmetic as before, no table, no read. So does a frame in which no look says anything (REQ-RND-160), because two versions that do the same sums can differ in the last bit.
 - The settings of all looks are one table of 16 rows of 128 bytes. Row 0 is the look of materials that name none. A name keeps its row as long as the renderer lives. An object carries the row of its material above its texture flags.
 - When surfaces are lit as they are drawn, the shader has the row from the object. For the pass that lights all pixels at once, the G-buffer writes `row + occlusion` into the channel of the occlusion, and the pass takes the whole part as the row. A material without a look writes its occlusion unchanged. So does a material whose look has no bands, while the air of that look does not count (REQ-RND-160): the pass has nothing to read of such a row, and the look of materials that name none must then be of that kind too, because the pass lights a pixel without a row as that look.
 

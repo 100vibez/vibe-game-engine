@@ -276,6 +276,7 @@ let body = Material { look: Some("paint".to_owned()), ..Material::from_rgb(0.8, 
 | `bands` | true or false | true | `false`: the surfaces are lit as without a look, and the look only carries its `air` |
 | `air` | `depth` and, optionally, `away`: three numbers from 0 | none | The optical depth of the air that the surfaces stand for beyond their distance, for red, green and blue (REQ-RND-160). The fog of the scene counts it with that of the distance; `away` is the depth where the surface is seen away from the sun, in [fog with a second colour](post-processing.md#fog-by-a-curve-of-distance). Without fog it does nothing |
 
+- Where the looks of a scene have only `air`, the frame in which the fog is switched on or off waits for a shader. To bring fog in while the game runs, have it on from the start with the depth 0 and change its depth.
 - A scene holds at most 15 looks. `default_look` names the look of materials that name none.
 - The highlight of a surface, the fall of a lamp's light with distance, fog and the air are not changed, apart from the `air` of the look. A metal keeps its highlight.
 - The colours of shadows multiply the light that is there. A scene without a sun has none, and a dark room stays dark.

@@ -66,7 +66,7 @@ The block of the fog grows from 96 to 896 bytes. It is written when its contents
 ## Consequences
 
 - A scene can hold 15 named looks, and a look with air is one of them. Objects that stand for different amounts of air need a look each. A row costs nothing when it is drawn: objects of different looks are different materials and so different draws already, and the table is one block. What it costs is the count: a route with eight backings of different depth and a cartoon look for its things has six names left. If that binds, the number of rows is the thing to raise, in the four bits of ADR-0218.
-- A look that only carries air switches the scene to the shaders with looks. Their surfaces without bands are lit as before (REQ-RND-144).
+- A look that only carries air switches the scene to the shaders with looks while the fog reads that air, and not without fog. Their surfaces without bands are lit as before (REQ-RND-144). The frame of the switch waits for its shader; the notes of [REQ-RND-160](../requirements/rendering/REQ-RND-160.md) say how long, and how a game avoids it.
 - Sprites, text in the world and level water have no look and so no air of their own. They lie in the fog of their distance.
 - Light in the air (REQ-RND-094) reads exponential fog only and adds nothing to the fog of a curve. Shadows of the sun in this air, and media that belong to a place, are the next steps of issue #1681.
 - The fog of a curve under the built-in sky with the air of the sky model is two airs over each other. The engine says so once in the log; it does not switch either off, because which of them the scene means is the scene's to say.
