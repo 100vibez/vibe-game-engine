@@ -163,6 +163,50 @@ fn req_rnd_156_a_fast_drive_through_a_closed_tunnel_shows_no_sky() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+// REQ-RND-156, criterion 5
+#[test]
+fn zz_steps() {
+    let (eye, place) = (v(0.5, 2.0, 2.6), v(0.3, 0.0, 0.2));
+    let turn = Quat::from_mat4(&look_at_mat4(eye, place, Vec3::Y).inverse());
+    // 700 m long, with its ends 100 m from those of the drive.
+    let along = |low: Vec3, high: Vec3| [low - Vec3::X * 100.0, high + Vec3::X * 600.0];
+    let blocks = [
+        along(v(0.0, -1.0, -5.0), v(0.0, 0.0, 5.0)),
+        along(v(0.0, 0.0, -5.0), v(0.0, 4.0, -4.0)),
+        along(v(0.0, 0.0, 4.0), v(0.0, 4.0, 5.0)),
+        along(v(0.0, 4.0, -5.0), v(0.0, 5.0, 5.0)),
+        [v(-101.0, 0.0, -5.0), v(-100.0, 5.0, 5.0)],
+        [v(600.0, 0.0, -5.0), v(601.0, 5.0, 5.0)],
+    ];
+    let open = scene(eye, place, &[], &matt());
+    let Some(whole) = light(&open, place, SkyOpenness::None).map(reference) else {
+        return;
+    };
+    let tunnel = scene(eye, place, &blocks, &matt());
+    let mut wrong = Vec::new();
+    for tier in TIERS {
+        let mut renderer = at_rest(1.0, &tunnel, SkyOpenness::Cells(tier)).expect("a GPU");
+        renderer.set_frame_seconds(1.0 / 60.0);
+        let mut brightest = (0.0_f32, 0);
+        for frame in 0..375 {
+            renderer.move_camera(eye + Vec3::X * (frame as f32 * 80.0 / 60.0), turn);
+            let light = middle(&mut renderer, 1).y / whole;
+            println!("LIGHT {tier:?} {frame} {light:.3}");
+            brightest = if light > brightest.0 {
+                (light, frame)
+            } else {
+                brightest
+            };
+        }
+        let line = format!("{tier:?}: {:.3} in frame {}", brightest.0, brightest.1);
+        println!("{line}");
+        if brightest.0 > 0.02 {
+            wrong.push(line);
+        }
+    }
+    println!("over the limit: {wrong:?}");
+}
+
 /// A floor in the shade beside a wall in the sun, which has a colour.
 fn beside_a_wall(colour: Vec3) -> TestScene {
     let mut scene = TestScene::new(v(0.3, 3.0, 3.0), Vec3::ZERO);

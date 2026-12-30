@@ -80,6 +80,8 @@ pub(super) fn make_at_once(jobs: &[Job]) -> Vec<(u64, OpenBlock)> {
 pub(super) struct Makers {
     shared: Arc<Shared>,
     done: Receiver<(u64, OpenBlock)>,
+    step: Option<f32>,
+    credit: Mutex<f32>,
 }
 
 /// Threads for the blocks: a quarter of the cores, so that the frame and the game keep theirs.
@@ -90,7 +92,12 @@ fn count() -> usize {
 
 impl Makers {
     pub fn new() -> Self {
-        Self::with_threads(count())
+        let step = std::env::var("OPEN_SKY_STEP")
+            .ok()
+            .and_then(|n| n.parse::<f32>().ok());
+        let mut makers = Self::with_threads(if step.is_some() { 0 } else { count() });
+        makers.step = step;
+        makers
     }
 
     /// With none, no block is ever done.
@@ -104,7 +111,12 @@ impl Makers {
                 log::error!("No thread for the openness of the sky: {error}");
             }
         }
-        Self { shared, done }
+        Self {
+            shared,
+            done,
+            step: None,
+            credit: Mutex::new(0.0),
+        }
     }
 
     /// Puts these jobs in the place of all that no thread has begun. The first is made first.
@@ -120,7 +132,19 @@ impl Makers {
 
     /// The blocks that are done, each with the state of the scene that it was made for.
     pub fn take(&self) -> impl Iterator<Item = (u64, OpenBlock)> + '_ {
-        self.done.try_iter()
+        let mut made = Vec::new();
+        if let Some(step) = self.step {
+            let mut credit = self.credit.lock().unwrap();
+            *credit = (*credit + step).min(step.max(1.0));
+            while *credit >= 1.0 {
+                let Some(job) = self.shared.waiting.lock().unwrap().jobs.pop() else {
+                    break;
+                };
+                made.push(job.make());
+                *credit -= 1.0;
+            }
+        }
+        made.into_iter().chain(self.done.try_iter())
     }
 
     /// Waits for the next block. `None` if no thread could be started.

@@ -185,6 +185,24 @@ impl State {
         }
         let keeper = &self.keeper;
         self.shown.retain(|block, _| keeper.is_shown(*block));
+        if std::env::var_os("OPEN_SKY_TELL").is_some() {
+            let mut line = format!("CELLS waited {}", u8::from(is_first));
+            for window in self.keeper.windows() {
+                let cell = window.cell_size();
+                let at = eye + Vec3::new(-0.2, 0.75 * cell - 2.0, -2.4);
+                let own = window.blocks().find(|block| {
+                    let low = block.number.as_vec3() * block.size();
+                    at.cmpge(low).all() && at.cmplt(low + block.size()).all()
+                });
+                let shown = own
+                    .and_then(|block| self.shown.get(&block))
+                    .copied()
+                    .unwrap_or(0.0);
+                let ready = own.is_some_and(|block| self.keeper.is_ready(block));
+                line += &format!(" | {cell} m shown {shown:.2} own {}", u8::from(ready));
+            }
+            println!("{line}");
+        }
     }
 
     fn write_uniform(&mut self, queue: &wgpu::Queue) {
