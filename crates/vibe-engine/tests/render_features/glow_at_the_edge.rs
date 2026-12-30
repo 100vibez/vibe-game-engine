@@ -199,10 +199,16 @@ fn light_of(value: u8) -> f32 {
     shown / (1.0 - shown) / STOPS.exp2()
 }
 
-/// All light in the next frame.
+/// All light in the next frame, read in green.
 fn sum(view: &mut HeadlessRenderer) -> f32 {
     let picture = view.render(1).expect("frame should render");
     picture.pixels().map(|pixel| light_of(pixel.0[1])).sum()
+}
+
+/// The same in red, green and blue.
+fn sums(view: &mut HeadlessRenderer) -> [f32; 3] {
+    let picture = view.render(1).expect("frame should render");
+    [0, 1, 2].map(|c| picture.pixels().map(|pixel| light_of(pixel.0[c])).sum())
 }
 
 fn turn(view: &mut HeadlessRenderer, turned: Quat) {
@@ -212,11 +218,21 @@ fn turn(view: &mut HeadlessRenderer, turned: Quat) {
 /// The light of the glow in each frame, while the lamp is at one of `places` after the other. The
 /// light of the first place has had the time to settle.
 fn glow(way: Way, view: &mut HeadlessRenderer, places: &[f32]) -> Vec<f32> {
+    glow_read(way, view, places, sum)
+}
+
+/// The same, with the light of each frame as `read` finds it.
+fn glow_read<T>(
+    way: Way,
+    view: &mut HeadlessRenderer,
+    places: &[f32],
+    read: fn(&mut HeadlessRenderer) -> T,
+) -> Vec<T> {
     turn(view, way.turned(places[0]));
     view.run(way.settling()).expect("frames should render");
     let light = places.iter().map(|outside| {
         turn(view, way.turned(*outside));
-        sum(view)
+        read(view)
     });
     light.collect()
 }

@@ -20,33 +20,49 @@ fn dark_fog(scene: &mut TestScene, depth: [f32; 3]) {
     entity.component("FogSettings", &fog).build();
 }
 
-/// What the fog leaves of the glow of a light of `clear`, read where the light is `outside`
-/// pixels past the edge. `far` is a place where it gives the picture nothing.
+/// What the fog leaves of the glow of a light of `clear`, read in green where the light is
+/// `outside` pixels past the edge. `far` is a place where it gives the picture nothing.
 fn left(
+    way: Way,
+    views: [&dyn Fn() -> Option<HeadlessRenderer>; 2],
+    places: (f32, f32),
+) -> Option<f32> {
+    Some(left_of_each(way, views, places)?[1])
+}
+
+/// The same for red, green and blue.
+fn left_of_each(
     way: Way,
     [clear, foggy]: [&dyn Fn() -> Option<HeadlessRenderer>; 2],
     (outside, far): (f32, f32),
-) -> Option<f32> {
+) -> Option<[f32; 3]> {
     let glows = |view: &dyn Fn() -> Option<HeadlessRenderer>| {
-        let [seen, none] = [outside, far].map(|place| Some(glow(way, &mut view()?, &[place])[0]));
-        Some(seen? - none?)
+        let read = |place: f32| Some(glow_read(way, &mut view()?, &[place], sums)[0]);
+        let (seen, none) = (read(outside)?, read(far)?);
+        Some([0, 1, 2].map(|c| seen[c] - none[c]))
     };
     let clear = glows(clear)?;
-    assert!(clear > 10.0, "the light glows into the picture: {clear}");
-    Some(glows(foggy)? / clear)
+    let least = clear.into_iter().fold(f32::INFINITY, f32::min);
+    assert!(least > 10.0, "the light glows into the picture: {clear:?}");
+    let foggy = glows(foggy)?;
+    Some([0, 1, 2].map(|c| foggy[c] / clear[c]))
 }
 
-// REQ-RND-159: this fog takes the red of the sun and none of its green, which the picture is
-// read in. So the glow beside the picture is as without the fog.
+// REQ-RND-159: this fog takes the red of the sun and none of its green and blue. So the glow
+// beside the picture is as without the fog in green and blue, and has no red: of the red
+// exp(-8) comes through, 0.0003, which a picture of 8 bits does not tell from none.
 #[test]
 fn req_rnd_159_fog_that_takes_the_red_of_the_sun_leaves_its_glow_beside_the_picture() {
     let mut red_gone = sun::scene();
     dark_fog(&mut red_gone, [8.0, 0.0, 0.0]);
     let views: [&dyn Fn() -> Option<HeadlessRenderer>; 2] =
         [&|| sun::view(&sun::scene()), &|| sun::view(&red_gone)];
-    let beside = require_gpu!(left(sun::SUN, views, (10.0, 137.0)));
+    let [red, beside, blue] = require_gpu!(left_of_each(sun::SUN, views, (10.0, 137.0)));
     println!("{beside} of the green glow of the sun is left beside the picture");
+    println!("{red} of the red and {blue} of the blue");
     assert!((beside - 1.0).abs() < 0.12, "{beside} of the green glow");
+    assert!((blue - 1.0).abs() < 0.12, "{blue} of the blue glow");
+    assert!(red.abs() < 0.01, "{red} of the red glow");
 }
 
 // REQ-RND-160: the air of a look takes of a lamp beside the picture what it takes inside. The
