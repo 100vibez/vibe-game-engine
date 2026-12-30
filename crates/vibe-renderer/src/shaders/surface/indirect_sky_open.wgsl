@@ -51,20 +51,25 @@ const UP_HEAD: u32 = 4096u;
 // The part of a cell in which a smooth surface blends two layers of cells.
 const OPEN_BAND: f32 = 0.3;
 
+// How much sooner a closed cell is believed than an open one where wide cells stand in for narrower
+// ones. A cell over open ground has 0.5 for its open part, so it counts e^-8 as much as a closed one.
+const OPEN_DOUBT: f32 = 16.0;
+
 fn open_block(level: u32, block: vec3<f32>) -> f32 {
     let index = u32(block.x + 4.0 * (block.y + 2.0 * block.z));
     return open_sky.levels[level].shown[index / 4u][index % 4u];
 }
 
-/// How much the cells of a level count at a place, which is in cells from the window's corner.
-fn open_weight(level: u32, place: vec3<f32>) -> f32 {
+/// How much the cells of a level count at a place, which is in cells from the window's corner: how
+/// far the place is inside the level, and how far the blocks around it are shown.
+fn open_weight(level: u32, place: vec3<f32>) -> vec2<f32> {
     let from_edge = min(place - open_sky.levels[level].low, open_sky.levels[level].high - place);
     let inside = clamp((min(from_edge.x, min(from_edge.y, from_edge.z)) - 0.5) / 2.0, 0.0, 1.0);
     if inside <= 0.0 {
-        return 0.0;
+        return vec2<f32>(0.0);
     }
     if ((open_sky.whole >> level) & 1u) != 0u {
-        return inside;
+        return vec2<f32>(inside, 1.0);
     }
     // The filter reads up to eight cells, which can be in several blocks.
     let low = floor((place - 0.5) / OPEN_BLOCK);
@@ -76,7 +81,7 @@ fn open_weight(level: u32, place: vec3<f32>) -> f32 {
             shown = min(shown, open_block(level, select(low, high, side)));
         }
     }
-    return inside * shown;
+    return vec2<f32>(inside, shown);
 }
 
 /// What the cells of a level say about a place, times how much they count there.
@@ -92,9 +97,47 @@ fn open_place(level: u32, position: vec3<f32>, away: vec3<f32>) -> vec3<f32> {
     return position / open_sky.levels[level].corner.w + away * OPEN_AWAY;
 }
 
-fn open_weight_at(level: u32, place: vec3<f32>) -> f32 {
+fn open_weight_at(level: u32, place: vec3<f32>) -> vec2<f32> {
     let corner = open_sky.levels[level].corner;
     return open_weight(level, place - corner.xyz / corner.w);
+}
+
+/// The numbers of one cell, which is counted from the origin of the world.
+fn open_cell(level: u32, cell: vec3<i32>, part: u32) -> vec4<f32> {
+    let window = vec3<i32>(OPEN_WINDOW);
+    let within = cell & (window - 1);
+    let start = i32(level + part * open_sky.count) * i32(OPEN_ROWS) + 1;
+    return textureLoad(open_sky_cells, within + vec3<i32>(0, start, 0), 0);
+}
+
+/// How much a cell counts beside its neighbours where a level stands in for a narrower one.
+fn open_belief(open: f32, doubt: f32) -> f32 {
+    return mix(1.0, exp(-OPEN_DOUBT * max(open, 0.0)), doubt);
+}
+
+/// [`open_cells`] where a narrower level is not there yet, by the part `doubt`.
+///
+/// A wide cell can lie behind the wall or the roof that closes the place, and the filter would mix
+/// its sky into a closed room. Of the eight cells around the place the closed ones are believed
+/// first. Where all of them see as much, this is the filter.
+fn open_cells_in_doubt(level: u32, place: vec3<f32>, weight: f32, doubt: f32) -> OpenCells {
+    let low = floor(place - 0.5);
+    let part = place - 0.5 - low;
+    var open = vec4<f32>(0.0);
+    var lit = vec4<f32>(0.0);
+    var all = 0.0;
+    for (var i = 0u; i < 8u; i++) {
+        let side = vec3<bool>((i & 1u) != 0u, (i & 2u) != 0u, (i & 4u) != 0u);
+        let share = select(1.0 - part, part, side);
+        let cell = vec3<i32>(low) + select(vec3<i32>(0), vec3<i32>(1), side);
+        let seen = open_cell(level, cell, 0u);
+        let counts = share.x * share.y * share.z * open_belief(seen.w, doubt);
+        open += counts * seen;
+        lit += counts * open_cell(level, cell, 1u);
+        all += counts;
+    }
+    lit /= all;
+    return OpenCells(weight / all * open, weight * lit.w * lit.w * vec4<f32>(lit.xyz, 1.0));
 }
 
 fn open_cells(level: u32, place: vec3<f32>, weight: f32) -> OpenCells {
@@ -188,8 +231,28 @@ fn open_ray(layer: OpenLayer, ray: u32) -> vec4<f32> {
     return vec4<f32>((bits >> vec4<u32>(ray & 31u)) & vec4<u32>(1u));
 }
 
-/// The open part of the rays around a direction, from the cells around a place.
-fn open_rays(level: u32, place: vec3<f32>, direction: vec3<f32>, roughness: f32) -> f32 {
+/// How much four cells beside one another count ([`open_belief`]).
+fn open_beliefs(level: u32, cell: vec3<i32>, doubt: f32) -> vec4<f32> {
+    if doubt <= 0.0 {
+        return vec4<f32>(1.0);
+    }
+    return vec4<f32>(
+        open_belief(open_cell(level, cell, 0u).w, doubt),
+        open_belief(open_cell(level, cell + vec3<i32>(1, 0, 0), 0u).w, doubt),
+        open_belief(open_cell(level, cell + vec3<i32>(0, 0, 1), 0u).w, doubt),
+        open_belief(open_cell(level, cell + vec3<i32>(1, 0, 1), 0u).w, doubt),
+    );
+}
+
+/// The open part of the rays around a direction, from the cells around a place. `doubt` is that of
+/// [`open_cells_in_doubt`].
+fn open_rays(
+    level: u32,
+    place: vec3<f32>,
+    direction: vec3<f32>,
+    roughness: f32,
+    doubt: f32,
+) -> f32 {
     let low = floor(place - 0.5);
     let part = place - 0.5 - low;
     let rest = 1.0 - part;
@@ -197,11 +260,18 @@ fn open_rays(level: u32, place: vec3<f32>, direction: vec3<f32>, roughness: f32)
     // One layer of cells passes into the next in a narrow band, and elsewhere one is enough.
     let above = clamp((part.y - 0.5) / OPEN_BAND + 0.5, 0.0, 1.0);
     let cell = vec3<i32>(low);
-    let one = open_layer(level, cell + vec3<i32>(0, select(0, 1, above >= 1.0), 0));
+    let first = cell + vec3<i32>(0, select(0, 1, above >= 1.0), 0);
+    let one = open_layer(level, first);
     var other = one;
+    var from_one = sides * open_beliefs(level, first, doubt);
+    var from_other = vec4<f32>(0.0);
     if above > 0.0 && above < 1.0 {
-        other = open_layer(level, cell + vec3<i32>(0, 1, 0));
+        let second = cell + vec3<i32>(0, 1, 0);
+        other = open_layer(level, second);
+        from_other = above * sides * open_beliefs(level, second, doubt);
+        from_one *= 1.0 - above;
     }
+    let from_all = dot(from_one + from_other, vec4<f32>(1.0));
     let numbers = up_near(direction);
     // A bit stands for some 5 degrees around its ray, and the surface blurs by its roughness.
     let blur = 2.0 * roughness * roughness;
@@ -211,9 +281,9 @@ fn open_rays(level: u32, place: vec3<f32>, direction: vec3<f32>, roughness: f32)
     for (var i = 0u; i < 5u; i++) {
         let ray = select(numbers.y, (numbers.x >> (i * 7u)) & 127u, i < 4u);
         let weight = exp(sharp * (dot(open_sky.rays[ray].xyz, direction) - 1.0));
-        let seen = mix(open_ray(one, ray), open_ray(other, ray), above);
-        open += weight * dot(sides, seen);
-        all += weight;
+        let seen = dot(from_one, open_ray(one, ray)) + dot(from_other, open_ray(other, ray));
+        open += weight * seen;
+        all += weight * from_all;
     }
     return open / all;
 }
@@ -227,9 +297,10 @@ struct OpenAround {
 /// Reads the cells in front of a surface. A place that no cell knows sees the whole sky.
 ///
 /// One size of cells is enough for most places. Where it ends or still fades in, the next wider one
-/// takes the rest, so that neither is seen to begin. A smooth surface also looks at single rays,
-/// because four numbers do not hold a narrow strip of sky. `away` is the side of the surface that
-/// is asked for.
+/// takes the rest, so that neither is seen to begin. What it takes for blocks that are not there yet
+/// is read with doubt, because its cells can be too wide for the place. A smooth surface also looks
+/// at single rays, because four numbers do not hold a narrow strip of sky. `away` is the side of the
+/// surface that is asked for.
 fn open_around(
     position: vec3<f32>,
     away: vec3<f32>,
@@ -240,17 +311,27 @@ fn open_around(
     var found = OpenCells(vec4<f32>(0.0), vec4<f32>(0.0));
     var rays = 0.0;
     var rest = 1.0;
+    // The part of the rest that a narrower level would have, were its blocks shown.
+    var late = 0.0;
     for (var level = 0u; level < open_sky.count && rest > 0.004; level++) {
         let place = open_place(level, position, away);
-        let weight = rest * open_weight_at(level, place);
+        let counts = open_weight_at(level, place);
+        let weight = rest * counts.x * counts.y;
+        let doubt = late / rest;
+        late = late * (1.0 - counts.x * counts.y) + (rest - late) * counts.x * (1.0 - counts.y);
         if weight <= 0.0 {
             continue;
         }
-        let cells = open_cells(level, place, weight);
+        var cells: OpenCells;
+        if doubt > 0.0 {
+            cells = open_cells_in_doubt(level, place, weight, doubt);
+        } else {
+            cells = open_cells(level, place, weight);
+        }
         found.open += cells.open;
         found.lit += cells.lit;
         if sharp > 0.0 {
-            rays += weight * open_rays(level, place, reflected, roughness);
+            rays += weight * open_rays(level, place, reflected, roughness, doubt);
         }
         rest -= weight;
     }

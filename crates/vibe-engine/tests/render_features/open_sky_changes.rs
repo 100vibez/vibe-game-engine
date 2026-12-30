@@ -97,24 +97,6 @@ fn req_rnd_156_a_cut_to_a_room_that_comes_with_it_shows_no_sky() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-/// Work of a fixed amount. Returns something, so that it is not left out.
-fn work(rounds: u32) -> u32 {
-    (0..rounds).fold(1, |state: u32, round| {
-        std::hint::black_box(state.wrapping_mul(1_664_525).wrapping_add(round))
-    })
-}
-
-/// How many rounds of [`work`] take a millisecond on a core that does nothing else. The fastest of
-/// many short tries is the one that nothing disturbed.
-fn rounds_in_a_millisecond() -> f32 {
-    let tries = (0..200).map(|_| {
-        let start = std::time::Instant::now();
-        std::hint::black_box(work(20_000));
-        start.elapsed().as_secs_f32()
-    });
-    20.0 / tries.fold(f32::INFINITY, f32::min)
-}
-
 // REQ-RND-156, criterion 5
 #[test]
 fn req_rnd_156_a_fast_drive_through_a_closed_tunnel_shows_no_sky() {
@@ -136,27 +118,24 @@ fn req_rnd_156_a_fast_drive_through_a_closed_tunnel_shows_no_sky() {
     };
     let tunnel = scene(eye, place, &blocks, &matt());
     let mut wrong = Vec::new();
-    for tier in TIERS {
-        let mut renderer = at_rest(1.0, &tunnel, SkyOpenness::Cells(tier)).expect("a GPU");
+    // How many blocks each frame makes. At 80 m/s a drive needs more than one, so with a half the
+    // narrow ones come late or never, as on a busy computer: 500 m at 80 m/s. With none, only what
+    // stands in is left after 30 m, so 100 m are enough.
+    let drives = |tier| [(tier, 0.5, 375), (tier, 0.0, 75)];
+    for (tier, blocks, frames) in TIERS.iter().flat_map(drives) {
+        let mut renderer = at_rest(1.0, &tunnel, SkyOpenness::Cells(*tier)).expect("a GPU");
+        renderer.pace_open_sky(Some(blocks));
         renderer.set_frame_seconds(1.0 / 60.0);
-        // 500 m at 80 m/s. In each frame this thread works for 10 ms of the time of a core. That
-        // paces this thread alone: on a busy computer the threads beside it get more time than
-        // without it, but how much is not certain. In a game they have 16.7 ms.
-        let rounds = (rounds_in_a_millisecond() * 10.0) as u32;
-        let mut brightest = (0.0_f32, 0);
-        for frame in 0..375 {
+        let drive = (0..frames).map(|frame| {
             renderer.move_camera(eye + Vec3::X * (frame as f32 * 80.0 / 60.0), turn);
-            let light = middle(&mut renderer, 1).y / whole;
-            std::hint::black_box(work(rounds));
-            brightest = if light > brightest.0 {
-                (light, frame)
-            } else {
-                brightest
-            };
-        }
-        let line = format!("{tier:?}: {:.3} in frame {}", brightest.0, brightest.1);
+            middle(&mut renderer, 1).y / whole
+        });
+        let light: Vec<f32> = drive.collect();
+        let most = light.iter().copied().fold(0.0, f32::max);
+        let over = light.iter().filter(|light| **light > 0.02).count();
+        let line = format!("{tier:?}, {blocks} blocks a frame: {most:.3} at the most, {over} over");
         println!("{line}");
-        if brightest.0 > 0.02 {
+        if over > 0 {
             wrong.push(line);
         }
     }

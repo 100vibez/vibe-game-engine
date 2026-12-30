@@ -91,6 +91,11 @@ impl Keeper {
         self.detail
     }
 
+    /// Makes so many blocks in each frame and none beside it ([`Makers::pace`]).
+    pub fn pace(&mut self, blocks: Option<f32>) {
+        self.makers.pace(blocks);
+    }
+
     /// The windows, the narrowest first.
     pub fn windows(&self) -> impl Iterator<Item = &Window> {
         self.windows.iter().rev()
@@ -250,9 +255,8 @@ impl Keeper {
     fn receive(&mut self) -> Vec<OpenBlock> {
         self.has_cut = false;
         self.has_waited = false;
-        let done: Vec<_> = self.makers.take().collect();
         let mut new = Vec::new();
-        for (scene, block) in done {
+        for (scene, block) in self.makers.take() {
             new.extend(self.accept(scene, block));
         }
         if std::mem::take(&mut self.is_changed) {

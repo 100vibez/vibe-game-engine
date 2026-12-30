@@ -298,6 +298,15 @@ impl HeadlessRenderer {
         self.frames.state.features.hold_probe_scenes(on);
     }
 
+    /// Makes so many blocks of the openness of the sky in each frame, in the frame itself, and none
+    /// on the threads, so that a test has the same frames on every computer (REQ-RND-156). It can be
+    /// a part of a block, or 0. `None` gives them to the threads again. A block that a thread has
+    /// begun still comes, so set it while [`Self::measures_light`] says no. Before the first frame,
+    /// and without that openness, it does nothing.
+    pub fn pace_open_sky(&mut self, blocks: Option<f32>) {
+        self.frames.state.features.pace_open_sky(blocks);
+    }
+
     /// Tells the renderer that its world holds another scene from now on, as a change of
     /// scene does when it is handed over (REQ-SCENE-045): what the probes of indirect light
     /// measured before is not shown any more.

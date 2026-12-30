@@ -38,6 +38,14 @@ impl OpenSky {
         let pass = self.node.lock().expect("open sky lock poisoned");
         pass.as_ref().map(OpenSkyPass::rests)
     }
+
+    /// Makes so many blocks in each frame, and none on the threads. Before the first frame it does
+    /// nothing.
+    pub fn pace(&self, blocks: Option<f32>) {
+        if let Some(pass) = &*self.node.lock().expect("open sky lock poisoned") {
+            pass.pace(blocks);
+        }
+    }
 }
 
 impl RenderFeature for OpenSky {

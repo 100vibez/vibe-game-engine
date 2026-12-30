@@ -20,6 +20,15 @@ impl FrameFeatures {
         !std::mem::replace(&mut self.draws_coats, true)
     }
 
+    /// Makes so many blocks of the openness of the sky in each frame, and none on the threads, so
+    /// that a test has the same frames on every computer. `None` ends that. Without that openness
+    /// it does nothing.
+    pub fn pace_open_sky(&self, blocks: Option<f32>) {
+        if let Some(open_sky) = &self.open_sky {
+            open_sky.pace(blocks);
+        }
+    }
+
     /// The version of the clear coat, or none while no material has one.
     pub(super) fn clear_coat(&self, config: &RenderConfig) -> ClearCoat {
         if self.draws_coats {

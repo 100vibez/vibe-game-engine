@@ -105,6 +105,12 @@ impl OpenSkyPass {
         }
     }
 
+    /// Makes so many blocks in each frame, and none on the threads. `None` ends that.
+    pub fn pace(&self, blocks: Option<f32>) {
+        let mut state = self.state.lock().expect("open sky lock poisoned");
+        state.keeper.pace(blocks);
+    }
+
     /// Whether every block around the camera is there and shown, for the scene as it is.
     #[must_use]
     pub fn rests(&self) -> bool {

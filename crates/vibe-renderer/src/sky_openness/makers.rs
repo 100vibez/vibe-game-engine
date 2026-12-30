@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use glam::Vec3;
 
@@ -42,6 +42,26 @@ struct Shared {
 struct Waiting {
     jobs: Vec<Job>,
     is_over: bool,
+    /// Whether the frame makes the blocks, and the threads leave them alone.
+    is_paced: bool,
+}
+
+/// A stated number of blocks for each frame.
+struct Pace {
+    blocks: f32,
+    /// What is left of it from the frames before: the part of a block.
+    left: f32,
+}
+
+impl Pace {
+    /// How many blocks the next frame makes, if as many are asked for.
+    fn next(&mut self, asked: usize) -> usize {
+        let sum = self.left + self.blocks;
+        let count = (sum as usize).min(asked);
+        // Frames that ask for nothing save up one block at the most.
+        self.left = (sum - count as f32).min(1.0);
+        count
+    }
 }
 
 /// Makes blocks on all cores while the caller waits, each core a part of a block at a time.
@@ -80,6 +100,7 @@ pub(super) fn make_at_once(jobs: &[Job]) -> Vec<(u64, OpenBlock)> {
 pub(super) struct Makers {
     shared: Arc<Shared>,
     done: Receiver<(u64, OpenBlock)>,
+    pace: Option<Pace>,
 }
 
 /// Threads for the blocks: a quarter of the cores, so that the frame and the game keep theirs.
@@ -104,23 +125,47 @@ impl Makers {
                 log::error!("No thread for the openness of the sky: {error}");
             }
         }
-        Self { shared, done }
+        Self {
+            shared,
+            done,
+            pace: None,
+        }
     }
 
     /// Puts these jobs in the place of all that no thread has begun. The first is made first.
     pub fn ask(&self, mut jobs: Vec<Job>) {
         jobs.reverse();
-        self.shared
-            .waiting
-            .lock()
-            .expect("no maker panics with the jobs")
-            .jobs = jobs;
+        self.waiting().jobs = jobs;
         self.shared.more.notify_all();
     }
 
+    /// Makes so many blocks in each frame, in the frame itself, and none on the threads. So a test
+    /// has the same frames on every computer. `None` gives the blocks to the threads again.
+    pub fn pace(&mut self, blocks: Option<f32>) {
+        self.pace = blocks.map(|blocks| Pace { blocks, left: 0.0 });
+        self.waiting().is_paced = blocks.is_some();
+        self.shared.more.notify_all();
+    }
+
+    fn waiting(&self) -> MutexGuard<'_, Waiting> {
+        let waiting = self.shared.waiting.lock();
+        waiting.expect("no maker panics with the jobs")
+    }
+
     /// The blocks that are done, each with the state of the scene that it was made for.
-    pub fn take(&self) -> impl Iterator<Item = (u64, OpenBlock)> + '_ {
-        self.done.try_iter()
+    pub fn take(&mut self) -> Vec<(u64, OpenBlock)> {
+        let mut done: Vec<_> = self.done.try_iter().collect();
+        if let Some(mut pace) = self.pace.take() {
+            let mut waiting = self.waiting();
+            let from = waiting.jobs.len() - pace.next(waiting.jobs.len());
+            let mut jobs = waiting.jobs.split_off(from);
+            drop(waiting);
+            // The next one stands last.
+            jobs.reverse();
+            done.extend(make_at_once(&jobs));
+            self.pace = Some(pace);
+        }
+        done
     }
 
     /// Waits for the next block. `None` if no thread could be started.
@@ -155,8 +200,10 @@ fn next(shared: &Shared) -> Option<Job> {
         if waiting.is_over {
             return None;
         }
-        if let Some(job) = waiting.jobs.pop() {
-            return Some(job);
+        if !waiting.is_paced {
+            if let Some(job) = waiting.jobs.pop() {
+                return Some(job);
+            }
         }
         waiting = shared.more.wait(waiting).ok()?;
     }
@@ -169,20 +216,18 @@ mod tests {
     use super::*;
     use crate::sky_openness::Occluder;
 
-    // REQ-RND-156, criterion 8
-    #[test]
-    fn req_rnd_156_blocks_that_all_cores_make_at_once_are_the_same() {
-        let roof = [
-            Vec3::new(-9.0, 6.0, -9.0),
-            Vec3::new(9.0, 6.0, -9.0),
-            Vec3::new(3.0, 5.0, 9.0),
-        ];
+    /// Three blocks beside one another under a roof.
+    fn jobs() -> [Job; 3] {
         let roof = Occluder {
-            corners: roof,
+            corners: [
+                Vec3::new(-9.0, 6.0, -9.0),
+                Vec3::new(9.0, 6.0, -9.0),
+                Vec3::new(3.0, 5.0, 9.0),
+            ],
             cover: 1.0,
         };
         let occluders = Arc::new(Occluders::new([roof]));
-        let job = |x: i32| Job {
+        [-1, 0, 1].map(|x| Job {
             place: BlockPlace {
                 number: IVec3::new(x, 0, 0),
                 doubled: 1,
@@ -191,8 +236,31 @@ mod tests {
             occluders: Arc::clone(&occluders),
             to_sun: Some(Vec3::Y),
             detail: Detail::Fine,
+        })
+    }
+
+    // REQ-RND-156, criterion 5
+    #[test]
+    fn req_rnd_156_a_paced_frame_makes_the_stated_blocks_and_the_first_one_first() {
+        let made = |blocks: f32| {
+            let mut makers = Makers::with_threads(0);
+            makers.pace(Some(blocks));
+            makers.ask(jobs().to_vec());
+            [(); 4].map(|()| makers.take())
         };
-        let jobs = [job(-1), job(0), job(1)];
+        let count = |blocks: f32| made(blocks).map(|frame| frame.len());
+        assert_eq!(count(0.0), [0, 0, 0, 0]);
+        assert_eq!(count(0.5), [0, 1, 0, 1]);
+        assert_eq!(count(1.5), [1, 2, 0, 0]);
+        assert_eq!(count(64.0), [3, 0, 0, 0]);
+        let first = jobs()[0].make();
+        assert_eq!(made(1.0)[0], [first]);
+    }
+
+    // REQ-RND-156, criterion 8
+    #[test]
+    fn req_rnd_156_blocks_that_all_cores_make_at_once_are_the_same() {
+        let jobs = jobs();
         let alone: Vec<_> = jobs.iter().map(Job::make).collect();
         assert_eq!(make_at_once(&jobs), alone);
         assert_eq!(make_at_once(&[]), []);
