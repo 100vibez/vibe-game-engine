@@ -39,6 +39,6 @@ The ground of a route or of an open world is too large for one model, and it is 
 
 ## Notes
 
-A terrain in this form is checked before it is read: the posts of common edges are equal, a post of a coarser level has the number of the finer level's post at its place, and along the outer edge of the finer tiles the posts lie on the line between the coarser posts, so that the ground has no step where a finer level ends. The reader does not test these; a terrain that breaks them is drawn with a crack.
+A terrain in this form is checked before it is read: the posts of common edges are equal, and a post of a coarser level has the number of the finer level's post at its place. The reader does not test these; a terrain that breaks them is drawn with a crack. The posts along the outer edge of the finer tiles need not lie on the line between the coarser posts: the renderer draws that edge at the posts of the level beyond it ([REQ-RND-161](../rendering/REQ-RND-161.md), criterion 2). A tool that wants no visible change of shape just inside that edge still keeps them near that line. A level can end against one that is at most as many levels wider as there are levels whose spacing fits in a side of a tile: one for tiles of 4 cells, two from 16, three from 64.
 
 Not in this version: the pictures of the layers and the map that says which layer lies where (issue #1620, the second part).
