@@ -34,7 +34,6 @@ mod surroundings;
 mod uniforms;
 
 pub(crate) use gathered::{Brought, Gathered};
-pub(crate) use mirror::no_water;
 pub use mirror::Mirror;
 pub use pipeline::SsrPipeline;
 pub use resolve::{SsrResolveParams, SsrResolvePipeline};

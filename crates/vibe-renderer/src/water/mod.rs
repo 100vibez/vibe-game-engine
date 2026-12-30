@@ -12,7 +12,6 @@ use vibe_core::ecs::Entity;
 use crate::pbr::SurfaceShader;
 
 pub use depth::{DepthOfWater, WaterDepth};
-pub(crate) use lookup::MARKS_FORMAT;
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
 
