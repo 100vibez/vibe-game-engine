@@ -10,13 +10,16 @@ use crate::work::{CountedDevice, CountedPass};
 use crate::HDR_FORMAT;
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType, CompareFunction,
-    DepthBiasState, DepthStencilState, Device, FilterMode, FragmentState, IndexFormat, LoadOp,
-    Operations, PipelineLayoutDescriptor, RenderPassColorAttachment,
+    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType, Color,
+    CompareFunction, DepthBiasState, DepthStencilState, Device, FilterMode, FragmentState,
+    IndexFormat, LoadOp, Operations, PipelineLayoutDescriptor, RenderPassColorAttachment,
     RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline,
     RenderPipelineDescriptor, Sampler, SamplerBindingType, SamplerDescriptor, ShaderStages,
     StoreOp, TextureFormat, TextureSampleType, TextureView, TextureViewDimension, VertexState,
 };
+
+/// The picture that marks the pixels of the water, for the reflections on the screen.
+pub(crate) const MARKS_FORMAT: TextureFormat = TextureFormat::R8Unorm;
 
 pub(super) struct Lookup {
     /// The layouts of the groups that all lit surfaces have. It makes no pipeline of its own.
@@ -27,10 +30,11 @@ pub(super) struct Lookup {
 }
 
 impl Lookup {
-    pub fn new(device: &Device, depth: TextureFormat, shader: SurfaceShader) -> Self {
+    /// With `marks` it also draws into a picture of the marks.
+    pub fn new(device: &Device, depth: TextureFormat, shader: SurfaceShader, marks: bool) -> Self {
         let surfaces = PbrPipeline::new(device, HDR_FORMAT, Some(depth), shader);
         let layout = water_layout(device);
-        let pipe = pipeline(device, depth, &surfaces, &layout);
+        let pipe = pipeline(device, depth, (&surfaces, &layout), marks);
         let shadow_sampler = device.create_sampler(&SamplerDescriptor {
             label: Some("Level water shadows"),
             compare: Some(CompareFunction::LessEqual),
@@ -96,22 +100,17 @@ impl Lookup {
         r: &PassResources,
         (table, pieces): (&ObjectTable, &[&DrawObject]),
         view: (&Buffer, &Sampler),
-        capture: &[TextureView; 2],
+        (capture, marks): (&[TextureView; 2], Option<&TextureView>),
     ) -> Result<(), NodeError> {
         let hdr = r.targets.hdr.as_deref().ok_or_else(|| missing("HDR"))?;
         let depth = r.targets.depth.as_deref().ok_or_else(|| missing("depth"))?;
         let groups = self.groups(ctx, r, table, view, capture)?;
+        let lit = Some(drawn_over(hdr, LoadOp::Load));
+        let marks = marks.map(|marks| Some(drawn_over(marks, LoadOp::Clear(Color::BLACK))));
+        let colors: Vec<_> = std::iter::once(lit).chain(marks).collect();
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
             label: Some("Level water surface"),
-            color_attachments: &[Some(RenderPassColorAttachment {
-                view: hdr,
-                depth_slice: None,
-                resolve_target: None,
-                ops: Operations {
-                    load: LoadOp::Load,
-                    store: StoreOp::Store,
-                },
-            })],
+            color_attachments: &colors,
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: depth,
                 depth_ops: None,
@@ -129,6 +128,19 @@ impl Lookup {
             pass.draw_indexed_counted(o.indices.clone(), 0, o.row..o.row + 1);
         }
         Ok(())
+    }
+}
+
+/// A picture that the water is drawn into.
+fn drawn_over(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {
+    RenderPassColorAttachment {
+        view,
+        depth_slice: None,
+        resolve_target: None,
+        ops: Operations {
+            load,
+            store: StoreOp::Store,
+        },
     }
 }
 
@@ -175,11 +187,25 @@ fn water_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
+/// The water is drawn where nothing stands before it, also on its own depth.
+fn before_the_ground(format: TextureFormat) -> DepthStencilState {
+    DepthStencilState {
+        format,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(CompareFunction::LessEqual),
+        stencil: Default::default(),
+        bias: DepthBiasState {
+            constant: -2,
+            ..Default::default()
+        },
+    }
+}
+
 fn pipeline(
     device: &Device,
     depth: TextureFormat,
-    surfaces: &PbrPipeline,
-    water: &BindGroupLayout,
+    (surfaces, water): (&PbrPipeline, &BindGroupLayout),
+    marks: bool,
 ) -> RenderPipeline {
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("Level water lookup"),
@@ -196,6 +222,13 @@ fn pipeline(
     });
     let source = surfaces.shader().source(SurfaceEntry::LevelWater);
     let module = crate::shader::create_shader_module(device, &source, "Level water");
+    let lit = Some(HDR_FORMAT.into());
+    let (entry_point, targets) = if marks {
+        let marks = Some(MARKS_FORMAT.into());
+        ("water_pixel_marked", vec![lit, marks])
+    } else {
+        ("water_pixel", vec![lit])
+    };
     device.make_render_pipeline(&RenderPipelineDescriptor {
         label: Some("Level water lookup"),
         layout: Some(&layout),
@@ -207,21 +240,12 @@ fn pipeline(
         },
         fragment: Some(FragmentState {
             module: &module,
-            entry_point: Some("water_pixel"),
-            targets: &[Some(HDR_FORMAT.into())],
+            entry_point: Some(entry_point),
+            targets: &targets,
             compilation_options: Default::default(),
         }),
         primitive: Default::default(),
-        depth_stencil: Some(DepthStencilState {
-            format: depth,
-            depth_write_enabled: Some(false),
-            depth_compare: Some(CompareFunction::LessEqual),
-            stencil: Default::default(),
-            bias: DepthBiasState {
-                constant: -2,
-                ..Default::default()
-            },
-        }),
+        depth_stencil: Some(before_the_ground(depth)),
         multisample: Default::default(),
         multiview_mask: None,
         cache: None,

@@ -1,0 +1,67 @@
+# ADR-0231: Level water is lit once, by its own pass, before the reflections on the screen
+
+| Field | Value |
+|---|---|
+| Status | Proposed |
+| Date | 2026-12-29 |
+| Serves | [REQ-RND-093](../requirements/rendering/REQ-RND-093.md), issue #1711 |
+| Rests on | [ADR-0173](ADR-0173-level-water-mirror.md), [ADR-0223](ADR-0223-a-clear-coat-over-a-material.md) |
+
+## Context
+
+Since issue #1374 the scene lights the base colour of level water. The water was drawn twice for that: with the solid surfaces, which lit it as ordinary ground, and again by its own pass, which lit it a second time and laid the mirrored picture over it. The first light was thrown away.
+
+The pass of the water also came after the reflections on the screen. These take the picture that is there. So a shiny wall beside the water mirrored the ground that was drawn under the water, and not the water.
+
+## Options considered
+
+1. **The water before the reflections, and marked in the G-buffer.** The solid surfaces leave its light out. Its depth and its normal stay, because the occlusion, the shadows of lamps from rays and the smoothing over time read them.
+2. **The water after the reflections, and out of the solid surfaces.** Other surfaces then mirror unlit water, which is black.
+3. **The water out of the depth as well, drawn as a transparent thing.** It then has no occlusion and no motion of its own, and every pass that reads the depth sees the ground below it.
+
+## Decision
+
+- **The pass of level water comes directly after the light of the solid surfaces** (option 1), before the passes of a game that ask for `AfterSolid`, the reflections on the screen and everything that is blended.
+- **The water has a list of its own** beside the opaque and the masked things. In it are exactly the meshes that the pass draws: flat, opaque, in the picture, seen from above and at one height. Everything else of the marked entity stays an ordinary surface in the main view: a side wall, a second height, also where it is a piece of the same mesh, and all of it when the camera is below the water. The views for debugging show the water as an ordinary surface. The mirrored view of the water leaves out the whole entity, as it did before.
+- **With deferred lighting its pixels are marked in the G-buffer** by a number in the place of the occlusion and the look that no material can give, whatever its glow is, and the lighting leaves them out. With forward lighting the solid pass does not draw them.
+- **Its pixels send no rays on the screen.** They have the roughness of a matt surface in the G-buffer, and no clear coat: the mirrored picture is their reflection. Where a frame has reflections on the screen, the pass of the water also draws a mark for each of its pixels into a small picture (`R8Unorm`). The search sends no ray from a marked pixel and the resolve leaves it as it is, whatever limit of the roughness a game sets.
+- Nothing is decided for the whole frame because there is water in the scene: water that something hides has no pixel and no mark, and the picture is the one without it, bit for bit. The first two cures moved the limit of the rays, for all frames and then for frames with water in the view, and both took reflections from dry floors.
+- **Where the mirrored picture ends, the water is an ordinary surface.** No other pass has lit it there, so the same shader lights it with the sky and the reflection probes.
+
+## Where the water stands against things that are not solid
+
+| Thing | Order | Test |
+|---|---|---|
+| Glass and other blended surfaces | After the water. They are blended over it | `req_rnd_093_what_stands_before_the_water_takes_as_much_light_as_before_a_wall` |
+| Sprites, and with them particles and smoke | After the water, in the same pass | The same |
+| Fog by distance | The water puts it on itself: from the mirrored thing to the water, and from the water to the eye | `req_rnd_093_reflected_object_receives_each_fog_segment_once`, `req_rnd_093_far_water_and_ground_meet_in_the_same_fog` |
+| The air and the light in it | The water reads it at its own distance, as a wall does | `req_rnd_094_level_water_has_the_air_of_a_floor` |
+
+## Consequences
+
+- A shiny surface beside the water mirrors the finished water.
+- Pictures change where a surface with reflections on the screen has water in its view.
+- A pass that reads the occlusion of the G-buffer must know the mark, besides the one for thin surfaces (ADR-0225). Today the deferred lighting is the only one.
+- A pass that reads the roughness of the G-buffer finds a matt surface at the water.
+- A pass of a game at `AfterSolid` now gets a picture with the water in it.
+- A camera below the surface sees an ordinary surface from below, if the material has two sides. A look under water is not part of this.
+
+## Cost
+
+Measured on 29 December 2026 at `750d3e1e`, before the cures of the review, on an Apple M5 at 2560 × 1440, release build, the harbour of `measure_req_rnd_093_harbour`, 400 frames in each of six rounds in turns, without pauses. Medians of whole frames:
+
+| | Time |
+|---|---|
+| Water lit twice, as after issue #1374 | 2.90 ms |
+| Water lit once | 2.04 ms |
+| The same surface as ordinary ground, without a mirror | 2.05 ms |
+
+Measured again on 30 December at `8cbf1932`: 2.89 ms lit twice, 2.03 ms lit once. The scene without a mirror went from 2.02 to 2.04 ms with this decision.
+
+The gain is 0.86 ms in every round (0.85 to 0.87). The times of the passes on the GPU say where it comes from: the light of the solid surfaces takes 0.25 ms in place of 1.00, the pass of the water 0.76 in place of 0.83, and the G-buffer 0.21 in place of 0.25. The first light had the highlights and the mirrored sky in it, so it cost more than the light of the matt base colour alone.
+
+With the reflections on the screen at `High`, the rays that the hidden ground sent out go away too: that pass takes 1.13 ms in place of 5.64 in this scene, where the water fills the lower half of the picture. This is the time of the pass alone, of a build with debug information, from two runs of each.
+
+## Evidence
+
+`crates/vibe-renderer/src/water/`, `crates/vibe-renderer/src/objects/lists.rs`, `crates/vibe-engine/tests/render_features/level_water_order.rs`, `level_water_marks.rs`, `level_water_hidden.rs`.

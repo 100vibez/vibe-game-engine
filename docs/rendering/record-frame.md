@@ -127,6 +127,7 @@ that chooses it. The [overview](overview.md#choosing-effects) lists the defaults
 | 11 | Contact shadows | none; asks for the depth pyramid | `contact_shadows = ScreenSpace(_)` with sun shadows |
 | 12 | Volume light | `volume_light` | `Deferred`, `Probes`, and the scene has probe volumes |
 | 13 | Surface light | `skybox`, `opaque` | `surface` is `Deferred` or `Forward` |
+| 13b | Level water | `level_water` | the picture has water with `LevelWater` in it, seen from above, and no `debug.mode` |
 | – | Game features at `AfterSolid` | the game's passes | `config.added` |
 | 14 | Reflections | `ssr` | `reflections = ScreenSpace(_)` |
 | 15 | Transparent | `transparent` | `transparent = SortedBlended` |

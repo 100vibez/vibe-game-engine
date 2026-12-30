@@ -31,7 +31,8 @@ struct ResolveParams {
     traced_pixel: vec2<u32>,
     // The roughness above which the search sends no ray.
     roughness_limit: f32,
-    _padding: u32,
+    // Not 0 in a frame with the marks of level water. Without, `water_marks` is something else.
+    has_marks: u32,
 }
 
 // ============================================================================
@@ -53,6 +54,7 @@ struct ResolveParams {
 @group(3) @binding(0) var gbuffer_roughness: texture_2d<f32>;
 @group(3) @binding(1) var gbuffer_normal: texture_2d<f32>;
 @group(3) @binding(2) var gbuffer_sampler: sampler;
+@group(3) @binding(3) var water_marks: texture_2d<f32>;
 
 // IBL fallback
 @group(4) @binding(0) var ibl_prefilter: texture_cube<f32>;
@@ -486,6 +488,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
 
+    // Level water has its mirror already.
+    if params.has_marks != 0u && textureLoad(water_marks, pixel, 0).r > 0.0 {
+        return vec4<f32>(scene.rgb, 1.0);
+    }
     // Most pixels of most pictures reflect nothing that is on the screen. Without the
     // gathered picture a pixel has the rays nearest to it and no others.
     let rays = find_rays(pixel);

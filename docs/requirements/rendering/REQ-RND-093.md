@@ -24,6 +24,7 @@ A screen search loses the image of the shore when a player looks down. One view 
 3. The reflection shows a bright source and distant architecture under a night sky, and white walls with the shadows of the sun under a daylight sky. A source may be outside the direct view. The mirror works with screen-space reflections disabled.
 4. A scene without marked water, or with the water wholly outside the viewing frustum, records no reflected draws. The main view retains ownership of its temporal history and shadow maps.
 5. The water's own colour, the base colour of its material, is lit by the light that reaches the water: the sun and lamps with their shadows, the sky and the light that bounces, with the look that the material names (REQ-RND-144). The shadow of a wide lamp is as soft on the water as on the ground beside it, also where rays find it. It passes through the exposure as every other surface does. Seen from above, it is within a tenth of what the same material adds to matt ground. Without light it adds nothing.
+6. The water is lit once. A shiny surface beside it that takes its reflections from the picture mirrors the finished water, with what the water itself mirrors. What is blended over the picture, as glass, sprites and smoke are, takes as much light from the water behind it as from a wall there ([ADR-0231](../../decisions/ADR-0231-level-water-is-lit-once-before-the-reflections.md)). A camera below the surface sees the scene as it is without the mark, and no broken pixels. A look under water is not part of this requirement.
 
 ## Verification
 

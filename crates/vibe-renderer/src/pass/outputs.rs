@@ -15,6 +15,8 @@ use crate::reflection_probes::Reflections;
 /// frame without the pass that makes it. The fields are empty again at the start of each frame.
 #[derive(Default)]
 pub struct PassOutputs {
+    /// Not 0 at each pixel that level water drew: it mirrors by itself. None in a frame without.
+    pub(crate) water_marks: Option<Arc<TextureView>>,
     /// The shadow maps of the sun, one layer for each cascade. Made by the shadows of the sun.
     pub shadow_maps: Option<Arc<TextureView>>,
     /// `CsmUniform`: how the cascades of the sun are read. Made by the shadows of the sun.

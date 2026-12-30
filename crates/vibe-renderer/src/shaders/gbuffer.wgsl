@@ -125,6 +125,22 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
 
 @fragment
 fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOutput {
+    return surface_of(in, is_front);
+}
+
+/// Level water, which its own pass lights and gives its mirrored picture. Its depth and its normal
+/// are those of a solid surface.
+@fragment
+fn fs_water(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOutput {
+    var out = surface_of(in, is_front);
+    // The roughest surface, for whoever reads this picture.
+    out.reflectance = vec4<f32>(1.0, 0.0, 0.0, 0.0);
+    // A mark that no material can have: a thin surface ends at -16, the last row of the looks.
+    out.emissive = vec4<f32>(0.0, 0.0, 0.0, -32.0);
+    return out;
+}
+
+fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
     let model = objects[in.row];
     let flags = u32(model.texture_params.x);
 
@@ -207,9 +223,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     let packed = max(with_look(occlusion, (flags >> 8u) & 15u), 0.0);
     out.emissive = vec4<f32>(emissive, packed);
     if (flags & IS_THIN) != 0u {
-        // Never zero, so that the sign is kept.
+        // Never zero, so that the sign is kept, and never the mark of the water.
         let through = light_through(model.emissive_color.xyz, emissive_sample, flags);
-        out.emissive = vec4<f32>(through, -max(packed, 1.0 / 128.0));
+        out.emissive = vec4<f32>(through, -clamp(packed, 1.0 / 128.0, 16.0));
     }
     return out;
 }

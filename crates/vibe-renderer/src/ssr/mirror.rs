@@ -85,7 +85,8 @@ impl Mirror {
     }
 
     /// The pictures of the G-buffer that the resolve reads (group 3): roughness (0), normals
-    /// (1), their sampler (2), and the base colour (3) in a frame with a clear coat.
+    /// (1), their sampler (2), the marks of level water (3), and the base colour (4) in a frame with a
+    /// clear coat.
     pub(super) fn resolve_layout(self, device: &Device) -> BindGroupLayout {
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
             binding,
@@ -99,15 +100,51 @@ impl Mirror {
             multisampled: false,
         };
         let sampler = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
-        let mut entries = vec![entry(0, picture), entry(1, picture), entry(2, sampler)];
+        let mut entries = vec![
+            entry(0, picture),
+            entry(1, picture),
+            entry(2, sampler),
+            entry(3, picture),
+        ];
         if self.reads_coat() {
-            entries.push(entry(3, picture));
+            entries.push(entry(4, picture));
         }
         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("SSR Resolve GBuffer Layout"),
             entries: &entries,
         })
     }
+}
+
+/// The pictures that the search reads (group 1): depth (0), normals (1), roughness (2), their
+/// sampler (3), and the marks of level water (4).
+pub(super) fn trace_layout(device: &Device) -> BindGroupLayout {
+    let picture = |sample_type| wgpu::BindingType::Texture {
+        sample_type,
+        view_dimension: wgpu::TextureViewDimension::D2,
+        multisampled: false,
+    };
+    let values = picture(wgpu::TextureSampleType::Float { filterable: true });
+    let types = [
+        picture(wgpu::TextureSampleType::Depth),
+        values,
+        values,
+        wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+        values,
+    ];
+    let entries: Vec<_> = (0..)
+        .zip(types)
+        .map(|(binding, ty)| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: ShaderStages::COMPUTE,
+            ty,
+            count: None,
+        })
+        .collect();
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("SSR GBuffer Layout"),
+        entries: &entries,
+    })
 }
 
 #[cfg(test)]
