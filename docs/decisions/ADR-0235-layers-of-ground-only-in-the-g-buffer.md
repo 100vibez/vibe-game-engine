@@ -40,7 +40,17 @@ Option 3.
 
 ## Cost
 
-Not measured yet. This record stays Proposed until it is.
+Measured on 30 December 2026 on an Apple M5 at 1920 × 1080, release build, a wooded road where 50 m of one bank have a set of five layers. The same scene with and without the layers in turns, three rounds at High and two at Medium. Medians of the time of the G-buffer pass on the GPU:
+
+| Eye | Baked, High | Layers, High | Baked, Medium | Layers, Medium |
+|---|---|---|---|---|
+| In the seat of a car: the bank is a sliver | 3.31 ms | 3.45 ms | 3.26 ms | 3.35 ms |
+| Behind the car | 3.42 ms | 3.59 ms | 3.50 ms | 3.57 ms |
+| Low over the verge | 2.49 ms | 3.00 ms | 2.53 ms | 2.93 ms |
+
+- From the low eye the layers cost 0.5 ms at High and 0.4 ms at Medium, where they change about a sixth of the picture. Ground that fills more of it costs more, which is not measured.
+- Whole frames differ by 0.1 to 0.3 ms from the seat and from behind the car at High. From the low eye the frames of one version differ by 0.7 ms among themselves, so they say nothing there.
+- The arrays of five layers of 1024 pixels are 14 MB by their size in blocks, and the single textures beside them the same again. This is calculated.
 
 ## Evidence
 
