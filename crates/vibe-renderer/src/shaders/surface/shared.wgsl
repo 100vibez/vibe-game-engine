@@ -488,7 +488,10 @@ fn light_of(surface: Surface) -> vec3<f32> {
         if FOG_FROM_WATER {
             fog_begin = water_crossing(eye, surface.position, camera.exposure.y);
         }
-        var fogged = fog_on_the_way(surface.position, fog_begin, eye);
+        // With the air that the look of the surface stands for (REQ-RND-160).
+        let more = look_air();
+        let more_away = look_air_away();
+        var fogged = fog_with_more(surface.position, fog_begin, eye, more, more_away);
         fogged.light *= 1.0 - through_pane;
         foggy = through_fog(foggy, fogged);
         without = through_fog(without, fogged);

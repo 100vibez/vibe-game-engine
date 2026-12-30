@@ -14,7 +14,7 @@ struct ReflectedSkyCamera {
     let mirror_far = vec3f(p.x, 2. * level - p.y, p.z);
     let ray = normalize(mirror_far - mirror_eye);
     var light = sky_light(ray);
-    if is_fog_enabled() && mirror_far.y > level {
+    if is_fog_enabled() && fog_over_sky() && mirror_far.y > level {
         let crossing = water_crossing(mirror_eye, mirror_far, level);
         light = through_fog(light, fog_on_the_way(mirror_far, crossing, mirror_eye));
     }

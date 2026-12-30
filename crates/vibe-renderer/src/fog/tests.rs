@@ -1,5 +1,9 @@
 //! The settings of the fog and what the shader reads of them.
 use super::*;
+use glam::Vec3;
+
+mod curve;
+mod in_effect;
 
 #[test]
 fn test_fog_settings_default() {
@@ -58,6 +62,7 @@ fn test_fog_uniform_from_settings() {
         lit: false,
         anisotropy: 0.5,
         clear_distance: 0.0,
+        ..FogSettings::default()
     };
 
     let uniform = FogUniform::from(&settings);
@@ -126,8 +131,8 @@ fn test_fog_uniform_mode_values() {
 
 #[test]
 fn test_fog_uniform_size() {
-    // 6 x vec4 = 96 bytes
-    assert_eq!(std::mem::size_of::<FogUniform>(), 96);
+    // 6 vec4, then two for each knot of the curve and two more: 56 x vec4 = 896 bytes
+    assert_eq!(std::mem::size_of::<FogUniform>(), 896);
 }
 
 #[test]
@@ -149,6 +154,6 @@ fn the_clear_distance_reaches_the_shader_in_the_exponential_modes_only() {
     assert_eq!(sent(FogMode::ExponentialSquared, 80.0), 80.0);
     assert_eq!(sent(FogMode::Linear, 80.0), 0.0);
     assert_eq!(sent(FogMode::Exponential, -5.0), 0.0);
-    let lit = FogUniform::from(&fog(FogMode::Exponential, 80.0)).lit_by(None, glam::Vec3::ONE);
+    let lit = FogUniform::from(&fog(FogMode::Exponential, 80.0)).lit_by(None, Vec3::ONE);
     assert_eq!(lit.ambient, [1.0, 1.0, 1.0, 80.0]);
 }
