@@ -3,7 +3,7 @@
 //! The pass of the water draws a box over it against the depth of the frame and asks the graphics card
 //! whether a pixel of it survived. Every ray to the water goes through the box, so where the box
 //! is hidden, the water is. The answer is read [`report::FRAMES`] frames later, and until then the
-//! water counts as seen. The box is larger than the water: a camera that moves meets it first.
+//! water counts as seen. The box is larger than the water, so that a camera that moves mostly sees it first.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -21,7 +21,8 @@ use crate::report::{self, Report};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// How much larger than the water the box is, in metres to each side and upwards. A car at
-/// 40 m/s goes 2.7 m until the answer is there.
+/// 40 m/s goes 2.7 m until the answer is there. That is enough for what hides the water nearer to
+/// it than to the camera. A corner close to the camera uncovers more at once.
 const LARGER: f32 = 3.0;
 
 /// The cosine of the turn of the camera after which an answer is of another picture: 15°.
