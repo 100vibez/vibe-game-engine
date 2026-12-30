@@ -11,6 +11,7 @@ use crate::common::*;
 use image::Rgba32FImage;
 use vibe_engine::core::Transform;
 use vibe_engine::math::Vec3;
+use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::fog::{FogAway, FogCurve, FogKnot, FogMode, FogSettings};
 use vibe_engine::renderer::{
     DirectionalLight, LookAir, Material, Mesh, PointLight, RenderConfig, Surface, SurfaceLook,
@@ -64,6 +65,8 @@ pub(crate) struct View {
     pub air: Option<LookAir>,
     /// Whether the lamp before the wall is lit. Without it the wall has the even light alone.
     pub lamp: bool,
+    /// The wall names a look that lights it in bands, as every look did before looks had air.
+    pub bands: bool,
 }
 
 impl View {
@@ -74,6 +77,7 @@ impl View {
             surface: Surface::Deferred,
             air: None,
             lamp: true,
+            bands: false,
         }
     }
 
@@ -90,7 +94,17 @@ impl View {
     }
 
     /// The same with a wall of the material `grey`.
-    pub fn picture_of(self, mut grey: Material, fog: Option<&FogSettings>) -> Option<Rgba32FImage> {
+    pub fn picture_of(self, grey: Material, fog: Option<&FogSettings>) -> Option<Rgba32FImage> {
+        let mut renderer = self.renderer_of(grey, fog)?;
+        Some(renderer.render_hdr(1).expect("a frame should render"))
+    }
+
+    /// The renderer of that picture, before its first frame.
+    pub fn renderer_of(
+        self,
+        mut grey: Material,
+        fog: Option<&FogSettings>,
+    ) -> Option<HeadlessRenderer> {
         let scene = TestScene::new(Vec3::ZERO, Vec3::NEG_Z);
         let config = RenderConfig {
             surface: self.surface,
@@ -100,14 +114,14 @@ impl View {
         let world = renderer.world_mut();
         let place = Transform::from_position(Vec3::new(0.0, 0.0, -self.distance - 0.5));
         let size = Vec3::new(1200.0, 1200.0, 1.0);
-        if let Some(air) = self.air {
+        if self.air.is_some() || self.bands {
             grey = Material {
                 look: Some("deep".to_owned()),
                 ..grey
             };
             let look = SurfaceLook {
-                bands: false,
-                air: Some(air),
+                bands: self.bands,
+                air: self.air,
                 ..SurfaceLook::named("deep")
             };
             world.spawn((SurfaceLooks {
@@ -128,7 +142,7 @@ impl View {
         if let Some(fog) = fog {
             world.spawn((fog.clone(),));
         }
-        Some(renderer.render_hdr(1).expect("a frame should render"))
+        Some(renderer)
     }
 
     /// The middle of the picture without fog and in `fog`.

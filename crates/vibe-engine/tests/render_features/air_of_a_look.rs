@@ -101,9 +101,8 @@ fn req_rnd_160_without_fog_there_is_no_air_and_no_bands_is_no_look() {
     assert_eq!(largest(&plain, &deep), 0.0);
 }
 
-/// A white wall whose occlusion texture is black or white, at full strength.
-fn occluded(black: bool) -> Material {
-    let shade = if black { 0 } else { 255 };
+/// A white wall whose occlusion texture has the value `shade` everywhere, at full strength.
+fn occluded(shade: u8) -> Material {
     let name = format!("air_of_a_look_occlusion_{shade}");
     let texture = split_texture(
         &name,
@@ -129,17 +128,95 @@ fn req_rnd_160_a_look_without_bands_keeps_an_occlusion_of_none() {
             lamp: false,
             ..View::at(30.0)
         };
-        let open = require_gpu!(wall(None).picture_of(occluded(false), None));
+        let open = require_gpu!(wall(None).picture_of(occluded(255), None));
         assert!(luma(middle(&open)) > 0.05, "light is around the wall");
-        let plain = require_gpu!(wall(None).picture_of(occluded(true), None));
+        let plain = require_gpu!(wall(None).picture_of(occluded(0), None));
         assert_eq!(middle(&plain), Vec3::ZERO, "none of it reaches the wall");
-        let deep = require_gpu!(wall(deep(30.0).air).picture_of(occluded(true), None));
+        let deep = require_gpu!(wall(deep(30.0).air).picture_of(occluded(0), None));
         let change = largest(&plain, &deep);
         assert!(change == 0.0, "{surface:?}, without fog: {change}");
         let fog = fog(knots(), None);
-        let plain = require_gpu!(wall(None).picture_of(occluded(true), Some(&fog)));
-        let named = require_gpu!(wall(no_air).picture_of(occluded(true), Some(&fog)));
+        let plain = require_gpu!(wall(None).picture_of(occluded(0), Some(&fog)));
+        let named = require_gpu!(wall(no_air).picture_of(occluded(0), Some(&fog)));
         let change = largest(&plain, &named);
         assert!(change == 0.0, "{surface:?}, in fog: {change}");
     }
+}
+
+/// Criterion 5: so it is with every occlusion between none and all, to the last bit. Where all
+/// pixels are lit at once, a look that says nothing there is not written beside the occlusion
+/// (ADR-0218): without fog its air does not count, and in fog this one has none.
+#[test]
+fn req_rnd_160_a_look_without_bands_keeps_every_occlusion_of_a_material() {
+    let no_air = Some(LookAir::default());
+    let fog = fog(knots(), None);
+    for (surface, shade) in [Surface::Deferred, Surface::Forward]
+        .into_iter()
+        .flat_map(|surface| [1, 128].map(|shade| (surface, shade)))
+    {
+        let wall = |air| View {
+            surface,
+            air,
+            lamp: false,
+            ..View::at(30.0)
+        };
+        let plain = require_gpu!(wall(None).picture_of(occluded(shade), None));
+        let deep = require_gpu!(wall(deep(30.0).air).picture_of(occluded(shade), None));
+        let (light, named) = (middle(&plain).x, middle(&deep).x);
+        println!("{surface:?}, occlusion {shade} of 255: {light}, beside the look {named}");
+        assert!(light > 0.0, "some light reaches the wall: {light}");
+        let change = largest(&plain, &deep);
+        assert!(change == 0.0, "{surface:?}, {shade}, without fog: {change}");
+        let plain = require_gpu!(wall(None).picture_of(occluded(shade), Some(&fog)));
+        let named = require_gpu!(wall(no_air).picture_of(occluded(shade), Some(&fog)));
+        let change = largest(&plain, &named);
+        assert!(change == 0.0, "{surface:?}, {shade}, in fog: {change}");
+    }
+}
+
+/// The share of the light around a wall that the pass which lights all pixels at once gives
+/// it beside a look of bands, for an occlusion of `shade` of 255: not below 1/128, which is
+/// the smallest step of the number that holds the row of the look above it (ADR-0218).
+fn beside_bands(shade: u8) -> f32 {
+    (f32::from(shade) / 255.0).max(1.0 / 128.0)
+}
+
+/// REQ-RND-159, criterion 10, and ADR-0218: a look of bands, as every look was before looks
+/// had air, shows the occlusion of its material as it did. The wall has the light around it
+/// alone, in black fog that is not lit; the values of the picture as it is shown are those of
+/// the engine before the air of looks.
+#[test]
+fn req_rnd_159_a_look_of_bands_shows_the_occlusion_of_its_material_as_before() {
+    let black = FogSettings {
+        enabled: true,
+        mode: FogMode::Exponential,
+        color: [0.0; 3],
+        density: 0.01,
+        height_falloff: 0.0,
+        lit: false,
+        ..FogSettings::default()
+    };
+    let wall = View {
+        bands: true,
+        lamp: false,
+        ..View::at(30.0)
+    };
+    let seen = |shade: u8| {
+        let mut renderer = wall.renderer_of(occluded(shade), Some(&black))?;
+        let light = middle(&renderer.render_hdr(1).expect("a frame should render"));
+        let shown = renderer.render(1).expect("a frame should render");
+        Some((light, shown.get_pixel(WIDTH / 2, HEIGHT / 2).0[0]))
+    };
+    let (open, white) = require_gpu!(seen(255));
+    let shades = [0, 1, 3];
+    let seen = shades.map(|shade| seen(shade).expect("a GPU"));
+    let shown = seen.map(|(_, grey)| grey);
+    println!("occlusions of {shades:?} and 255 of 255 are shown as {shown:?} and {white}");
+    for (shade, (light, _)) in shades.into_iter().zip(seen) {
+        println!("occlusion {shade} of 255: {light}, open {open}");
+    }
+    for (shade, (light, _)) in shades.into_iter().zip(seen) {
+        assert_near(light, open * beside_bands(shade), "as before");
+    }
+    assert_eq!((shown, white), ([1, 1, 2], 156));
 }

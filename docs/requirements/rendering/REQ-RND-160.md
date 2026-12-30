@@ -36,7 +36,7 @@ No object can say a number to the pass that lights all pixels at once, because t
 | 2 | `req_rnd_160_the_air_counts_where_the_fog_of_the_distance_is_none` |
 | 3 | `req_rnd_160_the_air_has_a_second_depth_away_from_the_sun` |
 | 4 | `req_rnd_160_the_air_is_added_in_every_mode_of_the_fog` |
-| 5 | `req_rnd_160_without_fog_there_is_no_air_and_no_bands_is_no_look`, `req_rnd_160_a_look_without_bands_keeps_an_occlusion_of_none`; `req_rnd_160_a_look_without_bands_has_the_row_of_no_look_and_its_air` in `crates/vibe-renderer/src/look.rs` |
+| 5 | `req_rnd_160_without_fog_there_is_no_air_and_no_bands_is_no_look`, `req_rnd_160_a_look_without_bands_keeps_an_occlusion_of_none`, `req_rnd_160_a_look_without_bands_keeps_every_occlusion_of_a_material`; `req_rnd_160_a_look_without_bands_has_the_row_of_no_look_and_its_air` and `req_rnd_160_a_look_without_bands_is_left_out_while_its_air_does_not_count` in `crates/vibe-renderer/src/look.rs` |
 | 6 | `req_rnd_160_a_scene_file_names_the_air_and_an_older_look_reads_as_before`, `req_rnd_160_the_air_of_a_look_stands_in_its_row` |
 
 ## Notes
@@ -45,7 +45,7 @@ No object can say a number to the pass that lights all pixels at once, because t
 
 **How many.** A scene holds 15 named looks, and a look with air is one of them (ADR-0229 says what that costs). Objects that stand for the same air share a look.
 
-**The occlusion of a material that names a look.** Where all pixels are lit at once, the row of the look stands beside the occlusion of the material in one number (ADR-0218). An occlusion of 0 and one of 1 are kept exactly, also by a look without bands; one between is kept in the steps of its row, and one between 0 and 1/64 becomes 1/64. Criterion 5 is tested with a material without an occlusion texture and with one whose texture is black.
+**The occlusion of a material that names a look.** Where all pixels are lit at once, the row of a look stands beside the occlusion of the material in one number (ADR-0218). The number keeps the occlusion in the steps of its row and not below 1/128; for a look of bands this is as it was before looks had air. A look without bands is left out of the number while it has nothing to say to that pass: without fog, and in fog while its air is 0. Its material then keeps its occlusion to the last bit, as a material that names no look does. Criterion 5 is tested so, with a material without an occlusion texture and with textures of 0, 1 and 128 of 255. A look without bands stands in the number, with the steps of its row and not below 1/128, in two cases: in fog when it has air, where its pixels differ from those of no look by that air; and in a scene whose look for materials that name none has bands, or air that counts, because a pixel without a row is lit as that look.
 
 **What has no air of its own.** Sprites, text in the world and level water name no look. Away from the sun the second air counts in fog that has a second colour; in the other modes of the fog the first air counts in every direction.
 

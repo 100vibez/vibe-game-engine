@@ -445,6 +445,7 @@ impl RenderState {
             fog: &scene_data.fog,
             config: &self.settings.config,
             looks: lighting_looks.map(|looks| self.looks.rows(looks)),
+            looks_without_bands: lighting_looks.map_or(0, |looks| self.looks.without_bands(looks)),
         };
         let buffers = match &mut self.frame_buffers {
             Some(buffers) => {

@@ -10,8 +10,8 @@ use vibe_renderer::fog::{FogMode, FogSettings, FogUniform};
 use vibe_renderer::pass::{SceneBuffers, ViewBuffers};
 use vibe_renderer::work::{CountedDevice, CountedQueue};
 use vibe_renderer::{
-    CameraUniformPbr, ContactShadowUniform, ContactShadows, LampUniform, LightClusters, Lighting,
-    LightingUniform, LookRows, RenderConfig, SkyboxUniform,
+    rows_left_out, CameraUniformPbr, ContactShadowUniform, ContactShadows, LampUniform,
+    LightClusters, Lighting, LightingUniform, LookRows, RenderConfig, SkyboxUniform,
 };
 use wgpu::{Buffer, BufferUsages, Device, Queue};
 
@@ -41,6 +41,8 @@ pub(crate) struct FrameData<'a> {
     pub config: &'a RenderConfig,
     /// The table of the looks of surfaces, in a scene with looks.
     pub looks: Option<LookRows>,
+    /// The rows of the looks that have no bands, as bits (`LookNames::without_bands`).
+    pub looks_without_bands: u32,
 }
 
 /// The buffers of the view and the scene, kept from frame to frame.
@@ -252,6 +254,13 @@ impl<'a> Contents<'a> {
         lighting.clusters = clusters.uniform;
 
         let contact_shadow = contact_shadow(data.config);
+        let fog = fog_uniform(data.fog, data.lighting);
+        // The air of a look counts only in fog that is drawn.
+        let in_fog = fog.mode_enabled[1] > 0.0;
+        let plain = data.looks_without_bands;
+        let rows = data.looks.as_ref();
+        camera_uniform.exposure[2] =
+            rows.map_or(0, |rows| rows_left_out(rows, plain, in_fog)) as f32;
 
         Self {
             camera: camera_uniform,
@@ -259,7 +268,7 @@ impl<'a> Contents<'a> {
             lighting,
             lists: clusters.lists,
             lamps,
-            fog: fog_uniform(data.fog, data.lighting),
+            fog,
             contact_shadow,
         }
     }

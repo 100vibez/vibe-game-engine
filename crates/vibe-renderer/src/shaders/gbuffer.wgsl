@@ -11,7 +11,8 @@ struct CameraUniform {
     view_proj: mat4x4<f32>,
     camera_position: vec4<f32>,
     inverse_view_proj: mat4x4<f32>,
-    // The factor of the exposure of the camera (x)
+    // The factor of the exposure of the camera (x), and the rows of the looks that the
+    // G-buffer leaves out, as bits (z)
     exposure: vec4<f32>,
 }
 
@@ -85,17 +86,17 @@ struct GBufferOutput {
 
 /// The occlusion of a material with the row of its look (ADR-0218): the whole part of the
 /// number is the row, the rest the occlusion. A material without a look keeps its occlusion as
-/// it is. The G-buffer has no room for a picture of the looks: its four pictures fill the 32
-/// bytes a pixel that every device gives.
+/// it is. So does one whose look is left out: a look without bands whose air does not count
+/// says nothing to the pass that lights all pixels at once (REQ-RND-160, `rows_left_out` in
+/// look.rs). The G-buffer has no room for a picture of the looks: its four pictures fill the
+/// 32 bytes a pixel that every device gives.
 fn with_look(occlusion: f32, look: u32) -> f32 {
-    if look == 0u {
+    let left_out = (u32(camera.exposure.z) >> look) & 1u;
+    if look == 0u || left_out == 1u {
         return occlusion;
     }
-    // The smallest step of a half float below 16 is 1 / 128. The row itself is the full
-    // occlusion of the row below, so one step above it stands for an occlusion of 0, which a
-    // look keeps (REQ-RND-160), and the smallest other occlusion of a row is two steps.
-    let kept = select(clamp(occlusion, 2.0 / 128.0, 1.0), 1.0 / 128.0, occlusion <= 0.0);
-    return f32(look) + kept;
+    // The smallest step of a half float below 16 is 1 / 128.
+    return f32(look) + clamp(occlusion, 1.0 / 128.0, 1.0);
 }
 
 /// Unfolds a sphere to a square from -1 to 1 (octahedral map, Cigolle et al. 2014).
