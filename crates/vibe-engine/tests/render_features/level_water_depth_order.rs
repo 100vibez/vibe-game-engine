@@ -6,7 +6,7 @@ use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
     DirectionalLight, LevelWater, Material, Mesh, QualityTier, ReflectionProbe, Reflections,
-    RenderConfig, Sprite, Surface, WaterDepth, WaterReflection,
+    RenderConfig, Sprite, Surface, WaterBed, WaterDepth, WaterReflection,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -30,10 +30,19 @@ fn clear(deepest: f32) -> WaterDepth {
     }
 }
 
+/// Both ways to light a surface, each with both ways to see the bed.
+const WAYS: [(Surface, WaterBed); 4] = [
+    (Surface::Deferred, WaterBed::Blended),
+    (Surface::Deferred, WaterBed::FromPicture),
+    (Surface::Forward, WaterBed::Blended),
+    (Surface::Forward, WaterBed::FromPicture),
+];
+
 /// Reflections on the screen, and water that mirrors no view of its own.
-fn config(surface: Surface) -> RenderConfig {
+fn config((surface, water_bed): (Surface, WaterBed)) -> RenderConfig {
     let mut config = RenderConfig {
         surface,
+        water_bed,
         water_reflection: WaterReflection::SkyAndProbes,
         reflections: Reflections::ScreenSpace(QualityTier::High.ssr_settings()),
         ..Default::default()
@@ -55,7 +64,7 @@ fn light_at(scene: &TestScene, config: &RenderConfig, places: &[Vec3]) -> Option
 
 /// What a red cube adds to a polished stone whose top is at `top`, at the place where the
 /// stone shows it. The water is at a height of 0, and as deep as `deepest` says.
-fn cube_in_the_stone(surface: Surface, top: f32, deepest: Option<f32>) -> Option<f32> {
+fn cube_in_the_stone(way: (Surface, WaterBed), top: f32, deepest: Option<f32>) -> Option<f32> {
     let light = |glow| {
         let eye = Vec3::new(0., top + 2., 4.);
         let mut scene = TestScene::new(eye, Vec3::new(0., top, 0.));
@@ -67,7 +76,7 @@ fn cube_in_the_stone(surface: Surface, top: f32, deepest: Option<f32>) -> Option
         let cube = Vec3::new(0., top + 2., -4.);
         scene.cube(cube, Vec3::new(2., 1.6, 1.), glowing(Vec3::X, glow));
         scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
-        let light = light_at(&scene, &config(surface), &[Vec3::new(0., top, 0.)])?;
+        let light = light_at(&scene, &config(way), &[Vec3::new(0., top, 0.)])?;
         Some(light[0].x)
     };
     Some(light(24.)? - light(0.)?)
@@ -76,9 +85,9 @@ fn cube_in_the_stone(surface: Surface, top: f32, deepest: Option<f32>) -> Option
 // What the stone would find on the screen would lie on top of the water, as if there were none.
 #[test]
 fn req_rnd_163_a_polished_stone_under_water_lays_no_reflection_on_top_of_it() {
-    for surface in [Surface::Deferred, Surface::Forward] {
-        let under = require_gpu!(cube_in_the_stone(surface, -0.3, Some(0.3)));
-        println!("{surface:?}: the cube adds {under:.3} to the stone under water");
+    for way in WAYS {
+        let under = require_gpu!(cube_in_the_stone(way, -0.3, Some(0.3)));
+        println!("{way:?}: the cube adds {under:.3} to the stone under water");
         assert!(under.abs() < 0.01);
     }
 }
@@ -86,19 +95,19 @@ fn req_rnd_163_a_polished_stone_under_water_lays_no_reflection_on_top_of_it() {
 // A pool that has run dry has no water that could keep a reflection off its ground.
 #[test]
 fn req_rnd_163_water_without_a_depth_of_its_own_is_no_water() {
-    for surface in [Surface::Deferred, Surface::Forward] {
-        let without = require_gpu!(cube_in_the_stone(surface, -0.3, None));
-        let dry = cube_in_the_stone(surface, -0.3, Some(0.)).expect("same GPU");
-        println!("{surface:?}: the cube adds {dry:.3} in a dry pool, {without:.3} without one");
+    for way in WAYS {
+        let without = require_gpu!(cube_in_the_stone(way, -0.3, None));
+        let dry = cube_in_the_stone(way, -0.3, Some(0.)).expect("same GPU");
+        println!("{way:?}: the cube adds {dry:.3} in a dry pool, {without:.3} without one");
         assert!(without > 5. && (dry - without).abs() < 0.001 * without);
     }
 }
 
 #[test]
 fn req_rnd_163_the_same_stone_above_the_water_has_its_reflection() {
-    for surface in [Surface::Deferred, Surface::Forward] {
-        let above = require_gpu!(cube_in_the_stone(surface, 0.3, Some(0.3)));
-        println!("{surface:?}: the cube adds {above:.3} to the stone above the water");
+    for way in WAYS {
+        let above = require_gpu!(cube_in_the_stone(way, 0.3, Some(0.3)));
+        println!("{way:?}: the cube adds {above:.3} to the stone above the water");
         assert!(above > 5.);
     }
 }
@@ -108,15 +117,15 @@ fn req_rnd_163_the_same_stone_above_the_water_has_its_reflection() {
 fn req_rnd_163_a_mirror_beside_the_water_shows_the_bed_in_the_colour_of_the_water() {
     const ON_THE_WALL: Vec3 = Vec3::new(0., 0.6, -3.);
     const ON_THE_WATER: Vec3 = Vec3::new(0., 0., -1.2);
-    for surface in [Surface::Deferred, Surface::Forward] {
+    for way in WAYS {
         let light = |deepest: Option<f32>| {
             let mut scene = TestScene::new(Vec3::new(0., 1.6, 2.), Vec3::new(0., 0.3, -2.));
             let bed = scene.doc.spawn_plane().scale(40., 1., 40.);
-            let bed = bed.position(0., -0.02, 0.);
+            let bed = bed.position(0., -0.04, 0.);
             bed.material(matte(0.8, 0.1, 0.1)).build();
             if let Some(deepest) = deepest {
                 let depth = WaterDepth {
-                    loss: [1.5, 0.2, 0.6],
+                    loss: [19., 2.5, 7.5],
                     ..clear(deepest)
                 };
                 water(&mut scene, Vec3::new(0., 0.4, 0.), &depth);
@@ -125,11 +134,11 @@ fn req_rnd_163_a_mirror_beside_the_water_shows_the_bed_in_the_colour_of_the_wate
             scene.cube(Vec3::new(0., 1., -3.5), Vec3::new(8., 3., 1.), wall);
             let sun = DirectionalLight::new(Vec3::new(0.6, -1., 0.).normalize(), Vec3::ONE);
             scene.sun(sun.with_intensity(2.));
-            light_at(&scene, &config(surface), &[ON_THE_WATER, ON_THE_WALL])
+            light_at(&scene, &config(way), &[ON_THE_WATER, ON_THE_WALL])
         };
         let bare = require_gpu!(light(None));
-        let seen = light(Some(0.5)).expect("same GPU");
-        println!("{surface:?}: water {}, wall {}", seen[0], seen[1]);
+        let seen = light(Some(0.04)).expect("same GPU");
+        println!("{way:?}: water {}, wall {}", seen[0], seen[1]);
         println!("  bare bed {}, wall {}", bare[0], bare[1]);
         let share = |light: Vec3| light.x / light.element_sum();
         let [on_water, on_wall, of_bed] = [seen[0], seen[1], bare[1]].map(share);
@@ -164,69 +173,83 @@ fn put(is_glass: bool, world: &mut World) {
 // Smoke and particles are drawn as sprites are.
 #[test]
 fn req_rnd_163_glass_and_sprites_stand_before_the_water() {
-    let light = |is_water, before: Option<bool>| {
-        let mut scene = TestScene::new(Vec3::new(0., 2., 4.), Vec3::ZERO);
-        let bed = scene.doc.spawn_plane().scale(40., 1., 40.);
-        let bed = bed.position(0., -0.3, 0.);
-        bed.material(matte(0.8, 0.8, 0.8)).build();
-        if is_water {
-            // Its light is its own, so what comes before it takes that away or nothing.
-            water(&mut scene, Vec3::ONE * 0.8, &clear(100.));
+    for way in &WAYS[..2] {
+        let way = *way;
+        let light = |is_water, before: Option<bool>| {
+            let mut scene = TestScene::new(Vec3::new(0., 2., 4.), Vec3::ZERO);
+            let bed = scene.doc.spawn_plane().scale(40., 1., 40.);
+            let bed = bed.position(0., -0.3, 0.);
+            bed.material(matte(0.8, 0.8, 0.8)).build();
+            if is_water {
+                // Its light is its own, so what comes before it takes that away or nothing.
+                water(&mut scene, Vec3::ONE * 0.8, &clear(100.));
+            }
+            let sun = DirectionalLight::new(Vec3::new(0.6, -1., 0.).normalize(), Vec3::ONE);
+            scene.sun(sun.with_intensity(2.));
+            let mut renderer = scene.renderer(&config(way))?;
+            if let Some(is_glass) = before {
+                put(is_glass, renderer.world_mut());
+            }
+            let picture = renderer.render_hdr(4).expect("a picture");
+            let (x, y) = scene.pixel(Vec3::ZERO, WIDTH, HEIGHT);
+            Some(picture.get_pixel(x, y).0[1])
+        };
+        let all = [true, false].map(|is_water| light(is_water, None));
+        let [Some(water), Some(bed)] = all else {
+            return;
+        };
+        assert!(water > 0.1 && water != bed, "there is no water");
+        for is_glass in [true, false] {
+            let left =
+                |is_water, all: f32| light(is_water, Some(is_glass)).expect("same GPU") / all;
+            let (on_water, on_bed) = (left(true, water), left(false, bed));
+            println!(
+                "glass {is_glass}: {on_water:.3} is left before water, {on_bed:.3} before ground"
+            );
+            assert!((0.2..0.8).contains(&on_bed), "nothing stands there");
+            assert!((on_water - on_bed).abs() < 0.03);
         }
-        let sun = DirectionalLight::new(Vec3::new(0.6, -1., 0.).normalize(), Vec3::ONE);
-        scene.sun(sun.with_intensity(2.));
-        let mut renderer = scene.renderer(&config(Surface::Deferred))?;
-        if let Some(is_glass) = before {
-            put(is_glass, renderer.world_mut());
-        }
-        let picture = renderer.render_hdr(4).expect("a picture");
-        let (x, y) = scene.pixel(Vec3::ZERO, WIDTH, HEIGHT);
-        Some(picture.get_pixel(x, y).0[1])
-    };
-    let all = [true, false].map(|is_water| light(is_water, None));
-    let [Some(water), Some(bed)] = all else {
-        return;
-    };
-    assert!(water > 0.1 && water != bed, "there is no water");
-    for is_glass in [true, false] {
-        let left = |is_water, all: f32| light(is_water, Some(is_glass)).expect("same GPU") / all;
-        let (on_water, on_bed) = (left(true, water), left(false, bed));
-        println!("glass {is_glass}: {on_water:.3} is left before water, {on_bed:.3} before ground");
-        assert!((0.2..0.8).contains(&on_bed), "nothing stands there");
-        assert!((on_water - on_bed).abs() < 0.03);
     }
 }
 
 // The water has the fog of a surface at its own distance, however far below it the bed lies.
 #[test]
 fn req_rnd_163_the_water_has_the_fog_of_its_own_distance() {
-    const PLACE: Vec3 = Vec3::new(0., 0., -14.);
-    let light = |bed_at: f32, is_water, fog: f32| {
-        let mut scene = TestScene::new(Vec3::new(0., 3., 4.), PLACE);
-        let bed = scene.doc.spawn_plane().scale(400., 1., 400.);
-        let bed = bed.position(0., bed_at, 0.);
-        bed.material(matte(0., 0., 0.)).build();
-        if is_water {
-            // So deep that nothing of the bed is left.
-            water(&mut scene, Vec3::ZERO, &clear(100.));
-        }
-        scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
-        let mut renderer = scene.renderer(&config(Surface::Deferred))?;
-        let fog = FogSettings::exponential([1.; 3], fog);
-        renderer.world_mut().spawn((fog,));
-        let picture = renderer.render_hdr(4).expect("a picture");
-        let (x, y) = scene.pixel(PLACE, WIDTH, HEIGHT);
-        Some(picture.get_pixel(x, y).0[1])
-    };
-    let ground = require_gpu!(light(0., false, 0.05));
-    let water = light(-6., true, 0.05).expect("same GPU");
-    let bed = light(-6., false, 0.05).expect("same GPU");
-    println!("fog of {water:.4} on the water, {ground:.4} on ground there, {bed:.4} on the bed");
-    assert!(ground > 0.05 && bed > 1.1 * ground, "there is no fog");
-    assert!((water / ground - 1.).abs() < 0.02);
+    for way in &WAYS[..2] {
+        let way = *way;
+        const PLACE: Vec3 = Vec3::new(0., 0., -14.);
+        let light = |bed_at: f32, is_water, fog: f32| {
+            let mut scene = TestScene::new(Vec3::new(0., 3., 4.), PLACE);
+            let bed = scene.doc.spawn_plane().scale(400., 1., 400.);
+            let bed = bed.position(0., bed_at, 0.);
+            bed.material(matte(0., 0., 0.)).build();
+            if is_water {
+                // So dark that nothing of the bed is left.
+                let dark = WaterDepth {
+                    loss: [2.; 3],
+                    ..clear(100.)
+                };
+                water(&mut scene, Vec3::ZERO, &dark);
+            }
+            scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.));
+            let mut renderer = scene.renderer(&config(way))?;
+            let fog = FogSettings::exponential([1.; 3], fog);
+            renderer.world_mut().spawn((fog,));
+            let picture = renderer.render_hdr(4).expect("a picture");
+            let (x, y) = scene.pixel(PLACE, WIDTH, HEIGHT);
+            Some(picture.get_pixel(x, y).0[1])
+        };
+        let ground = require_gpu!(light(0., false, 0.05));
+        let water = light(-6., true, 0.05).expect("same GPU");
+        let bed = light(-6., false, 0.05).expect("same GPU");
+        println!(
+            "fog of {water:.4} on the water, {ground:.4} on ground there, {bed:.4} on the bed"
+        );
+        assert!(ground > 0.05 && bed > 1.1 * ground, "there is no fog");
+        assert!((water / ground - 1.).abs() < 0.02);
+    }
 }
 
-// A look under water is not part of the requirement. What is seen there has to be finite.
 /// What a mirror above the water shows of a glowing bed under it, by a reflection probe.
 fn bed_in_a_probe(depth: Option<WaterDepth>) -> Option<f32> {
     let mut scene = TestScene::new(Vec3::new(0., 0.6, 4.), Vec3::new(0., 1.2, 0.));
@@ -244,7 +267,7 @@ fn bed_in_a_probe(depth: Option<WaterDepth>) -> Option<f32> {
     let probe = scene.doc.spawn("Probe").position(0., 1.2, 0.);
     let around = ReflectionProbe::new(30., 6., 30.);
     probe.component("ReflectionProbe", &around).build();
-    let mut config = config(Surface::Deferred);
+    let mut config = config(WAYS[0]);
     config.reflections = Reflections::SkyOnly;
     let picture = scene.renderer(&config)?.render_hdr(20).expect("a picture");
     // The lower half of the ball, which mirrors what is below it.
@@ -262,15 +285,16 @@ fn req_rnd_163_a_reflection_probe_sees_the_bed_and_no_sheet() {
     assert!(sheet < 0.05 * bed, "the ball does not show the water");
 }
 
+// A look under water is not part of the requirement. What is seen there has to be finite.
 #[test]
 fn req_rnd_163_a_camera_below_the_water_gets_a_picture() {
-    for surface in [Surface::Deferred, Surface::Forward] {
+    for way in WAYS {
         for height in [-0.5, 0.] {
             let mut scene = TestScene::new(Vec3::new(0., height, 4.), Vec3::new(0., 0.4, 0.));
             water(&mut scene, Vec3::new(0.1, 0.2, 0.3), &clear(1.));
             scene.cube(Vec3::ZERO, Vec3::ONE, matte(0.8, 0.8, 0.8));
             scene.sun(sun_light());
-            let mut renderer = require_gpu!(scene.renderer(&config(surface)));
+            let mut renderer = require_gpu!(scene.renderer(&config(way)));
             let picture = renderer.render_hdr(3).expect("a picture").into_raw();
             assert!(picture.iter().all(|value| value.is_finite()));
             // The fourth value of a pixel is no light.

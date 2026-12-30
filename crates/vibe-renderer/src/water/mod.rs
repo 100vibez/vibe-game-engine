@@ -54,6 +54,8 @@ pub(crate) struct WaterParts {
     pub mirrors_view: bool,
     /// Whether the bed is seen through it.
     pub has_depth: bool,
+    /// Whether it reads the bed from a copy of the picture, and is not blended over it.
+    pub copies_bed: bool,
     /// Whether it marks its pixels, so that they and what lies under them send no rays for the
     /// reflections on the screen.
     pub hides_rays: bool,

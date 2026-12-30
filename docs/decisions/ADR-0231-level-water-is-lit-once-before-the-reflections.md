@@ -47,9 +47,15 @@ The plan of issue #1711 had put it after them, so that the reflections of the be
 
 - **The sheet counts as a thing that is seen through.** So it is in no depth, no shadow map, no reflection probe and no ray, and the bed gets its light. Everything else of the same entity stays solid, also a second height in the same mesh. This is decided where the table of objects is made, once for the whole mesh and piece by piece, and nothing that draws had to learn a new kind. When a turn of the entity makes other pieces level, the table is made again.
 - **It is lit as glass is**: with the shadow maps, and without the occlusion that is measured on the picture. Rays and occlusion belong to the depth, and there that is the bed.
-- **It covers its bed by one number.** A blended pixel has one factor for what is behind it. Its own light comes in by colour.
+- **How the bed is seen is a choice** (`water_bed`), apart from what the water mirrors, since a game can want the mirror on weak hardware too.
+  - `Blended` covers the bed by one number. A blended pixel has one factor for what is behind it. The water's own light comes in by colour.
+  - `FromPicture` copies the lit picture before the water is drawn and writes the finished pixel. So each colour has its own loss, the ripples can move the bed, and the depth of the pass, which it only reads, says how deep each thing stands. The depth needs no copy. The copy that the reflections on the screen read cannot serve: it is made after the water, because they mirror the water.
 - **The fog is that of the water's distance**, on the share of the pixel that the water covers. The bed has its own in the picture already.
-- **The mirrored view is a choice** (`water_reflection`). The lowest level mirrors the sky and the reflection probes.
+- **The mirrored view is a choice** (`water_reflection`), and of the levels only Ultra has it. The others mirror the sky and the reflection probes.
+  - It draws the scene again. In a wooded valley with a pond of 110 × 75 m, on an RTX 2080 SUPER, its pass took the card 0.97 ms and the processor 0.68 ms to record, at 1920 × 1080 and the level Medium, with 290 to 415 draws and about 300,000 triangles more. The lists of what it draws, which are made before the pass, are not in these times. This is a floor: terrain is not drawn in it yet (issue #1620). A small scene of 320 cubes, where the view costs about 0.15 ms on an Apple M5, says nothing about a valley.
+  - It is drawn in full when the water is in the view and something hides it.
+  - High is open to it again when the view has rules of its own for what it draws (a distance, coarser models, no small things) and these bring it near 1 ms there, with the ground in it.
+  - A search of the picture along the mirrored ray was tried and is not built: 16 steps cost 0.96 ms at 1440p on an Apple M5, for a mirror without anything that is outside of the picture.
 
 The map is a picture with 8 bits a channel and no format of its own. It is a new kind of texture, `Numbers`, which no setting can compress in blocks. A height field of floats was the other way: four times the memory for steps that nobody sees in deep water.
 

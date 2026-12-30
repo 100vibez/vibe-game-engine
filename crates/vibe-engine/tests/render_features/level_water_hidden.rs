@@ -9,7 +9,8 @@ use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::renderer::{
     AutoExposure, Bloom, BloomSettings, ClearCoat, ContactShadowSettings, ContactShadows, Exposure,
     IndirectLight, LampShadows, LevelWater, LitAir, LocalExposure, LocalExposureSettings, Material,
-    Occlusion, QualityTier, Reflections, RenderConfig, Smoothing, SunShadows, Surface, WaterDepth,
+    Occlusion, QualityTier, Reflections, RenderConfig, Smoothing, SunShadows, Surface, WaterBed,
+    WaterDepth, WaterReflection,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -93,26 +94,27 @@ fn reflections(tier: QualityTier, roughness_threshold: f32) -> Reflections {
     Reflections::ScreenSpace(settings)
 }
 
+fn switch_everything_on(config: &mut RenderConfig) {
+    config.sun_shadows = SunShadows::of(QualityTier::High);
+    config.lamp_shadows = LampShadows::of(QualityTier::High);
+    config.contact_shadows = ContactShadows::ScreenSpace(ContactShadowSettings::default());
+    config.occlusion = Occlusion::ScreenSpace(QualityTier::High.ssao_settings());
+    config.indirect_light = IndirectLight::Probes;
+    config.clear_coat = ClearCoat::Layer;
+    config.lit_air = LitAir::Volume;
+    config.reflections = reflections(QualityTier::High, 1.);
+    config.smoothing = Smoothing::Temporal;
+    config.exposure = Exposure::Adapting(AutoExposure::default());
+    config.local_exposure = LocalExposure::BilateralGrid(LocalExposureSettings::default());
+    config.bloom = Bloom::Glow(BloomSettings::default());
+}
+
 /// What a game can switch on that reads the solid surfaces, each with its name.
 fn choices() -> Vec<(&'static str, RenderConfig)> {
     let of = |change: &dyn Fn(&mut RenderConfig)| {
         let mut config = RenderConfig::default();
         change(&mut config);
         config
-    };
-    let everything = |config: &mut RenderConfig| {
-        config.sun_shadows = SunShadows::of(QualityTier::High);
-        config.lamp_shadows = LampShadows::of(QualityTier::High);
-        config.contact_shadows = ContactShadows::ScreenSpace(ContactShadowSettings::default());
-        config.occlusion = Occlusion::ScreenSpace(QualityTier::High.ssao_settings());
-        config.indirect_light = IndirectLight::Probes;
-        config.clear_coat = ClearCoat::Layer;
-        config.lit_air = LitAir::Volume;
-        config.reflections = reflections(QualityTier::High, 1.);
-        config.smoothing = Smoothing::Temporal;
-        config.exposure = Exposure::Adapting(AutoExposure::default());
-        config.local_exposure = LocalExposure::BilateralGrid(LocalExposureSettings::default());
-        config.bloom = Bloom::Glow(BloomSettings::default());
     };
     vec![
         ("the default", of(&|_| ())),
@@ -139,7 +141,15 @@ fn choices() -> Vec<(&'static str, RenderConfig)> {
                 c.reflections = reflections(QualityTier::High, 1.);
             }),
         ),
-        ("everything", of(&everything)),
+        (
+            "a blended bed without a mirrored view",
+            of(&|c| {
+                c.water_bed = WaterBed::Blended;
+                c.water_reflection = WaterReflection::SkyAndProbes;
+                c.reflections = reflections(QualityTier::High, 1.);
+            }),
+        ),
+        ("everything", of(&switch_everything_on)),
     ]
 }
 

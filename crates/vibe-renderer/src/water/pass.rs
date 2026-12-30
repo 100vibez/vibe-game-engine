@@ -17,7 +17,8 @@ use vibe_core::ecs::Entity;
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferDescriptor,
     BufferUsages, Color, Device, Extent3d, FilterMode, LoadOp, Queue, Sampler, SamplerDescriptor,
-    StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureView,
+    StoreOp, Texture, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    TextureView,
 };
 
 /// Guard band for lookups displaced by the ripple normal.
@@ -76,6 +77,8 @@ pub(crate) struct WaterPass {
     capture: Option<Mutex<Capture>>,
     size: [u32; 2],
     targets: OnceLock<[TextureView; 2]>,
+    /// The copy of the picture that has the bed, if the water reads it from there.
+    behind: Option<OnceLock<TextureView>>,
     /// Which pixels the water has, if the reflections on the screen ask.
     marks: Option<Arc<TextureView>>,
     sky: Surface,
@@ -107,6 +110,7 @@ impl WaterPass {
             // Without the view nothing reads its picture, but the layout has a place for it.
             size: if parts.mirrors_view { [w, h] } else { [1; 2] },
             targets: OnceLock::new(),
+            behind: parts.copies_bed.then(OnceLock::new),
             marks: parts.hides_rays.then(|| Arc::new(marks_of(d, [w, h]))),
             sky: Surface::sky(d),
             lookup: Lookup::new(d, depth, parts),
@@ -122,6 +126,22 @@ impl WaterPass {
                 ..Default::default()
             }),
         }
+    }
+
+    /// Copies the picture as it is before the water, with the bed in it.
+    fn copy_bed(&self, ctx: &mut NodeContext<'_>, r: &PassResources) -> Result<(), NodeError> {
+        let Some(behind) = &self.behind else {
+            return Ok(());
+        };
+        let picture = r.targets.hdr.as_deref().ok_or_else(|| missing("HDR"))?;
+        let picture = picture.texture();
+        let copy = behind.get_or_init(|| copy_of(ctx.device, picture));
+        ctx.encoder.copy_texture_to_texture(
+            picture.as_image_copy(),
+            copy.texture().as_image_copy(),
+            picture.size(),
+        );
+        Ok(())
     }
 
     fn sky_group(&self, ctx: &mut NodeContext<'_>, r: &PassResources) -> Option<BindGroup> {
@@ -194,6 +214,22 @@ impl WaterPass {
     }
 }
 
+/// A texture that `picture` can be copied into and that a shader reads.
+fn copy_of(device: &Device, picture: &Texture) -> TextureView {
+    let copy = device.make_texture(&TextureDescriptor {
+        label: Some("Level water bed"),
+        size: picture.size(),
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: picture.format(),
+        usage: TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    copy.create_view(&Default::default())
+}
+
 /// A picture for the marks of the water, as large as that of the frame.
 fn marks_of(device: &Device, [width, height]: [u32; 2]) -> TextureView {
     let marks = device.make_texture(&TextureDescriptor {
@@ -238,9 +274,13 @@ impl Node for WaterPass {
             ]
         });
         self.geometry(ctx, r, &table, &view, body.entity, targets)?;
+        self.copy_bed(ctx, r)?;
         let bound = (&self.view, &self.sampler);
         r.outputs.borrow_mut().water_marks = self.marks.clone();
-        let pictures = (targets, self.marks.as_deref());
-        self.lookup.draw(ctx, r, (&table, &pieces), bound, pictures)
+        let behind = self.behind.as_ref().and_then(OnceLock::get);
+        let pictures = (targets, behind);
+        let marks = self.marks.as_deref();
+        self.lookup
+            .draw(ctx, r, (&table, &pieces), bound, pictures, marks)
     }
 }

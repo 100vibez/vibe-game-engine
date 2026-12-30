@@ -154,7 +154,7 @@ pub use rounding::{Dithering, SceneDithering};
 pub use slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
     LightThrough, LitAir, LocalExposure, MeshLevelSettings, MeshLevels, Occlusion, Reflections,
-    SkyOpenness, Smoothing, SunShadows, Surface, Transparent, WaterReflection,
+    SkyOpenness, Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,
