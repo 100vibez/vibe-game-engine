@@ -56,12 +56,13 @@ pub(super) struct Sizes {
 }
 
 impl Sizes {
-    /// For a mirrored `view` and its `projection`, on a picture with `height` rows.
-    pub fn new(view: &Mat4, projection: &Mat4, height: u32) -> Self {
+    /// For a mirrored `view` and its `projection`, on a picture with so many `columns`. It may have
+    /// another shape than the frame, as half of an odd size is rounded up.
+    pub fn new(view: &Mat4, projection: &Mat4, columns: u32) -> Self {
         Self {
             view: *view,
             is_parallel: is_parallel(projection),
-            pixels: projection.y_axis.y.abs() * height as f32 / 2.,
+            pixels: projection.x_axis.x.abs() * columns as f32 / 2.,
         }
     }
 
@@ -350,7 +351,7 @@ mod tests {
     #[test]
     fn req_rnd_093_a_thing_has_its_size_on_the_mirrored_picture() {
         let (view, projection) = camera();
-        let sizes = Sizes::new(&(view * flip(0.)), &guarded(&projection), 540);
+        let sizes = Sizes::new(&(view * flip(0.)), &guarded(&projection), 960);
         let ahead = Vec3::new(0., 1., -20.) - EYE;
         let across = |far: f32, radius: f32| {
             let mut center = EYE + ahead.normalize() * far;
@@ -371,13 +372,13 @@ mod tests {
     #[test]
     fn req_rnd_093_a_thing_is_wider_at_the_side_of_the_picture() {
         let projection = guarded(&directx::perspective(1., 16. / 9., 0.1, 2000.));
-        let sizes = Sizes::new(&Mat4::IDENTITY, &projection, 135);
+        let sizes = Sizes::new(&Mat4::IDENTITY, &projection, 240);
         for (x, z, radius) in [(0., -90., 0.8_f32), (90., -90., 0.8), (-120., -80., 3.)] {
             let width = |ball: Vec3| {
                 let turn = (radius / ball.length()).asin();
                 let middle = (ball.x / -ball.z).atan();
                 let [left, right] = [middle - turn, middle + turn].map(f32::tan);
-                (right - left) * projection.y_axis.y * 135. / 2.
+                (right - left) * projection.x_axis.x * 240. / 2.
             };
             let center = Vec3::new(x, 0., z);
             let half_size = Vec3::splat(radius);
@@ -396,7 +397,7 @@ mod tests {
     #[test]
     fn req_rnd_093_parallel_rays_show_a_thing_in_one_size_everywhere() {
         let projection = guarded(&directx::orthographic(-400., 400., -250., 250., 0.1, 900.));
-        let sizes = Sizes::new(&Mat4::IDENTITY, &projection, 135);
+        let sizes = Sizes::new(&Mat4::IDENTITY, &projection, 240);
         let across = |radius: f32, z: f32| {
             let center = Vec3::new(30., 0., z);
             let half_size = Vec3::splat(radius);
@@ -407,7 +408,7 @@ mod tests {
             })
         };
         for radius in [0.9, 1.1, 9.] {
-            let expected = 2. * radius * 135. / (500. * GUARD);
+            let expected = 2. * radius * 240. / (800. * GUARD);
             for z in [-0.5, -50., -500.] {
                 assert!(
                     (across(radius, z) - expected).abs() < 1e-3,

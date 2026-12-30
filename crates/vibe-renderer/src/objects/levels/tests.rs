@@ -118,6 +118,14 @@ fn req_rnd_155_a_shadow_map_leaves_out_what_is_smaller_than_a_texel() {
     };
     let level = |radius| level_on_sun_map(radius, (100.0, 0.2), &thing, 1.0);
     assert_eq!([0.11, 30.0, 60.0, 120.0].map(level), [1, 1, 1, 0]);
+    // Before the first level with objects a map has that one.
+    let thing = Leveled {
+        has_objects: [false, true, true].into(),
+        ..thing
+    };
+    let level = |radius| level_on_sun_map(radius, (100.0, 0.2), &thing, 1.0);
+    assert_eq!(level(0.09), usize::MAX);
+    assert_eq!([0.11, 30.0, 60.0, 120.0].map(level), [2, 2, 1, 1]);
 }
 
 // REQ-RND-155, criterion 6
