@@ -340,6 +340,7 @@ fn shadows(level: QualityTier) -> CsmConfig {
         cascade_count: knob("CASCADES", cascades) as u32,
         shadow_distance: knob("SHADOW_REACH", reach).min(SHADOWS_END),
         cascade_resolution: knob("SHADOW_SIZE", size) as u32,
+        edge_taps: knob("EDGE_TAPS", level.csm_config().edge_taps as f32) as u32,
         ..level.csm_config()
     }
 }
