@@ -43,6 +43,9 @@ impl MipChain {
         for level in 0..width.max(height).max(1).ilog2() as usize {
             levels.push(half_size(&levels[level], content));
         }
+        if content == TextureContent::GroundDetail {
+            super::spread::widen_ground(&mut levels);
+        }
         let has_alpha =
             content.channels() == 4 && rgba.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 255);
         Self {
@@ -55,7 +58,8 @@ impl MipChain {
     /// The average colour, in linear light. White if the image holds no colours.
     #[must_use]
     pub fn average_color(&self) -> [f32; 3] {
-        let has_colours = self.content != TextureContent::Numbers;
+        let numbers = [TextureContent::GroundDetail, TextureContent::Numbers];
+        let has_colours = !numbers.contains(&self.content);
         let smallest = self.levels.last().filter(|_| has_colours);
         match smallest.map(|level| level.pixels.as_slice()) {
             Some(&[r, g, b, _]) => [r, g, b].map(|value| SrgbCurve::get().decode(value)),
@@ -95,6 +99,7 @@ fn kept_channels(rgba: &[u8], content: TextureContent) -> Vec<u8> {
         TextureContent::Normal => pixels
             .flat_map(|p| stored_direction(p[0], p[1], p[2]))
             .collect(),
+        TextureContent::GroundDetail => pixels.flat_map(|p| [p[0], p[1], p[2], p[3]]).collect(),
         TextureContent::MetallicRoughness => pixels.flat_map(|p| [p[1], p[2]]).collect(),
         TextureContent::Occlusion => pixels.map(|p| p[0]).collect(),
     }
@@ -181,19 +186,26 @@ fn average(four: [&[u8]; 4], content: TextureContent, pixels: &mut Vec<u8>) {
             // Alpha is never sRGB encoded.
             pixels.push(plain(3));
         }
-        TextureContent::Normal => {
-            let mut sum = [0.0; 3];
-            for pixel in four {
-                for (sum, part) in sum.iter_mut().zip(direction([pixel[0], pixel[1]])) {
-                    *sum += part;
-                }
-            }
-            pixels.extend(to_bytes(sum));
+        TextureContent::Normal => pixels.extend(mean_direction(four)),
+        TextureContent::GroundDetail => {
+            pixels.extend(mean_direction(four));
+            pixels.extend([plain(2), plain(3)]);
         }
         TextureContent::MetallicRoughness => pixels.extend([plain(0), plain(1)]),
         TextureContent::Occlusion => pixels.push(plain(0)),
         TextureContent::Numbers => pixels.extend([0, 1, 2, 3].map(plain)),
     }
+}
+
+/// X and Y of the mean of four directions.
+fn mean_direction(four: [&[u8]; 4]) -> [u8; 2] {
+    let mut sum = [0.0; 3];
+    for pixel in four {
+        for (sum, part) in sum.iter_mut().zip(direction([pixel[0], pixel[1]])) {
+            *sum += part;
+        }
+    }
+    to_bytes(sum)
 }
 
 /// The curve of sRGB as tables, because calculating it for each pixel takes longer than

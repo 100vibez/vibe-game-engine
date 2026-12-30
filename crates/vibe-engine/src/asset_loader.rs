@@ -436,8 +436,13 @@ pub(crate) fn used_textures(scene: &Model) -> Vec<usize> {
     let of_material = |material: &vibe_assets::ModelMaterial| {
         vibe_assets::TextureSlot::ALL.map(|slot| material.applied_texture(slot))
     };
-    let used = scene.materials.iter().flat_map(of_material);
-    used.flatten().collect()
+    let used = scene.materials.iter().flat_map(of_material).flatten();
+    let layers = scene
+        .materials
+        .iter()
+        .filter_map(|material| material.layers.as_ref());
+    let of_ground = layers.flat_map(vibe_assets::GroundLayers::textures);
+    used.chain(of_ground).collect()
 }
 
 /// The name of a file: its path against the asset root. A file outside the root keeps its

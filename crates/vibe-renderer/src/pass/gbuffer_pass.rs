@@ -334,10 +334,9 @@ impl GBufferPass {
         pass.set_bind_group(0, &camera_bind_group, &[]);
         let lists = &resources.camera_lists;
         for list in [&lists.opaque, &lists.masked] {
-            let material = Some((2, &pipeline.untextured));
-            table.draw(&mut pass, list, 1, material, |object| {
-                pipeline.choose(ctx.device, object)
-            });
+            let groups = (Some((2, &pipeline.untextured)), Some(3));
+            let choose = |object: &_| pipeline.choose(ctx.device, object);
+            table.draw_layers(&mut pass, list, 1, groups, choose, None);
         }
         if !lists.water.is_empty() {
             let material = Some((2, &pipeline.untextured));

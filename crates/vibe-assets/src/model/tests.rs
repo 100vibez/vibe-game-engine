@@ -148,6 +148,18 @@ fn materials() -> (ModelMaterial, ModelMaterial) {
         diffuse_transmission_texture_index: Some(1),
         diffuse_transmission_color_texture_index: Some(0),
         placements,
+        // Layers of ground, too (REQ-RND-167).
+        layers: Some(GroundLayers {
+            mask: 1,
+            channels: [1, 0, 0, 1],
+            set: [2.0, 1.6]
+                .map(|metres| GroundLayer {
+                    colour: 0,
+                    detail: 1,
+                    metres,
+                })
+                .to_vec(),
+        }),
         ..ModelMaterial::default()
     };
     (blended, glass)

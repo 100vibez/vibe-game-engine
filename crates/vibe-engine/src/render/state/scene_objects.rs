@@ -212,6 +212,7 @@ impl RenderState {
                         glass: [0.0; 2],
                         thin: model::Thin::default(),
                         double_sided: false,
+                        ground: None,
                         shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
@@ -233,6 +234,7 @@ impl RenderState {
                         glass: part.glass,
                         thin: part.thin,
                         double_sided: part.double_sided,
+                        ground: part.ground.as_ref().map(|ground| Arc::clone(&ground.group)),
                         shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
@@ -304,6 +306,7 @@ impl RenderState {
                 seen: piece.is_seen(),
                 cast_shadows: piece.casts_shadows(),
                 hides_repeats: hides_repeats && !is_water,
+                ground: piece.ground.clone().filter(|_| !is_water),
                 is_water,
                 row,
                 local: chunk.bounds,

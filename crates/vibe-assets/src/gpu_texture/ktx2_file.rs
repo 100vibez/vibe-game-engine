@@ -21,7 +21,7 @@ const SHARES: &str = "vibe.alphaShares";
 /// normal map has two bytes for a channel, and only without compression.
 fn format(content: TextureContent, is_compressed: bool, channel_bytes: usize) -> Option<Format> {
     use TextureContent::{
-        Color, MetallicRoughness, Normal, Numbers, Occlusion, PremultipliedColor,
+        Color, GroundDetail, MetallicRoughness, Normal, Numbers, Occlusion, PremultipliedColor,
     };
     Some(match (content, is_compressed, channel_bytes) {
         (Color | PremultipliedColor, true, 1) => Format::BC7_SRGB_BLOCK,
@@ -31,7 +31,8 @@ fn format(content: TextureContent, is_compressed: bool, channel_bytes: usize) ->
         (Normal, false, 2) => Format::R16G16_UNORM,
         (Occlusion, true, 1) => Format::BC4_UNORM_BLOCK,
         (Occlusion, false, 1) => Format::R8_UNORM,
-        (Numbers, false, 1) => Format::R8G8B8A8_UNORM,
+        (GroundDetail, true, 1) => Format::BC7_UNORM_BLOCK,
+        (GroundDetail | Numbers, false, 1) => Format::R8G8B8A8_UNORM,
         _ => return None,
     })
 }
@@ -207,6 +208,7 @@ mod tests {
             TextureContent::Normal,
             TextureContent::MetallicRoughness,
             TextureContent::Occlusion,
+            TextureContent::GroundDetail,
         ] {
             for is_compressed in [true, false] {
                 let mut texture = texture(content, is_compressed);

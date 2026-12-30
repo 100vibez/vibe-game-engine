@@ -7,6 +7,7 @@ use wgpu::{
 };
 
 use super::{BASE_COLOR_FORMAT, EMISSIVE_FORMAT, NORMALS_FORMAT, ROUGHNESS_FORMAT};
+use crate::ground_layers::ground_layout;
 use crate::objects::{create_objects_layout, DrawObject, Drawing, ObjectPipelines, ObjectShaders};
 use crate::pass::kept_bind_groups::KeptBindGroups;
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
@@ -18,6 +19,9 @@ pub(super) struct GBufferPipeline {
     pipelines: ObjectPipelines,
     /// Made with the first level water.
     water: OnceLock<ObjectPipelines>,
+    /// For materials with layers of ground, by whether both sides are seen and whether repeats are
+    /// hidden. Made with the first such object.
+    layered: [OnceLock<RenderPipeline>; 4],
     source: Source,
     camera_bind_group_layout: BindGroupLayout,
     /// For materials without textures.
@@ -60,9 +64,20 @@ impl GBufferPipeline {
             .take(if deferred { 4 } else { 2 })
             .map(|format| Some(ColorTargetState::from(format)))
             .collect();
+        let ground = ground_layout(device);
+        let layered_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("GBuffer Ground Pipeline Layout"),
+            bind_group_layouts: &[
+                Some(&camera_bind_group_layout),
+                Some(&objects_layout),
+                Some(&material_bind_group_layout),
+                Some(&ground),
+            ],
+            immediate_size: 0,
+        });
         let source = Source {
-            shaders: ObjectShaders::default(),
-            layout: pipeline_layout,
+            shaders: Default::default(),
+            layouts: [pipeline_layout, layered_layout],
             targets,
             depth_format,
             coats: (deferred, coats),
@@ -70,8 +85,11 @@ impl GBufferPipeline {
 
         let textures = DefaultTextures::new(device, queue);
         Self {
-            pipelines: ObjectPipelines::new(|drawing| source.create(device, drawing, "fs_main")),
+            pipelines: ObjectPipelines::new(|drawing| {
+                source.create(device, (drawing, false), "fs_main")
+            }),
             water: OnceLock::new(),
+            layered: Default::default(),
             source,
             camera_bind_group_layout,
             untextured: create_material_texture_bind_group(
@@ -85,14 +103,25 @@ impl GBufferPipeline {
 
     /// The pipeline for an object.
     pub fn choose(&self, device: &Device, object: &DrawObject) -> &RenderPipeline {
+        // Without deferred lighting the colour comes from another pass, which has no layers.
+        let (deferred, _) = self.source.coats;
+        if deferred && object.ground.is_some() {
+            let drawing = Drawing {
+                double_sided: object.double_sided,
+                hides_repeats: object.hides_repeats,
+            };
+            let index = usize::from(drawing.double_sided) + 2 * usize::from(drawing.hides_repeats);
+            return self.layered[index]
+                .get_or_init(|| self.source.create(device, (drawing, true), "fs_main"));
+        }
         self.pipelines.choose(object, |drawing| {
-            self.source.create(device, drawing, "fs_main")
+            self.source.create(device, (drawing, false), "fs_main")
         })
     }
 
     /// The pipeline for a piece of level water, which is marked so that its own pass lights it.
     pub fn choose_water(&self, device: &Device, object: &DrawObject) -> &RenderPipeline {
-        let make = |drawing| self.source.create(device, drawing, "fs_water");
+        let make = |drawing| self.source.create(device, (drawing, false), "fs_water");
         let water = self.water.get_or_init(|| ObjectPipelines::new(make));
         water.choose(object, make)
     }
@@ -131,18 +160,20 @@ fn camera_layout(device: &Device) -> BindGroupLayout {
 
 /// The shader of the pass, for objects that hide the repeats of their maps or for others, and
 /// for a frame that is lit afterwards or not, with clear coats or without (ADR-0223).
-fn source(hides_repeats: bool, (deferred, coats): (bool, bool)) -> String {
+/// `has_layers` is for materials with layers of ground (REQ-RND-167).
+fn source((hides_repeats, has_layers): (bool, bool), (deferred, coats): (bool, bool)) -> String {
     [
         shader::material_reads(hides_repeats),
-        shader::gbuffer(deferred, coats).into(),
+        shader::gbuffer(deferred, coats, has_layers).into(),
     ]
     .concat()
 }
 
 /// What all pipelines of the pass have in common.
 struct Source {
-    shaders: ObjectShaders,
-    layout: wgpu::PipelineLayout,
+    /// For materials without layers of ground and with them, as the layouts.
+    shaders: [ObjectShaders; 2],
+    layouts: [wgpu::PipelineLayout; 2],
     targets: Vec<Option<ColorTargetState>>,
     depth_format: TextureFormat,
     /// Whether surfaces are lit afterwards, and whether some have clear coats.
@@ -150,18 +181,24 @@ struct Source {
 }
 
 impl Source {
-    /// The pipeline whose pixels come from `entry`.
-    fn create(&self, device: &Device, drawing: Drawing, entry: &str) -> RenderPipeline {
-        let shader = self.shaders.get(drawing, || {
+    /// The pipeline whose pixels come from `entry`, for a material with layers of ground or not.
+    fn create(
+        &self,
+        device: &Device,
+        (drawing, has_layers): (Drawing, bool),
+        entry: &str,
+    ) -> RenderPipeline {
+        let which = usize::from(has_layers);
+        let shader = self.shaders[which].get(drawing, || {
             shader::create_material_shader(
                 device,
-                &source(drawing.hides_repeats, self.coats),
+                &source((drawing.hides_repeats, has_layers), self.coats),
                 "GBuffer",
             )
         });
         device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("GBuffer Pipeline"),
-            layout: Some(&self.layout),
+            layout: Some(&self.layouts[which]),
             vertex: wgpu::VertexState {
                 module: shader,
                 entry_point: Some("vs_main"),
@@ -209,15 +246,16 @@ mod tests {
     #[test]
     fn req_rnd_085_both_shaders_of_the_pass_are_valid() {
         let frames = [(false, false), (true, false), (false, true), (true, true)];
-        let all = [false, true].map(|hides_repeats| frames.map(|frame| (hides_repeats, frame)));
-        for (hides_repeats, frame) in all.into_iter().flatten() {
-            let source = super::source(hides_repeats, frame);
+        let reads = [(false, false), (true, false), (false, true), (true, true)];
+        let all = reads.map(|reads| frames.map(|frame| (reads, frame)));
+        for (reads, frame) in all.into_iter().flatten() {
+            let source = super::source(reads, frame);
             let source = super::shader::material_shader_source(&source);
             let module = wgsl::parse_str(&source)
                 .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
             let mut validator = valid::Validator::new(Default::default(), Default::default());
             let checked = validator.validate(&module);
-            assert!(checked.is_ok(), "{hides_repeats} {frame:?}: {checked:?}");
+            assert!(checked.is_ok(), "{reads:?} {frame:?}: {checked:?}");
         }
     }
 }

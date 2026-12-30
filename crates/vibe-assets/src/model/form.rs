@@ -21,7 +21,7 @@ const MAGIC: [u8; 4] = *b"VMDL";
 
 /// The version of the form of a model in a pack. It is raised when the form changes; a game
 /// refuses a model of another version and says to build the pack again.
-pub const MODEL_FORM_VERSION: u32 = 6;
+pub const MODEL_FORM_VERSION: u32 = 7;
 
 /// The model in the form of the engine. `folder` is the folder of the model file: the names of
 /// picture files are kept relative to it.
@@ -146,6 +146,17 @@ fn material_into(out: &mut Writer, material: &ModelMaterial) {
     (material.diffuse_transmission_color.iter()).for_each(|&v| out.f32(v));
     out.index(material.diffuse_transmission_texture_index);
     out.index(material.diffuse_transmission_color_texture_index);
+    out.flag(material.layers.is_some());
+    if let Some(layers) = &material.layers {
+        out.len(layers.mask);
+        layers.channels.iter().for_each(|&layer| out.len(layer));
+        out.len(layers.set.len());
+        for layer in &layers.set {
+            out.len(layer.colour);
+            out.len(layer.detail);
+            out.f32(layer.metres);
+        }
+    }
 }
 
 fn texture_into(out: &mut Writer, texture: &ModelTexture, folder: Option<&Path>) {

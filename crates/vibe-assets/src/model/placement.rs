@@ -96,6 +96,21 @@ impl Default for TexturePlacement {
 }
 
 impl TexturePlacement {
+    /// The matrix, by columns, and the offset that give the coordinate of the mesh back from the
+    /// one at which the texture is read. `None` for a scale of zero, which has no way back.
+    #[must_use]
+    pub fn undone(&self) -> Option<([f32; 4], [f32; 2])> {
+        let [across, down] = self.scale;
+        if !(across * down).is_normal() {
+            return None;
+        }
+        let (sin, cos) = self.rotation.sin_cos();
+        let matrix = [cos / across, sin / down, -sin / across, cos / down];
+        let [u, v] = self.offset;
+        let start = [0, 1].map(|row| -(matrix[row] * u + matrix[row + 2] * v));
+        Some((matrix, start))
+    }
+
     /// The coordinate at which the texture is read for a coordinate of the mesh: scaled,
     /// then turned, then moved.
     #[must_use]
@@ -208,6 +223,9 @@ impl ModelMaterial {
             return streams;
         }
         streams.first = self.placement(textured.remove(0));
+        if self.layers.is_some() {
+            self.keep_metres(&textured, &mut streams);
+        }
         for slot in textured {
             let placement = self.placement(slot);
             if placement == streams.first {
@@ -220,6 +238,17 @@ impl ModelMaterial {
             }
         }
         streams
+    }
+
+    /// Lets the second coordinate come from the second set of the file, on which the layers of
+    /// ground lie in metres (REQ-RND-167): as the first map on that set has it, or as it is.
+    fn keep_metres(&self, textured: &[TextureSlot], streams: &mut CoordinateStreams) {
+        let metres = TexturePlacement {
+            coordinates: 1,
+            ..Default::default()
+        };
+        let mut on_set = textured.iter().map(|slot| self.placement(*slot));
+        streams.second = Some(on_set.find(|at| at.coordinates == 1).unwrap_or(metres));
     }
 
     /// Whether the texture of `slot` lies otherwise than the one that it is one picture with

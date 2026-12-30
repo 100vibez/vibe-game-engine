@@ -31,6 +31,9 @@ pub struct DrawObject {
     pub cast_shadows: bool,
     /// Whether its material hides the repeats of its maps (REQ-RND-085). Only for solid objects.
     pub hides_repeats: bool,
+    /// The layers of ground of its material, if it has any (REQ-RND-167). Only the G-buffer of a
+    /// frame that is lit afterwards draws them.
+    pub ground: Option<Arc<BindGroup>>,
     /// Whether it is a part of the level water of the scene. It is chosen for the whole entity
     /// when the table is made, the same for every view (REQ-RND-093).
     pub is_water: bool,
@@ -52,7 +55,7 @@ pub(super) type BatchKey = (
     *const Buffer,
     *const Buffer,
     Range<u32>,
-    *const BindGroup,
+    [*const BindGroup; 2],
     SurfaceKind,
     [bool; 2],
 );
@@ -78,7 +81,8 @@ impl DrawObject {
             Arc::as_ptr(&self.vertex_buffer),
             Arc::as_ptr(&self.index_buffer),
             self.indices.clone(),
-            self.material.as_ref().map_or(std::ptr::null(), Arc::as_ptr),
+            [&self.material, &self.ground]
+                .map(|group| group.as_ref().map_or(std::ptr::null(), Arc::as_ptr)),
             self.kind,
             [self.double_sided, self.hides_repeats],
         )

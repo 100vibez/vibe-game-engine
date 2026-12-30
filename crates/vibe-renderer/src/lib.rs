@@ -38,6 +38,7 @@ mod game_feature;
 pub mod gi;
 mod grading;
 pub mod graph;
+mod ground_layers;
 mod hdr_target;
 mod kept_buffer;
 mod lens;
@@ -133,6 +134,7 @@ pub use context::RenderContext;
 pub use film::{FilmFrame, FilmParts, SceneFilm, SceneSharpening};
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use grading::{SceneGrade, SceneToneCurve};
+pub use ground_layers::{GroundGroup, GroundSet, MeshGround, SetLayer};
 pub use lens::{LensBlur, LensSettings};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,

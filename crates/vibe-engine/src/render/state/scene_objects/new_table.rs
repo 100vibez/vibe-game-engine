@@ -9,8 +9,8 @@ use vibe_renderer::objects::{
     CameraLists, DrawObject, InLevels, Leveled, ObjectTable, SurfaceKind,
 };
 use vibe_renderer::{
-    DebugVisualization, GpuMesh, Material, MeshShadow, ModelUniformPbr, Surface, Transparent,
-    WaterBody,
+    DebugVisualization, GpuMesh, GroundGroup, Material, MeshShadow, ModelUniformPbr, Surface,
+    Transparent, WaterBody,
 };
 
 use super::super::{
@@ -46,6 +46,8 @@ pub(super) struct Piece<'a> {
     pub glass: [f32; 2],
     pub thin: Thin,
     pub double_sided: bool,
+    /// The layers of ground of the material, if it has any (REQ-RND-167).
+    pub ground: Option<GroundGroup>,
     /// Whether the scene lets the entity be seen and cast a shadow. The mesh says the same
     /// for its part of a model (REQ-RND-157).
     pub shadow: MeshShadow,

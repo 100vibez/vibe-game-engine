@@ -33,10 +33,11 @@ impl Fine {
     pub fn format(self, kind: (TextureContent, bool, usize)) -> wgpu::TextureFormat {
         use wgpu::TextureFormat as Format;
         use TextureContent::{
-            Color, MetallicRoughness, Normal, Numbers, Occlusion, PremultipliedColor,
+            Color, GroundDetail, MetallicRoughness, Normal, Numbers, Occlusion, PremultipliedColor,
         };
         match kind {
-            (Numbers, ..) => Format::Rgba8Unorm,
+            (GroundDetail, true, _) => Format::Bc7RgbaUnorm,
+            (GroundDetail | Numbers, ..) => Format::Rgba8Unorm,
             (_, false, 2) if self == Self::Numbers => Format::Rg16Unorm,
             (_, false, 2) => Format::Rg16Float,
             (Color | PremultipliedColor, true, _) => Format::Bc7RgbaUnormSrgb,
