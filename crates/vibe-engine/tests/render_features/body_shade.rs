@@ -41,6 +41,14 @@ fn polished(color: f32) -> Material {
     }
 }
 
+/// Adds the box of the body, in the space of its entity, which stands on the road.
+fn add_shade(scene: &mut TestScene) {
+    let middle = Vec3::Y * (LOW.y + HIGH.y) / 2.0;
+    let shade = BodyShade::new(middle, (HIGH - LOW) / 2.0);
+    let body = scene.doc.spawn("Body");
+    body.component("BodyShade", &shade).build();
+}
+
 /// A road of a colour, seen from behind the body. The body has its box if `shades`.
 fn road(color: f32, with_body: bool, shades: bool) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0.0, 1.9, 5.6), Vec3::new(0.0, 0.3, 1.0));
@@ -50,11 +58,7 @@ fn road(color: f32, with_body: bool, shades: bool) -> TestScene {
         scene.cube((LOW + HIGH) / 2.0, HIGH - LOW, polished(0.0));
     }
     if shades {
-        // The box is given in the space of its entity, which stands on the road.
-        let middle = Vec3::Y * (LOW.y + HIGH.y) / 2.0;
-        let shade = BodyShade::new(middle, (HIGH - LOW) / 2.0);
-        let body = scene.doc.spawn("Body");
-        body.component("BodyShade", &shade).build();
+        add_shade(&mut scene);
     }
     // Without a sun, the engine adds one of its own.
     scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
@@ -127,6 +131,36 @@ fn check_what_is_left(name: &str, config: &RenderConfig) {
 #[test]
 fn req_rnd_171_a_road_has_the_light_that_a_body_over_it_leaves() {
     check_what_is_left("default", &RenderConfig::default());
+}
+
+// Criterion 2 on a road with grain. Where a grain tilts away from the camera, the mirrored way
+// goes into the road, which mirrors it up to the underside of the body.
+#[test]
+fn req_rnd_171_a_grain_that_tilts_away_does_not_mirror_the_sky_under_a_body() {
+    // Green over the middle tilts the plane towards -Z, here by 20 degrees.
+    let normals = split_texture("grain_away", [128, 171, 247, 255], [128, 171, 247, 255]);
+    let shoot = |shades: bool| {
+        let mut scene = TestScene::new(Vec3::new(0.0, 1.9, 5.6), Vec3::new(0.0, 0.3, 1.0));
+        let road = polished(0.0).with_normal_texture(normals.clone());
+        let plane = scene.doc.spawn_plane().scale(300.0, 1.0, 300.0);
+        plane.material(road).build();
+        scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
+        if shades {
+            add_shade(&mut scene);
+        }
+        picture(&scene, 1.0).map(|picture| (picture, scene))
+    };
+    let Some((with, scene)) = shoot(true) else {
+        return;
+    };
+    let (without, _) = shoot(false).expect("a GPU");
+    // Counted with 20,000 rays for each place. The tolerance was named before the first picture.
+    for (behind, counted) in [(-0.3, 0.136), (0.05, 0.150), (0.3, 0.172)] {
+        let (x, y) = scene.pixel(Vec3::new(0.0, 0.0, HIGH.z + behind), SIZE.0, SIZE.1);
+        let left = with.get_pixel(x, y).0[1] / without.get_pixel(x, y).0[1];
+        println!("grain, {behind:5} m: {left:.3} of {counted}");
+        assert!((left - counted).abs() < 0.08, "{behind} m: {left}");
+    }
 }
 
 // Criterion 3: the same on every level, also where objects are lit when they are drawn.

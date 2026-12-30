@@ -54,16 +54,42 @@ fn turned(m: mat3x3<f32>) -> mat3x3<f32> {
     return mat3x3<f32>(m[1], m[2], m[0]);
 }
 
-/// The part of the even light (x) and of the mirrored light (y) that a box hides from a
-/// place. All are in the space of the box, whose middle is the origin.
-fn hidden_by_box(place: vec3<f32>, size: vec3<f32>, N: vec3<f32>, V: vec3<f32>, roughness: f32) -> vec2<f32> {
-    let facing = max(dot(N, V), 1e-3);
-    let mirrored = 2.0 * facing * N - V;
+/// A direction at right angles to another.
+fn beside(N: vec3<f32>) -> vec3<f32> {
     let axis = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(N.x) >= 0.7);
-    let tangent = normalize(cross(axis, N));
-    let level = cross(N, V);
+    return normalize(cross(axis, N));
+}
+
+/// The normal that mirrors a view above the surface. Where a normal map tilts away from the
+/// camera, the mirrored way goes into the surface. It meets the ground beside it, which
+/// mirrors it up again, so its height over the flat surface is turned around.
+fn mirrors_upward(N: vec3<f32>, V: vec3<f32>) -> vec3<f32> {
+    let mirrored = 2.0 * max(dot(N, V), 1e-3) * N - V;
+    let height = dot(mirrored, flat_normal);
+    if height >= 0.0 {
+        return N;
+    }
+    return normalize(mirrored - 2.0 * height * flat_normal + V);
+}
+
+/// The part of the even light (x) and of the mirrored light (y) that a box hides from a
+/// place with the normal `N`. `M` is the normal for the mirrored light. All are in the space
+/// of the box, whose middle is the origin.
+fn hidden_by_box(
+    place: vec3<f32>,
+    size: vec3<f32>,
+    N: vec3<f32>,
+    M: vec3<f32>,
+    V: vec3<f32>,
+    roughness: f32,
+) -> vec2<f32> {
+    let facing = max(dot(M, V), 1e-3);
+    let mirrored = 2.0 * facing * M - V;
+    let tangent = beside(N);
+    let level = cross(M, V);
     let is_steep = dot(level, level) < 1e-6;
-    let side = select(normalize(select(level, tangent, is_steep)), tangent, is_steep);
+    let aside = beside(M);
+    let side = select(normalize(select(level, aside, is_steep)), aside, is_steep);
     // The slopes of the lobe are twice those of its facets, and narrower across the view.
     let smooth_as = max(roughness, SHARPEST_BODY);
     let wide = 2.0 * smooth_as * smooth_as;
@@ -88,6 +114,10 @@ fn hidden_by_box(place: vec3<f32>, size: vec3<f32>, N: vec3<f32>, V: vec3<f32>, 
 /// a surface of a roughness. Both are 1 in a scene without bodies.
 fn bodies_leave(position: vec3<f32>, N: vec3<f32>, V: vec3<f32>, roughness: f32) -> vec2<f32> {
     var left = vec2<f32>(1.0);
+    if lighting.num_bodies == 0u {
+        return left;
+    }
+    let M = mirrors_upward(N, V);
     for (var i = 0u; i < lighting.num_bodies; i = i + 1u) {
         let to_box = lighting.bodies[i].to_box;
         let size = lighting.bodies[i].size.xyz;
@@ -100,8 +130,9 @@ fn bodies_leave(position: vec3<f32>, N: vec3<f32>, V: vec3<f32>, roughness: f32)
         }
         let counts = smoothstep(0.0, 0.01 * reach, away) * (1.0 - smoothstep(0.5 * reach, reach, away));
         let normal = (vec4<f32>(N, 0.0) * to_box).xyz;
+        let mirroring = (vec4<f32>(M, 0.0) * to_box).xyz;
         let viewer = (vec4<f32>(V, 0.0) * to_box).xyz;
-        left *= 1.0 - counts * hidden_by_box(place, size, normal, viewer, roughness);
+        left *= 1.0 - counts * hidden_by_box(place, size, normal, mirroring, viewer, roughness);
     }
     return left;
 }
