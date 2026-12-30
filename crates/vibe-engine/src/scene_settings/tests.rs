@@ -54,6 +54,30 @@ fn req_rnd_032_fog_with_two_fields_takes_the_default_of_the_others() {
     );
 }
 
+// REQ-RND-168, criterion 1
+#[test]
+fn req_rnd_168_a_scene_states_the_colour_of_its_ground_and_the_first_counts() {
+    let (world, warnings) = spawn(SceneDocument::new("Without"));
+    assert_eq!(warnings, []);
+    assert!(world.get_resource::<AmbientGround>().is_none());
+
+    let mut scene = scene_with("AmbientGround", json!({ "color": [0.25, 0.2, 0.15] }));
+    let id = scene.create_entity("Second");
+    let second = scene.get_entity_mut(id).expect("the entity was created");
+    let other = ComponentData::from(json!({ "color": [1.0, 1.0, 1.0] }));
+    second.components.insert("AmbientGround".to_string(), other);
+    // A scene file keeps it as it was written.
+    let text = scene.to_json().expect("the scene is written");
+    let read = SceneDocument::from_json(&text).expect("the scene reads back");
+    assert_eq!(read.to_json().expect("it is written again"), text);
+    assert!(text.contains("\"AmbientGround\""));
+
+    let (world, warnings) = spawn(read);
+    assert_eq!(warnings, []);
+    let ground = world.get_resource::<AmbientGround>().expect("the ground");
+    assert_eq!(ground.color, glam::Vec3::new(0.25, 0.2, 0.15));
+}
+
 #[test]
 fn req_rnd_032_ambient_light_with_intensity_takes_the_default_color() {
     let (world, warnings) = spawn(scene_with("AmbientLight", json!({ "intensity": 0.5 })));

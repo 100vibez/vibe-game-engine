@@ -17,6 +17,7 @@
 #[macro_use]
 pub mod shader_files;
 mod air_volume;
+mod ambient_ground;
 mod backends;
 mod blit;
 mod bloom;
@@ -88,6 +89,7 @@ pub mod work;
 // High-level exports (recommended)
 
 // Component/resource exports
+pub use ambient_ground::AmbientGround;
 pub use camera::{Camera, CameraExposure, CameraUniform, Projection};
 pub use camera_view::{CameraView, Ray};
 pub use error::{RenderError, SurfaceError};

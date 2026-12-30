@@ -11,7 +11,8 @@ use serde_json::Value;
 use vibe_core::ecs::{Resource, World};
 use vibe_renderer::fog::FogSettings;
 use vibe_renderer::{
-    AmbientLight, SceneBloom, SceneBouncedLight, SceneFilm, SceneGrade, SceneSmoothing,
+    AmbientGround, AmbientLight, SceneBloom, SceneBouncedLight, SceneFilm, SceneGrade,
+    SceneSmoothing,
 };
 use vibe_scene::{
     read_edited_setting, read_setting, EntityData, EntityIdMap, RuntimeEntity, RuntimeScene,
@@ -103,6 +104,7 @@ fn insert_settings<E: WithSettings>(
     let mut warnings = Vec::new();
     let all = &mut warnings;
     insert::<AmbientLight, E>(world, spawned, "AmbientLight", of, all);
+    insert::<AmbientGround, E>(world, spawned, "AmbientGround", of, all);
     insert::<FogSettings, E>(world, spawned, "FogSettings", of, all);
     insert::<SceneBloom, E>(world, spawned, "SceneBloom", of, all);
     insert::<SceneGrade, E>(world, spawned, "SceneGrade", of, all);
@@ -142,6 +144,7 @@ pub(crate) fn apply_edited_settings(
     for (name, data) in settings {
         match name.as_str() {
             "AmbientLight" => put::<AmbientLight>(world, (name, data), spawn, &mut warnings),
+            "AmbientGround" => put::<AmbientGround>(world, (name, data), spawn, &mut warnings),
             "FogSettings" => put::<FogSettings>(world, (name, data), spawn, &mut warnings),
             "SceneBloom" => put::<SceneBloom>(world, (name, data), spawn, &mut warnings),
             "SceneGrade" => put::<SceneGrade>(world, (name, data), spawn, &mut warnings),

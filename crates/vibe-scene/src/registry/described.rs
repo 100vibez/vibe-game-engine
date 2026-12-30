@@ -144,6 +144,8 @@ impl ComponentRegistry {
                 .field("color", FieldKind::Colour)
                 .unit("intensity", NITS),
         );
+        let ground = ComponentType::of::<vibe_renderer::AmbientGround>("AmbientGround");
+        self.describe(ground.field("color", FieldKind::Colour));
         self.describe(fog());
         let bloom = ComponentType::of::<vibe_renderer::SceneBloom>("SceneBloom");
         self.describe(
@@ -374,6 +376,11 @@ mod tests {
         let types = ComponentRegistry::with_builtins().component_types();
         let ambient = types.get("AmbientLight").expect("the ambient light");
         assert_eq!(ambient.kind_of("color"), Some(&FieldKind::Colour));
+        // REQ-RND-168, criterion 1
+        let ground = types
+            .get("AmbientGround")
+            .expect("the colour of the ground");
+        assert_eq!(ground.kind_of("color"), Some(&FieldKind::Colour));
         let fog = types.get("FogSettings").expect("the fog");
         assert_eq!(fog.kind_of("color"), Some(&FieldKind::Colour));
         let modes = ["Linear", "Exponential", "ExponentialSquared"].map(str::to_owned);

@@ -114,6 +114,21 @@ fn lamp_radius(radius: f32) -> f32 {
     }
 }
 
+/// The bit of [`LightingUniform::ground`] that says that the scene states a colour of its
+/// ground. Without it a black ground would read as none.
+const GROUND_STATED: u32 = 1 << 30;
+
+/// The steps of one part of the colour of the ground: 10 bits.
+const GROUND_STEPS: f32 = 1023.0;
+
+/// Packs the colour of the ground into one number: [`GROUND_STATED`], and each part of the
+/// colour in 10 bits, red in the lowest, after it is held between 0 and 1. A part that is no
+/// number counts as 0.
+fn pack_ground(color: Vec3) -> u32 {
+    let part = |value: f32| (value.clamp(0.0, 1.0) * GROUND_STEPS).round() as u32;
+    GROUND_STATED | part(color.x) | part(color.y) << 10 | part(color.z) << 20
+}
+
 /// The light of the whole scene, without its lamps.
 ///
 /// Must match `LightingUniform` in `lights.wgsl` and `probe_trace.wgsl`.
@@ -131,7 +146,9 @@ pub struct LightingUniform {
     /// The factor that all light was multiplied by, from the exposure of the camera. The
     /// shaders multiply the glow of materials by it (ADR-0040).
     pub exposure: f32,
-    padding: u32,
+    /// The colour of the ground of the scene (REQ-RND-168), as [`Lighting::set_ground`]
+    /// packs it: 0 for a scene that states none.
+    pub ground: u32,
     /// How the lists of lamps for parts of the view are ordered.
     pub clusters: ClusterUniform,
 }
@@ -197,6 +214,13 @@ impl Lighting {
         self.uniform.ambient_color = (color * intensity).extend(1.0).to_array();
     }
 
+    /// Sets the colour of the ground of the scene, the share of the light that it sends
+    /// back, or `None` for a scene that states none (REQ-RND-168). The exposure of the
+    /// camera does not change it, because it is a share and not light.
+    pub fn set_ground(&mut self, color: Option<Vec3>) {
+        self.uniform.ground = color.map_or(0, pack_ground);
+    }
+
     /// Adds a directional light. Returns whether there was room for it.
     pub fn add_directional_light(&mut self, light: DirectionalLightUniform) -> bool {
         let index = self.uniform.num_directional as usize;
@@ -226,6 +250,7 @@ impl Lighting {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wgpu::naga;
 
     #[test]
     fn colours_contain_the_intensity() {
@@ -237,6 +262,67 @@ mod tests {
         let lamp = LampUniform::from_point(&lamp, Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(lamp.position, [1.0, 2.0, 3.0, 15.0]);
         assert_eq!(lamp.color, [2.0, 1.0, 0.0, 0.0]);
+    }
+
+    // REQ-RND-168, criterion 6
+    #[test]
+    fn req_rnd_168_the_colour_of_the_ground_is_one_number_of_the_uniform() {
+        let mut lighting = Lighting::new();
+        assert_eq!(lighting.uniform.ground, 0, "a scene that states none");
+        lighting.set_ground(Some(Vec3::new(1.0, 0.0, 341.0 / 1023.0)));
+        assert_eq!(lighting.uniform.ground, 1 << 30 | 341 << 20 | 1023);
+        // Black ground is not no ground, and the exposure leaves the share as it is.
+        lighting.set_ground(Some(Vec3::ZERO));
+        assert_eq!(lighting.uniform.ground, 1 << 30);
+        lighting.set_ground(Some(Vec3::new(0.5, 0.25, 0.125)));
+        let packed = lighting.uniform.ground;
+        assert_eq!(packed, 1 << 30 | 128 << 20 | 256 << 10 | 512);
+        lighting.expose(8.0);
+        assert_eq!(lighting.uniform.ground, packed);
+        // Each part is held between 0 and 1, and what is no number counts as 0.
+        lighting.set_ground(Some(Vec3::new(-3.0, 7.0, f32::NAN)));
+        assert_eq!(lighting.uniform.ground, 1 << 30 | 1023 << 10);
+        lighting.set_ground(None);
+        assert_eq!(lighting.uniform.ground, 0);
+    }
+
+    /// The offset of `ground`, which is a `u32`, and the size of `LightingUniform` in a
+    /// shader file.
+    fn ground_in(source: &str) -> (u32, u32) {
+        let piece = |from: &str| {
+            let begins = source.find(from).expect("the file has the struct");
+            let ends = source[begins..].find("\n}").expect("the struct ends");
+            &source[begins..begins + ends + 2]
+        };
+        let light = piece("struct DirectionalLight {");
+        let text = format!("{light}\n{}\n", piece("struct LightingUniform {"));
+        let module = naga::front::wgsl::parse_str(&text).expect("the structs parse");
+        let is_lighting = |ty: &naga::Type| ty.name.as_deref() == Some("LightingUniform");
+        let found = module.types.iter().find(|(_, ty)| is_lighting(ty));
+        let (_, ty) = found.expect("the struct is a type");
+        let naga::TypeInner::Struct { members, span } = &ty.inner else {
+            panic!("LightingUniform is no struct");
+        };
+        let is_ground = |member: &&naga::StructMember| member.name.as_deref() == Some("ground");
+        let ground = members.iter().find(is_ground).expect("it has the ground");
+        let unsigned = naga::TypeInner::Scalar(naga::Scalar::U32);
+        assert_eq!(module.types[ground.ty].inner, unsigned);
+        (ground.offset, *span)
+    }
+
+    // REQ-RND-168, criterion 6
+    #[test]
+    fn req_rnd_168_the_uniform_keeps_its_size_and_both_shaders_read_the_ground_where_it_is() {
+        // As before the ground: 16 bytes of ambient light, four directional lights of 32,
+        // four numbers of 4, and the 16 of the clusters.
+        assert_eq!(std::mem::size_of::<LightingUniform>(), 176);
+        assert_eq!(std::mem::offset_of!(LightingUniform, exposure), 152);
+        assert_eq!(std::mem::offset_of!(LightingUniform, ground), 156);
+        assert_eq!(std::mem::offset_of!(LightingUniform, clusters), 160);
+        let surfaces = include_str!("shaders/lights.wgsl");
+        assert_eq!(ground_in(surfaces), (156, 176), "lights.wgsl");
+        let probes = include_str!("shaders/probe_trace.wgsl");
+        assert_eq!(ground_in(probes), (156, 176), "probe_trace.wgsl");
     }
 
     #[test]

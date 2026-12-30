@@ -34,7 +34,7 @@ fn remove_and_load(app: &mut App, from: Option<SceneRequest>, to: SceneDocument)
 }
 
 /// The settings of the last of the scenes, after the game went through all of them.
-fn after(next: Next, sets_its_own: bool, scenes: &[SceneDocument]) -> [String; 7] {
+fn after(next: Next, sets_its_own: bool, scenes: &[SceneDocument]) -> [String; 8] {
     let mut app = game(sets_its_own);
     let mut before = None;
     for scene in scenes {

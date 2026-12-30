@@ -28,7 +28,8 @@ struct LightingUniform {
     num_lamps: u32,
     // The factor that all light was multiplied by, from the exposure of the camera
     exposure: f32,
-    _padding: u32,
+    // The colour of the ground of the scene, or 0 for none (`Lighting::set_ground`)
+    ground: u32,
     // First distance, slices for each factor of e, and the distance of the last lamp
     clusters: vec4<f32>,
 }

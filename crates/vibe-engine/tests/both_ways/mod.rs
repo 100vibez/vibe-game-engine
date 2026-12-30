@@ -19,8 +19,8 @@ use vibe_engine::physics::{
 };
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
-    AmbientLight, Camera, CameraExposure, DirectionalLight, LevelWater, Material, Mesh,
-    PixelArtView, PointLight, ProbeVolume, ReflectionProbe, SceneBloom, SceneBouncedLight,
+    AmbientGround, AmbientLight, Camera, CameraExposure, DirectionalLight, LevelWater, Material,
+    Mesh, PixelArtView, PointLight, ProbeVolume, ReflectionProbe, SceneBloom, SceneBouncedLight,
     SceneFilm, SceneGrade, SceneSmoothing, Skybox, SpotLight, Sprite, SurfaceLooks, TextInWorld,
     TextOnScreen,
 };
@@ -243,6 +243,7 @@ pub fn settings_of_text(scene: &SceneDocument) -> (Vec<String>, Vec<SpawnWarning
     let (mut read, mut warnings) = (Vec::new(), Vec::new());
     for entity in scene.spawned_entities() {
         let light = read_setting::<AmbientLight>(entity, "AmbientLight", &mut warnings);
+        let ground = read_setting::<AmbientGround>(entity, "AmbientGround", &mut warnings);
         let fog = read_setting::<FogSettings>(entity, "FogSettings", &mut warnings);
         let bloom = read_setting::<SceneBloom>(entity, "SceneBloom", &mut warnings);
         let grade = read_setting::<SceneGrade>(entity, "SceneGrade", &mut warnings);
@@ -250,7 +251,8 @@ pub fn settings_of_text(scene: &SceneDocument) -> (Vec<String>, Vec<SpawnWarning
         let bounced = read_setting::<SceneBouncedLight>(entity, "SceneBouncedLight", &mut warnings);
         let smoothing = read_setting::<SceneSmoothing>(entity, "SceneSmoothing", &mut warnings);
         read.push(format!(
-            "{}: {light:?} {fog:?} {bloom:?} {grade:?} {film:?} {bounced:?} {smoothing:?}",
+            "{}: {light:?} {ground:?} {fog:?} {bloom:?} {grade:?} {film:?} {bounced:?} \
+             {smoothing:?}",
             entity.id
         ));
     }
@@ -263,6 +265,7 @@ pub fn settings_of_runtime(scene: &RuntimeScene) -> (Vec<String>, Vec<SpawnWarni
     let own = scene.entities.iter();
     for entity in own.filter(|entity| entity.source_ids.is_empty()) {
         let light = entity.read_setting::<AmbientLight>("AmbientLight", &mut warnings);
+        let ground = entity.read_setting::<AmbientGround>("AmbientGround", &mut warnings);
         let fog = entity.read_setting::<FogSettings>("FogSettings", &mut warnings);
         let bloom = entity.read_setting::<SceneBloom>("SceneBloom", &mut warnings);
         let grade = entity.read_setting::<SceneGrade>("SceneGrade", &mut warnings);
@@ -270,7 +273,8 @@ pub fn settings_of_runtime(scene: &RuntimeScene) -> (Vec<String>, Vec<SpawnWarni
         let bounced = entity.read_setting::<SceneBouncedLight>("SceneBouncedLight", &mut warnings);
         let smoothing = entity.read_setting::<SceneSmoothing>("SceneSmoothing", &mut warnings);
         read.push(format!(
-            "{}: {light:?} {fog:?} {bloom:?} {grade:?} {film:?} {bounced:?} {smoothing:?}",
+            "{}: {light:?} {ground:?} {fog:?} {bloom:?} {grade:?} {film:?} {bounced:?} \
+             {smoothing:?}",
             entity.id
         ));
     }

@@ -257,6 +257,50 @@ fn sample_irradiance_level(N: vec3<f32>) -> vec3<f32> {
     return textureSampleLevel(irradiance_map, ibl_sampler, N, 0.0).rgb;
 }
 
+/// The light on level ground in the open, in the units of the irradiance map: that of the
+/// sky from above, the ambient light, and the directional lights without a shadow.
+fn light_on_level_ground() -> vec3<f32> {
+    var level = sample_irradiance_level(vec3<f32>(0.0, 1.0, 0.0)) + lighting.ambient_color.xyz;
+    let count = min(lighting.num_directional, MAX_DIRECTIONAL_LIGHTS);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let light = lighting.directional_lights[i];
+        level += light.color.xyz * max(-light.direction.y, 0.0) / PI;
+    }
+    return level;
+}
+
+/// The light `sky` of the sky on a face with the normal `N`, with the ground of the scene in
+/// the place of the lower half of the picture of the sky (REQ-RND-168): the colour of the
+/// ground times the light on level ground, by the part of that half that the face sees. A
+/// scene that states no colour keeps `sky`, and so does a face that looks straight up.
+fn sky_over_ground(sky: vec3<f32>, N: vec3<f32>) -> vec3<f32> {
+    if lighting.ground == 0u {
+        return sky;
+    }
+    let below = 0.5 - 0.5 * N.y;
+    // A face within about a tenth of a degree of straight up counts as up. Where all pixels
+    // are lit at once, the normal of such a face can come back a step or two of a float
+    // below 1, and its light is to stay as it is to the last bit.
+    if below < 1e-6 {
+        return sky;
+    }
+    // Ten bits for each part of the colour, red in the lowest (`Lighting::set_ground`).
+    let parts = vec3<u32>(lighting.ground, lighting.ground >> 10u, lighting.ground >> 20u);
+    let ground = vec3<f32>(parts & vec3<u32>(1023u)) / 1023.0;
+    let lower = sample_irradiance_level(vec3<f32>(0.0, -1.0, 0.0));
+    return max(sky + below * (ground * light_on_level_ground() - lower), vec3<f32>(0.0));
+}
+
+/// The light of the sky on a matt face with the normal `N`, over the ground of the scene.
+fn ambient_on(N: vec3<f32>) -> vec3<f32> {
+    return sky_over_ground(sample_irradiance(N), N);
+}
+
+/// The same without the need that neighbouring pixels do it, too.
+fn ambient_level_on(N: vec3<f32>) -> vec3<f32> {
+    return sky_over_ground(sample_irradiance_level(N), N);
+}
+
 // ============================================================================
 // Lighting Calculation Functions
 // ============================================================================

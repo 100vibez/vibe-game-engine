@@ -7,8 +7,8 @@ use glam::Vec3;
 use vibe_core::ecs::{Active, Component, Entity, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
-    AmbientLight, DirectionalLight, DirectionalLightUniform, LampUniform, Lighting, PointLight,
-    SpotLight,
+    AmbientGround, AmbientLight, DirectionalLight, DirectionalLightUniform, LampUniform, Lighting,
+    PointLight, SpotLight,
 };
 
 use super::{world_rotation, world_transform};
@@ -17,6 +17,8 @@ use super::{world_rotation, world_transform};
 /// space.
 pub(crate) struct CollectedLights {
     pub ambient: Option<AmbientLight>,
+    /// The colour of the ground of the scene, if it states one (REQ-RND-168).
+    pub ground: Option<AmbientGround>,
     /// How the lights light the surfaces that name a look, if the scene has looks.
     pub looks: Option<vibe_renderer::SurfaceLooks>,
     pub directional: Vec<DirectionalLight>,
@@ -51,6 +53,7 @@ fn local_lamps<L: Component + Clone>(
 /// Collects the active lights, in the order that the renderer uses.
 pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
     let ambient = world.get_resource::<AmbientLight>().cloned();
+    let ground = world.get_resource::<AmbientGround>().cloned();
     let mut query = world.query_filtered::<(Entity, &DirectionalLight), Active>();
     let mut suns: Vec<_> = query.iter(world).collect();
     suns.sort_unstable_by_key(|(entity, _)| *entity);
@@ -68,6 +71,7 @@ pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
     });
     CollectedLights {
         ambient,
+        ground,
         looks: super::looks::looks(world),
         directional,
         point,
@@ -98,6 +102,7 @@ pub(crate) fn build_lighting(lights: &CollectedLights) -> Lighting {
         // Default ambient if none specified
         uniform.set_ambient(Vec3::new(0.1, 0.1, 0.1), 1.0);
     }
+    uniform.set_ground(lights.ground.as_ref().map(|ground| ground.color));
 
     // Add directional lights. The shader applies the shadow map to the first
     // one, so the light that casts it has to come first.

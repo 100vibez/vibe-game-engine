@@ -10,7 +10,7 @@ fn light_around(
     roughness: f32,
 ) -> Surroundings {
     var result: Surroundings;
-    result.matt = sample_irradiance(N);
+    result.matt = ambient_on(N);
     result.behind = sky_behind(N);
     // Reflection probes cover the sky with what they saw (ADR-0095). Where they cover all of
     // it, the sky is not read.

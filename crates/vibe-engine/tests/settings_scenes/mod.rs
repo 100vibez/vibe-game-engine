@@ -27,6 +27,7 @@ pub fn scene(name: &str, settings: &[(&str, serde_json::Value)]) -> SceneDocumen
 pub fn title() -> SceneDocument {
     let settings = [
         ("AmbientLight", json!({ "intensity": 0.7 })),
+        ("AmbientGround", json!({ "color": [0.3, 0.2, 0.1] })),
         ("FogSettings", json!({ "enabled": true, "density": 0.3 })),
         ("SceneBloom", json!({ "width": 9.0 })),
         ("SceneGrade", json!({ "temperature": 4000.0 })),
@@ -43,12 +44,13 @@ pub fn plain() -> SceneDocument {
 }
 
 /// What the picture is made with.
-pub fn settings(world: &World) -> [String; 7] {
+pub fn settings(world: &World) -> [String; 8] {
     fn of<T: Resource + Debug>(world: &World) -> String {
         format!("{:?}", world.get_resource::<T>())
     }
     [
         of::<AmbientLight>(world),
+        of::<AmbientGround>(world),
         of::<FogSettings>(world),
         of::<SceneBloom>(world),
         of::<SceneGrade>(world),

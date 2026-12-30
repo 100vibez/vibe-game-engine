@@ -24,7 +24,7 @@ fn sky_behind(N: vec3<f32>) -> vec3<f32> {
     if all(light_passing <= vec3<f32>(0.0)) {
         return vec3<f32>(0.0);
     }
-    return sample_irradiance_level(-N);
+    return ambient_level_on(-N);
 }
 
 /// Light of the surroundings behind the surface, of which the surface leaves `open`.

@@ -4,7 +4,7 @@ use super::*;
 use std::f32::consts::FRAC_PI_2;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Parent;
-use vibe_renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};
+use vibe_renderer::{AmbientGround, AmbientLight, DirectionalLight, PointLight, SpotLight};
 
 fn turned(rotation: Quat) -> Transform {
     Transform {
@@ -86,4 +86,18 @@ fn req_editor_288_ambient_keeps_the_fallback_but_a_local_light_removes_it() {
         assert_eq!(lights.uniform.num_directional, 0);
         assert!(lights.sun().is_none());
     }
+}
+
+// REQ-RND-168, criterion 1
+#[test]
+fn req_rnd_168_the_lights_carry_the_ground_only_of_a_world_that_states_it() {
+    let mut world = World::new();
+    let lights = build_lighting(&collect_lights(&mut world));
+    assert_eq!(lights.uniform.ground, 0, "no ground is stated");
+    world.insert_resource(AmbientGround::new(Vec3::new(1.0, 0.0, 0.0)));
+    let lights = build_lighting(&collect_lights(&mut world));
+    assert_eq!(lights.uniform.ground, 1 << 30 | 1023);
+    world.remove_resource::<AmbientGround>();
+    let lights = build_lighting(&collect_lights(&mut world));
+    assert_eq!(lights.uniform.ground, 0, "the ground has gone");
 }

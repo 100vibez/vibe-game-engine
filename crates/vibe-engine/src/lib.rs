@@ -188,7 +188,9 @@ pub mod prelude {
 
     // ===== LIGHTING =====
     pub use crate::render::{ExcludeFromLampShadow, GlowOfLamp};
-    pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};
+    pub use crate::renderer::{
+        AmbientGround, AmbientLight, DirectionalLight, PointLight, SpotLight,
+    };
 
     // ===== INPUT =====
     pub use crate::input::{

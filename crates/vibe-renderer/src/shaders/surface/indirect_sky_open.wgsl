@@ -300,7 +300,7 @@ fn light_around(
     var result: Surroundings;
     let seen = open_around(position, flat_normal, reflected, roughness);
     let around = seen.cells;
-    result.matt = open_matt(around, N, sample_irradiance(N));
+    result.matt = open_matt(around, N, ambient_on(N));
     result.behind = open_behind(position, N);
     // Reflection probes cover the sky with what they saw (ADR-0095). Where they cover all of
     // it, the sky is not read.
