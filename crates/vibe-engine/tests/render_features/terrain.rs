@@ -9,6 +9,7 @@ mod kept_sun;
 mod levels;
 mod posts;
 mod precision;
+mod tool_depth;
 
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{DirectionalLight, RenderConfig};
