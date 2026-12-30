@@ -95,6 +95,7 @@ mod probe_walk;
 mod ray_hardware;
 mod read_once;
 mod reference;
+mod reflection_behind_bodies;
 mod reflection_borders;
 mod reflection_cones;
 mod reflection_probes;
