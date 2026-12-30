@@ -50,6 +50,17 @@ The mirrored picture has half the height of the frame, and ripples and roughness
 
 What a viewer can miss: a thing leaves the mirror from one frame to the next, without a change-over. Many small things side by side, such as reeds or a wood far off, leave it too, though together they were a surface. With 540 rows and a camera that sees 60 degrees, a tree of 10 m is left out from about 2,200 m on, and from 1,100 m with the coarse view. A thing whose coarser level has another outline or colour shows that in the mirror.
 
+Measured on 30 December 2026 on an Apple M5: 2,000 trees of three levels (spheres of 4,096, 1,024 and 256 triangles) at 94 to 270 m and 2,000 stones of 24 cm behind a wide pond, the shadows of the sun at `High`, 1920 × 1080, release build. Milliseconds, medians of six rounds in turns, 300 frames each without pauses:
+
+| What the water mirrors | Whole frame | The mirror alone | Triangles in the mirror |
+|---|---|---|---|
+| The sky and the probes | 2.86 | | |
+| `MirroredView` before | 4.19 | 1.33 | 3.19 million |
+| `MirroredView` now | **3.49** | **0.63** | 0.77 million |
+| `CoarseMirroredView` | 3.35 | 0.50 | 0.51 million |
+
+Models without levels of detail gain nothing from the first rule.
+
 `CoarseMirroredView` is for the level `High`. No level has it yet: `WaterReflection::of` gives `High` the sky and the probes until the view with the ground in it costs about 1 ms there.
 
 ## Cost and alternatives
