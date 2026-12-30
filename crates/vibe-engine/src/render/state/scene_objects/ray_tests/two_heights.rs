@@ -179,14 +179,13 @@ fn bounces_the_upper_grid(grids: Grids, origin: f32, scale: f32) -> bool {
 // entity makes the water flat.
 #[test]
 fn req_rnd_163_bounced_light_meets_the_rest_and_no_water_at_every_size() {
-    for width in [1.0, 4.0, 19.0, 57.75, 330.0, 1000.0] {
-        for (waves, scale) in [(0.0, 1.0), (0.0, 0.001), (0.1, 0.001)] {
-            for origin in [0.0, 0.525] {
-                let grids = grids_of(width, 0.0026 * width, waves);
-                if !bounces_the_upper_grid(grids, origin, scale) {
-                    return;
-                }
-            }
+    let sizes = [1.0, 4.0, 19.0, 57.75, 330.0, 1000.0];
+    let shapes = [(0.0, 1.0), (0.0, 0.001), (0.1, 0.001)];
+    let cases = sizes.map(|width| shapes.map(|shape| [0.0, 0.525].map(|at| (width, shape, at))));
+    for &(width, (waves, scale), origin) in cases.iter().flatten().flatten() {
+        let grids = grids_of(width, 0.0026 * width, waves);
+        if !bounces_the_upper_grid(grids, origin, scale) {
+            return;
         }
     }
     let wavy = |grids| Grids {
