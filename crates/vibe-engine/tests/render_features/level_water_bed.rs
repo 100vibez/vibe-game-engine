@@ -127,13 +127,24 @@ fn req_rnd_163_ripples_move_the_bed_and_not_what_stands_before_the_water() {
     };
     let moved = |water_bed| {
         let [still, rough] = [0., 2.].map(|ripples| picture(water_bed, ripples, false));
-        let pairs = still?.into_raw().into_iter().zip(rough?.into_raw());
-        Some(pairs.map(|(a, b)| (a - b).abs()).fold(0., f32::max))
+        let (still, rough) = (still?, rough?);
+        let green = |picture: &image::Rgba32FImage| -> Vec<f32> {
+            picture.pixels().map(|pixel| pixel.0[1]).collect()
+        };
+        let (still, rough) = (green(&still), green(&rough));
+        let brightest = still.iter().copied().fold(0., f32::max);
+        // As a share of the step from the black to the white part of the bed.
+        let pairs = still.iter().zip(&rough);
+        Some(pairs.map(|(a, b)| (a - b).abs()).fold(0., f32::max) / brightest)
     };
     let blended = require_gpu!(moved(WaterBed::Blended));
     let read = moved(WaterBed::FromPicture).expect("same GPU");
-    println!("ripples change the light by {read:.4}, blended by {blended:.4}");
-    assert!(read > 5. * blended, "the bed stands still");
+    println!("ripples change the light by {read:.2} of the edge, blended by {blended:.2}");
+    assert!(read > 0.6, "the bed stands still");
+    assert!(
+        blended < 0.3,
+        "the light of the water hides that the bed moves"
+    );
 
     let [without, with] = [false, true].map(|post| picture(WaterBed::FromPicture, 2., post));
     let (without, with) = (without.expect("same GPU"), with.expect("same GPU"));
