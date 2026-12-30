@@ -40,12 +40,12 @@ struct View {
 }
 
 impl View {
-    /// For a frame with `rows` rows of pixels.
+    /// For a frame with so many `columns` of pixels.
     fn new(
         r: &PassResources,
         height: f32,
         body: &crate::WaterBody,
-        (rows, waves): (u32, usize),
+        (columns, waves): (u32, usize),
     ) -> Self {
         let ripple = body.water.ripples.clamp(0., 2.);
         let time = body.time.unwrap_or_default();
@@ -71,7 +71,7 @@ impl View {
         Self {
             water,
             surface,
-            sizes: Sizes::new(&view, &projection, rows.div_ceil(2)),
+            sizes: Sizes::new(&view, &projection, columns.div_ceil(2)),
         }
     }
 }
@@ -285,7 +285,7 @@ impl Node for WaterPass {
             }
             return Ok(());
         };
-        let mut view = View::new(r, first.bounds.center.y, body, (self.size[1], self.waves));
+        let mut view = View::new(r, first.bounds.center.y, body, (self.size[0], self.waves));
         let is_hidden = (seen.as_mut()).is_some_and(|seen| seen.is_hidden(ctx.device, r));
         view.water.wave[3] = f32::from(u8::from(is_hidden));
         ctx.queue

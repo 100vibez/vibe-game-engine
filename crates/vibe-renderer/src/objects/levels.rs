@@ -196,9 +196,11 @@ fn level_on_sun_map(
         return usize::MAX;
     }
     // The map does not know how large the picture shows the thing, so what the camera may see
-    // keeps its shadow.
+    // keeps its shadow: at a level without objects that of a finer one, and before the first level
+    // with objects that of the first.
     let level = level_at(radius / reach * IN_SHADOWS, &thing.sizes, larger);
-    last_with_objects(level, &thing.has_objects)
+    let first = thing.has_objects.iter().position(|has| *has);
+    last_with_objects(level, &thing.has_objects).max(first.unwrap_or(level))
 }
 
 impl Chosen {

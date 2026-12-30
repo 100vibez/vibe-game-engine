@@ -112,6 +112,16 @@ fn scene(model: Model, places: &[Vec3], config: &RenderConfig) -> Option<Headles
     let down = Vec3::new(0.2, -1.0, 0.1).normalize();
     let sun = DirectionalLight::new(down, Vec3::ONE).with_shadows(true);
     doc.spawn("Sun").component("DirectionalLight", &sun).build();
+    with_balls(doc, model, places, config)
+}
+
+/// A scene with balls of the model at these places.
+fn with_balls(
+    doc: SceneDocument,
+    model: Model,
+    places: &[Vec3],
+    config: &RenderConfig,
+) -> Option<HeadlessRenderer> {
     let mut renderer = gpu_driver::open(|| HeadlessRenderer::new(doc, config.clone(), SIZE, SIZE))?;
     let world = renderer.world_mut();
     let mut names = AssetNames::default();

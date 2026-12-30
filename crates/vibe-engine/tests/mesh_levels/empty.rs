@@ -1,4 +1,5 @@
-//! A model whose last level is an empty node, so that it is not drawn when it is small.
+//! Models with an empty node for a level: the last, so that it is not drawn when it is small, or
+//! the first.
 
 use super::*;
 
@@ -41,4 +42,58 @@ fn req_rnd_155_the_camera_draws_nothing_of_an_empty_last_level() {
         frame(&mut renderer).camera.triangles
     });
     assert_eq!(drawn, [triangles(32), triangles(16), 0]);
+}
+
+/// A ball over a white box in a low sun, seen where its second level is right: what the camera and
+/// each sun map draw, and how light the box is where the shadow of the ball lies.
+fn over_a_box(levels: Model, config: &RenderConfig) -> Option<(u64, Vec<u64>, f32)> {
+    let mut doc = SceneDocument::new("an empty first level");
+    doc.spawn("Camera").camera_perspective(60.0).build();
+    let sun = DirectionalLight::new(Vec3::new(0.0, -0.02, 1.0).normalize(), Vec3::ONE);
+    let sun = sun.with_intensity(120.0).with_shadows(true);
+    doc.spawn("Sun").component("DirectionalLight", &sun).build();
+    let mut renderer = with_balls(doc, levels, &[Vec3::ZERO], config)?;
+    let white = Material {
+        base_color: Vec3::ONE.extend(1.0),
+        roughness: 1.0,
+        ..Material::default()
+    };
+    let (middle, size) = (Vec3::new(0.0, -1.1, 46.0), Vec3::new(10.0, 0.2, 7.9));
+    add_box(&mut renderer, middle, size, white);
+    renderer.move_camera(Vec3::Z * 50.0, Quat::IDENTITY);
+    let first = frame(&mut renderer);
+    let maps = first.sun_maps.iter().map(|map| map.triangles).collect();
+    let picture = renderer.render_hdr(2).expect("a picture");
+    let shaded = picture.enumerate_pixels();
+    let shaded = shaded.filter(|(x, y, _)| (40..=55).contains(x) && (66..=83).contains(y));
+    let green: Vec<f32> = shaded.map(|(_, _, pixel)| pixel[1]).collect();
+    let mean = green.iter().sum::<f32>() / green.len() as f32;
+    Some((first.camera.triangles, maps, mean))
+}
+
+// REQ-RND-155, criterion 6: the near maps ask for the first level, where the camera is far away
+// and draws the second.
+#[test]
+fn req_rnd_155_an_empty_first_level_takes_no_shadow_of_the_sun_away() {
+    let whole = model(
+        &[level(16, RED), level(16, RED), level(16, RED)],
+        &[0.04, 0.004],
+    );
+    let mut empty = whole.clone();
+    empty.nodes[0].mesh = None;
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let config = RenderConfig {
+            surface,
+            sun_shadows: SunShadows::of(QualityTier::High),
+            ..config(at_once(1.0))
+        };
+        let Some(expected) = over_a_box(whole.clone(), &config) else {
+            return;
+        };
+        let seen = over_a_box(empty.clone(), &config).expect("same GPU");
+        println!("{surface:?}: {expected:?} and {seen:?}");
+        assert!(expected.1.iter().all(|map| *map > triangles(16)));
+        assert_eq!((seen.0, &seen.1), (expected.0, &expected.1));
+        assert!((seen.2 - expected.2).abs() < 1e-3, "the shadow is lighter");
+    }
 }
