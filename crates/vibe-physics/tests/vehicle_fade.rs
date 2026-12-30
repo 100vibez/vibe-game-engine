@@ -116,9 +116,19 @@ fn req_phys_042_a_tune_for_level_ground_alone_takes_no_wall() {
 
 /// What a bank of `degrees` gives the kart in its first step, when the kart comes down at
 /// `speed` with a wheel at the end of its bump, 5 mm in the bank, and no road: the force on
-/// the body, in N, and the load that the front wheel on the right reports. The bank begins
-/// at `start` along z: from 0 only that wheel is over it, from 10 both wheels on the right.
-fn at_the_end_of_the_bump(start: f32, degrees: f32, speed: f32) -> (f32, f32) {
+/// the body, in N, and the loads that the front and the rear wheel on the right report. The
+/// bank begins at `start` along z: from 0 only the front one is over it, from 10 both.
+fn at_the_end_of_the_bump(start: f32, degrees: f32, speed: f32) -> (f32, [f32; 2]) {
+    turning_at_the_end_of_the_bump(start, degrees, speed, 0.0)
+}
+
+/// The same for a kart whose nose goes up at `turning` rad/s.
+fn turning_at_the_end_of_the_bump(
+    start: f32,
+    degrees: f32,
+    speed: f32,
+    turning: f32,
+) -> (f32, [f32; 2]) {
     let mut app = app();
     let through = nearest_to_the_tyre(degrees, 0.365, 0.295);
     app.world_mut()
@@ -126,12 +136,15 @@ fn at_the_end_of_the_bump(start: f32, degrees: f32, speed: f32) -> (f32, f32) {
     steps(&mut app, 1);
     let entity = kart(&mut app, Vec3::ZERO);
     let falling = Vec3::NEG_Y * speed;
-    app.world_mut().insert(entity, Velocity::linear(falling));
+    let mut velocity = Velocity::linear(falling);
+    velocity.angular = Vec3::X * turning;
+    app.world_mut().insert(entity, velocity);
     steps(&mut app, 1);
     let step = step(&app);
     let alone = falling + Vec3::NEG_Y * G * step;
     let force = (body(&app, entity).linvel() - alone).length() * MASS / step;
-    (force, state(&app, entity).wheels[1].load)
+    let wheels = &state(&app, entity).wheels;
+    (force, [wheels[1].load, wheels[3].load])
 }
 
 #[test]
@@ -140,14 +153,14 @@ fn req_phys_042_the_end_of_the_bump_fades_with_the_load() {
     // 3 m/s onto a bank, and at rest on it, the whole of what the bank gives the body fades
     // as the load of the spring does: the stop, and the tyre along the bank.
     for speed in [3.0, 0.0] {
-        let (whole, load) = at_the_end_of_the_bump(0.0, 57.0, speed);
+        let (whole, [load, _]) = at_the_end_of_the_bump(0.0, 57.0, speed);
         assert!(load > 4.0 * REST_LOAD, "at {speed} m/s: {load} N at 57");
-        let (half, half_load) = at_the_end_of_the_bump(0.0, 58.5, speed);
+        let (half, [half_load, _]) = at_the_end_of_the_bump(0.0, 58.5, speed);
         let told = format!("at {speed} m/s and 58.5 degrees: {half} N of {whole}");
         assert!((half - 0.5 * whole).abs() < 0.1 * whole, "{told}");
         assert!((half_load - 0.5 * load).abs() < 0.1 * load, "{told}");
         for degrees in [59.9, 59.99, 60.0, 60.001, 60.1] {
-            let (force, reported) = at_the_end_of_the_bump(0.0, degrees, speed);
+            let (force, [reported, _]) = at_the_end_of_the_bump(0.0, degrees, speed);
             let told = format!("at {speed} m/s and {degrees} degrees: {force} N of {whole}");
             assert!(force < 0.05 * whole, "{told}");
             assert!(
@@ -159,27 +172,60 @@ fn req_phys_042_the_end_of_the_bump_fades_with_the_load() {
 }
 
 #[test]
-fn req_phys_042_two_wheels_at_the_end_of_their_bump_fade_together() {
-    // Both wheels on the right meet the bank. Each stop gives way by itself, and the two
-    // stop one body: so each gives a little more of what it gives on whole ground than one
-    // alone would, and never more than two that share one stop can, which for the part p
-    // that the ground carries is 2p / (1 + p). It falls all the way, to next to nothing on
-    // both sides of the limit.
+fn req_phys_042_two_wheels_that_come_straight_down_fade_together() {
+    // Both wheels on the right meet the bank, and the kart comes straight down or is at
+    // rest. Each stop gives way by itself, and the two stop one body: so each gives a
+    // little more of what it gives on whole ground than one alone would, and here never
+    // more than two that share one stop can, which for the part p that the ground carries
+    // is 2p / (1 + p). It falls with every tenth of a degree, to next to nothing on both
+    // sides of the limit. That bound is of this landing: a kart that comes down turning
+    // gives one of the wheels more of it.
+    let tenths = (571..600).map(|tenth| tenth as f32 / 10.0);
+    let angles: Vec<f32> = tenths.chain([59.99, 60.0, 60.001]).collect();
     for speed in [3.0, 0.0] {
-        let (whole, load) = at_the_end_of_the_bump(10.0, 57.0, speed);
-        let mut before = (whole, load);
-        for degrees in [57.5, 58.0, 58.5, 59.0, 59.5, 59.9, 59.99, 60.0, 60.001] {
+        let (whole, loads) = at_the_end_of_the_bump(10.0, 57.0, speed);
+        let mut before = (whole, loads);
+        for &degrees in &angles {
             let (force, reported) = at_the_end_of_the_bump(10.0, degrees, speed);
             let told = format!(
-                "at {speed} m/s and {degrees} degrees: {force} N of {whole}, the wheel \
-                 reports {reported} of {load}"
+                "at {speed} m/s and {degrees} degrees: {force} N of {whole}, the wheels \
+                 report {reported:?} of {loads:?}"
             );
-            assert!(force <= before.0 && reported <= before.1, "{told}");
             let most = 2.0 * part(degrees) / (1.0 + part(degrees)) + 0.01;
-            assert!(force <= most * whole && reported <= most * load, "{told}");
+            assert!(force <= before.0 && force <= most * whole, "{told}");
+            for wheel in 0..2 {
+                let (now, last) = (reported[wheel], before.1[wheel]);
+                assert!(now <= last && now <= most * loads[wheel], "{told}");
+            }
             assert!(degrees < 59.95 || force < 0.01 * whole, "{told}");
             before = (force, reported);
         }
+    }
+}
+
+#[test]
+fn req_phys_042_a_landing_that_turns_loads_one_wheel_more_and_fades_as_well() {
+    // The nose goes up at 1 rad/s while the kart comes down at 3 m/s on both wheels of a
+    // side. The front wheel then has three quarters of its load at 58.5 degrees, more than
+    // the bound of a straight landing. What the body gets still falls to nothing, and so
+    // does the load of each wheel.
+    let landing = |degrees| turning_at_the_end_of_the_bump(10.0, degrees, 3.0, 1.0);
+    let (whole, loads) = landing(57.0);
+    let front = landing(58.5).1[0] / loads[0];
+    assert!((front - 0.75).abs() < 0.02, "at 58.5 degrees: {front}");
+    let mut before = whole;
+    for degrees in [57.5, 58.0, 58.5, 59.0, 59.5, 59.9, 59.99, 60.0, 60.001] {
+        let (force, reported) = landing(degrees);
+        let told = format!("at {degrees} degrees: {force} N of {whole}, {reported:?} of {loads:?}");
+        assert!(force <= before, "{told}");
+        if degrees > 59.95 {
+            assert!(force < 0.01 * whole, "{told}");
+            assert!(
+                reported[0] < 0.02 * loads[0] && reported[1] < 0.02 * loads[1],
+                "{told}"
+            );
+        }
+        before = force;
     }
 }
 
@@ -236,10 +282,10 @@ fn req_phys_042_a_bank_that_moves_is_pushed_back_with_what_fades() {
 }
 
 /// A kart at rest on a road, with a bank of `degrees` beside it that takes the tyre of the
-/// front wheel on the right 10 mm before the road does. Returns the load of that wheel in
-/// the first step, whether it reports the bank as its ground, and how high the body and
-/// how loaded its least loaded wheel are after a second.
-fn on_a_bank_over_a_road(degrees: f32) -> (f32, bool, f32, f32) {
+/// front wheel on the right 10 mm before the road does. Returns what that wheel did in the
+/// first step, whether it reports the bank as its ground, and how high the body and how
+/// loaded its least loaded wheel are after a second.
+fn on_a_bank_over_a_road(degrees: f32) -> (WheelState, bool, f32, f32) {
     let mut app = app();
     road(&mut app, Vec3::ZERO);
     let through = nearest_to_the_tyre(degrees, 0.31, 0.3);
@@ -256,7 +302,7 @@ fn on_a_bank_over_a_road(degrees: f32) -> (f32, bool, f32, f32) {
         .iter()
         .fold(f32::MAX, |least, wheel| least.min(wheel.load));
     let height = body_position(&app, entity).y;
-    (wheel.load, wheel.ground == Some(bank), height, least)
+    (wheel, wheel.ground == Some(bank), height, least)
 }
 
 #[test]
@@ -267,13 +313,19 @@ fn req_phys_042_the_road_under_a_fading_bank_carries_the_rest() {
     let on_the_bank = REST_LOAD + 0.01 * 12_000.0;
     let mut heights = Vec::new();
     for degrees in [
-        56.0, 57.0, 58.0, 58.5, 59.0, 59.9, 59.99, 60.0, 60.001, 61.0,
+        56.0, 57.0, 58.0, 58.5, 58.6, 59.0, 59.9, 59.99, 60.0, 60.001, 61.0,
     ] {
-        let (load, on_bank, height, least) = on_a_bank_over_a_road(degrees);
-        let due = part(degrees) * on_the_bank + (1.0 - part(degrees)) * REST_LOAD;
+        let (wheel, on_bank, height, least) = on_a_bank_over_a_road(degrees);
+        let from_bank = part(degrees) * on_the_bank;
+        let from_road = (1.0 - part(degrees)) * REST_LOAD;
+        let (load, due) = (wheel.load, from_bank + from_road);
         let told = format!("at {degrees} degrees: {load} N, due {due}");
         assert!((load - due).abs() < 0.02 * REST_LOAD, "{told}");
-        assert_eq!(on_bank, part(degrees) > 0.5, "{told}");
+        // It names the one that gives it more, in N, and tells of its travel there: at 58.6
+        // degrees the bank carries less than half of its load and still more than the road.
+        assert_eq!(on_bank, from_bank > from_road, "{told}");
+        let travel = if on_bank { 0.01 } else { 0.0 };
+        assert!((wheel.travel - travel).abs() < 1.0e-3, "{told}: {wheel:?}");
         assert!(least > 0.8 * REST_LOAD, "{told}: after a second {least} N");
         if degrees > 59.95 {
             heights.push(height);
