@@ -21,6 +21,15 @@ fn turn_down_of(normal: vec3<f32>) -> vec3<f32> {
 fn look_begins(surface: Surface) {
 }
 
+/// No surface stands for more air than its distance says (REQ-RND-160).
+fn look_air() -> vec3<f32> {
+    return vec3<f32>(0.0);
+}
+
+fn look_air_away() -> vec3<f32> {
+    return vec3<f32>(0.0);
+}
+
 /// Light of a directional light, of which `reach` arrives.
 fn sun_lit(
     N: vec3<f32>,

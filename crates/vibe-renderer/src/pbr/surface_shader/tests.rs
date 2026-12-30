@@ -5,11 +5,12 @@ use std::collections::BTreeSet;
 use super::*;
 use wgpu::naga;
 
-const ENTRIES: [SurfaceEntry; 4] = [
+const ENTRIES: [SurfaceEntry; 5] = [
     SurfaceEntry::Forward,
     SurfaceEntry::ForwardHidingRepeats,
     SurfaceEntry::Deferred,
     SurfaceEntry::Text,
+    SurfaceEntry::LevelWater,
 ];
 
 /// All 512 choices.
@@ -26,24 +27,49 @@ fn every_key() -> impl Iterator<Item = SurfaceShader> {
         probe_volumes: bits & 128 != 0,
         volume_light: bits & 256 != 0,
         lit_air: false,
+        open_sky: None,
         looks: false,
         clear_coat: ClearCoat::None,
         light_through: LightThrough::None,
     })
 }
 
+/// With the part of the sky that is open, beside all else that has no probes, once with fewer
+/// bits for each cell, and with the light that passes through thin surfaces.
+fn open_sky_cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
+    let open = |detail, key| SurfaceShader {
+        open_sky: Some(detail),
+        ..key
+    };
+    every_key()
+        .filter(|key| !key.probes && !key.probe_volumes && !key.volume_light)
+        .map(move |key| open(Detail::Fine, key))
+        .chain([open(Detail::Coarse, SurfaceShader::default())])
+        .chain(
+            [LightThrough::All, LightThrough::Directional].map(|light_through| {
+                let key = SurfaceShader::default();
+                open(
+                    Detail::Fine,
+                    SurfaceShader {
+                        light_through,
+                        ..key
+                    },
+                )
+            }),
+        )
+        .flat_map(|key| ENTRIES.map(|entry| (key, entry)))
+}
+
 /// Every choice with every entry.
 fn cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
     every_key()
         .flat_map(|key| ENTRIES.map(|entry| (key, entry)))
-        .chain(every_key().filter(|key| key.lamp_shadows).map(|key| {
-            (
-                SurfaceShader {
-                    ray_shadows: true,
-                    ..key
-                },
-                SurfaceEntry::Deferred,
-            )
+        .chain(every_key().filter(|key| key.lamp_shadows).flat_map(|key| {
+            let rays = SurfaceShader {
+                ray_shadows: true,
+                ..key
+            };
+            [SurfaceEntry::Deferred, SurfaceEntry::LevelWater].map(|entry| (rays, entry))
         }))
         // With and without the air of the sky beside it, and all else that has textures.
         .chain(
@@ -57,6 +83,7 @@ fn cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
                     ENTRIES.map(|entry| (lit, entry))
                 }),
         )
+        .chain(open_sky_cases())
         // With looks, beside every way to light a surface that reads no volumes.
         .chain(
             every_key()
@@ -104,7 +131,7 @@ fn thin_cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
 
 /// A binding that only the file of one version declares, and whether it is chosen.
 type Owner = (&'static str, fn(SurfaceShader) -> bool);
-const OWNERS: [Owner; 10] = [
+const OWNERS: [Owner; 11] = [
     ("looks", |key| key.looks),
     ("sun_shadow_maps", |key| key.sun_shadows),
     ("local_shadow_maps", |key| key.lamp_shadows),
@@ -112,6 +139,9 @@ const OWNERS: [Owner; 10] = [
     ("contact_shadow", |key| key.contact_shadows),
     ("screen_occlusion", |key| key.occlusion),
     ("probe_grids", |key| key.probes && !key.volume_light),
+    ("open_sky_cells", |key| {
+        key.open_sky.is_some() && !key.probes
+    }),
     ("air_volume", |key| key.air || key.lit_air),
     ("lit_air", |key| key.lit_air),
     ("reflection_maps", |key| key.reflection_probes),
@@ -241,6 +271,8 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
         deferred_special: Deferred, true;
         text_plain: Text, false;
         text_special: Text, true;
+        level_water_plain: LevelWater, false;
+        level_water_special: LevelWater, true;
     }
 
     #[test]
@@ -252,6 +284,6 @@ mod every_shader_of_a_surface_is_valid_and_its_layouts_hold_exactly_its_bindings
             }
         }
         assert_eq!(seen, cases().collect());
-        assert_eq!(seen.len(), 5632);
+        assert_eq!(seen.len(), 7567);
     }
 }

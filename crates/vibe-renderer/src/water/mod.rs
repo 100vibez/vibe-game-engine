@@ -1,5 +1,6 @@
 //! A second view of opaque geometry above a level water mesh (ADR-0173).
 
+mod lookup;
 mod pass;
 mod pipeline;
 mod visible;
@@ -8,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use vibe_core::ecs::Entity;
 
 pub(crate) use pass::WaterPass;
+pub(crate) use visible::water_pieces;
 
 /// Mirror the scene above this horizontal opaque mesh in its water surface.
 /// A strength of zero gives still water. One gives gentle ripples.

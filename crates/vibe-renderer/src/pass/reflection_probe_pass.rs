@@ -29,9 +29,9 @@ struct State {
     written: Vec<(usize, ProbePlace)>,
     /// The frame of the table of objects that was read last.
     read: u32,
-    /// Lamps and sky of the last frame, and which lamps had a shadow map. The probes are drawn
-    /// with the shadows of the lamps.
-    light: Option<(u64, u64)>,
+    /// Lamps and sky of the last frame, which lamps had a shadow map, and the fog and the
+    /// looks. The probes are drawn with the shadows of the lamps and in the air of the scene.
+    light: Option<(u64, u64, Option<u64>)>,
     /// The frame in which the probes are drawn once more.
     late: Option<u64>,
 }
@@ -92,7 +92,9 @@ impl State {
             self.schedule.forget();
         }
 
-        let light = Some((resources.scene_light.version, resources.lamp_maps_version));
+        let air = resources.scene.as_ref().map(|scene| scene.air_version);
+        let lights = (resources.scene_light.version, resources.lamp_maps_version);
+        let light = Some((lights.0, lights.1, air));
         let changed = table.missed_since(&mut self.read)
             || !table.still_changes().is_empty()
             || !table.settled().is_empty()

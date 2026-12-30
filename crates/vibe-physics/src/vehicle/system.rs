@@ -12,12 +12,14 @@ use glam::Vec3;
 use vibe_core::ecs::{Active, Commands, Entity, Mut, Query, RemovedComponents, Res, ResMut};
 use vibe_core::Time;
 
+use super::carry::Steepest;
 use super::components::{
     SurfaceKind, Vehicle, VehicleDrive, VehicleState, Wheel, WheelDrive, WheelState,
 };
 use super::contact::{ground_under, Frame, Touch};
 use super::math::{angle_of, sin_cos, turned, unit};
 use super::solve::{solve, Moving, Patch};
+use super::sum::Sum;
 use crate::components::ExternalForce;
 use crate::config::PhysicsConfig;
 use crate::world::PhysicsWorld;
@@ -219,7 +221,8 @@ impl Step<'_> {
     }
 
     /// The wheels that stand on ground, each with the load of its spring and with its
-    /// contact, which has no grip yet.
+    /// contact, which has no grip yet. A wheel that stands on two grounds, one that fades
+    /// and the one under it, is there once for each, one after the other.
     fn look(
         &self,
         world: &PhysicsWorld,
@@ -242,35 +245,50 @@ impl Step<'_> {
             exclude_rigid_body: Some(handle),
             ..LibraryFilter::default()
         };
-        let (_, least_cosine) = sin_cos(self.vehicle.steepest_ground.to_radians());
+        let steepest = Steepest::new(self.vehicle.steepest_ground);
         let mut standing = Vec::with_capacity(self.vehicle.wheels.len());
         let mut patches = Vec::with_capacity(self.vehicle.wheels.len());
+        let mut found = Vec::new();
         for (index, wheel) in self.vehicle.wheels.iter().enumerate() {
-            let Some(touch) = ground_under(world, filter, &frame, wheel, least_cosine) else {
-                continue;
-            };
-            let ground = world.collider_handle(touch.entity);
-            let ground = ground.and_then(|ground| world.colliders.get(ground)?.parent());
-            let body = ground.and_then(|ground| world.bodies.get(ground));
-            let speed = body.map_or(Vec3::ZERO, |body| body.velocity_at_point(touch.point));
-            let Some(patch) = self.patch(&frame, index, wheel, (&touch, speed)) else {
-                continue;
-            };
-            standing.push(Standing {
-                wheel: index,
-                load: load(wheel, &touch, &patch, moving),
-                touch,
-                ground,
-                slip: 0.0,
-            });
-            patches.push(patch);
+            let touches = ground_under(world, filter, &frame, wheel, &steepest, &mut found);
+            let stood = |touch| self.stand(world, (&frame, moving), (index, wheel), touch);
+            for (stood, patch) in touches.filter_map(stood) {
+                standing.push(stood);
+                patches.push(patch);
+            }
         }
         (standing, patches)
     }
 
+    /// A wheel on one ground under it: the load of its spring there, and its contact, which
+    /// has no grip yet. `None` for ground that the wheel points straight into.
+    fn stand(
+        &self,
+        world: &PhysicsWorld,
+        (frame, moving): (&Frame, &Moving),
+        (index, wheel): (usize, &Wheel),
+        touch: Touch,
+    ) -> Option<(Standing, Patch)> {
+        let ground = world.collider_handle(touch.entity);
+        let ground = ground.and_then(|ground| world.colliders.get(ground)?.parent());
+        let body = ground.and_then(|ground| world.bodies.get(ground));
+        let speed = body.map_or(Vec3::ZERO, |body| body.velocity_at_point(touch.point));
+        let mut patch = self.patch(frame, index, wheel, (&touch, speed))?;
+        let whole = load(wheel, &touch, &patch, moving);
+        patch.eased = whole * (1.0 - touch.weight) * self.length;
+        let standing = Standing {
+            wheel: index,
+            load: whole * touch.weight,
+            touch,
+            ground,
+            slip: 0.0,
+        };
+        Some((standing, patch))
+    }
+
     /// The contact of a wheel with ground that moves at `ground_speed`: where the wheel
-    /// points along the ground, and what is asked of it. `None` for ground that the wheel
-    /// points straight into.
+    /// points along the ground, and what is asked of it, shared out when the wheel stands
+    /// on two grounds. `None` for ground that the wheel points straight into.
     fn patch(
         &self,
         frame: &Frame,
@@ -289,10 +307,12 @@ impl Step<'_> {
             side: forward.cross(touch.normal),
             ground_speed,
             fastest_approach: (wheel.bump - touch.travel) / self.length,
+            weight: touch.weight,
+            eased: 0.0,
             grip: 0.0,
             side_grip: 0.0,
-            drive: asked.drive * self.length,
-            brake: asked.brake.max(0.0) * self.length,
+            drive: asked.drive * self.length * touch.part,
+            brake: asked.brake.max(0.0) * self.length * touch.part,
             stop: 0.0,
             braked: 0.0,
             along: 0.0,
@@ -314,9 +334,8 @@ impl Step<'_> {
             let asked = self.drive.get(found.wheel).copied().unwrap_or_default();
             let slide = patch.slide(moving);
             found.slip = angle_of(slide.dot(patch.side), slide.dot(patch.forward).abs());
-            let counted = found
-                .load
-                .min(self.vehicle.most_load_for_grip * wheel.rest_load);
+            let most = self.vehicle.most_load_for_grip * wheel.rest_load * found.touch.weight;
+            let counted = found.load.min(most);
             let grip = self.vehicle.grip_on(surface(found.touch.entity)) * asked.grip;
             patch.grip = (grip * counted * self.length).max(0.0);
             let part = if wheel.peak_slip > 0.0 {
@@ -344,29 +363,31 @@ impl Step<'_> {
         };
         let wheels = self.vehicle.wheels.iter().enumerate();
         let mut wheels: Vec<WheelState> = wheels.map(in_the_air).collect();
+        let mut sums = vec![Sum::default(); wheels.len()];
         for (found, patch) in standing.iter().zip(patches) {
-            let speed = patch.slide(moving).dot(patch.forward);
-            let rolled = speed * self.length / self.vehicle.wheels[found.wheel].radius;
             let used = (patch.along * patch.along + patch.across * patch.across).sqrt();
             let state = &mut wheels[found.wheel];
-            *state = WheelState {
+            let on_this = WheelState {
                 ground: Some(found.touch.entity),
                 surface: surface(found.touch.entity),
                 travel: found.touch.travel,
                 load: found.load + patch.stop / self.length,
                 forward_force: patch.along / self.length,
                 side_force: patch.across / self.length,
-                grip_used: if patch.grip > 0.0 {
-                    used / patch.grip
-                } else {
-                    0.0
-                },
+                grip_used: 0.0,
                 slip: found.slip,
-                speed,
+                speed: patch.slide(moving).dot(patch.forward),
                 point: patch.point,
                 normal: patch.normal,
-                rolled: (state.rolled + rolled).rem_euclid(TAU),
+                rolled: state.rolled,
             };
+            sums[found.wheel].add(state, on_this, (used, patch.grip));
+        }
+        // A wheel turns once in a step, by its speed over the ground that it names.
+        let on_ground = wheels.iter_mut().zip(&self.vehicle.wheels);
+        for (state, wheel) in on_ground.filter(|(state, _)| state.ground.is_some()) {
+            let rolled = state.speed * self.length / wheel.radius;
+            state.rolled = (state.rolled + rolled).rem_euclid(TAU);
         }
         VehicleState { wheels }
     }
@@ -390,9 +411,9 @@ fn let_go(body: &mut RigidBody) {
     body.reset_torques(false);
 }
 
-/// The force of the spring and the damper of a wheel, in N: its load at rest, more as the
-/// spring is pressed together, less while the body moves away from the ground. Never a
-/// pull.
+/// The force of the spring and the damper of a wheel on ground that carries its whole
+/// load, in N: its load at rest, more as the spring is pressed together, less while the
+/// body moves away from the ground. Never a pull.
 fn load(wheel: &Wheel, touch: &Touch, patch: &Patch, moving: &Moving) -> f32 {
     let second = (touch.travel - wheel.second_from).max(0.0) * wheel.second_spring;
     let spring = wheel.rest_load + touch.travel * wheel.spring + second;

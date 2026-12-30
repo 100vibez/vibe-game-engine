@@ -1,22 +1,20 @@
 //! Draw the reflected sky and objects, then shade only the visible triangles of the water.
+use super::lookup::{Lookup, MARKS_FORMAT};
 use super::pipeline::{target, Surface};
-use super::visible::WaterPieces;
 use crate::culling::Frustum;
-use crate::objects::{DrawObject, ObjectTable, SurfaceKind};
+use crate::objects::{ObjectTable, SurfaceKind};
 use crate::pass::{Node, NodeContext, NodeError, PassResources};
 use crate::pbr::{CameraUniformPbr, SurfaceShader};
 use crate::reflection_probes::{begin_capture, Capture};
-use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferDescriptor,
-    BufferUsages, Color, Device, FilterMode, IndexFormat, LoadOp, Operations, Queue,
-    RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor, Sampler,
-    SamplerDescriptor, StoreOp, TextureFormat, TextureView,
+    BufferUsages, Color, Device, Extent3d, FilterMode, LoadOp, Queue, Sampler, SamplerDescriptor,
+    StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureView,
 };
 
 /// Guard band for lookups displaced by the ripple normal.
@@ -24,17 +22,14 @@ pub(super) const GUARD: f32 = 1.06;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Camera {
-    main: [[f32; 4]; 4],
+struct WaterView {
     reflected: [[f32; 4]; 4],
     inverse_reflected: [[f32; 4]; 4],
-    eye: [f32; 4],
-    incident: [f32; 4],
     wave: [f32; 4],
 }
 
 struct View {
-    camera: Camera,
+    water: WaterView,
     surface: CameraUniformPbr,
     frustum: Frustum,
     height: f32,
@@ -52,20 +47,15 @@ impl View {
         let projection =
             Mat4::from_scale(Vec3::new(1. / GUARD, 1. / GUARD, 1.)) * r.camera_projection;
         let reflected = projection * view;
-        let camera = Camera {
-            main: (r.camera_projection * r.camera_view).to_cols_array_2d(),
+        let water = WaterView {
             reflected: reflected.to_cols_array_2d(),
             inverse_reflected: reflected.inverse().to_cols_array_2d(),
-            eye: r.camera_position.extend(1.).to_array(),
-            incident: (-r.camera_view.row(2).truncate())
-                .extend(r.camera_projection.w_axis.w)
-                .to_array(),
             wave: [ripple, time, height, 0.],
         };
         let mut surface = CameraUniformPbr::from_matrices(view, projection, eye);
         surface.exposure[1] = height;
         Self {
-            camera,
+            water,
             surface,
             frustum: Frustum::from_view_proj(&reflected),
             height,
@@ -77,18 +67,20 @@ pub(crate) struct WaterPass {
     capture: Mutex<Capture>,
     size: [u32; 2],
     targets: OnceLock<[TextureView; 2]>,
-    pieces: Mutex<WaterPieces>,
+    /// Which pixels the water has, if the reflections on the screen ask.
+    marks: Option<Arc<TextureView>>,
     sky: Surface,
-    compose: Surface,
-    camera: Buffer,
+    lookup: Lookup,
+    view: Buffer,
     sampler: Sampler,
-    air: bool,
-    /// Whether the water is seen through the light in the air.
-    lit_air: bool,
 }
 
-fn entry(binding: u32, resource: BindingResource<'_>) -> BindGroupEntry<'_> {
+pub(super) fn entry(binding: u32, resource: BindingResource<'_>) -> BindGroupEntry<'_> {
     BindGroupEntry { binding, resource }
+}
+
+pub(super) fn missing(name: &str) -> NodeError {
+    NodeError::MissingResource(format!("level water {name}"))
 }
 
 impl WaterPass {
@@ -98,18 +90,18 @@ impl WaterPass {
         w: u32,
         h: u32,
         depth: TextureFormat,
-        shader: SurfaceShader,
+        (shader, marks): (SurfaceShader, bool),
     ) -> Self {
         Self {
             capture: Mutex::new(Capture::for_water(d, q, shader)),
             size: [w, h],
             targets: OnceLock::new(),
-            pieces: Mutex::default(),
+            marks: marks.then(|| Arc::new(marks_of(d, [w, h]))),
             sky: Surface::sky(d),
-            compose: Surface::lookup(d, depth, (shader.air, shader.lit_air)),
-            camera: d.make_buffer(&BufferDescriptor {
-                label: Some("Level water camera"),
-                size: size_of::<Camera>() as u64,
+            lookup: Lookup::new(d, depth, shader, marks),
+            view: d.make_buffer(&BufferDescriptor {
+                label: Some("Level water view"),
+                size: size_of::<WaterView>() as u64,
                 usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }),
@@ -118,8 +110,6 @@ impl WaterPass {
                 min_filter: FilterMode::Linear,
                 ..Default::default()
             }),
-            air: shader.air,
-            lit_air: shader.lit_air,
         }
     }
 
@@ -141,7 +131,7 @@ impl WaterPass {
                 entry(3, BindingResource::TextureView(table)),
                 entry(4, scene.fog.as_entire_binding()),
                 entry(5, BindingResource::TextureView(matt)),
-                entry(6, self.camera.as_entire_binding()),
+                entry(6, self.view.as_entire_binding()),
                 entry(1, BindingResource::TextureView(sky)),
                 entry(2, BindingResource::Sampler(&self.sampler)),
             ],
@@ -188,102 +178,26 @@ impl WaterPass {
         }
         Ok(())
     }
-
-    fn surface_group(
-        &self,
-        ctx: &mut NodeContext<'_>,
-        r: &PassResources,
-        table: &ObjectTable,
-        targets: &[TextureView; 2],
-    ) -> Result<BindGroup, NodeError> {
-        let sky = r
-            .sky_matt
-            .as_deref()
-            .ok_or_else(|| NodeError::MissingResource("level water irradiance".into()))?;
-        let fog = &r.scene()?.fog;
-        let mut entries = vec![
-            entry(0, self.camera.as_entire_binding()),
-            entry(2, BindingResource::Sampler(&self.sampler)),
-            entry(3, BindingResource::TextureView(&targets[0])),
-            entry(4, BindingResource::TextureView(&targets[1])),
-            entry(5, table.model_buffer().as_entire_binding()),
-            entry(6, fog.as_entire_binding()),
-            entry(7, BindingResource::TextureView(sky)),
-        ];
-        let outputs = r.outputs.borrow();
-        let missing = || NodeError::MissingResource("level water air".into());
-        if self.lit_air {
-            // The air of the sky is in the same texture.
-            let lit = outputs.lit_air.as_ref().ok_or_else(missing)?;
-            entries.extend(
-                (8..)
-                    .zip(lit.bindings())
-                    .map(|(at, bound)| entry(at, bound)),
-            );
-        } else if self.air {
-            let (volume, sampler) = outputs.air.as_ref().ok_or_else(missing)?;
-            entries.extend([
-                entry(8, BindingResource::TextureView(volume)),
-                entry(9, BindingResource::Sampler(sampler)),
-            ]);
-        }
-        Ok(ctx.bind_groups.get(&BindGroupDescriptor {
-            label: Some("Level water surface"),
-            layout: &self.compose.layout,
-            entries: &entries,
-        }))
-    }
-
-    fn lookup(
-        &self,
-        ctx: &mut NodeContext<'_>,
-        r: &PassResources,
-        table: &ObjectTable,
-        pieces: &[&DrawObject],
-        targets: &[TextureView; 2],
-    ) -> Result<(), NodeError> {
-        let hdr = r
-            .targets
-            .hdr
-            .as_deref()
-            .ok_or_else(|| NodeError::MissingResource("level water HDR".into()))?;
-        let depth = r
-            .targets
-            .depth
-            .as_deref()
-            .ok_or_else(|| NodeError::MissingResource("level water depth".into()))?;
-        let group = self.surface_group(ctx, r, table, targets)?;
-        let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {
-            label: Some("Level water surface"),
-            color_attachments: &[Some(color(hdr, LoadOp::Load))],
-            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                view: depth,
-                depth_ops: None,
-                stencil_ops: None,
-            }),
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.compose.pipe);
-        pass.set_bind_group(0, &group, &[]);
-        for o in pieces {
-            pass.set_vertex_buffer(0, o.vertex_buffer.slice(..));
-            pass.set_index_buffer(o.index_buffer.slice(..), IndexFormat::Uint32);
-            pass.draw_indexed_counted(o.indices.clone(), 0, o.row..o.row + 1);
-        }
-        Ok(())
-    }
 }
 
-fn color(v: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {
-    RenderPassColorAttachment {
-        view: v,
-        depth_slice: None,
-        resolve_target: None,
-        ops: Operations {
-            load,
-            store: StoreOp::Store,
+/// A picture for the marks of the water, as large as that of the frame.
+fn marks_of(device: &Device, [width, height]: [u32; 2]) -> TextureView {
+    let marks = device.make_texture(&TextureDescriptor {
+        label: Some("Level water marks"),
+        size: Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
         },
-    }
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: MARKS_FORMAT,
+        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    marks.create_view(&Default::default())
 }
 
 impl Node for WaterPass {
@@ -294,14 +208,9 @@ impl Node for WaterPass {
         let Some(body) = r.water else {
             return Ok(());
         };
-        let main = Frustum::from_view_proj(&(r.camera_projection * r.camera_view));
         let table = r.object_table()?;
-        let pieces = self.pieces.lock().expect("water pieces").visible(
-            &table,
-            body.entity,
-            &main,
-            r.camera_position.y,
-        );
+        let numbers = &r.camera_lists.water_objects;
+        let pieces: Vec<_> = numbers.iter().map(|i| &table.objects()[*i]).collect();
         let Some(first) = pieces.first() else {
             return Ok(());
         };
@@ -312,7 +221,7 @@ impl Node for WaterPass {
             body.time.unwrap_or_default(),
         );
         ctx.queue
-            .upload_buffer(&self.camera, 0, bytemuck::bytes_of(&view.camera));
+            .upload_buffer(&self.view, 0, bytemuck::bytes_of(&view.water));
         let targets = self.targets.get_or_init(|| {
             [
                 target(ctx.device, self.size, HDR_FORMAT),
@@ -320,6 +229,9 @@ impl Node for WaterPass {
             ]
         });
         self.geometry(ctx, r, &table, &view, body, targets)?;
-        self.lookup(ctx, r, &table, &pieces, targets)
+        let bound = (&self.view, &self.sampler);
+        r.outputs.borrow_mut().water_marks = self.marks.clone();
+        let pictures = (targets, self.marks.as_deref());
+        self.lookup.draw(ctx, r, (&table, &pieces), bound, pictures)
     }
 }

@@ -11,7 +11,8 @@ struct CameraUniform {
     view_proj: mat4x4<f32>,
     camera_position: vec4<f32>,
     inverse_view_proj: mat4x4<f32>,
-    // The factor of the exposure of the camera (x)
+    // The factor of the exposure of the camera (x), and the rows of the looks that the
+    // G-buffer leaves out, as bits (z)
     exposure: vec4<f32>,
 }
 
@@ -85,10 +86,13 @@ struct GBufferOutput {
 
 /// The occlusion of a material with the row of its look (ADR-0218): the whole part of the
 /// number is the row, the rest the occlusion. A material without a look keeps its occlusion as
-/// it is. The G-buffer has no room for a picture of the looks: its four pictures fill the 32
-/// bytes a pixel that every device gives.
+/// it is. So does one whose look is left out: a look without bands whose air does not count
+/// says nothing to the pass that lights all pixels at once (REQ-RND-160, `rows_left_out` in
+/// look/in_effect.rs). The G-buffer has no room for a picture of the looks: its four pictures
+/// fill the 32 bytes a pixel that every device gives.
 fn with_look(occlusion: f32, look: u32) -> f32 {
-    if look == 0u {
+    let left_out = (u32(camera.exposure.z) >> look) & 1u;
+    if look == 0u || left_out == 1u {
         return occlusion;
     }
     // The smallest step of a half float below 16 is 1 / 128.
@@ -125,6 +129,22 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
 
 @fragment
 fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOutput {
+    return surface_of(in, is_front);
+}
+
+/// Level water, which its own pass lights and gives its mirrored picture. Its depth and its normal
+/// are those of a solid surface.
+@fragment
+fn fs_water(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOutput {
+    var out = surface_of(in, is_front);
+    // The roughest surface, for whoever reads this picture.
+    out.reflectance = vec4<f32>(1.0, 0.0, 0.0, 0.0);
+    // A mark that no material can have: a thin surface ends at -16, the last row of the looks.
+    out.emissive = vec4<f32>(0.0, 0.0, 0.0, -32.0);
+    return out;
+}
+
+fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
     let model = objects[in.row];
     let flags = u32(model.texture_params.x);
 
@@ -207,9 +227,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     let packed = max(with_look(occlusion, (flags >> 8u) & 15u), 0.0);
     out.emissive = vec4<f32>(emissive, packed);
     if (flags & IS_THIN) != 0u {
-        // Never zero, so that the sign is kept.
+        // Never zero, so that the sign is kept, and never the mark of the water.
         let through = light_through(model.emissive_color.xyz, emissive_sample, flags);
-        out.emissive = vec4<f32>(through, -max(packed, 1.0 / 128.0));
+        out.emissive = vec4<f32>(through, -clamp(packed, 1.0 / 128.0, 16.0));
     }
     return out;
 }

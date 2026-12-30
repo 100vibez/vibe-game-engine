@@ -77,6 +77,7 @@ pub mod pixel_layer;
 pub mod shader;
 pub mod shadow;
 pub mod sky;
+pub mod sky_openness;
 pub mod sprite;
 pub mod text;
 pub mod texture_utils;
@@ -107,7 +108,10 @@ pub use mesh::{GpuMesh, Mesh, MeshData, MeshShadow, MeshSource, PrimitiveType, S
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use pixel_art::PixelArtView;
 mod water;
-pub use look::{BandEdge, LookNames, LookRows, LookUniform, SurfaceLook, SurfaceLooks, MAX_LOOKS};
+pub use look::{
+    rows_in_effect, rows_left_out, BandEdge, LookAir, LookNames, LookRows, LookUniform,
+    SurfaceLook, SurfaceLooks, MAX_LOOKS,
+};
 pub use water::{LevelWater, WaterBody};
 
 pub use reflection_probes::{ProbePlace, ProbeScene, ReflectionProbe};
@@ -148,7 +152,7 @@ pub use rounding::{Dithering, SceneDithering};
 pub use slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
     LightThrough, LitAir, LocalExposure, MeshLevelSettings, MeshLevels, Occlusion, Reflections,
-    Smoothing, SunShadows, Surface, Transparent,
+    SkyOpenness, Smoothing, SunShadows, Surface, Transparent,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,
@@ -206,7 +210,8 @@ pub use contact_shadows::{ContactShadowSettings, ContactShadowUniform};
 
 // Fog exports
 pub use fog::{
-    create_fog_bind_group, create_fog_bind_group_layout, FogMode, FogSettings, FogUniform,
+    create_fog_bind_group, create_fog_bind_group_layout, FogAway, FogCurve, FogKnot, FogMode,
+    FogSettings, FogUniform, MAX_FOG_KNOTS,
 };
 
 // Culling exports

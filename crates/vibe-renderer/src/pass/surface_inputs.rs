@@ -42,6 +42,7 @@ struct Delivered {
     probes: Option<ProbeResources>,
     air: Option<(Arc<TextureView>, Arc<Sampler>)>,
     lit_air: Option<super::LitAirOutput>,
+    open_sky: Option<super::OpenSkyOutput>,
     reflections: Option<Reflections>,
 }
 
@@ -87,6 +88,7 @@ impl Delivered {
             probes: outputs.probes.clone(),
             air: outputs.air.clone(),
             lit_air: outputs.lit_air.clone(),
+            open_sky: outputs.open_sky.clone(),
             reflections: outputs.reflections.clone(),
         })
     }
@@ -162,6 +164,11 @@ fn frame_effects<'a>(
             .map(|probes| (probes, samplers.probes)),
         probe_volumes: shader.probe_volumes && !shader.volume_light,
         volume_light: volume_light(shader, made)?,
+        open_sky: chosen(
+            shader.reads_open_sky(),
+            made.open_sky.as_ref(),
+            "openness of the sky",
+        )?,
         lit_air: chosen(shader.lit_air, made.lit_air.as_ref(), "light in the air")?,
         air: chosen(
             shader.air && !shader.lit_air,

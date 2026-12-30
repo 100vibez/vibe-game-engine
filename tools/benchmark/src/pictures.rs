@@ -4,6 +4,8 @@
 //! Every picture depends only on the code: the scenes are generated, the camera follows the
 //! number of the frame, and each frame takes the same time.
 
+mod air;
+
 use std::path::Path;
 
 use image::RgbaImage;
@@ -240,6 +242,9 @@ pub fn write(folder: &str, sponza: Option<String>) -> Result<(), String> {
     let features = features_scene();
     for shot in shots() {
         save(&shot.name, draw(&features, &shot.config, SIZE, FRAMES)?)?;
+    }
+    for (name, scene, config) in air::shots(features_scene) {
+        save(name, draw(&scene, &config, SIZE, FRAMES)?)?;
     }
     // The scenes of the benchmark, on a short piece in the middle of their paths.
     for mut scene in scenes::all(sponza)? {

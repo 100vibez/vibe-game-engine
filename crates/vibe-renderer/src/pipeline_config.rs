@@ -11,8 +11,8 @@ use crate::game_feature::Added;
 use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, Smoothing, SunShadows,
-    Surface, Transparent,
+    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, SkyOpenness,
+    Smoothing, SunShadows, Surface, Transparent,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -209,6 +209,8 @@ pub struct RenderConfig {
     pub ray_shadow_denoiser: crate::rays::RayShadowDenoiser,
     /// Light that arrives from around a place.
     pub indirect_light: IndirectLight,
+    /// How much of the sky each surface sees.
+    pub sky_openness: SkyOpenness,
     /// How solid objects are drawn and lit.
     pub surface: Surface,
     /// The colour behind everything in a frame without a surface ([`Surface::None`]). With the
@@ -269,6 +271,7 @@ impl Default for RenderConfig {
             ray_shadows: None,
             ray_shadow_denoiser: Default::default(),
             indirect_light: IndirectLight::SkyOnly,
+            sky_openness: SkyOpenness::None,
             surface: Surface::Deferred,
             background: [0; 3],
             occlusion: Occlusion::None,
@@ -306,6 +309,11 @@ pub struct DebugSettings {
     /// Shows what only casts a shadow (REQ-RND-157), in one colour, so that an author finds
     /// it. The viewport of an editor sets it; a game never does.
     pub shadow_only_shown: bool,
+    /// Leaves out the pass that lights level water, so that its pixels show what the passes
+    /// before it left there. None of these may light them (REQ-RND-093, criterion 6). For this look
+    /// the reflections have to be [`crate::Reflections::SkyOnly`]: the pass that is left out also
+    /// marks the water for the reflections on the screen, which come later and could light it.
+    pub water_unlit: bool,
 }
 
 impl Default for DebugSettings {
@@ -316,6 +324,7 @@ impl Default for DebugSettings {
             ssr_debug_mode: 0,
             uniform_sky: None,
             shadow_only_shown: false,
+            water_unlit: false,
         }
     }
 }

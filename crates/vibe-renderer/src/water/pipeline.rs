@@ -1,5 +1,4 @@
-//! Attachments and pipelines used by the half-size picture and its lookup.
-use crate::vertex::Vertex;
+//! Attachments of the half-size picture, and the pipeline that draws the sky into it.
 use crate::work::CountedDevice;
 use crate::HDR_FORMAT;
 use wgpu::{
@@ -34,34 +33,6 @@ pub(super) struct Surface {
 }
 
 impl Surface {
-    pub fn lookup(device: &Device, depth: TextureFormat, (air, lit_air): (bool, bool)) -> Self {
-        let mut parts = vec![
-            shader_file!("level_water.wgsl"),
-            shader_file!("fog.wgsl"),
-            shader_file!("air_light.wgsl"),
-        ];
-        if air {
-            parts.extend([
-                shader_file!("air_range.wgsl"),
-                shader_file!("air_lookup.wgsl"),
-                shader_file!("level_water_air.wgsl"),
-            ]);
-        } else {
-            parts.push(shader_file!("surface/air_none.wgsl"));
-        }
-        if lit_air {
-            parts.extend([
-                shader_file!("level_water_lit_air.wgsl"),
-                shader_file!("lit_air_lookup.wgsl"),
-                shader_file!("lit_air_places.wgsl"),
-            ]);
-        } else {
-            parts.push(shader_file!("level_water_no_lit_air.wgsl"));
-        }
-        let module = crate::shader::create_shader_module(device, &parts.concat(), "Level water");
-        Self::new(device, &module, Some(depth))
-    }
-
     pub fn sky(device: &Device) -> Self {
         let source = [
             shader_file!("sky_table.wgsl"),
@@ -73,44 +44,36 @@ impl Surface {
         ]
         .concat();
         let module = crate::shader::create_shader_module(device, &source, "Level water sky");
-        Self::new(device, &module, None)
+        Self::new(device, &module)
     }
-    pub fn new(device: &Device, module: &ShaderModule, depth: Option<TextureFormat>) -> Self {
-        let water = depth.is_some();
+
+    fn new(device: &Device, module: &ShaderModule) -> Self {
         let guard = [("guard_band", f64::from(super::pass::GUARD))];
-        let geometry = [Some(Vertex::desc())];
         let pipe = device.make_render_pipeline(&RenderPipelineDescriptor {
-            label: Some(if water {
-                "Level water lookup"
-            } else {
-                "Level water sky"
-            }),
+            label: Some("Level water sky"),
             layout: None,
             vertex: VertexState {
                 module,
-                entry_point: Some(if water { "water_vertex" } else { "vs_main" }),
-                buffers: if water { &geometry } else { &[] },
+                entry_point: Some("vs_main"),
+                buffers: &[],
                 compilation_options: Default::default(),
             },
             fragment: Some(FragmentState {
                 module,
-                entry_point: Some(if water { "water_pixel" } else { "sky_pixel" }),
+                entry_point: Some("sky_pixel"),
                 targets: &[Some(HDR_FORMAT.into())],
                 compilation_options: PipelineCompilationOptions {
-                    constants: if water { &[] } else { &guard },
+                    constants: &guard,
                     ..Default::default()
                 },
             }),
             primitive: Default::default(),
             depth_stencil: Some(DepthStencilState {
-                format: depth.unwrap_or(TextureFormat::Depth32Float),
+                format: TextureFormat::Depth32Float,
                 depth_write_enabled: Some(false),
                 depth_compare: Some(CompareFunction::LessEqual),
                 stencil: Default::default(),
-                bias: wgpu::DepthBiasState {
-                    constant: if water { -2 } else { 0 },
-                    ..Default::default()
-                },
+                bias: Default::default(),
             }),
             multisample: Default::default(),
             multiview_mask: None,

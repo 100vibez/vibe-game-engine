@@ -282,8 +282,10 @@ impl DepthPrepass {
 
         let table = resources.object_table()?;
         pass.set_bind_group(0, &camera_bind_group, &[]);
-        let list = &resources.camera_lists.opaque;
-        table.draw(&mut pass, list, 1, None, |object| pipeline.choose(object));
+        let lists = &resources.camera_lists;
+        for list in [&lists.opaque, &lists.water] {
+            table.draw(&mut pass, list, 1, None, |object| pipeline.choose(object));
+        }
 
         Ok(())
     }
