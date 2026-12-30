@@ -2,7 +2,7 @@
 
 use glam::Vec2;
 
-use super::tiles::{TerrainTiles, TileOnGpu, STEP};
+use super::tiles::{TerrainTiles, TileOnGpu};
 
 /// The part of a ring, at its far side, in which every second post moves onto the line
 /// between its neighbours.
@@ -63,12 +63,19 @@ pub struct Piece {
     pub tile: [i32; 2],
     /// That tile on the GPU.
     pub on_gpu: TileOnGpu,
-    /// The sides at which the posts of its level end and a wider level goes on: 1 for the
-    /// side of lowest x, 2 of highest x, 4 of lowest z, 8 of highest z. Along such a side
-    /// its corners lie on the posts of the wider level only, which are the corners of the
+    /// For its sides of lowest x, of highest x, of lowest z and of highest z: by how many
+    /// levels the piece beyond the side is wider, where the posts of its own level end
+    /// there, and 0 where they go on or the ground ends. The piece beyond is of the finest
+    /// level that has a tile there, which can be more than one level wider. Along such a
+    /// side its corners lie on the posts of that level only, which are the corners of the
     /// piece beyond it: heights that are rounded to whole codes do not lie on the line
     /// between two wider posts to the last bit, and the border would have a gap.
-    pub ends: u8,
+    ///
+    /// A corner is not moved out of its tile, so the number is at most that of the levels
+    /// whose spacing fits in a side of a tile: one for tiles of 4 cells, two from 16 cells,
+    /// three from 64 cells. A level that ends against one further apart than that keeps a
+    /// gap at that border.
+    pub ends: [u8; 4],
 }
 
 impl Piece {
@@ -108,23 +115,22 @@ pub fn corner(
     // Every second post of the ring, counted from the origin of the terrain, moves onto
     // the post before it.
     let mut onto = own.map(|post| post - (post.div_euclid(step) & 1) * step);
-    // On a side where the level ends: onto the post of the wider level before it.
+    // On a side where the level ends: onto the post before it of the level beyond the side.
     let cells = piece.cells(detail.used(tiles).0 as u32);
-    let side = |bit: u8, at: u32| {
-        (
-            piece.ends & bit != 0 && at == 0,
-            piece.ends & (bit << 1) != 0 && at == cells,
-        )
+    let wider = |low: usize, at: u32| match at {
+        0 => piece.ends[low],
+        at if at == cells => piece.ends[low + 1],
+        _ => 0,
     };
-    let ends = [side(1, index[0]), side(4, index[1])].map(|(low, high)| low || high);
-    let wider = STEP << (2 * piece.level);
-    if ends[0] || ends[1] {
-        // A side along z has its x on a line of tiles; the corner moves along the side.
-        let along = |axis: usize| own[axis] - own[axis].rem_euclid(wider);
-        onto = [
-            if ends[1] { along(0) } else { own[0] },
-            if ends[0] { along(1) } else { own[1] },
-        ];
+    let wider = [wider(0, index[0]), wider(2, index[1])];
+    let is_end = wider != [0, 0];
+    if is_end {
+        // A side across x has its x on a line of tiles; the corner moves along the side.
+        let along = |axis: usize, levels: u8| {
+            let beyond = 1_i32 << (2 * (piece.level + u32::from(levels)));
+            own[axis] - own[axis].rem_euclid(beyond)
+        };
+        onto = [along(0, wider[1]), along(1, wider[0])];
     }
     let read = |post: [i32; 2]| {
         let size = tiles.tile_posts(piece.level as usize);
@@ -134,7 +140,7 @@ pub fn corner(
     };
     let (from, to) = (Vec2::from(tiles.place(own)), Vec2::from(tiles.place(onto)));
     let part = morph(tiles, detail, piece.ring, from.distance(Vec2::from(eye)));
-    let part = if ends[0] || ends[1] { 1.0 } else { part };
+    let part = if is_end { 1.0 } else { part };
     // At both ends the place is that of a post to the last bit, as in the shader.
     if part <= 0.0 {
         return [from.x, read(own), from.y];
@@ -293,18 +299,15 @@ impl<F: Fn([f32; 3], [f32; 3]) -> bool> Walk<'_, F> {
         (level, tile, on_gpu): (u32, [i32; 2], TileOnGpu),
     ) {
         let side = self.side(ring) / if quarter { 2 } else { 1 };
-        let has = |x: i32, z: i32| self.tiles.tile_at(level as usize, [x, z]).is_some();
-        // One post beyond the middle of each side. The widest level ends where the ground
-        // ends: there nothing goes on.
+        // One post beyond the middle of each side.
         let ([x, z], half) = (post, side / 2);
         let beyond = [
-            has(x - 1, z + half),
-            has(x + side, z + half),
-            has(x + half, z - 1),
-            has(x + half, z + side),
+            [x - 1, z + half],
+            [x + side, z + half],
+            [x + half, z - 1],
+            [x + half, z + side],
         ];
-        let is_widest = level as usize + 1 == self.tiles.levels.len();
-        let ends = (0..4).filter(|side| !is_widest && !beyond[*side]);
+        let ends = beyond.map(|post| self.wider_at(level as usize, post));
         self.pieces.push(Piece {
             post,
             ring,
@@ -312,7 +315,22 @@ impl<F: Fn([f32; 3], [f32; 3]) -> bool> Walk<'_, F> {
             level,
             tile,
             on_gpu,
-            ends: ends.fold(0, |all, side| all | 1 << side),
+            ends,
         });
+    }
+
+    /// By how many levels the ground at a post is wider than a level: 0 where that level
+    /// has a tile there, and where no wider level has one, which is where the ground ends.
+    /// No more than the levels whose spacing fits in a side of a tile ([`Piece::ends`]).
+    fn wider_at(&self, level: usize, post: [i32; 2]) -> u8 {
+        let has = |level: &usize| self.tiles.tile_at(*level, post).is_some();
+        if has(&level) {
+            return 0;
+        }
+        let Some(found) = (level + 1..self.tiles.levels.len()).find(has) else {
+            return 0;
+        };
+        let most = self.tiles.tile_cells.max(1).ilog2() / 2;
+        (found - level).min(most as usize) as u8
     }
 }

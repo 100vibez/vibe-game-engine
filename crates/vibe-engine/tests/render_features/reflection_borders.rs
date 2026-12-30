@@ -372,3 +372,42 @@ fn req_rnd_153_the_border_follows_the_coat() {
     println!("a smooth coat: largest step {step:.3}");
     assert!(step > 0.4, "the largest step is {step:.3} of the whole");
 }
+
+/// The red light of a metal floor of roughness 0.4 close to its seam with one of `beside`, which
+/// lies under a wall that glows.
+fn beside_the_seam(beside: f32) -> Option<f32> {
+    let mut scene = TestScene::new(Vec3::new(0.0, 1.0, 4.0), Vec3::new(0.0, 0.2, 0.0));
+    scene.exposed(EXPOSURE);
+    for (x, roughness) in [(-5.0, 0.4), (5.0, beside)] {
+        let half = scene.doc.spawn_plane().position(x, 0.0, 0.0);
+        let metal = Material {
+            base_color: Vec3::splat(0.9).extend(1.0),
+            metallic: 1.0,
+            roughness,
+            ..Default::default()
+        };
+        half.scale(10.0, 1.0, 20.0).material(metal).build();
+    }
+    let wall = Vec3::new(5.0, 2.0, WALL);
+    scene.cube(wall, Vec3::new(10.0, 4.0, 0.1), glowing(Vec3::ONE, GLOW));
+    let config = with_reflections(QualityTier::High.ssr_settings());
+    let picture = scene.renderer(&config)?.render_hdr(8).expect("a picture");
+    let light = picture.get_pixel(WIDTH / 2 - 1, 164).0[0];
+    assert!(light.is_finite());
+    Some(light)
+}
+
+// A floor at the limit of the rays, 0.6 at this level, has no reflection of its own any more. Its
+// rays still count for the smoother floor beside it, whose cone reaches over the seam.
+#[test]
+fn req_rnd_153_a_floor_at_the_limit_lends_its_rays_to_the_one_beside_it() {
+    let below = require_gpu!(beside_the_seam(0.59));
+    let at = beside_the_seam(0.6).expect("same GPU");
+    let above = beside_the_seam(0.61).expect("same GPU");
+    println!("beside a floor of 0.59 {below:.4}, of 0.6 {at:.4}, of 0.61 {above:.4}");
+    assert!(
+        (at / below - 1.0).abs() < 0.1,
+        "the rays at the limit are lost"
+    );
+    assert!(above < 0.5 * below, "nothing comes over the seam");
+}

@@ -35,19 +35,19 @@ The engine drew ground only as a model. A model of a valley is either too coarse
 | Criterion | How |
 |---|---|
 | 1 | `req_rnd_161_the_pieces_cover_the_ground_once_whatever_the_eye` in `crates/vibe-renderer/src/terrain/tests.rs` |
-| 2 | `req_rnd_161_two_pieces_that_meet_have_one_border_whatever_their_spacings`, the same file |
+| 2 | `req_rnd_161_two_pieces_that_meet_have_one_border_whatever_their_spacings`, the same file; where two levels end at one line `req_rnd_161_pieces_have_one_border_where_two_levels_end_at_one_line` and `req_rnd_161_a_level_that_ends_with_the_next_has_the_posts_of_the_level_beyond` in `crates/vibe-renderer/src/terrain/tests/ends.rs`; that the shader places every corner where that arithmetic does, `req_rnd_161_the_shader_places_every_corner_where_the_arithmetic_of_the_pieces_does` in `crates/vibe-renderer/src/terrain/tests/on_gpu.rs` |
 | 3 | `req_rnd_161_near_the_eye_the_finest_posts_are_drawn_and_far_from_it_wider_ones` and `req_rnd_161_no_corner_moves_by_a_step_when_the_eye_moves`, the same file |
-| 4 | `req_rnd_161_the_ground_has_no_gap_where_its_pieces_tiles_and_spacings_meet` in `crates/vibe-engine/tests/render_features/terrain.rs` |
+| 4 | `req_rnd_161_the_ground_has_no_gap_where_its_pieces_tiles_and_spacings_meet` in `crates/vibe-engine/tests/render_features/terrain.rs`; `req_rnd_161_the_ground_has_no_gap_where_two_levels_end_at_one_line` (`terrain/ends.rs`): the finest level and the next end at one line, at 16, 32 and 64 cells |
 | 5 | `req_rnd_161_the_ground_is_drawn_at_the_heights_of_its_posts`, the same file; `req_rnd_161_a_surface_10_mm_over_the_ground_hides_it_from_a_seat_out_to_260_m` (`terrain/precision.rs`): from a seat, and from 30 m and 60 m above |
 | 6 | `req_rnd_161_the_ground_is_lit_and_shadowed_as_a_surface_of_its_colour`, the same file; `req_rnd_161_heights_in_whole_steps_leave_no_bands_under_a_sun_of_13_degrees` (`terrain/precision.rs`): smooth ground with heights in steps under a low sun is within 1.6 % of the same ground without steps in 999 of 1,000 pixels |
-| 7 | `req_rnd_161_the_ground_throws_its_shadow_on_itself`, the same file |
-| 8 | `req_rnd_161_far_ground_hides_what_is_behind_it_from_a_low_eye_only`, the same file |
-| 9 | `req_rnd_161_no_ground_is_drawn_on_the_paved_part_of_a_road`, the same file; the depth that tools read is not tested |
+| 7 | `req_rnd_161_the_ground_throws_its_shadow_on_itself`, the same file; `req_rnd_161_the_sun_does_not_shine_through_where_two_levels_end_at_one_line` (`terrain/ends.rs`); `req_rnd_162_a_change_of_the_level_draws_the_maps_of_the_sun_again` (`terrain/kept_sun.rs`): after a change of the level ([REQ-RND-162](REQ-RND-162.md)) the shadow is that of a new renderer at that level |
+| 8 | `req_rnd_161_far_ground_hides_what_is_behind_it_from_a_low_eye_only`, the same file; a crest of one fine post that no wider post has: `req_rnd_161_a_crest_of_the_finest_posts_hides_what_is_behind_it` (`terrain/crest.rs`) and `req_rnd_161_the_piece_of_a_crest_that_no_wider_post_has_is_drawn` in `crates/vibe-renderer/src/terrain/tests/crest.rs` |
+| 9 | `req_rnd_161_no_ground_is_drawn_on_the_paved_part_of_a_road`, the same file; the depth that tools read: `req_rnd_161_the_depth_that_tools_read_has_the_ground_but_not_on_a_road` (`terrain/tool_depth.rs`), near the eye only |
 | 10 | `req_rnd_161_every_shader_of_the_ground_is_valid` in `crates/vibe-renderer/src/terrain/draw.rs` |
 
 ## Notes
 
-The arithmetic of a corner is written twice, in `terrain::corner` and in the shader; criteria 1 to 3 test the first and criteria 4 and 5 the second.
+The arithmetic of a corner is written twice, in `terrain::corner` and in the shader; criteria 1 to 3 test the first and criteria 4 and 5 the second. One test of criterion 2 reads every corner back from the shader and compares the two.
 
 Not met, and stated:
 

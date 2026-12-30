@@ -43,6 +43,8 @@ struct KeptCascade {
     setting: f32,
     /// Whether objects that are still by now are missing in the map of the still ones.
     lacks_settled: bool,
+    /// The ground that the map shows, and at which spacing.
+    ground: ground::Shown,
 }
 
 /// The maps, which are replaced when their size changes.
@@ -61,8 +63,6 @@ struct State {
     kept: [Option<KeptCascade>; MAX_CASCADES],
     /// The frame of the object table that the maps are of.
     frame: u32,
-    /// The ground that the maps show: its address, or 0 for none.
-    ground: usize,
     /// The view and projection of each map, for drawing it.
     lights: [ShadowLight; MAX_CASCADES],
 }
@@ -97,7 +97,6 @@ impl ShadowPass {
                 maps: Maps::new(device, cascades.cascade_resolution),
                 kept: Default::default(),
                 frame: 0,
-                ground: 0,
                 lights: std::array::from_fn(|_| pipeline.create_light(device, "Sun Shadow Light")),
             }),
             pipeline,
@@ -130,10 +129,14 @@ impl ShadowPass {
         });
         let redraw = valid.is_none();
         let resolution = state.config.cascade_resolution;
-        let kept = valid.unwrap_or_else(|| KeptCascade {
-            cascade: Cascade::new(eye, reach, state.to_light, resolution),
-            setting,
-            lacks_settled: false,
+        let kept = valid.unwrap_or_else(|| {
+            let cascade = Cascade::new(eye, reach, state.to_light, resolution);
+            KeptCascade {
+                cascade,
+                setting,
+                lacks_settled: false,
+                ground: ground::shown(ground, &cascade),
+            }
         });
         let cascade = kept.cascade;
         state.kept[layer] = Some(kept);
@@ -291,9 +294,11 @@ impl Node for ShadowPass {
             }
             state.frame = table.frame();
             let ground = resources.terrain.as_ref();
-            let address = ground.map_or(0, |ground| Arc::as_ptr(&ground.on_gpu) as usize);
-            if std::mem::replace(&mut state.ground, address) != address {
-                state.kept = Default::default();
+            // A map shows the ground that it was drawn with, at the spacing that was chosen
+            // for it then: another terrain or another spacing draws it again.
+            let shows = |kept: &KeptCascade| kept.ground == ground::shown(ground, &kept.cascade);
+            for kept in &mut state.kept {
+                *kept = kept.take().filter(|kept| shows(kept));
             }
             let (center, scale) = placement(resources, &table, &config);
             let cascades: Vec<_> = config

@@ -403,7 +403,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         reflection_probes: reflection_probes::collect_reflection_probes(world),
         probe_volumes: reflection_probes::collect_probe_volumes(world),
         named,
-        fog: world.get_resource().copied().unwrap_or_default(),
+        fog: world.get_resource().cloned().unwrap_or_default(),
         bloom: world.get_resource::<SceneBloom>().copied(),
         grade: world.get_resource::<SceneGrade>().copied(),
         film: world.get_resource::<SceneFilm>().copied(),

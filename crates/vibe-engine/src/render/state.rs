@@ -448,6 +448,7 @@ impl RenderState {
             fog: &scene_data.fog,
             config: &self.settings.config,
             looks: lighting_looks.map(|looks| self.looks.rows(looks)),
+            looks_without_bands: lighting_looks.map_or(0, |looks| self.looks.without_bands(looks)),
         };
         let buffers = match &mut self.frame_buffers {
             Some(buffers) => {
@@ -461,7 +462,8 @@ impl RenderState {
         pass_resources.view = Some(buffers.view());
         pass_resources.scene = Some(buffers.scene());
 
-        self.sky.give_to(&mut pass_resources);
+        self.sky
+            .give_to(&mut pass_resources, &scene_data.fog, &self.settings.config);
 
         self.ask_for_sprite_pictures(&scene_data.sprites, stores);
         self.rays.note_request(&self.context, &self.settings.config);

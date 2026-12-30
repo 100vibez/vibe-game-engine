@@ -2,9 +2,14 @@
 //! pieces, its tiles and its spacings meet, at the heights of its posts, lit and shadowed
 //! as a surface of its colour, and cut out under a road.
 
+mod crest;
+mod ends;
 mod folder;
+mod kept_sun;
 mod levels;
+mod posts;
 mod precision;
+mod tool_depth;
 
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{DirectionalLight, RenderConfig};

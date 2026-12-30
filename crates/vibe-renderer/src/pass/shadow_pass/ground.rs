@@ -10,6 +10,22 @@ use crate::objects::Bounds;
 use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::terrain::{pieces_of_ring, ring_across, TerrainFrame, TerrainView};
 
+/// What a map shows of the ground: the terrain, by its address, and the spacing of the
+/// pieces that were chosen for the map, as their ring. `None` without ground.
+pub(super) type Shown = Option<(usize, u32)>;
+
+/// What a map shows of the ground of a frame, or would show if it were drawn now.
+pub(super) fn shown(frame: Option<&TerrainFrame>, cascade: &Cascade) -> Shown {
+    let frame = frame?;
+    let address = std::sync::Arc::as_ptr(&frame.on_gpu) as usize;
+    Some((address, ring(frame, cascade)))
+}
+
+/// The ring of the pieces that a map shows of a terrain.
+fn ring(frame: &TerrainFrame, cascade: &Cascade) -> u32 {
+    ring_across(frame.on_gpu.tiles(), frame.detail, cascade.reach)
+}
+
 /// Draws the ground into a map. Its pipeline is made when a scene first has ground.
 #[derive(Default)]
 pub(super) struct Ground(OnceLock<RenderPipeline>);
@@ -23,8 +39,7 @@ impl Ground {
         (layer, cascade): (usize, &Cascade),
     ) {
         let tiles = frame.on_gpu.tiles();
-        let ring = ring_across(tiles, frame.detail, cascade.reach);
-        let chosen = pieces_of_ring(tiles, frame.detail, ring, |low, high| {
+        let chosen = pieces_of_ring(tiles, frame.detail, ring(frame, cascade), |low, high| {
             let bounds = Bounds::around([Vec3::from(low), Vec3::from(high)].into_iter());
             cascade.sees(bounds.center, bounds.radius)
         });

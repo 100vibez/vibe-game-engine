@@ -168,6 +168,7 @@ fn create_layout(device: &Device, glows: bool) -> BindGroupLayout {
         buffer(4, BufferBindingType::Uniform),
         entry(5, ShaderStages::FRAGMENT, hiding),
         entry(6, ShaderStages::VERTEX_FRAGMENT, hiding),
+        buffer(7, BufferBindingType::Uniform),
     ];
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Glow Beside Bind Group Layout"),

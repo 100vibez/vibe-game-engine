@@ -284,7 +284,10 @@ impl Node for SsrPass {
 
         // Create SSR parameters
         let mixes_frames = resources.settings.anti_aliasing == AntiAliasingMode::TAA;
-        let ssr_params = SsrParams::from_settings(&self.settings, ctx.frame_index, mixes_frames);
+        let mut ssr_params =
+            SsrParams::from_settings(&self.settings, ctx.frame_index, mixes_frames);
+        let marks = resources.outputs.borrow().water_marks.clone();
+        ssr_params.has_marks = u32::from(marks.is_some());
 
         let projection = resources.camera_projection;
         let camera_params = SsrCameraParams {
@@ -302,11 +305,14 @@ impl Node for SsrPass {
 
         let params_bind_group = pipeline.params_bind_group(ctx.bind_groups);
 
+        // Without marks nothing reads what is bound in their place.
+        let water_marks = marks.as_deref().unwrap_or(roughness_view);
         let gbuffer_bind_group = pipeline.gbuffer_bind_group(
             ctx.bind_groups,
             depth_view,
             normal_view,
             roughness_view,
+            water_marks,
             gbuffer_sampler,
         );
 
@@ -377,6 +383,7 @@ impl Node for SsrPass {
             self.settings.debug_mode,
         );
         resolve_params.traced_pixel = ssr_params.traced_pixel;
+        resolve_params.has_marks = ssr_params.has_marks;
         resolve_params.cone_borders = u32::from(self.settings.cone_borders);
         resolve_params.roughness_limit = self.settings.roughness_threshold;
         let resolve_params_bind_group = resolve_pipeline.params_bind_group(ctx.bind_groups);
@@ -400,6 +407,7 @@ impl Node for SsrPass {
             roughness_view,
             normal_view,
             gbuffer_sampler,
+            water_marks,
             base_color.as_deref().filter(|_| self.mirror.reads_coat()),
         );
         let surroundings = Surroundings {

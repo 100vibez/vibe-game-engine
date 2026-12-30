@@ -1,7 +1,6 @@
 //! Draw the reflected sky and objects, then shade only the visible triangles of the water.
-use super::lookup::Lookup;
+use super::lookup::{Lookup, MARKS_FORMAT};
 use super::pipeline::{target, Surface};
-use super::visible::WaterPieces;
 use crate::culling::Frustum;
 use crate::objects::{ObjectTable, SurfaceKind};
 use crate::pass::{Node, NodeContext, NodeError, PassResources};
@@ -11,11 +10,11 @@ use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferDescriptor,
-    BufferUsages, Color, Device, FilterMode, LoadOp, Queue, Sampler, SamplerDescriptor, StoreOp,
-    TextureFormat, TextureView,
+    BufferUsages, Color, Device, Extent3d, FilterMode, LoadOp, Queue, Sampler, SamplerDescriptor,
+    StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureView,
 };
 
 /// Guard band for lookups displaced by the ripple normal.
@@ -68,7 +67,8 @@ pub(crate) struct WaterPass {
     capture: Mutex<Capture>,
     size: [u32; 2],
     targets: OnceLock<[TextureView; 2]>,
-    pieces: Mutex<WaterPieces>,
+    /// Which pixels the water has, if the reflections on the screen ask.
+    marks: Option<Arc<TextureView>>,
     sky: Surface,
     lookup: Lookup,
     view: Buffer,
@@ -90,15 +90,15 @@ impl WaterPass {
         w: u32,
         h: u32,
         depth: TextureFormat,
-        shader: SurfaceShader,
+        (shader, marks): (SurfaceShader, bool),
     ) -> Self {
         Self {
             capture: Mutex::new(Capture::for_water(d, q, shader)),
             size: [w, h],
             targets: OnceLock::new(),
-            pieces: Mutex::default(),
+            marks: marks.then(|| Arc::new(marks_of(d, [w, h]))),
             sky: Surface::sky(d),
-            lookup: Lookup::new(d, depth, shader),
+            lookup: Lookup::new(d, depth, shader, marks),
             view: d.make_buffer(&BufferDescriptor {
                 label: Some("Level water view"),
                 size: size_of::<WaterView>() as u64,
@@ -180,6 +180,26 @@ impl WaterPass {
     }
 }
 
+/// A picture for the marks of the water, as large as that of the frame.
+fn marks_of(device: &Device, [width, height]: [u32; 2]) -> TextureView {
+    let marks = device.make_texture(&TextureDescriptor {
+        label: Some("Level water marks"),
+        size: Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: MARKS_FORMAT,
+        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    marks.create_view(&Default::default())
+}
+
 impl Node for WaterPass {
     fn name(&self) -> &'static str {
         "level_water"
@@ -188,14 +208,9 @@ impl Node for WaterPass {
         let Some(body) = r.water else {
             return Ok(());
         };
-        let main = Frustum::from_view_proj(&(r.camera_projection * r.camera_view));
         let table = r.object_table()?;
-        let pieces = self.pieces.lock().expect("water pieces").visible(
-            &table,
-            body.entity,
-            &main,
-            r.camera_position.y,
-        );
+        let numbers = &r.camera_lists.water_objects;
+        let pieces: Vec<_> = numbers.iter().map(|i| &table.objects()[*i]).collect();
         let Some(first) = pieces.first() else {
             return Ok(());
         };
@@ -215,6 +230,8 @@ impl Node for WaterPass {
         });
         self.geometry(ctx, r, &table, &view, body, targets)?;
         let bound = (&self.view, &self.sampler);
-        self.lookup.draw(ctx, r, (&table, &pieces), bound, targets)
+        r.outputs.borrow_mut().water_marks = self.marks.clone();
+        let pictures = (targets, self.marks.as_deref());
+        self.lookup.draw(ctx, r, (&table, &pieces), bound, pictures)
     }
 }

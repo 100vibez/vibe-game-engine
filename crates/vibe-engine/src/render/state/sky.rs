@@ -5,12 +5,17 @@ use std::sync::Arc;
 
 use glam::Vec3;
 use vibe_assets::AssetId;
+use vibe_renderer::fog::FogSettings;
 use vibe_renderer::pass::{PassResources, SceneLight};
-use vibe_renderer::{Lighting, SkyMaps, SkyPicture, SkySource, SkySun, Skybox};
+use vibe_renderer::{
+    AerialPerspective, Lighting, RenderConfig, SkyMaps, SkyPicture, SkySource, SkySun, Skybox,
+};
 use wgpu::{Device, Queue};
 
 use crate::asset_loading::{Found, Named, Outdated, Stores};
 use crate::render::extraction::ExtractedSceneData;
+
+mod two_airs;
 
 /// The light that the sky is drawn with: the sun of the scene, which lights the sky without a
 /// picture, and the factor of the exposure of the camera, which every sky is multiplied by.
@@ -42,6 +47,8 @@ pub(super) struct SceneSky {
     seen: Outdated,
     /// Changes with the sky.
     pub version: u64,
+    /// Whether the message about the fog of a curve under the air of the sky was given.
+    two_airs: two_airs::TwoAirs,
 }
 
 impl SceneSky {
@@ -60,6 +67,7 @@ impl SceneSky {
             waiting: false,
             seen: Outdated::default(),
             version: 0,
+            two_airs: two_airs::TwoAirs::default(),
         }
     }
 
@@ -91,11 +99,29 @@ impl SceneSky {
     }
 
     /// Gives the maps to the passes that read them, and the tables of the air with its sun.
-    pub fn give_to(&self, passes: &mut PassResources) {
+    /// Says once in the log when the fog of a curve lies under the air of that sky.
+    pub fn give_to(
+        &mut self,
+        passes: &mut PassResources,
+        fog: &FogSettings,
+        config: &RenderConfig,
+    ) {
+        let sun = self.lit_sun();
+        let air = !matches!(config.aerial_perspective, AerialPerspective::None);
+        if self
+            .two_airs
+            .note(fog, air && sun.is_some() && self.maps.is_some())
+        {
+            log::warn!(
+                "The fog follows a curve by distance and the air of the built-in sky is on: \
+                 the two lie over each other. Switch `aerial_perspective` off or fit the \
+                 curve with that air (REQ-RND-159)."
+            );
+        }
         let Some(maps) = &self.maps else {
             return;
         };
-        passes.air = Some(maps.air(self.lit_sun()));
+        passes.air = Some(maps.air(sun));
         passes.set_ibl_bind_group(Arc::clone(maps.light()));
         passes.sky_view = Some(Arc::clone(maps.sky()));
         passes.sky_table = Some(Arc::clone(maps.sky_table()));

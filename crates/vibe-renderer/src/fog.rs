@@ -37,9 +37,13 @@
 //! ```
 
 use crate::work::CountedDevice;
-use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
+
+mod curve;
+mod uniform;
+
+pub use curve::{FogAway, FogCurve, FogKnot, MAX_FOG_KNOTS};
+pub use uniform::FogUniform;
 
 /// Fog falloff mode.
 ///
@@ -60,6 +64,9 @@ pub enum FogMode {
     /// for most scenarios.
     #[default]
     ExponentialSquared,
+    /// The optical depth of the fog by distance, for each colour, as
+    /// [`FogSettings::curve`] gives it at knots (REQ-RND-159).
+    Curve,
 }
 
 /// Fog settings for atmospheric effects.
@@ -106,7 +113,7 @@ pub enum FogMode {
 /// ```
 ///
 /// In a scene file, a field that is left out takes its value from [`Default`].
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FogSettings {
     /// Whether fog is enabled. When false, no fog calculations are performed.
@@ -140,6 +147,11 @@ pub struct FogSettings {
     /// nearer keeps its light as it is, and the fog of what is farther counts from there. 0, the
     /// default, has the fog begin at the camera. Linear fog uses `start`.
     pub clear_distance: f32,
+    /// Whether the sky is seen through the fog, too (REQ-RND-078). Without, the fog lies on
+    /// the objects of the scene only and the sky keeps its light.
+    pub over_sky: bool,
+    /// The fog by distance for [`FogMode::Curve`]; the other modes do not read it.
+    pub curve: FogCurve,
 }
 vibe_core::resource!(FogSettings);
 
@@ -147,7 +159,7 @@ vibe_core::resource!(FogSettings);
 /// of the fog away from it (ADR-0129).
 pub const DEFAULT_ANISOTROPY: f32 = 0.6;
 /// The largest `anisotropy` that the shader uses, either way.
-const MAX_ANISOTROPY: f32 = 0.9;
+pub(crate) const MAX_ANISOTROPY: f32 = 0.9;
 
 impl Default for FogSettings {
     fn default() -> Self {
@@ -163,6 +175,8 @@ impl Default for FogSettings {
             lit: true,
             anisotropy: DEFAULT_ANISOTROPY,
             clear_distance: 0.0,
+            over_sky: true,
+            curve: FogCurve::default(),
         }
     }
 }
@@ -259,102 +273,6 @@ impl FogSettings {
     #[must_use]
     pub fn with_enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
-        self
-    }
-}
-
-/// GPU uniform for fog parameters.
-///
-/// This struct is used to pass fog settings to the shader. It uses a layout
-/// compatible with WGSL uniform buffers.
-///
-/// # Memory Layout
-/// - Total size: 96 bytes (6 x vec4)
-/// - Alignment: 16 bytes (vec4 alignment)
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable)]
-pub struct FogUniform {
-    /// Fog color (xyz) and density (w).
-    pub color_density: [f32; 4],
-    /// Start distance (x), end distance (y), height falloff (z), base height (w).
-    pub distance_params: [f32; 4],
-    /// Mode (x), enabled (y), lit (z), anisotropy (w).
-    pub mode_enabled: [f32; 4],
-    /// The direction towards the sun that lights the fog (xyz).
-    pub sun_direction: [f32; 4],
-    /// The light of that sun after the exposure: its colour times its illuminance (xyz).
-    pub sun_light: [f32; 4],
-    /// The ambient light of the scene after the exposure (xyz), and the distance from the
-    /// camera that the exponential modes leave clear (w).
-    pub ambient: [f32; 4],
-}
-
-impl FogUniform {
-    /// Creates a new fog uniform with default values (fog disabled).
-    #[must_use]
-    pub fn new() -> Self {
-        Self::from(&FogSettings::default())
-    }
-}
-
-impl Default for FogUniform {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// The distance that the shader leaves clear: none in linear fog, and never less than none.
-fn clear_distance(settings: &FogSettings) -> f32 {
-    match settings.mode {
-        FogMode::Linear => 0.0,
-        FogMode::Exponential | FogMode::ExponentialSquared => settings.clear_distance.max(0.0),
-    }
-}
-
-impl From<&FogSettings> for FogUniform {
-    fn from(settings: &FogSettings) -> Self {
-        let mode: u32 = match settings.mode {
-            FogMode::Linear => 0,
-            FogMode::Exponential => 1,
-            FogMode::ExponentialSquared => 2,
-        };
-        let enabled: u32 = u32::from(settings.enabled);
-
-        Self {
-            color_density: [
-                settings.color[0],
-                settings.color[1],
-                settings.color[2],
-                settings.density,
-            ],
-            distance_params: [
-                settings.start,
-                settings.end,
-                settings.height_falloff,
-                settings.base_height,
-            ],
-            mode_enabled: [
-                mode as f32,
-                enabled as f32,
-                f32::from(u8::from(settings.lit)),
-                settings.anisotropy.clamp(-MAX_ANISOTROPY, MAX_ANISOTROPY),
-            ],
-            sun_direction: [0.0; 4],
-            sun_light: [0.0; 4],
-            ambient: [0.0, 0.0, 0.0, clear_distance(settings)],
-        }
-    }
-}
-
-impl FogUniform {
-    /// The same fog lit by a sun, given as the direction towards it and its light (colour
-    /// times illuminance), and by the scene's ambient light, both after the exposure.
-    #[must_use]
-    pub fn lit_by(mut self, sun: Option<(Vec3, Vec3)>, ambient: Vec3) -> Self {
-        let (towards, light) = sun.unwrap_or((Vec3::Y, Vec3::ZERO));
-        self.sun_direction = towards.normalize_or_zero().extend(0.0).to_array();
-        self.sun_light = light.extend(0.0).to_array();
-        self.ambient = ambient.extend(self.ambient[3]).to_array();
         self
     }
 }

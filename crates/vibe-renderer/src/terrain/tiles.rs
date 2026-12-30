@@ -10,9 +10,10 @@ pub const STEP: i32 = 4;
 pub struct TileOnGpu {
     /// The layer of the tile in the array of heights.
     pub layer: u32,
-    /// The lowest height in the tile, in metres.
+    /// The lowest height in the tile, in metres. For a terrain on the GPU also the lowest
+    /// in the finer tiles under it ([`TerrainTiles::bounded_by_finer`]).
     pub low: f32,
-    /// The highest height in the tile, in metres.
+    /// The highest height in the tile, in metres, in the same way.
     pub high: f32,
 }
 
@@ -44,6 +45,32 @@ impl TerrainTiles {
         let tile = [post[0].div_euclid(size), post[1].div_euclid(size)];
         let found = self.levels.get(level)?.get(&tile)?;
         Some((tile, *found))
+    }
+
+    /// The same tiles, each with the lowest and the highest height of the finer tiles under
+    /// it in its own. A post of a finer level that no wider level has can lie outside the
+    /// heights of the wider tile; a piece of the wider tile that is rejected because it
+    /// cannot be seen stands for all that is drawn in its place, so its heights must hold
+    /// theirs. Made once for a terrain, not for a frame.
+    #[must_use]
+    pub fn bounded_by_finer(mut self) -> Self {
+        // From the finest level up, so that a tile holds all the levels under it.
+        for level in 1..self.levels.len() {
+            self.bound_by(level - 1);
+        }
+        self
+    }
+
+    /// Takes the heights of the tiles of a level into those of the tiles over them.
+    fn bound_by(&mut self, level: usize) {
+        let (finer, wider) = self.levels.split_at_mut(level + 1);
+        for (at, tile) in &finer[level] {
+            let over = [at[0].div_euclid(STEP), at[1].div_euclid(STEP)];
+            if let Some(wider) = wider[0].get_mut(&over) {
+                wider.low = wider.low.min(tile.low);
+                wider.high = wider.high.max(tile.high);
+            }
+        }
     }
 
     /// The box of every tile in the world: its corner of lowest and of highest x, y, z.
