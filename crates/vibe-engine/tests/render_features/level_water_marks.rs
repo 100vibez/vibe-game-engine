@@ -182,6 +182,39 @@ fn req_rnd_093_no_pass_before_the_water_lights_it() {
     }
 }
 
+// Over a bed the pass blends the water. Drawn by another pass as well, it would lie there twice.
+#[test]
+fn req_rnd_163_no_other_pass_draws_the_water_over_its_bed() {
+    for surface in BOTH {
+        let picture = |has_sheet: bool, water_unlit: bool| {
+            let mut scene = TestScene::new(Vec3::new(0., 4., 5.), Vec3::ZERO);
+            let bed = scene.doc.spawn_plane().scale(40., 1., 40.);
+            let bed = bed.position(0., -1., 0.);
+            bed.material(matte(0.5, 0.4, 0.3)).build();
+            if has_sheet {
+                let sheet = scene.doc.spawn_plane().scale(20., 1., 20.);
+                let sheet = sheet.material(matte(0.1, 0.5, 0.5));
+                let sheet = sheet.component("LevelWater", &LevelWater { ripples: 0. });
+                sheet
+                    .component("WaterDepth", &WaterDepth::default())
+                    .build();
+            }
+            scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_shadows(true));
+            let mut config = config(surface);
+            config.debug.water_unlit = water_unlit;
+            let picture = scene.renderer(&config)?.render_hdr(3).expect("a picture");
+            Some(picture.into_raw())
+        };
+        let bed = require_gpu!(picture(false, false));
+        assert!(bed.iter().all(|value| value.is_finite()));
+        // Not `assert_eq!`, which would print every value.
+        let before = picture(true, true).expect("same GPU");
+        assert!(before == bed, "{surface:?}: something else draws the water");
+        let water = picture(true, false).expect("same GPU");
+        assert!(water != bed, "{surface:?}: there is no water");
+    }
+}
+
 // The mark of the water in the G-buffer is no value that a material can have.
 #[test]
 fn req_rnd_093_a_material_with_any_glow_is_not_taken_for_water() {
