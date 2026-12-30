@@ -201,13 +201,22 @@ pub(super) fn square(size: f32, x: f32) -> Vec<u8> {
     let (l, r) = (x - h, x + h);
     let positions: [[f32; 3]; 4] = [[l, -h, 0.0], [r, -h, 0.0], [r, h, 0.0], [l, h, 0.0]];
     let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
+    model_file(&positions, &indices)
+}
+
+/// A model of one mesh with these triangles.
+pub(super) fn model_file(positions: &[[f32; 3]], indices: &[u16]) -> Vec<u8> {
     let mut buffer: Vec<u8> = positions
         .iter()
         .flatten()
         .flat_map(|v| v.to_le_bytes())
         .collect();
+    let (places, all) = (buffer.len(), indices.len() * 2);
     buffer.extend(indices.iter().flat_map(|i| i.to_le_bytes()));
     let data = base64_of(&buffer);
+    let corners = || positions.iter().copied().map(Vec3::from);
+    let min = corners().reduce(Vec3::min).expect("a corner").to_array();
+    let max = corners().reduce(Vec3::max).expect("a corner").to_array();
     let json = serde_json::json!({
         "asset": { "version": "2.0" },
         "scene": 0,
@@ -216,13 +225,13 @@ pub(super) fn square(size: f32, x: f32) -> Vec<u8> {
         "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1 }] }],
         "buffers": [{ "byteLength": buffer.len(), "uri": format!("data:application/octet-stream;base64,{data}") }],
         "bufferViews": [
-            { "buffer": 0, "byteOffset": 0, "byteLength": 48 },
-            { "buffer": 0, "byteOffset": 48, "byteLength": 12 }
+            { "buffer": 0, "byteOffset": 0, "byteLength": places },
+            { "buffer": 0, "byteOffset": places, "byteLength": all }
         ],
         "accessors": [
-            { "bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3",
-              "min": [l, -h, 0.0], "max": [r, h, 0.0] },
-            { "bufferView": 1, "componentType": 5123, "count": 6, "type": "SCALAR" }
+            { "bufferView": 0, "componentType": 5126, "count": positions.len(), "type": "VEC3",
+              "min": min, "max": max },
+            { "bufferView": 1, "componentType": 5123, "count": indices.len(), "type": "SCALAR" }
         ]
     });
     serde_json::to_vec(&json).expect("the file")

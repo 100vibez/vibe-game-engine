@@ -3,7 +3,7 @@
 use vibe_assets::gpu_texture::TextureContent;
 use vibe_renderer::{Bloom, SpriteFrame};
 
-use super::super::extraction::{ExtractedSceneData, ExtractedSprites};
+use super::super::extraction::ExtractedSceneData;
 use super::RenderState;
 use crate::asset_loading::{Found, Stores};
 use crate::render::sprites::{PictureNow, PictureTexture};
@@ -14,28 +14,27 @@ use crate::render::textures::{PictureSource, TextureId};
 const CONTENT: TextureContent = TextureContent::PremultipliedColor;
 
 impl RenderState {
-    /// Asks the threads for the textures of the pictures that sprites show, if the pictures
-    /// are loaded.
-    pub(super) fn ask_for_sprite_pictures(
-        &mut self,
-        sprites: &ExtractedSprites,
-        stores: Stores<'_>,
-    ) {
+    /// Asks the threads for the textures of the pictures that sprites show and for the map of
+    /// the water, if the pictures are loaded.
+    pub(super) fn ask_for_pictures(&mut self, scene: &ExtractedSceneData, stores: Stores<'_>) {
         // First, so that a picture whose texture is out of date is asked for in this frame.
         self.free_copies(stores);
-        for picture in &sprites.pictures {
+        let of_sprites = scene.sprites.pictures.iter().map(|shown| (shown, CONTENT));
+        let of_water = scene.water_map.iter();
+        let of_water = of_water.map(|map| (map, TextureContent::Numbers));
+        for (picture, content) in of_sprites.chain(of_water) {
             let id = TextureId::File(picture.id);
             // A texture of data that the picture had before is drawn until the new one is
             // there (REQ-ASSET-030).
-            let is_there = self.textures.knows(id, CONTENT) && !self.textures.is_stale(id, CONTENT);
-            if is_there || self.textures.is_making(id, CONTENT) {
+            let is_there = self.textures.knows(id, content) && !self.textures.is_stale(id, content);
+            if is_there || self.textures.is_making(id, content) {
                 continue;
             }
             if let Found::Loaded(image) = stores.image(picture.id) {
                 let source = PictureSource::File(image.clone());
                 let makers = &mut self.copies.makers;
                 self.textures
-                    .request(makers, (id, &picture.file), &[CONTENT], source);
+                    .request(makers, (id, &picture.file), &[content], source);
             }
         }
     }

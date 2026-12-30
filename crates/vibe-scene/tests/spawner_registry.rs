@@ -159,7 +159,8 @@ fn assert_built_in_names() {
             "Sprite",
             "SurfaceLooks",
             "TextInWorld",
-            "TextOnScreen"
+            "TextOnScreen",
+            "WaterDepth"
         ]
     );
 }
@@ -316,6 +317,29 @@ fn req_scene_006_a_field_left_out_takes_the_default_of_the_type() {
             "Armor",
             &SpawnProblem::UnknownField("colour".to_string())
         )]
+    );
+}
+
+#[test]
+fn req_rnd_163_a_scene_gives_the_depth_of_water() {
+    let registry = ComponentRegistry::with_builtins();
+    let depth = json!({"loss": [0.9, 0.4, 0.5], "deepest": 4.5, "highest": 0.4, "map": "pond.png", "size": [8, 5]});
+    let scene = hero(&[("WaterDepth", depth)]);
+    let mut world = World::new();
+    let (ids, warnings) = spawn_with(&mut world, &scene, &registry);
+    assert!(warnings.is_empty());
+    let entity = ids.get_entity(scene.entities[0].id).expect("water entity");
+    let expected = vibe_renderer::WaterDepth {
+        loss: [0.9, 0.4, 0.5],
+        deepest: 4.5,
+        highest: 0.4,
+        map: Some("pond.png".into()),
+        size: [8.0, 5.0],
+        ..Default::default()
+    };
+    assert_eq!(
+        world.get::<vibe_renderer::WaterDepth>(entity),
+        Some(&expected)
     );
 }
 
