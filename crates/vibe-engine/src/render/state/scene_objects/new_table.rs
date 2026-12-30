@@ -10,7 +10,7 @@ use vibe_renderer::objects::{
 };
 use vibe_renderer::{
     DebugVisualization, GpuMesh, Material, MeshShadow, ModelUniformPbr, Surface, Transparent,
-    WaterBody,
+    WaterBody, WaterReflection,
 };
 
 use super::super::{
@@ -191,7 +191,9 @@ impl RenderState {
         );
         // The views of the frame show the water as an ordinary surface.
         let water = water.filter(|_| config.debug.mode.is_none());
-        let lists = table.camera_lists(queue, (view, &camera.projection), eye, water);
+        let mirrors = config.water_reflection != WaterReflection::SkyAndProbes;
+        let mirror = mirrors.then(|| config.render_size(self.dimensions()));
+        let lists = table.camera_lists(queue, (view, &camera.projection), eye, water, mirror);
         let transparent = config.transparent != Transparent::None;
         table.count_camera(&lists, config.surface != Surface::None, transparent);
         lists

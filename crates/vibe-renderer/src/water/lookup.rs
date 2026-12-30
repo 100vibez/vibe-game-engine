@@ -1,5 +1,6 @@
 //! Draws the visible water: the mirrored picture over its own colour, which the scene lights.
 use super::pass::{entry, missing};
+use super::seen::BoxOfWater;
 use super::WaterParts;
 use crate::objects::{DrawObject, ObjectTable};
 use crate::pass::{surface_groups, NodeContext, NodeError, PassResources};
@@ -116,6 +117,7 @@ impl Lookup {
         view: (&Buffer, &Sampler),
         pictures: Pictures<'_>,
         marks: Option<&TextureView>,
+        question: Option<&BoxOfWater<'_>>,
     ) -> Result<(), NodeError> {
         let hdr = r.targets.hdr.as_deref().ok_or_else(|| missing("HDR"))?;
         let depth = r.targets.depth.as_deref().ok_or_else(|| missing("depth"))?;
@@ -131,8 +133,12 @@ impl Lookup {
                 depth_ops: None,
                 stencil_ops: None,
             }),
+            occlusion_query_set: question.map(BoxOfWater::answers),
             ..Default::default()
         });
+        if let Some(question) = question {
+            question.draw(&mut pass);
+        }
         pass.set_pipeline(&self.pipe);
         for (index, group) in &groups {
             pass.set_bind_group(*index, group, &[]);

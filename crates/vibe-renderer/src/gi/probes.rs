@@ -1,6 +1,7 @@
 //! The probes on the GPU, and the passes that measure them.
 
 use crate::pass::{create_exposure_buffer, KeptBindGroups, LightBuffers, NO_EXPOSURE};
+use crate::report::Report;
 
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, CommandEncoder, ComputePipeline, Device, Queue, Sampler,
@@ -24,7 +25,6 @@ mod choose;
 mod look;
 mod mixed;
 mod picture;
-mod report;
 mod resources;
 mod scene;
 mod sources;
@@ -38,7 +38,6 @@ use changes::Changes;
 use choose::{Choose, RAYS_AT};
 use mixed::{MixedProbes, Shown};
 pub(crate) use picture::Picture;
-use report::Report;
 pub use resources::ProbeResources;
 use resources::{COPY, SHOWN};
 pub(crate) use scene::skip_table;
@@ -173,7 +172,7 @@ impl Probes {
             rays,
             mixed: MixedProbes::new(device),
             shown: Shown::default(),
-            report: Report::new(device),
+            report: Report::new(device, storage(device, "Light On Its Way", 1, 4)),
             automatic: (create_exposure_buffer(device), false),
             scene: None,
             on_surfaces: OnSurfaces::default(),
@@ -351,6 +350,8 @@ impl Probes {
         if changes || frame.update_count > 0 {
             self.report.forget();
         }
+        // Whether the shown light has arrived at the measured one. How long it is on its way depends
+        // on how bright it was, which only the GPU knows.
         let changes = (changes, self.report.next_frame(device));
         let picture = (sources.steps, &sources.picture);
         let (goes_on, forgotten) = self.shown.next_frame(frame, changes, picture);

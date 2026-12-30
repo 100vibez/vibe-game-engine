@@ -57,6 +57,7 @@ mod pixel_art;
 pub mod rays;
 pub mod reflection_probes;
 mod render_choices;
+mod report;
 mod rounding;
 mod slots;
 mod ssao;

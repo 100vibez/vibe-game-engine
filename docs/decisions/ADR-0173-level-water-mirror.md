@@ -22,13 +22,33 @@ The mirrored picture takes nothing that the frame has found for the pixels of th
 
 The capture applies scene fog from the water-plane crossing to the reflected object or sky. The lookup mixes that light with the water material, samples the main camera's aerial-perspective volume at the water point and applies scene fog between water and eye. Each segment receives scene fog once.
 
+### What is drawn into it (issue #1728)
+
+The capture used to draw everything in the frustum of the whole picture, also for a pond far off, and for one behind a hill.
+
+- **The frustum is cut to the rectangle around the water in the picture.** What lies in the plane of the water is at the same place in the mirrored view and in the view of the camera, so the corners of the water's bounds give the rectangle. It is wider on each side by as far as the steepest ripple and the blur of the material's roughness can move a lookup, and by a pixel and a half of the mirrored picture for its filter and the shift of temporal smoothing. An orthographic view is not cut: a ripple turns a parallel ray by an angle, so the lookup moves by more the farther the mirrored thing is, and nothing bounds that. The picture of the mirror keeps its size and its projection, and no pixel of it changes that the water reads. The list of what the camera sees holds the cut view (`CameraLists::mirrored`), for every pass that draws into the mirror.
+- **Hidden water has no mirrored view.** In the pass that draws the water, a box over it is drawn against the depth of the solid surfaces, without writing anything, and the pass asks the graphics card whether a pixel of it was seen (an occlusion query). The box is 3 m larger than the water to each side and upwards. The answer is read four frames later, as that of the probes is. A window holds back fewer frames than that, so there the processor does not wait for it. Without an answer the water counts as seen. An answer counts only while the camera is within 3 m and 15 degrees of where it was asked. If it goes farther than that in one frame, all answers are dropped, also when the next frame comes back. An answer that is later than four frames, as it can be in a browser, counts as none.
+- **It is the box that has to be hidden, and not the water alone.** A wall that just covers the sheet leaves the box in the view, and the mirrored view is drawn for water that nobody sees. That is the price of having it ready when the camera moves on.
+
+The price is a delay. Water that comes into view all at once mirrors the sky and the probes for at most four frames. That happens where the thing that hid it vanishes, as a door or a destroyed wall does. It happens round a corner close to the camera, where one step uncovers much of a pond far off, and with a turn that brings open water into the picture beside hidden water. The 3 m are enough where the thing is nearer to the water than to the camera, as a hill at the shore is. A test of the bounds on the processor would have no delay, but it would need a depth to test against, which it has not. Asking and drawing in the same frame would need indirect draws for every mesh of the mirror, and would still prepare them all.
+
+Measured on 30 December 2026 on an Apple M5 at 1920 × 1080, release build: a pond before 2,000 spheres of 1,000 triangles each, the shadows of the sun at `High`. Whole frames in milliseconds, medians of six rounds in turns, 300 frames each without pauses:
+
+| | Before | Now | The sheet as ordinary ground |
+|---|---|---|---|
+| Hidden behind a wall | 3.12 | **2.53** | 2.48 |
+| Far off, a small part of the picture | 3.14 | **2.83** | 2.50 |
+| Near, a large part of the picture | 3.11 | 3.12 | |
+
+A first version asked the question in a pass of its own. That made water in full view 0.06 ms dearer.
+
 ## Cost and alternatives
 
 At 2560 × 1440 on an RTX 2080 SUPER the trial's 1280 × 720 reflected view added 2.35–2.54 ms to the median completed frame over the two views, still and moving. A 640 × 360 view saved at most 0.28 ms and softened the lantern ribs. Against a full-size ordinary camera drawing separately inverted geometry, mean absolute error in the four still crops was 0.16–0.68 display levels out of 255 at half size and 0.61–2.40 at quarter. These comparisons share the same water shading and ripple model.
 
 An empty pass in the trial's screen-space reflection graph still cost 1.77–1.79 ms above the mirror-off baseline in two runs. The production graph schedules the planar capture directly and requires no screen reflections or depth pyramid. It writes the image straight into the main HDR attachment, without a scene colour copy.
 
-The CPU tests world-space bounds once per object for the reflected list and batches surviving instances by mesh and material. In the trial, with 640 extra visible instances of one stone, CPU list preparation grew from about 39 to 51 µs. Camera and light bindings took about 11 µs and recording the batched draw commands about 4 µs in either case. Distinct meshes and materials increase the number of draw commands. Vertex and shading costs also depend on visible triangles, covered samples and lights. The ordinary camera range preserves the far skyline. The measured list cost did not justify dropping small bright sources or cutting the distant buildings out of the picture.
+The CPU tests world-space bounds once per object for the reflected list and batches surviving instances by mesh and material. In the trial, with 640 extra visible instances of one stone, CPU list preparation grew from about 39 to 51 µs. Camera and light bindings took about 11 µs and recording the batched draw commands about 4 µs in either case. Distinct meshes and materials increase the number of draw commands. Vertex and shading costs also depend on visible triangles, covered samples and lights. The ordinary camera range preserves the far skyline (since issue #1728 inside the rectangle of the water). The measured list cost did not justify dropping small bright sources or cutting the distant buildings out of the picture.
 
 ### RTX production measurements
 

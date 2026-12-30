@@ -48,7 +48,7 @@ impl Surface {
     }
 
     fn new(device: &Device, module: &ShaderModule) -> Self {
-        let guard = [("guard_band", f64::from(super::pass::GUARD))];
+        let guard = [("guard_band", f64::from(super::mirror::GUARD))];
         let pipe = device.make_render_pipeline(&RenderPipelineDescriptor {
             label: Some("Level water sky"),
             layout: None,

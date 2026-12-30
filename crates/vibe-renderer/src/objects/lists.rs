@@ -7,7 +7,7 @@ use wgpu::Queue;
 
 use super::{BlendOrder, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::culling::Frustum;
-use crate::water::{water_pieces, WaterBody};
+use crate::water::{water_pieces, MirroredPart, WaterBody};
 use crate::work::{count_camera, CountedQueue, ViewCounts};
 
 /// Instances that are drawn with one call.
@@ -55,6 +55,9 @@ pub struct CameraLists {
     /// The numbers of the objects that the pass of level water draws. They are in no list but
     /// [`Self::water`].
     pub(crate) water_objects: Vec<usize>,
+    /// The part of the mirrored view that this water can show, if the camera sees any and the
+    /// frame draws such a view.
+    pub mirrored: Option<MirroredPart>,
     /// From far to near.
     pub transparent: DrawList,
 }
@@ -176,6 +179,9 @@ impl ObjectTable {
     /// camera sees from above are in [`CameraLists::water`] alone, or in no list if it has a
     /// depth, for a pass that lights them. A caller without such a pass gives `None`. Everything
     /// else of the entity is in the list of its kind.
+    ///
+    /// `mirror` is the size of the frame in pixels, if its water draws a view of the scene to mirror.
+    /// Without one [`CameraLists::mirrored`] is `None`.
     #[must_use]
     pub fn camera_lists(
         &self,
@@ -183,6 +189,7 @@ impl ObjectTable {
         (view, projection): (&Mat4, &Mat4),
         eye: Vec3,
         water: Option<&WaterBody>,
+        mirror: Option<(u32, u32)>,
     ) -> CameraLists {
         let frustum = Frustum::from_view_proj(&(*projection * *view));
         let order = BlendOrder::of(view);
@@ -203,6 +210,9 @@ impl ObjectTable {
                 SurfaceKind::Opaque
             });
             water_pieces(&self.objects, water.entity, (&frustum, eye.y), is_seen)
+        });
+        let mirrored = water.zip(mirror).and_then(|(water, size)| {
+            self.mirrored_part((view, projection), water, (&water_objects, size))
         });
         // Each piece by itself: the pieces of a large mesh share a row, and one at another height
         // is no water.
@@ -227,7 +237,22 @@ impl ObjectTable {
                 is_transparent(object) && !is_water(object)
             }),
             water_objects,
+            mirrored,
         }
+    }
+
+    /// What the water of these objects can mirror.
+    fn mirrored_part(
+        &self,
+        camera: (&Mat4, &Mat4),
+        water: &WaterBody,
+        (objects, size): (&[usize], (u32, u32)),
+    ) -> Option<MirroredPart> {
+        let pieces = objects.iter().map(|index| &self.objects[*index]);
+        let roughness = |object: &DrawObject| self.rows[object.row as usize].metallic_roughness[1];
+        let roughest = pieces.clone().map(roughness).fold(0., f32::max);
+        let bounds: Vec<_> = pieces.map(|object| object.bounds).collect();
+        MirroredPart::of(camera, water.water, roughest, &bounds, size)
     }
 
     /// Writes row numbers for the GPU, and returns the place of the first.
