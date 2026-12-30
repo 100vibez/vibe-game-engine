@@ -8,17 +8,19 @@
 
 mod route;
 mod sky;
+mod tail_lamps;
+
+pub use tail_lamps::{light_tail_lamps, tail_light};
 
 use crate::chase::Chase;
 
-use vibe_engine::core::Parent;
-use vibe_engine::ecs::{Entity, Query, Res, ResMut, World};
+use vibe_engine::ecs::{Query, Res, ResMut, World};
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
-    AerialPerspective, AmbientLight, Bloom, CameraExposure, CsmConfig, LitAir, LocalExposure,
-    Occlusion, QualityTier, ReflectionProbe, Reflections, SceneBloom, SceneGrade, Skybox,
-    Smoothing, SsrSettings, SunShadows, Tonemapping,
+    AerialPerspective, AmbientLight, Bloom, CameraExposure, CsmConfig, GroundLayers, LitAir,
+    LocalExposure, Occlusion, QualityTier, ReflectionProbe, Reflections, SceneBloom, SceneGrade,
+    Skybox, Smoothing, SsrSettings, SunShadows, Tonemapping,
 };
 
 /// The sun stands 16 degrees over the ground, 28 degrees to the left of where the road
@@ -293,6 +295,7 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
         aerial_perspective: AerialPerspective::Volume(Default::default()),
         // Shafts of the sun in the air are the first thing to leave out.
         lit_air: if low { LitAir::None } else { LitAir::Volume },
+        ground_layers: GroundLayers::of(level),
         smoothing: Smoothing::Temporal,
         bloom: Bloom::Glow(Default::default()),
         // This curve keeps the copper and the red of the lamps in the bright parts.
@@ -436,38 +439,6 @@ pub fn copper_paint() -> Material {
         roughness: 0.33,
         ..Default::default()
     }
-}
-
-/// Where the two tail lamps are, from the root of the drawn car, whose nose is along +Z:
-/// a hand behind the rear face, so that the light falls on the road and not into the body.
-const TAIL_LAMPS: [Vec3; 2] = [Vec3::new(-0.74, 0.65, -2.02), Vec3::new(0.74, 0.65, -2.02)];
-
-/// Hangs a red light at each tail lamp of the car `car`, the root that the scenery made,
-/// when `COPPER_LOOK_TAIL_LIGHTS=1` asks for them. They are left out otherwise: a light that
-/// moves in every frame makes the engine draw the boxes of `mirror_the_grove` again for
-/// the whole drive, which cost 0.4 to 1 ms a frame. The red return on the wet film is the
-/// mirror image of the glowing lamps, and that stays.
-pub fn light_tail_lamps(world: &mut World, car: Entity) {
-    if knob("TAIL_LIGHTS", 0.0) <= 0.0 {
-        return;
-    }
-    for place in TAIL_LAMPS {
-        world.spawn((
-            Name::new("Tail lamp light"),
-            Parent(car),
-            Transform::from_position(place),
-            tail_light(knob("BRAKE", 0.0)),
-            // Not from the seat: there they would only glint in the inside mirror.
-            crate::scenery::CarView::Outside,
-        ));
-    }
-}
-
-/// The light of a tail lamp on the road behind the car, in candela, for its red return on
-/// the wet surface. It sits at the lamp. `brake` from 0 (running) to 1.
-pub fn tail_light(brake: f32) -> PointLight {
-    PointLight::new(Vec3::new(1.0, 0.07, 0.03), 5.0)
-        .with_intensity(knob("LAMP", 40.0) + 120.0 * brake.clamp(0.0, 1.0))
 }
 
 #[cfg(test)]
