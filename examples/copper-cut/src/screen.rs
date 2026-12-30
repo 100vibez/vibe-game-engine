@@ -54,6 +54,8 @@ pub enum Written {
     Gear,
     /// The line of numbers.
     Numbers,
+    /// The name of the view, after it was chosen.
+    View,
 }
 component!(Written);
 
@@ -89,6 +91,11 @@ fn make(mut commands: Commands) {
         .with_look(TextLook::new(22.0))
         .at(ScreenPlace::TopLeft, [16.0, 16.0]);
     commands.spawn((Written::Numbers, numbers));
+    let look = TextLook::new(30.0)
+        .with_color(COLOURS.0)
+        .with_outline(3.0, CHARCOAL);
+    let name = TextOnScreen::new("").with_look(look);
+    commands.spawn((Written::View, name.at(ScreenPlace::Bottom, [0.0, -64.0])));
 }
 
 /// Writes the texts. The speed is that along the nose of the car, without what its
@@ -110,7 +117,7 @@ fn write(
             Written::Speed => Some((0, COLOURS.0)),
             Written::Unit => Some((1, COLOURS.0)),
             Written::Gear => Some((2, COLOURS.1)),
-            Written::Numbers => None,
+            Written::Numbers | Written::View => None,
         };
         if let Some((text, colour)) = of_block {
             let (size, offset) = placed(text, unit);
@@ -133,6 +140,9 @@ fn write(
                 driven.rpm,
                 if keys.autopilot { "   autopilot" } else { "" },
             ),
+            Written::View if chase.named > 0.0 && chase.fixed.is_none() => {
+                chase.view().name().to_owned()
+            }
             _ => String::new(),
         };
         if shown.text != text {

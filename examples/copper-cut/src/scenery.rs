@@ -425,7 +425,7 @@ pub fn choose_view(
     parts: Query<(Entity, &CarView, Option<&Inactive>)>,
     mut commands: Commands,
 ) {
-    let view = if chase.from_the_seat {
+    let view = if chase.from_the_seat() {
         CarView::Seat
     } else {
         CarView::Outside

@@ -94,6 +94,9 @@ impl Sim {
         for solid in solids.colliders() {
             app.world_mut().spawn(solid);
         }
+        for trunk in solids.for_the_camera() {
+            app.world_mut().spawn(trunk);
+        }
         let car = spawn_car(&mut app, at);
         Self {
             app,

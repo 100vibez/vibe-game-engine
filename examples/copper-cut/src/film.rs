@@ -27,6 +27,7 @@ use crate::chase::{Chase, CHECKS};
 use crate::game::{Car, Driven, Keys};
 use crate::road;
 use crate::route::Route;
+use crate::views::View;
 
 /// The frames of driving between two pictures.
 const EVERY: u32 = 2;
@@ -88,6 +89,17 @@ pub fn is_asked() -> bool {
         || crate::arches::is_asked()
 }
 
+/// The view of a film: the number that `COPPER_FILM_VIEW` gives, as the key has it, or the
+/// seat with `COPPER_FILM_SEAT`. Else the first one behind the car.
+pub(crate) fn asked_view() -> View {
+    let number = std::env::var("COPPER_FILM_VIEW").ok();
+    let number = number.and_then(|number| number.parse::<usize>().ok());
+    let asked = number.and_then(|number| View::ROUND.get(number.checked_sub(1)?));
+    let is_seat = std::env::var_os("COPPER_FILM_SEAT").is_some();
+    let other = if is_seat { View::Seat } else { View::Near };
+    asked.copied().unwrap_or(other)
+}
+
 /// Sets the film up, when one is asked for.
 pub fn set_up(app: &mut App) {
     crate::arches::set_up(app);
@@ -114,7 +126,7 @@ pub fn set_up(app: &mut App) {
     });
     let mut chase = app.world_mut().resource_mut::<Chase>();
     chase.from_the_side = std::env::var_os("COPPER_FILM_SIDE").is_some();
-    chase.from_the_seat = std::env::var_os("COPPER_FILM_SEAT").is_some();
+    chase.choose(asked_view());
     app.add_system(roll);
 }
 

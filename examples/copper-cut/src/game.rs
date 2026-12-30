@@ -17,6 +17,7 @@ use crate::driving::{Controls, Driver};
 use crate::gearbox::Gear;
 use crate::road::Course;
 use crate::route::{self, Route};
+use crate::views::View;
 use crate::{boom, car, chase, collision, drawn, film, flow, pace, road, screen, shown};
 
 /// How far before where it is the car is put back on the road, in metres.
@@ -54,6 +55,7 @@ impl Plugin for CopperCutPlugin {
         app.add_system(shown::follow);
         app.add_system(boom::look_around.before(chase::follow));
         app.add_system(chase::follow);
+        app.add_system(shown::hide_the_body.after(chase::follow));
         screen::set_up(app);
         film::set_up(app);
         pace::set_up(app);
@@ -103,7 +105,8 @@ pub struct Keys {
     /// Whether the car goes back to the start in this frame.
     pub back_to_start: bool,
     /// The fixed eye of the design that is asked for in this frame: the car is put at its
-    /// station, and the camera where the sheet has it.
+    /// station, and the camera where the sheet has it. No key asks for it, only the program
+    /// that draws those pictures, which also takes it back in the next frame.
     pub check: Option<usize>,
 }
 resource!(Keys);
@@ -263,8 +266,7 @@ fn place_car(
             chase.seed();
         }
         if let Some(check) = keys.check.and_then(|check| CHECKS.get(check)) {
-            chase.fixed = Some(check.eye());
-            chase.from_the_seat = check.from_the_seat;
+            chase.stand_at(check);
         }
         return;
     }
@@ -308,16 +310,8 @@ pub(crate) fn read_keys(
     if keyboard.just_pressed(KeyCode::P) {
         keys.autopilot = !keys.autopilot;
     }
-    if keyboard.just_pressed(KeyCode::C) {
-        // From a fixed eye back to the view that was chosen; else to the other view.
-        if chase.fixed.take().is_some() {
-            chase.seed();
-        } else {
-            chase.from_the_seat = !chase.from_the_seat;
-        }
-    }
-    if keyboard.just_pressed(KeyCode::V) {
-        chase.far = !chase.far;
+    if let Some(view) = chosen(&keyboard, chase.view()) {
+        chase.choose(view);
     }
     if keyboard.just_pressed(KeyCode::H) {
         block.speed = !block.speed;
@@ -327,8 +321,29 @@ pub(crate) fn read_keys(
     }
     keys.back_on_road = keyboard.just_pressed(KeyCode::R);
     keys.back_to_start = keyboard.just_pressed(KeyCode::Backspace);
-    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3];
-    keys.check = digits.iter().position(|key| keyboard.just_pressed(*key));
+}
+
+/// The keys of the views, in their round.
+pub(crate) const VIEWS: [KeyCode; 7] = [
+    KeyCode::Digit1,
+    KeyCode::Digit2,
+    KeyCode::Digit3,
+    KeyCode::Digit4,
+    KeyCode::Digit5,
+    KeyCode::Digit6,
+    KeyCode::Digit7,
+];
+
+/// The view that the keys choose: C the next in the round, V the one before, 1 to 7 each.
+fn chosen(keyboard: &Keyboard, now: View) -> Option<View> {
+    if keyboard.just_pressed(KeyCode::C) {
+        return Some(now.on(1));
+    }
+    if keyboard.just_pressed(KeyCode::V) {
+        return Some(now.on(-1));
+    }
+    let number = VIEWS.iter().position(|key| keyboard.just_pressed(*key))?;
+    Some(View::ROUND[number])
 }
 
 /// Asks the wheels of the car for what its driver wants, before each step.

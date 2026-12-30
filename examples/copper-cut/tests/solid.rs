@@ -1,7 +1,7 @@
 //! The car against what is solid: a wall, a trunk and the edge of the ground. It must not
 //! pass, at the speed of a town and at the speed of the straight.
 
-use copper_cut::boom::{free, Boom, Look, BALL, DRIVE};
+use copper_cut::boom::{free, Boom, Going, Look, Way, BALL, HUB, NEAR};
 use copper_cut::car::{BODY, NOSE};
 use copper_cut::collision::{Range, Solids, Trunk};
 use copper_cut::driving::Controls;
@@ -241,20 +241,30 @@ fn a_car_that_leaves_the_ground_is_known_at_once() {
     assert!(left.y > -0.1, "{left}");
 }
 
-/// Where the camera of the drive is behind a car, on a free way and as its boom has it.
+/// The way of a boom from over a place on the road to an eye.
+fn way(at: Vec3, end: Vec3) -> Way {
+    Way {
+        hub: at + Vec3::Y * HUB,
+        corner: None,
+        end,
+    }
+}
+
+/// Where the near camera is behind a car, on a free way and as its boom has it.
 fn camera(sim: &Sim, boom: &mut Boom) -> (Vec3, Vec3) {
     let at = sim.transform();
     let level = Vec3::new(at.forward().x, 0.0, at.forward().z).normalize();
-    let (eye, _) = DRIVE.at(0.0).boom(level, (0.0, 0.0), &Look::default());
+    let (eye, _) = NEAR.at(0.0).boom(level, (0.0, 0.0), &Look::default());
     let world = sim.app.world().resource::<PhysicsWorld>();
     let wanted = at.position + eye;
-    let free = (at.position, wanted);
-    (wanted, boom.eye(world, sim.car, free, 1.0 / 60.0))
+    let way = way(at.position, wanted);
+    let eye = boom.eye((world, sim.car), way, Going::default(), 1.0 / 60.0);
+    (wanted, eye)
 }
 
 #[test]
 fn the_camera_stays_before_a_wall_behind_the_car() {
-    // A wall of 6 m, 4 m behind the middle of the car: the camera would be 7.35 m behind.
+    // A wall of 6 m, 4 m behind the middle of the car: the camera would be 5.6 m behind.
     let behind = solid(
         "wall",
         Vec3::new(-20.0, 0.0, 4.0),
@@ -270,11 +280,11 @@ fn the_camera_stays_before_a_wall_behind_the_car() {
         sim.step(Controls::default());
     }
     let (wanted, eye) = camera(&sim, &mut Boom::default());
-    assert!(wanted.z > 7.0, "{wanted}");
+    assert!(wanted.z > 5.5, "{wanted}");
     // The ball of the boom is before the wall, and not farther from it than a hand.
     assert!(eye.z < 4.0 - BALL && eye.z > 4.0 - BALL - 0.12, "{eye}");
     // It is on the line from the car to where it would be.
-    let hub = sim.transform().position + Vec3::Y * copper_cut::boom::HUB;
+    let hub = sim.transform().position + Vec3::Y * HUB;
     let off = (eye - hub).normalize().dot((wanted - hub).normalize());
     assert!(off > 0.9999, "{off}");
 }
@@ -345,9 +355,13 @@ fn the_camera_goes_before_what_came_between_two_frames_and_not_through_it() {
     let datum = sim.transform().position;
     let (left, right) = (Vec3::new(-2.0, 3.2, 7.0), Vec3::new(2.0, 3.2, 7.0));
     let mut boom = Boom::default();
-    let first = boom.eye(world, sim.car, (datum, datum + left), 1.0 / 60.0);
+    let mut to = |end: Vec3| {
+        let way = way(datum, datum + end);
+        boom.eye((world, sim.car), way, Going::default(), 1.0 / 60.0)
+    };
+    let first = to(left);
     assert!(first.distance(datum + left) < 1.0e-4, "{first}");
-    let second = boom.eye(world, sim.car, (datum, datum + right), 1.0 / 60.0);
+    let second = to(right);
     // It is at the right, nearer to the car than the pillar, and the way to it was free.
     assert!(second.x > 1.0 && second.z < 6.8 - BALL, "{second}");
     assert!((free(world, sim.car, first, second).0 - 1.0).abs() < 1.0e-6);

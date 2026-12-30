@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use vibe_engine::ecs::{Commands, Entity, Res};
-use vibe_engine::physics::{Collider, ColliderShape, PhysicsWorld, QueryFilter, SurfaceKind};
+use vibe_engine::physics::{
+    Collider, ColliderShape, CollisionGroups, PhysicsWorld, QueryFilter, SurfaceKind,
+};
 use vibe_engine::prelude::*;
 
 use crate::road::surface;
@@ -213,6 +215,13 @@ pub fn read(folder: &Path) -> Result<Solids, String> {
     parse(&list, &numbers)
 }
 
+/// How high a trunk is for the camera, in metres: 8, and 40 times its radius where that is
+/// less. On Fern Weir only trees that stand more than 25 m from the road are thin enough for
+/// that, and one tree is drawn lower than this, by 0.9 m.
+fn tall(radius: f32) -> f32 {
+    (40.0 * radius).min(8.0)
+}
+
 impl Solids {
     /// What stands in the world: a collider for each range and each trunk, where it is, with
     /// its kind of surface. None of them moves.
@@ -245,12 +254,36 @@ impl Solids {
         });
         ranges.chain(trunks).collect()
     }
+
+    /// What only the camera meets: the drawn trunks over their colliders. A pack has its
+    /// trunks 3 m high, enough for a car, and a camera can be higher.
+    ///
+    /// This is a stopgap until a pack gives its trunks as high as they are drawn.
+    #[must_use]
+    pub fn for_the_camera(&self) -> Vec<(Transform, Collider, CollisionGroups)> {
+        let over = self.trunks.iter().filter_map(|trunk| {
+            let (from, to) = (trunk.height - trunk.radius, tall(trunk.radius));
+            let half = (to - from) / 2.0;
+            if half <= 0.0 {
+                return None;
+            }
+            let middle = trunk.foot + Vec3::Y * (from + half);
+            let shape = Collider::capsule((half - trunk.radius).max(0.01), trunk.radius);
+            // It is in the last group and touches none.
+            let groups = CollisionGroups::new(1 << 31, 0);
+            Some((Transform::from_position(middle), shape, groups))
+        });
+        over.collect()
+    }
 }
 
 /// Puts the solid things of the pack into the world, at the start.
 pub fn stand(solids: Res<Solids>, mut commands: Commands) {
     for solid in solids.colliders() {
         commands.spawn(solid);
+    }
+    for trunk in solids.for_the_camera() {
+        commands.spawn(trunk);
     }
 }
 

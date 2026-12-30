@@ -5,6 +5,9 @@
 //! side and from straight above, to compare it with the width of the road. The eye at its side is
 //! 8 m to the right, so a station with nothing there shows it best, such as one beside water.
 //!
+//! `views` draws the car at each station from every view of the game, `<station>-<key>.png`,
+//! with the boom as the solid things of the pack leave it. The car stands there on its wheels.
+//!
 //! `route-drive` drives the whole route by itself, says how, and then draws that drive from both
 //! views at the level of `COPPER_LEVEL` and says what its frames cost.
 
@@ -12,14 +15,19 @@ use std::path::Path;
 use std::time::Instant;
 
 use copper_cut::autopilot::pace_to;
-use copper_cut::boom::{Look, DRIVE};
-use copper_cut::chase::{self, Eye, SEAT, SEAT_DOWN};
+use copper_cut::boom::{Look, NEAR};
+use copper_cut::chase::{self, Chase, Eye, Seen, SEAT, SEAT_DOWN};
+use copper_cut::driving::Controls;
 use copper_cut::proof::Drive;
 use copper_cut::route::{self, Route};
 use copper_cut::scenery::{self, CarView, Kits};
+use copper_cut::shown::shadow_of;
 use copper_cut::sim::Sim;
+use copper_cut::views::View;
 use copper_cut::{collision, look};
+use vibe_engine::core::Pose;
 use vibe_engine::ecs::Entity;
+use vibe_engine::physics::PhysicsWorld;
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 
@@ -34,7 +42,7 @@ const CUT: f32 = 4.0;
 
 /// Whether these pictures are asked for.
 pub fn is_asked(name: &str) -> bool {
-    matches!(name, "route" | "size" | "route-drive")
+    matches!(name, "route" | "size" | "route-drive" | "views")
 }
 
 /// Draws the pictures that are `asked` for into `folder`.
@@ -58,6 +66,9 @@ pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Re
     if asked.iter().any(|name| name == "size") {
         let at = stations.first().copied().unwrap_or(0.0);
         return draw_size(&mut renderer, car, &route.recovery(at), folder);
+    }
+    if asked.iter().any(|name| name == "views") {
+        return draw_views(&mut renderer, car, (&route, &pack), &stations, folder);
     }
     for at in stations {
         draw_place(&mut renderer, car, &route, at, folder)?;
@@ -89,6 +100,76 @@ fn draw_place(
         super::draw(renderer, car, stands, &eye, lens, &to)?;
     }
     Ok(())
+}
+
+/// The car on its wheels at each station, from every view of the game.
+fn draw_views(
+    renderer: &mut HeadlessRenderer,
+    car: Entity,
+    (route, pack): (&Route, &Path),
+    stations: &[f64],
+    folder: &Path,
+) -> Result<(), String> {
+    let solids = collision::read(&collision::folder_of(pack))?;
+    let held = Controls {
+        brake: 1.0,
+        ..Controls::default()
+    };
+    for &station in stations {
+        let mut sim = Sim::on_solids(&solids, route.recovery(station));
+        for _ in 0..SETTLES {
+            sim.step(held);
+        }
+        let stands = sim.transform();
+        let seen = Seen {
+            entity: sim.car,
+            body: Pose::of(&stands),
+            velocity: Vec3::ZERO,
+            station: Some(route.course.at(station)),
+            seat: None,
+        };
+        let world = sim.app.world().resource::<PhysicsWorld>();
+        for view in View::ROUND {
+            let mut chase = Chase::default();
+            chase.choose(view);
+            let shot = chase.shot(&seen, (&route.course, world), 1.0 / 60.0);
+            let eye = Eye {
+                place: shot.place,
+                aim: shot.place + shot.turned * Vec3::NEG_Z,
+                view: shot.view,
+                roll: 0.0,
+            };
+            let is_seat = view == View::Seat;
+            let part = if is_seat {
+                CarView::Seat
+            } else {
+                CarView::Outside
+            };
+            scenery::show_view(renderer.world_mut(), part);
+            show_the_body(renderer, view.shows_the_body());
+            look::expose(renderer.world_mut(), is_seat);
+            let to = folder.join(format!("{station:04.0}-{}", view.number() + 1));
+            let lens = Camera::perspective(eye.view, 0.1, 4000.0);
+            // The picture takes the car down again by what a car is put over the road.
+            let mut put = stands;
+            put.position += put.up() * super::PUT_AT;
+            super::draw(renderer, car, put, &eye, lens, &to)?;
+            println!(
+                "  {}, boom shorter by {:.2} m",
+                view.name(),
+                chase.boom.short
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Leaves the body in the picture, or only its shadow.
+fn show_the_body(renderer: &mut HeadlessRenderer, is_seen: bool) {
+    let world = renderer.world_mut();
+    for (part, mut mesh) in world.query::<(&CarView, &mut Mesh)>().iter_mut(world) {
+        mesh.shadow = shadow_of(*part, is_seen);
+    }
 }
 
 /// The car from behind, from its side, and from straight above.
@@ -155,7 +236,7 @@ fn seat_of(car: &Transform) -> Eye {
 
 /// The eye behind a car at a station of the route, at a speed in m/s, on a free way.
 fn outside(car: &Transform, route: &Route, at: f64, speed: f32) -> Eye {
-    let reach = DRIVE.at(speed);
+    let reach = NEAR.at(speed);
     let rises = chase::rises(&route.course, route.course.at(at), &reach);
     let nose = car.forward().with_y(0.0).normalize_or(Vec3::NEG_Z);
     let (eye, aim) = reach.boom(nose, rises, &Look::default());

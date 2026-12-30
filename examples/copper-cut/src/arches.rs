@@ -97,8 +97,8 @@ fn turn_the_wheels(lock: (f32, f32), car: &Transform, keys: &mut Keys, chase: &m
         ..Controls::default()
     };
     let from_the_seat = lock.1 == 0.0;
-    chase.fixed = (!from_the_seat).then(|| at_the_corner(car, lock.1));
-    chase.from_the_seat = from_the_seat;
+    let eye = (!from_the_seat).then(|| at_the_corner(car, lock.1));
+    chase.see(eye, from_the_seat);
 }
 
 /// One frame of the pictures.
@@ -148,8 +148,7 @@ fn shoot(
         let up = car.up();
         car.position += up * DROP;
         *velocity = Velocity::default();
-        chase.fixed = Some(at_the_side(&car));
-        chase.from_the_seat = false;
+        chase.see(Some(at_the_side(&car)), false);
     } else if dropped <= FRAMES.1 {
         let travel = driven.travel.map(|travel| (travel * 1000.0).round());
         log::info!("drop-{dropped:02}: the travel of the wheels in mm {travel:?}");

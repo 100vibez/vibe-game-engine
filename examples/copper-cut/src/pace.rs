@@ -144,7 +144,7 @@ pub fn set_up(app: &mut App) {
     }
     app.insert_resource(Pace::default());
     let mut chase = app.world_mut().resource_mut::<Chase>();
-    chase.from_the_seat = std::env::var_os("COPPER_FILM_SEAT").is_some();
+    chase.choose(crate::film::asked_view());
     app.add_system(time);
     app.add_system_in(Phase::Derive, |pace: ResMut<Pace>| mark(pace, 0));
     app.add_system_in(Phase::Collect, |pace: ResMut<Pace>| mark(pace, 1));

@@ -210,7 +210,11 @@ pub fn expose_view(
     mut seat: ResMut<SeatExposure>,
     mut cameras: Query<&mut CameraExposure>,
 ) {
-    let aim = if chase.from_the_seat { seat.stops } else { 0.0 };
+    let aim = if chase.from_the_seat() {
+        seat.stops
+    } else {
+        0.0
+    };
     let stops = seat
         .now
         .map_or(aim, |was| eased(was, aim, seat.stops, time.delta_secs()));

@@ -3,7 +3,7 @@
 //! With `COPPER_PROOF=<folder>` the driver that follows the right lane drives the first
 //! 420 m twice at the speed of the clock: at the medium level of the look, and, after a
 //! restart, at the high one. Each drive begins in the seat and changes to the camera behind
-//! the car halfway. The keys that a person has for it are pressed: Enter, P, C and Backspace. Then
+//! the car halfway. The keys that a person has for it are pressed: Enter, P, 6, 1 and Backspace. Then
 //! the three fixed eyes are drawn into the folder, and the program says how long the frames
 //! took and ends.
 
@@ -21,8 +21,9 @@ use vibe_engine::renderer::QualityTier;
 
 use crate::chase::{Chase, CHECKS};
 use crate::flow::{Flow, Stage};
-use crate::game::{Car, Driven, Keys};
+use crate::game::{Car, Driven, Keys, VIEWS};
 use crate::look;
+use crate::views::View;
 
 /// The frames in which everything is there before the drive begins.
 const READY: u32 = 60;
@@ -149,13 +150,14 @@ fn run(
     mut proof: ResMut<Proof>,
     mut keyboard: ResMut<Keyboard>,
     mut state: (ResMut<EndRequest>, ResMut<RenderConfigResource>),
-    (keys, chase, driven, flow): (Res<Keys>, Res<Chase>, Res<Driven>, Res<Flow>),
+    (mut keys, chase, driven, flow): (ResMut<Keys>, Res<Chase>, Res<Driven>, Res<Flow>),
     queue: OptionalRes<AssetQueue>,
     cars: Query<&Car>,
     mut commands: Commands,
 ) {
     let now = Instant::now();
     let frame = now.duration_since(std::mem::replace(&mut proof.last, now));
+    keys.check = None;
     if let Some(key) = proof.held.take() {
         keyboard.process_key_event(key, false);
         return;
@@ -177,10 +179,12 @@ fn run(
         proof.held = Some(key);
     };
     if proof.turn == LEVELS.len() {
-        let (key, picture) = still(&mut proof, keys.autopilot);
-        if let Some(key) = key {
-            press(&mut proof, key);
+        if keys.autopilot {
+            press(&mut proof, KeyCode::P);
+            return;
         }
+        let (check, picture) = still(&mut proof);
+        keys.check = check;
         if let Some(picture) = picture {
             commands.insert_resource(picture);
         }
@@ -194,7 +198,7 @@ fn run(
         press(&mut proof, key);
         return;
     }
-    let (turn, view) = (proof.turn, usize::from(!chase.from_the_seat));
+    let (turn, view) = (proof.turn, usize::from(!chase.from_the_seat()));
     proof.drives[turn][view].add(frame, driven.station);
     if driven.station > END {
         proof.turn += 1;
@@ -206,7 +210,7 @@ fn run(
 }
 
 /// The key that the drive needs now: Enter until the title is gone, P until the driver
-/// drives, and C until the view is that of the station. The title lets nobody drive.
+/// drives, and 6 for the seat or 1 for behind until the view is that of the station. The title lets nobody drive.
 fn wanted(flow: &Flow, keys: &Keys, chase: &Chase, station: f64) -> Option<KeyCode> {
     if flow.stage != Stage::Driving {
         return Some(KeyCode::Enter);
@@ -214,28 +218,28 @@ fn wanted(flow: &Flow, keys: &Keys, chase: &Chase, station: f64) -> Option<KeyCo
     if !keys.autopilot {
         return Some(KeyCode::P);
     }
-    (chase.from_the_seat != (station < HALF)).then_some(KeyCode::C)
+    let view = if station < HALF {
+        View::Seat
+    } else {
+        View::Near
+    };
+    (chase.view() != view).then_some(VIEWS[view.number()])
 }
 
-/// One frame of the fixed eyes: the key that goes to the next one, or its picture. The car
-/// stands there: a driver that still `drives` is sent away first.
-fn still(proof: &mut Proof, drives: bool) -> (Option<KeyCode>, Option<RenderCaptureRequest>) {
-    if drives {
-        return (Some(KeyCode::P), None);
-    }
+/// One frame of the fixed eyes: the next one, or its picture. The car stands there.
+fn still(proof: &mut Proof) -> (Option<usize>, Option<RenderCaptureRequest>) {
     let (eye, frame) = (proof.after / SETTLED, proof.after % SETTLED);
     proof.after += 1;
     let Some(check) = CHECKS.get(eye as usize) else {
         return (None, None);
     };
-    let keys = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3];
     let picture = RenderCaptureRequest {
         path: proof.folder.join(format!("{}.png", check.name)),
         frame_index: 0,
         captured: false,
     };
     (
-        (frame == 0).then_some(keys[eye as usize]),
+        (frame == 0).then_some(eye as usize),
         (frame == SETTLED - 5).then_some(picture),
     )
 }

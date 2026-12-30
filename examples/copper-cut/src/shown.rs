@@ -11,6 +11,7 @@ use vibe_engine::ecs::{
 };
 use vibe_engine::physics::{VehicleDrive, VehicleState};
 use vibe_engine::prelude::*;
+use vibe_engine::renderer::MeshShadow;
 
 use crate::car;
 use crate::chase::{drawn, Chase};
@@ -249,13 +250,13 @@ fn choose_view(
     let step = state.0.step(queue.get().is_none_or(AssetQueue::is_idle));
     // While the models are read the parts of both views are on.
     let seat = if step == Step::Wait {
-        chase.from_the_seat
+        chase.from_the_seat()
     } else {
         state.1.asked
     };
     *state.1 = InView {
         seat,
-        asked: chase.from_the_seat,
+        asked: chase.from_the_seat(),
     };
     if step == Step::Wait {
         return;
@@ -268,6 +269,27 @@ fn choose_view(
         }
     }
     scenery::choose_view(chase, parts, commands);
+}
+
+/// Leaves the body of the car out of the picture where its view has none, and keeps its
+/// shadow: at the bumper the eye is inside the body.
+pub fn hide_the_body(chase: Res<Chase>, mut parts: Query<(&CarView, &mut Mesh)>) {
+    let is_seen = chase.fixed.is_some() || chase.drawn().shows_the_body();
+    for (of, mut mesh) in &mut parts {
+        let shadow = shadow_of(*of, is_seen);
+        if mesh.shadow != shadow {
+            mesh.shadow = shadow;
+        }
+    }
+}
+
+/// How a part of a view is drawn when the body is in the picture, or is not.
+#[must_use]
+pub const fn shadow_of(part: CarView, is_seen: bool) -> MeshShadow {
+    match part {
+        CarView::Outside if !is_seen => MeshShadow::Only,
+        CarView::Outside | CarView::Seat => MeshShadow::Casts,
+    }
 }
 
 /// Puts the models of the car where the car is in the picture, and says how its parts

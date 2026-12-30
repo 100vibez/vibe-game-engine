@@ -16,6 +16,7 @@ use crate::driving::Controls;
 use crate::game::{Driven, Keys};
 use crate::road::FIRST_DRIVE;
 use crate::screen::Block;
+use crate::views::View;
 
 /// Under this speed the car has stopped, in m/s, when it is under it for this many seconds.
 const STOPPED: (f32, f32) = (0.3, 0.8);
@@ -28,8 +29,8 @@ const TOO_FAR: f64 = 65.0;
 const ARRIVES: f64 = 90.0;
 /// The keys of the title, and under them those that a driver finds no other way.
 const KEYS: (&str, &str) = (
-    "W  throttle      S  brake      A D  steering      C  view      Enter  start",
-    "R  back on the road      Backspace  to the start      V  camera nearer, farther      \
+    "W  throttle      S  brake      A D  steering      C V  views      Enter  start",
+    "R  back on the road      Backspace  to the start      1 to 7  each view      \
      Q E or mouse held  look around",
 );
 /// The ivory and the copper of the letters, and the charcoal around them.
@@ -117,7 +118,7 @@ fn make(mut commands: Commands) {
 
 /// What the stage writes: the name, the keys, and the strip.
 fn words(flow: &Flow, chase: &Chase, driven: &Driven) -> (&'static str, &'static str, String) {
-    let other = if chase.from_the_seat {
+    let other = if chase.from_the_seat() {
         "from behind the car"
     } else {
         "from the driver's seat"
@@ -165,7 +166,8 @@ fn advance(
         Stage::Parked | Stage::TooFar if enter || keys.back_on_road => {
             // Enter drives again in the other view, R in the same.
             if enter {
-                chase.from_the_seat = !chase.from_the_seat;
+                let is_seat = chase.from_the_seat();
+                chase.choose(if is_seat { View::Near } else { View::Seat });
             }
             keys.back_on_road = false;
             keys.back_to_start = true;

@@ -31,7 +31,7 @@ use std::f32::consts::PI;
 use std::path::Path;
 use std::time::Instant;
 
-use copper_cut::boom::{Look, DRIVE, FAR};
+use copper_cut::boom::{Look, FAR, NEAR};
 use copper_cut::chase::{self, Eye, CHECKS};
 use copper_cut::proof::Drive;
 use copper_cut::scenery::{self, CarPose, CarView, Kits};
@@ -152,7 +152,7 @@ fn from_outside(
 /// station of the survey: the rig of the drive, or the far one.
 fn behind(car: &Transform, station: f64, speed: f32, far: bool) -> Eye {
     let course = road::Course::first_drive();
-    let reach = if far { FAR } else { DRIVE }.at(speed);
+    let reach = if far { FAR } else { NEAR }.at(speed);
     let rises = chase::rises(&course, course.at(station), &reach);
     let nose = car.forward();
     let level = Vec3::new(nose.x, 0.0, nose.z).normalize();
@@ -242,7 +242,7 @@ fn camera(car: &Transform, view: CarView) -> (Vec3, Quat) {
         let seat = seated.rotation.inverse() * (check.eye().place - seated.position);
         return (car.position + car.rotation * seat, car.rotation);
     }
-    let (nose, reach) = (car.forward(), DRIVE.at(0.0));
+    let (nose, reach) = (car.forward(), NEAR.at(0.0));
     let place = car.position - nose * reach.back + Vec3::Y * reach.up;
     let aim = car.position + nose * reach.ahead + Vec3::Y * reach.aim;
     (place, chase::looking(place, aim, 0.0))

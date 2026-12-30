@@ -170,7 +170,7 @@ fn follow(
         wheels: cars.iter().next().map_or([None; 4], |state| {
             wheels_on(&course, state, course.at(driven.station))
         }),
-        inside: chase.from_the_seat,
+        inside: chase.from_the_seat(),
     });
 }
 
