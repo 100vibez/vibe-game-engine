@@ -230,3 +230,33 @@ fn req_phys_046_a_cast_passes_a_cell_without_ground() {
         "{rim:?}"
     );
 }
+
+/// A cast that is to stop a distance before the ground finds the ground whenever the shape
+/// comes that near, however short its way is (the review of pull request 1730): the ball
+/// begins 0.14 m over level ground and stops 0.05 m over it, after 0.09 m.
+#[test]
+fn req_phys_046_a_cast_that_keeps_a_distance_finds_the_ground_on_a_short_way_too() {
+    let field = grid(16, 0.25, Vec3::ZERO, (0.0, 0.0));
+    let ball = Ball::new(0.3);
+    let pose = Pose::from_parts(Vec3::new(0.04, 0.44, 0.03), Quat::IDENTITY);
+    let cast = |to: Vec3, length: f32| {
+        let options = ShapeCastOptions {
+            max_time_of_impact: length,
+            target_distance: 0.05,
+            stop_at_penetration: false,
+            compute_impact_geometry_on_penetration: true,
+        };
+        hit((&pose, to), &field, &ball, options).map(|hit| hit.time_of_impact)
+    };
+    let long = cast(Vec3::NEG_Y, 0.18).expect("the ground on a way of 0.18 m");
+    assert!((long - 0.09).abs() < 1e-6, "{long}");
+    // On a way of 0.12 m the lowest point of the ball ends 0.02 m over the ground.
+    assert_eq!(cast(Vec3::NEG_Y, 0.12), Some(long), "a way of 0.12 m");
+    assert_eq!(cast(Vec3::NEG_Y, 0.091), Some(long), "a way of 0.091 m");
+    assert_eq!(cast(Vec3::NEG_Y, 0.089), None, "a way that ends before");
+    // The same leaning: the way down is what counts.
+    let leaning = Vec3::new(0.6, -0.8, 0.0);
+    let long = cast(leaning, 0.2).expect("the ground on a leaning way of 0.2 m");
+    assert!((long - 0.1125).abs() < 1e-6, "{long}");
+    assert_eq!(cast(leaning, 0.115), Some(long), "a leaning way of 0.115 m");
+}

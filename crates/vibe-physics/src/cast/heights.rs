@@ -26,7 +26,12 @@ pub(super) fn cast(
     let longest = options
         .max_time_of_impact
         .min(far / speed.length().max(1e-12));
-    let swept = begin.merged(&begin.translated(speed * longest));
+    // The shape stops as far before a triangle as the cast is to keep: what lies that far
+    // beyond the way of the shape is met too.
+    let kept = options.target_distance.max(0.0);
+    let swept = begin
+        .merged(&begin.translated(speed * longest))
+        .loosened(kept);
     let mut first: Option<ShapeCastHit> = None;
     field.map_elements_in_local_aabb(&swept, &mut |_, triangle| {
         let hit = onto_convex(triangle, (shape, pose), speed, options);
