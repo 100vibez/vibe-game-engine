@@ -18,6 +18,8 @@ use crate::asset_loading::Stores;
 use crate::render::extraction::extract_scene_data;
 use crate::render::{test_gpu, TextureSettings};
 
+mod two_heights;
+
 fn state() -> Option<RenderState> {
     test_gpu::keep_driver_loaded();
     let require_hardware = std::env::var_os("VIBE_REQUIRE_RAY_HARDWARE").is_some();
@@ -424,72 +426,4 @@ fn req_rnd_163_the_rays_of_a_lamp_go_through_water_with_a_depth() {
     assert!(frame(&mut state, &mut world, &down)[0].found());
     world.insert(water, (WaterDepth::default(),));
     assert!(!frame(&mut state, &mut world, &down)[0].found());
-}
-
-/// One mesh of two level grids of 65 x 65 cells, the left one at 0 and the right one at 0.5: more
-/// triangles than one piece of a mesh has.
-fn two_heights() -> Vec<u8> {
-    const CELLS: u16 = 65;
-    let (mut places, mut indices) = (Vec::new(), Vec::new());
-    for (left, height) in [(-4.0, 0.0), (0.15, 0.5)] {
-        let first = places.len() as u16;
-        let part = |cell: u16| f32::from(cell) / f32::from(CELLS);
-        for place in 0..(CELLS + 1) * (CELLS + 1) {
-            let (column, row) = (place % (CELLS + 1), place / (CELLS + 1));
-            places.push([left + 3.85 * part(column), height, 4.0 * part(row) - 2.0]);
-        }
-        for cell in 0..CELLS * CELLS {
-            let corner = first + cell / CELLS * (CELLS + 1) + cell % CELLS;
-            let below = corner + CELLS + 1;
-            indices.extend([corner, below, corner + 1, corner + 1, below, below + 1]);
-        }
-    }
-    super::reload_tests::model_file(&places, &indices)
-}
-
-// The upper grid is no water, so it still stops the light of a lamp and bounces that of the scene.
-#[test]
-fn req_rnd_163_rays_meet_what_is_no_water_in_a_mesh_with_water() {
-    use vibe_assets::{AssetReader, GltfLoader, Model};
-    let Some(mut state) = state() else {
-        return;
-    };
-    let mut world = World::new();
-    let mut names = AssetNames::default();
-    let id = names.handle::<Model>("two.gltf").id();
-    world.insert_resource(names);
-    let reader = AssetReader::new(|_: &std::path::Path| Ok(two_heights()));
-    let mut store = Assets::<Model>::default();
-    let model = GltfLoader::load_with(&reader, "two.gltf").expect("a model");
-    store.insert_with_id(id, model);
-    world.insert_resource(store);
-    let mesh = Mesh::asset("two.gltf");
-    let water = world.spawn((Transform::default(), mesh, Material::default()));
-    let down = [-2.0, 2.0].map(|x| Ray::new(Vec3::new(x, 2., 0.13), Vec3::NEG_Y, 0., 5.));
-    let mut seen = |world: &mut World| {
-        let hits = frame(&mut state, world, &down);
-        let table = state.objects.read().expect("the table");
-        // The cube beside it has twelve triangles, with places of its own.
-        let grids = table
-            .trace_objects()
-            .filter(|(part, _)| part.mesh.triangles().len() > 12);
-        let bounced = grids.flat_map(|(part, _)| part.mesh.triangles());
-        let heights = bounced.flatten().map(|corner| corner.y);
-        let lowest = heights.fold(f32::MAX, f32::min);
-        let found = [hits[0].found(), hits[1].found()];
-        (found, lowest, state.rays.stats().blas_builds)
-    };
-    let (found, lowest, builds) = seen(&mut world);
-    assert_eq!((found, lowest), ([true, true], 0.0));
-    let water_with_a_bed = || (LevelWater { ripples: 0. }, WaterDepth::default());
-    world.insert(water, water_with_a_bed());
-    let with_water = seen(&mut world);
-    assert_eq!(with_water, ([false, true], 0.5, builds + 1));
-    // A table that is made again knows the rest of the mesh.
-    world.spawn((
-        Transform::from_xyz(20., 9., 0.),
-        Mesh::cube(),
-        Material::default(),
-    ));
-    assert_eq!(seen(&mut world), ([false, true], 0.5, builds + 2));
 }

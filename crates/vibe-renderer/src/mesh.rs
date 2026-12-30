@@ -5,9 +5,11 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 mod component;
+mod corners;
 mod gpu;
 
 pub use component::{Mesh, MeshShadow};
+pub use corners::Corners;
 pub use gpu::SecondCoordinates;
 
 /// Mesh data containing vertices and indices
@@ -366,6 +368,8 @@ pub struct GpuMesh {
     pub proxy: std::sync::Arc<ProxyMesh>,
     /// The mesh in pieces that can be left out when they are not visible.
     pub chunks: std::sync::Arc<[MeshChunk]>,
+    /// Its triangles, if a part of it may be water.
+    pub corners: Option<std::sync::Arc<Corners>>,
     /// The second texture coordinate of each vertex, if maps of the material read one.
     pub second_coordinates: Option<SecondCoordinates>,
     /// Whether the model that it is a part of lets it be seen, and cast a shadow (REQ-RND-157).

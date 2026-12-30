@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use wgpu::util::BufferInitDescriptor;
 
+use super::corners::Corners;
 use super::{split_into_chunks, GpuMesh, MeshChunk, MeshData, ProxyMesh};
 use crate::work::CountedDevice as _;
 
@@ -47,6 +48,7 @@ impl GpuMesh {
             index_buffer,
             num_indices: data.indices.len() as u32,
             proxy: Arc::new(ProxyMesh::new(&data.vertices, &data.indices)),
+            corners: Corners::of(&data.vertices, &indices, &chunks).map(Arc::new),
             chunks: chunks.into(),
             second_coordinates: None,
             seen: true,
@@ -116,6 +118,7 @@ impl GpuMesh {
             index_buffer: Arc::new(index_buffer),
             num_indices: count,
             chunks,
+            corners: None,
             ..self.clone()
         }
     }
