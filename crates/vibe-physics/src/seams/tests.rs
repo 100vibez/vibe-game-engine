@@ -243,12 +243,8 @@ fn req_phys_047_a_wheel_leaves_the_end_of_a_kerb_as_with_the_library_alone() {
     }
 }
 
-#[test]
-fn req_phys_047_a_contact_that_is_made_again_is_admitted_where_it_then_touches() {
-    // The top of a wall: a face that looks along -x and a top, cut at every metre. An upright
-    // cylinder of 0.24 m leans over the edge at a corner of the mesh. The contact of triangle 4
-    // is refused there, and made again its deepest point lies 39 mm down a flat seam of the
-    // face: only the normal of the face is right at that place.
+/// The top of a wall: a face that looks along -x and a top, cut at every metre.
+fn top_of_a_wall() -> TriMesh {
     let mut vertices = Vec::new();
     for ring in -2..3_i8 {
         let z = f32::from(ring);
@@ -264,7 +260,16 @@ fn req_phys_047_a_contact_that_is_made_again_is_admitted_where_it_then_touches()
         | TriMeshFlags::DELETE_DEGENERATE_TRIANGLES
         | TriMeshFlags::DELETE_DUPLICATE_TRIANGLES
         | TriMeshFlags::FIX_INTERNAL_EDGES_TWO_SIDED;
-    let mesh = TriMesh::with_flags(vertices, indices.collect(), flags).expect("a mesh");
+    TriMesh::with_flags(vertices, indices.collect(), flags).expect("a mesh")
+}
+
+#[test]
+fn req_phys_047_a_contact_that_is_made_again_is_admitted_where_it_then_touches() {
+    // An upright cylinder of 0.24 m leans over the edge at a corner of the mesh. The contact of
+    // triangle 4 is refused there. Made again with the rule of the corner, its deepest point lies
+    // 39 mm down a flat seam of the face, where only the normal of the face is right: with that
+    // it is made once more.
+    let mesh = top_of_a_wall();
     let cylinder = Cylinder::new(0.12, 0.25);
     let turn = Quat::from_euler(glam::EulerRot::XYZ, -0.6, 0.1, -0.13);
     let place = Pose::from_parts(Vec3::new(-0.053_499_777, 0.192_711_64, 0.12), turn);
@@ -290,13 +295,21 @@ fn req_phys_047_a_contact_that_is_made_again_is_admitted_where_it_then_touches()
         println!("{told}");
         assert!(on_the_mesh.refused(manifold, true).is_none(), "{told}");
     }
-    // Triangle 9, of the face too, touches the same seam and pushes straight out of it.
-    let next = manifolds.iter().find(|manifold| manifold.subshape1 == 9);
-    let next = next.expect("triangle 9 is near");
-    assert!(
-        next.local_n1.distance(Vec3::NEG_X) < 1.0e-3,
-        "{}",
-        next.local_n1
-    );
-    assert!(next.find_deepest_contact().is_some());
+    // Both triangles of the face that are near still hold the cylinder, straight out of it: 4,
+    // whose contact was made again, and 9, which touches the same seam. None is lost.
+    for triangle in [4, 9] {
+        let of = manifolds
+            .iter()
+            .find(|manifold| manifold.subshape1 == triangle);
+        let of = of.unwrap_or_else(|| panic!("triangle {triangle} is near"));
+        assert!(
+            of.find_deepest_contact().is_some(),
+            "triangle {triangle} has lost its contact"
+        );
+        let direction = of.local_n1;
+        assert!(
+            direction.distance(Vec3::NEG_X) < 1.0e-3,
+            "triangle {triangle}: {direction}"
+        );
+    }
 }
