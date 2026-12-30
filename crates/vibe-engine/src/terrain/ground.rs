@@ -1,7 +1,6 @@
 //! The colliders of a terrain (REQ-PHYS-046).
 
 use glam::Vec3;
-use vibe_core::ecs::{Entity, World};
 use vibe_core::Transform;
 use vibe_physics::{Collider, HeightGrid};
 use vibe_renderer::terrain::{TerrainData, STEP};
@@ -92,12 +91,12 @@ impl LevelGrid {
     }
 }
 
-/// Makes the colliders of a terrain, one entity for each level, and gives the entities.
-/// The finest level has every `step`th of its posts ([`Terrain::collider_step`]).
+/// The colliders of a terrain, one for each level, each with its place. The finest level
+/// has every `step`th of its posts ([`Terrain::collider_step`]).
 ///
 /// [`Terrain::collider_step`]: super::Terrain::collider_step
-pub(super) fn spawn(world: &mut World, data: &TerrainData, step: u32) -> Vec<Entity> {
-    let mut grounds = Vec::new();
+pub(super) fn colliders(data: &TerrainData, step: u32) -> Vec<(Transform, Collider)> {
+    let mut colliders = Vec::new();
     for level in 0..data.levels.len() {
         let Some(grid) = level_grid(data, level) else {
             continue;
@@ -124,7 +123,7 @@ pub(super) fn spawn(world: &mut World, data: &TerrainData, step: u32) -> Vec<Ent
             position: Vec3::new(grid.middle[0], 0.0, grid.middle[1]),
             ..Transform::IDENTITY
         };
-        grounds.push(world.spawn((place, collider)));
+        colliders.push((place, collider));
     }
-    grounds
+    colliders
 }

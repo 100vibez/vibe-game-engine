@@ -9,8 +9,9 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use vibe_assets::{AssetReader, AssetRoot};
-use vibe_core::ecs::{Entity, World};
-use vibe_core::{App, Phase, Plugin};
+use vibe_core::ecs::{Commands, Entity, OptionalRes, Query, ResMut, World};
+use vibe_core::{App, Phase, Plugin, Transform};
+use vibe_physics::Collider;
 use vibe_renderer::terrain::TerrainData;
 
 mod ground;
@@ -84,7 +85,7 @@ pub struct TerrainPlugin;
 impl Plugin for TerrainPlugin {
     fn build(&self, app: &mut App) {
         app.world_mut().init_resource::<Terrains>();
-        app.add_system_in(Phase::Derive, follow);
+        app.add_system_in(Phase::Derive, follow_in_frame);
     }
 
     fn name(&self) -> &'static str {
@@ -92,9 +93,67 @@ impl Plugin for TerrainPlugin {
     }
 }
 
+impl Terrains {
+    /// Forgets what was made of the terrains that are not among `named` as they were made,
+    /// and gives the entities of their colliders.
+    fn forget(&mut self, named: &HashMap<Entity, Terrain>) -> Vec<Entity> {
+        let is_current = |entity: &Entity, made: &Made| named.get(entity) == Some(&made.of);
+        let gone: Vec<Entity> = self
+            .0
+            .iter()
+            .filter(|(entity, made)| !is_current(entity, made))
+            .map(|(entity, _)| *entity)
+            .collect();
+        let made = gone.into_iter().filter_map(|entity| self.0.remove(&entity));
+        made.flat_map(|made| made.grounds).collect()
+    }
+
+    /// Reads the terrains among `named` that nothing was made of yet, and has `spawn` make
+    /// an entity of each of their colliders.
+    fn read_new(
+        &mut self,
+        named: HashMap<Entity, Terrain>,
+        assets: (Option<&AssetReader>, Option<&AssetRoot>),
+        mut spawn: impl FnMut((Transform, Collider)) -> Entity,
+    ) {
+        for (entity, of) in named {
+            if self.0.contains_key(&entity) {
+                continue;
+            }
+            let data = read_folder(assets, &of.folder);
+            let colliders = data
+                .iter()
+                .flat_map(|data| ground::colliders(data, of.collider_step));
+            let grounds = colliders.map(&mut spawn).collect();
+            let data = data.map(Arc::new);
+            self.0.insert(entity, Made { of, data, grounds });
+        }
+    }
+}
+
 /// Reads the terrains that are new or name another folder, with their colliders, and takes
-/// away what was made of those that are gone. Also for a world without systems, as the view
-/// of the editor is one.
+/// away what was made of those that are gone. It changes nothing but its own record and,
+/// by commands, the entities of its colliders, so it needs no place among the other systems
+/// of the phase.
+fn follow_in_frame(
+    named: Query<(Entity, &Terrain)>,
+    mut terrains: ResMut<Terrains>,
+    reader: OptionalRes<AssetReader>,
+    root: OptionalRes<AssetRoot>,
+    mut commands: Commands,
+) {
+    let named: HashMap<Entity, Terrain> = named
+        .iter()
+        .map(|(entity, terrain)| (entity, terrain.clone()))
+        .collect();
+    for ground in terrains.forget(&named) {
+        commands.despawn(ground);
+    }
+    let assets = (reader.get(), root.get());
+    terrains.read_new(named, assets, |parts| commands.spawn(parts));
+}
+
+/// The same for a world without systems, as the view of the editor is one.
 pub(crate) fn follow(world: &mut World) {
     let mut query = world.query::<(Entity, &Terrain)>();
     let named: HashMap<Entity, Terrain> = query
@@ -102,45 +161,23 @@ pub(crate) fn follow(world: &mut World) {
         .map(|(entity, terrain)| (entity, terrain.clone()))
         .collect();
     let mut terrains = world.remove_resource::<Terrains>().unwrap_or_default();
-    let is_current = |entity: &Entity, made: &Made| named.get(entity) == Some(&made.of);
-    let gone: Vec<Entity> = terrains
-        .0
-        .iter()
-        .filter(|(entity, made)| !is_current(entity, made))
-        .map(|(entity, _)| *entity)
-        .collect();
-    for entity in gone {
-        let made = terrains.0.remove(&entity);
-        for ground in made.into_iter().flat_map(|made| made.grounds) {
-            world.despawn(ground);
-        }
+    for ground in terrains.forget(&named) {
+        world.despawn(ground);
     }
-    for (entity, of) in named {
-        if terrains.0.contains_key(&entity) {
-            continue;
-        }
-        let data = read_folder(world, &of.folder);
-        let step = of.collider_step;
-        let grounds = data.as_ref().map(|data| ground::spawn(world, data, step));
-        terrains.0.insert(
-            entity,
-            Made {
-                of,
-                data: data.map(Arc::new),
-                grounds: grounds.unwrap_or_default(),
-            },
-        );
-    }
+    let reader = world.get_resource::<AssetReader>().cloned();
+    let root = world.get_resource::<AssetRoot>().cloned();
+    let assets = (reader.as_ref(), root.as_ref());
+    terrains.read_new(named, assets, |parts| world.spawn(parts));
     world.insert_resource(terrains);
 }
 
-/// The terrain in a folder among the assets of the world, or `None` with the reason in
-/// the log.
-fn read_folder(world: &World, folder: &str) -> Option<TerrainData> {
-    let root = world.get_resource::<AssetRoot>().cloned();
-    let root = root.unwrap_or_default();
-    let reader = world.get_resource::<AssetReader>().cloned();
-    let reader = reader.unwrap_or_default();
+/// The terrain in a folder among the assets, or `None` with the reason in the log.
+fn read_folder(
+    (reader, root): (Option<&AssetReader>, Option<&AssetRoot>),
+    folder: &str,
+) -> Option<TerrainData> {
+    let root = root.cloned().unwrap_or_default();
+    let reader = reader.cloned().unwrap_or_default();
     let folder = folder.trim_end_matches('/');
     let terrain = vibe_assets::terrain::Terrain::read_with(|file| {
         let name = format!("{folder}/{}", file.to_string_lossy());

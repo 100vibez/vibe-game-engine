@@ -946,6 +946,13 @@
       }
     },
     {
+      "name": "Terrain",
+      "default": {
+        "collider_step": 0,
+        "folder": ""
+      }
+    },
+    {
       "name": "TextInWorld",
       "default": {
         "anchor": "Center",
