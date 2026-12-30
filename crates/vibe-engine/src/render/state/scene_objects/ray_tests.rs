@@ -469,9 +469,11 @@ fn req_rnd_163_rays_meet_what_is_no_water_in_a_mesh_with_water() {
     let mut seen = |world: &mut World| {
         let hits = frame(&mut state, world, &down);
         let table = state.objects.read().expect("the table");
-        let bounced = table
+        // The cube beside it has twelve triangles, with places of its own.
+        let grids = table
             .trace_objects()
-            .flat_map(|(part, _)| part.mesh.triangles());
+            .filter(|(part, _)| part.mesh.triangles().len() > 12);
+        let bounced = grids.flat_map(|(part, _)| part.mesh.triangles());
         let heights = bounced.flatten().map(|corner| corner.y);
         let lowest = heights.fold(f32::MAX, f32::min);
         let found = [hits[0].found(), hits[1].found()];
