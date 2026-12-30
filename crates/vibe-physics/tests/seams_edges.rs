@@ -111,10 +111,17 @@ fn req_phys_047_an_edge_carries_a_ball_a_kart_and_a_car_near_and_far() {
     }
 }
 
-/// A block between two corners as 12 triangles. The two triangles of every face that has
-/// corner `through` meet along a seam through that corner; its corners are numbered by one
-/// for x, two for y and four for z.
-fn block(low: Vec3, high: Vec3, through: u32) -> Mesh {
+/// How the faces of a block that have a certain corner are cut in two: along a seam through
+/// that corner, or along the other one, past it.
+#[derive(Debug, Clone, Copy)]
+enum Cut {
+    Through(u32),
+    Past(u32),
+}
+
+/// A block between two corners as 12 triangles, its faces cut in two as `cut` says. Its
+/// corners are numbered by one for x, two for y and four for z.
+fn block(low: Vec3, high: Vec3, cut: Cut) -> Mesh {
     let corner = |number: u32| {
         let pick = |bit: u32, low: f32, high: f32| if number & bit == 0 { low } else { high };
         Vec3::new(
@@ -133,16 +140,24 @@ fn block(low: Vec3, high: Vec3, through: u32) -> Mesh {
     ];
     let mut indices = Vec::new();
     for mut face in faces {
-        let first = face
-            .iter()
-            .position(|&corner| corner == through)
-            .unwrap_or(0);
-        face.rotate_left(first);
+        let at = |wanted: u32| face.iter().position(|&corner| corner == wanted);
+        let first = match cut {
+            Cut::Through(corner) => at(corner),
+            Cut::Past(corner) => at(corner).map(|at| (at + 1) % 4),
+        };
+        face.rotate_left(first.unwrap_or(0));
         let [a, b, c, d] = face;
         indices.push([a, b, c]);
         indices.push([a, c, d]);
     }
     ((0..8).map(corner).collect(), indices)
+}
+
+/// How many seams inside the faces of a block end at a corner of it: three faces meet there,
+/// and each has one triangle at the corner, or two when its seam ends there.
+fn seams_at((_, indices): &Mesh, corner: u32) -> usize {
+    let at_it = indices.iter().filter(|of| of.contains(&corner));
+    at_it.count() - 3
 }
 
 /// A ball of the size of a wheel, 0.3 m, goes over a floor at 3 m/s onto the edge of a
@@ -186,7 +201,7 @@ fn req_phys_047_the_edge_of_a_kerb_pushes_a_wheel_as_that_of_a_box_does() {
             Transform::from_position(centre),
         );
         for through in [2, 6, 3] {
-            let mesh = cooked(block(centre - half, centre + half, through));
+            let mesh = cooked(block(centre - half, centre + half, Cut::Through(through)));
             let as_triangles = onto_a_step(mesh, Transform::IDENTITY);
             let (at, speed) = as_triangles[89];
             let (of_the_box, its_speed) = as_a_box[89];
@@ -237,10 +252,14 @@ fn past_the_end_of_a_kerb(kerb: Collider, at: Transform, beside: f32) -> Vec3 {
 fn req_phys_047_the_corner_at_the_end_of_a_kerb_turns_a_wheel_as_that_of_a_box_does() {
     // At the corner of the end of a kerb three faces meet. With the seams of all three
     // through the corner (6), no triangle there knows all three: each knows its own face
-    // and one more. With the seams through the far corner (0), one triangle of the top and
-    // one of the end know all three. The ball is turned the same in both, as by a box.
+    // and one more. With the seams past it, each of the three triangles there knows all
+    // three. The ball is turned the same in both, as by a box.
     let (low, high) = (Vec3::new(0.0, 0.0, -10.0), Vec3::new(0.3, 0.105, 0.0));
     let half = (high - low) / 2.0;
+    let cuts = [(Cut::Through(6), 3), (Cut::Past(6), 0)];
+    for (cut, seams) in cuts {
+        assert_eq!(seams_at(&block(low, high, cut), 6), seams, "{cut:?}");
+    }
     for beside in [0.02_f32, 0.06, 0.1, 0.14, 0.18, 0.2, 0.22, 0.225] {
         let as_a_box = past_the_end_of_a_kerb(
             Collider::cuboid(half.x, half.y, half.z),
@@ -252,12 +271,12 @@ fn req_phys_047_the_corner_at_the_end_of_a_kerb_turns_a_wheel_as_that_of_a_box_d
             as_a_box.z > -7.5,
             "{beside} m beside: the box leaves {as_a_box}"
         );
-        for through in [6, 0] {
-            let kerb = cooked(block(low, high, through));
+        for (cut, _) in cuts {
+            let kerb = cooked(block(low, high, cut));
             let met = past_the_end_of_a_kerb(kerb, Transform::IDENTITY, beside);
             let apart = (met - as_a_box).length();
             let told = format!(
-                "{beside} m beside, cut through {through}: the box leaves the ball {as_a_box}, \
+                "{beside} m beside, cut {cut:?}: the box leaves the ball {as_a_box}, \
                  triangles {met}"
             );
             assert!(apart < 1.0e-3, "{told}");

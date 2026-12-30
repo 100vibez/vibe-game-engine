@@ -77,9 +77,12 @@ impl Folds {
             let (from, to) = (self.corners[edge], self.corners[(edge + 1) % 3]);
             *near = away(point, from, to) <= ON_AN_EDGE;
         }
+        let to_corner = self.corners.map(|corner| point.distance(corner));
+        let nearest = (0..3).min_by(|&one, &other| to_corner[one].total_cmp(&to_corner[other]));
         Rule {
             folds: *self,
             near,
+            corner: nearest.filter(|&corner| to_corner[corner] <= ON_AN_EDGE),
             cone: None,
         }
     }
@@ -110,8 +113,11 @@ fn away(point: Vector, from: Vector, to: Vector) -> Real {
 #[derive(Clone, Copy)]
 pub(super) struct Rule {
     folds: Folds,
-    /// The edges that the touched point is on. None in the face, two at a corner.
+    /// The edges that the touched point is on. None in the face, two at a corner, and two also
+    /// far from the corner where they meet at a sharp angle.
     near: [bool; 3],
+    /// The corner that the touched point is at, if it is at one.
+    corner: Option<usize>,
     /// At a corner of the mesh: the mean normal of the faces that meet there, and the
     /// cosine of the angle from it within which a direction is admitted.
     cone: Option<(Vector, Real)>,
@@ -126,6 +132,7 @@ impl Rule {
         let mut admitted = Admitted {
             between: [folds.face; 3],
             count: 1,
+            is_at_a_corner: self.corner.is_some(),
         };
         for edge in 0..3 {
             if self.near[edge] && folds.fold[edge] * side > 0.0 && admitted.count < 3 {
@@ -160,10 +167,17 @@ impl Rule {
         direction.dot(self.turned(direction)) >= 1.0 - SAME
     }
 
-    /// The corner of the triangle that the touched point is at, if it is at one: the first
-    /// corner of the edge that begins there.
+    /// The corner of the triangle that the touched point is at, if it is at one: within
+    /// [`ON_AN_EDGE`] of it. To be near the two edges that meet there is not enough: at a sharp
+    /// angle they are near each other far from the corner.
     pub fn corner(&self) -> Option<usize> {
-        (0..3).find(|&corner| self.near[corner] && self.near[(corner + 2) % 3])
+        self.corner
+    }
+
+    /// The rule that admits the normal of the face alone, which is right at every part.
+    pub fn of_the_face(mut self) -> Self {
+        (self.near, self.corner, self.cone) = ([false; 3], None, None);
+        self
     }
 
     /// The rule at a corner of the mesh. `around` is the sum of the normals of all the faces
@@ -190,10 +204,12 @@ impl Rule {
     }
 }
 
-/// One direction, the arc between two, or all that lie between three.
+/// One direction, the arc between two, or with three: at a corner all that lie between them,
+/// and beside two edges the two arcs from the first.
 struct Admitted {
     between: [Vector; 3],
     count: usize,
+    is_at_a_corner: bool,
 }
 
 impl Admitted {
@@ -203,11 +219,16 @@ impl Admitted {
         match self.count {
             1 => face,
             2 => on_the_arc(direction, face, one).0,
-            _ if lies_between(direction, self.between) => direction,
+            _ if self.is_at_a_corner && lies_between(direction, self.between) => direction,
             _ => {
                 let arcs = [(face, one), (face, other), (one, other)];
+                let count = if self.is_at_a_corner { 3 } else { 2 };
                 let nearest = arcs.map(|(from, to)| on_the_arc(direction, from, to));
-                nearest.into_iter().fold((face, -1.0), nearer).0
+                nearest[..count]
+                    .iter()
+                    .copied()
+                    .fold((face, -1.0), nearer)
+                    .0
             }
         }
     }
@@ -346,6 +367,32 @@ mod tests {
     }
 
     #[test]
+    fn req_phys_047_near_two_edges_and_far_from_their_corner_is_not_at_the_corner() {
+        // Two edges that meet at a sharp angle are both within a millimetre of a point that
+        // is up to 20 mm from where they meet. There the top edge of the wall admits only
+        // what lies between the face and the top, and nothing along the wall.
+        let between = [
+            Vector::NEG_X + Vector::Y,
+            Vector::NEG_X * 2.0,
+            Vector::NEG_X * 2.0,
+        ];
+        let middle = Vector::new(-1.0, 1.0, 0.0).normalize();
+        let (sine, cosine) = Real::to_radians(44.0).sin_cos();
+        let along = middle * cosine + Vector::Z * sine;
+        for (low, far) in [(0.965, 0.020), (0.7, 0.002)] {
+            let corners = [
+                Vector::new(0.0, 1.0, 1.0),
+                Vector::new(0.0, 1.0, 0.0),
+                Vector::new(0.0, low, 1.0),
+            ];
+            let folds = Folds::of(corners, Vector::NEG_X, between);
+            let rule = folds.at(Vector::new(0.0, 1.0, far));
+            assert_eq!(rule.corner(), None, "{far} m from the corner");
+            assert!(rule.admits(middle) && !rule.admits(along), "{far}");
+        }
+    }
+
+    #[test]
     fn req_phys_047_at_a_corner_the_cone_is_wider_than_the_faces() {
         // What is left at a corner. The cone is round, and what lies between the faces is
         // not: so the cone admits directions beside them. At the top of a wall it reaches
@@ -361,9 +408,12 @@ mod tests {
         };
         assert!(rule.admits(leaning(44.0)) && rule.admits(leaning(-44.0)));
         assert!(!rule.admits(leaning(46.0)) && !rule.admits(leaning(-46.0)));
-        // One millimetre from the corner, on the edge, only the arc between the two faces
-        // is admitted, and no lean along the wall.
-        let rule = folds.at(Vector::new(0.0, 1.0, 0.002));
+        // What the cone refuses goes to the nearest between the faces, not to the rim of
+        // the cone: it loses all of its lean along the wall.
+        assert!(close(rule.turned(leaning(46.0)), middle));
+        // More than a millimetre from the corner, on the edge, only the arc between the two
+        // faces is admitted, and no lean along the wall.
+        let rule = folds.at(Vector::new(0.0, 1.0, 0.0011));
         assert_eq!(rule.corner(), None);
         assert!(rule.admits(middle) && !rule.admits(leaning(1.0)));
         // At the corner of a block the cone reaches the three faces, 54.7 degrees from the
@@ -408,10 +458,19 @@ mod tests {
         let admitted = Admitted {
             between: corner,
             count: 3,
+            is_at_a_corner: true,
         };
         assert!(close(admitted.nearest(middle), middle));
         let outside = Vector::new(1.0, 1.0, -0.2).normalize();
         let wanted = Vector::new(1.0, 1.0, 0.0).normalize();
         assert!(close(admitted.nearest(outside), wanted));
+        // Beside two edges, away from their corner, only the arcs from the face: what lies
+        // between all three goes to the nearer of them.
+        let beside = Admitted {
+            is_at_a_corner: false,
+            ..admitted
+        };
+        let leaning = Vector::new(1.0, 1.0, 0.2).normalize();
+        assert!(close(beside.nearest(leaning), wanted));
     }
 }

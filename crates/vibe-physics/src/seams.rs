@@ -2,15 +2,16 @@
 //! (REQ-PHYS-047, ADR-0233, issue #1725).
 //!
 //! The library keeps the direction of a contact with a triangle of a cooked mesh when it
-//! lies in a round cone about the normal of the triangle, as wide as the sharpest fold on
-//! any of its three edges. A triangle of the face of a wall has the top of the wall as one
-//! edge, so it keeps every direction before its face, also one along the wall at a flat
-//! seam, and a body that slides along the wall is stopped there.
+//! lies in a round cone about the normal of the triangle, as wide as the fold at one of its
+//! edges: the one whose middle between the two normals lies nearest to that direction. A
+//! triangle of the face of a wall has the top of the wall as one edge. For a direction along
+//! the wall a little lean makes that edge the nearest, so it is kept, also at a flat seam, and
+//! a body that slides along the wall is stopped there.
 //!
 //! Here the part of the triangle that is touched decides ([`admitted`]). The library makes
 //! the contact of a triangle as it does. When the direction that it found is not one that
-//! the touched part admits, the library makes that contact once more, with the rule of
-//! that part in the place of its cone.
+//! the touched part admits, the library makes that contact again, with the rule of that
+//! part in the place of its cone, until the part that it then touches admits its direction.
 //!
 //! What this leans on in the library, to be read again when its version moves:
 //!
@@ -48,6 +49,10 @@ use crate::rapier::parry::query::{
 use crate::rapier::parry::shape::{Shape, TriMesh, TriMeshFlags};
 
 use admitted::{Folds, Rule};
+
+/// So often a contact is made again with the rule of the part that it touches, before it is
+/// made with the normal of the face.
+const AGAIN: usize = 2;
 
 /// The dispatcher of the contacts of a world: that of the library, and for the triangles of
 /// a cooked mesh the directions that the touched part admits.
@@ -167,17 +172,28 @@ where
         if one.is_some() == other.is_some() {
             return Ok(());
         }
-        let Some(rule) = self.refused(manifold, first) else {
-            return Ok(());
-        };
-        manifold.mark_shapes_deformed();
-        let rule: &dyn NormalConstraints = &rule;
-        let (one, other) = if first {
-            (Some(rule), None)
-        } else {
-            (None, Some(rule))
-        };
-        library.contact_manifold_convex_convex(pos12, g1, g2, one, other, prediction, manifold)
+        // With another direction the deepest point can come to lie on another part of the
+        // triangle, whose rule then decides. The normal of the face is right at every part.
+        for round in 0..=AGAIN {
+            let Some(rule) = self.refused(manifold, first) else {
+                break;
+            };
+            let rule = if round < AGAIN {
+                rule
+            } else {
+                rule.of_the_face()
+            };
+            manifold.mark_shapes_deformed();
+            let rule: &dyn NormalConstraints = &rule;
+            let (one, other) = if first {
+                (Some(rule), None)
+            } else {
+                (None, Some(rule))
+            };
+            library
+                .contact_manifold_convex_convex(pos12, g1, g2, one, other, prediction, manifold)?;
+        }
+        Ok(())
     }
 }
 
