@@ -23,23 +23,7 @@ enum Sheet {
     WaterOverABed,
 }
 
-/// A metal floor of two parts, the right one as rough as anything can be, under a wall that glows.
-/// On it stand a matt cube, a cube with a clear coat and one of glass. The sheet lies 0.25 m
-/// deeper, or as much higher than the floor when it is `seen`.
-fn scene(sheet: Sheet, is_seen: bool) -> TestScene {
-    let mut scene = TestScene::new(Vec3::new(0., 1., 4.), Vec3::new(0., 0.2, 0.));
-    scene.exposed(4.);
-    let metal = |roughness: f32| Material {
-        base_color: Vec4::new(0.9, 0.9, 0.9, 1.),
-        metallic: 1.,
-        roughness,
-        ..Default::default()
-    };
-    for (x, roughness) in [(-5., 0.4), (5., 1.)] {
-        let half = scene.doc.spawn_plane().position(x, 0., 0.);
-        half.scale(10., 1., 20.).material(metal(roughness)).build();
-    }
-    let height = if is_seen { 0.25 } else { -0.25 };
+fn lay(scene: &mut TestScene, sheet: Sheet, height: f32) {
     let plane = scene.doc.spawn_plane().position(0., height, 0.);
     let plane = plane.scale(2., 1., 2.).material(matte(0.3, 0.3, 0.3));
     let water = LevelWater { ripples: 0. };
@@ -59,6 +43,26 @@ fn scene(sheet: Sheet, is_seen: bool) -> TestScene {
         }
     }
     .build();
+}
+
+/// A metal floor of two parts, the right one as rough as anything can be, under a wall that glows.
+/// On it stand a matt cube, a cube with a clear coat and one of glass. The sheet lies 0.25 m
+/// deeper, or as much higher than the floor when it is `seen`.
+fn scene(sheet: Sheet, is_seen: bool) -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(0., 1., 4.), Vec3::new(0., 0.2, 0.));
+    scene.exposed(4.);
+    let metal = |roughness: f32| Material {
+        base_color: Vec4::new(0.9, 0.9, 0.9, 1.),
+        metallic: 1.,
+        roughness,
+        ..Default::default()
+    };
+    for (x, roughness) in [(-5., 0.4), (5., 1.)] {
+        let half = scene.doc.spawn_plane().position(x, 0., 0.);
+        half.scale(10., 1., 20.).material(metal(roughness)).build();
+    }
+    let height = if is_seen { 0.25 } else { -0.25 };
+    lay(&mut scene, sheet, height);
     let wall = Vec3::new(10., 4., 0.1);
     scene.cube(Vec3::new(5., 2., -2.), wall, glowing(Vec3::ONE, 4.));
     let coated = Material {
