@@ -56,7 +56,7 @@ pub fn gather(
     cells
 }
 
-/// Mixes the four numbers of a place. The cells come from the scene and not from someone who could
+/// Mixes the few numbers of a place or of a cell. They come from the scene and not from someone who could
 /// choose them to collide.
 #[derive(Debug, Default)]
 pub struct PlaceHasher(u64);

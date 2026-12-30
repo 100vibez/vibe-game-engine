@@ -2,12 +2,18 @@
 //! made (REQ-RND-163, criterion 4).
 
 use std::collections::{HashMap, HashSet};
+use std::hash::BuildHasherDefault;
 
 use glam::{IVec3, Vec3};
 
+use super::super::surfaces::PlaceHasher;
 use super::ProxyMesh;
 use crate::mesh::MeshChunk;
 use crate::objects::Bounds;
+
+/// Making the copy of a large mesh is mostly looking up cells, and the hash of the standard library
+/// takes several times as long.
+type Quick = BuildHasherDefault<PlaceHasher>;
 
 /// Triangles whose vertices are joined in the cells of a grid. Each cell has the sum of the
 /// places in it and their number, so that several of these can be added up.
@@ -21,21 +27,11 @@ pub(super) struct Joined {
 impl Joined {
     pub fn new(triangles: &[[u32; 3]], position: impl Fn(&u32) -> Vec3, cell: f32) -> Self {
         let mut joined = Self::default();
-        let mut numbers = HashMap::new();
-        let mut known = HashSet::new();
+        let mut numbers = HashMap::default();
+        let mut known = HashSet::<_, Quick>::default();
         for triangle in triangles {
-            let cells = triangle.each_ref().map(|index| {
-                let place = position(index);
-                let key = (place / cell).floor().as_ivec3();
-                let number = *numbers.entry(key).or_insert_with(|| {
-                    joined.cells.push((key, Vec3::ZERO, 0.0));
-                    joined.cells.len() as u32 - 1
-                });
-                let (_, sum, count) = &mut joined.cells[number as usize];
-                *sum += place;
-                *count += 1.0;
-                number
-            });
+            let corners = triangle.each_ref().map(&position);
+            let cells = corners.map(|place| joined.add(&mut numbers, place, cell));
             if !is_flat(cells) && known.insert(from_first(cells)) {
                 joined.triangles.push(cells);
             }
@@ -45,28 +41,43 @@ impl Joined {
         joined
     }
 
+    /// Adds a corner to its cell, and returns the number of that.
+    fn add(&mut self, numbers: &mut HashMap<IVec3, u32, Quick>, place: Vec3, cell: f32) -> u32 {
+        let key = (place / cell).floor().as_ivec3();
+        let next = self.cells.len() as u32;
+        let number = *numbers.entry(key).or_insert(next);
+        if number == next {
+            self.cells.push((key, Vec3::ZERO, 0.0));
+        }
+        let (_, sum, count) = &mut self.cells[number as usize];
+        *sum += place;
+        *count += 1.0;
+        number
+    }
+
     /// The triangles of all `parts`, with each corner at the average of its cell in these alone.
     pub fn together<'a>(parts: impl Iterator<Item = &'a Self> + Clone) -> Vec<[Vec3; 3]> {
-        let mut sums: HashMap<IVec3, (Vec3, f32)> = HashMap::new();
+        let mut sums: HashMap<IVec3, (Vec3, f32), Quick> = HashMap::default();
         for (key, sum, count) in parts.clone().flat_map(|part| &part.cells) {
             let all = sums.entry(*key).or_default();
             all.0 += *sum;
             all.1 += count;
         }
-        let mut known = HashSet::new();
-        let mut result = Vec::new();
-        for part in parts {
-            for triangle in &part.triangles {
-                let keys = triangle.map(|cell| part.cells[cell as usize].0);
-                if known.insert(from_first(keys.map(|key| key.to_array()))) {
-                    result.push(keys.map(|key| {
-                        let (sum, count) = sums[&key];
-                        sum / count
-                    }));
-                }
-            }
-        }
-        result
+        let average = |key| {
+            let (sum, count) = sums[&key];
+            sum / count
+        };
+        let mut known = HashSet::<_, Quick>::default();
+        let mut is_new =
+            |keys: &[IVec3; 3]| known.insert(from_first(keys.map(<(i32, i32, i32)>::from)));
+        let keys = parts.flat_map(Self::keys).filter(|keys| is_new(keys));
+        keys.map(|keys| keys.map(average)).collect()
+    }
+
+    /// The places in the grid of the cells of each triangle.
+    fn keys(&self) -> impl Iterator<Item = [IVec3; 3]> + '_ {
+        let key = |cell: u32| self.cells[cell as usize].0;
+        self.triangles.iter().map(move |cells| cells.map(key))
     }
 
     pub fn len(&self) -> usize {
@@ -79,10 +90,10 @@ fn is_flat(cells: [u32; 3]) -> bool {
 }
 
 /// The same triangle can come from several, and begins with any corner.
-fn from_first<T: Copy + Ord>(mut key: [T; 3]) -> [T; 3] {
+fn from_first<T: Copy + Ord>(mut key: [T; 3]) -> (T, T, T) {
     let first = (0..3).min_by_key(|i| key[*i]).unwrap_or(0);
     key.rotate_left(first);
-    key
+    key.into()
 }
 
 /// The parts of the simplified copy of a mesh that come from each of its pieces.
