@@ -134,6 +134,7 @@ fn materials() -> (ModelMaterial, ModelMaterial) {
         alpha_mode: AlphaMode::Mask { cutoff: 0.3 },
         base_color_texture_index: Some(0),
         double_sided: true,
+        skip_screen_reflections: true,
         emissive: [1.0, 0.5, 0.0],
         emissive_strength: 4.0,
         ..ModelMaterial::default()
