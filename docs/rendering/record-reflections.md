@@ -386,7 +386,7 @@ Two settings of the project, under Lighting, say how water is drawn. In code the
 |---|---|---|
 | Low | Sky and probes | Blended |
 | Medium, High | Sky and probes | From the picture |
-| Ultra | Mirrored view | From the picture |
+| Ultra | Mirrored view, yet without terrain | From the picture |
 
 - **Sky and probes** draws the scene only once. The bank and what stands in the water are not mirrored unless a reflection probe holds them. Place a `ReflectionProbe` over the water, or keep the mirrored view: the two settings do not depend on each other.
 - **Mirrored view** draws the scene a second time, at half the size, also when the water is in the view and something hides it. A new project has it; for a wide scene on the levels below Ultra, take it out. In a wooded valley with a pond, on an RTX 2080 SUPER, it took 2.1 to 2.9 ms of the graphics card and drew 300,000 triangles more, without the ground in it. It does not draw terrain yet (issue #1620): beside such ground the water mirrors the models and the sky, and not the hillsides.

@@ -53,7 +53,7 @@ The plan of issue #1711 had put it after them, so that the reflections of the be
 - **The mirrored view is a choice** (`water_reflection`), and of the levels only Ultra has it. The others mirror the sky and the reflection probes.
   - It draws the scene again. In a wooded valley with a pond of 110 × 75 m, on an RTX 2080 SUPER, its pass took 2.1 to 2.9 ms, with 290 to 415 draws and about 300,000 triangles more. This is a floor: terrain is not drawn in it yet (issue #1620). A small scene of 320 cubes, where the view costs about 0.15 ms on an Apple M5, says nothing about a valley.
   - It is drawn in full when the water is in the view and something hides it.
-  - It can go back to a level below when it has rules of its own for what it draws: a distance, coarser models, no small things.
+  - High is open to it again when the view has rules of its own for what it draws (a distance, coarser models, no small things) and these bring it near 1 ms there, with the ground in it.
   - A search of the picture along the mirrored ray was tried and is not built: 16 steps cost 0.96 ms at 1440p on an Apple M5, for a mirror without anything that is outside of the picture.
 
 The map is a picture with 8 bits a channel and no format of its own. It is a new kind of texture, `Numbers`, which no setting can compress in blocks. A height field of floats was the other way: four times the memory for steps that nobody sees in deep water.

@@ -41,7 +41,7 @@ A scene SHALL be able to say for level water how much light it takes on each met
 |---|---|---|
 | Low | `Blended` | `SkyAndProbes` |
 | Medium, High | `FromPicture` | `SkyAndProbes` |
-| Ultra | `FromPicture` | `MirroredView` |
+| Ultra | `FromPicture` | `MirroredView`, yet without terrain (issue #1620) |
 
 ## What a viewer misses
 
