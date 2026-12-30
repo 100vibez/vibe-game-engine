@@ -4,7 +4,7 @@
 use egui::{Response, Ui};
 use vibe_engine::renderer::{
     Dithering, ExposureChoice, IndirectLight, Quality, RenderChoices, SmoothingChoice, Surface,
-    Tonemapping, Transparent,
+    Tonemapping, Transparent, WaterBed, WaterReflection,
 };
 
 use crate::shell::icons;
@@ -30,6 +30,16 @@ const SURFACES: [(Surface, &str); 3] = [
 const INDIRECT: [(IndirectLight, &str); 2] = [
     (IndirectLight::SkyOnly, "Sky only"),
     (IndirectLight::Probes, "Probes (bounced light)"),
+];
+
+const WATER_REFLECTIONS: [(WaterReflection, &str); 2] = [
+    (WaterReflection::MirroredView, "Mirrored view"),
+    (WaterReflection::SkyAndProbes, "Sky and probes"),
+];
+
+const WATER_BEDS: [(WaterBed, &str); 2] = [
+    (WaterBed::FromPicture, "From the picture"),
+    (WaterBed::Blended, "Blended"),
 ];
 
 const SMOOTHING: [(SmoothingChoice, &str); 3] = [
@@ -117,6 +127,8 @@ pub(super) fn categories() -> Vec<Category> {
                 ambient_occlusion(),
                 reflections(),
                 clear_coat(),
+                water_reflection(),
+                water_bed(),
                 aerial_perspective(),
                 lit_air(),
             ],
@@ -301,6 +313,28 @@ fn clear_coat() -> Setting {
         hint: "The clear layer of materials such as the paint of a car. Low has the sun and the sky in it alone.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.clear_coat, &QUALITIES),
         copy: |from, to| to.clear_coat = from.clear_coat,
+        shown: always,
+    }
+}
+
+fn water_reflection() -> Setting {
+    Setting {
+        name: "Water reflection",
+        hint: "What level water mirrors. Mirrored view is for level Ultra: it draws the scene a second time. Sky and probes does not: the bank and what stands in the water are not mirrored unless a reflection probe holds them.",
+        draw: |ui, name, choices| {
+            pick(ui, name, &mut choices.water_reflection, &WATER_REFLECTIONS)
+        },
+        copy: |from, to| to.water_reflection = from.water_reflection,
+        shown: always,
+    }
+}
+
+fn water_bed() -> Setting {
+    Setting {
+        name: "Water bed",
+        hint: "How the bed is seen through level water with a depth. From the picture it moves with the ripples and loses its red first. Blended is for level Low: it stands still and fades evenly.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.water_bed, &WATER_BEDS),
+        copy: |from, to| to.water_bed = from.water_bed,
         shown: always,
     }
 }

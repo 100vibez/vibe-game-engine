@@ -465,7 +465,7 @@ impl RenderState {
         self.sky
             .give_to(&mut pass_resources, &scene_data.fog, &self.settings.config);
 
-        self.ask_for_sprite_pictures(&scene_data.sprites, stores);
+        self.ask_for_pictures(scene_data, stores);
         self.rays.note_request(&self.context, &self.settings.config);
         self.bring_objects_up_to_date(scene_data, stores);
         {
@@ -476,7 +476,7 @@ impl RenderState {
             let lists = fixed + usize::from(scene_data.water.is_some()) + GLOW_LISTS;
             pass_resources.ray_snapshot = self.rays.frame(&self.context, &table);
             table.begin_frame(&self.context.device, lists);
-            let water = scene_data.water.as_ref().map(|water| water.entity);
+            let water = scene_data.water.as_ref();
             let lists = self.camera_lists(&mut table, (&camera_for_buffer, water), delta_time);
             pass_resources.camera_lists = Arc::new(lists);
         }

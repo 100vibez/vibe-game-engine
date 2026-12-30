@@ -1146,6 +1146,48 @@
           0.0
         ]
       }
+    },
+    {
+      "name": "WaterDepth",
+      "default": {
+        "corner": [
+          0.0,
+          0.0
+        ],
+        "deepest": 2.0,
+        "highest": 0.0,
+        "loss": [
+          0.8999999761581421,
+          0.4000000059604645,
+          0.5
+        ],
+        "map": null,
+        "size": [
+          1.0,
+          1.0
+        ]
+      },
+      "fields": {
+        "loss": {
+          "kind": "vector"
+        },
+        "map": {
+          "kind": "asset",
+          "extensions": [
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "bmp",
+            "tga"
+          ]
+        }
+      },
+      "units": {
+        "deepest": "m",
+        "highest": "m",
+        "loss": "/m"
+      }
     }
   ]
 }

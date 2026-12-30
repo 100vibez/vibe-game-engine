@@ -1,23 +1,28 @@
 //! Draws the visible water: the mirrored picture over its own colour, which the scene lights.
 use super::pass::{entry, missing};
+use super::WaterParts;
 use crate::objects::{DrawObject, ObjectTable};
 use crate::pass::{surface_groups, NodeContext, NodeError, PassResources};
 use crate::pass::{SurfaceLayouts, SurfaceSamplers};
-use crate::pbr::{PbrPipeline, SurfaceEntry, SurfaceShader};
+use crate::pbr::{PbrPipeline, SurfaceEntry};
 use crate::timing::TimedEncoder;
 use crate::vertex::Vertex;
 use crate::work::{CountedDevice, CountedPass};
 use crate::HDR_FORMAT;
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType, Color,
-    CompareFunction, DepthBiasState, DepthStencilState, Device, FilterMode, FragmentState,
-    IndexFormat, LoadOp, Operations, PipelineLayoutDescriptor, RenderPassColorAttachment,
-    RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, Sampler, SamplerBindingType, SamplerDescriptor, ShaderStages,
-    StoreOp, TextureFormat, TextureSampleType, TextureView, TextureViewDimension, VertexState,
+    BindGroupLayoutEntry, BindingResource, BindingType, BlendState, Buffer, BufferBindingType,
+    Color, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState, DepthStencilState,
+    Device, FilterMode, FragmentState, IndexFormat, LoadOp, Operations, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
+    RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler, SamplerBindingType,
+    SamplerDescriptor, ShaderStages, StoreOp, TextureFormat, TextureSampleType, TextureView,
+    TextureViewDimension, VertexState,
 };
 
+/// The mirrored view with its depth, and the copy of the picture that has the bed, if the water
+/// reads one.
+type Pictures<'a> = (&'a [TextureView; 2], Option<&'a TextureView>);
 /// The picture that marks the pixels of the water, for the reflections on the screen.
 pub(crate) const MARKS_FORMAT: TextureFormat = TextureFormat::R8Unorm;
 
@@ -30,11 +35,10 @@ pub(super) struct Lookup {
 }
 
 impl Lookup {
-    /// With `marks` it also draws into a picture of the marks.
-    pub fn new(device: &Device, depth: TextureFormat, shader: SurfaceShader, marks: bool) -> Self {
-        let surfaces = PbrPipeline::new(device, HDR_FORMAT, Some(depth), shader);
-        let layout = water_layout(device);
-        let pipe = pipeline(device, depth, (&surfaces, &layout), marks);
+    pub fn new(device: &Device, depth: TextureFormat, parts: WaterParts) -> Self {
+        let surfaces = PbrPipeline::new(device, HDR_FORMAT, Some(depth), parts.shader);
+        let layout = water_layout(device, parts.copies_bed);
+        let pipe = pipeline(device, depth, (&surfaces, &layout), parts);
         let shadow_sampler = device.create_sampler(&SamplerDescriptor {
             label: Some("Level water shadows"),
             compare: Some(CompareFunction::LessEqual),
@@ -57,7 +61,7 @@ impl Lookup {
         r: &PassResources,
         table: &ObjectTable,
         (view, sampler): (&Buffer, &Sampler),
-        capture: &[TextureView; 2],
+        (capture, behind): Pictures<'_>,
     ) -> Result<[(u32, BindGroup); 6], NodeError> {
         let surfaces = &self.surfaces;
         let layouts = SurfaceLayouts {
@@ -70,16 +74,26 @@ impl Lookup {
         };
         let [shadows, effects] =
             surface_groups(ctx.bind_groups, surfaces.shader(), &layouts, &samplers, r)?;
+        // Nothing reads the last one without a map.
+        let map = map_of(r).unwrap_or(&capture[0]);
+        let mut entries = vec![
+            entry(0, view.as_entire_binding()),
+            entry(1, table.model_buffer().as_entire_binding()),
+            entry(2, BindingResource::Sampler(sampler)),
+            entry(3, BindingResource::TextureView(&capture[0])),
+            entry(4, BindingResource::TextureView(&capture[1])),
+            entry(5, BindingResource::TextureView(map)),
+        ];
+        if let Some(behind) = behind {
+            // The pass only reads the depth that it is drawn against, so it needs no copy.
+            let depth = r.targets.depth.as_deref().ok_or_else(|| missing("depth"))?;
+            entries.push(entry(6, BindingResource::TextureView(behind)));
+            entries.push(entry(7, BindingResource::TextureView(depth)));
+        }
         let water = ctx.bind_groups.get(&BindGroupDescriptor {
             label: Some("Level water surface"),
             layout: &self.layout,
-            entries: &[
-                entry(0, view.as_entire_binding()),
-                entry(1, table.model_buffer().as_entire_binding()),
-                entry(2, BindingResource::Sampler(sampler)),
-                entry(3, BindingResource::TextureView(&capture[0])),
-                entry(4, BindingResource::TextureView(&capture[1])),
-            ],
+            entries: &entries,
         });
         let sky = r.ibl_bind_group().ok_or_else(|| missing("sky"))?;
         let camera = &r.view()?.camera;
@@ -100,11 +114,12 @@ impl Lookup {
         r: &PassResources,
         (table, pieces): (&ObjectTable, &[&DrawObject]),
         view: (&Buffer, &Sampler),
-        (capture, marks): (&[TextureView; 2], Option<&TextureView>),
+        pictures: Pictures<'_>,
+        marks: Option<&TextureView>,
     ) -> Result<(), NodeError> {
         let hdr = r.targets.hdr.as_deref().ok_or_else(|| missing("HDR"))?;
         let depth = r.targets.depth.as_deref().ok_or_else(|| missing("depth"))?;
-        let groups = self.groups(ctx, r, table, view, capture)?;
+        let groups = self.groups(ctx, r, table, view, pictures)?;
         let lit = Some(drawn_over(hdr, LoadOp::Load));
         let marks = marks.map(|marks| Some(drawn_over(marks, LoadOp::Clear(Color::BLACK))));
         let colors: Vec<_> = std::iter::once(lit).chain(marks).collect();
@@ -131,6 +146,11 @@ impl Lookup {
     }
 }
 
+/// The picture with the depth of the water, once it is there.
+fn map_of(r: &PassResources) -> Option<&TextureView> {
+    r.water.as_ref()?.depth.as_ref()?.map.as_ref()
+}
+
 /// A picture that the water is drawn into.
 fn drawn_over(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {
     RenderPassColorAttachment {
@@ -144,8 +164,9 @@ fn drawn_over(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachm
     }
 }
 
-/// Group 2: the mirrored view, the table of objects, and what that view has seen.
-fn water_layout(device: &Device) -> BindGroupLayout {
+/// Group 2: the mirrored view, the table of objects, what that view has seen, the depth of the
+/// water, and with `copies_bed` the picture and the depth of what is behind the water.
+fn water_layout(device: &Device, copies_bed: bool) -> BindGroupLayout {
     let buffer = |ty| BindingType::Buffer {
         ty,
         has_dynamic_offset: false,
@@ -156,7 +177,7 @@ fn water_layout(device: &Device) -> BindGroupLayout {
         view_dimension: TextureViewDimension::D2,
         multisampled: false,
     };
-    let types = [
+    let mut types = vec![
         (ShaderStages::FRAGMENT, buffer(BufferBindingType::Uniform)),
         (
             ShaderStages::VERTEX,
@@ -171,7 +192,16 @@ fn water_layout(device: &Device) -> BindGroupLayout {
             picture(TextureSampleType::Float { filterable: true }),
         ),
         (ShaderStages::FRAGMENT, picture(TextureSampleType::Depth)),
+        (
+            ShaderStages::FRAGMENT,
+            picture(TextureSampleType::Float { filterable: true }),
+        ),
     ];
+    if copies_bed {
+        let light = picture(TextureSampleType::Float { filterable: true });
+        types.push((ShaderStages::FRAGMENT, light));
+        types.push((ShaderStages::FRAGMENT, picture(TextureSampleType::Depth)));
+    }
     let entries: Vec<_> = (0..)
         .zip(types)
         .map(|(binding, (visibility, ty))| BindGroupLayoutEntry {
@@ -201,11 +231,23 @@ fn before_the_ground(format: TextureFormat) -> DepthStencilState {
     }
 }
 
+/// The lit picture, and the marks for the reflections on the screen.
+fn drawn_into(parts: WaterParts) -> Vec<Option<ColorTargetState>> {
+    let lit = ColorTargetState {
+        format: HDR_FORMAT,
+        blend: (parts.has_depth && !parts.copies_bed)
+            .then_some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        write_mask: ColorWrites::ALL,
+    };
+    let marks = parts.hides_rays.then(|| MARKS_FORMAT.into());
+    std::iter::once(lit).chain(marks).map(Some).collect()
+}
+
 fn pipeline(
     device: &Device,
     depth: TextureFormat,
     (surfaces, water): (&PbrPipeline, &BindGroupLayout),
-    marks: bool,
+    parts: WaterParts,
 ) -> RenderPipeline {
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("Level water lookup"),
@@ -222,13 +264,16 @@ fn pipeline(
     });
     let source = surfaces.shader().source(SurfaceEntry::LevelWater);
     let module = crate::shader::create_shader_module(device, &source, "Level water");
-    let lit = Some(HDR_FORMAT.into());
-    let (entry_point, targets) = if marks {
-        let marks = Some(MARKS_FORMAT.into());
-        ("water_pixel_marked", vec![lit, marks])
-    } else {
-        ("water_pixel", vec![lit])
+    let mirrors = [("mirrors_view", f64::from(u8::from(parts.mirrors_view)))];
+    let entry_point = match (parts.has_depth, parts.copies_bed, parts.hides_rays) {
+        (false, _, false) => "water_pixel",
+        (false, _, true) => "water_pixel_marked",
+        (true, false, false) => "water_over_bed",
+        (true, false, true) => "water_over_bed_marked",
+        (true, true, false) => "water_with_bed",
+        (true, true, true) => "water_with_bed_marked",
     };
+    let targets = drawn_into(parts);
     device.make_render_pipeline(&RenderPipelineDescriptor {
         label: Some("Level water lookup"),
         layout: Some(&layout),
@@ -242,7 +287,10 @@ fn pipeline(
             module: &module,
             entry_point: Some(entry_point),
             targets: &targets,
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions {
+                constants: &mirrors,
+                ..Default::default()
+            },
         }),
         primitive: Default::default(),
         depth_stencil: Some(before_the_ground(depth)),

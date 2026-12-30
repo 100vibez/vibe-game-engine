@@ -9,12 +9,16 @@ use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
 use vibe_renderer::rays::{Hit, Query, RasterRaySnapshot, Ray, RayError, RayPreference};
 use vibe_renderer::work::CountedDevice;
-use vibe_renderer::{Material, Mesh, RenderConfig, RenderContext, RenderError};
+use vibe_renderer::{
+    LevelWater, Material, Mesh, RenderConfig, RenderContext, RenderError, WaterDepth,
+};
 
 use super::RenderState;
 use crate::asset_loading::Stores;
 use crate::render::extraction::extract_scene_data;
 use crate::render::{test_gpu, TextureSettings};
+
+mod two_heights;
 
 fn state() -> Option<RenderState> {
     test_gpu::keep_driver_loaded();
@@ -406,4 +410,20 @@ fn req_rnd_157_what_casts_no_shadow_is_not_among_the_rays_of_a_lamp() {
     // Told to cast again, it is found.
     world.insert(free, Mesh::cube());
     assert_eq!(found(frame(&mut state, &mut world, &rays)), [true; 3]);
+}
+
+#[test]
+fn req_rnd_163_the_rays_of_a_lamp_go_through_water_with_a_depth() {
+    let Some(mut state) = state() else {
+        return;
+    };
+    let mut world = World::new();
+    let place = Transform::from_scale(Vec3::new(8., 1., 8.));
+    let sheet = (place, Mesh::plane(), Material::default());
+    let water = world.spawn(sheet);
+    world.insert(water, (LevelWater { ripples: 0. },));
+    let down = [Ray::new(Vec3::new(0.12, 2., 0.13), Vec3::NEG_Y, 0., 5.)];
+    assert!(frame(&mut state, &mut world, &down)[0].found());
+    world.insert(water, (WaterDepth::default(),));
+    assert!(!frame(&mut state, &mut world, &down)[0].found());
 }

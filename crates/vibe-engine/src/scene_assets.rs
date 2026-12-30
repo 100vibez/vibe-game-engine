@@ -14,7 +14,9 @@ use vibe_assets::{
     AssetReader, AssetRoot,
 };
 use vibe_audio::{AudioSource, Surface};
-use vibe_renderer::{Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, TextOnScreen};
+use vibe_renderer::{
+    Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, TextOnScreen, WaterDepth,
+};
 use vibe_scene::{EntityData, SceneError, SceneSources};
 
 use crate::asset_handles::pictures_of;
@@ -435,7 +437,7 @@ fn picture_of_sheet(sheet: &str, root: &AssetRoot, reader: &AssetReader) -> Resu
     Ok(picture.as_str().to_owned())
 }
 
-/// The pictures that the `Material`, the `Sprite` and the `Skybox` of an entity name, the font
+/// The pictures that the `Material`, `Sprite`, `Skybox` and `WaterDepth` of an entity name, the font
 /// that its `TextOnScreen`, its `TextInWorld` and its `Menu` name, the tiles that its
 /// `TileLayer` names, the sound that its `AudioSource` names, and the file of its `Surface`.
 fn files_named_by(entity: &EntityData) -> Vec<String> {
@@ -453,6 +455,8 @@ fn files_named_by(entity: &EntityData) -> Vec<String> {
     if let Some(sky) = sky.and_then(|data| data.to_value::<Skybox>().ok()) {
         files.extend(sky.picture);
     }
+    let water = entity.get_component("WaterDepth");
+    files.extend(water.and_then(|data| data.to_value::<WaterDepth>().ok()?.map));
     let text = entity.get_component("TextOnScreen");
     if let Some(text) = text.and_then(|data| data.to_value::<TextOnScreen>().ok()) {
         files.extend(text.look.font);

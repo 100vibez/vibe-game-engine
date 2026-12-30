@@ -27,7 +27,8 @@ fn blocks_of_level(level: &Level, content: TextureContent) -> Result<Vec<u8>, En
     let (width, height, pixels) = (level.width, level.height, &level.pixels);
     let row = width as usize * content.channels();
     let (view, format) = match content {
-        TextureContent::Color | TextureContent::PremultipliedColor => {
+        // The importer gives no numbers to an encoder.
+        TextureContent::Color | TextureContent::PremultipliedColor | TextureContent::Numbers => {
             (ImageView::rgba8(pixels, width, height, row), Format::Bc7)
         }
         TextureContent::Normal | TextureContent::MetallicRoughness => {
