@@ -75,11 +75,12 @@ fn req_rnd_163_each_colour_of_the_bed_has_its_own_loss() {
                 light_at(&pond(EYE, -depth, bed, water), &config, Vec3::ZERO)
             };
             let bare = require_gpu!(light(0.8, false)) - light(0., false).expect("same GPU");
+            assert!(bare.min_element() > 0.1, "a bed without a colour");
             let seen = [0.8, 0.].map(|grey| light(grey, true).expect("same GPU"));
             let through = (seen[0] - seen[1]) / bare;
             let expected = left(EYE, depth);
             println!("{surface:?} {depth} m: {through:.4} of the bed, {expected:.4}");
-            assert!((through - expected).abs().max_element() < 0.01);
+            assert!(through.is_finite() && (through - expected).abs().max_element() < 0.01);
         }
     }
 }
@@ -105,6 +106,7 @@ fn req_rnd_163_what_stands_in_the_water_has_its_own_depth() {
     let stone = light(WaterBed::FromPicture, true, -4.).expect("same GPU");
     let blended = light(WaterBed::Blended, true, -4.).expect("same GPU");
     println!("bed at 20 cm {shallow:.3}, stone {stone:.3}, blended {blended:.3}");
+    assert!(shallow.min_element() > 0.1 && stone.min_element() > 0.1);
     assert!((stone / shallow - Vec3::ONE).abs().max_element() < 0.02);
     assert!(blended.y < 0.3 * shallow.y, "the control has no deep water");
 }
@@ -159,4 +161,42 @@ fn req_rnd_163_ripples_move_the_bed_and_not_what_stands_before_the_water() {
         red += u32::from(b.0[0] > 50.);
     }
     assert!(red > 100, "there is no post");
+}
+
+// The four pixels that are mixed at a place have rays of their own. With one height for all of
+// them, a strip a few millimetres above the water counted as below it at its near edge.
+#[test]
+fn req_rnd_163_what_lies_just_above_the_water_does_not_come_into_its_ripples() {
+    let picture = |way: (Surface, WaterBed), above: f32, glow: f32| {
+        let eye = Vec3::new(0., 1.5, 4.);
+        let mut scene = pond(eye, -2., matte(0., 0., 0.), Some((Vec3::ZERO, 2.)));
+        for strip in 0..8 {
+            let plane = scene.doc.spawn_plane().scale(6., 1., 0.4);
+            let plane = plane.position(0., above, 1. - 1.5 * strip as f32);
+            plane.material(glowing(Vec3::X, glow)).build();
+        }
+        let mut renderer = scene.renderer(&config(way.0, way.1))?;
+        Some(renderer.render_hdr(4).expect("a picture"))
+    };
+    for surface in [Surface::Deferred, Surface::Forward] {
+        // The last one is the control: water that reads no picture.
+        for (above, water_bed) in [
+            (0.002, WaterBed::FromPicture),
+            (0.01, WaterBed::FromPicture),
+            (0.04, WaterBed::FromPicture),
+            (0.002, WaterBed::Blended),
+        ] {
+            let way = (surface, water_bed);
+            let dark = require_gpu!(picture(way, above, 0.));
+            let bright = picture(way, above, 100.).expect("same GPU");
+            let pairs = dark.pixels().zip(bright.pixels());
+            let more: Vec<f32> = pairs.map(|(a, b)| b.0[0] - a.0[0]).collect();
+            let of_the_strips = more.iter().filter(|more| **more > 50.).count();
+            let in_the_water = more.iter().filter(|more| (0.05..=50.).contains(*more));
+            let in_the_water = in_the_water.count();
+            println!("{way:?} {above} m above: {in_the_water} pixels, {of_the_strips} of strips");
+            assert!(of_the_strips > 1000 && more.iter().all(|more| more.is_finite()));
+            assert_eq!(in_the_water, 0, "strips above the water are seen in it");
+        }
+    }
 }

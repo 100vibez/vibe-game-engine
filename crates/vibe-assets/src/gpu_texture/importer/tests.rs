@@ -405,4 +405,10 @@ fn numbers_are_kept_as_they_are_whatever_the_settings_say() {
     assert_eq!(encoder.calls.load(Ordering::Relaxed), calls);
     assert!(!map.is_compressed);
     assert_eq!(map.levels, [[200, 50, 100, 255].repeat(64)]);
+
+    // Asked for together with a colour, it takes nothing from that one.
+    let both = [TextureContent::Color, TextureContent::Numbers];
+    let both = importer.import_with("map", &png(8, 8, 200), &both, settings);
+    let both = both.expect("a picture");
+    assert_eq!(both, [import(TextureContent::Color), map]);
 }

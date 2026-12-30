@@ -74,8 +74,16 @@ fn half_shaded(is_water: bool) -> TestScene {
     scene
 }
 
-/// The green light across the edge of the shadow, from 0 for the least to 1 for the most.
-fn edge(scene: &TestScene, config: &RenderConfig) -> Option<(Vec<f32>, image::RgbaImage)> {
+/// The green light across the edge of a shadow.
+struct Edge {
+    /// From 0 for the least to 1 for the most.
+    parts: Vec<f32>,
+    /// The most, which is beside the shadow.
+    most: f32,
+    picture: image::RgbaImage,
+}
+
+fn edge(scene: &TestScene, config: &RenderConfig) -> Option<Edge> {
     let mut renderer = scene.renderer(config)?;
     // The shadow of the rays comes in within eight frames after its scene is made.
     let picture = renderer.render_hdr(40).expect("a picture");
@@ -85,11 +93,17 @@ fn edge(scene: &TestScene, config: &RenderConfig) -> Option<(Vec<f32>, image::Rg
         picture.get_pixel(x, y).0[1]
     };
     let light: Vec<f32> = (-12..=12).map(at).collect();
+    // The least and the most of some numbers say nothing about one that is none.
+    assert!(light.iter().all(|light| light.is_finite() && *light > 0.));
     let least = light.iter().copied().fold(f32::MAX, f32::min);
     let most = light.iter().copied().fold(0., f32::max);
     assert!(most > least + 0.01, "there is no shadow");
     let parts = light.iter().map(|light| (light - least) / (most - least));
-    Some((parts.collect(), renderer.render(1).expect("a picture")))
+    Some(Edge {
+        parts: parts.collect(),
+        most,
+        picture: renderer.render(1).expect("a picture"),
+    })
 }
 
 // The water reads the shadow maps for its own light and the bed has the shadow of the rays. In
@@ -105,24 +119,26 @@ fn req_rnd_163_a_wide_lamps_shadow_has_its_soft_edge_in_clear_shallow_water() {
         ..config(tier)
     };
     let rays = Some(RayPreference::Hardware);
-    let (bed, picture) = require_gpu!(edge(&half_shaded(false), &with(QualityTier::High, rays)));
-    let off = |other: &[f32]| {
-        let parts = other.iter().zip(&bed).map(|(a, b)| (a - b).abs());
-        parts.fold(0., f32::max)
+    let bed = require_gpu!(edge(&half_shaded(false), &with(QualityTier::High, rays)));
+    let off = |other: &Edge| {
+        let parts = other.parts.iter().zip(&bed.parts);
+        parts.map(|(a, b)| (a - b).abs()).fold(0., f32::max)
     };
     let maps = with(QualityTier::High, None);
-    let (maps, _) = edge(&half_shaded(false), &maps).expect("same GPU");
+    let maps = edge(&half_shaded(false), &maps).expect("same GPU");
     println!("the edge by the maps is {:.3} off", off(&maps));
     assert!(off(&maps) > 0.2, "rays and maps give the same shadow");
-    let mut pictures = vec![picture];
+    let mut pictures = vec![bed.picture.clone()];
     for tier in LEVELS {
-        let (water, picture) = edge(&half_shaded(true), &with(tier, rays)).expect("same GPU");
+        let water = edge(&half_shaded(true), &with(tier, rays)).expect("same GPU");
+        let left = water.most / bed.most;
         println!(
-            "{tier:?}: the edge is {:.3} off that on the bare bed",
+            "{tier:?}: the edge is {:.3} off, {left:.3} of the light",
             off(&water)
         );
+        assert!((0.5..0.98).contains(&left), "there is no water");
         assert!(off(&water) < 0.05);
-        pictures.push(picture);
+        pictures.push(water.picture);
     }
     save_row(
         &pictures,
@@ -157,6 +173,7 @@ fn pond(far: f32, is_water: bool) -> TestScene {
             map: Some(file.to_string_lossy().into_owned()),
             corner: [-0.5, -0.5],
             size: [1., 1.],
+            ..Default::default()
         };
         lay_water(&mut scene, 40., &depth, 1.);
     }
@@ -199,7 +216,9 @@ fn req_rnd_163_each_level_shows_the_bed_near_and_covers_it_far_from_the_shore() 
                 red(light[1]) < 0.9 * red(bare[1]),
                 "deep water as red as sand"
             );
+            // From farther away the water mirrors more, so this holds for a walker alone.
             let off = (light[0][1] / bare[0][1] - 1.).abs();
+            assert!(off.is_finite());
             assert!(far > 10. || off < 0.1, "2 cm of water hide the bed");
             pictures.push(picture);
         }

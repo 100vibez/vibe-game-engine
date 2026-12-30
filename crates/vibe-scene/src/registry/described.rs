@@ -236,6 +236,7 @@ fn water_depth() -> ComponentType {
         .field("loss", FieldKind::Vector)
         .unit("loss", PER_METRE)
         .unit("deepest", METRES)
+        .unit("highest", METRES)
         .field("map", FieldKind::asset(&PICTURES))
 }
 

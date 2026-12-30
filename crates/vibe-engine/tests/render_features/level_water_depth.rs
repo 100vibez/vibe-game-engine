@@ -44,7 +44,8 @@ impl Pond {
             let sheet = sheet.component("LevelWater", &LevelWater { ripples: 0. });
             sheet.component("WaterDepth", depth).build();
         }
-        scene.sun(DirectionalLight::new(self.sun, Vec3::ONE).with_intensity(2.));
+        let sun = DirectionalLight::new(self.sun, Vec3::ONE).with_intensity(2.);
+        scene.sun(sun.with_shadows(true));
         scene
     }
 
@@ -98,6 +99,7 @@ fn req_rnd_163_the_bed_and_the_colour_follow_the_law_of_loss_at_known_depths() {
         (Surface::Deferred, WaterReflection::SkyAndProbes),
         (Surface::Deferred, WaterReflection::MirroredView),
         (Surface::Forward, WaterReflection::SkyAndProbes),
+        (Surface::Forward, WaterReflection::MirroredView),
     ];
     for (surface, reflection) in versions {
         let config = config(surface, reflection);
@@ -117,40 +119,58 @@ fn req_rnd_163_the_bed_and_the_colour_follow_the_law_of_loss_at_known_depths() {
             Some(pond.light(&config, &[[0., 0.]])?[0])
         };
         let bare = require_gpu!(light(0.8, Vec3::ZERO, None));
-        assert!(bare.min_element() > 0.1, "a dark bed of {bare}");
         let black = light(0., Vec3::ZERO, None).expect("same GPU");
+        let bed = bare - black;
         let deep = |colour| light(0., colour, Some(200.)).expect("same GPU");
         let own_colour = deep(Vec3::ONE * 0.5) - deep(Vec3::ZERO);
+        // The same colour as ground, less what the surface mirrors.
+        let ground = light(0.5, Vec3::ZERO, None).expect("same GPU") - black;
+        let of_ground = own_colour / ground / (1. - expected(EYE, LOSS, 1.).1);
+        println!("{surface:?} {reflection:?}: bed {bed}, own colour {of_ground} of ground");
+        assert!(bed.min_element() > 0.1 && own_colour.min_element() > 0.1);
+        assert!((of_ground - Vec3::ONE).abs().max_element() < 0.03);
         for depth in [0.5, 1., 2.] {
             let at = |bed, colour| light(bed, colour, Some(depth)).expect("same GPU");
             let glare = at(0., Vec3::ZERO);
             let (kept, mirrored) = expected(EYE, LOSS, depth);
             // The bed is seen through one clearness for all colours, the mean of the three.
-            let through = (at(0.8, Vec3::ZERO) - glare) / (bare - black);
+            let through = (at(0.8, Vec3::ZERO) - glare) / bed;
             let share = kept.element_sum() / 3. * (1. - mirrored);
             println!("{surface:?} {reflection:?} {depth} m: {through:.4} of the bed, {share:.4}");
             assert!((through - Vec3::splat(share)).abs().max_element() < 0.01);
             // The colour of the water comes in by depth, each part of it on its own.
             let own = (at(0., Vec3::ONE * 0.5) - glare) / own_colour;
             println!("  {own:.4} of its own colour, {:.4}", Vec3::ONE - kept);
+            // The largest of three numbers says nothing about one that is none.
+            assert!(through.is_finite() && own.is_finite());
             assert!((own - (Vec3::ONE - kept)).abs().max_element() < 0.01);
         }
     }
 }
 
-/// A map of five points along X, 1 m apart around the middle of the water, whose depth is given in parts of the greatest one.
+/// A map of five points along X, 1 m apart around the middle of the water, whose depth is given
+/// in parts of the greatest one.
 fn map(name: &str, depths: [f32; 5]) -> WaterDepth {
-    let picture = image::RgbaImage::from_fn(5, 2, |x, _| {
-        let depth = depths[x as usize];
+    let points = depths.map(|depth| {
         let root = (depth.abs().sqrt() * 255.).round() as u8;
         let (red, blue) = if depth > 0. { (root, 0) } else { (0, root) };
-        image::Rgba([red, 0, blue, 255])
+        [red, 0, blue]
+    });
+    map_of(name, &points)
+}
+
+/// A map of these points along X, over 4 m around the middle of the water.
+fn map_of(name: &str, points: &[[u8; 3]]) -> WaterDepth {
+    let picture = image::RgbaImage::from_fn(points.len() as u32, 2, |x, _| {
+        let [red, green, blue] = points[x as usize];
+        image::Rgba([red, green, blue, 255])
     });
     let file = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("water_{name}.png"));
     picture.save(&file).expect("a picture");
     WaterDepth {
         loss: [1.; 3],
         deepest: 1.,
+        highest: 0.,
         map: Some(file.to_string_lossy().into_owned()),
         corner: [-2. / SIDE, -2. / SIDE],
         size: [4. / SIDE, 4. / SIDE],
@@ -186,6 +206,50 @@ fn req_rnd_163_the_map_says_the_depth_between_its_points() {
         let share = kept.x * (1. - mirrored);
         println!("{:?}: {:.4} of the bed, {share:.4}", places[i], through(i));
         assert!((through(i) - share).abs() < 0.012);
+    }
+}
+
+// `scripts/test_water_depth.py` makes these two points from a bank of 30 cm beside water of 5 cm.
+// The water has to begin at 0.3 / 0.35 of the way between them, and is all there 3 cm deeper.
+#[test]
+fn req_rnd_163_the_shore_lies_between_the_points_of_the_map() {
+    // With the shore in the middle of the picture.
+    const DRY: f32 = 4. * 0.3 / 0.35;
+    let water = WaterDepth {
+        loss: [200.; 3],
+        deepest: 0.05,
+        highest: 0.3,
+        corner: [-DRY / SIDE, -2. / SIDE],
+        ..map_of("bank", &[[0, 0, 255], [255, 32, 0]])
+    };
+    let at_depth = |depth: f32| [depth * 4. / 0.35, 0.];
+    let places = [-0.004, 0.015, 0.032, 0.045].map(at_depth);
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let config = config(surface, WaterReflection::SkyAndProbes);
+        let eye = Vec3::new(0.2, 1.2, 0.1);
+        let light = |bed, water: Option<&WaterDepth>| {
+            let pond = Pond {
+                bed,
+                colour: Vec3::ZERO,
+                water: water.cloned(),
+                eye,
+                sun: Vec3::new(1., -1., 0.).normalize(),
+            };
+            pond.light(&config, &places)
+        };
+        let bare = require_gpu!(light(0.8, None));
+        let black = light(0., None).expect("same GPU");
+        let [seen, glare] = [0.8, 0.].map(|bed| light(bed, Some(&water)).expect("same GPU"));
+        assert!(bare[0].min_element() > 0.1);
+        assert_eq!(seen[0], bare[0], "there is water on the bank");
+        for (i, (depth, begun)) in [(1, (0.015, 0.5)), (2, (0.032, 1.)), (3, (0.045, 1.))] {
+            let through = (seen[i] - glare[i]).x / (bare[i] - black[i]).x;
+            let place = Vec3::new(places[i][0], 0., 0.);
+            let (kept, mirrored) = expected(eye - place, water.loss, depth);
+            let share = 1. - begun * (1. - kept.x * (1. - mirrored));
+            println!("{surface:?} at {depth} m: {through:.4} of the bed, {share:.4}");
+            assert!((through - share).abs() < 0.04);
+        }
     }
 }
 

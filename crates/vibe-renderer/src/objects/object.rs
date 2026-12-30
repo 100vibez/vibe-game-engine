@@ -31,6 +31,9 @@ pub struct DrawObject {
     pub cast_shadows: bool,
     /// Whether its material hides the repeats of its maps (REQ-RND-085). Only for solid objects.
     pub hides_repeats: bool,
+    /// Whether it is a part of the level water of the scene. It is chosen for the whole entity
+    /// when the table is made, the same for every view (REQ-RND-093).
+    pub is_water: bool,
     /// Row of the table with the transform and the values of the material.
     pub row: u32,
     /// Place in the mesh.

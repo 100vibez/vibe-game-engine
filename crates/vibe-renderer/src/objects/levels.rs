@@ -49,9 +49,10 @@ pub struct Leveled {
     /// Its size as a part of the height of the picture at which each level gives way to the
     /// next, from large to small.
     pub sizes: Arc<[f32]>,
-    /// How many levels have objects. After the last there may be a size below which nothing is
-    /// drawn.
-    pub count: usize,
+    /// Of each level whether it has objects. One without them shows nothing to the camera, but
+    /// no other view may lose by it what the camera sees. After the last level there may be a
+    /// size below which nothing is drawn.
+    pub has_objects: Arc<[bool]>,
 }
 
 /// Who asks for a level.
@@ -157,14 +158,21 @@ fn level_at(size: f32, sizes: &[f32], larger: f32) -> usize {
     sizes.iter().take_while(|at| size < **at * larger).count()
 }
 
-/// The level that is `steps` coarser than the one that the camera sees, for a thing of which
-/// `count` levels have objects.
-fn coarser(seen: usize, steps: usize, count: usize) -> usize {
-    // From `count` on the thing is too small for the camera, and stays away.
-    if seen >= count {
+/// The coarsest level that is at most `steps` coarser than the one that the camera sees and has
+/// objects, for a thing with these [`Leveled::has_objects`].
+fn coarser(seen: usize, steps: usize, has_objects: &[bool]) -> usize {
+    // What the camera does not see stays away, also where the next level has objects again: after
+    // the last level, and at one without objects.
+    if !has_objects.get(seen).is_some_and(|has| *has) {
         return seen;
     }
-    (seen + steps).min(count - 1)
+    last_with_objects(seen.saturating_add(steps), has_objects)
+}
+
+/// The last level up to `level` that has objects. Without one the thing has none there.
+fn last_with_objects(level: usize, has_objects: &[bool]) -> usize {
+    let mut up_to = has_objects.iter().take(level.saturating_add(1));
+    up_to.rposition(|has| *has).unwrap_or(level)
 }
 
 /// The size of a ball on a picture, as a part of its height.
@@ -189,7 +197,8 @@ fn level_on_sun_map(
     }
     // The map does not know how large the picture shows the thing, so what the camera may see
     // keeps its shadow.
-    level_at(radius / reach * IN_SHADOWS, &thing.sizes, larger).min(thing.count - 1)
+    let level = level_at(radius / reach * IN_SHADOWS, &thing.sizes, larger);
+    last_with_objects(level, &thing.has_objects)
 }
 
 impl Chosen {
@@ -415,7 +424,7 @@ impl ObjectTable {
             match viewer {
                 Viewer::Camera | Viewer::Shown => self.levels.chosen[index].level,
                 Viewer::Coarser { steps } => {
-                    coarser(self.levels.chosen[index].level, steps, thing.count)
+                    coarser(self.levels.chosen[index].level, steps, &thing.has_objects)
                 }
                 Viewer::Place { eye, focal } => level(size_from(eye, focal, &self.ball_of(index))),
                 Viewer::SunMap { reach, texel } => {
