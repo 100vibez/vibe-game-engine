@@ -9,6 +9,9 @@ use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+mod in_effect;
+pub use in_effect::{rows_in_effect, rows_left_out};
+
 /// Named looks that one scene can hold.
 pub const MAX_LOOKS: usize = 15;
 
@@ -31,6 +34,22 @@ impl Default for BandEdge {
             soft: 0.05,
         }
     }
+}
+
+/// The air that the surfaces of a look stand for, more than their distance says
+/// (REQ-RND-160): a backing a short way off that stands for wood much deeper, a hill that
+/// stands for the haze of a valley. The fog of the scene counts it once, with the fog of the
+/// distance and with the same light. Without fog there is no air.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LookAir {
+    /// The optical depth for red, green and blue: of the light of the surface,
+    /// `exp(-depth)` comes through it. Not below 0.
+    pub depth: [f32; 3],
+    /// The same where the surface is seen away from the sun, in fog that has a second
+    /// colour (REQ-RND-159). `None`: as `depth`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub away: Option<[f32; 3]>,
 }
 
 /// How the surfaces that name this look are lit: in bands, with a colour for their shadows.
@@ -58,6 +77,12 @@ pub struct SurfaceLook {
     pub shade: Vec3,
     /// Multiplies bounced and ambient light where only a cast shadow keeps the sun away.
     pub cast: Vec3,
+    /// Whether the surfaces are lit in bands. Without, they are lit as surfaces that name no
+    /// look, and the look only says what air they stand for.
+    pub bands: bool,
+    /// The air that the surfaces stand for, more than their distance says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub air: Option<LookAir>,
 }
 
 impl Default for SurfaceLook {
@@ -70,6 +95,8 @@ impl Default for SurfaceLook {
             cast_soft: 0.25,
             shade: Vec3::ONE,
             cast: Vec3::ONE,
+            bands: true,
+            air: None,
         }
     }
 }
@@ -94,8 +121,25 @@ impl SurfaceLook {
             .clamp(0.0, 1.0)
     }
 
-    /// The row of the table for this look.
+    /// The row of the table for this look: its bands, if it has any, and its air.
     fn row(&self) -> LookUniform {
+        let depth = |[r, g, b]: [f32; 3]| [r.max(0.0), g.max(0.0), b.max(0.0), 0.0];
+        let air = self.air.unwrap_or_default();
+        // Without bands the row is that of no look, which the shader lights as without one.
+        let lit = if self.bands {
+            self.banded()
+        } else {
+            LookUniform::default()
+        };
+        LookUniform {
+            air: depth(air.depth),
+            air_away: depth(air.away.unwrap_or(air.depth)),
+            ..lit
+        }
+    }
+
+    /// The row of the bands of this look, without its air.
+    fn banded(&self) -> LookUniform {
         let mut edges: Vec<BandEdge> = self.edges.iter().take(2).copied().collect();
         if edges.is_empty() {
             edges.push(BandEdge::default());
@@ -120,6 +164,8 @@ impl SurfaceLook {
             high: band(2).extend(0.0).to_array(),
             shade: self.shade.max(Vec3::ZERO).extend(0.0).to_array(),
             cast: self.cast.max(Vec3::ZERO).extend(0.0).to_array(),
+            air: [0.0; 4],
+            air_away: [0.0; 4],
         }
     }
 }
@@ -154,6 +200,10 @@ pub struct LookUniform {
     shade: [f32; 4],
     /// The colour of cast shadows (rgb).
     cast: [f32; 4],
+    /// The optical depth of the air that the surface stands for (rgb), REQ-RND-160.
+    air: [f32; 4],
+    /// The same where it is seen away from the sun (rgb).
+    air_away: [f32; 4],
 }
 
 /// The rows of the table: the look of materials that name none, then the named looks.
@@ -202,6 +252,22 @@ impl LookNames {
             rows[0] = default.row();
         }
         rows
+    }
+
+    /// The rows of the looks of a scene that have no bands, as bits. Bit 0 is that of the look
+    /// of materials that name none: set where the scene chooses none, or one without bands. A
+    /// row whose look the scene does not hold is not among them.
+    pub fn without_bands(&mut self, looks: &SurfaceLooks) -> u32 {
+        let chosen = looks.default_look.as_deref();
+        let default = looks.looks.iter().find(|look| Some(&*look.name) == chosen);
+        let mut bits = u32::from(default.is_none_or(|look| !look.bands));
+        for look in looks.looks.iter().take(MAX_LOOKS) {
+            let row = self.row_of(Some(&look.name));
+            if row > 0 {
+                bits = (bits & !(1 << row)) | (u32::from(!look.bands) << row);
+            }
+        }
+        bits
     }
 }
 
@@ -260,6 +326,70 @@ mod tests {
         assert_eq!(rows[0], rows[2]);
         assert_eq!(names.row_of(Some("wood")), 1);
         assert_eq!(names.row_of(None), 0);
+    }
+
+    // REQ-RND-160, criterion 6
+    #[test]
+    fn req_rnd_160_the_air_of_a_look_stands_in_its_row() {
+        assert_eq!(two_edges().row().air, [0.0; 4], "no air by default");
+        assert_eq!(two_edges().row().air_away, [0.0; 4]);
+        let air = LookAir {
+            depth: [0.3, 0.2, -0.1],
+            away: None,
+        };
+        let look = SurfaceLook {
+            air: Some(air),
+            ..two_edges()
+        };
+        assert_eq!(look.row().air, [0.3, 0.2, 0.0, 0.0], "no depth below 0");
+        assert_eq!(
+            look.row().air_away,
+            [0.3, 0.2, 0.0, 0.0],
+            "as towards the sun"
+        );
+        assert_eq!(look.row().low[3], 1.0, "its bands stay");
+        let two = SurfaceLook {
+            air: Some(LookAir {
+                away: Some([0.1, 0.1, 0.1]),
+                ..air
+            }),
+            ..two_edges()
+        };
+        assert_eq!(two.row().air_away, [0.1, 0.1, 0.1, 0.0]);
+    }
+
+    // REQ-RND-160, criterion 5
+    #[test]
+    fn req_rnd_160_a_look_without_bands_has_the_row_of_no_look_and_its_air() {
+        let look = SurfaceLook {
+            bands: false,
+            air: Some(LookAir {
+                depth: [0.3, 0.2, 0.1],
+                away: None,
+            }),
+            ..two_edges()
+        };
+        let row = look.row();
+        let empty = LookUniform::default();
+        assert_eq!(row.low, empty.low, "the mark of a look is not set");
+        assert_eq!(
+            (row.edges, row.middle, row.high),
+            (empty.edges, empty.middle, empty.high)
+        );
+        assert_eq!(row.air, [0.3, 0.2, 0.1, 0.0]);
+    }
+
+    // REQ-RND-160, criterion 6
+    #[test]
+    fn req_rnd_160_a_scene_file_names_the_air_and_an_older_look_reads_as_before() {
+        let text = r#"{"name":"hill","bands":false,"air":{"depth":[0.4,0.5,0.6]}}"#;
+        let read: SurfaceLook = serde_json::from_str(text).expect("the look is read");
+        assert!(!read.bands);
+        assert_eq!(read.air.expect("its air").depth, [0.4, 0.5, 0.6]);
+        let older: SurfaceLook = serde_json::from_str(r#"{"name":"toon"}"#).expect("read");
+        assert!(older.bands);
+        assert_eq!(older.air, None);
+        assert_eq!(older, SurfaceLook::named("toon"));
     }
 
     #[test]
