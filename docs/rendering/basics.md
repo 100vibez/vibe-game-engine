@@ -320,7 +320,7 @@ In a scene file the same is `"Terrain": { "folder": "ground/valley" }`. The head
 - **A road** that the folder marks is left out of the ground, so that the model of the road lies in the cut.
 - **Terrain** in the [project settings](../editor/projects-and-scenes.md#project-settings), `terrain` in code, says how finely it is drawn: `Low` and `Medium` with posts four times and twice as far apart as `High` at the same distance, `Ultra` with the finest posts further out, `Off` not at all ([REQ-RND-162](../requirements/rendering/REQ-RND-162.md)).
 
-What it does not do yet: the colour near the eye is the one colour of each post, without materials; the whole folder is read in the frame in which the entity appears; a scene draws one terrain; and the ground is not in the shadow maps of lamps, in reflection probes, in the mirror of water or in bounced light. It is drawn with `Surface::Deferred` only. The reasons and the measured cost: [ADR-0230](../decisions/ADR-0230-ground-from-a-grid-of-heights.md).
+What it does not do yet: the colour near the eye is the one colour of each post, without materials; the whole folder is read in the frame in which the entity appears; a scene draws one terrain; and the ground is not in the shadow maps of lamps, in reflection probes, in the mirror of water or in bounced light. It is drawn with `Surface::Deferred` only ([ADR-0230](../decisions/ADR-0230-ground-from-a-grid-of-heights.md) has the reasons and the measured cost).
 
 ## Parents and children
 
