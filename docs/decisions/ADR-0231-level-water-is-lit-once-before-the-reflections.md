@@ -75,13 +75,15 @@ Cost on an Apple M5 at 2560 × 1440, release build, the pond of 110 × 75 m from
 
 | | Sky and probes | Mirrored view |
 |---|---|---|
-| Without a wind | 2.03 ms | 2.30 ms |
-| 4 waves, 6 looks | 2.22 | 2.77 |
-| 8 waves, 8 looks | 2.32 | 2.97 |
-| 12 waves, 10 looks | 2.41 | 3.18 |
-| 16 waves, 16 looks | 2.50 | 3.68 |
+| Without a wind | 2.03 ms | 2.29 ms |
+| 4 waves, 6 looks | 2.23 | 2.80 |
+| 8 waves, 8 looks | 2.32 | 2.99 |
+| 12 waves, 10 looks | 2.41 | 3.20 |
+| 16 waves, 16 looks | 2.50 | 3.70 |
 
-The aim was 0.1 ms with 12 waves. It is missed: they take 0.38 ms, and 0.88 with the mirrored view. A wave takes 0.023 ms. The fold into the roughness takes less than 0.01 ms.
+So 12 waves take 0.38 ms, and 0.91 with the mirrored view. A wave takes 0.023 ms, and the looks into the mirrored picture take the rest.
+
+**The aim for the time.** The first one was 0.1 ms for 12 waves in this very picture. It was a guess from before the first measurement, it is missed, and it was wrong: at 0.023 ms a wave, it leaves room for four waves and for no look into the mirrored picture. The aim now is a fiftieth of a frame at 60 pictures a second: **0.3 ms for the wind at High, with the mirrored view, at 1920 × 1080 on an RTX 2080 SUPER, at the pond of a real place.** It was set before anything was measured there. If it is missed, High gets fewer looks or fewer waves. A cheaper way to draw a wave has not been tried. The fold into the roughness takes less than 0.01 ms.
 
 ## Consequences
 

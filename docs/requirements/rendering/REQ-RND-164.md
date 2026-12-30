@@ -38,7 +38,7 @@ The ripples of `LevelWater` alone are three waves of 7.3, 4.5 and 2.2 m, the sam
 | High | 12 | 10 |
 | Ultra | 16 | 16 |
 
-Low is made for the graphics processor of a phone: four waves, and no mirrored view unless the project asks for one. What makes the path of the sun calm (criterion 5) is on there, too. With four waves it costs less than 0.01 ms of the 0.19 ms that the wind takes at 2560 × 1440 on an Apple M5. No phone has been measured.
+Low is made for the graphics processor of a phone: four waves, and no mirrored view unless the project asks for one. What makes the path of the sun calm (criterion 5) is on there, too. With four waves it costs less than 0.01 ms of the 0.20 ms that the wind takes at 2560 × 1440 on an Apple M5. No phone has been measured.
 
 ## A fault that is kept
 
