@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Weak};
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 use vibe_renderer::gi::ProxyMesh;
 use vibe_renderer::objects::{Bounds, SurfaceKind};
 use vibe_renderer::{GpuMesh, MeshChunk};
@@ -130,19 +130,22 @@ impl Piece<'_> {
         }
     }
 
-    /// The triangles of the simplified copy that are not water. They are asked for their height,
-    /// since the copy has no pieces. That of a corner is an average of many.
-    fn proxy_without_water(&self, place: &Mat4) -> ProxyMesh {
-        const NEAR: f32 = 0.001;
-        let mut chunks = self.mesh.chunks.iter().zip(&self.water.pieces);
-        let height = chunks
-            .find(|(_, is_water)| **is_water)
-            .map_or(0.0, |(chunk, _)| chunk.bounds.transformed(place).center.y);
-        self.mesh.proxy.without(|corners| {
-            let mut heights = corners
-                .iter()
-                .map(|corner| place.transform_point3(*corner).y);
-            heights.all(|y| (y - height).abs() <= NEAR)
+    /// The simplified copy of what is no water. It depends on the pieces alone and not on where
+    /// the entity is, since it is kept while that changes.
+    fn proxy_without_water(&self) -> ProxyMesh {
+        let chunks = || self.mesh.chunks.iter().zip(&self.water.pieces);
+        let of_kind = |water| {
+            let of_kind = chunks().filter(move |(_, is_water)| **is_water == water);
+            of_kind.map(|(chunk, _)| chunk)
+        };
+        self.mesh.proxy_of(of_kind(false)).unwrap_or_else(|| {
+            // No piece of the mesh is flat, but the scale of the entity makes one so. What lies in
+            // the box of water alone is left out.
+            self.mesh.proxy.without(|corners| {
+                let middle = corners.iter().sum::<Vec3>() / 3.0;
+                let holds = |chunk: &MeshChunk| chunk.bounds.box_distance(middle) <= 0.0;
+                of_kind(true).any(holds) && !of_kind(false).any(holds)
+            })
         })
     }
 }
@@ -155,26 +158,22 @@ enum Solid {
 
 impl RenderState {
     /// What bounced light meets of a piece, if it meets any of it.
-    pub(super) fn solid_proxy(
-        &mut self,
-        piece: &Piece<'_>,
-        place: &Mat4,
-    ) -> Option<Arc<ProxyMesh>> {
+    pub(super) fn solid_proxy(&mut self, piece: &Piece<'_>) -> Option<Arc<ProxyMesh>> {
         match piece.solid() {
             Solid::All => Some(Arc::clone(&piece.mesh.proxy)),
-            Solid::Part => Some(Arc::clone(&self.rest_of(piece, place).proxy)),
+            Solid::Part => Some(Arc::clone(&self.rest_of(piece).proxy)),
             Solid::Nothing => None,
         }
     }
 
     /// What the exact rays of a lamp meet of a piece, if they meet any of it.
-    pub(super) fn solid_mesh(&mut self, piece: &Piece<'_>, place: &Mat4) -> Option<GpuMesh> {
+    pub(super) fn solid_mesh(&mut self, piece: &Piece<'_>) -> Option<GpuMesh> {
         match piece.solid() {
             Solid::All => Some(piece.mesh.clone()),
             Solid::Nothing => None,
             Solid::Part => {
                 let (device, queue) = (self.context.device.clone(), self.context.queue.clone());
-                let rest = self.rest_of(piece, place);
+                let rest = self.rest_of(piece);
                 let mesh = rest.mesh.get_or_insert_with(|| {
                     let chunks = piece.mesh.chunks.iter().zip(&piece.water.pieces);
                     let solid = chunks.filter(|(_, is_water)| !**is_water);
@@ -186,7 +185,7 @@ impl RenderState {
         }
     }
 
-    fn rest_of(&mut self, piece: &Piece<'_>, place: &Mat4) -> &mut Rest {
+    fn rest_of(&mut self, piece: &Piece<'_>) -> &mut Rest {
         let whole = &piece.mesh.index_buffer;
         let rests = &mut self.known.rests;
         let known = rests.iter().position(|known| {
@@ -197,7 +196,7 @@ impl RenderState {
             rests.push(Rest {
                 whole: Arc::downgrade(whole),
                 water: piece.water.pieces.clone(),
-                proxy: Arc::new(piece.proxy_without_water(place)),
+                proxy: Arc::new(piece.proxy_without_water()),
                 mesh: None,
                 is_used: true,
             });
