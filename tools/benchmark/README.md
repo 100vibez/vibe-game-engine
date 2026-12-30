@@ -175,6 +175,7 @@ The set, at 640×360, after 40 frames in which the camera moves:
 
 - A small scene with every feature on, with deferred and with forward lighting, and with the defaults of the engine.
 - The same with each feature off in turn, with FXAA, at half the render scale, with each curve of tone mapping and with each debug view.
+- The small scene in each kind of fog that has no curve (exponential with both ways of lighting, linear, exponential squared, falling off with height, and lit with the air as a volume), and with a look of three bands on every material, with both ways of lighting and in fog (REQ-RND-159, criterion 10).
 - Each scene of the benchmark with every feature on.
 - `game-2d`: the 2D game of `examples/sprite-game`, in its meadow without the title screen, 40 frames after its start and without input. The game runs without a window, and what it then shows is drawn.
 

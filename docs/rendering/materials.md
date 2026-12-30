@@ -273,9 +273,11 @@ let body = Material { look: Some("paint".to_owned()), ..Material::from_rgb(0.8, 
 | `cast_soft` | 0 to 1 | 0.25 | The width of the border of a cast shadow, as a share of its width without the look |
 | `shade` | colour | white | Multiplies bounced and ambient light on the side turned away from the sun |
 | `cast` | colour | white | The same in a cast shadow |
+| `bands` | true or false | true | `false`: the surfaces are lit as without a look, and the look only carries its `air` |
+| `air` | `depth` and, optionally, `away`: three numbers from 0 | none | The optical depth of the air that the surfaces stand for beyond their distance, for red, green and blue (REQ-RND-160). The fog of the scene counts it with that of the distance; `away` is the depth where the surface is seen away from the sun, in [fog with a second colour](post-processing.md#fog-by-a-curve-of-distance). Without fog it does nothing |
 
 - A scene holds at most 15 looks. `default_look` names the look of materials that name none.
-- The highlight of a surface, the fall of a lamp's light with distance, fog and the air are not changed. A metal keeps its highlight.
+- The highlight of a surface, the fall of a lamp's light with distance, fog and the air are not changed, apart from the `air` of the look. A metal keeps its highlight.
 - The colours of shadows multiply the light that is there. A scene without a sun has none, and a dark room stays dark.
 - A scene without looks is drawn exactly as before, and a surface without a look beside a banded one too.
 

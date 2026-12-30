@@ -63,13 +63,20 @@ fn vs_sun(@builtin(vertex_index) index: u32) -> SunVertex {
 @fragment
 fn fs_sun(in: SunVertex) -> @location(0) vec4<f32> {
     let radiance = sun_radiance(min(length(in.place), 1.0), skybox.sun.w);
-    let through = fog_between(disc.middle.xyz, camera.camera_position.xyz).through;
-    let sent = vec3<f32>(radiance * skybox.params.x * through);
+    // The sun is of the sky: fog that leaves the sky alone leaves it alone, too.
+    var through = vec3<f32>(1.0);
+    if fog_over_sky() {
+        through = fog_between(disc.middle.xyz, camera.camera_position.xyz).through;
+    }
+    let sent = vec3<f32>(radiance * skybox.params.x) * through;
     let light = as_bloom_reads(sent, wide.most.x, exposure.x);
-    let above_white = max(light.x - 1.0 / exposure.x, 0.0);
+    // By its brightest colour, as a body in glow_beside.wgsl: the fog takes of each its own.
+    let most = max(light.r, max(light.g, light.b));
+    let above_white = max(most - 1.0 / exposure.x, 0.0);
+    let shown = light * (above_white / max(most, 0.000001));
     // Not behind the far plane by a rounding, where the depth is that of nothing.
     let depth = min(in.own.z / in.own.w, 1.0);
     let seen = part_seen(hiding, in.own, depth, true);
     let spread = 1.0 / (disc.middle.w * disc.middle.w);
-    return vec4<f32>(vec3<f32>(above_white * spread), above_white) * seen;
+    return vec4<f32>(shown * spread, above_white) * seen;
 }
